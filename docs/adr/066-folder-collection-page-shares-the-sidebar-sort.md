@@ -30,3 +30,7 @@ ADR-055's "no manual ordering outside the sidebar" is lifted for one case: **a f
 ## Addendum: consistent sort defaults (2026-11-28)
 
 Phase 4C owner-approved UX update: the shared choices use **Name, Created, Last edited, Manual**. Newly selecting Created starts newest first (`down`), matching other date sorts. Existing saved directions retain their meaning, and re-picking still flips the active direction. All shared ordering, manual-order retention and sidebar/page synchronisation rules above remain unchanged.
+
+## Addendum: Reset view (2026-11-28)
+
+The collection page's View options → Reset view clears layout, property visibility, grouping and sorting preferences through one existing CollectionViewConfigStore update. For an ordinary folder this clears the shared sidebarSort as well: both surfaces immediately use the default Name order. The stored sidebarOrder is deliberately retained, so selecting Manual again restores the user's arrangement. Other collections' independent sidebar state is unaffected. No content write, new persistence key or second ordering owner is introduced.

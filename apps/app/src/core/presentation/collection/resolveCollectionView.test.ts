@@ -12,6 +12,7 @@ import {
 } from './collectionDefinitions';
 import {
   migrateLegacyProperties,
+  hasCustomCollectionView,
   requiredProperties,
   resolveCollectionView,
   setPropertyVisibility,
@@ -339,5 +340,39 @@ describe('toCollectionViewConfig — a stored entry as plain intent', () => {
 
   it('a stored entry with no property intent leaves the defaults alone', () => {
     expect(toCollectionViewConfig(FOLDER_COLLECTION, { layout: 'table' })).toEqual({ layout: 'table' });
+  });
+});
+
+describe('hasCustomCollectionView', () => {
+  it('ignores explicit defaults, unsupported settings and saved manual positions alone', () => {
+    expect(hasCustomCollectionView(FOLDER_COLLECTION, {
+      layout: 'table', propertyOverrides: { name: false, updated: true },
+      sidebarOrder: ['n:second', 'n:first'],
+      sort: { property: 'created', direction: 'up' },
+    }, { key: 'name', direction: 'down' })).toBe(false);
+    expect(hasCustomCollectionView(TASKS_COLLECTION, {
+      layout: 'table', groupBy: 'dueDate', sort: { property: 'size', direction: 'up' },
+    })).toBe(false);
+  });
+
+  it('detects a changed layout or collection sort', () => {
+    expect(hasCustomCollectionView(FOLDER_COLLECTION, { layout: 'card' })).toBe(true);
+    expect(hasCustomCollectionView(ASSETS_COLLECTION, { sort: { property: 'size', direction: 'up' } })).toBe(true);
+  });
+
+  it('detects saved choices in inactive layouts', () => {
+    expect(hasCustomCollectionView(FOLDER_COLLECTION, { listPropertyOverrides: { created: true } })).toBe(true);
+    expect(hasCustomCollectionView(FOLDER_COLLECTION, { layoutPropertyOverrides: { card: { cover: false } } })).toBe(true);
+  });
+
+  it('uses the shared folder sort, including Manual, instead of an obsolete independent sort', () => {
+    expect(hasCustomCollectionView(FOLDER_COLLECTION, {}, { key: 'manual', direction: 'down' })).toBe(true);
+    expect(hasCustomCollectionView(FOLDER_COLLECTION, {}, { key: 'name', direction: 'up' })).toBe(true);
+  });
+
+  it('detects changed grouping and visibility temporarily masked by grouping', () => {
+    expect(hasCustomCollectionView(TASKS_COLLECTION, { groupBy: 'none' })).toBe(true);
+    expect(hasCustomCollectionView(TASKS_COLLECTION, { listPropertyOverrides: { dueDate: false } })).toBe(true);
+    expect(hasCustomCollectionView(TASK_INBOX_COLLECTION, { groupBy: 'none' })).toBe(false);
   });
 });

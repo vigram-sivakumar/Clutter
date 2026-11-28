@@ -561,6 +561,34 @@ describe('CollectionViewConfigStore — the Task Collection (one shared key, vie
       expect(onDisk.collectionViewConfig[legacyKey]).toEqual(legacyEntry);
     });
 
+    it.each([false, true])('clearing all current intent cannot resurrect the retired entry (current entry exists: %s)', async (hasCurrentEntry) => {
+      const fileSystem = new InMemoryVaultFileSystem({
+        [WORKSPACE_PATH]: JSON.stringify({
+          foldState: { kept: true },
+          collectionViewConfig: {
+            [legacyKey]: legacyEntry,
+            ...(hasCurrentEntry && { [key]: { groupBy: 'none' } }),
+            'view:assets': { layout: 'list' },
+          },
+        }),
+      });
+      const store = await reload(fileSystem);
+      const listener = vi.fn();
+      store.subscribe(listener);
+      store.update(key, {
+        layout: undefined, propertyOverrides: undefined, listPropertyOverrides: undefined,
+        layoutPropertyOverrides: undefined, groupBy: undefined, sort: undefined,
+      });
+      expect(store.get(key)).toBeUndefined();
+      expect(listener).toHaveBeenCalledOnce();
+      await flushMicrotasks();
+      const restarted = await reload(fileSystem);
+      expect(restarted.get(key)).toBeUndefined();
+      expect(restarted.get(legacyKey)).toBeUndefined();
+      expect(restarted.get('view:assets')).toEqual({ layout: 'list' });
+      expect(JSON.parse(await fileSystem.readFile(WORKSPACE_PATH)).foldState).toEqual({ kept: true });
+    });
+
     it('does not leak into other keys', async () => {
       const store = await loadWith({ [legacyKey]: legacyEntry });
 

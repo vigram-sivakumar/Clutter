@@ -173,8 +173,9 @@ export class CollectionViewConfigStore {
   /**
    * An entry, or — when the key has none yet — the one a retired key left behind
    * (`LEGACY_KEY_FALLBACKS`). A fallback is only ever READ: the first `update()` of the new key merges
-   * on top of it and writes the new key, after which the old entry is never consulted again. Nothing
-   * is deleted or overwritten, so a saved choice survives the key change.
+   * on top of it and writes the new key, after which the old entry is never consulted again.
+   * Ordinary non-empty updates keep the retired entry; clearing all intent also clears
+   * its fallbacks so an explicitly reset view cannot resurrect old preferences.
    */
   private read(collectionKey: string): PersistedCollectionViewConfig | undefined {
     const direct = this.entries.get(collectionKey);
@@ -212,6 +213,9 @@ export class CollectionViewConfigStore {
 
     if (merged === undefined) {
       this.entries.delete(collectionKey);
+      for (const legacyKey of LEGACY_KEY_FALLBACKS[collectionKey] ?? []) {
+        this.entries.delete(legacyKey);
+      }
     } else {
       this.entries.set(collectionKey, merged);
     }

@@ -690,3 +690,51 @@ describe('Default template — the folder Add menu section, by collection kind',
     expect(document.querySelector('.menu')!.textContent).toContain('Select template');
   });
 });
+
+describe('PageHost — Reset view', () => {
+  const openViewOptions = () => fireEvent.click(document.querySelector('button[aria-label="View options"]')!);
+  const resetRow = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    .find(row => row.querySelector('.menu__item-label')?.textContent === 'Reset view')!;
+
+  it('restores all layout preferences and the shared default sort, retaining manual order and other collections', async () => {
+    const order = ['n:plan', 'f:' + PROJECTS + '/Sub'];
+    const application = await renderFolderSavedAs(PROJECTS, {
+      layout: 'list', propertyOverrides: { updated: false },
+      listPropertyOverrides: { created: true },
+      layoutPropertyOverrides: { card: { cover: false } },
+      sort: { property: 'created', direction: 'up' },
+      sidebarSort: { key: 'manual', direction: 'down' }, sidebarOrder: order,
+    });
+    const store = application.collectionViewConfigStore;
+    const key = collectionViewKeyForFolder(PROJECTS);
+    act(() => store.update(collectionViewKeyForFolder(INBOX), { layout: 'list' }));
+    expect(hasTable()).toBe(false);
+    openViewOptions();
+    expect(resetRow()).not.toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(resetRow());
+    await flush();
+    expect(hasTable()).toBe(true);
+    expect(tableHeaders()).toEqual(['Name', 'Description', 'Cover image', 'Last edited']);
+    expect(store.get(key)).toEqual({ sidebarOrder: order });
+    expect(store.get(collectionViewKeyForFolder(INBOX))).toEqual({ layout: 'list' });
+    openViewOptions();
+    expect(resetRow()).toHaveAttribute('aria-disabled', 'true');
+    const manualRow = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find(row => row.querySelector('.menu__item-label')?.textContent === 'Manual')!;
+    fireEvent.click(manualRow);
+    await flush();
+    expect(store.get(key)).toEqual({ sidebarSort: { key: 'manual', direction: 'down' }, sidebarOrder: order });
+  });
+
+  it('clears a legacy visibility snapshot rather than retaining a hidden column', async () => {
+    const application = await renderFolderSavedAs(ARCHIVE, {
+      properties: { description: false, created: false, updated: false, archived: false },
+    });
+    expect(tableHeaders()).toEqual(['Name']);
+    openViewOptions();
+    fireEvent.click(resetRow());
+    await flush();
+    expect(tableHeaders()).toEqual(['Name', 'Archived date']);
+    expect(application.collectionViewConfigStore.get(collectionViewKeyForFolder(ARCHIVE))).toBeUndefined();
+  });
+});

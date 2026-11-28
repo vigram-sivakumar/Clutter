@@ -25,6 +25,7 @@ import {
   type PropertyId,
 } from '@core/properties/collectionProperties';
 import type { CollectionSort } from '@core/properties/collectionSort';
+import { DEFAULT_SIDEBAR_SORT, type SidebarSort } from '@core/properties/sidebarSort';
 import type {
   CollectionLayout,
   CollectionGroupBy,
@@ -144,6 +145,36 @@ export function resolveCollectionView(
     ...(definition.configurableProperties === false && { configurableProperties: false }),
     ...(disabled.length > 0 && { disabled }),
   };
+}
+
+/**
+ * Reset is meaningful when the effective view differs from its defaults, including
+ * choices in other supported layouts and visibility hidden temporarily by grouping.
+ * A folder uses its shared level sort, not its retired collection-specific sort.
+ * The saved manual arrangement is not itself a view override.
+ */
+export function hasCustomCollectionView(
+  definition: CollectionDefinition,
+  config: CollectionViewConfig,
+  levelSort?: SidebarSort
+): boolean {
+  const current = resolveCollectionView(definition, config);
+  const defaults = resolveCollectionView(definition);
+
+  if (current.layout !== defaults.layout || current.groupBy !== defaults.groupBy) {
+    return true;
+  }
+  if (levelSort
+    ? levelSort.key !== DEFAULT_SIDEBAR_SORT.key || levelSort.direction !== DEFAULT_SIDEBAR_SORT.direction
+    : current.sort.property !== defaults.sort.property || current.sort.direction !== defaults.sort.direction) {
+    return true;
+  }
+
+  return definition.layouts.some((layout) => {
+    const selected = resolveCollectionView(definition, { ...config, layout, groupBy: 'none' }).visible;
+    const baseline = resolveCollectionView(definition, { layout, groupBy: 'none' }).visible;
+    return selected.length !== baseline.length || selected.some((id, index) => id !== baseline[index]);
+  });
 }
 
 /**

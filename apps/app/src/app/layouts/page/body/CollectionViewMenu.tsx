@@ -24,6 +24,8 @@ export interface CollectionViewMenuProps {
   onPropertyChange: (id: PropertyId, visible: boolean) => void;
   onSortChange: (next: CollectionSort) => void;
   onGroupByChange?: (next: CollectionGroupBy) => void;
+  /** Reset the collection's view preferences through the host's existing configuration owner. */
+  resetView?: { readonly enabled: boolean; readonly onReset: () => void };
   /**
    * A folder's own order, shared with the notes sidebar: when present, Sort by lists the sidebar's choices
    * (`SIDEBAR_SORT_OPTIONS`, Manual included) and reads/writes this instead of `view.sort`.
@@ -81,7 +83,7 @@ type ConfigureMenuView = 'root' | 'properties';
  *
  * The trigger icon is `settings` (svg/settings.svg).
  */
-export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onSortChange, onGroupByChange, levelSort }: CollectionViewMenuProps) {
+export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onSortChange, onGroupByChange, levelSort, resetView }: CollectionViewMenuProps) {
   const { sort } = view;
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<ConfigureMenuView>('root');
@@ -239,6 +241,23 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                   </MenuItem>
                 );
               })}
+              {resetView && (
+                <>
+                  <div className="menu__divider" role="separator" />
+                  <MenuItem
+                    leading={<AppIcon icon="restore" />}
+                    disabled={!resetView.enabled}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      if (!resetView.enabled) return;
+                      setOpen(false);
+                      resetView.onReset();
+                    }}
+                  >
+                    Reset view
+                  </MenuItem>
+                </>
+              )}
             </>
           ) : (
             <>

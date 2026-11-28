@@ -286,7 +286,7 @@ describe('PageHost: the Assets collection plugs into the standard collection arc
     await flush();
     await openMenu();
 
-    expect(menuLabels()).toEqual(['List', 'Table', 'Card', 'Properties', 'Name', 'File size', 'Created', 'Last edited']);
+    expect(menuLabels()).toEqual(['List', 'Table', 'Card', 'Properties', 'Name', 'File size', 'Created', 'Last edited', 'Reset view']);
     expect(document.body.textContent).toMatch(/Sort by/);
   });
 

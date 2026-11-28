@@ -149,6 +149,35 @@ const tab = (label: string) =>
   [...document.querySelectorAll<HTMLElement>('.page-title-section .tab')].find((el) => el.textContent === label)!;
 
 describe('Tasks page tab selection persists across an app restart', () => {
+  it('Reset view clears old grouping and sort preferences across restart, but keeps the selected task tab', async () => {
+    const fileSystem = new InMemoryVaultFileSystem({
+      [`${ROOT}/.clutter/workspace.json`]: JSON.stringify({
+        collectionViewConfig: { 'view:tasks-all': { groupBy: 'none', sort: { property: 'dueDate', direction: 'up' } } },
+        tasksViewConfig: { selectedTab: 'upcoming', hiddenGroups: ['overdue'] },
+      }),
+    });
+    const application = await boot(fileSystem);
+    const first = render(<AppLayout application={application} />);
+    await flush();
+    expect(activeTab()).toBe('Upcoming');
+    fireEvent.click(document.querySelector('button[aria-label="View options"]')!);
+    fireEvent.click(first.getByText('Reset view'));
+    await flush();
+    expect(application.collectionViewConfigStore.get('view:tasks')).toBeUndefined();
+    expect(activeTab()).toBe('Upcoming');
+    await flushWorkspaceStateWrites();
+    first.unmount();
+
+    const restarted = await boot(fileSystem);
+    const second = render(<AppLayout application={restarted} />);
+    await flush();
+    expect(activeTab()).toBe('Upcoming');
+    expect(restarted.collectionViewConfigStore.get('view:tasks')).toBeUndefined();
+    expect(restarted.tasksViewConfigStore.get()).toMatchObject({ selectedTab: 'upcoming', hiddenGroups: ['overdue'] });
+    fireEvent.click(document.querySelector('button[aria-label="View options"]')!);
+    expect(second.getByText('Reset view').closest('[role="menuitem"]')).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('uses List for a saved Table preference and persists flat grouping/display controls across a restart', async () => {
     const fileSystem = new InMemoryVaultFileSystem({
       [`${ROOT}/.clutter/workspace.json`]: JSON.stringify({ collectionViewConfig: { 'view:tasks': { layout: 'table' } } }),

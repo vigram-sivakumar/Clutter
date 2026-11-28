@@ -195,6 +195,7 @@ import {
 } from '@core/presentation/collection/collectionDefinitions';
 import {
   resolveCollectionView,
+  hasCustomCollectionView,
   propertyOverridesFor,
   propertyOverridesPatch,
   setPropertyVisibility,
@@ -639,6 +640,20 @@ export function PageHost({
         onPropertyChange: setCollectionProperty,
         onSortChange: setCollectionSort,
         onGroupByChange: (groupBy) => updateCollectionViewConfig({ groupBy }),
+        resetView: collectionViewKey
+          ? {
+              enabled: hasCustomCollectionView(collectionDefinition, collectionViewConfig, levelSort),
+              onReset: () => updateCollectionViewConfig({
+                layout: undefined,
+                propertyOverrides: undefined,
+                listPropertyOverrides: undefined,
+                layoutPropertyOverrides: undefined,
+                sort: undefined,
+                groupBy: undefined,
+                ...(levelFolderId !== undefined && { sidebarSort: undefined }),
+              }),
+            }
+          : undefined,
         levelSort:
           levelFolderId !== undefined && levelSort
             ? {

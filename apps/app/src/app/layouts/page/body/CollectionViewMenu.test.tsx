@@ -46,6 +46,7 @@ function renderMenu(
     sort?: CollectionSort;
     /** A hand-made view, for a shape no definition produces. */
     view?: ResolvedCollectionView;
+    resetView?: { enabled: boolean; onReset: () => void };
   } = {}
 ) {
   const onLayoutChange = vi.fn();
@@ -67,6 +68,7 @@ function renderMenu(
       onLayoutChange={onLayoutChange}
       onPropertyChange={onPropertyChange}
       onSortChange={onSortChange}
+      resetView={overrides.resetView}
     />
   );
   const trigger = utils.getByRole('button', { name: 'View options' });
@@ -608,5 +610,31 @@ describe('CollectionViewMenu — Last opened is gone', () => {
       expect(queryByText('Last opened')).not.toBeInTheDocument();
       cleanup();
     }
+  });
+});
+
+describe('CollectionViewMenu — Reset view', () => {
+  it('offers reset as the last root action, calls only its handler and closes the menu', () => {
+    const onReset = vi.fn();
+    const { getByText, queryByRole, onLayoutChange, onPropertyChange, onSortChange } = renderMenu({
+      resetView: { enabled: true, onReset },
+    });
+    expect(menuLabels().at(-1)).toBe('Reset view');
+    fireEvent.click(getByText('Reset view'));
+    expect(onReset).toHaveBeenCalledOnce();
+    expect(onLayoutChange).not.toHaveBeenCalled();
+    expect(onPropertyChange).not.toHaveBeenCalled();
+    expect(onSortChange).not.toHaveBeenCalled();
+    expect(queryByRole('menu')).toBeNull();
+  });
+
+  it('disables reset at defaults and leaves the menu open', () => {
+    const onReset = vi.fn();
+    const { getByText, getByRole } = renderMenu({ resetView: { enabled: false, onReset } });
+    const reset = getByText('Reset view').closest('[role="menuitem"]')!;
+    expect(reset).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(reset);
+    expect(onReset).not.toHaveBeenCalled();
+    expect(getByRole('menu')).toBeInTheDocument();
   });
 });
