@@ -246,7 +246,7 @@ describe('folder menu', () => {
       (item) => item.id === 'sort-by'
     );
     expect(row?.panel?.title).toBe('Sort by');
-    expect(row?.panel?.items.map((item) => item.label)).toEqual(['Name', 'Created time', 'Last edited', 'Manual']);
+    expect(row?.panel?.items.map((item) => item.label)).toEqual(['Name', 'Created', 'Last edited', 'Manual']);
     expect(row?.panel?.items.find((item) => item.id === 'sort:created')?.icon).toBe('tick');
     expect(row?.panel?.items.find((item) => item.id === 'sort:created')?.trailing).toBeTruthy();
     expect(row?.panel?.items.find((item) => item.id === 'sort:name')?.trailing).toBeUndefined();

@@ -328,19 +328,15 @@ function parseCollectionViewConfigEntry(raw: unknown): PersistedCollectionViewCo
   };
 
   return compact({
-    ...(isCollectionLayout(layout) && { layout }),
-    ...(isCollectionGroupBy(groupBy) && { groupBy }),
-    ...(parsePropertyOverrides(propertyOverrides) && { propertyOverrides: parsePropertyOverrides(propertyOverrides) }),
-    ...(parsePropertyOverrides(listPropertyOverrides) && {
-      listPropertyOverrides: parsePropertyOverrides(listPropertyOverrides),
-    }),
-    ...(parseLayoutPropertyOverrides(layoutPropertyOverrides) && {
-      layoutPropertyOverrides: parseLayoutPropertyOverrides(layoutPropertyOverrides),
-    }),
-    ...(parseLegacyProperties(properties) && { legacyProperties: parseLegacyProperties(properties) }),
-    ...(parseSort(sort) && { sort: parseSort(sort) }),
-    ...(parseSidebarSort(sidebarSort) && { sidebarSort: parseSidebarSort(sidebarSort) }),
-    ...(normalizeSidebarOrder(sidebarOrder) && { sidebarOrder: normalizeSidebarOrder(sidebarOrder) }),
+    layout: isCollectionLayout(layout) ? layout : undefined,
+    groupBy: isCollectionGroupBy(groupBy) ? groupBy : undefined,
+    propertyOverrides: parsePropertyOverrides(propertyOverrides),
+    listPropertyOverrides: parsePropertyOverrides(listPropertyOverrides),
+    layoutPropertyOverrides: parseLayoutPropertyOverrides(layoutPropertyOverrides),
+    legacyProperties: parseLegacyProperties(properties),
+    sort: parseSort(sort),
+    sidebarSort: parseSidebarSort(sidebarSort),
+    sidebarOrder: normalizeSidebarOrder(sidebarOrder),
   });
 }
 

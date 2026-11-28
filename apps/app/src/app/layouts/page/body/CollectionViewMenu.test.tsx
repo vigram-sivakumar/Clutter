@@ -69,7 +69,7 @@ function renderMenu(
       onSortChange={onSortChange}
     />
   );
-  const trigger = utils.container.querySelector('[aria-haspopup="menu"]');
+  const trigger = utils.getByRole('button', { name: 'View options' });
   fireEvent.click(trigger!);
   return { ...utils, onLayoutChange, onPropertyChange, onSortChange };
 }

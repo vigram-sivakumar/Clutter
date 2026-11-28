@@ -253,10 +253,10 @@ describe('FavoriteList — a favorited folder\'s Sort by is the folder\'s own, l
     );
 
     fireEvent.click(screen.getByText('Sort by'));
-    fireEvent.click(screen.getByText('Created time'));
+    fireEvent.click(screen.getByText('Created'));
 
-    // Created time starts oldest first (`up`: `down` is newest first for dates).
-    expect(onFolderSortChange).toHaveBeenCalledWith('folder-1', { key: 'created', direction: 'up' });
+    // Created starts newest first, matching the collection date sort.
+    expect(onFolderSortChange).toHaveBeenCalledWith('folder-1', { key: 'created', direction: 'down' });
   });
 
   it('re-picking the active key flips its direction', () => {

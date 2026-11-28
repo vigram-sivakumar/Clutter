@@ -1370,7 +1370,7 @@ describe('Notes: the Folders section\'s three-dot menu sorts the vault root (ADR
     const heading = within(menu).getByText('Sort by');
     expect(heading.closest('button, [role="menuitem"]')).toBeNull(); // a label, not a row or a submenu trigger
     expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent?.trim())).toEqual(
-      ['Name', 'Created time', 'Last edited', 'Manual']
+      ['Name', 'Created', 'Last edited', 'Manual']
     );
     expect(within(menu).queryByText('Reset to name order')).not.toBeInTheDocument();
     expect(within(menu).queryByText('Kind')).not.toBeInTheDocument();
@@ -1396,7 +1396,7 @@ describe('Notes: the Folders section\'s three-dot menu sorts the vault root (ADR
 
   it.each([
     ['Name', { key: 'name', direction: 'down' }],
-    ['Created time', { key: 'created', direction: 'up' }],
+    ['Created', { key: 'created', direction: 'down' }],
     ['Last edited', { key: 'updated', direction: 'down' }],
     ['Manual', { key: 'manual', direction: 'down' }],
   ])('picking %s sorts the root (null) with that choice\'s default direction', (label, sort) => {

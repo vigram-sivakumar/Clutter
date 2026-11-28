@@ -4,7 +4,7 @@
  * sequence under every key (files follow it).
  *
  *  - name    — alphabetical; `direction` 'down' is A→Z.
- *  - created — by creation time; 'up' is oldest first (the menu's default), 'down' newest first.
+ *  - created — by creation time; 'down' is newest first (the menu's default), 'up' oldest first.
  *  - updated — by last edit; 'down' is most recently edited first (the menu's default).
  *  - manual  — the user's own order (`sidebarOrder`); no direction.
  *  - kind    — retired (it grouped folders and notes); still read from older files, and drawn as Name.
@@ -13,6 +13,7 @@
  * shown. A folder has no created/edited date (`FolderMetadata` has none), so under those two it sorts after
  * the dated notes, by name.
  */
+import { propertyLabel } from './collectionProperties';
 import type { SortDirection } from './collectionSort';
 
 export type SidebarSortKey = 'name' | 'kind' | 'created' | 'updated' | 'manual';
@@ -28,19 +29,19 @@ export interface SidebarSort {
  * stored `kind` is still read, as Name.
  */
 export const SIDEBAR_SORT_OPTIONS: readonly { readonly key: SidebarSortKey; readonly label: string }[] = [
-  { key: 'name', label: 'Name' },
-  { key: 'created', label: 'Created time' },
-  { key: 'updated', label: 'Last edited' },
+  { key: 'name', label: propertyLabel('name') },
+  { key: 'created', label: propertyLabel('created') },
+  { key: 'updated', label: propertyLabel('updated') },
   // The user's own arrangement (`sidebarOrder`); it has no direction.
   { key: 'manual', label: 'Manual' },
 ];
 
 /**
- * The direction a key starts in when picked: A→Z for Name, oldest first for Created time (`up`, since `down`
- * is newest first for dates), most recently edited first for Last edited.
+ * The direction a key starts in when picked: A→Z for Name, newest first for Created and Last edited.
+ * Existing persisted directions are not changed.
  */
-export function defaultSidebarSortDirection(key: SidebarSortKey): SortDirection {
-  return key === 'created' ? 'up' : 'down';
+export function defaultSidebarSortDirection(_key: SidebarSortKey): SortDirection {
+  return 'down';
 }
 
 /**

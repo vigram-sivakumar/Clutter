@@ -49,7 +49,7 @@ describe('sort semantics: notes and folders are one sibling sequence', () => {
     expect(b).toEqual(a);
   });
 
-  it('Created time: oldest first, notes with a date before everything undated; folders (no date) after, by name', () => {
+  it('Created: explicit oldest-first direction, notes with a date before everything undated; folders (no date) after, by name', () => {
     const dated = [
       page('new', 'Zeta', { createdAt: '2026-03-01T00:00:00.000Z' }),
       page('old', 'Yankee', { createdAt: '2026-01-01T00:00:00.000Z' }),
@@ -149,7 +149,7 @@ describe('placeInOrder', () => {
 describe('defaults and parsing', () => {
   it('each key starts in the direction the spec names', () => {
     expect(defaultSidebarSortDirection('name')).toBe('down'); // A→Z
-    expect(defaultSidebarSortDirection('created')).toBe('up'); // oldest first
+    expect(defaultSidebarSortDirection('created')).toBe('down'); // newest first
     expect(defaultSidebarSortDirection('updated')).toBe('down'); // most recently edited first
   });
 

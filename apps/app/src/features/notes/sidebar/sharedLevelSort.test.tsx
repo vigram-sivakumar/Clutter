@@ -211,8 +211,9 @@ describe('pickSidebarSort — the one Sort by rule', () => {
   it('re-picking the active key flips its direction; another key starts in its own default; Manual has none', () => {
     expect(pickSidebarSort(undefined, 'name')).toEqual({ key: 'name', direction: 'up' });
     expect(pickSidebarSort(BY_NAME, 'updated')).toEqual({ key: 'updated', direction: 'down' });
-    expect(pickSidebarSort(BY_NAME, 'created')).toEqual({ key: 'created', direction: 'up' });
+    expect(pickSidebarSort(BY_NAME, 'created')).toEqual({ key: 'created', direction: 'down' });
     expect(pickSidebarSort(MANUAL, 'manual')).toEqual({ key: 'manual', direction: 'down' });
+    expect(pickSidebarSort({ key: 'created', direction: 'up' }, 'created')).toEqual({ key: 'created', direction: 'down' });
   });
 });
 
@@ -232,7 +233,7 @@ describe('the collection page menu offers the sidebar sort for a folder', () => 
     fireEvent.click(container.querySelector('[aria-haspopup="menu"]')!);
 
     const labels = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim());
-    expect(labels).toEqual(expect.arrayContaining(['Name', 'Created time', 'Last edited', 'Manual']));
+    expect(labels).toEqual(expect.arrayContaining(['Name', 'Created', 'Last edited', 'Manual']));
     expect(labels).not.toContain('Description');
 
     fireEvent.click([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === 'Manual')!);

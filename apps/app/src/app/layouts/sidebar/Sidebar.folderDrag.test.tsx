@@ -625,7 +625,7 @@ describe('moves between parents and the saved orders', () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------
-// The sort options: Name, Created time, Last edited, Manual — notes and folders as one sequence.
+// The sort options: Name, Created, Last edited, Manual — notes and folders as one sequence.
 // ---------------------------------------------------------------------------------------------------------
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
@@ -675,10 +675,10 @@ describe('the sort options on a level of real notes and folders', () => {
     expect(kids('Projects')).toEqual(['Alpha', 'Beta', 'Mango', 'Zed']);
   });
 
-  it('Created time: oldest first; folders carry no date, so they come after the dated notes', () => {
-    chooseSort('Projects', 'Created time');
-    expect(kids('Projects')).toEqual(['Zed', 'Alpha', 'Mango', 'Beta']);
-    expect(sortEntry('Projects')?.sidebarSort).toEqual({ key: 'created', direction: 'up' });
+  it('Created: newest first; folders carry no date, so they come after the dated notes', () => {
+    chooseSort('Projects', 'Created');
+    expect(kids('Projects')).toEqual(['Mango', 'Alpha', 'Zed', 'Beta']);
+    expect(sortEntry('Projects')?.sidebarSort).toEqual({ key: 'created', direction: 'down' });
   });
 
   it('Last edited: most recently edited first (folders, with no date, after the notes)', () => {
@@ -715,11 +715,11 @@ describe('the sort options on a level of real notes and folders', () => {
   });
 
   it('a new item appears where each sort puts it', async () => {
-    chooseSort('Projects', 'Created time');
+    chooseSort('Projects', 'Created');
     await tick();
     ids.Fresh = await application.pageOperations.create({ folderId: ids.Projects!, title: 'Fresh' });
     await settle();
-    expect(kids('Projects')).toEqual(['Zed', 'Alpha', 'Mango', 'Fresh', 'Beta']); // newest dated note, before the undated folder
+    expect(kids('Projects')).toEqual(['Fresh', 'Mango', 'Alpha', 'Zed', 'Beta']); // newest dated note first
 
     chooseSort('Projects', 'Last edited');
     expect(kids('Projects')[0]).toBe('Fresh');
@@ -735,13 +735,13 @@ describe('the sort options on a level of real notes and folders', () => {
     expect(kids('Projects').at(-1)).toBe('Aardvark'); // not in the saved order: after the listed items
   });
 
-  it('switching to Created time or Last edited never touches the saved manual order', async () => {
+  it('switching to Created or Last edited never touches the saved manual order', async () => {
     chooseSort('Projects', 'Manual');
     await drag('Zed', on('Alpha', 'top'));
     const saved = sortEntry('Projects')?.sidebarOrder;
     expect(saved).toEqual([n('Zed'), n('Alpha'), f('Beta'), n('Mango')]);
 
-    chooseSort('Projects', 'Created time');
+    chooseSort('Projects', 'Created');
     expect(sortEntry('Projects')?.sidebarOrder).toEqual(saved);
     chooseSort('Projects', 'Last edited');
     expect(sortEntry('Projects')?.sidebarOrder).toEqual(saved);
@@ -754,14 +754,14 @@ describe('the sort options on a level of real notes and folders', () => {
   });
 
   it('the chosen mode is saved and comes back after a restart', async () => {
-    chooseSort('Projects', 'Created time');
+    chooseSort('Projects', 'Created');
     await settle(); // (the store writes in the background)
     await restart();
-    expect(kids('Projects')).toEqual(['Zed', 'Alpha', 'Mango', 'Beta']);
-    expect(sortEntry('Projects')?.sidebarSort).toEqual({ key: 'created', direction: 'up' });
+    expect(kids('Projects')).toEqual(['Mango', 'Alpha', 'Zed', 'Beta']);
+    expect(sortEntry('Projects')?.sidebarSort).toEqual({ key: 'created', direction: 'down' });
   });
 
-  it.each(['Name', 'Created time', 'Last edited'])('in %s, a position is offered and its drop switches the level to Manual', async (label) => {
+  it.each(['Name', 'Created', 'Last edited'])('in %s, a position is offered and its drop switches the level to Manual', async (label) => {
     chooseSort('Projects', label);
     const [first, second] = kids('Projects') as [string, string];
     expect(tickedSort('Projects')).not.toEqual(['Manual']);
@@ -798,8 +798,8 @@ describe('sort modes are independent per level, root included', () => {
     cleanup();
     render(<AppLayout application={application} />);
     fireEvent.click(screen.getByTestId('sidebar.tab.notes'));
-    chooseSort('P1', 'Created time');
-    expect(kids('P1')).toEqual(['P1 Zed', 'P1 Alpha']); // created oldest first
+    chooseSort('P1', 'Created');
+    expect(kids('P1')).toEqual(['P1 Alpha', 'P1 Zed']); // created newest first
     expect(kids('P2')).toEqual(['P2 Alpha', 'P2 Zed']); // still by name
   });
 

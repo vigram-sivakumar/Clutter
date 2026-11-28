@@ -26,3 +26,7 @@ Every other collection (Inbox, Templates, Daily Notes, Archive, Assets, Tasks, F
 ## Addendum: reordering from the page (2026-10-31)
 
 ADR-055's "no manual ordering outside the sidebar" is lifted for one case: **a folder in Manual order, shown as a List or Table** offers positions before and after each of its note rows to a drag that began in that folder. A drag of several checked items (`DragItem.items`) places them together at the position (`placeManyInOrder`: they keep the relative order they already have, the anchor is found once they are out, everything else keeps its order) through the same write a sidebar drop uses (`placeSiblingInLevel` → `setOrder`). Several items are only ever reordered in place and only in a Manual level — a position in another folder, or in a level sorted by anything else, is not offered and is refused again at the drop; they are never moved and placed in one go. A single item keeps the sidebar's rule (a position is offered in a level sorted any way). Folder cards (and the Card layout) remain places to move INTO only. A failed move inside a multi-item drop is skipped silently, with no toast.
+
+## Addendum: consistent sort defaults (2026-11-28)
+
+Phase 4C owner-approved UX update: the shared choices use **Name, Created, Last edited, Manual**. Newly selecting Created starts newest first (`down`), matching other date sorts. Existing saved directions retain their meaning, and re-picking still flips the active direction. All shared ordering, manual-order retention and sidebar/page synchronisation rules above remain unchanged.

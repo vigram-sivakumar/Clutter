@@ -322,7 +322,7 @@ describe('Alpha, expanded, from y=100: Alpha, Note A, Note B, Note C, Sub, Sub2,
   });
 
   it.each([
-    ['Created time', { key: 'created', direction: 'up' }],
+    ['Created', { key: 'created', direction: 'up' }],
     ['Last edited', { key: 'updated', direction: 'down' }],
   ] as const)('%s levels take a position too, and become Manual', async (_label, sort) => {
     store.update('folder:a', { sidebarSort: sort });

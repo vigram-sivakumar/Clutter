@@ -108,6 +108,7 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
         size="large"
         variant="outline-fill"
         isIconOnly
+        aria-label="View options"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
