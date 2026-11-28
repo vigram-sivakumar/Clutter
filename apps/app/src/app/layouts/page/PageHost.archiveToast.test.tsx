@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppLayout } from '../app-layout/AppLayout';
@@ -104,8 +104,13 @@ async function flush(): Promise<void> {
 }
 
 /** Right-clicks the entry in the open collection list and chooses Move to archive (Archive). */
-async function archiveFromList(shownName: string) {
-  fireEvent.contextMenu(screen.getByText(shownName));
+async function archiveFromList(pageId: string, shownName: string) {
+  // The creation row can share the display label of an untitled note.
+  // Target the actual note's context-menu entry, and still verify its shown title.
+  const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-context-entry]'))
+    .filter((row) => row.dataset.contextEntry === pageId);
+  expect(rows).toHaveLength(1);
+  fireEvent.contextMenu(within(rows[0]!).getByText(shownName, { exact: true }));
   await flush();
   fireEvent.click(
     Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
@@ -127,7 +132,7 @@ describe('the archive toast names the archived note', () => {
     );
     await flush();
 
-    await archiveFromList('Meeting notes');
+    await archiveFromList(meeting.id, 'Meeting notes');
 
     expect(screen.getByRole('status')).toHaveTextContent('Meeting notes archived');
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
@@ -147,14 +152,14 @@ describe('the archive toast names the archived note', () => {
     );
     await flush();
 
-    await archiveFromList('Quarterly review');
+    await archiveFromList(untitled.id, 'Quarterly review');
 
     expect(screen.getByRole('status')).toHaveTextContent('Quarterly review archived');
     expect(screen.getByRole('status')).not.toHaveTextContent('Note archived');
   });
 
   it('falls back to Note archived only for a note that really is untitled', async () => {
-    const { application } = makeApplication();
+    const { application, untitled } = makeApplication();
     application.navigation.openInbox();
     render(
       <ToastProvider>
@@ -163,9 +168,10 @@ describe('the archive toast names the archived note', () => {
     );
     await flush();
 
-    await archiveFromList('New note');
+    await archiveFromList(untitled.id, 'New note');
 
     expect(screen.getByRole('status')).toHaveTextContent(/^Note archived/);
+    expect(application.vault.getPage(untitled.id)!.path).toContain('/Archive/');
   });
 
   it('names a note whose title is typed but not saved yet — the vault still holds "Untitled"', async () => {

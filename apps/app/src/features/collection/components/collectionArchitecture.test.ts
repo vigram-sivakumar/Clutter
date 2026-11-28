@@ -151,12 +151,17 @@ describe('every collection reaches the generic components through mappers, not c
       'CollectionHeaderActions',
       'Button',
       'aria-label="New"',
-      'Upload',
       'plugin-dialog',
       'titleActions',
     ]) {
       expect(body).not.toContain(forbidden);
     }
+    // Upload is a contextual label for the existing shared affordances, not a
+    // second header control or file-picker implementation.
+    expect(body).toContain("import { CreateCard, createNewItem } from './collectionCreate'");
+    expect(body).toContain("createNewItem(onCreate, emptyCreateLabel ?? 'Upload')");
+    expect(body).toContain("label={emptyCreateLabel ?? 'Upload'}");
+    expect(body).not.toMatch(/<Upload\b|\bonUpload\b|\buploadAssets\b/);
   });
 
   it('no Asset-specific component re-implements Add / Settings / View mode / the collection header', () => {

@@ -205,11 +205,12 @@ describe('CURRENT BEHAVIOR — header actions and create affordances, by collect
     expect(document.querySelectorAll('.collection-grid--fixed-rows')).toHaveLength(0);
   });
 
-  it('Inbox\'s table ends with the generic Create row, like any collection that can create', async () => {
+  it('Inbox\'s table ends with the contextual New note action', async () => {
     await renderFolder(INBOX);
 
-    expect(document.querySelectorAll('.collection-table-row--new-item')).toHaveLength(1);
-    expect(bodyHasText('Create')).toBe(true);
+    const rows = document.querySelectorAll('.collection-table-row--new-item');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.querySelector('.collection-entry__title')?.textContent).toBe('New note');
   });
 
   it('Templates: a New template button with a menu offering New folder — NO From template; Table by default', async () => {
