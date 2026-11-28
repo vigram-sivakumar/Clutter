@@ -48,7 +48,7 @@ export type CollectionBehavior = 'daily-notes-root' | 'daily-notes-year' | 'note
  * What a collection can create or offer — capability only; the handler is bound by the page.
  * `create` is the one generic "add an item to this collection" capability: what it DOES is the
  * domain's (a note collection makes a note, the assets collection opens the file picker and imports
- * what is chosen) and the generic collection components only ever see a handler labelled "Create".
+ * what is chosen); generic collection components receive the handler and contextual label.
  */
 export interface CollectionActions {
   readonly create?: true;
@@ -119,7 +119,7 @@ export const FOLDER_COLLECTION: CollectionDefinition = {
   actions: { create: true, createFolder: true, fromTemplate: true },
 };
 
-/** Reserved: nothing is created in it from its own page (as today). */
+/** The Inbox accepts notes, not folders. */
 export const INBOX_COLLECTION: CollectionDefinition = {
   ...NOTE_COLLECTION,
   kind: 'inbox',
@@ -148,7 +148,7 @@ export const TEMPLATES_COLLECTION: CollectionDefinition = {
  */
 export const ARCHIVE_COLLECTION: CollectionDefinition = {
   kind: 'archive',
-  emptyMessage: 'Deleted items will appear here',
+  emptyMessage: 'Archived items will appear here',
   properties: ['name', 'type', 'description', 'archived'],
   defaultVisible: ['name', 'archived'],
   defaultVisibleByLayout: { list: ['name'] },
@@ -214,7 +214,7 @@ export const TAG_COLLECTION: CollectionDefinition = {
  */
 export const ASSETS_COLLECTION: CollectionDefinition = {
   kind: 'assets',
-  emptyMessage: 'Images and PDFs from your notes will appear here',
+  emptyMessage: 'Upload images and PDFs or add them to your notes',
   properties: ['name', 'size', 'created', 'updated'],
   defaultVisible: ['name'],
   defaultVisibleByLayout: { table: ['name', 'size'], card: [] },

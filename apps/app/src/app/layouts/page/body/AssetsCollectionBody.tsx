@@ -3,12 +3,11 @@ import type { SystemIcon } from '@shared/icon';
 
 import { CreateCard, createNewItem } from './collectionCreate';
 import { renderFolderGrid } from './collectionFolders';
-import { NOTE_SORT_OPTIONS } from './CollectionBody';
 import type { CollectionEntryModel } from '@features/collection/page/CollectionEntryModel';
 import { useMarqueeSelection } from '@features/collection/selection/useMarqueeSelection';
 import { useCollectionSelection } from '@features/collection/selection/useCollectionSelection';
 import { PageBody } from './Page.Body';
-import { useCollectionItemContextMenu, type CollectionItemMenuResolver } from './useCollectionItemContextMenu';
+import { useCollectionItemContextMenu, withMenuProps, type CollectionItemMenuResolver } from './useCollectionItemContextMenu';
 import { useCollectionSelectionMenu } from './useCollectionSelectionMenu';
 import { CollectionEmptyState } from '@features/collection/components/empty/CollectionEmptyState';
 import { EditableText } from '@components/editable-text/EditableText';
@@ -27,7 +26,7 @@ import {
 } from '@features/collection/components/asset/toAssetCardProps';
 import { ASSET_SORT_OPTIONS, toAssetEntry } from '@features/collection/components/asset/toAssetEntry';
 import type { PropertyId } from '@core/properties/collectionProperties';
-import { sortEntries, type CollectionSort } from '@core/properties/collectionSort';
+import { NOTE_SORT_OPTIONS, sortEntries, type CollectionSort } from '@core/properties/collectionSort';
 import type { CollectionLayout } from '@core/properties/collectionViewConfig';
 import { ASSETS_COLLECTION } from '@core/presentation/collection/collectionDefinitions';
 import { resolveCollectionView } from '@core/presentation/collection/resolveCollectionView';
@@ -70,11 +69,11 @@ export interface AssetsCollectionBodyProps {
   readonly onOpenAsset?: (asset: Asset) => void;
   /**
    * The collection's one Create handler — for assets, open the file picker and import what is
-   * chosen. The layouts only ever show it as "Create": a trailing row in List and Table, an empty
-   * "+" card in Card. With no assets at all the empty state shows instead, with no Create row or card.
+   * chosen. The trailing row or card uses the page's contextual creation label.
+   * With no assets at all the empty state shows instead, with no trailing row or card.
    */
   readonly onCreate?: () => void;
-  /** What the empty state's call to action says ("Upload"), decided by the page like the handler itself. */
+  /** Contextual creation label ("Upload"), also used by the empty-state action. */
   readonly emptyCreateLabel?: string;
   readonly emptyMessage?: string;
   /** The icon leading that call to action, passed by the page. */
@@ -102,11 +101,6 @@ export interface AssetsCollectionBodyProps {
  */
 /** What the body shows when the page does not say: the assets collection's resolved defaults, read from its definition. */
 const DEFAULT_VIEW = resolveCollectionView(ASSETS_COLLECTION);
-
-/** An item or row with the context menu's attributes merged into its own `props`. */
-function withMenuProps<T extends { props?: object }>(item: T, menuProps: object | undefined): T {
-  return menuProps ? { ...item, props: { ...item.props, ...menuProps } } : item;
-}
 
 export function AssetsCollectionBody({
   folders = [],
@@ -200,7 +194,7 @@ export function AssetsCollectionBody({
             {...assetContextMenu.entryProps(asset)}
           />
         ))}
-        {onCreate && <CreateCard onCreate={onCreate} aspectRatio={ASSET_CARD_ASPECT_RATIO} />}
+        {onCreate && <CreateCard onCreate={onCreate} label={emptyCreateLabel ?? 'Upload'} aspectRatio={ASSET_CARD_ASPECT_RATIO} />}
       </CollectionGrid>
     );
   } else if (viewMode === 'table') {
@@ -222,7 +216,7 @@ export function AssetsCollectionBody({
             assetContextMenu.entryProps(asset)
           )
         )}
-        newItem={createNewItem(onCreate)}
+        newItem={createNewItem(onCreate, emptyCreateLabel ?? 'Upload')}
         onKeyDown={handleKeyDown}
       />
     );
@@ -243,7 +237,7 @@ export function AssetsCollectionBody({
             assetContextMenu.entryProps(asset)
           )
         )}
-        newItem={createNewItem(onCreate)}
+        newItem={createNewItem(onCreate, emptyCreateLabel ?? 'Upload')}
         onKeyDown={handleKeyDown}
       />
     );

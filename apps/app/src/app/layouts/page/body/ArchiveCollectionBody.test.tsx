@@ -9,6 +9,12 @@ import type { VaultResource } from '@core/vault/models/VaultResource';
 import { folderEntry, noteEntry, type EntryFixture } from '@features/collection/testing/collectionEntry';
 import { formatEntryTimestamp } from '@features/collection/properties/formatProperty';
 
+import * as folderMappers from '@features/collection/components/folder/toFolderListItem';
+import * as noteListMapper from '@features/collection/components/note/toNoteListItem';
+import * as noteTableMapper from '@features/collection/components/note/toNoteTableRow';
+import * as assetListMapper from '@features/collection/components/asset/toAssetListItem';
+import * as assetTableMapper from '@features/collection/components/asset/toAssetTableRow';
+
 import { ArchiveCollectionBody } from './ArchiveCollectionBody';
 
 class ResizeObserverMock {
@@ -72,6 +78,28 @@ const EVERYTHING = {
 };
 
 describe('ArchiveCollectionBody: ONE unified collection drawn by the generic List and Table', () => {
+  it.each(['list', 'table'] as const)('projects only the active %s layout, without building the unused rows', (viewMode) => {
+    const list = [
+      vi.spyOn(folderMappers, 'toFolderListItem'),
+      vi.spyOn(noteListMapper, 'toNoteListItem'),
+      vi.spyOn(assetListMapper, 'toAssetListItem'),
+    ];
+    const table = [
+      vi.spyOn(folderMappers, 'toFolderTableRow'),
+      vi.spyOn(noteTableMapper, 'toNoteTableRow'),
+      vi.spyOn(assetTableMapper, 'toAssetTableRow'),
+    ];
+    try {
+      renderArchive({ ...EVERYTHING, viewMode });
+      const active = viewMode === 'list' ? list : table;
+      const inactive = viewMode === 'list' ? table : list;
+      expect(active.map(spy => spy.mock.calls.length)).toEqual([1, 1, 2]);
+      expect(inactive.map(spy => spy.mock.calls.length)).toEqual([0, 0, 0]);
+    } finally {
+      [...list, ...table].forEach(spy => spy.mockRestore());
+    }
+  });
+
   it('List draws a folder, a note, an image and a pdf as rows of the one generic list — no folder cards, no separate groups', () => {
     const { container } = renderArchive({ ...EVERYTHING, viewMode: 'list' });
 

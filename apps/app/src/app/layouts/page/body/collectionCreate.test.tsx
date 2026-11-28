@@ -13,14 +13,8 @@ import { ASSETS_COLLECTION } from '@core/presentation/collection/collectionDefin
 
 import { AssetsCollectionBody } from './AssetsCollectionBody';
 import { CollectionBody } from './CollectionBody';
-import { CREATE_LABEL } from './collectionCreate';
 
-/**
- * The collection's one Create affordance, in every layout and for every domain: a generic
- * "Create" row in List and Table, a generic "+" card in Card, calling whatever handler the page
- * bound. The domain decides what Create DOES; nothing here — or in the generic List/Table/Card —
- * knows whether a note or a file is made.
- */
+/** Every layout uses the same creation affordance and the collection's contextual label. */
 
 class ResizeObserverMock {
   observe = vi.fn();
@@ -44,7 +38,7 @@ const AFFORDANCE = {
 };
 
 describe('Create — notes (a note collection)', () => {
-  it.each(LAYOUTS)('%s ends with a generic "Create" affordance that calls the bound handler', (layout) => {
+  it.each(LAYOUTS)('%s ends with a contextual "New note" affordance that calls the bound handler', (layout) => {
     const onCreate = vi.fn();
     const { container } = render(
       <CollectionBody notes={[noteEntry()]} viewMode={layout} visible={noteVisible()} onCreate={onCreate} />
@@ -52,7 +46,7 @@ describe('Create — notes (a note collection)', () => {
 
     const affordance = AFFORDANCE[layout](container)!;
     expect(affordance, layout).not.toBeNull();
-    expect(layout === 'card' ? affordance.getAttribute('aria-label') : affordance.textContent).toBe(CREATE_LABEL);
+    expect(layout === 'card' ? affordance.getAttribute('aria-label') : affordance.textContent).toBe('New note');
 
     fireEvent.click(affordance);
     expect(onCreate).toHaveBeenCalledTimes(1);
@@ -65,8 +59,22 @@ describe('Create — notes (a note collection)', () => {
   });
 });
 
+describe('Create — templates', () => {
+  it.each(LAYOUTS)('%s uses the supplied New template label and handler', (layout) => {
+    const onCreate = vi.fn();
+    const { container } = render(
+      <CollectionBody notes={[noteEntry()]} viewMode={layout} visible={noteVisible()} onCreate={onCreate} emptyCreateLabel="New template" />
+    );
+    const affordance = AFFORDANCE[layout](container)!;
+    expect(affordance).not.toBeNull();
+    expect(layout === 'card' ? affordance.getAttribute('aria-label') : affordance.textContent).toBe('New template');
+    fireEvent.click(affordance);
+    expect(onCreate).toHaveBeenCalledOnce();
+  });
+});
+
 describe('Create — assets', () => {
-  it.each(LAYOUTS)('%s ends with the SAME generic "Create" affordance, calling the bound handler', (layout) => {
+  it.each(LAYOUTS)('%s ends with an "Upload" affordance, calling the bound handler', (layout) => {
     const onCreate = vi.fn();
     const { container } = render(
       <AssetsCollectionBody
@@ -81,7 +89,7 @@ describe('Create — assets', () => {
 
     const affordance = AFFORDANCE[layout](container)!;
     expect(affordance, layout).not.toBeNull();
-    expect(layout === 'card' ? affordance.getAttribute('aria-label') : affordance.textContent).toBe(CREATE_LABEL);
+    expect(layout === 'card' ? affordance.getAttribute('aria-label') : affordance.textContent).toBe('Upload');
 
     fireEvent.click(affordance);
     expect(onCreate).toHaveBeenCalledTimes(1);
@@ -128,7 +136,7 @@ describe('Create — a completely empty collection', () => {
 
     expect(queryByRole('status')).toBeNull(); // not the whole-collection empty state
     expect(getByText('Folder')).toBeInTheDocument();
-    expect(queryByText(CREATE_LABEL)).toBeNull(); // no notes → no notes Create
+    expect(queryByText('New note')).toBeNull(); // no notes → no notes Create
   });
 
   it('a completely empty collection offers the page\'s own call to action — here "New note" — not the generic "Create"', () => {
@@ -137,7 +145,7 @@ describe('Create — a completely empty collection', () => {
       <CollectionBody notes={[]} viewMode="table" visible={noteVisible()} onCreate={onCreate} emptyCreateLabel="New note" />
     );
 
-    expect(queryByText(CREATE_LABEL)).toBeNull();
+    expect(queryByText('Create')).toBeNull();
     fireEvent.click(getByText('New note'));
     expect(onCreate).toHaveBeenCalledTimes(1);
   });

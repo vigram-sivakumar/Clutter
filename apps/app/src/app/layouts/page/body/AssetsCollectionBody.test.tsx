@@ -651,16 +651,16 @@ describe('AssetsCollectionBody — Create affordance', () => {
     expect(grid.lastElementChild!.querySelector('.app-icon svg')).not.toBeNull();
     expect(grid.lastElementChild!.querySelector('.collection-card__header')).toBeNull();
 
-    fireEvent.click(getByLabelText('Create'));
+    fireEvent.click(getByLabelText('Upload'));
     expect(onCreate).toHaveBeenCalledTimes(1);
   });
 
-  it('List and Table end with the same generic "Create" row, which calls the same handler', () => {
+  it('List and Table end with the contextual "Upload" row, which calls the same handler', () => {
     for (const viewMode of ['list', 'table'] as const) {
       const onCreate = vi.fn();
       const { container, getByText, unmount } = renderAssets({ resources: [makeResource()], viewMode, onCreate });
 
-      const row = getByText('Create').closest(viewMode === 'list' ? '.collection-entry' : '.collection-table-row--new-item')!;
+      const row = getByText('Upload').closest(viewMode === 'list' ? '.collection-entry' : '.collection-table-row--new-item')!;
       expect(row.closest(viewMode === 'list' ? '.collection-list' : '.collection-table__body')!.lastElementChild).toBe(
         viewMode === 'list' ? row : row
       );
@@ -677,8 +677,8 @@ describe('AssetsCollectionBody — Create affordance', () => {
       const { container, getByRole, queryByText, queryByLabelText, unmount } = renderAssets({ resources: [], viewMode, onCreate: vi.fn() });
 
       expect(getByRole('status'), viewMode).toBeInTheDocument();
-      expect(queryByText('Create'), viewMode).toBeNull();
-      expect(queryByLabelText('Create'), viewMode).toBeNull();
+      expect(queryByText('Upload'), viewMode).toBeNull();
+      expect(queryByLabelText('Upload'), viewMode).toBeNull();
       expect(container.querySelector('.collection-card--empty'), viewMode).toBeNull();
       unmount();
     }
@@ -689,7 +689,7 @@ describe('AssetsCollectionBody — Create affordance', () => {
       const { container, queryByText, unmount } = renderAssets({ resources: [makeResource()], viewMode });
 
       expect(container.querySelector('.collection-card--empty'), viewMode).toBeNull();
-      expect(queryByText('Create'), viewMode).toBeNull();
+      expect(queryByText('Upload'), viewMode).toBeNull();
       unmount();
     }
   });

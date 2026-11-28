@@ -8,7 +8,7 @@ import type { CollectionEntryModel } from '@features/collection/page/CollectionE
 import { ASSET_SORT_OPTIONS, toAssetEntry } from '@features/collection/components/asset/toAssetEntry';
 import { formatEntryTimestamp } from '@features/collection/properties/formatProperty';
 import { folderEntry, noteEntry, type EntryFixture } from '@features/collection/testing/collectionEntry';
-import { sortEntries, type CollectionSort } from '@core/properties/collectionSort';
+import { NOTE_SORT_OPTIONS, sortEntries, type CollectionSort } from '@core/properties/collectionSort';
 import type { PropertyId } from '@core/properties/collectionProperties';
 import type { CollectionLayout } from '@core/properties/collectionViewConfig';
 import {
@@ -24,7 +24,7 @@ import { localAsset } from '@core/vault/testing/localAsset';
 
 import { ArchiveCollectionBody } from './ArchiveCollectionBody';
 import { AssetsCollectionBody } from './AssetsCollectionBody';
-import { CollectionBody, NOTE_SORT_OPTIONS } from './CollectionBody';
+import { CollectionBody } from './CollectionBody';
 import { CollectionViewMenu } from './CollectionViewMenu';
 
 /**

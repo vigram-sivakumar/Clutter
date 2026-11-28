@@ -5,15 +5,12 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  CollectionBody,
-  NOTE_SORT_OPTIONS,
-} from './CollectionBody';
+import { CollectionBody } from './CollectionBody';
 import type { PropertyId } from '@core/properties/collectionProperties';
 import type { CollectionEntryModel } from '@features/collection/page/CollectionEntryModel';
 import { folderEntry, noteEntry } from '@features/collection/testing/collectionEntry';
 import { formatEntryTimestamp } from '@features/collection/properties/formatProperty';
-import { sortEntries, type CollectionSort } from '@core/properties/collectionSort';
+import { NOTE_SORT_OPTIONS, sortEntries, type CollectionSort } from '@core/properties/collectionSort';
 
 afterEach(() => {
   cleanup();
@@ -125,13 +122,13 @@ describe('CollectionBody — Table mode (the default)', () => {
     expect(row.querySelector('.collection-table-row__updated')).toHaveTextContent(UPDATED_TEXT);
   });
 
-  it('ends the table with a "Create" row that fires onCreate', () => {
+  it('ends the table with a "New note" row that fires onCreate', () => {
     const onCreate = vi.fn();
     const { container, getByText } = render(
       <CollectionBody notes={[noteEntry()]} viewMode="table" onCreate={onCreate} />
     );
 
-    const row = getByText('Create').closest('.collection-table-row--new-item')!;
+    const row = getByText('New note').closest('.collection-table-row--new-item')!;
     expect(container.querySelector('.collection-table__body')!.lastElementChild).toBe(row);
 
     fireEvent.click(row);
@@ -302,14 +299,14 @@ describe('CollectionBody — Card mode (viewMode="card")', () => {
   it('appends a Create card after the notes, and it fires onCreate (an empty collection shows the empty state instead)', () => {
     const onCreate = vi.fn();
     const empty = render(<CollectionBody notes={[]} viewMode="card" onCreate={onCreate} />);
-    expect(empty.queryByLabelText('Create')).not.toBeInTheDocument();
+    expect(empty.queryByLabelText('New note')).not.toBeInTheDocument();
     expect(empty.getByRole('status')).toBeInTheDocument();
     cleanup();
 
     const { getByLabelText } = render(
       <CollectionBody notes={[noteEntry()]} viewMode="card" onCreate={onCreate} />
     );
-    const newCard = getByLabelText('Create');
+    const newCard = getByLabelText('New note');
     expect(newCard).toBeInTheDocument();
     expect(newCard).toHaveClass('collection-card--empty');
     // Same shell and shape as every other card, but empty: just a centred "+" — no header, no canvas.
@@ -573,7 +570,7 @@ describe('CollectionBody — showNotes', () => {
       );
       expect(getByText('My Folder')).toBeInTheDocument();
       expect(queryByText('My note')).not.toBeInTheDocument();
-      expect(queryByText('Create')).not.toBeInTheDocument();
+      expect(queryByText('New note')).not.toBeInTheDocument();
       expect(container.querySelector('.collection-table')).not.toBeInTheDocument();
       unmount();
     }
@@ -614,7 +611,7 @@ describe('CollectionBody — no create actions when none are given', () => {
       <CollectionBody folders={[folderEntry()]} notes={[noteEntry()]} viewMode="list" />
     );
     expect(container.querySelector('.collection-card--empty')).not.toBeInTheDocument();
-    expect(queryByText('Create')).not.toBeInTheDocument();
+    expect(queryByText('New note')).not.toBeInTheDocument();
   });
 });
 

@@ -30,6 +30,11 @@ export type CollectionContextMenuEntryProps = {
   readonly 'data-context-menu-open'?: 'true';
 };
 
+/** An item or row with the context menu's attributes merged into its own `props`. */
+export function withMenuProps<T extends { props?: object }>(item: T, menuProps: object | undefined): T {
+  return menuProps ? { ...item, props: { ...item.props, ...menuProps } } : item;
+}
+
 /** A keyboard-invoked context menu (the Menu key, Shift+F10) has no pointer: open at the entry's corner. */
 function pointFor(event: ReactMouseEvent<HTMLElement>): ContextMenuPoint {
   if (event.clientX === 0 && event.clientY === 0 && event.detail === 0) {

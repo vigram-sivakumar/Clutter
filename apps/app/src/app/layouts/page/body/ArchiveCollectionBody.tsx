@@ -22,7 +22,7 @@ import { toAssetTableRow } from '@features/collection/components/asset/toAssetTa
 import { buildPropertyTableColumns } from '@features/collection/properties/tableColumns';
 
 import { PageBody } from './Page.Body';
-import { useCollectionItemContextMenu, type CollectionItemMenuResolver } from './useCollectionItemContextMenu';
+import { useCollectionItemContextMenu, withMenuProps, type CollectionItemMenuResolver } from './useCollectionItemContextMenu';
 import { useCollectionSelectionMenu } from './useCollectionSelectionMenu';
 
 export interface ArchiveCollectionBodyProps {
@@ -56,24 +56,20 @@ export interface ArchiveCollectionBodyProps {
   resourceMenu?: CollectionItemMenuResolver<VaultResource>;
 }
 
-/** An item or row with the context menu's attributes merged into its own `props`. */
-function withMenuProps<T extends { props?: object }>(item: T, menuProps: object | undefined): T {
-  return menuProps ? { ...item, props: { ...item.props, ...menuProps } } : item;
-}
-
 /** What the body shows when the page does not say: the Archive's resolved defaults, read from its definition. */
 const DEFAULT_VIEW = resolveCollectionView(ARCHIVE_COLLECTION);
 
 /**
  * One archived thing as a row, whatever it is: the values its domain adapter produced (what the
  * one sort engine orders by), and how to draw it as an item of the
- * generic List or a row of the generic Table. A local type of this body — not a universal item.
+ * generic List or a row of the generic Table. Only the active layout invokes its mapper.
+ * A local type of this body — not a universal item.
  */
 interface ArchiveRow {
   readonly id: string;
   readonly values: CollectionEntryValues;
-  readonly listItem: CollectionDataListItem;
-  readonly tableRow: CollectionDataTableRow;
+  renderListItem(): CollectionDataListItem;
+  renderTableRow(): CollectionDataTableRow;
 }
 
 /**
@@ -118,14 +114,14 @@ export function ArchiveCollectionBody({
     ...folders.map((entry) => ({
       id: entry.id,
       values: entry.values,
-      listItem: withMenuProps(toFolderListItem(entry, { visible }), entryContextMenu.entryProps(entry)),
-      tableRow: withMenuProps(toFolderTableRow(entry, { visible }), entryContextMenu.entryProps(entry)),
+      renderListItem: () => withMenuProps(toFolderListItem(entry, { visible }), entryContextMenu.entryProps(entry)),
+      renderTableRow: () => withMenuProps(toFolderTableRow(entry, { visible }), entryContextMenu.entryProps(entry)),
     })),
     ...notes.map((entry) => ({
       id: entry.id,
       values: entry.values,
-      listItem: withMenuProps(toNoteListItem(entry, { visible }), entryContextMenu.entryProps(entry)),
-      tableRow: withMenuProps(toNoteTableRow(entry, { visible }), entryContextMenu.entryProps(entry)),
+      renderListItem: () => withMenuProps(toNoteListItem(entry, { visible }), entryContextMenu.entryProps(entry)),
+      renderTableRow: () => withMenuProps(toNoteTableRow(entry, { visible }), entryContextMenu.entryProps(entry)),
     })),
     ...resources.map((resource) => {
       const asset = assetOfResource(resource);
@@ -140,8 +136,8 @@ export function ArchiveCollectionBody({
       return {
         id: resource.id,
         values: toAssetEntry(asset, archivedAt).values,
-        listItem: withMenuProps(toAssetListItem(asset, options), resourceContextMenu.entryProps(resource)),
-        tableRow: withMenuProps(toAssetTableRow(asset, options), resourceContextMenu.entryProps(resource)),
+        renderListItem: () => withMenuProps(toAssetListItem(asset, options), resourceContextMenu.entryProps(resource)),
+        renderTableRow: () => withMenuProps(toAssetTableRow(asset, options), resourceContextMenu.entryProps(resource)),
       };
     }),
   ];
@@ -156,10 +152,10 @@ export function ArchiveCollectionBody({
       ) : viewMode === 'table' ? (
         <CollectionDataTable
           columns={buildPropertyTableColumns(visible)}
-          rows={sorted.map((row) => ({ ...row.tableRow, selection: selectionOf(row) }))}
+          rows={sorted.map((row) => ({ ...row.renderTableRow(), selection: selectionOf(row) }))}
         />
       ) : (
-        <CollectionDataList items={sorted.map((row) => ({ ...row.listItem, selection: selectionOf(row) }))} />
+        <CollectionDataList items={sorted.map((row) => ({ ...row.renderListItem(), selection: selectionOf(row) }))} />
       )}
       {/* Trailing breathing room below the last row — see
           .collection__bottom-spacer's own comment in

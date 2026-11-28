@@ -54,8 +54,6 @@ import { PageBody } from './Page.Body';
  */
 const DEFAULT_VIEW = resolveCollectionView(FOLDER_COLLECTION);
 
-export { NOTE_SORT_OPTIONS };
-
 /**
  * What the Cover image thumbnail (the Table's column, the List's media) needs
  * from the host: how to show a
@@ -93,15 +91,13 @@ export interface CollectionBodyProps {
    */
   onCreateFolder?: () => void;
   /**
-   * The collection's one Create handler — what Create DOES is the page's (here: make a note) and
-   * the layouts only ever show it as "Create": a trailing row in List and Table, an empty "+" card
-   * in Card. Same "presence is the capability gate" convention as onCreateFolder above. A
-   * collection with nothing in it shows the empty state instead, with no Create row or card.
+   * The collection's creation handler, shared across layouts; presence is the capability gate.
+   * A collection with nothing in it shows the empty state instead, with no trailing row or card.
    */
   onCreate?: () => void;
   /**
-   * What the empty state's call to action says ("Create note"), decided by the page like the handler
-   * itself. Without it (or without `onCreate`) an empty collection offers no action.
+   * Contextual creation label supplied by the page, also used for its empty-state action.
+   * Without it (or without `onCreate`) an empty collection offers no action.
    */
   emptyCreateLabel?: string;
   /** The one line an empty collection says (the collection definition's `emptyMessage`). */
@@ -163,6 +159,7 @@ interface RenderNoteListOptions {
   };
   /** The list's trailing Create row's handler; absent, none renders. */
   onCreate?: () => void;
+  createLabel?: string;
   /** Resolves a Tag collection's matching content lines (wiki links, tags, embeds) — the Card mode's `previewResolvers`. */
   resolvers?: NotePreviewResolvers;
 }
@@ -181,7 +178,7 @@ interface RenderNoteListOptions {
 function renderNoteList(
   entries: readonly CollectionEntryModel[],
   visible: readonly PropertyId[] = DEFAULT_VIEW.visible,
-  { coverFor, onCreate, resolvers, dragProps, selectionFor }: RenderNoteListOptions = {}
+  { coverFor, onCreate, createLabel = 'New note', resolvers, dragProps, selectionFor }: RenderNoteListOptions = {}
 ) {
   return (
     <CollectionDataList
@@ -195,7 +192,7 @@ function renderNoteList(
         const selection = selectionFor?.(entry);
         return drag ? { ...item, selection, props: { ...item.props, ...drag } } : { ...item, selection };
       })}
-      newItem={createNewItem(onCreate)}
+      newItem={createNewItem(onCreate, createLabel)}
     />
   );
 }
@@ -212,6 +209,7 @@ interface RenderNoteTableOptions {
   };
   /** The table's trailing Create row's handler — absent, none renders (the Archive has nothing to create). */
   onCreate?: () => void;
+  createLabel?: string;
   /** Resolves a Tag collection's matching content lines (wiki links, tags, embeds) — the Card mode's `previewResolvers`. */
   resolvers?: NotePreviewResolvers;
 }
@@ -226,7 +224,7 @@ interface RenderNoteTableOptions {
 function renderNoteTable(
   entries: readonly CollectionEntryModel[],
   visible: readonly PropertyId[] = DEFAULT_VIEW.visible,
-  { coverFor, onCreate, resolvers, dragProps, selectionFor }: RenderNoteTableOptions = {}
+  { coverFor, onCreate, createLabel = 'New note', resolvers, dragProps, selectionFor }: RenderNoteTableOptions = {}
 ) {
   return (
     <CollectionDataTable
@@ -241,7 +239,7 @@ function renderNoteTable(
         const selection = selectionFor?.(entry);
         return drag ? { ...row, selection, props: { ...row.props, ...drag } } : { ...row, selection };
       })}
-      newItem={createNewItem(onCreate)}
+      newItem={createNewItem(onCreate, createLabel)}
     />
   );
 }
@@ -336,6 +334,7 @@ export function CollectionBody({
     viewMode === 'table' ? renderNoteTable(sortedNotes, visible, {
       // Only when something can be created here: a Create row that does nothing is a dead control.
       onCreate: createInNotes,
+      createLabel: emptyCreateLabel ?? 'New note',
       coverFor,
       resolvers: previewResolvers,
       dragProps: entryProps,
@@ -357,10 +356,11 @@ export function CollectionBody({
             data-drag-ghost-size={undefined}
           />
         ))}
-        {createInNotes && <CreateCard onCreate={createInNotes} aspectRatio={NOTE_CARD_ASPECT_RATIO} />}
+        {createInNotes && <CreateCard onCreate={createInNotes} label={emptyCreateLabel ?? 'New note'} aspectRatio={NOTE_CARD_ASPECT_RATIO} />}
       </CollectionGrid>
     ) : renderNoteList(sortedNotes, visible, {
       onCreate: createInNotes,
+      createLabel: emptyCreateLabel ?? 'New note',
       coverFor,
       resolvers: previewResolvers,
       dragProps: entryProps,
