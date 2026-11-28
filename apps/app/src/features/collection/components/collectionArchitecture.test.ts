@@ -177,14 +177,18 @@ describe('every collection reaches the generic components through mappers, not c
       const text = read(body);
 
       expect(text, body).toMatch(/\bonCreate\b/);
-      for (const forbidden of ['onCreateNote', 'onUpload', 'onCreateAsset', 'New note', "'Upload'", '"Upload"', 'inbox']) {
+      for (const forbidden of ['onCreateNote', 'onUpload', 'onCreateAsset', 'inbox']) {
         expect(text, `${body}: ${forbidden}`).not.toContain(forbidden);
       }
     }
   });
 
-  it('the generic Create affordance is labelled "Create" in one place, and no generic component names a domain', () => {
-    expect(read('app/layouts/page/body/collectionCreate.tsx')).toContain("CREATE_LABEL = 'Create'");
+  it('the generic creation affordance receives its label, and no generic component names a domain', () => {
+    const creation = read('app/layouts/page/body/collectionCreate.tsx');
+    expect(creation).toContain('label: string');
+    expect(creation).toContain('{ label, onClick: onCreate }');
+    expect(creation).toContain('aria-label={label}');
+    expect(creation).not.toMatch(/CREATE_LABEL|New note|New template|Upload|onCreateNote|onUpload|onCreateAsset/);
 
     for (const file of GENERIC) {
       expect(file.text, file.rel).not.toMatch(/onCreateNote|onUpload|inbox|New note|Upload/i);
