@@ -1,4 +1,4 @@
-import { AppIcon } from '@shared/icon';
+import { sortDirectionLabel } from '@core/properties/collectionSort';
 import { SIDEBAR_SORT_OPTIONS, type SidebarSort } from '@core/properties/sidebarSort';
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 
@@ -9,7 +9,7 @@ export const SORT_MENU_ID_PREFIX = 'sort:';
 
 /**
  * A folder's Sort by: one row that swaps the menu for the sort choices (OverflowMenu's `panel`). One
- * key at a time; the active key shows the direction arrow, and picking it again flips the direction
+ * key at a time; the active key shows the direction label, and picking it again flips the direction
  * (the same rule as the collection views' Configure menu). Present only when the surface supplies a
  * `sort` — and, by the surface profiles, only on the sidebar.
  */
@@ -29,12 +29,9 @@ export const FOLDER_SORT_BY: ResourceActionDefinition = {
         label,
         icon: isActive ? 'tick' : undefined,
         reserveIconSpace: true,
-        trailing: isActive && key !== 'manual' ? (
-          <AppIcon
-            icon={context.sort?.direction === 'down' ? 'arrowDown' : 'arrowUp'}
-            className="menu__item-indicator"
-          />
-        ) : undefined,
+        trailing: context.sort && isActive && key !== 'manual' && key !== 'kind'
+          ? sortDirectionLabel(key, context.sort.direction)
+          : undefined,
       };
     }),
   }),
@@ -44,7 +41,7 @@ export const FOLDER_SORT_BY: ResourceActionDefinition = {
  * The sort choices as plain rows of a menu's own list, under a non-interactive "Sort by" heading — for a menu
  * that has no folder row to build the "Sort by" submenu from (the Folders section's own, which sorts the vault
  * root). The rows are the very ones the folder menu's panel lists (`FOLDER_SORT_BY`): same labels, same tick
- * and direction arrow for the active key.
+ * and direction label for the active key.
  */
 export function buildSortByMenuItems(sort: SidebarSort): OverflowMenuItemConfig[] {
   const context: ResourceActionContext = { status: 'active', sort };

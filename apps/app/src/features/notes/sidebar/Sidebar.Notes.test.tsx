@@ -1369,7 +1369,7 @@ describe('Notes: the Folders section\'s three-dot menu sorts the vault root (ADR
     const menu = screen.getByRole('menu');
     const heading = within(menu).getByText('Sort by');
     expect(heading.closest('button, [role="menuitem"]')).toBeNull(); // a label, not a row or a submenu trigger
-    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent?.trim())).toEqual(
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.querySelector('.menu__item-label')?.textContent?.trim())).toEqual(
       ['Name', 'Created', 'Last edited', 'Manual']
     );
     expect(within(menu).queryByText('Reset to name order')).not.toBeInTheDocument();
@@ -1385,13 +1385,15 @@ describe('Notes: the Folders section\'s three-dot menu sorts the vault root (ADR
       within(screen.getByRole('menu'))
         .getAllByRole('menuitem')
         .filter((item) => item.querySelector('.entry__leading svg') !== null)
-        .map((item) => item.textContent?.trim());
+        .map((item) => item.querySelector('.menu__item-label')?.textContent?.trim());
     expect(ticked()).toEqual(['Name']);
+    expect(within(screen.getByRole('menu')).getByText('A–Z')).toBeInTheDocument();
     view.unmount();
 
     renderNotes(deps, { getFolderSort: () => ({ key: 'updated', direction: 'down' }) });
     openMenu();
     expect(ticked()).toEqual(['Last edited']);
+    expect(within(screen.getByRole('menu')).getByText('Newest first')).toBeInTheDocument();
   });
 
   it.each([

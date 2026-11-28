@@ -248,11 +248,11 @@ describe('folder menu', () => {
     expect(row?.panel?.title).toBe('Sort by');
     expect(row?.panel?.items.map((item) => item.label)).toEqual(['Name', 'Created', 'Last edited', 'Manual']);
     expect(row?.panel?.items.find((item) => item.id === 'sort:created')?.icon).toBe('tick');
-    expect(row?.panel?.items.find((item) => item.id === 'sort:created')?.trailing).toBeTruthy();
+    expect(row?.panel?.items.find((item) => item.id === 'sort:created')?.trailing).toBe('Oldest first');
     expect(row?.panel?.items.find((item) => item.id === 'sort:name')?.trailing).toBeUndefined();
   });
 
-  it('Manual is a Sort by choice with a tick but no direction arrow', () => {
+  it('Manual is a Sort by choice with a tick but no direction label', () => {
     const items = buildResourceActionMenu('folder', { status: 'active', sort: { key: 'manual', direction: 'down' } }, 'sidebar').find(
       (item) => item.id === 'sort-by'
     )?.panel?.items;

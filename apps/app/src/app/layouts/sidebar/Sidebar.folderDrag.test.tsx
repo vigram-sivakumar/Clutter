@@ -856,7 +856,7 @@ function tickedSort(folderName: string): string[] {
   const ticked = within(screen.getByRole('menu'))
     .getAllByRole('menuitem')
     .filter((item) => item.querySelector('.entry__leading svg') !== null)
-    .map((item) => item.textContent?.trim() ?? '');
+    .map((item) => item.querySelector('.menu__item-label')?.textContent?.trim() ?? '');
   fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
   return ticked;
 }

@@ -30,6 +30,18 @@ export interface CollectionSort {
   readonly direction: SortDirection;
 }
 
+/** Human-readable direction for the same registry behavior the comparator uses. */
+export function sortDirectionLabel(property: PropertyId, direction: SortDirection): string {
+  const down = direction === 'down';
+  switch (COLLECTION_PROPERTIES[property].sort) {
+    case 'text': return down ? 'A–Z' : 'Z–A';
+    case 'date': return down ? 'Newest first' : 'Oldest first';
+    case 'number': return down ? 'Largest first' : 'Smallest first';
+    case 'presence': return down ? 'With value first' : 'Empty first';
+    default: return '';
+  }
+}
+
 /** Anything the engine can order: an item that carries its raw property values. */
 export interface SortableEntry {
   readonly values: PropertyValues;

@@ -109,7 +109,7 @@ function renderMenu({
 }
 
 const menuLabels = () =>
-  [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim() ?? '');
+  [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.querySelector('.menu__item-label')?.textContent?.trim() ?? '');
 
 /** The root view's three sections, read straight from the open menu. */
 function readRootMenu() {

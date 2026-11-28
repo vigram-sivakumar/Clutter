@@ -73,7 +73,7 @@ describe('CollectionHeaderActions', () => {
 
     const assets = renderActions({ menu: { view: resolveCollectionView(ASSETS_COLLECTION) } as never });
     fireEvent.click(assets.container.querySelector('button[aria-haspopup="menu"]')!);
-    const assetLabels = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent);
+    const assetLabels = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.querySelector('.menu__item-label')?.textContent);
     // Same three layouts notes have, Properties (the file facts, in every layout), and Sort by (Name, then the same file facts).
     expect(assetLabels).toEqual(['List', 'Table', 'Card', 'Properties', 'Name', 'File size', 'Created', 'Last edited']);
   });

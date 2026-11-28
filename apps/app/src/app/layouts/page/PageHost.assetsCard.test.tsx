@@ -216,7 +216,7 @@ describe('PageHost: the Assets collection plugs into the standard collection arc
       ?.closest('.collection-header-actions__add-button')
       ?.parentElement?.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]') ?? null;
   const menuLabels = () =>
-    [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((item) => item.textContent?.trim());
+    [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((item) => item.querySelector('.menu__item-label')?.textContent?.trim());
   const openMenu = async () => {
     fireEvent.click(settingsButton()!);
     await flush();

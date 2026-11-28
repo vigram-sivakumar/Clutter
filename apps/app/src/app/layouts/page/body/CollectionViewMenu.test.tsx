@@ -79,14 +79,14 @@ function openPropertiesSubmenu(getByText: (text: string) => HTMLElement) {
   fireEvent.click(getByText('Properties'));
 }
 
-const menuLabels = () => [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim());
+const menuLabels = () => [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.querySelector('.menu__item-label')?.textContent?.trim());
 
 /** The Sort by options on the root view: every menu item after the Properties row. */
 const sortLabels = () => {
   const items = menuLabels();
   const title = [...document.querySelectorAll('*')].find((node) => node.classList.contains('menu__group-title') && node.textContent === 'Sort by');
   if (!title) return items.slice(items.indexOf('Properties') + 1);
-  return [...document.querySelectorAll('[role="menuitem"]')].filter((item) => Boolean(title.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING)).map((item) => item.textContent?.trim());
+  return [...document.querySelectorAll('[role="menuitem"]')].filter((item) => Boolean(title.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING)).map((item) => item.querySelector('.menu__item-label')?.textContent?.trim());
 };
 
 describe('CollectionViewMenu — root view', () => {
@@ -128,7 +128,7 @@ describe('CollectionViewMenu — root view', () => {
     expect(getByText('Group by')).toBeInTheDocument();
     fireEvent.click(getByText('None'));
     expect(onGroupByChange).toHaveBeenLastCalledWith('none');
-    const dueDateRows = [...document.querySelectorAll('[role="menuitem"]')].filter((row) => row.textContent === 'Due date');
+    const dueDateRows = [...document.querySelectorAll('[role="menuitem"]')].filter((row) => row.querySelector('.menu__item-label')?.textContent === 'Due date');
     fireEvent.click(dueDateRows[0]!);
     expect(onGroupByChange).toHaveBeenLastCalledWith('dueDate');
   });
@@ -191,18 +191,22 @@ describe('CollectionViewMenu — root view', () => {
     expect(queryByText('Layout')).not.toBeInTheDocument();
   });
 
-  it('Name is selected by default, with a down arrow, and no other row shows an arrow', () => {
+  it('Name is selected by default, with A–Z, and only the active sort has a direction label', () => {
     const { getByText } = renderMenu();
-
     const nameRow = getByText('Name').closest('.entry')!;
     expect(nameRow.querySelector('.entry__leading svg')).toBeInTheDocument();
-    expect(nameRow.querySelector('.entry__trailing svg')).toBeInTheDocument();
+    expect(nameRow.querySelector('.entry__meta')).toHaveTextContent('A–Z');
+    for (const label of ['Description', 'Cover image', 'Created', 'Last edited']) {
+      expect(getByText(label).closest('.entry')!.querySelector('.entry__meta')).toBeNull();
+    }
+  });
 
-    // Only Name's row has a trailing arrow — the Properties trigger row's chevron lives in the same slot but is
-    // a distinct, un-conditional affordance, so this counts svgs scoped to Sort by's own rows only.
-    const sortByRows = [getByText('Name'), getByText('Created'), getByText('Last edited')];
-    const arrows = sortByRows.filter((row) => row.closest('.entry')!.querySelector('.entry__trailing svg'));
-    expect(arrows).toHaveLength(1);
+  it.each([
+    ['created', 'Created', 'up', 'Oldest first'],
+    ['size', 'File size', 'down', 'Largest first'],
+  ] as const)('the active %s row explains its direction', (property, label, direction, expected) => {
+    const { getByText } = renderMenu({ definition: ASSETS_COLLECTION, sort: { property, direction } });
+    expect(getByText(label).closest('.entry')!.querySelector('.entry__meta')).toHaveTextContent(expected);
   });
 
   it('selecting a different sort option activates it with the default (down) direction, and does not close the menu', () => {
@@ -544,7 +548,7 @@ describe('CollectionViewMenu — Sort by follows the collection', () => {
   it('a persisted sort the collection cannot offer is replaced by its default, so the active row is always one that exists', () => {
     const { getByText } = renderMenu({ definition: ASSETS_COLLECTION, sort: { property: 'description', direction: 'up' } });
 
-    expect(getByText('Name').closest('.entry')!.querySelector('.entry__trailing svg')).toBeInTheDocument();
+    expect(getByText('Name').closest('.entry')!.querySelector('.entry__meta')).toHaveTextContent('A–Z');
   });
 });
 

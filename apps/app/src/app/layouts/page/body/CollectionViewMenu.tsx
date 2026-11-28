@@ -7,7 +7,7 @@ import { MenuGroupTitle } from '@components/menu/MenuGroupTitle';
 import { AppIcon } from '@shared/icon';
 import type { SystemIcon } from '@shared/icon';
 import { propertyLabel, type PropertyId } from '@core/properties/collectionProperties';
-import type { CollectionSort } from '@core/properties/collectionSort';
+import { sortDirectionLabel, type CollectionSort } from '@core/properties/collectionSort';
 import { SIDEBAR_SORT_OPTIONS, pickSidebarSort, type SidebarSort } from '@core/properties/sidebarSort';
 import type { CollectionLayout, CollectionGroupBy } from '@core/properties/collectionViewConfig';
 import type { ResolvedCollectionView } from '@core/presentation/collection/resolveCollectionView';
@@ -190,12 +190,9 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                       key={key}
                       leading={isActive ? <AppIcon icon="tick" /> : <span className="app-icon" />}
                       trailing={
-                        isActive && key !== 'manual' ? (
-                          <AppIcon
-                            icon={levelSort.sort.direction === 'down' ? 'arrowDown' : 'arrowUp'}
-                            className="menu__item-indicator"
-                          />
-                        ) : undefined
+                        isActive && key !== 'manual' && key !== 'kind'
+                          ? sortDirectionLabel(key, levelSort.sort.direction)
+                          : undefined
                       }
                       onClick={(event) => {
                         event.stopPropagation();
@@ -219,18 +216,8 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                         <span className="app-icon" />
                       )
                     }
-                    // Only the active row gets a direction arrow — unlike
-                    // Properties' leading tick, there's exactly one active
-                    // Sort-by row at a time, so no other row ever needs a
-                    // placeholder to keep its label from shifting.
-                    trailing={
-                      isActive ? (
-                        <AppIcon
-                          icon={sort.direction === 'down' ? 'arrowDown' : 'arrowUp'}
-                          className="menu__item-indicator"
-                        />
-                      ) : undefined
-                    }
+                    // Only the active sort shows its current direction.
+                    trailing={isActive ? sortDirectionLabel(key, sort.direction) : undefined}
                     onClick={(event) => {
                       event.stopPropagation();
                       // Re-clicking the already-active option flips its

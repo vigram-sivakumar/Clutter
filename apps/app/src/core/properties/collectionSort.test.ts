@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { PropertyId, PropertyValues } from './collectionProperties';
-import { sortEntries, type CollectionSort } from './collectionSort';
+import { sortDirectionLabel, sortEntries, type CollectionSort } from './collectionSort';
 
 interface Row {
   readonly id: string;
@@ -12,6 +12,22 @@ const row = (name: string, values: PropertyValues = {}, id = name): Row => ({ id
 const ids = (rows: readonly Row[]) => rows.map((r) => r.id);
 const by = (property: PropertyId, direction: CollectionSort['direction'] = 'down'): CollectionSort => ({ property, direction });
 const iso = (day: number) => `2026-01-${String(day).padStart(2, '0')}T00:00:00.000Z`;
+
+describe('sortDirectionLabel', () => {
+  it.each([
+    ['name', 'A–Z', 'Z–A'],
+    ['description', 'A–Z', 'Z–A'],
+    ['created', 'Newest first', 'Oldest first'],
+    ['updated', 'Newest first', 'Oldest first'],
+    ['archived', 'Newest first', 'Oldest first'],
+    ['dueDate', 'Newest first', 'Oldest first'],
+    ['size', 'Largest first', 'Smallest first'],
+    ['cover', 'With value first', 'Empty first'],
+  ] as const)('%s describes both comparator directions', (property, down, up) => {
+    expect(sortDirectionLabel(property, 'down')).toBe(down);
+    expect(sortDirectionLabel(property, 'up')).toBe(up);
+  });
+});
 
 describe('sortEntries — text (name, description)', () => {
   it('down is A→Z, up is Z→A', () => {
