@@ -1,3 +1,4 @@
+import type { EffectivePageState } from '@core/application/page/EffectivePageState';
 import type { PageOperations } from '@core/application/page/PageOperations';
 import type { FolderOperations } from '@core/application/folder/FolderOperations';
 import type { MembershipSelector } from '@core/application/membership/MembershipSelector';
@@ -13,6 +14,7 @@ import { buildNoteFolderMoveActions } from './buildMoveDropActions';
 
 export interface BuildNoteRowActionsDeps {
   readonly vault: Vault;
+  readonly effectivePageState?: Pick<EffectivePageState, 'getPage'>;
   readonly pageOperations: PageOperations;
   readonly folderOperations: FolderOperations;
   readonly membershipSelector: MembershipSelector;
@@ -53,6 +55,7 @@ export interface BuildNoteRowActionsDeps {
 export function buildNoteRowActions(deps: BuildNoteRowActionsDeps): NoteRowActions {
   const {
     vault,
+    effectivePageState,
     pageOperations,
     folderOperations,
     membershipSelector,
@@ -98,7 +101,7 @@ export function buildNoteRowActions(deps: BuildNoteRowActionsDeps): NoteRowActio
       void pageOperations.updateDraftTitle(pageId, value);
     },
     onArchiveNote: (pageId) =>
-      void archivePageWithUndo({ vault, pageOperations, toast }, pageId, { offerUndo: !isOpenPage?.(pageId) }),
+      void archivePageWithUndo({ vault, pageOperations, effectivePageState, toast }, pageId, { offerUndo: !isOpenPage?.(pageId) }),
     onDuplicateNote: (pageId) =>
       void pageOperations
         .duplicate(pageId)

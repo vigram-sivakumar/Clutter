@@ -2,6 +2,7 @@ import type { Vault } from '@core/vault/models/Vault';
 import type { Page } from '@core/vault/models/Page';
 import type { EffectivePageState } from '@core/application/page/EffectivePageState';
 import { VaultPath } from '@core/vault/ingest/VaultPath';
+import { getReferencePageName } from '@core/presentation/getPageDisplayLabel';
 import {
   extractHeadingOccurrences,
   findFirstHeadingOccurrence,
@@ -55,8 +56,7 @@ export function createPageEmbedResolver(vault: Vault, effectivePageState: Effect
   function resolvedTo(page: Page, headingQuery: string | null): PageEmbedResolution {
     const effective = effectivePageState.getPage(page.id);
     const markdown = effective?.markdown ?? page.source.markdown;
-    const name = effective?.name ?? '';
-    const pageTitle = name.trim().length > 0 ? name : VaultPath.pageName(page.path);
+    const pageTitle = getReferencePageName(page, effective, VaultPath.pageName(page.path));
     // The single shared source of truth for a resolved page's own
     // identity icon/emoji — the exact same computation
     // `resolveWikiLink.ts`'s own resolved WikiLink form uses, so the two

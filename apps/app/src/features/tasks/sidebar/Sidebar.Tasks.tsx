@@ -73,7 +73,7 @@ export function Tasks({
   // use to inject the page editor's own WikiLink/Tag/embed resolution —
   // cheap, stateless glue, not worth memoizing
   // (resolveTag.ts/resolveWikiLink.ts/resolvePageEmbed.ts).
-  const resolveWikiLink = createWikiLinkResolver(vault, pageOperations, folderOperations, undefined, {
+  const resolveWikiLink = createWikiLinkResolver(vault, pageOperations, folderOperations, effectivePageState, {
     openSystemFolder: openSystemFolderThrough(navigation),
   });
   const resolveTag = createTagResolver(navigation, effectivePageState);

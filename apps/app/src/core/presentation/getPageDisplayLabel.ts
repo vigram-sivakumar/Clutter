@@ -4,6 +4,22 @@ import { getDailyNotePrimaryDisplayText } from './getDailyNotePrimaryDisplayText
 import { getPageTitlePlaceholder } from './PageDisplayPlaceholders';
 import { formatDailyNoteTitle } from './formatDailyNoteTitle';
 
+/**
+ * Reference target labels retain their filename-like form (even for a
+ * generated title). Current committed title is display-only: insertion,
+ * path lookup, alias resolution and daily-note date identity stay durable.
+ * The caller supplies the durable fallback appropriate to its surface.
+ */
+export function getReferencePageName(
+  page: Pick<Page, 'type' | 'name'>,
+  effective: Pick<PageDisplayLabelInput, 'name'> | undefined,
+  savedName: string = page.name
+): string {
+  return page.type !== 'daily-note' && effective?.name?.trim()
+    ? effective.name
+    : savedName;
+}
+
 export type PageDisplayLabelSource = 'title' | 'description' | 'content' | 'placeholder';
 
 export interface PageDisplayLabel {

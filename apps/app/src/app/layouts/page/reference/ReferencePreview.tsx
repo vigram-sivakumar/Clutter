@@ -14,6 +14,7 @@ import type { ResolveDate } from '@features/markdown/editor/codemirror/date/date
 import type { ResolveTag } from '@features/markdown/editor/codemirror/tag/tagResolution';
 import type { ResolveWikiLink } from '@features/markdown/editor/codemirror/wikilink/wikiLinkResolution';
 import type { ResolvePageEmbed } from '@features/markdown/render/blocks/pageEmbedResolution';
+import { refreshEditorPresentation } from '@features/markdown/editor/codemirror/highlight/inlineLivePreviewRegion';
 
 /** How deep a note embed inside a preview may nest: the embed itself renders, anything it embeds does not. */
 const PREVIEW_MAX_EMBED_DEPTH = 1;
@@ -98,6 +99,7 @@ interface ReferencePreviewProps {
   readonly extensions: readonly Extension[];
   /** A completed task. Recreates the view, since it changes which extensions it carries. */
   readonly isCompleted?: boolean;
+  readonly presentationRevision?: unknown;
 }
 
 /**
@@ -114,9 +116,11 @@ export function ReferencePreview({
   markdown,
   extensions,
   isCompleted = false,
+  presentationRevision,
 }: ReferencePreviewProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const lastPresentationRevision = useRef(presentationRevision);
   const markdownRef = useRef(markdown);
   markdownRef.current = markdown;
 
@@ -154,6 +158,12 @@ export function ReferencePreview({
       syncMarkdownIntoView(viewRef.current, markdown);
     }
   }, [markdown]);
+
+  useEffect(() => {
+    if (Object.is(lastPresentationRevision.current, presentationRevision)) return;
+    lastPresentationRevision.current = presentationRevision;
+    if (viewRef.current) refreshEditorPresentation(viewRef.current);
+  }, [presentationRevision]);
 
   // `.markdown__editor` is what scopes the editor's CSS; Reference.css undoes its page-column layout.
   // `reference-entry__body` makes this the entry's body element, as the compact text is when there is no preview.

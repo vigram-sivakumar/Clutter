@@ -1,4 +1,5 @@
 import type { FolderOperations } from '@core/application/folder/FolderOperations';
+import type { EffectivePageState } from '@core/application/page/EffectivePageState';
 import type { PageOperations } from '@core/application/page/PageOperations';
 import type { ResourceOperations } from '@core/application/resource/ResourceOperations';
 import type { Vault } from '@core/vault/models/Vault';
@@ -27,12 +28,11 @@ export function archivedMessage(noun: 'note' | 'folder' | 'file', name: string |
 
 export interface ArchiveActionsDeps {
   /**
-   * Where an item's name is read. A note's title typed a moment ago is not in the vault yet — it lives in
-   * the page's title state until its (debounced) save lands, and archiving is what flushes that save. So a
-   * note is named from the vault before the archive when it already has a real name, and from the vault
-   * again afterwards (the title is saved by then) when it did not.
+   * Durable fallback and non-page names. A note's displayed committed
+   * title is read from the existing effective owner before archive.
    */
   readonly vault: Pick<Vault, 'getPage' | 'getFolder' | 'getResource'>;
+  readonly effectivePageState?: Pick<EffectivePageState, 'getPage'>;
   readonly pageOperations: Pick<PageOperations, 'archive' | 'restore'>;
   readonly folderOperations: Pick<FolderOperations, 'archive' | 'restore'>;
   readonly resourceOperations: Pick<ResourceOperations, 'archiveResource' | 'restoreResource'>;
@@ -106,13 +106,14 @@ async function run(
 }
 
 export function archivePageWithUndo(
-  { vault, pageOperations, toast }: Pick<ArchiveActionsDeps, 'vault' | 'pageOperations' | 'toast'>,
+  { vault, pageOperations, effectivePageState, toast }: Pick<ArchiveActionsDeps, 'vault' | 'pageOperations' | 'effectivePageState' | 'toast'>,
   pageId: string,
   { offerUndo = true }: ArchiveOptions = {}
 ): Promise<void> {
   const titleOf = (): string | undefined => {
     const page = vault.getPage(pageId);
-    const label = page ? getPageDisplayLabel(toPageDisplayLabelInput(page)) : undefined;
+    const input = effectivePageState?.getPage(pageId) ?? (page ? toPageDisplayLabelInput(page) : undefined);
+    const label = input ? getPageDisplayLabel(input) : undefined;
     // A placeholder ("Untitled note") is not a name to show.
     return label?.source === 'title' ? label.text : undefined;
   };

@@ -74,6 +74,22 @@ const HEADING_CLASS_BY_NODE_NAME: ReadonlyMap<string, string> = new Map([
 export const refreshInlinePresentation = StateEffect.define<null>();
 
 /**
+ * Refresh the existing rendered document and its mounted read-only note
+ * embeds, parent first. A parent refresh can replace a changed embed, so
+ * discover the currently mounted children only after dispatch. The active
+ * table-cell view already receives this effect through its table controller.
+ * No document edits, new editor owner, or history changes.
+ */
+export function refreshEditorPresentation(view: EditorView): void {
+  view.dispatch({ effects: refreshInlinePresentation.of(null) });
+  for (const dom of view.dom.querySelectorAll<HTMLElement>('.cm-note-embed .cm-editor')) {
+    if (dom.parentElement?.closest('.cm-editor') !== view.dom) continue;
+    const child = EditorView.findFromDOM(dom);
+    if (child && child !== view) refreshEditorPresentation(child);
+  }
+}
+
+/**
  * The single authoritative mechanism for resolving inline Live Preview
  * visibility. Originally built per the Inline Live Preview Region ODR
  * (docs/editor-research/inline-live-preview-region-odr-v1.md); its central

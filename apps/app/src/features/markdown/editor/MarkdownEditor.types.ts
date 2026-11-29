@@ -271,12 +271,12 @@ export interface MarkdownEditorProps {
    */
   readonly resolveTag?: ResolveTag;
   /**
-   * Any value that changes (compared by identity) when what `resolveTag` returns for a tag changes without the note
-   * changing — a tag's emoji being changed in the sidebar, say. The editor rebuilds its inline decorations when it
-   * changes, so open tag references redraw at once; the text, selection, undo history and scroll are untouched. Absent:
-   * decorations only follow edits, as before. The host supplies it (it owns the tag model); the editor never reads it.
+   * A stable host revision that changes when external presentation facts
+   * (links, tags, embedded bodies) change. Refreshes mounted projections
+   * without changing the document, selection or history; the editor never
+   * reads the domain owner itself.
    */
-  readonly tagResolutionRevision?: unknown;
+  readonly presentationRevision?: unknown;
   /**
    * Supplies Tag autocomplete candidates for a given in-progress
    * `#query` — supplied entirely by the feature/app layer, same

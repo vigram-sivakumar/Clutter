@@ -1,3 +1,4 @@
+import { refreshInlinePresentation } from '../highlight/inlineLivePreviewRegion';
 import { syntaxTree } from '@codemirror/language';
 import { Prec, type Extension, type Range } from '@codemirror/state';
 import {
@@ -151,7 +152,8 @@ export function wikiLinkLivePreview(getResolver: () => ResolveWikiLink | undefin
       }
 
       update(update: ViewUpdate) {
-        if (update.docChanged || update.viewportChanged || update.selectionSet) {
+        if (update.docChanged || update.viewportChanged || update.selectionSet ||
+            update.transactions.some(tr => tr.effects.some(effect => effect.is(refreshInlinePresentation)))) {
           ({ decorations: this.decorations, atomic: this.atomic } = buildDecorations(update.view, getResolver, context));
         }
       }

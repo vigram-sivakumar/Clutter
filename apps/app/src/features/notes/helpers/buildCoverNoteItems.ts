@@ -1,4 +1,6 @@
 import type { Folder } from '@core/vault/models/Folder';
+import type { EffectivePageState } from '@core/application/page/EffectivePageState';
+import { getReferencePageName } from '@core/presentation/getPageDisplayLabel';
 import type { Page } from '@core/vault/models/Page';
 import type {
   PickerListAncestor,
@@ -21,7 +23,8 @@ import { isToday } from '@shared/helpers/time';
  */
 export function buildCoverNoteItems(
   pages: readonly Page[],
-  getFolder: (id: string) => Folder | undefined
+  getFolder: (id: string) => Folder | undefined,
+  effectivePageState?: Pick<EffectivePageState, 'getPage'>
 ): PickerListItem[] {
   function ancestorsOf(page: Page): PickerListAncestor[] {
     const chain: PickerListAncestor[] = [];
@@ -37,7 +40,9 @@ export function buildCoverNoteItems(
     return chain;
   }
 
-  const byName = (a: Page, b: Page) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+  const names = new Map(pages.map(page => [page.id, getReferencePageName(page, effectivePageState?.getPage(page.id))]));
+  const nameOf = (page: Page) => names.get(page.id) ?? page.name;
+  const byName = (a: Page, b: Page) => nameOf(a).localeCompare(nameOf(b), undefined, { sensitivity: 'base' });
   const isDailyNote = (page: Page) => page.type === 'daily-note';
   // Notes first, then Daily Notes, each alphabetical by filename — the picker draws a
   // titled section (with a divider between them) from `section`.
@@ -53,7 +58,7 @@ export function buildCoverNoteItems(
 
       return {
         id: page.id,
-        title: isDaily ? formatDailyNoteTitle(page.name) : page.name,
+        title: isDaily ? formatDailyNoteTitle(page.name) : nameOf(page),
         // The row reads `24 Aug`; the note is also found by its date as written elsewhere.
         ...(isDaily && { searchText: dailyNoteSearchText(page.name) }),
         emoji: isDaily ? null : page.metadata.icon,

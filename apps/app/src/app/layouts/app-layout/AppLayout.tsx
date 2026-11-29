@@ -686,7 +686,8 @@ export function AppLayout({
         open={coverTarget !== null}
         notes={coverTarget === null ? [] : buildCoverNoteItems(
                 application.membershipSelector.getAllVisiblePages(),
-                (id) => application.vault.getFolder(id)
+                (id) => application.vault.getFolder(id),
+                application.effectivePageState
               )}
         folders={coverTarget === null ? [] : buildCoverFolderItems(application.membershipSelector)}
         onSelect={setCover}

@@ -2,6 +2,8 @@ import { resourceSuggestionBreadcrumb } from './resourceSuggestionBreadcrumb';
 import { isTaskInboxPath } from '@core/vault/initialize/ReservedResources';
 import type { Vault } from '@core/vault/models/Vault';
 import type { Page } from '@core/vault/models/Page';
+import type { EffectivePageState } from '@core/application/page/EffectivePageState';
+import { getReferencePageName } from '@core/presentation/getPageDisplayLabel';
 import type { PageOperations } from '@core/application/page/PageOperations';
 import type { FolderOperations } from '@core/application/folder/FolderOperations';
 import type { MembershipSelector } from '@core/application/membership/MembershipSelector';
@@ -78,7 +80,8 @@ export function createWikiLinkSuggester(
   /** A loadable URL for an asset's file (its absolute path), for the popup's thumbnail — the embed popup's own. */
   resolveResourceUrl?: (path: string) => string,
   /** The Space's name: a reserved folder lives at the Space's top level, so it is shown as "in" it. */
-  spaceName?: string
+  spaceName?: string,
+  effectivePageState?: Pick<EffectivePageState, 'getPage'>
 ): GetWikiLinkSuggestions {
   const livePages = () => Array.from(vault.pages()).filter((page) => !isArchived(page) && !isTaskInboxPath(vault.root, page.path));
 
@@ -91,7 +94,7 @@ export function createWikiLinkSuggester(
     // an empty path has nothing to create yet.
     if (!trimmed) {
       const pages = sortByLastEdited(livePages(), lastEditedMs, (page) => page.name).map((page) =>
-        toPageSuggestion(vault, page)
+        toPageSuggestion(vault, page, null, effectivePageState)
       );
 
       // Inbox, Templates, Archive and Assets are always on offer, after the notes, whether or not their directory exists.
@@ -106,7 +109,8 @@ export function createWikiLinkSuggester(
       livePages(),
       membershipSelector,
       resolveResourceUrl,
-      spaceName
+      spaceName,
+      effectivePageState
     );
 
     if (ranked.length > 0) {
@@ -158,7 +162,8 @@ function rankTargets(
   pages: readonly Page[],
   membershipSelector: MembershipSelector | undefined,
   resolveResourceUrl: ((path: string) => string) | undefined,
-  spaceName: string | undefined
+  spaceName: string | undefined,
+  effectivePageState: Pick<EffectivePageState, 'getPage'> | undefined
 ): WikiLinkSuggestion[] {
   const byPath = rawQuery.includes('/');
   const pageByTarget = new Map<string, Page>();
@@ -174,7 +179,7 @@ function rankTargets(
   };
 
   for (const page of pages) {
-    const suggestion = toPageSuggestion(vault, page);
+    const suggestion = toPageSuggestion(vault, page, null, effectivePageState);
     const name = VaultPath.pageName(page.path);
     pageByTarget.set(`page:${suggestion.path}`, page);
     add(
@@ -387,7 +392,8 @@ export function findPageMatches(
 export function toPageSuggestion(
   vault: Vault,
   page: Page,
-  alias: string | null = null
+  alias: string | null = null,
+  effectivePageState?: Pick<EffectivePageState, 'getPage'>
 ): WikiLinkPageSuggestion {
   const withoutRoot = page.path.startsWith(`${vault.root}/`)
     ? page.path.slice(vault.root.length + 1)
@@ -397,7 +403,7 @@ export function toPageSuggestion(
   return {
     kind: 'page',
     path,
-    title: VaultPath.pageName(page.path),
+    title: getReferencePageName(page, effectivePageState?.getPage(page.id), VaultPath.pageName(page.path)),
     breadcrumb: VaultPath.parentDirectory(path) || null,
     // Only on an alias match, so a title match's shape is unchanged.
     ...(alias !== null && { alias }),

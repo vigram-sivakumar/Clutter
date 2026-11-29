@@ -29,6 +29,7 @@ interface PageReferencesProps {
   /** One projection and display decision owned by PageHost (ADR-052). */
   readonly references: ReferencesData;
   readonly vaultRoot: string;
+  readonly presentationRevision?: unknown;
   readonly count: number;
   readonly isVisible: boolean;
   readonly isExpanded: boolean;
@@ -79,6 +80,7 @@ function groupByPage<T>(
 export function PageReferences({
   references,
   vaultRoot,
+  presentationRevision,
   count,
   isVisible,
   isExpanded,
@@ -158,6 +160,7 @@ export function PageReferences({
         <ReferencePreview
           markdown={task.text}
           extensions={previewExtensions}
+          presentationRevision={presentationRevision}
           isCompleted={task.completed}
         />
       )}
@@ -172,7 +175,7 @@ export function PageReferences({
       <ReferenceEntry
         key={JSON.stringify(['note', page.id, lineFrom])}
         preview={line === null ? undefined : (
-          <ReferencePreview markdown={line} extensions={previewExtensions} />
+          <ReferencePreview markdown={line} extensions={previewExtensions} presentationRevision={presentationRevision} />
         )}
         onOpen={() => openSource(page.id, ranges, snapshot)}
       >

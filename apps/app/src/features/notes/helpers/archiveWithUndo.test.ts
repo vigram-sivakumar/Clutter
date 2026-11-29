@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ToastApi, ToastInput } from '@components/toast/ToastProvider';
 import { archivedMessage, createArchiveActions } from './archiveWithUndo';
 
-function setup() {
+function setup(liveName?: string) {
   const shown: ToastInput[] = [];
   const failures: Array<{ text: string; error?: unknown }> = [];
   const toast: ToastApi = {
@@ -42,6 +42,7 @@ function setup() {
   };
   const actions = createArchiveActions({
     vault: vault as never,
+    ...(liveName !== undefined && { effectivePageState: { getPage: () => ({ name: liveName, type: 'note', description: null, markdown: '' }) } as never }),
     pageOperations: pageOperations as never,
     folderOperations: folderOperations as never,
     resourceOperations: resourceOperations as never,
@@ -67,6 +68,12 @@ describe('createArchiveActions', () => {
     expect(shown).toHaveLength(1);
     expect(shown[0]?.text).toBe('Meeting notes archived');
     expect(shown[0]?.action?.label).toBe('Undo');
+  });
+
+  it('names the note as displayed before archive even if the durable name has not caught up', async () => {
+    const { actions, shown } = setup('Current committed name');
+    await actions.archivePage('p1');
+    expect(shown[0]?.text).toBe('Current committed name archived');
   });
 
   it('names a folder and a file in their own messages', async () => {

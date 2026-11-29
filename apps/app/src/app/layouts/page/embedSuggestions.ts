@@ -3,6 +3,7 @@ import { isTaskInboxPath } from '@core/vault/initialize/ReservedResources';
 import type { Vault } from '@core/vault/models/Vault';
 import type { VaultResource } from '@core/vault/models/VaultResource';
 import type { Page } from '@core/vault/models/Page';
+import type { EffectivePageState } from '@core/application/page/EffectivePageState';
 import type { MembershipSelector } from '@core/application/membership/MembershipSelector';
 import { VaultPath } from '@core/vault/ingest/VaultPath';
 import { getResourceDisplayName } from '@core/presentation/getResourceDisplayName';
@@ -52,7 +53,8 @@ export function createEmbedSuggester(
    * Whether a note is archived (itself, or inside an archived folder). Archived notes — Daily Notes
    * included — are not offered. Default: the vault's own rule, `Vault.isPageEffectivelyArchived`.
    */
-  isArchived: (page: Page) => boolean = (page) => vault.isPageEffectivelyArchived(page)
+  isArchived: (page: Page) => boolean = (page) => vault.isPageEffectivelyArchived(page),
+  effectivePageState?: Pick<EffectivePageState, 'getPage'>
 ): GetEmbedSuggestions {
   const embeddablePages = () => Array.from(vault.pages()).filter((page) => !isArchived(page) && !isTaskInboxPath(vault.root, page.path));
 
@@ -77,7 +79,7 @@ export function createEmbedSuggester(
       ...embeddablePages()
         .filter((page) => matchesPage(vault, page, normalizedQuery))
         .map((page): RankEntry<EmbedTargetSuggestion> => {
-          const { alias: _alias, ...suggestion } = toPageSuggestion(vault, page);
+          const { alias: _alias, ...suggestion } = toPageSuggestion(vault, page, null, effectivePageState);
           const name = VaultPath.pageName(page.path);
 
           return {

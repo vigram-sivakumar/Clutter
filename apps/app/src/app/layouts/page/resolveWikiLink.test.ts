@@ -13,6 +13,11 @@ import { formatDateDisplay } from '@shared/helpers/time';
 import { writeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
 
 import { createWikiLinkResolver } from './resolveWikiLink';
+import { createPageEmbedResolver } from './resolvePageEmbed';
+import { createWikiLinkSuggester } from './wikiLinkSuggestions';
+import { createEmbedSuggester } from './embedSuggestions';
+import { referenceTestState } from '@core/application/page/testing/referenceTestSupport';
+import type { MembershipSelector } from '@core/application/membership/MembershipSelector';
 
 function makeVault(pages: Page[], folders: Folder[] = []): Vault {
   return new Vault(
@@ -889,5 +894,36 @@ describe('createWikiLinkResolver — Daily Note display label follows the Date f
     const resolve = resolverFor([makePage({ id: 'n1', path: '/vault/2026-09-30.md', name: '2026-09-30' })]);
     writeDateFormatChoice('dmy');
     expect(resolve('2026-09-30', null).displayLabel).toBe('2026-09-30');
+  });
+});
+
+
+describe('current reference presentation (ADR-081)', () => {
+  it('shares the current committed title across links, embeds and both target popups without changing saved link identity', () => {
+    const page = makePage({ id: 'p1', path: '/vault/Projects/Alpha.md', name: 'Alpha', source: { markdown: '# Detail\ntext' } });
+    const vault = makeVault([page]);
+    const { effective, titles } = referenceTestState(vault);
+    const pageOperations = fakePageOperations(vault);
+    const folderOperations = fakeFolderOperations(vault);
+    const resolve = createWikiLinkResolver(vault, pageOperations, folderOperations, effective);
+    const embed = createPageEmbedResolver(vault, effective);
+    const suggest = createWikiLinkSuggester(vault, pageOperations, folderOperations, undefined, undefined, undefined, undefined, undefined, effective);
+    const membership = { getAllVisibleResources: () => [] } as unknown as MembershipSelector;
+    const suggestEmbed = createEmbedSuggester(vault, membership, undefined, undefined, effective);
+
+    titles.set(page.id, 'New title');
+    expect(resolve('Projects/Alpha', null)).toMatchObject({ status: 'resolved', pageId: page.id, displayLabel: 'New title' });
+    expect(resolve('Projects/Alpha#Detail', null)).toMatchObject({ status: 'resolved', displayLabel: 'New title › Detail' });
+    expect(resolve('Projects/Alpha', 'Local label').displayLabel).toBe('Local label');
+    expect(embed('Projects/Alpha')).toMatchObject({ status: 'resolved', pageId: page.id, title: 'New title' });
+    expect(embed('Projects/Alpha#Detail')).toMatchObject({ status: 'resolved', title: 'New title › Detail' });
+    expect(suggest('Alpha')).toEqual([expect.objectContaining({ kind: 'page', path: 'Projects/Alpha', title: 'New title' })]);
+    expect(suggestEmbed('Alpha')).toEqual([expect.objectContaining({ kind: 'page', path: 'Projects/Alpha', title: 'New title' })]);
+    expect(resolve('Projects/New title', null).status).toBe('unresolved');
+    expect(vault.getPage(page.id)).toBe(page);
+    titles.delete(page.id);
+    expect(resolve('Projects/Alpha', null).displayLabel).toBe('Alpha');
+    expect(suggest('Alpha')[0]).toMatchObject({ title: 'Alpha', path: 'Projects/Alpha' });
+    expect(suggestEmbed('Alpha')[0]).toMatchObject({ title: 'Alpha', path: 'Projects/Alpha' });
   });
 });

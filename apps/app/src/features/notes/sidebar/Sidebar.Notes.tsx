@@ -293,6 +293,7 @@ export function Notes({
     ...buildNoteRowActions({
       onRequestCreateTemplate: requestCreateTemplate,
       vault,
+      effectivePageState,
       pageOperations,
       folderOperations,
       membershipSelector,

@@ -1,3 +1,4 @@
+import { refreshInlinePresentation } from '../highlight/inlineLivePreviewRegion';
 import { syntaxTree } from '@codemirror/language';
 import { Prec, type EditorState, type Extension, type Range } from '@codemirror/state';
 import {
@@ -667,7 +668,8 @@ export function embedLivePreview(options: EmbedLivePreviewOptions): Extension {
         const uiChanged = update.startState.field(imageUiStateField) !== update.state.field(imageUiStateField);
         const selectionChanged =
           update.startState.field(embedObjectSelectionField) !== update.state.field(embedObjectSelectionField);
-        const decorationsChanged = update.docChanged || update.viewportChanged || update.selectionSet || uiChanged;
+        const decorationsChanged = update.docChanged || update.viewportChanged || update.selectionSet || uiChanged ||
+          update.transactions.some(tr => tr.effects.some(effect => effect.is(refreshInlinePresentation)));
         if (decorationsChanged) {
           ({ decorations: this.decorations, atomic: this.atomic } = buildDecorations(
             update.view,

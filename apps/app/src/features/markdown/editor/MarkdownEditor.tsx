@@ -115,7 +115,7 @@ export type {
 export type { OnPdfEmbedClick } from './codemirror/pdf/PdfEmbedWidget';
 export type { ResolveImageResource } from './codemirror/image/imageResourceResolution';
 export type { ResolveImageSrc, ImageSrcResolution } from './codemirror/image/imageSrcResolution';
-import { refreshInlinePresentation } from './codemirror/highlight/inlineLivePreviewRegion';
+import { refreshEditorPresentation } from './codemirror/highlight/inlineLivePreviewRegion';
 import { subscribeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
 import { subscribeEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
 import { subscribeShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
@@ -268,7 +268,7 @@ export const MarkdownEditor = forwardRef<
     resolveImageSrc,
     pasteAssets,
     resolveTag,
-    tagResolutionRevision,
+    presentationRevision,
     getTagSuggestions,
     resolveDate,
     onSetCoverImage,
@@ -293,7 +293,7 @@ export const MarkdownEditor = forwardRef<
   // open: have the editor rebuild its inline decorations so the labels follow too.
   useEffect(() => {
     const refresh = (): void => {
-      viewRef.current?.dispatch({ effects: refreshInlinePresentation.of(null) });
+      if (viewRef.current) refreshEditorPresentation(viewRef.current);
     };
     const unsubscribeFormat = subscribeDateFormatChoice(refresh);
     const unsubscribeLocale = subscribeSystemLocale(refresh);
@@ -306,16 +306,16 @@ export const MarkdownEditor = forwardRef<
       unsubscribeTagEmojis();
     };
   }, []);
-  // What `resolveTag` returns can change while the note stays the same (a tag's emoji is changed elsewhere): the host
-  // signals it through `tagResolutionRevision`, and the inline decorations are rebuilt — never the editor itself.
-  const lastTagResolutionRevisionRef = useRef(tagResolutionRevision);
+  // Committed fields, tag facts and referenced bodies can change without
+  // this editor's source changing. Refresh existing projections, not the editor.
+  const lastPresentationRevisionRef = useRef(presentationRevision);
   useEffect(() => {
-    if (Object.is(lastTagResolutionRevisionRef.current, tagResolutionRevision)) {
+    if (Object.is(lastPresentationRevisionRef.current, presentationRevision)) {
       return;
     }
-    lastTagResolutionRevisionRef.current = tagResolutionRevision;
-    viewRef.current?.dispatch({ effects: refreshInlinePresentation.of(null) });
-  }, [tagResolutionRevision]);
+    lastPresentationRevisionRef.current = presentationRevision;
+    if (viewRef.current) refreshEditorPresentation(viewRef.current);
+  }, [presentationRevision]);
   /**
    * The mount effect's own cleanup, stored so the Tauri-dev-only HMR
    * handler below (`ENABLE_TAURI_DEV_EDITOR_HMR`) can tear down and

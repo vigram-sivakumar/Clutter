@@ -59,6 +59,21 @@ describe('ReferencePreview', () => {
     );
   });
 
+  it('refreshes a linked label without replacing a read-only preview or changing its source', () => {
+    let label = 'Old label';
+    const resolveWikiLink = () => ({ status: 'resolved' as const, pageId: 'target', displayLabel: label, activate: () => {}, icon: 'note' as const, emoji: null });
+    const extensions = createReferencePreviewExtensions(() => ({ resolveWikiLink }));
+    const markdown = 'see [[Target]] here';
+    const { container, rerender } = render(<ReferencePreview markdown={markdown} extensions={extensions} presentationRevision={1} />);
+    const view = viewOf(container);
+    expect(container).toHaveTextContent('Old label');
+    label = 'New label';
+    rerender(<ReferencePreview markdown={markdown} extensions={extensions} presentationRevision={2} />);
+    expect(container).toHaveTextContent('New label');
+    expect(viewOf(container)).toBe(view);
+    expect(view.state.doc.toString()).toBe(markdown);
+  });
+
   it("renders through the editor pipeline: inline styles come out as the editor's own tok-* classes", () => {
     render(
       <ReferencePreview

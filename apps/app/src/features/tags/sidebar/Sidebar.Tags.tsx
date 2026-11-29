@@ -129,6 +129,7 @@ export function Tags({
   const noteRowActions = buildNoteRowActions({
     onRequestCreateTemplate: requestCreateTemplate,
     vault,
+    effectivePageState,
     pageOperations,
     folderOperations,
     membershipSelector,

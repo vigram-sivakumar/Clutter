@@ -7,6 +7,7 @@ import type { PageOperations } from '@core/application/page/PageOperations';
 import type { FolderOperations } from '@core/application/folder/FolderOperations';
 import type { EffectivePageState } from '@core/application/page/EffectivePageState';
 import { formatDailyNoteTitle } from '@core/presentation/formatDailyNoteTitle';
+import { getReferencePageName } from '@core/presentation/getPageDisplayLabel';
 import type { MembershipSelector } from '@core/application/membership/MembershipSelector';
 import { getResourceDisplayName } from '@core/presentation/getResourceDisplayName';
 import { getResourceIcon } from '@core/presentation/getResourceIcon';
@@ -47,21 +48,9 @@ import { resolvePageIdentityIcon } from './resolvePageIdentityIcon';
  * already use) plus a linear alias scan over `vault.pages()`, and
  * activation calls the existing `PageOperations.open()`/`.create()` and
  * `FolderOperations.create()` — no new subsystem, no new write path.
- * `EffectivePageState` (2026-09, "WikiLink identity icon") is consulted
- * only for a resolved link's own `icon`/`emoji` — the exact same
- * session-wins-over-committed source `resolvePageEmbed.ts` already reads
- * for a note embed's identical fields, via the one shared
- * `resolvePageIdentityIcon()` (see that module's own doc comment); the
- * display label/activation above remain entirely durable-`Page`-derived,
- * unchanged. Optional (unlike `resolvePageEmbed.ts`'s own required
- * `EffectivePageState`, since a note embed always needs it for its live
- * *content* too): the main editor (`PageHost.tsx`) and
- * `Sidebar.Notes.tsx` already have one in scope and pass it through for
- * full session-aware icon resolution; other call sites that don't
- * (`Sidebar.DailyNotes.tsx`, `Sidebar.Tasks.tsx`) simply omit it rather
- * than threading a new dependency through for icon resolution alone —
- * `resolvePageIdentityIcon()` already falls back to the durable
- * `page.metadata.icon`/`page.type` alone when `effective` is `undefined`.
+ * EffectivePageState supplies the current committed title, icon and body
+ * from one read. All production hosts provide it; standalone durable-only
+ * fixtures may omit it. Target lookup and local-alias precedence stay durable.
  */
 /**
  * The ONE mapping from a system-folder link to navigation, shared by every host that creates a resolver
@@ -141,7 +130,8 @@ export function createWikiLinkResolver(
     // the link carries its own display text.
     // A Daily Note's filename is its ISO date; shown through the shared date formatter so it follows the
     // Date format preference. Display only — the link target and stored Markdown keep the ISO name.
-    const fileLabel = VaultPath.pageName(page.path);
+    const effective = effectivePageState?.getPage(page.id);
+    const fileLabel = getReferencePageName(page, effective, VaultPath.pageName(page.path));
     const noteLabel = page.type === 'daily-note' ? formatDailyNoteTitle(fileLabel) : fileLabel;
     const displayLabel = localAlias ?? (fragment === null ? noteLabel : `${noteLabel} › ${fragment.trim()}`);
     // The single shared source of truth for a resolved page's own
@@ -153,14 +143,14 @@ export function createWikiLinkResolver(
     // `resolvePageEmbed.ts`'s own identical call.
     const { icon, emoji } = resolvePageIdentityIcon(
       page,
-      effectivePageState?.getPage(page.id),
+      effective,
       vault.isFolderWithinReservedFolder(page.parentId, 'templates')
     );
 
     // The note resolved, but the heading / block it names is not in it: the same "missing" the index
     // reports for it (`LinkResolver`). Shown as unresolved, yet activating still opens the note that DOES
     // exist — never creates a page named after the whole `Note#Heading` text.
-    if (fragment !== null && !fragmentExists(page, fragment)) {
+    if (fragment !== null && !fragmentExists(effective?.markdown ?? page.source.markdown, fragment)) {
       return { status: 'unresolved', displayLabel, activate: () => void pageOperations.open(page.id) };
     }
 
@@ -241,8 +231,7 @@ export function createWikiLinkResolver(
    * exact text after trimming, first match), against the page's *effective* markdown so unsaved edits
    * count, as a heading embed's resolution does.
    */
-  function fragmentExists(page: Page, fragment: string): boolean {
-    const markdown = effectivePageState?.getPage(page.id)?.markdown ?? page.source.markdown;
+  function fragmentExists(markdown: string, fragment: string): boolean {
     const text = fragment.trim();
 
     if (text.startsWith('^')) {

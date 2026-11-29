@@ -24,6 +24,18 @@ describe('buildCoverNoteItems', () => {
     ]);
   });
 
+  it('uses the committed display name for the picker without changing identity or daily dates', () => {
+    const a = page('a', 'Alpha');
+    const b = page('b', 'Beta');
+    const d = page('d', '2026-08-02', null, 'daily-note');
+    const effective = { getPage: (id: string) => ({ name: id === 'a' ? 'Zulu' : id === 'd' ? 'Wrong date' : 'Beta' }) } as never;
+    const items = buildCoverNoteItems([a, b, d], noFolders, effective);
+    expect(items.map(item => [item.id, item.title])).toEqual([
+      ['b', 'Beta'], ['a', 'Zulu'], ['d', formatDailyNoteTitle('2026-08-02')],
+    ]);
+    expect(a.name).toBe('Alpha');
+  });
+
   it('shows a daily note as its date title with the daily note icon', () => {
     const [item] = buildCoverNoteItems([page('d', '2026-08-02', null, 'daily-note')], noFolders);
 

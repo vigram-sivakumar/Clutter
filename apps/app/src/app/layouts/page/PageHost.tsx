@@ -401,6 +401,7 @@ export function PageHost({
   // Archive with its feedback: a failure is reported and a success offers Undo (the existing restore).
   const archiveActions = createArchiveActions({
     vault: application.vault,
+    effectivePageState: application.effectivePageState,
     pageOperations: application.pageOperations,
     folderOperations: application.folderOperations,
     resourceOperations: application.resourceOperations,
@@ -727,7 +728,8 @@ export function PageHost({
     reportLinkedNoteFailure,
     application.membershipSelector,
     (path) => application.resolveResourceImageUrl(path),
-    spaceName(vault.root)
+    spaceName(vault.root),
+    application.effectivePageState
   );
   // Same per-render, stateless-glue composition as resolveWikiLink above.
   // Resource embed autocomplete only, this milestone — no resolver for a
@@ -736,7 +738,9 @@ export function PageHost({
   const getEmbedSuggestions = createEmbedSuggester(
     vault,
     application.membershipSelector,
-    (path) => application.resolveResourceImageUrl(path)
+    (path) => application.resolveResourceImageUrl(path),
+    undefined,
+    application.effectivePageState
   );
   // Same per-render, stateless-glue composition as resolveWikiLink above —
   // ADR-032's heading-suggestion counterpart, scoped to whichever page the
@@ -3254,8 +3258,8 @@ export function PageHost({
                 resolveImageSrc={resolveImageSrc}
                 pasteAssets={pasteAssets}
                 resolveTag={resolveTag}
-                // A new tag-definitions snapshot (an emoji changed) redraws the open tag references.
-                tagResolutionRevision={vault.tagMetadataSnapshot()}
+                // One current projection revision refreshes external presentation facts.
+                presentationRevision={effectiveVersion}
                 getTagSuggestions={getTagSuggestions}
                 resolveDate={resolveDate}
                 onOpenImageOverlay={onOpenImageOverlay}
@@ -3602,7 +3606,7 @@ export function PageHost({
                 resolveImageSrc={resolveImageSrc}
                 pasteAssets={pasteAssets}
                 resolveTag={editorResolveTag}
-                tagResolutionRevision={vault.tagMetadataSnapshot()}
+                presentationRevision={effectiveVersion}
                 getTagSuggestions={getTagSuggestions}
                 resolveDate={editorResolveDate}
                 onOpenImageOverlay={editorOpenImageOverlay}
@@ -3659,6 +3663,7 @@ export function PageHost({
             <PageReferences
               key={page.id}
               references={pageReferences}
+              presentationRevision={effectiveVersion}
               vaultRoot={vault.root}
               count={referencesCount}
               isVisible={!referencesHidden}

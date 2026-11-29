@@ -85,7 +85,7 @@ export function DailyNotes({
     onCloseMenu: () => setOpenMenuId(null),
 
     onArchiveNote: (pageId) =>
-      void archivePageWithUndo({ vault, pageOperations, toast }, pageId, {
+      void archivePageWithUndo({ vault, pageOperations, effectivePageState, toast }, pageId, {
         offerUndo: workspace.activePageId !== pageId,
       }),
     onChangeNoteIcon: (pageId, emoji) =>
@@ -127,7 +127,7 @@ export function DailyNotes({
     vault,
     pageOperations,
     folderOperations,
-    undefined,
+    effectivePageState,
     { openSystemFolder: openSystemFolderThrough(navigation) }
   );
   const resolveTag = createTagResolver(navigation, effectivePageState);

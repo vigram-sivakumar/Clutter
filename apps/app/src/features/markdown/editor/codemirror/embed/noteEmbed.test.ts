@@ -17,6 +17,7 @@ import type { PageEmbedResolution, ResolvePageEmbed } from '../../../render/bloc
 import type { NoteEmbedAncestry } from './noteEmbedAncestry';
 import { embedFolderPath, NoteEmbedWidget, trimEmptyEdgeLines, type OnOpenNoteEmbedMenu, type FoldStatePersistence } from './NoteEmbedWidget';
 import { editorRevealHighlight, setRevealHighlight } from '../highlight/editorRevealHighlight';
+import { refreshEditorPresentation } from '../highlight/inlineLivePreviewRegion';
 
 /** Every fixture here targets a page (never a real Vault resource) — both resolvers always decline, matching real production wiring. */
 const declineImage: ResolveEmbedImage = () => ({ status: 'unresolved', alt: '' });
@@ -1599,5 +1600,31 @@ describe('note embed presentation: nested is decided by ancestry, never by wheth
     expect(css).toMatch(/\.cm-note-embed\.cm-note-embed--nested\s*\{[^}]*box-shadow\s*:\s*none/);
     expect(css).toMatch(/\.cm-note-embed--nested\s*>\s*\.cm-note-embed__header\s*\{[^}]*padding\s*:\s*0/);
     expect(css).toMatch(/\.cm-note-embed--nested\.cm-note-embed--collapsed\s*\{[^}]*box-shadow\s*:\s*none/);
+  });
+});
+
+
+describe('external note embed presentation refresh', () => {
+  it('updates a nested target without recreating its unchanged parent or editing the root', () => {
+    let childTitle = 'Old child';
+    let childBody = 'old content';
+    const resolve: ResolvePageEmbed = path => path === 'Parent'
+      ? { status: 'resolved', pageId: 'parent', title: 'Parent', markdown: '![[Child]]', icon: 'note', emoji: null }
+      : path === 'Child'
+        ? { status: 'resolved', pageId: 'child', title: childTitle, markdown: childBody, icon: 'note', emoji: null }
+        : { status: 'unresolved', displayLabel: path };
+    const view = mountView('before\n\n![[Parent]]', resolve);
+    const parent = view.dom.querySelector('.cm-note-embed')!;
+    expect(parent.textContent).toContain('Old child');
+    expect(parent.textContent).toContain('old content');
+    const selection = view.state.selection;
+    childTitle = 'New child';
+    childBody = 'new content';
+    refreshEditorPresentation(view);
+    expect(view.dom.querySelector('.cm-note-embed')).toBe(parent);
+    expect(parent.textContent).toContain('New child');
+    expect(parent.textContent).toContain('new content');
+    expect(view.state.doc.toString()).toBe('before\n\n![[Parent]]');
+    expect(view.state.selection.eq(selection)).toBe(true);
   });
 });

@@ -67,7 +67,7 @@ describe('MarkdownEditor — Show tag emojis', () => {
   });
 });
 
-describe('MarkdownEditor — tagResolutionRevision', () => {
+describe('MarkdownEditor — presentationRevision', () => {
   // A resolver whose emoji can change without the note changing (the tag's emoji edited elsewhere).
   const icons: Record<string, string | undefined> = {};
   const live: ResolveTag = (name) => ({
@@ -77,7 +77,7 @@ describe('MarkdownEditor — tagResolutionRevision', () => {
     activate: () => {},
   });
   const editor = (revision: unknown) => (
-    <MarkdownEditor pageId="p" markdown={'see #design and #design here'} resolveTag={live} tagResolutionRevision={revision} />
+    <MarkdownEditor pageId="p" markdown={'see #design and #design here'} resolveTag={live} presentationRevision={revision} />
   );
 
   it('redraws every open tag reference when the revision changes, in the same view, keeping caret and text', () => {
@@ -118,3 +118,22 @@ describe('MarkdownEditor — tagResolutionRevision', () => {
   });
 });
 
+
+
+describe('MarkdownEditor — external link presentation', () => {
+  it('redraws wiki labels without editing or recreating the view', () => {
+    let displayLabel = 'Old name';
+    const resolveWikiLink = () => ({ status: 'resolved' as const, pageId: 'target', displayLabel, activate: () => {}, icon: 'note' as const, emoji: null });
+    const markdown = 'see [[Target]] here';
+    const { container, rerender } = render(<MarkdownEditor pageId="p" markdown={markdown} resolveWikiLink={resolveWikiLink} presentationRevision={1} />);
+    const view = EditorView.findFromDOM(container)!;
+    act(() => view.dispatch({ selection: { anchor: 1 } }));
+    expect(container.textContent).toContain('Old name');
+    displayLabel = 'New name';
+    rerender(<MarkdownEditor pageId="p" markdown={markdown} resolveWikiLink={resolveWikiLink} presentationRevision={2} />);
+    expect(container.textContent).toContain('New name');
+    expect(EditorView.findFromDOM(container)).toBe(view);
+    expect(view.state.doc.toString()).toBe(markdown);
+    expect(view.state.selection.main.anchor).toBe(1);
+  });
+});
