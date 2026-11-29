@@ -273,3 +273,7 @@ Owner supplied Vitest summary: 18,086/18,086 tests, 967/967 files, 217.32s, star
 ### Phase 10 — build and native acceptance (2026-11-29)
 
 Owner replied "passed" to the request for production build and manual verification confirmation. Record both as owner-confirmed; separate build output, exact local HEAD and case-by-case native results were not supplied. Full regression evidence remains 18,086/18,086 tests across 967 files, 217.32s. Accepted runtime `34cc3734b5b5cfd4b60975c5c4fee1f3d1202f2a`; later commits are documentation-only. Await explicit main promotion approval under §7. Main remains `a32574b6117a820a59a64caf33087d6d79abc688`; no release/tag.
+
+### Phase 10 — promotion approval (2026-11-29)
+
+Owner replied "proceed" to explicit main promotion request after build and native acceptance. Accepted runtime `34cc3734b5b5cfd4b60975c5c4fee1f3d1202f2a`; 18,086/18,086 tests across 967 files, 217.32s. Subsequent changes documentation-only. Fast-forward main from `a32574b6117a820a59a64caf33087d6d79abc688` without force; verify main. No release/tag. Phase 11 begins with contract review and benchmark design, not an implicit amendment of frozen invariants.
