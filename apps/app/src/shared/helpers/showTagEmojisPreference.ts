@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createBooleanPreference } from './storedPreference';
 
 /**
  * Whether a tag's assigned emoji is shown in the editor — on its pill in a note's Tags property, and on a `#tag` reference
@@ -14,36 +15,11 @@ export const DEFAULT_SHOW_TAG_EMOJIS = true;
 
 const STORAGE_KEY = 'clutter-show-tag-emojis';
 
-export function readShowTagEmojis(): boolean {
-  try {
-    // Only an explicit "false" turns it off; a missing, cleared or unrecognised value is the default (on).
-    return localStorage.getItem(STORAGE_KEY) !== 'false';
-  } catch {
-    return DEFAULT_SHOW_TAG_EMOJIS;
-  }
-}
-
-const listeners = new Set<() => void>();
-
-/** Saves the choice. Choosing the default removes the saved value, so a missing value is the default again. */
-export function writeShowTagEmojis(show: boolean): void {
-  try {
-    if (show === DEFAULT_SHOW_TAG_EMOJIS) {
-      localStorage.removeItem(STORAGE_KEY);
-    } else {
-      localStorage.setItem(STORAGE_KEY, 'false');
-    }
-  } catch {
-    // Best-effort: an unwritable store only means the choice doesn't outlive this session.
-  }
-
-  listeners.forEach((listener) => listener());
-}
-
-export function subscribeShowTagEmojis(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const {
+  read: readShowTagEmojis,
+  write: writeShowTagEmojis,
+  subscribe: subscribeShowTagEmojis,
+} = createBooleanPreference(STORAGE_KEY, DEFAULT_SHOW_TAG_EMOJIS);
 
 /** The current choice, re-read (and the component re-rendered) whenever Settings changes it. */
 export function useShowTagEmojis(): boolean {

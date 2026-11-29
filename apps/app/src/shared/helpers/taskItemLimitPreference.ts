@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import { createStoredPreference } from './storedPreference';
 import {
-  FOLDER_ITEM_LIMIT_CHOICES,
+  parseItemLimitChoice,
   toFolderItemLimit,
   type FolderItemLimitChoice,
 } from './folderItemLimitPreference';
@@ -18,38 +19,13 @@ export const DEFAULT_TASK_ITEM_LIMIT_CHOICE: TaskItemLimitChoice = 5;
 
 const STORAGE_KEY = 'clutter-task-item-limit';
 
-export function readTaskItemLimitChoice(): TaskItemLimitChoice {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    const choice = stored === 'all' ? 'all' : Number(stored);
-    return (FOLDER_ITEM_LIMIT_CHOICES as readonly unknown[]).includes(choice)
-      ? (choice as TaskItemLimitChoice)
-      : DEFAULT_TASK_ITEM_LIMIT_CHOICE;
-  } catch {
-    return DEFAULT_TASK_ITEM_LIMIT_CHOICE;
-  }
-}
-
-const listeners = new Set<() => void>();
-
-export function writeTaskItemLimitChoice(choice: TaskItemLimitChoice): void {
-  try {
-    if (choice === DEFAULT_TASK_ITEM_LIMIT_CHOICE) {
-      localStorage.removeItem(STORAGE_KEY);
-    } else {
-      localStorage.setItem(STORAGE_KEY, String(choice));
-    }
-  } catch {
-    // Best-effort: an unwritable store only means the choice doesn't outlive this session.
-  }
-
-  listeners.forEach((listener) => listener());
-}
-
-export function subscribeTaskItemLimitChoice(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const {
+  read: readTaskItemLimitChoice,
+  write: writeTaskItemLimitChoice,
+  subscribe: subscribeTaskItemLimitChoice,
+} = createStoredPreference<TaskItemLimitChoice>(STORAGE_KEY, DEFAULT_TASK_ITEM_LIMIT_CHOICE, (stored) =>
+  parseItemLimitChoice(stored, DEFAULT_TASK_ITEM_LIMIT_CHOICE)
+);
 
 /** The cap as a count: `Infinity` for "Show all", so `length > limit` is never true. */
 export function useTaskItemLimit(): number {

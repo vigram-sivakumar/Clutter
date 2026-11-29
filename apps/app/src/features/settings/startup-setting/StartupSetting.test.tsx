@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.stubGlobal(
@@ -14,7 +14,7 @@ vi.stubGlobal(
 );
 
 import { StartupSetting } from './StartupSetting';
-import { readStartupBehavior } from './startupPreference';
+import { readStartupBehavior, writeStartupBehavior, resetStartupBehavior } from './startupPreference';
 
 const trigger = () => screen.getByRole('button', { name: /^Open on launch:/ });
 const items = () => screen.queryAllByRole('menuitem');
@@ -71,6 +71,18 @@ describe('StartupSetting', () => {
     fireEvent.click(trigger());
     fireEvent.click(screen.getByRole('menuitem', { name: "Today's note" }));
     expect(readStartupBehavior()).toBe('todays-note');
+  });
+
+  it('follows external writes and resets without remounting', () => {
+    render(<StartupSetting />);
+    const control = trigger();
+    act(() => writeStartupBehavior('last-opened-note'));
+    expect(trigger()).toBe(control);
+    expect(control).toHaveTextContent('Last opened note');
+    act(() => resetStartupBehavior());
+    expect(trigger()).toBe(control);
+    expect(control).toHaveTextContent("Today's note");
+    expect(localStorage.getItem('clutter-startup-behavior')).toBeNull();
   });
 
   it('ignores an unrecognised stored value', () => {

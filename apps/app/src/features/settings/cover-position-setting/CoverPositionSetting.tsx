@@ -1,11 +1,6 @@
-import { useRef, useState, useSyncExternalStore } from 'react';
-import { Button } from '@components/button/Button';
-import { Menu } from '@components/menu/Menu';
-import { MenuItem } from '@components/menu/MenuItem';
-import { Overlay } from '@components/overlay/Overlay';
-import { AppIcon } from '@shared/icon';
+import { useSyncExternalStore } from 'react';
 import { DEFAULT_SPACE_SETTINGS, type SpaceSettingsSource } from '../space-settings/SpaceSettingsSource';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsChoice } from '../settings-entry/SettingsChoice';
 
 // The note's own layout names are `'above'` and `'side'`; the cover menu on a note calls them Top and Right.
 const OPTIONS: readonly { value: 'side' | 'above'; label: string }[] = [
@@ -20,53 +15,13 @@ export function CoverPositionSetting({ source }: { source?: SpaceSettingsSource 
     source?.subscribe ?? noopSubscribe,
     () => source?.getCoverPosition() ?? DEFAULT_SPACE_SETTINGS.coverPosition
   );
-  const [menuOpen, setMenuOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const label = OPTIONS.find((option) => option.value === choice)?.label;
-
   return (
-    <SettingsEntry
+    <SettingsChoice
       title="Default cover position"
       description="Choose where cover images appear on notes"
-      trailing={
-        <>
-          <Button
-            ref={triggerRef}
-            variant="outline"
-            trailing={<AppIcon icon="caretDown" size={12} />}
-            isActive={menuOpen}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            aria-label={`Default cover position: ${label}`}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            {label}
-          </Button>
-          <Overlay
-            open={menuOpen}
-            onClose={() => setMenuOpen(false)}
-            anchorRef={triggerRef}
-            side="bottom"
-            alignment="end"
-          >
-            <Menu size="medium">
-              {OPTIONS.map((option) => (
-                <MenuItem
-                  key={option.value}
-                  aria-current={option.value === choice || undefined}
-                  trailing={option.value === choice ? <AppIcon icon="tick" /> : undefined}
-                  onClick={() => {
-                    source?.setCoverPosition(option.value);
-                    setMenuOpen(false);
-                  }}
-                >
-                  {option.label}
-                </MenuItem>
-              ))}
-            </Menu>
-          </Overlay>
-        </>
-      }
+      choice={choice}
+      options={OPTIONS}
+      onChange={(position) => source?.setCoverPosition(position)}
     />
   );
 }

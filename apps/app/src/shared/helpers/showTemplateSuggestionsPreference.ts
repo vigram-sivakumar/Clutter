@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createBooleanPreference } from './storedPreference';
 
 /**
  * Whether an empty note shows its "Start with template" suggestions (the suggested templates and the "+N more" entry).
@@ -12,36 +13,11 @@ export const DEFAULT_SHOW_TEMPLATE_SUGGESTIONS = true;
 
 const STORAGE_KEY = 'clutter-show-template-suggestions';
 
-export function readShowTemplateSuggestions(): boolean {
-  try {
-    // Only an explicit "false" turns it off; a missing, cleared or unrecognised value is the default (on).
-    return localStorage.getItem(STORAGE_KEY) !== 'false';
-  } catch {
-    return DEFAULT_SHOW_TEMPLATE_SUGGESTIONS;
-  }
-}
-
-const listeners = new Set<() => void>();
-
-/** Saves the choice. Choosing the default removes the saved value, so a missing value is the default again. */
-export function writeShowTemplateSuggestions(show: boolean): void {
-  try {
-    if (show === DEFAULT_SHOW_TEMPLATE_SUGGESTIONS) {
-      localStorage.removeItem(STORAGE_KEY);
-    } else {
-      localStorage.setItem(STORAGE_KEY, 'false');
-    }
-  } catch {
-    // Best-effort: an unwritable store only means the choice doesn't outlive this session.
-  }
-
-  listeners.forEach((listener) => listener());
-}
-
-export function subscribeShowTemplateSuggestions(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const {
+  read: readShowTemplateSuggestions,
+  write: writeShowTemplateSuggestions,
+  subscribe: subscribeShowTemplateSuggestions,
+} = createBooleanPreference(STORAGE_KEY, DEFAULT_SHOW_TEMPLATE_SUGGESTIONS);
 
 /** The current choice, re-read (and the component re-rendered) whenever Settings changes it. */
 export function useShowTemplateSuggestions(): boolean {

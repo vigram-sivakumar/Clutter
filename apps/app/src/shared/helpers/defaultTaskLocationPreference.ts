@@ -1,31 +1,15 @@
 import { useSyncExternalStore } from 'react';
+import { createStoredPreference } from './storedPreference';
 export type DefaultTaskLocation = 'today' | 'due-date' | 'inbox';
 export const DEFAULT_TASK_LOCATION: DefaultTaskLocation = 'inbox';
 const STORAGE_KEY = 'clutter-default-task-location';
-const listeners = new Set<() => void>();
-export function readDefaultTaskLocation(): DefaultTaskLocation {
-  try {
-    const value = localStorage.getItem(STORAGE_KEY);
-    return value === 'inbox' || value === 'today' || value === 'due-date'
-      ? value
-      : DEFAULT_TASK_LOCATION;
-  } catch {
-    return DEFAULT_TASK_LOCATION;
-  }
-}
-export function writeDefaultTaskLocation(value: DefaultTaskLocation): void {
-  try {
-    if (value === DEFAULT_TASK_LOCATION) localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, value);
-  } catch {
-    /* Existing preferences are best-effort. */
-  }
-  listeners.forEach((listener) => listener());
-}
-export function subscribeDefaultTaskLocation(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const {
+  read: readDefaultTaskLocation,
+  write: writeDefaultTaskLocation,
+  subscribe: subscribeDefaultTaskLocation,
+} = createStoredPreference<DefaultTaskLocation>(STORAGE_KEY, DEFAULT_TASK_LOCATION, (stored) =>
+  stored === 'inbox' || stored === 'today' || stored === 'due-date' ? stored : DEFAULT_TASK_LOCATION
+);
 export function useDefaultTaskLocation(): DefaultTaskLocation {
   return useSyncExternalStore(
     subscribeDefaultTaskLocation,

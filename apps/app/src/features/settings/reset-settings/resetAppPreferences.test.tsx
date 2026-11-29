@@ -28,6 +28,7 @@ import {
 import {
   DEFAULT_FOLDER_ITEM_LIMIT_CHOICE,
   readFolderItemLimitChoice,
+  subscribeFolderItemLimitChoice,
   writeFolderItemLimitChoice,
 } from '@shared/helpers/folderItemLimitPreference';
 import {
@@ -48,6 +49,7 @@ import {
 import {
   DEFAULT_SHOW_REFERENCES_AUTOMATICALLY,
   readShowReferencesAutomatically,
+  subscribeShowReferencesAutomatically,
   writeShowReferencesAutomatically,
 } from '@shared/helpers/showReferencesAutomaticallyPreference';
 import {
@@ -64,6 +66,7 @@ import { DEFAULT_SHOW_TAG_EMOJIS, readShowTagEmojis, writeShowTagEmojis } from '
 import {
   DEFAULT_TASK_ITEM_LIMIT_CHOICE,
   readTaskItemLimitChoice,
+  subscribeTaskItemLimitChoice,
   writeTaskItemLimitChoice,
 } from '@shared/helpers/taskItemLimitPreference';
 import {
@@ -235,6 +238,43 @@ describe('resetAppPreferences', () => {
       })
     );
     expect(remaining).toEqual(NOT_SETTINGS);
+  });
+
+  it('keeps scalar preference subscribers and defaults independent', () => {
+    const folderChanged = vi.fn();
+    const taskChanged = vi.fn();
+    const referencesChanged = vi.fn();
+    const unsubscribe = [
+      subscribeFolderItemLimitChoice(folderChanged),
+      subscribeTaskItemLimitChoice(taskChanged),
+      subscribeShowReferencesAutomatically(referencesChanged),
+    ];
+    try {
+      writeFolderItemLimitChoice(20);
+      expect(folderChanged).toHaveBeenCalledTimes(1);
+      expect(taskChanged).not.toHaveBeenCalled();
+      expect(readTaskItemLimitChoice()).toBe(DEFAULT_TASK_ITEM_LIMIT_CHOICE);
+      writeTaskItemLimitChoice('all');
+      expect(taskChanged).toHaveBeenCalledTimes(1);
+      expect(folderChanged).toHaveBeenCalledTimes(1);
+      expect(readFolderItemLimitChoice()).toBe(20);
+      writeShowTagEmojis(false);
+      expect(referencesChanged).not.toHaveBeenCalled();
+      expect(readShowReferencesAutomatically()).toBe(DEFAULT_SHOW_REFERENCES_AUTOMATICALLY);
+      writeShowDailyNoteEmoji(true);
+      resetAppPreferences();
+      expect(folderChanged).toHaveBeenCalledTimes(2);
+      expect(taskChanged).toHaveBeenCalledTimes(2);
+      expect(referencesChanged).toHaveBeenCalledTimes(1);
+      expect(readShowDailyNoteEmoji()).toBe(DEFAULT_SHOW_DAILY_NOTE_EMOJI);
+      expect(readShowTagEmojis()).toBe(DEFAULT_SHOW_TAG_EMOJIS);
+      expect(readFolderItemLimitChoice()).toBe(DEFAULT_FOLDER_ITEM_LIMIT_CHOICE);
+      expect(readTaskItemLimitChoice()).toBe(DEFAULT_TASK_ITEM_LIMIT_CHOICE);
+    } finally {
+      unsubscribe.forEach((stop) => stop());
+    }
+    writeFolderItemLimitChoice(20);
+    expect(folderChanged).toHaveBeenCalledTimes(2);
   });
 
   it('is idempotent: a second reset changes nothing and does not throw', () => {

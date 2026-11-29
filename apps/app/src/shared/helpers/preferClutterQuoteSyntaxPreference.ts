@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createBooleanPreference } from './storedPreference';
 
 /**
  * Whether typing `> ` (a `>` and then the space that completes the marker) starts a Clutter-native quote (`" `) instead
@@ -14,36 +15,11 @@ export const DEFAULT_PREFER_CLUTTER_QUOTE_SYNTAX = false;
 
 const STORAGE_KEY = 'clutter-prefer-clutter-quote-syntax';
 
-export function readPreferClutterQuoteSyntax(): boolean {
-  try {
-    // Only an explicit "true" turns it on; a missing, cleared or unrecognised value is the default (off).
-    return localStorage.getItem(STORAGE_KEY) === 'true';
-  } catch {
-    return DEFAULT_PREFER_CLUTTER_QUOTE_SYNTAX;
-  }
-}
-
-const listeners = new Set<() => void>();
-
-/** Saves the choice. Choosing the default removes the saved value, so a missing value is the default again. */
-export function writePreferClutterQuoteSyntax(enabled: boolean): void {
-  try {
-    if (enabled === DEFAULT_PREFER_CLUTTER_QUOTE_SYNTAX) {
-      localStorage.removeItem(STORAGE_KEY);
-    } else {
-      localStorage.setItem(STORAGE_KEY, 'true');
-    }
-  } catch {
-    // Best-effort: an unwritable store only means the choice doesn't outlive this session.
-  }
-
-  listeners.forEach((listener) => listener());
-}
-
-export function subscribePreferClutterQuoteSyntax(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const {
+  read: readPreferClutterQuoteSyntax,
+  write: writePreferClutterQuoteSyntax,
+  subscribe: subscribePreferClutterQuoteSyntax,
+} = createBooleanPreference(STORAGE_KEY, DEFAULT_PREFER_CLUTTER_QUOTE_SYNTAX);
 
 /** The current choice, re-read (and the component re-rendered) whenever Settings changes it. */
 export function usePreferClutterQuoteSyntax(): boolean {

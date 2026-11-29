@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createStoredPreference } from './storedPreference';
 
 /**
  * How many notes and files each sidebar folder lists before the rest sit behind its "N more" row: one of a
@@ -15,38 +16,21 @@ export const DEFAULT_FOLDER_ITEM_LIMIT_CHOICE: FolderItemLimitChoice = 10;
 
 const STORAGE_KEY = 'clutter-folder-item-limit';
 
-export function readFolderItemLimitChoice(): FolderItemLimitChoice {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    const choice = stored === 'all' ? 'all' : Number(stored);
-    return (FOLDER_ITEM_LIMIT_CHOICES as readonly unknown[]).includes(choice)
-      ? (choice as FolderItemLimitChoice)
-      : DEFAULT_FOLDER_ITEM_LIMIT_CHOICE;
-  } catch {
-    return DEFAULT_FOLDER_ITEM_LIMIT_CHOICE;
-  }
+/** Shared parser: keep the existing accepted numeric representations and independent defaults. */
+export function parseItemLimitChoice(stored: string | null, fallback: FolderItemLimitChoice): FolderItemLimitChoice {
+  const choice = stored === 'all' ? 'all' : Number(stored);
+  return (FOLDER_ITEM_LIMIT_CHOICES as readonly unknown[]).includes(choice)
+    ? (choice as FolderItemLimitChoice)
+    : fallback;
 }
 
-const listeners = new Set<() => void>();
-
-export function writeFolderItemLimitChoice(choice: FolderItemLimitChoice): void {
-  try {
-    if (choice === DEFAULT_FOLDER_ITEM_LIMIT_CHOICE) {
-      localStorage.removeItem(STORAGE_KEY);
-    } else {
-      localStorage.setItem(STORAGE_KEY, String(choice));
-    }
-  } catch {
-    // Best-effort: an unwritable store only means the choice doesn't outlive this session.
-  }
-
-  listeners.forEach((listener) => listener());
-}
-
-export function subscribeFolderItemLimitChoice(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const {
+  read: readFolderItemLimitChoice,
+  write: writeFolderItemLimitChoice,
+  subscribe: subscribeFolderItemLimitChoice,
+} = createStoredPreference<FolderItemLimitChoice>(STORAGE_KEY, DEFAULT_FOLDER_ITEM_LIMIT_CHOICE, (stored) =>
+  parseItemLimitChoice(stored, DEFAULT_FOLDER_ITEM_LIMIT_CHOICE)
+);
 
 /** The cap as a count: `Infinity` for "Show all", so `index >= limit` and `length > limit` are never true. */
 export function toFolderItemLimit(choice: FolderItemLimitChoice): number {

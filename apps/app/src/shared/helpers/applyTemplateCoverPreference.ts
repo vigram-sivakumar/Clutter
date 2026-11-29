@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createBooleanPreference } from './storedPreference';
 
 /**
  * Whether choosing a template suggestion on a note or Daily Note applies the template's cover image. On by default, which is
@@ -12,36 +13,11 @@ export const DEFAULT_APPLY_TEMPLATE_COVER = true;
 
 const STORAGE_KEY = 'clutter-apply-template-cover';
 
-export function readApplyTemplateCover(): boolean {
-  try {
-    // Only an explicit "false" turns it off; a missing, cleared or unrecognised value is the default (on).
-    return localStorage.getItem(STORAGE_KEY) !== 'false';
-  } catch {
-    return DEFAULT_APPLY_TEMPLATE_COVER;
-  }
-}
-
-const listeners = new Set<() => void>();
-
-/** Saves the choice. Choosing the default removes the saved value, so a missing value is the default again. */
-export function writeApplyTemplateCover(apply: boolean): void {
-  try {
-    if (apply === DEFAULT_APPLY_TEMPLATE_COVER) {
-      localStorage.removeItem(STORAGE_KEY);
-    } else {
-      localStorage.setItem(STORAGE_KEY, 'false');
-    }
-  } catch {
-    // Best-effort: an unwritable store only means the choice doesn't outlive this session.
-  }
-
-  listeners.forEach((listener) => listener());
-}
-
-export function subscribeApplyTemplateCover(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const {
+  read: readApplyTemplateCover,
+  write: writeApplyTemplateCover,
+  subscribe: subscribeApplyTemplateCover,
+} = createBooleanPreference(STORAGE_KEY, DEFAULT_APPLY_TEMPLATE_COVER);
 
 /** The current choice, re-read (and the component re-rendered) whenever Settings changes it. */
 export function useApplyTemplateCover(): boolean {

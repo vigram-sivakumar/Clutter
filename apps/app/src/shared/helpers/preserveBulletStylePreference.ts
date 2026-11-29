@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createBooleanPreference } from './storedPreference';
 
 /**
  * Whether unordered list markers keep the style they were written in: `-` and `+` show as themselves, `*` as a dot. On by
@@ -16,36 +17,11 @@ export const DEFAULT_PRESERVE_BULLET_STYLE = true;
 const STORAGE_KEY = 'clutter-preserve-bullet-style';
 const ATTRIBUTE = 'data-markdown-bullet-style';
 
-export function readPreserveBulletStyle(): boolean {
-  try {
-    // Only an explicit "false" turns it off; a missing, cleared or unrecognised value is the default (on).
-    return localStorage.getItem(STORAGE_KEY) !== 'false';
-  } catch {
-    return DEFAULT_PRESERVE_BULLET_STYLE;
-  }
-}
-
-const listeners = new Set<() => void>();
-
-/** Saves the choice. Choosing the default removes the saved value, so a missing value is the default again. */
-export function writePreserveBulletStyle(preserve: boolean): void {
-  try {
-    if (preserve === DEFAULT_PRESERVE_BULLET_STYLE) {
-      localStorage.removeItem(STORAGE_KEY);
-    } else {
-      localStorage.setItem(STORAGE_KEY, 'false');
-    }
-  } catch {
-    // Best-effort: an unwritable store only means the choice doesn't outlive this session.
-  }
-
-  listeners.forEach((listener) => listener());
-}
-
-export function subscribePreserveBulletStyle(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const {
+  read: readPreserveBulletStyle,
+  write: writePreserveBulletStyle,
+  subscribe: subscribePreserveBulletStyle,
+} = createBooleanPreference(STORAGE_KEY, DEFAULT_PRESERVE_BULLET_STYLE);
 
 /** The current choice, re-read (and the component re-rendered) whenever Settings changes it. */
 export function usePreserveBulletStyle(): boolean {

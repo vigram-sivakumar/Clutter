@@ -118,7 +118,7 @@ describe('the confirmation', () => {
 });
 
 describe('after the reset', () => {
-  it('the controls on the page show the defaults at once, with no reload — including ones that keep their own copy of the value', async () => {
+  it('the controls show defaults immediately without remounting', async () => {
     writeStartupBehavior('last-opened-note');
     writeDateFormatChoice('ymd');
     // Reset what a real handler would.
@@ -128,13 +128,17 @@ describe('after the reset', () => {
       return NONE;
     });
     render(<Settings onResetSettings={onReset} />);
-    expect(startupControl()).toHaveTextContent('Last opened note');
+    const originalStartup = startupControl();
+    const originalTheme = screen.getByRole('button', { name: /^Theme:/ });
+    expect(originalStartup).toHaveTextContent('Last opened note');
 
     fireEvent.click(resetButton());
     fireEvent.click(inConfirmation().getByRole('button', { name: 'Reset settings' }));
 
     await waitFor(() => expect(startupControl()).toHaveTextContent("Today's note"));
     expect(readDateFormatChoice()).toBe('relative');
+    expect(startupControl()).toBe(originalStartup);
+    expect(screen.getByRole('button', { name: /^Theme:/ })).toBe(originalTheme);
   });
 
   it('without a Space behind it, the section still resets the app-wide preferences, and leaves interface layout alone', async () => {

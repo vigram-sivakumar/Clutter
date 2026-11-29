@@ -50,9 +50,10 @@ export function DefaultNoteLocationSetting({ source }: DefaultNoteLocationSettin
   const inboxIcon = getSystemLocationPresentation('inbox').icon;
   // A row is the folder's own name; only folders that share a name with another also say where they are, after
   // the name, so a long path can never push the name out of the row.
-  const sharedTitles = new Set(
-    folders.filter((folder, index) => folders.some((other, i) => i !== index && other.title === folder.title)).map((folder) => folder.title)
-  );
+  const titleCounts = new Map<string, number>();
+  for (const folder of folders) {
+    titleCounts.set(folder.title, (titleCounts.get(folder.title) ?? 0) + 1);
+  }
   const fullPath = (folder: NoteLocationOption) =>
     folder.parentPath ? `${folder.parentPath} / ${folder.title}` : folder.title;
 
@@ -105,7 +106,7 @@ export function DefaultNoteLocationSetting({ source }: DefaultNoteLocationSettin
                   }}
                 >
                   <span className="truncate" title={fullPath(folder)}>
-                    {sharedTitles.has(folder.title) && folder.parentPath
+                    {(titleCounts.get(folder.title) ?? 0) > 1 && folder.parentPath
                       ? `${folder.title} · ${folder.parentPath}`
                       : folder.title}
                   </span>

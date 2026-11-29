@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createBooleanPreference } from './storedPreference';
 
 /**
  * Whether Markdown italic text gets its dedicated font treatment — the `--font-italic` family and the
@@ -15,36 +16,11 @@ export const DEFAULT_MARKDOWN_ITALIC_FONT = false;
 const STORAGE_KEY = 'clutter-markdown-italic-font';
 const ATTRIBUTE = 'data-markdown-italic-font';
 
-export function readMarkdownItalicFont(): boolean {
-  try {
-    // Only an explicit "true" turns it on; a missing, cleared or unrecognised value is the default (off).
-    return localStorage.getItem(STORAGE_KEY) === 'true';
-  } catch {
-    return DEFAULT_MARKDOWN_ITALIC_FONT;
-  }
-}
-
-const listeners = new Set<() => void>();
-
-/** Saves the choice. Choosing the default removes the saved value, so a missing value is the default again. */
-export function writeMarkdownItalicFont(enabled: boolean): void {
-  try {
-    if (enabled === DEFAULT_MARKDOWN_ITALIC_FONT) {
-      localStorage.removeItem(STORAGE_KEY);
-    } else {
-      localStorage.setItem(STORAGE_KEY, 'true');
-    }
-  } catch {
-    // Best-effort: an unwritable store only means the choice doesn't outlive this session.
-  }
-
-  listeners.forEach((listener) => listener());
-}
-
-export function subscribeMarkdownItalicFont(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const {
+  read: readMarkdownItalicFont,
+  write: writeMarkdownItalicFont,
+  subscribe: subscribeMarkdownItalicFont,
+} = createBooleanPreference(STORAGE_KEY, DEFAULT_MARKDOWN_ITALIC_FONT);
 
 /** The current choice, re-read (and the component re-rendered) whenever Settings changes it. */
 export function useMarkdownItalicFont(): boolean {

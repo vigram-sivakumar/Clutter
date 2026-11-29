@@ -1,9 +1,4 @@
-import { useRef, useState, useSyncExternalStore } from 'react';
-import { Button } from '@components/button/Button';
-import { Menu } from '@components/menu/Menu';
-import { MenuItem } from '@components/menu/MenuItem';
-import { Overlay } from '@components/overlay/Overlay';
-import { AppIcon } from '@shared/icon';
+import { useSyncExternalStore } from 'react';
 import {
   readDateFormatChoice,
   subscribeDateFormatChoice,
@@ -11,7 +6,7 @@ import {
   type DateFormatChoice,
 } from '@shared/helpers/time/dateFormatPreference';
 import { formatDateFormatExample } from '@shared/helpers/time/dateDisplay';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsChoice } from '../settings-entry/SettingsChoice';
 
 interface DateFormatOption {
   readonly value: DateFormatChoice;
@@ -37,62 +32,14 @@ function displayFor(format: DateFormatChoice): string {
 }
 
 export function DateFormatSetting() {
-  const choice = useSyncExternalStore(
-    subscribeDateFormatChoice,
-    readDateFormatChoice
-  );
-  const [menuOpen, setMenuOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const label = OPTIONS.find((option) => option.value === choice)?.label;
-
+  const choice = useSyncExternalStore(subscribeDateFormatChoice, readDateFormatChoice);
   return (
-    <SettingsEntry
+    <SettingsChoice
       title="Date format"
       description="Choose how dates are displayed throughout Clutter"
-      trailing={
-        <>
-          <Button
-            ref={triggerRef}
-            variant="outline"
-            trailing={<AppIcon icon="caretDown" size={12} />}
-            isActive={menuOpen}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            aria-label={`Date format: ${label}`}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            {displayFor(choice)}
-          </Button>
-          <Overlay
-            open={menuOpen}
-            onClose={() => setMenuOpen(false)}
-            anchorRef={triggerRef}
-            side="bottom"
-            alignment="end"
-          >
-            <Menu size="medium">
-              {OPTIONS.map((option) => (
-                <MenuItem
-                  key={option.value}
-                  aria-label={option.label}
-                  aria-current={option.value === choice || undefined}
-                  trailing={
-                    option.value === choice ? (
-                      <AppIcon icon="tick" />
-                    ) : undefined
-                  }
-                  onClick={() => {
-                    writeDateFormatChoice(option.value);
-                    setMenuOpen(false);
-                  }}
-                >
-                  {displayFor(option.value)}
-                </MenuItem>
-              ))}
-            </Menu>
-          </Overlay>
-        </>
-      }
+      choice={choice}
+      options={OPTIONS.map((option) => ({ ...option, content: displayFor(option.value) }))}
+      onChange={writeDateFormatChoice}
     />
   );
 }

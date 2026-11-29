@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createBooleanPreference } from './storedPreference';
 
 /**
  * Whether asset files (images, PDFs) that sit in an ordinary folder are listed there, in the sidebar's folder
@@ -13,36 +14,11 @@ export const DEFAULT_SHOW_ASSETS_IN_FOLDERS = true;
 
 const STORAGE_KEY = 'clutter-show-assets-in-folders';
 
-export function readShowAssetsInFolders(): boolean {
-  try {
-    // Only an explicit "false" turns it off; a missing, cleared or unrecognised value is the default.
-    return localStorage.getItem(STORAGE_KEY) !== 'false';
-  } catch {
-    return DEFAULT_SHOW_ASSETS_IN_FOLDERS;
-  }
-}
-
-const listeners = new Set<() => void>();
-
-/** Saves the choice. Choosing the default removes the saved value, so a missing value is the default again. */
-export function writeShowAssetsInFolders(show: boolean): void {
-  try {
-    if (show === DEFAULT_SHOW_ASSETS_IN_FOLDERS) {
-      localStorage.removeItem(STORAGE_KEY);
-    } else {
-      localStorage.setItem(STORAGE_KEY, 'false');
-    }
-  } catch {
-    // Best-effort: an unwritable store only means the choice doesn't outlive this session.
-  }
-
-  listeners.forEach((listener) => listener());
-}
-
-export function subscribeShowAssetsInFolders(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const {
+  read: readShowAssetsInFolders,
+  write: writeShowAssetsInFolders,
+  subscribe: subscribeShowAssetsInFolders,
+} = createBooleanPreference(STORAGE_KEY, DEFAULT_SHOW_ASSETS_IN_FOLDERS);
 
 /** The current choice, re-read (and the component re-rendered) whenever Settings changes it. */
 export function useShowAssetsInFolders(): boolean {

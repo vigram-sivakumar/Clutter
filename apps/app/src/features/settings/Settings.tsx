@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { useSharedSettingsDialogState } from './SettingsDialogState';
 import './Settings.css';
 import {
@@ -92,8 +92,6 @@ export function Settings({ templates, noteLocation, spaceSettings, space, onClos
   const [localPageId, setLocalPageId] = useState<SettingsPageId>(DEFAULT_SETTINGS_PAGE);
   const pageId = shared?.pageId ?? localPageId;
   const setPageId = shared?.setPageId ?? setLocalPageId;
-  // Bumped after a reset: a control that keeps its own copy of its value (Startup) re-reads it on remount.
-  const [resetVersion, setResetVersion] = useState(0);
 
   const selectedSpace = isSpacePageId(pageId)
     ? space?.spaces?.find((item) => spacePageId(item.path) === pageId)
@@ -147,27 +145,24 @@ export function Settings({ templates, noteLocation, spaceSettings, space, onClos
         )}
         {pageId === 'preferences' && (
           <>
-            <Fragment key={resetVersion}>
-              <SettingsGroup title="Appearance">
-                <ThemeSetting />
-                <CoverPositionSetting source={spaceSettings} />
-              </SettingsGroup>
-              <SettingsGroup title="Startup">
-                <LaunchAtLoginSetting />
-                <StartupSetting />
-              </SettingsGroup>
-              <SettingsGroup title="Calendar">
-                <WeekStartSetting />
-                <DateFormatSetting />
-              </SettingsGroup>
-              <SettingsGroup title="Data & storage">
-                <AutoDeleteArchivedSetting source={spaceSettings} />
-              </SettingsGroup>
-            </Fragment>
+            <SettingsGroup title="Appearance">
+              <ThemeSetting />
+              <CoverPositionSetting source={spaceSettings} />
+            </SettingsGroup>
+            <SettingsGroup title="Startup">
+              <LaunchAtLoginSetting />
+              <StartupSetting />
+            </SettingsGroup>
+            <SettingsGroup title="Calendar">
+              <WeekStartSetting />
+              <DateFormatSetting />
+            </SettingsGroup>
+            <SettingsGroup title="Data & storage">
+              <AutoDeleteArchivedSetting source={spaceSettings} />
+            </SettingsGroup>
             <ResetSettings
               onReset={onResetSettings}
               busy={space?.busy}
-              onResetComplete={() => setResetVersion((version) => version + 1)}
             />
           </>
         )}

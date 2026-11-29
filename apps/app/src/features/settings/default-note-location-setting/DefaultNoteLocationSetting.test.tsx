@@ -144,6 +144,17 @@ describe('DefaultNoteLocationSetting', () => {
     );
   });
 
+  it('updates duplicate-name context when a same-named folder is added and removed', () => {
+    const { source, setFolders } = makeSource([folder('a', 'Notes', 'Work')]);
+    render(<DefaultNoteLocationSetting source={source} />);
+    open();
+    expect(rowLabels()).toEqual(['Inbox', 'Notes']);
+    act(() => setFolders([folder('a', 'Notes', 'Work'), folder('b', 'Notes', 'Home')]));
+    expect(rowLabels()).toEqual(['Inbox', 'Notes · Work', 'Notes · Home']);
+    act(() => setFolders([folder('b', 'Notes', 'Home')]));
+    expect(rowLabels()).toEqual(['Inbox', 'Notes']);
+  });
+
   it('draws a folder\'s own emoji, and the folder icon otherwise', () => {
     render(<DefaultNoteLocationSetting source={makeSource([folder('a', 'Alpha', '', '🍎'), folder('b', 'Beta')]).source} />);
     open();

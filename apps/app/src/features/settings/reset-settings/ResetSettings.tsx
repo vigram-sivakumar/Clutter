@@ -16,8 +16,6 @@ export interface ResetSettingsProps {
   onReset?: () => Promise<ResetSettingsOutcome>;
   /** The Space is changing under the dialog: there is nothing to reset against yet, so the action waits. */
   busy?: boolean;
-  /** Called once the settings have been reset, so the page can show the values it holds in its own state afresh. */
-  onResetComplete?: () => void;
 }
 
 const RESET_TITLE = 'Reset settings to defaults';
@@ -42,7 +40,7 @@ function failureMessage(count: number): string {
  * choices, and the confirmation's message says what it does not touch (see `resetSettingsToDefaults`). The result shows
  * on the controls themselves, so there is no success message; only a failure is reported.
  */
-export function ResetSettings({ onReset = resetAppPreferencesOnly, busy = false, onResetComplete }: ResetSettingsProps) {
+export function ResetSettings({ onReset = resetAppPreferencesOnly, busy = false }: ResetSettingsProps) {
   const [confirming, setConfirming] = useState(false);
   const [resetting, setResetting] = useState(false);
   const toast = useToast();
@@ -59,7 +57,6 @@ export function ResetSettings({ onReset = resetAppPreferencesOnly, busy = false,
       toast.fail('Couldn’t reset settings', error);
     } finally {
       setResetting(false);
-      onResetComplete?.();
     }
   }
 
