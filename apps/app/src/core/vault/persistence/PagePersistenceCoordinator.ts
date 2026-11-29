@@ -8,7 +8,7 @@ import type { FolderMetadata } from '../models/FolderMetadata';
 import type { VaultResource } from '../models/VaultResource';
 import { Vault } from '../models/Vault';
 import { DestinationExistsError, retryDestinationCollision, trashThrough, type VaultFileSystem } from '../providers/VaultFileSystem';
-import { InFlightPaths } from '../providers/InFlightPaths';
+import { InFlightPaths, type AdmittedScope } from '../providers/InFlightPaths';
 import { FrontmatterSerializer } from '../ingest/FrontmatterSerializer';
 import { FrontmatterParser } from '../ingest/FrontmatterParser';
 import { PageRebuilder } from '../ingest/PageRebuilder';
@@ -325,10 +325,10 @@ export class PagePersistenceCoordinator {
   // Physical tails must not contain a callback that may enqueue another Gate
   // operation. The public request lifetime still includes the follow-up.
   private readonly requests = new Set<Promise<PersistenceResult>>();
-  private reconcilePartialRelocation: ((id: string, from: string, to: string) => Promise<void>) | undefined;
+  private reconcilePartialRelocation: ((id: string, from: string, to: string, scope?: AdmittedScope) => Promise<void>) | undefined;
 
   /** Composition Root connects the existing Sync owner; no recovery writer in the Gate. */
-  public setPartialRelocationReconciler(reconcile: (id: string, from: string, to: string) => Promise<void>): void {
+  public setPartialRelocationReconciler(reconcile: (id: string, from: string, to: string, scope?: AdmittedScope) => Promise<void>): void {
     this.reconcilePartialRelocation = reconcile;
   }
   // The existing Gate owns the admitted physical lifetime. These identities
@@ -510,7 +510,7 @@ export class PagePersistenceCoordinator {
           await this.ensureAdmissionDependency(plan.ensure);
           continue;
         }
-        const release = await this.inFlight.acquire(plan.paths);
+        const { scope, release } = await this.inFlight.acquireScope(plan.paths);
         try {
           const current = await this.resolveAdmission(id, operation, refused);
           if (current.ensure || !sameAdmissionPaths(plan.paths, current.paths)) continue;
@@ -530,8 +530,16 @@ export class PagePersistenceCoordinator {
             ...current.destination,
             onMoved: () => { moved = true; },
           };
-          const recordRecovery = () => {
-            if (moved && destination && source !== destination.path) {
+          const recover = async (): Promise<void> => {
+            if (!moved || !destination || source === destination.path || !this.reconcilePartialRelocation) return;
+            try {
+              // Sync uses this actual lease without joining its own lane or
+              // acquiring again. Install the observed relocation before a
+              // waiting descendant can plan against the stale source.
+              await this.reconcilePartialRelocation(id, source, destination.path, scope);
+            } catch {
+              // Discovery outside this scope or a refused read: retry via
+              // the normal Sync entry after releasing the whole lease.
               deferRecovery({ id, from: source, to: destination.path });
             }
           };
@@ -542,12 +550,17 @@ export class PagePersistenceCoordinator {
             if (current.operation.kind === 'move' || current.operation.kind === 'rename' || current.operation.kind === 'move-folder') {
               current.operation.captureReferences?.();
             }
-            const result = await this.withStructuralEditHold(id, current.operation, () =>
-              this.runAdmittedOperation(id, current.operation, destination, deferReferences));
-            if (result.status === 'abandoned') recordRecovery();
-            return result;
+            return await this.withStructuralEditHold(id, current.operation, async () => {
+              try {
+                const result = await this.runAdmittedOperation(id, current.operation, destination, deferReferences);
+                if (result.status === 'abandoned') await recover();
+                return result;
+              } catch (error) {
+                await recover();
+                throw error;
+              }
+            });
           } catch (error) {
-            recordRecovery();
             if (moved && archive && error instanceof DestinationExistsError) {
               partialFailure = { error };
               // The retry helper only retries DestinationExistsError. Do

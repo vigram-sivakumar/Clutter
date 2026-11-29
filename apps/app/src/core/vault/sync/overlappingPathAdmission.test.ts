@@ -64,7 +64,7 @@ async function setup() {
   const watcher = new FakeVaultFileSystemWatcher();
   const registry = new DocumentRegistry();
   const sync = new VaultSyncService(vault, fileSystem, watcher, registry, serializer, new FakeIdGenerator(), undefined, inFlight);
-  gate.setPartialRelocationReconciler((id, from, to) => sync.reconcileKnownRelocation(id, from, to));
+  gate.setPartialRelocationReconciler((id, from, to, scope) => sync.reconcileKnownRelocation(id, from, to, scope));
   return { vault, fileSystem, inFlight, gate, sync, watcher, registry };
 }
 const rename: PersistenceOperation = { kind: 'move-folder', destinationFolderId: null, name: 'Renamed' };
@@ -296,9 +296,9 @@ describe('ADR-083 recovery and observed disk identity', () => {
     const destination = kind === 'page' ? archivePath + '/A.md' : archivePath + '/Projects';
     const writePath = kind === 'page' ? destination : destination + '/.folder.md';
     const write = fileSystem.writeFile.bind(fileSystem);
-    vi.spyOn(fileSystem, 'writeFile').mockImplementation(async (path, content, intent) => {
+    vi.spyOn(fileSystem, 'writeFile').mockImplementation(async (path, content) => {
       if (path === writePath) throw new Error('Metadata write refused');
-      return write(path, content, intent);
+      return write(path, content);
     });
     const archive = gate.enqueue(kind === 'page' ? 'a' : 'projects',
       kind === 'page' ? { kind: 'archive' } : { kind: 'archive-folder' });
@@ -344,5 +344,35 @@ describe('ADR-083 recovery and observed disk identity', () => {
     expect(vault.getPage('a')?.source.markdown).toBe('Original');
     expect(sync.hasPendingOperations()).toBe(false);
     expect(inFlight.pendingScopeCount).toBe(0);
+  });
+});
+
+describe('ADR-083 partial recovery and competing descendants', () => {
+  it('reconciles the physical folder location before releasing a waiting descendant save', async () => {
+    const { vault, fileSystem, gate, inFlight, sync } = await setup();
+    const entered = latch(), finish = latch();
+    const destination = archivePath + '/Projects';
+    const write = fileSystem.writeFile.bind(fileSystem);
+    vi.spyOn(fileSystem, 'writeFile').mockImplementation(async (path, content) => {
+      if (path === destination + '/.folder.md') {
+        entered.release();
+        await finish.promise;
+        throw new Error('Marker refused after move');
+      }
+      return write(path, content);
+    });
+    const archive = gate.enqueue('projects', { kind: 'archive-folder' });
+    const failure = expect(archive).rejects.toThrow('Marker refused after move');
+    await entered.promise;
+    const save = gate.enqueue('a', { kind: 'save', content: 'New body after partial move' });
+    await vi.waitFor(() => expect(inFlight.pendingScopeCount).toBe(2));
+    finish.release();
+    await failure;
+    expect((await save).status).toBe('saved');
+    expect(vault.getPage('a')?.path).toBe(destination + '/A.md');
+    expect(await fileSystem.readFile(destination + '/A.md')).toContain('New body after partial move');
+    expect(fileSystem.hasFileSync(NOTE)).toBe(false);
+    expect(inFlight.pendingScopeCount).toBe(0);
+    sync.dispose();
   });
 });

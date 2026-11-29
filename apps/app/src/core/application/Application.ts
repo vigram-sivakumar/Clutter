@@ -972,7 +972,7 @@ export class Application {
       }
     );
 
-    persistenceCoordinator.setPartialRelocationReconciler((id, from, to) => this.vaultSyncService.reconcileKnownRelocation(id, from, to));
+    persistenceCoordinator.setPartialRelocationReconciler((id, from, to, scope) => this.vaultSyncService.reconcileKnownRelocation(id, from, to, scope));
     this.pageOperations.setExternalReconciler((absolutePath) => this.vaultSyncService.reconcileKnownPath(absolutePath));
 
     this.welcomeContentService = this.createWelcomeContentService();

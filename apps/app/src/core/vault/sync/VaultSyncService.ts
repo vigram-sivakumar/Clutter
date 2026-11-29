@@ -111,8 +111,9 @@ export class VaultSyncService {
    * its metadata/install step. The same admitted Sync interpretation
    * converges both endpoints without waiting for an OS event.
    */
-  public reconcileKnownRelocation(id: string, from: string, to: string): Promise<void> {
-    return this.runAdmitted(from, [from, to], async scope => {
+  public reconcileKnownRelocation(id: string, from: string, to: string, admitted?: AdmittedScope): Promise<void> {
+    const reconcile = async (scope: AdmittedScope): Promise<void> => {
+      scope.require([this.scopeForPath(from), this.scopeForPath(to)]);
       // The receipt identifies the moved entity, not a later occupant.
       const occupant = this.vault.getPageByPath(from) ??
         this.vault.getFolderByPath(from) ?? this.vault.getResourceByPath(from);
@@ -122,7 +123,11 @@ export class VaultSyncService {
         await this.applyMove(from, to, false, scope);
       if (!adopted) await this.reconcilePath(from, scope);
       await this.reconcilePath(to, scope);
-    });
+    };
+    if (this.disposed) return Promise.resolve();
+    // A Gate partial-move recovery is already admitted. Reuse its proof
+    // rather than enqueueing a lane that could be waiting for that lease.
+    return admitted ? reconcile(admitted) : this.runAdmitted(from, [from, to], reconcile);
   }
 
   /** The collaborators of a Sync repair write, with the reaction to a repair that was refused as stale. */

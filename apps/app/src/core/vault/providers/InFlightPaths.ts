@@ -39,6 +39,27 @@ export class InFlightPaths {
     });
   }
 
+  /** Return the proof of the actual acquired scope to nested reconciliation. */
+  public async acquireScope(paths: readonly string[]): Promise<{ scope: AdmittedScope; release: Release }> {
+    const required = normalizeScope(paths);
+    const releaseLease = await this.acquire(required);
+    let released = false;
+    return {
+      scope: {
+        require: next => {
+          if (released) throw new Error('Filesystem scope has been released');
+          const missing = normalizeScope(next).filter(path => !required.some(parent => contains(parent, path)));
+          if (missing.length) throw new ScopeExpansion(missing);
+        },
+      },
+      release: () => {
+        if (released) return;
+        released = true;
+        releaseLease();
+      },
+    };
+  }
+
   /**
    * For read/reconcile work whose true endpoints may be discovered from
    * disk. require() must run before inspecting/mutating the newly found
@@ -51,14 +72,9 @@ export class InFlightPaths {
   ): Promise<T> {
     let required = normalizeScope(paths);
     for (;;) {
-      const release = await this.acquire(required);
+      const { scope, release } = await this.acquireScope(required);
       try {
-        return await operation({
-          require: (next) => {
-            const missing = normalizeScope(next).filter(path => !required.some(parent => contains(parent, path)));
-            if (missing.length > 0) throw new ScopeExpansion(missing);
-          },
-        });
+        return await operation(scope);
       } catch (error) {
         if (!(error instanceof ScopeExpansion)) throw error;
         required = normalizeScope([...required, ...error.paths]);
