@@ -269,3 +269,29 @@ describe.each([true, false])('ADR-083 coalesced subtree relocation (persisted ma
     expect(world.fileSystem.writes).toEqual([]);
   });
 });
+
+describe.each([true, false])('ADR-083 folder relocation into new parent (persisted marker: %s)', persisted => {
+  it.each(['paired', 'source-scan', 'root-scan'] as const)('preserves the subtree and actual parent on %s', async trigger => {
+    const world = await createFolderWorld(persisted);
+    await world.inner.createDirectory(ROOT + '/New/Nested');
+    await world.inner.moveFile(ROOT + '/Projects', ROOT + '/New/Nested/Projects', { noClobber: true });
+    world.fileSystem.writes.length = 0;
+    if (trigger === 'paired') world.watcher.emit({ type: 'moved', fromPath: 'Projects', toPath: 'New/Nested/Projects' });
+    if (trigger === 'source-scan') world.watcher.emit({ type: 'changed', path: 'Projects' });
+    if (trigger === 'root-scan') world.watcher.emit({ type: 'changed', path: '' });
+    await settle();
+    const parent = world.vaultB.getFolderByPath(ROOT + '/New/Nested');
+    expect(parent).toBeDefined();
+    expect(world.vaultB.getFolder(world.ids.projects)?.parentId).toBe(parent?.id);
+    expect(world.vaultB.getFolder(world.ids.projects)?.path).toBe(ROOT + '/New/Nested/Projects');
+    expect(world.vaultB.getFolder(world.ids.sub)?.path).toBe(ROOT + '/New/Nested/Projects/Sub');
+    expect(world.vaultB.getPage('p-top')?.path).toBe(ROOT + '/New/Nested/Projects/N.md');
+    expect(world.vaultB.getPage('p-sub')?.path).toBe(ROOT + '/New/Nested/Projects/Sub/M.md');
+    expect(world.missingAt).toEqual([]);
+    expect(world.folderRemoved).toEqual([]);
+    expect(world.pageRemoved).toEqual([]);
+    for (const id of PAGE_IDS) expect(world.documentRegistry.get(id)).toBe(world.sessions[id]);
+    expect(world.fileSystem.writes).toEqual([]);
+    await expectNotesUntouched(world, 'New/Nested/Projects');
+  });
+});

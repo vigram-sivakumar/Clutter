@@ -3103,3 +3103,76 @@ describe('ADR-083 coalesced page identities', () => {
     service.dispose();
   });
 });
+
+describe('ADR-083 relocation into a newly discovered parent', () => {
+  it.each(['paired', 'deleted', 'created', 'source-scan', 'root-scan', 'known-path'] as const)(
+    'keeps page identity and installs actual parent chain on %s trigger', async trigger => {
+      const projects = makeProjectsFolder();
+      const original = { ...buildPage('Projects/Note.md', 'Original', 'note-1'), parentId: projects.id };
+      const { vault, fileSystem, watcher, documentRegistry, service } = setup([original], [projects]);
+      await fileSystem.createDirectory(projects.path);
+      await fileSystem.createDirectory(ROOT + '/New/Nested');
+      const destination = ROOT + '/New/Nested/Note.md';
+      const bytes = '---\nid: note-1\n---\nOriginal';
+      fileSystem.seedFile(destination, bytes);
+      fileSystem.seedFile(ROOT + '/New/.folder.md', '---\nid: new-parent\n---\n');
+      const session = documentRegistry.open(original.id, original.source.markdown);
+      const missing: string[] = [];
+      vault.subscribe(() => { if (!vault.getPage(original.id)) missing.push(original.id); });
+      if (trigger === 'paired') watcher.emit({ type: 'moved', fromPath: 'Projects/Note.md', toPath: 'New/Nested/Note.md' });
+      if (trigger === 'deleted') watcher.emit({ type: 'deleted', path: 'Projects/Note.md' });
+      if (trigger === 'created') watcher.emit({ type: 'created', path: 'New/Nested/Note.md', isDirectory: false });
+      if (trigger === 'source-scan') watcher.emit({ type: 'changed', path: 'Projects' });
+      if (trigger === 'root-scan') watcher.emit({ type: 'changed', path: '' });
+      if (trigger === 'known-path') await service.reconcileKnownPath(destination);
+      await service.whenIdle();
+      const nested = vault.getFolderByPath(ROOT + '/New/Nested');
+      expect(nested?.parentId).toBe('new-parent');
+      expect(vault.getFolder('new-parent')?.path).toBe(ROOT + '/New');
+      expect(vault.getPage(original.id)?.path).toBe(destination);
+      expect(vault.getPage(original.id)?.parentId).toBe(nested?.id);
+      expect(vault.getPageByPath(original.path)).toBeUndefined();
+      expect(vault.pageCount).toBe(1);
+      expect(documentRegistry.get(original.id)).toBe(session);
+      expect(missing).toEqual([]);
+      expect(await fileSystem.readFile(destination)).toBe(bytes);
+      service.dispose();
+    }
+  );
+
+  it('a paired resource move registers its actual newly discovered parent', async () => {
+    const original = makeResource('resource-1', ROOT + '/hero.png');
+    const { vault, fileSystem, watcher, service } = setup([], [], [original]);
+    await fileSystem.createDirectory(ROOT + '/New/Nested');
+    fileSystem.seedFile(ROOT + '/New/Nested/hero.png', 'binary-content');
+    watcher.emit({ type: 'moved', fromPath: 'hero.png', toPath: 'New/Nested/hero.png' });
+    await service.whenIdle();
+    const parent = vault.getFolderByPath(ROOT + '/New/Nested');
+    expect(parent).toBeDefined();
+    expect(vault.getResource(original.id)?.path).toBe(ROOT + '/New/Nested/hero.png');
+    expect(vault.getResource(original.id)?.parentId).toBe(parent?.id);
+    expect(vault.getResourceByPath(original.path)).toBeUndefined();
+    service.dispose();
+  });
+
+  it('refuses an unresolved parent marker claim without removing the original note or repairing bytes', async () => {
+    const projects = makeProjectsFolder();
+    const original = { ...buildPage('Projects/Note.md', 'Original', 'note-1'), parentId: projects.id };
+    const { vault, fileSystem, service, documentRegistry } = setup([original], [projects]);
+    await fileSystem.createDirectory(projects.path);
+    await fileSystem.createDirectory(ROOT + '/New');
+    const destination = ROOT + '/New/Note.md';
+    const marker = '---\nid: folder-projects\n---\n';
+    const bytes = '---\nid: note-1\n---\nOriginal';
+    fileSystem.seedFile(ROOT + '/New/.folder.md', marker);
+    fileSystem.seedFile(destination, bytes);
+    const session = documentRegistry.open(original.id, original.source.markdown);
+    await expect(service.reconcileKnownPath(destination)).rejects.toThrow(/parent identity is already claimed/);
+    expect(vault.getPage(original.id)?.path).toBe(original.path);
+    expect(documentRegistry.get(original.id)).toBe(session);
+    expect(vault.getFolderByPath(ROOT + '/New')).toBeUndefined();
+    expect(await fileSystem.readFile(destination)).toBe(bytes);
+    expect(await fileSystem.readFile(ROOT + '/New/.folder.md')).toBe(marker);
+    service.dispose();
+  });
+});

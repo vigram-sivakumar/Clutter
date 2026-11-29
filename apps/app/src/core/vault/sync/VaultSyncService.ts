@@ -1179,8 +1179,8 @@ export class VaultSyncService {
    * the first installation. The ordinary move interpreter remains the sole
    * owner of identity-preserving relocation and archive repair.
    *
-   * Only adopt destinations with an already known parent. A newly discovered
-   * parent still follows normal ingestion; do not invent a parent id here.
+   * A destination with a new parent needs its real ancestor chain admitted
+   * before relocation. The same parent discovery is used by paired moves.
    */
   private async reconcileSubtreeRelocations(scan: VaultScanResult, scope: AdmittedScope): Promise<void> {
     const inside = (path: string) => path === scan.rootPath || VaultPath.isDescendantOf(path, scan.rootPath);
@@ -1211,7 +1211,7 @@ export class VaultSyncService {
       const to = await this.findRelocatedFolderPath(folder);
       if (to === undefined) continue;
       scope.require([to]);
-      if (this.resolveParentId(this.directoryOf(to)) === undefined) continue;
+      await this.planRelocationParents(to, scope);
       folderMoves.push({ from: folder.path, to });
     }
 
@@ -1232,7 +1232,7 @@ export class VaultSyncService {
       const to = await this.findRelocatedPagePath(page);
       if (to === undefined) continue;
       scope.require([to]);
-      if (this.resolveParentId(this.directoryOf(to)) === undefined) continue;
+      await this.planRelocationParents(to, scope);
       pageMoves.push({ from: page.path, to });
     }
 
@@ -1641,9 +1641,7 @@ export class VaultSyncService {
         return false;
       }
 
-      const folderDestinationParentId = this.resolveParentId(this.directoryOf(absoluteTo));
-      const resolvedFolderParentId =
-        folderDestinationParentId === undefined ? folder.parentId : folderDestinationParentId;
+      const resolvedFolderParentId = await this.ensureRelocationParent(absoluteTo, scope);
 
       // The destination's own `.folder.md` may already hold the truth about the folder's archive state — another
       // instance archived or restored it and wrote the file before this ran, whatever order the file's events and
@@ -1706,11 +1704,7 @@ export class VaultSyncService {
           return false;
         }
 
-        const resourceDestinationParentId = this.resolveParentId(this.directoryOf(absoluteTo));
-        const resolvedResourceParentId =
-          resourceDestinationParentId === undefined
-            ? resource.parentId
-            : resourceDestinationParentId;
+        const resolvedResourceParentId = await this.ensureRelocationParent(absoluteTo, scope);
 
         // One Vault mutation, one `resource-moved` notification — no
         // archive-metadata repair (ResourceArchiveMetadataStore's
@@ -1768,9 +1762,7 @@ export class VaultSyncService {
       return false;
     }
 
-    const directoryPath = this.directoryOf(absoluteTo);
-    const parentId = this.resolveParentId(directoryPath);
-    const resolvedParentId = parentId === undefined ? page.parentId : parentId;
+    const resolvedParentId = await this.ensureRelocationParent(absoluteTo, scope);
 
     const candidatePage: Page = {
       ...page,
@@ -1941,6 +1933,66 @@ export class VaultSyncService {
     if (rebuiltPage) {
       this.convergeOpenSession(rebuiltPage.id, rebuiltPage.source.markdown);
     }
+  }
+
+  /**
+   * Read-only preflight for a relocation into a newly discovered parent.
+   * Reserve the whole unknown ancestor before reading its markers. Build
+   * through the same FolderBuilder as ordinary discovery, never reuse the
+   * moved item's old parent id. An already claimed parent marker is not
+   * proof of a new folder; refuse rather than guess duplicate vs move.
+   */
+  private async planRelocationParents(destination: string, scope: AdmittedScope): Promise<readonly Folder[]> {
+    const parentPath = this.directoryOf(destination);
+    if (this.resolveParentId(parentPath) !== undefined) return [];
+    const topmost = this.topmostUnknownDirectory(destination);
+    if (!topmost || !VaultPath.isDescendantOf(parentPath, this.vault.root) ||
+        isClutterInternalPath(this.vault.root, parentPath)) {
+      throw new Error(`Cannot resolve relocation parent: ${parentPath}`);
+    }
+    scope.require([topmost]);
+    const missing: string[] = [];
+    let current = parentPath;
+    while (this.resolveParentId(current) === undefined) {
+      if (!VaultPath.isDescendantOf(current, this.vault.root)) {
+        throw new Error(`Cannot resolve relocation parent: ${parentPath}`);
+      }
+      missing.unshift(current);
+      current = this.directoryOf(current);
+    }
+    let parentId = this.resolveParentId(current)!;
+    const planned: Folder[] = [];
+    for (const path of missing) {
+      if (!(await this.isDirectoryOnDisk(path))) {
+        throw new Error(`Relocation parent no longer exists: ${path}`);
+      }
+      const markerPath = `${path}/.folder.md`;
+      const frontmatter = await this.fileSystem.exists(markerPath)
+        ? this.frontmatterParser.parse(await this.fileSystem.readFile(markerPath)).frontmatter
+        : null;
+      const folder = this.folderBuilder.build({
+        parentId,
+        directory: { path, parentPath: this.directoryOf(path), frontmatter },
+      });
+      if (this.vault.getFolder(folder.id) ||
+          this.vault.getFolderByPathCaseInsensitive(path) ||
+          this.vault.getPageByPathCaseInsensitive(path) ||
+          this.vault.getResourceByPathCaseInsensitive(path) ||
+          planned.some(ancestor => ancestor.id === folder.id)) {
+        throw new Error(`Relocation parent identity is already claimed: ${path}`);
+      }
+      planned.push(folder);
+      parentId = folder.id;
+    }
+    return planned;
+  }
+
+  private async ensureRelocationParent(destination: string, scope: AdmittedScope): Promise<string | null> {
+    const parents = await this.planRelocationParents(destination, scope);
+    for (const parent of parents) this.vault.addFolder(parent);
+    const parentId = this.resolveParentId(this.directoryOf(destination));
+    if (parentId === undefined) throw new Error(`Cannot resolve relocation parent: ${destination}`);
+    return parentId;
   }
 
   private resolveParentId(directoryPath: string): string | null | undefined {
