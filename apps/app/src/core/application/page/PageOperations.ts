@@ -785,7 +785,11 @@ export class PageOperations {
    * An archived page — or one inside an archived folder — is read-only: the domain refuses to change it
    * until it is restored. `allowArchived` is the explicit maintenance exception (a tag rename).
    */
+  public readonly isStructuralEditBlocked = (id: string): boolean => this.coordinator.isStructuralEditBlocked(id);
+  public readonly subscribeStructuralEdits = (listener: () => void): (() => void) => this.coordinator.subscribeStructuralEdits(listener);
+
   private assertEditable(pageId: string, options: EditOptions = {}): void {
+    if (this.isStructuralEditBlocked(pageId)) throw new Error('Cannot edit while the item is being archived or deleted.');
     const page = this.vault.getPage(pageId);
 
     if (page && this.vault.isPageEffectivelyArchived(page) && !options.allowArchived) {
@@ -795,6 +799,7 @@ export class PageOperations {
 
   /** Nothing is created in, or moved into, an archived folder (or one inside it). */
   private assertFolderAcceptsContent(folderId: string | null | undefined): void {
+    if (folderId && this.isStructuralEditBlocked(folderId)) throw new Error('Cannot add to a folder being archived or deleted.');
     if (folderId && this.vault.isFolderEffectivelyArchived(folderId)) {
       throw new Error(`Cannot add to an archived folder: ${folderId}. Restore it first.`);
     }
@@ -1316,6 +1321,7 @@ export class PageOperations {
     transform: (markdown: string, source: DocumentRevision | PageSource, openedFrom?: PageSource) => string,
     options: EditOptions = {}
   ): Promise<void> {
+    this.assertEditable(pageId, options);
     const page = this.vault.getPage(pageId);
     const session = this.documentRegistry.get(pageId);
 
@@ -1347,7 +1353,10 @@ export class PageOperations {
     const result = await this.enqueueGate(pageId, {
       kind: 'save',
       content: page!.source.markdown,
-      transform: (markdown, source) => transform(markdown, source),
+      transform: (markdown, source) => {
+        this.assertEditable(pageId, options);
+        return transform(markdown, source);
+      },
     });
 
     if (result.status === 'abandoned') {
@@ -1582,7 +1591,7 @@ export class PageOperations {
   }
 
   /** Capture the exact session, sample its base at dequeue, and acknowledge inside the Gate tail. */
-  private async enqueueGate(pageId: string, operation: PersistenceOperation): Promise<PersistenceResult> {
+  private async enqueueGate(pageId: string, operation: PersistenceOperation, checkBodyEdit?: () => void): Promise<PersistenceResult> {
     const session = this.documentRegistry.get(pageId);
     if (operation.kind === 'save' && session) {
       let sampled: string | undefined;
@@ -1590,6 +1599,7 @@ export class PageOperations {
         ...operation,
         sessionContext: {
           getBase: () => {
+            checkBodyEdit?.();
             if (this.documentRegistry.get(pageId) !== session || session.state === DocumentState.Disposed) return null;
             sampled = session.diskFingerprint;
             return { fingerprint: sampled };
@@ -2229,6 +2239,7 @@ export class PageOperations {
    * check (ADR-017 §4 concurrency correction).
    */
   public async save(pageId: string, markdown: string, options: EditOptions = {}): Promise<void> {
+    this.assertEditable(pageId, options);
     const session = this.documentRegistry.get(pageId);
 
     if (!session) {
@@ -2278,7 +2289,7 @@ export class PageOperations {
           kind: 'save',
           content: durableContent,
           // The Gate samples the captured session's base at dequeue.
-        });
+        }, () => this.assertEditable(pageId, options));
 
         if (result.status === 'abandoned') {
           this.saveCoordinator.failSave(session, revision);
@@ -2351,6 +2362,7 @@ export class PageOperations {
     patch: Partial<EditablePageMetadata>,
     options: EditOptions = {}
   ): Promise<void> {
+    this.assertEditable(pageId, options);
     const page = this.vault.getPage(pageId);
 
     if (page) {
@@ -2666,6 +2678,7 @@ export class PageOperations {
     pageId: string,
     change: (state: PropertyFrontmatter) => PropertyFrontmatter | null
   ): Promise<void> {
+    this.assertEditable(pageId);
     const page = this.vault.getPage(pageId);
 
     if (!page) {
@@ -2746,9 +2759,13 @@ export class PageOperations {
   private async archiveOnce(pageId: string): Promise<void> {
     // Never archive over unsaved changes: the archive writes the page's last SAVED content, and once
     // archived every further save is rejected, so an edit still sitting in a debounce window would be lost.
-    await this.flushPagesBeforeArchive([pageId]);
+    const expected = this.coordinator.structuralTargets(pageId, false);
+    await this.flushPagesBeforeArchive(expected.pageIds);
 
-    const result = await this.enqueueGate(pageId, { kind: 'archive' });
+    const result = await this.enqueueGate(pageId, {
+      kind: 'archive',
+      editProof: { expected, assertReady: targets => this.assertPagesReadyForArchive(targets.pageIds) },
+    });
 
     if (result.status === 'abandoned') {
       throw new Error(`Page not found: ${pageId}`);
@@ -2787,6 +2804,16 @@ export class PageOperations {
         description?.isDirty
       ) {
         throw new Error(`Cannot archive: unsaved changes to page ${pageId} could not be saved.`);
+      }
+    }
+  }
+
+  /** Final synchronous check under the Gate's complete admitted scope. */
+  public assertPagesReadyForArchive(pageIds: readonly string[]): void {
+    for (const id of pageIds) {
+      const pending = [this.documentRegistry.get(id), this.titleStates.get(id), this.descriptionStates.get(id)];
+      if (pending.some(state => state && (state.isDirty || state.state === DocumentState.Saving || state.state === DocumentState.SaveError))) {
+        throw new Error(`Cannot archive: unsaved changes to page ${id} could not be saved.`);
       }
     }
   }
@@ -3698,6 +3725,18 @@ export class PageOperations {
       throw new Error(`Cannot permanently delete a page that is not archived: ${pageId}. Archive it first.`);
     }
 
+    // Checked again when the delete runs (not only above): a restore queued ahead of it must win.
+    const result = await this.enqueueGate(pageId, {
+      kind: 'delete',
+      ...(!options.allowActive && { requireArchived: true }),
+      ...(existing && { editProof: { expected: this.coordinator.structuralTargets(pageId, false) } }),
+    });
+
+    // Only when the Gate really deleted the page: a delete that threw, or was `abandoned` (restored in the meantime,
+    // or never persisted), leaves the page, and so everything derived from it.
+    if (result.status !== 'deleted' && this.vault.getPage(pageId)) return;
+    // No disposal before successful Trash + Vault removal. A never-persisted
+    // draft still closes when its ordered delete is abandoned as missing.
     this.documentRegistry.close(pageId);
     // Same reasoning as close() — a deleted page's session must not leave
     // a timer behind that could still fire against it.
@@ -3709,14 +3748,6 @@ export class PageOperations {
     this.refreshSaveFailures();
     this.emitUnsaved(pageId);
 
-    // Checked again when the delete runs (not only above): a restore queued ahead of it must win.
-    const result = await this.enqueueGate(pageId, {
-      kind: 'delete',
-      ...(!options.allowActive && { requireArchived: true }),
-    });
-
-    // Only when the Gate really deleted the page: a delete that threw, or was `abandoned` (restored in the meantime,
-    // or never persisted), leaves the page, and so everything derived from it.
     if (result.status === 'deleted') {
       this.onPagesPermanentlyDeleted([pageId]);
     }

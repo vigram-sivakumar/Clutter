@@ -190,7 +190,8 @@ export class FolderOperations {
      * as `onPagesPermanentlyDeleted`, never for an abandoned delete). Supplied by the Composition Root.
      */
     private readonly onFoldersPermanentlyDeleted: (folderIds: readonly string[]) => void = () => {},
-    private readonly syncPageTemplateMarker: (pageId: string) => Promise<void> = async () => { throw new Error('Page template marker owner not wired'); }
+    private readonly syncPageTemplateMarker: (pageId: string) => Promise<void> = async () => { throw new Error('Page template marker owner not wired'); },
+    private readonly assertPagesReadyForArchive: (pageIds: readonly string[]) => void = () => {}
   ) {}
 
   /**
@@ -386,31 +387,24 @@ export class FolderOperations {
       throw new Error(`Cannot permanently delete a folder that is not archived: ${folderId}. Archive it first.`);
     }
 
-    const folder = this.vault.getFolder(folderId);
-    let descendantPageIds: readonly string[] = [];
-    let descendantFolderIds: readonly string[] = [];
-
-    if (folder) {
-      const { folders, pages } = this.vault.getDescendantFoldersAndPages(folderId);
-
-      descendantPageIds = pages.map((page) => page.id);
-      descendantFolderIds = folders.map((descendant) => descendant.id);
-
-      for (const page of pages) {
-        this.documentRegistry.close(page.id);
-        this.saveCoordinator.cancelTimers(page.id);
-      }
-    }
+    const expected = this.coordinator.structuralTargets(folderId, true);
+    const descendantPageIds = expected.pageIds;
+    const descendantFolderIds = expected.folderIds.filter(id => id !== folderId);
 
     // Checked again when the delete runs (not only above): a restore queued ahead of it must win.
     const result = await this.coordinator.enqueue(folderId, {
       kind: 'delete-folder',
       ...(!options.allowActive && { requireArchived: true }),
+      editProof: { expected },
     });
 
     // Only when the Gate really deleted the folder: an `abandoned` delete (restored in the meantime, or already gone)
     // leaves every page, and so every piece of state derived from it, exactly as it was.
     if (result.status === 'folder-deleted') {
+      for (const pageId of descendantPageIds) {
+        this.documentRegistry.close(pageId);
+        this.saveCoordinator.cancelTimers(pageId);
+      }
       this.onPagesPermanentlyDeleted(descendantPageIds);
       this.onFoldersPermanentlyDeleted([...descendantFolderIds, folderId]);
     }
@@ -867,19 +861,30 @@ export class FolderOperations {
 
     // Never archive over unsaved changes: save every open page beneath the folder first (the archive
     // relocates the subtree, and saves to it are rejected afterwards). A failure aborts the archive.
-    const folder = this.vault.getFolder(folderId);
-
-    if (folder) {
-      const openPageIds = this.vault
-        .getDescendantFoldersAndPages(folderId)
-        .pages.filter((page) => this.documentRegistry.get(page.id) !== undefined)
-        .map((page) => page.id);
-
-      await this.flushPagesBeforeArchive(openPageIds);
+    const expected = this.coordinator.structuralTargets(folderId, true);
+    if (expected.folderIds.length) {
+      // Closed pages may still have field channels. Include every page,
+      // and every folder's pending name and description, before admission.
+      await Promise.all([
+        this.flushPagesBeforeArchive(expected.pageIds),
+        ...expected.folderIds.flatMap(id => [this.requestNameSave(id), this.requestDescriptionSave(id)]),
+      ]);
     }
 
     const result = await this.coordinator.enqueue(folderId, {
       kind: 'archive-folder',
+      editProof: {
+        expected,
+        assertReady: targets => {
+          this.assertPagesReadyForArchive(targets.pageIds);
+          for (const id of targets.folderIds) {
+            if ([this.nameStates.get(id), this.descriptionStates.get(id)].some(state =>
+              state && (state.isDirty || state.state === DocumentState.Saving || state.state === DocumentState.SaveError))) {
+              throw new Error(`Cannot archive: unsaved changes to folder ${id} could not be saved.`);
+            }
+          }
+        },
+      },
     });
 
     if (result.status !== 'folder-archived' && result.status !== 'abandoned') {
@@ -951,6 +956,7 @@ export class FolderOperations {
     const result = await this.coordinator.enqueue(folderId, {
       kind: 'update-folder-metadata',
       metadata: patch,
+      requireEditable: true,
     });
 
     if (
@@ -967,6 +973,7 @@ export class FolderOperations {
    * is restored (restore and delete are the exceptions, and do not come through here).
    */
   private assertEditable(folderId: string): void {
+    if (this.coordinator.isStructuralEditBlocked(folderId)) throw new Error('Cannot edit while the item is being archived or deleted.');
     if (this.vault.getFolder(folderId) && this.vault.isFolderEffectivelyArchived(folderId)) {
       throw new Error(`Cannot edit archived folder: ${folderId}. Restore it before editing.`);
     }
@@ -974,6 +981,7 @@ export class FolderOperations {
 
   /** Nothing is created in, or moved into, an archived folder. */
   private assertNotInArchivedFolder(folderId: string | null, message: string): void {
+    if (folderId !== null && this.coordinator.isStructuralEditBlocked(folderId)) throw new Error('Cannot add to a folder being archived or deleted.');
     if (folderId !== null && this.vault.isFolderEffectivelyArchived(folderId)) {
       throw new Error(`${message}: ${folderId}`);
     }

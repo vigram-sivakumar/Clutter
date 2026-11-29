@@ -865,6 +865,13 @@ export function PageHost({
 
   const activePageId = workspace.activePageId;
   const activeFolderId = workspace.activeFolderId;
+  const structuralEditBlocked = useSyncExternalStore(
+    application.pageOperations.subscribeStructuralEdits,
+    () => {
+      const id = activePageId ?? activeFolderId;
+      return id !== null && application.pageOperations.isStructuralEditBlocked(id);
+    }
+  );
   const page = useActivePage(vault, activePageId);
   // ADR-052: the open note's saved References choices. References are hidden unless the user chose
   // Show, so the menu label names what a click does. The count also trails the menu item.
@@ -1209,6 +1216,7 @@ export function PageHost({
   // below, the same way updateDraftTitle() is title's own discrete-commit
   // counterpart for drafts.
   const onEditPageDescription = (pageId: string, description: string): void => {
+    if (application.pageOperations.isStructuralEditBlocked(pageId)) return;
     descriptionDraftValues.current.set(pageId, description);
     application.pageOperations.commitDescription(pageId, description);
   };
@@ -1253,6 +1261,7 @@ export function PageHost({
     folderId: string,
     description: string
   ): void => {
+    if (application.pageOperations.isStructuralEditBlocked(folderId)) return;
     descriptionDraftValues.current.set(folderId, description);
     application.folderOperations.commitDescription(folderId, description);
   };
@@ -1660,6 +1669,7 @@ export function PageHost({
   // actual persisting underneath; this only changes how often it's called
   // and adds Escape-cancel support (onCancel reverts the pending value).
   const onEditPageTitle = (pageId: string, title: string): void => {
+    if (application.pageOperations.isStructuralEditBlocked(pageId)) return;
     application.pageOperations.commitTitle(pageId, title);
   };
   const onFlushPageTitle = (pageId: string): void => {
@@ -1678,6 +1688,7 @@ export function PageHost({
     acceptRename(toast, name, application.folderOperations.canRename(folderId, name));
 
   const onEditFolderName = (folderId: string, name: string): void => {
+    if (application.pageOperations.isStructuralEditBlocked(folderId)) return;
     application.folderOperations.commitName(folderId, name);
   };
   const onFlushFolderName = (folderId: string): void => {
@@ -2082,14 +2093,15 @@ export function PageHost({
     // folder, is read-only — its title, icon and Add controls are not there at all.
     const isFolderArchived =
       application.membershipSelector.isEntityEffectivelyArchived(folder);
+    const isFolderReadOnly = isFolderArchived || structuralEditBlocked;
     const isRenameable =
       !application.membershipSelector.isSystemFolder(folder) &&
-      !isFolderArchived;
+      !isFolderReadOnly;
     // A user-owned folder that can still be changed: not a reserved one, and not an archived one. An
     // archived folder keeps its title and any description as text, with no title-controls button.
     const isFolderUserEditable =
       !getSystemLocationForFolder(folder, application.membershipSelector) &&
-      !isFolderArchived;
+      !isFolderReadOnly;
     // The Archive folder gets a resource-aware body (ArchiveCollectionBody)
     // instead of the plain folder/note-shaped CollectionBody — see that
     // component's own doc comment for why this isn't a CollectionPageModel
@@ -2141,7 +2153,7 @@ export function PageHost({
           )
         : null;
     const onCreate =
-      collectionDefinition.actions.create && !isFolderArchived
+      collectionDefinition.actions.create && !isFolderReadOnly
         ? isAssetsFolderPage
           ? () => uploadAssetsInto(folder.path)
           : defaultTemplateId !== null
@@ -2156,14 +2168,14 @@ export function PageHost({
     // shape duplicateAndOpenPage.ts already established for Duplicate. Creates as a subfolder
     // of the folder currently being viewed.
     const onCreateSubfolder =
-      collectionDefinition.actions.createFolder && !isFolderArchived
+      collectionDefinition.actions.createFolder && !isFolderReadOnly
         ? folderCreationTrigger(() => folder.id, folder.id)
         : undefined;
     // Where this collection's notes and folders can be dragged into a folder (a card here, a folder in the
     // sidebar, Templates): the collections that are an ordinary place to move things from. Daily Notes, the
     // Archive and an archived folder are opaque to Move; their entries stay plain.
     const moveDrag =
-      !isFolderArchived &&
+      !isFolderReadOnly &&
       (collectionDefinition.kind === 'folder' ||
         collectionDefinition.kind === 'inbox' ||
         collectionDefinition.kind === 'templates')
@@ -2256,7 +2268,7 @@ export function PageHost({
             onAdd: onCreate,
             onAddFolder: onCreateSubfolder,
             fromTemplate:
-              collectionDefinition.actions.fromTemplate && !isFolderArchived
+              collectionDefinition.actions.fromTemplate && !isFolderReadOnly
                 ? buildFromTemplate(folder.id)
                 : undefined,
             // Only an ordinary user folder has a default template: not a reserved, Assets or
@@ -2292,12 +2304,12 @@ export function PageHost({
           icon={folderSystemIcon}
           showMoreActions={isFolderUserEditable}
           onSelectEmoji={
-            folderSystemLocationId || isFolderArchived
+            folderSystemLocationId || isFolderReadOnly
               ? undefined
               : onSelectFolderEmoji
           }
           onRemoveEmoji={
-            folderSystemLocationId || isFolderArchived
+            folderSystemLocationId || isFolderReadOnly
               ? undefined
               : onRemoveFolderEmoji
           }
@@ -2323,7 +2335,7 @@ export function PageHost({
           coverPositionSide={model.coverPositionSide}
           onSaveCoverPosition={onSaveFolderCoverPosition}
           coverKey={folder.id}
-          coverEditable={!isFolderArchived}
+          coverEditable={!isFolderReadOnly}
           fileDrop={
             isAssetsFolderPage && onCreate
               ? assetsFileDrop(folder.path)
@@ -2381,7 +2393,7 @@ export function PageHost({
                     : collectionDefinition.emptyMessage
                 }
                 // A frozen folder's notes show their covers but offer no way to change one.
-                noteCover={isFolderArchived ? undefined : noteCoverActions}
+                noteCover={isFolderReadOnly ? undefined : noteCoverActions}
                 previewResolvers={notePreviewResolvers}
                 moveDrag={moveDrag}
                 itemMenu={collectionItemMenu}
@@ -2889,7 +2901,7 @@ export function PageHost({
       ? application.membershipSelector.isEntityEffectivelyArchived(vaultPage)
       : false;
     const propertyItems = buildPageProperties(target, {
-      isEffectivelyArchived: isArchived,
+      isEffectivelyArchived: isArchived || application.pageOperations.isStructuralEditBlocked(target.id),
       // The editor's own inline-#tag click path (createTagResolver's
       // activate → navigation.openTag), not a second navigation.
       onOpenTag: (name) =>
@@ -3354,7 +3366,8 @@ export function PageHost({
   // folder, is read-only — no title editing, no icon change, no day navigation.
   const isPageArchived =
     application.membershipSelector.isEntityEffectivelyArchived(page);
-  const isRenameable = isPageTitleEditable(page.type) && !isPageArchived;
+  const isPageReadOnly = isPageArchived || structuralEditBlocked;
+  const isRenameable = isPageTitleEditable(page.type) && !isPageReadOnly;
   // An archived note is read-only throughout: its links and dates still open what EXISTS, but cannot
   // create a missing page or Daily Note, and its editor offers no way to change the document, the
   // note's cover or any embedded resource.
@@ -3457,9 +3470,9 @@ export function PageHost({
         // note distinction.
         // An archived page shows an existing description as plain text and offers no way to add or edit
         // one, and has no title-controls (More actions) button at all.
-        descriptionEditable={!isPageArchived}
+        descriptionEditable={!isPageReadOnly}
         showDescriptionEditor={
-          !isPageArchived && descriptionEditorRequestedIds.has(page.id)
+          !isPageReadOnly && descriptionEditorRequestedIds.has(page.id)
         }
         onDescriptionEdit={
           isPageArchived
@@ -3467,7 +3480,7 @@ export function PageHost({
             : (description) => onEditPageDescription(page.id, description)
         }
         onDescriptionFlush={
-          isPageArchived ? undefined : () => onFlushPageDescription(page.id)
+          isPageReadOnly ? undefined : () => onFlushPageDescription(page.id)
         }
         onDescriptionCancel={
           isPageArchived
@@ -3479,9 +3492,9 @@ export function PageHost({
                 )
         }
         onEditDescription={
-          isPageArchived ? undefined : () => onOpenDescriptionEditor(page.id)
+          isPageReadOnly ? undefined : () => onOpenDescriptionEditor(page.id)
         }
-        showMoreActions={!isPageArchived}
+        showMoreActions={!isPageReadOnly}
         // A Daily Note's title already is its date and it has its own date navigation, so it shows no
         // breadcrumbs at all (no element: the top bar leaves no gap where they would be).
         breadcrumbs={
@@ -3513,11 +3526,11 @@ export function PageHost({
         // still its date (isRenameable above draws that line), but nothing
         // about it stops it carrying an emoji.
         emoji={page.metadata.icon ?? undefined}
-        onSelectEmoji={!isPageArchived ? onSelectEmoji : undefined}
-        onRemoveEmoji={!isPageArchived ? onRemoveEmoji : undefined}
+        onSelectEmoji={!isPageReadOnly ? onSelectEmoji : undefined}
+        onRemoveEmoji={!isPageReadOnly ? onRemoveEmoji : undefined}
         // A Daily Note's calendar button sits in the controls row above its title (a visual placement experiment).
         headerControls={
-          page.type === 'daily-note' && !isPageArchived
+          page.type === 'daily-note' && !isPageReadOnly
             ? (menu) => (
                 <DailyNoteNavControls
                   date={page.name}
@@ -3546,8 +3559,8 @@ export function PageHost({
         coverPositionSide={model.coverPositionSide}
         onSaveCoverPosition={onSaveCoverPosition}
         coverKey={activePageId}
-        coverEditable={!isPageArchived}
-        bodyFocusRef={isPageArchived ? undefined : editorRef}
+        coverEditable={!isPageReadOnly}
+        bodyFocusRef={isPageReadOnly ? undefined : editorRef}
         pageFocusRef={pageFocusRef}
         // An archived page is view-only: nothing can be added to it.
         propertiesControl={propertiesControl}
@@ -3557,7 +3570,7 @@ export function PageHost({
           id: activePageId,
           type: page.type,
           markdown: model.markdown,
-          isArchived: isPageArchived,
+          isArchived: isPageReadOnly,
           folderId: page.parentId,
           existing: page.metadata,
         })}
@@ -3568,17 +3581,14 @@ export function PageHost({
                 // Keyed by the page only: archiving or restoring an open page re-configures this editor in
                 // place (its `readOnly` prop), it does not rebuild it.
                 key={activePageId}
-                readOnly={isPageArchived}
+                readOnly={isPageReadOnly}
                 // `readOnly` follows the archive only after React has rendered it; this is the same rule asked live,
                 // so a keystroke in between is refused instead of reaching commitEdit (which throws for an archived page).
                 canEdit={() => {
                   const current = vault.getPage(activePageId);
 
-                  return (
-                    !current ||
-                    !application.membershipSelector.isEntityEffectivelyArchived(
-                      current
-                    )
+                  return !application.pageOperations.isStructuralEditBlocked(activePageId) && (
+                    !current || !application.membershipSelector.isEntityEffectivelyArchived(current)
                   );
                 }}
                 pageId={activePageId}
@@ -3610,15 +3620,15 @@ export function PageHost({
                 getTagSuggestions={getTagSuggestions}
                 resolveDate={editorResolveDate}
                 onOpenImageOverlay={editorOpenImageOverlay}
-                onSetCoverImage={isPageArchived ? undefined : onSetCoverImage}
+                onSetCoverImage={isPageReadOnly ? undefined : onSetCoverImage}
                 onDownloadImage={
-                  isPageArchived ? undefined : downloadImageFromEditor
+                  isPageReadOnly ? undefined : downloadImageFromEditor
                 }
                 onSaveImageToVault={
-                  isPageArchived ? undefined : saveImageToVaultFromEditor
+                  isPageReadOnly ? undefined : saveImageToVaultFromEditor
                 }
                 onDownloadPdfResource={
-                  isPageArchived ? undefined : downloadResourceById
+                  isPageReadOnly ? undefined : downloadResourceById
                 }
                 resolveImageResource={resolveImageResource}
                 onArchiveResource={
@@ -3627,10 +3637,10 @@ export function PageHost({
                     : (id) => void archiveActions.archiveResource(id)
                 }
                 onRevealResourceInFinder={
-                  isPageArchived ? undefined : revealResourceInFinder
+                  isPageReadOnly ? undefined : revealResourceInFinder
                 }
                 onCopyResourcePath={
-                  isPageArchived ? undefined : copyResourcePath
+                  isPageReadOnly ? undefined : copyResourcePath
                 }
                 resourceMoveDestinations={
                   isPageArchived

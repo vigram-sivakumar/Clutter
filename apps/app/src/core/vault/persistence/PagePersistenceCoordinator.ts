@@ -48,6 +48,25 @@ export interface SaveSessionContext {
   readonly acknowledge: (fingerprint: string | undefined) => void;
 }
 
+/** ADR-083: exact current durable identities in a destructive operation's scope. */
+export interface StructuralTargets {
+  readonly pageIds: readonly string[];
+  readonly folderIds: readonly string[];
+  readonly resourceIds: readonly string[];
+}
+
+/** Application-owned synchronous proof. Never flush or enqueue from this callback. */
+export interface StructuralEditProof {
+  readonly expected: StructuralTargets;
+  readonly assertReady?: (targets: StructuralTargets) => void;
+}
+
+function sameStructuralTargets(a: StructuralTargets, b: StructuralTargets): boolean {
+  const same = (left: readonly string[], right: readonly string[]) =>
+    left.length === right.length && left.every(id => right.includes(id));
+  return same(a.pageIds, b.pageIds) && same(a.folderIds, b.folderIds) && same(a.resourceIds, b.resourceIds);
+}
+
 export type PersistenceOperation =
   | {
       readonly kind: 'save';
@@ -86,14 +105,14 @@ export type PersistenceOperation =
       readonly parentId: string | null;
       readonly content: string;
     }
-  | { readonly kind: 'archive' }
+  | { readonly kind: 'archive'; readonly editProof?: StructuralEditProof }
   // `conflict: 'inbox'` is the answer to a RestoreConflictError (the original path is taken by
   // another page): restore into the Inbox instead. Without it, a taken original path rejects.
   | { readonly kind: 'restore'; readonly conflict?: 'inbox'; readonly destinationFolderId?: string | null }
   // `requireArchived`: the delete only goes ahead if the page is (still) archived when it actually runs. The facade checks
   // before enqueueing, but a restore queued ahead of this delete changes that before it runs — without this, a delete
   // that was right when requested would remove a note the user has just restored.
-  | { readonly kind: 'delete'; readonly requireArchived?: boolean }
+  | { readonly kind: 'delete'; readonly requireArchived?: boolean; readonly editProof?: StructuralEditProof }
   | {
       readonly kind: 'move';
       readonly destinationFolderId: string | null;
@@ -106,7 +125,7 @@ export type PersistenceOperation =
       readonly content: string;
     }
   // `requireArchived`: as for 'delete' — checked again when the delete runs, so a restore queued first wins.
-  | { readonly kind: 'delete-folder'; readonly requireArchived?: boolean }
+  | { readonly kind: 'delete-folder'; readonly requireArchived?: boolean; readonly editProof?: StructuralEditProof }
   // ADR-024 §4's originally-specified unified kind, reached here per the
   // ADR's own implementation-sequencing amendment: 'rename-folder' shipped
   // first as an interim, explicitly time-boxed kind, then was retired and
@@ -126,7 +145,7 @@ export type PersistenceOperation =
   // different operation from a page's flatten-to-Archive/ move, not a
   // parameterization of the same one (same reasoning
   // 'delete-folder'/'move-folder' already established).
-  | { readonly kind: 'archive-folder' }
+  | { readonly kind: 'archive-folder'; readonly editProof?: StructuralEditProof }
   | { readonly kind: 'restore-folder'; readonly destinationFolderId?: string | null }
   // Metadata-only folder patch (e.g. favorite) — the folder-scoped
   // counterpart to 'save's optional `metadata`, but its own kind rather
@@ -134,7 +153,7 @@ export type PersistenceOperation =
   // and 'save' is dispatched only after the page-existence guard below,
   // which a folder id never passes. Backed by Vault.updateFolderMetadata()
   // (no path/parentId change), not archiveFolder/moveFolder.
-  | { readonly kind: 'update-folder-metadata'; readonly metadata: Partial<FolderMetadata> }
+  | { readonly kind: 'update-folder-metadata'; readonly metadata: Partial<FolderMetadata>; readonly requireEditable?: boolean }
   // The shared lazy system-folder lifecycle: the one Gate kind every
   // reserved Vault folder (Daily Notes, Archive, and any future one) is
   // ensured through, immediately before the operation that needs it —
@@ -290,6 +309,64 @@ export class PagePersistenceCoordinator {
   // Physical tails must not contain a callback that may enqueue another Gate
   // operation. The public request lifetime still includes the follow-up.
   private readonly requests = new Set<Promise<PersistenceResult>>();
+  // The existing Gate owns the admitted physical lifetime. These identities
+  // are a projection of that lifetime, not another path queue or edit buffer.
+  private readonly structuralEditHolds = new Set<string>();
+  private readonly structuralEditListeners = new Set<() => void>();
+
+  public isStructuralEditBlocked(id: string): boolean {
+    return this.structuralEditHolds.has(id);
+  }
+
+  public subscribeStructuralEdits(listener: () => void): () => void {
+    this.structuralEditListeners.add(listener);
+    return () => { this.structuralEditListeners.delete(listener); };
+  }
+
+  private notifyStructuralEdits(): void {
+    for (const listener of [...this.structuralEditListeners]) listener();
+  }
+
+  public structuralTargets(id: string, isFolder: boolean): StructuralTargets {
+    if (!isFolder) return { pageIds: this.vault.getPage(id) ? [id] : [], folderIds: [], resourceIds: [] };
+    if (!this.vault.getFolder(id)) return { pageIds: [], folderIds: [], resourceIds: [] };
+    const { pages, folders, resources } = this.vault.getDescendantFoldersAndPages(id);
+    return {
+      pageIds: pages.map(page => page.id),
+      folderIds: [id, ...folders.map(folder => folder.id)],
+      resourceIds: resources.map(resource => resource.id),
+    };
+  }
+
+  private async withStructuralEditHold(
+    id: string,
+    operation: PersistenceOperation,
+    run: () => Promise<PersistenceResult>
+  ): Promise<PersistenceResult> {
+    if (operation.kind !== 'archive' && operation.kind !== 'archive-folder' &&
+        operation.kind !== 'delete' && operation.kind !== 'delete-folder') return run();
+    // A restore queued ahead of a required-archive delete wins. Do not
+    // inspect edit proof or touch sessions for this abandoned operation.
+    if ((operation.kind === 'delete' && operation.requireArchived &&
+         !this.vault.isPageEffectivelyArchived(this.vault.getPage(id)!)) ||
+        (operation.kind === 'delete-folder' && operation.requireArchived &&
+         !this.vault.isFolderEffectivelyArchived(id))) return run();
+    const targets = this.structuralTargets(id, operation.kind.endsWith('-folder'));
+    const proof = operation.editProof;
+    if (proof && !sameStructuralTargets(proof.expected, targets)) {
+      throw new Error('The affected items changed before the operation could start. Please try again.');
+    }
+    proof?.assertReady?.(targets);
+    const ids = [...targets.pageIds, ...targets.folderIds, ...targets.resourceIds];
+    for (const target of ids) this.structuralEditHolds.add(target);
+    try {
+      this.notifyStructuralEdits();
+      return await run();
+    } finally {
+      for (const target of ids) this.structuralEditHolds.delete(target);
+      this.notifyStructuralEdits();
+    }
+  }
 
   // Constructed once here, for this Gate's own lifetime — a separate,
   // stateless PageBuilder instance from the one VaultBuilder owns for the
@@ -402,7 +479,8 @@ export class PagePersistenceCoordinator {
             if (existing && existing.path !== current.paths[0]) continue;
           }
           try {
-            return await this.runAdmittedOperation(id, current.operation, current.destination, deferReferences);
+            return await this.withStructuralEditHold(id, current.operation, () =>
+              this.runAdmittedOperation(id, current.operation, current.destination, deferReferences));
           } catch (error) {
             if (archive && error instanceof DestinationExistsError && current.destination) {
               refused.add(VaultPath.caseInsensitiveKey(VaultPath.normalizeForMatch(current.destination.path)));
@@ -611,6 +689,9 @@ export class PagePersistenceCoordinator {
     }
 
     if (operation.kind === 'update-folder-metadata') {
+      if (operation.requireEditable && this.vault.isFolderEffectivelyArchived(id)) {
+        throw new Error(`Cannot edit archived folder: ${id}. Restore it before editing.`);
+      }
       return this.runUpdateFolderMetadata(id, operation.metadata);
     }
 
