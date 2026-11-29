@@ -454,3 +454,7 @@ Owner log exact 0cfb740896a37b03e3e1e9c5d6a2a587f69d7a75: 9,166/9,166 tests, 481
 ### M1b — tag action safety prerequisite candidate (2026-11-29)
 
 Base `65d4253355fb64610720bc91a39d49700648e3f2`; previous semantic read gate 9,166/481 green. EffectivePageState open tag uses shared by TagOperations collision/cleanup/discovery and Application automatic cleanup. Matching unpersisted draft blocks rewriting/definition change without promotion; explicit incomplete result and shared feedback, no navigation on incomplete rename. Six new regressions and constructor/mock migration. Conservative draft restriction and queued definition-write/concurrent-promotion interleavings remain open for final contract/M2; live catalogue/context and references pending. No local build/test/native execution. UNVERIFIED; affected build/regression required. Main/release unchanged.
+
+### M1b — tag action safety internal gate passed (2026-11-29)
+
+Owner log: 3b7c25f9da9eb80fd1600a982bf00a4d355f5bbc, 10,633/10,633 tests in 585 files, 104.39s, clean status. Six added regressions and existing automatic cleanup, persistence, rename and editor safety passed. Build stdout omitted; verify exact final build. Next: current tag catalogue, membership and shared contexts/reveals, preserving durable safety union separately and representing empty current contributions (last-tag removal). Pinned source review recorded in invariant audit; draft restriction/concurrent admission not finally accepted. No runtime edits or new test requirement for this checkpoint. Main unchanged.
