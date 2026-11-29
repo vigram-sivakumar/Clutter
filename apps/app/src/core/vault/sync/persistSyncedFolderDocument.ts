@@ -1,5 +1,5 @@
 import type { Folder } from '../models/Folder';
-import type { FolderMetadata } from '../models/FolderMetadata';
+import { folderDocumentMatches, writeInspectedFolderDocument } from '../persistence/folderMetadataDocument';
 import type { VaultFileSystem } from '../providers/VaultFileSystem';
 import { FolderBuilder } from '../ingest/FolderBuilder';
 import { FrontmatterParser } from '../ingest/FrontmatterParser';
@@ -52,22 +52,23 @@ export async function persistSyncedFolderDocument(
   const document = deps.serializer.serializeFolderDocument(folder);
 
   if (!deps.fileSystem.writesAreAtomic) {
-    await deps.fileSystem.writeFile(path, document, options.mayCreate ? 'upsert' : 'replace');
+    await writeInspectedFolderDocument(deps.fileSystem, path, document, undefined, options.mayCreate ? 'upsert' : 'replace');
     return true;
   }
 
   try {
     if (!(await deps.fileSystem.exists(path))) {
       if (!options.mayCreate) return stale(deps, folder, 'its .folder.md disappeared');
-      await deps.fileSystem.writeFile(path, document, 'create');
+      await writeInspectedFolderDocument(deps.fileSystem, path, document, null);
       return true;
     }
 
     const current = await deps.fileSystem.readFile(path);
-    if (!stillMatches(options.inspected ?? folder, folder.id, current, options.idStillNeedsRepair)) {
+    if (!folderDocumentMatches(options.inspected ?? folder, current, parser, folderBuilder,
+      options.idStillNeedsRepair ?? (id => id === undefined || id === folder.id))) {
       return stale(deps, folder, 'its .folder.md changed after it was inspected');
     }
-    await deps.fileSystem.writeFile(path, document, { replaceIf: current });
+    await writeInspectedFolderDocument(deps.fileSystem, path, document, current);
 
     return true;
   } catch (error) {
@@ -76,30 +77,6 @@ export async function persistSyncedFolderDocument(
     }
     throw error;
   }
-}
-
-/**
- * The file still holds what Sync inspected: every metadata field equal (the ones the repair will replace included),
- * and an id that is either still in need of the repair or still the folder's own.
- */
-function stillMatches(
-  inspected: Folder,
-  repairedId: string,
-  currentText: string,
-  idStillNeedsRepair: ((onDiskId: string | undefined) => boolean) | undefined
-): boolean {
-  const onDisk = folderBuilder.build({
-    parentId: inspected.parentId,
-    directory: { path: inspected.path, parentPath: null, frontmatter: parser.parse(currentText).frontmatter },
-  });
-  const onDiskId = parser.parse(currentText).frontmatter.id;
-
-  const idOk = idStillNeedsRepair ? idStillNeedsRepair(onDiskId) : onDiskId === undefined || onDiskId === repairedId;
-  if (!idOk) return false;
-
-  return (Object.keys(inspected.metadata) as (keyof FolderMetadata)[]).every(
-    (key) => JSON.stringify(inspected.metadata[key] ?? null) === JSON.stringify(onDisk.metadata[key] ?? null)
-  );
 }
 
 function stale(deps: PersistSyncedFolderDocumentDeps, folder: Folder, why: string): false {

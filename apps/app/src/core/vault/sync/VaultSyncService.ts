@@ -1,4 +1,5 @@
 import { contentIdentity } from '../../shared/identity/textFingerprint';
+import { sameFolderMetadata } from '../persistence/folderMetadataDocument';
 import { persistSyncedFolderDocument } from './persistSyncedFolderDocument';
 import type { Vault } from '../models/Vault';
 import type { Page } from '../models/Page';
@@ -376,6 +377,13 @@ export class VaultSyncService {
     // Reached from several places (a fallback inside handleMoved, a known-path reconcile), after the dispatch
     // above already waited: a Gate operation may have started since. Never read a path mid-move.
     await this.inFlight.whenSettled([absolutePath]);
+
+    // Known-path and paired-rename reconciliation must converge the same
+    // marker as direct created/changed events, not treat it as a note.
+    if (VaultPath.filename(absolutePath) === '.folder.md') {
+      await this.handleFolderMetadataChanged(absolutePath);
+      return;
+    }
 
     // The vault root is directory-shaped by definition — unlike an
     // ordinary folder (see the trackedFolder branch below), there is no
@@ -1285,16 +1293,9 @@ export class VaultSyncService {
   }
 
   /**
-   * A `.folder.md` changed in place (path unchanged) — e.g. its `status`
-   * field was hand-edited to `archived` without the folder actually moving
-   * into Archive/. handleMoved's folder branch already reconciles this
-   * invariant when the path changes; this mirrors it for the no-move case,
-   * which was previously dropped entirely (handleChanged had no folder
-   * branch at all). Only `status` needs to come from the fresh read —
-   * evaluateArchiveMetadataRepair only ever inspects `path`/`metadata.status`,
-   * and reconcileFolderArchiveMetadata/correctFolderArchiveMetadata compute
-   * the rest of the correction (archivedAt/originalPath/originalParentId)
-   * themselves.
+   * Reconcile the recognised metadata of an existing folder marker, using
+   * the startup builder's defaults. A marker with stale archive status
+   * outside Archive still follows the existing archive-repair path.
    */
   private async handleFolderMetadataChanged(absolutePath: string): Promise<void> {
     const folder = this.vault.getFolderByPath(this.directoryOf(absolutePath));
@@ -1315,27 +1316,22 @@ export class VaultSyncService {
     const { frontmatter } = this.frontmatterParser.parse(fileContent);
     const status = frontmatter.status === 'archived' ? 'archived' : 'active';
 
-    // The four archive fields as the file holds them, normalised exactly as the startup scan does.
+    // The recognised folder fields as the file holds them, normalised by the startup builder.
     const onDisk = this.folderBuilder.build({
       parentId: folder.parentId,
       directory: { path: folder.path, parentPath: null, frontmatter },
     }).metadata;
-    const archiveFields = {
-      status: onDisk.status,
-      archivedAt: onDisk.archivedAt,
-      originalPath: onDisk.originalPath,
-      originalParentId: onDisk.originalParentId,
-    };
-    const archiveFieldsDiffer = (Object.keys(archiveFields) as (keyof typeof archiveFields)[]).some(
-      (key) => (folder.metadata[key] ?? null) !== (archiveFields[key] ?? null)
-    );
+    // A marker with a different persisted id must not overwrite the known
+    // folder's fields. Identity relocation/repair is a separate Sync policy.
+    if (frontmatter.id && frontmatter.id !== folder.id) return;
 
-    // Another instance archived (or restored) this folder: the file is the truth and the folder already sits where
-    // it belongs (inside Archive/ when archived, anywhere when active), so the Vault takes the four fields as they
-    // are. Nothing is written — there is nothing to repair. An archived file outside Archive/ is the stale case
-    // below, which still repairs the file.
-    if (archiveFieldsDiffer && (status === 'active' || isInsideArchiveFolder(folder.path, this.vault.root))) {
-      this.vault.updateFolderMetadata(folder.id, archiveFields);
+    // For a marker already consistent with its location, all recognised
+    // fields are disk-authoritative, not only archive metadata. This lets
+    // subsequent Gate patches start from the newly reconciled metadata.
+    if (status === 'active' || isInsideArchiveFolder(folder.path, this.vault.root)) {
+      if (!sameFolderMetadata(folder.metadata, onDisk)) {
+        this.vault.updateFolderMetadata(folder.id, onDisk);
+      }
       return;
     }
 

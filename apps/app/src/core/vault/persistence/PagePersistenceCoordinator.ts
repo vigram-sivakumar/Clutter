@@ -1,4 +1,4 @@
-import { AtomicExternalChangeError, isWriteConflict } from '../atomicWrite/atomicWriteErrors';
+import { AtomicExternalChangeError, AtomicNotCommittedError, isWriteConflict } from '../atomicWrite/atomicWriteErrors';
 import { contentIdentity } from '../../shared/identity/textFingerprint';
 import type { Page, PageSource } from '../models/Page';
 import type { PageMetadata } from '../models/PageMetadata';
@@ -17,6 +17,7 @@ import { PageBuilder } from '../ingest/PageBuilder';
 import { FolderBuilder } from '../ingest/FolderBuilder';
 import { FolderPathResolver } from './FolderPathResolver';
 import { writeParseRebuildReplace } from './writeParseRebuildReplace';
+import { folderDocumentMatches, writeInspectedFolderDocument } from './folderMetadataDocument';
 import type { ScannedPage, ScannedDirectory } from '../ingest/VaultScanResult';
 import { VaultPath } from '../ingest/VaultPath';
 import { MoveService } from './MoveService';
@@ -1197,15 +1198,13 @@ export class PagePersistenceCoordinator {
           candidateAlreadyMoved &&
           (await this.destinationMatchesArchivedFolder(destination.path, folderId));
 
+        const inspected = await this.inspectFolderDocument(folder, finalFolder, alreadyMoved);
+
         if (!alreadyMoved) {
           await this.fileSystem.moveFile(folder.path, destination.path, { noClobber: true });
         }
 
-        await this.fileSystem.writeFile(
-          `${finalFolder.path}/.folder.md`,
-          this.serializer.serializeFolderDocument(finalFolder),
-          'upsert'
-        );
+        await this.replaceFolderDocument(finalFolder, inspected);
 
         this.vault.archiveFolder(folderId, destination.path, destination.parentId, archivePatch);
 
@@ -1336,19 +1335,20 @@ export class PagePersistenceCoordinator {
       candidateAlreadyMoved &&
       (await this.destinationMatchesArchivedFolder(destination.path, folderId));
 
-    if (!alreadyMoved) {
-      await this.fileSystem.moveFile(folder.path, destination.path, { noClobber: true });
+    const endInFlight = this.inFlight.begin([folder.path, destination.path]);
+    try {
+      const inspected = await this.inspectFolderDocument(folder, finalFolder, alreadyMoved);
+      if (!alreadyMoved) {
+        await this.fileSystem.moveFile(folder.path, destination.path, { noClobber: true });
+      }
+
+      await this.replaceFolderDocument(finalFolder, inspected);
+      this.vault.restoreFolder(folderId, destination.path, destination.parentId, restorePatch);
+
+      return { status: 'folder-restored', folder: this.vault.getFolder(folderId)! };
+    } finally {
+      endInFlight();
     }
-
-    await this.fileSystem.writeFile(
-      `${finalFolder.path}/.folder.md`,
-      this.serializer.serializeFolderDocument(finalFolder),
-      'upsert'
-    );
-
-    this.vault.restoreFolder(folderId, destination.path, destination.parentId, restorePatch);
-
-    return { status: 'folder-restored', folder: this.vault.getFolder(folderId)! };
   }
 
   /**
@@ -1376,15 +1376,52 @@ export class PagePersistenceCoordinator {
       metadata: { ...folder.metadata, ...metadata },
     };
 
-    await this.fileSystem.writeFile(
-      `${finalFolder.path}/.folder.md`,
-      this.serializer.serializeFolderDocument(finalFolder),
-      'upsert'
-    );
+    const inspected = await this.inspectFolderDocument(folder, finalFolder, false);
+    await this.replaceFolderDocument(finalFolder, inspected);
 
     this.vault.updateFolderMetadata(folderId, metadata);
 
     return { status: 'folder-metadata-updated', folder: this.vault.getFolder(folderId)! };
+  }
+
+  /**
+   * Folder metadata has no stored byte fingerprint. Check the same semantic
+   * fields as Sync, then carry the inspected bytes (or absence) across a
+   * directory move. A matching id alone is never proof of unchanged content.
+   */
+  private async inspectFolderDocument(
+    folder: Folder,
+    intended: Folder,
+    alreadyMoved: boolean
+  ): Promise<string | null | undefined> {
+    if (!this.fileSystem.writesAreAtomic) return undefined;
+    const path = `${alreadyMoved ? intended.path : folder.path}/.folder.md`;
+    if (!(await this.fileSystem.exists(path))) {
+      // Preserve first metadata write for a folder without a marker. A
+      // disappeared marker after this point is not permission to upsert.
+      if (alreadyMoved) throw new AtomicExternalChangeError(path);
+      return null;
+    }
+    const text = await this.fileSystem.readFile(path);
+    if (alreadyMoved && text === this.serializer.serializeFolderDocument(intended)) return text;
+    if (!folderDocumentMatches(folder, text, this.parser, this.folderBuilder,
+      id => id === folder.id || (id === undefined && folder.id === folder.path))) {
+      throw new AtomicExternalChangeError(path);
+    }
+    return text;
+  }
+
+  private async replaceFolderDocument(folder: Folder, inspected: string | null | undefined): Promise<void> {
+    const path = `${folder.path}/.folder.md`;
+    const document = this.serializer.serializeFolderDocument(folder);
+    try {
+      await writeInspectedFolderDocument(this.fileSystem, path, document, inspected);
+    } catch (error) {
+      if (isWriteConflict(error) || (error instanceof AtomicNotCommittedError && error.reason === 'targetMissing')) {
+        throw new AtomicExternalChangeError(path);
+      }
+      throw error;
+    }
   }
 
   private async runRestore(
