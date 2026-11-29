@@ -413,3 +413,8 @@ Pinned source review of all 20 identified literal EffectivePageState constructor
 ### D06 — direct registry lifecycle candidate (2026-11-29)
 
 Owner approved separately gated D06 sequencing after verified baseline. Candidate based on `226e510251e4ff7ea5e46ef3e7648a9aa6a79fc4`: direct registry membership observer, identity-keyed EffectivePageState subscriptions and non-disposed draft/session reads, injected shared registry, 19 fixture migrations, six new lifecycle regressions. Workspace eligibility, existing grammar, save/atomic/recovery/Sync and editor unchanged. No independent build/test/native execution; candidate UNVERIFIED on isolated testing branch. Full app regression, production build and applicable native checks required at this coherent high-risk batch gate; no unrelated runtime work pending result. Wider audit remains open, main/release unchanged.
+
+
+### D06 — automated regression passed (2026-11-29)
+
+Owner transcript confirms `81151a60a3d6b726fe13504897f08ef0d5cd006a`, 18,102/18,102 tests across 967/967 files, 208.08s; six additional tests passed, no status entries after SHA. Build output/command start omitted; build success follows if the requested && chain was used, not directly visible. Native lifecycle/Space/task/folder/reference/save acceptance and applicable performance evidence pending. No new runtime changes. Main/release held.
