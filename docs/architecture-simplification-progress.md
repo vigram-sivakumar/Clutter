@@ -217,3 +217,7 @@ Owner reports "all tests passed move to next" following the latest combined runt
 ### Phase 6B — owner-reported native acceptance (2026-11-29)
 
 Owner replied "passed" to the explicit request to confirm manual search and reference checks, including the updated trailing text. Automated and native acceptance are owner-reported for runtime candidate `6851e5ef0def0286b05b9936ad71a48da85112e2`; exact local build output, SHA and measured regression counts remain unsupplied. Documentation-only since the runtime candidate, verified by diff. Main remains `d6f194bac0c7d7b35712e4329c5e4e2a0133ee7f`; pending explicit owner promotion approval and confirmation of the production build/tested revision. No further runtime change or release.
+
+### Phase 6B — production build confirmation (2026-11-29)
+
+Owner replied "passed" following the request to confirm the production build. Record build acceptance as owner-reported, alongside the prior automated regression and native acceptance of runtime `6851e5ef0def0286b05b9936ad71a48da85112e2`. The exact local SHA and measured regression transcript remain unsupplied. Explicit approval to promote main is still pending; a test/build pass is not itself merge approval. No runtime changes or release. Main remains `d6f194bac0c7d7b35712e4329c5e4e2a0133ee7f`.
