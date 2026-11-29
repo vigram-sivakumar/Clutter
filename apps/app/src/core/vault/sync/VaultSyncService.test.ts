@@ -3055,3 +3055,45 @@ describe('Task Inbox filesystem reconciliation', () => {
     service.dispose();
   });
 });
+
+describe('ADR-083 coalesced page identities', () => {
+  it.each(['Projects', 'Archive', ''] as const)('preserves a moved note when only ancestor "%s" is signalled', async path => {
+    const original = { ...buildPage('Projects/Note.md', 'Original', 'note-1'), parentId: 'folder-projects' };
+    const { vault, fileSystem, watcher, documentRegistry, service } = setup([original], [makeProjectsFolder(), makeArchiveFolder()]);
+    await fileSystem.createDirectory(ROOT + '/Projects');
+    await fileSystem.createDirectory(ROOT + '/Archive');
+    const bytes = '---\nid: note-1\n---\nOriginal';
+    fileSystem.seedFile(ROOT + '/Archive/Note.md', bytes);
+    const session = documentRegistry.open(original.id, original.source.markdown);
+    const missing: string[] = [];
+    vault.subscribe(() => { if (!vault.getPage(original.id)) missing.push(original.id); });
+    watcher.emit({ type: 'changed', path });
+    await service.whenIdle();
+    expect(vault.getPage(original.id)?.path).toBe(ROOT + '/Archive/Note.md');
+    expect(vault.getPage(original.id)?.parentId).toBe('folder-archive');
+    expect(vault.getPageByPath(original.path)).toBeUndefined();
+    expect(vault.pageCount).toBe(1);
+    expect(documentRegistry.get(original.id)).toBe(session);
+    expect(missing).toEqual([]);
+    expect(await fileSystem.readFile(ROOT + '/Archive/Note.md')).toBe(bytes);
+    service.dispose();
+  });
+
+  it('reserves an installed identity before assigning ids to earlier-enumerated copies in a root scan', async () => {
+    const original = buildPage('Z Original.md', 'Original', 'note-1');
+    const { vault, fileSystem, watcher, service } = setup([original]);
+    const bytes = '---\nid: note-1\n---\nOriginal';
+    fileSystem.seedFile(ROOT + '/A Copy.md', bytes);
+    fileSystem.seedFile(original.path, bytes);
+    watcher.emit({ type: 'changed', path: '' });
+    await service.whenIdle();
+    expect(vault.getPage(original.id)?.path).toBe(original.path);
+    const copy = vault.getPageByPath(ROOT + '/A Copy.md');
+    expect(copy).toBeDefined();
+    expect(copy?.id).not.toBe(original.id);
+    expect(vault.pageCount).toBe(2);
+    expect(await fileSystem.readFile(original.path)).toBe(bytes);
+    expect(await fileSystem.readFile(ROOT + '/A Copy.md')).toContain('id: ' + copy!.id);
+    service.dispose();
+  });
+});

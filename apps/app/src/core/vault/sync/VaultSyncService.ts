@@ -575,6 +575,7 @@ export class VaultSyncService {
    */
   private async findRelocatedPagePath(page: Page): Promise<string | undefined> {
     const pending = [this.vault.root];
+    const matches: string[] = [];
 
     try {
       while (pending.length > 0) {
@@ -593,7 +594,7 @@ export class VaultSyncService {
           }
 
           if ((await this.readFrontmatterId(entry.path)) === page.id) {
-            return entry.path;
+            matches.push(entry.path);
           }
         }
       }
@@ -601,7 +602,8 @@ export class VaultSyncService {
       return undefined;
     }
 
-    return undefined;
+    // Multiple candidates cannot establish which physical file is the move.
+    return matches.length === 1 ? matches[0] : undefined;
   }
 
   private async readFrontmatterId(absolutePath: string): Promise<string | undefined> {
@@ -964,6 +966,10 @@ export class VaultSyncService {
     const scannedPagesByPath = new Map(scanResult.pages.map((page) => [page.path, page]));
     const scannedResourcePaths = new Set(scanResult.files.map((file) => file.path));
 
+    // Discover cross-subtree moves before adding copies or removing missing
+    // identities. Expansion here must precede the scan's install/repair diff.
+    if (diskExists) await this.reconcileSubtreeRelocations(scanResult, scope);
+
     // Ids already claimed by a path this scan itself will rediscover are
     // excluded from "claimed" — otherwise an unchanged, already-tracked
     // entry would be seen as colliding with itself and be handed a fresh
@@ -994,6 +1000,14 @@ export class VaultSyncService {
         idGenerator: this.idGenerator,
         existingFolderIds,
         existingPageIds,
+        knownFolderIdsByPath: new Map(scanResult.directories.flatMap(directory => {
+          const known = this.vault.getFolderByPath(directory.path);
+          return known ? [[directory.path, known.id] as const] : [];
+        })),
+        knownPageIdsByPath: new Map(scanResult.pages.flatMap(page => {
+          const known = this.vault.getPageByPath(page.path);
+          return known ? [[page.path, known.id] as const] : [];
+        })),
       },
       {
         folderBuilder: this.folderBuilder,
@@ -1156,6 +1170,78 @@ export class VaultSyncService {
     // entry no longer claims its identity.
     if (refusedRelocation !== undefined && !this.vault.getFolderByPath(refusedRelocation)) {
       await this.reconcileDirectorySubtree(refusedRelocation, scope);
+    }
+  }
+
+  /**
+   * A coalesced scan can contain either half of a relocation, even if its
+   * own root never moved. Discover claims and reserve both endpoints before
+   * the first installation. The ordinary move interpreter remains the sole
+   * owner of identity-preserving relocation and archive repair.
+   *
+   * Only adopt destinations with an already known parent. A newly discovered
+   * parent still follows normal ingestion; do not invent a parent id here.
+   */
+  private async reconcileSubtreeRelocations(scan: VaultScanResult, scope: AdmittedScope): Promise<void> {
+    const inside = (path: string) => path === scan.rootPath || VaultPath.isDescendantOf(path, scan.rootPath);
+    const directories = new Set(scan.directories.map(directory => directory.path));
+    const files = new Set(scan.pages.map(page => page.path));
+    const folderCandidates = new Map<string, Folder>();
+    const pageCandidates = new Map<string, Page>();
+
+    for (const folder of this.vault.folders()) {
+      if (inside(folder.path) && !directories.has(folder.path)) folderCandidates.set(folder.id, folder);
+    }
+    for (const directory of scan.directories) {
+      if (directory.path === this.vault.root || this.vault.getFolderByPath(directory.path)) continue;
+      const id = directory.frontmatter?.id;
+      const claimant = typeof id === 'string' && id ? this.vault.getFolder(id) :
+        await this.findMovedFolderClaimant(directory.path, scope);
+      if (claimant && claimant.path !== directory.path) folderCandidates.set(claimant.id, claimant);
+    }
+
+    const folderMoves: { from: string; to: string }[] = [];
+    const beneathMovedFolder = (path: string) => folderMoves.some(move =>
+      path === move.from || VaultPath.isDescendantOf(path, move.from));
+    // Parent first: a whole-folder move already carries its descendants.
+    for (const folder of [...folderCandidates.values()].sort((a, b) => a.path.length - b.path.length)) {
+      if (beneathMovedFolder(folder.path)) continue;
+      scope.require([folder.path]);
+      if (await this.fileSystem.exists(folder.path)) continue;
+      const to = await this.findRelocatedFolderPath(folder);
+      if (to === undefined) continue;
+      scope.require([to]);
+      if (this.resolveParentId(this.directoryOf(to)) === undefined) continue;
+      folderMoves.push({ from: folder.path, to });
+    }
+
+    for (const page of this.vault.pages()) {
+      if (inside(page.path) && !files.has(page.path)) pageCandidates.set(page.id, page);
+    }
+    for (const file of scan.pages) {
+      if (this.vault.getPageByPath(file.path)) continue;
+      const id = file.frontmatter.id;
+      const claimant = typeof id === 'string' && id ? this.vault.getPage(id) : undefined;
+      if (claimant && claimant.path !== file.path) pageCandidates.set(claimant.id, claimant);
+    }
+    const pageMoves: { from: string; to: string }[] = [];
+    for (const page of pageCandidates.values()) {
+      if (beneathMovedFolder(page.path) || isTaskInboxPath(this.vault.root, page.path)) continue;
+      scope.require([page.path]);
+      if (await this.fileSystem.exists(page.path)) continue;
+      const to = await this.findRelocatedPagePath(page);
+      if (to === undefined) continue;
+      scope.require([to]);
+      if (this.resolveParentId(this.directoryOf(to)) === undefined) continue;
+      pageMoves.push({ from: page.path, to });
+    }
+
+    // Every candidate's scope has now been checked. No partial scan
+    // installation occurs on the path-expansion retry.
+    for (const move of [...folderMoves, ...pageMoves]) {
+      if (!(await this.fileSystem.exists(move.from))) {
+        await this.applyMove(move.from, move.to, false, scope);
+      }
     }
   }
 

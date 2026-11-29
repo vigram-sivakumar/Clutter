@@ -59,6 +59,10 @@ export interface DiscoveredEntitiesOptions {
    */
   readonly existingFolderIds?: ReadonlySet<string>;
   readonly existingPageIds?: ReadonlySet<string>;
+  /** Live Sync's already-installed identities. Reserve them before building
+   * unknown paths, regardless of directory enumeration order. Startup omits these. */
+  readonly knownFolderIdsByPath?: ReadonlyMap<string, string>;
+  readonly knownPageIdsByPath?: ReadonlyMap<string, string>;
 }
 
 /**
@@ -89,7 +93,9 @@ export function buildDiscoveredEntities(
   const { rootPath } = scanResult;
   const folderIdsByPath = new Map<string, string>();
   const resolvedDirectoriesByPath = new Map<string, ScannedDirectory>();
-  const claimedFolderIds = new Set<string>(options.existingFolderIds ?? []);
+  const claimedFolderIds = new Set<string>([
+    ...(options.existingFolderIds ?? []), ...(options.knownFolderIdsByPath?.values() ?? []),
+  ]);
   const reassignedFolderPaths = new Set<string>();
 
   for (const directory of scanResult.directories) {
@@ -97,18 +103,19 @@ export function buildDiscoveredEntities(
       directory.frontmatter?.id,
       directory.path
     );
-    const resolved = resolveDuplicateId(
+    const knownId = options.knownFolderIdsByPath?.get(directory.path);
+    const resolved = knownId === undefined ? resolveDuplicateId(
       identity.id,
       (id) => claimedFolderIds.has(id),
       options.idGenerator
-    );
+    ) : { id: knownId, wasReassigned: false };
 
     claimedFolderIds.add(resolved.id);
     folderIdsByPath.set(directory.path, resolved.id);
 
     resolvedDirectoriesByPath.set(
       directory.path,
-      resolved.wasReassigned
+      resolved.wasReassigned || knownId !== undefined
         ? { ...directory, frontmatter: { ...directory.frontmatter, id: resolved.id } }
         : directory
     );
@@ -149,20 +156,23 @@ export function buildDiscoveredEntities(
       })
     );
 
-  const claimedPageIds = new Set<string>(options.existingPageIds ?? []);
+  const claimedPageIds = new Set<string>([
+    ...(options.existingPageIds ?? []), ...(options.knownPageIdsByPath?.values() ?? []),
+  ]);
   const reassignedPagePaths = new Set<string>();
 
   const pages: Page[] = scanResult.pages.map((page) => {
     const identity = identityResolver.resolvePage(page.frontmatter.id, page.path);
-    const resolved = resolveDuplicateId(
+    const knownId = options.knownPageIdsByPath?.get(page.path);
+    const resolved = knownId === undefined ? resolveDuplicateId(
       identity.id,
       (id) => claimedPageIds.has(id),
       options.idGenerator
-    );
+    ) : { id: knownId, wasReassigned: false };
 
     claimedPageIds.add(resolved.id);
 
-    const resolvedPage: ScannedPage = resolved.wasReassigned
+    const resolvedPage: ScannedPage = resolved.wasReassigned || knownId !== undefined
       ? { ...page, frontmatter: { ...page.frontmatter, id: resolved.id } }
       : page;
 

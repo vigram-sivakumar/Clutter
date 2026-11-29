@@ -241,3 +241,31 @@ describe.each([
     expect(world.vaultB.getFolderByPath(`${ROOT}/Copy2`)).toBeUndefined();
   });
 });
+
+describe.each([true, false])('ADR-083 coalesced subtree relocation (persisted marker: %s)', persisted => {
+  it.each(['Dest', ''] as const)('adopts an arriving folder when only its ancestor "%s" is signalled', async path => {
+    const world = await createFolderWorld(persisted);
+    await world.gateA.enqueue(world.ids.projects, { kind: 'move-folder', destinationFolderId: world.ids.dest });
+    world.fileSystem.writes.length = 0;
+    world.watcher.emit({ type: 'changed', path });
+    await settle();
+    expectRelocatedIntact(world, 'Dest/Projects');
+    await expectNotesUntouched(world, 'Dest/Projects');
+  });
+
+  it('adopts a departing nested folder when only its surviving source ancestor is signalled', async () => {
+    const world = await createFolderWorld(persisted);
+    await world.gateA.enqueue(world.ids.sub, { kind: 'move-folder', destinationFolderId: world.ids.dest });
+    world.fileSystem.writes.length = 0;
+    world.watcher.emit({ type: 'changed', path: 'Projects' });
+    await settle();
+    expect(world.vaultB.getFolder(world.ids.sub)?.path).toBe(ROOT + '/Dest/Sub');
+    expect(world.vaultB.getPage('p-sub')?.path).toBe(ROOT + '/Dest/Sub/M.md');
+    expect(world.vaultB.getPage('p-top')?.path).toBe(ROOT + '/Projects/N.md');
+    expect(world.missingAt).toEqual([]);
+    expect(world.folderRemoved).toEqual([]);
+    expect(world.pageRemoved).toEqual([]);
+    expect(world.documentRegistry.get('p-sub')).toBe(world.sessions['p-sub']);
+    expect(world.fileSystem.writes).toEqual([]);
+  });
+});
