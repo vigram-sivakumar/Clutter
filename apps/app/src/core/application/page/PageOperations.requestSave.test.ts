@@ -327,6 +327,61 @@ describe('PageOperations.requestSave: in-flight save (Saving row + T10 restart)'
     expect(documentRegistry.get(page.id)!.isDirty).toBe(false);
   });
 
+  it('joins a direct save through session acknowledgement, then flushes a newer committed revision', async () => {
+    const page = buildPage();
+    const inner = new InMemoryVaultFileSystem();
+    inner.seedFile(page.path, new FrontmatterSerializer().serializeDocument(page, page.source.markdown));
+    const gated = new GatedVaultFileSystem(inner);
+    const { pageOperations, documentRegistry, vault } = setup(page, gated);
+    await pageOperations.open(page.id);
+    const { release, entered } = gated.hold();
+    const first = pageOperations.save(page.id, 'First direct revision');
+    await entered;
+    pageOperations.commitEdit(page.id, 'Newer committed revision');
+    let flushed = false;
+    const flush = pageOperations.requestSave(page.id).then(() => { flushed = true; });
+    await Promise.resolve();
+    expect(flushed).toBe(false);
+    expect(gated.writeFileCallCount).toBe(1);
+    release();
+    await Promise.all([first, flush]);
+    const session = documentRegistry.get(page.id)!;
+    expect(gated.writeFileCallCount).toBe(2);
+    expect(session.state).toBe(DocumentState.Clean);
+    expect(session.isDirty).toBe(false);
+    expect(session.savedRevision.markdown).toBe('Newer committed revision');
+    expect(vault.getPage(page.id)?.source.markdown).toBe('Newer committed revision');
+    expect(await inner.readFile(page.path)).toContain('Newer committed revision');
+  });
+
+  it('a failed direct save joined by archive preflush retains the revision and refuses relocation', async () => {
+    const page = buildPage();
+    const inner = new InMemoryVaultFileSystem();
+    inner.seedFile(page.path, new FrontmatterSerializer().serializeDocument(page, page.source.markdown));
+    const gated = new GatedVaultFileSystem(inner);
+    const { pageOperations, documentRegistry, vault } = setup(page, gated);
+    await pageOperations.open(page.id);
+    const { release, entered } = gated.hold();
+    const write = vi.spyOn(inner, 'writeFile').mockRejectedValueOnce(new Error('disk full'));
+    const saving = pageOperations.save(page.id, 'Unsaved revision');
+    const failed = expect(saving).rejects.toThrow('disk full');
+    await entered;
+    const archive = pageOperations.archive(page.id);
+    const refused = expect(archive).rejects.toThrow(/unsaved changes/);
+    release();
+    await Promise.all([failed, refused]);
+    const session = documentRegistry.get(page.id)!;
+    expect(session.state).toBe(DocumentState.SaveError);
+    expect(session.isDirty).toBe(true);
+    expect(session.currentRevision.markdown).toBe('Unsaved revision');
+    expect(vault.getPage(page.id)?.path).toBe(page.path);
+    expect(gated.writeFileCallCount).toBe(1);
+    write.mockRestore();
+    await pageOperations.requestSave(page.id);
+    expect(session.isDirty).toBe(false);
+    expect(await inner.readFile(page.path)).toContain('Unsaved revision');
+  });
+
   it('the five-trigger scenario from autosave-execution-model.md §4.2 produces exactly one Gate write', async () => {
     const page = buildPage();
     const { inner, pageOperations, documentRegistry } = setup(page);

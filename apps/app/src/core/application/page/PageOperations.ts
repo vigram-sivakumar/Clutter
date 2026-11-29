@@ -269,6 +269,13 @@ export class PageOperations {
    */
   private readonly inFlightSaves = new Map<string, Promise<void>>();
 
+  // Track the actual lifetime of body saves, including direct save() calls
+  // that do not originate from requestSave(). A physical Gate tail can
+  // settle before completeSave() has acknowledged the session revision.
+  // This is observation of existing attempts, not another write queue.
+  // Session identity prevents a reopened note joining a disposed session.
+  private readonly pendingBodySaves = new WeakMap<DocumentSession, Set<Promise<void>>>();
+
   /**
    * Per-persisted-page title edit/save state — the title channel's
    * counterpart to DocumentRegistry's per-page DocumentSession, but never
@@ -1466,6 +1473,18 @@ export class PageOperations {
     }
 
     for (;;) {
+      if (this.documentRegistry.get(pageId) !== session) return;
+      const pending = this.pendingBodySaves.get(session);
+      if (pending?.size) {
+        // Join all already-started attempts outside filesystem admission.
+        // Re-evaluate the latest committed revision after they settle, even
+        // if a new edit arrived during a direct save. Do not immediately
+        // retry a failed attempt: retain the established failure policy.
+        const settled = await Promise.allSettled([...pending]);
+        if (settled.some(result => result.status === 'rejected') &&
+            session.state === DocumentState.SaveError) return;
+        continue;
+      }
       const decision = this.saveCoordinator.evaluate(
         session.state,
         session.isDirty
@@ -2238,7 +2257,33 @@ export class PageOperations {
    * dequeue-time guard (PagePersistenceCoordinator.runCreate), not this
    * check (ADR-017 §4 concurrency correction).
    */
-  public async save(pageId: string, markdown: string, options: EditOptions = {}): Promise<void> {
+  public save(pageId: string, markdown: string, options: EditOptions = {}): Promise<void> {
+    const session = this.documentRegistry.get(pageId);
+    if (!session) return this.saveOnce(pageId, markdown, options);
+    const pending = this.pendingBodySaves.get(session) ?? new Set<Promise<void>>();
+    this.pendingBodySaves.set(session, pending);
+    // Register before beginSave() can synchronously notify a subscriber
+    // that requests a flush. Invoke saveOnce synchronously as before;
+    // callers still commit their revision in invocation order.
+    let resolve!: () => void;
+    let reject!: (error: unknown) => void;
+    const completion = new Promise<void>((done, fail) => {
+      resolve = done;
+      reject = fail;
+    });
+    pending.add(completion);
+    const settled = () => {
+      pending.delete(completion);
+      if (pending.size === 0) this.pendingBodySaves.delete(session);
+    };
+    void this.saveOnce(pageId, markdown, options).then(
+      () => { settled(); resolve(); },
+      error => { settled(); reject(error); }
+    );
+    return completion;
+  }
+
+  private async saveOnce(pageId: string, markdown: string, options: EditOptions): Promise<void> {
     this.assertEditable(pageId, options);
     const session = this.documentRegistry.get(pageId);
 
@@ -2789,23 +2834,7 @@ export class PageOperations {
       ])
     );
 
-    for (const pageId of persisted) {
-      const session = this.documentRegistry.get(pageId);
-      const title = this.titleStates.get(pageId);
-      const description = this.descriptionStates.get(pageId);
-
-      // A save still in flight (started outside requestSave) is ahead of the archive in the page's
-      // queue, so it lands first; only edits that are neither saved nor saving are a reason to stop.
-      const inFlight = session?.state === DocumentState.Saving;
-
-      if (
-        (session && !inFlight && (session.isDirty || session.state === DocumentState.SaveError)) ||
-        title?.isDirty ||
-        description?.isDirty
-      ) {
-        throw new Error(`Cannot archive: unsaved changes to page ${pageId} could not be saved.`);
-      }
-    }
+    this.assertPagesReadyForArchive(persisted);
   }
 
   /** Final synchronous check under the Gate's complete admitted scope. */

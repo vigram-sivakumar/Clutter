@@ -95,7 +95,7 @@ async function flush(): Promise<void> {
   }
 }
 
-async function setup() {
+async function setup(beforeRender?: (operations: Application['pageOperations']) => void) {
   const pages = [buildNote('a', 'A', 'Alpha'), buildNote('b', 'B', 'Beta')];
   const vault = new Vault(
     ROOT,
@@ -122,6 +122,7 @@ async function setup() {
   );
   await application.pageOperations.open('a');
 
+  beforeRender?.(application.pageOperations);
   render(<AppLayout application={application} />);
   await flush();
 
@@ -370,28 +371,34 @@ describe('editor isolation and history across notes', () => {
 });
 
 describe('archiving the open note while the editor still accepts input', () => {
-  it('a keystroke between the archive and the editor turning read-only never reaches the view or the session', async () => {
-    const { vault, operations, view, doc, markdown, revision } = await setup();
+  it('refuses keystrokes at admission before React reconfigures the editor, and at archive installation', async () => {
+    let onHold = () => {};
+    let unsubscribeHold = () => {};
+    const { vault, operations, view, doc, markdown, revision } = await setup(ops => {
+      // Register before PageHost subscribes: synchronously exercise the
+      // live transaction guard while the rendered editor is still editable.
+      unsubscribeHold = ops.subscribeStructuralEdits(() => {
+        if (ops.isStructuralEditBlocked('a')) onHold();
+      });
+    });
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     view().focus();
     const originalView = view();
     const beforeRevision = revision('a');
     let attempts = 0;
+    let holdAttempts = 0;
+    let installAttempts = 0;
     const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
     const previousActEnvironment = env.IS_REACT_ACT_ENVIRONMENT;
     env.IS_REACT_ACT_ENVIRONMENT = false;
 
-    // Vault publishes the new authoritative archive state synchronously.
-    // Exercise the real PageHost guard IN that notification, before React
-    // can render/reconfigure the editor, rather than assuming React is
-    // still behind when archive() resolves. ADR-081's synchronous
-    // observation intentionally closes the old scheduler-dependent window.
-    const unsubscribe = vault.subscribe(() => {
-      const page = vault.getPage('a');
-      if (attempts || !page || !vault.isPageEffectivelyArchived(page)) return;
+    // ADR-083 moves the earliest refusal boundary from Vault installation
+    // to admitted edit-hold publication. Keep both synchronous probes.
+    const assertRefused = (beforeRender: boolean) => {
       const current = view();
       expect(current).toBe(originalView);
-      expect(current.state.readOnly).toBe(false);
+      expect(operations.isStructuralEditBlocked('a')).toBe(true);
+      if (beforeRender) expect(current.state.readOnly).toBe(false);
       const selection = current.state.selection;
       const depth = undoDepth(current.state);
 
@@ -410,12 +417,24 @@ describe('archiving the open note while the editor still accepts input', () => {
       expect(revision('a')).toBe(beforeRevision);
       expect(current.state.selection.eq(selection)).toBe(true);
       expect(undoDepth(current.state)).toBe(depth);
+    };
+    onHold = () => {
+      holdAttempts++;
+      assertRefused(true);
+    };
+    const unsubscribe = vault.subscribe(() => {
+      const page = vault.getPage('a');
+      if (installAttempts || !page || !vault.isPageEffectivelyArchived(page)) return;
+      installAttempts++;
+      assertRefused(false);
     });
 
     try {
       await operations.archive('a');
       await new Promise<void>((resolve) => setTimeout(resolve, 60));
-      expect(attempts).toBe(1);
+      expect(holdAttempts).toBe(1);
+      expect(installAttempts).toBe(1);
+      expect(attempts).toBe(2);
 
       // Also verify the settled read-only state rejects input, with no
       // remount, new revision, history step or error.
@@ -433,6 +452,7 @@ describe('archiving the open note while the editor still accepts input', () => {
       expect(errors).not.toHaveBeenCalled();
     } finally {
       unsubscribe();
+      unsubscribeHold();
       env.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
       errors.mockRestore();
     }
