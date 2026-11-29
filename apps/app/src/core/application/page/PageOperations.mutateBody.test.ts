@@ -279,3 +279,23 @@ describe('PageOperations.mutateBody — preconditions', () => {
     expect(vault.getPage(page.id)).toBeDefined();
   });
 });
+
+describe('PageOperations.mutateBody — exact source provenance', () => {
+  it('passes the actual session revision and proven initial durable source', async () => {
+    const page = buildPage();
+    const { documentRegistry, pageOperations } = setup(page);
+    await pageOperations.open(page.id);
+    const initial = documentRegistry.get(page.id)!.currentRevision;
+    await pageOperations.mutateBody(page.id, (markdown, source, openedFrom) => {
+      expect(source).toBe(initial);
+      expect(openedFrom).toBe(page.source);
+      return markdown + ' changed';
+    });
+    const revision = documentRegistry.get(page.id)!.currentRevision;
+    await pageOperations.mutateBody(page.id, (markdown, source, openedFrom) => {
+      expect(source).toBe(revision);
+      expect(openedFrom).toBeUndefined();
+      return markdown;
+    });
+  });
+});

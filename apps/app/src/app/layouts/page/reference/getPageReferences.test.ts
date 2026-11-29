@@ -108,6 +108,9 @@ describe('getPageReferences', () => {
     expect(ids(references.dailyNotes)).toEqual(['due-note']);
     expect(references.dailyNotes[0]!.task?.text).toBe('Follow up @2026-11-20 [[Projects/Target]]');
     expect(references.dailyNotes[0]!.sourcePage?.id).toBe('planner');
+    expect(references.tasks[0]!.task.snapshot.source).toBe(source.source);
+    expect(references.dailyNotes[0]!.snapshot.source).toBe(source.source);
+    expect(references.dailyNotes[0]!.task?.snapshot).toBe(references.tasks[0]!.task.snapshot);
   });
 
   it('does not add a task to its own Daily Note date group, but keeps it in Tasks', () => {

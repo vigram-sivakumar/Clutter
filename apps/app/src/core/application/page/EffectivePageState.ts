@@ -21,6 +21,8 @@ type Unsubscribe = () => void;
 /** One immutable body identity, valid even after a newer revision replaces it. */
 export type BodySnapshot = Readonly<{ pageId: string; source: DocumentRevision | PageSource; markdown: string }>;
 export type BodyAnalysis = Omit<PageAnalysis, 'aliases'>;
+/** Ephemeral action row: domain facts plus the exact source that produced them. */
+export type SourcedTask = Readonly<TaskOccurrence & { snapshot: BodySnapshot }>;
 export type OpenTagUse = Readonly<{ pageId: string; isDraft: boolean; names: readonly string[] }>;
 export interface TagChild {
   readonly note: EffectivePage;
@@ -169,7 +171,7 @@ export class EffectivePageState {
   public isBodySnapshotCurrent(snapshot: BodySnapshot): boolean {
     const current = this.getBodySnapshot(snapshot.pageId);
     if (!current || current.markdown !== snapshot.markdown) return false;
-    return current.source === snapshot.source || this.vault.getPage(snapshot.pageId)?.source === snapshot.source;
+    return current.source === snapshot.source || this.pageOperations.getOpenedFromSource(snapshot.pageId) === snapshot.source;
   }
 
   /**
@@ -232,9 +234,9 @@ export class EffectivePageState {
   }
 
   /** Active tasks with open sessions/drafts overriding durable analysis, without waiting for autosave. */
-  public getTasks(): readonly TaskOccurrence[] {
+  public getTasks(): readonly SourcedTask[] {
     const overridden = new Set<string>();
-    const live: TaskOccurrence[] = [];
+    const live: SourcedTask[] = [];
     for (const id of this.workspace.openPages) {
       const snapshot = this.getBodySnapshot(id);
       if (!snapshot) continue;
@@ -247,11 +249,20 @@ export class EffectivePageState {
         this.vault.isFolderWithinReservedFolder(folderId, 'archive') ||
         (durable && this.vault.isPageEffectivelyArchived(durable))
       ) continue;
-      for (const task of this.getBodyAnalysis(snapshot).tasks) live.push(task);
+      for (const task of this.getBodyAnalysis(snapshot).tasks) live.push({ ...task, snapshot });
     }
-    const result: TaskOccurrence[] = [];
+    const result: SourcedTask[] = [];
+    const durableSnapshots = new Map<string, BodySnapshot>();
     for (const task of this.vault.tasks()) {
-      if (!overridden.has(task.sourcePageId)) result.push(task);
+      if (overridden.has(task.sourcePageId)) continue;
+      let snapshot = durableSnapshots.get(task.sourcePageId);
+      if (!snapshot) {
+        const page = this.vault.getPage(task.sourcePageId);
+        if (!page) continue;
+        snapshot = { pageId: page.id, source: page.source, markdown: page.source.markdown };
+        durableSnapshots.set(page.id, snapshot);
+      }
+      result.push({ ...task, snapshot });
     }
     for (const task of live) result.push(task);
     return result;

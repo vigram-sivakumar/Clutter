@@ -45,7 +45,7 @@ import { VaultPath } from '@core/vault/ingest/VaultPath';
 import { RowContextMenuEnabled } from '@components/entry/EntryMenuContext';
 import { NewTaskDialog } from '@features/tasks/shortcuts/NewTaskDialog';
 import { EditTaskDialog } from '@features/tasks/shortcuts/EditTaskDialog';
-import type { TaskOccurrence } from '@core/vault/models/occurrences';
+import type { SourcedTask } from '@core/application/page/EffectivePageState';
 import { NewTagDialog } from '@features/tags/shortcuts/NewTagDialog';
 import { NewFolderDialog } from '@features/notes/shortcuts/NewFolderDialog';
 import { createAndOpenFolder } from '@features/notes/helpers/createAndOpenFolder';
@@ -173,7 +173,7 @@ export function Sidebar({
   // The creation dialogs are hosted here, not inside their panels, so the top controls' menu and
   // each panel's own "New" row open the very same dialog whichever sidebar tab is mounted.
   // The task whose Edit task modal is open (Edit in a task row's menu) — the same dialog the Task Collection opens.
-  const [editingTask, setEditingTask] = useState<TaskOccurrence | undefined>(
+  const [editingTask, setEditingTask] = useState<SourcedTask | undefined>(
     undefined
   );
   const [creationDialog, setCreationDialog] = useState<

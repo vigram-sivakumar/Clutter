@@ -2,13 +2,13 @@ import type { TaskOccurrence } from '@core/vault/models/occurrences';
 import { classifyDueDate } from './taskDueDate';
 import { formatTaskTitle } from './formatTaskTitle';
 
-export type TaskGroups = {
-  today: readonly TaskOccurrence[];
+export type TaskGroups<T extends TaskOccurrence = TaskOccurrence> = {
+  today: readonly T[];
   // Due before today. The sidebar only groups incomplete tasks.
-  overdue: readonly TaskOccurrence[];
-  upcoming: readonly TaskOccurrence[];
+  overdue: readonly T[];
+  upcoming: readonly T[];
   // The unplanned subset of `upcoming`, exposed as its own sidebar section.
-  unscheduled: readonly TaskOccurrence[];
+  unscheduled: readonly T[];
 };
 
 /**
@@ -108,14 +108,14 @@ function byDueDateThenTitle(a: TaskOccurrence, b: TaskOccurrence): number {
  * time and title. Unplanned tasks retain their source order at the end of Upcoming.
  */
 
-export function groupTasks(
-  tasks: readonly TaskOccurrence[],
+export function groupTasks<T extends TaskOccurrence>(
+  tasks: readonly T[],
   _config?: TaskDisplayConfig
-): TaskGroups {
-  const today: TaskOccurrence[] = [];
-  const overdue: TaskOccurrence[] = [];
-  const scheduled: TaskOccurrence[] = [];
-  const unscheduled: TaskOccurrence[] = [];
+): TaskGroups<T> {
+  const today: T[] = [];
+  const overdue: T[] = [];
+  const scheduled: T[] = [];
+  const unscheduled: T[] = [];
 
   for (const task of tasks) {
     if (task.completed) continue;

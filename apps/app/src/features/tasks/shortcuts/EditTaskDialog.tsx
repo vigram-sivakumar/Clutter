@@ -1,5 +1,5 @@
 import type { TaskOperations } from '@core/application/task/TaskOperations';
-import type { TaskOccurrence } from '@core/vault/models/occurrences';
+import type { SourcedTask } from '@core/application/page/EffectivePageState';
 import { formatTaskTitle } from '../helpers/formatTaskTitle';
 import { NewTaskDialog } from './NewTaskDialog';
 
@@ -13,7 +13,7 @@ export function EditTaskDialog({
   taskOperations,
   onClose,
 }: {
-  readonly task: TaskOccurrence;
+  readonly task: SourcedTask;
   readonly taskOperations: Pick<TaskOperations, 'update'>;
   readonly onClose: () => void;
 }) {

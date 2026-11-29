@@ -1,6 +1,6 @@
 import { taskInboxPath } from '@core/vault/initialize/ReservedResources';
 import type { Vault } from '@core/vault/models';
-import type { TaskOccurrence } from '@core/vault/models/occurrences';
+import type { SourcedTask } from '@core/application/page/EffectivePageState';
 import type { NavigationRouter } from '@core/application/navigation/NavigationRouter';
 import type { PageOperations } from '@core/application/page/PageOperations';
 import type { FolderOperations } from '@core/application/folder/FolderOperations';
@@ -23,7 +23,7 @@ import type { TaskDisplayConfig, TaskExpansionKey } from '../helpers/groupTasks'
 
 interface TasksPanelProps {
   /** Same reconciled occurrences as the tab indicator, including unsaved edits. */
-  readonly tasks: readonly TaskOccurrence[];
+  readonly tasks: readonly SourcedTask[];
   readonly vault: Vault;
   readonly navigation: NavigationRouter;
   readonly workspace: Workspace;
@@ -44,7 +44,7 @@ interface TasksPanelProps {
   /** Opens the sidebar-hosted New task dialog (see Sidebar.tsx). */
   readonly onRequestNewTask: () => void;
   /** Opens the Edit task modal for a task (Edit in its row's menu). */
-  readonly onEditTask: (task: TaskOccurrence) => void;
+  readonly onEditTask: (task: SourcedTask) => void;
 }
 
 export function Tasks({
@@ -81,7 +81,7 @@ export function Tasks({
 
   // Clicking a task opens its source note — the same PageOperations.open()
   // every other sidebar entry (FolderTree, DailyNotesList) already uses,
-  // via the sourcePageId every TaskOccurrence already carries. Also hands
+  // via the sourcePageId every SourcedTask already carries. Also hands
   // the task's exact startOffset/endOffset to AppLayout's pendingReveal
   // state (one range — a task is always a single occurrence), so PageHost
   // can land the editor's highlight on this specific occurrence once the
@@ -89,12 +89,13 @@ export function Tasks({
   // textually-identical task lines opens correctly. Both fields are
   // always populated by TaskExtractor today; the guard only protects
   // against Occurrence's own still-optional typing.
-  const onOpenTask = (task: TaskOccurrence): void => {
+  const onOpenTask = (task: SourcedTask): void => {
     if (task.sourcePageId === inboxPageId) { onEditTask(task); return; }
     void pageOperations.open(task.sourcePageId);
     if (task.startOffset !== undefined && task.endOffset !== undefined) {
       onRequestReveal({
         pageId: task.sourcePageId,
+        snapshot: task.snapshot,
         ranges: [{ from: task.startOffset, to: task.endOffset }],
       });
     }

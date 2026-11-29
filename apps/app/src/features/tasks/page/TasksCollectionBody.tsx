@@ -39,28 +39,28 @@ export interface TaskSourceLink {
 }
 
 /** One All Tasks row's worth of data: the task, where it lives, and its raw property values (what the shared sort engine and layouts read). */
-interface TaskEntry {
+interface TaskEntry<T extends TaskOccurrence> {
   readonly id: string;
-  readonly task: TaskOccurrence;
+  readonly task: T;
   readonly source: TaskSourceLink | undefined;
   readonly values: PropertyValues;
 }
 
-export interface TasksCollectionBodyProps {
+export interface TasksCollectionBodyProps<T extends TaskOccurrence = TaskOccurrence> {
   readonly view: TasksCollectionView;
   readonly inboxPageId?: string;
   readonly onOpenLink?: (url: string) => void;
-  readonly tasks: readonly TaskOccurrence[];
-  readonly onToggleComplete: (task: TaskOccurrence) => void;
-  readonly onOpenTask: (task: TaskOccurrence) => void;
+  readonly tasks: readonly T[];
+  readonly onToggleComplete: (task: T) => void;
+  readonly onOpenTask: (task: T) => void;
   /** Opens a row's Change due date calendar; a date string sets it, null clears it — never moves the task. */
-  readonly onChangeDueDate: (task: TaskOccurrence, date: string | null) => void;
+  readonly onChangeDueDate: (task: T, date: string | null) => void;
   /** Opens the task in the Edit task modal. The row's Edit button (beside the title) is drawn only when this is given. */
-  readonly onEditTask?: (task: TaskOccurrence) => void;
+  readonly onEditTask?: (task: T) => void;
   /** Inserts an exact copy of the task directly below it — the row menu's Duplicate. Absent, the menu has none. */
-  readonly onDuplicateTask?: (task: TaskOccurrence) => void;
+  readonly onDuplicateTask?: (task: T) => void;
   /** Deletes the task's line from its source note (never the note) — the row menu's Delete. Absent, the menu has none. */
-  readonly onDeleteTask?: (task: TaskOccurrence) => void;
+  readonly onDeleteTask?: (task: T) => void;
   /**
    * Legacy persisted completion preferences. They remain relevant to the separate Inbox collection;
    * All Tasks and its tabs now have explicit active/completed membership.
@@ -72,7 +72,7 @@ export interface TasksCollectionBodyProps {
    */
   readonly collectionView?: ResolvedCollectionView;
   /** The note a task lives in (shown as a wiki-link-style link that opens it); absent or undefined hides the link. */
-  readonly getSource?: (task: TaskOccurrence) => TaskSourceLink | undefined;
+  readonly getSource?: (task: T) => TaskSourceLink | undefined;
   /** Same injected resolution boundary the page editor uses — see Note's own prop doc comment. */
   readonly resolveWikiLink?: ResolveWikiLink;
   readonly resolveTag?: ResolveTag;
@@ -105,7 +105,7 @@ function TasksPageBody({ children }: { readonly children: ReactNode }) {
  * (ADR-045, ADR-046). The sidebar keeps its own presentation; exact-date bucketing is shared through
  * `groupByTaskDueDate` (ADR-076).
  */
-export function TasksCollectionBody({
+export function TasksCollectionBody<T extends TaskOccurrence>({
   view,
   inboxPageId,
   onOpenLink,
@@ -122,7 +122,7 @@ export function TasksCollectionBody({
   resolveWikiLink,
   resolveTag,
   resolveEmbed,
-}: TasksCollectionBodyProps) {
+}: TasksCollectionBodyProps<T>) {
   const { visible, sort, groupBy } = collectionView ?? resolveCollectionView(
     view === 'tasks-inbox' ? TASK_INBOX_COLLECTION : view === 'tasks-completed' ? TASKS_COMPLETED_COLLECTION : TASKS_COLLECTION
   );
@@ -142,9 +142,9 @@ export function TasksCollectionBody({
 
   // Right-click on a row: the task's More actions — the same canonical task menu the sidebar row shows
   // (`buildTaskMenu`), over the operations this page supplies. Due date opens the calendar beside the row.
-  const [datePickerTask, setDatePickerTask] = useState<TaskOccurrence | null>(null);
+  const [datePickerTask, setDatePickerTask] = useState<T | null>(null);
   const datePickerAnchorRef = useRef<HTMLElement | null>(null);
-  const contextMenu = useCollectionItemContextMenu<TaskEntry>((entry) => {
+  const contextMenu = useCollectionItemContextMenu<TaskEntry<T>>((entry) => {
     const { task } = entry;
     const handlers = {
       ...(onEditTask && { edit: () => onEditTask(task) }),
@@ -159,7 +159,7 @@ export function TasksCollectionBody({
     return { menu: buildTaskMenu(handlers, task.dueDate, 'context'), handlers };
   });
 
-  const toEntry = (task: TaskOccurrence): TaskEntry => {
+  const toEntry = (task: T): TaskEntry<T> => {
     const source = getSource?.(task);
 
     return {
@@ -207,7 +207,7 @@ export function TasksCollectionBody({
     );
   }
 
-  const titleOf = ({ task, values }: TaskEntry) => (
+  const titleOf = ({ task, values }: TaskEntry<T>) => (
     <span className={`task-title ${task.completed ? 'is-completed' : ''}`}>
       {renderCompactMarkdown(values.name ?? '', {
         resolveWikiLink,
@@ -217,14 +217,14 @@ export function TasksCollectionBody({
       })}
     </span>
   );
-  const checkboxOf = ({ task }: TaskEntry) => (
+  const checkboxOf = ({ task }: TaskEntry<T>) => (
     <Checkbox isChecked={task.completed} onCheckedChange={() => onToggleComplete(task)} />
   );
 
   // The title (its own slot) and the actions drawn right after it (Edit and the due-date picker — never in an overflow menu), as
   // the title's sibling inside the entry's content.
-  const titleSlotOf = (entry: TaskEntry) => <span className="task-row-title">{titleOf(entry)}</span>;
-  const actionsOf = (entry: TaskEntry) => (
+  const titleSlotOf = (entry: TaskEntry<T>) => <span className="task-row-title">{titleOf(entry)}</span>;
+  const actionsOf = (entry: TaskEntry<T>) => (
     <TaskTitleActions
       dueDate={entry.task.dueDate}
       onEdit={onEditTask && (() => onEditTask(entry.task))}
@@ -235,7 +235,7 @@ export function TasksCollectionBody({
   // The due-date control — the task's date, only for a dated task (an undated one has no control; its date is set in
   // the Edit task modal) — and the source as a wiki-link-styled link;
   // none of them opens the row's note.
-  const dueDateOf = ({ task }: TaskEntry) =>
+  const dueDateOf = ({ task }: TaskEntry<T>) =>
     task.dueDate !== undefined && (
       <TaskDueDateButton
         date={task.dueDate}
@@ -244,7 +244,7 @@ export function TasksCollectionBody({
         onChange={(date) => onChangeDueDate(task, date)}
       />
     );
-  const sourceOf = ({ task, source }: TaskEntry) =>
+  const sourceOf = ({ task, source }: TaskEntry<T>) =>
     source && (
       <CollectionSourceLink
         label={source.label}
@@ -279,7 +279,7 @@ export function TasksCollectionBody({
   const showDueDate = groupBy !== 'dueDate' && visible.includes('dueDate');
   const showSource = visible.includes('source');
 
-  const itemOf = (entry: TaskEntry) => {
+  const itemOf = (entry: TaskEntry<T>) => {
     const { task, source } = entry;
 
     return {

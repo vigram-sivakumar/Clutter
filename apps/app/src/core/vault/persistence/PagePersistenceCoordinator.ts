@@ -1,6 +1,6 @@
 import { AtomicExternalChangeError, isWriteConflict } from '../atomicWrite/atomicWriteErrors';
 import { contentIdentity } from '../../shared/identity/textFingerprint';
-import type { Page } from '../models/Page';
+import type { Page, PageSource } from '../models/Page';
 import type { PageMetadata } from '../models/PageMetadata';
 import type { PageFrontmatter } from '../ingest/frontmatter/PageFrontmatter';
 import type { Folder } from '../models/Folder';
@@ -43,7 +43,7 @@ export type PersistenceOperation =
       readonly kind: 'save';
       readonly content: string;
       /** Body transforms run against the latest source inside the existing per-page queue. */
-      readonly transform?: (markdown: string) => string;
+      readonly transform?: (markdown: string, source: PageSource) => string;
       // Optional metadata patch, applied to the current Page before
       // re-serializing (see writeParseRebuildReplace) — lets a metadata-only
       // update (PageOperations.updateMetadata) reuse this same kind and the
@@ -417,7 +417,7 @@ export class PagePersistenceCoordinator {
         const target = operation.metadata
           ? { ...current, metadata: { ...current.metadata, ...operation.metadata } }
           : current;
-        return this.writeParseRebuildReplace(target, operation.transform ? operation.transform(current.source.markdown) : operation.content, operation.expectedDiskFingerprint);
+        return this.writeParseRebuildReplace(target, operation.transform ? operation.transform(current.source.markdown, current.source) : operation.content, operation.expectedDiskFingerprint);
       }
       case 'archive':
         return this.runArchive(current);

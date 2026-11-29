@@ -11,7 +11,7 @@ import type { PendingEditorReveal } from '@app/layouts/page/PendingEditorReveal'
 import type { PageOperations } from '@core/application/page/PageOperations';
 import type { TaskOperations } from '@core/application/task/TaskOperations';
 import type { Page } from '@core/vault/models/Page';
-import type { TaskOccurrence } from '@core/vault/models/occurrences';
+import type { BodySnapshot, SourcedTask } from '@core/application/page/EffectivePageState';
 import { useToast } from '@components/toast/ToastProvider';
 import { createTaskActions } from '@features/tasks/helpers/createTaskActions';
 
@@ -126,12 +126,13 @@ export function PageReferences({
 
   const openSource = (
     sourcePageId: string,
-    ranges: PageReference['ranges']
+    ranges: PageReference['ranges'],
+    snapshot?: BodySnapshot
   ): void => {
     void pageOperations.open(sourcePageId);
 
-    if (ranges.length > 0) {
-      onRequestReveal({ pageId: sourcePageId, ranges });
+    if (ranges.length > 0 && snapshot) {
+      onRequestReveal({ pageId: sourcePageId, ranges, snapshot });
     }
   };
 
@@ -148,7 +149,7 @@ export function PageReferences({
 
   // Both ordinary task references and tasks associated with a due-date Daily Note
   // share the same preview, checkbox and source reveal path.
-  const taskEntry = (task: TaskOccurrence, ranges: PageReference['ranges']) => (
+  const taskEntry = (task: SourcedTask, ranges: PageReference['ranges']) => (
     <ReferenceEntry
       key={JSON.stringify(['task', task.sourcePageId, task.startOffset ?? task.text])}
       isChecked={task.completed}
@@ -160,20 +161,20 @@ export function PageReferences({
           isCompleted={task.completed}
         />
       )}
-      onOpen={() => openSource(task.sourcePageId, ranges)}
+      onOpen={() => openSource(task.sourcePageId, ranges, task.snapshot)}
     >
       {renderCompactMarkdown(task.text, resolvers)}
     </ReferenceEntry>
   );
 
-  const pageEntry = ({ page, task, lineFrom, ranges, line, excerpt }: PageReference) =>
+  const pageEntry = ({ page, snapshot, task, lineFrom, ranges, line, excerpt }: PageReference) =>
     task ? taskEntry(task, ranges) : (
       <ReferenceEntry
         key={JSON.stringify(['note', page.id, lineFrom])}
         preview={line === null ? undefined : (
           <ReferencePreview markdown={line} extensions={previewExtensions} />
         )}
-        onOpen={() => openSource(page.id, ranges)}
+        onOpen={() => openSource(page.id, ranges, snapshot)}
       >
         {renderCompactMarkdown(excerpt, resolvers)}
       </ReferenceEntry>

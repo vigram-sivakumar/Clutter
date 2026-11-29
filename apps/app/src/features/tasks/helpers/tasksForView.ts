@@ -28,12 +28,12 @@ export interface TaskViewMembershipConfig {
  *
  * Ordering is the collection's sort; this function decides membership only.
  */
-export function tasksForView(
+export function tasksForView<T extends TaskOccurrence>(
   view: TaskViewKind,
-  tasks: readonly TaskOccurrence[],
+  tasks: readonly T[],
   { showCompleted }: TaskViewMembershipConfig,
   inboxPageId?: string
-): readonly TaskOccurrence[] {
+): readonly T[] {
   const visible = (task: TaskOccurrence) => showCompleted || !task.completed;
 
   switch (view) {

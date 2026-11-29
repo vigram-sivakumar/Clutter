@@ -664,7 +664,8 @@ describe('EffectivePageState: coherent source snapshots (ADR-081)', () => {
     try {
       const analysis = effectivePageState.getBodyAnalysis(first);
       expect(taskScan).not.toHaveBeenCalled();
-      expect(effectivePageState.getTasks()).toEqual(analysis.tasks);
+      expect(effectivePageState.getTasks()).toEqual(analysis.tasks.map(task => ({ ...task, snapshot: first })));
+      expect(effectivePageState.getTasks()[0]?.snapshot.source).toBe(first.source);
       expect(taskScan).toHaveBeenCalledTimes(1);
       expect(tagScan).not.toHaveBeenCalled();
       expect(headingScan).not.toHaveBeenCalled();
@@ -790,12 +791,13 @@ describe('EffectivePageState — live tag membership and contexts (ADR-081)', ()
     await pageOperations.save(id, '#tag');
     pageOperations.close(id);
     const durable = effectivePageState.getBodySnapshot(id)!;
-    documentRegistry.open(id, '#tag');
+    await pageOperations.open(id);
     expect(effectivePageState.isBodySnapshotCurrent(durable)).toBe(true);
     const live = effectivePageState.getBodySnapshot(id)!;
-    documentRegistry.close(id);
+    pageOperations.close(id);
     documentRegistry.open(id, '#tag');
     expect(effectivePageState.isBodySnapshotCurrent(live)).toBe(false);
+    expect(effectivePageState.isBodySnapshotCurrent(durable)).toBe(false);
     documentRegistry.close(id);
     effectivePageState.dispose();
   });

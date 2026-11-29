@@ -1,13 +1,13 @@
 import type { TaskOperations } from '@core/application/task/TaskOperations';
-import type { TaskOccurrence } from '@core/vault/models/occurrences';
+import type { SourcedTask } from '@core/application/page/EffectivePageState';
 import type { ToastApi } from '@components/toast/ToastProvider';
 
 export interface TaskActions {
-  toggleComplete(task: TaskOccurrence): void;
+  toggleComplete(task: SourcedTask): void;
   /** `null` clears the date. */
-  changeDueDate(task: TaskOccurrence, date: string | null): void;
-  duplicate(task: TaskOccurrence): void;
-  remove(task: TaskOccurrence): void;
+  changeDueDate(task: SourcedTask, date: string | null): void;
+  duplicate(task: SourcedTask): void;
+  remove(task: SourcedTask): void;
 }
 
 /**

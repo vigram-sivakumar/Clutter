@@ -30,7 +30,7 @@ import { FolderCreator } from '../folder/FolderCreator';
 import { DailyNoteService } from '../daily-notes/DailyNoteService';
 import { UuidGenerator } from '../../shared/identity/UuidGenerator';
 import type { Page } from '../../vault/models/Page';
-import type { TaskOccurrence } from '../../vault/models/occurrences';
+import type { SourcedTask } from '../page/EffectivePageState';
 
 const ROOT = '/vault';
 
@@ -124,10 +124,14 @@ function setup(page: Page, reopened?: { vault: Vault; fileSystem: InMemoryVaultF
   };
 }
 
-function firstTask(page: Page): TaskOccurrence {
-  const task = page.analysis.tasks[0];
-  if (!task) throw new Error('Fixture page has no task');
-  return task;
+function sourcedTaskAt(page: Page, index: number): SourcedTask {
+  const task = page.analysis.tasks[index];
+  if (!task) throw new Error(`Fixture page has no task at ${index}`);
+  return { ...task, snapshot: { pageId: page.id, source: page.source, markdown: page.source.markdown } };
+}
+
+function firstTask(page: Page): SourcedTask {
+  return sourcedTaskAt(page, 0);
 }
 
 /** Archives a page directly through the coordinator, bypassing PageOperations.archive(). */
@@ -477,11 +481,7 @@ describe('TaskOperations', () => {
   describe('targets the exact occurrence among textually-identical task lines', () => {
     const DUPLICATES = '- [ ] Dup test\n- [ ] Dup test';
 
-    function taskAt(page: Page, index: number): TaskOccurrence {
-      const task = page.analysis.tasks[index];
-      if (!task) throw new Error(`Fixture page has no task at ${index}`);
-      return task;
-    }
+    const taskAt = sourcedTaskAt;
 
     it('extracts the two identical lines as occurrences with distinct offsets', () => {
       const page = buildPage('p1', DUPLICATES);
@@ -564,12 +564,12 @@ describe('TaskOperations', () => {
       expect(vault.getPage('p1')!.source.markdown).toBe('- [ ] Dup test\n- [ ] Dup test');
       expect(original!.startOffset).not.toBe(copy!.startOffset);
 
-      await taskOperations.toggleComplete(copy!);
+      await taskOperations.toggleComplete(sourcedTaskAt(vault.getPage('p1')!, 1));
       expect(vault.getPage('p1')!.source.markdown).toBe(
         '- [ ] Dup test\n- [x] Dup test @completed:2026-08-04'
       );
 
-      await taskOperations.setDate(vault.getPage('p1')!.analysis.tasks[0]!, '2026-08-05');
+      await taskOperations.setDate(firstTask(vault.getPage('p1')!), '2026-08-05');
       expect(vault.getPage('p1')!.source.markdown).toBe(
         '- [ ] Dup test @2026-08-05\n- [x] Dup test @completed:2026-08-04'
       );
@@ -628,18 +628,18 @@ describe('TaskOperations', () => {
       '- [ ] Collect the bill @due:2026-08-05'
     );
 
-    await taskOperations.toggleComplete(vault.getPage('p1')!.analysis.tasks[0]!);
+    await taskOperations.toggleComplete(firstTask(vault.getPage('p1')!));
     expect(vault.getPage('p1')!.source.markdown).toBe(
       '- [x] Collect the bill @due:2026-08-05 @completed:2026-08-04'
     );
     expect(vault.getPage('p1')!.analysis.tasks[0]!.completed).toBe(true);
 
-    await taskOperations.toggleComplete(vault.getPage('p1')!.analysis.tasks[0]!);
+    await taskOperations.toggleComplete(firstTask(vault.getPage('p1')!));
     expect(vault.getPage('p1')!.source.markdown).toBe(
       '- [ ] Collect the bill @due:2026-08-05'
     );
 
-    await taskOperations.removeDueDate(vault.getPage('p1')!.analysis.tasks[0]!);
+    await taskOperations.removeDueDate(firstTask(vault.getPage('p1')!));
     expect(vault.getPage('p1')!.source.markdown).toBe('- [ ] Collect the bill');
 
     // Persistence: what's actually on "disk" (the Gate's own writeFile
@@ -755,7 +755,7 @@ describe('TaskOperations — routing through an open DocumentSession (ADR-031)',
     pageOperations.commitEdit(page.id, 'Preamble.\n- [ ] Dup test\n- [ ] Dup test');
 
     await expect(
-      taskOperations.toggleComplete(page.analysis.tasks[1]!)
+      taskOperations.toggleComplete(sourcedTaskAt(page, 1))
     ).rejects.toThrow(/unambiguously/);
     expect(documentRegistry.get(page.id)!.currentRevision.markdown).toBe(
       'Preamble.\n- [ ] Dup test\n- [ ] Dup test'
@@ -767,11 +767,112 @@ describe('TaskOperations — routing through an open DocumentSession (ADR-031)',
     const { documentRegistry, pageOperations, taskOperations } = setup(page);
     await pageOperations.open(page.id);
 
-    await taskOperations.toggleComplete(page.analysis.tasks[1]!);
+    await taskOperations.toggleComplete(sourcedTaskAt(page, 1));
 
     expect(documentRegistry.get(page.id)!.currentRevision.markdown).toBe(
       '- [ ] Dup test\n- [x] Dup test @completed:2026-08-04'
     );
+  });
+
+
+  it('refuses a stale duplicate even when another identical task now occupies the old offset', async () => {
+    const page = buildPage('p1', '- [ ] Same\n- [ ] Same\n- [ ] Same');
+    const { documentRegistry, pageOperations, taskOperations } = setup(page);
+    await pageOperations.open(page.id);
+    pageOperations.commitEdit(page.id, '- [ ] Same\n- [ ] Same');
+    const revision = documentRegistry.get(page.id)!.currentRevision;
+    await expect(taskOperations.toggleComplete(sourcedTaskAt(page, 1))).rejects.toThrow(/unambiguously/);
+    expect(documentRegistry.get(page.id)!.currentRevision).toBe(revision);
+  });
+
+  it('refuses a formerly duplicated task even when just one matching line remains', async () => {
+    const page = buildPage('p1', '- [ ] Same\n- [ ] Same');
+    const { documentRegistry, pageOperations, taskOperations } = setup(page);
+    await pageOperations.open(page.id);
+    pageOperations.commitEdit(page.id, '- [ ] Same');
+    const revision = documentRegistry.get(page.id)!.currentRevision;
+    await expect(taskOperations.delete(sourcedTaskAt(page, 0))).rejects.toThrow(/unambiguously/);
+    expect(documentRegistry.get(page.id)!.currentRevision).toBe(revision);
+  });
+
+  it('relocates a unique recognized task without mutating a matching fenced-code example', async () => {
+    const page = buildPage('p1', '- [ ] Same');
+    const { documentRegistry, pageOperations, taskOperations } = setup(page);
+    await pageOperations.open(page.id);
+    pageOperations.commitEdit(page.id, '```md\n- [ ] Same\n```\n- [ ] Same');
+    await taskOperations.toggleComplete(firstTask(page));
+    expect(documentRegistry.get(page.id)!.currentRevision.markdown).toBe(
+      '```md\n- [ ] Same\n```\n- [x] Same @completed:2026-08-04'
+    );
+  });
+
+  it('refuses a task moved into fenced code without changing its current revision', async () => {
+    const page = buildPage('p1', '- [ ] Same');
+    const { documentRegistry, pageOperations, taskOperations } = setup(page);
+    await pageOperations.open(page.id);
+    pageOperations.commitEdit(page.id, '```md\n- [ ] Same\n```');
+    const revision = documentRegistry.get(page.id)!.currentRevision;
+    await expect(taskOperations.duplicate(firstTask(page))).rejects.toThrow(/Could not locate task/);
+    expect(documentRegistry.get(page.id)!.currentRevision).toBe(revision);
+  });
+
+  it('uses the actual dequeued durable source after an earlier queued body change', async () => {
+    const page = buildPage('p1', '- [ ] Same\n- [ ] Same\n- [ ] Same');
+    const { vault, pageOperations, taskOperations } = setup(page);
+    const earlier = pageOperations.mutateBody(page.id, () => '- [ ] Same\n- [ ] Same');
+    const action = taskOperations.setDate(sourcedTaskAt(page, 1), '2026-08-05');
+    const rejected = expect(action).rejects.toThrow(/unambiguously/);
+    await earlier;
+    await rejected;
+    expect(vault.getPage(page.id)!.source.markdown).toBe('- [ ] Same\n- [ ] Same');
+  });
+
+  it('refuses a stale duplicate after undo returns to byte-identical Markdown', async () => {
+    const page = buildPage('p1', '- [ ] Same\n- [ ] Same');
+    const { documentRegistry, pageOperations, taskOperations } = setup(page);
+    await pageOperations.open(page.id);
+    const original = documentRegistry.get(page.id)!.currentRevision;
+    const task: SourcedTask = { ...page.analysis.tasks[1]!, snapshot: { pageId: page.id, source: original, markdown: original.markdown } };
+    pageOperations.commitEdit(page.id, '- [ ] Same');
+    pageOperations.commitEdit(page.id, original.markdown);
+    const current = documentRegistry.get(page.id)!.currentRevision;
+    await expect(taskOperations.update(task, { title: 'Wrong', dueDate: undefined })).rejects.toThrow(/unambiguously/);
+    expect(documentRegistry.get(page.id)!.currentRevision).toBe(current);
+  });
+
+
+  it('refuses selected task actions without source provenance', async () => {
+    const page = buildPage('p1', '- [ ] Same');
+    const { vault, taskOperations } = setup(page);
+    const missing = { ...firstTask(page), snapshot: undefined } as unknown as SourcedTask;
+    await expect(taskOperations.toggleComplete(missing)).rejects.toThrow(/Could not locate task/);
+    expect(vault.getPage(page.id)!.source).toBe(page.source);
+  });
+
+  it('does not mistake a replacement session at the same numeric revision for the selected duplicate source', async () => {
+    const page = buildPage('p1', '- [ ] Same\n- [ ] Same');
+    const { documentRegistry, pageOperations, taskOperations } = setup(page);
+    await pageOperations.open(page.id);
+    const original = documentRegistry.get(page.id)!.currentRevision;
+    const task: SourcedTask = { ...page.analysis.tasks[1]!, snapshot: { pageId: page.id, source: original, markdown: original.markdown } };
+    documentRegistry.close(page.id);
+    const replacement = documentRegistry.open(page.id, original.markdown).currentRevision;
+    expect(replacement.number).toBe(original.number);
+    expect(replacement).not.toBe(original);
+    await expect(taskOperations.delete(task)).rejects.toThrow(/unambiguously/);
+    expect(documentRegistry.get(page.id)!.currentRevision).toBe(replacement);
+  });
+
+  it('does not treat equal Markdown after a durable reparse as the selected duplicate source', async () => {
+    const page = buildPage('p1', '- [ ] Same\n- [ ] Same');
+    const { vault, pageOperations, taskOperations } = setup(page);
+    const task = sourcedTaskAt(page, 1);
+    await pageOperations.updateMetadata(page.id, { description: 'Updated description' });
+    const reparsed = vault.getPage(page.id)!.source;
+    expect(reparsed.markdown).toBe(page.source.markdown);
+    expect(reparsed).not.toBe(page.source);
+    await expect(taskOperations.toggleComplete(task)).rejects.toThrow(/unambiguously/);
+    expect(vault.getPage(page.id)!.source).toBe(reparsed);
   });
 
   describe('create', () => {

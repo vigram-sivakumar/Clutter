@@ -7,18 +7,14 @@ import type { Occurrence } from './Occurrence';
 //
 // Positional identity: `startOffset`/`endOffset` (inherited from
 // Occurrence, always populated by TaskExtractor for this occurrence kind)
-// are the task's exact character range in `sourcePageId`'s current
-// `source.markdown` — the authoritative way to locate *this specific*
-// task occurrence, including distinguishing two textually-identical task
-// lines in the same note. TaskOperations' mutation facade resolves the
-// occurrence by these offsets too (locateLine()). `rawText` remains the
-// original line's text — the check that the offsets still point at this
-// task, and the input each mutation rewrites; on its own it is never used
-// to decide *which* of several identical lines an action targets. Deliberately not
-// a persistent id — see TaskOccurrence's own "future evolution" note on
-// Occurrence.sourceVersion for why a stable TaskId is a separate, later
-// concern this shape is already positioned to add without replacing
-// startOffset/endOffset.
+// are the task's exact character range in the Markdown analysed at extraction,
+// not a stable occurrence identity across edits. ADR-081: presentation/action
+// rows carry the immutable originating body snapshot separately (SourcedTask
+// in the Application layer). TaskOperations validates the original recognized
+// occurrence and permits positional selection only for the same source or a
+// proven unchanged initial opening. A stale row can relocate only a uniquely
+// recognized matching task in both sources. Domain analysis remains free of
+// session identity; no persistent task id is introduced.
 export interface TaskOccurrence extends Occurrence {
   readonly text: string;
   readonly completed: boolean;

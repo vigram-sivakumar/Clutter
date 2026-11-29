@@ -391,7 +391,7 @@ describe('PageReferences', () => {
     });
 
     it('opens the clicked occurrence at its own range, and only that one', () => {
-      const { pageOperations, onRequestReveal } = setup([
+      const { vault, pageOperations, onRequestReveal } = setup([
         TARGET,
         page('n', 'Alpha.md', md),
       ]);
@@ -403,6 +403,7 @@ describe('PageReferences', () => {
       expect(onRequestReveal).toHaveBeenCalledTimes(1);
       expect(onRequestReveal).toHaveBeenCalledWith({
         pageId: 'n',
+        snapshot: { pageId: 'n', source: vault.getPage('n')!.source, markdown: vault.getPage('n')!.source.markdown },
         ranges: [{ from: 26, to: 36 }],
       });
     });
@@ -434,7 +435,7 @@ describe('PageReferences', () => {
 
   it('opens a note and reveals every reference range in it', () => {
     const markdown = '[[Target]] and ![[Target]]';
-    const { pageOperations, onRequestReveal } = setup([
+    const { vault, pageOperations, onRequestReveal } = setup([
       TARGET,
       page('n', 'Alpha.md', markdown),
     ]);
@@ -444,6 +445,7 @@ describe('PageReferences', () => {
     expect(pageOperations.open).toHaveBeenCalledWith('n');
     expect(onRequestReveal).toHaveBeenCalledWith({
       pageId: 'n',
+      snapshot: { pageId: 'n', source: vault.getPage('n')!.source, markdown: vault.getPage('n')!.source.markdown },
       ranges: [
         { from: 0, to: 10 },
         { from: 15, to: 26 },
@@ -454,7 +456,7 @@ describe('PageReferences', () => {
   it("reveals only the clicked entry's own line, even between adjacent lines of one paragraph", () => {
     const markdown =
       'First [[Target]]\nSecond [[Target]] and ![[Target]]\nthird';
-    const { onRequestReveal } = setup([
+    const { vault, onRequestReveal } = setup([
       TARGET,
       page('n', 'Alpha.md', markdown),
     ]);
@@ -466,6 +468,7 @@ describe('PageReferences', () => {
     expect(onRequestReveal).toHaveBeenCalledTimes(1);
     expect(onRequestReveal).toHaveBeenCalledWith({
       pageId: 'n',
+      snapshot: { pageId: 'n', source: vault.getPage('n')!.source, markdown: vault.getPage('n')!.source.markdown },
       ranges: [
         { from: 24, to: 34 },
         { from: 39, to: 50 },
@@ -476,13 +479,14 @@ describe('PageReferences', () => {
 
     expect(onRequestReveal).toHaveBeenLastCalledWith({
       pageId: 'n',
+      snapshot: { pageId: 'n', source: vault.getPage('n')!.source, markdown: vault.getPage('n')!.source.markdown },
       ranges: [{ from: 6, to: 16 }],
     });
   });
 
   it("opens a task's source note and reveals the task's own line", () => {
     const markdown = '- [ ] unrelated\n- [ ] Follow up [[Target]]';
-    const { pageOperations, onRequestReveal } = setup([
+    const { vault, pageOperations, onRequestReveal } = setup([
       TARGET,
       page('t', 'Planner.md', markdown),
     ]);
@@ -495,6 +499,7 @@ describe('PageReferences', () => {
     expect(pageOperations.open).toHaveBeenCalledWith('t');
     expect(onRequestReveal).toHaveBeenCalledWith({
       pageId: 't',
+      snapshot: { pageId: 't', source: vault.getPage('t')!.source, markdown: vault.getPage('t')!.source.markdown },
       ranges: [{ from, to: from + line.length }],
     });
   });
@@ -512,7 +517,7 @@ describe('PageReferences', () => {
   });
 
   it('opens a daily note and reveals the reference in it', () => {
-    const { pageOperations, onRequestReveal } = setup([
+    const { vault, pageOperations, onRequestReveal } = setup([
       TARGET,
       page('d', 'Daily Notes/2026-10-10.md', 'Met [[Target]]', 'daily-note'),
     ]);
@@ -522,6 +527,7 @@ describe('PageReferences', () => {
     expect(pageOperations.open).toHaveBeenCalledWith('d');
     expect(onRequestReveal).toHaveBeenCalledWith({
       pageId: 'd',
+      snapshot: { pageId: 'd', source: vault.getPage('d')!.source, markdown: vault.getPage('d')!.source.markdown },
       ranges: [{ from: 4, to: 14 }],
     });
   });

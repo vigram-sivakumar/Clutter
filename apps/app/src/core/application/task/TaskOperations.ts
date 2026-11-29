@@ -4,7 +4,8 @@ import { TaskExtractor } from '../../vault/ingest/extractors/TaskExtractor';
 import { toDate } from '@shared/helpers/time/helpers/toDate';
 import { isValidCalendarDate } from '@shared/helpers/time/helpers/isValidCalendarDate';
 import { toISODate } from '@shared/helpers/time/helpers/toISODate';
-import type { TaskOccurrence } from '../../vault/models/occurrences';
+import type { PageSource } from '../../vault/models/Page';
+import type { BodySnapshot, SourcedTask } from '../page/EffectivePageState';
 import { MutateBodyAbandonedError, type PageOperations } from '../page/PageOperations';
 import {
   BARE_DATE_PATTERN,
@@ -56,7 +57,7 @@ export class TaskOperations {
 
   private async mutateTaskBody(
     pageId: string,
-    transform: (markdown: string) => string
+    transform: (markdown: string, source: BodySnapshot['source'], openedFrom?: PageSource) => string
   ): Promise<void> {
     if (this.pageOperations.isTaskInbox(pageId)) {
       if (this.tidyPending)
@@ -76,10 +77,10 @@ export class TaskOperations {
       if (legacyTransferId(this.pageOperations.getBodyForMutation(pageId)))
         throw new Error('Finish Tidy up before changing Inbox tasks');
     }
-    return this.pageOperations.mutateBody(pageId, (markdown) => {
+    return this.pageOperations.mutateBody(pageId, (markdown, source, openedFrom) => {
       if (this.pageOperations.isTaskInbox(pageId) && this.tidyPending)
         throw new Error('Finish Tidy up before changing Inbox tasks');
-      return transform(markdown);
+      return transform(markdown, source, openedFrom);
     });
   }
 
@@ -308,13 +309,13 @@ export class TaskOperations {
    * instead of rewriting it. No surrounding blank-line cleanup; only the
    * task's own line is touched.
    */
-  public async delete(task: TaskOccurrence): Promise<void> {
+  public async delete(task: SourcedTask): Promise<void> {
     const source = this.requireSourcePosition(task);
 
     try {
-      await this.mutateTaskBody(task.sourcePageId, (markdown) => {
+      await this.mutateTaskBody(task.sourcePageId, (markdown, currentSource, openedFrom) => {
         const lines = markdown.split('\n');
-        const lineIndex = this.locateLine(markdown, lines, task, source);
+        const lineIndex = this.locateLine(markdown, currentSource, openedFrom, task, source);
 
         lines.splice(lineIndex, 1);
 
@@ -336,14 +337,14 @@ export class TaskOperations {
    * verbatim (completion state and every inline token included); only the
    * task's own line is copied, never any nested lines beneath it.
    */
-  public async duplicate(task: TaskOccurrence): Promise<void> {
+  public async duplicate(task: SourcedTask): Promise<void> {
     const source = this.requireSourcePosition(task);
     const rawText = source.rawText;
 
     try {
-      await this.mutateTaskBody(task.sourcePageId, (markdown) => {
+      await this.mutateTaskBody(task.sourcePageId, (markdown, currentSource, openedFrom) => {
         const lines = markdown.split('\n');
-        const lineIndex = this.locateLine(markdown, lines, task, source);
+        const lineIndex = this.locateLine(markdown, currentSource, openedFrom, task, source);
 
         lines.splice(lineIndex + 1, 0, rawText);
 
@@ -383,7 +384,7 @@ export class TaskOperations {
    * different selection ever adds/changes/removes the inline date.
    */
   public async update(
-    task: TaskOccurrence,
+    task: SourcedTask,
     change: { title: string; dueDate: string | undefined }
   ): Promise<void> {
     const trimmedTitle = change.title.trim();
@@ -397,9 +398,9 @@ export class TaskOperations {
     const dueDateChanged = change.dueDate !== task.dueDate;
 
     try {
-      await this.mutateTaskBody(task.sourcePageId, (markdown) => {
+      await this.mutateTaskBody(task.sourcePageId, (markdown, currentSource, openedFrom) => {
         const lines = markdown.split('\n');
-        const lineIndex = this.locateLine(markdown, lines, task, source);
+        const lineIndex = this.locateLine(markdown, currentSource, openedFrom, task, source);
 
         const match = rawText.match(TASK_LINE_PATTERN);
 
@@ -439,7 +440,7 @@ export class TaskOperations {
    * removes it entirely. The checkbox marker remains the source of truth
    * for completed state — @completed only records when that happened.
    */
-  public async toggleComplete(task: TaskOccurrence): Promise<void> {
+  public async toggleComplete(task: SourcedTask): Promise<void> {
     const completed = !task.completed;
 
     await this.mutate(task, {
@@ -448,11 +449,11 @@ export class TaskOperations {
     });
   }
 
-  public async setDueDate(task: TaskOccurrence, dueDate: string): Promise<void> {
+  public async setDueDate(task: SourcedTask, dueDate: string): Promise<void> {
     await this.mutate(task, { metadata: { due: dueDate } });
   }
 
-  public async removeDueDate(task: TaskOccurrence): Promise<void> {
+  public async removeDueDate(task: SourcedTask): Promise<void> {
     await this.mutate(task, { metadata: { due: null } });
   }
 
@@ -465,12 +466,12 @@ export class TaskOperations {
    * place when the line already carries one (never both), or appends a
    * new bare mention at the end of the line when neither is present.
    */
-  public async setDate(task: TaskOccurrence, date: string): Promise<void> {
+  public async setDate(task: SourcedTask, date: string): Promise<void> {
     await this.mutateDate(task, date);
   }
 
   /** Removes the task's date, whichever syntax (`@due:` or bare mention) currently carries it. */
-  public async clearDate(task: TaskOccurrence): Promise<void> {
+  public async clearDate(task: SourcedTask): Promise<void> {
     await this.mutateDate(task, null);
   }
 
@@ -481,23 +482,23 @@ export class TaskOperations {
    * completed state.
    */
   public async updateMetadata(
-    task: TaskOccurrence,
+    task: SourcedTask,
     patch: TaskMetadataPatch
   ): Promise<void> {
     await this.mutate(task, { metadata: patch });
   }
 
   private async mutate(
-    task: TaskOccurrence,
+    task: SourcedTask,
     change: { completed?: boolean; metadata: TaskMetadataPatch }
   ): Promise<void> {
     const source = this.requireSourcePosition(task);
     const rawText = source.rawText;
 
     try {
-      await this.mutateTaskBody(task.sourcePageId, (markdown) => {
+      await this.mutateTaskBody(task.sourcePageId, (markdown, currentSource, openedFrom) => {
         const lines = markdown.split('\n');
-        const lineIndex = this.locateLine(markdown, lines, task, source);
+        const lineIndex = this.locateLine(markdown, currentSource, openedFrom, task, source);
 
         lines[lineIndex] = this.rewriteLine(rawText, change);
 
@@ -517,14 +518,14 @@ export class TaskOperations {
     }
   }
 
-  private async mutateDate(task: TaskOccurrence, date: string | null): Promise<void> {
+  private async mutateDate(task: SourcedTask, date: string | null): Promise<void> {
     const source = this.requireSourcePosition(task);
     const rawText = source.rawText;
 
     try {
-      await this.mutateTaskBody(task.sourcePageId, (markdown) => {
+      await this.mutateTaskBody(task.sourcePageId, (markdown, currentSource, openedFrom) => {
         const lines = markdown.split('\n');
-        const lineIndex = this.locateLine(markdown, lines, task, source);
+        const lineIndex = this.locateLine(markdown, currentSource, openedFrom, task, source);
 
         lines[lineIndex] = this.rewriteDate(rawText, date);
 
@@ -539,7 +540,7 @@ export class TaskOperations {
     }
   }
 
-  private requireSourcePosition(task: TaskOccurrence): TaskSourcePosition {
+  private requireSourcePosition(task: SourcedTask): TaskSourcePosition {
     const { rawText, startOffset, endOffset } = task;
 
     if (rawText == null || startOffset == null || endOffset == null) {
@@ -552,61 +553,44 @@ export class TaskOperations {
   }
 
   /**
-   * Resolves the exact task occurrence `task` names to its line index in
-   * `markdown` (whatever mutateBody() supplied — the open session's
-   * current, possibly-dirty content, or the Vault's durable copy).
-   * `lines` must be `markdown.split('\n')`.
-   *
-   * Positional first: the occurrence's own startOffset/endOffset, accepted
-   * only when they still span one whole line whose text is exactly
-   * `rawText`. This is what keeps two textually-identical task lines
-   * distinct — rawText alone can't tell them apart.
-   *
-   * Offsets are relative to the body from which the occurrence was read
-   * (durable analysis or the live revision). A later edit above the task
-   * can legitimately shift them.
-   * Only then, and only when `rawText` appears on exactly one line, is
-   * that line accepted — a unique match can't be the wrong occurrence.
-   * Two or more identical lines with stale offsets is genuinely ambiguous,
-   * and is refused rather than guessed (never "first match").
-   *
-   * Not business policy — a structural precondition, the same category as
-   * MoveService's occupied-path check (ARCHITECTURE_RULES rule 5's
-   * amendment): if the occurrence can't be resolved unambiguously, there
-   * is nothing safe to rewrite.
+   * Validate the selected recognized occurrence against its original snapshot.
+   * Only exact source identity (or a proven initial-open bridge) permits
+   * positional selection. A stale source can relocate only a task whose
+   * raw text was unique among recognized tasks in both revisions.
+   * The caller supplies the actual transform input, including at Gate dequeue.
    */
   private locateLine(
     markdown: string,
-    lines: readonly string[],
-    task: TaskOccurrence,
+    currentSource: BodySnapshot['source'],
+    openedFrom: PageSource | undefined,
+    task: SourcedTask,
     { rawText, startOffset, endOffset }: TaskSourcePosition
   ): number {
-    const spansWholeLine =
-      startOffset >= 0 &&
-      endOffset <= markdown.length &&
-      (startOffset === 0 || markdown[startOffset - 1] === '\n') &&
-      (endOffset === markdown.length || markdown[endOffset] === '\n');
-
-    if (spansWholeLine && markdown.slice(startOffset, endOffset) === rawText) {
-      return markdown.slice(0, startOffset).split('\n').length - 1;
-    }
-
-    const matches: number[] = [];
-    lines.forEach((line, index) => {
-      if (line === rawText) {
-        matches.push(index);
-      }
-    });
-
-    if (matches.length === 1) {
-      return matches[0]!;
-    }
-
-    throw new Error(
-      matches.length === 0
-        ? `Could not locate task "${task.text}" in its source page — the page may have changed since this task was read.`
-        : `Could not locate task "${task.text}" unambiguously in its source page — it has changed since this task was read and ${matches.length} identical lines now match.`
+    const snapshot = task.snapshot;
+    const missing = () => new Error(
+      `Could not locate task "${task.text}" in its source page — the page may have changed since this task was read.`
     );
+    const ambiguous = () => new Error(
+      `Could not locate task "${task.text}" unambiguously in its source page — refresh the task and try again.`
+    );
+    if (!snapshot || snapshot.pageId !== task.sourcePageId ||
+        snapshot.markdown !== snapshot.source.markdown || markdown !== currentSource.markdown) throw missing();
+
+    const extractor = new TaskExtractor();
+    const original = extractor.extract(snapshot.markdown).filter(candidate => candidate.rawText === rawText);
+    const selected = original.find(candidate => candidate.startOffset === startOffset && candidate.endOffset === endOffset);
+    if (!selected) throw original.length > 1 ? ambiguous() : missing();
+
+    const sameSource = currentSource === snapshot.source || openedFrom === snapshot.source;
+    if (sameSource) {
+      if (markdown !== snapshot.markdown) throw missing();
+      return markdown.slice(0, selected.startOffset).split('\n').length - 1;
+    }
+
+    const matches = extractor.extract(markdown).filter(candidate => candidate.rawText === rawText);
+    if (!matches.length) throw missing();
+    if (original.length !== 1 || matches.length !== 1) throw ambiguous();
+    return markdown.slice(0, matches[0]!.startOffset).split('\n').length - 1;
   }
 
   private rewriteLine(

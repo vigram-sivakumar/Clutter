@@ -33,19 +33,19 @@ import { ShowMoreEntry } from '@components/entry/ShowMoreEntry';
 /** A sidebar list shows this many tasks unless the caller passes the user's own limit; the rest sit behind its "N more" row. */
 export const SIDEBAR_GROUP_TASK_LIMIT = 10;
 
-interface TaskRowCallbacks {
+interface TaskRowCallbacks<T extends TaskOccurrence> {
   readonly inboxPageId?: string;
-  readonly onToggleComplete: (task: TaskOccurrence) => void;
+  readonly onToggleComplete: (task: T) => void;
   /** Also what "Show in note" in the row's More Actions menu invokes — same action, same destination. */
-  readonly onOpenTask: (task: TaskOccurrence) => void;
+  readonly onOpenTask: (task: T) => void;
   /** Opens the row's Change due date calendar; a date string sets it, null clears it. Reuses TaskOperations.setDate()/clearDate() — never moves the task. */
-  readonly onChangeDueDate: (task: TaskOccurrence, date: string | null) => void;
+  readonly onChangeDueDate: (task: T, date: string | null) => void;
   /** Inserts an exact copy of the task's line directly below the original. */
-  readonly onDuplicateTask: (task: TaskOccurrence) => void;
+  readonly onDuplicateTask: (task: T) => void;
   /** Deletes the task's line from its source note. */
-  readonly onDeleteTask: (task: TaskOccurrence) => void;
+  readonly onDeleteTask: (task: T) => void;
   /** Opens the task in the Edit task modal (Edit in the row's menu); absent, the row has no Edit. */
-  readonly onEditTask?: (task: TaskOccurrence) => void;
+  readonly onEditTask?: (task: T) => void;
 }
 
 /** Same injected resolution boundary the page editor uses — see Note's own prop doc comment. */
@@ -72,8 +72,8 @@ interface TaskRowOptions {
 // only the time shows (nothing at all for a date-only task). Otherwise
 // (an ungrouped, non-today row) a timed task shows both, joined the same
 // way `formatDateTimeDisplay` joins a date and a time elsewhere.
-export function renderTaskRow(
-  task: TaskOccurrence,
+export function renderTaskRow<T extends TaskOccurrence>(
+  task: T,
   {
     onToggleComplete,
     onOpenTask,
@@ -86,7 +86,7 @@ export function renderTaskRow(
     resolveTag,
     resolveEmbed,
     hideDueDate = false,
-  }: TaskRowCallbacks & TaskRowResolvers & TaskRowOptions
+  }: TaskRowCallbacks<T> & TaskRowResolvers & TaskRowOptions
 ) {
   const dueDate = task.dueDate;
   const relation = classifyDueDate(dueDate);
@@ -128,17 +128,17 @@ export function renderTaskRow(
 }
 
 /** Renders a flat list of task rows — shared by Today and Upcoming, whose content is otherwise identical (just a different source array). */
-function renderTaskList(
-  tasks: readonly TaskOccurrence[],
-  callbacks: TaskRowCallbacks & TaskRowResolvers & TaskRowOptions
+function renderTaskList<T extends TaskOccurrence>(
+  tasks: readonly T[],
+  callbacks: TaskRowCallbacks<T> & TaskRowResolvers & TaskRowOptions
 ) {
   return (
     <Fragment>{tasks.map((task) => renderTaskRow(task, callbacks))}</Fragment>
   );
 }
 
-interface RenderTasksByDateProps extends TaskRowCallbacks, TaskRowResolvers {
-  readonly tasks: readonly TaskOccurrence[];
+interface RenderTasksByDateProps<T extends TaskOccurrence> extends TaskRowCallbacks<T>, TaskRowResolvers {
+  readonly tasks: readonly T[];
   readonly workspace: Workspace;
   /** Unused by the section headers now (they only expand/collapse); kept so callers and the Collection routes stay untouched. */
   readonly navigation?: NavigationRouter;
@@ -154,7 +154,7 @@ interface RenderTasksByDateProps extends TaskRowCallbacks, TaskRowResolvers {
   readonly itemLimit?: number;
 }
 
-export function renderTasksByDate({
+export function renderTasksByDate<T extends TaskOccurrence>({
   tasks,
   workspace,
   onToggleComplete,
@@ -173,7 +173,7 @@ export function renderTasksByDate({
   onToggleGroup,
   groupTasksByDueDate = false,
   itemLimit = SIDEBAR_GROUP_TASK_LIMIT,
-}: RenderTasksByDateProps) {
+}: RenderTasksByDateProps<T>) {
   const groups = groupTasks(tasks);
   const { today, overdue, unscheduled } = groups;
   // Unplanned is the guaranteed tail of the legacy upcoming array, and has its
@@ -185,9 +185,9 @@ export function renderTasksByDate({
 
   // A list over the limit shows its first `itemLimit` tasks, then a "N more" row that expands it in full. A list is a
   // section, or — grouped by due date — one date group; each is keyed (and so expanded) on its own.
-  const capped = (key: TaskExpansionKey, list: readonly TaskOccurrence[]) =>
+  const capped = (key: TaskExpansionKey, list: readonly T[]) =>
     expandedGroups.includes(key) ? list : list.slice(0, itemLimit);
-  const moreRow = (key: TaskExpansionKey, list: readonly TaskOccurrence[]) => {
+  const moreRow = (key: TaskExpansionKey, list: readonly T[]) => {
     if (list.length <= itemLimit) {
       return null;
     }
@@ -215,7 +215,7 @@ export function renderTasksByDate({
   // per date (the sidebar's shared grouping component), oldest first, headed by the date in the app's long label, each
   // capped and expanded on its own; the heading says the date, so its rows leave out the trailing one. A section with
   // nothing to group by stays flat: Today is one date (its title says so), Unplanned has none.
-  const sectionBody = (id: TaskGroupId, list: readonly TaskOccurrence[]) => {
+  const sectionBody = (id: TaskGroupId, list: readonly T[]) => {
     if (!groupTasksByDueDate || id === 'today' || id === 'unscheduled') {
       return (
         <>

@@ -14,7 +14,8 @@ import type { RecoverableState } from '../../recovery/RecoveryJournal';
 import { DocumentTransaction } from '../../engine/DocumentTransaction';
 import { FieldEditState } from '../../engine/FieldEditState';
 import { Vault } from '../../vault/models/Vault';
-import type { Page, PageType } from '../../vault/models/Page';
+import type { DocumentRevision } from '../../engine/DocumentRevision';
+import type { Page, PageType, PageSource } from '../../vault/models/Page';
 import type { PageMetadata } from '../../vault/models/PageMetadata';
 import { Workspace } from '../../workspace/Workspace';
 import {
@@ -302,6 +303,9 @@ export class PageOperations {
    * mirroring updateDraftTitle().
    */
   private readonly descriptionStates = new Map<string, FieldEditState<string>>();
+  // Only the exact initial durable source of a session opened by this facade.
+  private readonly openedSources = new WeakMap<DocumentSession, PageSource>();
+
   private readonly committedFieldListeners = new Set<() => void>();
 
   /** Presentation observers read the settled field channels, not recovery signals. */
@@ -619,10 +623,7 @@ export class PageOperations {
     this.flushActivePage();
 
     if (page) {
-      const opened = this.documentRegistry.open(page.id, page.source.markdown);
-      // The version of the note on disk this session starts from (kept if the session already exists: it moves only
-      // when the session is brought in line with the disk).
-      opened.diskFingerprint ??= page.sourceFingerprint;
+      this.openPersistedSession(page);
     }
 
     // Re-activating a draft (a sidebar row, a collection card, a history replay) is bound by the same rule
@@ -1218,6 +1219,23 @@ export class PageOperations {
     if (changed) this.notifyCommittedFields();
   }
 
+  private openPersistedSession(page: Page): void {
+    const existing = this.documentRegistry.get(page.id);
+    const opened = this.documentRegistry.open(page.id, page.source.markdown);
+    if (!existing) this.openedSources.set(opened, page.source);
+    // Keep the existing disk baseline on reactivation.
+    opened.diskFingerprint ??= page.sourceFingerprint;
+  }
+
+  /** Proven durable-to-initial-session bridge, never an equal-text guess. */
+  public getOpenedFromSource(pageId: string): PageSource | undefined {
+    const session = this.documentRegistry.get(pageId);
+    if (!session || session.state === DocumentState.Disposed || !session.currentRevision.isInitial) return undefined;
+    const source = this.openedSources.get(session);
+    return source && this.vault.getPage(pageId)?.source === source &&
+      session.currentRevision.markdown === source.markdown ? source : undefined;
+  }
+
   /** Snapshot the current editable body for a guarded multi-document operation. */
   public getBodyForMutation(pageId: string): string {
     const page = this.vault.getPage(pageId);
@@ -1295,7 +1313,7 @@ export class PageOperations {
    */
   public async mutateBody(
     pageId: string,
-    transform: (markdown: string) => string,
+    transform: (markdown: string, source: DocumentRevision | PageSource, openedFrom?: PageSource) => string,
     options: EditOptions = {}
   ): Promise<void> {
     const page = this.vault.getPage(pageId);
@@ -1312,7 +1330,8 @@ export class PageOperations {
     }
 
     if (session) {
-      const next = transform(session.currentRevision.markdown);
+      const revision = session.currentRevision;
+      const next = transform(revision.markdown, revision, this.getOpenedFromSource(pageId));
 
       // An archived page's open session cannot ride the debounced autosave (its save refuses an archived
       // page), so a maintenance edit that is allowed to reach it — a tag rename — is written through now.
@@ -1328,7 +1347,7 @@ export class PageOperations {
     const result = await this.enqueueGate(pageId, {
       kind: 'save',
       content: page!.source.markdown,
-      transform,
+      transform: (markdown, source) => transform(markdown, source),
     });
 
     if (result.status === 'abandoned') {
@@ -2938,7 +2957,7 @@ export class PageOperations {
       // something else happens to open a session for it. Skipped entirely
       // when `activate: false` — the page is persisted but never becomes
       // the active view, so neither step is needed.
-      this.documentRegistry.open(page.id, page.source.markdown).diskFingerprint ??= page.sourceFingerprint;
+      this.openPersistedSession(page);
       this.flushActivePage();
       this.workspace.openPage(id);
     }

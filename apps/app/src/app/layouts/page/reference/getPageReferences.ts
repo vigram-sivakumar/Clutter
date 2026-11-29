@@ -3,6 +3,7 @@ import type { Page } from '@core/vault/models/Page';
 import { resolveEffectivePageDates } from '@core/vault/models/effectivePageDates';
 import type { GraphEdge } from '@core/vault/models/graph/GraphEdge';
 import type { TaskOccurrence } from '@core/vault/models/occurrences';
+import type { BodySnapshot, SourcedTask } from '@core/application/page/EffectivePageState';
 import type { SourceRange } from '@core/presentation/getTagOccurrenceRanges';
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
 import { isValidCalendarDate } from '@shared/helpers/time/helpers/isValidCalendarDate';
@@ -15,6 +16,7 @@ import {
 /** One line of a source page that references the open page, once, however many times it does. */
 export interface PageReference {
   readonly page: Page;
+  readonly snapshot: BodySnapshot;
   /** Offset where the line starts: with the page, the identity of this entry. */
   readonly lineFrom: number;
   /** Every place on this line that links to or embeds the open page, in document order. */
@@ -28,14 +30,14 @@ export interface PageReference {
   /** The referencing line, trimmed of its list/heading marker — the compact fallback for `line`. */
   readonly excerpt: string;
   /** Present when this entry is a task surfaced under the Daily Note matching its due date. */
-  readonly task?: TaskOccurrence;
+  readonly task?: SourcedTask;
   /** The page containing the task line; differs from `page` when grouped under its due-date Daily Note. */
   readonly sourcePage?: Page;
 }
 
 /** A task that references the open page, with the page its line lives in. */
 export interface TaskReference {
-  readonly task: TaskOccurrence;
+  readonly task: SourcedTask;
   readonly page: Page;
 }
 
@@ -105,12 +107,15 @@ export function getPageReferences(vault: Vault, pageId: string): PageReferences 
       continue;
     }
 
+    const snapshot: BodySnapshot = { pageId: source.id, source: source.source, markdown: source.source.markdown };
+
     // A task references the page when a link or embed to it sits inside the task's own line.
     const referencingTasks = source.analysis.tasks.filter((task) =>
       sourceEdges.some((edge) => isEdgeWithin(edge, task))
     );
 
-    for (const task of referencingTasks) {
+    for (const occurrence of referencingTasks) {
+      const task: SourcedTask = { ...occurrence, snapshot };
       tasks.push({ task, page: source });
 
       // A due date also associates the task with that date's Daily Note. Keep the original task reference
@@ -129,6 +134,7 @@ export function getPageReferences(vault: Vault, pageId: string): PageReferences 
           dailyNotes.push({
             page: dueDateNote,
             sourcePage: source,
+            snapshot,
             task,
             lineFrom: task.startOffset ?? 0,
             ranges: task.startOffset !== undefined && task.endOffset !== undefined
@@ -166,6 +172,7 @@ export function getPageReferences(vault: Vault, pageId: string): PageReferences 
       for (const [lineFrom, { line, ranges: lineRanges }] of byLine) {
         (source.type === 'daily-note' ? dailyNotes : notes).push({
           page: source,
+          snapshot,
           lineFrom,
           ranges: lineRanges,
           line,
@@ -195,7 +202,8 @@ export function getPageReferences(vault: Vault, pageId: string): PageReferences 
       const key = taskPositionKey(task);
       if (!included.has(key)) {
         included.add(key);
-        tasks.push({ task, page: sourcePage });
+        const snapshot: BodySnapshot = { pageId: sourcePage.id, source: sourcePage.source, markdown: sourcePage.source.markdown };
+        tasks.push({ task: { ...task, snapshot }, page: sourcePage });
       }
     }
   }

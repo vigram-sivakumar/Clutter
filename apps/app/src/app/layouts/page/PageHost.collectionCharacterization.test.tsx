@@ -585,7 +585,7 @@ describe('Default template — the folder Add menu section, by collection kind',
 
     expect(spies.openDraft).toHaveBeenCalledWith({ folderId: PROJECTS });
     expect(spies.mutateBody).toHaveBeenCalledTimes(1);
-    expect(spies.mutateBody.mock.calls[0]![1]('')).toBe('Meeting body');
+    expect(spies.mutateBody.mock.calls[0]![1]('', { markdown: '' })).toBe('Meeting body');
     expect(document.querySelector('.picker-card')).toBeNull();
     expect(document.querySelector('.menu')).toBeNull();
   });

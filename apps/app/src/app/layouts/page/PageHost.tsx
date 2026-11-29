@@ -214,7 +214,7 @@ import {
 } from '@features/tasks/page/TasksCollectionBody';
 import { NewTaskDialog } from '@features/tasks/shortcuts/NewTaskDialog';
 import { EditTaskDialog } from '@features/tasks/shortcuts/EditTaskDialog';
-import type { TaskOccurrence } from '@core/vault/models/occurrences';
+import type { SourcedTask } from '@core/application/page/EffectivePageState';
 import {
   TASKS_TAB_VIEW,
   TasksTabs,
@@ -480,7 +480,7 @@ export function PageHost({
   // Whether the All Tasks page's New task dialog is open — local UI state, like the description-editor ids above.
   const [isNewTaskOpen, setIsNewTaskOpen] = useState(false);
   // The task open in the Edit task modal (the same dialog as New task, in edit mode), or none.
-  const [editingTask, setEditingTask] = useState<TaskOccurrence | undefined>(
+  const [editingTask, setEditingTask] = useState<SourcedTask | undefined>(
     undefined
   );
   const collectionViewKey = deriveCollectionViewKey(workspace.activeView);

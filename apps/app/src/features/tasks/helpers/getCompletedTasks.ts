@@ -7,9 +7,9 @@ import type { TaskOccurrence } from '@core/vault/models/occurrences';
  * `completedAt` (e.g. hand-edited markdown that checked the box without
  * the metadata) sorts last rather than being dropped.
  */
-export function getCompletedTasks(
-  tasks: readonly TaskOccurrence[]
-): readonly TaskOccurrence[] {
+export function getCompletedTasks<T extends TaskOccurrence>(
+  tasks: readonly T[]
+): readonly T[] {
   return tasks
     .filter((task) => task.completed)
     .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''));
