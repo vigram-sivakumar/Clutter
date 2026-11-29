@@ -403,3 +403,8 @@ Read pinned registry/projection and existing lifecycle tests, facade open/draft/
 ### Baseline native acceptance (2026-11-29)
 
 Owner confirmed manual test passed for the original task correction following the previously accepted build. Baseline regression 18,096/967, production build and native task retest accepted for unchanged runtime. No new test execution claimed. D06 consumer/constructor closure and remaining Stage A semantic/contract coverage remain open; no runtime modifications, main integration or release.
+
+
+### D06 constructor and lifecycle inventory (2026-11-29)
+
+Pinned source review of all 20 identified literal EffectivePageState constructors (one Application, 19 tests) and registry membership entrypoints including folder subtree deletion and activated eager create. Exact per-path dispositions and observer-time contract issues recorded, including markDisposed before removal, draft descriptor cleanup after close, saved-session fingerprint initialization after open, and retained Workspace navigation eligibility. Existing read shapes and grammar/persistence policy unchanged. Baseline verified; actual compiler/test consumer closure and remaining Stage A semantic/contract coverage still open. No runtime changes; no tests rerun. Preserve previously recorded runtime freeze unless owner explicitly approves separately gated D06 sequencing. Main and release unchanged.
