@@ -8,7 +8,7 @@ import { SearchEntry } from './SearchEntry';
 afterEach(cleanup);
 
 describe('SearchEntry', () => {
-  it('is an Entry with the title, location and a one-line excerpt', () => {
+  it('is an Entry ordered by title, one-line excerpt, then location', () => {
     render(<SearchEntry icon="note" title="Meeting notes" path="Work / Plans" excerpt="the weekly agenda is attached" />);
 
     const row = screen.getByText('Meeting notes').closest('.entry')!;
@@ -17,6 +17,9 @@ describe('SearchEntry', () => {
     expect(row.querySelector('.search-entry__title')).toHaveTextContent('Meeting notes');
     expect(row.querySelector('.search-entry__path')).toHaveTextContent('Work / Plans');
     expect(row.querySelector('.search-entry__excerpt')).toHaveTextContent('the weekly agenda is attached');
+    expect(Array.from(row.querySelector('.search-entry__content')!.children).map((child) => child.className)).toEqual([
+      'search-entry__title-row', 'search-entry__excerpt', 'search-entry__path truncate',
+    ]);
   });
 
   it('leaves out the levels it was not given', () => {
@@ -27,10 +30,11 @@ describe('SearchEntry', () => {
     expect(row.querySelector('.search-entry__path')).toBeNull();
     expect(row.querySelector('.search-entry__excerpt')).toBeNull();
     expect(row.querySelectorAll('.search-entry__meta')).toHaveLength(0);
+    expect(row.querySelector('.entry__trailing')).toBeNull();
   });
 
-  it('shows badges after the title and a note about more matches after the excerpt', () => {
-    render(<SearchEntry icon="note" title="New note" badges={['Draft', 'Close match']} excerpt="x" more="2 more matches" />);
+  it('shows badges after the title and a noninteractive trailing pill for additional matches', () => {
+    render(<SearchEntry icon="note" title="New note" badges={['Draft', 'Close match']} excerpt="x" more="3 more" forceHover />);
 
     const row = screen.getByText('New note').closest('.entry')!;
     const titleRow = row.querySelector('.search-entry__title-row')!;
@@ -39,7 +43,21 @@ describe('SearchEntry', () => {
       'Draft',
       'Close match',
     ]);
-    expect(row.querySelector('.search-entry__content > .search-entry__meta')).toHaveTextContent('2 more matches');
+    expect(row.querySelector('.search-entry__content > .search-entry__meta')).toBeNull();
+    const pill = row.querySelector('.entry__trailing .pill.pill--small');
+    expect(pill).toHaveTextContent('3 more');
+    expect(pill).not.toHaveAttribute('role');
+    expect(pill).not.toHaveAttribute('tabindex');
+    expect(row).not.toHaveClass('entry-hide-trailing-on-hover');
+  });
+
+  it('places the path immediately below the title when there is no excerpt', () => {
+    render(<SearchEntry icon="note" title="Recent note" path="Work / Plans" />);
+    const row = screen.getByText('Recent note').closest('.entry')!;
+    expect(Array.from(row.querySelector('.search-entry__content')!.children).map((child) => child.className)).toEqual([
+      'search-entry__title-row', 'search-entry__path truncate',
+    ]);
+    expect(row.querySelector('.entry__trailing')).toBeNull();
   });
 
   it('shows the page icon, or the emoji in its place', () => {

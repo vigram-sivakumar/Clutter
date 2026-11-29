@@ -1,4 +1,4 @@
-/* Three levels in one row: the title, the muted location, a one-line excerpt. */
+/* Three levels in one row: title, matching excerpt, muted location. */
 .entry.search-entry {
   padding-block: var(--space-6);
   align-items: start;
@@ -38,10 +38,16 @@
   min-width: 0;
 }
 
-/* Pills beside the title (Template, PDF, Alias: …) use the same small text as the row's other metadata. */
-.search-entry__title-row .pill.pill--small {
+/* Pills beside the title and in the trailing slot share the row's metadata text size. */
+.search-entry__title-row .pill.pill--small,
+.search-entry .entry__trailing .pill.pill--small {
   font-size: var(--text-label-small);
   line-height: var(--lh-label-small);
+}
+
+.search-entry > .entry__trailing {
+  height: auto;
+  align-self: flex-start;
 }
 
 .search-entry__path,

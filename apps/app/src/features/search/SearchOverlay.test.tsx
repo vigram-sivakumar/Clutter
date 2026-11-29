@@ -405,7 +405,7 @@ describe('SearchOverlay', () => {
     expect(onSelect).toHaveBeenCalledWith(BODY_RESULT, BODY_RESULT.snippets[0]);
   });
 
-  it('keeps each result compact: title, location, one excerpt, and a count of the other matches', () => {
+  it('keeps each result compact: title, one excerpt, location, and a trailing count of the other matches', () => {
     setup({ initialQuery: 'roadmap' });
 
     const row = document.getElementById('search-result-body')!;
@@ -413,7 +413,7 @@ describe('SearchOverlay', () => {
     expect(row.querySelectorAll('.search-entry__excerpt')).toHaveLength(1);
     expect(row.textContent).toContain('Meeting notes');
     expect(row.textContent).toContain('Work');
-    expect(row.textContent).toContain('1 more match');
+    expect(row.querySelector('.entry__trailing .pill')).toHaveTextContent('1 more');
     expect(row.textContent).not.toContain('roadmap review next week');
   });
 

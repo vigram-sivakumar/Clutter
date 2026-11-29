@@ -14,11 +14,11 @@ export interface SearchEntryProps extends Omit<EntryProps, 'children' | 'leading
   readonly pills?: readonly SearchEntryPill[];
   /** Small muted labels after the title ("Draft", "Close match", the tags that matched). */
   readonly badges?: readonly string[];
-  /** Where the item lives, muted, under the title ("Work / Plans"). */
+  /** Where the item lives, muted, after the matching excerpt when present ("Work / Plans"). */
   readonly path?: string;
   /** One line of the matching text, cut off with an ellipsis at the right edge. */
   readonly excerpt?: string;
-  /** A muted line after the excerpt ("2 more matches"). */
+  /** Additional matching lines, shown in the shared trailing slot ("3 more"). */
   readonly more?: string;
   /** Ranges of `title` that matched the query, shown in the code color (see `.search-entry__match`). */
   readonly titleMatches?: readonly SearchEntryRange[];
@@ -67,8 +67,8 @@ function withMatches(text: string, ranges: readonly SearchEntryRange[] | undefin
 }
 
 /**
- * A search result row: an `Entry` with three levels — the title (and any badges), the muted location, and a short
- * one-line excerpt. Presentational only: it knows nothing about what was searched or matched.
+ * A search result row: an `Entry` with the title (and any badges), one matching excerpt, and muted location.
+ * Additional matches use a noninteractive trailing pill. Presentational only: it knows nothing about what was searched.
  *
  * The excerpt is `.search-entry__excerpt`, so a host can tell a click on it from a click on the rest of the row.
  */
@@ -86,6 +86,8 @@ export const SearchEntry = forwardRef<HTMLDivElement, SearchEntryProps>(function
           <AppIcon className="search-entry__icon" icon={icon} emoji={emoji} />
         </span>
       }
+      trailing={more ? <Pill size="small">{more}</Pill> : undefined}
+      hideTrailingOnHover={false}
     >
       <div className="search-entry__content">
         <div className="search-entry__title-row">
@@ -101,9 +103,8 @@ export const SearchEntry = forwardRef<HTMLDivElement, SearchEntryProps>(function
             </span>
           ))}
         </div>
-        {path && <span className="search-entry__path truncate">{path}</span>}
         {excerpt && <span className="search-entry__excerpt">{withMatches(excerpt, excerptMatches)}</span>}
-        {more && <span className="search-entry__meta">{more}</span>}
+        {path && <span className="search-entry__path truncate">{path}</span>}
       </div>
     </Entry>
   );

@@ -148,11 +148,7 @@ function badgesFor(result: SearchResult): string[] {
 function moreMatchesLabel(result: SearchResult): string | undefined {
   const count = Math.max(0, result.snippets.length - 1) + result.moreMatches;
 
-  return count === 0
-    ? undefined
-    : count === 1
-      ? '1 more match'
-      : `${count} more matches`;
+  return count === 0 ? undefined : `${count} more`;
 }
 
 /** A menu or dialog opened from inside the overlay's own tree (none today) must keep the focus it takes. */
