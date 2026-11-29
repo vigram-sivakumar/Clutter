@@ -393,3 +393,144 @@ describe('permanently deleting through the real Application: the parsed-note cac
     expect(backend.files.has(ROOT)).toBe(false);
   });
 });
+
+function structuralLatch() {
+  let release!: () => void;
+  const promise = new Promise<void>(resolve => { release = resolve; });
+  return { promise, release };
+}
+
+describe('ADR-083 destructive structural edit holds through the real Application', () => {
+  it('refuses archive when a newer committed edit arrives after preflush, preserving the session', async () => {
+    const { application, vault } = await setup();
+    const ops = application.pageOperations;
+    await ops.open('note-a');
+    const session = ops.getSession('note-a')!;
+    const ready = structuralLatch(), proceed = structuralLatch();
+    const flush = ops.flushPagesBeforeArchive.bind(ops);
+    vi.spyOn(ops, 'flushPagesBeforeArchive').mockImplementation(async ids => {
+      await flush(ids);
+      ready.release();
+      await proceed.promise;
+    });
+    const archive = ops.archive('note-a');
+    const refused = expect(archive).rejects.toThrow(/unsaved changes/);
+    await ready.promise;
+    ops.commitEdit('note-a', 'New committed body');
+    proceed.release();
+    await refused;
+    expect(vault.getPage('note-a')?.path).toBe(ROOT + '/Note A.md');
+    expect(ops.getSession('note-a')).toBe(session);
+    expect(session.currentRevision.markdown).toBe('New committed body');
+    expect(session.isDirty).toBe(true);
+    expect(ops.isStructuralEditBlocked('note-a')).toBe(false);
+    await ops.requestSave('note-a');
+    expect(vault.getPage('note-a')?.source.markdown).toBe('New committed body');
+  });
+
+  it('refuses new body and field edits while archiving; a failed move releases the edit hold', async () => {
+    const { application, vault, fileSystem } = await setup();
+    const ops = application.pageOperations;
+    await ops.open('note-a');
+    const session = ops.getSession('note-a')!;
+    const entered = structuralLatch(), finish = structuralLatch();
+    const move = vi.spyOn(fileSystem, 'moveFile').mockImplementation(async () => {
+      entered.release();
+      await finish.promise;
+      throw new Error('move refused');
+    });
+    const archive = ops.archive('note-a');
+    const failed = expect(archive).rejects.toThrow('move refused');
+    await entered.promise;
+    expect(ops.isStructuralEditBlocked('note-a')).toBe(true);
+    expect(ops.isStructuralEditBlocked('note-b')).toBe(false);
+    expect(() => ops.commitEdit('note-a', 'Refused body')).toThrow(/being archived or deleted/);
+    expect(() => ops.commitTitle('note-a', 'Refused title')).toThrow(/being archived or deleted/);
+    expect(() => ops.commitDescription('note-a', 'Refused description')).toThrow(/being archived or deleted/);
+    expect(session.currentRevision.markdown).toBe('Body');
+    finish.release();
+    await failed;
+    move.mockRestore();
+    expect(ops.isStructuralEditBlocked('note-a')).toBe(false);
+    expect(vault.getPage('note-a')?.path).toBe(ROOT + '/Note A.md');
+    ops.commitEdit('note-a', 'Allowed after refusal');
+    await ops.requestSave('note-a');
+    expect(vault.getPage('note-a')?.source.markdown).toBe('Allowed after refusal');
+  });
+
+  it('refuses an archive if a new descendant arrives during the preflush gap', async () => {
+    const { application, vault, fileSystem } = await setup();
+    const ops = application.pageOperations;
+    const ready = structuralLatch(), proceed = structuralLatch();
+    const flush = ops.flushPagesBeforeArchive.bind(ops);
+    vi.spyOn(ops, 'flushPagesBeforeArchive').mockImplementation(async ids => {
+      await flush(ids);
+      ready.release();
+      await proceed.promise;
+    });
+    const archive = application.folderOperations.archive('projects');
+    const refused = expect(archive).rejects.toThrow(/affected items changed/);
+    await ready.promise;
+    const late = page('late', ROOT + '/Projects/Late.md', 'projects');
+    fileSystem.seedFile(late.path, new FrontmatterSerializer().serializeDocument(late, late.source.markdown));
+    vault.addPage(late);
+    proceed.release();
+    await refused;
+    expect(vault.getFolder('projects')?.path).toBe(ROOT + '/Projects');
+    expect(vault.getPage('late')?.path).toBe(late.path);
+    expect(ops.isStructuralEditBlocked('projects')).toBe(false);
+  });
+
+  it('flushes closed-page field channels and folder description before a subtree archive', async () => {
+    const { application, vault, fileSystem } = await setup();
+    const ops = application.pageOperations;
+    expect(ops.getSession('top')).toBeUndefined();
+    ops.commitDescription('top', 'Page description before archive');
+    application.folderOperations.commitDescription('inner', 'Folder description before archive');
+    await application.folderOperations.archive('projects');
+    expect(vault.getPage('top')?.metadata.description).toBe('Page description before archive');
+    expect(vault.getFolder('inner')?.metadata.description).toBe('Folder description before archive');
+    expect(await fileSystem.readFile(ROOT + '/Archive/Projects/Top.md')).toContain('Page description before archive');
+    expect(await fileSystem.readFile(ROOT + '/Archive/Projects/Inner/.folder.md')).toContain('Folder description before archive');
+    expect(ops.isStructuralEditBlocked('top')).toBe(false);
+  });
+
+  it.each(['page', 'folder'] as const)('keeps committed dirty sessions and field state if %s Trash fails', async kind => {
+    const { application, vault, fileSystem, deleted } = await setup();
+    const ops = application.pageOperations;
+    const id = kind === 'page' ? 'note-a' : 'nested';
+    await ops.open(id);
+    const session = ops.getSession(id)!;
+    ops.commitEdit(id, 'Unsaved body');
+    ops.commitDescription(id, 'Unsaved description');
+    const entered = structuralLatch(), finish = structuralLatch();
+    const trash = vi.spyOn(fileSystem, 'trashFile').mockImplementation(async () => {
+      entered.release();
+      await finish.promise;
+      throw new Error('Trash refused');
+    });
+    const deleting = kind === 'page' ? ops.delete(id, { allowActive: true }) :
+      application.folderOperations.delete('projects', { allowActive: true });
+    const failed = expect(deleting).rejects.toThrow('Trash refused');
+    await entered.promise;
+    expect(ops.getSession(id)).toBe(session);
+    expect(ops.isStructuralEditBlocked(id)).toBe(true);
+    expect(() => ops.commitEdit(id, 'New edit')).toThrow(/being archived or deleted/);
+    if (kind === 'folder') {
+      expect(() => application.folderOperations.commitDescription('inner', 'New field')).toThrow(/being archived or deleted/);
+    }
+    finish.release();
+    await failed;
+    trash.mockRestore();
+    expect(ops.getSession(id)).toBe(session);
+    expect(session.currentRevision.markdown).toBe('Unsaved body');
+    expect(session.isDirty).toBe(true);
+    expect(ops.unsavedPageIds()).toContain(id);
+    expect(vault.getPage(id)).toBeDefined();
+    expect(deleted).toEqual([]);
+    expect(ops.isStructuralEditBlocked(id)).toBe(false);
+    await Promise.all([ops.requestSave(id), ops.requestDescriptionSave(id)]);
+    expect(vault.getPage(id)?.source.markdown).toBe('Unsaved body');
+    expect(vault.getPage(id)?.metadata.description).toBe('Unsaved description');
+  });
+});

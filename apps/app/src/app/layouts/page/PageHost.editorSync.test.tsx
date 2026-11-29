@@ -109,9 +109,10 @@ async function setup() {
     new Map(),
     []
   );
+  const fileSystem = new InMemoryVaultFileSystem({ '/vault/A.md': 'Alpha', '/vault/B.md': 'Beta' });
   const application = new Application(
     vault,
-    new InMemoryVaultFileSystem({ '/vault/A.md': 'Alpha', '/vault/B.md': 'Beta' }),
+    fileSystem,
     new SelfWriteRegistry()
   );
   application.attachVault(
@@ -161,6 +162,7 @@ async function setup() {
 
   return {
     vault,
+    fileSystem,
     operations,
     open,
     view,
@@ -434,5 +436,41 @@ describe('archiving the open note while the editor still accepts input', () => {
       env.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
       errors.mockRestore();
     }
+  });
+});
+
+describe('structural read-only through PageHost (ADR-083)', () => {
+  it('refuses a body transaction during an admitted archive and resumes the same editor after failure', async () => {
+    const { fileSystem, operations, view, doc, type, revision } = await setup();
+    const initialView = view();
+    let entered!: () => void, release!: () => void;
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const move = vi.spyOn(fileSystem, 'moveFile').mockImplementation(async () => {
+      entered();
+      await held;
+      throw new Error('archive refused');
+    });
+    let archive!: Promise<void>;
+    await act(async () => {
+      archive = operations.archive('a');
+      void archive.catch(() => {});
+      await started;
+    });
+    const before = revision('a');
+    expect(operations.isStructuralEditBlocked('a')).toBe(true);
+    await type(' blocked');
+    expect(doc()).toBe('Alpha');
+    expect(revision('a')).toBe(before);
+    await act(async () => {
+      release();
+      await expect(archive).rejects.toThrow('archive refused');
+    });
+    move.mockRestore();
+    expect(view()).toBe(initialView);
+    expect(operations.isStructuralEditBlocked('a')).toBe(false);
+    await type(' allowed');
+    expect(doc()).toBe('Alpha allowed');
+    expect(revision('a')).toBe(before + 1);
   });
 });

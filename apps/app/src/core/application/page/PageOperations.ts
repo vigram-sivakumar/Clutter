@@ -3699,8 +3699,8 @@ export class PageOperations {
   }
 
   /**
-   * Closes any open session before enqueueing the disk delete, so no save
-   * can complete against a page mid-deletion. No existence check (ADR-017
+   * ADR-083: the admitted physical delete holds affected edits; teardown
+   * follows successful deletion so a refused Trash preserves pending work. No existence check (ADR-017
    * §5/§7): a delete for a draft that was never persisted enqueues the
    * same `delete` kind as any other page and relies on the Gate's own,
    * already dequeue-time-correct "nothing to delete" guard — deciding

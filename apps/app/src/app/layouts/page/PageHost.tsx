@@ -3371,7 +3371,7 @@ export function PageHost({
   // An archived note is read-only throughout: its links and dates still open what EXISTS, but cannot
   // create a missing page or Daily Note, and its editor offers no way to change the document, the
   // note's cover or any embedded resource.
-  const editorResolveWikiLink = isPageArchived
+  const editorResolveWikiLink = isPageReadOnly
     ? createWikiLinkResolver(
         vault,
         application.pageOperations,
@@ -3391,19 +3391,19 @@ export function PageHost({
         }
       )
     : resolveWikiLink;
-  const editorResolveTag = isPageArchived
+  const editorResolveTag = isPageReadOnly
     ? createTagResolver(application.navigation, application.effectivePageState, {
         requireExisting: true,
       })
     : resolveTag;
-  const editorResolveDate = isPageArchived
+  const editorResolveDate = isPageReadOnly
     ? createDateResolver(vault, application.pageOperations, {
         createMissing: false,
       })
     : resolveDate;
   // The editor's image click opens the overlay; for an archived note it opens the image to view only:
   // no resource id (which enables the vault file's own menu), no "set as cover", and no URL menu either.
-  const editorOpenImageOverlay: typeof onOpenImageOverlay = isPageArchived
+  const editorOpenImageOverlay: typeof onOpenImageOverlay = isPageReadOnly
     ? (image) =>
         onOpenImageOverlay(
           { ...image, resourceId: undefined },
@@ -3428,7 +3428,7 @@ export function PageHost({
         onOpenImageOverlay(image, options);
       };
   // A PDF embed opens its viewer without the file's actions.
-  const editorPdfEmbedClick = isPageArchived
+  const editorPdfEmbedClick = isPageReadOnly
     ? (path: string): void => {
         const resource = resolveResourceEmbed(vault, path);
         if (resource) {
@@ -3475,7 +3475,7 @@ export function PageHost({
           !isPageReadOnly && descriptionEditorRequestedIds.has(page.id)
         }
         onDescriptionEdit={
-          isPageArchived
+          isPageReadOnly
             ? undefined
             : (description) => onEditPageDescription(page.id, description)
         }
@@ -3483,7 +3483,7 @@ export function PageHost({
           isPageReadOnly ? undefined : () => onFlushPageDescription(page.id)
         }
         onDescriptionCancel={
-          isPageArchived
+          isPageReadOnly
             ? undefined
             : () =>
                 onCancelPageDescription(
@@ -3632,7 +3632,7 @@ export function PageHost({
                 }
                 resolveImageResource={resolveImageResource}
                 onArchiveResource={
-                  isPageArchived
+                  isPageReadOnly
                     ? undefined
                     : (id) => void archiveActions.archiveResource(id)
                 }
@@ -3643,7 +3643,7 @@ export function PageHost({
                   isPageReadOnly ? undefined : copyResourcePath
                 }
                 resourceMoveDestinations={
-                  isPageArchived
+                  isPageReadOnly
                     ? undefined
                     : buildMoveDestinationItems(
                         application.membershipSelector,
@@ -3652,7 +3652,7 @@ export function PageHost({
                       )
                 }
                 onMoveResource={
-                  isPageArchived
+                  isPageReadOnly
                     ? undefined
                     : (id, destinationFolderId) =>
                         void application.resourceOperations
@@ -3660,7 +3660,7 @@ export function PageHost({
                           .catch(() => undefined)
                 }
                 onCreateFolder={
-                  isPageArchived
+                  isPageReadOnly
                     ? undefined
                     : createFolderInZone(
                         application.folderOperations,

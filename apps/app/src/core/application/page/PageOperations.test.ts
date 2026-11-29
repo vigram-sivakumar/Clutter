@@ -2125,7 +2125,7 @@ describe('PageOperations.delete()', () => {
     expect(vault.getPage(page.id)).toBeUndefined();
   });
 
-  it('closes the session before enqueueing the disk delete', async () => {
+  it('closes the session only after enqueueing and successfully completing the disk delete', async () => {
     const page = buildPage();
     const { documentRegistry, coordinator, pageOperations } = setup(page);
     await pageOperations.open(page.id);
@@ -2136,10 +2136,10 @@ describe('PageOperations.delete()', () => {
     await pageOperations.delete(page.id, { allowActive: true });
 
     expect(closeSpy).toHaveBeenCalledWith(page.id);
-    expect(enqueueSpy).toHaveBeenCalledWith(page.id, { kind: 'delete' });
+    expect(enqueueSpy).toHaveBeenCalledWith(page.id, expect.objectContaining({ kind: 'delete', editProof: expect.any(Object) }));
     const closeOrder = closeSpy.mock.invocationCallOrder[0]!;
     const enqueueOrder = enqueueSpy.mock.invocationCallOrder[0]!;
-    expect(closeOrder).toBeLessThan(enqueueOrder);
+    expect(closeOrder).toBeGreaterThan(enqueueOrder);
   });
 
   it('resolves without throwing for an unknown page id and touches no disk (ADR-017: delete has no existence check, matching a never-persisted draft)', async () => {

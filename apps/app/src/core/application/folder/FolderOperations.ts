@@ -140,11 +140,9 @@ export class FolderOperations {
     private readonly prepareNavigation: () => void,
     /**
      * ADR-024 §"Resolved product decisions" #2: delete()'s only reason to
-     * touch page-editing state at all — closing every descendant page's
-     * open session/timers before enqueueing the cascade delete, mirroring
-     * PageOperations.delete()'s own single-page ordering exactly (close
-     * first, so no save already in progress from the UI can be newly
-     * initiated against a page mid-deletion). FolderOperations still has
+     * touch page-editing state at all — ADR-083 now holds every affected
+     * identity during physical deletion, then closes descendant sessions
+     * and cancels timers only on success, as PageOperations does. FolderOperations still has
      * no concept of drafts/DocumentSession content — it only ever calls
      * close()/cancelTimers() by id, never reads or writes session state.
      */

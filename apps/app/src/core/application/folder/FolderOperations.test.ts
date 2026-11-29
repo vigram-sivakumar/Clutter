@@ -143,7 +143,8 @@ function setup(
     onPagesPermanentlyDeleted,
     undefined,
     onFoldersPermanentlyDeleted,
-    (pageId: string): Promise<void> => pageOperations.syncTemplateMarker(pageId)
+    (pageId: string): Promise<void> => pageOperations.syncTemplateMarker(pageId),
+    pageIds => pageOperations.assertPagesReadyForArchive(pageIds)
   );
   const pageOperations: PageOperations = new PageOperations(vault, workspace, documentRegistry, saveCoordinator,
     coordinator, new PagePathResolver(vault), new PageCreator(makeSequentialIdGenerator(['test-page']), new PageFactory()),
@@ -428,7 +429,7 @@ describe('FolderOperations.delete() (ADR-024)', () => {
     expect(await fileSystem.exists(folder.path)).toBe(false);
   });
 
-  it('closes every descendant page\'s open session before enqueueing the cascade delete (ADR-024 resolved decision #2)', async () => {
+  it('closes every descendant page\'s open session after successful cascade delete (ADR-083 supersedes ADR-024 ordering)', async () => {
     const folder = makeFolder('folder-1', `${ROOT}/Projects`);
     const page = makePage('page-1', `${ROOT}/Projects/Notes.md`, 'folder-1');
     const { fileSystem, folderOperations, documentRegistry } = setup([folder], undefined, undefined, [
@@ -445,7 +446,7 @@ describe('FolderOperations.delete() (ADR-024)', () => {
     expect(documentRegistry.get('page-1')).toBeUndefined();
   });
 
-  it('cancels a descendant page\'s pending autosave timer before enqueueing the cascade delete', async () => {
+  it('cancels a descendant page\'s pending autosave timer after successful cascade delete', async () => {
     const folder = makeFolder('folder-1', `${ROOT}/Projects`);
     const page = makePage('page-1', `${ROOT}/Projects/Notes.md`, 'folder-1');
     const { fileSystem, folderOperations, saveCoordinator } = setup([folder], undefined, undefined, [
@@ -1539,7 +1540,7 @@ describe('FolderOperations.archive() saves open pages beneath the folder first',
     return { ...context, open, closed, elsewhere };
   };
 
-  it('hands the hook exactly the descendant pages that have an open session — before anything moves', async () => {
+  it('hands the hook every descendant page, including closed field channels — before anything moves', async () => {
     const seen: string[][] = [];
     const flush = vi.fn(async (pageIds: readonly string[]) => {
       seen.push([...pageIds]);
@@ -1554,7 +1555,9 @@ describe('FolderOperations.archive() saves open pages beneath the folder first',
 
     await context.folderOperations.archive('folder-projects');
 
-    expect(seen).toEqual([['page-open']]);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toHaveLength(2);
+    expect(seen[0]).toEqual(expect.arrayContaining(['page-open', 'page-closed']));
     expect(context.vault.getFolder('folder-projects')!.metadata.status).toBe('archived');
   });
 
