@@ -34,6 +34,9 @@ If a PR touches multiple subsystems, run every relevant section separately for e
 - [ ] Does this PR introduce a "temporary" or "bootstrap-only" bypass of the Gate for **page/folder content** that isn't the one documented, reviewed exception in the Composition Root's two-phase construction? (As of Phase 4/ADR-014, there is no longer any such exception for page content — even the bootstrap daily note is created through the real Gate. A pre-Vault direct write is only compliant if it's infrastructure/config or directory scaffolding, per the scope note above — not page content.)
 - [ ] Does this PR let a path-changing operation (move/archive/restore) call `fileSystem.moveFile` directly instead of going through `MoveService`?
 
+- [ ] Does this PR allow overlapping canonical filesystem scopes to execute concurrently across Gate/Sync, reserve only a partial scope while waiting, or await conflicting nested work while holding a structural lease/tail? (ADR-083; must be NO.)
+- [ ] For changed structural admission paths, are source/destination revalidation, collision retries, release on failure and disjoint concurrency covered by deterministic tests? (ADR-083; must be YES when applicable.)
+
 ## Application Layer Rules
 
 - [ ] Does this PR add a method to `PageOperations`/`FolderOperations`/`NavigationRouter` whose entire body is an unconditional forward to another method (a pure pass-through facade)?
