@@ -34,9 +34,9 @@ The existing Gate's archive/delete kinds accept a synchronous `StructuralEditPro
 The Gate owns the admitted edit hold on those exact identities, publishes its start/end to presentation and releases it in finally (including refused attempts). Page and FolderOperations refuse conflicting commits through their existing edit boundaries. PageHost uses its existing read-only/editor transaction refusal mechanism, without a new modal or loading screen. A live check closes the gap before React renders. Permanent delete intentionally discards remaining edits only upon successful Trash/Vault removal; a failed or abandoned delete preserves surviving sessions, field channels and tabs. An ordered delete for a never-persisted draft still abandons harmlessly and closes the draft, without skipping the Gate. Normal moves and renames remain editable. This supersedes ADR-024 #2 and ADR-017's early disposal ordering; external deletion remains the existing Sync/recovery policy. No new persistence writer, storage format, engine state or filesystem coordinator. Native read-only/focus verification remains required.
 
 
-## Remaining M2 acceptance closure — proposed, not yet accepted (2026-11-29)
+## Remaining M2 acceptance closure — owner approved for implementation (2026-11-29)
 
-Evidence pinned to `3fb3f093539926c1a900a1925e0404dce08a00d7`. All focused new-parent and cross-subtree cases now pass; this is not a final acceptance decision. The following is a contract-level closure proposal, not an implementation claim.
+Evidence pinned to `3fb3f093539926c1a900a1925e0404dce08a00d7`. Owner approved proceeding with the closure contract after documentation commit `4ddc62945cfc564c7a7793c495a17edc0a6aab54`. This is not a final acceptance decision.
 
 ### 1. User-content ingress (ADR-028/029/040; media ownership plan)
 

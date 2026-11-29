@@ -94,7 +94,6 @@ import type { CoverImageUrlResolver } from '../vault/providers/CoverImageUrlReso
 import { localCoverImageUrlResolver } from '../vault/providers/LocalCoverImageUrlResolver';
 import { registerVaultAssetScope } from '../vault/providers/registerVaultAssetScope';
 import { ensureSpaceAccessIfDesktop } from '../vault/providers/ensureSpaceAccessIfDesktop';
-import { importCoverAsset } from '../vault/importCoverAsset';
 import { RESERVED_FOLDER_IDS } from '../vault/initialize/ReservedResources';
 import { classifySupportedResourceFile } from '../vault/ingest/SupportedResourceKind';
 import { isClutterInternalPath } from '../vault/initialize/ReservedResources';
@@ -115,6 +114,7 @@ import { importRemoteAsset } from '../vault/asset/importRemoteAsset';
 import { fetchRemoteAsset } from '../vault/providers/fetchRemoteAsset';
 import type { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 import { InFlightPaths } from '../vault/providers/InFlightPaths';
+import { ASSETS_DIRECTORY_NAME } from '../vault/initialize/ensureAssetsDirectory';
 import { attachDevTools } from '@devtools/index';
 
 /** A change to the open Space's avatar: an emoji, an image still outside the Space (its picked file), or `null` to remove. */
@@ -287,6 +287,7 @@ export class Application {
   private rootPath!: string;
   /** Remote-image saves running right now, by URL — see saveRemoteImageToVault. */
   private readonly remoteImageSaves = new Map<string, Promise<SaveToVaultResult>>();
+  private readonly inFlightPaths = new InFlightPaths();
   private closed = false;
   /**
    * Whether new write-producing work (asset imports, archive cleanup) is admitted. `'quiescing'` is the reversible
@@ -757,13 +758,8 @@ export class Application {
     vault: Vault,
     pageCreator: PageCreator,
     dailyNoteService: DailyNoteService,
-    // ADR-028: Duplicate's raw filesystem copy must be observed by the
-    // watcher, not suppressed as a self-write, so it needs the raw
-    // VaultFileSystem — never `this.fileSystem` (the self-write-aware
-    // wrapper every other collaborator here writes through). Defaults to
-    // `this.fileSystem` only so existing attachVault() call sites in
-    // tests, which don't exercise duplicate() and construct Application
-    // with a single unwrapped fake, are unaffected.
+    // ADR-029: Duplicate uses the provider's native allocation primitive.
+    // ADR-083 admits the copy and explicit Sync registration together.
     rawFileSystem: VaultFileSystem = this.fileSystem,
     // See `bootstrap()`'s own doc comment on this same parameter, and
     // `PageOperations`'s constructor doc comment for why it's threaded
@@ -795,7 +791,7 @@ export class Application {
       this.archivedResourceOrigins.replaceAll(entries)
     );
     // ADR-083: one shared filesystem-scope admission for Gate and Sync, wired here only.
-    const inFlightPaths = new InFlightPaths();
+    const inFlightPaths = this.inFlightPaths;
     const persistenceCoordinator = new PagePersistenceCoordinator(
       this.fileSystem,
       vault,
@@ -974,6 +970,11 @@ export class Application {
 
     persistenceCoordinator.setPartialRelocationReconciler((id, from, to, scope) => this.vaultSyncService.reconcileKnownRelocation(id, from, to, scope));
     this.pageOperations.setExternalReconciler((absolutePath) => this.vaultSyncService.reconcileKnownPath(absolutePath));
+    this.pageOperations.setDuplicateIngress({
+      admission: inFlightPaths,
+      reconcile: (path, scope) => this.vaultSyncService.reconcileKnownPath(path, scope),
+      track: run => this.trackWrite(run),
+    });
 
     this.welcomeContentService = this.createWelcomeContentService();
 
@@ -1174,13 +1175,10 @@ export class Application {
   }
 
   private async runImportAsset(sourceAbsolutePath: string, destinationFolderPath?: string): Promise<string> {
-    this.assertAssetDestinationWritable(destinationFolderPath);
-
-    const reference = await importAsset(this.fileSystem, this.rootPath, sourceAbsolutePath, destinationFolderPath);
-
-    await this.vaultSyncService.reconcileKnownPath(`${this.rootPath}/${reference}`);
-
-    return reference;
+    const { value } = await this.admitMediaImport(destinationFolderPath, async () => ({
+      reference: await importAsset(this.fileSystem, this.rootPath, sourceAbsolutePath, destinationFolderPath),
+    }));
+    return value.reference;
   }
 
   /**
@@ -1191,31 +1189,46 @@ export class Application {
     return this.trackWrite(() => this.runImportPastedAsset(name, mimeType, bytes, destinationFolderPath));
   }
 
-  private assertAssetDestinationWritable(destinationFolderPath?: string): void {
-    // Nothing is added to an archived folder.
-    const destinationFolder = destinationFolderPath ? this.vault.getFolderByPath(destinationFolderPath) : undefined;
-
-    if (destinationFolder && this.vault.isFolderEffectivelyArchived(destinationFolder.id)) {
-      throw new Error(`Cannot add to an archived folder: ${destinationFolder.id}`);
+  /**
+   * Media allocation scans the whole public Space for names. Reserve that
+   * real read/write footprint and keep it until Sync has registered the
+   * result. The caller has already fetched remote bytes/ensured dependencies.
+   * Never await a nested Gate operation or a separately admitted Sync lane.
+   */
+  private async admitMediaImport<T extends { readonly reference: string }>(
+    destinationFolderPath: string | undefined,
+    write: () => Promise<T>
+  ): Promise<{ value: T; resource: VaultResource }> {
+    const destination = destinationFolderPath ?? `${this.rootPath}/${ASSETS_DIRECTORY_NAME}`;
+    const intended = this.vault.getFolderByPath(destination);
+    const { scope, release } = await this.inFlightPaths.acquireScope([this.rootPath]);
+    try {
+      if (this.writeAdmission === 'sealed') throw new SpaceQuiescedError();
+      const current = this.vault.getFolderByPath(destination);
+      if (intended && current?.id !== intended.id) {
+        throw new Error(`Import destination changed: ${destination}`);
+      }
+      if (current && this.vault.isFolderEffectivelyArchived(current.id)) {
+        throw new Error(`Cannot add to an archived folder: ${current.id}`);
+      }
+      const value = await write();
+      const path = `${this.rootPath}/${value.reference}`;
+      await this.vaultSyncService.reconcileKnownPath(path, scope);
+      const resource = this.vault.getResourceByPath(path);
+      if (!resource) throw new Error('The file was saved, but the vault did not pick it up, so no references were changed.');
+      return { value, resource };
+    } finally {
+      release();
     }
-
   }
 
   private async runImportPastedAsset(name: string, mimeType: string, bytes: Uint8Array, destinationFolderPath?: string): Promise<string> {
     const destination = destinationFolderPath ?? `${this.rootPath}/${RESERVED_FOLDER_IDS.attachments}`;
-    this.assertAssetDestinationWritable(destination);
     if (destinationFolderPath === undefined) await this.folderOperations.ensureReservedFolder('attachments');
-    const reference = await importAssetBytes(
-      this.fileSystem,
-      this.rootPath,
-      pastedAssetFileName(name, mimeType),
-      bytes,
-      destination
-    );
-
-    await this.vaultSyncService.reconcileKnownPath(`${this.rootPath}/${reference}`);
-
-    return reference;
+    const { value } = await this.admitMediaImport(destination, async () => ({
+      reference: await importAssetBytes(this.fileSystem, this.rootPath, pastedAssetFileName(name, mimeType), bytes, destination),
+    }));
+    return value.reference;
   }
 
   /**
@@ -1718,11 +1731,8 @@ export class Application {
   }
 
   private async runImportCoverAsset(sourceAbsolutePath: string): Promise<string> {
-    const reference = await importCoverAsset(this.fileSystem, this.rootPath, sourceAbsolutePath);
-
-    await this.vaultSyncService.reconcileKnownPath(`${this.rootPath}/${reference}`);
-
-    return reference;
+    const destination = await this.folderOperations.ensureReservedFolder('attachments');
+    return this.runImportAsset(sourceAbsolutePath, destination.path);
   }
 
   /**
@@ -1761,22 +1771,29 @@ export class Application {
     const currentMarkdown = (page: Page): string =>
       this.documentRegistry.get(page.id)?.currentRevision.markdown ?? page.source.markdown;
 
+    let registered: VaultResource | undefined;
+    const assertRegistered = (path: string) => {
+      if (!registered || registered.path !== path ||
+          this.vault.getResource(registered.id)?.path !== path ||
+          this.vault.isResourceEffectivelyArchived(registered)) {
+        throw new Error('Saved image location is no longer current');
+      }
+    };
     const run = saveRemoteImage({
-      save: () =>
-        importRemoteAsset(this.fileSystem, this.rootPath, url, fetchRemoteAsset, {
-          displayName: findRemoteImageDisplayName(url, this.vault.pages(), currentMarkdown, isPageArchived),
-        }),
-      register: async (absolutePath) => {
-        await this.vaultSyncService.reconcileKnownPath(absolutePath);
-
-        if (!this.vault.getResourceByPath(absolutePath)) {
-          throw new Error(
-            'The image was saved, but the vault did not pick it up, so nothing was changed.'
-          );
-        }
+      save: async () => {
+        // Fetch before reserving any filesystem path.
+        const fetched = await fetchRemoteAsset(url);
+        const { value, resource } = await this.admitMediaImport(undefined, () =>
+          importRemoteAsset(this.fileSystem, this.rootPath, url, async () => fetched, {
+            displayName: findRemoteImageDisplayName(url, this.vault.pages(), currentMarkdown, isPageArchived),
+          }));
+        registered = resource;
+        return value;
       },
-      rewrite: ({ reference }) =>
-        rewriteRemoteAssetReferences({
+      register: async path => { assertRegistered(path); },
+      rewrite: ({ reference, absolutePath }) => {
+        const guard = { paths: [absolutePath], assertCurrent: () => assertRegistered(absolutePath) };
+        return rewriteRemoteAssetReferences({
           url,
           reference,
           pages: this.vault.pages(),
@@ -1784,9 +1801,15 @@ export class Application {
           currentMarkdown,
           isPageArchived,
           isFolderArchived: (folder) => this.membershipSelector.isEffectivelyArchived(folder.id),
-          pageWriter: this.pageOperations,
-          folderWriter: this.folderOperations,
-        }),
+          pageWriter: {
+            updateMetadata: (id, patch) => this.pageOperations.updateMetadata(id, patch, { expectedCover: url, referenceGuard: guard }),
+            mutateBody: (id, transform) => this.pageOperations.mutateBody(id, transform, { referenceGuard: guard }),
+          },
+          folderWriter: {
+            updateMetadata: (id, patch) => this.folderOperations.updateMetadata(id, patch, { expectedCover: url, guard }),
+          },
+        });
+      },
     })
       .then((result) => {
         // An explicit save is a "download" in Unsplash's terms: reported only once the user's copy

@@ -7,17 +7,11 @@ interface CreatedByThisCopy {
 }
 
 /**
- * Performs Duplicate's raw filesystem copy — deliberately outside the
- * Persistence Gate. Every other write path either goes through the Gate
- * (app-initiated) or is Sync's own metadata repair (reacting to an
- * external change); Duplicate is neither: it's an app-initiated write
- * that must be *observed* by the filesystem watcher and reconciled the
- * same way an externally copied file/folder already is, so the existing
- * duplicate-id resolution in VaultSyncService.handleCreated/
- * handleFolderCreated assigns the copy a fresh id instead of a second
- * write path reimplementing that logic. Constructed with the raw,
- * non-self-write-suppressed VaultFileSystem for exactly this reason — see
- * ADR-028.
+ * Performs Duplicate's raw provider copy, outside Gate mutation policy
+ * (ADR-028/029). The live PageOperations caller admits the provider's
+ * parent allocation scope and explicitly reconciles the returned path
+ * through Sync before releasing it (ADR-040/083). This collaborator
+ * never owns identity assignment or watcher delivery.
  *
  * Never constructs or inspects a destination name (ADR-029): the source
  * path is the only thing this class supplies to `fileSystem.duplicate()`

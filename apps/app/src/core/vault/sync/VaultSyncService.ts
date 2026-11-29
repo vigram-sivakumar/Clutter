@@ -179,7 +179,8 @@ export class VaultSyncService {
    * metadata. Unlike a watcher-driven reconcile, a failure propagates to the
    * caller, who is waiting on the result.
    */
-  public reconcileKnownPath(absolutePath: string): Promise<void> {
+  public reconcileKnownPath(absolutePath: string, admitted?: AdmittedScope): Promise<void> {
+    if (this.disposed) return Promise.reject(new Error('Cannot reconcile a disposed Space'));
     // A file in a directory the Vault doesn't know yet (e.g. `Assets/` created
     // moments ago by the first upload into a new vault) can't be added on its
     // own — reconcileResourceFile/reconcileFileEntity skip it until its parent
@@ -188,12 +189,16 @@ export class VaultSyncService {
     // included.
     const target = () => isTaskInboxPath(this.vault.root, absolutePath)
       ? absolutePath : this.topmostUnknownDirectory(absolutePath) ?? absolutePath;
-    const initial = target();
-    return this.runAdmitted(initial, [initial], async scope => {
+    const reconcile = async (scope: AdmittedScope) => {
       const current = target();
       scope.require([this.scopeForPath(current)]);
       await this.reconcilePath(current, scope);
-    });
+    };
+    // A completed raw ingress already holds its actual allocation scope.
+    // Do not join a watcher lane that is waiting for that same lease.
+    if (admitted) return reconcile(admitted);
+    const initial = target();
+    return this.runAdmitted(initial, [initial], reconcile);
   }
 
   private topmostUnknownDirectory(absolutePath: string): string | undefined {

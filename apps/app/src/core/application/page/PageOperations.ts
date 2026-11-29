@@ -77,6 +77,7 @@ import type { FolderOperations } from '../folder/FolderOperations';
 import type { DailyNoteService } from '../daily-notes/DailyNoteService';
 import { DailyNotePath } from '../../vault/ingest/DailyNotePath';
 import type { VaultEntryDuplicator } from '../../vault/persistence/VaultEntryDuplicator';
+import type { AdmittedScope, InFlightPaths } from '../../vault/providers/InFlightPaths';
 
 /**
  * How long PageOperations.flushAll() (the shutdown flush) waits for
@@ -2939,78 +2940,55 @@ export class PageOperations {
     }
   }
 
-  /**
-   * Duplicates a persisted page (ADR-028) — a raw filesystem copy, not a
-   * Gate `create`. The copy is written through `duplicator`'s raw,
-   * unsuppressed VaultFileSystem so the filesystem watcher observes it as
-   * it would an externally copied file; VaultSyncService.handleCreated's
-   * existing duplicate-id resolution then assigns the copy a fresh id and
-   * persists it to frontmatter, the same path an external duplicate
-   * already takes.
-   *
-   * The destination path is whatever `duplicator` (ultimately, the
-   * storage provider) returns — this method never computes, inspects, or
-   * validates that string (ADR-029): naming a duplicate is provider
-   * policy, not an Application concern. Resolves once the Vault reflects
-   * the new page at that path, returning its id — never opens a second
-   * draft or calls the Gate itself.
-   *
-   * Performs the duplication only. It never selects or opens the result
-   * and never touches `Workspace` — whether (and how) to navigate to a
-   * duplicate is the calling entry point's decision, not this method's:
-   * the topbar's Duplicate opens the result (see
-   * duplicateAndOpenPage.ts), the sidebar row overflow menu's Duplicate
-   * leaves the current selection untouched (Sidebar.Notes.tsx). Two
-   * different entry points, one operation, no duplicated policy about
-   * "should this open" baked into the operation itself.
-   *
-   * Only valid for a real Vault page; there is nothing to duplicate for a
-   * still-open, unpersisted draft.
-   */
-  public async duplicate(pageId: string): Promise<string> {
-    this.assertEditable(pageId);
+  private duplicateIngress?: {
+    admission: InFlightPaths;
+    reconcile: (path: string, scope: AdmittedScope) => Promise<void>;
+    track: (run: () => Promise<string>) => Promise<string>;
+  };
 
-    if (!this.duplicator) {
-      throw new Error(
-        'PageOperations.duplicate: no VaultEntryDuplicator configured'
-      );
-    }
-
-    const page = this.vault.getPage(pageId);
-
-    if (!page) {
-      throw new Error(`Page not found: ${pageId}`);
-    }
-
-    const destinationPath = await this.duplicator.duplicateFile(page.path);
-
-    return this.waitForPageAtPath(destinationPath);
+  /** Composition Root supplies the existing admission, Sync and lifecycle owners. */
+  public setDuplicateIngress(ingress: NonNullable<PageOperations['duplicateIngress']>): void {
+    this.duplicateIngress = ingress;
   }
 
   /**
-   * Resolves once a page exists in the Vault at `path` — duplicate()'s
-   * only caller, since a raw filesystem copy has no synchronous return
-   * value the way a Gate `create` does. Vault.subscribe's listener carries
-   * no path, so every event re-checks getPageByPath directly rather than
-   * inspecting the event's own shape (cheap: this only runs while a
-   * duplicate is in flight, and unsubscribes on its first hit).
+   * ADR-028/029/040/083: raw provider copy, provider-owned naming, and
+   * Sync-owned identity assignment under the same parent allocation scope.
+   * No watcher-delivery dependency and no new persistence writer.
+   * Selection/navigation remains the caller's decision.
    */
-  private waitForPageAtPath(path: string): Promise<string> {
-    const existing = this.vault.getPageByPath(path);
+  public async duplicate(pageId: string): Promise<string> {
+    this.assertEditable(pageId);
+    const duplicator = this.duplicator;
+    const ingress = this.duplicateIngress;
+    if (!duplicator || !ingress) throw new Error('PageOperations.duplicate: ingress not configured');
 
-    if (existing) {
-      return Promise.resolve(existing.id);
-    }
-
-    return new Promise((resolve) => {
-      const unsubscribe = this.vault.subscribe(() => {
-        const page = this.vault.getPageByPath(path);
-
-        if (page) {
-          unsubscribe();
-          resolve(page.id);
+    return ingress.track(async () => {
+      for (;;) {
+        const page = this.vault.getPage(pageId);
+        if (!page) throw new Error(`Page not found: ${pageId}`);
+        const parent = VaultPath.parentDirectory(page.path);
+        const { scope, release } = await ingress.admission.acquireScope([parent]);
+        try {
+          const current = this.vault.getPage(pageId);
+          if (!current) throw new Error(`Page not found: ${pageId}`);
+          if (current.path !== page.path) continue;
+          this.assertEditable(pageId);
+          const destination = await duplicator.duplicateFile(current.path);
+          // Never replay a successful physical copy if registration fails.
+          try {
+            scope.require([destination]);
+            await ingress.reconcile(destination, scope);
+            const copy = this.vault.getPageByPath(destination);
+            if (!copy || copy.id === pageId) throw new Error('Fresh duplicate identity was not registered');
+            return copy.id;
+          } catch (error) {
+            throw new Error(`Duplicate written but not registered: ${destination}`, { cause: error });
+          }
+        } finally {
+          release();
         }
-      });
+      }
     });
   }
 

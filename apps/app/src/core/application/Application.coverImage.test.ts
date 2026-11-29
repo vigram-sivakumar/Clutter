@@ -217,8 +217,8 @@ describe('Application.importCoverAsset', () => {
 
     expect(reference).toBe('Attachments/photo.png');
     expect(fileSystem.getFileSync(`${vaultRoot}/Attachments/photo.png`)).toBe('bytes');
-    // Registered in the Vault immediately — no watcher event involved (a copy's
-    // single echo is suppressed as a self-write).
+    // Registered in the Vault immediately, under the same admitted
+    // allocation scope, without waiting for a watcher event.
     expect(application.vault.getResourceByPath(`${vaultRoot}/Attachments/photo.png`)).toBeDefined();
   });
 });
