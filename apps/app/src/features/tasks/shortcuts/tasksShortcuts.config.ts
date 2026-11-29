@@ -1,8 +1,7 @@
 import { getSystemLocationPresentation } from '@core/presentation/systemPresentation';
 import type { NavigationItem } from '@app/layouts/sidebar/navigation/NavigationItem';
 
-// New opens the shared task dialog, which uses the configured destination.
-// It never dispatches through NavigationRouter's legacy createTask stub.
+// New opens the shared task dialog; only navigation destinations dispatch to the router.
 export const tasksShortcuts = [
   { id: 'create-task', title: 'New', icon: 'plus', disabled: false },
   { id: 'inbox', title: 'Inbox', icon: getSystemLocationPresentation('inbox').icon, disabled: false },
@@ -15,3 +14,4 @@ export const tasksShortcuts = [
 ] as const satisfies readonly NavigationItem[];
 
 export type TasksShortcutId = (typeof tasksShortcuts)[number]['id'];
+export type TasksNavigationShortcutId = Exclude<TasksShortcutId, 'create-task'>;

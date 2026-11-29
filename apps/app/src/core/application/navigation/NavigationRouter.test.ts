@@ -120,6 +120,11 @@ function createEnsureReservedFolderFake(initiallyPresent: ReservedFolderId[] = [
 const flushMicrotasks = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('NavigationRouter', () => {
+  it('does not expose obsolete task or tag creation intents (ADR-012)', () => {
+    expect(NavigationRouter.prototype).not.toHaveProperty('createTask');
+    expect(NavigationRouter.prototype).not.toHaveProperty('createTag');
+  });
+
   it.each([
     ['openArchive', 'archive'] as const,
     ['openInbox', 'inbox'] as const,

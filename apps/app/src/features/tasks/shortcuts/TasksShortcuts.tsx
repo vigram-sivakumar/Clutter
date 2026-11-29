@@ -1,10 +1,10 @@
 import { AppIcon } from '@shared/icon';
 import { Section } from '@app/layouts/sidebar/section/Section';
 import { Navigation } from '@app/layouts/sidebar/navigation/Navigation';
-import { tasksShortcuts, type TasksShortcutId } from './tasksShortcuts.config';
+import { tasksShortcuts, type TasksNavigationShortcutId } from './tasksShortcuts.config';
 
 interface TasksShortcutsProps {
-  onShortcut: (id: TasksShortcutId) => void;
+  onShortcut: (id: TasksNavigationShortcutId) => void;
   /** Opens the New task dialog hosted by Sidebar. */
   onRequestNewTask: () => void;
 }

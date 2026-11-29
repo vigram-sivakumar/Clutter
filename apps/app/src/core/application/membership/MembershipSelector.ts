@@ -524,7 +524,8 @@ export class MembershipSelector {
    * it exists. Derived on every call from Vault; nothing is stored.
    */
   public getAllAssets(): Asset[] {
-    const assets = this.assetCatalogBuilder.build({
+    return this.assetCatalogBuilder.build({
+      includeRemote: isRemoteAssetsInCatalogEnabled(),
       root: this.vault.root,
       resources: this.getAllVisibleResources(),
       pages: this.getAllVisiblePages(),
@@ -532,11 +533,6 @@ export class MembershipSelector {
         (folder) => this.isVisibleFolder(folder) && !this.isEffectivelyArchived(folder.id)
       ),
     });
-
-    // URL assets are built but not listed while the flag is off.
-    return isRemoteAssetsInCatalogEnabled()
-      ? assets
-      : assets.filter((asset) => asset.source === 'local');
   }
 
   /**

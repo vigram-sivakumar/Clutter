@@ -23,8 +23,8 @@ export const featureFlags = {
   allowMovingAssetsSetting: false,
   /**
    * URL (remote) assets anywhere the Assets catalog is read — the Assets collection pages and the cover picker's Asset
-   * tab. Off: `MembershipSelector.getAllAssets` returns vault files only. Only the listing is behind this flag —
-   * `AssetCatalogBuilder` still knows how to build remote assets, and the remote-asset rows, card previews, menu and
+   * tab. Off: `MembershipSelector.getAllAssets` returns vault files only and skips constructing remote entries.
+   * `AssetCatalogBuilder` still supports the full catalog; the remote-asset rows, card previews, menu and
    * image overlay are untouched, so turning it on restores everything with nothing else to wire.
    */
   remoteAssetsInCatalog: false,

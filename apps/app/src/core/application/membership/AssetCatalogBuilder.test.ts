@@ -35,6 +35,34 @@ const build = (input: { resources?: VaultResource[]; pages?: Page[]; folders?: F
   new AssetCatalogBuilder().build({ root: ROOT, resources: [], pages: [], folders: [], ...input });
 
 describe('AssetCatalogBuilder', () => {
+  it('omits remote entries at construction while preserving local references and the full-catalog default', () => {
+    const builder = new AssetCatalogBuilder();
+    const url = 'https://example.com/remote.png';
+    const input = {
+      root: ROOT,
+      resources: [resource('assets/local.png')],
+      pages: [page('a', { markdown: `![](assets/local.png)\n![](${url})`, cover: url })],
+      folders: [folder('f', url)],
+    };
+    const all = builder.build(input);
+    expect(all.map((asset) => asset.source)).toEqual(['local', 'remote']);
+    expect(builder.build({ ...input, includeRemote: false })).toEqual(all.filter((asset) => asset.source === 'local'));
+    expect(builder.build({ ...input, includeRemote: true })).toEqual(all);
+  });
+
+  it('does not read Markdown when remote entries are disabled and there are no local files', () => {
+    const builder = new AssetCatalogBuilder();
+    const source = {
+      ...page('a'),
+      source: {
+        get markdown(): string {
+          throw new Error('No catalog entries can be produced');
+        },
+      },
+    };
+    expect(builder.build({ root: ROOT, resources: [], pages: [source], folders: [], includeRemote: false })).toEqual([]);
+  });
+
   it('lists every local resource as a local asset, referenced or not', () => {
     const catalog = build({ resources: [resource('assets/photo.png'), resource('docs/spec.pdf', 'pdf')] });
 

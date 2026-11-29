@@ -17,7 +17,6 @@ import { createPageEmbedResolver } from '@app/layouts/page/resolvePageEmbed';
 import { useRequestCreateTemplate } from '@app/layouts/createTemplate/CreateTemplateProvider';
 import { buildNoteRowActions } from '@features/notes/helpers/buildNoteRowActions';
 import { serializeTagName } from '@core/vault/models/Tag';
-import { buildTagsShortcutHandler } from '@features/tags/shortcuts/buildTagsShortcutHandler';
 import { TagsShortcuts } from '@features/tags/shortcuts/TagsShortcuts';
 import { renderTags } from '../helpers/renderTags';
 import { applyPendingTagRenames, type PendingTagRename } from '../helpers/pendingTagRename';
@@ -91,7 +90,6 @@ export function Tags({
   // its new name — and stays pinned, with its emoji — from the moment Enter is pressed until the Vault catches up.
   const [pendingRenames, setPendingRenames] = useState<readonly PendingTagRename[]>([]);
   const tags = applyPendingTagRenames([...vault.tags()], pendingRenames);
-  const onShortcut = buildTagsShortcutHandler(navigation);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   // Single owner of "which row's rename session is active" — same
   // editingId/onStartRename/onRenameEnd shape Sidebar.Notes.tsx already
@@ -169,7 +167,6 @@ export function Tags({
     <View
       navigation={
         <TagsShortcuts
-          onShortcut={onShortcut}
           onRequestNewTag={onRequestNewTag}
           unusedTagCount={tagOperations.countUnusedTags()}
           onTidyUp={async () => {

@@ -38,6 +38,8 @@ export interface AssetCatalogInput {
   /** The pages whose uses count (the caller excludes archived/hidden ones). */
   readonly pages: readonly Page[];
   readonly folders: readonly Folder[];
+  /** Omit remote entries when the caller does not list them; local references still count. */
+  readonly includeRemote?: boolean;
 }
 
 const REMOTE_URL = /^https?:\/\//i;
@@ -57,7 +59,9 @@ export class AssetCatalogBuilder {
   private readonly imageSourcesByPage = new WeakMap<Page, readonly string[]>();
 
   build(input: AssetCatalogInput): Asset[] {
-    const { root, resources, pages, folders } = input;
+    const { root, resources, pages, folders, includeRemote = true } = input;
+
+    if (!includeRemote && resources.length === 0) return [];
 
     const resourcesByPath = new Map(resources.map((resource) => [resource.path, resource]));
     const drafts = new Map<string, Draft>();
@@ -81,6 +85,7 @@ export class AssetCatalogBuilder {
       const trimmed = reference.trim();
 
       if (isRemoteAssetUrl(trimmed)) {
+        if (!includeRemote) return undefined;
         const id = `remote:${trimmed}`;
         let draft = drafts.get(id);
 

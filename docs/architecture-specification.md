@@ -637,7 +637,7 @@ Translate named, view-level user intents into `Workspace` state changes and/or `
   }
 ```
 
-Note what is **absent** compared to today's `NavigationService`: `openNote`, `openDailyNote`, `createNote`, `createTask`, `createTag` are deleted from this class — callers use `PageOperations.open`/`.create` directly, since those methods added no logic beyond forwarding.
+Note what is **absent** compared to the former `NavigationService`: `openNote`, `openDailyNote`, `createNote`, `createTask`, `createTag` are not router methods. Page creation/opening belongs to `PageOperations`; task and tag creation use their existing feature dialogs and owning operations, not navigation. ADR-012's deferred stub removal is now complete.
 
 `back()`/`forward()` ([ADR-027](./adr/027-navigation-history.md)): walk `Workspace`'s navigation-history stacks one step, skipping any entry whose target no longer exists in the `Vault`, and reactivate the first valid one through `PageOperations.open()`/`FolderOperations.open()`/`Workspace.openFilteredView()` — each called with `{ recordHistory: false }` so the replay is never itself recorded. A no-op when the relevant stack is empty. Neither method is a bare forward (each combines a `Workspace` stack read, a `Vault` existence check, and a facade call), so their presence here does not reopen the "no unconditional forwards" finding that removed `openNote`/`openDailyNote`/`openFolder` in Phase 4.
 

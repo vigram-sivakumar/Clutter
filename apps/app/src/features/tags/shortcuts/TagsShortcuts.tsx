@@ -15,7 +15,6 @@ import type { TagStyle } from '@core/vault/models/Tag';
 import { tagsShortcuts, type TagsShortcutId } from './tagsShortcuts.config';
 
 interface TagsShortcutsProps {
-  onShortcut: (id: TagsShortcutId) => void;
   /**
    * Asks the sidebar to open the New tag dialog. The dialog is hosted by
    * Sidebar (not here) so the sidebar top controls' New tag can open the
@@ -39,15 +38,11 @@ const TAG_STYLE_OPTIONS: readonly { style: TagStyle; label: string }[] = [
 ];
 
 export function TagsShortcuts({
-  onShortcut,
   onRequestNewTag,
   unusedTagCount,
   onTidyUp,
   onRestyle,
 }: TagsShortcutsProps) {
-  // 'create-tag' and 'tidy-up' never dispatch through onShortcut/
-  // NavigationRouter — they are handled locally, the same shape
-  // TasksShortcuts uses for 'create-task' (see tagsShortcuts.config.ts).
   const confirmation = useConfirmationSurface();
   const toast = useToast();
   // Tidy up's one-time "restyle existing tags" menu. Choosing a style only
@@ -89,10 +84,8 @@ export function TagsShortcuts({
   const onClickShortcut = (id: TagsShortcutId) => {
     if (id === 'create-tag') {
       onRequestNewTag();
-    } else if (id === 'tidy-up') {
-      setIsStyleMenuOpen((open) => !open);
     } else {
-      onShortcut(id);
+      setIsStyleMenuOpen((open) => !open);
     }
   };
 

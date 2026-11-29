@@ -94,3 +94,7 @@ Spec §11 named `Application`'s facade fields `pages`/`folders`; the shipped cod
 ## Why These Are Preferred
 
 Decision 2 follows the same re-grounding pattern every phase's ADR has recorded — verify the target text against the actual code before implementing it. Decision 3 is the first case in this migration where "wire or delete" resolved to neither cleanly: a real architectural distinction (fake wiring vs. a clean, reusable, currently-unreachable component) made "keep the component, remove only the fake part" the correct answer, not a compromise between the two options originally offered.
+
+### Subsequent completion (2026-11-29)
+
+Finding A is historical: the creation capabilities now exist through the feature dialogs and owning operations. Phase 10 removes the remaining throwing stubs and obsolete tag shortcut dispatch path, completing ADR-012's disposition. The product shortcuts stay enabled and unchanged.

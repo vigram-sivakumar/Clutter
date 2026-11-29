@@ -62,3 +62,7 @@ Documented in `PageOperations.test.ts` inline: (a) a "stale revision" no-op test
 ## Why These Are Preferred
 
 Each decision either narrows scope to what's demonstrably needed (omissions 1–2, deferral 3–4) or closes a gap the moment it becomes free to close (5–6) rather than waiting for a later phase to revisit code this phase already had open. None invents new architecture; none leaves a capability with more than one owner or more than one write path.
+
+### Deferred navigation cleanup completed (2026-11-29)
+
+The removal conditions for `createTask`/`createTag` are now met: existing task and tag creation dialogs use their owning operations, and the shortcut dispatchers no longer expose creation as navigation. Both throwing router stubs are removed under the already-approved disposition and spec §8. No new public capability or write path is introduced.

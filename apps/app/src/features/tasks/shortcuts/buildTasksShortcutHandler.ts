@@ -1,20 +1,12 @@
 import type { NavigationRouter } from '@core/application/navigation/NavigationRouter';
 
-import type { TasksShortcutId } from './tasksShortcuts.config';
+import type { TasksNavigationShortcutId } from './tasksShortcuts.config';
 
 export function buildTasksShortcutHandler(
   navigation: NavigationRouter
-): (id: TasksShortcutId) => void {
+): (id: TasksNavigationShortcutId) => void {
   return (id) => {
     switch (id) {
-      case 'create-task':
-        // Unreachable: TasksShortcuts intercepts this click itself to open
-        // the task-creation overlay, never forwarding it to onShortcut.
-        // Left here only so this switch stays exhaustive over
-        // TasksShortcutId; still throws if that ever changes before
-        // NavigationRouter.createTask() has a real capability behind it.
-        navigation.createTask();
-        break;
       case 'all-tasks':
         navigation.openAllTasks();
         break;

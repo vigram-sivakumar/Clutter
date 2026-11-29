@@ -259,20 +259,6 @@ export class NavigationRouter {
     this.workspace.openFilteredView({ kind: 'tag', tagName: name });
   }
 
-  // createTask/createTag are NOT deleted alongside the 6 view-intent stubs
-  // removed in Phase 4 commit 3 (see ADR-014): unlike a filtered view,
-  // removing "create a task/tag" from the UI entirely is a product
-  // regression, not just a cleanup. ADR-012 already disposed of these —
-  // permanent removal, blocked on TaskOperations/TagOperations existing,
-  // no phase assigned — and that disposition is unchanged here.
-  public createTask(): void {
-    throw new Error('NavigationRouter.createTask() is not implemented.');
-  }
-
-  public createTag(): void {
-    throw new Error('NavigationRouter.createTag() is not implemented.');
-  }
-
   /**
    * required → ensure → use: reserved folders (Archive, Inbox, Templates)
    * are definitions, not guaranteed-to-exist state (see

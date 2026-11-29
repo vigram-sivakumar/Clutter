@@ -1,10 +1,6 @@
 import type { NavigationItem } from '@app/layouts/sidebar/navigation/NavigationItem';
 
-// 'create-tag' no longer dispatches through onShortcut/NavigationRouter —
-// TagsShortcuts intercepts its click locally to open the New tag dialog,
-// which creates a tag definition through TagOperations (the same shape
-// 'create-task' uses). NavigationRouter.createTag() still throws and must
-// stay unreachable from this button.
+// Both shortcuts are local actions, not navigation intents.
 export const tagsShortcuts = [
   { id: 'create-tag', title: 'New', icon: 'plus', disabled: false },
   // Like 'create-tag', handled locally by TagsShortcuts: opens the Tidy up menu

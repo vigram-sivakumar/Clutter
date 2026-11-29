@@ -104,11 +104,9 @@ function setup(seed: Record<string, TagMetadataEntry> = {}) {
     { getSession: () => undefined } as unknown as PageOperations
   );
   const declare = vi.spyOn(tagOperations, 'declare');
-  const onShortcut = vi.fn();
 
   render(
     <SidebarHost
-      onShortcut={onShortcut}
       validateTagName={(input) => tagOperations.checkNewTagName(input)}
       onCreateTag={(name, icon) => tagOperations.declare(name, { icon })}
       unusedTagCount={tagOperations.countUnusedTags()}
@@ -130,7 +128,7 @@ function setup(seed: Record<string, TagMetadataEntry> = {}) {
     return (await fileSystem.exists(path)) ? JSON.parse(await fileSystem.readFile(path)).tags : {};
   };
 
-  return { vault, fileSystem, note, declare, onShortcut, open, nameField, type, createButton, definitions };
+  return { vault, fileSystem, note, declare, open, nameField, type, createButton, definitions };
 }
 
 // Stands in for Sidebar, which now hosts the New tag dialog (so the top controls' New tag can open
@@ -163,7 +161,7 @@ describe('Tags sidebar — New tag', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
-  it('"New" is enabled and opens the New tag dialog without invoking onShortcut', () => {
+  it('"New" is enabled and opens the New tag dialog without creating a tag yet', () => {
     const t = setup();
 
     expect(screen.getByText('New').closest('[aria-disabled="true"]')).toBeNull();
@@ -179,7 +177,7 @@ describe('Tags sidebar — New tag', () => {
     expect(footer.firstElementChild).toBe(screen.getByRole('button', { name: 'Choose emoji' }));
     expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
     expect(t.createButton()).toBeInTheDocument();
-    expect(t.onShortcut).not.toHaveBeenCalled();
+    expect(t.declare).not.toHaveBeenCalled();
   });
 
   it('an empty name cannot be submitted', async () => {
@@ -473,11 +471,9 @@ describe('Tags sidebar — Tidy up → Style (restyle existing tags)', () => {
 
   function renderTidyUp() {
     const onRestyle = vi.fn(async () => {});
-    const onShortcut = vi.fn();
 
     render(
       <TagsShortcuts
-        onShortcut={onShortcut}
         onRequestNewTag={() => {}}
         unusedTagCount={0}
         onTidyUp={async () => {}}
@@ -485,7 +481,7 @@ describe('Tags sidebar — Tidy up → Style (restyle existing tags)', () => {
       />
     );
 
-    return { onRestyle, onShortcut };
+    return { onRestyle };
   }
 
   const open = () => fireEvent.click(screen.getByText('Tidy up'));
@@ -563,11 +559,13 @@ describe('Tags sidebar — Tidy up → Style (restyle existing tags)', () => {
     expect(confirmation()).toBeNull();
   });
 
-  it('is never dispatched through onShortcut / NavigationRouter', () => {
+  it('opens the local restyle confirmation without opening the New tag dialog or changing tags', () => {
     const t = renderTidyUp();
     open();
     fireEvent.click(screen.getByText('Title Case'));
 
-    expect(t.onShortcut).not.toHaveBeenCalled();
+    expect(screen.getByText('Restyle tags to Title Case?')).toBeInTheDocument();
+    expect(screen.queryByText('New tag')).not.toBeInTheDocument();
+    expect(t.onRestyle).not.toHaveBeenCalled();
   });
 });
