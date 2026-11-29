@@ -277,3 +277,7 @@ Owner replied "passed" to the request for production build and manual verificati
 ### Phase 10 — promotion approval (2026-11-29)
 
 Owner replied "proceed" to explicit main promotion request after build and native acceptance. Accepted runtime `34cc3734b5b5cfd4b60975c5c4fee1f3d1202f2a`; 18,086/18,086 tests across 967 files, 217.32s. Subsequent changes documentation-only. Fast-forward main from `a32574b6117a820a59a64caf33087d6d79abc688` without force; verify main. No release/tag. Phase 11 begins with contract review and benchmark design, not an implicit amendment of frozen invariants.
+
+## Phase 11 — indexing, projections and query performance (2026-11-29)
+
+Owner approved beginning Phase 11 after Phase 10 promotion to `31b3eee5c20d2d24376478d657382479aba8305d`. Read-only source review found explicit full-rebuild contract versus existing incremental TagIndex, and ADR-020's temporary Workspace proxy. Proposed [ADR-080](./adr/080-rebuildable-indexes-and-session-lifecycle.md) covers D03–D07, with evidence/benchmark and fresh-source oracle gates. Status proposed, not accepted. No frozen rule/spec changes or runtime changes until owner accepts the amendment. Baseline 18,086/967, 217.32s; no application performance measurements yet. Main unchanged by Phase 11; no release.
