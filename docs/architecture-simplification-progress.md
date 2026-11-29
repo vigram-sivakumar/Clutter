@@ -213,3 +213,7 @@ Owner reviewed the native screenshot of the compact results and approved replaci
 ### Phase 6B — owner-reported automated acceptance (2026-11-29)
 
 Owner reports "all tests passed move to next" following the latest combined runtime candidate `6851e5ef0def0286b05b9936ad71a48da85112e2` and the requested chained production build/full regression command. Record automated acceptance as owner-reported; exact local HEAD, measured test/file counts, duration and separate build output were not supplied (expected 18,077/967 is not a measured result). The earlier screenshot confirms the superseded Pill layout, not the final muted-text revision. Final native acceptance of the combined search/reference changes and explicit main promotion approval remain required under §7. No additional runtime edits or promotion. Main remains `d6f194bac0c7d7b35712e4329c5e4e2a0133ee7f`.
+
+### Phase 6B — owner-reported native acceptance (2026-11-29)
+
+Owner replied "passed" to the explicit request to confirm manual search and reference checks, including the updated trailing text. Automated and native acceptance are owner-reported for runtime candidate `6851e5ef0def0286b05b9936ad71a48da85112e2`; exact local build output, SHA and measured regression counts remain unsupplied. Documentation-only since the runtime candidate, verified by diff. Main remains `d6f194bac0c7d7b35712e4329c5e4e2a0133ee7f`; pending explicit owner promotion approval and confirmation of the production build/tested revision. No further runtime change or release.
