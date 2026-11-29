@@ -271,6 +271,30 @@ describe('SearchService', () => {
     expect(search.search('old')).toEqual([]);
   });
 
+  it('matches current headings and inline tags, not stale saved facts, while retaining frontmatter tags', () => {
+    const saved = page({ id: 'a', path: 'Note.md', body: '# Oldheading\n\n#oldprojecttag', tags: ['persistenttag'] });
+    const { search, documentRegistry } = setup([saved]);
+    documentRegistry.open(saved.id, '# Newheading\n\n#newprojecttag');
+    expect(search.search('oldheading')).toEqual([]);
+    expect(search.search('oldprojecttag')).toEqual([]);
+    expect(search.search('newheading')[0]?.matchedBy).toBe('heading');
+    expect(search.search('newprojecttag')[0]).toMatchObject({ matchedBy: 'tag', matchedTags: ['newprojecttag'] });
+    expect(search.search('persistenttag')[0]?.matchedTags).toEqual(['persistenttag']);
+    documentRegistry.close(saved.id);
+    expect(search.search('oldprojecttag')[0]?.matchedTags).toEqual(['oldprojecttag']);
+  });
+
+  it('uses the same current semantic facts for a live draft', async () => {
+    const { search, pageOperations } = setup([]);
+    const id = await pageOperations.openDraft({ folderId: null, tags: ['descriptortag'] });
+    pageOperations.commitEdit(id, '# Draftheading\n\n#draftinline');
+    expect(search.search('draftheading')[0]).toMatchObject({ id, isDraft: true, matchedBy: 'heading' });
+    expect(search.search('draftinline')[0]).toMatchObject({ id, matchedBy: 'tag', matchedTags: ['draftinline'] });
+    expect(search.search('descriptortag')[0]?.matchedTags).toEqual(['descriptortag']);
+    pageOperations.close(id);
+    expect(search.search('draftinline')).toEqual([]);
+  });
+
   it('searches a draft that is not in the Vault yet', async () => {
     const { search, pageOperations, documentRegistry } = setup([]);
 
@@ -349,6 +373,20 @@ describe('SearchService — incremental searches', () => {
 
   it('has nothing to start for an empty query', () => {
     expect(setup([]).search.startSearch('  ')).toBeUndefined();
+  });
+
+  it('drops a classified page hit when its body changes between search slices', () => {
+    const pages = manyPages(80);
+    const { search, documentRegistry } = setup(pages);
+    const session = documentRegistry.open('p0', pages[0]!.source.markdown);
+    const job = search.startSearch('needle', 80, ticking())!;
+    expect(job.step(2)).toBe(false);
+    documentRegistry.close('p0');
+    const replacement = documentRegistry.open('p0', 'different body');
+    expect(replacement).not.toBe(session);
+    job.step(Number.POSITIVE_INFINITY);
+    expect(job.results).toHaveLength(79);
+    expect(job.results.map(hit => hit.id)).not.toContain('p0');
   });
 
   it('finds exactly what the one-shot search finds, however finely it is stepped', () => {

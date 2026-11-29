@@ -1,5 +1,5 @@
 import { isTaskInboxPath } from '../../vault/initialize/ReservedResources';
-import { TaskExtractor, type ScannedTask } from '../../vault/ingest/extractors/TaskExtractor';
+import { MarkdownAnalyzer } from '../../vault/ingest/analysis/MarkdownAnalyzer';
 import type { DocumentRevision } from '../../engine/DocumentRevision';
 import type { DocumentRegistry } from '../../engine/DocumentRegistry';
 import type { DocumentSession } from '../../engine/DocumentSession';
@@ -10,12 +10,16 @@ import type { Vault } from '../../vault/models/Vault';
 import type { CoverCredit } from '../../vault/models/PageMetadata';
 import type { VaultQuery } from '../../vault/queries/VaultQuery';
 import type { Workspace } from '../../workspace/Workspace';
-import type { PageType } from '../../vault/models/Page';
+import type { PageType, PageSource, PageAnalysis } from '../../vault/models/Page';
 import { resolveEffectivePageDates } from '../../vault/models/effectivePageDates';
 import type { PageOperations } from './PageOperations';
 import { normalizeTagName } from '../../vault/models/Tag';
 
 type Unsubscribe = () => void;
+
+/** One immutable body identity, valid even after a newer revision replaces it. */
+export type BodySnapshot = Readonly<{ pageId: string; source: DocumentRevision | PageSource; markdown: string }>;
+export type BodyAnalysis = Omit<PageAnalysis, 'aliases'>;
 
 /**
  * Per-id reconciliation of what's Committed (an open DocumentSession/draft)
@@ -85,7 +89,7 @@ export interface EffectivePage {
  * recomputed on each call from Vault, PageOperations.getDraft(), and any
  * open DocumentSession's current revision. No independent projected state
  * is retained. Subscription bookkeeping is separate from the disposable
- * task-extraction memo, keyed solely by immutable revision identity
+ * body-analysis memo, keyed solely by immutable source identity
  * (ADR-020 §7 and the demonstrated repeated-read cost; like ADR-061).
  *
  * ADR-080: observe registry membership directly, by actual session identity.
@@ -94,8 +98,8 @@ export interface EffectivePage {
  */
 export class EffectivePageState {
   private readonly sessionUnsubscribes = new Map<DocumentSession, Unsubscribe>();
-  private readonly liveTaskScans = new WeakMap<DocumentRevision, readonly ScannedTask[]>();
-  private readonly taskExtractor = new TaskExtractor();
+  private readonly bodyAnalyses = new WeakMap<BodySnapshot['source'], BodyAnalysis>();
+  private readonly analyzer = new MarkdownAnalyzer();
   private readonly analysisMapper = new PageAnalysisMapper();
   private readonly listeners = new Set<() => void>();
   private readonly vaultUnsubscribe: Unsubscribe;
@@ -134,24 +138,69 @@ export class EffectivePageState {
     return this.resolve(id);
   }
 
+  /** Body authority is independent of ordinary page-list visibility (including the managed Task Inbox). */
+  public getBodySnapshot(pageId: string): BodySnapshot | undefined {
+    const page = this.vault.getPage(pageId);
+    const revision = this.liveSession(pageId)?.currentRevision;
+    if (!page && (!revision || !this.pageOperations.getDraft(pageId))) return undefined;
+    const source = revision ?? page?.source;
+    return source ? { pageId, source, markdown: source.markdown } : undefined;
+  }
+
+  /**
+   * One lazy semantic contribution per immutable body, using the existing ingest
+   * recognition and mapping. Historical snapshots use their own text, not the
+   * current registry revision. Aliases are deliberately not body-derived.
+   */
+  public getBodyAnalysis(snapshot: BodySnapshot): BodyAnalysis {
+    const existing = this.bodyAnalyses.get(snapshot.source);
+    if (existing) return existing;
+    const durable = this.vault.getPage(snapshot.pageId);
+    if (durable?.source.markdown === snapshot.markdown) {
+      const { tasks, tags, links, embeds, headings, blockReferences } = durable.analysis;
+      const analysis: BodyAnalysis = { tasks, tags, links, embeds, headings, blockReferences };
+      this.bodyAnalyses.set(snapshot.source, analysis);
+      return analysis;
+    }
+
+    const { pageId, markdown } = snapshot;
+    const analyzer = this.analyzer;
+    const mapper = this.analysisMapper;
+    let tasks: BodyAnalysis['tasks'] | undefined;
+    let tags: BodyAnalysis['tags'] | undefined;
+    let links: BodyAnalysis['links'] | undefined;
+    let embeds: BodyAnalysis['embeds'] | undefined;
+    let headings: BodyAnalysis['headings'] | undefined;
+    let blockReferences: BodyAnalysis['blockReferences'] | undefined;
+    const analysis: BodyAnalysis = {
+      get tasks() { return tasks ??= mapper.buildTasks(pageId, analyzer.scan('tasks', markdown)); },
+      get tags() { return tags ??= mapper.buildTags(pageId, analyzer.scan('tags', markdown)); },
+      get links() { return links ??= mapper.buildLinks(pageId, analyzer.scan('links', markdown)); },
+      get embeds() { return embeds ??= mapper.buildEmbeds(pageId, analyzer.scan('embeds', markdown)); },
+      get headings() { return headings ??= mapper.buildHeadings(analyzer.scan('headings', markdown)); },
+      get blockReferences() { return blockReferences ??= mapper.buildBlockReferences(analyzer.scan('blockReferences', markdown)); },
+    };
+    this.bodyAnalyses.set(snapshot.source, analysis);
+    return analysis;
+  }
+
   /** Active tasks with open sessions/drafts overriding durable analysis, without waiting for autosave. */
   public getTasks(): readonly TaskOccurrence[] {
     const overridden = new Set<string>();
     const live: TaskOccurrence[] = [];
     for (const id of this.workspace.openPages) {
-      const effective = this.resolve(id);
-      if (!effective) continue;
-      overridden.add(id);
+      const snapshot = this.getBodySnapshot(id);
+      if (!snapshot) continue;
       const durable = this.vault.getPage(id);
+      if (durable && isTaskInboxPath(this.vault.root, durable.path) && snapshot.source === durable.source) continue;
+      const folderId = durable ? durable.parentId : (this.pageOperations.getDraft(id)?.folderId ?? null);
+      overridden.add(id);
       if (
-        this.vault.isFolderWithinReservedFolder(effective.folderId, 'templates') ||
-        this.vault.isFolderWithinReservedFolder(effective.folderId, 'archive') ||
+        this.vault.isFolderWithinReservedFolder(folderId, 'templates') ||
+        this.vault.isFolderWithinReservedFolder(folderId, 'archive') ||
         (durable && this.vault.isPageEffectivelyArchived(durable))
       ) continue;
-      const tasks = durable && effective.markdown === durable.source.markdown
-        ? durable.analysis.tasks
-        : this.analysisMapper.buildTasks(id, this.scanLiveTasks(id, effective.markdown));
-      for (const task of tasks) live.push(task);
+      for (const task of this.getBodyAnalysis(snapshot).tasks) live.push(task);
     }
     const result: TaskOccurrence[] = [];
     for (const task of this.vault.tasks()) {
@@ -159,18 +208,6 @@ export class EffectivePageState {
     }
     for (const task of live) result.push(task);
     return result;
-  }
-
-  /** Only immutable parser output is memoised; eligibility, source identity and ordering are always read fresh. */
-  private scanLiveTasks(id: string, markdown: string): readonly ScannedTask[] {
-    const revision = this.liveSession(id)?.currentRevision;
-    if (!revision || revision.markdown !== markdown) return this.taskExtractor.extract(markdown);
-    let tasks = this.liveTaskScans.get(revision);
-    if (tasks === undefined) {
-      tasks = this.taskExtractor.extract(markdown);
-      this.liveTaskScans.set(revision, tasks);
-    }
-    return tasks;
   }
 
   /**
@@ -320,10 +357,10 @@ export class EffectivePageState {
     if (page && isTaskInboxPath(this.vault.root, page.path)) return undefined;
     const draft = page ? undefined : this.pageOperations.getDraft(id);
 
-    const session = this.liveSession(id);
+    const snapshot = this.getBodySnapshot(id);
     // A descriptor can outlive its session during facade teardown. It is
     // not an independent draft authority once the session has closed.
-    if (!page && (!draft || !session)) {
+    if (!snapshot || (!page && !draft)) {
       return undefined;
     }
     const dates = page ? resolveEffectivePageDates(page) : undefined;
@@ -341,11 +378,7 @@ export class EffectivePageState {
         ? (this.pageOperations.getLiveTitle(id) ?? page.name)
         : ((draft as NonNullable<typeof draft>).title ?? ''),
       description: liveDescription !== undefined ? liveDescription : (page?.metadata.description ?? null),
-      markdown: session
-        ? session.currentRevision.markdown
-        : page
-          ? page.source.markdown
-          : '',
+      markdown: snapshot.markdown,
       icon: page ? page.metadata.icon : null,
       favorite: page ? page.metadata.favorite : false,
       cover: page ? page.metadata.cover : null,

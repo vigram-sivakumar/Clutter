@@ -5,9 +5,8 @@ import type { Folder } from '../../vault/models/Folder';
 import type { VaultResource, VaultResourceKind } from '../../vault/models/VaultResource';
 import type { Workspace } from '../../workspace/Workspace';
 import type { PageOperations } from '../page/PageOperations';
-import type { EffectivePageState } from '../page/EffectivePageState';
+import type { EffectivePageState, BodySnapshot } from '../page/EffectivePageState';
 import type { MembershipSelector } from '../membership/MembershipSelector';
-import type { DocumentRevision } from '../../engine/DocumentRevision';
 import { resolveEffectivePageDates } from '../../vault/models/effectivePageDates';
 import { normalizeTagName } from '../../vault/models/Tag';
 import { dailyNoteSearchText } from '../../presentation/dailyNoteSearchText';
@@ -83,6 +82,11 @@ interface PageFacts {
   /** The page as the Vault has it; an open session or an unsaved title is laid over this per search. */
   readonly candidate: ScanCandidate;
   readonly tags: readonly string[];
+  readonly source: BodySnapshot['source'];
+  readonly page?: Page;
+  readonly name: string;
+  readonly type: PageType;
+  readonly folderId: string | null;
 }
 
 /**
@@ -103,8 +107,7 @@ function foldTag(tag: string): string {
  *
  * A read-only Application-layer projection (ADR-061), like `EffectivePageState`: it holds no subscription and no
  * state of its own beyond disposable memos keyed by the immutable objects they were derived from, so it needs no
- * lifecycle. It reads each page from the Vault and OVERLAYS what the user is editing right now — the open
- * `DocumentSession`'s current revision, a draft's title and tags, and the effective display title (ADR-081) — so a
+ * lifecycle. It reads each page from the Vault and OVERLAYS what the user is editing right now — the shared current body snapshot, lazy semantic facts, a draft's descriptor and the effective title (ADR-081) — so a
  * result never waits for autosave. Observers learn *when* to search again from `EffectivePageState.subscribe`,
  * which already aggregates Vault, Workspace and every open session; nothing here (or in the Vault) is told about
  * search.
@@ -114,7 +117,8 @@ function foldTag(tag: string): string {
  */
 export class SearchService {
   private readonly facts = new WeakMap<Page, PageFacts>();
-  private readonly sessionBodies = new WeakMap<DocumentRevision, BodyText>();
+  private readonly sessionBodies = new WeakMap<BodySnapshot['source'], BodyText>();
+  private readonly classifiedFacts = new WeakMap<ScanCandidate, PageFacts>();
   private readonly resourceCandidates = new WeakMap<VaultResource, ScanCandidate>();
   private readonly folderCandidates = new WeakMap<Folder, ScanCandidate>();
 
@@ -146,7 +150,7 @@ export class SearchService {
     const snapshot = this.snapshot();
     const ranking = new RankingJob(query, this.candidates(snapshot), wanted, now);
 
-    return new SearchJob(ranking, query.tokens, (hit) => this.toResult(hit, query.tokens));
+    return new SearchJob(ranking, query.tokens, (hit) => this.toResult(hit, query.tokens, ranking.candidateForHit(hit)));
   }
 
   /**
@@ -168,7 +172,7 @@ export class SearchService {
         entries.push({
           id: page.id,
           ms: Date.parse(dates.updatedAt ?? dates.createdAt ?? '') || 0,
-          title: this.candidateFor(page).sortTitle,
+          title: this.candidateFor(page).candidate.sortTitle,
         });
       }
     }
@@ -202,7 +206,7 @@ export class SearchService {
   private isWorthListing(id: string): boolean {
     const candidate = this.draftCandidate(id);
 
-    return candidate !== undefined && ((this.pageOperations.getDraft(id)?.title ?? '').trim() !== '' || candidate.body.prefilter.trim() !== '');
+    return candidate !== undefined && ((this.pageOperations.getDraft(id)?.title ?? '').trim() !== '' || candidate.candidate.body.prefilter.trim() !== '');
   }
 
   /** The whole search in one go — the first `limit` results. For callers that can afford to wait. */
@@ -260,8 +264,10 @@ export class SearchService {
   /** Candidates made one at a time as they are asked for: the per-page work happens inside the search's own steps. */
   private *candidates(snapshot: Snapshot): Generator<ScanCandidate> {
     for (const page of snapshot.pages) {
-      if (this.isSearchable(page)) {
-        yield this.candidateFor(page);
+      if (this.vault.getPage(page.id) === page && this.isSearchable(page)) {
+        const facts = this.candidateFor(page);
+        this.classifiedFacts.set(facts.candidate, facts);
+        yield facts.candidate;
       }
     }
 
@@ -270,7 +276,8 @@ export class SearchService {
         const draft = this.draftCandidate(id);
 
         if (draft) {
-          yield draft;
+          this.classifiedFacts.set(draft.candidate, draft);
+          yield draft.candidate;
         }
       }
     }
@@ -335,13 +342,7 @@ export class SearchService {
     let facts = this.facts.get(page);
 
     if (!facts) {
-      const tagNames = new Map<string, string>();
-
-      for (const tag of [...(page.metadata.tags ?? []), ...page.analysis.tags.map((occurrence) => occurrence.name)]) {
-        tagNames.set(normalizeTagName(tag), tag);
-      }
-
-      const tags = [...tagNames.values()];
+      const tags = this.tagNames(page.metadata.tags ?? [], page.analysis.tags);
       const title = foldString(searchableTitle(page.type, page.name));
 
       facts = {
@@ -358,6 +359,11 @@ export class SearchService {
           body: new BodyText(page.source.markdown),
         },
         tags,
+        source: page.source,
+        page,
+        name: page.name,
+        type: page.type,
+        folderId: page.parentId,
       };
       this.facts.set(page, facts);
     }
@@ -365,85 +371,105 @@ export class SearchService {
     return facts;
   }
 
-  /** The page as it is right now: the Vault's facts, with the open session's body and an unsaved title laid over. */
-  private candidateFor(page: Page): ScanCandidate {
-    const { candidate } = this.factsFor(page);
-    const session = this.pageOperations.getSession(page.id);
-    const name = this.effectivePageState.getPage(page.id)?.name ?? page.name;
-    const titleChanged = name !== page.name;
-    if (!session && !titleChanged) return candidate;
+  /** Merge frontmatter and current inline tags without changing the durable tag catalogue. */
+  private tagNames(frontmatter: readonly string[], inline: readonly { readonly name: string }[]): string[] {
+    const names = new Map<string, string>();
+    for (const tag of [...frontmatter, ...inline.map(occurrence => occurrence.name)]) {
+      names.set(normalizeTagName(tag), tag);
+    }
+    return [...names.values()];
+  }
 
-    const title = titleChanged ? foldString(searchableTitle(page.type, name)) : candidate.sortTitle;
+  /** The exact body source selected by the shared read owner supplies all body facts. */
+  private candidateFor(page: Page): PageFacts {
+    const saved = this.factsFor(page);
+    const snapshot = this.effectivePageState.getBodySnapshot(page.id);
+    const name = this.effectivePageState.getPage(page.id)?.name ?? page.name;
+    if (!snapshot || (snapshot.source === page.source && name === page.name)) return saved;
+
+    const changedBody = snapshot.markdown !== page.source.markdown;
+    const analysis = changedBody ? this.effectivePageState.getBodyAnalysis(snapshot) : page.analysis;
+    const tags = changedBody ? this.tagNames(page.metadata.tags ?? [], analysis.tags) : saved.tags;
+    const title = name === page.name ? saved.candidate.sortTitle : foldString(searchableTitle(page.type, name));
     return {
-      ...candidate,
-      meta: titleChanged ? { ...candidate.meta, title } : candidate.meta,
-      body: session ? this.sessionBody(session.currentRevision) : candidate.body,
-      sortTitle: title,
+      ...saved,
+      source: snapshot.source,
+      name,
+      tags,
+      candidate: {
+        ...saved.candidate,
+        meta: {
+          ...saved.candidate.meta,
+          title,
+          headings: changedBody ? analysis.headings.map(heading => foldString(heading.text)) : saved.candidate.meta.headings,
+          tags: changedBody ? tags.map(foldTag) : saved.candidate.meta.tags,
+        },
+        body: changedBody ? this.sessionBody(snapshot) : saved.candidate.body,
+        sortTitle: title,
+      },
     };
   }
 
-  private sessionBody(revision: DocumentRevision): BodyText {
-    let body = this.sessionBodies.get(revision);
-
+  private sessionBody(snapshot: BodySnapshot): BodyText {
+    let body = this.sessionBodies.get(snapshot.source);
     if (!body) {
-      body = new BodyText(revision.markdown);
-      this.sessionBodies.set(revision, body);
+      body = new BodyText(snapshot.markdown);
+      this.sessionBodies.set(snapshot.source, body);
     }
-
     return body;
   }
 
-  /** A draft (an open document with no page yet): its title and tags from `DraftInfo`, its body from the session. */
-  private draftCandidate(id: string): ScanCandidate | undefined {
+  /** A live draft uses descriptor metadata and the same current-body facts as a saved note. */
+  private draftCandidate(id: string): PageFacts | undefined {
     const draft = this.pageOperations.getDraft(id);
+    const snapshot = this.effectivePageState.getBodySnapshot(id);
+    if (!draft || !snapshot) return undefined;
+    const name = draft.title ?? '';
+    if (name.startsWith('.')) return undefined;
 
-    if (!draft) {
-      return undefined;
-    }
-
-    const session = this.pageOperations.getSession(id);
-    const title = draft.title ?? '';
-
-    if (title.startsWith('.')) {
-      return undefined;
-    }
-
-    const foldedTitle = foldString(searchableTitle(draft.type, title));
+    const analysis = this.effectivePageState.getBodyAnalysis(snapshot);
+    const tags = this.tagNames(draft.tags ?? [], analysis.tags);
+    const title = foldString(searchableTitle(draft.type, name));
     return {
-      id,
-      meta: {
-        title: foldedTitle,
-        aliases: [],
-        headings: [],
-        tags: (draft.tags ?? []).map(foldTag),
+      source: snapshot.source,
+      name,
+      type: draft.type,
+      folderId: draft.folderId,
+      tags,
+      candidate: {
+        id,
+        meta: { title, aliases: [], headings: analysis.headings.map(heading => foldString(heading.text)), tags: tags.map(foldTag) },
+        body: this.sessionBody(snapshot),
+        updatedMs: Date.now(),
+        sortTitle: title,
       },
-      body: session ? this.sessionBody(session.currentRevision) : new BodyText(''),
-      updatedMs: Date.now(), // a draft is what the user is working on right now
-      sortTitle: foldedTitle,
     };
   }
 
   /** Undefined when the entity has since gone (deleted, or a draft closed) — a result for it would open nothing. */
-  private toResult(hit: ScanHit, tokens: readonly string[]): SearchResult | undefined {
+  private toResult(hit: ScanHit, tokens: readonly string[], classified?: ScanCandidate): SearchResult | undefined {
     const page = this.vault.getPage(hit.id);
     const draft = page ? undefined : this.pageOperations.getDraft(hit.id);
 
     if (!page && !draft) {
-      return this.toFileResult(hit, tokens);
+      if (classified && this.classifiedFacts.has(classified)) return undefined;
+      return this.toFileResult(hit, tokens, classified);
     }
+    if (page && !this.isSearchable(page)) return undefined;
 
-    const candidate = page ? this.candidateFor(page) : this.draftCandidate(hit.id);
-
-    if (!candidate) {
-      return undefined;
-    }
-
-    const type: PageType = page ? page.type : (draft?.type ?? 'note');
-    const effective = this.effectivePageState.getPage(hit.id);
-    const name = effective?.name ?? (page ? page.name : (draft?.title ?? ''));
-    const title = getPageDisplayLabel({ type, name, description: null, markdown: '' }).text;
-    const facts = page ? this.factsFor(page) : undefined;
-    const folderId = page ? page.parentId : (draft?.folderId ?? null);
+    const current = page ? this.candidateFor(page) : this.draftCandidate(hit.id);
+    const facts = classified ? this.classifiedFacts.get(classified) : current;
+    // Never combine the ranking's old hit with a different body or field read.
+    // The UI restarts obsolete jobs via the projection snapshot; direct callers
+    // also cannot receive mixed-revision results.
+    if (!current || !facts || facts.page !== current.page || facts.source !== current.source ||
+        facts.name !== current.name || facts.type !== current.type || facts.folderId !== current.folderId ||
+        facts.tags.length !== current.tags.length ||
+        facts.tags.some((tag, index) => tag !== current.tags[index])) return undefined;
+    const candidate = facts.candidate;
+    const type = facts.type;
+    const title = getPageDisplayLabel({ type, name: facts.name, description: null, markdown: '' }).text;
+    const folderId = facts.folderId;
 
     return {
       id: hit.id,
@@ -458,19 +484,18 @@ export class SearchService {
       closeMatch: hit.fuzzy,
       moreMatches: hit.moreMatches,
       ...(hit.cls === 'alias' && page ? this.aliasFields(page, candidate, tokens) : {}),
-      matchedTags: hit.cls === 'tag' ? this.matchedTags(facts?.tags ?? draft?.tags ?? [], candidate, tokens) : [],
+      matchedTags: hit.cls === 'tag' ? this.matchedTags(facts.tags, candidate, tokens) : [],
       snippets: hit.snippets,
     };
   }
 
   /** An asset or a folder: only a title (and where it lives) to show. */
-  private toFileResult(hit: ScanHit, tokens: readonly string[]): SearchResult | undefined {
+  private toFileResult(hit: ScanHit, tokens: readonly string[], classified?: ScanCandidate): SearchResult | undefined {
     const resource = this.vault.getResource(hit.id);
     const folder = resource ? undefined : this.vault.getFolder(hit.id);
 
-    if (!resource && !folder) {
-      return undefined;
-    }
+    if (!resource && !folder) return undefined;
+    if (classified && classified !== (resource ? this.resourceCandidate(resource) : this.folderCandidate(folder!))) return undefined;
 
     const title = resource ? getResourceDisplayName(resource) : (folder?.name ?? '');
     const parentId = resource ? resource.parentId : (folder?.parentId ?? null);

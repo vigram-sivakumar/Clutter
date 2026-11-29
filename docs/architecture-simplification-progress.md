@@ -438,3 +438,11 @@ Owner approved ADR-081 exact behaviour and API direction. Spec updated; existing
 ### M1a — archive regression blocked, test-only candidate (2026-11-29)
 
 Owner log 8,253/8,254, 436/437, 93.55s; failed existing archive editor-sync timing precondition (readOnly already true). No build stdout or local SHA in excerpt. Source trace confirms unchanged live guard, synchronous Vault notification before React reconfiguration. Re-anchor existing test to that actual boundary, preserve mandatory editable-state assertion and both refused edits, strengthen revision/selection/history/view identity and settled read-only assertions. No production change; focused guard/editor-sync retest required and exact local HEAD/build confirmation. M1a remains unaccepted; M1b blocked; full gate at M1 acceptance.
+
+### M1a internal regression resolved (2026-11-29)
+
+Owner terminal confirms exact bf537da0bffede85ee1b5f063a6c44074abd9ad6, clean status, 19/19 tests across 2 files in 6.50s (editor sync 10, refused edits 9). Combined with previous 8,253/8,254 affected run, sole known failure resolved without runtime changes. Build precedes earlier tests if chained command used; actual stdout omitted, so verify production build at next gate. M1a internal gate cleared for continued same-batch work; full regression/native/performance not accepted. Main unchanged.
+
+### M1b — body snapshot and semantic read candidate (2026-11-29)
+
+Four runtime modules and five new regressions: immutable body snapshot and lazy existing analyzer; tasks and page body use shared source, Search uses current headings/inline tags/body and confirmed candidate identity, rejects obsolete hits. Saved metadata, parser, writes, editor history unchanged. Existing tag membership, reference/backlink, occurrence actions/reveals and remaining display readers pending same milestone; no performance claim. Candidate UNVERIFIED: local production build and affected ingest/application/UI suites required; full/native gate at M1 acceptance. Main unchanged.

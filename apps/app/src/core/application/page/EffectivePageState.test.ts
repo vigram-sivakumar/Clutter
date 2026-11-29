@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EffectivePageState } from './EffectivePageState';
 import { TaskExtractor } from '../../vault/ingest/extractors/TaskExtractor';
+import { TagExtractor } from '../../vault/ingest/extractors/TagExtractor';
+import { HeadingExtractor } from '../../vault/ingest/extractors/HeadingExtractor';
 import { PageOperations } from './PageOperations';
 import { PagePersistenceCoordinator } from '../../vault/persistence/PagePersistenceCoordinator';
 import { Workspace } from '../../workspace/Workspace';
@@ -647,5 +649,71 @@ describe('EffectivePageState: committed presentation fields (ADR-081)', () => {
     pageOperations.commitDescription(id, 'After disposal');
     expect(effectivePageState.getSnapshot()).toBe(version);
     pageOperations.cancelDescriptionEdit(id);
+  });
+});
+
+describe('EffectivePageState: coherent source snapshots (ADR-081)', () => {
+  it('memoises each semantic kind on the exact historical body without eagerly scanning other kinds', async () => {
+    const { pageOperations, effectivePageState } = setup();
+    const id = await pageOperations.openDraft({ folderId: null, title: 'Draft' });
+    pageOperations.commitEdit(id, '# First\n\n- [ ] Task #work');
+    const first = effectivePageState.getBodySnapshot(id)!;
+    const taskScan = vi.spyOn(TaskExtractor.prototype, 'extract');
+    const tagScan = vi.spyOn(TagExtractor.prototype, 'extract');
+    const headingScan = vi.spyOn(HeadingExtractor.prototype, 'extract');
+    try {
+      const analysis = effectivePageState.getBodyAnalysis(first);
+      expect(taskScan).not.toHaveBeenCalled();
+      expect(effectivePageState.getTasks()).toEqual(analysis.tasks);
+      expect(taskScan).toHaveBeenCalledTimes(1);
+      expect(tagScan).not.toHaveBeenCalled();
+      expect(headingScan).not.toHaveBeenCalled();
+      expect(analysis.tags.map(tag => tag.name)).toEqual(['work']);
+      expect(analysis.headings.map(heading => heading.text)).toEqual(['First']);
+      expect(effectivePageState.getBodyAnalysis(first)).toBe(analysis);
+      expect(tagScan).toHaveBeenCalledTimes(1);
+      expect(headingScan).toHaveBeenCalledTimes(1);
+
+      pageOperations.commitEdit(id, '# Second\n\n- [x] Task #home');
+      const second = effectivePageState.getBodySnapshot(id)!;
+      expect(second.source).not.toBe(first.source);
+      expect(effectivePageState.getBodyAnalysis(second).tags.map(tag => tag.name)).toEqual(['home']);
+      expect(effectivePageState.getBodyAnalysis(first).tags.map(tag => tag.name)).toEqual(['work']);
+      expect(first.markdown).toBe('# First\n\n- [ ] Task #work');
+      expect(analysis.tasks[0]?.completed).toBe(false);
+    } finally {
+      taskScan.mockRestore();
+      tagScan.mockRestore();
+      headingScan.mockRestore();
+      pageOperations.close(id);
+      effectivePageState.dispose();
+    }
+  });
+
+  it('reuses saved facts and distinguishes two same-number sessions and historical reads', async () => {
+    const { vault, documentRegistry, pageOperations, effectivePageState } = setup();
+    const id = await pageOperations.openDraft({ folderId: null, title: 'Stored' });
+    await pageOperations.save(id, '# Stored\n\n#old');
+    pageOperations.close(id);
+    const saved = effectivePageState.getBodySnapshot(id)!;
+    expect(saved.source).toBe(vault.getPage(id)?.source);
+    const scan = vi.spyOn(TagExtractor.prototype, 'extract');
+    try {
+      expect(effectivePageState.getBodyAnalysis(saved).tags).toBe(vault.getPage(id)?.analysis.tags);
+      expect(scan).not.toHaveBeenCalled();
+      documentRegistry.open(id, 'body #first');
+      const first = effectivePageState.getBodySnapshot(id)!;
+      documentRegistry.close(id);
+      documentRegistry.open(id, 'body #second');
+      const second = effectivePageState.getBodySnapshot(id)!;
+      expect(first.source).not.toBe(second.source);
+      expect(effectivePageState.getBodyAnalysis(first).tags.map(tag => tag.name)).toEqual(['first']);
+      expect(effectivePageState.getBodyAnalysis(second).tags.map(tag => tag.name)).toEqual(['second']);
+      documentRegistry.close(id);
+      expect(effectivePageState.getBodySnapshot(id)?.source).toBe(saved.source);
+    } finally {
+      scan.mockRestore();
+      effectivePageState.dispose();
+    }
   });
 });

@@ -72,6 +72,17 @@ const CLOCK_CHECK_EVERY = 16;
  */
 export class RankingJob {
   readonly hits: ScanHit[] = [];
+  private readonly hitCandidates = new WeakMap<ScanHit, ScanCandidate>();
+
+  /** Retain the exact classified candidate without changing ScanHit's value shape. */
+  candidateForHit(hit: ScanHit): ScanCandidate | undefined {
+    return this.hitCandidates.get(hit);
+  }
+
+  private addHit(candidate: ScanCandidate, hit: ScanHit): void {
+    this.hitCandidates.set(hit, candidate);
+    this.hits.push(hit);
+  }
   private readonly candidates: Iterator<ScanCandidate>;
   private readonly ordered: Scored[] = [];
   private readonly nowMs = Date.now();
@@ -163,7 +174,7 @@ export class RankingJob {
       const mentionsBody = query.prefilterTokens.some((token) => token !== '' && candidate.body.mayContain(token));
       const body = mentionsBody ? confirmBody(query, candidate.body) : undefined;
 
-      this.hits.push({
+      this.addHit(candidate, {
         id: candidate.id,
         cls: classification.cls,
         score: classification.score,
@@ -182,7 +193,7 @@ export class RankingJob {
         : query.tokens.every((token, index) => present[index] || metaIncludes(candidate.meta, token));
 
     if (confirmed) {
-      this.hits.push({
+      this.addHit(candidate, {
         id: candidate.id,
         cls: classification.cls,
         score: classification.score,
