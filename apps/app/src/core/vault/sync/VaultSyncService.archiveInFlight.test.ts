@@ -93,7 +93,7 @@ describe('VaultSyncService while the Persistence Gate has an archive in flight',
     const { vault, fileSystem, watcher, inFlight } = setup([note]);
     // The Gate has moved the file; the Vault has not been told yet.
     fileSystem.seedFile(`${ROOT}/Archive/Note.md`, document('a'));
-    const release = inFlight.begin([`${ROOT}/Note.md`, `${ROOT}/Archive/Note.md`]);
+    const release = await inFlight.acquire([`${ROOT}/Note.md`, `${ROOT}/Archive/Note.md`]);
 
     watcher.emit({ type: 'deleted', path: 'Note.md' });
     watcher.emit({ type: 'moved', fromPath: 'Note.md', toPath: 'Archive/Note.md' });
@@ -121,7 +121,7 @@ describe('VaultSyncService while the Persistence Gate has an archive in flight',
     const note = page('a', 'Note.md');
     const { vault, fileSystem, watcher, inFlight } = setup([note]);
     fileSystem.seedFile(`${ROOT}/Note.md`, document('a'));
-    const release = inFlight.begin([`${ROOT}/Note.md`, `${ROOT}/Archive/Note.md`]);
+    const release = await inFlight.acquire([`${ROOT}/Note.md`, `${ROOT}/Archive/Note.md`]);
 
     watcher.emit({ type: 'changed', path: 'Note.md' });
     await flush();
@@ -137,7 +137,7 @@ describe('VaultSyncService while the Persistence Gate has an archive in flight',
     const other = page('c', 'Other.md');
     const { vault, fileSystem, watcher, inFlight } = setup([note, other]);
     fileSystem.seedFile(`${ROOT}/Note.md`, document('a'));
-    const release = inFlight.begin([`${ROOT}/Note.md`, `${ROOT}/Archive/Note.md`]);
+    const release = await inFlight.acquire([`${ROOT}/Note.md`, `${ROOT}/Archive/Note.md`]);
 
     watcher.emit({ type: 'deleted', path: 'Other.md' });
     await flush();

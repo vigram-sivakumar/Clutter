@@ -3,64 +3,54 @@ import { describe, expect, it } from 'vitest';
 import { InFlightPaths } from './InFlightPaths';
 
 describe('InFlightPaths', () => {
-  it('covers a registered path, what is under it, and nothing else — ignoring case', () => {
+  it('covers a registered path, what is under it, and nothing else — ignoring case', async () => {
     const inFlight = new InFlightPaths();
-    inFlight.begin(['/v/Notes/A.md', '/v/Folder']);
-
+    const release = await inFlight.acquire(['/v/Notes/A.md', '/v/Folder']);
     expect(inFlight.covers('/v/Notes/A.md')).toBe(true);
     expect(inFlight.covers('/V/NOTES/a.md')).toBe(true);
     expect(inFlight.covers('/v/Folder/inside/B.md')).toBe(true);
     expect(inFlight.covers('/v/Folder2/B.md')).toBe(false);
     expect(inFlight.covers('/v/Notes/B.md')).toBe(false);
+    release();
   });
 
-  it('stops covering once released, and release is idempotent', () => {
+  it('stops covering once released, and repeated release does not release the next owner', async () => {
     const inFlight = new InFlightPaths();
-    const first = inFlight.begin(['/v/a.md']);
-    const second = inFlight.begin(['/v/a.md']);
-
+    const first = await inFlight.acquire(['/v/a.md']);
+    const second = inFlight.acquire(['/v/a.md']);
     first();
+    const release = await second;
     first();
     expect(inFlight.covers('/v/a.md')).toBe(true);
-
-    second();
+    release();
     expect(inFlight.covers('/v/a.md')).toBe(false);
   });
 
-  it('whenSettled resolves at once for an uncovered path and waits for a covered one', async () => {
+  it('admits an uncovered scope at once and waits for a covered one', async () => {
     const inFlight = new InFlightPaths();
-    await inFlight.whenSettled(['/v/free.md']);
-
-    const release = inFlight.begin(['/v/busy.md']);
+    const release = await inFlight.acquire(['/v/busy.md']);
+    const free = await inFlight.acquire(['/v/free.md']);
     let settled = false;
-    const waiting = inFlight.whenSettled(['/v/other.md', '/v/busy.md']).then(() => {
-      settled = true;
-    });
-
+    const waiting = inFlight.acquire(['/v/other.md', '/v/busy.md']).then(end => { settled = true; return end; });
     await Promise.resolve();
     expect(settled).toBe(false);
-
+    free();
     release();
-    await waiting;
+    (await waiting)();
     expect(settled).toBe(true);
   });
 
-  it('keeps waiting while another operation still covers the path', async () => {
+  it('waits for every overlapping active scope to release before admitting the complete set', async () => {
     const inFlight = new InFlightPaths();
-    const first = inFlight.begin(['/v/a.md']);
-    const second = inFlight.begin(['/v/a.md']);
+    const first = await inFlight.acquire(['/v/a.md']);
+    const second = await inFlight.acquire(['/v/b.md']);
     let settled = false;
-    const waiting = inFlight.whenSettled(['/v/a.md']).then(() => {
-      settled = true;
-    });
-
+    const waiting = inFlight.acquire(['/v/a.md', '/v/b.md']).then(end => { settled = true; return end; });
     first();
     await Promise.resolve();
-    await Promise.resolve();
     expect(settled).toBe(false);
-
     second();
-    await waiting;
+    (await waiting)();
     expect(settled).toBe(true);
   });
 });
@@ -195,6 +185,31 @@ describe('InFlightPaths exclusive admission (ADR-083)', () => {
       const release = await paths.acquire([`/v/${index}.md`]);
       release();
     }
+    expect(paths.pendingScopeCount).toBe(0);
+  });
+});
+
+
+describe('discovery-driven admission', () => {
+  it('releases the entire first lease before waiting for a discovered endpoint, then reruns with both', async () => {
+    const paths = new InFlightPaths();
+    const destination = await paths.acquire(['/v/destination']);
+    let attempts = 0;
+    let discovered!: () => void;
+    const discovery = new Promise<void>(resolve => { discovered = resolve; });
+    const work = paths.runScoped(['/v/source'], async scope => {
+      attempts++;
+      discovered();
+      scope.require(['/v/destination']);
+      expect(paths.covers('/v/source')).toBe(true);
+      expect(paths.covers('/v/destination')).toBe(true);
+    });
+    await discovery;
+    expect(paths.covers('/v/source')).toBe(false);
+    expect(attempts).toBe(1);
+    destination();
+    await work;
+    expect(attempts).toBe(2);
     expect(paths.pendingScopeCount).toBe(0);
   });
 });

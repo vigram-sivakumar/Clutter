@@ -7,7 +7,7 @@ import type { Folder } from '../models/Folder';
 import type { VaultFileSystemWatcher } from '../providers/VaultFileSystemWatcher';
 import type { VaultFileChange } from '../providers/VaultFileSystemWatcher';
 import type { VaultFileSystem } from '../providers/VaultFileSystem';
-import { InFlightPaths } from '../providers/InFlightPaths';
+import { InFlightPaths, ScopeExpansion, type AdmittedScope } from '../providers/InFlightPaths';
 import { PageBuilder } from '../ingest/PageBuilder';
 import { PageRebuilder } from '../ingest/PageRebuilder';
 import { FolderBuilder } from '../ingest/FolderBuilder';
@@ -67,8 +67,7 @@ export class VaultSyncService {
     // real boot supplies it so an external edit to `.clutter/tags.json`
     // reloads the tag definitions (see reloadTagMetadata).
     private readonly tagMetadataStore?: TagMetadataStore,
-    // The paths the Persistence Gate is changing right now (an archive between its move and its Vault commit).
-    // Shared with the Gate by the Composition Root; defaulted so every existing construction site is unchanged.
+    // Shared path-scope admission for Gate and Sync, supplied by the Composition Root.
     private readonly inFlight: InFlightPaths = new InFlightPaths(),
     // Told when a tracked resource's file is gone from disk and the Vault dropped it, so its archive record (if it
     // had one) can be reconciled. Defaulted so every existing construction site is unchanged.
@@ -125,7 +124,7 @@ export class VaultSyncService {
       return;
     }
     this.staleReconciles.set(path, [...recent, now]);
-    this.dispatch(path, () => this.reconcilePath(path));
+    this.dispatch(path, scope => this.reconcilePath(path, scope));
   }
 
   /**
@@ -151,13 +150,14 @@ export class VaultSyncService {
     // folder exists. So reconcile the topmost unknown ancestor directory
     // instead: that scan adds the folder chain and everything in it, the target
     // included.
-    const target = isTaskInboxPath(this.vault.root, absolutePath) ? absolutePath : this.topmostUnknownDirectory(absolutePath) ?? absolutePath;
-    const prefix = `${this.vault.root}/`;
-    const relativePath = target.startsWith(prefix) ? target.slice(prefix.length) : target;
-
-    return this.coordinator.runExclusive(this.resolveKey(target), () =>
-      this.handleChanged(relativePath)
-    );
+    const target = () => isTaskInboxPath(this.vault.root, absolutePath)
+      ? absolutePath : this.topmostUnknownDirectory(absolutePath) ?? absolutePath;
+    const initial = target();
+    return this.runAdmitted(initial, [initial], async scope => {
+      const current = target();
+      scope.require([this.scopeForPath(current)]);
+      await this.reconcilePath(current, scope);
+    });
   }
 
   private topmostUnknownDirectory(absolutePath: string): string | undefined {
@@ -195,7 +195,7 @@ export class VaultSyncService {
     const paths = change.type === 'moved' ? [change.fromPath, change.toPath] : [change.path];
     if (paths.some((path) => this.resolvePath(path) === internalDirectory)) {
       const inbox = taskInboxPath(this.vault.root);
-      this.dispatch(inbox, () => this.reconcilePath(inbox));
+      this.dispatch(inbox, scope => this.reconcilePath(inbox, scope));
     }
     if (this.tagMetadataStore && this.isTagMetadataFileChange(change)) {
       this.dispatch(this.resolvePath(TAG_METADATA_RELATIVE_PATH), () => this.reloadTagMetadata());
@@ -204,27 +204,27 @@ export class VaultSyncService {
 
     switch (change.type) {
       case 'created':
-        this.dispatch(this.resolvePath(change.path), () =>
-          this.handleCreated(change.path, change.isDirectory)
+        this.dispatch(this.resolvePath(change.path), scope =>
+          this.handleCreated(change.path, change.isDirectory, scope)
         );
         break;
 
       case 'changed':
-        this.dispatch(this.resolvePath(change.path), () =>
-          this.handleChanged(change.path)
+        this.dispatch(this.resolvePath(change.path), scope =>
+          this.handleChanged(change.path, scope)
         );
         break;
 
       case 'deleted':
-        this.dispatch(this.resolvePath(change.path), async () =>
-          this.handleDeleted(change.path)
+        this.dispatch(this.resolvePath(change.path), scope =>
+          this.handleDeleted(change.path, scope)
         );
         break;
 
       case 'moved':
         this.dispatch(
           this.resolvePath(change.fromPath),
-          async () => this.handleMoved(change.fromPath, change.toPath),
+          scope => this.handleMoved(change.fromPath, change.toPath, scope),
           [this.resolvePath(change.fromPath), this.resolvePath(change.toPath)]
         );
         break;
@@ -266,28 +266,38 @@ export class VaultSyncService {
     }
   }
 
-  /**
-   * `involvedPaths` (default: just `absolutePath`) are the paths the event concerns. If the Persistence Gate is in
-   * the middle of changing any of them, the event WAITS — it is never dropped — and is interpreted afterwards, from
-   * what is then on disk and in the Vault (every handler re-derives its answer from both). Interpreting it while
-   * the Gate's move is half done would read the Vault's still-old path as an external delete or move, and remove
-   * or relocate a page the Gate is about to commit.
-   */
+  /** One admission entry for both watcher events and explicitly known changes. */
   private dispatch(
     absolutePath: string,
-    operation: () => Promise<void>,
+    operation: (scope: AdmittedScope) => Promise<void>,
     involvedPaths: readonly string[] = [absolutePath]
   ): void {
-    const key = this.resolveKey(absolutePath);
-
-    const settled = async () => {
-      await this.inFlight.whenSettled(involvedPaths);
-      await operation();
-    };
-
-    void this.coordinator.runExclusive(key, settled).catch((error: unknown) => {
+    void this.runAdmitted(absolutePath, involvedPaths, operation).catch((error: unknown) => {
       console.error('VaultSyncService: failed to handle filesystem change', error);
     });
+  }
+
+  private scopeForPath(path: string): string {
+    return VaultPath.filename(path) === '.folder.md' ? this.directoryOf(path) : path;
+  }
+
+  private runAdmitted(
+    absolutePath: string,
+    involvedPaths: readonly string[],
+    operation: (scope: AdmittedScope) => Promise<void>
+  ): Promise<void> {
+    const key = this.resolveKey(absolutePath);
+    const scopes = () => {
+      const identityPath = key.type === 'page' ? this.vault.getPage(key.id)?.path :
+        key.type === 'folder' ? this.vault.getFolder(key.id)?.path : undefined;
+      return [...involvedPaths, ...(identityPath ? [identityPath] : [])].map(path => this.scopeForPath(path));
+    };
+    return this.coordinator.runExclusive(key, () =>
+      this.inFlight.runScoped(scopes(), async scope => {
+        scope.require(scopes());
+        await operation(scope);
+      })
+    );
   }
 
   /**
@@ -318,8 +328,9 @@ export class VaultSyncService {
     return { type: 'path', path: absolutePath };
   }
 
-  private async handleCreated(path: string, isDirectory: boolean): Promise<void> {
+  private async handleCreated(path: string, isDirectory: boolean, scope: AdmittedScope): Promise<void> {
     const absolutePath = this.resolvePath(path);
+    scope.require([this.scopeForPath(absolutePath)]);
 
     // Same exclusion VaultScanner applies at startup (ReservedResources'
     // isClutterInternalPath) — Clutter's own application data, never
@@ -329,19 +340,19 @@ export class VaultSyncService {
     }
 
     if (isDirectory) {
-      await this.reconcileDirectorySubtree(absolutePath);
+      await this.reconcileDirectorySubtree(absolutePath, scope);
       return;
     }
 
     // A folder's identity file appearing (an atomic replace arrives as created plus changed): its metadata is
     // reconciled exactly as a change to it would be, never built as a page.
     if (VaultPath.filename(absolutePath) === '.folder.md') {
-      await this.handleFolderMetadataChanged(absolutePath);
+      await this.handleFolderMetadataChanged(absolutePath, scope);
       return;
     }
 
     if (path.endsWith('.md')) {
-      await this.reconcileFileEntity(absolutePath);
+      await this.reconcileFileEntity(absolutePath, scope);
       return;
     }
 
@@ -369,19 +380,17 @@ export class VaultSyncService {
    * converges on the same actual-disk-state outcome regardless of how it
    * got here.
    */
-  private async reconcilePath(absolutePath: string): Promise<void> {
+  private async reconcilePath(absolutePath: string, scope: AdmittedScope): Promise<void> {
     if (isClutterInternalPath(this.vault.root, absolutePath) && !isTaskInboxPath(this.vault.root, absolutePath)) {
       return;
     }
 
-    // Reached from several places (a fallback inside handleMoved, a known-path reconcile), after the dispatch
-    // above already waited: a Gate operation may have started since. Never read a path mid-move.
-    await this.inFlight.whenSettled([absolutePath]);
+    scope.require([this.scopeForPath(absolutePath)]);
 
     // Known-path and paired-rename reconciliation must converge the same
     // marker as direct created/changed events, not treat it as a note.
     if (VaultPath.filename(absolutePath) === '.folder.md') {
-      await this.handleFolderMetadataChanged(absolutePath);
+      await this.handleFolderMetadataChanged(absolutePath, scope);
       return;
     }
 
@@ -395,7 +404,7 @@ export class VaultSyncService {
     // coalesced event that lands on the root path) converge through this
     // one call, with no separate root-deletion code path to keep in sync.
     if (absolutePath === this.vault.root) {
-      await this.reconcileDirectorySubtree(absolutePath);
+      await this.reconcileDirectorySubtree(absolutePath, scope);
       return;
     }
 
@@ -410,7 +419,7 @@ export class VaultSyncService {
       // both go through reconcileDirectorySubtree() — one mechanism, not
       // a manual removeFolder() call that has to be kept in sync with it.
       if (!diskExists || (await this.isDirectoryOnDisk(absolutePath))) {
-        await this.reconcileDirectorySubtree(absolutePath);
+        await this.reconcileDirectorySubtree(absolutePath, scope);
         return;
       }
 
@@ -418,7 +427,7 @@ export class VaultSyncService {
       // file at the same path — the stale Folder (and its cascade) can't
       // coexist with the file reconciled below.
       this.vault.removeFolder(trackedFolder.id);
-      await this.reconcileFileEntity(absolutePath);
+      await this.reconcileFileEntity(absolutePath, scope);
       return;
     }
 
@@ -428,7 +437,7 @@ export class VaultSyncService {
       const page = this.vault.getPageByPath(absolutePath);
 
       if (page) {
-        await this.relocateOrRemovePage(page);
+        await this.relocateOrRemovePage(page, scope);
       }
 
       // The resource-scoped counterpart to the page removal above — a
@@ -465,7 +474,7 @@ export class VaultSyncService {
         this.vault.removeResource(staleResource.id);
       }
 
-      await this.reconcileDirectorySubtree(absolutePath);
+      await this.reconcileDirectorySubtree(absolutePath, scope);
       return;
     }
 
@@ -481,7 +490,7 @@ export class VaultSyncService {
       return;
     }
 
-    await this.reconcileFileEntity(absolutePath);
+    await this.reconcileFileEntity(absolutePath, scope);
   }
 
   /**
@@ -494,14 +503,14 @@ export class VaultSyncService {
    * Never recurses: the move is attempted with `fallbackOnRefusal: false`, so a refusal comes back here instead
    * of reconciling the old path again.
    */
-  private async relocateOrRemovePage(page: Page): Promise<void> {
+  private async relocateOrRemovePage(page: Page, scope: AdmittedScope): Promise<void> {
     if (isTaskInboxPath(this.vault.root, page.path)) {
       this.vault.removePage(page.id);
       return;
     }
     const destination = await this.findRelocatedPagePath(page);
 
-    if (destination !== undefined && (await this.applyMove(page.path, destination, false))) {
+    if (destination !== undefined && (await this.applyMove(page.path, destination, false, scope))) {
       return;
     }
 
@@ -516,7 +525,7 @@ export class VaultSyncService {
     // A destination whose move was refused is still a file the Vault should know about, now that the old entry
     // no longer claims its id.
     if (destination !== undefined && !this.vault.getPageByPath(destination)) {
-      await this.reconcileFileEntity(destination);
+      await this.reconcileFileEntity(destination, scope);
     }
   }
 
@@ -572,7 +581,8 @@ export class VaultSyncService {
    * duplicate. Runs on the page's own lane (queued by `dispatch`, never awaited by the caller) and re-reads the
    * Vault rather than trusting anything captured before it was queued.
    */
-  private async adoptRelocatedPage(pageId: string, destination: string): Promise<void> {
+  private async adoptRelocatedPage(pageId: string, destination: string, scope: AdmittedScope): Promise<void> {
+    scope.require([destination]);
     // Already adopted — by the old path's own reconcile, or by an earlier queued hand-off.
     if (this.vault.getPageByPath(destination)) {
       return;
@@ -582,11 +592,11 @@ export class VaultSyncService {
 
     if (current) {
       // Resolves the vanished path: relocates the page to the destination, or removes it.
-      await this.reconcilePath(current.path);
+      await this.reconcilePath(current.path, scope);
     }
 
     if (!this.vault.getPageByPath(destination)) {
-      await this.reconcileFileEntity(destination);
+      await this.reconcileFileEntity(destination, scope);
     }
   }
 
@@ -618,7 +628,8 @@ export class VaultSyncService {
    * as a plain `changed`, or as an unpaired `deleted` followed later by a
    * `created` at the same path.
    */
-  private async reconcileFileEntity(absolutePath: string): Promise<void> {
+  private async reconcileFileEntity(absolutePath: string, scope: AdmittedScope): Promise<void> {
+    scope.require([absolutePath]);
     // A folder's own identity file — reconcileDirectorySubtree() (or the
     // startup scan) already captures its frontmatter directly; it is never
     // itself treated as a Page.
@@ -644,7 +655,7 @@ export class VaultSyncService {
       if (goneAgainPage) {
         // A stale `created` for a path the page has since moved away from lands here, not in reconcilePath():
         // look for the page's new location before treating the vanished path as a deletion.
-        await this.relocateOrRemovePage(goneAgainPage);
+        await this.relocateOrRemovePage(goneAgainPage, scope);
       }
 
       return;
@@ -674,10 +685,11 @@ export class VaultSyncService {
     const claimedId = parsedMarkdown.frontmatter.id;
     const claimant = typeof claimedId === 'string' && claimedId !== '' ? this.vault.getPage(claimedId) : undefined;
 
+    if (claimant && claimant.path !== absolutePath) scope.require([claimant.path]);
     if (claimant && claimant.path !== absolutePath && !(await this.fileSystem.exists(claimant.path))) {
       this.dispatch(
         claimant.path,
-        () => this.adoptRelocatedPage(claimant.id, absolutePath),
+        admitted => this.adoptRelocatedPage(claimant.id, absolutePath, admitted),
         [claimant.path, absolutePath]
       );
       return;
@@ -843,7 +855,8 @@ export class VaultSyncService {
    * state is a no-op the second time, since both halves of the diff find
    * nothing left to do.
    */
-  private async reconcileDirectorySubtree(absolutePath: string): Promise<void> {
+  private async reconcileDirectorySubtree(absolutePath: string, scope: AdmittedScope): Promise<void> {
+    scope.require([absolutePath]);
     // The vault root itself is never a tracked Folder (VaultBuilder's
     // convention for a full scan: rootIsFolder: false, rootParentId:
     // null) — it has no parent *within* the vault to resolve, unlike a
@@ -883,7 +896,7 @@ export class VaultSyncService {
     let refusedRelocation: string | undefined;
 
     if (!diskExists && trackedFolder) {
-      const relocation = await this.relocateFolderIfMoved(trackedFolder);
+      const relocation = await this.relocateFolderIfMoved(trackedFolder, scope);
 
       if (relocation.moved) {
         return;
@@ -895,10 +908,10 @@ export class VaultSyncService {
     // Fix 2: an untracked directory that is really a tracked folder arriving from its vanished path is a move, not a
     // new (or duplicated) folder: scanning it would hand its notes fresh ids and rewrite them on disk.
     if (diskExists && !isVaultRoot && !trackedFolder) {
-      const claimant = await this.findMovedFolderClaimant(absolutePath);
+      const claimant = await this.findMovedFolderClaimant(absolutePath, scope);
 
       if (claimant) {
-        this.dispatch(claimant.path, () => this.adoptRelocatedFolder(claimant.id, absolutePath), [
+        this.dispatch(claimant.path, admitted => this.adoptRelocatedFolder(claimant.id, absolutePath, admitted), [
           claimant.path,
           absolutePath,
         ]);
@@ -1114,7 +1127,7 @@ export class VaultSyncService {
     // A destination whose relocation was refused is still a directory the Vault should know about, now that the old
     // entry no longer claims its identity.
     if (refusedRelocation !== undefined && !this.vault.getFolderByPath(refusedRelocation)) {
-      await this.reconcileDirectorySubtree(refusedRelocation);
+      await this.reconcileDirectorySubtree(refusedRelocation, scope);
     }
   }
 
@@ -1123,7 +1136,7 @@ export class VaultSyncService {
    * and apply it as a move (`applyMove(..., false)`: a refusal returns here, it never re-enters reconciliation).
    * `moved` is whether the Vault entry was relocated; `destination` is the directory found, if any.
    */
-  private async relocateFolderIfMoved(folder: Folder): Promise<{ moved: boolean; destination?: string }> {
+  private async relocateFolderIfMoved(folder: Folder, scope: AdmittedScope): Promise<{ moved: boolean; destination?: string }> {
     const destination = await this.findRelocatedFolderPath(folder);
 
     if (destination === undefined) {
@@ -1135,7 +1148,7 @@ export class VaultSyncService {
       return { moved: false };
     }
 
-    return { moved: await this.applyMove(folder.path, destination, false), destination };
+    return { moved: await this.applyMove(folder.path, destination, false, scope), destination };
   }
 
   /**
@@ -1209,11 +1222,12 @@ export class VaultSyncService {
    * (identity as in `directoryIsFolder`; for a directory without a persisted id, the first note in it that the Vault
    * tracks names the folder it came from). A folder whose directory still exists makes this a copy, not a move.
    */
-  private async findMovedFolderClaimant(directory: string): Promise<Folder | undefined> {
+  private async findMovedFolderClaimant(directory: string, scope: AdmittedScope): Promise<Folder | undefined> {
     const persistedId = await this.readFolderId(directory);
 
     if (persistedId !== undefined) {
       const claimant = this.vault.getFolder(persistedId);
+      if (claimant && claimant.path !== directory) scope.require([claimant.path]);
 
       return claimant && claimant.path !== directory && !(await this.fileSystem.exists(claimant.path))
         ? claimant
@@ -1254,6 +1268,7 @@ export class VaultSyncService {
           }
 
           const candidate = this.vault.getFolderByPath(page.path.slice(0, page.path.length - relative.length));
+          if (candidate && candidate.path !== directory) scope.require([candidate.path]);
 
           return candidate &&
             candidate.path !== directory &&
@@ -1263,7 +1278,8 @@ export class VaultSyncService {
             : undefined;
         }
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof ScopeExpansion) throw error;
       return undefined;
     }
 
@@ -1275,7 +1291,8 @@ export class VaultSyncService {
    * is re-read here, not trusted from when this was queued: the folder may already have been relocated by its own
    * `moved` event, by the old path's reconcile, or by an earlier hand-off.
    */
-  private async adoptRelocatedFolder(folderId: string, destination: string): Promise<void> {
+  private async adoptRelocatedFolder(folderId: string, destination: string, scope: AdmittedScope): Promise<void> {
+    scope.require([destination]);
     if (this.vault.getFolderByPath(destination)) {
       return;
     }
@@ -1284,11 +1301,11 @@ export class VaultSyncService {
 
     if (current) {
       // Resolves the vanished path: relocates the folder to the destination, or removes it.
-      await this.reconcilePath(current.path);
+      await this.reconcilePath(current.path, scope);
     }
 
     if (!this.vault.getFolderByPath(destination)) {
-      await this.reconcileDirectorySubtree(destination);
+      await this.reconcileDirectorySubtree(destination, scope);
     }
   }
 
@@ -1297,7 +1314,8 @@ export class VaultSyncService {
    * the startup builder's defaults. A marker with stale archive status
    * outside Archive still follows the existing archive-repair path.
    */
-  private async handleFolderMetadataChanged(absolutePath: string): Promise<void> {
+  private async handleFolderMetadataChanged(absolutePath: string, scope: AdmittedScope): Promise<void> {
+    scope.require([this.scopeForPath(absolutePath)]);
     const folder = this.vault.getFolderByPath(this.directoryOf(absolutePath));
 
     if (!folder) {
@@ -1354,15 +1372,15 @@ export class VaultSyncService {
     );
   }
 
-  private async handleChanged(path: string): Promise<void> {
+  private async handleChanged(path: string, scope: AdmittedScope): Promise<void> {
     const absolutePath = this.resolvePath(path);
 
     if (VaultPath.filename(absolutePath) === '.folder.md') {
-      await this.handleFolderMetadataChanged(absolutePath);
+      await this.handleFolderMetadataChanged(absolutePath, scope);
       return;
     }
 
-    await this.reconcilePath(absolutePath);
+    await this.reconcilePath(absolutePath, scope);
   }
 
   /**
@@ -1416,10 +1434,10 @@ export class VaultSyncService {
    * folder without this handler ever needing to enumerate descendants
    * itself.
    */
-  private async handleDeleted(path: string): Promise<void> {
+  private async handleDeleted(path: string, scope: AdmittedScope): Promise<void> {
     const absolutePath = this.resolvePath(path);
 
-    await this.reconcilePath(absolutePath);
+    await this.reconcilePath(absolutePath, scope);
   }
 
   /**
@@ -1435,8 +1453,8 @@ export class VaultSyncService {
    * consistent state. A move that doesn't need repair keeps the original,
    * cheaper single-notify path with no extra read/write.
    */
-  private async handleMoved(fromPath: string, toPath: string): Promise<void> {
-    await this.applyMove(this.resolvePath(fromPath), this.resolvePath(toPath), true);
+  private async handleMoved(fromPath: string, toPath: string, scope: AdmittedScope): Promise<void> {
+    await this.applyMove(this.resolvePath(fromPath), this.resolvePath(toPath), true, scope);
   }
 
   /**
@@ -1447,7 +1465,8 @@ export class VaultSyncService {
    * disappeared (`relocateOrRemovePage`) — passes false, so a refusal returns instead of re-entering
    * `reconcilePath` and looping back here.
    */
-  private async applyMove(absoluteFrom: string, absoluteTo: string, fallbackOnRefusal: boolean): Promise<boolean> {
+  private async applyMove(absoluteFrom: string, absoluteTo: string, fallbackOnRefusal: boolean, scope: AdmittedScope): Promise<boolean> {
+    scope.require([this.scopeForPath(absoluteFrom), this.scopeForPath(absoluteTo)]);
 
     // ADR-024: an external rename and an external move of a folder are the
     // same event (the OS/notify-crate reports one `moved` event for a
@@ -1487,8 +1506,8 @@ export class VaultSyncService {
         !(await this.destinationIsNotAnotherFolder(absoluteTo, folder.id))
       ) {
         if (fallbackOnRefusal) {
-          await this.reconcilePath(absoluteFrom);
-          await this.reconcilePath(absoluteTo);
+          await this.reconcilePath(absoluteFrom, scope);
+          await this.reconcilePath(absoluteTo, scope);
         }
         return false;
       }
@@ -1552,8 +1571,8 @@ export class VaultSyncService {
           !(await this.fileSystem.exists(absoluteTo))
         ) {
           if (fallbackOnRefusal) {
-            await this.reconcilePath(absoluteFrom);
-            await this.reconcilePath(absoluteTo);
+            await this.reconcilePath(absoluteFrom, scope);
+            await this.reconcilePath(absoluteTo, scope);
           }
           return false;
         }
@@ -1592,7 +1611,7 @@ export class VaultSyncService {
       // and disk's current state at the two paths involved, which is
       // exactly reconcilePath()'s contract.
       if (fallbackOnRefusal) {
-        await this.reconcilePath(absoluteTo);
+        await this.reconcilePath(absoluteTo, scope);
       }
 
       return false;
@@ -1609,8 +1628,8 @@ export class VaultSyncService {
       !(await this.destinationIsNotAnotherPage(absoluteTo, page.id))
     ) {
       if (fallbackOnRefusal) {
-        await this.reconcilePath(absoluteFrom);
-        await this.reconcilePath(absoluteTo);
+        await this.reconcilePath(absoluteFrom, scope);
+        await this.reconcilePath(absoluteTo, scope);
       }
       return false;
     }

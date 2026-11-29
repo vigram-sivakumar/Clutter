@@ -3,6 +3,15 @@ import { VaultPath } from '../ingest/VaultPath';
 type Release = () => void;
 type Scope = readonly string[];
 
+/** Only the currently admitted set is usable; discovery can request a wider set before mutation. */
+export interface AdmittedScope {
+  require(paths: readonly string[]): void;
+}
+
+export class ScopeExpansion extends Error {
+  constructor(readonly paths: Scope) { super('Filesystem scope must be expanded'); }
+}
+
 interface AdmissionRequest {
   readonly paths: Scope;
   readonly resolve: (release: Release) => void;
@@ -14,15 +23,12 @@ interface AdmissionRequest {
  * let disjoint work proceed. Callers resolve paths from current identity,
  * revalidate after acquisition and release in finally. No disk or Vault I/O.
  *
- * Migration boundary: begin/whenSettled are the pre-ADR archive observation
- * contract, retained until both production consumers move to acquire. They
- * are NOT exclusive admission; do not mix legacy begin callers and acquire
- * callers as a production concurrency guarantee. Retire them in M2e.2.
+ * Discovery-driven Sync operations can expand a scope only by releasing
+ * the whole old set and rerunning against fresh state.
  */
 export class InFlightPaths {
   private readonly active = new Map<symbol, Scope>();
   private readonly pending: AdmissionRequest[] = [];
-  private readonly waiters = new Set<() => void>();
 
   /** Reserve the complete scope before the promise resolves. Release is idempotent. */
   public acquire(paths: readonly string[]): Promise<Release> {
@@ -33,33 +39,42 @@ export class InFlightPaths {
     });
   }
 
-  /** Legacy observation; to be retired with both Gate/Sync consumers. */
-  public begin(paths: readonly string[]): Release {
-    return this.register(normalizeScope(paths));
+  /**
+   * For read/reconcile work whose true endpoints may be discovered from
+   * disk. require() must run before inspecting/mutating the newly found
+   * endpoint. Restart the reconciliation after releasing the entire lease,
+   * never wait while holding a partial set.
+   */
+  public async runScoped<T>(
+    paths: readonly string[],
+    operation: (scope: AdmittedScope) => Promise<T>
+  ): Promise<T> {
+    let required = normalizeScope(paths);
+    for (;;) {
+      const release = await this.acquire(required);
+      try {
+        return await operation({
+          require: (next) => {
+            const missing = normalizeScope(next).filter(path => !required.some(parent => contains(parent, path)));
+            if (missing.length > 0) throw new ScopeExpansion(missing);
+          },
+        });
+      } catch (error) {
+        if (!(error instanceof ScopeExpansion)) throw error;
+        required = normalizeScope([...required, ...error.paths]);
+      } finally {
+        release();
+      }
+    }
   }
 
-  /** Legacy directional coverage: the path itself or a descendant. */
+  /** Directional observation for diagnostics/tests, not an admission check. */
   public covers(path: string): boolean {
     const target = normalizePath(path);
     for (const entries of this.active.values()) {
-      if (entries.some((entry) => contains(entry, target))) {
-        return true;
-      }
+      if (entries.some((entry) => contains(entry, target))) return true;
     }
     return false;
-  }
-
-  /** Legacy observation only; it does not reserve the observed paths. */
-  public async whenSettled(paths: readonly string[]): Promise<void> {
-    while (paths.some((path) => this.covers(path))) {
-      await new Promise<void>((resolve) => {
-        const wake = () => {
-          this.waiters.delete(wake);
-          resolve();
-        };
-        this.waiters.add(wake);
-      });
-    }
   }
 
   /** Active and waiting scopes, for cleanup verification. */
@@ -73,7 +88,6 @@ export class InFlightPaths {
     return () => {
       if (!this.active.delete(token)) return;
       this.admitPending();
-      for (const wake of [...this.waiters]) wake();
     };
   }
 

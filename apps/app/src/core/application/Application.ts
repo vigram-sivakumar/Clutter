@@ -805,8 +805,7 @@ export class Application {
     this.resourceArchiveStore = new ResourceArchiveMetadataStore(this.fileSystem, vault.root, (entries) =>
       this.archivedResourceOrigins.replaceAll(entries)
     );
-    // The Gate registers the paths an archive is changing; Sync (below) waits on the same instance, so a watcher
-    // event for a half-finished move is never read as an external change. One instance, wired here only.
+    // ADR-083: one shared filesystem-scope admission for Gate and Sync, wired here only.
     const inFlightPaths = new InFlightPaths();
     const persistenceCoordinator = new PagePersistenceCoordinator(
       this.fileSystem,

@@ -391,7 +391,16 @@ export class PagePersistenceCoordinator {
         try {
           const current = await this.resolveAdmission(id, operation, refused);
           if (current.ensure || !sameAdmissionPaths(plan.paths, current.paths)) continue;
+          if (current.paths.length === 0) {
+            const entity = operation.kind.endsWith('-folder') || operation.kind === 'update-folder-metadata' ? 'Folder' :
+              operation.kind.endsWith('-resource') ? 'Resource' : 'Page';
+            return { status: 'abandoned', reason: `${entity} no longer exists in the vault: ${id}` };
+          }
           if (operation.kind === 'restore-resource' && this.vault.getResource(id)?.path !== current.paths[0]) continue;
+          if (operation.kind === 'create' || operation.kind === 'create-folder') {
+            const existing = operation.kind === 'create' ? this.vault.getPage(id) : this.vault.getFolder(id);
+            if (existing && existing.path !== current.paths[0]) continue;
+          }
           try {
             return await this.runAdmittedOperation(id, current.operation, current.destination, deferReferences);
           } catch (error) {
