@@ -276,6 +276,7 @@ describe('VaultSyncService', () => {
     // "did the destination actually land" check handleMoved() now performs
     // before committing needs this to hold, the same as it would on a real
     // filesystem.
+    await fileSystem.createDirectory(`${ROOT}/new`);
     fileSystem.seedFile(`${ROOT}/new/path.md`, '---\nid: moved-1\n---\ncontent');
 
     watcher.emit({
@@ -289,6 +290,7 @@ describe('VaultSyncService', () => {
     expect(moved).toBeDefined();
     expect(moved!.id).toBe('moved-1');
     expect(moved!.path).toBe(`${ROOT}/new/path.md`);
+    expect(moved!.parentId).toBe(vault.getFolderByPath(`${ROOT}/new`)!.id);
     expect(vault.getPageByPath(`${ROOT}/old/path.md`)).toBeUndefined();
   });
 
@@ -300,6 +302,7 @@ describe('VaultSyncService', () => {
     };
     const { vault, fileSystem, watcher } = setup([existingWithMetadata]);
 
+    await fileSystem.createDirectory(`${ROOT}/new`);
     fileSystem.seedFile(`${ROOT}/new/path.md`, '---\nid: moved-2\n---\nUntouched content');
 
     watcher.emit({
@@ -310,6 +313,9 @@ describe('VaultSyncService', () => {
     await flush();
 
     const moved = vault.getPage('moved-2')!;
+    expect(moved.path).toBe(`${ROOT}/new/path.md`);
+    expect(moved.parentId).toBe(vault.getFolderByPath(`${ROOT}/new`)!.id);
+    expect(vault.getPageByPath(`${ROOT}/old/path.md`)).toBeUndefined();
     expect(moved.source.markdown).toBe('Untouched content');
     expect(moved.metadata.favorite).toBe(true);
     expect(moved.metadata.icon).toBe('📌');
@@ -326,6 +332,7 @@ describe('VaultSyncService', () => {
     const dailyNote: Page = { ...existing, type: 'daily-note' };
     const { vault, fileSystem, watcher } = setup([dailyNote]);
 
+    await fileSystem.createDirectory(`${ROOT}/Projects`);
     fileSystem.seedFile(`${ROOT}/Projects/2026-08-12.md`, '---\nid: daily-1\n---\ncontent');
 
     watcher.emit({
@@ -336,12 +343,15 @@ describe('VaultSyncService', () => {
     await flush();
 
     expect(vault.getPage('daily-1')!.type).toBe('note');
+    expect(vault.getPage('daily-1')!.path).toBe(`${ROOT}/Projects/2026-08-12.md`);
+    expect(vault.getPage('daily-1')!.parentId).toBe(vault.getFolderByPath(`${ROOT}/Projects`)!.id);
   });
 
   it('moved: an ordinary Note dragged externally into the Daily Notes folder is reclassified as a Daily Note', async () => {
     const existing = buildPage('Projects/Note.md', 'content', 'note-1');
     const { vault, fileSystem, watcher } = setup([existing]);
 
+    await fileSystem.createDirectory(`${ROOT}/Daily Notes/2026/August`);
     fileSystem.seedFile(
       `${ROOT}/Daily Notes/2026/August/2026-08-12.md`,
       '---\nid: note-1\n---\ncontent'
@@ -355,6 +365,8 @@ describe('VaultSyncService', () => {
     await flush();
 
     expect(vault.getPage('note-1')!.type).toBe('daily-note');
+    expect(vault.getPage('note-1')!.path).toBe(`${ROOT}/Daily Notes/2026/August/2026-08-12.md`);
+    expect(vault.getPage('note-1')!.parentId).toBe(vault.getFolderByPath(`${ROOT}/Daily Notes/2026/August`)!.id);
   });
 
   it('moved (atomic save, replace): a temp-file-renamed-over-the-original save is reconciled as a content change, not dropped', async () => {
@@ -1024,8 +1036,13 @@ describe('VaultSyncService: folder lifecycle (ADR-024)', () => {
   });
 
   it('created: a duplicated folder subtree (every note carrying its original\'s frontmatter id) gets fresh ids for the copies, leaving originals untouched', async () => {
-    const original = buildPage('Projects/Roadmap.md', 'Roadmap content', 'page-roadmap');
-    const { vault, fileSystem, watcher } = setup([original]);
+    const projects = makeProjectsFolder();
+    const original = { ...buildPage('Projects/Roadmap.md', 'Roadmap content', 'page-roadmap'), parentId: projects.id };
+    const { vault, fileSystem, watcher } = setup([original], [projects]);
+    // A copy leaves the original directory AND its files on disk.
+    const originalBytes = '---\nid: page-roadmap\n---\nRoadmap content';
+    await fileSystem.createDirectory(projects.path);
+    fileSystem.seedFile(original.path, originalBytes);
 
     // Copying the whole subtree duplicates every note's frontmatter,
     // including its id.
@@ -1045,7 +1062,10 @@ describe('VaultSyncService: folder lifecycle (ADR-024)', () => {
     expect(originalStill!.path).toBe(`${ROOT}/Projects/Roadmap.md`);
     expect(copy).toBeDefined();
     expect(copy!.id).not.toBe('page-roadmap');
+    expect(copy!.parentId).toBe(vault.getFolderByPath(`${ROOT}/Projects copy`)!.id);
+    expect(originalStill!.parentId).toBe(projects.id);
     expect(vault.pageCount).toBe(2);
+    expect(await fileSystem.readFile(original.path)).toBe(originalBytes);
 
     const onDisk = await fileSystem.readFile(`${ROOT}/Projects copy/Roadmap.md`);
     expect(onDisk).toContain(`id: ${copy!.id}`);
@@ -1095,7 +1115,8 @@ describe('VaultSyncService: folder lifecycle (ADR-024)', () => {
 
   it('created: a duplicated folder subtree with BOTH the folder\'s own id and its notes\' ids colliding gets every collision resolved and persisted independently', async () => {
     const projects = makeProjectsFolder();
-    const original = buildPage('Projects/Roadmap.md', 'Roadmap content', 'page-roadmap');
+    const original = { ...buildPage('Projects/Roadmap.md', 'Roadmap content', 'page-roadmap'), parentId: projects.id };
+    const originalBytes = '---\nid: page-roadmap\n---\nRoadmap content';
     const { vault, fileSystem, watcher } = setup([original], [projects]);
     // A copy leaves the original directory in place.
     await fileSystem.createDirectory(`${ROOT}/Projects`);
@@ -1104,6 +1125,7 @@ describe('VaultSyncService: folder lifecycle (ADR-024)', () => {
       '---\nid: folder-projects\n---\n'
     );
 
+    fileSystem.seedFile(original.path, originalBytes);
     await fileSystem.createDirectory(`${ROOT}/Projects copy`);
     await fileSystem.writeFile(
       `${ROOT}/Projects copy/.folder.md`,
@@ -1126,6 +1148,10 @@ describe('VaultSyncService: folder lifecycle (ADR-024)', () => {
     expect(copyFolder.id).not.toBe('folder-projects');
     expect(originalPage.path).toBe(`${ROOT}/Projects/Roadmap.md`);
     expect(copyPage.id).not.toBe('page-roadmap');
+    expect(originalPage.parentId).toBe(projects.id);
+    expect(copyPage.parentId).toBe(copyFolder.id);
+    expect(await fileSystem.readFile(original.path)).toBe(originalBytes);
+    expect(await fileSystem.readFile(`${ROOT}/Projects/.folder.md`)).toBe('---\nid: folder-projects\n---\n');
     // The two independent collisions must not be resolved to the same id.
     expect(copyFolder.id).not.toBe(copyPage.id);
     expect(vault.folderCount).toBe(2);
@@ -1613,6 +1639,7 @@ describe('VaultSyncService: sync correctness', () => {
     const existing = buildPage('old/Note.md', 'Original body', 'note-1');
     const { vault, fileSystem, watcher } = setup([existing]);
 
+    await fileSystem.createDirectory(`${ROOT}/new`);
     fileSystem.seedFile(`${ROOT}/new/Note.md`, '---\nid: note-1\n---\nOriginal body');
 
     watcher.emit({
@@ -1632,6 +1659,7 @@ describe('VaultSyncService: sync correctness', () => {
     const final = vault.getPage('note-1')!;
     expect(final.id).toBe('note-1');
     expect(final.path).toBe(`${ROOT}/new/Note.md`);
+    expect(final.parentId).toBe(vault.getFolderByPath(`${ROOT}/new`)!.id);
     expect(final.source.markdown).toBe('Edited after move');
     expect(vault.getPageByPath(`${ROOT}/old/Note.md`)).toBeUndefined();
   });
@@ -1825,6 +1853,7 @@ describe('VaultSyncService: external archive reconciliation', () => {
       [makeArchiveFolder(), makeArchiveSubfolder('folder-archive-old', 'Old')]
     );
 
+    await fileSystem.createDirectory(`${ROOT}/Archive/New`);
     fileSystem.seedFile(
       `${ROOT}/Archive/New/Note.md`,
       archivedDiskDocument('page-archived-2', 'Still archived')
@@ -1839,6 +1868,7 @@ describe('VaultSyncService: external archive reconciliation', () => {
 
     const moved = vault.getPage('page-archived-2')!;
     expect(moved.path).toBe(`${ROOT}/Archive/New/Note.md`);
+    expect(moved.parentId).toBe(vault.getFolderByPath(`${ROOT}/Archive/New`)!.id);
     expect(moved.metadata.status).toBe('archived');
     expect(moved.metadata.archivedAt).toBe('2024-01-01T00:00:00.000Z');
     expect(moved.metadata.originalPath).toBe(`${ROOT}/Inbox/Note.md`);
