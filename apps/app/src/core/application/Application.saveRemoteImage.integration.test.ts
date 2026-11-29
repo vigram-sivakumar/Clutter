@@ -258,3 +258,118 @@ describe('Application.saveRemoteImageToVault — real vault', () => {
     expect(await fileSystem.readFile(`${ROOT}/Archive/Old.md`)).toContain(URL_);
   });
 });
+
+function ingressLatch() {
+  let release!: () => void;
+  const promise = new Promise<void>(resolve => { release = resolve; });
+  return { promise, release };
+}
+
+describe('ADR-083 admitted ingress and registration', () => {
+  it('registers a local import before a waiting rename can move its containing folder', async () => {
+    const { application, vault, fileSystem } = await setup(files());
+    fileSystem.seedFile('/external/photo.png', 'photo bytes');
+    const entered = ingressLatch();
+    const proceed = ingressLatch();
+    const copy = fileSystem.copyFile.bind(fileSystem);
+    vi.spyOn(fileSystem, 'copyFile').mockImplementation(async (source, destination) => {
+      entered.release();
+      await proceed.promise;
+      return copy(source, destination);
+    });
+    const move = fileSystem.moveFile.bind(fileSystem);
+    const moving = vi.spyOn(fileSystem, 'moveFile').mockImplementation(async (from, to, options) => {
+      expect(vault.getResourceByPath(ROOT + '/Proj/photo.png')).toBeDefined();
+      return move(from, to, options);
+    });
+
+    const importing = application.importAsset('/external/photo.png', ROOT + '/Proj');
+    await entered.promise;
+    const rename = application.folderOperations.rename('folder-c', 'Renamed');
+    try {
+      await Promise.resolve();
+      expect(moving).not.toHaveBeenCalled();
+    } finally {
+      proceed.release();
+    }
+    expect(await importing).toBe('Proj/photo.png');
+    await rename;
+    expect(vault.getResourceByPath(ROOT + '/Proj/photo.png')).toBeUndefined();
+    expect(vault.getResourceByPath(ROOT + '/Renamed/photo.png')?.parentId).toBe('folder-c');
+    expect(await fileSystem.readFile(ROOT + '/Renamed/photo.png')).toBe('photo bytes');
+  });
+
+  it('refuses an explicit destination superseded while import awaits admission', async () => {
+    const { application, vault, fileSystem } = await setup(files());
+    fileSystem.seedFile('/external/photo.png', 'photo bytes');
+    const entered = ingressLatch();
+    const proceed = ingressLatch();
+    const move = fileSystem.moveFile.bind(fileSystem);
+    vi.spyOn(fileSystem, 'moveFile').mockImplementation(async (from, to, options) => {
+      entered.release();
+      await proceed.promise;
+      return move(from, to, options);
+    });
+    const copy = vi.spyOn(fileSystem, 'copyFile');
+    const rename = application.folderOperations.rename('folder-c', 'Renamed');
+    await entered.promise;
+    const importing = application.importAsset('/external/photo.png', ROOT + '/Proj');
+    const refusal = expect(importing).rejects.toThrow(/destination changed/);
+    proceed.release();
+    await Promise.all([rename, refusal]);
+    expect(copy).not.toHaveBeenCalled();
+    expect(vault.getFolder('folder-c')?.path).toBe(ROOT + '/Renamed');
+    expect(await fileSystem.exists(ROOT + '/Proj/photo.png')).toBe(false);
+    expect(await fileSystem.exists(ROOT + '/Renamed/photo.png')).toBe(false);
+  });
+
+  it('duplicates and persists a fresh id without receiving any watcher event', async () => {
+    const { application, vault, fileSystem } = await setup(files());
+    const original = await fileSystem.readFile(ROOT + '/A.md');
+    const duplicate = vi.spyOn(fileSystem, 'duplicate');
+    const id = await application.pageOperations.duplicate('page-a');
+    const result = vault.getPage(id)!;
+    expect(duplicate).toHaveBeenCalledOnce();
+    expect(id).not.toBe('page-a');
+    expect(result.path).toBe(ROOT + '/A copy.md');
+    expect(result.source.markdown).toBe(vault.getPage('page-a')!.source.markdown);
+    expect(await fileSystem.readFile(result.path)).toContain('id: ' + id);
+    expect(await fileSystem.readFile(ROOT + '/A.md')).toBe(original);
+  });
+
+  it('does not replay or remove a completed duplicate when registration fails', async () => {
+    const { application, fileSystem } = await setup(files());
+    const original = await fileSystem.readFile(ROOT + '/A.md');
+    const duplicate = vi.spyOn(fileSystem, 'duplicate');
+    vi.spyOn(application.vaultSyncService, 'reconcileKnownPath').mockRejectedValueOnce(new Error('read refused'));
+    await expect(application.pageOperations.duplicate('page-a')).rejects.toThrow(/written but not registered/);
+    expect(duplicate).toHaveBeenCalledOnce();
+    expect(await fileSystem.readFile(ROOT + '/A.md')).toBe(original);
+    expect(await fileSystem.readFile(ROOT + '/A copy.md')).toBe(original);
+    await application.vaultSyncService.reconcileKnownPath(ROOT + '/A copy.md');
+    expect(application.vault.getPageByPath(ROOT + '/A copy.md')?.id).not.toBe('page-a');
+  });
+
+  it('does not hold the Space scope while a remote download is pending', async () => {
+    const { application, vault } = await setup(files());
+    const entered = ingressLatch();
+    const proceed = ingressLatch();
+    appFetchMock.mockReset();
+    appFetchMock.mockImplementation(async () => {
+      entered.release();
+      await proceed.promise;
+      return image();
+    });
+    const saving = application.saveRemoteImageToVault(URL_);
+    await entered.promise;
+    try {
+      await application.pageOperations.rename('page-b', 'Renamed B');
+      expect(vault.getPage('page-b')?.path).toBe(ROOT + '/Renamed B.md');
+    } finally {
+      proceed.release();
+    }
+    const result = await saving;
+    expect(result.failed).toEqual([]);
+    expect(vault.getPage('page-b')?.source.markdown).toContain(result.reference);
+  });
+});

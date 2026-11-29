@@ -1773,9 +1773,9 @@ export class Application {
 
     let registered: VaultResource | undefined;
     const assertRegistered = (path: string) => {
-      if (!registered || registered.path !== path ||
-          this.vault.getResource(registered.id)?.path !== path ||
-          this.vault.isResourceEffectivelyArchived(registered)) {
+      const current = registered ? this.vault.getResource(registered.id) : undefined;
+      if (!registered || registered.path !== path || !current || current.path !== path ||
+          this.vault.isResourceEffectivelyArchived(current)) {
         throw new Error('Saved image location is no longer current');
       }
     };

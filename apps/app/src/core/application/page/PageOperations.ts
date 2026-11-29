@@ -2974,6 +2974,12 @@ export class PageOperations {
           if (!current) throw new Error(`Page not found: ${pageId}`);
           if (current.path !== page.path) continue;
           this.assertEditable(pageId);
+          // If the source carries an explicit id, it must still belong to
+          // this page. Markerless notes retain their path-derived identity.
+          const parser = new FrontmatterParser();
+          if (!this.readFile) throw new Error('Duplicate source reader not configured');
+          const sourceId = parser.parse(await this.readFile(current.path)).frontmatter.id;
+          if (sourceId && sourceId !== current.id) throw new Error('Duplicate source identity changed');
           const destination = await duplicator.duplicateFile(current.path);
           // Never replay a successful physical copy if registration fails.
           try {
@@ -2981,6 +2987,12 @@ export class PageOperations {
             await ingress.reconcile(destination, scope);
             const copy = this.vault.getPageByPath(destination);
             if (!copy || copy.id === pageId) throw new Error('Fresh duplicate identity was not registered');
+            const persistedId = parser.parse(await this.readFile(destination)).frontmatter.id;
+            // A copied explicit id must have been durably repaired. An
+            // in-memory fresh id is not proof a refused repair succeeded.
+            if ((sourceId || persistedId) && persistedId !== copy.id) {
+              throw new Error('Fresh duplicate identity was not persisted');
+            }
             return copy.id;
           } catch (error) {
             throw new Error(`Duplicate written but not registered: ${destination}`, { cause: error });
