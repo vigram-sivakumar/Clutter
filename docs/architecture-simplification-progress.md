@@ -221,3 +221,7 @@ Owner replied "passed" to the explicit request to confirm manual search and refe
 ### Phase 6B — production build confirmation (2026-11-29)
 
 Owner replied "passed" following the request to confirm the production build. Record build acceptance as owner-reported, alongside the prior automated regression and native acceptance of runtime `6851e5ef0def0286b05b9936ad71a48da85112e2`. The exact local SHA and measured regression transcript remain unsupplied. Explicit approval to promote main is still pending; a test/build pass is not itself merge approval. No runtime changes or release. Main remains `d6f194bac0c7d7b35712e4329c5e4e2a0133ee7f`.
+
+### Phase 6B — owner promotion approval (2026-11-29)
+
+Owner explicitly approved merging Phase 6 into main and proceeding to Phase 7. Accepted runtime `6851e5ef0def0286b05b9936ad71a48da85112e2`; automated, native and production build results owner-confirmed. Exact local SHA and measured test transcript not supplied; 18,077 tests / 967 files remains the expected count, not an observed measurement. Subsequent commits documentation-only, verified against runtime. Promote by non-forced fast-forward from `d6f194bac0c7d7b35712e4329c5e4e2a0133ee7f`, verify main head. No release/tag. Phase 7 begins as a separate read-only audit from accepted main.
