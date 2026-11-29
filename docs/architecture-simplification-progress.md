@@ -388,3 +388,8 @@ Reviewed pinned `21fe61cb2278c36c29802bd273c148a58fc02495` native registration/p
 ### Stage A — dependency graph and decision ledger A7 (2026-11-29)
 
 Reopened pinned report and current tree: 2,817 paths, 5,415 import records, 4,558/4,559 local path matches, 856 nonlocal, approximate value graph 1,052 vertices/3,012 edges and two two-file cycles. R55–R59 added; primary disposition accounts for every R01–R59 (positive, B1/B2/C1/C2/D/E). ADR-080 D06 already approved; B1 must explicitly resolve stale ADR-020 committed-vs-durable contract; no new ADR accepted here. Compared tested runtime 2633a4d24 through A6: app runtime/tests unchanged. Stage A still open; actual semantic coverage and complete affected consumer closure remain blockers. Request exact production build/HEAD/status and native task retest now; no full suite repetition solely for unchanged runtime/docs. Next bounded contract/coverage work, no runtime changes or promotion. Main unchanged, release held.
+
+
+### Stage A — baseline production build verified (2026-11-29)
+
+Owner terminal evidence at `eda23b0809df83ca68ae5d99c8dd2451bcf510c4`: production build `tsc && vite build` passed, Vite 6.4.5 transformed 1,435 modules in 5.38s (Vite phase), clean status. Mixed dynamic/static plugin-dialog import and >500 kB chunk warnings retained for batch E; largest listed JS chunk 3,444.21 kB / 930.26 kB gzip. No new full test run; prior 18,096/967 runtime regression remains the reported baseline. Native task retest still required, audit entry conditions remain open. Documentation only; no runtime changes, main promotion or release.

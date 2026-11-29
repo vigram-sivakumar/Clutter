@@ -218,6 +218,15 @@ GitHub comparison from runtime `2633a4d2470296c824ab8d18b4c0edc49f9d1705` to `a2
 
 Stage A cannot be marked complete: actual remaining semantic path review is not quantified by scanner counts; remaining native implementation, automation/Worker/config/lockfile/test contract, indirect consumers and complete owner/eligibility proof still open. The next bounded work is the B1/B2 contract and complete affected consumer closure, alongside the baseline native/build gate. D06 already approved by ADR-080, but runtime freeze remains until audit entry requirements met; do not start unrelated corrections or claim acceptance. For remaining coverage, use concrete per-path reviewed/excluded/open dispositions with exact evidence, not additional broad keyword scans labelled complete. No new runtime changes, no spec amendments, no tests rerun, no promotion or release.
 
+
+## Baseline production build evidence (2026-11-29)
+
+Owner supplied terminal transcript on `testing/architecture-phase-11-indexing`: fast-forward to `eda23b0809df83ca68ae5d99c8dd2451bcf510c4`, `npm run build --workspace=apps/app` completed (`tsc && vite build`, Vite 6.4.5, 1,435 modules transformed, Vite build 5.38s). Chained `git rev-parse HEAD` reports the exact SHA above, and `git status --short` produced no entries. Build gate passed; no new automated regression execution, packaged/native build or native task retest is claimed.
+
+Retain both nonfatal warnings for the existing performance/dependency batch E: (1) plugin-dialog dynamically imported by AppShell.tsx and statically imported by ImagePicker.Upload.tsx, pickSpaceFolder.ts and uploadAssets.ts, so dynamic import does not split that module; (2) chunks exceed 500 kB after minification, including index-CMYDAfhO.js at 3,444.21 kB (930.26 kB gzip). These are build observations, not measured startup bottlenecks. Profile actual startup before changing chunk boundaries; do not silence warnings as a substitute for work reduction. No runtime changes.
+
+Outstanding baseline gate: owner native task verification on this runtime, including shifted unsaved task source, sidebar and Tasks collection action, undo, save/reopen. All I01–I08 and remaining semantic/consumer audit entry conditions remain open. No repeat of full suite required solely for this documentation update.
+
 ## Execution and acceptance
 
 First complete inventory review and root-cause classification. Group all consumers by shared authority, derive facts from a coherent source revision using existing parser/owners, propose precise ADR amendments where needed, then migrate complete responsibility. Follow §7 risk-based cadence; full suite at high-risk batches/promotion/release. For every finding record code evidence, affected callers, tests, exception/decision, disposition and verified closure. Do not mark an invariant closed on a successful test count alone. Preserve Markdown authority, Gate/atomic/recovery, editor history, accepted product behaviour and existing tests. No intermediate releases.
