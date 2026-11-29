@@ -1,0 +1,1603 @@
+# Repository-wide architecture invariant audit
+
+Status: inventory and initial evidence; not completed. Pinned revision `a53c95e8f47afda70eaa69324797aea9947280c1`, runtime `2633a4d2470296c824ab8d18b4c0edc49f9d1705`. Baseline 18,096/967, 253.88s; build/native confirmation pending. Main `31b3eee5c20d2d24376478d657382479aba8305d`. No runtime change.
+
+## Scope and coverage
+
+Git tree returned 2815 tracked blobs, not truncated. 1409 paths in the initial source/config/style/script inventory (filter described below). This is enumeration, NOT evidence those files have been read. Audit production code, relevant tests, ADRs, docs, native permissions/config, build/release scripts, Worker and package boundaries; every relevant path must be inspected or explicitly excluded with rationale. Test files, fixtures, lockfiles, Markdown documentation, assets, and other extensions are outside this initial *source* inventory only; relevant tests and contracts are required for verification, lockfiles/config and non-code resources must be classified where relevant. Do not equate extension filtering with exhaustive coverage. Full manifest at the bottom; default status unreviewed, except specific inspected paths and findings below. Update coverage as work proceeds, with exact revision and inspected contracts.
+
+## Invariant matrix
+
+| ID | Responsibility | Closure criteria |
+|---|---|---|
+| I01 | Capability ownership / dependencies | All production entrypoints traced; one owning capability; permitted dependency graph and reviewed exceptions; no duplicate implementations |
+| I02 | Canonical state / coherent reads | Classify durable, committed and transient facts; same revision for content, derived facts, identity/ranges and actionable rows; durable-only reads justified; all consumers covered |
+| I03 | Lifecycle / notifications | Actual session identity, atomic observable boundaries, subscription teardown, draft promotion/discard, Space switch, no stale render/notification gaps |
+| I04 | Writes / concurrency / recovery | One approved app write path, transform against current authority, queue semantics, external conflict and failure handling, atomic and recovery guarantees retained |
+| I05 | Parsing / editor interaction | Shared grammar, coordinate semantics, root document transaction/undo, selection and render ownership; native input parity |
+| I06 | Platform / configuration | OS and native capabilities, settings ownership and lifecycle, bootstrap and release boundaries; scoped permissions and safe error handling |
+| I07 | Redundancy / performance | Remove proven duplicate/obsolete paths, verify callers and parity; profile actual workloads and compare memory/latency; no abstractions for their own sake |
+| I08 | Governance / enforcement | Reconcile current rules and ADRs; machine-checkable boundaries with reviewed exceptions; real integration tests; final evidence per invariant |
+
+## Initial source-confirmed findings (not a complete audit)
+
+| ID | Evidence at pinned revision | Risk and next evidence |
+|---|---|---|
+| R01 | `EffectivePageState.ts:128–153,228–234,306–350`: live body/task reconciliation but durable tag membership; Task Inbox intentionally excluded from page resolve | Need coherent analysis over applicable revisions, not universal replacement of durable reads; retain special Inbox and draft policies. Inventory all analysis callers. |
+| R02 | `getPageReferences.ts:75,109,149,184`; `PageReferences.tsx:155`: durable graph and occurrences drive interactive actions | Stale actionable task/range risk. Design consistent edge/analysis/range provenance; not safe to mix live offsets with saved edges. |
+| R03 | `renderTags.tsx:188–215`, `toCollectionPageModel.ts:231–266`: parallel membership/context derivation and durable analysis | Shared membership/context owner; verify ordering, independent frontmatter/inline membership, occurrence reveals. |
+| R04 | `SearchService.ts:332–380,397–420,461`: live body with saved headings/tags; draft metadata path distinct | Verify removed/added heading/tag matching, ranking and labels against exact revision. |
+| R05 | `DocumentRegistry.ts:40,84,112`, `EffectivePageState.ts:110–116,356–378`: Workspace used as session lifecycle proxy, subscriptions keyed only by id | ADR-080 already accepted; verify independent registry changes, identity replacement and teardown. |
+| R06 | `useEffectivePageState.ts:1–17` effect-based subscription/version bump versus synchronous `useDocumentSession` adapter; `AppLayout.tsx:114` central observer | Source-level timing difference; not a demonstrated race. Verify missed notification between render/subscription and before next input; design coherent snapshot contract, not per-component fixes. |
+| R07 | `MembershipSelector.ts:504–534`: asset usage derived from durable pages, separately from effective presentation | Determine actual asset usage/deletion policy: some safety checks must remain durable or include both states. Do not assume every durable asset read is wrong. |
+| R08 | `PageOperations.ts:1273–1310`: open-body transform targets current session; closed-body transform queues via Gate | Positive existing ownership evidence; check callers, source-range freshness, concurrent edits, errors and persistence boundary before change. |
+| R09 | `Sidebar.Tasks.tsx` passes undefined effective read to WikiLink resolver; editor resolver supports live fragments | Same revision/consumer boundary, include all resolver callsites, not only tasks. |
+
+Task sidebar/collection correction already implemented on isolated branch and automated regression passed; it is not system-wide closure. Prior source-level evidence for references/tags/search and direct lifecycle reviewed again. Do not claim native reproduction of other findings. Initial reviewed portions (not full-file certification): EffectivePageState, SearchService, getPageReferences, PageReferences, renderTags, toCollectionPageModel, MembershipSelector, PageOperations, DocumentRegistry, DocumentSession, useEffectivePageState, AppLayout, Sidebar.Tasks, resolveWikiLink, useDocumentSession. Earlier governance review inspected AGENTS, rulebook, architecture rules/checklist/target/assessment and package scripts. Every other path remains unreviewed in this audit until logged. No architectural contract amendment inferred merely from this evidence.
+
+## Execution and acceptance
+
+First complete inventory review and root-cause classification. Group all consumers by shared authority, derive facts from a coherent source revision using existing parser/owners, propose precise ADR amendments where needed, then migrate complete responsibility. Follow §7 risk-based cadence; full suite at high-risk batches/promotion/release. For every finding record code evidence, affected callers, tests, exception/decision, disposition and verified closure. Do not mark an invariant closed on a successful test count alone. Preserve Markdown authority, Gate/atomic/recovery, editor history, accepted product behaviour and existing tests. No intermediate releases.
+
+## Source/config/style/script inventory (unreviewed by default)
+
+Filter: tracked files with ts/tsx/rs/mjs/cjs/js/sh/py/json/toml/yaml/yml/css/html extensions; exclude .test., .spec., fixtures, __tests__, node_modules, package-lock.json and Cargo.lock. Generated files and tooling/test harnesses appearing here still need classification. This inventory is not a list of defects.
+
+### .claude (1)
+
+- `.claude/launch.json`
+
+### .cursor (1)
+
+- `.cursor/settings.json`
+
+### (root) (1)
+
+- `package.json`
+
+### apps/app (7)
+
+- `apps/app/index.html`
+- `apps/app/package.json`
+- `apps/app/recovery-ui.html`
+- `apps/app/tsconfig.json`
+- `apps/app/tsconfig.node.json`
+- `apps/app/vite.config.ts`
+- `apps/app/vitest.setup.ts`
+
+### apps/app/.claude (1)
+
+- `apps/app/.claude/launch.json`
+
+### apps/app/devtools (2)
+
+- `apps/app/devtools/index.ts`
+- `apps/app/devtools/workspace/reset.ts`
+
+### apps/app/scripts (26)
+
+- `apps/app/scripts/add-sparkle-delta.py`
+- `apps/app/scripts/benchmark-core.ts`
+- `apps/app/scripts/benchmark-search.ts`
+- `apps/app/scripts/build-app-store.sh`
+- `apps/app/scripts/build-beta.sh`
+- `apps/app/scripts/build-share.sh`
+- `apps/app/scripts/build-sparkle-integration.sh`
+- `apps/app/scripts/check-appstore.sh`
+- `apps/app/scripts/check-atomic-default.sh`
+- `apps/app/scripts/check-legal-links.sh`
+- `apps/app/scripts/check-privacy-manifest.py`
+- `apps/app/scripts/check-release.sh`
+- `apps/app/scripts/check-version-sync.sh`
+- `apps/app/scripts/compare-bundles.py`
+- `apps/app/scripts/dev-sandboxed.sh`
+- `apps/app/scripts/package-direct-dmg.sh`
+- `apps/app/scripts/prepare-sparkle-fallback-test.sh`
+- `apps/app/scripts/prepare-sparkle-sdk.sh`
+- `apps/app/scripts/probe-sparkle.sh`
+- `apps/app/scripts/publish-update.sh`
+- `apps/app/scripts/release-channel.sh`
+- `apps/app/scripts/release.sh`
+- `apps/app/scripts/searchBenchmarkVault.ts`
+- `apps/app/scripts/tauri.sh`
+- `apps/app/scripts/test-compare-bundles.py`
+- `apps/app/scripts/verify-bundle.sh`
+
+### apps/app/src-tauri (79)
+
+- `apps/app/src-tauri/Cargo.toml`
+- `apps/app/src-tauri/build.rs`
+- `apps/app/src-tauri/capabilities/default.json`
+- `apps/app/src-tauri/icons/Clutter.icon/icon.json`
+- `apps/app/src-tauri/permissions/autogenerated/align_traffic_lights.toml`
+- `apps/app/src-tauri/permissions/autogenerated/allow_vault_asset_scope.toml`
+- `apps/app/src-tauri/permissions/autogenerated/atomic_confirm_durability.toml`
+- `apps/app/src-tauri/permissions/autogenerated/atomic_inspect_write.toml`
+- `apps/app/src-tauri/permissions/autogenerated/atomic_write_file.toml`
+- `apps/app/src-tauri/permissions/autogenerated/canonical_space_path.toml`
+- `apps/app/src-tauri/permissions/autogenerated/check_rename_parent_access.toml`
+- `apps/app/src-tauri/permissions/autogenerated/check_space_filesystem.toml`
+- `apps/app/src-tauri/permissions/autogenerated/copy_file_no_clobber.toml`
+- `apps/app/src-tauri/permissions/autogenerated/create_directory.toml`
+- `apps/app/src-tauri/permissions/autogenerated/create_space_folder.toml`
+- `apps/app/src-tauri/permissions/autogenerated/delete_path.toml`
+- `apps/app/src-tauri/permissions/autogenerated/documents_access.toml`
+- `apps/app/src-tauri/permissions/autogenerated/documents_permission_status.toml`
+- `apps/app/src-tauri/permissions/autogenerated/ensure_space_access.toml`
+- `apps/app/src-tauri/permissions/autogenerated/export_copy_file.toml`
+- `apps/app/src-tauri/permissions/autogenerated/export_pick_destination.toml`
+- `apps/app/src-tauri/permissions/autogenerated/export_write_file.toml`
+- `apps/app/src-tauri/permissions/autogenerated/forget_space_access.toml`
+- `apps/app/src-tauri/permissions/autogenerated/frontend_failed.toml`
+- `apps/app/src-tauri/permissions/autogenerated/frontend_ready.toml`
+- `apps/app/src-tauri/permissions/autogenerated/get_launch_at_login_status.toml`
+- `apps/app/src-tauri/permissions/autogenerated/initialize_space.toml`
+- `apps/app/src-tauri/permissions/autogenerated/move_file_no_clobber.toml`
+- `apps/app/src-tauri/permissions/autogenerated/open_login_items_settings.toml`
+- `apps/app/src-tauri/permissions/autogenerated/parse_cache_read.toml`
+- `apps/app/src-tauri/permissions/autogenerated/parse_cache_remove.toml`
+- `apps/app/src-tauri/permissions/autogenerated/parse_cache_write.toml`
+- `apps/app/src-tauri/permissions/autogenerated/recovery_remove.toml`
+- `apps/app/src-tauri/permissions/autogenerated/recovery_write.toml`
+- `apps/app/src-tauri/permissions/autogenerated/remember_space_access.toml`
+- `apps/app/src-tauri/permissions/autogenerated/rename_space_folder.toml`
+- `apps/app/src-tauri/permissions/autogenerated/request_documents_access.toml`
+- `apps/app/src-tauri/permissions/autogenerated/request_rename_parent_access.toml`
+- `apps/app/src-tauri/permissions/autogenerated/restore_space_access.toml`
+- `apps/app/src-tauri/permissions/autogenerated/sandbox_info.toml`
+- `apps/app/src-tauri/permissions/autogenerated/set_copy_page_link_enabled.toml`
+- `apps/app/src-tauri/permissions/autogenerated/set_dock_badge.toml`
+- `apps/app/src-tauri/permissions/autogenerated/set_launch_at_login_enabled.toml`
+- `apps/app/src-tauri/permissions/autogenerated/should_use_gmail_for_support_email.toml`
+- `apps/app/src-tauri/permissions/autogenerated/show_documents_permission_alert.toml`
+- `apps/app/src-tauri/permissions/autogenerated/sparkle_update.toml`
+- `apps/app/src-tauri/permissions/autogenerated/start_vault_watcher.toml`
+- `apps/app/src-tauri/permissions/autogenerated/stop_vault_watcher.toml`
+- `apps/app/src-tauri/permissions/autogenerated/trash_path.toml`
+- `apps/app/src-tauri/permissions/autogenerated/write_file_no_clobber.toml`
+- `apps/app/src-tauri/src/app_menu.rs`
+- `apps/app/src-tauri/src/atomic_commands.rs`
+- `apps/app/src-tauri/src/atomic_replace.rs`
+- `apps/app/src-tauri/src/direct_profile.rs`
+- `apps/app/src-tauri/src/dock_badge.rs`
+- `apps/app/src-tauri/src/documents_permission.rs`
+- `apps/app/src-tauri/src/export_file.rs`
+- `apps/app/src-tauri/src/fs_authorization.rs`
+- `apps/app/src-tauri/src/launch_at_login.rs`
+- `apps/app/src-tauri/src/lib.rs`
+- `apps/app/src-tauri/src/macos_trash.rs`
+- `apps/app/src-tauri/src/mailto_handler.rs`
+- `apps/app/src-tauri/src/main.rs`
+- `apps/app/src-tauri/src/move_no_clobber.rs`
+- `apps/app/src-tauri/src/new_file_no_clobber.rs`
+- `apps/app/src-tauri/src/parse_cache.rs`
+- `apps/app/src-tauri/src/recovery_store.rs`
+- `apps/app/src-tauri/src/space_access.rs`
+- `apps/app/src-tauri/src/space_folder.rs`
+- `apps/app/src-tauri/src/sparkle_update.rs`
+- `apps/app/src-tauri/src/startup_notice.rs`
+- `apps/app/src-tauri/src/traffic_lights.rs`
+- `apps/app/src-tauri/src/vault_asset_scope.rs`
+- `apps/app/src-tauri/src/vault_entries.rs`
+- `apps/app/src-tauri/src/vault_watcher.rs`
+- `apps/app/src-tauri/tauri.conf.json`
+- `apps/app/src-tauri/tauri.dev.conf.json`
+- `apps/app/src-tauri/tests/command_permissions.rs`
+- `apps/app/src-tauri/tests/http_redirects.rs`
+
+### apps/app/src/app (214)
+
+- `apps/app/src/app/ActiveSpaceSettingsDialog.tsx`
+- `apps/app/src/app/App.tsx`
+- `apps/app/src/app/AppShell.tsx`
+- `apps/app/src/app/StartupFrame.css`
+- `apps/app/src/app/StartupFrame.tsx`
+- `apps/app/src/app/UnsavedCloseDialog.tsx`
+- `apps/app/src/app/devLab/DevLab.css`
+- `apps/app/src/app/devLab/DevLab.tsx`
+- `apps/app/src/app/devLab/labVault.ts`
+- `apps/app/src/app/devLab/mountDevLab.tsx`
+- `apps/app/src/app/devLab/recoveryUiGallery.tsx`
+- `apps/app/src/app/devResizeDiagnostics.ts`
+- `apps/app/src/app/frontendReady.ts`
+- `apps/app/src/app/hooks/useActivePage.ts`
+- `apps/app/src/app/hooks/useArchiveCleanup.ts`
+- `apps/app/src/app/hooks/useDailyNotesSidebarState.ts`
+- `apps/app/src/app/hooks/useDateDisplayVersion.ts`
+- `apps/app/src/app/hooks/useDeletedPageEditorCacheCleanup.ts`
+- `apps/app/src/app/hooks/useDocumentSession.ts`
+- `apps/app/src/app/hooks/useEffectivePageState.ts`
+- `apps/app/src/app/hooks/useLocalDay.ts`
+- `apps/app/src/app/hooks/useMaxWidth.ts`
+- `apps/app/src/app/hooks/useReferencesDisplayStore.ts`
+- `apps/app/src/app/hooks/useSpaceSettingsMigration.ts`
+- `apps/app/src/app/hooks/useTagExpansionStore.ts`
+- `apps/app/src/app/hooks/useVault.ts`
+- `apps/app/src/app/hooks/useWorkspace.ts`
+- `apps/app/src/app/layouts/app-layout/AppLayout.css`
+- `apps/app/src/app/layouts/app-layout/AppLayout.tsx`
+- `apps/app/src/app/layouts/app-layout/CoverNotePicker.tsx`
+- `apps/app/src/app/layouts/app-layout/RestoreDestinationPicker.tsx`
+- `apps/app/src/app/layouts/app-layout/sidebar-resize-handle/SidebarResizeHandle.css`
+- `apps/app/src/app/layouts/app-layout/sidebar-resize-handle/SidebarResizeHandle.tsx`
+- `apps/app/src/app/layouts/app-layout/sidebar-toggle/SidebarToggle.css`
+- `apps/app/src/app/layouts/app-layout/sidebar-toggle/SidebarToggle.tsx`
+- `apps/app/src/app/layouts/app-layout/status/AppStatus.tsx`
+- `apps/app/src/app/layouts/app-layout/status/RecoveryDialog.css`
+- `apps/app/src/app/layouts/app-layout/status/RecoveryDialog.tsx`
+- `apps/app/src/app/layouts/app-layout/status/useRecovery.ts`
+- `apps/app/src/app/layouts/app-layout/useLayoutShortcuts.ts`
+- `apps/app/src/app/layouts/app-layout/useNativeGoMenu.ts`
+- `apps/app/src/app/layouts/app-layout/useSidebarTransition.ts`
+- `apps/app/src/app/layouts/app-layout/useSidebarVisibility.ts`
+- `apps/app/src/app/layouts/app-layout/useSidebarWidth.ts`
+- `apps/app/src/app/layouts/coverImageBytes.ts`
+- `apps/app/src/app/layouts/createTemplate/CreateTemplateProvider.tsx`
+- `apps/app/src/app/layouts/page/AddPropertyRow.css`
+- `apps/app/src/app/layouts/page/AddPropertyRow.tsx`
+- `apps/app/src/app/layouts/page/ArchivedBanner.css`
+- `apps/app/src/app/layouts/page/ArchivedBanner.tsx`
+- `apps/app/src/app/layouts/page/CoverSuppressedContext.ts`
+- `apps/app/src/app/layouts/page/CurrentNoteTemplateSuggestions.tsx`
+- `apps/app/src/app/layouts/page/ImageFileActionsContext.tsx`
+- `apps/app/src/app/layouts/page/Page.css`
+- `apps/app/src/app/layouts/page/Page.tsx`
+- `apps/app/src/app/layouts/page/PageDivider.css`
+- `apps/app/src/app/layouts/page/PageDivider.tsx`
+- `apps/app/src/app/layouts/page/PageHost.tsx`
+- `apps/app/src/app/layouts/page/PendingEditorReveal.ts`
+- `apps/app/src/app/layouts/page/addableProperties.ts`
+- `apps/app/src/app/layouts/page/aliasSuggestions.ts`
+- `apps/app/src/app/layouts/page/body/ArchiveCollectionBody.tsx`
+- `apps/app/src/app/layouts/page/body/AssetsCollectionBody.tsx`
+- `apps/app/src/app/layouts/page/body/CollectionBody.css`
+- `apps/app/src/app/layouts/page/body/CollectionBody.tsx`
+- `apps/app/src/app/layouts/page/body/CollectionHeaderAction.css`
+- `apps/app/src/app/layouts/page/body/CollectionHeaderActions.tsx`
+- `apps/app/src/app/layouts/page/body/CollectionViewMenu.css`
+- `apps/app/src/app/layouts/page/body/CollectionViewMenu.tsx`
+- `apps/app/src/app/layouts/page/body/MarkdownBody.tsx`
+- `apps/app/src/app/layouts/page/body/Page.Body.css`
+- `apps/app/src/app/layouts/page/body/Page.Body.tsx`
+- `apps/app/src/app/layouts/page/body/ResourceContextMenu.tsx`
+- `apps/app/src/app/layouts/page/body/buildCollectionItemMenu.ts`
+- `apps/app/src/app/layouts/page/body/buildSelectionContextMenu.ts`
+- `apps/app/src/app/layouts/page/body/collectionCreate.tsx`
+- `apps/app/src/app/layouts/page/body/collectionFolders.css`
+- `apps/app/src/app/layouts/page/body/collectionFolders.tsx`
+- `apps/app/src/app/layouts/page/body/selectionBatchFeedback.ts`
+- `apps/app/src/app/layouts/page/body/useCollectionItemContextMenu.tsx`
+- `apps/app/src/app/layouts/page/body/useCollectionMoveDrag.tsx`
+- `apps/app/src/app/layouts/page/body/useCollectionSelectionMenu.tsx`
+- `apps/app/src/app/layouts/page/breadcrumb/Breadcrumb.css`
+- `apps/app/src/app/layouts/page/breadcrumb/BreadcrumbItem.tsx`
+- `apps/app/src/app/layouts/page/breadcrumb/Breadcrumbs.css`
+- `apps/app/src/app/layouts/page/breadcrumb/Breadcrumbs.tsx`
+- `apps/app/src/app/layouts/page/buildPageProperties.ts`
+- `apps/app/src/app/layouts/page/cover/CoverPickerOverlay.css`
+- `apps/app/src/app/layouts/page/cover/CoverPickerOverlay.tsx`
+- `apps/app/src/app/layouts/page/cover/Page.Cover.css`
+- `apps/app/src/app/layouts/page/cover/Page.Cover.tsx`
+- `apps/app/src/app/layouts/page/cover/image-picker/CoverAssetsContext.tsx`
+- `apps/app/src/app/layouts/page/cover/image-picker/ImagePicker.Asset.css`
+- `apps/app/src/app/layouts/page/cover/image-picker/ImagePicker.Asset.tsx`
+- `apps/app/src/app/layouts/page/cover/image-picker/ImagePicker.Link.css`
+- `apps/app/src/app/layouts/page/cover/image-picker/ImagePicker.Link.tsx`
+- `apps/app/src/app/layouts/page/cover/image-picker/ImagePicker.Unsplash.css`
+- `apps/app/src/app/layouts/page/cover/image-picker/ImagePicker.Unsplash.tsx`
+- `apps/app/src/app/layouts/page/cover/image-picker/ImagePicker.Upload.css`
+- `apps/app/src/app/layouts/page/cover/image-picker/ImagePicker.Upload.tsx`
+- `apps/app/src/app/layouts/page/cover/image-picker/ImagePicker.css`
+- `apps/app/src/app/layouts/page/cover/image-picker/ImagePicker.tsx`
+- `apps/app/src/app/layouts/page/cover/image-picker/unsplashFailureMessage.ts`
+- `apps/app/src/app/layouts/page/embedSuggestions.ts`
+- `apps/app/src/app/layouts/page/header/AddPropertyMenu.css`
+- `apps/app/src/app/layouts/page/header/AddPropertyMenu.tsx`
+- `apps/app/src/app/layouts/page/header/Page.Description.css`
+- `apps/app/src/app/layouts/page/header/Page.Description.tsx`
+- `apps/app/src/app/layouts/page/header/Page.Title.css`
+- `apps/app/src/app/layouts/page/header/Page.Title.tsx`
+- `apps/app/src/app/layouts/page/header/Page.TitleSection.css`
+- `apps/app/src/app/layouts/page/header/Page.TitleSection.tsx`
+- `apps/app/src/app/layouts/page/header/PageHeaderControls.css`
+- `apps/app/src/app/layouts/page/header/PageHeaderControls.tsx`
+- `apps/app/src/app/layouts/page/header/PageHeaderMoreActionsMenu.css`
+- `apps/app/src/app/layouts/page/header/PageHeaderMoreActionsMenu.tsx`
+- `apps/app/src/app/layouts/page/header/propertiesControl.ts`
+- `apps/app/src/app/layouts/page/headerSeparator.ts`
+- `apps/app/src/app/layouts/page/headingReveal.ts`
+- `apps/app/src/app/layouts/page/headingSuggestions.ts`
+- `apps/app/src/app/layouts/page/propertiesSectionState.ts`
+- `apps/app/src/app/layouts/page/propertiesTestHarness.tsx`
+- `apps/app/src/app/layouts/page/reference/PageReferences.tsx`
+- `apps/app/src/app/layouts/page/reference/Reference.css`
+- `apps/app/src/app/layouts/page/reference/Reference.tsx`
+- `apps/app/src/app/layouts/page/reference/ReferencePreview.tsx`
+- `apps/app/src/app/layouts/page/reference/extractReferenceLine.ts`
+- `apps/app/src/app/layouts/page/reference/getPageReferences.ts`
+- `apps/app/src/app/layouts/page/reference/referencesDisplay.ts`
+- `apps/app/src/app/layouts/page/reference/sourceNoteHeadings.ts`
+- `apps/app/src/app/layouts/page/referenceV1/ReferenceV1.css`
+- `apps/app/src/app/layouts/page/referenceV1/ReferenceV2.tsx`
+- `apps/app/src/app/layouts/page/resolveDate.ts`
+- `apps/app/src/app/layouts/page/resolveEmbedImage.ts`
+- `apps/app/src/app/layouts/page/resolveEmbedPdf.ts`
+- `apps/app/src/app/layouts/page/resolveImageResource.ts`
+- `apps/app/src/app/layouts/page/resolveImageSrc.ts`
+- `apps/app/src/app/layouts/page/resolvePageEmbed.ts`
+- `apps/app/src/app/layouts/page/resolvePageIdentityIcon.ts`
+- `apps/app/src/app/layouts/page/resolveResourceEmbed.ts`
+- `apps/app/src/app/layouts/page/resolveTag.ts`
+- `apps/app/src/app/layouts/page/resolveWikiLink.ts`
+- `apps/app/src/app/layouts/page/resourceSuggestionBreadcrumb.ts`
+- `apps/app/src/app/layouts/page/restoreDestination.ts`
+- `apps/app/src/app/layouts/page/suggestionRanking.ts`
+- `apps/app/src/app/layouts/page/tagCollectionDelete.ts`
+- `apps/app/src/app/layouts/page/tagCollectionRename.ts`
+- `apps/app/src/app/layouts/page/tagSuggestions.ts`
+- `apps/app/src/app/layouts/page/toResourcePageModel.ts`
+- `apps/app/src/app/layouts/page/topbar/Page.TopBar.css`
+- `apps/app/src/app/layouts/page/topbar/Page.TopBar.tsx`
+- `apps/app/src/app/layouts/page/topbar/ResourceTopBarActions.tsx`
+- `apps/app/src/app/layouts/page/topbar/SaveFailureNotice.css`
+- `apps/app/src/app/layouts/page/topbar/SaveFailureNotice.tsx`
+- `apps/app/src/app/layouts/page/topbar/buildResourceMenuOptions.ts`
+- `apps/app/src/app/layouts/page/topbar/buildTopBarActions.tsx`
+- `apps/app/src/app/layouts/page/topbar/topBarRegistry.tsx`
+- `apps/app/src/app/layouts/page/topbar/useResourceMenuDispatch.tsx`
+- `apps/app/src/app/layouts/page/useArchivedResourceDates.ts`
+- `apps/app/src/app/layouts/page/useCustomPropertyDrafts.ts`
+- `apps/app/src/app/layouts/page/useSaveFailures.ts`
+- `apps/app/src/app/layouts/page/wikiLinkSuggestions.ts`
+- `apps/app/src/app/layouts/resourceLocationActions.ts`
+- `apps/app/src/app/layouts/resourceOverlay.ts`
+- `apps/app/src/app/layouts/sidebar/Sidebar.css`
+- `apps/app/src/app/layouts/sidebar/Sidebar.tsx`
+- `apps/app/src/app/layouts/sidebar/View/Sidebar.View.css`
+- `apps/app/src/app/layouts/sidebar/View/Sidebar.View.tsx`
+- `apps/app/src/app/layouts/sidebar/controls/Controls.css`
+- `apps/app/src/app/layouts/sidebar/controls/Controls.tsx`
+- `apps/app/src/app/layouts/sidebar/footer/Footer.css`
+- `apps/app/src/app/layouts/sidebar/footer/Footer.tsx`
+- `apps/app/src/app/layouts/sidebar/footer/SettingsDialog.tsx`
+- `apps/app/src/app/layouts/sidebar/footer/SpaceMenu.tsx`
+- `apps/app/src/app/layouts/sidebar/navigation/Navigation.css`
+- `apps/app/src/app/layouts/sidebar/navigation/Navigation.tsx`
+- `apps/app/src/app/layouts/sidebar/navigation/NavigationItem.ts`
+- `apps/app/src/app/layouts/sidebar/section/FavoritesSection.tsx`
+- `apps/app/src/app/layouts/sidebar/section/Section.Header.css`
+- `apps/app/src/app/layouts/sidebar/section/Section.Header.tsx`
+- `apps/app/src/app/layouts/sidebar/section/Section.css`
+- `apps/app/src/app/layouts/sidebar/section/Section.tsx`
+- `apps/app/src/app/layouts/sidebar/useNativeEditMenu.ts`
+- `apps/app/src/app/layouts/sidebar/useNativeFileMenu.ts`
+- `apps/app/src/app/layouts/sidebar/useSettingsSources.ts`
+- `apps/app/src/app/main.tsx`
+- `apps/app/src/app/saveFailureMessages.ts`
+- `apps/app/src/app/scheduleAfterFirstPaint.ts`
+- `apps/app/src/app/shortcuts/KeyboardShortcutsDialog.tsx`
+- `apps/app/src/app/shortcuts/MarkdownShortcutsDialog.tsx`
+- `apps/app/src/app/shortcuts/ShortcutEntry.tsx`
+- `apps/app/src/app/shortcuts/ShortcutsDialog.css`
+- `apps/app/src/app/shortcuts/ShortcutsDialog.tsx`
+- `apps/app/src/app/shortcuts/ShortcutsProvider.tsx`
+- `apps/app/src/app/shortcuts/markdownShortcuts.ts`
+- `apps/app/src/app/shortcuts/shortcutRows.ts`
+- `apps/app/src/app/shortcuts/shortcuts.ts`
+- `apps/app/src/app/spaces/SpacesContext.tsx`
+- `apps/app/src/app/spaces/changeInactiveSpaceAvatar.ts`
+- `apps/app/src/app/spaces/forgetRemovedSpaceAccess.ts`
+- `apps/app/src/app/spaces/pickSpaceFolder.ts`
+- `apps/app/src/app/spaces/readSpaceId.ts`
+- `apps/app/src/app/spaces/reconcilePendingRename.ts`
+- `apps/app/src/app/spaces/renameActiveSpace.ts`
+- `apps/app/src/app/spaces/renameInactiveSpace.ts`
+- `apps/app/src/app/spaces/runWelcomeContent.ts`
+- `apps/app/src/app/spaces/spaceLifecycleGuard.ts`
+- `apps/app/src/app/spaces/spaceRegistry.ts`
+- `apps/app/src/app/spaces/useSpaceRegistry.ts`
+- `apps/app/src/app/suppressNativeContextMenu.ts`
+- `apps/app/src/app/unsavedCloseCopy.ts`
+- `apps/app/src/app/useInitialLoadingFrame.ts`
+- `apps/app/src/app/useNativeSettingsMenu.ts`
+- `apps/app/src/app/windowCloseHandler.ts`
+
+### apps/app/src/components (135)
+
+- `apps/app/src/components/alert/Alert.css`
+- `apps/app/src/components/alert/Alert.tsx`
+- `apps/app/src/components/button/Button.css`
+- `apps/app/src/components/button/Button.tsx`
+- `apps/app/src/components/button/RoundIconButton.css`
+- `apps/app/src/components/button/RoundIconButton.tsx`
+- `apps/app/src/components/caret/Caret.css`
+- `apps/app/src/components/caret/Caret.tsx`
+- `apps/app/src/components/change-icon-picker/ChangeIconPicker.tsx`
+- `apps/app/src/components/change-icon-picker/useChangeIconTrigger.ts`
+- `apps/app/src/components/checkbox/Checkbox.css`
+- `apps/app/src/components/checkbox/Checkbox.tsx`
+- `apps/app/src/components/confirmation/Confirmation.css`
+- `apps/app/src/components/confirmation/Confirmation.tsx`
+- `apps/app/src/components/confirmation/useConfirmationSurface.ts`
+- `apps/app/src/components/count-badge/CountBadge.css`
+- `apps/app/src/components/count-badge/CountBadge.tsx`
+- `apps/app/src/components/cover-attribution/CoverAttribution.css`
+- `apps/app/src/components/cover-attribution/CoverAttribution.tsx`
+- `apps/app/src/components/date-label/DateLabel.css`
+- `apps/app/src/components/date-label/DateLabel.tsx`
+- `apps/app/src/components/date-picker/DatePicker.css`
+- `apps/app/src/components/date-picker/DatePicker.tsx`
+- `apps/app/src/components/dialog/Dialog.css`
+- `apps/app/src/components/dialog/Dialog.tsx`
+- `apps/app/src/components/drag-ghost/DragGhost.css`
+- `apps/app/src/components/drag-ghost/DragGhost.tsx`
+- `apps/app/src/components/drag-ghost/DropFeedback.css`
+- `apps/app/src/components/drag-ghost/DropFeedback.tsx`
+- `apps/app/src/components/drag-ghost/dragVisuals.ts`
+- `apps/app/src/components/editable-text/EditableText.css`
+- `apps/app/src/components/editable-text/EditableText.tsx`
+- `apps/app/src/components/editable-text/EditableText.types.ts`
+- `apps/app/src/components/emoji-tray/EmojiTray.css`
+- `apps/app/src/components/emoji-tray/EmojiTray.tsx`
+- `apps/app/src/components/emoji-tray/emoji.ts`
+- `apps/app/src/components/entry/EmptyEntry.css`
+- `apps/app/src/components/entry/EmptyEntry.tsx`
+- `apps/app/src/components/entry/Entry.css`
+- `apps/app/src/components/entry/Entry.tsx`
+- `apps/app/src/components/entry/EntryMenuContext.tsx`
+- `apps/app/src/components/entry/SearchEntry.css`
+- `apps/app/src/components/entry/SearchEntry.tsx`
+- `apps/app/src/components/entry/ShowMoreEntry.css`
+- `apps/app/src/components/entry/ShowMoreEntry.tsx`
+- `apps/app/src/components/gradient-grainy/GradientGrainy.css`
+- `apps/app/src/components/gradient-grainy/GradientGrainy.tsx`
+- `apps/app/src/components/input/Input.css`
+- `apps/app/src/components/input/Input.tsx`
+- `apps/app/src/components/input/Input.types.ts`
+- `apps/app/src/components/loading-bar/LoadingBar.css`
+- `apps/app/src/components/loading-bar/LoadingBar.tsx`
+- `apps/app/src/components/menu/Menu.context.tsx`
+- `apps/app/src/components/menu/Menu.css`
+- `apps/app/src/components/menu/Menu.tsx`
+- `apps/app/src/components/menu/Menu.types.ts`
+- `apps/app/src/components/menu/MenuGroupTitle.css`
+- `apps/app/src/components/menu/MenuGroupTitle.tsx`
+- `apps/app/src/components/menu/MenuItem.css`
+- `apps/app/src/components/menu/MenuItem.tsx`
+- `apps/app/src/components/menu/OverflowMenu.tsx`
+- `apps/app/src/components/menu/useMenuKeyboard.ts`
+- `apps/app/src/components/missing-space-dialog/MissingSpaceDialog.css`
+- `apps/app/src/components/missing-space-dialog/MissingSpaceDialog.tsx`
+- `apps/app/src/components/move-destination-picker/MoveDestinationPicker.tsx`
+- `apps/app/src/components/move-destination-picker/useMoveDestinationTrigger.ts`
+- `apps/app/src/components/overlay/Overlay.css`
+- `apps/app/src/components/overlay/Overlay.tsx`
+- `apps/app/src/components/overlay/Overlay.types.ts`
+- `apps/app/src/components/overlay/collisionPadding.ts`
+- `apps/app/src/components/overlay/hooks/useEscape.ts`
+- `apps/app/src/components/overlay/hooks/useOverlay.ts`
+- `apps/app/src/components/overlay/hooks/useOverlayCenteredPosition.ts`
+- `apps/app/src/components/overlay/hooks/useOverlayFocus.ts`
+- `apps/app/src/components/overlay/hooks/useOverlayPosition.ts`
+- `apps/app/src/components/picker-card/PickerCard.css`
+- `apps/app/src/components/picker-card/PickerCard.tsx`
+- `apps/app/src/components/picker-list/PickerList.css`
+- `apps/app/src/components/picker-list/PickerList.tsx`
+- `apps/app/src/components/picker-list/PickerList.types.ts`
+- `apps/app/src/components/popover/Popover.css`
+- `apps/app/src/components/popover/Popover.tsx`
+- `apps/app/src/components/property-list/CheckboxPropertyValue.tsx`
+- `apps/app/src/components/property-list/DatePropertyValue.tsx`
+- `apps/app/src/components/property-list/MultiSelectPropertyValue.tsx`
+- `apps/app/src/components/property-list/NumberPropertyValue.tsx`
+- `apps/app/src/components/property-list/Pill.css`
+- `apps/app/src/components/property-list/Pill.tsx`
+- `apps/app/src/components/property-list/PillListEditor.css`
+- `apps/app/src/components/property-list/PillListEditor.tsx`
+- `apps/app/src/components/property-list/PillValueEditor.tsx`
+- `apps/app/src/components/property-list/PropertyList.css`
+- `apps/app/src/components/property-list/PropertyList.tsx`
+- `apps/app/src/components/property-list/PropertyList.types.ts`
+- `apps/app/src/components/property-list/PropertyListDragHandle.css`
+- `apps/app/src/components/property-list/PropertyMenu.tsx`
+- `apps/app/src/components/property-list/PropertyValueCell.tsx`
+- `apps/app/src/components/property-list/TagPropertyValue.tsx`
+- `apps/app/src/components/property-list/TextPropertyValue.tsx`
+- `apps/app/src/components/property-list/UrlPropertyValue.tsx`
+- `apps/app/src/components/property-list/formatDatePropertyValue.ts`
+- `apps/app/src/components/property-list/propertyTypeRegistry.tsx`
+- `apps/app/src/components/property-list/useRejectShake.ts`
+- `apps/app/src/components/property-list/useValidatedPropertyDraft.ts`
+- `apps/app/src/components/search/Search.css`
+- `apps/app/src/components/search/Search.tsx`
+- `apps/app/src/components/search/Search.types.ts`
+- `apps/app/src/components/shortcut-key/ShortcutKey.css`
+- `apps/app/src/components/shortcut-key/ShortcutKey.tsx`
+- `apps/app/src/components/space-avatar-picker/SpaceAvatarPicker.css`
+- `apps/app/src/components/space-avatar-picker/SpaceAvatarPicker.tsx`
+- `apps/app/src/components/space-avatar/ActiveSpaceAvatarContext.tsx`
+- `apps/app/src/components/space-avatar/SpaceAvatar.css`
+- `apps/app/src/components/space-avatar/SpaceAvatar.tsx`
+- `apps/app/src/components/space-details/SpaceDetails.css`
+- `apps/app/src/components/space-details/SpaceDetails.tsx`
+- `apps/app/src/components/switch/Switch.css`
+- `apps/app/src/components/switch/Switch.tsx`
+- `apps/app/src/components/tabs/Tabs.css`
+- `apps/app/src/components/tabs/Tabs.tsx`
+- `apps/app/src/components/tauri-drag-strip/TauriDragStrip.css`
+- `apps/app/src/components/tauri-drag-strip/TauriDragStrip.tsx`
+- `apps/app/src/components/template-picker/TemplatePicker.tsx`
+- `apps/app/src/components/template-suggestions/TemplateSuggestions.css`
+- `apps/app/src/components/template-suggestions/TemplateSuggestions.tsx`
+- `apps/app/src/components/template-suggestions/visibleTemplateCount.ts`
+- `apps/app/src/components/toast/Toast.css`
+- `apps/app/src/components/toast/Toast.tsx`
+- `apps/app/src/components/toast/ToastProvider.tsx`
+- `apps/app/src/components/toast/showNameTaken.tsx`
+- `apps/app/src/components/welcome-screen/WelcomeScreen.css`
+- `apps/app/src/components/welcome-screen/WelcomeScreen.tsx`
+- `apps/app/src/components/welcome-screen/WelcomeScreenDialog.tsx`
+- `apps/app/src/components/wiki/Wiki.css`
+- `apps/app/src/components/wiki/Wiki.tsx`
+
+### apps/app/src/core/application (50)
+
+- `apps/app/src/core/application/Application.ts`
+- `apps/app/src/core/application/NameTakenError.ts`
+- `apps/app/src/core/application/archive/archiveRetention.ts`
+- `apps/app/src/core/application/archive/archivedAssetReferences.ts`
+- `apps/app/src/core/application/asset/remoteImageDisplayName.ts`
+- `apps/app/src/core/application/asset/rewriteMovedAssetReferences.ts`
+- `apps/app/src/core/application/asset/rewriteRemoteAssetReferences.ts`
+- `apps/app/src/core/application/asset/saveRemoteImage.ts`
+- `apps/app/src/core/application/collection/CollectionViewConfigStore.ts`
+- `apps/app/src/core/application/collection/collectionViewKey.ts`
+- `apps/app/src/core/application/daily-notes/DailyNoteService.ts`
+- `apps/app/src/core/application/daily-notes/DailyNotesSidebarState.ts`
+- `apps/app/src/core/application/editor/FoldStateStore.ts`
+- `apps/app/src/core/application/folder/FolderCreator.ts`
+- `apps/app/src/core/application/folder/FolderOperations.ts`
+- `apps/app/src/core/application/membership/AssetCatalogBuilder.ts`
+- `apps/app/src/core/application/membership/MembershipSelector.ts`
+- `apps/app/src/core/application/navigation/NavigationRouter.ts`
+- `apps/app/src/core/application/page/EffectivePageState.ts`
+- `apps/app/src/core/application/page/PageCreator.ts`
+- `apps/app/src/core/application/page/PageFactory.ts`
+- `apps/app/src/core/application/page/PageOperations.ts`
+- `apps/app/src/core/application/page/PagePathResolver.ts`
+- `apps/app/src/core/application/page/coverCredit.ts`
+- `apps/app/src/core/application/page/coverPatch.ts`
+- `apps/app/src/core/application/page/pageReferenceRewrite.ts`
+- `apps/app/src/core/application/recovery/RecoveryOperations.ts`
+- `apps/app/src/core/application/references/ReferencesDisplayStore.ts`
+- `apps/app/src/core/application/resource/ResourceOperations.ts`
+- `apps/app/src/core/application/search/SearchService.ts`
+- `apps/app/src/core/application/search/foldText.ts`
+- `apps/app/src/core/application/search/matchPage.ts`
+- `apps/app/src/core/application/search/rankPages.ts`
+- `apps/app/src/core/application/search/visibleText.ts`
+- `apps/app/src/core/application/space/SpaceProfileStore.ts`
+- `apps/app/src/core/application/space/managedSpaceAvatar.ts`
+- `apps/app/src/core/application/space/migrateRenamedRootState.ts`
+- `apps/app/src/core/application/tags/TagExpansionStore.ts`
+- `apps/app/src/core/application/tags/TagOperations.ts`
+- `apps/app/src/core/application/task/TaskOperations.ts`
+- `apps/app/src/core/application/task/TasksViewConfigStore.ts`
+- `apps/app/src/core/application/templates/PreferredTemplatesStore.ts`
+- `apps/app/src/core/application/templates/TemplateUsageStore.ts`
+- `apps/app/src/core/application/welcome-content/ShippedSource.ts`
+- `apps/app/src/core/application/welcome-content/WelcomeContentService.ts`
+- `apps/app/src/core/application/welcome-content/WelcomeInstallLedger.ts`
+- `apps/app/src/core/application/welcome-content/welcomeContentManifest.ts`
+- `apps/app/src/core/application/welcome-content/welcomeContentTestRig.ts`
+- `apps/app/src/core/application/welcome-content/welcomeInstallNotice.ts`
+- `apps/app/src/core/application/workspace/WorkspaceSessionStore.ts`
+
+### apps/app/src/core/engine (7)
+
+- `apps/app/src/core/engine/DocumentRegistry.ts`
+- `apps/app/src/core/engine/DocumentRevision.ts`
+- `apps/app/src/core/engine/DocumentSession.ts`
+- `apps/app/src/core/engine/DocumentState.ts`
+- `apps/app/src/core/engine/DocumentTransaction.ts`
+- `apps/app/src/core/engine/FieldEditState.ts`
+- `apps/app/src/core/engine/SaveCoordinator.ts`
+
+### apps/app/src/core/featureFlags.ts (1)
+
+- `apps/app/src/core/featureFlags.ts`
+
+### apps/app/src/core/integrations (5)
+
+- `apps/app/src/core/integrations/unsplash/UnsplashApi.ts`
+- `apps/app/src/core/integrations/unsplash/UnsplashPhoto.ts`
+- `apps/app/src/core/integrations/unsplash/UnsplashRequestError.ts`
+- `apps/app/src/core/integrations/unsplash/editorialCache.ts`
+- `apps/app/src/core/integrations/unsplash/unsplashAttribution.ts`
+
+### apps/app/src/core/legalLinks.ts (1)
+
+- `apps/app/src/core/legalLinks.ts`
+
+### apps/app/src/core/presentation (29)
+
+- `apps/app/src/core/presentation/Breadcrumb.ts`
+- `apps/app/src/core/presentation/PageDisplayPlaceholders.ts`
+- `apps/app/src/core/presentation/buildBreadcrumbs.ts`
+- `apps/app/src/core/presentation/buildEntryPresentation.ts`
+- `apps/app/src/core/presentation/collection/collectionBehaviors.ts`
+- `apps/app/src/core/presentation/collection/collectionDefinitions.ts`
+- `apps/app/src/core/presentation/collection/resolveCollectionView.ts`
+- `apps/app/src/core/presentation/dailyNoteSearchText.ts`
+- `apps/app/src/core/presentation/formatDailyNoteTitle.ts`
+- `apps/app/src/core/presentation/getDailyNotePrimaryDisplayText.ts`
+- `apps/app/src/core/presentation/getFolderDisplayLabel.ts`
+- `apps/app/src/core/presentation/getLocationPathRepresentations.ts`
+- `apps/app/src/core/presentation/getPageDisplayLabel.ts`
+- `apps/app/src/core/presentation/getPageIcon.ts`
+- `apps/app/src/core/presentation/getResourceDisplayName.ts`
+- `apps/app/src/core/presentation/getResourceIcon.ts`
+- `apps/app/src/core/presentation/getTagLineContexts.ts`
+- `apps/app/src/core/presentation/getTagOccurrenceRanges.ts`
+- `apps/app/src/core/presentation/getVaultDisplayName.ts`
+- `apps/app/src/core/presentation/isPageTitleEditable.ts`
+- `apps/app/src/core/presentation/resourceActionLabels.ts`
+- `apps/app/src/core/presentation/resourceActions/buildResourceActionMenu.ts`
+- `apps/app/src/core/presentation/resourceActions/buildSelectionActionMenu.ts`
+- `apps/app/src/core/presentation/resourceActions/folderSortAction.tsx`
+- `apps/app/src/core/presentation/resourceActions/moveZoneFor.ts`
+- `apps/app/src/core/presentation/resourceActions/resourceActionDefinitions.ts`
+- `apps/app/src/core/presentation/resourceActions/resourceActionSurfaces.ts`
+- `apps/app/src/core/presentation/resourceActions/resourceActionTypes.ts`
+- `apps/app/src/core/presentation/systemPresentation.ts`
+
+### apps/app/src/core/properties (6)
+
+- `apps/app/src/core/properties/Property.types.ts`
+- `apps/app/src/core/properties/collectionProperties.ts`
+- `apps/app/src/core/properties/collectionSort.ts`
+- `apps/app/src/core/properties/collectionViewConfig.ts`
+- `apps/app/src/core/properties/sidebarSort.ts`
+- `apps/app/src/core/properties/systemProperties.ts`
+
+### apps/app/src/core/recovery (5)
+
+- `apps/app/src/core/recovery/RecoveryJournal.ts`
+- `apps/app/src/core/recovery/RecoveryRecord.ts`
+- `apps/app/src/core/recovery/RecoveryStorage.ts`
+- `apps/app/src/core/recovery/TauriRecoveryStorage.ts`
+- `apps/app/src/core/recovery/fingerprint.ts`
+
+### apps/app/src/core/shared (7)
+
+- `apps/app/src/core/shared/Observable.ts`
+- `apps/app/src/core/shared/identity/IdGenerator.ts`
+- `apps/app/src/core/shared/identity/UuidGenerator.ts`
+- `apps/app/src/core/shared/identity/textFingerprint.ts`
+- `apps/app/src/core/shared/naming/AutoGeneratedName.ts`
+- `apps/app/src/core/shared/naming/archiveCollisionName.ts`
+- `apps/app/src/core/shared/naming/resolveCollisionFreeName.ts`
+
+### apps/app/src/core/vault (196)
+
+- `apps/app/src/core/vault/asset/assetDisplayName.ts`
+- `apps/app/src/core/vault/asset/importAsset.ts`
+- `apps/app/src/core/vault/asset/importRemoteAsset.ts`
+- `apps/app/src/core/vault/asset/listAssets.ts`
+- `apps/app/src/core/vault/atomicWrite/AtomicWriteContract.ts`
+- `apps/app/src/core/vault/atomicWrite/AtomicWriteFileSystem.ts`
+- `apps/app/src/core/vault/atomicWrite/DurabilityTracker.ts`
+- `apps/app/src/core/vault/atomicWrite/NativeAtomicVaultWriter.ts`
+- `apps/app/src/core/vault/atomicWrite/atomicWriteErrors.ts`
+- `apps/app/src/core/vault/atomicWrite/createAtomicWriteStack.ts`
+- `apps/app/src/core/vault/atomicWrite/durabilityLedger.ts`
+- `apps/app/src/core/vault/atomicWrite/uncertainWritePolicy.ts`
+- `apps/app/src/core/vault/importCoverAsset.ts`
+- `apps/app/src/core/vault/index.ts`
+- `apps/app/src/core/vault/ingest/DailyNotePath.ts`
+- `apps/app/src/core/vault/ingest/DocumentLoader.ts`
+- `apps/app/src/core/vault/ingest/FolderBuilder.ts`
+- `apps/app/src/core/vault/ingest/FrontmatterParser.ts`
+- `apps/app/src/core/vault/ingest/FrontmatterSerializer.ts`
+- `apps/app/src/core/vault/ingest/PageAnalysisMapper.ts`
+- `apps/app/src/core/vault/ingest/PageBuilder.ts`
+- `apps/app/src/core/vault/ingest/PageRebuilder.ts`
+- `apps/app/src/core/vault/ingest/ParseMemo.ts`
+- `apps/app/src/core/vault/ingest/ResourceBuilder.ts`
+- `apps/app/src/core/vault/ingest/SupportedResourceKind.ts`
+- `apps/app/src/core/vault/ingest/VaultBuilder.ts`
+- `apps/app/src/core/vault/ingest/VaultPath.ts`
+- `apps/app/src/core/vault/ingest/VaultScanResult.ts`
+- `apps/app/src/core/vault/ingest/VaultScanner.ts`
+- `apps/app/src/core/vault/ingest/analysis/FrontmatterAnalyzer.ts`
+- `apps/app/src/core/vault/ingest/analysis/MarkdownAnalyzer.ts`
+- `apps/app/src/core/vault/ingest/analysis/ScannedPageAnalysis.ts`
+- `apps/app/src/core/vault/ingest/analysis/index.ts`
+- `apps/app/src/core/vault/ingest/buildDiscoveredEntities.ts`
+- `apps/app/src/core/vault/ingest/extractors/AliasExtractor.ts`
+- `apps/app/src/core/vault/ingest/extractors/BlockReferenceExtractor.ts`
+- `apps/app/src/core/vault/ingest/extractors/EmbedExtractor.ts`
+- `apps/app/src/core/vault/ingest/extractors/HeadingExtractor.ts`
+- `apps/app/src/core/vault/ingest/extractors/ImageReferenceExtractor.ts`
+- `apps/app/src/core/vault/ingest/extractors/LinkExtractor.ts`
+- `apps/app/src/core/vault/ingest/extractors/TagExtractor.ts`
+- `apps/app/src/core/vault/ingest/extractors/TaskExtractor.ts`
+- `apps/app/src/core/vault/ingest/extractors/headingSemantics.ts`
+- `apps/app/src/core/vault/ingest/extractors/index.ts`
+- `apps/app/src/core/vault/ingest/extractors/markdownCodeRanges.ts`
+- `apps/app/src/core/vault/ingest/frontmatter/FolderFrontmatter.ts`
+- `apps/app/src/core/vault/ingest/frontmatter/PageFrontmatter.ts`
+- `apps/app/src/core/vault/ingest/frontmatter/coverCredit.ts`
+- `apps/app/src/core/vault/ingest/frontmatter/customFrontmatter.ts`
+- `apps/app/src/core/vault/ingest/frontmatter/frontmatterStringValue.ts`
+- `apps/app/src/core/vault/ingest/frontmatter/index.ts`
+- `apps/app/src/core/vault/ingest/frontmatter/ownedFrontmatterKeys.ts`
+- `apps/app/src/core/vault/ingest/frontmatter/propertyDocumentTestSupport.ts`
+- `apps/app/src/core/vault/ingest/frontmatter/propertyLines.ts`
+- `apps/app/src/core/vault/ingest/frontmatter/propertyVisibility.ts`
+- `apps/app/src/core/vault/ingest/frontmatter/templateMarker.ts`
+- `apps/app/src/core/vault/ingest/grammar/bareDomainScanner.ts`
+- `apps/app/src/core/vault/ingest/grammar/bareDomainSyntax.ts`
+- `apps/app/src/core/vault/ingest/grammar/clutterQuoteSyntax.ts`
+- `apps/app/src/core/vault/ingest/grammar/dateScanner.ts`
+- `apps/app/src/core/vault/ingest/grammar/dateSyntax.ts`
+- `apps/app/src/core/vault/ingest/grammar/dividerLabelMatch.ts`
+- `apps/app/src/core/vault/ingest/grammar/dottedHorizontalRuleSyntax.ts`
+- `apps/app/src/core/vault/ingest/grammar/doubleHorizontalRuleSyntax.ts`
+- `apps/app/src/core/vault/ingest/grammar/embedScanner.ts`
+- `apps/app/src/core/vault/ingest/grammar/embedSyntax.ts`
+- `apps/app/src/core/vault/ingest/grammar/emojiListSyntax.ts`
+- `apps/app/src/core/vault/ingest/grammar/highlightSyntax.ts`
+- `apps/app/src/core/vault/ingest/grammar/imageSyntax.ts`
+- `apps/app/src/core/vault/ingest/grammar/labeledHorizontalRuleSyntax.ts`
+- `apps/app/src/core/vault/ingest/grammar/listMarkerParagraphInterrupt.ts`
+- `apps/app/src/core/vault/ingest/grammar/markdownGrammarExtensions.ts`
+- `apps/app/src/core/vault/ingest/grammar/quoteNodes.ts`
+- `apps/app/src/core/vault/ingest/grammar/tableDelimiterLine.ts`
+- `apps/app/src/core/vault/ingest/grammar/tableLazyAbsorptionGuard.ts`
+- `apps/app/src/core/vault/ingest/grammar/targetFragment.ts`
+- `apps/app/src/core/vault/ingest/grammar/taskCompletionMetadataScanner.ts`
+- `apps/app/src/core/vault/ingest/grammar/taskCompletionMetadataSyntax.ts`
+- `apps/app/src/core/vault/ingest/grammar/toStandardMarkdown.ts`
+- `apps/app/src/core/vault/ingest/grammar/wavyHorizontalRuleSyntax.ts`
+- `apps/app/src/core/vault/ingest/grammar/wikiLinkScanner.ts`
+- `apps/app/src/core/vault/ingest/grammar/wikiLinkSyntax.ts`
+- `apps/app/src/core/vault/ingest/identity/IdentityResolver.ts`
+- `apps/app/src/core/vault/ingest/identity/resolveDuplicateId.ts`
+- `apps/app/src/core/vault/ingest/index.ts`
+- `apps/app/src/core/vault/ingest/readResourceMetadata.ts`
+- `apps/app/src/core/vault/ingest/resolvePageMetadata.ts`
+- `apps/app/src/core/vault/ingest/spaceFolderName.ts`
+- `apps/app/src/core/vault/ingest/tag/findTagOccurrences.ts`
+- `apps/app/src/core/vault/ingest/tag/tagEdits.ts`
+- `apps/app/src/core/vault/ingest/tag/tagParser.ts`
+- `apps/app/src/core/vault/ingest/tag/tagScanner.ts`
+- `apps/app/src/core/vault/ingest/tag/tagSyntax.ts`
+- `apps/app/src/core/vault/initialize/ReservedResources.ts`
+- `apps/app/src/core/vault/initialize/ensureAssetsDirectory.ts`
+- `apps/app/src/core/vault/initialize/ensureClutterDirectory.ts`
+- `apps/app/src/core/vault/initialize/initializeSpace.ts`
+- `apps/app/src/core/vault/initialize/workspaceStateFile.ts`
+- `apps/app/src/core/vault/knowledge/EmbedBuilder.ts`
+- `apps/app/src/core/vault/knowledge/KnowledgeGraphBuilder.ts`
+- `apps/app/src/core/vault/knowledge/LinkResolver.ts`
+- `apps/app/src/core/vault/knowledge/PageIndex.ts`
+- `apps/app/src/core/vault/knowledge/TagBuilder.ts`
+- `apps/app/src/core/vault/knowledge/TagIndex.ts`
+- `apps/app/src/core/vault/knowledge/TaskBuilder.ts`
+- `apps/app/src/core/vault/knowledge/VaultProjectionBuilder.ts`
+- `apps/app/src/core/vault/knowledge/index.ts`
+- `apps/app/src/core/vault/knowledge/nonPageLinkTarget.ts`
+- `apps/app/src/core/vault/models/Alias.ts`
+- `apps/app/src/core/vault/models/Asset.ts`
+- `apps/app/src/core/vault/models/Embed.ts`
+- `apps/app/src/core/vault/models/Folder.ts`
+- `apps/app/src/core/vault/models/FolderMetadata.ts`
+- `apps/app/src/core/vault/models/Page.ts`
+- `apps/app/src/core/vault/models/PageMetadata.ts`
+- `apps/app/src/core/vault/models/Tag.ts`
+- `apps/app/src/core/vault/models/Vault.ts`
+- `apps/app/src/core/vault/models/VaultResource.ts`
+- `apps/app/src/core/vault/models/analysis/BlockReference.ts`
+- `apps/app/src/core/vault/models/analysis/Heading.ts`
+- `apps/app/src/core/vault/models/analysis/index.ts`
+- `apps/app/src/core/vault/models/archivedOrigin.ts`
+- `apps/app/src/core/vault/models/effectivePageDates.ts`
+- `apps/app/src/core/vault/models/graph/GraphEdge.ts`
+- `apps/app/src/core/vault/models/graph/KnowledgeGraph.ts`
+- `apps/app/src/core/vault/models/graph/index.ts`
+- `apps/app/src/core/vault/models/index.ts`
+- `apps/app/src/core/vault/models/occurrences/EmbedOccurrence.ts`
+- `apps/app/src/core/vault/models/occurrences/LinkOccurrence.ts`
+- `apps/app/src/core/vault/models/occurrences/Occurrence.ts`
+- `apps/app/src/core/vault/models/occurrences/TagOccurrence.ts`
+- `apps/app/src/core/vault/models/occurrences/TaskOccurrence.ts`
+- `apps/app/src/core/vault/models/occurrences/index.ts`
+- `apps/app/src/core/vault/persistence/ArchivedResourceOriginIndex.ts`
+- `apps/app/src/core/vault/persistence/AssetMovePolicy.ts`
+- `apps/app/src/core/vault/persistence/FolderPathResolver.ts`
+- `apps/app/src/core/vault/persistence/MoveService.ts`
+- `apps/app/src/core/vault/persistence/PagePersistenceCoordinator.ts`
+- `apps/app/src/core/vault/persistence/ResourceArchiveMetadataStore.ts`
+- `apps/app/src/core/vault/persistence/TagMetadataStore.ts`
+- `apps/app/src/core/vault/persistence/TaskTransferRecoveryStore.ts`
+- `apps/app/src/core/vault/persistence/VaultEntryDuplicator.ts`
+- `apps/app/src/core/vault/persistence/ensureAssetsFolder.ts`
+- `apps/app/src/core/vault/persistence/parsedNoteCache/ParsedNoteCache.ts`
+- `apps/app/src/core/vault/persistence/parsedNoteCache/ParsedNoteCacheBackend.ts`
+- `apps/app/src/core/vault/persistence/parsedNoteCache/__golden__/parserCorpus.json`
+- `apps/app/src/core/vault/persistence/parsedNoteCache/index.ts`
+- `apps/app/src/core/vault/persistence/parsedNoteCache/parseCorpus.ts`
+- `apps/app/src/core/vault/persistence/parsedNoteCache/parseResultCodec.ts`
+- `apps/app/src/core/vault/persistence/parsedNoteCache/parsedNoteCacheTestSupport.ts`
+- `apps/app/src/core/vault/persistence/parsedNoteCache/parserFingerprint.ts`
+- `apps/app/src/core/vault/persistence/resolveFolderPathOrRoot.ts`
+- `apps/app/src/core/vault/persistence/resolveResourceRestoreDestination.ts`
+- `apps/app/src/core/vault/persistence/tagMetadataFile.ts`
+- `apps/app/src/core/vault/persistence/writeFileAtomic.ts`
+- `apps/app/src/core/vault/providers/BrowserCoverImageUrlResolver.ts`
+- `apps/app/src/core/vault/providers/BrowserFileSystemWatcher.ts`
+- `apps/app/src/core/vault/providers/CoverImageUrlResolver.ts`
+- `apps/app/src/core/vault/providers/InFlightPaths.ts`
+- `apps/app/src/core/vault/providers/LocalCoverImageUrlResolver.ts`
+- `apps/app/src/core/vault/providers/LocalFileSystem.ts`
+- `apps/app/src/core/vault/providers/LocalFileSystemWatcher.ts`
+- `apps/app/src/core/vault/providers/SelfWriteAwareFileSystem.ts`
+- `apps/app/src/core/vault/providers/SelfWriteAwareWatcher.ts`
+- `apps/app/src/core/vault/providers/SelfWriteRegistry.ts`
+- `apps/app/src/core/vault/providers/TauriParsedNoteCacheBackend.ts`
+- `apps/app/src/core/vault/providers/VaultFileSystem.ts`
+- `apps/app/src/core/vault/providers/VaultFileSystemWatcher.ts`
+- `apps/app/src/core/vault/providers/VaultRootMissingError.ts`
+- `apps/app/src/core/vault/providers/ensureSpaceAccessIfDesktop.ts`
+- `apps/app/src/core/vault/providers/fetchRemoteAsset.ts`
+- `apps/app/src/core/vault/providers/index.ts`
+- `apps/app/src/core/vault/providers/localDuplicateNaming.ts`
+- `apps/app/src/core/vault/providers/openVaultFileSystem.ts`
+- `apps/app/src/core/vault/providers/probeSpaceFolder.ts`
+- `apps/app/src/core/vault/providers/registerVaultAssetScope.ts`
+- `apps/app/src/core/vault/providers/sandboxAccess.ts`
+- `apps/app/src/core/vault/providers/spaceFolders.ts`
+- `apps/app/src/core/vault/queries/VaultQuery.ts`
+- `apps/app/src/core/vault/sync/ArchiveMetadataReconciler.ts`
+- `apps/app/src/core/vault/sync/VaultSyncCoordinator.ts`
+- `apps/app/src/core/vault/sync/VaultSyncService.ts`
+- `apps/app/src/core/vault/sync/confirmFileMissing.ts`
+- `apps/app/src/core/vault/sync/persistSyncedFolderDocument.ts`
+- `apps/app/src/core/vault/sync/persistSyncedPageDocument.ts`
+- `apps/app/src/core/vault/sync/reconcileArchiveMetadata.ts`
+- `apps/app/src/core/vault/sync/reconcileResourceArchiveRecords.ts`
+- `apps/app/src/core/vault/sync/reconcileTemplateMetadata.ts`
+- `apps/app/src/core/vault/testing/FakeIdGenerator.ts`
+- `apps/app/src/core/vault/testing/FakeVaultFileSystemWatcher.ts`
+- `apps/app/src/core/vault/testing/InMemoryAtomicVaultWriter.ts`
+- `apps/app/src/core/vault/testing/InMemoryParsedNoteCacheBackend.ts`
+- `apps/app/src/core/vault/testing/InMemoryVaultFileSystem.ts`
+- `apps/app/src/core/vault/testing/LostableVaultFileSystem.ts`
+- `apps/app/src/core/vault/testing/TwoInstanceFolderWorld.ts`
+- `apps/app/src/core/vault/testing/localAsset.ts`
+
+### apps/app/src/core/workspace (1)
+
+- `apps/app/src/core/workspace/Workspace.ts`
+
+### apps/app/src/design-system (9)
+
+- `apps/app/src/design-system/TagColors.ts`
+- `apps/app/src/design-system/markdownIndent.ts`
+- `apps/app/src/design-system/styles/base.css`
+- `apps/app/src/design-system/styles/font.css`
+- `apps/app/src/design-system/styles/utilities.css`
+- `apps/app/src/design-system/syntax-tokens.css`
+- `apps/app/src/design-system/theme.css`
+- `apps/app/src/design-system/tokens.css`
+- `apps/app/src/design-system/useTheme.ts`
+
+### apps/app/src/features/collection (67)
+
+- `apps/app/src/features/collection/components/asset/AssetPdfPreview.css`
+- `apps/app/src/features/collection/components/asset/AssetPdfPreview.tsx`
+- `apps/app/src/features/collection/components/asset/AssetPreview.tsx`
+- `apps/app/src/features/collection/components/asset/toAssetCardProps.tsx`
+- `apps/app/src/features/collection/components/asset/toAssetEntry.ts`
+- `apps/app/src/features/collection/components/asset/toAssetListItem.ts`
+- `apps/app/src/features/collection/components/asset/toAssetTableRow.tsx`
+- `apps/app/src/features/collection/components/card/CardDivider.css`
+- `apps/app/src/features/collection/components/card/CardDivider.tsx`
+- `apps/app/src/features/collection/components/card/CardTitleSection.css`
+- `apps/app/src/features/collection/components/card/CardTitleSection.tsx`
+- `apps/app/src/features/collection/components/card/CollectionCard.css`
+- `apps/app/src/features/collection/components/card/CollectionCard.tsx`
+- `apps/app/src/features/collection/components/collectionTokens.css`
+- `apps/app/src/features/collection/components/empty/CollectionEmptyState.css`
+- `apps/app/src/features/collection/components/empty/CollectionEmptyState.tsx`
+- `apps/app/src/features/collection/components/entry/CollectionEntry.css`
+- `apps/app/src/features/collection/components/entry/CollectionEntry.tsx`
+- `apps/app/src/features/collection/components/entry/CollectionEntryProperties.css`
+- `apps/app/src/features/collection/components/entry/CollectionEntryProperties.tsx`
+- `apps/app/src/features/collection/components/entry/CollectionSelectionCheckbox.tsx`
+- `apps/app/src/features/collection/components/entry/CollectionSourceLink.tsx`
+- `apps/app/src/features/collection/components/entry/collectionEntryAttributes.ts`
+- `apps/app/src/features/collection/components/folder/toFolderEntryProps.tsx`
+- `apps/app/src/features/collection/components/folder/toFolderListItem.ts`
+- `apps/app/src/features/collection/components/grid/CollectionGrid.css`
+- `apps/app/src/features/collection/components/grid/CollectionGrid.tsx`
+- `apps/app/src/features/collection/components/list/CollectionDataList.css`
+- `apps/app/src/features/collection/components/list/CollectionDataList.tsx`
+- `apps/app/src/features/collection/components/media/CollectionImage.css`
+- `apps/app/src/features/collection/components/media/CollectionImage.tsx`
+- `apps/app/src/features/collection/components/media/CollectionMedia.css`
+- `apps/app/src/features/collection/components/media/CollectionMedia.tsx`
+- `apps/app/src/features/collection/components/note/noteCoverAttributionLabel.ts`
+- `apps/app/src/features/collection/components/note/notePreviewResolvers.ts`
+- `apps/app/src/features/collection/components/note/preview/NotePageCanvas.css`
+- `apps/app/src/features/collection/components/note/preview/NotePageCanvas.tsx`
+- `apps/app/src/features/collection/components/note/preview/NotePreviewCard.css`
+- `apps/app/src/features/collection/components/note/preview/NotePreviewCard.tsx`
+- `apps/app/src/features/collection/components/note/toNoteCardProps.tsx`
+- `apps/app/src/features/collection/components/note/toNoteCoverImage.css`
+- `apps/app/src/features/collection/components/note/toNoteCoverImage.tsx`
+- `apps/app/src/features/collection/components/note/toNoteListItem.ts`
+- `apps/app/src/features/collection/components/note/toNoteTableRow.tsx`
+- `apps/app/src/features/collection/components/note/toNoteTagContent.tsx`
+- `apps/app/src/features/collection/components/scale/ScaledCanvas.css`
+- `apps/app/src/features/collection/components/scale/ScaledCanvas.tsx`
+- `apps/app/src/features/collection/components/scale/useHasBeenNearViewport.ts`
+- `apps/app/src/features/collection/components/table/CollectionDataTable.tsx`
+- `apps/app/src/features/collection/components/table/CollectionTable.css`
+- `apps/app/src/features/collection/components/table/CollectionTable.tsx`
+- `apps/app/src/features/collection/components/table/CollectionTableRow.css`
+- `apps/app/src/features/collection/components/table/CollectionTableRow.tsx`
+- `apps/app/src/features/collection/components/table/cells/CollectionTableCell.css`
+- `apps/app/src/features/collection/components/table/cells/CollectionTableCell.tsx`
+- `apps/app/src/features/collection/components/table/collectionTableColumns.ts`
+- `apps/app/src/features/collection/page/CollectionEntryModel.ts`
+- `apps/app/src/features/collection/page/CollectionPageModel.ts`
+- `apps/app/src/features/collection/page/toCollectionPageModel.ts`
+- `apps/app/src/features/collection/properties/cardMetadata.ts`
+- `apps/app/src/features/collection/properties/formatProperty.ts`
+- `apps/app/src/features/collection/properties/tableColumns.ts`
+- `apps/app/src/features/collection/selection/marquee.css`
+- `apps/app/src/features/collection/selection/useCollectionSelection.ts`
+- `apps/app/src/features/collection/selection/useMarqueeSelection.ts`
+- `apps/app/src/features/collection/testing/collectionEntry.ts`
+- `apps/app/src/features/collection/testing/visibleProperties.ts`
+
+### apps/app/src/features/daily-notes (30)
+
+- `apps/app/src/features/daily-notes/calendar/components/calendar/Calendar.css`
+- `apps/app/src/features/daily-notes/calendar/components/calendar/Calendar.tsx`
+- `apps/app/src/features/daily-notes/calendar/components/date/Date.css`
+- `apps/app/src/features/daily-notes/calendar/components/date/Date.tsx`
+- `apps/app/src/features/daily-notes/calendar/components/header/Header.css`
+- `apps/app/src/features/daily-notes/calendar/components/header/Header.tsx`
+- `apps/app/src/features/daily-notes/calendar/components/month/Month.css`
+- `apps/app/src/features/daily-notes/calendar/components/month/Month.tsx`
+- `apps/app/src/features/daily-notes/calendar/components/week/Week.css`
+- `apps/app/src/features/daily-notes/calendar/components/week/Week.tsx`
+- `apps/app/src/features/daily-notes/calendar/components/weekdays/Weekdays.css`
+- `apps/app/src/features/daily-notes/calendar/components/weekdays/Weekdays.tsx`
+- `apps/app/src/features/daily-notes/calendar/helpers/datesWithNotes.ts`
+- `apps/app/src/features/daily-notes/calendar/helpers/getCalendarTitle.ts`
+- `apps/app/src/features/daily-notes/calendar/helpers/getMonth.ts`
+- `apps/app/src/features/daily-notes/calendar/helpers/getWeek.ts`
+- `apps/app/src/features/daily-notes/calendar/helpers/moveCalendar.ts`
+- `apps/app/src/features/daily-notes/calendar/models/CalendarDate.ts`
+- `apps/app/src/features/daily-notes/calendar/models/CalendarMode.ts`
+- `apps/app/src/features/daily-notes/calendar/weekStart.ts`
+- `apps/app/src/features/daily-notes/controls/DailyNoteNavControls.css`
+- `apps/app/src/features/daily-notes/controls/DailyNoteNavControls.tsx`
+- `apps/app/src/features/daily-notes/helpers/findTodayNote.ts`
+- `apps/app/src/features/daily-notes/helpers/getActiveDailyNoteDate.ts`
+- `apps/app/src/features/daily-notes/helpers/shiftDailyNoteDate.ts`
+- `apps/app/src/features/daily-notes/shortcuts/DailyNotesShortcuts.tsx`
+- `apps/app/src/features/daily-notes/sidebar/DailyNote.css`
+- `apps/app/src/features/daily-notes/sidebar/DailyNote.tsx`
+- `apps/app/src/features/daily-notes/sidebar/DailyNotesList.tsx`
+- `apps/app/src/features/daily-notes/sidebar/Sidebar.DailyNotes.tsx`
+
+### apps/app/src/features/markdown (246)
+
+- `apps/app/src/features/markdown/editor/MarkdownEditor.css`
+- `apps/app/src/features/markdown/editor/MarkdownEditor.tsx`
+- `apps/app/src/features/markdown/editor/MarkdownEditor.types.ts`
+- `apps/app/src/features/markdown/editor/codemirror/at/atTrigger.ts`
+- `apps/app/src/features/markdown/editor/codemirror/blockRangeSelection.css`
+- `apps/app/src/features/markdown/editor/codemirror/blockRangeSelection.ts`
+- `apps/app/src/features/markdown/editor/codemirror/buildEditorExtensions.ts`
+- `apps/app/src/features/markdown/editor/codemirror/caretBottomClearance.ts`
+- `apps/app/src/features/markdown/editor/codemirror/closeBracketsQuoteMarker.ts`
+- `apps/app/src/features/markdown/editor/codemirror/completion.ts`
+- `apps/app/src/features/markdown/editor/codemirror/completionLifecycle.ts`
+- `apps/app/src/features/markdown/editor/codemirror/completionPopup/assetCompletionRow.ts`
+- `apps/app/src/features/markdown/editor/codemirror/completionPopup/completionIcons.ts`
+- `apps/app/src/features/markdown/editor/codemirror/completionPopup/completionPopupTheme.ts`
+- `apps/app/src/features/markdown/editor/codemirror/completionPopup/completionRow.css`
+- `apps/app/src/features/markdown/editor/codemirror/completionPopup/completionRow.ts`
+- `apps/app/src/features/markdown/editor/codemirror/completionPopup/completionScrollFade.ts`
+- `apps/app/src/features/markdown/editor/codemirror/completionPopup/completionSectionLimit.ts`
+- `apps/app/src/features/markdown/editor/codemirror/completionPopup/completionSections.ts`
+- `apps/app/src/features/markdown/editor/codemirror/completionPopup/completionTooltipSpace.ts`
+- `apps/app/src/features/markdown/editor/codemirror/completionPopup/headingCompletion.ts`
+- `apps/app/src/features/markdown/editor/codemirror/completionPopup/mixedGroups.ts`
+- `apps/app/src/features/markdown/editor/codemirror/completionPopup/trailingSpace.testHelpers.ts`
+- `apps/app/src/features/markdown/editor/codemirror/completionPopup/trailingSpace.ts`
+- `apps/app/src/features/markdown/editor/codemirror/createEditorView.ts`
+- `apps/app/src/features/markdown/editor/codemirror/cspNonce.ts`
+- `apps/app/src/features/markdown/editor/codemirror/date/DateWidget.ts`
+- `apps/app/src/features/markdown/editor/codemirror/date/dateActivation.ts`
+- `apps/app/src/features/markdown/editor/codemirror/date/dateAutocomplete.ts`
+- `apps/app/src/features/markdown/editor/codemirror/date/dateCompletionRow.ts`
+- `apps/app/src/features/markdown/editor/codemirror/date/dateCompletionSource.ts`
+- `apps/app/src/features/markdown/editor/codemirror/date/dateDecorations.ts`
+- `apps/app/src/features/markdown/editor/codemirror/date/dateEngagement.ts`
+- `apps/app/src/features/markdown/editor/codemirror/date/dateExpressions.ts`
+- `apps/app/src/features/markdown/editor/codemirror/date/dateMouseHandlers.ts`
+- `apps/app/src/features/markdown/editor/codemirror/date/dateQueryResolver.ts`
+- `apps/app/src/features/markdown/editor/codemirror/date/dateResolution.ts`
+- `apps/app/src/features/markdown/editor/codemirror/date/dateSuggestion.ts`
+- `apps/app/src/features/markdown/editor/codemirror/date/dateTrigger.ts`
+- `apps/app/src/features/markdown/editor/codemirror/editorBottomClick.ts`
+- `apps/app/src/features/markdown/editor/codemirror/editorDefaultKeymap.ts`
+- `apps/app/src/features/markdown/editor/codemirror/editorExitUp.ts`
+- `apps/app/src/features/markdown/editor/codemirror/editorHistoryCache.ts`
+- `apps/app/src/features/markdown/editor/codemirror/editorTheme.ts`
+- `apps/app/src/features/markdown/editor/codemirror/embed/NoteEmbedMoreActions.tsx`
+- `apps/app/src/features/markdown/editor/codemirror/embed/NoteEmbedWidget.css`
+- `apps/app/src/features/markdown/editor/codemirror/embed/NoteEmbedWidget.ts`
+- `apps/app/src/features/markdown/editor/codemirror/embed/embedAutocomplete.ts`
+- `apps/app/src/features/markdown/editor/codemirror/embed/embedCompletionRow.ts`
+- `apps/app/src/features/markdown/editor/codemirror/embed/embedCompletionSource.ts`
+- `apps/app/src/features/markdown/editor/codemirror/embed/embedEngagement.ts`
+- `apps/app/src/features/markdown/editor/codemirror/embed/embedImageResolution.ts`
+- `apps/app/src/features/markdown/editor/codemirror/embed/embedLivePreview.ts`
+- `apps/app/src/features/markdown/editor/codemirror/embed/embedObjectSelection.ts`
+- `apps/app/src/features/markdown/editor/codemirror/embed/embedSerialize.ts`
+- `apps/app/src/features/markdown/editor/codemirror/embed/embedSuggestion.ts`
+- `apps/app/src/features/markdown/editor/codemirror/embed/embedTargetKind.ts`
+- `apps/app/src/features/markdown/editor/codemirror/embed/insertedEmbedEffects.ts`
+- `apps/app/src/features/markdown/editor/codemirror/embed/noteEmbedAncestry.ts`
+- `apps/app/src/features/markdown/editor/codemirror/emptyLeadingLineDeletion.ts`
+- `apps/app/src/features/markdown/editor/codemirror/enter/markdownEnterKeymap.ts`
+- `apps/app/src/features/markdown/editor/codemirror/enter/tableCreateSpaceShortcut.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fencedCode/FencedCodeActionsButtonWidget.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fencedCode/FencedCodeActionsMenu.css`
+- `apps/app/src/features/markdown/editor/codemirror/fencedCode/FencedCodeActionsMenu.tsx`
+- `apps/app/src/features/markdown/editor/codemirror/fencedCode/FencedCodeCopyButtonWidget.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fencedCode/FencedCodeLanguageLabelWidget.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fencedCode/codeFormatting.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fencedCode/fencedCodeBlockGeometry.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fencedCode/fencedCodeControlWidgetCoords.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fencedCode/fencedCodeFenceAutoClose.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fencedCode/fencedCodeFileExtension.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fencedCode/fencedCodeHighlighting.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fencedCode/fencedCodeHoverMouseHandlers.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fencedCode/fencedCodeInfoRange.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fencedCode/fencedCodeLanguageLabel.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fencedCode/fencedCodeLanguages.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fencedCode/fencedCodeRemovalRange.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fold/FoldToggleWidget.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fold/foldAwareArrowKeymap.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fold/foldAwareMoveLineKeymap.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fold/foldSemantics.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fold/foldSemanticsKeymap.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fold/foldToggleDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/fold/unfoldToReveal.ts`
+- `apps/app/src/features/markdown/editor/codemirror/format/formatShortcutsKeymap.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/ConcealedMarkerWidget.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/IndentTokenWidget.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/blockSeparatorDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/blockSpacingParticipants.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/blockquoteLineDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/blockquoteMarkerDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/editorRevealHighlight.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/fencedCodeActionsButtonDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/fencedCodeBackgroundLayer.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/fencedCodeBlockLineDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/fencedCodeCopyButtonDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/fencedCodeLanguageLabelDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/fencedCodeMarkerDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/hardBreakMarkerDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/headingMarkerDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/indentedCodeLineDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/inlineLivePreviewParticipants.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/inlineLivePreviewRegion.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/leadingIndentDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/liveMarkDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/liveMarkSelectionSnap.ts`
+- `apps/app/src/features/markdown/editor/codemirror/highlight/separatorScope.ts`
+- `apps/app/src/features/markdown/editor/codemirror/hr/DividerLabelWidget.ts`
+- `apps/app/src/features/markdown/editor/codemirror/hr/horizontalRuleDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/image/ImageOptionsMenu.tsx`
+- `apps/app/src/features/markdown/editor/codemirror/image/ImageOverlay.css`
+- `apps/app/src/features/markdown/editor/codemirror/image/ImageOverlay.tsx`
+- `apps/app/src/features/markdown/editor/codemirror/image/ImageOverlayMoreActions.tsx`
+- `apps/app/src/features/markdown/editor/codemirror/image/ImageWidget.css`
+- `apps/app/src/features/markdown/editor/codemirror/image/ImageWidget.ts`
+- `apps/app/src/features/markdown/editor/codemirror/image/imageLivePreview.ts`
+- `apps/app/src/features/markdown/editor/codemirror/image/imageResizeHandle.ts`
+- `apps/app/src/features/markdown/editor/codemirror/image/imageResourceResolution.ts`
+- `apps/app/src/features/markdown/editor/codemirror/image/imageScanner.ts`
+- `apps/app/src/features/markdown/editor/codemirror/image/imageSrcResolution.ts`
+- `apps/app/src/features/markdown/editor/codemirror/image/imageUiState.ts`
+- `apps/app/src/features/markdown/editor/codemirror/indent/markdownIndentContext.ts`
+- `apps/app/src/features/markdown/editor/codemirror/indent/markdownIndentKeymap.ts`
+- `apps/app/src/features/markdown/editor/codemirror/link/linkActivation.ts`
+- `apps/app/src/features/markdown/editor/codemirror/link/linkContextMenu.ts`
+- `apps/app/src/features/markdown/editor/codemirror/link/linkEngagement.ts`
+- `apps/app/src/features/markdown/editor/codemirror/link/linkMouseHandlers.ts`
+- `apps/app/src/features/markdown/editor/codemirror/link/urlActivation.ts`
+- `apps/app/src/features/markdown/editor/codemirror/link/urlEngagement.ts`
+- `apps/app/src/features/markdown/editor/codemirror/link/urlMouseHandlers.ts`
+- `apps/app/src/features/markdown/editor/codemirror/link/urlPaste/UrlPasteAnchorWidget.ts`
+- `apps/app/src/features/markdown/editor/codemirror/link/urlPaste/UrlPasteMenu.tsx`
+- `apps/app/src/features/markdown/editor/codemirror/link/urlPaste/urlPasteAnchorDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/link/urlPaste/urlPasteChoiceState.ts`
+- `apps/app/src/features/markdown/editor/codemirror/link/useLinkContextMenu.tsx`
+- `apps/app/src/features/markdown/editor/codemirror/list/listItemDescendantRange.ts`
+- `apps/app/src/features/markdown/editor/codemirror/list/listLineDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/list/listMarkerDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/list/listMarkerWidth.ts`
+- `apps/app/src/features/markdown/editor/codemirror/list/orderedListMarkerCreation.ts`
+- `apps/app/src/features/markdown/editor/codemirror/list/orderedListRenumbering.ts`
+- `apps/app/src/features/markdown/editor/codemirror/list/orderedListStructuralNormalization.ts`
+- `apps/app/src/features/markdown/editor/codemirror/list/orderedListTabNormalization.ts`
+- `apps/app/src/features/markdown/editor/codemirror/markdownLanguage.ts`
+- `apps/app/src/features/markdown/editor/codemirror/mediaPresentation/MediaFloatingControls.css`
+- `apps/app/src/features/markdown/editor/codemirror/mediaPresentation/UnknownEmbedWidget.ts`
+- `apps/app/src/features/markdown/editor/codemirror/mediaPresentation/embedControlIcons.ts`
+- `apps/app/src/features/markdown/editor/codemirror/mediaPresentation/embedLayout.css`
+- `apps/app/src/features/markdown/editor/codemirror/mediaPresentation/embedRemovalRange.ts`
+- `apps/app/src/features/markdown/editor/codemirror/mediaPresentation/invalidEmbedCard.css`
+- `apps/app/src/features/markdown/editor/codemirror/mediaPresentation/invalidEmbedCard.ts`
+- `apps/app/src/features/markdown/editor/codemirror/mediaPresentation/mediaAlignmentItems.ts`
+- `apps/app/src/features/markdown/editor/codemirror/mediaPresentation/mediaLayoutStyle.ts`
+- `apps/app/src/features/markdown/editor/codemirror/mediaPresentation/mediaPresentationModel.ts`
+- `apps/app/src/features/markdown/editor/codemirror/mediaPresentation/mediaPresentationUpdate.ts`
+- `apps/app/src/features/markdown/editor/codemirror/mediaPresentation/pageIdentityIcons.ts`
+- `apps/app/src/features/markdown/editor/codemirror/metadataHistoryStep.ts`
+- `apps/app/src/features/markdown/editor/codemirror/paste/assetPaste.ts`
+- `apps/app/src/features/markdown/editor/codemirror/paste/externalPaste.ts`
+- `apps/app/src/features/markdown/editor/codemirror/paste/htmlToMarkdown.ts`
+- `apps/app/src/features/markdown/editor/codemirror/paste/pasteClassification.ts`
+- `apps/app/src/features/markdown/editor/codemirror/paste/pasteContext.ts`
+- `apps/app/src/features/markdown/editor/codemirror/paste/pasteRouting.ts`
+- `apps/app/src/features/markdown/editor/codemirror/pdf/PdfEmbedMoreActions.tsx`
+- `apps/app/src/features/markdown/editor/codemirror/pdf/PdfEmbedWidget.css`
+- `apps/app/src/features/markdown/editor/codemirror/pdf/PdfEmbedWidget.ts`
+- `apps/app/src/features/markdown/editor/codemirror/pdf/embedPdfResolution.ts`
+- `apps/app/src/features/markdown/editor/codemirror/pdf/pdfDocumentCache.ts`
+- `apps/app/src/features/markdown/editor/codemirror/pdf/pdfResizeHandle.ts`
+- `apps/app/src/features/markdown/editor/codemirror/semanticToken/tokenEngagement.ts`
+- `apps/app/src/features/markdown/editor/codemirror/semanticToken/tokenMouseHandlers.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table-engine/tableCellEditor.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table-engine/tableCellTransaction.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table-engine/tableCellTransport.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table-engine/tableClipboard.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table-engine/tableCommands.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table-engine/tableCreatePaste.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table-engine/tableDragScroll.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table-engine/tableDragSelection.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table-engine/tableFormatTestFixtures.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table-engine/tableInteraction.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table-engine/tableModel.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table-engine/tableProjection.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table-engine/tableSavePolicy.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table-engine/tableSelectionHistory.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table-engine/tableTransaction.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table/TableHandleMenu.tsx`
+- `apps/app/src/features/markdown/editor/codemirror/table/renderInlineMarkdown.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table/tableAlignment.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table/tableBoundaryNavigation.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table/tableClipboardFixtures.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table/tableDeletionSelection.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table/tableDragGhost.css`
+- `apps/app/src/features/markdown/editor/codemirror/table/tableDragGhost.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table/tableGeometry.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table/tableHandleMenuSync.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table/tableHandleOverlay.css`
+- `apps/app/src/features/markdown/editor/codemirror/table/tableHandleOverlay.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table/tableOutsideClick.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table/tableRootSelectionSnap.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table/tableSelectionOverlay.css`
+- `apps/app/src/features/markdown/editor/codemirror/table/tableSelectionOverlay.ts`
+- `apps/app/src/features/markdown/editor/codemirror/table/tableWidget.css`
+- `apps/app/src/features/markdown/editor/codemirror/table/tableWidgetField.ts`
+- `apps/app/src/features/markdown/editor/codemirror/tag/TagWidget.ts`
+- `apps/app/src/features/markdown/editor/codemirror/tag/tagActivation.ts`
+- `apps/app/src/features/markdown/editor/codemirror/tag/tagAutocomplete.ts`
+- `apps/app/src/features/markdown/editor/codemirror/tag/tagCompletionRow.ts`
+- `apps/app/src/features/markdown/editor/codemirror/tag/tagCompletionSource.ts`
+- `apps/app/src/features/markdown/editor/codemirror/tag/tagDecorations.ts`
+- `apps/app/src/features/markdown/editor/codemirror/tag/tagEngagement.ts`
+- `apps/app/src/features/markdown/editor/codemirror/tag/tagMouseHandlers.ts`
+- `apps/app/src/features/markdown/editor/codemirror/tag/tagResolution.ts`
+- `apps/app/src/features/markdown/editor/codemirror/tag/tagSuggestion.ts`
+- `apps/app/src/features/markdown/editor/codemirror/tag/tagTrigger.ts`
+- `apps/app/src/features/markdown/editor/codemirror/task/TaskCheckboxWidget.ts`
+- `apps/app/src/features/markdown/editor/codemirror/task/taskCheckboxActivation.ts`
+- `apps/app/src/features/markdown/editor/codemirror/task/taskCheckboxDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/task/taskCheckboxMouseHandlers.ts`
+- `apps/app/src/features/markdown/editor/codemirror/task/taskCompletedContentDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/task/taskCompletionMetadataDecoration.ts`
+- `apps/app/src/features/markdown/editor/codemirror/task/taskEngagement.ts`
+- `apps/app/src/features/markdown/editor/codemirror/task/taskMarkerCreation.ts`
+- `apps/app/src/features/markdown/editor/codemirror/tripleClickLineSelection.ts`
+- `apps/app/src/features/markdown/editor/codemirror/wikilink/WikiLinkWidget.ts`
+- `apps/app/src/features/markdown/editor/codemirror/wikilink/wikiLinkActivation.ts`
+- `apps/app/src/features/markdown/editor/codemirror/wikilink/wikiLinkAutocomplete.ts`
+- `apps/app/src/features/markdown/editor/codemirror/wikilink/wikiLinkCompletionRow.ts`
+- `apps/app/src/features/markdown/editor/codemirror/wikilink/wikiLinkCompletionSource.ts`
+- `apps/app/src/features/markdown/editor/codemirror/wikilink/wikiLinkDecorations.ts`
+- `apps/app/src/features/markdown/editor/codemirror/wikilink/wikiLinkEngagement.ts`
+- `apps/app/src/features/markdown/editor/codemirror/wikilink/wikiLinkLivePreview.ts`
+- `apps/app/src/features/markdown/editor/codemirror/wikilink/wikiLinkMouseHandlers.ts`
+- `apps/app/src/features/markdown/editor/codemirror/wikilink/wikiLinkResolution.ts`
+- `apps/app/src/features/markdown/editor/codemirror/wikilink/wikiLinkSerialize.ts`
+- `apps/app/src/features/markdown/editor/codemirror/wikilink/wikiLinkSuggestion.ts`
+- `apps/app/src/features/markdown/render/CompactMarkdown.css`
+- `apps/app/src/features/markdown/render/blocks/pageEmbedResolution.ts`
+- `apps/app/src/features/markdown/render/blocks/selectCompactBlock.ts`
+- `apps/app/src/features/markdown/render/extractPreviewBlocks.ts`
+- `apps/app/src/features/markdown/render/inlineSpan.ts`
+- `apps/app/src/features/markdown/render/renderCompactMarkdown.tsx`
+- `apps/app/src/features/markdown/render/renderMarkdownBlocks.tsx`
+- `apps/app/src/features/markdown/render/sharedMarkdownParser.ts`
+- `apps/app/src/features/markdown/render/tokenizeCompactMarkdown.ts`
+
+### apps/app/src/features/notes (53)
+
+- `apps/app/src/features/notes/helpers/applyTemplateToNote.ts`
+- `apps/app/src/features/notes/helpers/archiveWithUndo.ts`
+- `apps/app/src/features/notes/helpers/buildAssetMenuHandlers.ts`
+- `apps/app/src/features/notes/helpers/buildCoverFolderItems.ts`
+- `apps/app/src/features/notes/helpers/buildCoverNoteItems.ts`
+- `apps/app/src/features/notes/helpers/buildFolderMenuHandlers.ts`
+- `apps/app/src/features/notes/helpers/buildMoveDestinationItems.ts`
+- `apps/app/src/features/notes/helpers/buildMoveDropActions.ts`
+- `apps/app/src/features/notes/helpers/buildNoteLocationFolders.ts`
+- `apps/app/src/features/notes/helpers/buildNoteRowActions.ts`
+- `apps/app/src/features/notes/helpers/buildPageMenuHandlers.ts`
+- `apps/app/src/features/notes/helpers/countFolderItems.ts`
+- `apps/app/src/features/notes/helpers/createAndOpenFolder.ts`
+- `apps/app/src/features/notes/helpers/createFolderInZone.ts`
+- `apps/app/src/features/notes/helpers/createLocationActions.ts`
+- `apps/app/src/features/notes/helpers/createNote.ts`
+- `apps/app/src/features/notes/helpers/createNoteFromTemplate.ts`
+- `apps/app/src/features/notes/helpers/createTemplate.ts`
+- `apps/app/src/features/notes/helpers/createTemplateFromPage.ts`
+- `apps/app/src/features/notes/helpers/deleteAllArchived.ts`
+- `apps/app/src/features/notes/helpers/duplicateAndOpenPage.ts`
+- `apps/app/src/features/notes/helpers/folderActionConfirmation.ts`
+- `apps/app/src/features/notes/helpers/getFavoriteItems.ts`
+- `apps/app/src/features/notes/helpers/reportMoveFailure.ts`
+- `apps/app/src/features/notes/helpers/resolveDefaultTemplateId.ts`
+- `apps/app/src/features/notes/helpers/saveToVaultFeedback.ts`
+- `apps/app/src/features/notes/helpers/templateSuggestions.ts`
+- `apps/app/src/features/notes/helpers/uploadAssets.ts`
+- `apps/app/src/features/notes/models/FavoriteItem.ts`
+- `apps/app/src/features/notes/shortcuts/NewFolderContent.css`
+- `apps/app/src/features/notes/shortcuts/NewFolderContent.tsx`
+- `apps/app/src/features/notes/shortcuts/NewFolderDialog.tsx`
+- `apps/app/src/features/notes/shortcuts/NotesShortcuts.tsx`
+- `apps/app/src/features/notes/shortcuts/buildNotesShortcutHandler.ts`
+- `apps/app/src/features/notes/shortcuts/notesShortcuts.config.ts`
+- `apps/app/src/features/notes/sidebar/FavoriteList.tsx`
+- `apps/app/src/features/notes/sidebar/Folder.css`
+- `apps/app/src/features/notes/sidebar/Folder.tsx`
+- `apps/app/src/features/notes/sidebar/FolderLeading.tsx`
+- `apps/app/src/features/notes/sidebar/FolderTree.tsx`
+- `apps/app/src/features/notes/sidebar/Note.css`
+- `apps/app/src/features/notes/sidebar/Note.tsx`
+- `apps/app/src/features/notes/sidebar/Resource.css`
+- `apps/app/src/features/notes/sidebar/Resource.tsx`
+- `apps/app/src/features/notes/sidebar/Sidebar.Notes.tsx`
+- `apps/app/src/features/notes/sidebar/dragRevealStore.ts`
+- `apps/app/src/features/notes/sidebar/dropTarget.ts`
+- `apps/app/src/features/notes/sidebar/dropTargetStore.tsx`
+- `apps/app/src/features/notes/sidebar/executeDrop.ts`
+- `apps/app/src/features/notes/sidebar/sidebarOrderActions.ts`
+- `apps/app/src/features/notes/sidebar/sidebarSort.ts`
+- `apps/app/src/features/notes/sidebar/useDropTargetTracking.ts`
+- `apps/app/src/features/notes/topbar/archiveTopBarMenu.config.ts`
+
+### apps/app/src/features/pdf (12)
+
+- `apps/app/src/features/pdf/PdfOverlay.css`
+- `apps/app/src/features/pdf/PdfOverlay.tsx`
+- `apps/app/src/features/pdf/PdfPageCanvas.tsx`
+- `apps/app/src/features/pdf/PdfViewer.css`
+- `apps/app/src/features/pdf/PdfViewer.tsx`
+- `apps/app/src/features/pdf/PdfViewerMoreActions.tsx`
+- `apps/app/src/features/pdf/pdfFitWidth.ts`
+- `apps/app/src/features/pdf/pdfPageRenderer.ts`
+- `apps/app/src/features/pdf/pdfThumbnail.ts`
+- `apps/app/src/features/pdf/pdfWorker.ts`
+- `apps/app/src/features/pdf/pdfZoom.ts`
+- `apps/app/src/features/pdf/usePdfDocument.ts`
+
+### apps/app/src/features/search (2)
+
+- `apps/app/src/features/search/SearchOverlay.css`
+- `apps/app/src/features/search/SearchOverlay.tsx`
+
+### apps/app/src/features/settings (56)
+
+- `apps/app/src/features/settings/Settings.css`
+- `apps/app/src/features/settings/Settings.tsx`
+- `apps/app/src/features/settings/SettingsDialogState.tsx`
+- `apps/app/src/features/settings/allow-moving-assets-setting/AllowMovingAssetsSetting.tsx`
+- `apps/app/src/features/settings/assets-setting/ShowAssetsInFoldersSetting.tsx`
+- `apps/app/src/features/settings/auto-delete-archived-setting/AutoDeleteArchivedSetting.tsx`
+- `apps/app/src/features/settings/auto-delete-unused-tags-setting/AutoDeleteUnusedTagsSetting.tsx`
+- `apps/app/src/features/settings/cover-position-setting/CoverPositionSetting.tsx`
+- `apps/app/src/features/settings/daily-notes-setting/ShowDailyNoteEmojiSetting.tsx`
+- `apps/app/src/features/settings/date-format-setting/DateFormatSetting.tsx`
+- `apps/app/src/features/settings/default-note-location-setting/DefaultNoteLocationSetting.tsx`
+- `apps/app/src/features/settings/folder-items-setting/FolderItemsSetting.tsx`
+- `apps/app/src/features/settings/get-support-page/GetSupportPage.tsx`
+- `apps/app/src/features/settings/header-separator-setting/HeaderSeparatorSetting.tsx`
+- `apps/app/src/features/settings/header-separator-style-setting/HeaderSeparatorStyleSetting.css`
+- `apps/app/src/features/settings/header-separator-style-setting/HeaderSeparatorStyleSetting.tsx`
+- `apps/app/src/features/settings/item-limit-setting/ItemLimitSetting.tsx`
+- `apps/app/src/features/settings/launch-at-login-setting/LaunchAtLoginSetting.tsx`
+- `apps/app/src/features/settings/markdown-setting/EnableEmojiListsSetting.tsx`
+- `apps/app/src/features/settings/markdown-setting/MarkdownItalicFontSetting.tsx`
+- `apps/app/src/features/settings/markdown-setting/PreferClutterQuoteSyntaxSetting.tsx`
+- `apps/app/src/features/settings/markdown-setting/PreserveBulletStyleSetting.tsx`
+- `apps/app/src/features/settings/preferred-templates/PreferredTemplates.css`
+- `apps/app/src/features/settings/preferred-templates/PreferredTemplates.tsx`
+- `apps/app/src/features/settings/references-setting/ShowReferencesAutomaticallySetting.tsx`
+- `apps/app/src/features/settings/reset-settings/ResetSettings.tsx`
+- `apps/app/src/features/settings/reset-settings/resetAppPreferences.ts`
+- `apps/app/src/features/settings/reset-settings/resetSettingsToDefaults.ts`
+- `apps/app/src/features/settings/settings-entry/SettingsChoice.tsx`
+- `apps/app/src/features/settings/settings-entry/SettingsEntry.css`
+- `apps/app/src/features/settings/settings-entry/SettingsEntry.tsx`
+- `apps/app/src/features/settings/settings-group/SettingsGroup.css`
+- `apps/app/src/features/settings/settings-group/SettingsGroup.tsx`
+- `apps/app/src/features/settings/settings-page/SettingsPage.css`
+- `apps/app/src/features/settings/settings-page/SettingsPage.tsx`
+- `apps/app/src/features/settings/settings-section/SettingsSection.css`
+- `apps/app/src/features/settings/settings-section/SettingsSection.tsx`
+- `apps/app/src/features/settings/settings-sidebar/SettingsSidebar.css`
+- `apps/app/src/features/settings/settings-sidebar/SettingsSidebar.tsx`
+- `apps/app/src/features/settings/show-tag-emojis-setting/ShowTagEmojisSetting.tsx`
+- `apps/app/src/features/settings/space-page/SpacePage.css`
+- `apps/app/src/features/settings/space-page/SpacePage.tsx`
+- `apps/app/src/features/settings/space-settings/SpaceSettingsSource.ts`
+- `apps/app/src/features/settings/startup-setting/StartupSetting.tsx`
+- `apps/app/src/features/settings/startup-setting/startupPreference.ts`
+- `apps/app/src/features/settings/support-page/SupportPage.css`
+- `apps/app/src/features/settings/support-page/SupportPage.tsx`
+- `apps/app/src/features/settings/tasks-setting/DefaultTaskLocationSetting.tsx`
+- `apps/app/src/features/settings/tasks-setting/GroupTasksByDueDateSetting.tsx`
+- `apps/app/src/features/settings/tasks-setting/TaskItemsSetting.tsx`
+- `apps/app/src/features/settings/templates-setting/ApplyTemplateCoverSetting.tsx`
+- `apps/app/src/features/settings/templates-setting/ApplyTemplateIconSetting.tsx`
+- `apps/app/src/features/settings/templates-setting/ShowTemplateSuggestionsSetting.tsx`
+- `apps/app/src/features/settings/theme-setting/ThemeSetting.tsx`
+- `apps/app/src/features/settings/updates-setting/DirectUpdatesSetting.tsx`
+- `apps/app/src/features/settings/week-start-setting/WeekStartSetting.tsx`
+
+### apps/app/src/features/tags (18)
+
+- `apps/app/src/features/tags/helpers/buildTagLineMenu.ts`
+- `apps/app/src/features/tags/helpers/buildTagMenuHandlers.ts`
+- `apps/app/src/features/tags/helpers/createNoteForTag.ts`
+- `apps/app/src/features/tags/helpers/groupTagsByFavorite.ts`
+- `apps/app/src/features/tags/helpers/pendingTagRename.ts`
+- `apps/app/src/features/tags/helpers/renderTags.tsx`
+- `apps/app/src/features/tags/helpers/tagBatchFeedback.ts`
+- `apps/app/src/features/tags/shortcuts/NewTagContent.css`
+- `apps/app/src/features/tags/shortcuts/NewTagContent.tsx`
+- `apps/app/src/features/tags/shortcuts/NewTagDialog.tsx`
+- `apps/app/src/features/tags/shortcuts/TagsShortcuts.tsx`
+- `apps/app/src/features/tags/shortcuts/tagsShortcuts.config.ts`
+- `apps/app/src/features/tags/sidebar/Sidebar.Tags.tsx`
+- `apps/app/src/features/tags/sidebar/Tag.css`
+- `apps/app/src/features/tags/sidebar/Tag.tsx`
+- `apps/app/src/features/tags/sidebar/TagContextEntry.css`
+- `apps/app/src/features/tags/sidebar/TagContextEntry.tsx`
+- `apps/app/src/features/tags/sidebar/TagLeading.tsx`
+
+### apps/app/src/features/tasks (28)
+
+- `apps/app/src/features/tasks/helpers/buildTaskMenu.ts`
+- `apps/app/src/features/tasks/helpers/createTask.ts`
+- `apps/app/src/features/tasks/helpers/createTaskActions.ts`
+- `apps/app/src/features/tasks/helpers/formatTaskDueDate.ts`
+- `apps/app/src/features/tasks/helpers/formatTaskTitle.ts`
+- `apps/app/src/features/tasks/helpers/getCompletedTasks.ts`
+- `apps/app/src/features/tasks/helpers/groupByTaskDueDate.ts`
+- `apps/app/src/features/tasks/helpers/groupTasks.ts`
+- `apps/app/src/features/tasks/helpers/renderTasksByDate.css`
+- `apps/app/src/features/tasks/helpers/renderTasksByDate.tsx`
+- `apps/app/src/features/tasks/helpers/taskDueDate.ts`
+- `apps/app/src/features/tasks/helpers/taskPropertyValues.ts`
+- `apps/app/src/features/tasks/helpers/tasksForView.ts`
+- `apps/app/src/features/tasks/page/TaskDueDateButton.tsx`
+- `apps/app/src/features/tasks/page/TaskTitleActions.tsx`
+- `apps/app/src/features/tasks/page/TasksCollectionBody.tsx`
+- `apps/app/src/features/tasks/page/TasksTabs.tsx`
+- `apps/app/src/features/tasks/shortcuts/EditTaskDialog.tsx`
+- `apps/app/src/features/tasks/shortcuts/NewTaskContent.css`
+- `apps/app/src/features/tasks/shortcuts/NewTaskContent.tsx`
+- `apps/app/src/features/tasks/shortcuts/NewTaskDialog.tsx`
+- `apps/app/src/features/tasks/shortcuts/TasksShortcuts.tsx`
+- `apps/app/src/features/tasks/shortcuts/buildTasksShortcutHandler.ts`
+- `apps/app/src/features/tasks/shortcuts/tasksShortcuts.config.ts`
+- `apps/app/src/features/tasks/sidebar/Sidebar.Tasks.tsx`
+- `apps/app/src/features/tasks/sidebar/Task.css`
+- `apps/app/src/features/tasks/sidebar/Task.tsx`
+- `apps/app/src/features/tasks/sidebar/TaskDatePicker.tsx`
+
+### apps/app/src/shared (66)
+
+- `apps/app/src/shared/helpers/appFetch.ts`
+- `apps/app/src/shared/helpers/applyTemplateCoverPreference.ts`
+- `apps/app/src/shared/helpers/applyTemplateIconPreference.ts`
+- `apps/app/src/shared/helpers/copyImageToClipboard.ts`
+- `apps/app/src/shared/helpers/copyTextToClipboard.ts`
+- `apps/app/src/shared/helpers/copyWithFeedback.ts`
+- `apps/app/src/shared/helpers/defaultTaskLocationPreference.ts`
+- `apps/app/src/shared/helpers/downloadRemoteBytes.ts`
+- `apps/app/src/shared/helpers/downloadRemoteImage.ts`
+- `apps/app/src/shared/helpers/downloadResource.ts`
+- `apps/app/src/shared/helpers/downloadTextFile.ts`
+- `apps/app/src/shared/helpers/enableEmojiListsPreference.ts`
+- `apps/app/src/shared/helpers/fileSize.ts`
+- `apps/app/src/shared/helpers/flashRevealHighlight.ts`
+- `apps/app/src/shared/helpers/folderItemLimitPreference.ts`
+- `apps/app/src/shared/helpers/groupTasksByDueDatePreference.ts`
+- `apps/app/src/shared/helpers/launchAtLoginPreference.ts`
+- `apps/app/src/shared/helpers/legacyAppSettings.ts`
+- `apps/app/src/shared/helpers/markdownItalicFontPreference.ts`
+- `apps/app/src/shared/helpers/matchesSearchText.ts`
+- `apps/app/src/shared/helpers/nativeExport.ts`
+- `apps/app/src/shared/helpers/openExternalUrl.ts`
+- `apps/app/src/shared/helpers/parseWebUrl.ts`
+- `apps/app/src/shared/helpers/preferClutterQuoteSyntaxPreference.ts`
+- `apps/app/src/shared/helpers/preserveBulletStylePreference.ts`
+- `apps/app/src/shared/helpers/revealInFinder.ts`
+- `apps/app/src/shared/helpers/scrollRowIntoView.ts`
+- `apps/app/src/shared/helpers/showAssetsInFoldersPreference.ts`
+- `apps/app/src/shared/helpers/showDailyNoteEmojiPreference.ts`
+- `apps/app/src/shared/helpers/showReferencesAutomaticallyPreference.ts`
+- `apps/app/src/shared/helpers/showTagEmojisPreference.ts`
+- `apps/app/src/shared/helpers/showTemplateSuggestionsPreference.ts`
+- `apps/app/src/shared/helpers/storedPreference.ts`
+- `apps/app/src/shared/helpers/taskItemLimitPreference.ts`
+- `apps/app/src/shared/helpers/time/calendarMath.ts`
+- `apps/app/src/shared/helpers/time/compare.ts`
+- `apps/app/src/shared/helpers/time/dateDisplay.ts`
+- `apps/app/src/shared/helpers/time/dateFormatPreference.ts`
+- `apps/app/src/shared/helpers/time/dateLocale.ts`
+- `apps/app/src/shared/helpers/time/dateReference.ts`
+- `apps/app/src/shared/helpers/time/format.ts`
+- `apps/app/src/shared/helpers/time/helpers/isValidCalendarDate.ts`
+- `apps/app/src/shared/helpers/time/helpers/toDate.ts`
+- `apps/app/src/shared/helpers/time/helpers/toISODate.ts`
+- `apps/app/src/shared/helpers/time/index.ts`
+- `apps/app/src/shared/helpers/time/math.ts`
+- `apps/app/src/shared/helpers/time/parseDateInput.ts`
+- `apps/app/src/shared/helpers/time/types.ts`
+- `apps/app/src/shared/helpers/waitForImage.ts`
+- `apps/app/src/shared/hooks/useFileDropTarget.tsx`
+- `apps/app/src/shared/icon/AppIcon.css`
+- `apps/app/src/shared/icon/AppIcon.tsx`
+- `apps/app/src/shared/icon/iconRegistry.ts`
+- `apps/app/src/shared/icon/index.ts`
+- `apps/app/src/shared/icon/svg/calendar-today.tsx`
+- `apps/app/src/shared/icon/systemIconSvg.ts`
+- `apps/app/src/shared/icon/types.ts`
+- `apps/app/src/shared/interaction/buildActivationProps.ts`
+- `apps/app/src/shared/interaction/dragAutoScroll.ts`
+- `apps/app/src/shared/interaction/index.ts`
+- `apps/app/src/shared/interaction/multiSelectClick.ts`
+- `apps/app/src/shared/interaction/platform.ts`
+- `apps/app/src/shared/interaction/pointerDrag.css`
+- `apps/app/src/shared/interaction/usePointerDrag.ts`
+- `apps/app/src/shared/testing/pinDateFormat.ts`
+- `apps/app/src/shared/testing/selectors.ts`
+
+### apps/app/src/vite-env.d.ts (1)
+
+- `apps/app/src/vite-env.d.ts`
+
+### apps/native-verify (4)
+
+- `apps/native-verify/Cargo.toml`
+- `apps/native-verify/build.rs`
+- `apps/native-verify/crash-loop.sh`
+- `apps/native-verify/tauri.conf.json`
+
+### apps/native-verify/capabilities (1)
+
+- `apps/native-verify/capabilities/default.json`
+
+### apps/native-verify/dist (1)
+
+- `apps/native-verify/dist/index.html`
+
+### apps/native-verify/src (1)
+
+- `apps/native-verify/src/main.rs`
+
+### docs (1)
+
+- `docs/third-party-dependency-inventory.json`
+
+### docs/public-site (1)
+
+- `docs/public-site/index.html`
+
+### docs/public-site/contact (1)
+
+- `docs/public-site/contact/index.html`
+
+### docs/public-site/privacy (1)
+
+- `docs/public-site/privacy/index.html`
+
+### packages/automation (2)
+
+- `packages/automation/package.json`
+- `packages/automation/wdio.conf.ts`
+
+### packages/automation/atomic-test (6)
+
+- `packages/automation/atomic-test/build-isolated-app.sh`
+- `packages/automation/atomic-test/isolation.ts`
+- `packages/automation/atomic-test/run-matrix.sh`
+- `packages/automation/atomic-test/run.sh`
+- `packages/automation/atomic-test/specs/helpers.ts`
+- `packages/automation/atomic-test/wdio.atomic.conf.ts`
+
+### packages/automation/bootstrap (1)
+
+- `packages/automation/bootstrap/session.ts`
+
+### packages/automation/sandbox-test (14)
+
+- `packages/automation/sandbox-test/specs-accept/common.ts`
+- `packages/automation/sandbox-test/specs-final/common.ts`
+- `packages/automation/sandbox-test/specs-trash/common.ts`
+- `packages/automation/sandbox-test/specs-trash/scenarios.ts`
+- `packages/automation/sandbox-test/specs/helpers.ts`
+- `packages/automation/sandbox-test/specs/sandboxIsolation.ts`
+- `packages/automation/sandbox-test/tools/clean-and-run.sh`
+- `packages/automation/sandbox-test/tools/run-sandbox.sh`
+- `packages/automation/sandbox-test/tools/run-trash.sh`
+- `packages/automation/sandbox-test/tools/safekey.sh`
+- `packages/automation/sandbox-test/tools/seq-final.sh`
+- `packages/automation/sandbox-test/tools/seq2.sh`
+- `packages/automation/sandbox-test/tools/tauri.sbx.json`
+- `packages/automation/sandbox-test/wdio.sandbox.conf.ts`
+
+### workers/unsplash-proxy (3)
+
+- `workers/unsplash-proxy/package.json`
+- `workers/unsplash-proxy/tsconfig.json`
+- `workers/unsplash-proxy/wrangler.toml`
+
+### workers/unsplash-proxy/src (3)
+
+- `workers/unsplash-proxy/src/index.ts`
+- `workers/unsplash-proxy/src/sanitize.ts`
+- `workers/unsplash-proxy/src/validation.ts`
+
+### workers/unsplash-proxy/test (1)
+
+- `workers/unsplash-proxy/test/support.ts`
+
+### workers/updates (3)
+
+- `workers/updates/package.json`
+- `workers/updates/tsconfig.json`
+- `workers/updates/wrangler.toml`
+
+### workers/updates/src (2)
+
+- `workers/updates/src/index.ts`
+- `workers/updates/src/installer.ts`

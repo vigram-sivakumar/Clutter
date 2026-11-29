@@ -76,12 +76,13 @@ If a PR touches multiple subsystems, run every relevant section separately for e
 
 - [ ] Was the root cause identified and the current baseline recorded? **(must be YES)**
 - [ ] Were architecture and interaction contracts checked, with the smallest correct change and regression coverage? **(must be YES)**
-- [ ] Were required type/build and complete affected regression checks actually executed and passed, including the full app suite for editor/table runtime changes? **(must be YES, or not applicable for documentation-only changes)**
+- [ ] Were required type/build and complete affected regression checks actually executed and passed, including full app regression at the risk-based batch, promotion and release gates under §7? **(must be YES at acceptance, or not applicable for documentation-only changes)**
+- [ ] Did the author identify all affected consumers of the root architectural responsibility and verify actual integration paths, not just a symptom or changed file? **(must be YES for runtime corrections)**
 - [ ] Was native WebKit/Tauri behaviour verified on the changed revision where required by rulebook §7? **(must be YES, or explicitly not applicable)**
 - [ ] Did the author skip, weaken, or misrepresent a check, or commit/push unverified runtime work to shared development or main? (must be No)
 - [ ] Are the checks, outcomes, deviations and verified milestone recorded? **(must be YES)**
 
-For editor/table work use the full regression contract in [implementation-rules.md §7](implementation-rules.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents). A failed/unavailable required check blocks promotion from an isolated `testing/<task>` candidate to shared development or main; a prior accepted milestone is not evidence for a newer revision.
+For batching and editor/table work use the verification cadence and full regression contract in [implementation-rules.md §7](implementation-rules.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents). A failed/unavailable required check blocks promotion from an isolated `testing/<task>` candidate to shared development or main; a prior accepted milestone is not evidence for a newer revision.
 
 ## Testing Rules
 
