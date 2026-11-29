@@ -116,14 +116,25 @@ export class AtomicWriteFileSystem implements VaultFileSystem {
     // One write per path at a time, in request order: the in-doubt state below is per path.
     const previous = this.tails.get(path) ?? Promise.resolve();
     const run = previous.catch(() => undefined).then(() => this.write(attempt));
-    this.tails.set(path, run.catch(() => undefined));
+    const tail = run.catch(() => undefined);
+    this.tails.set(path, tail);
 
-    return run;
+    return run.finally(() => {
+      // A newer submission may already be queued behind this write.
+      if (this.tails.get(path) === tail) this.tails.delete(path);
+    });
   }
 
   private async write(attempt: WriteAttempt): Promise<void> {
+    // Submission-time admission is not enough: the provider can be sealed
+    // while this attempt waits for an earlier write, readiness or inspection.
+    this.assertWritable?.();
     if (this.ready) await (this.verified ??= this.ready());
+    this.assertWritable?.();
     await this.settleEarlierDoubt(attempt);
+    // The last synchronous admission check is immediately before native
+    // invocation. Do not turn an already-invoked write into a false failure.
+    this.assertWritable?.();
     await this.record(attempt, await this.writer.write(attempt));
   }
 

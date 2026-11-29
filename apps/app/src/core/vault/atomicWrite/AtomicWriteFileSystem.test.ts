@@ -277,3 +277,123 @@ describe('AtomicWriteFileSystem: reads and moves are the inner provider’s', ()
     expect(await bareDisk.exists('/v/b.md')).toBe(true);
   });
 });
+
+
+describe('AtomicWriteFileSystem: admission at execution and bounded queue retention', () => {
+  function latch() {
+    let release!: () => void;
+    const promise = new Promise<void>(resolve => { release = resolve; });
+    return { promise, release };
+  }
+
+  function sealable(ready?: () => Promise<void>) {
+    const disk = new InMemoryVaultFileSystem({ [NOTE]: 'old' });
+    const writer = new InMemoryAtomicVaultWriter(disk);
+    const refusal = new Error('vault provider sealed');
+    let sealed = false;
+    const fileSystem = new AtomicWriteFileSystem(disk, writer, undefined, () => {
+      if (sealed) throw refusal;
+    }, ready);
+    // Inspect the internal queue lifetime without adding a production API.
+    const tails = (fileSystem as unknown as { tails: Map<string, Promise<unknown>> }).tails;
+    return { disk, writer, fileSystem, refusal, tails, seal: () => { sealed = true; } };
+  }
+
+  it('lets an already invoked write settle but refuses its queued successor after sealing', async () => {
+    const { disk, writer, fileSystem, refusal, seal, tails } = sealable();
+    const entered = latch();
+    const resume = latch();
+    const write = writer.write.bind(writer);
+    const nativeWrite = vi.spyOn(writer, 'write').mockImplementationOnce(async attempt => {
+      entered.release();
+      await resume.promise;
+      return write(attempt);
+    });
+    const first = fileSystem.writeFile(NOTE, 'first', 'replace');
+    await entered.promise;
+    const queued = fileSystem.writeFile(NOTE, 'second', 'replace');
+    const refused = expect(queued).rejects.toBe(refusal);
+    seal();
+    resume.release();
+    await first;
+    await refused;
+    expect(nativeWrite).toHaveBeenCalledTimes(1);
+    expect(await disk.readFile(NOTE)).toBe('first');
+    expect(tails.size).toBe(0);
+  });
+
+  it('rechecks admission after awaiting first-write readiness', async () => {
+    const entered = latch();
+    const resume = latch();
+    const ready = async () => { entered.release(); await resume.promise; };
+    const { disk, writer, fileSystem, refusal, seal, tails } = sealable(ready);
+    const pending = fileSystem.writeFile(NOTE, 'new', 'replace');
+    const refused = expect(pending).rejects.toBe(refusal);
+    await entered.promise;
+    seal();
+    resume.release();
+    await refused;
+    expect(writer.calls).toEqual([]);
+    expect(await disk.readFile(NOTE)).toBe('old');
+    expect(tails.size).toBe(0);
+  });
+
+  it('rechecks admission after an earlier uncertain write is inspected', async () => {
+    const { disk, writer, fileSystem, refusal, seal, tails } = sealable();
+    const inspect = writer.inspect.bind(writer);
+    const inspections = vi.spyOn(writer, 'inspect').mockResolvedValueOnce({ status: 'failed', detail: 'cannot look' });
+    writer.inject({ kind: 'uncertain', takesEffect: true });
+    await expect(fileSystem.writeFile(NOTE, 'first', 'replace')).rejects.toBeInstanceOf(AtomicUncertainError);
+    expect(fileSystem.hasUncertainWrite(NOTE)).toBe(true);
+    expect(tails.size).toBe(0);
+    const entered = latch();
+    const resume = latch();
+    inspections.mockImplementationOnce(async query => {
+      entered.release();
+      await resume.promise;
+      return inspect(query);
+    });
+    const pending = fileSystem.writeFile(NOTE, 'second', 'replace');
+    const refused = expect(pending).rejects.toBe(refusal);
+    await entered.promise;
+    seal();
+    resume.release();
+    await refused;
+    expect(writer.calls.filter(call => call.startsWith('write:'))).toHaveLength(1);
+    expect(await disk.readFile(NOTE)).toBe('first');
+    expect(fileSystem.hasUncertainWrite(NOTE)).toBe(false);
+    expect(tails.size).toBe(0);
+  });
+
+  it('reclaims settled tails without removing a newer same-path tail or blocking unrelated paths', async () => {
+    const { disk, writer, fileSystem, tails } = sealable();
+    const entered = latch();
+    const resume = latch();
+    const write = writer.write.bind(writer);
+    writer.inject({ kind: 'not-committed', reason: 'io' });
+    const first = fileSystem.writeFile(NOTE, 'refused', 'replace');
+    const refused = expect(first).rejects.toBeInstanceOf(AtomicNotCommittedError);
+    // Block the successor when it actually reaches the writer, not on a timer.
+    const nativeWrite = vi.spyOn(writer, 'write').mockImplementation(async attempt => {
+      if (attempt.contents === 'second') {
+        entered.release();
+        await resume.promise;
+      }
+      return write(attempt);
+    });
+    const second = fileSystem.writeFile(NOTE, 'second', 'replace');
+    await refused;
+    await entered.promise;
+    expect(tails.has(NOTE)).toBe(true);
+    await fileSystem.writeFile('/v/other.md', 'other', 'create');
+    expect(await disk.readFile('/v/other.md')).toBe('other');
+    expect(tails.size).toBe(1);
+    resume.release();
+    await second;
+    expect(await disk.readFile(NOTE)).toBe('second');
+    expect(nativeWrite).toHaveBeenCalledTimes(3);
+    expect(tails.size).toBe(0);
+    await Promise.all(Array.from({ length: 32 }, (_, i) => fileSystem.writeFile(`/v/note-${i}.md`, 'new', 'create')));
+    expect(tails.size).toBe(0);
+  });
+});
