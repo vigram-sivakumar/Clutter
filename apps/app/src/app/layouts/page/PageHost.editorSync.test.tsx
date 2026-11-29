@@ -160,6 +160,7 @@ async function setup() {
   };
 
   return {
+    vault,
     operations,
     open,
     view,
@@ -368,21 +369,31 @@ describe('editor isolation and history across notes', () => {
 
 describe('archiving the open note while the editor still accepts input', () => {
   it('a keystroke between the archive and the editor turning read-only never reaches the view or the session', async () => {
-    const { operations, view, doc, markdown } = await setup();
+    const { vault, operations, view, doc, markdown, revision } = await setup();
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     view().focus();
+    const originalView = view();
+    const beforeRevision = revision('a');
+    let attempts = 0;
     const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const previousActEnvironment = env.IS_REACT_ACT_ENVIRONMENT;
     env.IS_REACT_ACT_ENVIRONMENT = false;
 
-    try {
-      await operations.archive('a');
-      for (let i = 0; i < 50; i++) {
-        await Promise.resolve();
-      }
-      // The archive has resolved; React has not yet rendered it, so the editor is not read-only yet.
-      expect(view().state.readOnly).toBe(false);
-
+    // Vault publishes the new authoritative archive state synchronously.
+    // Exercise the real PageHost guard IN that notification, before React
+    // can render/reconfigure the editor, rather than assuming React is
+    // still behind when archive() resolves. ADR-081's synchronous
+    // observation intentionally closes the old scheduler-dependent window.
+    const unsubscribe = vault.subscribe(() => {
+      const page = vault.getPage('a');
+      if (attempts || !page || !vault.isPageEffectivelyArchived(page)) return;
       const current = view();
+      expect(current).toBe(originalView);
+      expect(current.state.readOnly).toBe(false);
+      const selection = current.state.selection;
+      const depth = undoDepth(current.state);
+
+      attempts++;
       current.dispatch({
         changes: { from: current.state.doc.length, insert: '1' },
         selection: { anchor: current.state.doc.length + 1 },
@@ -392,16 +403,36 @@ describe('archiving the open note while the editor still accepts input', () => {
         changes: { from: current.state.doc.length, insert: '2' },
         userEvent: 'input.type',
       });
-      await new Promise<void>((resolve) => setTimeout(resolve, 60));
-    } finally {
-      env.IS_REACT_ACT_ENVIRONMENT = true;
-    }
+      expect(current.state.doc.toString()).toBe('Alpha');
+      expect(markdown('a')).toBe('Alpha');
+      expect(revision('a')).toBe(beforeRevision);
+      expect(current.state.selection.eq(selection)).toBe(true);
+      expect(undoDepth(current.state)).toBe(depth);
+    });
 
-    // Neither edit was applied, nothing was reported as an error, and the view equals the session.
-    expect(doc()).toBe('Alpha');
-    expect(markdown('a')).toBe('Alpha');
-    expect(view().state.readOnly).toBe(true);
-    expect(undoDepth(view().state)).toBe(0);
-    expect(errors).not.toHaveBeenCalled();
+    try {
+      await operations.archive('a');
+      await new Promise<void>((resolve) => setTimeout(resolve, 60));
+      expect(attempts).toBe(1);
+
+      // Also verify the settled read-only state rejects input, with no
+      // remount, new revision, history step or error.
+      const current = view();
+      expect(current).toBe(originalView);
+      expect(current.state.readOnly).toBe(true);
+      current.dispatch({
+        changes: { from: current.state.doc.length, insert: '3' },
+        userEvent: 'input.type',
+      });
+      expect(doc()).toBe('Alpha');
+      expect(markdown('a')).toBe('Alpha');
+      expect(revision('a')).toBe(beforeRevision);
+      expect(undoDepth(current.state)).toBe(0);
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      unsubscribe();
+      env.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
+      errors.mockRestore();
+    }
   });
 });

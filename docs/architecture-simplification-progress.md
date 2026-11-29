@@ -433,3 +433,8 @@ Owner "passed proceed" confirmed D06 production build/native verification and ap
 ### M1a — committed field observation candidate (2026-11-29)
 
 Owner approved ADR-081 exact behaviour and API direction. Spec updated; existing PageOperations committed-field getters/subscription, EffectivePageState live labels and stable snapshot, SearchService canonical display title and synchronous SearchOverlay/read adapter changes prepared. Four new regressions, including saved filename visibility independent of pending title; existing title-observation tests migrated to owner contract, no assertion removed. Base `a102185b3ffdb61b0f26fcaed154671517c189a8`; remote-only candidate UNVERIFIED, no local build/test/native execution. Internal targeted build and affected/dependent test gate now, full regression/native at coherent M1 acceptance. M1b semantic consumer/source provenance and remaining direct display readers pending, plus field external/conflict policy in M2. No main update or release.
+
+
+### M1a — archive regression blocked, test-only candidate (2026-11-29)
+
+Owner log 8,253/8,254, 436/437, 93.55s; failed existing archive editor-sync timing precondition (readOnly already true). No build stdout or local SHA in excerpt. Source trace confirms unchanged live guard, synchronous Vault notification before React reconfiguration. Re-anchor existing test to that actual boundary, preserve mandatory editable-state assertion and both refused edits, strengthen revision/selection/history/view identity and settled read-only assertions. No production change; focused guard/editor-sync retest required and exact local HEAD/build confirmation. M1a remains unaccepted; M1b blocked; full gate at M1 acceptance.
