@@ -24,7 +24,9 @@ import { MoveService } from './MoveService';
 import { ResourceArchiveMetadataStore } from './ResourceArchiveMetadataStore';
 import { resolveResourceRestoreDestination } from './resolveResourceRestoreDestination';
 import { ensureAssetsFolder } from './ensureAssetsFolder';
-import { leavesOrEntersWorkspace, type AssetMoveReferenceSummary, type AssetMoveStep } from './AssetMovePolicy';
+import { ASSETS_DIRECTORY_NAME } from '../initialize/ensureAssetsDirectory';
+import { resolveFolderPathOrRoot } from './resolveFolderPathOrRoot';
+import { leavesOrEntersWorkspace, type AssetMoveReferenceSummary, type AssetMoveStep, type AssetMovePlan } from './AssetMovePolicy';
 import {
   isDailyNotesFolderOrDescendant,
   moveZoneOfPath,
@@ -254,6 +256,19 @@ export class RestoreConflictError extends Error {
   }
 }
 
+type Destination = { readonly path: string; readonly parentId: string | null };
+type DeferReferences = (steps: readonly AssetMoveStep[], plan: AssetMovePlan) => void;
+type AdmissionPlan = {
+  readonly operation: PersistenceOperation;
+  readonly paths: readonly string[];
+  readonly destination?: Destination;
+  readonly ensure?: ReservedFolderId | 'assets-fallback';
+};
+
+function sameAdmissionPaths(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((path, index) => path === right[index]);
+}
+
 /**
  * Sole owner of app-initiated page writes. The internal replacement
  * pipeline is shared with Sync's narrowly scoped repair entry point.
@@ -272,6 +287,9 @@ export class RestoreConflictError extends Error {
  */
 export class PagePersistenceCoordinator {
   private readonly queues = new Map<string, Promise<unknown>>();
+  // Physical tails must not contain a callback that may enqueue another Gate
+  // operation. The public request lifetime still includes the follow-up.
+  private readonly requests = new Set<Promise<PersistenceResult>>();
 
   // Constructed once here, for this Gate's own lifetime — a separate,
   // stateless PageBuilder instance from the one VaultBuilder owns for the
@@ -298,9 +316,8 @@ export class PagePersistenceCoordinator {
       fileSystem,
       vault.root
     ),
-    // The paths an archive is changing while it runs. VaultSyncService holds the same instance (the Composition
-    // Root hands both one), so it waits on these instead of reading a half-finished move as an external change.
-    // Defaulted like the store above, so every existing construction site keeps compiling.
+    // ADR-083: the Composition Root shares the same scope admission with Sync.
+    // Defaulted for isolated Gate fixtures.
     private readonly inFlight: InFlightPaths = new InFlightPaths()
   ) {
     this.pageBuilder = new PageBuilder(vault.root);
@@ -321,37 +338,230 @@ export class PagePersistenceCoordinator {
     operation: PersistenceOperation
   ): Promise<PersistenceResult> {
     const previous = this.queues.get(id) ?? Promise.resolve();
-    const next = previous
-      .catch(() => undefined)
-      .then(() => this.runOperation(id, operation));
-
+    let referenceWork: { steps: readonly AssetMoveStep[]; plan: AssetMovePlan } | undefined;
+    const next = previous.catch(() => undefined).then(() =>
+      this.runOperation(id, operation, (steps, plan) => { referenceWork = { steps, plan }; })
+    );
     this.queues.set(id, next);
-
-    return next.finally(() => {
-      if (this.queues.get(id) === next) {
-        this.queues.delete(id);
-      }
+    const physical = next.finally(() => {
+      if (this.queues.get(id) === next) this.queues.delete(id);
     });
+    const request = physical.then(async (result): Promise<PersistenceResult> => {
+      if (!referenceWork || (result.status !== 'folder-renamed' && result.status !== 'resource-moved')) return result;
+      const { plan, steps } = referenceWork;
+      const referenceUpdate = await plan.commit(() => this.assertAssetRelocationCurrent(steps));
+      return { ...result, referenceUpdate };
+    }).finally(() => { this.requests.delete(request); });
+    this.requests.add(request);
+    return request;
   }
 
-  /** Whether any enqueued operation has not finished yet (queued, running, or waiting on its predecessor). */
+  /** Includes queued physical mutations and reference follow-ups. */
   public hasPendingOperations(): boolean {
-    return this.queues.size > 0;
+    return this.requests.size > 0;
   }
 
-  /**
-   * Resolves once every operation enqueued so far — and any enqueued while waiting — has settled. A failed
-   * operation still counts as settled; its own caller sees the failure.
-   */
   public async whenIdle(): Promise<void> {
-    while (this.queues.size > 0) {
-      await Promise.allSettled([...this.queues.values()]);
+    while (this.requests.size > 0) {
+      await Promise.allSettled([...this.requests]);
     }
   }
 
+  /**
+   * Resolve the whole footprint with the existing policy resolvers, acquire
+   * atomically, then resolve again. A changed footprint is never used under
+   * the old lease. Folder ensures run before the dependent admission, and
+   * a filesystem collision retries with a new candidate and a new lease.
+   */
   private async runOperation(
     id: string,
-    operation: PersistenceOperation
+    operation: PersistenceOperation,
+    deferReferences: DeferReferences
+  ): Promise<PersistenceResult> {
+    const refused = new Set<string>();
+    const archive = operation.kind === 'archive' || operation.kind === 'archive-folder' || operation.kind === 'archive-resource';
+    const attempt = async (): Promise<PersistenceResult> => {
+      for (;;) {
+        const plan = await this.resolveAdmission(id, operation, refused);
+        if (plan.ensure) {
+          await this.ensureAdmissionDependency(plan.ensure);
+          continue;
+        }
+        const release = await this.inFlight.acquire(plan.paths);
+        try {
+          const current = await this.resolveAdmission(id, operation, refused);
+          if (current.ensure || !sameAdmissionPaths(plan.paths, current.paths)) continue;
+          if (operation.kind === 'restore-resource' && this.vault.getResource(id)?.path !== current.paths[0]) continue;
+          try {
+            return await this.runAdmittedOperation(id, current.operation, current.destination, deferReferences);
+          } catch (error) {
+            if (archive && error instanceof DestinationExistsError && current.destination) {
+              refused.add(VaultPath.caseInsensitiveKey(VaultPath.normalizeForMatch(current.destination.path)));
+            }
+            throw error;
+          }
+        } finally {
+          release();
+        }
+      }
+    };
+    return archive ? retryDestinationCollision(attempt, 50) : attempt();
+  }
+
+  private async ensureAdmissionDependency(dependency: ReservedFolderId | 'assets-fallback'): Promise<void> {
+    if (dependency !== 'assets-fallback') {
+      await this.ensureReservedFolderForOperation(dependency);
+      return;
+    }
+    const release = await this.inFlight.acquire([`${this.vault.root}/${ASSETS_DIRECTORY_NAME}`]);
+    try {
+      await ensureAssetsFolder(this.vault, this.fileSystem);
+    } finally {
+      release();
+    }
+  }
+
+  private async resolveAdmission(
+    id: string,
+    operation: PersistenceOperation,
+    refused: ReadonlySet<string>
+  ): Promise<AdmissionPlan> {
+    const plan = (source?: string, destination?: Destination): AdmissionPlan => ({
+      operation,
+      paths: [...(source ? [source] : []), ...(destination ? [destination.path] : [])],
+      destination,
+    });
+    const ensure = (dependency: ReservedFolderId | 'assets-fallback'): AdmissionPlan =>
+      ({ operation, paths: [], ensure: dependency });
+    const isRefused = (path: string) => refused.has(VaultPath.caseInsensitiveKey(VaultPath.normalizeForMatch(path)));
+    const page = this.vault.getPage(id);
+    const folder = this.vault.getFolder(id);
+    const resource = this.vault.getResource(id);
+    const folderPaths = new FolderPathResolver(this.vault, this.moveService.assetMovePolicy);
+
+    switch (operation.kind) {
+      case 'create':
+      case 'create-folder': {
+        const existing = operation.kind === 'create' ? page : folder;
+        if (existing) return plan(existing.path);
+        // The requested basename is fixed, but its parent identity may
+        // have moved while this intent waited. Never recreate the old parent.
+        if (operation.parentId !== null && this.vault.isFolderEffectivelyArchived(operation.parentId)) {
+          throw new Error(`Cannot add to an archived folder: ${operation.parentId}`);
+        }
+        const path = operation.parentId === null ? operation.path :
+          `${resolveFolderPathOrRoot(this.vault, operation.parentId)}/${VaultPath.filename(operation.path)}`;
+        return { operation: { ...operation, path }, paths: [path] };
+      }
+      case 'ensure-reserved-folder':
+        return plan(`${this.vault.root}/${reservedFolderRelativePath(operation.reservedFolderId)}`);
+      case 'save':
+      case 'delete':
+        return plan(page?.path);
+      case 'delete-folder':
+      case 'update-folder-metadata':
+        return plan(folder?.path);
+      case 'delete-resource':
+        return plan(resource?.path);
+      case 'move':
+        if (!page) return plan();
+        if (page.type === 'daily-note') throw new Error(`Cannot move a Daily Note: ${id}`);
+        if (this.vault.isPageEffectivelyArchived(page)) throw new Error(`Cannot move an archived page: ${id}`);
+        this.assertDestinationEditable(operation.destinationFolderId);
+        return plan(page.path, this.moveService.resolveMoveDestination(page, operation.destinationFolderId));
+      case 'rename':
+        if (!page) return plan();
+        if (this.vault.isPageEffectivelyArchived(page)) throw new Error(`Cannot rename an archived page: ${id}`);
+        return plan(page.path, this.moveService.resolveRenameDestination(page, operation.title));
+      case 'move-folder':
+        if (!folder) return plan();
+        if (this.vault.isFolderEffectivelyArchived(id)) throw new Error(`Cannot move an archived folder: ${id}`);
+        if (isDailyNotesFolderOrDescendant(this.vault.root, folder.path)) throw new Error(`Cannot move a folder out of Daily Notes: ${id}`);
+        this.assertDestinationEditable(operation.destinationFolderId);
+        return plan(folder.path, folderPaths.resolveMoveDestination(id, operation.destinationFolderId, operation.name));
+      case 'rename-resource':
+        return resource ? plan(resource.path, this.moveService.resolveResourceRenameDestination(resource, operation.title)) : plan();
+      case 'move-resource':
+        if (!resource) return plan();
+        if (this.vault.isResourceEffectivelyArchived(resource)) throw new Error(`Cannot move an archived resource: ${id}`);
+        this.assertDestinationEditable(operation.destinationFolderId);
+        return plan(resource.path, this.moveService.resolveResourceMoveDestination(resource, operation.destinationFolderId));
+      case 'archive':
+        if (!page) return plan();
+        if (this.vault.isPageEffectivelyArchived(page)) throw new Error(`Page is already archived: ${id}`);
+        if (!this.vault.getReservedFolder('archive')) return ensure('archive');
+        return plan(page.path, this.moveService.resolveArchiveDestination(page, isRefused));
+      case 'archive-folder':
+        if (!folder) return plan();
+        if (this.vault.isFolderEffectivelyArchived(id)) throw new Error(`Folder is already archived: ${id}`);
+        if (!this.vault.getReservedFolder('archive')) return ensure('archive');
+        return plan(folder.path, folderPaths.resolveArchiveDestination(id, isRefused));
+      case 'archive-resource':
+        if (!resource) return plan();
+        if (this.vault.isResourceEffectivelyArchived(resource)) throw new Error(`Resource is already archived: ${id}`);
+        if (!this.vault.getReservedFolder('archive')) return ensure('archive');
+        return plan(resource.path, this.moveService.resolveResourceArchiveDestination(resource, isRefused));
+      case 'restore': {
+        if (!page) return plan();
+        if (!this.vault.isPageEffectivelyArchived(page)) throw new Error(`Page is not archived: ${id}`);
+        if (!this.vault.isDirectlyInArchive(page.path)) throw new Error(`Page is not archived on its own: ${id}. Restore the folder that holds it.`);
+        let destination: Destination;
+        if (operation.destinationFolderId !== undefined) {
+          this.assertDestinationEditable(operation.destinationFolderId);
+          destination = this.moveService.resolveMoveDestination(page, operation.destinationFolderId);
+        } else if (page.metadata.originalPath !== null) {
+          destination = this.moveService.resolveRestoreDestination(page);
+        } else {
+          throw new RestoreNeedsDestinationError(id);
+        }
+        const occupant = this.vault.getPageByPathCaseInsensitive(destination.path);
+        if (occupant && occupant.id !== id) {
+          if (operation.conflict !== 'inbox') throw new RestoreConflictError(occupant.id, destination.path);
+          const inbox = this.vault.getReservedFolder('inbox');
+          if (!inbox) return ensure('inbox');
+          destination = this.moveService.resolveMoveDestination(page, inbox.id);
+        }
+        return plan(page.path, destination);
+      }
+      case 'restore-folder': {
+        if (!folder) return plan();
+        if (!this.vault.isFolderEffectivelyArchived(id)) throw new Error(`Folder is not archived: ${id}`);
+        if (!this.vault.isDirectlyInArchive(folder.path)) throw new Error(`Folder is not archived on its own: ${id}. Restore the folder that holds it.`);
+        let destination: Destination;
+        if (operation.destinationFolderId !== undefined) {
+          this.assertDestinationEditable(operation.destinationFolderId);
+          destination = folderPaths.resolveMoveDestination(id, operation.destinationFolderId);
+        } else if (folder.metadata.originalPath !== null) {
+          destination = folderPaths.resolveRestoreDestination(id);
+        } else {
+          throw new RestoreNeedsDestinationError(id);
+        }
+        return plan(folder.path, destination);
+      }
+      case 'restore-resource': {
+        if (!resource) return plan();
+        if (!this.vault.isResourceEffectivelyArchived(resource)) throw new Error(`Resource is not archived: ${id}`);
+        if (operation.destinationFolderId !== undefined) {
+          this.assertDestinationEditable(operation.destinationFolderId);
+          return plan(resource.path, this.moveService.resolveResourceMoveDestination(resource, operation.destinationFolderId));
+        }
+        if (!(await this.resourceArchiveStore.read()).has(resource.path)) throw new RestoreNeedsDestinationError(id);
+        const destination = await resolveResourceRestoreDestination(resource, this.vault, this.resourceArchiveStore);
+        if (destination.needsAssetsFolder) return ensure('assets-fallback');
+        return plan(resource.path, destination);
+      }
+    }
+  }
+
+  private assertDestinationEditable(id: string | null): void {
+    if (id !== null && this.vault.isFolderEffectivelyArchived(id)) throw new Error(`Cannot move into an archived folder: ${id}`);
+  }
+
+  private async runAdmittedOperation(
+    id: string,
+    operation: PersistenceOperation,
+    destination: Destination | undefined,
+    deferReferences: DeferReferences
   ): Promise<PersistenceResult> {
     // 'create' and 'create-folder' are dispatched before the existing-page
     // guard below, because their usual target does not exist in the Vault
@@ -379,15 +589,15 @@ export class PagePersistenceCoordinator {
     }
 
     if (operation.kind === 'move-folder') {
-      return this.runMoveFolder(id, operation.destinationFolderId, operation.name);
+      return this.runMoveFolder(id, destination!, deferReferences);
     }
 
     if (operation.kind === 'archive-folder') {
-      return this.runArchiveFolder(id);
+      return this.runArchiveFolder(id, destination!);
     }
 
     if (operation.kind === 'restore-folder') {
-      return this.runRestoreFolder(id, operation.destinationFolderId);
+      return this.runRestoreFolder(id, destination!);
     }
 
     if (operation.kind === 'update-folder-metadata') {
@@ -403,15 +613,15 @@ export class PagePersistenceCoordinator {
     // page-existence guard right below would incorrectly abandon them (a
     // resource id never resolves via vault.getPage).
     if (operation.kind === 'rename-resource') {
-      return this.runRenameResource(id, operation.title);
+      return this.runRenameResource(id, destination!);
     }
 
     if (operation.kind === 'archive-resource') {
-      return this.runArchiveResource(id);
+      return this.runArchiveResource(id, destination!);
     }
 
     if (operation.kind === 'restore-resource') {
-      return this.runRestoreResource(id, operation.destinationFolderId);
+      return this.runRestoreResource(id, destination!);
     }
 
     if (operation.kind === 'delete-resource') {
@@ -419,7 +629,7 @@ export class PagePersistenceCoordinator {
     }
 
     if (operation.kind === 'move-resource') {
-      return this.runMoveResource(id, operation.destinationFolderId);
+      return this.runMoveResource(id, destination!, deferReferences);
     }
 
     const current = this.vault.getPage(id);
@@ -464,15 +674,15 @@ export class PagePersistenceCoordinator {
         return result;
       }
       case 'archive':
-        return this.runArchive(current);
+        return this.runArchive(current, destination!);
       case 'restore':
-        return this.runRestore(current, operation.conflict, operation.destinationFolderId);
+        return this.runRestore(current, destination!);
       case 'delete':
         return this.runDelete(current, operation.requireArchived);
       case 'move':
-        return this.runMove(current, operation.destinationFolderId);
+        return this.runMove(current, destination!);
       case 'rename':
-        return this.runRename(current, operation.title);
+        return this.runRename(current, destination!);
     }
   }
 
@@ -494,18 +704,8 @@ export class PagePersistenceCoordinator {
    */
   private async runMove(
     current: Page,
-    destinationFolderId: string | null
+    destination: Destination
   ): Promise<PersistenceResult> {
-    if (current.type === 'daily-note') {
-      throw new Error(`Cannot move a Daily Note: ${current.id}`);
-    }
-
-    if (this.vault.isPageEffectivelyArchived(current)) {
-      throw new Error(`Cannot move an archived page: ${current.id}`);
-    }
-
-    const destination = this.moveService.resolveMoveDestination(current, destinationFolderId);
-
     const updated: Page = {
       ...current,
       path: destination.path,
@@ -548,13 +748,7 @@ export class PagePersistenceCoordinator {
    * movePage() already updates the Vault's path (and, since it recomputes
    * `name` from the new path, title) index internally.
    */
-  private async runRename(current: Page, title: string): Promise<PersistenceResult> {
-    if (this.vault.isPageEffectivelyArchived(current)) {
-      throw new Error(`Cannot rename an archived page: ${current.id}`);
-    }
-
-    const destination = this.moveService.resolveRenameDestination(current, title);
-
+  private async runRename(current: Page, destination: Destination): Promise<PersistenceResult> {
     const updated: Page = {
       ...current,
       path: destination.path,
@@ -919,8 +1113,8 @@ export class PagePersistenceCoordinator {
    */
   private async runMoveFolder(
     folderId: string,
-    destinationFolderId: string | null,
-    name?: string
+    destination: Destination,
+    deferReferences: DeferReferences
   ): Promise<PersistenceResult> {
     const folder = this.vault.getFolder(folderId);
 
@@ -931,20 +1125,7 @@ export class PagePersistenceCoordinator {
       };
     }
 
-    if (this.vault.isFolderEffectivelyArchived(folderId)) {
-      throw new Error(`Cannot move an archived folder: ${folderId}`);
-    }
-
-    if (isDailyNotesFolderOrDescendant(this.vault.root, folder.path)) {
-      throw new Error(`Cannot move a folder out of Daily Notes: ${folderId}`);
-    }
-
     const policy = this.moveService.assetMovePolicy;
-    const destination = new FolderPathResolver(this.vault, policy).resolveMoveDestination(
-      folderId,
-      destinationFolderId,
-      name
-    );
 
     // An asset folder taken out of Assets takes every file in it along: what points at any of them is found and checked
     // BEFORE anything moves, and the move is refused, with nothing changed, if it cannot be kept pointing at them.
@@ -965,13 +1146,8 @@ export class PagePersistenceCoordinator {
       this.vault.moveFolder(folderId, destination.path, destination.parentId);
     }
 
-    const referenceUpdate = plan && steps ? await plan.commit(() => this.assertAssetRelocationCurrent(steps)) : undefined;
-
-    return {
-      status: 'folder-renamed',
-      folder: this.vault.getFolder(folderId)!,
-      ...(referenceUpdate && { referenceUpdate }),
-    };
+    if (plan && steps) deferReferences(steps, plan);
+    return { status: 'folder-renamed', folder: this.vault.getFolder(folderId)! };
   }
 
   /**
@@ -1021,120 +1197,63 @@ export class PagePersistenceCoordinator {
    * throwing "source not found" and getting permanently stuck — the same
    * failure shape identified for Folder Archive, closed here the same way.
    */
-  /**
-   * Archive destinations an in-flight archive has chosen but not yet committed (lower-cased, as the index compares
-   * paths). The Vault index only learns of a destination at the END of an archive, after several awaits, so two
-   * archives of same-named items running at once would each see it free; this set is what the second one consults.
-   * Added in the same synchronous step that chooses the name, so no other archive can slip between choosing and
-   * claiming.
-   */
-  private readonly claimedArchiveDestinations = new Set<string>();
+  // Archive destination collision retry is owned by runOperation's shared
+  // admission loop; no separate destination claim map is needed.
+  private async runArchive(current: Page, destination: Destination): Promise<PersistenceResult> {
+    const archivePatch = this.computeArchiveMetadataPatch(current.path, current.parentId);
+    // Same collision guard MoveService.movePage() applies for every other
+    // structural change (rule: never silently overwrite another tracked
+    // page's file) — checked before any write.
+    const occupant = this.vault.getPageByPathCaseInsensitive(destination.path);
 
-  /**
-   * Runs one archive against a destination it alone has claimed: chooses it by the shared collision-free rule
-   * (counting both the Vault index and every destination other archives have claimed), claims it, marks the source
-   * and destination in flight for Sync, and calls `attempt`, which must perform the move with `noClobber`. If the
-   * filesystem reports something already at the destination — a file the Vault does not track, or one an external
-   * process just created — nothing was moved or overwritten, so that name is set aside and the next is chosen.
-   * The claim and the in-flight mark are released when the attempt ends, success or failure.
-   */
-  private async withArchiveDestination<D extends { path: string }, T>(
-    sourcePath: string,
-    resolve: (isClaimed: (path: string) => boolean) => D,
-    attempt: (destination: D) => Promise<T>
-  ): Promise<T> {
-    const refused = new Set<string>();
-    const MAX_ATTEMPTS = 50;
-
-    return retryDestinationCollision(async () => {
-      const destination = resolve(
-        (path) => this.claimedArchiveDestinations.has(path.toLowerCase()) || refused.has(path.toLowerCase())
-      );
-      const key = destination.path.toLowerCase();
-      this.claimedArchiveDestinations.add(key);
-      const endInFlight = this.inFlight.begin([sourcePath, destination.path]);
-
-      try {
-        return await attempt(destination);
-      } catch (error) {
-        if (error instanceof DestinationExistsError) refused.add(key);
-        throw error;
-      } finally {
-        this.claimedArchiveDestinations.delete(key);
-        endInFlight();
-      }
-    }, MAX_ATTEMPTS);
-  }
-
-  private async runArchive(current: Page): Promise<PersistenceResult> {
-    // Itself archived, or inside an archived folder: either way it is already in the Archive's care.
-    if (this.vault.isPageEffectivelyArchived(current)) {
-      throw new Error(`Page is already archived: ${current.id}`);
+    if (occupant && occupant.id !== current.id) {
+      throw new Error(`Path already in use by another page: ${destination.path}`);
     }
 
-    await this.ensureReservedFolderForOperation('archive');
+    const page: Page = {
+      ...current,
+      path: destination.path,
+      parentId: destination.parentId,
+      metadata: {
+        ...current.metadata,
+        ...archivePatch,
+      },
+    };
 
-    const archivePatch = this.computeArchiveMetadataPatch(current.path, current.parentId);
+    // Keep the original revision expectation across the move and the
+    // metadata rewrite, including same-id recovery of an interrupted move.
+    const expected = this.structuralSourceFingerprint(current);
+    if (current.path !== page.path) {
+      const candidateAlreadyMoved =
+        !(await this.fileSystem.exists(current.path)) &&
+        (await this.fileSystem.exists(page.path));
 
-    return this.withArchiveDestination(
-      current.path,
-      (isClaimed) => this.moveService.resolveArchiveDestination(current, isClaimed),
-      async (destination) => {
-        // Same collision guard MoveService.movePage() applies for every other
-        // structural change (rule: never silently overwrite another tracked
-        // page's file) — checked before any write.
-        const occupant = this.vault.getPageByPathCaseInsensitive(destination.path);
+      // Bare path existence is not proof this is our own prior
+      // partial attempt — an untracked orphan, a stale Vault path, or an external
+      // race could produce the same shape. Only a matching persisted id
+      // proves it; anything else falls through to the normal move,
+      // which refuses to replace anything at the destination (noClobber).
+      const alreadyMoved =
+        candidateAlreadyMoved &&
+        (await this.destinationMatchesArchivedPage(page.path, current.id));
 
-        if (occupant && occupant.id !== current.id) {
-          throw new Error(`Path already in use by another page: ${destination.path}`);
-        }
-
-        const page: Page = {
-          ...current,
-          path: destination.path,
-          parentId: destination.parentId,
-          metadata: {
-            ...current.metadata,
-            ...archivePatch,
-          },
-        };
-
-        // Keep the original revision expectation across the move and the
-        // metadata rewrite, including same-id recovery of an interrupted move.
-        const expected = this.structuralSourceFingerprint(current);
-        if (current.path !== page.path) {
-          const candidateAlreadyMoved =
-            !(await this.fileSystem.exists(current.path)) &&
-            (await this.fileSystem.exists(page.path));
-
-          // Bare path existence is not proof this is our own prior
-          // partial attempt — an untracked orphan, a stale Vault path, or an external
-          // race could produce the same shape. Only a matching persisted id
-          // proves it; anything else falls through to the normal move,
-          // which refuses to replace anything at the destination (noClobber).
-          const alreadyMoved =
-            candidateAlreadyMoved &&
-            (await this.destinationMatchesArchivedPage(page.path, current.id));
-
-          if (!alreadyMoved) {
-            await this.assertStructuralSourceUnchanged(current, expected);
-            // No-clobber, in the filesystem: the destination was chosen from the Vault index and the claims
-            // above, but only the filesystem knows whether a file is really there.
-            await this.fileSystem.moveFile(current.path, page.path, { noClobber: true });
-          }
-        }
-
-        const result = await writeParseRebuildReplace(
-          { fileSystem: this.fileSystem, vault: this.vault, serializer: this.serializer, parser: this.parser, rebuilder: this.rebuilder },
-          page,
-          current.source.markdown,
-          document => this.replaceFileGuarded(page, document, expected)
-        );
-        if (result.status === 'install-rejected') throw result.error;
-        if (result.status === 'skipped') throw new Error('Archive replacement was skipped');
-        return { status: 'saved', page: result.page } as const;
+      if (!alreadyMoved) {
+        await this.assertStructuralSourceUnchanged(current, expected);
+        // No-clobber, in the filesystem: the destination was chosen from the Vault index and the claims
+        // above, but only the filesystem knows whether a file is really there.
+        await this.fileSystem.moveFile(current.path, page.path, { noClobber: true });
       }
+    }
+
+    const result = await writeParseRebuildReplace(
+      { fileSystem: this.fileSystem, vault: this.vault, serializer: this.serializer, parser: this.parser, rebuilder: this.rebuilder },
+      page,
+      current.source.markdown,
+      document => this.replaceFileGuarded(page, document, expected)
     );
+    if (result.status === 'install-rejected') throw result.error;
+    if (result.status === 'skipped') throw new Error('Archive replacement was skipped');
+    return { status: 'saved', page: result.page } as const;
   }
 
   /**
@@ -1192,66 +1311,46 @@ export class PagePersistenceCoordinator {
    * recognizes the folder is already at its destination and only redoes
    * the `.folder.md` write and the Vault commit.
    */
-  private async runArchiveFolder(folderId: string): Promise<PersistenceResult> {
+  private async runArchiveFolder(folderId: string, destination: Destination): Promise<PersistenceResult> {
     const folder = this.vault.getFolder(folderId);
-
-    if (!folder) {
-      return {
-        status: 'abandoned',
-        reason: `Folder no longer exists in the vault: ${folderId}`,
-      };
-    }
-
-    if (this.vault.isFolderEffectivelyArchived(folderId)) {
-      throw new Error(`Folder is already archived: ${folderId}`);
-    }
-
-    await this.ensureReservedFolderForOperation('archive');
-
+    if (!folder) return { status: 'abandoned', reason: `Folder no longer exists in the vault: ${folderId}` };
     const archivePatch = this.computeArchiveMetadataPatch(folder.path, folder.parentId);
+    const finalFolder: Folder = {
+      ...folder,
+      name: VaultPath.filename(destination.path),
+      path: destination.path,
+      parentId: destination.parentId,
+      metadata: { ...folder.metadata, ...archivePatch },
+    };
 
-    return this.withArchiveDestination(
-      folder.path,
-      (isClaimed) => new FolderPathResolver(this.vault).resolveArchiveDestination(folderId, isClaimed),
-      async (destination) => {
-        const finalFolder: Folder = {
-          ...folder,
-          name: VaultPath.filename(destination.path),
-          path: destination.path,
-          parentId: destination.parentId,
-          metadata: { ...folder.metadata, ...archivePatch },
-        };
+    const candidateAlreadyMoved =
+      folder.path !== destination.path &&
+      !(await this.fileSystem.exists(folder.path)) &&
+      (await this.fileSystem.exists(destination.path));
 
-        const candidateAlreadyMoved =
-          folder.path !== destination.path &&
-          !(await this.fileSystem.exists(folder.path)) &&
-          (await this.fileSystem.exists(destination.path));
+    // A directory being present proves nothing about its contents — never
+    // treat bare directory existence as proof this is our own prior
+    // partial move. Only a matching persisted `.folder.md` id proves it.
+    // No `.folder.md` (or one with no id, or a different id) means
+    // identity cannot be established; fall through to the normal move,
+    // which refuses to replace anything at the destination (noClobber)
+    // instead of silently annexing someone else's directory. Deliberately
+    // no empty-directory or other heuristic fallback.
+    const alreadyMoved =
+      candidateAlreadyMoved &&
+      (await this.destinationMatchesArchivedFolder(destination.path, folderId));
 
-        // A directory being present proves nothing about its contents — never
-        // treat bare directory existence as proof this is our own prior
-        // partial move. Only a matching persisted `.folder.md` id proves it.
-        // No `.folder.md` (or one with no id, or a different id) means
-        // identity cannot be established; fall through to the normal move,
-        // which refuses to replace anything at the destination (noClobber)
-        // instead of silently annexing someone else's directory. Deliberately
-        // no empty-directory or other heuristic fallback.
-        const alreadyMoved =
-          candidateAlreadyMoved &&
-          (await this.destinationMatchesArchivedFolder(destination.path, folderId));
+    const inspected = await this.inspectFolderDocument(folder, finalFolder, alreadyMoved);
 
-        const inspected = await this.inspectFolderDocument(folder, finalFolder, alreadyMoved);
+    if (!alreadyMoved) {
+      await this.fileSystem.moveFile(folder.path, destination.path, { noClobber: true });
+    }
 
-        if (!alreadyMoved) {
-          await this.fileSystem.moveFile(folder.path, destination.path, { noClobber: true });
-        }
+    await this.replaceFolderDocument(finalFolder, inspected);
 
-        await this.replaceFolderDocument(finalFolder, inspected);
+    this.vault.archiveFolder(folderId, destination.path, destination.parentId!, archivePatch);
 
-        this.vault.archiveFolder(folderId, destination.path, destination.parentId, archivePatch);
-
-        return { status: 'folder-archived', folder: this.vault.getFolder(folderId)! } as const;
-      }
-    );
+    return { status: 'folder-archived', folder: this.vault.getFolder(folderId)! } as const;
   }
 
   /**
@@ -1306,7 +1405,7 @@ export class PagePersistenceCoordinator {
    */
   private async runRestoreFolder(
     folderId: string,
-    destinationFolderId?: string | null
+    destination: Destination
   ): Promise<PersistenceResult> {
     const folder = this.vault.getFolder(folderId);
 
@@ -1315,15 +1414,6 @@ export class PagePersistenceCoordinator {
         status: 'abandoned',
         reason: `Folder no longer exists in the vault: ${folderId}`,
       };
-    }
-
-    // Archived state is location: only a folder directly in Archive/ is restorable, whatever its status says.
-    if (!this.vault.isFolderEffectivelyArchived(folderId)) {
-      throw new Error(`Folder is not archived: ${folderId}`);
-    }
-
-    if (!this.vault.isDirectlyInArchive(folder.path)) {
-      throw new Error(`Folder is not archived on its own: ${folderId}. Restore the folder that holds it.`);
     }
 
     // Mirrors runRestore's own inline metadata clear exactly (kept inline
@@ -1338,18 +1428,6 @@ export class PagePersistenceCoordinator {
       originalPath: null,
       originalParentId: null,
     };
-    const resolver = new FolderPathResolver(this.vault);
-    let destination: { path: string; parentId: string | null };
-
-    if (destinationFolderId !== undefined) {
-      destination = resolver.resolveMoveDestination(folderId, destinationFolderId);
-    } else if (folder.metadata.originalPath !== null) {
-      destination = resolver.resolveRestoreDestination(folderId);
-    } else {
-      // Put in Archive/ from outside: no recorded place, and none is invented.
-      throw new RestoreNeedsDestinationError(folderId);
-    }
-
     // Same collision guard runArchiveFolder applies at its own destination —
     // checked before any write, since this method calls fileSystem.moveFile()
     // directly rather than a shared move helper.
@@ -1376,20 +1454,15 @@ export class PagePersistenceCoordinator {
       candidateAlreadyMoved &&
       (await this.destinationMatchesArchivedFolder(destination.path, folderId));
 
-    const endInFlight = this.inFlight.begin([folder.path, destination.path]);
-    try {
-      const inspected = await this.inspectFolderDocument(folder, finalFolder, alreadyMoved);
-      if (!alreadyMoved) {
-        await this.fileSystem.moveFile(folder.path, destination.path, { noClobber: true });
-      }
-
-      await this.replaceFolderDocument(finalFolder, inspected);
-      this.vault.restoreFolder(folderId, destination.path, destination.parentId, restorePatch);
-
-      return { status: 'folder-restored', folder: this.vault.getFolder(folderId)! };
-    } finally {
-      endInFlight();
+    const inspected = await this.inspectFolderDocument(folder, finalFolder, alreadyMoved);
+    if (!alreadyMoved) {
+      await this.fileSystem.moveFile(folder.path, destination.path, { noClobber: true });
     }
+
+    await this.replaceFolderDocument(finalFolder, inspected);
+    this.vault.restoreFolder(folderId, destination.path, destination.parentId, restorePatch);
+
+    return { status: 'folder-restored', folder: this.vault.getFolder(folderId)! };
   }
 
   /**
@@ -1467,51 +1540,8 @@ export class PagePersistenceCoordinator {
 
   private async runRestore(
     current: Page,
-    conflict?: 'inbox',
-    destinationFolderId?: string | null
+    destination: Destination
   ): Promise<PersistenceResult> {
-    // Archived state is location: only something directly in Archive/ is restorable (what is deeper comes back
-    // with its folder), whatever its status metadata says.
-    if (!this.vault.isPageEffectivelyArchived(current)) {
-      throw new Error(`Page is not archived: ${current.id}`);
-    }
-
-    if (!this.vault.isDirectlyInArchive(current.path)) {
-      throw new Error(`Page is not archived on its own: ${current.id}. Restore the folder that holds it.`);
-    }
-
-    let destination: { path: string; parentId: string | null };
-
-    if (destinationFolderId !== undefined) {
-      // The user chose where it goes.
-      destination = this.moveService.resolveMoveDestination(current, destinationFolderId);
-    } else if (current.metadata.originalPath !== null) {
-      destination = this.moveService.resolveRestoreDestination(current);
-    } else {
-      // Put in Archive/ from outside: no recorded place, and none is invented.
-      throw new RestoreNeedsDestinationError(current.id);
-    }
-
-    // Another page already lives at the restore path: never overwrite it. The caller decides —
-    // by default the restore rejects (RestoreConflictError); 'inbox' restores into the Inbox, with
-    // the same collision-free naming any Move into a folder gets (resolveMoveDestination).
-    const occupant = this.vault.getPageByPathCaseInsensitive(destination.path);
-
-    if (occupant && occupant.id !== current.id) {
-      if (conflict !== 'inbox') {
-        throw new RestoreConflictError(occupant.id, destination.path);
-      }
-
-      await this.ensureReservedFolderForOperation('inbox');
-      const inbox = this.vault.getReservedFolder('inbox');
-
-      if (!inbox) {
-        throw new Error(`Inbox folder not found: ${this.vault.root}/Inbox`);
-      }
-
-      destination = this.moveService.resolveMoveDestination(current, inbox.id);
-    }
-
     const page: Page = {
       ...current,
       path: destination.path,
@@ -1574,7 +1604,7 @@ export class PagePersistenceCoordinator {
    */
   private async runRenameResource(
     resourceId: string,
-    title: string
+    destination: Destination
   ): Promise<PersistenceResult> {
     const resource = this.vault.getResource(resourceId);
 
@@ -1586,7 +1616,6 @@ export class PagePersistenceCoordinator {
     }
 
     const previousPath = resource.path;
-    const destination = this.moveService.resolveResourceRenameDestination(resource, title);
 
     if (destination.path !== resource.path) {
       this.assertResourceDestinationAvailable(destination.path, resource.id);
@@ -1632,49 +1661,29 @@ export class PagePersistenceCoordinator {
    * throws, `record()` is never reached, so no provenance is ever recorded
    * for a resource that never actually moved.
    */
-  private async runArchiveResource(resourceId: string): Promise<PersistenceResult> {
+  private async runArchiveResource(resourceId: string, destination: Destination): Promise<PersistenceResult> {
     const resource = this.vault.getResource(resourceId);
+    if (!resource) return { status: 'abandoned', reason: `Resource no longer exists in the vault: ${resourceId}` };
+    const originalPath = resource.path;
+    if (destination.path !== resource.path) {
+      this.assertResourceDestinationAvailable(destination.path, resource.id);
+      await this.fileSystem.moveFile(resource.path, destination.path, { noClobber: true });
+    }
 
-    if (!resource) {
+    await this.resourceArchiveStore.record(destination.path, originalPath, new Date().toISOString());
+
+    try {
+      this.vault.updateResourcePath(resourceId, destination.path, destination.parentId);
+    } catch (error) {
       return {
         status: 'abandoned',
-        reason: `Resource no longer exists in the vault: ${resourceId}`,
-      };
+        reason: `Vault rejected the archived resource after a successful move: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      } as PersistenceResult;
     }
 
-    if (this.vault.isResourceEffectivelyArchived(resource)) {
-      throw new Error(`Resource is already archived: ${resourceId}`);
-    }
-
-    await this.ensureReservedFolderForOperation('archive');
-
-    const originalPath = resource.path;
-
-    return this.withArchiveDestination(
-      resource.path,
-      (isClaimed) => this.moveService.resolveResourceArchiveDestination(resource, isClaimed),
-      async (destination) => {
-        if (destination.path !== resource.path) {
-          this.assertResourceDestinationAvailable(destination.path, resource.id);
-          await this.fileSystem.moveFile(resource.path, destination.path, { noClobber: true });
-        }
-
-        await this.resourceArchiveStore.record(destination.path, originalPath, new Date().toISOString());
-
-        try {
-          this.vault.updateResourcePath(resourceId, destination.path, destination.parentId);
-        } catch (error) {
-          return {
-            status: 'abandoned',
-            reason: `Vault rejected the archived resource after a successful move: ${
-              error instanceof Error ? error.message : String(error)
-            }`,
-          } as PersistenceResult;
-        }
-
-        return { status: 'resource-archived', resource: this.vault.getResource(resourceId)! } as PersistenceResult;
-      }
-    );
+    return { status: 'resource-archived', resource: this.vault.getResource(resourceId)! } as PersistenceResult;
   }
 
   /**
@@ -1698,7 +1707,7 @@ export class PagePersistenceCoordinator {
    */
   private async runRestoreResource(
     resourceId: string,
-    destinationFolderId?: string | null
+    destination: Destination
   ): Promise<PersistenceResult> {
     const resource = this.vault.getResource(resourceId);
 
@@ -1707,28 +1716,6 @@ export class PagePersistenceCoordinator {
         status: 'abandoned',
         reason: `Resource no longer exists in the vault: ${resourceId}`,
       };
-    }
-
-    if (!this.vault.isResourceEffectivelyArchived(resource)) {
-      throw new Error(`Resource is not archived: ${resourceId}`);
-    }
-
-    let destination: { path: string; parentId: string | null };
-
-    if (destinationFolderId !== undefined) {
-      // The user chose where it goes (an Asset stays within Assets, ADR-049).
-      destination = this.moveService.resolveResourceMoveDestination(resource, destinationFolderId);
-    } else if ((await this.resourceArchiveStore.read()).has(resource.path)) {
-      let resolved = await resolveResourceRestoreDestination(resource, this.vault, this.resourceArchiveStore);
-      if (resolved.needsAssetsFolder) {
-        await ensureAssetsFolder(this.vault, this.fileSystem);
-        resolved = await resolveResourceRestoreDestination(resource, this.vault, this.resourceArchiveStore);
-      }
-      if (resolved.needsAssetsFolder) throw new Error('Assets folder not available for resource restore');
-      destination = resolved;
-    } else {
-      // Put in Archive/ from outside: no recorded place, and none is invented.
-      throw new RestoreNeedsDestinationError(resourceId);
     }
 
     if (destination.path !== resource.path) {
@@ -1814,7 +1801,8 @@ export class PagePersistenceCoordinator {
    */
   private async runMoveResource(
     resourceId: string,
-    destinationFolderId: string | null
+    destination: Destination,
+    deferReferences: DeferReferences
   ): Promise<PersistenceResult> {
     const resource = this.vault.getResource(resourceId);
 
@@ -1824,21 +1812,6 @@ export class PagePersistenceCoordinator {
         reason: `Resource no longer exists in the vault: ${resourceId}`,
       };
     }
-
-    // The domain-level rule, not just the pickers': an archived file does not move, and nothing is moved
-    // into an archived folder.
-    if (this.vault.isResourceEffectivelyArchived(resource)) {
-      throw new Error(`Cannot move an archived resource: ${resourceId}`);
-    }
-
-    if (destinationFolderId !== null && this.vault.isFolderEffectivelyArchived(destinationFolderId)) {
-      throw new Error(`Cannot move into an archived folder: ${destinationFolderId}`);
-    }
-
-    const destination = this.moveService.resolveResourceMoveDestination(
-      resource,
-      destinationFolderId
-    );
 
     // Out of Assets (or back in, once it has been out): what points at the file is found and checked BEFORE it moves,
     // and a move that cannot keep them pointing at it is refused here, with nothing changed.
@@ -1868,13 +1841,8 @@ export class PagePersistenceCoordinator {
     }
 
     // The file has moved. Updating what pointed at it is not undone-able with it, so the result says how it went.
-    const referenceUpdate = plan && steps ? await plan.commit(() => this.assertAssetRelocationCurrent(steps)) : undefined;
-
-    return {
-      status: 'resource-moved',
-      resource: this.vault.getResource(resourceId)!,
-      ...(referenceUpdate && { referenceUpdate }),
-    };
+    if (plan && steps) deferReferences(steps, plan);
+    return { status: 'resource-moved', resource: this.vault.getResource(resourceId)! };
   }
 
   /** ADR-083: refuse follow-up work if a captured resource is no longer at its installed destination. */
