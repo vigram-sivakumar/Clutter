@@ -81,14 +81,14 @@ function openPropertiesSubmenu(getByText: (text: string) => HTMLElement) {
   fireEvent.click(getByText('Properties'));
 }
 
-const menuLabels = () => [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.querySelector('.menu__item-label')?.textContent?.trim());
+const menuLabels = () => [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.querySelector('.menu__item-label')?.textContent?.trim() ?? '');
 
 /** The Sort by options on the root view: every menu item after the Properties row. */
 const sortLabels = () => {
   const items = menuLabels();
   const title = [...document.querySelectorAll('*')].find((node) => node.classList.contains('menu__group-title') && node.textContent === 'Sort by');
   if (!title) return items.slice(items.indexOf('Properties') + 1);
-  return [...document.querySelectorAll('[role="menuitem"]')].filter((item) => Boolean(title.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING)).map((item) => item.querySelector('.menu__item-label')?.textContent?.trim());
+  return [...document.querySelectorAll('[role="menuitem"]')].filter((item) => Boolean(title.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING)).map((item) => item.querySelector('.menu__item-label')?.textContent?.trim() ?? '');
 };
 
 describe('CollectionViewMenu — root view', () => {
