@@ -393,3 +393,8 @@ Reopened pinned report and current tree: 2,817 paths, 5,415 import records, 4,55
 ### Stage A — baseline production build verified (2026-11-29)
 
 Owner terminal evidence at `eda23b0809df83ca68ae5d99c8dd2451bcf510c4`: production build `tsc && vite build` passed, Vite 6.4.5 transformed 1,435 modules in 5.38s (Vite phase), clean status. Mixed dynamic/static plugin-dialog import and >500 kB chunk warnings retained for batch E; largest listed JS chunk 3,444.21 kB / 930.26 kB gzip. No new full test run; prior 18,096/967 runtime regression remains the reported baseline. Native task retest still required, audit entry conditions remain open. Documentation only; no runtime changes, main promotion or release.
+
+
+### D06 preparation — registry lifecycle scope (2026-11-29)
+
+Read pinned registry/projection and existing lifecycle tests, facade open/draft/close/delete ordering, Application teardown and accepted ADR-080/spec API. Recorded exact proposed responsibilities and observer-time regression matrix in invariant audit. Registry events must not be conflated with initialized disk fingerprint or completed navigation; preserve disposal-before-removal and genuine Workspace eligibility. Constructor/consumer closure and baseline native task retest remain open. No runtime edits, new ADR, tests rerun, promotion or release. Build remains accepted at eda23b08.
