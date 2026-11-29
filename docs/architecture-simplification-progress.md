@@ -446,3 +446,7 @@ Owner terminal confirms exact bf537da0bffede85ee1b5f063a6c44074abd9ad6, clean st
 ### M1b — body snapshot and semantic read candidate (2026-11-29)
 
 Four runtime modules and five new regressions: immutable body snapshot and lazy existing analyzer; tasks and page body use shared source, Search uses current headings/inline tags/body and confirmed candidate identity, rejects obsolete hits. Saved metadata, parser, writes, editor history unchanged. Existing tag membership, reference/backlink, occurrence actions/reveals and remaining display readers pending same milestone; no performance claim. Candidate UNVERIFIED: local production build and affected ingest/application/UI suites required; full/native gate at M1 acceptance. Main unchanged.
+
+### M1b — shared semantic read internal gate passed (2026-11-29)
+
+Owner log exact 0cfb740896a37b03e3e1e9c5d6a2a587f69d7a75: 9,166/9,166 tests, 481/481 files, 100.61s, clean status. Five new regressions and prior archive guard green. Build inferred only if requested chain used (stdout omitted); full gate at M1 acceptance. Pinned review of tag catalogue/membership/context/reveal consumers and TagOperations revealed R61: draft-only current tag participation is not included in existing disk-backed tag batches; explicit cleanup and collision checks use durable catalogue. Next coherent batch must address read/action safety together, not merely surface live counts. No runtime edits in this evidence checkpoint; no repeated tests required, no main/release.
