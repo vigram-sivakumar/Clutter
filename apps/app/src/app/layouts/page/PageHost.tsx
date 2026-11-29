@@ -2480,10 +2480,11 @@ export function PageHost({
       TasksCollectionView,
       'tasks-all' | 'tasks-unscheduled' | 'tasks-inbox'
     >;
+    const currentTasks = application.effectivePageState.getTasks();
     const canTidyInbox =
       view === 'tasks-inbox' &&
       inboxPageId !== undefined &&
-      [...vault.tasks()].some(
+      currentTasks.some(
         (task) =>
           task.sourcePageId === inboxPageId &&
           (task.dueDate !== undefined
@@ -2598,7 +2599,7 @@ export function PageHost({
         body={
           <TasksCollectionBody
             view={view === 'tasks-all' ? TASKS_TAB_VIEW[tasksTab] : view}
-            tasks={[...vault.tasks()]}
+            tasks={currentTasks}
             inboxPageId={inboxPageId}
             onOpenLink={(url) => {
               void openExternalUrl(url).catch((error) =>

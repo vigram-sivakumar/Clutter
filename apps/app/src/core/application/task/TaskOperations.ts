@@ -562,8 +562,9 @@ export class TaskOperations {
    * `rawText`. This is what keeps two textually-identical task lines
    * distinct — rawText alone can't tell them apart.
    *
-   * Offsets are relative to the page's last *durable* body, so an open
-   * session with unsaved edits above the task legitimately shifts them.
+   * Offsets are relative to the body from which the occurrence was read
+   * (durable analysis or the live revision). A later edit above the task
+   * can legitimately shift them.
    * Only then, and only when `rawText` appears on exactly one line, is
    * that line accepted — a unique match can't be the wrong occurrence.
    * Two or more identical lines with stale offsets is genuinely ambiguous,

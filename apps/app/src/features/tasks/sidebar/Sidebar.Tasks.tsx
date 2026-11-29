@@ -22,6 +22,8 @@ import { renderTasksByDate } from '../helpers/renderTasksByDate';
 import type { TaskDisplayConfig, TaskExpansionKey } from '../helpers/groupTasks';
 
 interface TasksPanelProps {
+  /** Same reconciled occurrences as the tab indicator, including unsaved edits. */
+  readonly tasks: readonly TaskOccurrence[];
   readonly vault: Vault;
   readonly navigation: NavigationRouter;
   readonly workspace: Workspace;
@@ -46,6 +48,7 @@ interface TasksPanelProps {
 }
 
 export function Tasks({
+  tasks,
   vault,
   navigation,
   workspace,
@@ -60,7 +63,6 @@ export function Tasks({
   onRequestNewTask,
   onEditTask,
 }: TasksPanelProps) {
-  const tasks = [...vault.tasks()];
   const inboxPageId = vault.getPageByPath(taskInboxPath(vault.root))?.id;
   const taskActions = createTaskActions(taskOperations, useToast());
   const groupTasksByDueDate = useGroupTasksByDueDate();

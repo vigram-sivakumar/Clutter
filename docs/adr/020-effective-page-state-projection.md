@@ -123,3 +123,7 @@ This extends the existing reconciled read owner; it introduces no persisted stat
 ## Amendment — direct session lifecycle (ADR-080, accepted 2026-11-29)
 
 The temporary proxy in §4/§5 is superseded as the target contract by ADR-080. DocumentRegistry will expose lifecycle observation after consistent open/close/clear operations; EffectivePageState will track session identity directly and retain Workspace observation for draft/view membership and retargeting only. Until the verified implementation lands, the existing Workspace proxy remains the runtime behaviour. Preserve §3 reconciliation, subscription teardown, draft ordering, and all one-source-of-truth invariants; do not broaden task or draft eligibility. The accepted amendment does not alter persistence or save timing.
+
+### Task row read-owner correction (2026-11-29)
+
+The Tasks sidebar rows and task collection (including Inbox tidy eligibility) must use `EffectivePageState.getTasks()` just as the Tasks tab indicator does. The sidebar passes the same reconciled array to its rows and indicator rather than performing a second query. Row actions keep the exact occurrence from that projection and continue through `TaskOperations` → `PageOperations.mutateBody()` (ADR-031). No relaxed raw-line/positional matching, optimistic checkbox state, new write path, or force-save. References remain a durable graph-derived read surface; making its edge/occurrence provenance live is a separate correctness review, not mixing durable edge offsets with live task offsets.

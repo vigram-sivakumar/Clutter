@@ -437,6 +437,46 @@ describe('Sidebar Tasks tab due-task dot', () => {
     expect(tab.querySelector('.tab__indicator')).toBeNull();
     expect(tab.querySelector('.app-icon')).not.toBeNull();
   });
+  it('uses current task occurrences for sidebar checkbox actions before autosave', async () => {
+    const application = makeApplication([]);
+    Reflect.set(application, 'rootPath', ROOT);
+    const id = await application.pageOperations.openDraft({ folderId: null, title: 'Live tasks' });
+    const original = '- [ ] Old title @2026-11-13';
+    await application.pageOperations.save(id, original);
+    render(<AppLayout application={application} />);
+    fireEvent.click(screen.getByTestId('sidebar.tab.tasks'));
+
+    // The persisted task no longer has the same raw line or source offset.
+    // The visible row must use the live occurrence, not a stale durable one.
+    const task = '- [ ] Share search design on Slack @2026-11-13';
+    act(() => application.pageOperations.commitEdit(id, 'Preamble\n' + task));
+    const row = document.querySelector('.task-title');
+    expect(row).toHaveTextContent('Share search design on Slack');
+    expect(screen.queryByText('Old title')).toBeNull();
+    expect(application.vault.getPage(id)?.source.markdown).toBe(original);
+
+    await act(async () => {
+      fireEvent.click(within(row!.closest('.entry') as HTMLElement).getByRole('checkbox'));
+    });
+    expect(application.pageOperations.getSession(id)?.currentRevision.markdown)
+      .toBe('Preamble\n- [x] Share search design on Slack @2026-11-13 @completed:2026-11-13');
+    expect(document.querySelector('.task-title')).toBeNull();
+    expect(screen.getByTestId('sidebar.tab.tasks').querySelector('.tab__indicator')).toBeNull();
+    expect(application.vault.getPage(id)?.source.markdown).toBe(original);
+
+    // Reopen in the editor's committed body, then complete again from the sidebar.
+    act(() => application.pageOperations.commitEdit(id, 'Preamble\n' + task));
+    const reopened = document.querySelector('.task-title');
+    expect(reopened).toHaveTextContent('Share search design on Slack');
+    await act(async () => {
+      fireEvent.click(within(reopened!.closest('.entry') as HTMLElement).getByRole('checkbox'));
+    });
+    expect(application.pageOperations.getSession(id)?.currentRevision.markdown)
+      .toContain('- [x] Share search design on Slack');
+    expect(document.querySelector('.task-title')).toBeNull();
+    expect(application.vault.getPage(id)?.source.markdown).toBe(original);
+  });
+
   it('does not count tasks in template or archived draft destinations', async () => {
     const application = makeApplication([]);
     Reflect.set(application, 'rootPath', ROOT);

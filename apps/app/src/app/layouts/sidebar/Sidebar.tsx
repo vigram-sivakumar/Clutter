@@ -296,6 +296,7 @@ export function Sidebar({
       icon: getSystemLocationPresentation('tasks').icon,
       panel: (
         <Tasks
+          tasks={currentTasks}
           vault={vault}
           navigation={navigation}
           workspace={workspace}

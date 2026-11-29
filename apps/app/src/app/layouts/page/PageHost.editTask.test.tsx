@@ -166,6 +166,30 @@ describe('PageHost: Edit task from the Task Collection', () => {
   const NOTE =
     '- [ ] Collect the bill @2020-01-05\n- [ ] Call the bank @2020-01-06';
 
+  it('renders and edits the current occurrence of a dirty open note rather than the saved task', async () => {
+    const original = '- [ ] Saved title @2020-01-05';
+    const { application, vault } = setup([pageWith('p1', original)]);
+    // Open the source, navigate to the collection while clean, then simulate a
+    // committed session edit while the collection is visible. No save follows.
+    await application.pageOperations.open('p1');
+    application.navigation.openAllTasks();
+    application.pageOperations.commitEdit('p1', 'Preamble\n- [ ] Live title @2020-01-05');
+    render(<AppLayout application={application} />);
+    await flush();
+    expect(rowOf('Live title')).toBeDefined();
+    expect(rowOf('Saved title')).toBeUndefined();
+    fireEvent.click(editFor('Live title'));
+    await flush();
+    expect(titleField()).toHaveValue('Live title');
+    fireEvent.change(titleField(), { target: { value: 'Changed title' } });
+    fireEvent.click(document.querySelector('.new-task__create-button')!);
+    await flush();
+    expect(application.pageOperations.getSession('p1')?.currentRevision.markdown)
+      .toBe('Preamble\n- [ ] Changed title @2020-01-05');
+    expect(rowOf('Changed title')).toBeDefined();
+    expect(vault.getPage('p1')?.source.markdown).toBe(original);
+  });
+
   it('every task has an Edit button beside its title', async () => {
     const { application } = setup([pageWith('p1', NOTE)]);
     render(<AppLayout application={application} />);
