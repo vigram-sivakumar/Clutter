@@ -311,6 +311,14 @@ describe('ADR-083 recovery and observed disk identity', () => {
     expect(await fileSystem.readFile(finalPagePath)).toContain('Original');
     expect(registry.get('a')).toBe(session);
     expect(vault.isPageEffectivelyArchived(vault.getPage('a')!)).toBe(true);
+    // Location alone is not evidence that the requested archive metadata
+    // was saved. No invented provenance on an acknowledged partial move.
+    const archivedEntity = kind === 'page' ? vault.getPage('a')! : vault.getFolder('projects')!;
+    expect(archivedEntity.metadata.originalPath).toBeNull();
+    expect(archivedEntity.metadata.archivedAt).toBeNull();
+    const onDisk = new FrontmatterParser().parse(await fileSystem.readFile(writePath)).frontmatter;
+    expect(onDisk.originalPath ?? null).toBeNull();
+    expect(onDisk.archivedAt ?? null).toBeNull();
     if (kind === 'folder') expect(vault.getFolder('projects')?.path).toBe(destination);
     expect(inFlight.pendingScopeCount).toBe(0);
     expect(gate.hasPendingOperations()).toBe(false);
@@ -373,6 +381,48 @@ describe('ADR-083 partial recovery and competing descendants', () => {
     expect(await fileSystem.readFile(destination + '/A.md')).toContain('New body after partial move');
     expect(fileSystem.hasFileSync(NOTE)).toBe(false);
     expect(inFlight.pendingScopeCount).toBe(0);
+    sync.dispose();
+  });
+});
+
+describe('ADR-083 unacknowledged physical relocation', () => {
+  it.each(['page', 'folder'] as const)('reconciles a uniquely identified %s moved before IPC failed, without replay', async kind => {
+    const { vault, fileSystem, gate, sync, registry, inFlight } = await setup();
+    const session = registry.open('a', 'Original');
+    const realMove = fileSystem.moveFile.bind(fileSystem);
+    const move = vi.spyOn(fileSystem, 'moveFile').mockImplementationOnce(async (from, to, options) => {
+      await realMove(from, to, options);
+      throw new Error('Native acknowledgement lost');
+    });
+    const operation = kind === 'page'
+      ? gate.enqueue('a', { kind: 'rename', title: 'Renamed note' })
+      : gate.enqueue('projects', rename);
+    await expect(operation).rejects.toThrow('Native acknowledgement lost');
+    const final = kind === 'page' ? SOURCE + '/Renamed note.md' : DESTINATION + '/A.md';
+    expect(move).toHaveBeenCalledOnce();
+    expect(vault.getPage('a')?.path).toBe(final);
+    expect(vault.getPageByPath(NOTE)).toBeUndefined();
+    expect(vault.getPageByPath(final)?.id).toBe('a');
+    expect(registry.get('a')).toBe(session);
+    expect(await fileSystem.readFile(final)).toContain('Original');
+    expect(await fileSystem.exists(NOTE)).toBe(false);
+    expect(inFlight.pendingScopeCount).toBe(0);
+    sync.dispose();
+  });
+
+  it('does not mistake an unrelated destination occupant for an unacknowledged page move', async () => {
+    const { vault, fileSystem, gate, sync } = await setup();
+    const destination = SOURCE + '/Renamed note.md';
+    const reconcile = vi.spyOn(sync, 'reconcileKnownRelocation');
+    vi.spyOn(fileSystem, 'moveFile').mockImplementationOnce(async () => {
+      await fileSystem.deleteFile(NOTE);
+      fileSystem.seedFile(destination, document('other-identity', 'Unrelated'));
+      throw new Error('Native acknowledgement lost');
+    });
+    await expect(gate.enqueue('a', { kind: 'rename', title: 'Renamed note' })).rejects.toThrow('Native acknowledgement lost');
+    expect(reconcile).not.toHaveBeenCalled();
+    expect(vault.getPage('a')?.path).toBe(NOTE);
+    expect(await fileSystem.readFile(destination)).toBe(document('other-identity', 'Unrelated'));
     sync.dispose();
   });
 });

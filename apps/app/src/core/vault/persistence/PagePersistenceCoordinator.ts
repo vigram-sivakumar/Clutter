@@ -23,6 +23,7 @@ import { VaultPath } from '../ingest/VaultPath';
 import { MoveService } from './MoveService';
 import { ResourceArchiveMetadataStore } from './ResourceArchiveMetadataStore';
 import { resolveResourceRestoreDestination } from './resolveResourceRestoreDestination';
+import { confirmFileMissing } from '../sync/confirmFileMissing';
 import { ensureAssetsFolder } from './ensureAssetsFolder';
 import { ASSETS_DIRECTORY_NAME } from '../initialize/ensureAssetsDirectory';
 import { resolveFolderPathOrRoot } from './resolveFolderPathOrRoot';
@@ -289,6 +290,8 @@ type Destination = {
   readonly parentId: string | null;
   /** Set only by the admitted attempt; called after an acknowledged native move. */
   readonly onMoved?: () => void;
+  /** Native call invoked, even if its acknowledgement is subsequently lost. */
+  readonly onMoveAttempted?: () => void;
 };
 type RelocationReceipt = { readonly id: string; readonly from: string; readonly to: string };
 type DeferRecovery = (receipt: RelocationReceipt) => void;
@@ -526,9 +529,11 @@ export class PagePersistenceCoordinator {
           }
           const source = current.paths[0]!;
           let moved = false;
+          let attempted = false;
           const destination = current.destination && {
             ...current.destination,
             onMoved: () => { moved = true; },
+            onMoveAttempted: () => { attempted = true; },
           };
           const recover = async (): Promise<void> => {
             if (!moved || !destination || source === destination.path || !this.reconcilePartialRelocation) return;
@@ -556,6 +561,12 @@ export class PagePersistenceCoordinator {
                 if (result.status === 'abandoned') await recover();
                 return result;
               } catch (error) {
+                if (!moved && attempted && destination && !(error instanceof DestinationExistsError)) {
+                  // An IPC failure is not proof the native rename failed.
+                  // Require actual persisted identity and positively
+                  // confirmed absence, never destination existence alone.
+                  moved = await this.confirmUnacknowledgedRelocation(id, source, destination.path);
+                }
                 await recover();
                 throw error;
               }
@@ -897,7 +908,7 @@ export class PagePersistenceCoordinator {
       parentId: destination.parentId,
     };
 
-    await this.moveService.movePage(current, updated, destination.onMoved);
+    await this.moveService.movePage(current, updated, destination.onMoved, destination.onMoveAttempted);
 
     return { status: 'saved', page: this.vault.getPage(current.id)! };
   }
@@ -941,7 +952,7 @@ export class PagePersistenceCoordinator {
       parentId: destination.parentId,
     };
 
-    await this.moveService.movePage(current, updated, destination.onMoved);
+    await this.moveService.movePage(current, updated, destination.onMoved, destination.onMoveAttempted);
 
     return { status: 'saved', page: this.vault.getPage(current.id)! };
   }
@@ -1326,6 +1337,7 @@ export class PagePersistenceCoordinator {
     const plan = steps ? await policy.prepareReferenceUpdates(steps) : undefined;
 
     if (destination.path !== folder.path) {
+      destination.onMoveAttempted?.();
       await this.fileSystem.moveFile(folder.path, destination.path, { noClobber: true });
       destination.onMoved?.();
       this.vault.moveFolder(folderId, destination.path, destination.parentId);
@@ -1382,6 +1394,24 @@ export class PagePersistenceCoordinator {
    * throwing "source not found" and getting permanently stuck — the same
    * failure shape identified for Folder Archive, closed here the same way.
    */
+  /** Only a positively identified page/folder is safe to adopt after a lost move acknowledgement. */
+  private async confirmUnacknowledgedRelocation(id: string, from: string, to: string): Promise<boolean> {
+    if (VaultPath.caseInsensitiveKey(from) === VaultPath.caseInsensitiveKey(to)) return false;
+    try {
+      if (!(await confirmFileMissing(this.fileSystem, from))) return false;
+      const page = this.vault.getPage(id);
+      const folder = this.vault.getFolder(id);
+      if (page?.path === from && await this.destinationMatchesPageIdentity(to, id)) return true;
+      if (folder?.path === from && await this.destinationMatchesFolderIdentity(to, id)) return true;
+      // An arbitrary resource has no persisted identity, and a markerless
+      // directory's existence alone is not proof. Do not transfer it.
+      console.warn('Unacknowledged relocation remains unresolved:', { id, from, to });
+    } catch {
+      // Unreadable facts are not proof; preserve the original failure.
+    }
+    return false;
+  }
+
   // Archive destination collision retry is owned by runOperation's shared
   // admission loop; no separate destination claim map is needed.
   private async runArchive(current: Page, destination: Destination): Promise<PersistenceResult> {
@@ -1420,13 +1450,14 @@ export class PagePersistenceCoordinator {
       // which refuses to replace anything at the destination (noClobber).
       const alreadyMoved =
         candidateAlreadyMoved &&
-        (await this.destinationMatchesArchivedPage(page.path, current.id));
+        (await this.destinationMatchesPageIdentity(page.path, current.id));
 
       if (alreadyMoved) destination.onMoved?.();
       if (!alreadyMoved) {
         await this.assertStructuralSourceUnchanged(current, expected);
         // Admission protects the destination against in-process changes;
         // only the native filesystem can refuse an external collision.
+        destination.onMoveAttempted?.();
         await this.fileSystem.moveFile(current.path, page.path, { noClobber: true });
         destination.onMoved?.();
       }
@@ -1452,7 +1483,7 @@ export class PagePersistenceCoordinator {
    * id) returns false, never true — the caller treats that identically to
    * "not our prior move."
    */
-  private async destinationMatchesArchivedPage(
+  private async destinationMatchesPageIdentity(
     path: string,
     expectedId: string
   ): Promise<boolean> {
@@ -1525,12 +1556,13 @@ export class PagePersistenceCoordinator {
     // no empty-directory or other heuristic fallback.
     const alreadyMoved =
       candidateAlreadyMoved &&
-      (await this.destinationMatchesArchivedFolder(destination.path, folderId));
+      (await this.destinationMatchesFolderIdentity(destination.path, folderId));
 
     if (alreadyMoved) destination.onMoved?.();
     const inspected = await this.inspectFolderDocument(folder, finalFolder, alreadyMoved);
 
     if (!alreadyMoved) {
+      destination.onMoveAttempted?.();
       await this.fileSystem.moveFile(folder.path, destination.path, { noClobber: true });
       destination.onMoved?.();
     }
@@ -1553,7 +1585,7 @@ export class PagePersistenceCoordinator {
    * method needs to special-case. Any failure to confirm (no `.folder.md`,
    * unreadable, no id, or a different id) returns false, never true.
    */
-  private async destinationMatchesArchivedFolder(
+  private async destinationMatchesFolderIdentity(
     destinationPath: string,
     expectedId: string
   ): Promise<boolean> {
@@ -1588,7 +1620,7 @@ export class PagePersistenceCoordinator {
    * runArchiveFolder: the final `.folder.md` is built from already-known,
    * pre-mutation data and written to disk before `vault.restoreFolder()`
    * runs, and a retry after a partial failure recognizes (via
-   * fileSystem.exists() + destinationMatchesArchivedFolder) that the
+   * fileSystem.exists() + destinationMatchesFolderIdentity) that the
    * directory already moved, redoing only the `.folder.md` write and the
    * Vault commit.
    */
@@ -1641,11 +1673,12 @@ export class PagePersistenceCoordinator {
 
     const alreadyMoved =
       candidateAlreadyMoved &&
-      (await this.destinationMatchesArchivedFolder(destination.path, folderId));
+      (await this.destinationMatchesFolderIdentity(destination.path, folderId));
 
     if (alreadyMoved) destination.onMoved?.();
     const inspected = await this.inspectFolderDocument(folder, finalFolder, alreadyMoved);
     if (!alreadyMoved) {
+      destination.onMoveAttempted?.();
       await this.fileSystem.moveFile(folder.path, destination.path, { noClobber: true });
       destination.onMoved?.();
     }
@@ -1748,7 +1781,7 @@ export class PagePersistenceCoordinator {
 
     const expected = this.structuralSourceFingerprint(current);
     await this.assertStructuralSourceUnchanged(current, expected);
-    await this.moveService.movePage(current, page, destination.onMoved);
+    await this.moveService.movePage(current, page, destination.onMoved, destination.onMoveAttempted);
 
     return this.writeParseRebuildReplace(page, current.source.markdown, expected);
   }
@@ -1810,6 +1843,7 @@ export class PagePersistenceCoordinator {
 
     if (destination.path !== resource.path) {
       this.assertResourceDestinationAvailable(destination.path, resource.id);
+      destination.onMoveAttempted?.();
       await this.fileSystem.moveFile(resource.path, destination.path, { noClobber: true });
       destination.onMoved?.();
     }
@@ -1859,6 +1893,7 @@ export class PagePersistenceCoordinator {
     const originalPath = resource.path;
     if (destination.path !== resource.path) {
       this.assertResourceDestinationAvailable(destination.path, resource.id);
+      destination.onMoveAttempted?.();
       await this.fileSystem.moveFile(resource.path, destination.path, { noClobber: true });
       destination.onMoved?.();
     }
@@ -1913,6 +1948,7 @@ export class PagePersistenceCoordinator {
 
     if (destination.path !== resource.path) {
       this.assertResourceDestinationAvailable(destination.path, resource.id);
+      destination.onMoveAttempted?.();
       await this.fileSystem.moveFile(resource.path, destination.path, { noClobber: true });
       destination.onMoved?.();
     }
@@ -2020,6 +2056,7 @@ export class PagePersistenceCoordinator {
 
     if (destination.path !== resource.path) {
       this.assertResourceDestinationAvailable(destination.path, resource.id);
+      destination.onMoveAttempted?.();
       await this.fileSystem.moveFile(resource.path, destination.path, { noClobber: true });
       destination.onMoved?.();
     }
