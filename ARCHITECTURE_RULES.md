@@ -100,13 +100,13 @@ If a rule and a deadline conflict, the deadline yields, or the rule is formally 
 
 ## 8. Derived data is disposable
 
-**Rule:** Every projection over `Vault`'s page/folder data — tags, tasks, the knowledge graph, embeds, aliases, and any future ones — must be fully reconstructable from the source pages at any time, with no projection ever being the only place a fact is recorded. Live projections rebuild on every relevant mutation; lazy projections rebuild on next access after invalidation. Neither kind is ever partially/incrementally patched in a way that could drift from source truth.
+**Rule:** Every projection over `Vault`'s page/folder data — tags, tasks, the knowledge graph, embeds, aliases, and any future ones — must be fully reconstructable from the source pages at any time, with no projection ever being the only place a fact is recorded. Under [ADR-080](docs/adr/080-rebuildable-indexes-and-session-lifecycle.md), live projections may replace source-derived contributions synchronously, or rebuild fully; lazy projections rebuild on next access after relevant invalidation. All results must be consistent at mutation notification boundaries. Incremental state must be disposable, never independently editable or persisted, and justified by measured workloads and an existing consumer.
 
 **Why it exists:** This is what allows the assessment's "no consumer yet" finding about the knowledge graph/embeds/aliases to be a non-issue rather than a liability — because they're fully disposable, leaving them unused and un-deleted costs nothing but CPU (and the lazy-evaluation change in the target architecture removes even that). It also means a bug in a projection's builder is a data-loss risk of zero — worst case, delete the cache and rebuild.
 
-**How it is enforced:** Compliance checklist, "Domain Rules" — specifically, no PR may introduce a code path where a projection is the only place a value is written. Test coverage: rebuilding a projection from scratch must always equal its currently-cached value for the same source data.
+**How it is enforced:** Compliance checklist, "Domain Rules" — specifically, no PR may introduce a code path where a projection is the only place a value is written. Test coverage: compare incrementally maintained results with a fresh-source oracle for membership, counts, identity, ordering and other contractual fields. Preserve the existing TagIndex session-order display-casing policy explicitly (ADR-080); its first-typed casing may differ from a fresh build. Verify no stale entries after every relevant mutation.
 
-**Regression signature:** Any projection gaining a setter or mutation method that isn't purely derived from a rebuild. Any feature reading a projection as if it could contain information not present in the underlying pages.
+**Regression signature:** Any projection gaining an independent setter, a source-derived contribution not updated or invalidated at a relevant mutation, or a stale result observable at notification boundaries. Any feature reading a projection as if it could contain information not present in the underlying pages.
 
 ---
 

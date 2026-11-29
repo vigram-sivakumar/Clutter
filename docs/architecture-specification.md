@@ -240,7 +240,7 @@ Constructed once, at startup, by `VaultBuilder` from the initial scan. Lives for
 - No duplicate ids among pages, and none among folders (checked at construction and on every `addPage`). Resources are checked for duplicate ids at construction the same way.
 - `pagesByPath`/`foldersByPath` are always consistent with `pagesById`/`foldersById` — every mutation method updates both maps atomically (synchronously, no partial-update window observable to any reader).
 - `Vault` performs zero filesystem I/O — verified by the absence of any `VaultFileSystem` reference in its constructor or method signatures.
-- Live projections (tags, tasks) rebuild fully on every mutation, as today — this is a correctness-over-performance choice that stays, given current file counts.
+- Live projections must be correct at every relevant mutation boundary. [ADR-080](./adr/080-rebuildable-indexes-and-session-lifecycle.md) permits rebuildable source-derived incremental contributions or full rebuilds, with fresh-source oracle tests and workload evidence. The existing TagIndex is incremental and retains its session-order presentation casing; tasks currently rebuild fully pending Phase 11 measurements. Parent membership indexes may be lazily derived from the canonical entity maps, storing ids and resolving current entities. Preserve canonical ordering, archive/template rules and the task count contract, including startup input semantics. No second authority or persisted index.
 
 ### 3a. Lazy projection invariant
 - `knowledgeGraph()`/`embeds()` are invalidated (not rebuilt) on every mutation, and rebuilt only on the next call to either getter. Two consecutive calls with no intervening mutation return the same cached object (referential stability, so React consumers relying on the eventual backlinks UI don't over-render).
@@ -288,7 +288,7 @@ Owns all page/folder state and derived projections. Must never own: business rul
 A new live projection (e.g., a future "recently edited" list) is a new `- *Builder` invoked from `VaultProjectionBuilder`, plus a new getter on `Vault` — following the same shape as `tags()`/`tasks()`. A new *lazy* projection follows the `knowledgeGraph()` pattern instead.
 
 ### Testing strategy
-Invariant tests (duplicate-id rejection, path/id map consistency after every mutation type) are the highest-value tests in the whole codebase and should be exhaustive. Projection tests verify rebuild-on-mutation for live projections and invalidate-then-rebuild-on-access for lazy ones.
+Invariant tests (duplicate-id rejection, path/id map consistency after every mutation type) are the highest-value tests in the whole codebase and should be exhaustive. Projection tests verify notification-time consistency and fresh-source oracle parity for live projections and invalidate-then-rebuild-on-access for lazy ones, including the ADR-080 TagIndex presentation-order qualification.
 
 ### Example
 ```ts
@@ -682,7 +682,10 @@ Own the live edit buffer, revision tracking, and save-lifecycle state for pages 
 - class DocumentRegistry {
     open(id: string, initialContent: string): DocumentSession;
     get(pageId: string): DocumentSession | undefined;
+    getAll(): readonly DocumentSession[];
     close(pageId: string): void;
+    clear(): void;
+    subscribe(listener: () => void): () => void; // ADR-080 accepted; implementation pending Phase 11 gate
   }
 
 - class DocumentSession {

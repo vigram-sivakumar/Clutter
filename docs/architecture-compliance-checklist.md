@@ -58,7 +58,8 @@ If a PR touches multiple subsystems, run every relevant section separately for e
 
 - [ ] Does this PR add filesystem I/O, path-string parsing (`split('/')`, `lastIndexOf('/')`, etc.), or any OS-specific logic inside `vault/model/`?
 - [ ] Does this PR make `Vault` aware of *how* something is persisted (write ordering, queueing, retry) rather than only *what* currently exists?
-- [ ] Does this PR add a new live (always-rebuilt) projection without a real, already-shipped UI consumer?
+- [ ] Does this PR add a new live projection/index without a real, already-shipped UI consumer?
+- [ ] Does this PR introduce incremental contributions or parent indexes without measured workload justification, fresh-source oracle tests for the contractual results, or synchronous consistency before notification (ADR-080)?
 - [ ] Does this PR add a new lazy projection that isn't invalidated on every relevant mutation?
 - [ ] Does this PR allow a page or folder to exist in two different, inconsistent states across `pagesById`/`pagesByPath` (or the folder equivalents) even momentarily in a way another reader could observe?
 - [ ] Does this PR add path-manipulation logic anywhere outside `vault/ingest/VaultPath.ts` or `platform/`?
