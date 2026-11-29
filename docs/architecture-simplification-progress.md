@@ -418,3 +418,8 @@ Owner approved separately gated D06 sequencing after verified baseline. Candidat
 ### D06 — automated regression passed (2026-11-29)
 
 Owner transcript confirms `81151a60a3d6b726fe13504897f08ef0d5cd006a`, 18,102/18,102 tests across 967/967 files, 208.08s; six additional tests passed, no status entries after SHA. Build output/command start omitted; build success follows if the requested && chain was used, not directly visible. Native lifecycle/Space/task/folder/reference/save acceptance and applicable performance evidence pending. No new runtime changes. Main/release held.
+
+
+### Consolidated release roadmap — five milestones (2026-11-29)
+
+Owner approved M1 state architecture, M2 persistence architecture, M3 editor/platform, M4 enforcement/performance, M5 release readiness. Retain full audit scope and all acceptance gates; record coherent checkpoints rather than each minor investigation. M1 preparation: proposed ADR-081 coherent committed page reads and actionable source provenance; exact consumer/product/API decisions require review. D06 automated 18,102/967 green; native and build confirmation outstanding, no new unrelated runtime edits. No main integration, new features or release. Progress is measured by verified milestone exit criteria, not a percentage of unreviewed source.
