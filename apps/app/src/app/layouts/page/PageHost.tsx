@@ -885,13 +885,13 @@ export function PageHost({
     () => application.preferredTemplatesStore.getIds('notes')
   );
   const knowledgeGraph = vault.knowledgeGraph();
-  const referencesCount = useMemo(
-    () =>
-      activePageId
-        ? countPageReferences(getPageReferences(vault, activePageId))
-        : 0,
+  const pageReferences = useMemo(
+    () => activePageId
+      ? getPageReferences(vault, activePageId)
+      : { tasks: [], notes: [], dailyNotes: [] },
     [vault, knowledgeGraph, activePageId]
   );
+  const referencesCount = countPageReferences(pageReferences);
   const showReferencesAutomatically = useShowReferencesAutomatically();
   const showTemplateSuggestions = useShowTemplateSuggestions();
   const referencesHidden = !isReferencesDisplayed(savedReferencesHidden, {
@@ -3657,10 +3657,13 @@ export function PageHost({
             </MarkdownBody>
             <PageReferences
               key={page.id}
-              pageId={page.id}
-              vault={vault}
+              references={pageReferences}
+              vaultRoot={vault.root}
+              count={referencesCount}
+              isVisible={!referencesHidden}
+              isExpanded={!referencesDisplay.isCollapsed(page.id)}
+              onExpandToggle={() => referencesDisplay.setCollapsed(page.id, !referencesDisplay.isCollapsed(page.id))}
               pageOperations={application.pageOperations}
-              displayStore={application.referencesDisplayStore}
               taskOperations={application.taskOperations}
               onRequestReveal={onRequestReveal}
               resolveWikiLink={resolveWikiLink}

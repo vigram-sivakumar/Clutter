@@ -340,18 +340,18 @@ export class SearchService {
       }
 
       const tags = [...tagNames.values()];
-      const titleText = searchableTitle(page.type, page.name);
+      const title = foldString(searchableTitle(page.type, page.name));
 
       facts = {
         candidate: {
           id: page.id,
           meta: {
-            title: foldString(titleText),
+            title,
             aliases: (page.metadata.aliases ?? []).map(foldString),
             headings: page.analysis.headings.map((heading) => foldString(heading.text)),
             tags: tags.map(foldTag),
           },
-          sortTitle: foldString(titleText),
+          sortTitle: title,
           updatedMs: Date.parse(resolveEffectivePageDates(page).updatedAt ?? '') || 0,
           body: new BodyText(page.source.markdown),
         },
@@ -373,11 +373,12 @@ export class SearchService {
       return candidate;
     }
 
+    const title = liveTitle === undefined ? candidate.sortTitle : foldString(searchableTitle(page.type, liveTitle));
     return {
       ...candidate,
-      meta: liveTitle === undefined ? candidate.meta : { ...candidate.meta, title: foldString(searchableTitle(page.type, liveTitle)) },
+      meta: liveTitle === undefined ? candidate.meta : { ...candidate.meta, title },
       body: session ? this.sessionBody(session.currentRevision) : candidate.body,
-      sortTitle: liveTitle === undefined ? candidate.sortTitle : foldString(searchableTitle(page.type, liveTitle)),
+      sortTitle: title,
     };
   }
 
@@ -407,17 +408,18 @@ export class SearchService {
       return undefined;
     }
 
+    const foldedTitle = foldString(searchableTitle(draft.type, title));
     return {
       id,
       meta: {
-        title: foldString(searchableTitle(draft.type, title)),
+        title: foldedTitle,
         aliases: [],
         headings: [],
         tags: (draft.tags ?? []).map(foldTag),
       },
       body: session ? this.sessionBody(session.currentRevision) : new BodyText(''),
       updatedMs: Date.now(), // a draft is what the user is working on right now
-      sortTitle: foldString(searchableTitle(draft.type, title)),
+      sortTitle: foldedTitle,
     };
   }
 

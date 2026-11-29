@@ -226,6 +226,24 @@ describe('PageHost: the References section', () => {
     expectPlacedAfterTheEditor();
   });
 
+  it('shares one reference projection between the page menu and the visible section', async () => {
+    const application = makeApplication([note('Some text'), source('See [[Note]].')]);
+    const graph = application.vault.knowledgeGraph();
+    const incoming = vi.spyOn(graph, 'incomingEdges');
+    try {
+      await show(application, () => application.pageOperations.open('note-1'));
+      expect(section()).toHaveTextContent('1 Reference');
+      expect(incoming.mock.calls.filter(([id]) => id === 'note-1')).toHaveLength(1);
+      act(() => application.referencesDisplayStore.setHidden('note-1', true));
+      expect(section()).toBeNull();
+      act(() => application.referencesDisplayStore.setHidden('note-1', false));
+      expect(section()).toHaveTextContent('1 Reference');
+      expect(incoming.mock.calls.filter(([id]) => id === 'note-1')).toHaveLength(1);
+    } finally {
+      incoming.mockRestore();
+    }
+  });
+
   it('renders for a daily note that a note references, beside the Markdown content', async () => {
     const page = dailyNote('2026-01-15', 'Daily text');
     const link = DailyNotePath.from(new Date(2026, 0, 15)).replace(/\.md$/, '');

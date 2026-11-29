@@ -5,6 +5,7 @@ import type { GraphEdge } from '@core/vault/models/graph/GraphEdge';
 import type { TaskOccurrence } from '@core/vault/models/occurrences';
 import type { SourceRange } from '@core/presentation/getTagOccurrenceRanges';
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
+import { isValidCalendarDate } from '@shared/helpers/time/helpers/isValidCalendarDate';
 import { extractReferenceLine } from './extractReferenceLine';
 import {
   getPageDisplayLabel,
@@ -114,9 +115,9 @@ export function getPageReferences(vault: Vault, pageId: string): PageReferences 
 
       // A due date also associates the task with that date's Daily Note. Keep the original task reference
       // above; this is an additional appearance in Daily Notes, not a move or replacement.
-      if (task.dueDate && isValidIsoDate(task.dueDate)) {
+      if (task.dueDate && isValidCalendarDate(task.dueDate)) {
         const [year, month, day] = task.dueDate.split('-').map(Number);
-        const dailyNotePath = `${vault.root}/${DailyNotePath.from(new Date(year!, month! - 1, day!))}`;
+        const dailyNotePath = DailyNotePath.absoluteFrom(vault.root, new Date(year!, month! - 1, day!));
         const dueDateNote = vault.getPageByPath(dailyNotePath);
 
         // A task created in the matching Daily Note is already part of that note's own content.
@@ -177,7 +178,9 @@ export function getPageReferences(vault: Vault, pageId: string): PageReferences 
   // On a Daily Note, Tasks references also show every active task due on that date.
   // Vault.tasks() includes the Tasks Inbox and other active pages, while excluding Templates and Archive.
   // Tasks written directly in this Daily Note are already visible in its content.
-  if (openPage.type === 'daily-note' && isValidIsoDate(openPage.name)) {
+  if (openPage.type === 'daily-note' && isValidCalendarDate(openPage.name)) {
+    // Preserve the existing source-page/offset identity (including missing offsets).
+    const included = new Set(tasks.map(({ task }) => taskPositionKey(task)));
     for (const task of vault.tasks()) {
       if (task.dueDate !== openPage.name || task.sourcePageId === openPage.id) {
         continue;
@@ -189,13 +192,9 @@ export function getPageReferences(vault: Vault, pageId: string): PageReferences 
         continue;
       }
 
-      const alreadyIncluded = tasks.some(
-        ({ task: existing }) =>
-          existing.sourcePageId === task.sourcePageId &&
-          existing.startOffset === task.startOffset
-      );
-
-      if (!alreadyIncluded) {
+      const key = taskPositionKey(task);
+      if (!included.has(key)) {
+        included.add(key);
         tasks.push({ task, page: sourcePage });
       }
     }
@@ -241,14 +240,8 @@ function toRanges(edges: readonly GraphEdge[]): readonly SourceRange[] {
   return [...ranges.values()].sort((a, b) => a.from - b.from);
 }
 
-function isValidIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(year!, month! - 1, day!);
-  return date.getFullYear() === year && date.getMonth() === month! - 1 && date.getDate() === day;
+function taskPositionKey(task: TaskOccurrence): string {
+  return JSON.stringify([task.sourcePageId, task.startOffset]);
 }
 
 function isEdgeWithin(edge: GraphEdge, task: TaskOccurrence): boolean {

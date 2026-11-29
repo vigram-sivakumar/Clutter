@@ -356,6 +356,18 @@ describe('getPageReferences', () => {
     ]);
   });
 
+  it('deduplicates a linked due task but retains same-offset tasks in different source notes', () => {
+    const today = daily('2026-11-20', '');
+    const a = page('a', 'A.md', '- [ ] Linked @2026-11-20 [[Daily Notes/2026-11-20]]\n- [ ] Another @2026-11-20');
+    const b = page('b', 'B.md', '- [ ] Separate @2026-11-20');
+    const references = getPageReferences(makeVault([today, a, b]), today.id);
+    expect(references.tasks.map(({ task }) => [task.sourcePageId, task.text])).toEqual([
+      ['a', 'Linked @2026-11-20 [[Daily Notes/2026-11-20]]'],
+      ['a', 'Another @2026-11-20'],
+      ['b', 'Separate @2026-11-20'],
+    ]);
+  });
+
   it('does not repeat tasks already written in the open Daily Note', () => {
     const today = daily('2026-11-20', '- [ ] Already here @2026-11-20');
     const references = getPageReferences(makeVault([today]), today.id);

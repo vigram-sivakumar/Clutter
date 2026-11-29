@@ -30,7 +30,32 @@ import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSy
 import * as buildEditorExtensionsModule from '@features/markdown/editor/codemirror/buildEditorExtensions';
 import { EditorView } from '@codemirror/view';
 
-import { PageReferences } from './PageReferences';
+import { useMemo } from 'react';
+import { PageReferences as ReferenceSection } from './PageReferences';
+import { getPageReferences } from './getPageReferences';
+import { countPageReferences, isReferencesDisplayed } from './referencesDisplay';
+import { useReferencesDisplayStore } from '@app/hooks/useReferencesDisplayStore';
+import { useShowReferencesAutomatically } from '@shared/helpers/showReferencesAutomaticallyPreference';
+
+// Test host mirrors PageHost's projection and preference wiring. Existing tests
+// continue to exercise the real section, graph invalidation and store callbacks.
+function PageReferences({ pageId, vault, displayStore, ...props }: Omit<
+  React.ComponentProps<typeof ReferenceSection>,
+  'references' | 'vaultRoot' | 'count' | 'isVisible' | 'isExpanded' | 'onExpandToggle'
+> & { pageId: string; vault: Vault; displayStore: ReferencesDisplayStore }) {
+  useReferencesDisplayStore(displayStore);
+  const enabled = useShowReferencesAutomatically();
+  const graph = vault.knowledgeGraph();
+  const references = useMemo(() => getPageReferences(vault, pageId), [vault, graph, pageId]);
+  const count = countPageReferences(references);
+  const isExpanded = !displayStore.isCollapsed(pageId);
+  return <ReferenceSection {...props}
+    references={references} vaultRoot={vault.root} count={count}
+    isVisible={isReferencesDisplayed(displayStore.getHidden(pageId), { enabled, count })}
+    isExpanded={isExpanded}
+    onExpandToggle={() => displayStore.setCollapsed(pageId, isExpanded)}
+  />;
+}
 
 class ResizeObserverMock {
   observe = vi.fn();
@@ -152,6 +177,25 @@ describe('PageReferences', () => {
         .querySelectorAll('.reference__list')
         [list]?.querySelectorAll('.reference__entry') ?? []),
     ] as HTMLElement[];
+
+  it('keeps same-offset tasks from different source notes distinct under their due-date Daily Note', () => {
+    const due = page('due', 'Daily Notes/2026/November/2026-11-20.md', '', 'daily-note');
+    const a = page('a', 'A.md', '- [ ] First @2026-11-20 [[Target]]');
+    const b = page('b', 'B.md', '- [ ] Second @2026-11-20 [[Target]]');
+    const { vault, rerender, displayStore, pageOperations, taskOperations, onRequestReveal } = setup([TARGET, due, a, b]);
+    const props = { pageId: 'target', vault, displayStore, pageOperations, taskOperations, onRequestReveal };
+    expect(entries(1)).toHaveLength(2);
+    fireEvent.click(entries(1).find(row => row.textContent?.includes('First'))!);
+    fireEvent.click(entries(1).find(row => row.textContent?.includes('Second'))!);
+    expect(pageOperations.open).toHaveBeenNthCalledWith(1, 'a');
+    expect(pageOperations.open).toHaveBeenNthCalledWith(2, 'b');
+    vault.replacePage(page('a', 'A.md', 'No reference'));
+    rerender(<PageReferences {...props} />);
+    expect(entries(1)).toHaveLength(1);
+    expect(entries(1)[0]).toHaveTextContent('Second');
+    fireEvent.click(entries(1)[0]!);
+    expect(pageOperations.open).toHaveBeenLastCalledWith('b');
+  });
 
   it('renders nothing for a page with no references and no saved Show', () => {
     const { container, displayStore } = setup([TARGET, page('x', 'X.md', 'unrelated')]);

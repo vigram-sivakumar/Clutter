@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { renderCompactMarkdown } from '@features/markdown/render/renderCompactMarkdown';
 import type {
@@ -11,17 +11,13 @@ import type { PendingEditorReveal } from '@app/layouts/page/PendingEditorReveal'
 import type { PageOperations } from '@core/application/page/PageOperations';
 import type { TaskOperations } from '@core/application/task/TaskOperations';
 import type { Page } from '@core/vault/models/Page';
-import type { Vault } from '@core/vault/models/Vault';
-import type { ReferencesDisplayStore } from '@core/application/references/ReferencesDisplayStore';
-import { useReferencesDisplayStore } from '@app/hooks/useReferencesDisplayStore';
+import type { TaskOccurrence } from '@core/vault/models/occurrences';
 import { useToast } from '@components/toast/ToastProvider';
 import { createTaskActions } from '@features/tasks/helpers/createTaskActions';
-import { useShowReferencesAutomatically } from '@shared/helpers/showReferencesAutomaticallyPreference';
 
 import { containsEmbed } from './extractReferenceLine';
 import { getSourceNoteHeadings } from './sourceNoteHeadings';
-import { getPageReferences, type PageReference } from './getPageReferences';
-import { countPageReferences, isReferencesDisplayed } from './referencesDisplay';
+import type { PageReference, PageReferences as ReferencesData } from './getPageReferences';
 import { References, ReferenceEntry, ReferenceGroup } from './Reference';
 import {
   createReferencePreviewExtensions,
@@ -30,12 +26,14 @@ import {
 } from './ReferencePreview';
 
 interface PageReferencesProps {
-  /** The open page. Its inbound references are what this lists. */
-  readonly pageId: string;
-  readonly vault: Vault;
+  /** One projection and display decision owned by PageHost (ADR-052). */
+  readonly references: ReferencesData;
+  readonly vaultRoot: string;
+  readonly count: number;
+  readonly isVisible: boolean;
+  readonly isExpanded: boolean;
+  readonly onExpandToggle: () => void;
   readonly pageOperations: PageOperations;
-  /** The note's saved Hide/Show and expanded/collapsed choices (ADR-052). */
-  readonly displayStore: ReferencesDisplayStore;
   readonly taskOperations: TaskOperations;
   /** AppLayout's pending-reveal request — consumed by PageHost once the source note is open. */
   readonly onRequestReveal: (reveal: PendingEditorReveal) => void;
@@ -79,10 +77,13 @@ function groupByPage<T>(
 }
 
 export function PageReferences({
-  pageId,
-  vault,
+  references,
+  vaultRoot,
+  count,
+  isVisible,
+  isExpanded,
+  onExpandToggle,
   pageOperations,
-  displayStore,
   taskOperations,
   onRequestReveal,
   resolveWikiLink,
@@ -93,11 +94,7 @@ export function PageReferences({
   resolveEmbedPdf,
   resolveImageSrc,
 }: PageReferencesProps) {
-  useReferencesDisplayStore(displayStore);
   const taskActions = createTaskActions(taskOperations, useToast());
-  const savedHidden = displayStore.getHidden(pageId);
-  const showAutomatically = useShowReferencesAutomatically();
-  const isExpanded = !displayStore.isCollapsed(pageId);
 
   // The previews' resolvers are read at use time through this ref, so the one shared extension list below
   // (built once for this section, never per entry) always sees the current ones without being rebuilt.
@@ -115,13 +112,9 @@ export function PageReferences({
     createReferencePreviewExtensions(() => previewContext.current)
   );
 
-  // The graph is replaced on every Vault mutation and is otherwise the same object, so this recomputes
-  // exactly when something that could change the references did.
-  const graph = vault.knowledgeGraph();
-  const references = useMemo(
-    () => getPageReferences(vault, pageId),
-    [vault, graph, pageId]
-  );
+  if (!isVisible) {
+    return null;
+  }
 
   // A line holding a note embed is shown compactly, with the embed drawn as a wiki link (never its content).
   const resolvers = {
@@ -153,45 +146,41 @@ export function PageReferences({
     </ReferenceGroup>
   );
 
-  // The referencing line, in a read-only editor view. When it should not be shown that way (it holds an embed, or
-  // is very long) the entry shows the line through the compact renderer instead.
-  const pageEntry = ({
-    page,
-    sourcePage,
-    task,
-    lineFrom,
-    ranges,
-    line,
-    excerpt,
-  }: PageReference) => (
+  // Both ordinary task references and tasks associated with a due-date Daily Note
+  // share the same preview, checkbox and source reveal path.
+  const taskEntry = (task: TaskOccurrence, ranges: PageReference['ranges']) => (
     <ReferenceEntry
-      key={`${page.id}:${lineFrom}`}
-      isChecked={task?.completed}
-      onCheckedChange={task ? () => taskActions.toggleComplete(task) : undefined}
-      preview={
-        task
-          ? containsEmbed(task.text) ? undefined : (
-              <ReferencePreview
-                markdown={task.text}
-                extensions={previewExtensions}
-                isCompleted={task.completed}
-              />
-            )
-          : line === null ? undefined : (
-              <ReferencePreview markdown={line} extensions={previewExtensions} />
-            )
-      }
-      onOpen={() => openSource(sourcePage?.id ?? page.id, ranges)}
+      key={JSON.stringify(['task', task.sourcePageId, task.startOffset ?? task.text])}
+      isChecked={task.completed}
+      onCheckedChange={() => taskActions.toggleComplete(task)}
+      preview={containsEmbed(task.text) ? undefined : (
+        <ReferencePreview
+          markdown={task.text}
+          extensions={previewExtensions}
+          isCompleted={task.completed}
+        />
+      )}
+      onOpen={() => openSource(task.sourcePageId, ranges)}
     >
-      {renderCompactMarkdown(task?.text ?? excerpt, resolvers)}
+      {renderCompactMarkdown(task.text, resolvers)}
     </ReferenceEntry>
   );
 
+  const pageEntry = ({ page, task, lineFrom, ranges, line, excerpt }: PageReference) =>
+    task ? taskEntry(task, ranges) : (
+      <ReferenceEntry
+        key={JSON.stringify(['note', page.id, lineFrom])}
+        preview={line === null ? undefined : (
+          <ReferencePreview markdown={line} extensions={previewExtensions} />
+        )}
+        onOpen={() => openSource(page.id, ranges)}
+      >
+        {renderCompactMarkdown(excerpt, resolvers)}
+      </ReferenceEntry>
+    );
+
   // Regular notes, then daily notes — each already in its own order, never interleaved.
   const noteEntries = [...references.notes, ...references.dailyNotes];
-
-  // Every reference occurrence, as listed: tasks plus note and daily-note lines.
-  const count = countPageReferences(references);
 
   // The source notes in this section — one heading each. A title is shown alone unless another source note has
   // the same one, in which case the folder tells them apart.
@@ -200,21 +189,15 @@ export function PageReferences({
       ...references.tasks.map(({ page }) => page),
       ...noteEntries.map(({ page }) => page),
     ],
-    vault.root
+    vaultRoot
   );
-
-  // The note's saved choice wins; with none, shown automatically when the setting is on and there are references. The
-  // saved expansion is untouched either way.
-  if (!isReferencesDisplayed(savedHidden, { enabled: showAutomatically, count })) {
-    return null;
-  }
 
   return (
     <References
       count={count}
       showWhenEmpty
       isExpanded={isExpanded}
-      onExpandToggle={() => displayStore.setCollapsed(pageId, isExpanded)}
+      onExpandToggle={onExpandToggle}
       tasks={
         references.tasks.length > 0
           ? groupByPage(references.tasks, ({ page }) => page).map(
@@ -229,28 +212,7 @@ export function PageReferences({
                         ? [{ from: task.startOffset, to: task.endOffset }]
                         : [];
 
-                    return (
-                      <ReferenceEntry
-                        // Positional, so two textually-identical task lines never share a key.
-                        key={`${task.sourcePageId}:${task.startOffset ?? task.text}`}
-                        isChecked={task.completed}
-                        onCheckedChange={() => taskActions.toggleComplete(task)}
-                        // The task's text (the checkbox is the entry's own control), with completed styling when done —
-                        // compact, like a note line, when it holds an embed (an embed's content is never rendered here).
-                        preview={
-                          containsEmbed(task.text) ? undefined : (
-                            <ReferencePreview
-                              markdown={task.text}
-                              extensions={previewExtensions}
-                              isCompleted={task.completed}
-                            />
-                          )
-                        }
-                        onOpen={() => openSource(task.sourcePageId, ranges)}
-                      >
-                        {renderCompactMarkdown(task.text, resolvers)}
-                      </ReferenceEntry>
-                    );
+                    return taskEntry(task, ranges);
                   })
                 )
             )

@@ -261,6 +261,16 @@ describe('SearchService', () => {
     expect(search.search('old')).toEqual([]);
   });
 
+  it('uses the same folded live title for matching and stable title tie-breaking', () => {
+    const { search, pageOperations } = setup([
+      page({ id: 'a', path: 'Old.md' }),
+      page({ id: 'b', path: 'Cafe Z.md' }),
+    ]);
+    pageOperations.commitTitle('a', 'Café A');
+    expect(titles(search.search('cafe'))).toEqual(['Café A', 'Cafe Z']);
+    expect(search.search('old')).toEqual([]);
+  });
+
   it('searches a draft that is not in the Vault yet', async () => {
     const { search, pageOperations, documentRegistry } = setup([]);
 
