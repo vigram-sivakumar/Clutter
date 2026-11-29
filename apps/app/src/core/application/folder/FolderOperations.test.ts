@@ -129,7 +129,7 @@ function setup(
   );
   const documentRegistry = new DocumentRegistry();
   const saveCoordinator = new SaveCoordinator();
-  const folderOperations = new FolderOperations(
+  const folderOperations: FolderOperations = new FolderOperations(
     vault,
     workspace,
     coordinator,
@@ -143,9 +143,9 @@ function setup(
     onPagesPermanentlyDeleted,
     undefined,
     onFoldersPermanentlyDeleted,
-    pageId => pageOperations.syncTemplateMarker(pageId)
+    (pageId: string): Promise<void> => pageOperations.syncTemplateMarker(pageId)
   );
-  const pageOperations = new PageOperations(vault, workspace, documentRegistry, saveCoordinator,
+  const pageOperations: PageOperations = new PageOperations(vault, workspace, documentRegistry, saveCoordinator,
     coordinator, new PagePathResolver(vault), new PageCreator(makeSequentialIdGenerator(['test-page']), new PageFactory()),
     folderOperations, new DailyNoteService(), () => {});
 

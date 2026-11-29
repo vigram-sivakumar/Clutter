@@ -860,7 +860,7 @@ describe('PageOperations.renameCustomProperty()', () => {
     it.each([['Due'], ['PRIORITY'], ['priority'], ['tags'], ['Created'], ['  ']])(
       'addCustomProperty rejects %j (case-insensitive duplicate, reserved, or empty) and writes nothing',
       async (name) => {
-        const { page, coordinator, fileSystem, pageOperations } = await setupWithFrontmatter(
+        const { page, fileSystem, pageOperations } = await setupWithFrontmatter(
           'Priority: high\ndue: 2026-01-01'
         );
         const before = await fileSystem.readFile(page.path);
