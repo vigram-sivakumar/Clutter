@@ -11,12 +11,13 @@ import { PageRebuilder } from '../ingest/PageRebuilder';
 import { PageBuilder } from '../ingest/PageBuilder';
 import { InMemoryVaultFileSystem } from '../testing/InMemoryVaultFileSystem';
 import { AtomicExternalChangeError, AtomicNotCommittedError } from '../atomicWrite/atomicWriteErrors';
+import { contentIdentity } from '../../shared/identity/textFingerprint';
 import type { Page } from '../models/Page';
 import type { Folder } from '../models/Folder';
 import type { MoveFileOptions, VaultFileSystem, VaultWriteIntent } from '../providers/VaultFileSystem';
 
 /**
- * Restore moves the file (unguarded) and then rewrites its metadata through the guarded replace. Another
+ * Archive and restore preflight the source, move the file and then rewrite metadata through the guarded replace. Another
  * reconciliation (Sync's archive-metadata repair, in this or another instance) can apply that very rewrite in
  * between. The guarded write must then count as already done — and still refuse any other change on disk.
  */
@@ -64,6 +65,7 @@ class GuardedFileSystem implements VaultFileSystem {
   readonly writesAreAtomic = true;
   readonly replaceWrites: string[] = [];
   afterNextMove: ((destination: string) => Promise<void>) | null = null;
+  beforeNextReplace: ((path: string) => Promise<void>) | null = null;
 
   constructor(readonly inner: InMemoryVaultFileSystem) {}
 
@@ -81,6 +83,9 @@ class GuardedFileSystem implements VaultFileSystem {
   }
   async writeFile(path: string, contents: string, intent?: VaultWriteIntent) {
     if (typeof intent === 'object') {
+      const hook = this.beforeNextReplace;
+      this.beforeNextReplace = null;
+      await hook?.(path);
       if ((await this.inner.readFile(path)) !== intent.replaceIf) {
         throw new AtomicNotCommittedError('staleExpected', path);
       }
@@ -103,12 +108,14 @@ class GuardedFileSystem implements VaultFileSystem {
   }
 }
 
-function setup() {
-  const original = notePage();
+function setup(withFingerprint = false) {
+  const seed = notePage();
+  const serializer = new FrontmatterSerializer();
+  const text = serializer.serializeDocument(seed, seed.source.markdown);
+  const original = withFingerprint ? { ...seed, sourceFingerprint: contentIdentity(text) } : seed;
   const vault = new Vault(ROOT, [original], folders, [], [], [], new KnowledgeGraph([]), new VaultProjectionBuilder());
   const inner = new InMemoryVaultFileSystem();
-  const serializer = new FrontmatterSerializer();
-  inner.seedFile(original.path, serializer.serializeDocument(original, original.source.markdown));
+  inner.seedFile(original.path, text);
   const fileSystem = new GuardedFileSystem(inner);
   const coordinator = new PagePersistenceCoordinator(
     fileSystem,
@@ -173,5 +180,80 @@ describe('restore: the guarded metadata write is idempotent', () => {
 
     expect(fileSystem.replaceWrites).toEqual([]);
     expect(await inner.readFile(original.path)).toBe(edited);
+  });
+});
+
+
+describe('structural page writes retain the inspected source identity', () => {
+  it('refuses a changed source before archive moves it, then allows archive of the unchanged source', async () => {
+    const { coordinator, vault, inner, original } = setup();
+    const before = await inner.readFile(original.path);
+    const edited = before.replace('body', 'outside edit');
+    await inner.writeFile(original.path, edited);
+    await expect(coordinator.enqueue('p1', { kind: 'archive' })).rejects.toBeInstanceOf(AtomicExternalChangeError);
+    expect(vault.getPage('p1')!.path).toBe(original.path);
+    expect(await inner.readFile(original.path)).toBe(edited);
+    expect(await inner.exists(`${ARCHIVE}/Note.md`)).toBe(false);
+    await inner.writeFile(original.path, before);
+    expect((await coordinator.enqueue('p1', { kind: 'archive' })).status).toBe('saved');
+  });
+
+  it('refuses a changed archived source before restore moves it', async () => {
+    const { coordinator, vault, inner, original } = setup();
+    await coordinator.enqueue('p1', { kind: 'archive' });
+    const path = vault.getPage('p1')!.path;
+    const edited = (await inner.readFile(path)).replace('body', 'outside edit');
+    await inner.writeFile(path, edited);
+    await expect(coordinator.enqueue('p1', { kind: 'restore' })).rejects.toBeInstanceOf(AtomicExternalChangeError);
+    expect(vault.getPage('p1')!.path).toBe(path);
+    expect(await inner.readFile(path)).toBe(edited);
+    expect(await inner.exists(original.path)).toBe(false);
+  });
+
+  it('preserves a concurrent edit after archive relocation and refuses a same-id retry over those bytes', async () => {
+    const { coordinator, vault, inner, fileSystem, original } = setup(true);
+    const edited = (await inner.readFile(original.path)).replace('body', 'outside edit');
+    const path = `${ARCHIVE}/Note.md`;
+    fileSystem.afterNextMove = destination => inner.writeFile(destination, edited);
+    await expect(coordinator.enqueue('p1', { kind: 'archive' })).rejects.toBeInstanceOf(AtomicExternalChangeError);
+    expect(await inner.exists(original.path)).toBe(false);
+    expect(await inner.readFile(path)).toBe(edited);
+    expect(vault.getPage('p1')!.path).toBe(original.path);
+    await expect(coordinator.enqueue('p1', { kind: 'archive' })).rejects.toBeInstanceOf(AtomicExternalChangeError);
+    expect(await inner.readFile(path)).toBe(edited);
+    expect(fileSystem.replaceWrites).toEqual([]);
+  });
+
+  it('uses conditional replacement at archive destination even if an edit lands after the guard reads it', async () => {
+    const { coordinator, inner, fileSystem, original } = setup();
+    const edited = (await inner.readFile(original.path)).replace('body', 'outside edit');
+    fileSystem.beforeNextReplace = path => inner.writeFile(path, edited);
+    await expect(coordinator.enqueue('p1', { kind: 'archive' })).rejects.toBeInstanceOf(AtomicExternalChangeError);
+    expect(await inner.readFile(`${ARCHIVE}/Note.md`)).toBe(edited);
+    expect(fileSystem.replaceWrites).toEqual([]);
+  });
+
+  it('never unconditionally replaces a file that reappears after the destination was missing', async () => {
+    const { coordinator, inner, fileSystem, original } = setup(true);
+    const edited = (await inner.readFile(original.path)).replace('body', 'outside edit');
+    fileSystem.afterNextMove = destination => inner.deleteFile(destination);
+    fileSystem.beforeNextReplace = path => inner.writeFile(path, edited);
+    await expect(coordinator.enqueue('p1', { kind: 'archive' })).rejects.toBeInstanceOf(AtomicExternalChangeError);
+    expect(await inner.readFile(`${ARCHIVE}/Note.md`)).toBe(edited);
+    expect(fileSystem.replaceWrites).toEqual([]);
+  });
+
+  it('recovers a partial archive with unchanged bytes and then restores through the same per-id queue', async () => {
+    const { coordinator, vault, inner, original, fileSystem } = setup();
+    const path = `${ARCHIVE}/Note.md`;
+    await inner.moveFile(original.path, path);
+    const archive = coordinator.enqueue('p1', { kind: 'archive' });
+    const restore = coordinator.enqueue('p1', { kind: 'restore' });
+    expect((await archive).status).toBe('saved');
+    expect((await restore).status).toBe('saved');
+    expect(fileSystem.replaceWrites).toEqual([path, original.path]);
+    expect(vault.getPage('p1')!.path).toBe(original.path);
+    expect(vault.getPageByPath(path)).toBeUndefined();
+    expect(vault.getPageByPath(original.path)?.source.markdown).toBe('body');
   });
 });

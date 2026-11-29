@@ -1057,6 +1057,9 @@ export class PagePersistenceCoordinator {
           },
         };
 
+        // Keep the original revision expectation across the move and the
+        // metadata rewrite, including same-id recovery of an interrupted move.
+        const expected = this.structuralSourceFingerprint(current);
         if (current.path !== page.path) {
           const candidateAlreadyMoved =
             !(await this.fileSystem.exists(current.path)) &&
@@ -1072,6 +1075,7 @@ export class PagePersistenceCoordinator {
             (await this.destinationMatchesArchivedPage(page.path, current.id));
 
           if (!alreadyMoved) {
+            await this.assertStructuralSourceUnchanged(current, expected);
             // No-clobber, in the filesystem: the destination was chosen from the Vault index and the claims
             // above, but only the filesystem knows whether a file is really there.
             await this.fileSystem.moveFile(current.path, page.path, { noClobber: true });
@@ -1082,7 +1086,7 @@ export class PagePersistenceCoordinator {
           { fileSystem: this.fileSystem, vault: this.vault, serializer: this.serializer, parser: this.parser, rebuilder: this.rebuilder },
           page,
           current.source.markdown,
-          document => this.fileSystem.writeFile(page.path, document, 'replace')
+          document => this.replaceFileGuarded(page, document, expected)
         );
         if (result.status === 'install-rejected') throw result.error;
         if (result.status === 'skipped') throw new Error('Archive replacement was skipped');
@@ -1443,9 +1447,11 @@ export class PagePersistenceCoordinator {
       },
     };
 
+    const expected = this.structuralSourceFingerprint(current);
+    await this.assertStructuralSourceUnchanged(current, expected);
     await this.moveService.movePage(current, page);
 
-    return this.writeParseRebuildReplace(page, current.source.markdown);
+    return this.writeParseRebuildReplace(page, current.source.markdown, expected);
   }
 
   /**
@@ -1851,6 +1857,25 @@ export class PagePersistenceCoordinator {
   }
 
   /**
+   * Structural writes use the dequeued page's inspected identity, not the
+   * identity of whatever file happens to be at the destination later.
+   * For a legacy/seed page without a fingerprint, only the exact canonical
+   * serialization of that page is accepted; never bless an arbitrary file
+   * merely because its frontmatter id matches.
+   */
+  private structuralSourceFingerprint(page: Page): string | undefined {
+    if (!this.fileSystem.writesAreAtomic) return undefined;
+    return page.sourceFingerprint ?? contentIdentity(this.serializer.serializeDocument(page, page.source.markdown));
+  }
+
+  private async assertStructuralSourceUnchanged(page: Page, expected: string | undefined): Promise<void> {
+    if (expected === undefined) return;
+    if (contentIdentity(await this.fileSystem.readFile(page.path)) !== expected) {
+      throw new AtomicExternalChangeError(page.path);
+    }
+  }
+
+  /**
    * Replaces the page's file with `document`. With a provider that replaces files whole (ADR-063) this is a
    * **conditional** replacement: the file is read, and must still be the version the saver believes it is editing
    * (`expectedDiskFingerprint`, else the Vault's own `page.sourceFingerprint`), and is then replaced only while it
@@ -1865,9 +1890,16 @@ export class PagePersistenceCoordinator {
       return;
     }
 
-    // A missing file is left to the writer: a replace never re-creates it (`targetMissing`).
+    // Let the atomic writer inspect pending uncertainty and report a missing
+    // target. If a file reappears before that call, only identical intended
+    // bytes can be replaced: never fall back to an unconditional replace.
     if (!(await this.fileSystem.exists(page.path))) {
-      await this.fileSystem.writeFile(page.path, document, 'replace');
+      try {
+        await this.fileSystem.writeFile(page.path, document, { replaceIf: document });
+      } catch (error) {
+        if (isWriteConflict(error)) throw new AtomicExternalChangeError(page.path);
+        throw error;
+      }
       return;
     }
 
