@@ -111,16 +111,16 @@ export class VaultSyncService {
    * its metadata/install step. The same admitted Sync interpretation
    * converges both endpoints without waiting for an OS event.
    */
-  public reconcileKnownRelocation(from: string, to: string): Promise<void> {
+  public reconcileKnownRelocation(id: string, from: string, to: string): Promise<void> {
     return this.runAdmitted(from, [from, to], async scope => {
-      // A later external change may already have reoccupied the source.
-      // Never trust the old receipt as permission to move that new entity.
-      if (!(await this.fileSystem.exists(from)) ||
-          VaultPath.caseInsensitiveKey(from) === VaultPath.caseInsensitiveKey(to)) {
-        await this.applyMove(from, to, true, scope);
-      } else {
-        await this.reconcilePath(from, scope);
-      }
+      // The receipt identifies the moved entity, not a later occupant.
+      const occupant = this.vault.getPageByPath(from) ??
+        this.vault.getFolderByPath(from) ?? this.vault.getResourceByPath(from);
+      const sourceGone = !(await this.fileSystem.exists(from)) ||
+        VaultPath.caseInsensitiveKey(from) === VaultPath.caseInsensitiveKey(to);
+      const adopted = occupant?.id === id && sourceGone &&
+        await this.applyMove(from, to, false, scope);
+      if (!adopted) await this.reconcilePath(from, scope);
       await this.reconcilePath(to, scope);
     });
   }
@@ -1651,8 +1651,7 @@ export class VaultSyncService {
       if (fallbackOnRefusal) {
         // A late echo is not evidence the old path is still empty.
         // Internal/temp paths remain excluded by reconcilePath itself.
-        if (absoluteFrom !== absoluteTo && this.isPageFilePath(absoluteFrom) &&
-            VaultPath.isDescendantOf(absoluteFrom, this.vault.root)) {
+        if (absoluteFrom !== absoluteTo && VaultPath.isDescendantOf(absoluteFrom, this.vault.root)) {
           await this.reconcilePath(absoluteFrom, scope);
         }
         await this.reconcilePath(absoluteTo, scope);

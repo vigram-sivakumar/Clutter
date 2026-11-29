@@ -62,8 +62,10 @@ async function setup() {
   const gate = new PagePersistenceCoordinator(fileSystem, vault, serializer, new FrontmatterParser(),
     new PageRebuilder(), new MoveService(vault, fileSystem), undefined, inFlight);
   const watcher = new FakeVaultFileSystemWatcher();
-  const sync = new VaultSyncService(vault, fileSystem, watcher, new DocumentRegistry(), serializer, new FakeIdGenerator(), undefined, inFlight);
-  return { vault, fileSystem, inFlight, gate, sync, watcher };
+  const registry = new DocumentRegistry();
+  const sync = new VaultSyncService(vault, fileSystem, watcher, registry, serializer, new FakeIdGenerator(), undefined, inFlight);
+  gate.setPartialRelocationReconciler((id, from, to) => sync.reconcileKnownRelocation(id, from, to));
+  return { vault, fileSystem, inFlight, gate, sync, watcher, registry };
 }
 const rename: PersistenceOperation = { kind: 'move-folder', destinationFolderId: null, name: 'Renamed' };
 
@@ -248,6 +250,99 @@ describe('ADR-083 live Gate/Sync scope admission', () => {
     expect(vault.getResource(resource.id)?.path).toBe(ROOT + '/Sub/logo.png');
     await gate.whenIdle();
     expect(gate.hasPendingOperations()).toBe(false);
+    expect(inFlight.pendingScopeCount).toBe(0);
+  });
+});
+
+describe('ADR-083 recovery and observed disk identity', () => {
+  it('an internal save followed by a coalesced external change cannot swallow the external bytes', async () => {
+    const { vault, fileSystem, gate, sync, watcher } = await setup();
+    let changes = 0;
+    const unsubscribe = vault.subscribe(() => { changes++; });
+    await gate.enqueue('a', { kind: 'save', content: 'Our save' });
+    expect(changes).toBe(1);
+    watcher.emit({ type: 'changed', path: 'Projects/A.md' });
+    await sync.whenIdle();
+    expect(changes).toBe(1);
+    // No echo is owed for the next save. A real external change at the
+    // same path must not be consumed by an old path-only counter.
+    await gate.enqueue('a', { kind: 'save', content: 'Second save' });
+    fileSystem.seedFile(NOTE, document('a', 'External edit after missing echo'));
+    watcher.emit({ type: 'changed', path: 'Projects/A.md' });
+    await sync.whenIdle();
+    expect(vault.getPage('a')?.source.markdown).toBe('External edit after missing echo');
+    expect(changes).toBe(3);
+    unsubscribe();
+    sync.dispose();
+  });
+
+  it('a delayed move echo reconciles the reoccupied old path, preserving both identities', async () => {
+    const { vault, fileSystem, gate, sync, watcher } = await setup();
+    await gate.enqueue('a', { kind: 'rename', title: 'Renamed note' });
+    const destination = SOURCE + '/Renamed note.md';
+    fileSystem.seedFile(NOTE, document('replacement', 'New note at old path'));
+    watcher.emit({ type: 'moved', fromPath: 'Projects/A.md', toPath: 'Projects/Renamed note.md' });
+    await sync.whenIdle();
+    expect(vault.getPage('a')?.path).toBe(destination);
+    expect(vault.getPage('replacement')?.path).toBe(NOTE);
+    expect(vault.getPageByPath(NOTE)?.source.markdown).toBe('New note at old path');
+    expect(vault.getPageByPath(destination)?.id).toBe('a');
+    sync.dispose();
+  });
+
+  it.each(['page', 'folder'] as const)('reconciles an acknowledged partial %s archive without a watcher echo', async kind => {
+    const { vault, fileSystem, gate, sync, registry, inFlight } = await setup();
+    const session = registry.open('a', 'Original');
+    const destination = kind === 'page' ? archivePath + '/A.md' : archivePath + '/Projects';
+    const writePath = kind === 'page' ? destination : destination + '/.folder.md';
+    const write = fileSystem.writeFile.bind(fileSystem);
+    vi.spyOn(fileSystem, 'writeFile').mockImplementation(async (path, content, intent) => {
+      if (path === writePath) throw new Error('Metadata write refused');
+      return write(path, content, intent);
+    });
+    const archive = gate.enqueue(kind === 'page' ? 'a' : 'projects',
+      kind === 'page' ? { kind: 'archive' } : { kind: 'archive-folder' });
+    await expect(archive).rejects.toThrow('Metadata write refused');
+    const finalPagePath = kind === 'page' ? destination : destination + '/A.md';
+    expect(vault.getPage('a')?.path).toBe(finalPagePath);
+    expect(vault.getPageByPath(NOTE)).toBeUndefined();
+    expect(vault.getPageByPath(finalPagePath)?.id).toBe('a');
+    expect(fileSystem.hasFileSync(NOTE)).toBe(false);
+    expect(await fileSystem.readFile(finalPagePath)).toContain('Original');
+    expect(registry.get('a')).toBe(session);
+    expect(vault.isPageEffectivelyArchived(vault.getPage('a')!)).toBe(true);
+    if (kind === 'folder') expect(vault.getFolder('projects')?.path).toBe(destination);
+    expect(inFlight.pendingScopeCount).toBe(0);
+    expect(gate.hasPendingOperations()).toBe(false);
+    sync.dispose();
+  });
+
+  it('a refused physical move does not schedule partial-relocation recovery', async () => {
+    const { vault, fileSystem, gate, sync, inFlight } = await setup();
+    const reconcile = vi.spyOn(sync, 'reconcileKnownRelocation');
+    vi.spyOn(fileSystem, 'moveFile').mockRejectedValueOnce(new Error('Move refused'));
+    await expect(gate.enqueue('projects', rename)).rejects.toThrow('Move refused');
+    expect(reconcile).not.toHaveBeenCalled();
+    expect(vault.getPage('a')?.path).toBe(NOTE);
+    expect(fileSystem.hasFileSync(NOTE)).toBe(true);
+    expect(inFlight.pendingScopeCount).toBe(0);
+    sync.dispose();
+  });
+
+  it('disposal stops a queued Sync operation before it starts after admission', async () => {
+    const { vault, fileSystem, sync, inFlight, watcher } = await setup();
+    const release = await inFlight.acquire([NOTE]);
+    const read = vi.spyOn(fileSystem, 'readFile');
+    fileSystem.seedFile(NOTE, document('a', 'External'));
+    watcher.emit({ type: 'changed', path: 'Projects/A.md' });
+    await vi.waitFor(() => expect(inFlight.pendingScopeCount).toBe(2));
+    expect(sync.hasPendingOperations()).toBe(true);
+    sync.dispose();
+    release();
+    await sync.whenIdle();
+    expect(read).not.toHaveBeenCalled();
+    expect(vault.getPage('a')?.source.markdown).toBe('Original');
+    expect(sync.hasPendingOperations()).toBe(false);
     expect(inFlight.pendingScopeCount).toBe(0);
   });
 });

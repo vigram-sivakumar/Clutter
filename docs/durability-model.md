@@ -52,17 +52,17 @@ This document defines the durability vocabulary Clutter's architecture already i
 
 ## Stage 3: Reconciled
 
-**What enters this stage:** a filesystem change Clutter did not itself just make — detected via `VaultFileSystemWatcher`, filtered through `SelfWriteAwareWatcher`/`SelfWriteRegistry` to exclude Clutter's own just-completed writes (identified by path, not content), and processed by `VaultSyncService` using the same write-parse-rebuild mechanism the Gate itself uses internally.
+**What enters this stage:** a filesystem event (including echoes), or a known-path/acknowledged-partial-relocation reconciliation request. ADR-083 admits the actual affected paths, and Sync checks current disk identity rather than trusting the event's origin. Identical installed page bytes and file times are a no-op; a different fingerprint or times are reconciled.
 
 **Guarantee provided:** `Vault`'s in-memory model will come to match what the filesystem watcher reports for a given path, using the same trusted parse/rebuild logic the Gate's own writes use — not a separate, independently-trustworthy path. This is a consistency guarantee about `Vault`, not an additional durability guarantee about content: it cannot make anything more durable than Durable already made it, and if this stage never runs at all, whatever is on disk is still exactly as durable — `Vault` would simply be stale about it.
 
 **Explicitly does not guarantee:**
-- Resolution of a genuine write race — the self-write suppression mechanism solves one specific problem (don't reprocess Clutter's own echo of a write it already knows about), not the broader problem of two writers producing different content for the same path in the same narrow window. Expected-content protection and uncertain-write inspection narrow and handle specific races (ADR-063); they do not provide general automatic merge or eliminate the final external-writer race.
+- Resolution of a genuine write race — the admitted observation of installed content identity avoids redundant exact echoes, not the broader problem of two external writers producing different content for the same path in the same narrow window. Expected-content protection and uncertain-write inspection narrow and handle specific races (ADR-063); they do not provide general automatic merge or eliminate the final external-writer race.
 - Recovery of content lost to an external tool's own failure (a crashed external editor, a failed sync client writing to the vault) — a write that never reaches disk produces no watcher event and nothing for this stage to reconcile.
 - Content recovery from an externally-deleted file — this stage will correctly remove `Vault`'s now-stale entry (preventing an internally inconsistent state), but provides no path to recover what was deleted.
 - Anything about a *second* copy of the vault on another device — this stage reconciles one local filesystem against one local `Vault`; it has no concept of a remote counterpart.
 
-**Owning subsystem:** `Sync` (`VaultSyncService`), backed by `Platform`'s watcher and the `SelfWriteAwareFileSystem`/`SelfWriteRegistry`/`SelfWriteAwareWatcher` machinery that lets it distinguish its own echo from genuine external change.
+**Owning subsystem:** `Sync` (`VaultSyncService`), backed by Platform's watcher and the shared ADR-083 path admission with the Persistence Gate. The live composition no longer uses path-only suppression; the legacy constructor/fixtures are transitional.
 
 **Future capabilities that belong outside this stage, not inside it:**
 - **Cloud sync** is not this stage under a different name. Today's `Sync` reconciles *local* filesystem changes made by *other local processes* against `Vault`. A cloud-sync layer would be an additional, later stage reconciling this device's `Vault` against a remote copy — a different problem (network partitions, multi-device conflicts, a genuine second source of truth) than this stage solves, even though both would be named "sync" colloquially. Conflating the two in future design conversations is the specific confusion this document exists to prevent.

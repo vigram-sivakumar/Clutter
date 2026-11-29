@@ -972,7 +972,7 @@ export class Application {
       }
     );
 
-    persistenceCoordinator.setPartialRelocationReconciler((from, to) => this.vaultSyncService.reconcileKnownRelocation(from, to));
+    persistenceCoordinator.setPartialRelocationReconciler((id, from, to) => this.vaultSyncService.reconcileKnownRelocation(id, from, to));
     this.pageOperations.setExternalReconciler((absolutePath) => this.vaultSyncService.reconcileKnownPath(absolutePath));
 
     this.welcomeContentService = this.createWelcomeContentService();
@@ -2147,6 +2147,28 @@ export class Application {
 
     this.writeAdmission = 'quiescing';
     const deadline = Date.now() + timeoutMs;
+    const withinDeadline = async (work: Promise<unknown>): Promise<boolean> => {
+      if (signal?.aborted) {
+        void work.catch(() => undefined);
+        return false;
+      }
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let onAbort: (() => void) | undefined;
+      try {
+        return await Promise.race([
+          work.then(() => true),
+          new Promise<false>(resolve => {
+            timer = setTimeout(() => resolve(false), Math.max(0, deadline - Date.now()));
+            onAbort = () => resolve(false);
+            signal?.addEventListener('abort', onAbort, { once: true });
+          }),
+        ]);
+      } finally {
+        if (timer !== undefined) clearTimeout(timer);
+        if (onAbort) signal?.removeEventListener('abort', onAbort);
+      }
+    };
+    const stopped = () => this.stayOpen(signal?.aborted ? 'cancelled' : 'unsaved');
 
     try {
       for (;;) {
@@ -2155,18 +2177,18 @@ export class Application {
         }
 
         // A failed save leaves its change dirty, which the check below sees: failures are never "flushed".
-        await Promise.allSettled([
+        if (!(await withinDeadline(Promise.allSettled([
           this.pageOperations.flushAll(Math.max(1, deadline - Date.now())),
           this.folderOperations.flushAll(Math.max(1, deadline - Date.now())),
           this.workspaceSessionStore.flush(),
           this.archiveCleanupInFlight,
           ...this.activeWrites,
-        ]);
-        await this.persistenceCoordinator.whenIdle();
+        ])))) return stopped();
+        if (!(await withinDeadline(this.persistenceCoordinator.whenIdle()))) return stopped();
         // Sync can repair files too. Never seal on a clean Gate while an
         // admitted or queued external reconciliation still owns work.
-        await this.vaultSyncService.whenIdle();
-        await flushWorkspaceStateWrites();
+        if (!(await withinDeadline(this.vaultSyncService.whenIdle()))) return stopped();
+        if (!(await withinDeadline(flushWorkspaceStateWrites()))) return stopped();
 
         // No await from here to the seal: nothing can start between the check and the seal.
         if (this.isQuiescent() && !signal?.aborted) {
@@ -2252,6 +2274,24 @@ export class Application {
       // Settings written in the background (templates, note location, cover position, cleanup): a change made just
       // before quitting must reach `.clutter/workspace.json`, which nothing else holds the process open for.
       await flushWorkspaceStateWrites();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          (async () => {
+            await Promise.allSettled([...this.activeWrites, this.archiveCleanupInFlight]);
+            await this.persistenceCoordinator.whenIdle();
+            await this.vaultSyncService.whenIdle();
+          })(),
+          new Promise<void>(resolve => { timer = setTimeout(resolve, SHUTDOWN_FLUSH_TIMEOUT_MS); }),
+        ]);
+      } finally {
+        if (timer !== undefined) clearTimeout(timer);
+      }
+      // Stop accepting filesystem mutations before recovery snapshots are
+      // finalized. An already invoked native write remains uncertain.
+      this.sealFileSystem?.();
+      this.writeAdmission = 'sealed';
+      this.vaultSyncService.dispose();
     }
     // Whatever is still unsaved after that flush (a failed save, or a close the user chose to go through with) is
     // written to recovery before the sessions are disposed. A note saved by the flush has its record removed.
@@ -2266,11 +2306,7 @@ export class Application {
     this.durabilityTracker?.dispose();
     this.recoveryJournal?.dispose();
     this.workspaceSessionStore.dispose();
-    // Seal before disposing editing state, not after stopping the watcher.
-    // Already invoked native writes cannot be cancelled; queued native
-    // mutations must respect the provider's actual-invocation seal.
-    this.sealFileSystem?.();
-    this.writeAdmission = 'sealed';
+    // Lost/sealed roots were already sealed; normal close did so above.
     this.vaultSyncService.dispose();
     await this.fileSystemWatcher.stop();
     // Cancel every armed autosave timer before dropping the sessions they

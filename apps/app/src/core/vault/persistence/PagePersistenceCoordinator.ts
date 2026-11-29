@@ -290,7 +290,7 @@ type Destination = {
   /** Set only by the admitted attempt; called after an acknowledged native move. */
   readonly onMoved?: () => void;
 };
-type RelocationReceipt = { readonly from: string; readonly to: string };
+type RelocationReceipt = { readonly id: string; readonly from: string; readonly to: string };
 type DeferRecovery = (receipt: RelocationReceipt) => void;
 type DeferReferences = (steps: readonly AssetMoveStep[], plan: AssetMovePlan) => void;
 type AdmissionPlan = {
@@ -325,10 +325,10 @@ export class PagePersistenceCoordinator {
   // Physical tails must not contain a callback that may enqueue another Gate
   // operation. The public request lifetime still includes the follow-up.
   private readonly requests = new Set<Promise<PersistenceResult>>();
-  private reconcilePartialRelocation: ((from: string, to: string) => Promise<void>) | undefined;
+  private reconcilePartialRelocation: ((id: string, from: string, to: string) => Promise<void>) | undefined;
 
   /** Composition Root connects the existing Sync owner; no recovery writer in the Gate. */
-  public setPartialRelocationReconciler(reconcile: (from: string, to: string) => Promise<void>): void {
+  public setPartialRelocationReconciler(reconcile: (id: string, from: string, to: string) => Promise<void>): void {
     this.reconcilePartialRelocation = reconcile;
   }
   // The existing Gate owns the admitted physical lifetime. These identities
@@ -439,32 +439,39 @@ export class PagePersistenceCoordinator {
     const previous = this.queues.get(id) ?? Promise.resolve();
     let referenceWork: { steps: readonly AssetMoveStep[]; plan: AssetMovePlan } | undefined;
     let recovery: RelocationReceipt | undefined;
-    const next = previous.catch(() => undefined).then(() =>
-      this.runOperation(id, operation, (steps, plan) => { referenceWork = { steps, plan }; },
-        receipt => { recovery = receipt; })
-    );
-    this.queues.set(id, next);
-    const physical = next.finally(() => {
-      if (this.queues.get(id) === next) this.queues.delete(id);
-    });
     const reconcile = async (): Promise<void> => {
       if (!recovery || !this.reconcilePartialRelocation) return;
       try {
-        await this.reconcilePartialRelocation(recovery.from, recovery.to);
+        await this.reconcilePartialRelocation(recovery.id, recovery.from, recovery.to);
       } catch (error) {
         // Never replace the actual operation's failure with a recovery error.
         console.warn('Partial relocation could not be reconciled:', recovery, error);
       }
     };
+    // Recovery completes the failed physical mutation's Vault reconciliation.
+    // It runs after runOperation has released admission, but before a later
+    // request on this id may use the stale source. Unlike reference updates,
+    // Sync recovery does not await a nested Gate operation.
+    const next = previous.catch(() => undefined).then(async () => {
+      try {
+        const result = await this.runOperation(id, operation, (steps, plan) => { referenceWork = { steps, plan }; },
+          receipt => { recovery = receipt; });
+        if (result.status === 'abandoned') await reconcile();
+        return result;
+      } catch (error) {
+        await reconcile();
+        throw error;
+      }
+    });
+    this.queues.set(id, next);
+    const physical = next.finally(() => {
+      if (this.queues.get(id) === next) this.queues.delete(id);
+    });
     const request = physical.then(async (result): Promise<PersistenceResult> => {
-      if (result.status === 'abandoned') await reconcile();
       if (!referenceWork || (result.status !== 'folder-renamed' && result.status !== 'resource-moved')) return result;
       const { plan, steps } = referenceWork;
       const referenceUpdate = await plan.commit(() => this.assertAssetRelocationCurrent(steps));
       return { ...result, referenceUpdate };
-    }, async (error: unknown) => {
-      await reconcile();
-      throw error;
     }).finally(() => { this.requests.delete(request); });
     this.requests.add(request);
     return request;
@@ -494,6 +501,7 @@ export class PagePersistenceCoordinator {
     deferRecovery: DeferRecovery
   ): Promise<PersistenceResult> {
     const refused = new Set<string>();
+    let partialFailure: { error: unknown } | undefined;
     const archive = operation.kind === 'archive' || operation.kind === 'archive-folder' || operation.kind === 'archive-resource';
     const attempt = async (): Promise<PersistenceResult> => {
       for (;;) {
@@ -524,7 +532,7 @@ export class PagePersistenceCoordinator {
           };
           const recordRecovery = () => {
             if (moved && destination && source !== destination.path) {
-              deferRecovery({ from: source, to: destination.path });
+              deferRecovery({ id, from: source, to: destination.path });
             }
           };
           try {
@@ -540,6 +548,12 @@ export class PagePersistenceCoordinator {
             return result;
           } catch (error) {
             recordRecovery();
+            if (moved && archive && error instanceof DestinationExistsError) {
+              partialFailure = { error };
+              // The retry helper only retries DestinationExistsError. Do
+              // not choose another path after physical relocation succeeded.
+              throw new Error('Archive relocation completed before a later collision');
+            }
             if (archive && !moved && error instanceof DestinationExistsError && current.destination) {
               refused.add(VaultPath.caseInsensitiveKey(VaultPath.normalizeForMatch(current.destination.path)));
             }
@@ -550,7 +564,11 @@ export class PagePersistenceCoordinator {
         }
       }
     };
-    return archive ? retryDestinationCollision(attempt, 50) : attempt();
+    try {
+      return await (archive ? retryDestinationCollision(attempt, 50) : attempt());
+    } catch (error) {
+      throw partialFailure ? partialFailure.error : error;
+    }
   }
 
   private async ensureAdmissionDependency(dependency: ReservedFolderId | 'assets-fallback'): Promise<void> {

@@ -29,7 +29,7 @@ interface Internals {
   pageOperations: { flushAll: (timeout: number) => Promise<void>; hasUnsavedWork: () => boolean; dispose: () => void };
   folderOperations: { flushAll: (timeout: number) => Promise<void>; hasUnsavedWork: () => boolean };
   fileSystemWatcher: { stop: () => Promise<void> };
-  vaultSyncService: { dispose: () => void };
+  vaultSyncService: { dispose: () => void; hasPendingOperations: () => boolean; whenIdle: () => Promise<void> };
   saveCoordinator: { cancelAllTimers: () => void };
   effectivePageState: { dispose: () => void };
   documentRegistry: { clear: () => void };
@@ -230,5 +230,37 @@ describe('Application.quiesceForRename', () => {
     await application.close();
 
     expect(pageFlush).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ADR-083 Space drain includes Sync', () => {
+  it('waits for existing Sync work before the same-tick seal', async () => {
+    const { application, internals, seal } = setup();
+    let release!: () => void;
+    let pending = true;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    vi.spyOn(internals.vaultSyncService, 'hasPendingOperations').mockImplementation(() => pending);
+    const idle = vi.spyOn(internals.vaultSyncService, 'whenIdle').mockReturnValue(held);
+    const preparing = application.quiesceForRename({ timeoutMs: 2000 });
+    await vi.waitFor(() => expect(idle).toHaveBeenCalled());
+    expect(seal).not.toHaveBeenCalled();
+    pending = false;
+    release();
+    expect(await preparing).toEqual({ ok: true });
+    expect(seal).toHaveBeenCalledOnce();
+  });
+
+  it('a blocked Sync drain times out unsealed and leaves the Space usable', async () => {
+    const { application, internals, seal } = setup();
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const idle = vi.spyOn(internals.vaultSyncService, 'whenIdle').mockReturnValue(held);
+    expect(await application.quiesceForRename({ timeoutMs: 40 })).toEqual({ ok: false, reason: 'unsaved' });
+    expect(idle).toHaveBeenCalled();
+    expect(seal).not.toHaveBeenCalled();
+    expect(internals.writeAdmission).toBe('open');
+    release();
+    idle.mockResolvedValue(undefined);
+    expect(await application.quiesceForRename()).toEqual({ ok: true });
   });
 });

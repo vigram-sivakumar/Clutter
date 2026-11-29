@@ -51,8 +51,7 @@ Constructed once by the Composition Root during `bootstrap()`. `start()` is call
 
 ### Invariants
 - `VaultFileSystem` methods are the *only* way any TypeScript code touches disk. No subsystem outside Platform calls a Tauri fs API directly.
-- Every write made through `SelfWriteAwareFileSystem` is registered in `SelfWriteRegistry` *before* the OS-level write completes, so the watcher can never observe the write before it knows to ignore it.
-- The watcher never emits an event for a path currently registered as a pending self-write.
+- ADR-083: watcher events are hints, including our own echoes. The live Application passes them to Sync; path-only self-write counters cannot prove the event's origin. Sync takes the shared path admission, reads the current file and skips a replacement only when its installed content identity and file times are unchanged. A missing/coalesced echo must not hide external bytes.
 
 ### Concurrency model
 No concurrency control of its own — Platform is a pass-through to OS calls. Concurrency is the Persistence Gate's and Sync's problem, not Platform's. Rename-pairing inside `vault_watcher.rs` uses a bounded 300ms correlation window (this is a Platform-internal detail, not part of the public contract — callers only ever see the resolved `moved` event).
@@ -70,7 +69,7 @@ A second backend (cloud, git-backed, etc.) is a new pair of `VaultFileSystem`/`V
 ```ts
 const fs = new LocalFileSystem();
 await fs.writeFile('/vault/Notes/Idea.md', '# Idea\n');
-// SelfWriteAwareFileSystem wraps `fs` so the watcher started below ignores this exact write.
+// The admitted Sync owner checks actual disk identity before treating an echo as a no-op.
 ```
 
 ---
@@ -921,7 +920,7 @@ Each sequence lists the exact call chain implementers should produce. `Gate` = P
 ```
 AppShell
   → Application.bootstrap(rootPath)
-      → Platform: construct LocalFileSystem, wrap in SelfWriteAwareFileSystem
+      → Platform: construct LocalFileSystem (atomic provider when enabled)
       → Ingest: VaultScanner.scan(rootPath) → VaultBuilder.build(scanResult) → Vault
           [no reserved-resource materialization step — see ADR-030 above]
       → Application.attachVault(vault)   [called internally here, not by AppShell —
@@ -1087,7 +1086,7 @@ UI "Archive" action
 ```
 OS file event → notify (Rust) → vault_watcher.rs classify + rename-pair
   → Tauri emit('vault:file-change')
-  → LocalFileSystemWatcher → SelfWriteAwareWatcher (drop if self-write) → VaultSyncService
+  → LocalFileSystemWatcher → VaultSyncService (admit and inspect actual disk state)
       → VaultSyncCoordinator.enqueue(path, handler)
           → [created]  Ingest.build → Vault.addPage
           → [changed]  writeParseRebuildReplace-equivalent read path:
