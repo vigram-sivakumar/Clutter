@@ -205,6 +205,9 @@ describe('discovery-driven admission', () => {
       expect(paths.covers('/v/destination')).toBe(true);
     });
     await discovery;
+    // The rejected async discovery returns to runScoped's finally.
+    await Promise.resolve();
+    await Promise.resolve();
     expect(paths.covers('/v/source')).toBe(false);
     expect(attempts).toBe(1);
     destination();

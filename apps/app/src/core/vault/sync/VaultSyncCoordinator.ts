@@ -26,7 +26,9 @@ export type SyncKey =
 /**
  * Guarantees that operations sharing the same SyncKey execute sequentially,
  * in the order they were submitted, and never overlap. Operations under
- * different keys run independently and may overlap freely.
+ * different keys have independent identity lanes. VaultSyncService also
+ * admits their filesystem scopes through the shared InFlightPaths owner,
+ * so only disjoint scopes may perform conflicting filesystem work in parallel.
  *
  * This class knows nothing about Vault, Page, Markdown, filesystem events,
  * DocumentSession, or the UI — it is a generic per-key exclusion primitive.

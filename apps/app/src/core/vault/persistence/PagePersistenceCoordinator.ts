@@ -741,6 +741,7 @@ export class PagePersistenceCoordinator {
     }
 
     try {
+      this.assertDestinationEditable(destinationFolderId);
       this.moveService.resolveMoveDestination(current, destinationFolderId);
       return true;
     } catch {
@@ -916,11 +917,9 @@ export class PagePersistenceCoordinator {
       directory: scannedDirectory,
     });
 
-    // Sync can register this very path before the Gate does: the OS watcher reports the new directory within about
-    // 10 ms, and the marker write above takes about as long, so Sync may read the directory before `.folder.md` is
-    // in it and register it under a derived (path-as-id) identity. That is not a conflict, it is the echo of this
-    // create (ADR-067). Sync already tolerates the opposite order (it skips a folder the Gate registered first); the
-    // Gate now tolerates this one, and only this one.
+    // ADR-067: preserve adoption of an already-registered, empty derived
+    // folder identity. Live Sync cannot enter between the admitted directory
+    // and marker writes, but an earlier registration can still exist.
     const registeredFirst = this.vault.getFolderByPath(operation.path);
     if (registeredFirst && this.isEchoOfThisCreate(registeredFirst, built)) {
       // Same identity: nothing to do. A derived identity: replaced by the persisted one just written, in the same
@@ -1248,8 +1247,8 @@ export class PagePersistenceCoordinator {
 
       if (!alreadyMoved) {
         await this.assertStructuralSourceUnchanged(current, expected);
-        // No-clobber, in the filesystem: the destination was chosen from the Vault index and the claims
-        // above, but only the filesystem knows whether a file is really there.
+        // Admission protects the destination against in-process changes;
+        // only the native filesystem can refuse an external collision.
         await this.fileSystem.moveFile(current.path, page.path, { noClobber: true });
       }
     }
