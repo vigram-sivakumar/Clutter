@@ -7,6 +7,7 @@ import {
   ASSETS_COLLECTION,
   FOLDER_COLLECTION,
   TASKS_COLLECTION,
+  TASKS_COMPLETED_COLLECTION,
   TASK_INBOX_COLLECTION,
   type CollectionDefinition,
 } from './collectionDefinitions';
@@ -64,6 +65,22 @@ describe('resolveCollectionView — order and membership', () => {
     for (const definition of [FOLDER_COLLECTION, ASSETS_COLLECTION, ARCHIVE_COLLECTION]) {
       expect(resolveCollectionView(definition, { groupBy: 'dueDate' }).groupBy).toBeUndefined();
     }
+  });
+
+  it('resolves Completed grouping independently, without introducing a completion sort property', () => {
+    const config = { groupBy: 'none', completedGroupBy: 'completedDate', sort: { property: 'dueDate', direction: 'up' } } as const;
+    const completed = resolveCollectionView(TASKS_COMPLETED_COLLECTION, config);
+    expect(completed.groupByOptions).toEqual(['none', 'dueDate', 'completedDate']);
+    expect(completed.groupBy).toBe('completedDate');
+    expect(completed.visible).toContain('dueDate');
+    expect(completed.sortable).toEqual(resolveCollectionView(TASKS_COLLECTION).sortable);
+    expect(completed.sort).toEqual(config.sort);
+    expect(resolveCollectionView(TASKS_COMPLETED_COLLECTION, { groupBy: 'none' }).groupBy).toBe('dueDate');
+    expect(resolveCollectionView(TASKS_COLLECTION, config).groupBy).toBe('none');
+    expect(resolveCollectionView(TASKS_COLLECTION, { groupBy: 'completedDate' }).groupBy).toBe('dueDate');
+    expect(resolveCollectionView(TASK_INBOX_COLLECTION, config).groupByOptions).toEqual(['none', 'dueDate']);
+    expect(hasCustomCollectionView(TASKS_COLLECTION, { completedGroupBy: 'completedDate' })).toBe(false);
+    expect(hasCustomCollectionView(TASKS_COMPLETED_COLLECTION, { completedGroupBy: 'completedDate' })).toBe(true);
   });
 
   it('canonical (registry) order wins over the definition\'s array order', () => {

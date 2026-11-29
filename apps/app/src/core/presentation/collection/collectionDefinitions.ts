@@ -19,7 +19,7 @@ import type { MembershipSelector } from '@core/application/membership/Membership
 import type { FilteredView } from '@core/workspace/Workspace';
 import type { PropertyId } from '@core/properties/collectionProperties';
 import type { CollectionSort } from '@core/properties/collectionSort';
-import type { CollectionGroupBy, CollectionLayout } from '@core/properties/collectionViewConfig';
+import type { CollectionGroupBy, CollectionGroupingField, CollectionLayout } from '@core/properties/collectionViewConfig';
 
 import { getSystemLocationForFolder } from '../systemPresentation';
 
@@ -77,6 +77,9 @@ export interface CollectionDefinition {
   readonly defaultLayout: CollectionLayout;
   /** The initial grouping for collections that support it; an explicit user choice always wins. */
   readonly defaultGroupBy?: CollectionGroupBy;
+  readonly groupByOptions?: readonly CollectionGroupBy[];
+  /** The grouping intent field, when a dataset needs its own grouping choice. */
+  readonly groupByField?: CollectionGroupingField;
   readonly defaultSort: CollectionSort;
   readonly actions: CollectionActions;
   readonly behavior?: CollectionBehavior;
@@ -240,9 +243,17 @@ export const TASKS_COLLECTION: CollectionDefinition = {
   layouts: ['list'],
   defaultLayout: 'list',
   defaultGroupBy: 'dueDate',
+  groupByOptions: ['none', 'dueDate'],
   defaultSort: DEFAULT_SORT,
   actions: { create: true },
   required: { list: ['name'] },
+};
+
+/** Completed shares the Task Collection's properties and sort, but has its own grouping intent. */
+export const TASKS_COMPLETED_COLLECTION: CollectionDefinition = {
+  ...TASKS_COLLECTION,
+  groupByOptions: ['none', 'dueDate', 'completedDate'],
+  groupByField: 'completedGroupBy',
 };
 
 /** Same task collection behavior, with source fixed by membership rather than offered as a property. */
@@ -324,5 +335,6 @@ export const ALL_COLLECTION_DEFINITIONS: readonly CollectionDefinition[] = [
   TAG_COLLECTION,
   ASSETS_COLLECTION,
   TASKS_COLLECTION,
+  TASKS_COMPLETED_COLLECTION,
   TASK_INBOX_COLLECTION,
 ];

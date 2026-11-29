@@ -22,3 +22,7 @@ The Tasks page's six tabs (All tasks, Today, Overdue, Upcoming, Unplanned and Co
 - The Tasks page has four tabs and no separate All tasks or Overdue tab.
 - No task is hidden by the consolidation: overdue tasks appear in Today, future-dated tasks in Upcoming, undated active tasks in Unplanned, and completed tasks in Completed.
 - Existing internal view identifiers and navigation identities remain intact; this is a presentation and dataset-membership change, not a workspace migration.
+
+## Amendment: date-group order (2026-11-29)
+
+Owner approved Today’s due-date groups to default to newest first (today before overdue days, most recent overdue first); Upcoming defaults to oldest first (nearest scheduled date first). An explicit Due date sort controls group order in either view. Name and Source order rows within groups; Unplanned remains undated. Completed defaults to due-date grouping oldest first and additionally offers Completed date newest first (ADR-076/077 amendments). No date is always last. Sidebar ordering and all tab memberships are unchanged.

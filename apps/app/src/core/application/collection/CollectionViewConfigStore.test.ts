@@ -43,6 +43,20 @@ describe('CollectionViewConfigStore — load()', () => {
     expect((await reload(fileSystem)).get('view:tasks')?.groupBy).toBe('none');
   });
 
+  it('round-trips independent Completed grouping and clears only the selected grouping field', async () => {
+    const fs = new InMemoryVaultFileSystem();
+    const store = await reload(fs);
+    store.update('view:tasks', { groupBy: 'none', completedGroupBy: 'completedDate', sort: { property: 'name', direction: 'up' } });
+    await flushMicrotasks();
+    const restarted = await reload(fs);
+    expect(restarted.get('view:tasks')).toEqual({ groupBy: 'none', completedGroupBy: 'completedDate', sort: { property: 'name', direction: 'up' } });
+    restarted.update('view:tasks', { completedGroupBy: undefined });
+    await flushMicrotasks();
+    expect((await reload(fs)).get('view:tasks')).toEqual({ groupBy: 'none', sort: { property: 'name', direction: 'up' } });
+    const malformed = await loadWith({ 'view:tasks': { groupBy: 'completedDate', completedGroupBy: 'unknown', layout: 'list' } });
+    expect(malformed.get('view:tasks')).toEqual({ layout: 'list' });
+  });
+
   it('ignores malformed grouping while keeping existing valid choices', async () => {
     const store = await loadWith({ 'view:tasks': { groupBy: 'source', layout: 'table' } });
     expect(store.get('view:tasks')).toEqual({ layout: 'table' });

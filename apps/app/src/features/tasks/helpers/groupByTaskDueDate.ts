@@ -1,7 +1,7 @@
 import type { SortDirection } from '@core/properties/collectionSort';
 import { classifyDueDate } from './taskDueDate';
 
-/** Exact due-date groups; stable within each date, oldest first by default, Unplanned always last. */
+/** Exact task calendar-date groups (due or completed); stable rows, oldest first by default, missing/invalid last. */
 export function groupByTaskDueDate<T>(
   items: readonly T[],
   dueDateOf: (item: T) => string | undefined,

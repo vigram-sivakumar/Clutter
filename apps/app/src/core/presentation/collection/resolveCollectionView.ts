@@ -29,6 +29,7 @@ import { DEFAULT_SIDEBAR_SORT, type SidebarSort } from '@core/properties/sidebar
 import type {
   CollectionLayout,
   CollectionGroupBy,
+  CollectionGroupingField,
   CollectionViewConfig,
   LegacyCollectionProperties,
   PersistedCollectionViewConfig,
@@ -40,8 +41,10 @@ import { DEFAULT_REQUIRED, type CollectionDefinition } from './collectionDefinit
 export interface ResolvedCollectionView {
   /** False when the collection does not offer a Properties menu. */
   readonly configurableProperties?: boolean;
-  /** Present only for task collections, the only collections offering due-date grouping. */
+  /** Present only for collections offering date grouping. */
   readonly groupBy?: CollectionGroupBy;
+  readonly groupByOptions?: readonly CollectionGroupBy[];
+  readonly groupByField?: CollectionGroupingField;
   /** Temporarily unavailable properties; their saved visibility choices are preserved. */
   readonly disabled?: readonly PropertyId[];
   /** The layouts the collection offers, in menu order. */
@@ -126,9 +129,14 @@ export function resolveCollectionView(
     config.layout !== undefined && definition.layouts.includes(config.layout) ? config.layout : definition.defaultLayout;
 
   const available = availableProperties(definition);
-  // Grouping defaults are collection policy; an explicit user choice always wins.
-  const groupBy: CollectionGroupBy | undefined = definition.kind === 'tasks'
-    ? (config.groupBy ?? definition.defaultGroupBy ?? 'none') : undefined;
+  // Only the definition's offered grouping choices are valid for this dataset.
+  const groupByOptions = definition.groupByOptions;
+  const groupByField = definition.groupByField ?? 'groupBy';
+  const storedGrouping = config[groupByField];
+  const groupBy: CollectionGroupBy | undefined = groupByOptions
+    ? (storedGrouping !== undefined && groupByOptions.includes(storedGrouping)
+        ? storedGrouping : definition.defaultGroupBy ?? 'none')
+    : undefined;
   const disabled: readonly PropertyId[] = groupBy === 'dueDate' ? ['dueDate'] : [];
   const required = requiredProperties(definition, layout);
   const locked = available.filter((id) => required.includes(id));
@@ -141,7 +149,7 @@ export function resolveCollectionView(
 
   return {
     layouts: definition.layouts, layout, available, visible, locked, sortable, sort,
-    ...(groupBy !== undefined && { groupBy }),
+    ...(groupBy !== undefined && { groupBy, groupByOptions, groupByField }),
     ...(definition.configurableProperties === false && { configurableProperties: false }),
     ...(disabled.length > 0 && { disabled }),
   };
@@ -171,8 +179,9 @@ export function hasCustomCollectionView(
   }
 
   return definition.layouts.some((layout) => {
-    const selected = resolveCollectionView(definition, { ...config, layout, groupBy: 'none' }).visible;
-    const baseline = resolveCollectionView(definition, { layout, groupBy: 'none' }).visible;
+    const flat = { layout, [current.groupByField ?? 'groupBy']: 'none' } as const;
+    const selected = resolveCollectionView(definition, { ...config, ...flat }).visible;
+    const baseline = resolveCollectionView(definition, flat).visible;
     return selected.length !== baseline.length || selected.some((id, index) => id !== baseline[index]);
   });
 }

@@ -19,7 +19,7 @@ import { taskPropertyValues } from '../helpers/taskPropertyValues';
 import { sortEntries } from '@core/properties/collectionSort';
 import type { PropertyValues } from '@core/properties/collectionProperties';
 import { resolveCollectionView, type ResolvedCollectionView } from '@core/presentation/collection/resolveCollectionView';
-import { TASKS_COLLECTION, TASK_INBOX_COLLECTION } from '@core/presentation/collection/collectionDefinitions';
+import { TASKS_COLLECTION, TASKS_COMPLETED_COLLECTION, TASK_INBOX_COLLECTION } from '@core/presentation/collection/collectionDefinitions';
 import '../sidebar/Task.css';
 import type { TaskOccurrence } from '@core/vault/models/occurrences';
 import type { ResolveTag, ResolveWikiLink } from '@features/markdown/editor/MarkdownEditor';
@@ -123,10 +123,12 @@ export function TasksCollectionBody({
   resolveTag,
   resolveEmbed,
 }: TasksCollectionBodyProps) {
-  const { visible, sort, groupBy } = collectionView ?? resolveCollectionView(view === 'tasks-inbox' ? TASK_INBOX_COLLECTION : TASKS_COLLECTION);
+  const { visible, sort, groupBy } = collectionView ?? resolveCollectionView(
+    view === 'tasks-inbox' ? TASK_INBOX_COLLECTION : view === 'tasks-completed' ? TASKS_COMPLETED_COLLECTION : TASKS_COLLECTION
+  );
   const [collapsedGroups, setCollapsedGroups] = useState<readonly string[]>([]);
   const sectionProps = (id: string, title: string) => {
-    const key = `${view}:${id}`;
+    const key = `${view}:${groupBy}:${id}`;
     return {
       hasHeader: true,
       title,
@@ -178,12 +180,14 @@ export function TasksCollectionBody({
     ? [...sortEntries(activeEntries, sort), ...sortEntries(completedEntries, sort)]
     : sortEntries([...activeEntries, ...completedEntries], sort);
 
-  // Grouping is controlled by the existing collection preference for every task view,
-  // including All Tasks. Due-date sorting orders the date groups; other sorts order their rows.
-  // Keep exact-date sections, with No date last in either direction.
-  const dateGroups = groupBy === 'dueDate'
-    ? groupByTaskDueDate(entries, (entry) => entry.task.dueDate, sort.property === 'dueDate' ? sort.direction : 'up')
-    : undefined;
+  // Today starts with the current day's commitments; future planning starts with the nearest date.
+  // Explicit Due date sorting overrides that default. Completion history always groups newest first.
+  const byCompletion = view === 'tasks-completed' && groupBy === 'completedDate';
+  const dateGroups = byCompletion
+    ? groupByTaskDueDate(entries, (entry) => entry.task.completedAt, 'down')
+    : groupBy === 'dueDate'
+      ? groupByTaskDueDate(entries, (entry) => entry.task.dueDate, sort.property === 'dueDate' ? sort.direction : view === 'tasks-today' ? 'down' : 'up')
+      : undefined;
 
   if (entries.length === 0) {
     const hiddenInboxTasks = view === 'tasks-inbox' && tasksForView(view, tasks, { showCompleted: true }, inboxPageId).length > 0;
@@ -272,7 +276,7 @@ export function TasksCollectionBody({
     </>
   );
 
-  const showDueDate = !dateGroups && visible.includes('dueDate');
+  const showDueDate = groupBy !== 'dueDate' && visible.includes('dueDate');
   const showSource = visible.includes('source');
 
   const itemOf = (entry: TaskEntry) => {
@@ -315,7 +319,7 @@ export function TasksCollectionBody({
           <Section
             key={date || 'unscheduled'}
             data-section={isOverdueGroup ? 'overdue' : undefined}
-            {...sectionProps(date, date ? formatTaskDueDateLong(date) : 'No date')}
+            {...sectionProps(date, date ? formatTaskDueDateLong(date) : byCompletion ? 'No completed date' : 'No date')}
           >
             <CollectionDataList className="task-list" items={items.map(itemOf)} />
           </Section>

@@ -23,3 +23,7 @@ The page References section has its own ordering rule: open dated tasks, open un
 - The References section continues to show completed tasks in its existing completion-date order.
 - Existing `showCompleted` and `autoSortCompleted` values in `.clutter/workspace.json` are tolerated for backward compatibility. They no longer control sidebar visibility; the separate Inbox collection retains its existing persisted behaviour.
 - Renaming Unscheduled to Unplanned is presentation-only and does not alter due-date classification or task metadata.
+
+## Amendment: review by completion date (2026-11-29)
+
+Completed offers None, Due date (default) and Completed date grouping; only Completed offers the third choice. Completion-date groups are newest first, and tasks with absent or invalid completion metadata remain visible in the last group. No new completion-date sorting property: existing Name, Due date and Source sorts apply within groups, with due-date sorting controlling the section order only when grouped by due date. Grouping intent is independent from active tabs, with shared sort and property preferences retained. See ADR-076's grouping amendment. Completion recording and References/Inbox behaviour are unchanged.

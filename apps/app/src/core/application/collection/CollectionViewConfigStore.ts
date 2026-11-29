@@ -291,10 +291,11 @@ export class CollectionViewConfigStore {
 
 /** An entry without its absent (undefined) fields, or `undefined` when nothing is left — so "clear this field" and "no entry" are the same thing. */
 function compact(entry: PersistedCollectionViewConfig): PersistedCollectionViewConfig | undefined {
-  const { layout, groupBy, propertyOverrides, listPropertyOverrides, layoutPropertyOverrides, sort, sidebarSort, sidebarOrder, legacyProperties } = entry;
+  const { layout, groupBy, completedGroupBy, propertyOverrides, listPropertyOverrides, layoutPropertyOverrides, sort, sidebarSort, sidebarOrder, legacyProperties } = entry;
   const result: PersistedCollectionViewConfig = {
     ...(layout !== undefined && { layout }),
-    ...(isCollectionGroupBy(groupBy) && { groupBy }),
+    ...(isCollectionGroupBy(groupBy) && groupBy !== 'completedDate' && { groupBy }),
+    ...(isCollectionGroupBy(completedGroupBy) && { completedGroupBy }),
     ...(propertyOverrides !== undefined && Object.keys(propertyOverrides).length > 0 && { propertyOverrides }),
     ...(listPropertyOverrides !== undefined &&
       Object.keys(listPropertyOverrides).length > 0 && { listPropertyOverrides }),
@@ -319,9 +320,10 @@ function parseCollectionViewConfigEntry(raw: unknown): PersistedCollectionViewCo
     return undefined;
   }
 
-  const { layout, groupBy, propertyOverrides, listPropertyOverrides, layoutPropertyOverrides, properties, sort, sidebarSort, sidebarOrder } = raw as {
+  const { layout, groupBy, completedGroupBy, propertyOverrides, listPropertyOverrides, layoutPropertyOverrides, properties, sort, sidebarSort, sidebarOrder } = raw as {
     layout?: unknown;
     groupBy?: unknown;
+    completedGroupBy?: unknown;
     propertyOverrides?: unknown;
     listPropertyOverrides?: unknown;
     layoutPropertyOverrides?: unknown;
@@ -334,6 +336,7 @@ function parseCollectionViewConfigEntry(raw: unknown): PersistedCollectionViewCo
   return compact({
     layout: isCollectionLayout(layout) ? layout : undefined,
     groupBy: isCollectionGroupBy(groupBy) ? groupBy : undefined,
+    completedGroupBy: isCollectionGroupBy(completedGroupBy) ? completedGroupBy : undefined,
     propertyOverrides: parsePropertyOverrides(propertyOverrides),
     listPropertyOverrides: parsePropertyOverrides(listPropertyOverrides),
     layoutPropertyOverrides: parseLayoutPropertyOverrides(layoutPropertyOverrides),

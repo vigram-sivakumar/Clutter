@@ -212,16 +212,59 @@ describe('Tasks page tab selection persists across an app restart', () => {
     expect(document.querySelectorAll('.collection-list .task-title')).toHaveLength(2);
   });
 
-  it('a first launch opens on Today, showing overdue and due-today tasks', async () => {
+  it('keeps Completed date grouping separate through tab switches, restart and reset', async () => {
+    const fileSystem = new InMemoryVaultFileSystem({
+      [`${ROOT}/.clutter/workspace.json`]: JSON.stringify({ collectionViewConfig: { 'view:tasks': { groupBy: 'none' } } }),
+    });
+    const application = await boot(fileSystem);
+    const first = render(<AppLayout application={application} />);
+    await flush();
+    const configure = () => document.querySelector<HTMLElement>('button[aria-label="View options"]')!;
+    const ensureMenu = () => { if (!document.querySelector('.menu')) fireEvent.click(configure()); };
+    expect(document.querySelectorAll('.collection__content .section-header')).toHaveLength(0);
+    ensureMenu();
+    expect(first.queryByText('Completed date')).toBeNull();
+    fireEvent.click(tab('Completed'));
+    await flush();
+    expect(document.querySelectorAll('.collection__content .section-header')).toHaveLength(1);
+    ensureMenu();
+    fireEvent.click(first.getByText('Completed date'));
+    await flush();
+    expect(application.collectionViewConfigStore.get('view:tasks')).toMatchObject({ groupBy: 'none', completedGroupBy: 'completedDate' });
+    expect(document.querySelector('.collection__content .section-header')).toHaveTextContent('No completed date');
+    fireEvent.click(tab('Today'));
+    await flush();
+    ensureMenu();
+    expect(first.queryByText('Completed date')).toBeNull();
+    expect(document.querySelectorAll('.collection__content .section-header')).toHaveLength(0);
+    fireEvent.click(tab('Completed'));
+    await flush();
+    await flushWorkspaceStateWrites();
+    first.unmount();
+
+    const restarted = await boot(fileSystem);
+    const second = render(<AppLayout application={restarted} />);
+    await flush();
+    expect(activeTab()).toBe('Completed');
+    expect(document.querySelector('.collection__content .section-header')).toHaveTextContent('No completed date');
+    ensureMenu();
+    fireEvent.click(second.getByText('Reset view'));
+    await flush();
+    expect(restarted.collectionViewConfigStore.get('view:tasks')).toEqual({ groupBy: 'none' });
+    expect(document.querySelector('.collection__content .section-header')).toHaveTextContent('No date');
+    await flushWorkspaceStateWrites();
+  });
+
+  it('a first launch opens on Today, showing due-today and overdue tasks', async () => {
     render(<AppLayout application={await boot(new InMemoryVaultFileSystem())} />);
     await flush();
 
     expect(activeTab()).toBe('Today');
-    expect(listedTasks()).toEqual(['Due yesterday task', 'Due today task']);
+    expect(listedTasks()).toEqual(['Due today task', 'Due yesterday task']);
   });
 
   it.each([
-    ['Today', ['Due yesterday task', 'Due today task']],
+    ['Today', ['Due today task', 'Due yesterday task']],
     ['Upcoming', ['Due later task']],
     ['Unplanned', ['Plain undated task']],
     ['Completed', ['Completed task']],
@@ -272,7 +315,7 @@ describe('Tasks page tab selection persists across an app restart', () => {
     act(() => store.update({ selectedTab: 'overdue' }));
     await flush();
     expect(activeTab()).toBe('Today');
-    expect(listedTasks()).toEqual(['Due yesterday task', 'Due today task']);
+    expect(listedTasks()).toEqual(['Due today task', 'Due yesterday task']);
     await flushWorkspaceStateWrites();
   });
 

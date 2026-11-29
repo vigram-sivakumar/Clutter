@@ -189,6 +189,7 @@ import {
   ARCHIVE_COLLECTION,
   ARCHIVED_FOLDER_EMPTY_MESSAGE,
   FOLDER_COLLECTION,
+  TASKS_COMPLETED_COLLECTION,
   collectionDefinitionForFilteredView,
   collectionDefinitionForFolder,
   type CollectionDefinition,
@@ -491,7 +492,9 @@ export function PageHost({
   const activeCollectionFolder =
     activeView?.type === 'folder' ? vault.getFolder(activeView.id) : undefined;
   const collectionDefinition: CollectionDefinition =
-    (activeCollectionFolder
+    activeView?.type === 'filtered-view' && activeView.view.kind === 'tasks-all' && tasksTab === 'completed'
+      ? TASKS_COMPLETED_COLLECTION
+      : (activeCollectionFolder
       ? collectionDefinitionForFolder(
           activeCollectionFolder,
           vault.root,
@@ -543,6 +546,7 @@ export function PageHost({
     collectionDefinition,
     collectionViewConfig
   );
+  const groupingField = collectionView.groupByField ?? 'groupBy';
   // An ordinary folder's page orders its folders and notes by the folder's one sort — the very sort and manual
   // order its sidebar level uses (ADR-066) — not by a sort of its own. Every other collection keeps its own.
   const levelFolderId =
@@ -639,7 +643,7 @@ export function PageHost({
         onLayoutChange: setCollectionLayout,
         onPropertyChange: setCollectionProperty,
         onSortChange: setCollectionSort,
-        onGroupByChange: (groupBy) => updateCollectionViewConfig({ groupBy }),
+        onGroupByChange: (groupBy) => updateCollectionViewConfig({ [groupingField]: groupBy }),
         resetView: collectionViewKey
           ? {
               enabled: hasCustomCollectionView(collectionDefinition, collectionViewConfig, levelSort),
@@ -649,7 +653,7 @@ export function PageHost({
                 listPropertyOverrides: undefined,
                 layoutPropertyOverrides: undefined,
                 sort: undefined,
-                groupBy: undefined,
+                [groupingField]: undefined,
                 ...(levelFolderId !== undefined && { sidebarSort: undefined }),
               }),
             }

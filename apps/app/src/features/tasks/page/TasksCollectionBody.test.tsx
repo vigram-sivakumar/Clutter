@@ -9,7 +9,7 @@ import { buildTaskMenu } from '../helpers/buildTaskMenu';
 import { DEFAULT_TASK_DISPLAY_CONFIG } from '../helpers/groupTasks';
 import { resolveCollectionView } from '@core/presentation/collection/resolveCollectionView';
 import { formatTaskDueTime } from '../helpers/formatTaskDueDate';
-import { TASKS_COLLECTION } from '@core/presentation/collection/collectionDefinitions';
+import { TASKS_COLLECTION, TASKS_COMPLETED_COLLECTION } from '@core/presentation/collection/collectionDefinitions';
 import type { TaskOccurrence } from '@core/vault/models/occurrences';
 import { pinDateFormat } from '@shared/testing/pinDateFormat';
 
@@ -117,6 +117,56 @@ describe('TasksCollectionBody', () => {
     expect(headers[2]).toHaveTextContent('No date');
     expect([...container.querySelectorAll('.task-title')].map((node) => node.textContent)).toEqual(expected);
     expect(container.querySelectorAll('.collection__bottom-spacer')).toHaveLength(1);
+  });
+
+  it.each([
+    { view: 'tasks-today', dates: ['2026-08-04', '2026-08-03', '2026-08-02'], expected: ['Z', 'A', 'M'] },
+    { view: 'tasks-upcoming', dates: ['2026-08-06', '2026-08-05', '2026-08-07'], expected: ['A', 'Z', 'M'] },
+  ] as const)('uses the planning default group order for $view', ({ view, dates, expected }) => {
+    const { container } = render(<TasksCollectionBody
+      view={view} tasks={['Z', 'A', 'M'].map((text, i) => task({ text, dueDate: dates[i], startOffset: i }))}
+      collectionView={resolveCollectionView(TASKS_COLLECTION)}
+      onToggleComplete={vi.fn()} onOpenTask={vi.fn()} onChangeDueDate={vi.fn()}
+    />);
+    expect([...container.querySelectorAll('.task-title')].map(node => node.textContent)).toEqual(expected);
+  });
+
+  it('lets explicit due-date sorting override Today’s newest-first default', () => {
+    const { container } = render(<TasksCollectionBody
+      view="tasks-today" tasks={[task({ text: 'Today task', dueDate: '2026-08-04' }), task({ text: 'Overdue task', dueDate: '2026-08-03' })]}
+      collectionView={resolveCollectionView(TASKS_COLLECTION, { sort: { property: 'dueDate', direction: 'up' } })}
+      onToggleComplete={vi.fn()} onOpenTask={vi.fn()} onChangeDueDate={vi.fn()}
+    />);
+    expect([...container.querySelectorAll('.task-title')].map(node => node.textContent)).toEqual(['Overdue task', 'Today task']);
+  });
+
+  it('groups Completed by actual completion dates newest first, with unknown dates last and due dates still visible', () => {
+    const tasks = [
+      task({ text: 'Recently completed Z', completed: true, completedAt: '2026-08-03', dueDate: '2026-08-01', startOffset: 1 }),
+      task({ text: 'Recently completed A', completed: true, completedAt: '2026-08-03', dueDate: '2026-08-02', startOffset: 2 }),
+      task({ text: 'Older completion', completed: true, completedAt: '2026-08-02', dueDate: '2026-08-03', startOffset: 3 }),
+      task({ text: 'Missing completion', completed: true, dueDate: '2026-08-04', startOffset: 4 }),
+      task({ text: 'Invalid completion', completed: true, completedAt: '2026-02-30', dueDate: '2026-08-05', startOffset: 5 }),
+      task({ text: 'Still active', completedAt: '2026-08-04', startOffset: 6 }),
+    ];
+    const props = { view: 'tasks-completed' as const, tasks, onToggleComplete: vi.fn(), onOpenTask: vi.fn(), onChangeDueDate: vi.fn() };
+    const { container, rerender } = render(<TasksCollectionBody {...props}
+      collectionView={resolveCollectionView(TASKS_COMPLETED_COLLECTION, { completedGroupBy: 'completedDate' })}
+    />);
+    const titles = () => [...container.querySelectorAll('.task-title')].map(node => node.textContent);
+    expect(titles()).toEqual(['Recently completed A', 'Recently completed Z', 'Older completion', 'Invalid completion', 'Missing completion']);
+    const headers = [...container.querySelectorAll('.section-header')];
+    expect(headers).toHaveLength(3);
+    expect(headers[2]).toHaveTextContent('No completed date');
+    expect(container.querySelectorAll('.task-row__due')).toHaveLength(5);
+    rerender(<TasksCollectionBody {...props}
+      collectionView={resolveCollectionView(TASKS_COMPLETED_COLLECTION, { completedGroupBy: 'completedDate', sort: { property: 'dueDate', direction: 'up' } })}
+    />);
+    expect(titles()).toEqual(['Recently completed Z', 'Recently completed A', 'Older completion', 'Missing completion', 'Invalid completion']);
+    rerender(<TasksCollectionBody {...props} collectionView={resolveCollectionView(TASKS_COMPLETED_COLLECTION)} />);
+    expect(titles()).toEqual(['Recently completed Z', 'Recently completed A', 'Older completion', 'Missing completion', 'Invalid completion']);
+    expect(container.querySelectorAll('.section-header')).toHaveLength(5);
+    expect(container.querySelectorAll('.task-row__due')).toHaveLength(0);
   });
 
   it('Today combines overdue and due-today tasks, marks overdue date groups, and excludes future and completed tasks', () => {

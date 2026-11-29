@@ -24,10 +24,11 @@ import type { CollectionSort } from './collectionSort';
 import type { SidebarSort } from './sidebarSort';
 
 export type CollectionLayout = 'list' | 'table' | 'card';
-export type CollectionGroupBy = 'none' | 'dueDate';
+export type CollectionGroupBy = 'none' | 'dueDate' | 'completedDate';
+export type CollectionGroupingField = 'groupBy' | 'completedGroupBy';
 
 export function isCollectionGroupBy(value: unknown): value is CollectionGroupBy {
-  return value === 'none' || value === 'dueDate';
+  return value === 'none' || value === 'dueDate' || value === 'completedDate';
 }
 
 /** The layouts in the order the Configure menu lists them. */
@@ -42,6 +43,8 @@ export type PropertyOverrides = Partial<Record<PropertyId, boolean>>;
 export interface CollectionViewConfig {
   /** Task collection grouping, shared across layouts. Absent means the collection's default applies. */
   readonly groupBy?: CollectionGroupBy;
+  /** Completed tab grouping is independent of the active tabs' shared grouping. */
+  readonly completedGroupBy?: CollectionGroupBy;
   readonly layout?: CollectionLayout;
   readonly propertyOverrides?: PropertyOverrides;
   /** The List layout's own overrides — see the module comment. Absent: the List shows its layout default. */

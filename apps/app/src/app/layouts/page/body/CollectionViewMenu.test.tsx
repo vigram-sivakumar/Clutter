@@ -13,6 +13,7 @@ import {
   ASSETS_COLLECTION,
   FOLDER_COLLECTION,
   TASKS_COLLECTION,
+  TASKS_COMPLETED_COLLECTION,
   TASK_INBOX_COLLECTION,
   type CollectionDefinition,
 } from '@core/presentation/collection/collectionDefinitions';
@@ -133,6 +134,23 @@ describe('CollectionViewMenu — root view', () => {
     const dueDateRows = [...document.querySelectorAll('[role="menuitem"]')].filter((row) => row.querySelector('.menu__item-label')?.textContent === 'Due date');
     fireEvent.click(dueDateRows[0]!);
     expect(onGroupByChange).toHaveBeenLastCalledWith('dueDate');
+  });
+
+  it('offers Completed date only as a grouping choice for Completed', () => {
+    const onGroupByChange = vi.fn();
+    const onSortChange = vi.fn();
+    const props = { onLayoutChange: vi.fn(), onPropertyChange: vi.fn(), onSortChange, onGroupByChange };
+    const { container, getByText, queryByText, rerender } = render(<CollectionViewMenu
+      {...props} view={resolveCollectionView(TASKS_COMPLETED_COLLECTION)}
+    />);
+    fireEvent.click(container.querySelector('[aria-haspopup="menu"]')!);
+    fireEvent.click(getByText('Completed date'));
+    expect(onGroupByChange).toHaveBeenCalledWith('completedDate');
+    expect(onSortChange).not.toHaveBeenCalled();
+    rerender(<CollectionViewMenu {...props} view={resolveCollectionView(TASKS_COLLECTION)} />);
+    expect(queryByText('Completed date')).toBeNull();
+    rerender(<CollectionViewMenu {...props} view={resolveCollectionView(TASK_INBOX_COLLECTION)} />);
+    expect(queryByText('Completed date')).toBeNull();
   });
 
   it('does not offer grouping to a non-task collection', () => {

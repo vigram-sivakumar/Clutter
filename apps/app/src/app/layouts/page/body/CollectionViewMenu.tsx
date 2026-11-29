@@ -160,10 +160,10 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                   </MenuItem>
                 </>
               )}
-              {view.groupBy !== undefined && onGroupByChange && (
+              {view.groupBy !== undefined && view.groupByOptions && onGroupByChange && (
                 <>
                   <MenuGroupTitle>Group by</MenuGroupTitle>
-                  {(['none', 'dueDate'] as const).map((value) => (
+                  {view.groupByOptions.map((value) => (
                     <MenuItem
                       key={value}
                       leading={view.groupBy === value ? <AppIcon icon="tick" /> : <span className="app-icon" />}
@@ -172,7 +172,7 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                         onGroupByChange(value);
                       }}
                     >
-                      {value === 'none' ? 'None' : propertyLabel('dueDate')}
+                      {value === 'none' ? 'None' : value === 'completedDate' ? 'Completed date' : propertyLabel('dueDate')}
                     </MenuItem>
                   ))}
                 </>
