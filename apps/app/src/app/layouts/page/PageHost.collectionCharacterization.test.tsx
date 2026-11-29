@@ -699,7 +699,7 @@ describe('PageHost — Reset view', () => {
   it('restores all layout preferences and the shared default sort, retaining manual order and other collections', async () => {
     const order = ['n:plan', 'f:' + PROJECTS + '/Sub'];
     const application = await renderFolderSavedAs(PROJECTS, {
-      layout: 'list', propertyOverrides: { updated: false },
+      layout: 'list', propertyOverrides: { updated: false, description: false },
       listPropertyOverrides: { created: true },
       layoutPropertyOverrides: { card: { cover: false } },
       sort: { property: 'created', direction: 'up' },
@@ -714,11 +714,17 @@ describe('PageHost — Reset view', () => {
     fireEvent.click(resetRow());
     await flush();
     expect(hasTable()).toBe(true);
-    expect(tableHeaders()).toEqual(['Name', 'Description', 'Cover image', 'Last edited']);
+    // Description is drawn inside the Name cell, never as a separate column.
+    expect(tableHeaders()).toEqual(['Name', 'Cover image', 'Last edited']);
     expect(store.get(key)).toEqual({ sidebarOrder: order });
     expect(store.get(collectionViewKeyForFolder(INBOX))).toEqual({ layout: 'list' });
     openViewOptions();
     expect(resetRow()).toHaveAttribute('aria-disabled', 'true');
+    const menuRow = (label: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find(row => row.querySelector('.menu__item-label')?.textContent === label)!;
+    fireEvent.click(menuRow('Properties'));
+    expect(menuRow('Description').querySelector('[data-icon="tick"]')).toBeInTheDocument();
+    fireEvent.click(document.querySelector('button[aria-label="Back to configure"]')!);
     const manualRow = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
       .find(row => row.querySelector('.menu__item-label')?.textContent === 'Manual')!;
     fireEvent.click(manualRow);
