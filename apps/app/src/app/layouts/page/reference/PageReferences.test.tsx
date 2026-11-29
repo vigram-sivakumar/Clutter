@@ -33,6 +33,7 @@ import { EditorView } from '@codemirror/view';
 import { useMemo } from 'react';
 import { PageReferences as ReferenceSection } from './PageReferences';
 import { getPageReferences } from './getPageReferences';
+import { referenceTestState } from '@core/application/page/testing/referenceTestSupport';
 import { countPageReferences, isReferencesDisplayed } from './referencesDisplay';
 import { useReferencesDisplayStore } from '@app/hooks/useReferencesDisplayStore';
 import { useShowReferencesAutomatically } from '@shared/helpers/showReferencesAutomaticallyPreference';
@@ -45,8 +46,9 @@ function PageReferences({ pageId, vault, displayStore, ...props }: Omit<
 > & { pageId: string; vault: Vault; displayStore: ReferencesDisplayStore }) {
   useReferencesDisplayStore(displayStore);
   const enabled = useShowReferencesAutomatically();
-  const graph = vault.knowledgeGraph();
-  const references = useMemo(() => getPageReferences(vault, pageId), [vault, graph, pageId]);
+  const effective = referenceTestState(vault).effective;
+  const version = effective.getSnapshot();
+  const references = useMemo(() => getPageReferences(vault, pageId, effective), [vault, effective, version, pageId]);
   const count = countPageReferences(references);
   const isExpanded = !displayStore.isCollapsed(pageId);
   return <ReferenceSection {...props}

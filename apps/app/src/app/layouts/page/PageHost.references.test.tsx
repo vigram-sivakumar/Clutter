@@ -13,6 +13,7 @@ import {
   vi,
 } from 'vitest';
 import { EditorView } from '@codemirror/view';
+import { DocumentTransaction } from '@core/engine/DocumentTransaction';
 
 import { AppLayout } from '../app-layout/AppLayout';
 import { writeShowReferencesAutomatically } from '@shared/helpers/showReferencesAutomaticallyPreference';
@@ -242,6 +243,24 @@ describe('PageHost: the References section', () => {
     } finally {
       incoming.mockRestore();
     }
+  });
+
+  it('updates the same visible count and rows from an unsaved source session, without a durable graph rebuild', async () => {
+    const application = makeApplication([note('Some text'), source('No references')]);
+    await application.pageOperations.open('source-1');
+    await show(application, () => application.pageOperations.open('note-1'));
+    const graph = application.vault.knowledgeGraph();
+    const session = application.documentRegistry.get('source-1')!;
+    act(() => { session.commit(new DocumentTransaction('First [[Note]]\nSecond [[Note]]')); });
+    expect(section()).toHaveTextContent('2 References');
+    expect(document.querySelectorAll('.reference__entry')).toHaveLength(2);
+    act(() => { session.commit(new DocumentTransaction('- [ ] Follow [[Note]]')); });
+    expect(section()).toHaveTextContent('1 Reference');
+    expect(section()).toHaveTextContent('Follow');
+    act(() => { session.commit(new DocumentTransaction('No references')); });
+    expect(document.querySelectorAll('.reference__entry')).toHaveLength(0);
+    expect(application.vault.knowledgeGraph()).toBe(graph);
+    expect(graph.incomingEdges('note-1')).toHaveLength(0);
   });
 
   it('renders for a daily note that a note references, beside the Markdown content', async () => {

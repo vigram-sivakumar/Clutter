@@ -884,12 +884,15 @@ export function PageHost({
     application.preferredTemplatesStore.subscribe,
     () => application.preferredTemplatesStore.getIds('notes')
   );
-  const knowledgeGraph = vault.knowledgeGraph();
+  // AppLayout subscribes to this external store for both Sidebar and PageHost.
+  // One versioned projection feeds the menu, header and section.
+  const effectivePageState = application.effectivePageState;
+  const effectiveVersion = effectivePageState.getSnapshot();
   const pageReferences = useMemo(
     () => activePageId
-      ? getPageReferences(vault, activePageId)
+      ? getPageReferences(vault, activePageId, effectivePageState)
       : { tasks: [], notes: [], dailyNotes: [] },
-    [vault, knowledgeGraph, activePageId]
+    [vault, effectivePageState, effectiveVersion, activePageId]
   );
   const referencesCount = countPageReferences(pageReferences);
   const showReferencesAutomatically = useShowReferencesAutomatically();

@@ -10,6 +10,11 @@ import type { Vault } from '../../vault/models/Vault';
 import type { CoverCredit } from '../../vault/models/PageMetadata';
 import type { VaultQuery } from '../../vault/queries/VaultQuery';
 import type { Workspace } from '../../workspace/Workspace';
+import { KnowledgeGraphBuilder } from '../../vault/knowledge/KnowledgeGraphBuilder';
+import { PageIndex } from '../../vault/knowledge/PageIndex';
+import { findFirstHeadingOccurrence } from '../../vault/ingest/extractors/headingSemantics';
+import type { KnowledgeGraph } from '../../vault/models/graph/KnowledgeGraph';
+import type { GraphEdge } from '../../vault/models/graph/GraphEdge';
 import type { PageType, PageSource, PageAnalysis } from '../../vault/models/Page';
 import { resolveEffectivePageDates } from '../../vault/models/effectivePageDates';
 import type { PageOperations } from './PageOperations';
@@ -23,6 +28,14 @@ export type BodySnapshot = Readonly<{ pageId: string; source: DocumentRevision |
 export type BodyAnalysis = Omit<PageAnalysis, 'aliases'>;
 /** Ephemeral action row: domain facts plus the exact source that produced them. */
 export type SourcedTask = Readonly<TaskOccurrence & { snapshot: BodySnapshot }>;
+export interface ReferenceSource {
+  readonly snapshot: BodySnapshot;
+  readonly edges: readonly GraphEdge[];
+}
+interface ReferenceResolution {
+  readonly pageIndex: PageIndex;
+  readonly contributions: WeakMap<BodySnapshot['source'], readonly GraphEdge[]>;
+}
 export type OpenTagUse = Readonly<{ pageId: string; isDraft: boolean; names: readonly string[] }>;
 export interface TagChild {
   readonly note: EffectivePage;
@@ -120,6 +133,10 @@ export class EffectivePageState {
   private readonly bodyAnalyses = new WeakMap<BodySnapshot['source'], BodyAnalysis>();
   private readonly analyzer = new MarkdownAnalyzer();
   private readonly analysisMapper = new PageAnalysisMapper();
+  private readonly graphBuilder = new KnowledgeGraphBuilder();
+  // Reuse the durable graph's existing identity index and memoize only changed
+  // source contributions by actual immutable revision and durable graph identity.
+  private readonly referenceResolutions = new WeakMap<KnowledgeGraph, ReferenceResolution>();
   private readonly listeners = new Set<() => void>();
   private readonly vaultUnsubscribe: Unsubscribe;
   private readonly workspaceUnsubscribe: Unsubscribe;
@@ -231,6 +248,103 @@ export class EffectivePageState {
       if (names.length) uses.push({ pageId: session.id, isDraft: draft !== undefined, names });
     }
     return uses;
+  }
+
+  /**
+   * Current incoming relationship sources for one persisted target. The durable
+   * graph stays authoritative for rewrite/safety. Changed sources replace their
+   * saved contribution, including an explicit empty replacement; unchanged
+   * sources can acquire/lose a fragment match as the target body changes.
+   */
+  public getIncomingReferences(pageId: string): readonly ReferenceSource[] {
+    const target = this.vault.getPage(pageId);
+    if (!target || this.vault.isPageEffectivelyArchived(target) ||
+        isTaskInboxPath(this.vault.root, target.path)) return [];
+    const targetSnapshot = this.getBodySnapshot(pageId);
+    if (!targetSnapshot) return [];
+    const graph = this.vault.knowledgeGraph();
+    const targetChanged = targetSnapshot.markdown !== target.source.markdown;
+    const durableEdges = targetChanged ? graph.incomingCandidates(pageId) : graph.incomingEdges(pageId);
+
+    const replacements = new Map<string, ReferenceSource>();
+    let resolution: ReferenceResolution | undefined;
+    // Match the existing task projection's open-view eligibility so a retained
+    // non-view session cannot mix a live backlink with a stale due-date task.
+    const openPageIds = new Set(this.workspace.openPages);
+    for (const id of openPageIds) {
+      if (id === pageId || !this.liveSession(id)) continue;
+      const source = this.vault.getPage(id);
+      if (!source || this.vault.isPageEffectivelyArchived(source) ||
+          this.vault.isFolderWithinReservedFolder(source.parentId, 'templates')) continue;
+      const snapshot = this.getBodySnapshot(source.id)!;
+      if (snapshot.markdown === source.source.markdown) continue;
+
+      const { links, embeds } = this.getBodyAnalysis(snapshot);
+      let edges: readonly GraphEdge[] = [];
+      if (links.length || embeds.length) {
+        resolution ??= this.referenceResolution(graph);
+        let candidates = resolution.contributions.get(snapshot.source);
+        if (!candidates) {
+          candidates = this.graphBuilder.resolveCandidates(links, embeds, resolution.pageIndex);
+          resolution.contributions.set(snapshot.source, candidates);
+        }
+        edges = candidates.filter(edge => edge.targetPageId === pageId && this.matchesReferenceFragment(edge, targetSnapshot));
+      }
+      replacements.set(source.id, { snapshot, edges });
+    }
+
+    const sources = new Map<string, { snapshot: BodySnapshot; edges: GraphEdge[] }>();
+    for (const edge of durableEdges) {
+      if (edge.sourcePageId === pageId || replacements.has(edge.sourcePageId)) continue;
+      if (targetChanged && !this.matchesReferenceFragment(edge, targetSnapshot)) continue;
+      const source = this.vault.getPage(edge.sourcePageId);
+      if (!source || this.vault.isPageEffectivelyArchived(source) ||
+          this.vault.isFolderWithinReservedFolder(source.parentId, 'templates')) continue;
+      const group = sources.get(source.id);
+      if (group) group.edges.push(edge);
+      else {
+        const snapshot: BodySnapshot = openPageIds.has(source.id)
+          ? this.getBodySnapshot(source.id)!
+          : { pageId: source.id, source: source.source, markdown: source.source.markdown };
+        sources.set(source.id, { snapshot, edges: [edge] });
+      }
+    }
+    for (const [id, replacement] of replacements) {
+      if (replacement.edges.length) sources.set(id, { snapshot: replacement.snapshot, edges: [...replacement.edges] });
+    }
+    const result = [...sources.values()];
+    // Restore the builder's link-first, then embed, then durable source order
+    // for stable sort ties when replacement sources join an existing group.
+    if (resolution) {
+      const index = resolution.pageIndex;
+      result.sort((a, b) =>
+        Number(a.edges[0]?.kind === 'embed') - Number(b.edges[0]?.kind === 'embed') ||
+        index.sourceOrder(a.snapshot.pageId) - index.sourceOrder(b.snapshot.pageId));
+    }
+    return result;
+  }
+
+  private referenceResolution(graph: KnowledgeGraph): ReferenceResolution {
+    const existing = this.referenceResolutions.get(graph);
+    if (existing) return existing;
+    // Builder-created graphs retain their already-built PageIndex. The fallback
+    // supports directly constructed seed graphs and runs once per graph, not
+    // per read/edit. Production ingest and lazy rebuild both use the builder.
+    const resolution: ReferenceResolution = {
+      pageIndex: graph.targetIndex ?? new PageIndex(
+        [...this.vault.pages()].filter(page => !this.vault.isPageEffectivelyArchived(page)),
+        this.vault.root
+      ),
+      contributions: new WeakMap(),
+    };
+    this.referenceResolutions.set(graph, resolution);
+    return resolution;
+  }
+
+  private matchesReferenceFragment(edge: GraphEdge, target: BodySnapshot): boolean {
+    if (edge.heading && !findFirstHeadingOccurrence(this.getBodyAnalysis(target).headings, edge.heading)) return false;
+    if (edge.blockReference && !this.getBodyAnalysis(target).blockReferences.some(block => block.id === edge.blockReference)) return false;
+    return true;
   }
 
   /** Active tasks with open sessions/drafts overriding durable analysis, without waiting for autosave. */

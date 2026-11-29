@@ -19,7 +19,8 @@ export const FOLDER_SEPARATOR = ' / ';
  */
 export function getSourceNoteHeadings(
   pages: readonly Page[],
-  vaultRoot: string
+  vaultRoot: string,
+  titleOf: (page: Page) => string = page => getPageDisplayLabel(toPageDisplayLabelInput(page)).text
 ): Map<string, string> {
   const byTitle = new Map<
     string,
@@ -27,7 +28,7 @@ export function getSourceNoteHeadings(
   >();
 
   for (const page of pages) {
-    const title = getPageDisplayLabel(toPageDisplayLabelInput(page)).text;
+    const title = titleOf(page);
     const folderPath = VaultPath.parentDirectory(
       VaultPath.relativeTo(page.path, vaultRoot)
     );

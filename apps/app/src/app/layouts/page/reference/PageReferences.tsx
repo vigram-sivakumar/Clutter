@@ -185,12 +185,14 @@ export function PageReferences({
 
   // The source notes in this section — one heading each. A title is shown alone unless another source note has
   // the same one, in which case the folder tells them apart.
+  const titles = new Map([...references.tasks, ...noteEntries].map(({ page, title }) => [page.id, title]));
   const headings = getSourceNoteHeadings(
     [
       ...references.tasks.map(({ page }) => page),
       ...noteEntries.map(({ page }) => page),
     ],
-    vaultRoot
+    vaultRoot,
+    page => titles.get(page.id)!
   );
 
   return (

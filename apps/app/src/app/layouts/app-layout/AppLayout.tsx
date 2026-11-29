@@ -110,7 +110,7 @@ export function AppLayout({
   // ADR-020, M3: EffectivePageState notifies on draft open/close/promotion
   // and on live session edits — none of which Vault.subscribe fires for
   // (drafts are deliberately outside Vault, ADR-017). Sidebar is the only
-  // consumer today; PageHost doesn't read this projection.
+  // consumer alongside PageHost's current references and other effective reads.
   useEffectivePageState(application.effectivePageState);
   // Every date label follows the Date format preference and the system language: render again when either changes.
   useDateDisplayVersion();

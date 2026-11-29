@@ -3,7 +3,7 @@ import type { Page } from '@core/vault/models/Page';
 import { resolveEffectivePageDates } from '@core/vault/models/effectivePageDates';
 import type { GraphEdge } from '@core/vault/models/graph/GraphEdge';
 import type { TaskOccurrence } from '@core/vault/models/occurrences';
-import type { BodySnapshot, SourcedTask } from '@core/application/page/EffectivePageState';
+import type { BodySnapshot, SourcedTask, EffectivePageState } from '@core/application/page/EffectivePageState';
 import type { SourceRange } from '@core/presentation/getTagOccurrenceRanges';
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
 import { isValidCalendarDate } from '@shared/helpers/time/helpers/isValidCalendarDate';
@@ -17,6 +17,8 @@ import {
 export interface PageReference {
   readonly page: Page;
   readonly snapshot: BodySnapshot;
+  /** Current display title; durable page retains path and grouping identity. */
+  readonly title: string;
   /** Offset where the line starts: with the page, the identity of this entry. */
   readonly lineFrom: number;
   /** Every place on this line that links to or embeds the open page, in document order. */
@@ -39,6 +41,7 @@ export interface PageReference {
 export interface TaskReference {
   readonly task: SourcedTask;
   readonly page: Page;
+  readonly title: string;
 }
 
 export interface PageReferences {
@@ -60,63 +63,39 @@ export interface PageReferences {
 const NONE: PageReferences = { tasks: [], notes: [], dailyNotes: [] };
 
 /**
- * The inbound references to `pageId`, read from the Vault's knowledge graph. For Daily Notes, the Tasks
- * group additionally includes all active tasks due on that date, sourced from the Vault's task projection.
+ * Presentation of the effective incoming relationship sources. For Daily Notes, the Tasks
+ * group also includes the same effective task dataset as the Tasks sidebar/collection.
  *
  * Identity is the stable page id throughout (never a title or a path). A source that is the page itself, or
  * lives in Templates (a template's content is raw material, not a note — the same rule `Vault.tasks()` applies),
  * is not a reference.
  */
-export function getPageReferences(vault: Vault, pageId: string): PageReferences {
+export function getPageReferences(vault: Vault, pageId: string, effective: EffectivePageState): PageReferences {
   const openPage = vault.getPage(pageId);
 
   if (!openPage) {
     return NONE;
   }
 
-  const edges = vault.knowledgeGraph().incomingEdges(pageId);
-
-  const edgesBySource = new Map<string, GraphEdge[]>();
-
-  for (const edge of edges) {
-    if (edge.sourcePageId === pageId) {
-      continue;
-    }
-
-    const fromSource = edgesBySource.get(edge.sourcePageId);
-
-    if (fromSource) {
-      fromSource.push(edge);
-    } else {
-      edgesBySource.set(edge.sourcePageId, [edge]);
-    }
-  }
+  const titleOf = (page: Page) => getPageDisplayLabel(effective.getPage(page.id) ?? toPageDisplayLabelInput(page)).text;
 
   const tasks: TaskReference[] = [];
   const notes: PageReference[] = [];
   const dailyNotes: PageReference[] = [];
 
-  for (const [sourceId, sourceEdges] of edgesBySource) {
-    const source = vault.getPage(sourceId);
-
-    if (
-      !source ||
-      vault.isPageEffectivelyArchived(source) ||
-      vault.isFolderWithinReservedFolder(source.parentId, 'templates')
-    ) {
-      continue;
-    }
-
-    const snapshot: BodySnapshot = { pageId: source.id, source: source.source, markdown: source.source.markdown };
+  for (const { snapshot, edges: sourceEdges } of effective.getIncomingReferences(pageId)) {
+    const source = vault.getPage(snapshot.pageId);
+    if (!source) continue;
+    const title = titleOf(source);
 
     // A task references the page when a link or embed to it sits inside the task's own line.
-    const referencingTasks = source.analysis.tasks.filter((task) =>
+    const referencingTasks = effective.getBodyAnalysis(snapshot).tasks.filter((task) =>
       sourceEdges.some((edge) => isEdgeWithin(edge, task))
     );
 
     for (const occurrence of referencingTasks) {
       const task: SourcedTask = { ...occurrence, snapshot };
-      tasks.push({ task, page: source });
+      tasks.push({ task, page: source, title });
 
       // A due date also associates the task with that date's Daily Note. Keep the original task reference
       // above; this is an additional appearance in Daily Notes, not a move or replacement.
@@ -133,6 +112,7 @@ export function getPageReferences(vault: Vault, pageId: string): PageReferences 
         ) {
           dailyNotes.push({
             page: dueDateNote,
+            title: titleOf(dueDateNote),
             sourcePage: source,
             snapshot,
             task,
@@ -152,7 +132,7 @@ export function getPageReferences(vault: Vault, pageId: string): PageReferences 
     const noteEdges = sourceEdges.filter((edge) => !referencingTasks.some((task) => isEdgeWithin(edge, task)));
 
     if (noteEdges.length > 0) {
-      const markdown = source.source.markdown;
+      const markdown = snapshot.markdown;
       const ranges = toRanges(noteEdges);
 
       // One entry per line: every reference on the same line is that entry's ranges.
@@ -172,6 +152,7 @@ export function getPageReferences(vault: Vault, pageId: string): PageReferences 
       for (const [lineFrom, { line, ranges: lineRanges }] of byLine) {
         (source.type === 'daily-note' ? dailyNotes : notes).push({
           page: source,
+          title,
           snapshot,
           lineFrom,
           ranges: lineRanges,
@@ -183,12 +164,12 @@ export function getPageReferences(vault: Vault, pageId: string): PageReferences 
   }
 
   // On a Daily Note, Tasks references also show every active task due on that date.
-  // Vault.tasks() includes the Tasks Inbox and other active pages, while excluding Templates and Archive.
+  // EffectivePageState.getTasks() includes the Tasks Inbox and other active pages, while excluding Templates and Archive.
   // Tasks written directly in this Daily Note are already visible in its content.
   if (openPage.type === 'daily-note' && isValidCalendarDate(openPage.name)) {
     // Preserve the existing source-page/offset identity (including missing offsets).
     const included = new Set(tasks.map(({ task }) => taskPositionKey(task)));
-    for (const task of vault.tasks()) {
+    for (const task of effective.getTasks()) {
       if (task.dueDate !== openPage.name || task.sourcePageId === openPage.id) {
         continue;
       }
@@ -202,8 +183,7 @@ export function getPageReferences(vault: Vault, pageId: string): PageReferences 
       const key = taskPositionKey(task);
       if (!included.has(key)) {
         included.add(key);
-        const snapshot: BodySnapshot = { pageId: sourcePage.id, source: sourcePage.source, markdown: sourcePage.source.markdown };
-        tasks.push({ task: { ...task, snapshot }, page: sourcePage });
+        tasks.push({ task, page: sourcePage, title: titleOf(sourcePage) });
       }
     }
   }
@@ -339,10 +319,8 @@ function byModifiedThenTitle(a: PageReference, b: PageReference): number {
 }
 
 function byTitle(a: PageReference, b: PageReference): number {
-  const title = (reference: PageReference) => getPageDisplayLabel(toPageDisplayLabelInput(reference.page)).text;
-
   return (
-    title(a).localeCompare(title(b), undefined, { sensitivity: 'base' }) || a.page.id.localeCompare(b.page.id)
+    a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }) || a.page.id.localeCompare(b.page.id)
   );
 }
 

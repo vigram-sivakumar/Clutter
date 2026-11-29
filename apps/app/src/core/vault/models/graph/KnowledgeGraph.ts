@@ -1,4 +1,5 @@
 import type { GraphEdge } from './GraphEdge';
+import type { PageIndex } from '../../knowledge/PageIndex';
 
 const NO_EDGES: readonly GraphEdge[] = [];
 
@@ -8,7 +9,31 @@ const NO_EDGES: readonly GraphEdge[] = [];
 // contains relationships that are computed from those objects.
 // This graph stores derived runtime relationships (graph edges), not resolver DTOs.
 export class KnowledgeGraph {
-  constructor(readonly edges: readonly GraphEdge[] = []) {}
+  constructor(
+    readonly edges: readonly GraphEdge[] = [],
+    private readonly candidates: readonly GraphEdge[] = edges,
+    /** The existing builder's immutable target index, reused for live source resolution. */
+    readonly targetIndex?: PageIndex
+  ) {}
+
+  private candidateIndex: ReadonlyMap<string, readonly GraphEdge[]> | null = null;
+
+  /** Page identity resolved, even when its saved fragment does not yet exist. Presentation only. */
+  incomingCandidates(pageId: string): readonly GraphEdge[] {
+    if (this.candidates === this.edges) return this.incomingEdges(pageId);
+    this.candidateIndex ??= this.indexIncoming(this.candidates);
+    return this.candidateIndex.get(pageId) ?? NO_EDGES;
+  }
+
+  private indexIncoming(edges: readonly GraphEdge[]): ReadonlyMap<string, readonly GraphEdge[]> {
+    const index = new Map<string, GraphEdge[]>();
+    for (const edge of edges) {
+      const incoming = index.get(edge.targetPageId);
+      if (incoming) incoming.push(edge);
+      else index.set(edge.targetPageId, [edge]);
+    }
+    return index;
+  }
 
   // Derived from `edges` on first use, once per graph instance: Vault hands out
   // a new graph only after a mutation, so this index never outlives the edges
@@ -22,19 +47,7 @@ export class KnowledgeGraph {
    */
   incomingEdges(pageId: string): readonly GraphEdge[] {
     if (this.incomingByTarget === null) {
-      const index = new Map<string, GraphEdge[]>();
-
-      for (const edge of this.edges) {
-        const incoming = index.get(edge.targetPageId);
-
-        if (incoming) {
-          incoming.push(edge);
-        } else {
-          index.set(edge.targetPageId, [edge]);
-        }
-      }
-
-      this.incomingByTarget = index;
+      this.incomingByTarget = this.indexIncoming(this.edges);
     }
 
     return this.incomingByTarget.get(pageId) ?? NO_EDGES;

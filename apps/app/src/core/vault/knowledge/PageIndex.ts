@@ -9,13 +9,19 @@ export class PageIndex {
   private readonly pagesById = new Map<string, Page>();
   private readonly pagesByAlias = new Map<string, Page[]>();
   private readonly pages: readonly Page[];
+  private readonly sourceOrderById = new Map<string, number>();
 
   constructor(
     pages: Iterable<Page>,
     // The vault's root path: what a vault-relative link target is resolved against.
     private readonly root?: string
   ) {
-    this.pages = Array.from(pages).filter((page) => root === undefined || !isTaskInboxPath(root, page.path));
+    const pageList = Array.from(pages);
+    // Source order includes the managed Task Inbox, which cannot be a target.
+    pageList.forEach((page, index) => {
+      if (!this.sourceOrderById.has(page.id)) this.sourceOrderById.set(page.id, index);
+    });
+    this.pages = pageList.filter((page) => root === undefined || !isTaskInboxPath(root, page.path));
 
     for (const page of this.pages) {
       this.pagesByPath.set(page.path, page);
@@ -71,6 +77,10 @@ export class PageIndex {
     return page?.analysis.blockReferences.find(
       (item) => item.id === blockReference
     );
+  }
+
+  sourceOrder(pageId: string): number {
+    return this.sourceOrderById.get(pageId) ?? Number.MAX_SAFE_INTEGER;
   }
 
   all(): readonly Page[] {

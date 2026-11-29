@@ -111,6 +111,17 @@ describe('KnowledgeGraph backlinks', () => {
     expect(graph.incomingEdges('s')).toEqual([]);
   });
 
+  it('retains page-resolved fragment candidates without exposing them as durable resolved edges', () => {
+    const target = page('t', 'Alpha.md', '# Present');
+    const source = page('s', 'Source.md', '[[Alpha#Present]] [[Alpha#Missing]] ![[Alpha#Missing]] [[Nowhere#Missing]]');
+    const graph = buildGraph([target, source]);
+    expect(graph.incomingEdges('t')).toHaveLength(1);
+    expect(graph.incomingCandidates('t').map(edge => [edge.kind, edge.heading])).toEqual([
+      ['link', 'Present'], ['link', 'Missing'], ['embed', 'Missing'],
+    ]);
+    expect(graph.incomingCandidates('t')).toBe(graph.incomingCandidates('t'));
+  });
+
   it('builds its index once: repeated lookups return the same array', () => {
     const graph = buildGraph([page('t', 'Alpha.md'), page('s', 'Source.md', '[[Alpha]]')]);
 

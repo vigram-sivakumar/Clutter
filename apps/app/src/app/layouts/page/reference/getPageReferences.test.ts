@@ -10,7 +10,12 @@ import { Vault } from '@core/vault/models/Vault';
 import type { Folder } from '@core/vault/models/Folder';
 import type { Page } from '@core/vault/models/Page';
 
-import { getPageReferences } from './getPageReferences';
+import { getPageReferences as projectReferences } from './getPageReferences';
+import { referenceTestState } from '@core/application/page/testing/referenceTestSupport';
+import { DocumentTransaction } from '@core/engine/DocumentTransaction';
+
+const getPageReferences = (vault: Vault, pageId: string) =>
+  projectReferences(vault, pageId, referenceTestState(vault).effective);
 
 const ROOT = '/vault';
 const analyzer = new MarkdownAnalyzer();
@@ -39,7 +44,7 @@ function page(id: string, relativePath: string, markdown = '', overrides: Partia
     metadata: pageMeta,
     source: { markdown },
     analysis: {
-      headings: [], aliases: [], blockReferences: [],
+      headings: mapper.buildHeadings(scanned.headings), aliases: [], blockReferences: mapper.buildBlockReferences(scanned.blockReferences),
       tasks: mapper.buildTasks(id, scanned.tasks),
       tags: mapper.buildTags(id, scanned.tags),
       links: mapper.buildLinks(id, scanned.links),
@@ -574,5 +579,189 @@ describe('getPageReferences', () => {
 
       expect(notes.map((entry) => entry.line)).toEqual([`\`code\` then ${T}`]);
     });
+  });
+});
+
+
+describe('live reference sources (ADR-081)', () => {
+  it('overlays unsaved additions, shifts, task reclassification and removals, without changing the durable graph', () => {
+    const source = page('n', 'N.md', 'plain [[Projects/Target]]');
+    const vault = makeVault([TARGET, source]);
+    const { registry, workspace, effective } = referenceTestState(vault);
+    const savedGraph = vault.knowledgeGraph();
+    const session = registry.open(source.id, source.source.markdown);
+    workspace.openPage(source.id);
+
+    const original = getPageReferences(vault, TARGET.id);
+    expect(original.notes[0]?.snapshot.source).toBe(session.currentRevision);
+    session.commit(new DocumentTransaction('prefix\n- [ ] Follow [[Projects/Target]] and ![[Projects/Target]]'));
+    const updated = getPageReferences(vault, TARGET.id);
+    expect(updated.notes).toEqual([]);
+    expect(updated.tasks).toHaveLength(1);
+    const task = updated.tasks[0]!.task;
+    expect(task.snapshot.source).toBe(session.currentRevision);
+    expect(task.snapshot.markdown.slice(task.startOffset, task.endOffset)).toBe('- [ ] Follow [[Projects/Target]] and ![[Projects/Target]]');
+    expect(effective.getTasks()[0]?.snapshot.source).toBe(task.snapshot.source);
+    expect(effective.isBodySnapshotCurrent(original.notes[0]!.snapshot)).toBe(false);
+    expect(vault.knowledgeGraph()).toBe(savedGraph);
+    expect(savedGraph.incomingEdges(TARGET.id)).toHaveLength(1);
+    session.commit(new DocumentTransaction('no reference'));
+    expect(getPageReferences(vault, TARGET.id).tasks).toEqual([]);
+    expect(getPageReferences(vault, TARGET.id).notes).toEqual([]);
+    registry.close(source.id);
+    workspace.closePage(source.id);
+    expect(getPageReferences(vault, TARGET.id).notes[0]?.snapshot.source).toBe(source.source);
+  });
+
+  it('reconsiders saved links and embeds to headings added and removed in a live target', () => {
+    const source = page('n', 'N.md', '[[Projects/Target#Detail]] and ![[Projects/Target#Detail]]');
+    const vault = makeVault([TARGET, source]);
+    const { registry, workspace } = referenceTestState(vault);
+    const savedGraph = vault.knowledgeGraph();
+    expect(savedGraph.incomingEdges(TARGET.id)).toEqual([]);
+    expect(getPageReferences(vault, TARGET.id).notes).toEqual([]);
+    const session = registry.open(TARGET.id, '');
+    workspace.openPage(TARGET.id);
+    session.commit(new DocumentTransaction('# Detail\ntext'));
+    const live = getPageReferences(vault, TARGET.id);
+    expect(live.notes).toHaveLength(1);
+    expect(live.notes[0]?.ranges).toHaveLength(2);
+    expect(live.notes[0]?.snapshot.source).toBe(source.source);
+    expect(savedGraph.incomingEdges(TARGET.id)).toEqual([]);
+    session.commit(new DocumentTransaction('# Different'));
+    expect(getPageReferences(vault, TARGET.id).notes).toEqual([]);
+    session.commit(new DocumentTransaction('# Detail'));
+    expect(getPageReferences(vault, TARGET.id).notes).toHaveLength(1);
+    registry.close(TARGET.id);
+    workspace.closePage(TARGET.id);
+    expect(getPageReferences(vault, TARGET.id).notes).toEqual([]);
+  });
+
+  it('removes a saved valid block reference as its current target fragment disappears and restores it on undo', () => {
+    const target = page('target', 'Projects/Target.md', 'Body\n^detail');
+    const source = page('n', 'N.md', '[[Projects/Target#^detail]]');
+    const vault = makeVault([target, source]);
+    const { registry, workspace } = referenceTestState(vault);
+    expect(vault.knowledgeGraph().incomingEdges(target.id)).toHaveLength(1);
+    const session = registry.open(target.id, target.source.markdown);
+    workspace.openPage(target.id);
+    session.commit(new DocumentTransaction('Body'));
+    expect(getPageReferences(vault, target.id).notes).toEqual([]);
+    session.commit(new DocumentTransaction(target.source.markdown));
+    expect(getPageReferences(vault, target.id).notes).toHaveLength(1);
+    expect(vault.knowledgeGraph().incomingEdges(target.id)).toHaveLength(1);
+  });
+
+  it('uses current due dates, excludes unpersisted drafts, and deduplicates a linked due task', () => {
+    const target = daily('2026-10-10', '');
+    const source = page('n', 'N.md', '- [ ] Old @2026-10-11');
+    const vault = makeVault([target, source]);
+    const { registry, workspace } = referenceTestState(vault);
+    const session = registry.open(source.id, source.source.markdown);
+    workspace.openPage(source.id);
+    session.commit(new DocumentTransaction('- [ ] New @2026-10-10 [[Daily Notes/2026-10-10]]'));
+    const references = getPageReferences(vault, target.id);
+    expect(references.tasks).toHaveLength(1);
+    expect(references.tasks[0]?.task.snapshot.source).toBe(session.currentRevision);
+    expect(references.tasks[0]?.task.dueDate).toBe('2026-10-10');
+    session.commit(new DocumentTransaction('- [ ] New @2026-10-11'));
+    expect(getPageReferences(vault, target.id).tasks).toEqual([]);
+    registry.open('unpersisted', '[[Daily Notes/2026-10-10]]');
+    workspace.openPage('unpersisted');
+    expect(getPageReferences(vault, target.id).notes).toEqual([]);
+  });
+
+  it('does not rescan saved pages or rebuild the durable graph for each live keystroke', () => {
+    const source = page('n', 'N.md', 'none');
+    const vault = makeVault([TARGET, source]);
+    const { registry, workspace } = referenceTestState(vault);
+    const graph = vault.knowledgeGraph();
+    const pages = vi.spyOn(vault, 'pages');
+    const tasks = vi.spyOn(vault, 'tasks');
+    const session = registry.open(source.id, source.source.markdown);
+    workspace.openPage(source.id);
+    session.commit(new DocumentTransaction('first [[Projects/Target]]'));
+    expect(getPageReferences(vault, TARGET.id).notes).toHaveLength(1);
+    expect(pages).not.toHaveBeenCalled();
+    session.commit(new DocumentTransaction('second [[Projects/Target]]'));
+    expect(getPageReferences(vault, TARGET.id).notes[0]?.excerpt).toBe('second [[Projects/Target]]');
+    expect(getPageReferences(vault, TARGET.id).notes).toHaveLength(1);
+    expect(pages).not.toHaveBeenCalled();
+    expect(tasks).not.toHaveBeenCalled();
+    expect(vault.knowledgeGraph()).toBe(graph);
+  });
+
+  it('keeps retained non-view session task/backlink sources coherent with the existing task eligibility rule', () => {
+    const target = daily('2026-10-10', '');
+    const source = page('n', 'N.md', '- [ ] Saved @2026-10-10 [[Daily Notes/2026-10-10]]');
+    const vault = makeVault([target, source]);
+    const { registry, workspace, effective } = referenceTestState(vault);
+    const session = registry.open(source.id, source.source.markdown);
+    session.commit(new DocumentTransaction('- [ ] Changed @2026-10-11'));
+    const saved = getPageReferences(vault, target.id);
+    expect(saved.tasks).toHaveLength(1);
+    expect(saved.tasks[0]?.task.snapshot.source).toBe(source.source);
+    expect(effective.getTasks()[0]?.snapshot.source).toBe(source.source);
+    workspace.openPage(source.id);
+    expect(getPageReferences(vault, target.id).tasks).toEqual([]);
+    expect(effective.getTasks()[0]?.snapshot.source).toBe(session.currentRevision);
+  });
+
+  it('reconciles a live contribution after its save and close, and replaces it on a subsequent external change', () => {
+    const source = page('n', 'N.md', 'none');
+    const vault = makeVault([TARGET, source]);
+    const { registry, workspace, effective } = referenceTestState(vault);
+    const initialGraph = vault.knowledgeGraph();
+    const session = registry.open(source.id, source.source.markdown);
+    workspace.openPage(source.id);
+    session.commit(new DocumentTransaction('Saved soon [[Projects/Target]]'));
+    const live = getPageReferences(vault, TARGET.id).notes[0]!;
+    expect(live.snapshot.source).toBe(session.currentRevision);
+
+    const persisted = page(source.id, 'N.md', session.currentRevision.markdown);
+    vault.replacePage(persisted);
+    expect(getPageReferences(vault, TARGET.id).notes).toHaveLength(1);
+    expect(vault.knowledgeGraph()).not.toBe(initialGraph);
+    registry.close(source.id);
+    workspace.closePage(source.id);
+    expect(getPageReferences(vault, TARGET.id).notes[0]?.snapshot.source).toBe(persisted.source);
+    expect(effective.isBodySnapshotCurrent(live.snapshot)).toBe(false);
+
+    vault.replacePage(page(source.id, 'N.md', 'external removal'));
+    expect(getPageReferences(vault, TARGET.id).notes).toEqual([]);
+  });
+
+  it('invalidates the live resolution cache when durable alias ambiguity changes', () => {
+    const target = { ...TARGET, analysis: { ...TARGET.analysis, aliases: [{ value: 'Nickname' }] } };
+    const other = page('other', 'Other.md');
+    const source = page('n', 'N.md', 'none');
+    const vault = makeVault([target, other, source]);
+    const { registry, workspace } = referenceTestState(vault);
+    const session = registry.open(source.id, source.source.markdown);
+    workspace.openPage(source.id);
+    session.commit(new DocumentTransaction('[[Nickname]]'));
+    const revision = session.currentRevision;
+    expect(getPageReferences(vault, target.id).notes).toHaveLength(1);
+    vault.replacePage({ ...other, analysis: { ...other.analysis, aliases: [{ value: 'Nickname' }] } });
+    expect(getPageReferences(vault, target.id).notes).toEqual([]);
+    expect(getPageReferences(vault, other.id).notes).toEqual([]);
+    expect(session.currentRevision).toBe(revision);
+    vault.replacePage(other);
+    expect(getPageReferences(vault, target.id).notes).toHaveLength(1);
+  });
+
+  it('uses current labels and still resolves only persisted paths and aliases', () => {
+    const source = page('n', 'N.md', '[[Projects/Target]]');
+    const vault = makeVault([TARGET, source]);
+    const { titles, registry, workspace } = referenceTestState(vault);
+    titles.set(source.id, 'New title');
+    expect(getPageReferences(vault, TARGET.id).notes[0]?.title).toBe('New title');
+    titles.set(TARGET.id, 'Renamed target');
+    const session = registry.open(source.id, source.source.markdown);
+    workspace.openPage(source.id);
+    session.commit(new DocumentTransaction('[[Renamed target]]'));
+    expect(getPageReferences(vault, TARGET.id).notes).toEqual([]);
+    session.commit(new DocumentTransaction('[[Projects/Target]]'));
+    expect(getPageReferences(vault, TARGET.id).notes).toHaveLength(1);
   });
 });
