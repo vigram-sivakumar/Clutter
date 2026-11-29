@@ -71,6 +71,21 @@ describe('TasksViewConfigStore — load()', () => {
     warn.mockRestore();
   });
 
+  it('retains explicit false, empty arrays and legacy tab strings while discarding invalid fields', async () => {
+    const fileSystem = new InMemoryVaultFileSystem({
+      [WORKSPACE_PATH]: JSON.stringify({ tasksViewConfig: {
+        showCompleted: false, autoSortCompleted: 'invalid', hiddenGroups: [], selectedTab: 'overdue', unknown: true,
+      } }),
+    });
+    const store = await reload(fileSystem);
+    expect(store.get()).toEqual({ showCompleted: false, hiddenGroups: [], selectedTab: 'overdue' });
+    store.update({ autoSortCompleted: true });
+    await flushMicrotasks();
+    expect((await reload(fileSystem)).get()).toEqual({
+      showCompleted: false, autoSortCompleted: true, hiddenGroups: [], selectedTab: 'overdue',
+    });
+  });
+
   it('keeps the one valid field and drops only the malformed one', async () => {
     const fileSystem = new InMemoryVaultFileSystem({
       [WORKSPACE_PATH]: JSON.stringify({

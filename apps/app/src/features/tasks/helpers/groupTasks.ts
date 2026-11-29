@@ -52,25 +52,8 @@ export const DEFAULT_TASK_DISPLAY_CONFIG: TaskDisplayConfig = {
   hiddenGroups: ['unscheduled'],
 };
 
-// Due-date interpretation is centralized in taskDueDate.ts (`classifyDueDate`) — the same one the
-// Task Collection's per-view membership (`tasksForView`) uses — so the sidebar and the pages can
-// never disagree about what is due today, overdue, scheduled or unscheduled. A shape-valid but
-// calendar-invalid date (`2026-13-45`) is `unscheduled`, the documented fallback below.
-function isDueToday(task: TaskOccurrence): boolean {
-  return classifyDueDate(task.dueDate) === 'today';
-}
-
-function isOverdue(task: TaskOccurrence): boolean {
-  return classifyDueDate(task.dueDate) === 'past';
-}
-
-// A task belongs in Upcoming's "scheduled" ordering group — sorted
-// chronologically ahead of unplanned tasks — whenever it carries a real,
-// calendar-valid due date.
-function hasScheduledDueDate(task: TaskOccurrence): boolean {
-  return classifyDueDate(task.dueDate) !== 'unscheduled';
-}
-
+// Due-date interpretation is centralized in taskDueDate.ts; each active task
+// is classified once below, using the same rules as the collection datasets.
 // Case-insensitive A→Z, against the same displayed-title string the
 // sidebar row itself renders (formatTaskTitle — hides the one bare-date
 // occurrence that produced dueDate, leaves everything else, including
@@ -129,30 +112,26 @@ export function groupTasks(
   tasks: readonly TaskOccurrence[],
   _config?: TaskDisplayConfig
 ): TaskGroups {
-  const eligible = tasks.filter((task) => !task.completed);
+  const today: TaskOccurrence[] = [];
+  const overdue: TaskOccurrence[] = [];
+  const scheduled: TaskOccurrence[] = [];
+  const unscheduled: TaskOccurrence[] = [];
 
-  const today = eligible.filter(isDueToday).sort(byTimeThenTitle);
+  for (const task of tasks) {
+    if (task.completed) continue;
 
-  const remaining = eligible.filter((task) => !isDueToday(task));
-
-  // Overdue: due before today — sorted chronologically, oldest overdue
-  // first, then alphabetically for tasks overdue on the same date.
-  const overdue = remaining.filter(isOverdue).sort(byDueDateThenTitle);
-
-  // Upcoming: everything eligible that's neither Today nor Overdue — a
-  // future-dated or unplanned task. Scheduled tasks sort chronologically
-  // first, then alphabetically for tasks sharing the same date; unplanned
-  // tasks (missing or invalid @due values) keep their source order at the end.
-  const upcomingSource = remaining.filter((task) => !isOverdue(task));
-  const scheduled = upcomingSource.filter(hasScheduledDueDate).sort(byDueDateThenTitle);
-  const unscheduled = upcomingSource.filter((task) => !hasScheduledDueDate(task));
-
-  const upcoming = [...scheduled, ...unscheduled];
+    switch (classifyDueDate(task.dueDate)) {
+      case 'today': today.push(task); break;
+      case 'past': overdue.push(task); break;
+      case 'future': scheduled.push(task); break;
+      case 'unscheduled': unscheduled.push(task); break;
+    }
+  }
 
   return {
-    today,
-    overdue,
-    upcoming,
+    today: today.sort(byTimeThenTitle),
+    overdue: overdue.sort(byDueDateThenTitle),
+    upcoming: [...scheduled.sort(byDueDateThenTitle), ...unscheduled],
     unscheduled,
   };
 }

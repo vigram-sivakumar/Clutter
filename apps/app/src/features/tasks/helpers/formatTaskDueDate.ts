@@ -1,5 +1,6 @@
 import { formatDateDisplay, formatTimeDisplay } from '@shared/helpers/time';
 import type { ISODate } from '@shared/helpers/time/types';
+import { isValidCalendarDate } from '@shared/helpers/time/helpers/isValidCalendarDate';
 
 /**
  * Renders a task's due date for the Tasks sidebar via the shared `'short'` style — the one place the month
@@ -7,7 +8,8 @@ import type { ISODate } from '@shared/helpers/time/types';
  * (`2 Sep`), and the last two digits of the year in any other (`2 Sep 27`).
  */
 export function formatTaskDueDate(dueDate: ISODate): string {
-  return formatDateDisplay(dueDate, 'short');
+  // Preserve invalid input for correction rather than formatting a fabricated day.
+  return isValidCalendarDate(dueDate) ? formatDateDisplay(dueDate, 'short') : dueDate;
 }
 
 /**
@@ -16,7 +18,7 @@ export function formatTaskDueDate(dueDate: ISODate): string {
  * for the full date (the All Tasks page), unlike `formatTaskDueDate`'s sidebar-sized label.
  */
 export function formatTaskDueDateLong(dueDate: ISODate): string {
-  return formatDateDisplay(dueDate, 'long');
+  return isValidCalendarDate(dueDate) ? formatDateDisplay(dueDate, 'long') : dueDate;
 }
 
 /**

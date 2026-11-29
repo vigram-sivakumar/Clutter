@@ -26,7 +26,7 @@ import {
 } from './groupTasks';
 import { formatTaskDueDate, formatTaskDueDateLong, formatTaskDueTime } from './formatTaskDueDate';
 import { formatTaskTitle } from './formatTaskTitle';
-import { isPast, isToday } from '@shared/helpers/time';
+import { classifyDueDate } from './taskDueDate';
 import { EmptyEntry } from '@components/entry/EmptyEntry';
 import { ShowMoreEntry } from '@components/entry/ShowMoreEntry';
 
@@ -89,8 +89,9 @@ export function renderTaskRow(
   }: TaskRowCallbacks & TaskRowResolvers & TaskRowOptions
 ) {
   const dueDate = task.dueDate;
-  const isDueToday = dueDate != null && isToday(dueDate);
-  const isOverdue = !task.completed && dueDate != null && isPast(dueDate);
+  const relation = classifyDueDate(dueDate);
+  const isDueToday = relation === 'today';
+  const isOverdue = !task.completed && relation === 'past';
   const dueTimeLabel = task.dueTime ? formatTaskDueTime(task.dueTime) : undefined;
   const showFullDate = dueDate != null && !isDueToday && !hideDueDate;
   const dueDateLabel = dueDate == null
@@ -136,124 +137,6 @@ function renderTaskList(
   );
 }
 
-export interface RenderTodayContentProps
-  extends TaskRowCallbacks, TaskRowResolvers {
-  // Pre-grouped, not raw tasks, and already filtered to active tasks and
-  // ordered by groupTasks — the outer Section
-  // (renderTasksByDate) and the Today collection page (TasksCollectionBody)
-  // both need this same array to decide their own default-expansion/
-  // emptiness, so grouping happens once at whichever call site owns that
-  // decision, not again here.
-  readonly today: readonly TaskOccurrence[];
-}
-
-/**
- * The Today section's content only — with no outer Section wrapper, so
- * both the sidebar (which wraps this in its own collapsible Section) and
- * the Today collection page (embedded directly under the page's own
- * title) render identical rows from one implementation.
- */
-export function renderTodayContent({
-  today,
-  onToggleComplete,
-  onOpenTask,
-  inboxPageId,
-  onChangeDueDate,
-  onDuplicateTask,
-  onDeleteTask,
-  onEditTask,
-  resolveWikiLink,
-  resolveTag,
-  resolveEmbed,
-}: RenderTodayContentProps) {
-  return renderTaskList(today, {
-    onToggleComplete,
-    onOpenTask,
-    inboxPageId,
-    onChangeDueDate,
-    onDuplicateTask,
-    onDeleteTask,
-    onEditTask,
-    resolveWikiLink,
-    resolveTag,
-    resolveEmbed,
-  });
-}
-
-export interface RenderOverdueContentProps
-  extends TaskRowCallbacks, TaskRowResolvers {
-  // Pre-grouped, not raw tasks — see RenderTodayContentProps.today.
-  readonly overdue: readonly TaskOccurrence[];
-}
-
-/**
- * The Overdue section's content only — no outer Section wrapper, same reuse
- * reasoning as renderTodayContent. The sidebar only receives active tasks.
- */
-export function renderOverdueContent({
-  overdue,
-  onToggleComplete,
-  onOpenTask,
-  inboxPageId,
-  onChangeDueDate,
-  onDuplicateTask,
-  onDeleteTask,
-  onEditTask,
-  resolveWikiLink,
-  resolveTag,
-  resolveEmbed,
-}: RenderOverdueContentProps) {
-  return renderTaskList(overdue, {
-    onToggleComplete,
-    onOpenTask,
-    inboxPageId,
-    onChangeDueDate,
-    onDuplicateTask,
-    onDeleteTask,
-    onEditTask,
-    resolveWikiLink,
-    resolveTag,
-    resolveEmbed,
-  });
-}
-
-export interface RenderUpcomingContentProps
-  extends TaskRowCallbacks, TaskRowResolvers {
-  // Pre-grouped, not raw tasks — see RenderTodayContentProps.today.
-  readonly upcoming: readonly TaskOccurrence[];
-}
-
-/**
- * The Upcoming section's content only — no outer Section wrapper, same reuse
- * reasoning as renderTodayContent.
- */
-export function renderUpcomingContent({
-  upcoming,
-  onToggleComplete,
-  onOpenTask,
-  inboxPageId,
-  onChangeDueDate,
-  onDuplicateTask,
-  onDeleteTask,
-  onEditTask,
-  resolveWikiLink,
-  resolveTag,
-  resolveEmbed,
-}: RenderUpcomingContentProps) {
-  return renderTaskList(upcoming, {
-    onToggleComplete,
-    onOpenTask,
-    inboxPageId,
-    onChangeDueDate,
-    onDuplicateTask,
-    onDeleteTask,
-    onEditTask,
-    resolveWikiLink,
-    resolveTag,
-    resolveEmbed,
-  });
-}
-
 interface RenderTasksByDateProps extends TaskRowCallbacks, TaskRowResolvers {
   readonly tasks: readonly TaskOccurrence[];
   readonly workspace: Workspace;
@@ -291,16 +174,11 @@ export function renderTasksByDate({
   groupTasksByDueDate = false,
   itemLimit = SIDEBAR_GROUP_TASK_LIMIT,
 }: RenderTasksByDateProps) {
-  // Grouped once here — every Section needs this to know whether it's
-  // empty (for default expansion) as well as what to render, and
-  // renderTodayContent/renderOverdueContent/renderUpcomingContent take the
-  // groups directly so groupTasks never runs a second time for the same tree.
   const groups = groupTasks(tasks);
   const { today, overdue, unscheduled } = groups;
-  // `groups.upcoming` carries the unscheduled tasks as its tail; they get their own section below.
-  const upcoming = groups.upcoming.filter(
-    (task) => !unscheduled.includes(task)
-  );
+  // Unplanned is the guaranteed tail of the legacy upcoming array, and has its
+  // own section here. Slice once instead of scanning unscheduled for every row.
+  const upcoming = groups.upcoming.slice(0, groups.upcoming.length - unscheduled.length);
   // Today is not a hideable group (the Tasks settings page doesn't offer it and AppLayout drops a stale persisted
   // one), so the Today section below always renders.
   const hidden = displayConfig.hiddenGroups ?? [];

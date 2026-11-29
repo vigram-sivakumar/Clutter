@@ -3,6 +3,7 @@ import { groupTasks, DEFAULT_TASK_DISPLAY_CONFIG, type TaskDisplayConfig } from 
 import type { TaskOccurrence } from '@core/vault/models/occurrences';
 import type { Page } from '@core/vault/models';
 import { TaskBuilder } from '@core/vault/knowledge/TaskBuilder';
+import * as dueDate from './taskDueDate';
 
 function task(overrides: Partial<TaskOccurrence>): TaskOccurrence {
   return {
@@ -25,6 +26,33 @@ describe('groupTasks', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('classifies each active task once, skips completed tasks, and preserves input order and identity', () => {
+    const tasks = [
+      task({ text: 'future', dueDate: '2026-08-05' }),
+      task({ text: 'invalid', dueDate: '2026-02-30' }),
+      task({ text: 'today', dueDate: '2026-08-04' }),
+      task({ text: 'overdue', dueDate: '2026-08-03' }),
+      task({ text: 'done', completed: true, dueDate: '2026-08-04' }),
+      task({ text: 'undated' }),
+    ];
+    const original = [...tasks];
+    const classify = vi.spyOn(dueDate, 'classifyDueDate');
+    try {
+      const groups = groupTasks(tasks);
+      expect(classify.mock.calls).toEqual([
+        ['2026-08-05'], ['2026-02-30'], ['2026-08-04'], ['2026-08-03'], [undefined],
+      ]);
+      expect(groups.today).toEqual([tasks[2]]);
+      expect(groups.overdue).toEqual([tasks[3]]);
+      expect(groups.upcoming).toEqual([tasks[0], tasks[1], tasks[5]]);
+      expect(groups.unscheduled).toEqual([tasks[1], tasks[5]]);
+      expect(groups.upcoming[0]).toBe(tasks[0]);
+      expect(tasks).toEqual(original);
+    } finally {
+      classify.mockRestore();
+    }
   });
 
   it('puts incomplete tasks due today into `today`', () => {

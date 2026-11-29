@@ -77,14 +77,6 @@ export function Tasks({
   const resolveTag = createTagResolver(navigation, vault);
   const resolveEmbed = createPageEmbedResolver(vault, effectivePageState);
 
-  // Fire-and-forget, same as PageHost's onUpdateDescription/onArchive calls
-  // into PageOperations — the UI reacts to the Vault's own notify() once
-  // the Gate's rebuild lands (via AppLayout's single useVault() subscription),
-  // never to this call's return value.
-  const onToggleComplete = (task: TaskOccurrence): void => {
-    taskActions.toggleComplete(task);
-  };
-
   // Clicking a task opens its source note — the same PageOperations.open()
   // every other sidebar entry (FolderTree, DailyNotesList) already uses,
   // via the sourcePageId every TaskOccurrence already carries. Also hands
@@ -106,28 +98,6 @@ export function Tasks({
     }
   };
 
-  // Opens the exact same Calendar (TaskDatePicker) a row's Change due
-  // date menu item uses, via Task.tsx's own onChangeDueDate wiring — same
-  // fire-and-forget shape as onToggleComplete, dispatching straight to
-  // TaskOperations.setDate()/clearDate() (the one owning facade for
-  // task-line mutation, per ADR-031), never touching Vault/PageOperations
-  // itself, and never moving the task to a different page.
-  const onChangeDueDate = (task: TaskOccurrence, date: string | null): void => {
-    taskActions.changeDueDate(task, date);
-  };
-
-  // Same fire-and-forget shape as onToggleComplete — dispatches straight
-  // to TaskOperations (the one owning facade for task-line mutation, per
-  // ADR-031), never touching Vault/PageOperations itself.
-  const onDeleteTask = (task: TaskOccurrence): void => {
-    taskActions.remove(task);
-  };
-
-  // Same fire-and-forget, TaskOperations-only shape as onDeleteTask.
-  const onDuplicateTask = (task: TaskOccurrence): void => {
-    taskActions.duplicate(task);
-  };
-
   return (
     <View
       navigation={
@@ -141,11 +111,11 @@ export function Tasks({
         tasks,
         inboxPageId,
         workspace,
-        onToggleComplete,
+        onToggleComplete: taskActions.toggleComplete,
         onOpenTask,
-        onChangeDueDate,
-        onDuplicateTask,
-        onDeleteTask,
+        onChangeDueDate: taskActions.changeDueDate,
+        onDuplicateTask: taskActions.duplicate,
+        onDeleteTask: taskActions.remove,
         onEditTask,
         navigation,
         resolveWikiLink,

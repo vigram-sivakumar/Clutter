@@ -166,54 +166,13 @@ function parseTasksViewConfig(raw: unknown): PersistedTasksViewConfig | undefine
 
   const { showCompleted, autoSortCompleted, hiddenGroups, selectedTab } = raw as Record<string, unknown>;
 
-  const entry: {
-    showCompleted?: boolean;
-    autoSortCompleted?: boolean;
-    hiddenGroups?: string[];
-    selectedTab?: string;
-  } = {};
-  let sawAnyValidField = false;
-  let sawAnyField = false;
+  const entry: PersistedTasksViewConfig = {
+    ...(typeof showCompleted === 'boolean' && { showCompleted }),
+    ...(typeof autoSortCompleted === 'boolean' && { autoSortCompleted }),
+    ...(Array.isArray(hiddenGroups) && hiddenGroups.every((id) => typeof id === 'string') && { hiddenGroups }),
+    ...(typeof selectedTab === 'string' && { selectedTab }),
+  };
 
-  if (showCompleted !== undefined) {
-    sawAnyField = true;
-    if (typeof showCompleted === 'boolean') {
-      entry.showCompleted = showCompleted;
-      sawAnyValidField = true;
-    }
-  }
-
-  if (autoSortCompleted !== undefined) {
-    sawAnyField = true;
-    if (typeof autoSortCompleted === 'boolean') {
-      entry.autoSortCompleted = autoSortCompleted;
-      sawAnyValidField = true;
-    }
-  }
-
-  if (hiddenGroups !== undefined) {
-    sawAnyField = true;
-    if (Array.isArray(hiddenGroups) && hiddenGroups.every((id) => typeof id === 'string')) {
-      entry.hiddenGroups = hiddenGroups as string[];
-      sawAnyValidField = true;
-    }
-  }
-
-  if (selectedTab !== undefined) {
-    sawAnyField = true;
-    if (typeof selectedTab === 'string') {
-      entry.selectedTab = selectedTab;
-      sawAnyValidField = true;
-    }
-  }
-
-  // An entry with no recognized fields at all (e.g. `{}`, or every field
-  // malformed) carries no information — discarded outright, matching
-  // CollectionViewConfigStore's own per-entry discard-on-malformed posture,
-  // rather than kept as a silently-empty `{}` entry.
-  if (!sawAnyField || !sawAnyValidField) {
-    return undefined;
-  }
-
-  return entry;
+  // An empty or entirely malformed entry carries no persisted intent.
+  return Object.keys(entry).length > 0 ? entry : undefined;
 }

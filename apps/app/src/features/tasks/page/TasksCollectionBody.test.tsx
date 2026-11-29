@@ -40,6 +40,34 @@ function task(overrides: Partial<TaskOccurrence>): TaskOccurrence {
 const LIST_WITH_SOURCE = resolveCollectionView(TASKS_COLLECTION, { groupBy: 'none', listPropertyOverrides: { source: true } });
 
 describe('TasksCollectionBody', () => {
+  it('keeps an invalid explicit date in Unplanned and shows its original value for correction', () => {
+    const { container, getByText } = render(<TasksCollectionBody
+      view="tasks-unscheduled"
+      tasks={[task({ text: 'Correct this date', dueDate: '2026-02-30' })]}
+      collectionView={resolveCollectionView(TASKS_COLLECTION, { groupBy: 'none' })}
+      onToggleComplete={vi.fn()} onOpenTask={vi.fn()} onChangeDueDate={vi.fn()}
+    />);
+    expect(getByText('Correct this date')).toBeInTheDocument();
+    expect(getByText('2026-02-30')).toBeInTheDocument();
+    expect(container.querySelector('.task-row__due')).not.toHaveClass('is-overdue');
+  });
+
+  it.each([false, true])('retains stable completion-date ties in Inbox (auto sort: %s)', (autoSortCompleted) => {
+    const tasks = [
+      task({ sourcePageId: 'inbox', text: 'Same', completed: true, completedAt: '2026-08-01', startOffset: 1 }),
+      task({ sourcePageId: 'inbox', text: 'Same', completed: false, startOffset: 2 }),
+      task({ sourcePageId: 'inbox', text: 'Same', completed: true, completedAt: '2026-08-03', startOffset: 3 }),
+    ];
+    const { container } = render(<TasksCollectionBody
+      view="tasks-inbox" inboxPageId="inbox" tasks={tasks}
+      collectionView={resolveCollectionView(TASKS_COLLECTION, { groupBy: 'none' })}
+      displayConfig={{ showCompleted: true, autoSortCompleted }}
+      onToggleComplete={vi.fn()} onOpenTask={vi.fn()} onChangeDueDate={vi.fn()}
+    />);
+    const ids = [...container.querySelectorAll('[data-context-entry]')].map(row => row.getAttribute('data-context-entry'));
+    expect(ids).toEqual(['inbox:2', 'inbox:3', 'inbox:1']);
+  });
+
   it.each(['list', 'table'] as const)('%s groups All Tasks by exact due date when grouping is enabled', (layout) => {
     const onToggleComplete = vi.fn();
     const onOpenTask = vi.fn();

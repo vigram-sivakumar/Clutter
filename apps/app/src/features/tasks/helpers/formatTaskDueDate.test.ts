@@ -91,6 +91,13 @@ describe('formatTaskDueDateLong', () => {
   });
 });
 
+it('preserves invalid dates as raw input rather than rolling over or throwing', () => {
+  for (const invalid of ['2026-02-30', '2026-13-45', 'not-a-date']) {
+    expect(formatTaskDueDate(invalid)).toBe(invalid);
+    expect(formatTaskDueDateLong(invalid)).toBe(invalid);
+  }
+});
+
 describe('formatTaskDueTime', () => {
   afterEach(() => {
     setSystemLocaleOverride(null);

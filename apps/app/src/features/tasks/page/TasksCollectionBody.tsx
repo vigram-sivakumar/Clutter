@@ -15,7 +15,6 @@ import { TaskDueDateButton } from './TaskDueDateButton';
 import { TaskTitleActions } from './TaskTitleActions';
 import { Checkbox } from '@components/checkbox/Checkbox';
 import { renderCompactMarkdown } from '@features/markdown/render/renderCompactMarkdown';
-import { formatTaskTitle } from '../helpers/formatTaskTitle';
 import { taskPropertyValues } from '../helpers/taskPropertyValues';
 import { sortEntries } from '@core/properties/collectionSort';
 import type { PropertyValues } from '@core/properties/collectionProperties';
@@ -173,15 +172,11 @@ export function TasksCollectionBody({
   // The view decides the dataset. Ordering uses the collection's sort (Name A→Z by default). The legacy
   // auto-sort preference only has an effect on the separate Inbox collection, which can contain both states.
   const dataset = tasksForView(view, tasks, displayConfig, inboxPageId);
-  const entries = displayConfig.autoSortCompleted
-    ? [
-        ...sortEntries(dataset.filter((task) => !task.completed).map(toEntry), sort),
-        ...sortEntries(getCompletedTasks(dataset).map(toEntry), sort),
-      ]
-    : sortEntries(
-        [...dataset.filter((task) => !task.completed), ...getCompletedTasks(dataset)].map(toEntry),
-        sort
-      );
+  const activeEntries = dataset.filter((task) => !task.completed).map(toEntry);
+  const completedEntries = getCompletedTasks(dataset).map(toEntry);
+  const entries = view === 'tasks-inbox' && displayConfig.autoSortCompleted
+    ? [...sortEntries(activeEntries, sort), ...sortEntries(completedEntries, sort)]
+    : sortEntries([...activeEntries, ...completedEntries], sort);
 
   // Grouping is controlled by the existing collection preference for every task view,
   // including All Tasks. Keep exact-date sections; do not add planning-level Overdue/Upcoming groups.
@@ -207,9 +202,9 @@ export function TasksCollectionBody({
     );
   }
 
-  const titleOf = ({ task }: TaskEntry) => (
+  const titleOf = ({ task, values }: TaskEntry) => (
     <span className={`task-title ${task.completed ? 'is-completed' : ''}`}>
-      {renderCompactMarkdown(formatTaskTitle(task.text, task.dueDate, task.dueTime), {
+      {renderCompactMarkdown(values.name ?? '', {
         resolveWikiLink,
         resolveTag,
         resolveEmbed,

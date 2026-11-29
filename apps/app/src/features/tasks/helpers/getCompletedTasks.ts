@@ -12,6 +12,5 @@ export function getCompletedTasks(
 ): readonly TaskOccurrence[] {
   return tasks
     .filter((task) => task.completed)
-    .slice()
     .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''));
 }

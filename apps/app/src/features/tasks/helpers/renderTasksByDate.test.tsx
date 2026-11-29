@@ -56,6 +56,20 @@ describe('renderTasksByDate', () => {
     vi.useRealTimers();
   });
 
+  it('keeps a malformed past-looking date in Unplanned without an overdue badge or fabricated date', () => {
+    const invalid = task({ text: 'Correct this date', dueDate: '2026-02-30' });
+    const { getByText, queryByText } = render(<>{renderTasksByDate({
+      tasks: [invalid], workspace: new Workspace(),
+      onToggleComplete: vi.fn(), onOpenTask: vi.fn(), onChangeDueDate: vi.fn(),
+      onDuplicateTask: vi.fn(), onDeleteTask: vi.fn(),
+    })}</>);
+    expect(getByText('Unplanned')).toBeInTheDocument();
+    expect(queryByText('Overdue')).not.toBeInTheDocument();
+    const row = getByText('Correct this date').closest('.entry')!;
+    expect(within(row as HTMLElement).getByText('2026-02-30')).toHaveClass('task__due-date');
+    expect(row.querySelector('.task__due-date')).not.toHaveClass('is-overdue');
+  });
+
   it('calls onToggleComplete with the clicked task when its checkbox is clicked', () => {
     const dueToday = task({ text: 'Review designs', dueDate: '2026-08-04' });
     const onToggleComplete = vi.fn();
