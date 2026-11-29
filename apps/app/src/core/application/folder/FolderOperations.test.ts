@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FolderOperations } from './FolderOperations';
+import { PageOperations } from '../page/PageOperations';
+import { PagePathResolver } from '../page/PagePathResolver';
+import { PageCreator } from '../page/PageCreator';
+import { PageFactory } from '../page/PageFactory';
+import { DailyNoteService } from '../daily-notes/DailyNoteService';
 import { FolderPathResolver } from '../../vault/persistence/FolderPathResolver';
 import { FolderCreator } from './FolderCreator';
 import { Vault } from '../../vault/models/Vault';
@@ -137,8 +142,12 @@ function setup(
     flushPagesBeforeArchive,
     onPagesPermanentlyDeleted,
     undefined,
-    onFoldersPermanentlyDeleted
+    onFoldersPermanentlyDeleted,
+    pageId => pageOperations.syncTemplateMarker(pageId)
   );
+  const pageOperations = new PageOperations(vault, workspace, documentRegistry, saveCoordinator,
+    coordinator, new PagePathResolver(vault), new PageCreator(makeSequentialIdGenerator(['test-page']), new PageFactory()),
+    folderOperations, new DailyNoteService(), () => {});
 
   return { vault, workspace, fileSystem, folderOperations, documentRegistry, saveCoordinator, coordinator };
 }

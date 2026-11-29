@@ -2185,7 +2185,7 @@ describe('VaultSyncService: external .folder.md edit reconciliation', () => {
     expect(disk).not.toMatch(/status:\s*archived/);
   });
 
-  it('unrelated field edited in place with status unchanged performs no reconciliation write', async () => {
+  it('adopts an unrelated field edit once with no reconciliation write', async () => {
     const projects = makeProjectsFolder();
     const { vault, fileSystem, watcher } = setup([], [projects]);
 
@@ -2194,16 +2194,23 @@ describe('VaultSyncService: external .folder.md edit reconciliation', () => {
       ['---', 'id: folder-projects', 'status: active', 'icon: 📁', '---', ''].join('\n')
     );
 
+    const path = `${ROOT}/Projects/.folder.md`;
+    const inspected = await fileSystem.readFile(path);
+    const write = vi.spyOn(fileSystem, 'writeFile');
     let notificationCount = 0;
-    vault.subscribe(() => {
-      notificationCount += 1;
-    });
+    vault.subscribe(() => { notificationCount += 1; });
 
     watcher.emit({ type: 'changed', path: 'Projects/.folder.md' });
     await flush();
 
-    expect(notificationCount).toBe(0);
-    expect(vault.getFolder('folder-projects')!.metadata.status).toBe('active');
+    expect(notificationCount).toBe(1);
+    expect(vault.getFolder('folder-projects')!.metadata).toMatchObject({ status: 'active', icon: '📁' });
+    watcher.emit({ type: 'changed', path: 'Projects/.folder.md' });
+    await flush();
+    expect(notificationCount).toBe(1);
+    expect(write).not.toHaveBeenCalled();
+    expect(await fileSystem.readFile(path)).toBe(inspected);
+
   });
 
   it('archived folder edited in place while still inside Archive/ is left untouched (repair is one-directional)', async () => {

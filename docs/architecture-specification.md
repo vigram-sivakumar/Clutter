@@ -370,7 +370,8 @@ Be the only mechanism that writes a page/folder to disk and mutates the Vault on
   }
 
 + type PersistenceOperation =
-    | { kind: 'save'; content: string; transform?: (markdown: string, source: PageSource) => string }
+    | { kind: 'save'; content: string; transform?: (markdown: string, source: PageSource) => string; metadata?: Partial<PageMetadata>; expectedDiskFingerprint?: string; sessionContext?: SaveSessionContext; metadataTransform?: never }
+    | { kind: 'save'; metadataTransform: (current: Page) => Partial<PageMetadata> | null; sessionContext?: SaveSessionContext; content?: never; transform?: never; metadata?: never; expectedDiskFingerprint?: never }
     | { kind: 'create'; path: string; content: string }
     | { kind: 'delete' }
     | { kind: 'move'; destinationFolderId: string }
@@ -378,6 +379,8 @@ Be the only mechanism that writes a page/folder to disk and mutates the Vault on
     | { kind: 'archive' }
     | { kind: 'restore'; conflict?: 'inbox' };
 ```
+
+ADR-082: `SaveSessionContext = { readonly getBase: () => { readonly fingerprint: string | undefined } | null; readonly acknowledge: (fingerprint: string | undefined) => void }`. Both save branches run in the existing Gate tail. Metadata-only transforms calculate the patch (or null for a no-write success) from the dequeued Page and retain its exact durable body. PageOperations captures the exact session, samples its disk base at dequeue and acknowledges an installed base inside the tail before the next operation, only if the captured session remains current and its sampled base is unchanged. A diverged session's metadata write refuses, preserving ADR-063; body writes retain existing conditional/byte-identical success. No-op, failed, abandoned and stale-session operations do not acknowledge. FolderOperations delegates template-marker maintenance to PageOperations.syncTemplateMarker through Application's existing callback composition; no direct descendant page writes. Recheck metadata archive eligibility at dequeue.
 
 ### Internal collaborators
 `- writeParseRebuildReplace` (shared with Sync), `- MoveService` (invoked internally when `kind` implies a path change: move/archive/restore), Vault Ingest's `FrontmatterSerializer`/`FrontmatterParser`/`PageRebuilder`, `Vault` mutation methods.

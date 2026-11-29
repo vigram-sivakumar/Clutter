@@ -23,7 +23,6 @@ import type { FolderMetadata } from '../../vault/models/FolderMetadata';
 import { isDailyNotesFolderOrDescendant, type ReservedFolderId } from '../../vault/initialize/ReservedResources';
 import { VaultPath } from '../../vault/ingest/VaultPath';
 import { resolveFolderPathOrRoot } from '../../vault/persistence/resolveFolderPathOrRoot';
-import { evaluateTemplateMarker } from '../../vault/ingest/frontmatter/templateMarker';
 import {
   NO_REFERENCE_REWRITE,
   findReferencingPageIds,
@@ -190,7 +189,8 @@ export class FolderOperations {
      * Told after a folder was permanently deleted, with the folder and every folder nested in it (same moment
      * as `onPagesPermanentlyDeleted`, never for an abandoned delete). Supplied by the Composition Root.
      */
-    private readonly onFoldersPermanentlyDeleted: (folderIds: readonly string[]) => void = () => {}
+    private readonly onFoldersPermanentlyDeleted: (folderIds: readonly string[]) => void = () => {},
+    private readonly syncPageTemplateMarker: (pageId: string) => Promise<void> = async () => { throw new Error('Page template marker owner not wired'); }
   ) {}
 
   /**
@@ -796,22 +796,8 @@ export class FolderOperations {
         continue;
       }
 
-      const lines = evaluateTemplateMarker(page.metadata.unownedFrontmatter ?? [], nowInTemplates);
-
-      if (lines === null) {
-        continue;
-      }
-
       try {
-        const saved = await this.coordinator.enqueue(page.id, {
-          kind: 'save',
-          content: page.source.markdown,
-          metadata: { unownedFrontmatter: lines },
-        });
-
-        if (saved.status === 'abandoned') {
-          failures.push(page.path);
-        }
+        await this.syncPageTemplateMarker(page.id);
       } catch {
         failures.push(page.path);
       }

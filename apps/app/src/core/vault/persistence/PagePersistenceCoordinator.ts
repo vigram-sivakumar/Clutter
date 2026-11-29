@@ -40,6 +40,11 @@ import {
  * 'create-folder' is the one folder-scoped kind: folder operations reuse
  * this same Gate, keyed by folder id instead of page id, per spec §7.
  */
+export interface SaveSessionContext {
+  readonly getBase: () => { readonly fingerprint: string | undefined } | null;
+  readonly acknowledge: (fingerprint: string | undefined) => void;
+}
+
 export type PersistenceOperation =
   | {
       readonly kind: 'save';
@@ -60,6 +65,17 @@ export type PersistenceOperation =
        * Absent: the Vault's own belief (`page.sourceFingerprint`) is used.
        */
       readonly expectedDiskFingerprint?: string;
+      readonly metadataTransform?: never;
+      readonly sessionContext?: SaveSessionContext;
+    }
+  | {
+      readonly kind: 'save';
+      readonly content?: never;
+      readonly transform?: never;
+      readonly metadata?: never;
+      readonly metadataTransform: (current: Page) => Partial<PageMetadata> | null;
+      readonly expectedDiskFingerprint?: never;
+      readonly sessionContext?: SaveSessionContext;
     }
   | {
       readonly kind: 'create';
@@ -416,10 +432,35 @@ export class PagePersistenceCoordinator {
 
     switch (operation.kind) {
       case 'save': {
-        const target = operation.metadata
-          ? { ...current, metadata: { ...current.metadata, ...operation.metadata } }
-          : current;
-        return this.writeParseRebuildReplace(target, operation.transform ? operation.transform(current.source.markdown, current.source) : operation.content, operation.expectedDiskFingerprint);
+        const base = operation.sessionContext?.getBase();
+        if (operation.sessionContext && base === null) {
+          throw new AtomicExternalChangeError(current.path);
+        }
+        if (operation.sessionContext && operation.expectedDiskFingerprint !== undefined) {
+          throw new Error('A save cannot carry both a fixed and a session-owned disk base');
+        }
+        const patch = operation.metadataTransform
+          ? operation.metadataTransform(current)
+          : operation.metadata;
+        if (patch === null) return { status: 'saved', page: current };
+        // Preserve the existing refusal of metadata edits from a session
+        // whose base has diverged. Actual body writes retain the guarded
+        // writer's byte-identical already-applied success path.
+        if (operation.metadataTransform && base && this.fileSystem.writesAreAtomic &&
+            base.fingerprint !== current.sourceFingerprint) {
+          throw new AtomicExternalChangeError(current.path);
+        }
+        const target = patch ? { ...current, metadata: { ...current.metadata, ...patch } } : current;
+        const markdown = operation.metadataTransform
+          ? current.source.markdown
+          : operation.transform ? operation.transform(current.source.markdown, current.source) : operation.content;
+        if (markdown === undefined) throw new Error('Body save requires content or a transform');
+        const result = await this.writeParseRebuildReplace(target, markdown, base?.fingerprint ?? operation.expectedDiskFingerprint);
+        if (result.status === 'saved' && base &&
+            (!operation.metadataTransform || base.fingerprint === current.sourceFingerprint)) {
+          operation.sessionContext?.acknowledge(result.page.sourceFingerprint);
+        }
+        return result;
       }
       case 'archive':
         return this.runArchive(current);

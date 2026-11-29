@@ -637,6 +637,42 @@ describe('PageOperations.renameCustomProperty()', () => {
     return { page, other, ...setup(page, undefined, undefined, undefined, [other]) };
   }
 
+  it('composes queued body, property and metadata edits against the actual dequeued page', async () => {
+    const { page, coordinator, vault, fileSystem, pageOperations } = await setupWithFrontmatter('author: Jane\npriority: high');
+    const body = coordinator.enqueue(page.id, { kind: 'save', content: 'New body' });
+    const rename = pageOperations.renameCustomProperty(page.id, 'priority', 'importance');
+    const value = pageOperations.setCustomPropertyValue(page.id, 'author', 'text', 'Ada');
+    const description = pageOperations.updateMetadata(page.id, { description: 'New description' });
+    await Promise.all([body, rename, value, description]);
+    const saved = vault.getPage(page.id)!;
+    expect(saved.source.markdown).toBe('New body');
+    expect(saved.metadata.unownedFrontmatter).toEqual(['author: Ada', 'importance: high']);
+    expect(saved.metadata.description).toBe('New description');
+    expect(await fileSystem.readFile(page.path)).toContain('New body');
+  });
+
+  it('rechecks archived admission when a metadata request waits behind archive', async () => {
+    const { page, coordinator, vault, pageOperations } = await setupWithFrontmatter('author: Jane');
+    const archive = coordinator.enqueue(page.id, { kind: 'archive' });
+    const metadata = pageOperations.updateMetadata(page.id, { description: 'Must not write' });
+    const refusal = expect(metadata).rejects.toThrow(/Cannot edit archived page/);
+    expect((await archive).status).toBe('saved');
+    await refusal;
+    expect(vault.getPage(page.id)!.metadata.status).toBe('archived');
+    expect(vault.getPage(page.id)!.metadata.description).not.toBe('Must not write');
+  });
+
+  it('evaluates no-op intent after preceding property edits and performs no extra write', async () => {
+    const { page, fileSystem, pageOperations } = await setupWithFrontmatter('author: Jane');
+    const write = vi.spyOn(fileSystem, 'writeFile');
+    await Promise.all([
+      pageOperations.addSystemProperty(page.id, 'tags'),
+      pageOperations.addSystemProperty(page.id, 'tags'),
+    ]);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(await fileSystem.readFile(page.path)).toContain('tags: []');
+  });
+
   it("renames only this note's frontmatter key, keeping the value, other keys, and other notes", async () => {
     const { page, other, vault, fileSystem, pageOperations } = await setupWithFrontmatter(
       'author: Jane\npriority: high\nmeta:\n  nested: yes\ntags:\n  - work'
@@ -828,12 +864,12 @@ describe('PageOperations.renameCustomProperty()', () => {
           'Priority: high\ndue: 2026-01-01'
         );
         const before = await fileSystem.readFile(page.path);
-        const enqueue = vi.spyOn(coordinator, 'enqueue');
+        const write = vi.spyOn(fileSystem, 'writeFile');
 
         await expect(
           pageOperations.addCustomProperty(page.id, name, { type: 'text', value: null })
         ).rejects.toThrow();
-        expect(enqueue).not.toHaveBeenCalled();
+        expect(write).not.toHaveBeenCalled();
         expect(await fileSystem.readFile(page.path)).toBe(before);
       }
     );
@@ -998,13 +1034,13 @@ describe('PageOperations.renameCustomProperty()', () => {
       });
 
       it('with its entry already there it is already listed: nothing is written, nothing duplicated or moved', async () => {
-        const { page, coordinator, fileSystem, pageOperations } = await setupWithFrontmatter('tags:\n  - x\nA: 1');
+        const { page, fileSystem, pageOperations } = await setupWithFrontmatter('tags:\n  - x\nA: 1');
         const before = await fileSystem.readFile(page.path);
-        const enqueue = vi.spyOn(coordinator, 'enqueue');
+        const write = vi.spyOn(fileSystem, 'writeFile');
 
         await pageOperations.addSystemProperty(page.id, 'tags');
 
-        expect(enqueue).not.toHaveBeenCalled();
+        expect(write).not.toHaveBeenCalled();
         expect(await fileSystem.readFile(page.path)).toBe(before);
       });
 
@@ -1033,13 +1069,13 @@ describe('PageOperations.renameCustomProperty()', () => {
       });
 
       it('an order that changes nothing writes nothing', async () => {
-        const { page, coordinator, pageOperations } = await setupWithFrontmatter('A: 1\nB: 2');
-        const enqueue = vi.spyOn(coordinator, 'enqueue');
+        const { page, pageOperations, fileSystem } = await setupWithFrontmatter('A: 1\nB: 2');
+        const write = vi.spyOn(fileSystem, 'writeFile');
 
         await pageOperations.reorderProperties(page.id, ['A', 'B']);
         await pageOperations.reorderProperties(page.id, ['ghost']);
 
-        expect(enqueue).not.toHaveBeenCalled();
+        expect(write).not.toHaveBeenCalled();
       });
 
       it('rejects for an archived page, writing nothing', async () => {
@@ -1173,26 +1209,26 @@ describe('PageOperations.renameCustomProperty()', () => {
       });
 
       it('already listed in a visible section is a no-op without a write', async () => {
-        const { page, coordinator, pageOperations } = await setupWithFrontmatter('tags:\n  - x');
-        const enqueue = vi.spyOn(coordinator, 'enqueue');
+        const { page, pageOperations, fileSystem } = await setupWithFrontmatter('tags:\n  - x');
+        const write = vi.spyOn(fileSystem, 'writeFile');
 
         await pageOperations.addSystemProperty(page.id, 'tags');
 
-        expect(enqueue).not.toHaveBeenCalled();
+        expect(write).not.toHaveBeenCalled();
       });
 
       it('recognizes keys case-insensitively, and rejects custom keys, lastOpened, archived and unknown pages with no write', async () => {
-        const { page, coordinator, pageOperations } = await setupWithFrontmatter('priority: high\nTags:\n  - x');
-        const enqueue = vi.spyOn(coordinator, 'enqueue');
+        const { page, coordinator, pageOperations, fileSystem } = await setupWithFrontmatter('priority: high\nTags:\n  - x');
+        const write = vi.spyOn(fileSystem, 'writeFile');
 
         await pageOperations.addSystemProperty(page.id, 'tags');
-        expect(enqueue).not.toHaveBeenCalled();
+        expect(write).not.toHaveBeenCalled();
 
         for (const key of ['priority', 'properties', 'showProperties', 'lastOpened']) {
           await expect(pageOperations.addSystemProperty(page.id, key as 'tags')).rejects.toThrow(/not a system property/);
         }
         await expect(pageOperations.addSystemProperty('nope', 'tags')).rejects.toThrow(/Page not found/);
-        expect(enqueue).not.toHaveBeenCalled();
+        expect(write).not.toHaveBeenCalled();
 
         await archiveDirectly(coordinator, page.id);
         await expect(pageOperations.addSystemProperty(page.id, 'created')).rejects.toThrow(/Cannot edit archived page/);
@@ -1253,17 +1289,17 @@ describe('PageOperations.renameCustomProperty()', () => {
       });
 
       it('not listed is a no-op; custom keys, lastOpened, archived and unknown pages are rejected with no write', async () => {
-        const { page, coordinator, pageOperations } = await setupWithFrontmatter('priority: high\ncreated: true');
-        const enqueue = vi.spyOn(coordinator, 'enqueue');
+        const { page, coordinator, pageOperations, fileSystem } = await setupWithFrontmatter('priority: high\ncreated: true');
+        const write = vi.spyOn(fileSystem, 'writeFile');
 
         await pageOperations.removeSystemProperty(page.id, 'tags');
-        expect(enqueue).not.toHaveBeenCalled();
+        expect(write).not.toHaveBeenCalled();
 
         for (const key of ['priority', 'properties', 'showProperties', 'lastOpened']) {
           await expect(pageOperations.removeSystemProperty(page.id, key as 'tags')).rejects.toThrow(/can be removed/);
         }
         await expect(pageOperations.removeSystemProperty('nope', 'tags')).rejects.toThrow(/Page not found/);
-        expect(enqueue).not.toHaveBeenCalled();
+        expect(write).not.toHaveBeenCalled();
 
         await archiveDirectly(coordinator, page.id);
         await expect(pageOperations.removeSystemProperty(page.id, 'created')).rejects.toThrow(/Cannot edit archived page/);
@@ -1351,12 +1387,12 @@ describe('PageOperations.renameCustomProperty()', () => {
       it('rejects a missing key, a system key, `properties` / `showProperties`, or an archived page, writing nothing', async () => {
         const { page, coordinator, fileSystem, pageOperations } = await setupWithFrontmatter('priority: high\ntags:\n  - x');
         const before = await fileSystem.readFile(page.path);
-        const enqueue = vi.spyOn(coordinator, 'enqueue');
+        const write = vi.spyOn(fileSystem, 'writeFile');
 
         for (const key of ['missing', 'tags', 'created', 'properties', 'showProperties']) {
           await expect(pageOperations.deleteCustomProperty(page.id, key)).rejects.toThrow(/No custom property/);
         }
-        expect(enqueue).not.toHaveBeenCalled();
+        expect(write).not.toHaveBeenCalled();
         expect(await fileSystem.readFile(page.path)).toBe(before);
 
         await archiveDirectly(coordinator, page.id);
@@ -1390,11 +1426,11 @@ describe('PageOperations.renameCustomProperty()', () => {
       });
 
       it('on a page already without properties writes nothing, and rejects an archived or unknown page', async () => {
-        const { page, coordinator, pageOperations } = await setupWithFrontmatter('');
-        const enqueue = vi.spyOn(coordinator, 'enqueue');
+        const { page, coordinator, pageOperations, fileSystem } = await setupWithFrontmatter('');
+        const write = vi.spyOn(fileSystem, 'writeFile');
 
         await pageOperations.deleteAllProperties(page.id);
-        expect(enqueue).not.toHaveBeenCalled();
+        expect(write).not.toHaveBeenCalled();
 
         await expect(pageOperations.deleteAllProperties('nope')).rejects.toThrow(/Page not found/);
         await archiveDirectly(coordinator, page.id);
@@ -1462,18 +1498,18 @@ describe('PageOperations.renameCustomProperty()', () => {
       });
 
       it('setting what it already is writes nothing; `showProperties: true` counts as shown and is left as written', async () => {
-        const { page, coordinator, vault, pageOperations } = await setupWithFrontmatter('showProperties: true\ntags: []');
-        const enqueue = vi.spyOn(coordinator, 'enqueue');
+        const { page, vault, pageOperations, fileSystem } = await setupWithFrontmatter('showProperties: true\ntags: []');
+        const write = vi.spyOn(fileSystem, 'writeFile');
 
         await pageOperations.setPropertiesSectionHidden(page.id, false);
-        expect(enqueue).not.toHaveBeenCalled();
+        expect(write).not.toHaveBeenCalled();
         expect(linesOf(vault, page.id)).toEqual(['showProperties: true']);
 
         await pageOperations.setPropertiesSectionHidden(page.id, true);
-        expect(enqueue).toHaveBeenCalledTimes(1);
+        expect(write).toHaveBeenCalledTimes(1);
 
         await pageOperations.setPropertiesSectionHidden(page.id, true);
-        expect(enqueue).toHaveBeenCalledTimes(1);
+        expect(write).toHaveBeenCalledTimes(1);
       });
 
       it('rejects for an archived or unknown page, writing nothing', async () => {

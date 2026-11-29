@@ -1581,30 +1581,34 @@ export class PageOperations {
     return copyId;
   }
 
-  /**
-   * Every Gate operation on a page goes through here (ADR-063). Two jobs, both about the session's `diskFingerprint`,
-   * the version of the note on disk it started from:
-   * - a guarded `save` that carries no expectation of its own (a metadata patch) is held to the session's base, so it
-   *   cannot overwrite an edit made elsewhere any more than a body save can;
-   * - when Clutter itself rewrites the file (a metadata save, a rename, an archive) and the session was in step with
-   *   the Vault when it asked, the session follows to the text just written. Without that, the next body save would
-   *   see Clutter's own write as someone else's and report a false conflict. A session that had already diverged (a
-   *   dirty one whose note Sync saw change) keeps its old base, so the real conflict stays.
-   */
+  /** Capture the exact session, sample its base at dequeue, and acknowledge inside the Gate tail. */
   private async enqueueGate(pageId: string, operation: PersistenceOperation): Promise<PersistenceResult> {
     const session = this.documentRegistry.get(pageId);
+    if (operation.kind === 'save' && session) {
+      let sampled: string | undefined;
+      return this.coordinator.enqueue(pageId, {
+        ...operation,
+        sessionContext: {
+          getBase: () => {
+            if (this.documentRegistry.get(pageId) !== session || session.state === DocumentState.Disposed) return null;
+            sampled = session.diskFingerprint;
+            return { fingerprint: sampled };
+          },
+          acknowledge: fingerprint => {
+            if (this.documentRegistry.get(pageId) === session && session.state !== DocumentState.Disposed && session.diskFingerprint === sampled) {
+              session.diskFingerprint = fingerprint ?? sampled;
+            }
+          },
+        },
+      });
+    }
+    // Structural operations retain their established acknowledgement until
+    // the structural admission/reconciliation batch.
     const inStepWithVault = session !== undefined && session.diskFingerprint === this.vault.getPage(pageId)?.sourceFingerprint;
-    const guarded =
-      operation.kind === 'save' && operation.expectedDiskFingerprint === undefined && session?.diskFingerprint !== undefined
-        ? { ...operation, expectedDiskFingerprint: session.diskFingerprint }
-        : operation;
-
-    const result = await this.coordinator.enqueue(pageId, guarded);
-
-    if (result.status === 'saved' && session && (inStepWithVault || guarded.kind === 'save')) {
+    const result = await this.coordinator.enqueue(pageId, operation);
+    if (result.status === 'saved' && session && inStepWithVault && this.documentRegistry.get(pageId) === session) {
       session.diskFingerprint = result.page.sourceFingerprint ?? session.diskFingerprint;
     }
-
     return result;
   }
 
@@ -2273,8 +2277,7 @@ export class PageOperations {
         const result = await this.enqueueGate(pageId, {
           kind: 'save',
           content: durableContent,
-          // What this session believes is on disk: a save refuses to replace anything else (ADR-063).
-          ...(session.diskFingerprint !== undefined && { expectedDiskFingerprint: session.diskFingerprint }),
+          // The Gate samples the captured session's base at dequeue.
         });
 
         if (result.status === 'abandoned') {
@@ -2282,8 +2285,7 @@ export class PageOperations {
           return;
         }
 
-        // Written: the session now corresponds to the text just installed.
-        if (result.status === 'saved') session.diskFingerprint = result.page.sourceFingerprint ?? session.diskFingerprint;
+        // The Gate has acknowledged the installed base before releasing its queue.
       } else {
         if (!draftDescriptor) {
           throw new Error(`Page not found: ${pageId}`);
@@ -2360,8 +2362,12 @@ export class PageOperations {
 
       const result = await this.enqueueGate(pageId, {
         kind: 'save',
-        content: page.source.markdown,
-        metadata: this.withEditedKeysCanonicalized(page, patch),
+        metadataTransform: current => {
+          if (this.vault.isPageEffectivelyArchived(current) && !options.allowArchived) {
+            throw new Error(`Cannot edit archived page: ${pageId}. Restore it before editing.`);
+          }
+          return this.withEditedKeysCanonicalized(current, patch);
+        },
       });
 
       if (result.status === 'abandoned') {
@@ -2652,8 +2658,7 @@ export class PageOperations {
    * The one write every property method above shares: the Gate's 'save' with a metadata patch carrying
    * this page's new preserved frontmatter lines — and, when a change moved entries, the new physical
    * order of the file's entries — only this page, never its body or any other page. `change` gets the
-   * current state and returns the new one (or null for a no-op); it throws to refuse, before anything is
-   * enqueued. The order in the patch only matters to the write: the saved document is parsed again
+   * current state and returns the new one (or null for a no-op); it throws to refuse at dequeue, before any disk write. The order in the patch only matters to the write: the saved document is parsed again
    * and the page rebuilt from the file (the Gate's write-parse-rebuild-replace), so the page's order is
    * always the file's.
    */
@@ -2672,22 +2677,22 @@ export class PageOperations {
       throw new Error(`Cannot edit archived page: ${pageId}. Restore it before editing.`);
     }
 
-    const next = change({
-      lines: page.metadata.unownedFrontmatter ?? [],
-      order: page.metadata.frontmatterEntryOrder,
-    });
-
-    if (next === null) {
-      return;
-    }
-
     const result = await this.enqueueGate(pageId, {
       kind: 'save',
-      content: page.source.markdown,
-      metadata: {
-        unownedFrontmatter: next.lines,
-        ...(next.order !== undefined && { frontmatterEntryOrder: next.order }),
-        ...systemValuePatch(next),
+      metadataTransform: current => {
+        if (this.vault.isPageEffectivelyArchived(current)) {
+          throw new Error(`Cannot edit archived page: ${pageId}. Restore it before editing.`);
+        }
+        const next = change({
+          lines: current.metadata.unownedFrontmatter ?? [],
+          order: current.metadata.frontmatterEntryOrder,
+        });
+        if (next === null) return null;
+        return {
+          unownedFrontmatter: next.lines,
+          ...(next.order !== undefined && { frontmatterEntryOrder: next.order }),
+          ...systemValuePatch(next),
+        };
       },
     });
 
@@ -3241,16 +3246,23 @@ export class PageOperations {
    * the frontmatter already says the right thing, so an unrelated move never
    * costs a save.
    */
-  private async syncTemplateMarker(pageId: string): Promise<void> {
+  public async syncTemplateMarker(pageId: string): Promise<void> {
     const page = this.vault.getPage(pageId);
 
     if (!page || this.vault.isPageEffectivelyArchived(page)) {
       return;
     }
 
-    const inTemplates = this.vault.isFolderWithinReservedFolder(page.parentId, 'templates');
-
-    await this.saveCustomFrontmatter(pageId, (lines) => evaluateTemplateMarker(lines, inTemplates));
+    const result = await this.enqueueGate(pageId, {
+      kind: 'save',
+      metadataTransform: current => {
+        if (this.vault.isPageEffectivelyArchived(current)) return null;
+        const lines = evaluateTemplateMarker(current.metadata.unownedFrontmatter ?? [],
+          this.vault.isFolderWithinReservedFolder(current.parentId, 'templates'));
+        return lines === null ? null : { unownedFrontmatter: lines };
+      },
+    });
+    if (result.status === 'abandoned') throw new Error(`Page not found: ${pageId}`);
   }
 
   /**

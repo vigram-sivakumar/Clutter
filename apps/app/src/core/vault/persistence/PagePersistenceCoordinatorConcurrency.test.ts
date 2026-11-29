@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PagePersistenceCoordinator } from './PagePersistenceCoordinator';
 import { MoveService } from './MoveService';
 import { Vault } from '../../vault/models/Vault';
@@ -283,3 +283,29 @@ describe('PagePersistenceCoordinator: knowing when it is idle', () => {
   });
 });
 
+
+describe('queued save acknowledgement (ADR-082)', () => {
+  it('does not acknowledge a no-op or a failed write; later valid metadata and body intents still compose', async () => {
+    const { vault, fileSystem, coordinator } = setup();
+    const id = 'page-a';
+    await coordinator.enqueue(id, { kind: 'create', path: `${ROOT}/A.md`, parentId: null, content: noteDocument(id, 'Original') });
+    let base = vault.getPage(id)!.sourceFingerprint;
+    const acknowledge = vi.fn((fingerprint: string | undefined) => { base = fingerprint; });
+    const sessionContext = { getBase: () => ({ fingerprint: base }), acknowledge };
+    const write = vi.spyOn(fileSystem, 'writeFile');
+    await coordinator.enqueue(id, { kind: 'save', metadataTransform: () => null, sessionContext });
+    expect(write).not.toHaveBeenCalled();
+    expect(acknowledge).not.toHaveBeenCalled();
+    write.mockRejectedValueOnce(new Error('disk full'));
+    await expect(coordinator.enqueue(id, { kind: 'save', content: 'Failed', sessionContext })).rejects.toThrow('disk full');
+    expect(acknowledge).not.toHaveBeenCalled();
+    expect(vault.getPage(id)!.source.markdown).toBe('Original');
+    const metadata = coordinator.enqueue(id, { kind: 'save', metadataTransform: () => ({ description: 'Kept' }), sessionContext });
+    const body = coordinator.enqueue(id, { kind: 'save', content: 'Next', sessionContext });
+    await Promise.all([metadata, body]);
+    expect(acknowledge).toHaveBeenCalledTimes(2);
+    expect(vault.getPage(id)!.metadata.description).toBe('Kept');
+    expect(vault.getPage(id)!.source.markdown).toBe('Next');
+    expect(base).toBe(vault.getPage(id)!.sourceFingerprint);
+  });
+});

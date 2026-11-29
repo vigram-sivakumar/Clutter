@@ -866,7 +866,8 @@ export class Application {
       // touching a page's body directly.
       (referencingPageIds, mapping) => this.pageOperations.rewriteReferences(referencingPageIds, mapping),
       // Folders removed by a recursive delete: their parsed `.folder.md` entries leave the cache too.
-      (folderIds) => this.handleFoldersPermanentlyDeleted(folderIds)
+      (folderIds) => this.handleFoldersPermanentlyDeleted(folderIds),
+      (pageId) => this.pageOperations.syncTemplateMarker(pageId)
     );
     this.folderOperations.assetMoveFeedback = relayAssetMoveFeedback;
     this.pageOperations = new PageOperations(

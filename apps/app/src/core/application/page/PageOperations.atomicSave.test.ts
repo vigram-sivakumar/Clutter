@@ -207,6 +207,33 @@ describe('an edit saved through the atomic provider', () => {
     await vi.advanceTimersByTimeAsync(10);
   }
 
+  it('acknowledges successive queued body and metadata saves before the next write samples its base', async () => {
+    const parts = await openOnAtomicProvider();
+    const { pageOperations, page, disk, session, vault } = parts;
+    const first = pageOperations.save(page.id, 'First');
+    const description = pageOperations.updateMetadata(page.id, { description: 'Queued description' });
+    const second = pageOperations.save(page.id, 'Second');
+    await Promise.all([first, description, second]);
+    expect(vault.getPage(page.id)?.source.markdown).toBe('Second');
+    expect(vault.getPage(page.id)?.metadata.description).toBe('Queued description');
+    expect(session.diskFingerprint).toBe(contentIdentity(await disk.readFile(page.path)));
+    expect(session.currentRevision.markdown).toBe('Second');
+  });
+
+  it('does not persist a queued body intent after the captured session has been replaced', async () => {
+    const parts = await openOnAtomicProvider();
+    const { pageOperations, page, disk, documentRegistry, vault } = parts;
+    const before = await disk.readFile(page.path);
+    const pending = pageOperations.save(page.id, 'Old session edit');
+    documentRegistry.close(page.id);
+    const replacement = documentRegistry.open(page.id, page.source.markdown);
+    replacement.diskFingerprint = page.sourceFingerprint;
+    await expect(pending).rejects.toBeDefined();
+    expect(await disk.readFile(page.path)).toBe(before);
+    expect(vault.getPage(page.id)?.source.markdown).toBe(page.source.markdown);
+    expect(replacement.diskFingerprint).toBe(page.sourceFingerprint);
+  });
+
   it('a normal save is written whole, clean, with no failure and no record left', async () => {
     const parts = await openOnAtomicProvider();
 
