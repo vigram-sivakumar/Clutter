@@ -43,6 +43,12 @@ import {
  * 'create-folder' is the one folder-scoped kind: folder operations reuse
  * this same Gate, keyed by folder id instead of page id, per spec §7.
  */
+/** An existing reference writer's dependency footprint, not an additional queue. */
+export interface ReferenceMutationGuard {
+  readonly paths: readonly string[];
+  readonly assertCurrent: () => void;
+}
+
 export interface SaveSessionContext {
   readonly getBase: () => { readonly fingerprint: string | undefined } | null;
   readonly acknowledge: (fingerprint: string | undefined) => void;
@@ -89,6 +95,7 @@ export type PersistenceOperation =
       readonly expectedDiskFingerprint?: string;
       readonly metadataTransform?: never;
       readonly sessionContext?: SaveSessionContext;
+      readonly referenceGuard?: ReferenceMutationGuard;
     }
   | {
       readonly kind: 'save';
@@ -98,6 +105,7 @@ export type PersistenceOperation =
       readonly metadataTransform: (current: Page) => Partial<PageMetadata> | null;
       readonly expectedDiskFingerprint?: never;
       readonly sessionContext?: SaveSessionContext;
+      readonly referenceGuard?: ReferenceMutationGuard;
     }
   | {
       readonly kind: 'create';
@@ -116,8 +124,9 @@ export type PersistenceOperation =
   | {
       readonly kind: 'move';
       readonly destinationFolderId: string | null;
+      readonly captureReferences?: () => void;
     }
-  | { readonly kind: 'rename'; readonly title: string }
+  | { readonly kind: 'rename'; readonly title: string; readonly captureReferences?: () => void }
   | {
       readonly kind: 'create-folder';
       readonly path: string;
@@ -137,7 +146,7 @@ export type PersistenceOperation =
   // combined move+rename — FolderOperations.move() omits it,
   // FolderOperations.rename() supplies the folder's own current parentId
   // as destinationFolderId plus the new name.
-  | { readonly kind: 'move-folder'; readonly destinationFolderId: string | null; readonly name?: string }
+  | { readonly kind: 'move-folder'; readonly destinationFolderId: string | null; readonly name?: string; readonly captureReferences?: () => void }
   // ADR-026 §0/§3: deliberately not the page-scoped 'archive'/'restore'
   // kinds — a folder id can never reach a page-scoped kind name without an
   // early branch (runOperation() resolves vault.getPage(id) before its
@@ -153,7 +162,7 @@ export type PersistenceOperation =
   // and 'save' is dispatched only after the page-existence guard below,
   // which a folder id never passes. Backed by Vault.updateFolderMetadata()
   // (no path/parentId change), not archiveFolder/moveFolder.
-  | { readonly kind: 'update-folder-metadata'; readonly metadata: Partial<FolderMetadata>; readonly requireEditable?: boolean }
+  | { readonly kind: 'update-folder-metadata'; readonly metadata: Partial<FolderMetadata>; readonly requireEditable?: boolean; readonly referenceGuard?: ReferenceMutationGuard; readonly expectedCover?: string }
   // The shared lazy system-folder lifecycle: the one Gate kind every
   // reserved Vault folder (Daily Notes, Archive, and any future one) is
   // ensured through, immediately before the operation that needs it —
@@ -479,6 +488,12 @@ export class PagePersistenceCoordinator {
             if (existing && existing.path !== current.paths[0]) continue;
           }
           try {
+            if (current.operation.kind === 'save' || current.operation.kind === 'update-folder-metadata') {
+              current.operation.referenceGuard?.assertCurrent();
+            }
+            if (current.operation.kind === 'move' || current.operation.kind === 'rename' || current.operation.kind === 'move-folder') {
+              current.operation.captureReferences?.();
+            }
             return await this.withStructuralEditHold(id, current.operation, () =>
               this.runAdmittedOperation(id, current.operation, current.destination, deferReferences));
           } catch (error) {
@@ -515,7 +530,8 @@ export class PagePersistenceCoordinator {
   ): Promise<AdmissionPlan> {
     const plan = (source?: string, destination?: Destination): AdmissionPlan => ({
       operation,
-      paths: [...(source ? [source] : []), ...(destination ? [destination.path] : [])],
+      paths: [...(source ? [source] : []), ...(destination ? [destination.path] : []),
+        ...(source && (operation.kind === 'save' || operation.kind === 'update-folder-metadata') ? operation.referenceGuard?.paths ?? [] : [])],
       destination,
     });
     const ensure = (dependency: ReservedFolderId | 'assets-fallback'): AdmissionPlan =>
@@ -691,6 +707,10 @@ export class PagePersistenceCoordinator {
     if (operation.kind === 'update-folder-metadata') {
       if (operation.requireEditable && this.vault.isFolderEffectivelyArchived(id)) {
         throw new Error(`Cannot edit archived folder: ${id}. Restore it before editing.`);
+      }
+      const folder = this.vault.getFolder(id);
+      if (folder && operation.expectedCover !== undefined && folder.metadata.cover?.trim() !== operation.expectedCover) {
+        return { status: 'folder-metadata-updated', folder };
       }
       return this.runUpdateFolderMetadata(id, operation.metadata);
     }
@@ -1936,15 +1956,24 @@ export class PagePersistenceCoordinator {
   }
 
   /** ADR-083: refuse follow-up work if a captured resource is no longer at its installed destination. */
+  /** Shared path/identity check for every relocation reference writer. */
+  public assertRelocationCurrent(kind: 'page' | 'folder' | 'resource', id: string, oldPath: string, newPath: string): void {
+    const current = kind === 'page' ? this.vault.getPage(id) :
+      kind === 'folder' ? this.vault.getFolder(id) : this.vault.getResource(id);
+    if (current?.path !== newPath) throw new Error(`Reference relocation no longer current: ${newPath}`);
+    const occupants = [
+      this.vault.getPageByPathCaseInsensitive(oldPath),
+      this.vault.getFolderByPathCaseInsensitive(oldPath),
+      this.vault.getResourceByPathCaseInsensitive(oldPath),
+    ];
+    if (occupants.some(occupant => occupant && occupant.id !== id)) {
+      throw new Error(`Reference source path has been reused: ${oldPath}`);
+    }
+  }
+
   private assertAssetRelocationCurrent(steps: readonly AssetMoveStep[]): void {
     for (const { resource, newPath } of steps) {
-      if (this.vault.getResource(resource.id)?.path !== newPath) {
-        throw new Error(`Asset relocation no longer current: ${newPath}`);
-      }
-      const occupant = this.vault.getResourceByPathCaseInsensitive(resource.path);
-      if (occupant && occupant.id !== resource.id) {
-        throw new Error(`Asset source path has been reused: ${resource.path}`);
-      }
+      this.assertRelocationCurrent('resource', resource.id, resource.path, newPath);
     }
   }
 

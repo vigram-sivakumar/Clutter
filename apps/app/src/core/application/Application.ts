@@ -863,7 +863,7 @@ export class Application {
       // above, for the same construction-order reason: a folder move/rename's page-content rewrite is a
       // page write, and every page write goes through PageOperations, never through FolderOperations
       // touching a page's body directly.
-      (referencingPageIds, mapping) => this.pageOperations.rewriteReferences(referencingPageIds, mapping),
+      (referencingPageIds, mapping, guard) => this.pageOperations.rewriteReferences(referencingPageIds, mapping, guard),
       // Folders removed by a recursive delete: their parsed `.folder.md` entries leave the cache too.
       (folderIds) => this.handleFoldersPermanentlyDeleted(folderIds),
       (pageId) => this.pageOperations.syncTemplateMarker(pageId),
@@ -1317,19 +1317,23 @@ export class Application {
 
         return avatar?.type === 'image' ? avatar.src : undefined;
       },
-      writeBody: async (pageId, transform) => {
-        await this.pageOperations.mutateBody(pageId, transform, { allowArchived: true });
+      writeBody: async (pageId, transform, guard) => {
+        await this.pageOperations.mutateBody(pageId, transform, { allowArchived: true, referenceGuard: guard });
         const page = this.vault.getPage(pageId);
 
         // An open note's rewritten text is saved like any edit; an archived one has no editor to save from.
         if (this.documentRegistry.get(pageId) && page && !this.vault.isPageEffectivelyArchived(page)) {
           await this.pageOperations.requestSave(pageId);
+          if (this.documentRegistry.get(pageId)?.isDirty) throw new Error('Reference changes have not been saved');
         }
       },
-      writePageCover: (pageId, cover) => this.pageOperations.updateMetadata(pageId, { cover }, { allowArchived: true }),
-      writeFolderCover: (folderId, cover) => this.folderOperations.updateMetadata(folderId, { cover }),
-      writeAvatar: async (reference) => {
-        await this.spaceProfileStore.setAvatar({ type: 'image', src: reference });
+      writePageCover: (pageId, cover, expectedCover, guard) => this.pageOperations.updateMetadata(pageId, { cover }, { allowArchived: true, expectedCover, referenceGuard: guard }),
+      writeFolderCover: (folderId, cover, expectedCover, guard) => this.folderOperations.updateMetadata(folderId, { cover }, { guard, expectedCover }),
+      writeAvatar: async (reference, expected, guard) => {
+        await this.spaceProfileStore.setAvatar({ type: 'image', src: reference }, current => {
+          guard.assertCurrent();
+          return current?.type === 'image' && current.src.trim() === expected;
+        });
       },
     };
   }

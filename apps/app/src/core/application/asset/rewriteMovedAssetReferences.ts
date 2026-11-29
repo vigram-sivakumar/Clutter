@@ -1,3 +1,4 @@
+import type { ReferenceMutationGuard } from '../../vault/persistence/PagePersistenceCoordinator';
 import type { Folder, Page, VaultResource } from '../../vault/models';
 import { EmbedExtractor } from '../../vault/ingest/extractors/EmbedExtractor';
 import { ImageReferenceExtractor } from '../../vault/ingest/extractors/ImageReferenceExtractor';
@@ -32,10 +33,10 @@ export interface MovedAssetReferenceDeps {
   /** The Space avatar's image reference (`Assets/logo.png`), if it has one. */
   readonly avatarSource: () => string | undefined;
   /** Rewrites a note's text, an open editor's unsaved text included, archived notes included. */
-  readonly writeBody: (pageId: string, transform: (markdown: string) => string) => Promise<void>;
-  readonly writePageCover: (pageId: string, cover: string) => Promise<void>;
-  readonly writeFolderCover: (folderId: string, cover: string) => Promise<void>;
-  readonly writeAvatar: (reference: string) => Promise<void>;
+  readonly writeBody: (pageId: string, transform: (markdown: string) => string, guard: ReferenceMutationGuard) => Promise<void>;
+  readonly writePageCover: (pageId: string, cover: string, expected: string, guard: ReferenceMutationGuard) => Promise<void>;
+  readonly writeFolderCover: (folderId: string, cover: string, expected: string, guard: ReferenceMutationGuard) => Promise<void>;
+  readonly writeAvatar: (reference: string, expected: string, guard: ReferenceMutationGuard) => Promise<void>;
 }
 
 interface Move {
@@ -145,9 +146,9 @@ async function plan(
   };
 
   const pagesToRewrite: Page[] = [];
-  const pageCovers = new Map<string, string>();
-  const folderCovers = new Map<string, string>();
-  let avatar: string | undefined;
+  const pageCovers = new Map<string, Move>();
+  const folderCovers = new Map<string, Move>();
+  let avatar: Move | undefined;
   const open = deps.openNoteMarkdown();
   const seenPages = new Set<string>();
 
@@ -198,7 +199,7 @@ async function plan(
       refuseSpelling(where, cover);
     }
     if (coverMatch.kind === 'exact' && coverMatch.move) {
-      pageCovers.set(page.id, coverMatch.move.to);
+      pageCovers.set(page.id, coverMatch.move);
     }
     if (inText || coverMatch.kind === 'exact') {
       pagesToRewrite.push(page);
@@ -226,7 +227,7 @@ async function plan(
       throw new AssetMoveRefusedError('archived-folder', subject, folder.path);
     }
     if (result.move) {
-      folderCovers.set(folder.id, result.move.to);
+      folderCovers.set(folder.id, result.move);
     }
   }
 
@@ -237,7 +238,7 @@ async function plan(
     refuseSpelling('the Space avatar', avatarSource);
   }
   if (avatarMatch.kind === 'exact' && avatarMatch.move) {
-    avatar = avatarMatch.move.to;
+    avatar = avatarMatch.move;
   }
 
   // Never overwrite a note that changed outside Clutter since Clutter last read it.
@@ -260,11 +261,15 @@ async function commit(
   deps: MovedAssetReferenceDeps,
   moves: readonly Move[],
   pages: readonly Page[],
-  pageCovers: ReadonlyMap<string, string>,
-  folderCovers: ReadonlyMap<string, string>,
-  avatar: string | undefined,
+  pageCovers: ReadonlyMap<string, Move>,
+  folderCovers: ReadonlyMap<string, Move>,
+  avatar: Move | undefined,
   assertCurrent: () => void = () => undefined
 ): Promise<AssetMoveReferenceSummary> {
+  const guard: ReferenceMutationGuard = {
+    paths: moves.flatMap(move => [`${deps.root}/${move.from}`, `${deps.root}/${move.to}`]),
+    assertCurrent,
+  };
   const failed: AssetReferenceFailure[] = [];
   let updated = 0;
 
@@ -295,16 +300,20 @@ async function commit(
 
   for (const page of pages) {
     const failure = { kind: 'note' as const, id: page.id, path: page.path };
-    const open = deps.openNoteMarkdown().get(page.id) ?? page.source.markdown;
+    const live = [...deps.pages()].find(candidate => candidate.id === page.id);
+    const open = deps.openNoteMarkdown().get(page.id) ?? live?.source.markdown ?? page.source.markdown;
     const bodyOk =
-      transform(open) === open && transform(page.source.markdown) === page.source.markdown
+      live && transform(open) === open && transform(live.source.markdown) === live.source.markdown
         ? true
-        : await attempt({ ...failure, usage: 'text' }, () => deps.writeBody(page.id, (markdown) => {
-            assertCurrent();
-            return transform(markdown);
-          }));
+        : await attempt({ ...failure, usage: 'text' }, async () => {
+            if (!(await deps.isUnchangedOnDisk(page.id))) throw new Error('Reference source changed on disk');
+            await deps.writeBody(page.id, markdown => {
+              assertCurrent();
+              return transform(markdown);
+            }, guard);
+          });
     const cover = pageCovers.get(page.id);
-    const coverOk = cover === undefined ? true : await attempt({ ...failure, usage: 'cover' }, () => deps.writePageCover(page.id, cover));
+    const coverOk = cover === undefined ? true : await attempt({ ...failure, usage: 'cover' }, () => deps.writePageCover(page.id, cover.to, cover.from, guard));
 
     if (bodyOk && coverOk) {
       updated += 1;
@@ -320,14 +329,14 @@ async function commit(
   for (const [id, cover] of folderCovers) {
     const ok = await attempt(
       { kind: 'folder', id, path: foldersById.get(id)?.path ?? '', usage: 'cover' },
-      () => deps.writeFolderCover(id, cover)
+      () => deps.writeFolderCover(id, cover.to, cover.from, guard)
     );
 
     updated += Number(ok);
   }
 
   if (avatar !== undefined) {
-    updated += Number(await attempt({ kind: 'avatar', id: '', path: '', usage: 'avatar' }, () => deps.writeAvatar(avatar)));
+    updated += Number(await attempt({ kind: 'avatar', id: '', path: '', usage: 'avatar' }, () => deps.writeAvatar(avatar.to, avatar.from, guard)));
   }
 
   if (failed.length > 0) {

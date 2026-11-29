@@ -131,7 +131,7 @@ async function setup(folders: readonly Folder[], docs: readonly Doc[]) {
     () => {},
     undefined,
     undefined,
-    (referencingPageIds, mapping) => pageOperations.rewriteReferences(referencingPageIds, mapping)
+    (referencingPageIds, mapping, guard) => pageOperations.rewriteReferences(referencingPageIds, mapping, guard)
   );
 
   pageOperations = new PageOperations(

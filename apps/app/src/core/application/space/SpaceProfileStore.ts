@@ -330,10 +330,11 @@ export class SpaceProfileStore {
   }
 
   /** Sets, or with `undefined` removes, the Space's avatar. Gives the Space an identity first if needed. */
-  async setAvatar(avatar: SpaceProfileAvatar | undefined): Promise<SpaceProfile> {
+  async setAvatar(avatar: SpaceProfileAvatar | undefined, stillApplicable?: (current: SpaceProfileAvatar | undefined) => boolean): Promise<SpaceProfile> {
     await this.ensureIdentity();
     // The profile as it is NOW, not as ensureIdentity returned it: a setting changed while the identity was being
     // written is already in `current`, and building on the older copy would write over it.
+    if (stillApplicable && !stillApplicable(this.current?.avatar)) return this.current!;
     const { avatar: _previous, ...rest } = this.current!;
     return this.write(avatar ? { ...rest, avatar } : rest);
   }

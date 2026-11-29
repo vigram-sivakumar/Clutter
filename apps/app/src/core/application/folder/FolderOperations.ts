@@ -11,7 +11,7 @@ import { shippedSourceQueueKey, WrittenButNotRegisteredError } from '../welcome-
 import { NameTakenError } from '../NameTakenError';
 import { Vault } from '../../vault/models/Vault';
 import { Workspace } from '../../workspace/Workspace';
-import { PagePersistenceCoordinator } from '../../vault/persistence/PagePersistenceCoordinator';
+import { PagePersistenceCoordinator, type ReferenceMutationGuard } from '../../vault/persistence/PagePersistenceCoordinator';
 import { FolderPathResolver } from '../../vault/persistence/FolderPathResolver';
 import { FolderCreator } from './FolderCreator';
 import type { DocumentRegistry } from '../../engine/DocumentRegistry';
@@ -181,7 +181,8 @@ export class FolderOperations {
      */
     private readonly rewriteReferences: (
       referencingPageIds: readonly string[],
-      mapping: ReadonlyMap<string, string>
+      mapping: ReadonlyMap<string, string>,
+      guard?: ReferenceMutationGuard
     ) => Promise<ReferenceRewriteSummary> = async () => NO_REFERENCE_REWRITE,
     /**
      * Told after a folder was permanently deleted, with the folder and every folder nested in it (same moment
@@ -595,47 +596,34 @@ export class FolderOperations {
    * - something else now occupies its old path (the old text may mean that, not this — "old-path-reoccupied");
    * - its new path has no spelling `[[...]]`/`![[...]]` can carry ("unsupported-title").
    */
-  private async rewriteReferencesAfterFolderMove(baseline: FolderMoveReferenceBaseline): Promise<ReferenceRewriteSummary> {
+  private async rewriteReferencesAfterFolderMove(baseline: FolderMoveReferenceBaseline, installedPath: string): Promise<ReferenceRewriteSummary> {
     if (baseline.referencingPageIds.length === 0) {
       return NO_REFERENCE_REWRITE;
     }
 
     const mapping = new Map<string, string>();
+    const rootPath = baseline.entries[0]!.oldPath;
+    const moved: { entry: FolderMoveReferenceEntry; newPath: string }[] = [];
 
     for (const entry of baseline.entries) {
-      const current = entry.kind === 'folder' ? this.vault.getFolder(entry.id) : this.vault.getPage(entry.id);
-
-      if (!current) {
-        continue;
-      }
-
+      const newPath = installedPath + entry.oldPath.slice(rootPath.length);
       const from = this.referenceTarget(entry.kind, entry.oldPath);
-      const to = this.referenceTarget(entry.kind, current.path);
-
-      if (from === to) {
-        continue;
-      }
-
-      // Someone else now sits at the old path: the old text may mean that, not this.
-      const reoccupant =
-        entry.kind === 'folder' ? this.vault.getFolderByPath(entry.oldPath) : this.vault.getPageByPath(entry.oldPath);
-
-      if (reoccupant && reoccupant.id !== entry.id) {
-        continue;
-      }
-
-      if (!isRepresentableLinkTarget(to)) {
-        continue;
-      }
-
+      const to = this.referenceTarget(entry.kind, newPath);
+      if (from === to || !isRepresentableLinkTarget(to)) continue;
       mapping.set(from, to);
+      moved.push({ entry, newPath });
     }
 
-    if (mapping.size === 0) {
-      return NO_REFERENCE_REWRITE;
-    }
-
-    const summary = await this.rewriteReferences(baseline.referencingPageIds, mapping);
+    if (mapping.size === 0) return NO_REFERENCE_REWRITE;
+    const guard: ReferenceMutationGuard = {
+      paths: moved.flatMap(({ entry, newPath }) => [entry.oldPath, newPath]),
+      assertCurrent: () => {
+        for (const { entry, newPath } of moved) {
+          this.coordinator.assertRelocationCurrent(entry.kind, entry.id, entry.oldPath, newPath);
+        }
+      },
+    };
+    const summary = await this.rewriteReferences(baseline.referencingPageIds, mapping, guard);
 
     if (!summary.complete) {
       this.pageReferenceFeedback?.(summary);
@@ -675,12 +663,14 @@ export class FolderOperations {
     }
 
     // Captured before the rename changes it — see captureReferenceRewriteBaseline()'s doc comment.
-    const baseline = this.captureReferenceRewriteBaseline(folderId);
+    let baseline: FolderMoveReferenceBaseline | undefined;
+    const captureReferences = () => { baseline = this.captureReferenceRewriteBaseline(folderId); };
 
     const result = await this.coordinator.enqueue(folderId, {
       kind: 'move-folder',
       destinationFolderId: folder?.parentId ?? null,
       name,
+      captureReferences,
     });
 
     if (result.status !== 'folder-renamed' && result.status !== 'abandoned') {
@@ -691,7 +681,7 @@ export class FolderOperations {
       return undefined;
     }
 
-    return baseline ? this.rewriteReferencesAfterFolderMove(baseline) : NO_REFERENCE_REWRITE;
+    return baseline ? this.rewriteReferencesAfterFolderMove(baseline, result.folder.path) : NO_REFERENCE_REWRITE;
   }
 
   /**
@@ -718,13 +708,15 @@ export class FolderOperations {
     // shape (AssetMoveReferenceSummary | undefined) is the asset-reference-update contract already
     // relied on where it's read today, and WikiLink references are an unrelated kind of reference this
     // method just happens to also now carry across the same move.
-    const baseline = this.captureReferenceRewriteBaseline(folderId);
+    let baseline: FolderMoveReferenceBaseline | undefined;
+    const captureReferences = () => { baseline = this.captureReferenceRewriteBaseline(folderId); };
     let result;
 
     try {
       result = await this.coordinator.enqueue(folderId, {
         kind: 'move-folder',
         destinationFolderId,
+        captureReferences,
       });
     } catch (error) {
       // See ResourceOperations.moveResource: a refused move out of Assets is explained wherever the menu was.
@@ -751,7 +743,7 @@ export class FolderOperations {
       }
 
       if (baseline) {
-        await this.rewriteReferencesAfterFolderMove(baseline);
+        await this.rewriteReferencesAfterFolderMove(baseline, result.folder.path);
       }
 
       return result.referenceUpdate;
@@ -948,15 +940,18 @@ export class FolderOperations {
         | 'description'
         | 'defaultTemplateId'
       >
-    >
+    >,
+    reference?: { readonly guard: ReferenceMutationGuard; readonly expectedCover: string }
   ): Promise<void> {
     this.assertEditable(folderId);
     const result = await this.coordinator.enqueue(folderId, {
       kind: 'update-folder-metadata',
       metadata: patch,
       requireEditable: true,
+      ...(reference && { referenceGuard: reference.guard, expectedCover: reference.expectedCover }),
     });
 
+    if (reference && result.status === 'abandoned') throw new Error(`Folder not found: ${folderId}`);
     if (
       result.status !== 'folder-metadata-updated' &&
       result.status !== 'abandoned'

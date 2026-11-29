@@ -24,6 +24,7 @@ import {
   RestoreNeedsDestinationError,
   type PersistenceOperation,
   type PersistenceResult,
+  type ReferenceMutationGuard,
 } from '../../vault/persistence/PagePersistenceCoordinator';
 import { resolveFolderPathOrRoot } from '../../vault/persistence/resolveFolderPathOrRoot';
 import { PagePathResolver } from './PagePathResolver';
@@ -226,6 +227,8 @@ interface DraftDescriptor {
  */
 export interface EditOptions {
   readonly allowArchived?: boolean;
+  readonly referenceGuard?: ReferenceMutationGuard;
+  readonly expectedCover?: string;
 }
 
 /** What the save-failure UI shows for a page. See PageOperations.saveFailureStatus(). */
@@ -1343,13 +1346,14 @@ export class PageOperations {
     }
 
     if (session) {
+      options.referenceGuard?.assertCurrent();
       const revision = session.currentRevision;
       const next = transform(revision.markdown, revision, this.getOpenedFromSource(pageId));
 
       // An archived page's open session cannot ride the debounced autosave (its save refuses an archived
       // page), so a maintenance edit that is allowed to reach it — a tag rename — is written through now.
       if (page && this.vault.isPageEffectivelyArchived(page)) {
-        await this.save(pageId, next, { allowArchived: true });
+        await this.save(pageId, next, { ...options, allowArchived: true });
         return;
       }
 
@@ -1360,6 +1364,7 @@ export class PageOperations {
     const result = await this.enqueueGate(pageId, {
       kind: 'save',
       content: page!.source.markdown,
+      referenceGuard: options.referenceGuard,
       transform: (markdown, source) => {
         this.assertEditable(pageId, options);
         return transform(markdown, source);
@@ -2333,6 +2338,7 @@ export class PageOperations {
         const result = await this.enqueueGate(pageId, {
           kind: 'save',
           content: durableContent,
+          referenceGuard: options.referenceGuard,
           // The Gate samples the captured session's base at dequeue.
         }, () => this.assertEditable(pageId, options));
 
@@ -2419,10 +2425,12 @@ export class PageOperations {
 
       const result = await this.enqueueGate(pageId, {
         kind: 'save',
+        referenceGuard: options.referenceGuard,
         metadataTransform: current => {
           if (this.vault.isPageEffectivelyArchived(current) && !options.allowArchived) {
             throw new Error(`Cannot edit archived page: ${pageId}. Restore it before editing.`);
           }
+          if (options.expectedCover !== undefined && current.metadata.cover?.trim() !== options.expectedCover) return null;
           return this.withEditedKeysCanonicalized(current, patch);
         },
       });
@@ -3261,24 +3269,22 @@ export class PageOperations {
     destinationFolderId: string | null
   ): Promise<ReferenceRewriteSummary> {
     this.assertFolderAcceptsContent(destinationFolderId);
-    const page = this.vault.getPage(pageId);
-
-    // Found before the move: afterwards the old text no longer resolves to anything, and the
-    // old path is the one thing that identifies which links were meant for this note — same
-    // reasoning as rename()'s identical capture, just ahead of the Gate's 'move' kind instead
-    // of its 'rename' kind.
-    const oldPath = page?.path;
-    const referencingPageIds = page
-      ? findReferencingPageIds(
-          this.vault.pages(),
-          (id) => this.documentRegistry.get(id)?.currentRevision.markdown,
-          new Set([pageLinkTarget(page.path, this.vault.root)])
-        )
-      : [];
+    let oldPath: string | undefined;
+    let referencingPageIds: readonly string[] = [];
+    const captureReferences = () => {
+      const page = this.vault.getPage(pageId);
+      oldPath = page?.path;
+      referencingPageIds = page ? findReferencingPageIds(
+        this.vault.pages(),
+        id => this.documentRegistry.get(id)?.currentRevision.markdown,
+        new Set([pageLinkTarget(page.path, this.vault.root)])
+      ) : [];
+    };
 
     const result = await this.enqueueGate(pageId, {
       kind: 'move',
       destinationFolderId,
+      captureReferences,
     });
 
     if (result.status === 'abandoned') {
@@ -3292,7 +3298,7 @@ export class PageOperations {
     }
 
     // The path the Gate actually chose — it may have auto-suffixed the destination.
-    return this.rewriteReferencesAfterRename(oldPath, result.page.path, referencingPageIds);
+    return this.rewriteReferencesAfterRename(pageId, oldPath, result.page.path, referencingPageIds);
   }
 
   /**
@@ -3357,20 +3363,22 @@ export class PageOperations {
       }
     }
 
-    // Found before the rename: afterwards the old text no longer resolves to anything, and the
-    // old path is the one thing that identifies which links were meant for this note.
-    const oldPath = page?.path;
-    const referencingPageIds = page
-      ? findReferencingPageIds(
-          this.vault.pages(),
-          (id) => this.documentRegistry.get(id)?.currentRevision.markdown,
-          new Set([pageLinkTarget(page.path, this.vault.root)])
-        )
-      : [];
+    let oldPath: string | undefined;
+    let referencingPageIds: readonly string[] = [];
+    const captureReferences = () => {
+      const page = this.vault.getPage(pageId);
+      oldPath = page?.path;
+      referencingPageIds = page ? findReferencingPageIds(
+        this.vault.pages(),
+        id => this.documentRegistry.get(id)?.currentRevision.markdown,
+        new Set([pageLinkTarget(page.path, this.vault.root)])
+      ) : [];
+    };
 
     const result = await this.enqueueGate(pageId, {
       kind: 'rename',
       title,
+      captureReferences,
     });
 
     if (result.status === 'abandoned') {
@@ -3382,7 +3390,7 @@ export class PageOperations {
     }
 
     // The path the Gate actually chose — it may have auto-suffixed the requested title.
-    return this.rewriteReferencesAfterRename(oldPath, result.page.path, referencingPageIds);
+    return this.rewriteReferencesAfterRename(pageId, oldPath, result.page.path, referencingPageIds);
   }
 
   /**
@@ -3393,6 +3401,7 @@ export class PageOperations {
    * undone is reported (and logged) rather than hidden.
    */
   private async rewriteReferencesAfterRename(
+    pageId: string,
     oldPath: string,
     newPath: string,
     referencingPageIds: readonly string[]
@@ -3408,6 +3417,10 @@ export class PageOperations {
     const rewrittenPageIds: string[] = [];
     const skipped: { pageId: string; path: string; reason: ReferenceRewriteSkipReason }[] = [];
     const failed: { pageId: string; path: string; message: string }[] = [];
+    const guard: ReferenceMutationGuard = {
+      paths: [oldPath, newPath],
+      assertCurrent: () => this.coordinator.assertRelocationCurrent('page', pageId, oldPath, newPath),
+    };
     const transform = (markdown: string): string => rewriteReferenceTargets(markdown, from, to);
 
     for (const sourceId of referencingPageIds) {
@@ -3442,12 +3455,15 @@ export class PageOperations {
           continue;
         }
 
-        await this.mutateBody(sourceId, transform, { allowArchived: true });
+        guard?.assertCurrent();
+        await this.mutateBody(sourceId, transform, { allowArchived: true, referenceGuard: guard });
 
         if (session && !this.vault.isPageEffectivelyArchived(source)) {
           await this.requestSave(sourceId);
+          if (session.isDirty || session.state === DocumentState.SaveError) throw new Error('Reference changes have not been saved');
         }
 
+        guard?.assertCurrent();
         rewrittenPageIds.push(sourceId);
       } catch (error) {
         failed.push({
@@ -3489,7 +3505,8 @@ export class PageOperations {
    */
   public async rewriteReferences(
     referencingPageIds: readonly string[],
-    mapping: ReadonlyMap<string, string>
+    mapping: ReadonlyMap<string, string>,
+    guard?: ReferenceMutationGuard
   ): Promise<ReferenceRewriteSummary> {
     if (mapping.size === 0 || referencingPageIds.length === 0) {
       return NO_REFERENCE_REWRITE;
@@ -3521,12 +3538,15 @@ export class PageOperations {
           continue;
         }
 
-        await this.mutateBody(sourceId, transform, { allowArchived: true });
+        guard?.assertCurrent();
+        await this.mutateBody(sourceId, transform, { allowArchived: true, referenceGuard: guard });
 
         if (session && !this.vault.isPageEffectivelyArchived(source)) {
           await this.requestSave(sourceId);
+          if (session.isDirty || session.state === DocumentState.SaveError) throw new Error('Reference changes have not been saved');
         }
 
+        guard?.assertCurrent();
         rewrittenPageIds.push(sourceId);
       } catch (error) {
         failed.push({
