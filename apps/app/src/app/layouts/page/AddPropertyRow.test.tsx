@@ -194,7 +194,7 @@ describe('AddPropertyRow — separate management menu', () => {
 
   it.each([
     ['Hide properties', 'onHideProperties'],
-    ['Delete all properties', 'onDeleteAll'],
+    ['Delete all', 'onDeleteAll'],
   ] as const)('%s closes management and calls only its handler', (label, prop) => {
     const handler = vi.fn();
     const other = vi.fn();
@@ -219,7 +219,7 @@ describe('AddPropertyRow — separate management menu', () => {
     expect(screen.queryByRole('button', { name: 'Manage properties' })).toBeNull();
     start();
     expect(screen.queryByRole('menuitem', { name: 'Hide properties' })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: 'Delete all properties' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Delete all' })).toBeNull();
     expect(handler).not.toHaveBeenCalled();
   });
 
@@ -228,7 +228,7 @@ describe('AddPropertyRow — separate management menu', () => {
     expect(screen.queryByRole('button', { name: 'Manage properties' })).toBeNull();
     start();
     expect(screen.queryByRole('menuitem', { name: 'Hide properties' })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: 'Delete all properties' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Delete all' })).toBeNull();
   });
 
   it('shows two icon-only buttons and a management menu with a divider before deletion', () => {
@@ -237,15 +237,15 @@ describe('AddPropertyRow — separate management menu', () => {
     expect(rowIcons()).toBe(2);
     expect(screen.getByRole('button', { name: 'Manage properties' })).toHaveClass('button--icon');
     manage();
-    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Hide properties', 'Delete all properties']);
-    expect(screen.getByRole('separator').nextElementSibling?.textContent).toBe('Delete all properties');
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Hide properties', 'Delete all']);
+    expect(screen.getByRole('separator').nextElementSibling?.textContent).toBe('Delete all');
   });
 
   it('creation offers no management actions even when both capabilities exist', () => {
     render(<AddPropertyRow onAddCustomProperty={vi.fn()} onHideProperties={vi.fn()} onDeleteAll={vi.fn()} />);
     start();
     expect(screen.queryByRole('menuitem', { name: 'Hide properties' })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: 'Delete all properties' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Delete all' })).toBeNull();
   });
 
   it('Escape dismisses management without running either action', () => {

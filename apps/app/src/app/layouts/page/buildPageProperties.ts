@@ -272,13 +272,13 @@ export function buildPageProperties(
     /**
      * Deletes a custom property from the frontmatter
      * (PageOperations.deleteCustomProperty), by its actual key. Present
-     * (and the page not archived): custom rows offer Delete property.
+     * (and the page not archived): custom rows offer Delete.
      */
     onDeleteProperty?(key: string): void;
     /**
      * Removes a system property from the list
      * (PageOperations.removeSystemProperty), by canonical key. Present (and
-     * the page not archived): system rows offer Delete property, retracting the
+     * the page not archived): system rows offer Delete, retracting the
      * declaration and stored value (ADR-058).
      */
     onRemoveSystemProperty?(key: PageSystemPropertyKey): void;

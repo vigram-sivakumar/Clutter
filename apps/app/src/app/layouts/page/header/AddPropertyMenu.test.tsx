@@ -102,7 +102,7 @@ describe('AddPropertyMenu — creation only', () => {
     expect(screen.queryByRole('separator')).toBeNull();
     expect(screen.getByText('Custom properties')).toBeInTheDocument();
     expect(itemLabels()).not.toContain('Hide properties');
-    expect(itemLabels()).not.toContain('Delete all properties');
+    expect(itemLabels()).not.toContain('Delete all');
   });
 
   it('has no system heading when the host cannot add system properties', () => {
@@ -125,6 +125,6 @@ describe('AddPropertyMenu — creation only', () => {
     renderMenu({ systemProperties: [created] });
     expect(itemLabels()).toEqual(['Created', ...customTypeLabels]);
     expect(screen.queryByRole('menuitem', { name: 'Hide properties' })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: 'Delete all properties' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Delete all' })).toBeNull();
   });
 });

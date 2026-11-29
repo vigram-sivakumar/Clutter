@@ -121,7 +121,7 @@ describe('Properties — the zero-property default', () => {
     expect(menuItems()).toEqual(['Tags', 'Aliases', 'Created', 'Last edited', 'Text', 'Date', 'URL', 'Number', 'Boolean', 'Multi-select']);
     expect(screen.queryByRole('button', { name: 'Manage properties' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Hide properties' })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: 'Delete all properties' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Delete all' })).toBeNull();
 
     fireEvent.keyDown(screen.getByRole('menu', { name: 'Add properties' }), { key: 'Escape' });
 
@@ -165,16 +165,16 @@ describe('Properties — system properties', () => {
     expect(menuItems()).not.toContain('Tags');
     fireEvent.keyDown(screen.getByRole('menu', { name: 'Add properties' }), { key: 'Escape' });
 
-    rowAction('Created', 'Delete property');
+    rowAction('Created', 'Delete');
     fireEvent.click(screen.getByRole('button', { name: 'Add a property' }));
     expect(menuItems().slice(0, 3)).toEqual(['Aliases', 'Created', 'Last edited']);
   });
 
-  it('Delete property takes the property out of the list and out of the file’s entries; adding it again declares it afresh', () => {
+  it('Delete takes the property out of the list and out of the file’s entries; adding it again declares it afresh', () => {
     const { state } = setup('', { initialOrder: ['id', 'tags', 'aliases'], tags: ['work', 'home'], aliases: ['Alt'] });
     expect(tagPills()).toEqual(['#work', '#home']);
 
-    rowAction('Tags', 'Delete property');
+    rowAction('Tags', 'Delete');
 
     expect(propertyNames()).toEqual(['Aliases']);
     expect(state().order).toEqual(['id', 'aliases']);
@@ -186,18 +186,18 @@ describe('Properties — system properties', () => {
     expect(tagPills()).toEqual([]);
   });
 
-  it('Delete property on Aliases leaves the other properties listed', () => {
+  it('Delete on Aliases leaves the other properties listed', () => {
     setup('', { initialOrder: ['id', 'aliases', 'created'], aliases: ['Alt', 'Other'] });
     expect(pills()).toContain('Alt');
 
-    rowAction('Aliases', 'Delete property');
+    rowAction('Aliases', 'Delete');
     expect(propertyNames()).toEqual(['Created']);
   });
 
   it('removing the last property returns to the exact zero-property state: no section, no add row, title is Add a property, no properties block', () => {
     const { latest } = setup('', { initialOrder: ['id', 'created'] });
 
-    rowAction('Created', 'Delete property');
+    rowAction('Created', 'Delete');
 
     expect(hasSection()).toBe(false);
     expect(hasAddRow()).toBe(false);
@@ -205,14 +205,14 @@ describe('Properties — system properties', () => {
     expect(latest()).toEqual([]);
   });
 
-  it('Created and Last edited offer Delete property; Tags and Aliases also Clear value', () => {
+  it('Created and Last edited offer Delete; Tags and Aliases also Clear', () => {
     setup('', { initialOrder: ['id', 'tags', 'aliases', 'created', 'modified'] });
 
     for (const [name, expected] of [
-      ['Tags', ['Move up', 'Move down', 'Clear value', 'Delete property']],
-      ['Aliases', ['Move up', 'Move down', 'Clear value', 'Delete property']],
-      ['Created', ['Move up', 'Move down', 'Delete property']],
-      ['Last edited', ['Move up', 'Move down', 'Delete property']],
+      ['Tags', ['Move up', 'Move down', 'Clear', 'Delete']],
+      ['Aliases', ['Move up', 'Move down', 'Clear', 'Delete']],
+      ['Created', ['Move up', 'Move down', 'Delete']],
+      ['Last edited', ['Move up', 'Move down', 'Delete']],
     ] as const) {
       openRowMenu(name);
       expect(menuItems()).toEqual(expected);
@@ -220,10 +220,10 @@ describe('Properties — system properties', () => {
     }
   });
 
-  it('Clear value on Tags empties the tags but keeps the row', () => {
+  it('Clear on Tags empties the tags but keeps the row', () => {
     setup('', { initialOrder: ['id', 'tags'] });
 
-    rowAction('Tags', 'Clear value');
+    rowAction('Tags', 'Clear');
 
     expect(propertyNames()).toEqual(['Tags']);
     expect(tagPills()).toEqual([]);
@@ -321,11 +321,11 @@ describe('Properties — custom properties', () => {
     const { latest } = setup('Due date: 2026-10-01\npeople:\n  - Ana\n  - Bo');
     expect(pills()).toEqual(['Ana', 'Bo']);
 
-    rowAction('people', 'Clear value');
+    rowAction('people', 'Clear');
     expect(pills()).toEqual([]);
     expect(readCustomProperties(latest()).find((p) => p.key === 'people')).toEqual({ key: 'people', type: 'list', value: [] });
 
-    rowAction('Due date', 'Clear value');
+    rowAction('Due date', 'Clear');
     expect(latest()).toContain('Due date: # date');
     expect(readCustomProperties(latest()).find((p) => p.key === 'Due date')).toEqual({ key: 'Due date', type: 'date', value: null });
     expect(propertyNames()).toEqual(['Due date', 'people']);
@@ -336,7 +336,7 @@ describe('Properties — custom properties', () => {
       initialOrder: ['id', 'tags', 'Due date', 'people', 'priority'],
     });
 
-    rowAction('people', 'Delete property');
+    rowAction('people', 'Delete');
 
     expect(propertyNames()).toEqual(['Tags', 'Due date', 'priority']);
     expect(latest()).toEqual(['Due date: 2026-10-01', 'priority: high']);
@@ -347,14 +347,14 @@ describe('Properties — custom properties', () => {
 
     openRowMenu('priority');
 
-    expect(menuItems()).toEqual(['Move up', 'Move down', 'Clear value', 'Delete property']);
+    expect(menuItems()).toEqual(['Move up', 'Move down', 'Clear', 'Delete']);
     expect(document.querySelectorAll('.menu [role="separator"]')).toHaveLength(2);
   });
 
   it('deleting the last property returns to the zero-property state with no properties block', () => {
     const { latest } = setup('priority: high');
 
-    rowAction('priority', 'Delete property');
+    rowAction('priority', 'Delete');
 
     expect(hasSection()).toBe(false);
     expect(titleItems()).toEqual(['Properties']);
@@ -385,7 +385,7 @@ describe('Properties — hiding and showing the section', () => {
     expect(titleItems()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Manage properties' }));
     expect(menuItems()).toContain('Hide properties');
-    expect(menuItems()).toContain('Delete all properties');
+    expect(menuItems()).toContain('Delete all');
   });
 
   it('Hide properties writes only `showProperties: false`, keeps every property and value, and the title then offers Show properties', () => {
@@ -458,7 +458,7 @@ describe('Properties — Delete all', () => {
     clickTitle('Show properties');
 
     fireEvent.click(screen.getByRole('button', { name: 'Manage properties' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete all properties' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete all' }));
 
     expect(hasSection()).toBe(false);
     expect(hasAddRow()).toBe(false);

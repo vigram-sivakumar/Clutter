@@ -79,7 +79,7 @@ describe('buildPageProperties — what the note shows', () => {
     expect(names('Due date: 2026-10-01\npriority: high\nmood: ok')).toEqual(['Due date', 'priority', 'mood']);
   });
 
-  it('a system property’s menu offers Delete property; only Tags and Aliases can also be cleared', () => {
+  it('a system property’s menu offers Delete; only Tags and Aliases can also be cleared', () => {
     const items = buildPageProperties(pageFrom('tags: []\naliases: []\ncreated: true\nmodified: true'), {
       onRemoveSystemProperty: vi.fn(),
       onCommitTags: vi.fn(),

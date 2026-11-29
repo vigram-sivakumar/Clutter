@@ -70,7 +70,7 @@ export function AddPropertyRow({
     managementItems.push({ id: 'hide', label: 'Hide properties', icon: 'hide', opensInlineEdit: true });
   }
   if (!disableActions && onDeleteAll) {
-    managementItems.push({ id: 'delete-all', label: 'Delete all properties', icon: 'trash', variant: 'danger', separatorBefore: managementItems.length > 0, opensInlineEdit: true });
+    managementItems.push({ id: 'delete-all', label: 'Delete all', icon: 'trash', variant: 'danger', separatorBefore: managementItems.length > 0, opensInlineEdit: true });
   }
   // After mount, so the menu's anchor (the row) exists.
   useEffect(() => {
