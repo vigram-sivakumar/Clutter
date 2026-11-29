@@ -571,7 +571,7 @@ describe('Sync watcher interleaving (the first real-app failure)', () => {
     expect(writesOutsideClutterThatAreNotCreateOnly(rig)).toEqual([]);
   });
 
-  it('REGRESSION (the real-app failure): Sync reacting INSIDE the Gate write, between the directory and the marker, no longer fails the install', async () => {
+  it('REGRESSION (the real-app failure): a watcher event inside the Gate write waits for the marker and the installed identity', async () => {
     // The watcher's reaction lands exactly between the marker's directory and the marker's write, inside the Gate.
     let beforeMarker: (() => Promise<void>) | null = null;
     const rig = await makeWelcomeRig((disk) => {
@@ -585,12 +585,16 @@ describe('Sync watcher interleaving (the first real-app failure)', () => {
 
       return { fileSystem: hooked, writer: stack.writer };
     });
-    // What the OS watcher does: Sync is told about the new directory, through the watcher's own entry point, and
-    // registers it from the directory as it is (no marker yet).
+    // ADR-083: the directory event still arrives inside the Gate write,
+    // but Sync must not scan or install its transient path-derived identity.
+    const listing = vi.spyOn(rig.disk, 'readDirectory');
     beforeMarker = async () => {
+      listing.mockClear();
+      expect(rig.disk.hasFileSync(abs('Welcome to Clutter/.folder.md'))).toBe(false);
       emitWatcherEvent(rig.application, { type: 'created', path: 'Welcome to Clutter', isDirectory: true });
       await new Promise((resolve) => setTimeout(resolve, 5));
-      expect(rig.vault.getFolderByPath(abs('Welcome to Clutter'))?.id).toBe(abs('Welcome to Clutter'));
+      expect(listing).not.toHaveBeenCalledWith(abs('Welcome to Clutter'));
+      expect(rig.vault.getFolderByPath(abs('Welcome to Clutter'))).toBeUndefined();
     };
     const errors: unknown[][] = [];
     vi.spyOn(console, 'error').mockImplementation((...args) => void errors.push(args));
@@ -609,6 +613,7 @@ describe('Sync watcher interleaving (the first real-app failure)', () => {
       expect(rig.vault.getFolderByPath(abs(rel))?.id, rel).toBe(markerId(rel));
     }
     expect(await serviceFor(rig).verifyInstall()).toEqual({ ok: true, checked: TOTAL_ENTRIES });
+    expect(writesOutsideClutterThatAreNotCreateOnly(rig)).toEqual([]);
   });
 
   it('a GENUINE conflict is still refused, and reported as its own cause with the path and the Gate reason', async () => {

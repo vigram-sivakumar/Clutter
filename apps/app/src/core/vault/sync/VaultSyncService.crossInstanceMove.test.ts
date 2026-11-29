@@ -10,6 +10,7 @@ import { DocumentTransaction } from '../../engine/DocumentTransaction';
 import { InMemoryVaultFileSystem } from '../testing/InMemoryVaultFileSystem';
 import { FakeVaultFileSystemWatcher } from '../testing/FakeVaultFileSystemWatcher';
 import { FakeIdGenerator } from '../testing/FakeIdGenerator';
+import { InFlightPaths } from '../providers/InFlightPaths';
 import { FrontmatterSerializer } from '../ingest/FrontmatterSerializer';
 import type { VaultEntry, VaultFileSystem } from '../providers/VaultFileSystem';
 import type { Page } from '../models/Page';
@@ -86,13 +87,16 @@ function setup(pages: Page[]) {
   const fileSystem = new ObservedFileSystem(inner);
   const watcher = new FakeVaultFileSystemWatcher();
   const documentRegistry = new DocumentRegistry();
+  const inFlight = new InFlightPaths();
   const service = new VaultSyncService(
     vault,
     fileSystem,
     watcher,
     documentRegistry,
     new FrontmatterSerializer(),
-    new FakeIdGenerator()
+    new FakeIdGenerator(),
+    undefined,
+    inFlight
   );
 
   // What Application's workspace reconciliation depends on: a tab closes when its page id is missing from the
@@ -107,7 +111,7 @@ function setup(pages: Page[]) {
     }
   });
 
-  return { vault, fileSystem, inner, watcher, documentRegistry, service, removed, missingAt, watched };
+  return { vault, fileSystem, inner, watcher, documentRegistry, service, inFlight, removed, missingAt, watched };
 }
 
 /** The move another instance performed: the file is already at its destination when events arrive. */
@@ -197,7 +201,7 @@ describe('VaultSyncService: a page moved by another instance keeps its Vault ent
     expect(await ctx.inner.readFile(`${ROOT}/B2.md`)).toBe(document('p2'));
   });
 
-  it('destination validation failure: terminates with one lookup, falls back to a deletion, never loops', async () => {
+  it('destination validation failure: terminates after discovery and admitted revalidation, falls back to deletion, never loops', async () => {
     const ctx = setup([page('p1', 'Old.md')]);
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     moveOnDisk(ctx.inner, 'Old.md', 'New.md', document('p1'));
@@ -208,9 +212,49 @@ describe('VaultSyncService: a page moved by another instance keeps its Vault ent
     await settle();
 
     expect(ctx.vault.getPageByPath(`${ROOT}/Old.md`)).toBeUndefined(); // existing deletion behaviour
-    expect(ctx.fileSystem.listings.filter((path) => path === ROOT)).toHaveLength(1); // one lookup, no re-entry
+    // ADR-083: one discovery and one fresh lookup after expanding the
+    // complete source + destination lease. A third lookup would be re-entry.
+    expect(ctx.fileSystem.listings.filter((path) => path === ROOT)).toHaveLength(2);
+    expect(ctx.inFlight.pendingScopeCount).toBe(0);
     expect(errors).not.toHaveBeenCalled();
     errors.mockRestore();
+  });
+
+  it('re-discovers a relocated identity if the destination changes while its expanded lease waits', async () => {
+    const ctx = setup([page('p1', 'Old.md')]);
+    const session = ctx.documentRegistry.open('p1', 'body');
+    ctx.watched.add('p1');
+    const first = `${ROOT}/New.md`;
+    const last = `${ROOT}/Final.md`;
+    const content = document('p1');
+    ctx.inner.seedFile(first, content);
+    const release = await ctx.inFlight.acquire([first]);
+    try {
+      ctx.watcher.emit({ type: 'deleted', path: 'Old.md' });
+      // Discovery found New.md, released Old.md and queued the whole scope.
+      await vi.waitFor(() => {
+        expect(ctx.inFlight.pendingScopeCount).toBe(2);
+        expect(ctx.inFlight.covers(`${ROOT}/Old.md`)).toBe(false);
+      });
+      expect(ctx.vault.getPage('p1')?.path).toBe(`${ROOT}/Old.md`);
+      // Another instance can still move on disk; the lease is in-process only.
+      await ctx.inner.deleteFile(first);
+      ctx.inner.seedFile(last, content);
+    } finally {
+      release();
+    }
+    await settle();
+    expect(ctx.vault.getPage('p1')?.path).toBe(last);
+    expect(ctx.vault.getPageByPath(last)?.id).toBe('p1');
+    expect(ctx.vault.getPageByPath(first)).toBeUndefined();
+    expect(ctx.vault.getPageByPath(`${ROOT}/Old.md`)).toBeUndefined();
+    expect(ctx.vault.pageCount).toBe(1);
+    expect(ctx.removed).toEqual([]);
+    expect(ctx.missingAt).toEqual([]);
+    expect(ctx.documentRegistry.get('p1')).toBe(session);
+    expect(await ctx.inner.readFile(last)).toBe(content);
+    expect(ctx.inFlight.pendingScopeCount).toBe(0);
+    ctx.service.dispose();
   });
 
   it('a refused relocation still adopts its destination afterwards', async () => {
