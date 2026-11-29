@@ -191,12 +191,25 @@ describe('PageOperations.move — reference rewriting', () => {
   });
 
   it('writes nothing for notes that do not reference the moved note', async () => {
-    const { coordinator, pageOperations } = setup([TARGET, { id: 'src', rel: 'Source.md', body: 'no links' }]);
+    const { coordinator, pageOperations, fileSystem, vault } = setup([TARGET, { id: 'src', rel: 'Source.md', body: 'no links' }]);
+    const sourcePath = `${ROOT}/Source.md`;
+    const originalTargetPath = vault.getPage(TARGET.id)!.path;
+    const sourceBefore = await fileSystem.readFile(sourcePath);
+    const targetBefore = await fileSystem.readFile(originalTargetPath);
     const enqueue = vi.spyOn(coordinator, 'enqueue');
+    const write = vi.spyOn(fileSystem, 'writeFile');
 
-    await pageOperations.move(TARGET.id, 'folder-1');
+    const summary = await pageOperations.move(TARGET.id, 'folder-1');
 
-    expect(enqueue.mock.calls.map(([id, op]) => `${id}:${op.kind}`)).toEqual(['target:move']);
+    expect(summary.complete).toBe(true);
+    // ADR-082 evaluates template-marker no-op intent inside the Gate.
+    // No unrelated page may enter the queue and neither page may be rewritten.
+    expect(enqueue.mock.calls.map(([id, op]) => `${id}:${op.kind}`)).toEqual(['target:move', 'target:save']);
+    expect(enqueue.mock.calls[1]![1]).toMatchObject({ kind: 'save', metadataTransform: expect.any(Function) });
+    expect(write).not.toHaveBeenCalled();
+    expect(await fileSystem.readFile(sourcePath)).toBe(sourceBefore);
+    expect(await fileSystem.readFile(vault.getPage(TARGET.id)!.path)).toBe(targetBefore);
+    expect(await fileSystem.exists(originalTargetPath)).toBe(false);
   });
 
   it('rewrites an open editor’s unsaved text, keeping the unsaved edit and persisting both', async () => {

@@ -100,7 +100,7 @@ function setup(folders: Folder[], pages: Page[] = [], resources: VaultResource[]
     new PageRebuilder(),
     new MoveService(vault, fileSystem)
   );
-  const folderOperations = new FolderOperations(
+  const folderOperations: FolderOperations = new FolderOperations(
     vault,
     workspace,
     coordinator,
@@ -109,9 +109,14 @@ function setup(folders: Folder[], pages: Page[] = [], resources: VaultResource[]
     () => {},
     documentRegistry,
     saveCoordinator,
-    () => {}
+    () => {},
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    (pageId: string): Promise<void> => pageOperations.syncTemplateMarker(pageId)
   );
-  const pageOperations = new PageOperations(
+  const pageOperations: PageOperations = new PageOperations(
     vault,
     workspace,
     documentRegistry,
