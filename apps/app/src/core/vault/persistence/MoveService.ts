@@ -338,7 +338,7 @@ export class MoveService {
     };
   }
 
-  async movePage(current: Page, updated: Page): Promise<void> {
+  async movePage(current: Page, updated: Page, onMoved?: () => void): Promise<void> {
     const existing = this.vault.getPage(updated.id);
 
     if (!existing) {
@@ -369,6 +369,7 @@ export class MoveService {
       }
 
       await this.fileSystem.moveFile(current.path, updated.path, { noClobber: true });
+      onMoved?.();
     }
 
     this.vault.updatePagePath(updated.id, updated.path, updated.parentId);

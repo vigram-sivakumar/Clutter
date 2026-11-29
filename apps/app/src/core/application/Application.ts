@@ -113,10 +113,8 @@ import { rewriteRemoteAssetReferences } from './asset/rewriteRemoteAssetReferenc
 import { saveRemoteImage, type SaveToVaultResult } from './asset/saveRemoteImage';
 import { importRemoteAsset } from '../vault/asset/importRemoteAsset';
 import { fetchRemoteAsset } from '../vault/providers/fetchRemoteAsset';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
+import type { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 import { InFlightPaths } from '../vault/providers/InFlightPaths';
-import { SelfWriteAwareFileSystem } from '../vault/providers/SelfWriteAwareFileSystem';
-import { SelfWriteAwareWatcher } from '../vault/providers/SelfWriteAwareWatcher';
 import { attachDevTools } from '@devtools/index';
 
 /** A change to the open Space's avatar: an emoji, an image still outside the Space (its picked file), or `null` to remove. */
@@ -285,7 +283,6 @@ export class Application {
   public searchService!: SearchService;
   private readonly fileSystem: VaultFileSystem;
   private readonly coverImageUrlResolver: CoverImageUrlResolver;
-  private readonly selfWriteRegistry: SelfWriteRegistry;
   private fileSystemWatcher!: LocalFileSystemWatcher | BrowserFileSystemWatcher;
   private rootPath!: string;
   /** Remote-image saves running right now, by URL — see saveRemoteImageToVault. */
@@ -340,11 +337,7 @@ export class Application {
       recoveryStorage?: RecoveryStorage | null;
     } = {}
   ): Promise<Application> {
-    // Shared between the write side (SelfWriteAwareFileSystem) and the read
-    // side (SelfWriteAwareWatcher) so the filesystem watcher can recognize
-    // and drop its own echo of a write this app just made, instead of
-    // VaultSyncService re-processing it as a second, duplicate change.
-    const selfWriteRegistry = new SelfWriteRegistry();
+    // ADR-083: events are hints; no path-only suppression at the provider boundary.
     // Platform's documented extension point (spec §1): a second backend is
     // a new VaultFileSystem/VaultFileSystemWatcher pair, wired here and
     // only here — no other subsystem's code changes. InMemoryVaultFileSystem
@@ -416,11 +409,7 @@ export class Application {
           })
         : null;
 
-    const fileSystem = new SelfWriteAwareFileSystem(
-      atomicWrites?.fileSystem ?? rawFileSystem,
-      selfWriteRegistry,
-      rootPath
-    );
+    const fileSystem = atomicWrites?.fileSystem ?? rawFileSystem;
 
     const dailyNotes = new DailyNoteService();
 
@@ -592,7 +581,7 @@ export class Application {
     const application = new Application(
       vault,
       fileSystem,
-      selfWriteRegistry,
+      undefined,
       runningInTauri ? localCoverImageUrlResolver : browserCoverImageUrlResolver,
       foldStateStore,
       collectionViewConfigStore,
@@ -657,7 +646,8 @@ export class Application {
   constructor(
     vault: Vault,
     fileSystem: VaultFileSystem,
-    selfWriteRegistry: SelfWriteRegistry,
+    // Transitional constructor slot for existing isolated test fixtures; not used by live Sync.
+    _legacySelfWrites?: SelfWriteRegistry,
     coverImageUrlResolver: CoverImageUrlResolver = localCoverImageUrlResolver,
     // Defaults to an empty, non-persisting store for the many existing
     // tests that construct Application directly without exercising fold
@@ -703,7 +693,6 @@ export class Application {
     this.query = new VaultQuery(vault);
     this.fileSystem = fileSystem;
     this.coverImageUrlResolver = coverImageUrlResolver;
-    this.selfWriteRegistry = selfWriteRegistry;
     this.foldStateStore = foldStateStore;
     this.collectionViewConfigStore = collectionViewConfigStore;
     this.tasksViewConfigStore = tasksViewConfigStore;
@@ -961,19 +950,12 @@ export class Application {
       }
     });
 
-    // VaultSyncService subscribes to the self-write-aware wrapper, not the
-    // raw watcher, so it never sees an echo of a write PagePersistenceCoordinator
-    // just made through the equally-wrapped `fileSystem` above. The raw
-    // watcher itself is still what owns the Tauri subscription/start/stop
-    // lifecycle below.
-    const syncWatcher = new SelfWriteAwareWatcher(
-      this.fileSystemWatcher,
-      this.selfWriteRegistry
-    );
+    // Under ADR-083 admission, Sync reads current disk state after Gate
+    // installation. Missing/coalesced echoes cannot consume external edits.
     this.vaultSyncService = new VaultSyncService(
       vault,
       this.fileSystem,
-      syncWatcher,
+      this.fileSystemWatcher,
       this.documentRegistry,
       frontmatterSerializer,
       new UuidGenerator(),
@@ -990,6 +972,7 @@ export class Application {
       }
     );
 
+    persistenceCoordinator.setPartialRelocationReconciler((from, to) => this.vaultSyncService.reconcileKnownRelocation(from, to));
     this.pageOperations.setExternalReconciler((absolutePath) => this.vaultSyncService.reconcileKnownPath(absolutePath));
 
     this.welcomeContentService = this.createWelcomeContentService();
@@ -1727,10 +1710,8 @@ export class Application {
    * same carve-out as TagOperations' `.clutter/*` writes.
    *
    * The copy is reconciled into the Vault before this resolves (ADR-040)
-   * instead of waiting on the file watcher: a copy produces a single OS
-   * `created` event, and `SelfWriteAwareFileSystem.copyFile` registers that
-   * very event as a self-write to suppress, so the watcher never told Sync
-   * about an uploaded asset and it stayed invisible until the next scan.
+   * instead of relying on delivery of a watcher event. ADR-083 admits
+   * both triggers through the same Sync owner.
    */
   public importCoverAsset(sourceAbsolutePath: string): Promise<string> {
     return this.trackWrite(() => this.runImportCoverAsset(sourceAbsolutePath));
@@ -2133,6 +2114,7 @@ export class Application {
       !this.pageOperations.hasUnsavedWork() &&
       !this.folderOperations.hasUnsavedWork() &&
       !this.persistenceCoordinator.hasPendingOperations() &&
+      !this.vaultSyncService.hasPendingOperations() &&
       !this.workspaceSessionStore.hasPendingWrite() &&
       !hasPendingWorkspaceStateWrites()
     );
@@ -2181,12 +2163,16 @@ export class Application {
           ...this.activeWrites,
         ]);
         await this.persistenceCoordinator.whenIdle();
+        // Sync can repair files too. Never seal on a clean Gate while an
+        // admitted or queued external reconciliation still owns work.
+        await this.vaultSyncService.whenIdle();
         await flushWorkspaceStateWrites();
 
         // No await from here to the seal: nothing can start between the check and the seal.
         if (this.isQuiescent() && !signal?.aborted) {
           this.sealFileSystem();
           this.writeAdmission = 'sealed';
+          this.vaultSyncService.dispose();
 
           return { ok: true };
         }
@@ -2246,6 +2232,7 @@ export class Application {
     }
 
     this.closed = true;
+    if (this.writeAdmission === 'open') this.writeAdmission = 'quiescing';
     this.rootLostListeners.clear();
     this.unsubscribeRootWatch?.();
     this.unsubscribeRootWatch = null;
@@ -2279,8 +2266,13 @@ export class Application {
     this.durabilityTracker?.dispose();
     this.recoveryJournal?.dispose();
     this.workspaceSessionStore.dispose();
-    await this.fileSystemWatcher.stop();
+    // Seal before disposing editing state, not after stopping the watcher.
+    // Already invoked native writes cannot be cancelled; queued native
+    // mutations must respect the provider's actual-invocation seal.
+    this.sealFileSystem?.();
+    this.writeAdmission = 'sealed';
     this.vaultSyncService.dispose();
+    await this.fileSystemWatcher.stop();
     // Cancel every armed autosave timer before dropping the sessions they
     // belong to — documentRegistry.clear() disposes each session but has
     // no concept of timers, and PageOperations.close()/delete() (the

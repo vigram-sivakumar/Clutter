@@ -63,6 +63,10 @@ export class VaultSyncCoordinator {
     });
   }
 
+  public async whenIdle(): Promise<void> {
+    while (this.queues.size > 0) await Promise.allSettled([...this.queues.values()]);
+  }
+
   /**
    * Number of keys with a currently in-flight (not yet settled) operation.
    * Exposed only so tests can observe that completed queues are actually

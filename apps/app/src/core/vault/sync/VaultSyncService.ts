@@ -90,8 +90,39 @@ export class VaultSyncService {
     });
   }
 
+  private disposed = false;
+
   public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     this.unsubscribe();
+  }
+
+  public hasPendingOperations(): boolean {
+    return this.coordinator.pendingKeyCount > 0;
+  }
+
+  public whenIdle(): Promise<void> {
+    return this.coordinator.whenIdle();
+  }
+
+  /**
+   * A Gate operation acknowledged a physical move but could not finish
+   * its metadata/install step. The same admitted Sync interpretation
+   * converges both endpoints without waiting for an OS event.
+   */
+  public reconcileKnownRelocation(from: string, to: string): Promise<void> {
+    return this.runAdmitted(from, [from, to], async scope => {
+      // A later external change may already have reoccupied the source.
+      // Never trust the old receipt as permission to move that new entity.
+      if (!(await this.fileSystem.exists(from)) ||
+          VaultPath.caseInsensitiveKey(from) === VaultPath.caseInsensitiveKey(to)) {
+        await this.applyMove(from, to, true, scope);
+      } else {
+        await this.reconcilePath(from, scope);
+      }
+      await this.reconcilePath(to, scope);
+    });
   }
 
   /** The collaborators of a Sync repair write, with the reaction to a repair that was refused as stale. */
@@ -286,18 +317,21 @@ export class VaultSyncService {
     involvedPaths: readonly string[],
     operation: (scope: AdmittedScope) => Promise<void>
   ): Promise<void> {
+    if (this.disposed) return Promise.resolve();
     const key = this.resolveKey(absolutePath);
     const scopes = () => {
       const identityPath = key.type === 'page' ? this.vault.getPage(key.id)?.path :
         key.type === 'folder' ? this.vault.getFolder(key.id)?.path : undefined;
       return [...involvedPaths, ...(identityPath ? [identityPath] : [])].map(path => this.scopeForPath(path));
     };
-    return this.coordinator.runExclusive(key, () =>
-      this.inFlight.runScoped(scopes(), async scope => {
+    return this.coordinator.runExclusive(key, async () => {
+      if (this.disposed) return;
+      await this.inFlight.runScoped(scopes(), async scope => {
+        if (this.disposed) return;
         scope.require(scopes());
         await operation(scope);
-      })
-    );
+      });
+    });
   }
 
   /**
@@ -670,11 +704,8 @@ export class VaultSyncService {
     const fileTimes = await readPageFileTimes(this.fileSystem, absolutePath);
 
     if (existingPage) {
-      const rebuiltPage = this.pageRebuilder.rebuild(existingPage, parsedMarkdown, fileTimes, contentIdentity(fileContent));
-
-      this.vault.replacePage(rebuiltPage);
-      this.convergeOpenSession(rebuiltPage.id, rebuiltPage.source.markdown);
-      await this.reconcileArchiveMetadataForPage(rebuiltPage.id);
+      this.installObservedPage(existingPage, parsedMarkdown, fileTimes, contentIdentity(fileContent));
+      await this.reconcileArchiveMetadataForPage(existingPage.id);
       return;
     }
 
@@ -993,15 +1024,7 @@ export class VaultSyncService {
           body: scannedPage.content,
           analysis: scannedPage.analysis,
         };
-        const rebuiltPage = this.pageRebuilder.rebuild(
-          existingPage,
-          parsedMarkdown,
-          scannedPage.fileTimes,
-          scannedPage.sourceFingerprint
-        );
-
-        this.vault.replacePage(rebuiltPage);
-        this.convergeOpenSession(rebuiltPage.id, rebuiltPage.source.markdown);
+        this.installObservedPage(existingPage, parsedMarkdown, scannedPage.fileTimes, scannedPage.sourceFingerprint);
         continue;
       }
 
@@ -1411,6 +1434,21 @@ export class VaultSyncService {
    * content — a `changed`, an unpaired `deleted` followed by `created`, or
    * a directory-level rescan all end up here the same way.
    */
+  private installObservedPage(
+    page: Page,
+    parsed: ParsedMarkdown,
+    times: Page['fileTimes'],
+    fingerprint: string | undefined
+  ): void {
+    const sameBytes = fingerprint !== undefined && page.sourceFingerprint === fingerprint;
+    const sameTimes = page.fileTimes?.createdAt === times?.createdAt &&
+      page.fileTimes?.modifiedAt === times?.modifiedAt;
+    if (sameBytes && sameTimes) return;
+    const rebuilt = this.pageRebuilder.rebuild(page, parsed, times, fingerprint);
+    this.vault.replacePage(rebuilt);
+    if (!sameBytes) this.convergeOpenSession(rebuilt.id, rebuilt.source.markdown);
+  }
+
   private convergeOpenSession(pageId: string, markdown: string): void {
     const session = this.documentRegistry.get(pageId);
 
@@ -1611,6 +1649,12 @@ export class VaultSyncService {
       // and disk's current state at the two paths involved, which is
       // exactly reconcilePath()'s contract.
       if (fallbackOnRefusal) {
+        // A late echo is not evidence the old path is still empty.
+        // Internal/temp paths remain excluded by reconcilePath itself.
+        if (absoluteFrom !== absoluteTo && this.isPageFilePath(absoluteFrom) &&
+            VaultPath.isDescendantOf(absoluteFrom, this.vault.root)) {
+          await this.reconcilePath(absoluteFrom, scope);
+        }
         await this.reconcilePath(absoluteTo, scope);
       }
 

@@ -284,7 +284,14 @@ export class RestoreConflictError extends Error {
   }
 }
 
-type Destination = { readonly path: string; readonly parentId: string | null };
+type Destination = {
+  readonly path: string;
+  readonly parentId: string | null;
+  /** Set only by the admitted attempt; called after an acknowledged native move. */
+  readonly onMoved?: () => void;
+};
+type RelocationReceipt = { readonly from: string; readonly to: string };
+type DeferRecovery = (receipt: RelocationReceipt) => void;
 type DeferReferences = (steps: readonly AssetMoveStep[], plan: AssetMovePlan) => void;
 type AdmissionPlan = {
   readonly operation: PersistenceOperation;
@@ -318,6 +325,12 @@ export class PagePersistenceCoordinator {
   // Physical tails must not contain a callback that may enqueue another Gate
   // operation. The public request lifetime still includes the follow-up.
   private readonly requests = new Set<Promise<PersistenceResult>>();
+  private reconcilePartialRelocation: ((from: string, to: string) => Promise<void>) | undefined;
+
+  /** Composition Root connects the existing Sync owner; no recovery writer in the Gate. */
+  public setPartialRelocationReconciler(reconcile: (from: string, to: string) => Promise<void>): void {
+    this.reconcilePartialRelocation = reconcile;
+  }
   // The existing Gate owns the admitted physical lifetime. These identities
   // are a projection of that lifetime, not another path queue or edit buffer.
   private readonly structuralEditHolds = new Set<string>();
@@ -425,18 +438,33 @@ export class PagePersistenceCoordinator {
   ): Promise<PersistenceResult> {
     const previous = this.queues.get(id) ?? Promise.resolve();
     let referenceWork: { steps: readonly AssetMoveStep[]; plan: AssetMovePlan } | undefined;
+    let recovery: RelocationReceipt | undefined;
     const next = previous.catch(() => undefined).then(() =>
-      this.runOperation(id, operation, (steps, plan) => { referenceWork = { steps, plan }; })
+      this.runOperation(id, operation, (steps, plan) => { referenceWork = { steps, plan }; },
+        receipt => { recovery = receipt; })
     );
     this.queues.set(id, next);
     const physical = next.finally(() => {
       if (this.queues.get(id) === next) this.queues.delete(id);
     });
+    const reconcile = async (): Promise<void> => {
+      if (!recovery || !this.reconcilePartialRelocation) return;
+      try {
+        await this.reconcilePartialRelocation(recovery.from, recovery.to);
+      } catch (error) {
+        // Never replace the actual operation's failure with a recovery error.
+        console.warn('Partial relocation could not be reconciled:', recovery, error);
+      }
+    };
     const request = physical.then(async (result): Promise<PersistenceResult> => {
+      if (result.status === 'abandoned') await reconcile();
       if (!referenceWork || (result.status !== 'folder-renamed' && result.status !== 'resource-moved')) return result;
       const { plan, steps } = referenceWork;
       const referenceUpdate = await plan.commit(() => this.assertAssetRelocationCurrent(steps));
       return { ...result, referenceUpdate };
+    }, async (error: unknown) => {
+      await reconcile();
+      throw error;
     }).finally(() => { this.requests.delete(request); });
     this.requests.add(request);
     return request;
@@ -462,7 +490,8 @@ export class PagePersistenceCoordinator {
   private async runOperation(
     id: string,
     operation: PersistenceOperation,
-    deferReferences: DeferReferences
+    deferReferences: DeferReferences,
+    deferRecovery: DeferRecovery
   ): Promise<PersistenceResult> {
     const refused = new Set<string>();
     const archive = operation.kind === 'archive' || operation.kind === 'archive-folder' || operation.kind === 'archive-resource';
@@ -487,6 +516,17 @@ export class PagePersistenceCoordinator {
             const existing = operation.kind === 'create' ? this.vault.getPage(id) : this.vault.getFolder(id);
             if (existing && existing.path !== current.paths[0]) continue;
           }
+          const source = current.paths[0]!;
+          let moved = false;
+          const destination = current.destination && {
+            ...current.destination,
+            onMoved: () => { moved = true; },
+          };
+          const recordRecovery = () => {
+            if (moved && destination && source !== destination.path) {
+              deferRecovery({ from: source, to: destination.path });
+            }
+          };
           try {
             if (current.operation.kind === 'save' || current.operation.kind === 'update-folder-metadata') {
               current.operation.referenceGuard?.assertCurrent();
@@ -494,10 +534,13 @@ export class PagePersistenceCoordinator {
             if (current.operation.kind === 'move' || current.operation.kind === 'rename' || current.operation.kind === 'move-folder') {
               current.operation.captureReferences?.();
             }
-            return await this.withStructuralEditHold(id, current.operation, () =>
-              this.runAdmittedOperation(id, current.operation, current.destination, deferReferences));
+            const result = await this.withStructuralEditHold(id, current.operation, () =>
+              this.runAdmittedOperation(id, current.operation, destination, deferReferences));
+            if (result.status === 'abandoned') recordRecovery();
+            return result;
           } catch (error) {
-            if (archive && error instanceof DestinationExistsError && current.destination) {
+            recordRecovery();
+            if (archive && !moved && error instanceof DestinationExistsError && current.destination) {
               refused.add(VaultPath.caseInsensitiveKey(VaultPath.normalizeForMatch(current.destination.path)));
             }
             throw error;
@@ -823,7 +866,7 @@ export class PagePersistenceCoordinator {
       parentId: destination.parentId,
     };
 
-    await this.moveService.movePage(current, updated);
+    await this.moveService.movePage(current, updated, destination.onMoved);
 
     return { status: 'saved', page: this.vault.getPage(current.id)! };
   }
@@ -867,7 +910,7 @@ export class PagePersistenceCoordinator {
       parentId: destination.parentId,
     };
 
-    await this.moveService.movePage(current, updated);
+    await this.moveService.movePage(current, updated, destination.onMoved);
 
     return { status: 'saved', page: this.vault.getPage(current.id)! };
   }
@@ -1253,6 +1296,7 @@ export class PagePersistenceCoordinator {
 
     if (destination.path !== folder.path) {
       await this.fileSystem.moveFile(folder.path, destination.path, { noClobber: true });
+      destination.onMoved?.();
       this.vault.moveFolder(folderId, destination.path, destination.parentId);
     }
 
@@ -1347,11 +1391,13 @@ export class PagePersistenceCoordinator {
         candidateAlreadyMoved &&
         (await this.destinationMatchesArchivedPage(page.path, current.id));
 
+      if (alreadyMoved) destination.onMoved?.();
       if (!alreadyMoved) {
         await this.assertStructuralSourceUnchanged(current, expected);
         // Admission protects the destination against in-process changes;
         // only the native filesystem can refuse an external collision.
         await this.fileSystem.moveFile(current.path, page.path, { noClobber: true });
+        destination.onMoved?.();
       }
     }
 
@@ -1450,10 +1496,12 @@ export class PagePersistenceCoordinator {
       candidateAlreadyMoved &&
       (await this.destinationMatchesArchivedFolder(destination.path, folderId));
 
+    if (alreadyMoved) destination.onMoved?.();
     const inspected = await this.inspectFolderDocument(folder, finalFolder, alreadyMoved);
 
     if (!alreadyMoved) {
       await this.fileSystem.moveFile(folder.path, destination.path, { noClobber: true });
+      destination.onMoved?.();
     }
 
     await this.replaceFolderDocument(finalFolder, inspected);
@@ -1564,9 +1612,11 @@ export class PagePersistenceCoordinator {
       candidateAlreadyMoved &&
       (await this.destinationMatchesArchivedFolder(destination.path, folderId));
 
+    if (alreadyMoved) destination.onMoved?.();
     const inspected = await this.inspectFolderDocument(folder, finalFolder, alreadyMoved);
     if (!alreadyMoved) {
       await this.fileSystem.moveFile(folder.path, destination.path, { noClobber: true });
+      destination.onMoved?.();
     }
 
     await this.replaceFolderDocument(finalFolder, inspected);
@@ -1667,7 +1717,7 @@ export class PagePersistenceCoordinator {
 
     const expected = this.structuralSourceFingerprint(current);
     await this.assertStructuralSourceUnchanged(current, expected);
-    await this.moveService.movePage(current, page);
+    await this.moveService.movePage(current, page, destination.onMoved);
 
     return this.writeParseRebuildReplace(page, current.source.markdown, expected);
   }
@@ -1730,6 +1780,7 @@ export class PagePersistenceCoordinator {
     if (destination.path !== resource.path) {
       this.assertResourceDestinationAvailable(destination.path, resource.id);
       await this.fileSystem.moveFile(resource.path, destination.path, { noClobber: true });
+      destination.onMoved?.();
     }
 
     if (this.isInsideArchive(previousPath) && destination.path !== previousPath) {
@@ -1778,6 +1829,7 @@ export class PagePersistenceCoordinator {
     if (destination.path !== resource.path) {
       this.assertResourceDestinationAvailable(destination.path, resource.id);
       await this.fileSystem.moveFile(resource.path, destination.path, { noClobber: true });
+      destination.onMoved?.();
     }
 
     await this.resourceArchiveStore.record(destination.path, originalPath, new Date().toISOString());
@@ -1831,6 +1883,7 @@ export class PagePersistenceCoordinator {
     if (destination.path !== resource.path) {
       this.assertResourceDestinationAvailable(destination.path, resource.id);
       await this.fileSystem.moveFile(resource.path, destination.path, { noClobber: true });
+      destination.onMoved?.();
     }
 
     await this.resourceArchiveStore.remove(resource.path);
@@ -1937,6 +1990,7 @@ export class PagePersistenceCoordinator {
     if (destination.path !== resource.path) {
       this.assertResourceDestinationAvailable(destination.path, resource.id);
       await this.fileSystem.moveFile(resource.path, destination.path, { noClobber: true });
+      destination.onMoved?.();
     }
 
     try {
