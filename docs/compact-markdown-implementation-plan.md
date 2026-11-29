@@ -1,0 +1,77 @@
+# Compact Markdown — target-state plan
+
+Status: planning only, 2026-11-29. Owner approved the Daily Note and tag-context UX below, and the direction of isolating Compact Markdown to sidebar and collection list/table views. Other design decisions are proposals unless explicitly marked approved. No runtime implementation or milestone acceptance.
+
+Baseline for this planning update: `30bc27a2e732a56704ed4951f1f00865cf0f517c` on `testing/architecture-phase-11-indexing`. This is a source inspection baseline, not a verified runtime checkpoint. Coordinate with the M3 editor/platform work in [the architecture progress ledger](architecture-simplification-progress.md); do not interrupt the outstanding M2 verification/admission work.
+
+## Approved UX: select content before formatting
+
+There are two independent responsibilities: content selection chooses the source region appropriate to the surface; Compact Markdown projects that region into a single readable string. The formatter does not choose a document block, group tag occurrences, or infer sentence boundaries. A “sentence” here means readable selected content, not a grammatical sentence split by punctuation.
+
+| Surface | Content selection |
+| --- | --- |
+| Notes sidebar | Existing note title/label policy. |
+| Daily Notes sidebar | Existing description precedence, otherwise first meaningful top-level content block; skip tables, fenced code and unlabelled dividers. Keep existing heading/list/quote and labelled-divider selection behaviour. |
+| Tasks sidebar and applicable collection rows | Existing task content and due-date policy. |
+| Tags sidebar and Tags collection list/table | Existing matching line outside tables; inside a recognised table, only the cell containing the matching tag. |
+| Regular note collection titles | Retain existing title strings. |
+
+Daily Note example:
+
+```markdown
+| Activity | Status |
+| --- | --- |
+| Review architecture #work | Completed |
+| Update components #design | Pending |
+
+Discuss implementation with the team.
+```
+
+With no description, the Daily Note preview is “Discuss implementation with the team.” A table is structured data, not a summary. For a table-only Daily Note, retain the existing empty-body label/placeholder behaviour pending an explicit decision on a first-cell fallback. Do not introduce a new fallback by implication. Description remains a plain metadata field, not Markdown-parsed.
+
+### Approved tag-context granularity
+
+For the example above, expanding #work or opening its collection shows “Review architecture #work”; #design shows “Update components #design”. Neither includes the sibling Status cell, the header, table separators or unrelated cells.
+
+```markdown
+| Activity | Remarks |
+| --- | --- |
+| Review design #work #work | Discuss with team #work |
+| Review design #work #work | No action |
+```
+
+The #work context list contains three entries in source order: “Review design #work #work”, “Discuss with team #work”, “Review design #work #work”. The first and third are distinct source cells even though their display strings match.
+
+- Group repeated occurrences of the same tag within one cell into one entry carrying every exact occurrence range.
+- Distinct cells produce distinct entries, including cells on the same row or with identical text. The same rule applies to header cells.
+- Retain ordinary non-table line grouping and frontmatter-only note membership, ordering and unique-note count semantics. Do not silently expand line context to entire paragraphs, lists or quotes.
+- Tags sidebar and both collection layouts share the same context projection and readable string. Keep the existing context icon, Source property and row/menu interaction; these are not part of the string.
+- Open/Show in note uses the originating source snapshot and exact matched occurrence ranges; stale identity refuses an incorrect reveal under ADR-081. Do not resolve by display text or reinterpret offsets after formatting.
+
+## Architecture and ownership
+
+Current source evidence: `core/presentation/getTagLineContexts.ts` groups recognised tag spans by physical line, and `EffectivePageState.getTagChildren()` supplies the result to both tag surfaces. `getDailyNotePrimaryDisplayText.ts` already delegates to `selectCompactBlock.ts` to skip structural blocks but passes marker-stripped Markdown onwards for a second parse. `TagContextEntry.tsx` and `toNoteTagContent.tsx` use the rich Compact renderer. These are the existing owners to extend or migrate, not parallel consumers to patch.
+
+Use the existing grammar and source-aware table model to identify the actual containing cell (including header cells, escaped pipes and supported imported tables). Use the full source context/snapshot rather than reparsing an isolated raw row or cell as a top-level document. Only a recognised tag occurrence inside a recognised cell qualifies; a pipe inside literal text or a fenced/code example does not establish table membership. Reuse shared grammar and existing table coordinate/transport semantics; no second parser, manual pipe splitting, regex Markdown stripping, new index, or per-view context extraction. Review the exact shared dependency placement before implementation: core must not depend upwards on UI, and the existing core-to-feature compact-block dependency must not expand. Change the shared context model/name if needed so its contract is not misleadingly limited to a physical line. Preserve the exact body snapshot, source-coordinate ranges, ordering and membership supplied by EffectivePageState.
+
+The compact projection should flatten readable formatting containers generically, omit structural markers and obtain semantic labels from existing semantic owners. Unknown/literal text remains literal. New semantic constructs may need a label in the shared interpretation layer, not a separate Compact renderer. A string is not source identity and must never be persisted or used to reconstruct source offsets. Prefer parse reuse over a select/strip/reparse pipeline; no performance claim without measurement.
+
+## Proposed target-state boundaries and sequence
+
+1. **References isolation.** Preserve existing read-only CodeMirror rendering; all valid Embed nodes (`![[...]]`) use the existing WikiLink presentation in References, including assets and unresolved/ambiguous targets. Introduce an explicit presentation policy in the existing editor rendering owner; normal editors and note embeds retain embed mode. Never rewrite source. Reuse media alias/dimension semantics; preserve ordinary Markdown images, exact occurrence ranges, source reveal, task toggles and display preferences. Retain the existing bounded-work limit until a separate reference-specific fallback is agreed. Remove eager Compact fallback creation and the Compact dependency after replacement. Verify relevant table paths without altering the production table interaction engine.
+2. **Card preview isolation.** Move existing rich inline presentation consumed by `renderMarkdownBlocks.tsx` into its appropriate rich preview owner; preserve the visual contract, bounded work and shared semantic utilities. Do not introduce another Markdown parser or preview engine.
+3. **Shared content selection.** Implement approved Daily Note and tag context rules above, in existing owners. Use source ranges and syntax context, not ad hoc syntax rules in each view. Preserve task/note/title policies and existing ADR-081 membership/provenance.
+4. **Compact string projection and consumer migration.** Replace React output with a pure presentation string contract (proposed name `formatCompactMarkdown`). Existing title container owns typography, truncation and interaction. Inventory Notes/Daily Notes/Tasks/Tags sidebar, applicable task collection rows and Tags collection list/table; ordinary note titles remain strings. Separate semantic reading from visual styling. No per-token DOM wrappers; no React/HTML/widgets in the formatter.
+5. **Retirement and verification.** Remove obsolete compact React paths, reference-only flags and CSS once every rich consumer is migrated; do not uncomment intentionally disabled CSS or carry forward unscoped selectors. Migrate behavioural tests; remove implementation-specific expectations only when the old behaviour is explicitly superseded. Preserve editor/table semantics and card appearance. No half-migrated production path.
+
+Open decisions: exact table-only Daily Note fallback beyond the existing placeholder, oversized/unavailable reference fallback visual contract, retirement of independently clickable URLs and italic appearance in Compact entries (strict string cannot preserve those), and exact internal API/type/module shape. These are not implicitly approved by the Daily Note/tag UX decision. Ordinary tag contexts outside tables stay line-based unless separately agreed.
+
+## Acceptance and verification
+
+Post-migration UI/Features responsibility (spec §12), existing EffectivePageState/body provenance (ADR-081), grammar and DocumentEditing contracts (§9), existing References display rules (ADR-052/053), editor architecture decisions and Markdown DOM agreement. No new service, facade, persistent model, write path, parser, selection owner or frozen API amendment assumed. Follow AGENTS.md, CLAUDE.md, architecture rules 5–8, 10, 13–14, compliance checklist and implementation rulebook §§1–7. If an amendment is needed, stop and propose it before implementation. No durability-stage change.
+
+Required regression cases: Daily Note description precedence, table before meaningful content, table-only placeholder, nested formatting/semantic labels; tag in a body or header cell, two cells on one row, repeated tag within one cell, identical text in distinct cells, escaped pipes/WikiLink aliases, code/escaped non-occurrences, current unsaved edit/removal and undo, same-id replacement and stale reveal refusal, exact source order/ranges and note count, sidebar/list/table parity, existing frontmatter-only and non-table grouping. Test shared context projection and real UI entrypoints, not just formatter output. References must exercise resolved/unresolved note and asset embeds, aliases/dimensions, ordinary Markdown image, syntax precedence, long/missing fallback and original source fidelity. Card and main editor/table regressions remain mandatory. Verify no unwanted compact wrapper or token CSS remains in migrated title DOM.
+
+Use bounded internal steps with type checking and complete affected dependent suites, then coherent batch production build, full app regression and applicable native Tauri/WebKit verification under rulebook §7. Native smoke includes tag navigation to correct cell/occurrence, live updates and row interactions, Daily Note preview/truncation, references and unchanged editor/table contract. Measure rendering/allocation/parse work and memory on representative workloads; do not infer speed from DOM reduction alone. No promotion or release without exact verified tree and owner approval.
+
+This document records planning decisions only. It does not change the frozen architecture specification or certify any outstanding runtime candidate.
