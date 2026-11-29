@@ -423,3 +423,8 @@ Owner transcript confirms `81151a60a3d6b726fe13504897f08ef0d5cd006a`, 18,102/18,
 ### Consolidated release roadmap — five milestones (2026-11-29)
 
 Owner approved M1 state architecture, M2 persistence architecture, M3 editor/platform, M4 enforcement/performance, M5 release readiness. Retain full audit scope and all acceptance gates; record coherent checkpoints rather than each minor investigation. M1 preparation: proposed ADR-081 coherent committed page reads and actionable source provenance; exact consumer/product/API decisions require review. D06 automated 18,102/967 green; native and build confirmation outstanding, no new unrelated runtime edits. No main integration, new features or release. Progress is measured by verified milestone exit criteria, not a percentage of unreviewed source.
+
+
+### M1 — D06 accepted and ADR-081 contract decision (2026-11-29)
+
+Owner "passed proceed" confirmed D06 production build/native verification and approved ADR-081 direction. Accepted runtime 81151a60; 18,102/967, 208.08s from transcript. No need to repeat completed D06 tests; benchmark trade-offs remain M4. Concrete API/read authority and live membership/stale-action policy proposed in ADR-081 addendum, based on pinned field/read/search/tag/reference/action sources; R60 added for stale identical occurrence risk. One combined approval of exact product/contract decisions required before runtime edits, not another high-level approval. Stage A wider coverage still open, no main update or release.
