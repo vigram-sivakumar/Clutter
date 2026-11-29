@@ -23,7 +23,8 @@ import { VaultPath } from '../ingest/VaultPath';
 import { MoveService } from './MoveService';
 import { ResourceArchiveMetadataStore } from './ResourceArchiveMetadataStore';
 import { resolveResourceRestoreDestination } from './resolveResourceRestoreDestination';
-import { leavesOrEntersWorkspace, type AssetMoveReferenceSummary } from './AssetMovePolicy';
+import { ensureAssetsFolder } from './ensureAssetsFolder';
+import { leavesOrEntersWorkspace, type AssetMoveReferenceSummary, type AssetMoveStep } from './AssetMovePolicy';
 import {
   isDailyNotesFolderOrDescendant,
   moveZoneOfPath,
@@ -947,25 +948,24 @@ export class PagePersistenceCoordinator {
 
     // An asset folder taken out of Assets takes every file in it along: what points at any of them is found and checked
     // BEFORE anything moves, and the move is refused, with nothing changed, if it cannot be kept pointing at them.
-    const plan =
+    const steps =
       destination.path !== folder.path &&
       policy.allowOutsideAssets() &&
       moveZoneOfPath(this.vault.root, folder.path) === 'assets' &&
       moveZoneOfPath(this.vault.root, destination.path) !== 'assets'
-        ? await policy.prepareReferenceUpdates(
-            this.vault.getDescendantFoldersAndPages(folderId).resources.map((resource) => ({
-              resource,
-              newPath: `${destination.path}${resource.path.slice(folder.path.length)}`,
-            }))
-          )
+        ? this.vault.getDescendantFoldersAndPages(folderId).resources.map((resource) => ({
+            resource,
+            newPath: `${destination.path}${resource.path.slice(folder.path.length)}`,
+          }))
         : undefined;
+    const plan = steps ? await policy.prepareReferenceUpdates(steps) : undefined;
 
     if (destination.path !== folder.path) {
       await this.fileSystem.moveFile(folder.path, destination.path, { noClobber: true });
       this.vault.moveFolder(folderId, destination.path, destination.parentId);
     }
 
-    const referenceUpdate = plan ? await plan.commit() : undefined;
+    const referenceUpdate = plan && steps ? await plan.commit(() => this.assertAssetRelocationCurrent(steps)) : undefined;
 
     return {
       status: 'folder-renamed',
@@ -1681,9 +1681,9 @@ export class PagePersistenceCoordinator {
    * Restores a VaultResource from Archive/ — the symmetric counterpart to
    * runArchiveResource. resolveResourceRestoreDestination (Step 3) already
    * encodes the full destination rule (original path if its parent still
-   * exists, else the managed Assets/ folder, ensuring/registering it on
-   * demand) and reads `.clutter/resource-archive.json` itself; this method
-   * only sequences the move and the provenance-record cleanup around it.
+   * exists, else the managed Assets/ folder) and reads
+   * `.clutter/resource-archive.json` itself. The Gate explicitly ensures a
+   * missing fallback before resolving again and moving.
    *
    * Ordering matters, same as archive: the provenance record is removed
    * only after the filesystem move has actually succeeded — if either the
@@ -1719,12 +1719,13 @@ export class PagePersistenceCoordinator {
       // The user chose where it goes (an Asset stays within Assets, ADR-049).
       destination = this.moveService.resolveResourceMoveDestination(resource, destinationFolderId);
     } else if ((await this.resourceArchiveStore.read()).has(resource.path)) {
-      destination = await resolveResourceRestoreDestination(
-        resource,
-        this.vault,
-        this.fileSystem,
-        this.resourceArchiveStore
-      );
+      let resolved = await resolveResourceRestoreDestination(resource, this.vault, this.resourceArchiveStore);
+      if (resolved.needsAssetsFolder) {
+        await ensureAssetsFolder(this.vault, this.fileSystem);
+        resolved = await resolveResourceRestoreDestination(resource, this.vault, this.resourceArchiveStore);
+      }
+      if (resolved.needsAssetsFolder) throw new Error('Assets folder not available for resource restore');
+      destination = resolved;
     } else {
       // Put in Archive/ from outside: no recorded place, and none is invented.
       throw new RestoreNeedsDestinationError(resourceId);
@@ -1842,12 +1843,13 @@ export class PagePersistenceCoordinator {
     // Out of Assets (or back in, once it has been out): what points at the file is found and checked BEFORE it moves,
     // and a move that cannot keep them pointing at it is refused here, with nothing changed.
     const policy = this.moveService.assetMovePolicy;
-    const plan =
+    const steps =
       destination.path !== resource.path &&
       policy.allowOutsideAssets() &&
       leavesOrEntersWorkspace(this.vault.root, resource.path, destination.path)
-        ? await policy.prepareReferenceUpdates([{ resource, newPath: destination.path }])
+        ? [{ resource, newPath: destination.path }]
         : undefined;
+    const plan = steps ? await policy.prepareReferenceUpdates(steps) : undefined;
 
     if (destination.path !== resource.path) {
       this.assertResourceDestinationAvailable(destination.path, resource.id);
@@ -1866,13 +1868,26 @@ export class PagePersistenceCoordinator {
     }
 
     // The file has moved. Updating what pointed at it is not undone-able with it, so the result says how it went.
-    const referenceUpdate = plan ? await plan.commit() : undefined;
+    const referenceUpdate = plan && steps ? await plan.commit(() => this.assertAssetRelocationCurrent(steps)) : undefined;
 
     return {
       status: 'resource-moved',
       resource: this.vault.getResource(resourceId)!,
       ...(referenceUpdate && { referenceUpdate }),
     };
+  }
+
+  /** ADR-083: refuse follow-up work if a captured resource is no longer at its installed destination. */
+  private assertAssetRelocationCurrent(steps: readonly AssetMoveStep[]): void {
+    for (const { resource, newPath } of steps) {
+      if (this.vault.getResource(resource.id)?.path !== newPath) {
+        throw new Error(`Asset relocation no longer current: ${newPath}`);
+      }
+      const occupant = this.vault.getResourceByPathCaseInsensitive(resource.path);
+      if (occupant && occupant.id !== resource.id) {
+        throw new Error(`Asset source path has been reused: ${resource.path}`);
+      }
+    }
   }
 
   /**

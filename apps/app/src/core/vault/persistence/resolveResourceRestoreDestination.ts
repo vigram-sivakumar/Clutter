@@ -1,8 +1,7 @@
 import type { Vault } from '../models/Vault';
 import type { VaultResource } from '../models/VaultResource';
-import type { VaultFileSystem } from '../providers/VaultFileSystem';
 import { VaultPath } from '../ingest/VaultPath';
-import { ensureAssetsFolder } from './ensureAssetsFolder';
+import { ASSETS_DIRECTORY_NAME } from '../initialize/ensureAssetsDirectory';
 import type { ResourceArchiveMetadataStore } from './ResourceArchiveMetadataStore';
 
 /**
@@ -11,8 +10,9 @@ import type { ResourceArchiveMetadataStore } from './ResourceArchiveMetadataStor
  * FolderPathResolver.resolveRestoreDestination, but a standalone function
  * rather than a MoveService method: unlike every other resolver in this
  * file, restoring a resource needs to read `.clutter/resource-archive.json`
- * (async I/O against ResourceArchiveMetadataStore) and, on the fallback
- * path, ensure the Assets/ folder is registered in Vault (also async).
+ * (async I/O against ResourceArchiveMetadataStore). ADR-083: resolution is
+ * read-only with respect to disk and Vault entities. Missing Assets/ is an
+ * explicit precondition for the Gate to ensure, then resolve again.
  * MoveService's constructor is shared by every Page/Folder call site in
  * the app (~70 at last count) — adding a ResourceArchiveMetadataStore
  * dependency there for this one resource-only resolver would force every
@@ -47,12 +47,15 @@ import type { ResourceArchiveMetadataStore } from './ResourceArchiveMetadataStor
  * exactly like MoveService.movePage's collision guard already does for a
  * page/folder restore.
  */
+export type ResourceRestoreDestination =
+  | { readonly path: string; readonly parentId: string | null; readonly needsAssetsFolder?: never }
+  | { readonly path: string; readonly needsAssetsFolder: true; readonly parentId?: never };
+
 export async function resolveResourceRestoreDestination(
   resource: VaultResource,
   vault: Vault,
-  fileSystem: VaultFileSystem,
   resourceArchiveStore: ResourceArchiveMetadataStore
-): Promise<{ path: string; parentId: string | null }> {
+): Promise<ResourceRestoreDestination> {
   const entries = await resourceArchiveStore.read();
   const originalPath = entries.get(resource.path)?.originalPath;
 
@@ -70,10 +73,9 @@ export async function resolveResourceRestoreDestination(
     }
   }
 
-  const assetsFolder = await ensureAssetsFolder(vault, fileSystem);
+  const assetsPath = `${vault.root}/${ASSETS_DIRECTORY_NAME}`;
+  const assetsFolder = vault.getFolderByPath(assetsPath);
+  const path = `${assetsPath}/${VaultPath.filename(resource.path)}`;
 
-  return {
-    path: `${assetsFolder.path}/${VaultPath.filename(resource.path)}`,
-    parentId: assetsFolder.id,
-  };
+  return assetsFolder ? { path, parentId: assetsFolder.id } : { path, needsAssetsFolder: true };
 }

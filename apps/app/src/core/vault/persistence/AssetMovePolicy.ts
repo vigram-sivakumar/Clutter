@@ -63,7 +63,7 @@ export const NO_REFERENCE_UPDATES: AssetMoveReferenceSummary = { moves: [], upda
 export interface AssetMovePlan {
   /** How many places point at the files (0 when nothing does, and `commit` has nothing to do). */
   readonly referenceCount: number;
-  commit(): Promise<AssetMoveReferenceSummary>;
+  commit(assertCurrent?: () => void): Promise<AssetMoveReferenceSummary>;
 }
 
 /**

@@ -386,3 +386,30 @@ describe('commit: when an update fails after the move', () => {
     expect(writes.folderCover).toHaveLength(1);
   });
 });
+
+
+describe('asset relocation guard (ADR-083)', () => {
+  it('reports a superseded relocation as incomplete without calling any reference writer', async () => {
+    const { deps, planned, writes } = plan({ resources: [logo], pages: [note('a', '![[Assets/logo.png]]', { cover: 'Assets/logo.png' })], avatar: 'Assets/logo.png' });
+    const result = await (await planned).commit(() => { throw new Error('relocation superseded'); });
+    expect(result.complete).toBe(false);
+    expect(result.updated).toBe(0);
+    expect(result.failed.map(failure => failure.usage)).toEqual(['text', 'cover', 'avatar']);
+    expect(deps.writeBody).not.toHaveBeenCalled();
+    expect(writes.pageCover).toEqual([]);
+    expect(writes.avatar).toEqual([]);
+  });
+
+  it('revalidates inside a deferred body transform rather than applying an obsolete mapping', async () => {
+    const { deps, planned, writes } = plan({ resources: [logo], pages: [note('a', '![[Assets/logo.png]]')] });
+    let current = true;
+    deps.writeBody = async (_id, transform) => {
+      current = false;
+      writes.body.push({ id: 'a', after: transform('![[Assets/logo.png]]') });
+    };
+    const result = await (await planned).commit(() => { if (!current) throw new Error('relocation superseded'); });
+    expect(result.complete).toBe(false);
+    expect(result.failed).toEqual([expect.objectContaining({ id: 'a', usage: 'text', message: 'relocation superseded' })]);
+    expect(writes.body).toEqual([]);
+  });
+});

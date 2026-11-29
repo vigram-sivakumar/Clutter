@@ -249,7 +249,7 @@ async function plan(
 
   const referenceCount = pagesToRewrite.length + folderCovers.size + (avatar === undefined ? 0 : 1);
 
-  return { referenceCount, commit: () => commit(deps, moves, pagesToRewrite, pageCovers, folderCovers, avatar) };
+  return { referenceCount, commit: (assertCurrent) => commit(deps, moves, pagesToRewrite, pageCovers, folderCovers, avatar, assertCurrent) };
 }
 
 /**
@@ -262,14 +262,17 @@ async function commit(
   pages: readonly Page[],
   pageCovers: ReadonlyMap<string, string>,
   folderCovers: ReadonlyMap<string, string>,
-  avatar: string | undefined
+  avatar: string | undefined,
+  assertCurrent: () => void = () => undefined
 ): Promise<AssetMoveReferenceSummary> {
   const failed: AssetReferenceFailure[] = [];
   let updated = 0;
 
   const attempt = async (failure: Omit<AssetReferenceFailure, 'message'>, write: () => Promise<void>): Promise<boolean> => {
     try {
+      assertCurrent();
       await write();
+      assertCurrent();
 
       return true;
     } catch (error) {
@@ -296,7 +299,10 @@ async function commit(
     const bodyOk =
       transform(open) === open && transform(page.source.markdown) === page.source.markdown
         ? true
-        : await attempt({ ...failure, usage: 'text' }, () => deps.writeBody(page.id, transform));
+        : await attempt({ ...failure, usage: 'text' }, () => deps.writeBody(page.id, (markdown) => {
+            assertCurrent();
+            return transform(markdown);
+          }));
     const cover = pageCovers.get(page.id);
     const coverOk = cover === undefined ? true : await attempt({ ...failure, usage: 'cover' }, () => deps.writePageCover(page.id, cover));
 
