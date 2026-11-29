@@ -312,7 +312,7 @@ function SearchOverlayContent({
             enterQueuedRef.current = false;
             const top = job.results[0];
 
-            if (top) {
+            if (top && revision === effectivePageState.getSnapshot()) {
               selectRef.current(top, landingFor(top, undefined));
             }
           }
@@ -427,10 +427,11 @@ function SearchOverlayContent({
       return;
     }
 
-    if (event.key === 'Enter' && isStale && trimmed !== '') {
-      // The list on screen answers an older query: open the top result of the one being typed as soon as it is ready.
+    if (event.key === 'Enter' && (isStale || answeredRevision !== effectivePageState.getSnapshot())) {
+      // Check the actual owner even before React commits the stale render.
+      // Recent results also cannot activate from an obsolete projection.
       event.preventDefault();
-      enterQueuedRef.current = true;
+      if (trimmed !== '') enterQueuedRef.current = true;
       return;
     }
 

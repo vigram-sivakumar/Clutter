@@ -1,4 +1,5 @@
-import type { BodySnapshot } from '@core/application/page/EffectivePageState';
+import type { BodySnapshot, EffectivePageState } from '@core/application/page/EffectivePageState';
+import { normalizeLineEndings } from '@core/application/search/visibleText';
 
 /**
  * A single pending "land on this content" request — the generalized form
@@ -31,7 +32,57 @@ import type { BodySnapshot } from '@core/application/page/EffectivePageState';
  */
 export interface PendingEditorReveal {
   readonly pageId: string;
-  /** Source provenance for migrated positional requests (ADR-081). */
-  readonly snapshot?: BodySnapshot;
+  /** Exact source used to calculate these positions (ADR-081). */
+  readonly snapshot: BodySnapshot;
+  /** Search snippets already use CM6-normalized offsets. Other producers use raw source offsets. */
+  readonly rangeSpace?: 'editor';
   readonly ranges: readonly { readonly from: number; readonly to: number }[];
+}
+
+/**
+ * The single application-to-editor positional reveal boundary. The source
+ * identity check and the normalized editor text check are independent: equal
+ * text alone is not evidence of identity. Convert source offsets only here;
+ * search snippets already refer to CM6's normalized document.
+ */
+export function toEditorReveal(
+  request: PendingEditorReveal,
+  effective: Pick<EffectivePageState, 'isBodySnapshotCurrent'>
+): { ranges: PendingEditorReveal['ranges']; validate: (markdown: string) => boolean } {
+  const snapshot = request.snapshot;
+  // Defensive refusal for malformed requests even if a JS caller bypasses types.
+  if (!snapshot || snapshot.pageId !== request.pageId || snapshot.markdown !== snapshot.source.markdown) {
+    return { ranges: [], validate: () => false };
+  }
+  const normalized = normalizeLineEndings(snapshot.markdown);
+  const raw = request.rangeSpace !== 'editor';
+  const length = raw ? snapshot.markdown.length : normalized.length;
+  const validRanges = request.ranges.length > 0 && request.ranges.every(({ from, to }) =>
+    Number.isInteger(from) && Number.isInteger(to) && from >= 0 && to > from && to <= length);
+  if (!validRanges) return { ranges: [], validate: () => false };
+  let ranges = request.ranges;
+  if (raw && normalized !== snapshot.markdown) {
+    // Each CRLF removes one code unit. Index the removed units once rather
+    // than repeatedly slicing a potentially large source for every tag.
+    const removed: number[] = [];
+    for (let index = snapshot.markdown.indexOf('\r\n'); index !== -1;
+         index = snapshot.markdown.indexOf('\r\n', index + 2)) {
+      removed.push(index + 1);
+    }
+    const offset = (position: number): number => {
+      let low = 0;
+      let high = removed.length;
+      while (low < high) {
+        const mid = (low + high) >>> 1;
+        if (removed[mid]! < position) low = mid + 1;
+        else high = mid;
+      }
+      return position - low;
+    };
+    ranges = ranges.map(({ from, to }) => ({ from: offset(from), to: offset(to) }));
+  }
+  return {
+    ranges,
+    validate: markdown => effective.isBodySnapshotCurrent(snapshot) && markdown === normalized,
+  };
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { BodySnapshot } from '@core/application/page/EffectivePageState';
 
 import { findHeadingRevealRange, openPageAtHeading, type HeadingNavigationDeps } from './headingReveal';
 
@@ -27,9 +28,10 @@ describe('findHeadingRevealRange', () => {
 describe('openPageAtHeading', () => {
   function setup(markdowns: Record<string, string> = { p1: MARKDOWN }) {
     const calls: string[] = [];
+    const snapshots = new Map<string, BodySnapshot>(Object.entries(markdowns).map(([pageId, markdown]) => [pageId, { pageId, markdown, source: { markdown } }]));
     const deps: HeadingNavigationDeps = {
       open: vi.fn((id) => void calls.push(`open:${id}`)),
-      getMarkdown: (id) => markdowns[id] ?? '',
+      getSnapshot: (id) => snapshots.get(id),
       requestReveal: vi.fn((reveal) => void calls.push(`reveal:${reveal.pageId}`)),
     };
     return { deps, calls };
@@ -51,7 +53,7 @@ describe('openPageAtHeading', () => {
     openPageAtHeading(deps, 'p1', 'Action Items');
 
     const action = MARKDOWN.indexOf('## Action Items');
-    expect(deps.requestReveal).toHaveBeenCalledWith({ pageId: 'p1', ranges: [{ from: action, to: action + '## Action Items'.length }] });
+    expect(deps.requestReveal).toHaveBeenCalledWith({ pageId: 'p1', snapshot: deps.getSnapshot('p1'), ranges: [{ from: action, to: action + '## Action Items'.length }] });
     expect(calls).toEqual(['open:p1', 'reveal:p1']);
   });
 
@@ -70,7 +72,14 @@ describe('openPageAtHeading', () => {
 
     openPageAtHeading(deps, 'p1', 'Brand New');
 
-    expect(deps.requestReveal).toHaveBeenCalledWith({ pageId: 'p1', ranges: [{ from: 0, to: 11 }] });
+    expect(deps.requestReveal).toHaveBeenCalledWith({ pageId: 'p1', snapshot: deps.getSnapshot('p1'), ranges: [{ from: 0, to: 11 }] });
+  });
+
+  it('does not request a positional reveal when there is no body snapshot', () => {
+    const { deps } = setup({});
+    openPageAtHeading(deps, 'p1', 'Decisions');
+    expect(deps.open).toHaveBeenCalledWith('p1');
+    expect(deps.requestReveal).not.toHaveBeenCalled();
   });
 
   it.each(['Nope', '^decision-1', ''])('%j opens the note and requests no reveal — never an error', (heading) => {

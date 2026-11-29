@@ -1,6 +1,7 @@
 import { extractHeadingOccurrences, findFirstHeadingOccurrence } from '@core/vault/ingest/extractors/headingSemantics';
 
 import type { PendingEditorReveal } from './PendingEditorReveal';
+import type { BodySnapshot } from '@core/application/page/EffectivePageState';
 
 /**
  * The editor range to reveal for the heading `heading` in `markdown`: the heading's own line — the same
@@ -23,8 +24,8 @@ export function findHeadingRevealRange(markdown: string, heading: string): { fro
 export interface HeadingNavigationDeps {
   /** The one page navigation (`PageOperations.open`). */
   readonly open: (pageId: string) => void;
-  /** The page's current Markdown — what the editor will show (an open session's text wins over the saved copy). */
-  readonly getMarkdown: (pageId: string) => string;
+  /** The current immutable source — what the editor will show. */
+  readonly getSnapshot: (pageId: string) => BodySnapshot | undefined;
   /** The one reveal request (`AppLayout`'s `pendingReveal`): open → scroll → highlight, consumed by the target's editor. */
   readonly requestReveal: (reveal: PendingEditorReveal) => void;
 }
@@ -45,9 +46,11 @@ export function openPageAtHeading(
     return;
   }
 
-  const range = findHeadingRevealRange(deps.getMarkdown(pageId), heading);
+  const snapshot = deps.getSnapshot(pageId);
+  if (!snapshot || snapshot.pageId !== pageId) return;
+  const range = findHeadingRevealRange(snapshot.markdown, heading);
 
   if (range) {
-    deps.requestReveal({ pageId, ranges: [range] });
+    deps.requestReveal({ pageId, snapshot, ranges: [range] });
   }
 }

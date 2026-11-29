@@ -61,6 +61,8 @@ export interface SearchResult {
   readonly matchedTags: readonly string[];
   /** Up to three lines of the note's visible text that hold the query, ready to show. */
   readonly snippets: readonly Snippet[];
+  /** Exact immutable source of page snippets. Absent for assets and folders. */
+  readonly snapshot?: BodySnapshot;
 }
 
 interface Snapshot {
@@ -486,6 +488,7 @@ export class SearchService {
       ...(hit.cls === 'alias' && page ? this.aliasFields(page, candidate, tokens) : {}),
       matchedTags: hit.cls === 'tag' ? this.matchedTags(facts.tags, candidate, tokens) : [],
       snippets: hit.snippets,
+      snapshot: { pageId: hit.id, source: facts.source, markdown: facts.source.markdown },
     };
   }
 

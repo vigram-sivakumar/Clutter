@@ -567,6 +567,16 @@ describe('SearchOverlay — long searches', () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
+  it('does not activate a stale recent entry by keyboard while refreshing', () => {
+    const { input, notify, onSelect } = setup({ recent: () => [TITLE_RESULT] });
+    notify();
+    fireEvent.keyDown(input()!, { key: 'Enter' });
+    expect(onSelect).not.toHaveBeenCalled();
+    settle();
+    fireEvent.keyDown(input()!, { key: 'Enter' });
+    expect(onSelect).toHaveBeenCalledWith(TITLE_RESULT, undefined);
+  });
+
   it('opens the top result when Enter is pressed before the new results are ready', () => {
     const { input, jobs, onSelect } = setup({ initialQuery: 'roadmap', hold: true });
 

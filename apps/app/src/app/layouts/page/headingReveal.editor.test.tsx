@@ -8,7 +8,8 @@ import { MarkdownEditor } from '@features/markdown/editor/MarkdownEditor';
 import { __clearAllCachedEditorHistoryForTests } from '@features/markdown/editor/codemirror/editorHistoryCache';
 
 import { findHeadingRevealRange, openPageAtHeading } from './headingReveal';
-import type { PendingEditorReveal } from './PendingEditorReveal';
+import { toEditorReveal, type PendingEditorReveal } from './PendingEditorReveal';
+import { DocumentRevision } from '@core/engine/DocumentRevision';
 
 beforeEach(() => __clearAllCachedEditorHistoryForTests());
 afterEach(() => cleanup());
@@ -23,10 +24,14 @@ const revealed = (view: EditorView) =>
  * What PageHost does for a heading link / embed source: `openPageAtHeading` requests a reveal that
  * PageHost narrows to the active page and hands this editor as its `pendingReveal` prop.
  */
-function requestFor(heading: string): { ranges: { from: number; to: number }[] } {
+const source = new DocumentRevision(0, MARKDOWN);
+const snapshot = { pageId: 'p1', source, markdown: MARKDOWN };
+const getSnapshot = () => snapshot;
+
+function requestFor(heading: string, current = source) {
   let request: PendingEditorReveal | undefined;
-  openPageAtHeading({ open: () => {}, getMarkdown: () => MARKDOWN, requestReveal: (r) => (request = r) }, 'p1', heading);
-  return { ranges: [...request!.ranges] };
+  openPageAtHeading({ open: () => {}, getSnapshot, requestReveal: (r) => (request = r) }, 'p1', heading);
+  return toEditorReveal(request!, { isBodySnapshotCurrent: selected => selected.source === current });
 }
 
 describe('a heading target reaches the editor and is highlighted', () => {
@@ -63,11 +68,23 @@ describe('a heading target reaches the editor and is highlighted', () => {
     expect(revealed(view)).toEqual(['Appendix']);
   });
 
+  it('consumes a stale heading reveal without highlighting a different same-text revision', () => {
+    const onRevealApplied = vi.fn();
+    const replacement = new DocumentRevision(0, MARKDOWN);
+    const { container } = render(
+      <MarkdownEditor pageId="p1" markdown={MARKDOWN} pendingReveal={requestFor('Action Items', replacement)} onRevealApplied={onRevealApplied} />
+    );
+    const view = EditorView.findFromDOM(container as unknown as HTMLElement)!;
+    expect(revealed(view)).toEqual([]);
+    expect(onRevealApplied).toHaveBeenCalledTimes(1);
+    expect(view.state.selection.main.empty).toBe(true);
+  });
+
   it('a missing heading produces no request at all, so nothing is highlighted and nothing throws', () => {
     expect(findHeadingRevealRange(MARKDOWN, 'Nope')).toBeNull();
     const { container } = render(<MarkdownEditor pageId="p1" markdown={MARKDOWN} />);
 
-    expect(() => openPageAtHeading({ open: () => {}, getMarkdown: () => MARKDOWN, requestReveal: () => {} }, 'p1', 'Nope')).not.toThrow();
+    expect(() => openPageAtHeading({ open: () => {}, getSnapshot, requestReveal: () => {} }, 'p1', 'Nope')).not.toThrow();
     expect(revealed(EditorView.findFromDOM(container as unknown as HTMLElement)!)).toEqual([]);
   });
 });

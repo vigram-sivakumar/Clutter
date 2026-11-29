@@ -249,6 +249,23 @@ describe('SearchService', () => {
     expect(editorDocument.slice(range.from, range.to)).toBe('needle');
   });
 
+  it('retains the exact classified source for saved, live and replacement-session results', async () => {
+    const saved = page({ id: 'a', path: 'Note.md', body: 'needle' });
+    const { search, documentRegistry, pageOperations, effectivePageState } = setup([saved]);
+    const durable = search.search('needle')[0]!.snapshot!;
+    expect(durable.source).toBe(saved.source);
+    await pageOperations.open(saved.id);
+    expect(effectivePageState.isBodySnapshotCurrent(durable)).toBe(true);
+    const session = documentRegistry.get(saved.id)!;
+    const live = search.search('needle')[0]!.snapshot!;
+    expect(live.source).toBe(session.currentRevision);
+    documentRegistry.close(saved.id);
+    const replacement = documentRegistry.open(saved.id, saved.source.markdown);
+    expect(replacement.currentRevision.markdown).toBe(live.markdown);
+    expect(effectivePageState.isBodySnapshotCurrent(live)).toBe(false);
+    expect(search.search('needle')[0]!.snapshot!.source).toBe(replacement.currentRevision);
+  });
+
   it('uses an unsaved title', () => {
     const saved = page({ id: 'a', path: 'Old name.md' });
     const { search, pageOperations } = setup([saved]);

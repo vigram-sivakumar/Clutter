@@ -226,7 +226,7 @@ import {
   MarkdownEditor,
   type MarkdownEditorHandle,
 } from '@features/markdown/editor/MarkdownEditor';
-import type { PendingEditorReveal } from '@app/layouts/page/PendingEditorReveal';
+import { toEditorReveal, type PendingEditorReveal } from '@app/layouts/page/PendingEditorReveal';
 import { useShowReferencesAutomatically } from '@shared/helpers/showReferencesAutomaticallyPreference';
 import { useShowTemplateSuggestions } from '@shared/helpers/showTemplateSuggestionsPreference';
 import { PropertyList } from '@components/property-list/PropertyList';
@@ -688,10 +688,7 @@ export function PageHost({
     openPageAtHeading(
       {
         open: (id) => void application.pageOperations.open(id),
-        getMarkdown: (id) =>
-          application.effectivePageState.getPage(id)?.markdown ??
-          vault.getPage(id)?.source.markdown ??
-          '',
+        getSnapshot: (id) => application.effectivePageState.getBodySnapshot(id),
         requestReveal: onRequestReveal,
       },
       pageId,
@@ -941,12 +938,7 @@ export function PageHost({
   // `revealRange()`/`revealRanges()` call from an effect here.
   const editorPendingReveal =
     pendingReveal && pendingReveal.pageId === activePageId
-      ? {
-          ranges: pendingReveal.ranges,
-          ...(pendingReveal.snapshot && {
-            validate: (markdown: string) => application.effectivePageState.isBodySnapshotCurrent(pendingReveal.snapshot!) && markdown === pendingReveal.snapshot!.markdown,
-          }),
-        }
+      ? toEditorReveal(pendingReveal, application.effectivePageState)
       : null;
 
   // Shared by both `toCollectionPageModel` call sites below (folder

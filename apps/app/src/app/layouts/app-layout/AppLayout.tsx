@@ -599,11 +599,20 @@ export function AppLayout({
             return;
           }
 
+          // Keep the ranked result's source, never recalculate old offsets from
+          // the body that happens to be current after async open.
+          const snapshot = result.snapshot;
+          const reveal = snippet && snapshot && snapshot.pageId === result.id &&
+            result.snippets.includes(snippet) &&
+            application.effectivePageState.isBodySnapshotCurrent(snapshot)
+            ? { pageId: result.id, snapshot, ranges: [snippet.range], rangeSpace: 'editor' as const }
+            : undefined;
           void application.pageOperations
             .open(result.id)
             .then(() => {
-              if (snippet) {
-                setPendingReveal({ pageId: result.id, ranges: [snippet.range] });
+              if (reveal && application.workspace.activePageId === result.id &&
+                  application.effectivePageState.isBodySnapshotCurrent(reveal.snapshot)) {
+                setPendingReveal(reveal);
               }
             })
             .catch((error: unknown) => toast.fail('Couldn’t open the note', error));
