@@ -24,11 +24,19 @@ export type FolderSortMode = 'title';
 // value, not lexicographically, so "Project 2" sorts before "Project 10"
 // and "Project copy 2" before "Project copy 10" — matching Finder, unlike
 // plain localeCompare.
+const naturalNameOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
 function compareByName(a: { name: string }, b: { name: string }): number {
-  return a.name.localeCompare(b.name, undefined, {
-    numeric: true,
-    sensitivity: 'base',
-  });
+  return naturalNameOrder.compare(a.name, b.name);
+}
+
+/** Collect only matches, not a full temporary copy of the vault. The query remains stateless. */
+function collectMatching<T>(items: Iterable<T>, predicate: (item: T) => boolean): T[] {
+  const matches: T[] = [];
+  for (const item of items) {
+    if (predicate(item)) matches.push(item);
+  }
+  return matches;
 }
 
 const FOLDER_SORT_COMPARATORS: Record<
@@ -61,7 +69,8 @@ export class VaultQuery {
 
   public getRootFolders(sortMode: FolderSortMode = 'title'): Folder[] {
     return sortFolders(
-      Array.from(this.vault.folders()).filter(
+      collectMatching(
+        this.vault.folders(),
         (folder) => folder.parentId === null
       ),
       sortMode
@@ -73,7 +82,8 @@ export class VaultQuery {
     sortMode: FolderSortMode = 'title'
   ): Folder[] {
     return sortFolders(
-      Array.from(this.vault.folders()).filter(
+      collectMatching(
+        this.vault.folders(),
         (folder) => folder.parentId === parentId
       ),
       sortMode
@@ -82,7 +92,8 @@ export class VaultQuery {
 
   public getChildPages(parentId: string): Page[] {
     return sortPages(
-      Array.from(this.vault.pages()).filter(
+      collectMatching(
+        this.vault.pages(),
         (page) => page.parentId === parentId
       )
     );
@@ -92,7 +103,7 @@ export class VaultQuery {
   // pages — see sortPages/compareByName above.
   public getRootPages(): Page[] {
     return sortPages(
-      Array.from(this.vault.pages()).filter((page) => page.parentId === null)
+      collectMatching(this.vault.pages(), (page) => page.parentId === null)
     );
   }
 
@@ -100,7 +111,8 @@ export class VaultQuery {
   // VaultResource (image/pdf) instead of Page.
   public getChildResources(parentId: string): VaultResource[] {
     return sortResources(
-      Array.from(this.vault.resources()).filter(
+      collectMatching(
+        this.vault.resources(),
         (resource) => resource.parentId === parentId
       )
     );
@@ -109,7 +121,8 @@ export class VaultQuery {
   // Mirrors getRootPages exactly, for VaultResource instead of Page.
   public getRootResources(): VaultResource[] {
     return sortResources(
-      Array.from(this.vault.resources()).filter(
+      collectMatching(
+        this.vault.resources(),
         (resource) => resource.parentId === null
       )
     );
@@ -131,19 +144,22 @@ export class VaultQuery {
    * `favorite` flag but is not listed, and returns when restored.
    */
   public getFavoriteFolders(): Folder[] {
-    return Array.from(this.vault.folders()).filter(
+    return collectMatching(
+      this.vault.folders(),
       (folder) => folder.metadata.favorite && !this.vault.isFolderEffectivelyArchived(folder.id)
     );
   }
 
   public getFavoritePages(): Page[] {
-    return Array.from(this.vault.pages()).filter(
+    return collectMatching(
+      this.vault.pages(),
       (page) => page.metadata.favorite && !this.vault.isPageEffectivelyArchived(page)
     );
   }
 
   public getArchivedPages(): Page[] {
-    return Array.from(this.vault.pages()).filter(
+    return collectMatching(
+      this.vault.pages(),
       (page) => this.vault.isPageEffectivelyArchived(page)
     );
   }

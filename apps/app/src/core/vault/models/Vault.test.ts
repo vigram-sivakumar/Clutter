@@ -1497,6 +1497,31 @@ describe('Vault.removeFolder cascade (ADR-024)', () => {
   });
 });
 
+describe('Vault task projection scale', () => {
+  it('rebuilds a task list beyond the JavaScript spread-argument limit in page order', () => {
+    const first = { sourcePageId: 'large', text: 'Task', completed: false };
+    const last = { sourcePageId: 'tail', text: 'Last', completed: true };
+    const vault = makeVault([
+      makePage({ id: 'large', path: '/vault/Large.md', analysis: {
+        ...defaultAnalysis, tasks: Array.from({ length: 200_000 }, () => first),
+      } }),
+    ]);
+    const tail = makePage({ id: 'tail', path: '/vault/Tail.md', analysis: {
+      ...defaultAnalysis, tasks: [last],
+    } });
+    vault.addPage(tail);
+    expect(vault.taskCount).toBe(200_001);
+    const tasks = Array.from(vault.tasks());
+    expect(tasks).toHaveLength(200_001);
+    expect(tasks[0]).toBe(first);
+    expect(tasks.at(-1)).toBe(last);
+    expect(vault.getPageByPath(tail.path)).toBe(vault.getPage(tail.id));
+    vault.removePage(tail.id);
+    expect(vault.taskCount).toBe(200_000);
+    expect(vault.getPageByPath(tail.path)).toBeUndefined();
+  });
+});
+
 describe('Vault lazy projections (embeds, knowledgeGraph)', () => {
   it('knowledgeGraph() and embeds() are callable methods, matching spec §3', () => {
     const vault = makeVault([]);

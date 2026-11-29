@@ -1,5 +1,6 @@
 import { isTaskInboxPath } from '../../vault/initialize/ReservedResources';
-import { TaskExtractor } from '../../vault/ingest/extractors/TaskExtractor';
+import { TaskExtractor, type ScannedTask } from '../../vault/ingest/extractors/TaskExtractor';
+import type { DocumentRevision } from '../../engine/DocumentRevision';
 import { PageAnalysisMapper } from '../../vault/ingest/PageAnalysisMapper';
 import type { TaskOccurrence } from '../../vault/models/occurrences/TaskOccurrence';
 import type { Vault } from '../../vault/models/Vault';
@@ -77,12 +78,12 @@ export interface EffectivePage {
  * consumers that need "what should currently be shown," not just "what's
  * been persisted."
  *
- * Owns subscriptions, never state (ADR-020 §7): every EffectivePage is
+ * Owns subscriptions, never independent state (ADR-020 §7): every EffectivePage is
  * recomputed on each call from Vault, PageOperations.getDraft(), and any
- * open DocumentSession's current revision — nothing here is an independent
- * cache. The one thing retained across calls is the set of active
- * DocumentSession unsubscribe handles, which is subscription bookkeeping,
- * not a projected value (ADR-020's pre-implementation amendment).
+ * open DocumentSession's current revision. No independent projected state
+ * is retained. Subscription bookkeeping is separate from the disposable
+ * task-extraction memo, keyed solely by immutable revision identity
+ * (ADR-020 §7 and the demonstrated repeated-read cost; like ADR-061).
  *
  * Workspace.subscribe is used to learn when the open-id set changes only
  * because it's currently the sole observable proxy for DocumentSession
@@ -92,6 +93,9 @@ export interface EffectivePage {
  */
 export class EffectivePageState {
   private readonly sessionUnsubscribes = new Map<string, Unsubscribe>();
+  private readonly liveTaskScans = new WeakMap<DocumentRevision, readonly ScannedTask[]>();
+  private readonly taskExtractor = new TaskExtractor();
+  private readonly analysisMapper = new PageAnalysisMapper();
   private readonly listeners = new Set<() => void>();
   private readonly vaultUnsubscribe: Unsubscribe;
   private readonly workspaceUnsubscribe: Unsubscribe;
@@ -124,8 +128,6 @@ export class EffectivePageState {
   public getTasks(): readonly TaskOccurrence[] {
     const overridden = new Set<string>();
     const live: TaskOccurrence[] = [];
-    const extractor = new TaskExtractor();
-    const mapper = new PageAnalysisMapper();
     for (const id of this.workspace.openPages) {
       const effective = this.resolve(id);
       if (!effective) continue;
@@ -136,11 +138,29 @@ export class EffectivePageState {
         this.vault.isFolderWithinReservedFolder(effective.folderId, 'archive') ||
         (durable && this.vault.isPageEffectivelyArchived(durable))
       ) continue;
-      live.push(...(durable && effective.markdown === durable.source.markdown
+      const tasks = durable && effective.markdown === durable.source.markdown
         ? durable.analysis.tasks
-        : mapper.buildTasks(id, extractor.extract(effective.markdown))));
+        : this.analysisMapper.buildTasks(id, this.scanLiveTasks(id, effective.markdown));
+      for (const task of tasks) live.push(task);
     }
-    return [...this.vault.tasks()].filter((task) => !overridden.has(task.sourcePageId)).concat(live);
+    const result: TaskOccurrence[] = [];
+    for (const task of this.vault.tasks()) {
+      if (!overridden.has(task.sourcePageId)) result.push(task);
+    }
+    for (const task of live) result.push(task);
+    return result;
+  }
+
+  /** Only immutable parser output is memoised; eligibility, source identity and ordering are always read fresh. */
+  private scanLiveTasks(id: string, markdown: string): readonly ScannedTask[] {
+    const revision = this.pageOperations.getSession(id)?.currentRevision;
+    if (!revision || revision.markdown !== markdown) return this.taskExtractor.extract(markdown);
+    let tasks = this.liveTaskScans.get(revision);
+    if (tasks === undefined) {
+      tasks = this.taskExtractor.extract(markdown);
+      this.liveTaskScans.set(revision, tasks);
+    }
+    return tasks;
   }
 
   /**
@@ -293,6 +313,7 @@ export class EffectivePageState {
     }
 
     const session = this.pageOperations.getSession(id);
+    const dates = page ? resolveEffectivePageDates(page) : undefined;
 
     return {
       id,
@@ -317,8 +338,8 @@ export class EffectivePageState {
       coverCredit: page ? (page.metadata.coverCredit ?? null) : null,
       coverHidden: page ? page.metadata.coverHidden : false,
       coverPositionAbove: page ? page.metadata.coverPositionAbove : 50,
-      createdAt: page ? resolveEffectivePageDates(page).createdAt : null,
-      updatedAt: page ? resolveEffectivePageDates(page).updatedAt : null,
+      createdAt: dates?.createdAt ?? null,
+      updatedAt: dates?.updatedAt ?? null,
       archivedAt: page ? page.metadata.archivedAt : null,
     };
   }

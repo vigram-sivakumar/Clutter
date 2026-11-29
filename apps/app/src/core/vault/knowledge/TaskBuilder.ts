@@ -9,7 +9,11 @@ import type { Page, TaskOccurrence } from '@core/vault/models';
  * undated (ADR-044).
  */
 export class TaskBuilder {
-  build(pages: readonly Page[]): readonly TaskOccurrence[] {
-    return pages.flatMap((page) => page.analysis.tasks);
+  build(pages: Iterable<Page>): readonly TaskOccurrence[] {
+    const tasks: TaskOccurrence[] = [];
+    for (const page of pages) {
+      for (const task of page.analysis.tasks) tasks.push(task);
+    }
+    return tasks;
   }
 }

@@ -109,6 +109,26 @@ function makeVault(
   );
 }
 
+describe('VaultQuery stateless sorted reads', () => {
+  it('matches the former natural comparator, including stable ties, and returns fresh arrays after mutations', () => {
+    const pages = ['Project 10', 'project 2', 'Project 2', 'Éclair', 'eclair', 'Alpha']
+      .map((name, index) => makePage(String(index), name));
+    const vault = makeVault([], pages);
+    const query = new VaultQuery(vault);
+    const expected = [...pages].sort((a, b) => a.name.localeCompare(b.name, undefined, {
+      numeric: true, sensitivity: 'base',
+    })).map((page) => page.id);
+    const first = query.getRootPages();
+    expect(first.map((page) => page.id)).toEqual(expected);
+    first.reverse();
+    expect(query.getRootPages().map((page) => page.id)).toEqual(expected);
+    vault.replacePage({ ...pages[0]!, name: 'Aardvark', path: ROOT + '/Aardvark.md' });
+    expect(query.getRootPages()[0]?.name).toBe('Aardvark');
+    expect(vault.getPageByPath(ROOT + '/Aardvark.md')).toBe(vault.getPage('0'));
+    expect(vault.getPageByPath(pages[0]!.path)).toBeUndefined();
+  });
+});
+
 describe('VaultQuery folder ordering', () => {
   it('getRootFolders returns folders sorted by name, independent of insertion order', () => {
     // Insertion order deliberately not alphabetical, mirroring how a

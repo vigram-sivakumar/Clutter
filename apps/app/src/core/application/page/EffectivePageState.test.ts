@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EffectivePageState } from './EffectivePageState';
+import { TaskExtractor } from '../../vault/ingest/extractors/TaskExtractor';
 import { PageOperations } from './PageOperations';
 import { PagePersistenceCoordinator } from '../../vault/persistence/PagePersistenceCoordinator';
 import { Workspace } from '../../workspace/Workspace';
@@ -458,6 +459,39 @@ describe('EffectivePageState: disposal', () => {
 
 
 describe('EffectivePageState: live task projection', () => {
+  it('extracts each unchanged revision once across reads, without sharing scans across documents or stale revisions', async () => {
+    const { pageOperations, effectivePageState } = setup();
+    const a = await pageOperations.openDraft({ folderId: null, title: 'First' });
+    // The first session must be durable before claiming the single draft slot again.
+    await pageOperations.save(a, 'Baseline');
+    const b = await pageOperations.openDraft({ folderId: null, title: 'Second' });
+    pageOperations.commitEdit(a, '- [ ] Alpha');
+    pageOperations.commitEdit(b, '- [ ] Beta');
+    const spy = vi.spyOn(TaskExtractor.prototype, 'extract');
+    try {
+      const first = effectivePageState.getTasks();
+      expect(first.map((task) => [task.sourcePageId, task.text])).toEqual(
+        expect.arrayContaining([[a, 'Alpha'], [b, 'Beta']])
+      );
+      expect(first).toHaveLength(2);
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(effectivePageState.getTasks()).toEqual(first);
+      expect(spy).toHaveBeenCalledTimes(2);
+      pageOperations.commitEdit(a, '- [x] Alpha');
+      spy.mockClear();
+      expect(effectivePageState.getTasks()).toEqual(expect.arrayContaining([
+        expect.objectContaining({ sourcePageId: a, completed: true }),
+        expect.objectContaining({ sourcePageId: b, completed: false }),
+      ]));
+      expect(spy).toHaveBeenCalledTimes(1);
+      pageOperations.close(b);
+      expect(effectivePageState.getTasks().map((task) => task.sourcePageId)).toEqual([a]);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('uses unsaved draft content and the existing extractor, excluding fenced-code examples', async () => {
     const { pageOperations, effectivePageState } = setup();
     const id = await pageOperations.openDraft({ folderId: null });

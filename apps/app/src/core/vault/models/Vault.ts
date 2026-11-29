@@ -585,10 +585,9 @@ export class Vault {
    *
    * Tags/tasks have real, already-shipped consumers, so they stay eagerly
    * correct on every mutation — the same trade this method always made.
-   * Embeds/knowledgeGraph have none yet (see ADR-004/ADR-016), so rebuilding
-   * them here would be pure waste: nothing reads the eagerly-rebuilt value
-   * before the next mutation invalidates it anyway. They rebuild lazily,
-   * only when embeds()/knowledgeGraph()/embedCount is actually called.
+   * Embeds/knowledgeGraph retain the lazy lifecycle from ADR-004/ADR-016:
+   * References is a shipped consumer, but stacked mutations still need
+   * only one rebuild, when embeds()/knowledgeGraph()/embedCount is read.
    *
    * Projections are disposable and always fully reconstructable from Pages,
    * the authoritative source of truth, whichever way they rebuild — this
@@ -655,7 +654,8 @@ export class Vault {
     const tasks = this.projectionBuilder.buildTasks(this.activePages());
 
     this.taskList.length = 0;
-    this.taskList.push(...tasks);
+    // Avoid the engine's argument-count limit on large task projections.
+    for (const task of tasks) this.taskList.push(task);
 
     this._embeds = null;
     this._knowledgeGraph = null;

@@ -56,7 +56,7 @@ export class VaultProjectionBuilder {
 
   /** Tasks alone — for callers (Vault) that maintain tags incrementally via TagIndex. */
   buildTasks(pages: Iterable<Page>): readonly TaskOccurrence[] {
-    return this.taskBuilder.build(Array.from(pages));
+    return this.taskBuilder.build(pages);
   }
 
   buildLazy(
