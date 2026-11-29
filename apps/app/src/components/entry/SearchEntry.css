@@ -38,15 +38,15 @@
   min-width: 0;
 }
 
-/* Pills beside the title and in the trailing slot share the row's metadata text size. */
-.search-entry__title-row .pill.pill--small,
-.search-entry .entry__trailing .pill.pill--small {
+/* Pills beside the title use the row's metadata text size. */
+.search-entry__title-row .pill.pill--small {
   font-size: var(--text-label-small);
   line-height: var(--lh-label-small);
 }
 
+/* Keep the muted match count aligned with the title line. */
 .search-entry > .entry__trailing {
-  height: auto;
+  height: var(--lh-label);
   align-self: flex-start;
 }
 

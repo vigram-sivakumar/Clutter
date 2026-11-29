@@ -33,7 +33,7 @@ describe('SearchEntry', () => {
     expect(row.querySelector('.entry__trailing')).toBeNull();
   });
 
-  it('shows badges after the title and a noninteractive trailing pill for additional matches', () => {
+  it('shows badges after the title and noninteractive trailing text for additional matches', () => {
     render(<SearchEntry icon="note" title="New note" badges={['Draft', 'Close match']} excerpt="x" more="3 more" forceHover />);
 
     const row = screen.getByText('New note').closest('.entry')!;
@@ -44,10 +44,11 @@ describe('SearchEntry', () => {
       'Close match',
     ]);
     expect(row.querySelector('.search-entry__content > .search-entry__meta')).toBeNull();
-    const pill = row.querySelector('.entry__trailing .pill.pill--small');
-    expect(pill).toHaveTextContent('3 more');
-    expect(pill).not.toHaveAttribute('role');
-    expect(pill).not.toHaveAttribute('tabindex');
+    const more = row.querySelector('.entry__trailing .search-entry__meta');
+    expect(more).toHaveTextContent('3 more');
+    expect(more).not.toHaveAttribute('role');
+    expect(more).not.toHaveAttribute('tabindex');
+    expect(row.querySelector('.entry__trailing .pill')).toBeNull();
     expect(row).not.toHaveClass('entry-hide-trailing-on-hover');
   });
 

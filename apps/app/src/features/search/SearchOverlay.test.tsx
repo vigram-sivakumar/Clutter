@@ -413,7 +413,8 @@ describe('SearchOverlay', () => {
     expect(row.querySelectorAll('.search-entry__excerpt')).toHaveLength(1);
     expect(row.textContent).toContain('Meeting notes');
     expect(row.textContent).toContain('Work');
-    expect(row.querySelector('.entry__trailing .pill')).toHaveTextContent('1 more');
+    expect(row.querySelector('.entry__trailing .search-entry__meta')).toHaveTextContent('1 more');
+    expect(row.querySelector('.entry__trailing .pill')).toBeNull();
     expect(row.textContent).not.toContain('roadmap review next week');
   });
 

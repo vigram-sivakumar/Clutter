@@ -68,7 +68,7 @@ function withMatches(text: string, ranges: readonly SearchEntryRange[] | undefin
 
 /**
  * A search result row: an `Entry` with the title (and any badges), one matching excerpt, and muted location.
- * Additional matches use a noninteractive trailing pill. Presentational only: it knows nothing about what was searched.
+ * Additional matches use noninteractive trailing metadata. Presentational only: it knows nothing about what was searched.
  *
  * The excerpt is `.search-entry__excerpt`, so a host can tell a click on it from a click on the rest of the row.
  */
@@ -86,7 +86,7 @@ export const SearchEntry = forwardRef<HTMLDivElement, SearchEntryProps>(function
           <AppIcon className="search-entry__icon" icon={icon} emoji={emoji} />
         </span>
       }
-      trailing={more ? <Pill size="small">{more}</Pill> : undefined}
+      trailing={more ? <span className="search-entry__meta">{more}</span> : undefined}
       hideTrailingOnHover={false}
     >
       <div className="search-entry__content">
