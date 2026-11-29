@@ -96,6 +96,29 @@ describe('TasksCollectionBody', () => {
     expect(onOpenTask).toHaveBeenCalledWith(tasks[1]);
   });
 
+  it.each([
+    { property: 'dueDate', direction: 'down', expected: ['Later', 'Zebra', 'Alpha', 'Undated'] },
+    { property: 'dueDate', direction: 'up', expected: ['Zebra', 'Alpha', 'Later', 'Undated'] },
+    { property: 'name', direction: 'up', expected: ['Zebra', 'Alpha', 'Later', 'Undated'] },
+  ] as const)('honours grouped sort $property $direction and keeps No date last', ({ property, direction, expected }) => {
+    const tasks = [
+      task({ text: 'Later', dueDate: '2026-08-08', startOffset: 1 }),
+      task({ text: 'Zebra', dueDate: '2026-08-02', startOffset: 2 }),
+      task({ text: 'Undated', startOffset: 3 }),
+      task({ text: 'Alpha', dueDate: '2026-08-02', startOffset: 4 }),
+    ];
+    const { container } = render(<TasksCollectionBody
+      view="tasks-all" tasks={tasks}
+      collectionView={resolveCollectionView(TASKS_COLLECTION, { groupBy: 'dueDate', sort: { property, direction } })}
+      onToggleComplete={vi.fn()} onOpenTask={vi.fn()} onChangeDueDate={vi.fn()}
+    />);
+    const headers = [...container.querySelectorAll('.section-header')];
+    expect(headers).toHaveLength(3);
+    expect(headers[2]).toHaveTextContent('No date');
+    expect([...container.querySelectorAll('.task-title')].map((node) => node.textContent)).toEqual(expected);
+    expect(container.querySelectorAll('.collection__bottom-spacer')).toHaveLength(1);
+  });
+
   it('Today combines overdue and due-today tasks, marks overdue date groups, and excludes future and completed tasks', () => {
     const { container } = render(
       <TasksCollectionBody

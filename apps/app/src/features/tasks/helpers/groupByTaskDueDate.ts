@@ -1,7 +1,12 @@
+import type { SortDirection } from '@core/properties/collectionSort';
 import { classifyDueDate } from './taskDueDate';
 
-/** Exact due-date groups; stable within each date, chronological dates, Unplanned last. */
-export function groupByTaskDueDate<T>(items: readonly T[], dueDateOf: (item: T) => string | undefined) {
+/** Exact due-date groups; stable within each date, oldest first by default, Unplanned always last. */
+export function groupByTaskDueDate<T>(
+  items: readonly T[],
+  dueDateOf: (item: T) => string | undefined,
+  direction: SortDirection = 'up',
+) {
   const byDate = new Map<string, T[]>();
   for (const item of items) {
     const dueDate = dueDateOf(item);
@@ -11,6 +16,6 @@ export function groupByTaskDueDate<T>(items: readonly T[], dueDateOf: (item: T) 
     else byDate.set(date, [item]);
   }
   return [...byDate.keys()]
-    .sort((a, b) => a === '' ? 1 : b === '' ? -1 : a.localeCompare(b))
+    .sort((a, b) => a === '' ? 1 : b === '' ? -1 : direction === 'down' ? b.localeCompare(a) : a.localeCompare(b))
     .map((date) => ({ date, items: byDate.get(date)! }));
 }

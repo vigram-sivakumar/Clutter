@@ -179,9 +179,10 @@ export function TasksCollectionBody({
     : sortEntries([...activeEntries, ...completedEntries], sort);
 
   // Grouping is controlled by the existing collection preference for every task view,
-  // including All Tasks. Keep exact-date sections; do not add planning-level Overdue/Upcoming groups.
+  // including All Tasks. Due-date sorting orders the date groups; other sorts order their rows.
+  // Keep exact-date sections, with No date last in either direction.
   const dateGroups = groupBy === 'dueDate'
-    ? groupByTaskDueDate(entries, (entry) => entry.task.dueDate)
+    ? groupByTaskDueDate(entries, (entry) => entry.task.dueDate, sort.property === 'dueDate' ? sort.direction : 'up')
     : undefined;
 
   if (entries.length === 0) {
