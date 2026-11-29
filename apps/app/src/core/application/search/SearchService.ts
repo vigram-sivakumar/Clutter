@@ -5,6 +5,7 @@ import type { Folder } from '../../vault/models/Folder';
 import type { VaultResource, VaultResourceKind } from '../../vault/models/VaultResource';
 import type { Workspace } from '../../workspace/Workspace';
 import type { PageOperations } from '../page/PageOperations';
+import type { EffectivePageState } from '../page/EffectivePageState';
 import type { MembershipSelector } from '../membership/MembershipSelector';
 import type { DocumentRevision } from '../../engine/DocumentRevision';
 import { resolveEffectivePageDates } from '../../vault/models/effectivePageDates';
@@ -103,7 +104,7 @@ function foldTag(tag: string): string {
  * A read-only Application-layer projection (ADR-061), like `EffectivePageState`: it holds no subscription and no
  * state of its own beyond disposable memos keyed by the immutable objects they were derived from, so it needs no
  * lifecycle. It reads each page from the Vault and OVERLAYS what the user is editing right now — the open
- * `DocumentSession`'s current revision, a draft's title and tags, and an unsaved title (`getLiveTitle`) — so a
+ * `DocumentSession`'s current revision, a draft's title and tags, and the effective display title (ADR-081) — so a
  * result never waits for autosave. Observers learn *when* to search again from `EffectivePageState.subscribe`,
  * which already aggregates Vault, Workspace and every open session; nothing here (or in the Vault) is told about
  * search.
@@ -122,7 +123,8 @@ export class SearchService {
     private readonly query: VaultQuery,
     private readonly workspace: Workspace,
     private readonly pageOperations: PageOperations,
-    private readonly membershipSelector: MembershipSelector
+    private readonly membershipSelector: MembershipSelector,
+    private readonly effectivePageState: EffectivePageState
   ) {}
 
   /**
@@ -166,7 +168,7 @@ export class SearchService {
         entries.push({
           id: page.id,
           ms: Date.parse(dates.updatedAt ?? dates.createdAt ?? '') || 0,
-          title: this.factsFor(page).candidate.sortTitle,
+          title: this.candidateFor(page).sortTitle,
         });
       }
     }
@@ -367,16 +369,14 @@ export class SearchService {
   private candidateFor(page: Page): ScanCandidate {
     const { candidate } = this.factsFor(page);
     const session = this.pageOperations.getSession(page.id);
-    const liveTitle = this.pageOperations.getLiveTitle(page.id);
+    const name = this.effectivePageState.getPage(page.id)?.name ?? page.name;
+    const titleChanged = name !== page.name;
+    if (!session && !titleChanged) return candidate;
 
-    if (!session && liveTitle === undefined) {
-      return candidate;
-    }
-
-    const title = liveTitle === undefined ? candidate.sortTitle : foldString(searchableTitle(page.type, liveTitle));
+    const title = titleChanged ? foldString(searchableTitle(page.type, name)) : candidate.sortTitle;
     return {
       ...candidate,
-      meta: liveTitle === undefined ? candidate.meta : { ...candidate.meta, title },
+      meta: titleChanged ? { ...candidate.meta, title } : candidate.meta,
       body: session ? this.sessionBody(session.currentRevision) : candidate.body,
       sortTitle: title,
     };
@@ -439,8 +439,8 @@ export class SearchService {
     }
 
     const type: PageType = page ? page.type : (draft?.type ?? 'note');
-    const liveTitle = this.pageOperations.getLiveTitle(hit.id);
-    const name = liveTitle ?? (page ? page.name : (draft?.title ?? ''));
+    const effective = this.effectivePageState.getPage(hit.id);
+    const name = effective?.name ?? (page ? page.name : (draft?.title ?? ''));
     const title = getPageDisplayLabel({ type, name, description: null, markdown: '' }).text;
     const facts = page ? this.factsFor(page) : undefined;
     const folderId = page ? page.parentId : (draft?.folderId ?? null);

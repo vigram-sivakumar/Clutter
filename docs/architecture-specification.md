@@ -444,6 +444,9 @@ Own the entire lifecycle of a page as a single capability surface: the one file 
     move(pageId: string, destinationFolderId: string): Promise<void>;
     rename(pageId: string, title: string): Promise<void>;
     getSession(pageId: string): DocumentSession | undefined;
+    getLiveTitle(pageId: string): string | undefined; // ADR-081: dirty committed title only
+    getLiveDescription(pageId: string): string | null | undefined; // ADR-081: null is intentional clear, undefined no override
+    subscribeCommittedFields(listener: () => void): () => void; // ADR-081: synchronous committed-field observation
     mutateBody(pageId: string, transform: (markdown: string) => string): Promise<void>;
     updateMetadata(pageId: string, patch: Partial<EditablePageMetadata>): Promise<void>;
       // description, icon, cover*, favorite, tags, aliases — Gate 'save' + metadata patch; may promote a draft (ADR-017)
@@ -483,6 +486,8 @@ type CreateFromSourceOutcome =
 ```
 
 `rename()` is implemented (post-delete-navigation/rename consistency milestone), backed by the Gate's `'rename'` kind — same-parent path change only, mirroring `FolderOperations.rename()`'s shape exactly (ADR-024's interim `'rename-folder'` kind). Destination resolution lives in `MoveService.resolveRenameDestination` (Persistence Gate layer), not `PagePathResolver` (application layer) — the Gate must never depend upward on the application layer (rule 7), and every other page-destination resolver it already uses (`resolveArchiveDestination`, `resolveRestoreDestination`, `resolveMoveDestination`) lives in `MoveService` for the same reason.
+
+[ADR-081](./adr/081-coherent-committed-page-reads.md): PageOperations owns the existing title and description edit channels, not Vault or Workspace. EffectivePageState reconciles their dirty values with durable fields, subscribes to settled committed-field changes, and exposes `getSnapshot(): number` (stable until its next notification) alongside `subscribe(listener: () => void): () => void`. The projection remains disposable, does not mutate either owner and does not change persisted path identity. Body snapshot/semantic provenance and product eligibility follow the accepted ADR; exact analysis/action shapes are implemented in M1b after consumer review.
 
 ### Internal collaborators
 `- PagePersistenceCoordinator` (all writes), `- DocumentSession`/`- DocumentRegistry`/`- SaveCoordinator` (editing lifecycle, §9), `- PagePathResolver`, `- PageCreator` (id generation + document construction, shared between eager `create()` and a draft's first-persist), a private `- drafts` map (id → `DraftInfo`, ADR-017's non-Vault descriptor) and `- draftIdByDeterministicPath` map (path → id, so a second "open Today" reuses the already-open draft instead of minting a second one), `Vault` (read-only queries), `Workspace` (post-operation state updates, e.g. closing a deleted page), a Composition-Root-injected `- openFallbackPage: () => void` callback (ADR-025) — the same constructor-injected-hook shape as `FolderOperations`'s `prepareNavigation`, invoked only when `delete()` leaves `Workspace` with no active page/folder, so `PageOperations` can ask for a fallback page without knowing what it is.

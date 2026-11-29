@@ -41,7 +41,7 @@ type Unsubscribe = () => void;
  * `cover`/`coverHidden`/`coverPositionAbove` were added for the Notes
  * Card preview (collection Card view), a read-only consumer — same
  * "durable-structural, never tracked by a draft or open session" rule as
- * `icon`/`description`: a draft resolves them to `null`/`false`/`50`
+ * `icon`: a draft resolves them to `null`/`false`/`50`
  * (PageMetadata's own defaults) pre-promotion.
  */
 export interface EffectivePage {
@@ -101,6 +101,11 @@ export class EffectivePageState {
   private readonly vaultUnsubscribe: Unsubscribe;
   private readonly workspaceUnsubscribe: Unsubscribe;
   private readonly registryUnsubscribe: Unsubscribe;
+  private readonly fieldsUnsubscribe: Unsubscribe;
+  private version = 0;
+
+  /** Stable external-store snapshot; increments before notifying any consumer. */
+  public readonly getSnapshot = (): number => this.version;
   private disposed = false;
 
   constructor(
@@ -112,6 +117,7 @@ export class EffectivePageState {
   ) {
     this.vaultUnsubscribe = this.vault.subscribe(() => this.notify());
     this.workspaceUnsubscribe = this.workspace.subscribe(() => this.notify());
+    this.fieldsUnsubscribe = this.pageOperations.subscribeCommittedFields(() => this.notify());
     this.registryUnsubscribe = this.documentRegistry.subscribe(() => {
       this.syncSessionSubscriptions();
       this.notify();
@@ -267,13 +273,13 @@ export class EffectivePageState {
     return this.sessionUnsubscribes.size;
   }
 
-  public subscribe(listener: () => void): Unsubscribe {
+  public readonly subscribe = (listener: () => void): Unsubscribe => {
     this.listeners.add(listener);
 
     return () => {
       this.listeners.delete(listener);
     };
-  }
+  };
 
   /**
    * Unsubscribes from Vault, Workspace, DocumentRegistry, and every currently-tracked
@@ -292,6 +298,7 @@ export class EffectivePageState {
     this.vaultUnsubscribe();
     this.workspaceUnsubscribe();
     this.registryUnsubscribe();
+    this.fieldsUnsubscribe();
 
     for (const unsubscribe of this.sessionUnsubscribes.values()) {
       unsubscribe();
@@ -304,10 +311,9 @@ export class EffectivePageState {
   /**
    * Category 1-4 reconciliation for one id, per ADR-020 §3. A Vault page
    * (if one exists) is authoritative for identity and durable-structural
-   * fields (folderId, description, icon — none of which a draft or an
-   * open session ever tracks); an open session/draft, if any, overrides
-   * only the Committed-tracked label inputs (name pre-promotion via
-   * DraftInfo, markdown always via DocumentSession) — never the reverse.
+   * fields (folderId, icon, and other unedited metadata). ADR-081 uses
+   * PageOperations' committed title/description channels and the live
+   * DocumentSession for display inputs without changing durable identity.
    */
   private resolve(id: string): EffectivePage | undefined {
     const page = this.vault.getPage(id);
@@ -321,6 +327,7 @@ export class EffectivePageState {
       return undefined;
     }
     const dates = page ? resolveEffectivePageDates(page) : undefined;
+    const liveDescription = page ? this.pageOperations.getLiveDescription(id) : undefined;
 
     return {
       id,
@@ -331,9 +338,9 @@ export class EffectivePageState {
       isDraft: !page,
       isTemplate: page ? this.vault.isFolderWithinReservedFolder(page.parentId, 'templates') : false,
       name: page
-        ? page.name
+        ? (this.pageOperations.getLiveTitle(id) ?? page.name)
         : ((draft as NonNullable<typeof draft>).title ?? ''),
-      description: page ? page.metadata.description : null,
+      description: liveDescription !== undefined ? liveDescription : (page?.metadata.description ?? null),
       markdown: session
         ? session.currentRevision.markdown
         : page
@@ -382,6 +389,7 @@ export class EffectivePageState {
   }
 
   private notify(): void {
+    this.version += 1;
     for (const listener of this.listeners) {
       listener();
     }

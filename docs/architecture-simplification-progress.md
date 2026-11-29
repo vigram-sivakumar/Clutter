@@ -428,3 +428,8 @@ Owner approved M1 state architecture, M2 persistence architecture, M3 editor/pla
 ### M1 — D06 accepted and ADR-081 contract decision (2026-11-29)
 
 Owner "passed proceed" confirmed D06 production build/native verification and approved ADR-081 direction. Accepted runtime 81151a60; 18,102/967, 208.08s from transcript. No need to repeat completed D06 tests; benchmark trade-offs remain M4. Concrete API/read authority and live membership/stale-action policy proposed in ADR-081 addendum, based on pinned field/read/search/tag/reference/action sources; R60 added for stale identical occurrence risk. One combined approval of exact product/contract decisions required before runtime edits, not another high-level approval. Stage A wider coverage still open, no main update or release.
+
+
+### M1a — committed field observation candidate (2026-11-29)
+
+Owner approved ADR-081 exact behaviour and API direction. Spec updated; existing PageOperations committed-field getters/subscription, EffectivePageState live labels and stable snapshot, SearchService canonical display title and synchronous SearchOverlay/read adapter changes prepared. Four new regressions, including saved filename visibility independent of pending title; existing title-observation tests migrated to owner contract, no assertion removed. Base `a102185b3ffdb61b0f26fcaed154671517c189a8`; remote-only candidate UNVERIFIED, no local build/test/native execution. Internal targeted build and affected/dependent test gate now, full regression/native at coherent M1 acceptance. M1b semantic consumer/source provenance and remaining direct display readers pending, plus field external/conflict policy in M2. No main update or release.

@@ -589,3 +589,63 @@ describe('EffectivePageState: registry ownership (ADR-080)', () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('EffectivePageState: committed presentation fields (ADR-081)', () => {
+  it('publishes title and description from their owner before persistence, including clear and cancel', async () => {
+    const { vault, pageOperations, workspace, effectivePageState } = setup();
+    const id = await pageOperations.openDraft({ folderId: null, title: 'Stored' });
+    await pageOperations.save(id, 'body');
+    await pageOperations.updateMetadata(id, { description: 'Stored description' });
+    const path = vault.getPage(id)!.path;
+    const workspaceObserver = vi.fn();
+    const releaseWorkspace = workspace.subscribe(workspaceObserver);
+    const snapshots: Array<{ name: string | undefined; description: string | null | undefined; version: number }> = [];
+    const unsubscribe = effectivePageState.subscribe(() => {
+      const page = effectivePageState.getPage(id);
+      snapshots.push({ name: page?.name, description: page?.description, version: effectivePageState.getSnapshot() });
+    });
+    const before = effectivePageState.getSnapshot();
+    pageOperations.commitTitle(id, 'Typed title');
+    pageOperations.commitDescription(id, 'Typed description');
+    pageOperations.commitDescription(id, '');
+    expect(effectivePageState.getPage(id)?.description).toBeNull();
+    const after = effectivePageState.getSnapshot();
+    pageOperations.commitDescription(id, '');
+    expect(effectivePageState.getSnapshot()).toBe(after);
+    expect(vault.getPage(id)).toMatchObject({ name: 'Stored', path, metadata: { description: 'Stored description' } });
+    expect(workspaceObserver).not.toHaveBeenCalled();
+    pageOperations.cancelDescriptionEdit(id);
+    pageOperations.cancelTitleEdit(id);
+    expect(snapshots).toEqual([
+      { name: 'Typed title', description: 'Stored description', version: before + 1 },
+      { name: 'Typed title', description: 'Typed description', version: before + 2 },
+      { name: 'Typed title', description: null, version: before + 3 },
+      { name: 'Typed title', description: 'Stored description', version: before + 4 },
+      { name: 'Stored', description: 'Stored description', version: before + 5 },
+    ]);
+    unsubscribe();
+    releaseWorkspace();
+    pageOperations.close(id);
+    effectivePageState.dispose();
+  });
+
+  it('returns to the durable description after save, removes cancelled field state on close and stops observing on disposal', async () => {
+    const { vault, pageOperations, effectivePageState } = setup();
+    const id = await pageOperations.openDraft({ folderId: null, title: 'Stored' });
+    await pageOperations.save(id, 'body');
+    pageOperations.commitDescription(id, 'Saved description');
+    await pageOperations.requestDescriptionSave(id);
+    expect(pageOperations.getLiveDescription(id)).toBeUndefined();
+    expect(vault.getPage(id)?.metadata.description).toBe('Saved description');
+    expect(effectivePageState.getPage(id)?.description).toBe('Saved description');
+    pageOperations.commitDescription(id, 'Pending');
+    pageOperations.close(id);
+    expect(effectivePageState.getPage(id)?.description).toBe('Saved description');
+    expect(pageOperations.getLiveDescription(id)).toBeUndefined();
+    effectivePageState.dispose();
+    const version = effectivePageState.getSnapshot();
+    pageOperations.commitDescription(id, 'After disposal');
+    expect(effectivePageState.getSnapshot()).toBe(version);
+    pageOperations.cancelDescriptionEdit(id);
+  });
+});

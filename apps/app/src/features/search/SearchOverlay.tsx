@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent, MouseEvent, RefObject } from 'react';
 
 import { Dialog } from '@components/dialog/Dialog';
@@ -182,7 +182,9 @@ function SearchOverlayContent({
   onSelect,
 }: Omit<SearchOverlayProps, 'open' | 'onClose' | 'returnFocusRef'>) {
   const [query, setQuery] = useState(initialQuery);
-  const [revision, setRevision] = useState(0);
+  const revision = useSyncExternalStore(effectivePageState.subscribe, effectivePageState.getSnapshot);
+  const [answeredRevision, setAnsweredRevision] = useState(-1);
+  const jobRevisionRef = useRef(-1);
   const [results, setResults] = useState<readonly SearchResult[]>([]);
   /** The query `results` answer. While it differs from the input the list is out of date, and is shown as such. */
   const [answeredQuery, setAnsweredQuery] = useState('');
@@ -207,7 +209,7 @@ function SearchOverlayContent({
   selectRef.current = onSelect;
 
   const trimmed = query.trim();
-  const isStale = answeredQuery !== trimmed;
+  const isStale = answeredQuery !== trimmed || answeredRevision !== revision;
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -232,13 +234,6 @@ function SearchOverlayContent({
     };
   }, []);
 
-  // Anything a search reads changed: search again once things settle. Subscribed only while the overlay is open.
-  useEffect(
-    () =>
-      effectivePageState.subscribe(() => setRevision((current) => current + 1)),
-    [effectivePageState]
-  );
-
   /** Steps `job` in short slices between frames until it reports done, then runs `onDone`. Stops at once if replaced. */
   function drive(
     job: SearchJob,
@@ -246,11 +241,12 @@ function SearchOverlayContent({
     onDone: () => void
   ): void {
     const tick = (): void => {
-      if (jobRef.current !== job) {
+      if (jobRef.current !== job || jobRevisionRef.current !== effectivePageState.getSnapshot()) {
         return;
       }
 
       const done = job.step(SEARCH_SLICE_MS);
+      if (jobRevisionRef.current !== effectivePageState.getSnapshot()) return;
 
       if (!done) {
         sliceTimerRef.current = setTimeout(tick, 0);
@@ -280,6 +276,8 @@ function SearchOverlayContent({
     }
 
     const start = (): void => {
+      if (revision !== effectivePageState.getSnapshot()) return;
+      jobRevisionRef.current = revision;
       const job = searchService.startSearch(trimmed, wantedRef.current);
       jobRef.current = job;
 
@@ -288,10 +286,11 @@ function SearchOverlayContent({
         setResults(searchService.recent());
         setHasMore(false);
         setAnsweredQuery(trimmed);
+        setAnsweredRevision(revision);
 
         const warmup = searchService.startWarmup();
         const prepare = (): void => {
-          if (jobRef.current === undefined && !warmup.step(SEARCH_SLICE_MS)) {
+          if (revision === effectivePageState.getSnapshot() && jobRef.current === undefined && !warmup.step(SEARCH_SLICE_MS)) {
             sliceTimerRef.current = setTimeout(prepare, 0);
           }
         };
@@ -306,6 +305,7 @@ function SearchOverlayContent({
           setResults([...job.results]);
           setHasMore(job.hasMore);
           setAnsweredQuery(trimmed);
+          setAnsweredRevision(revision);
         },
         () => {
           if (enterQueuedRef.current) {
@@ -333,12 +333,12 @@ function SearchOverlayContent({
       clearTimeout(timer);
       clearTimeout(sliceTimerRef.current);
     };
-  }, [trimmed, revision, searchService]);
+  }, [trimmed, revision, searchService, effectivePageState]);
 
   function loadMore(): void {
     const job = jobRef.current;
 
-    if (!job || isLoadingMore || !job.hasMore) {
+    if (!job || isLoadingMore || !job.hasMore || jobRevisionRef.current !== effectivePageState.getSnapshot()) {
       return;
     }
 
@@ -451,7 +451,7 @@ function SearchOverlayContent({
     result: SearchResult,
     event: MouseEvent<HTMLDivElement>
   ): void {
-    if (isStale) {
+    if (isStale || answeredRevision !== effectivePageState.getSnapshot()) {
       return;
     }
 

@@ -949,7 +949,8 @@ export class Application {
       this.query,
       this.workspace,
       this.pageOperations,
-      this.membershipSelector
+      this.membershipSelector,
+      this.effectivePageState
     );
     this.fileSystemWatcher = isTauri()
       ? new LocalFileSystemWatcher()

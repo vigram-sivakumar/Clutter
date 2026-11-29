@@ -135,7 +135,9 @@ function setup(
     { stepsToFinish: options.stepsToFinish, hold: options.hold, recent: options.recent }
   );
   const listeners = new Set<() => void>();
+  let version = 0;
   const effectivePageState = {
+    getSnapshot: () => version,
     subscribe: vi.fn((listener: () => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -168,7 +170,7 @@ function setup(
   return {
     ...fake,
     effectivePageState,
-    notify: () => act(() => void listeners.forEach((listener) => listener())),
+    notify: () => act(() => { version++; listeners.forEach((listener) => listener()); }),
     onClose,
     onSelect,
     onQueryChange,
@@ -485,6 +487,21 @@ describe('SearchOverlay', () => {
 });
 
 describe('SearchOverlay — long searches', () => {
+  it('does not publish or select a completed job from an obsolete projection version', () => {
+    let title = 'Old result';
+    const { jobs, notify, onSelect } = setup({ initialQuery: 'roadmap', hold: true, answer: () => [result({ id: 'same', title })] });
+    title = 'Current result';
+    notify();
+    act(() => jobs[0]!.release());
+    run(5);
+    expect(screen.queryByText('Old result')).toBeNull();
+    expect(onSelect).not.toHaveBeenCalled();
+    settle();
+    act(() => jobs[1]!.release());
+    run(5);
+    expect(screen.getByText('Current result')).toBeInTheDocument();
+  });
+
   it('keeps working in slices between frames until the job reports done', () => {
     const { jobs } = setup({ initialQuery: 'roadmap', stepsToFinish: 4 });
 

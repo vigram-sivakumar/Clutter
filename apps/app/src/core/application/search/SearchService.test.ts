@@ -132,7 +132,7 @@ function setup(pages: Page[], folders: Folder[] = [], resources: VaultResource[]
   );
   const effectivePageState = new EffectivePageState(vault, query, pageOperations, workspace, documentRegistry);
   const membershipSelector = new MembershipSelector(vault, query, effectivePageState, () => false);
-  const search = new SearchService(vault, query, workspace, pageOperations, membershipSelector);
+  const search = new SearchService(vault, query, workspace, pageOperations, membershipSelector, effectivePageState);
 
   return { vault, workspace, documentRegistry, pageOperations, effectivePageState, search };
 }

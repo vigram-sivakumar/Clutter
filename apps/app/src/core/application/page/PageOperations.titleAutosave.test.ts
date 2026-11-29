@@ -323,11 +323,11 @@ describe('PageOperations.getLiveTitle() (unsaved title, for Search)', () => {
     expect(pageOperations.getLiveTitle(page.id)).toBeUndefined();
   });
 
-  it('returns the typed title immediately, and tells Workspace observers', () => {
+  it('returns the typed title immediately, and tells committed-field observers', () => {
     const page = buildPage();
-    const { pageOperations, workspace } = setup(page);
+    const { pageOperations } = setup(page);
     const listener = vi.fn();
-    workspace.subscribe(listener);
+    pageOperations.subscribeCommittedFields(listener);
 
     pageOperations.commitTitle(page.id, 'Typed');
 
@@ -337,12 +337,12 @@ describe('PageOperations.getLiveTitle() (unsaved title, for Search)', () => {
 
   it('does not notify for an identical commit', () => {
     const page = buildPage();
-    const { pageOperations, workspace } = setup(page);
+    const { pageOperations } = setup(page);
 
     pageOperations.commitTitle(page.id, 'Typed');
 
     const listener = vi.fn();
-    workspace.subscribe(listener);
+    pageOperations.subscribeCommittedFields(listener);
     pageOperations.commitTitle(page.id, 'Typed');
 
     expect(listener).not.toHaveBeenCalled();
@@ -361,12 +361,12 @@ describe('PageOperations.getLiveTitle() (unsaved title, for Search)', () => {
 
   it('is undefined again, with a notification, after the edit is cancelled', () => {
     const page = buildPage();
-    const { pageOperations, workspace } = setup(page);
+    const { pageOperations } = setup(page);
 
     pageOperations.commitTitle(page.id, 'Typed');
 
     const listener = vi.fn();
-    workspace.subscribe(listener);
+    pageOperations.subscribeCommittedFields(listener);
     pageOperations.cancelTitleEdit(page.id);
 
     expect(pageOperations.getLiveTitle(page.id)).toBeUndefined();

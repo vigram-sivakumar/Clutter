@@ -335,8 +335,12 @@ export class MembershipSelector {
     return !this.isHiddenName(folder.name) && !isManagedAttachmentPath(this.vault.root, folder.path);
   }
 
-  public isVisiblePage(page: Pick<EffectivePage | Page, 'name'>): boolean {
-    return !this.isHiddenName(page.name) && !('path' in page && typeof page.path === 'string' && isTaskInboxPath(this.vault.root, page.path));
+  public isVisiblePage(page: Pick<EffectivePage | Page, 'name' | 'id'>): boolean {
+    // Visibility of a saved page follows its actual durable filename,
+    // not an unpersisted display title (ADR-081).
+    const durable = this.vault.getPage(page.id);
+    return !this.isHiddenName(durable?.name ?? page.name) &&
+      !(durable && isTaskInboxPath(this.vault.root, durable.path));
   }
 
   /**

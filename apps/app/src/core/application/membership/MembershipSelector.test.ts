@@ -266,6 +266,16 @@ describe('MembershipSelector.isSystemFolder', () => {
 });
 
 describe('MembershipSelector dot-prefixed name hiding (UI presentation only, not sync)', () => {
+  it('keeps saved visibility based on the durable filename rather than a pending display title', () => {
+    const visible = makePage({ id: 'page-visible', name: 'Note', path: `${ROOT}/Note.md`, parentId: null });
+    const hidden = makePage({ id: 'page-hidden', name: '.Hidden', path: `${ROOT}/.Hidden.md`, parentId: null });
+    const { membershipSelector, effectivePageState } = setup([], [visible, hidden]);
+    const visibleRead = effectivePageState.getPage(visible.id)!;
+    const hiddenRead = effectivePageState.getPage(hidden.id)!;
+    expect(membershipSelector.isVisiblePage({ ...visibleRead, name: '.Pending' })).toBe(true);
+    expect(membershipSelector.isVisiblePage({ ...hiddenRead, name: 'Pending' })).toBe(false);
+  });
+
   it('a dot-prefixed root folder (.Project) is discoverable via VaultQuery but hidden from getWorkspaceFolders', () => {
     const visible = makeFolder({ id: 'folder-visible', name: 'Project', path: `${ROOT}/Project` });
     const hidden = makeFolder({ id: 'folder-hidden', name: '.Project', path: `${ROOT}/.Project` });

@@ -302,6 +302,17 @@ export class PageOperations {
    * mirroring updateDraftTitle().
    */
   private readonly descriptionStates = new Map<string, FieldEditState<string>>();
+  private readonly committedFieldListeners = new Set<() => void>();
+
+  /** Presentation observers read the settled field channels, not recovery signals. */
+  public subscribeCommittedFields(listener: () => void): () => void {
+    this.committedFieldListeners.add(listener);
+    return () => { this.committedFieldListeners.delete(listener); };
+  }
+
+  private notifyCommittedFields(): void {
+    for (const listener of [...this.committedFieldListeners]) listener();
+  }
 
   constructor(
     private readonly vault: Vault,
@@ -1126,8 +1137,10 @@ export class PageOperations {
     }
 
     this.saveCoordinator.cancelTimers(this.titleChannelKey(pageId));
+    const hadOverride = titleState.isDirty;
     titleState.markDisposed();
     this.titleStates.delete(pageId);
+    if (hadOverride) this.notifyCommittedFields();
   }
 
   /** The description channel's counterpart to disposeTitleState() — same contract. */
@@ -1139,8 +1152,10 @@ export class PageOperations {
     }
 
     this.saveCoordinator.cancelTimers(this.descriptionChannelKey(pageId));
+    const hadOverride = descriptionState.isDirty;
     descriptionState.markDisposed();
     this.descriptionStates.delete(pageId);
+    if (hadOverride) this.notifyCommittedFields();
   }
 
   /**
@@ -1166,21 +1181,27 @@ export class PageOperations {
     titleState.commit(titleState.savedValue);
     this.saveCoordinator.cancelTimers(this.titleChannelKey(pageId));
 
-    if (changed) {
-      this.workspace.refresh();
-    }
+    if (changed) this.notifyCommittedFields();
   }
 
   /**
    * The page's title as the user has typed it but not yet saved — undefined when there is no unsaved edit (the
    * Vault's own `Page.name` is then the title). Read-only: the title state stays owned by this class, and the
-   * value is the same one the title channel is about to persist through `rename()`. A change is announced through
-   * `Workspace.refresh()` (see commitTitle), so `EffectivePageState` observers re-read it.
+   * value is the same one the title channel is about to persist through `rename()`. Committed-field
+   * observers are notified by this owner, independently of Workspace navigation (ADR-081).
    */
   public getLiveTitle(pageId: string): string | undefined {
     const titleState = this.titleStates.get(pageId);
 
-    return titleState && titleState.isDirty ? titleState.currentValue : undefined;
+    return titleState && titleState.state !== DocumentState.Disposed && titleState.isDirty ? titleState.currentValue : undefined;
+  }
+
+  /** Undefined means no override; null is a committed clear, not a durable fallback. */
+  public getLiveDescription(pageId: string): string | null | undefined {
+    const state = this.descriptionStates.get(pageId);
+    return state && state.state !== DocumentState.Disposed && state.isDirty
+      ? state.currentValue || null
+      : undefined;
   }
 
   /** The description channel's counterpart to cancelTitleEdit() — same contract. */
@@ -1191,8 +1212,10 @@ export class PageOperations {
       return;
     }
 
+    const changed = descriptionState.isDirty;
     descriptionState.commit(descriptionState.savedValue);
     this.saveCoordinator.cancelTimers(this.descriptionChannelKey(pageId));
+    if (changed) this.notifyCommittedFields();
   }
 
   /** Snapshot the current editable body for a guarded multi-document operation. */
@@ -1835,11 +1858,7 @@ export class PageOperations {
     const changed = titleState.currentValue !== title;
     titleState.commit(title);
 
-    // Observers (EffectivePageState, and so Search) learn of an unsaved title now, not when its rename lands:
-    // the same Workspace notification updateDraftTitle() already uses for a draft's title.
-    if (changed) {
-      this.workspace.refresh();
-    }
+    if (changed) this.notifyCommittedFields();
 
     this.saveCoordinator.scheduleSave(
       this.titleChannelKey(pageId),
@@ -1916,7 +1935,9 @@ export class PageOperations {
         await this.rename(pageId, value);
 
         if (this.saveCoordinator.completeChannelSave(key, value)) {
+          const before = this.getLiveTitle(pageId);
           titleState.markSaved(value);
+          if (before !== this.getLiveTitle(pageId)) this.notifyCommittedFields();
         }
       } catch (error) {
         // A title another note already has is refused up front, not a failed save: nothing was written, and
@@ -1983,7 +2004,9 @@ export class PageOperations {
       new FieldEditState(page.metadata.description ?? '');
 
     this.descriptionStates.set(pageId, descriptionState);
+    const changed = descriptionState.currentValue !== description;
     descriptionState.commit(description);
+    if (changed) this.notifyCommittedFields();
 
     this.saveCoordinator.scheduleSave(this.descriptionChannelKey(pageId), () => {
       void this.requestDescriptionSave(pageId);
@@ -2051,7 +2074,9 @@ export class PageOperations {
         await this.updateMetadata(pageId, { description: value || null });
 
         if (this.saveCoordinator.completeChannelSave(key, value)) {
+          const before = this.getLiveDescription(pageId);
           descriptionState.markSaved(value);
+          if (before !== this.getLiveDescription(pageId)) this.notifyCommittedFields();
         }
       } catch (error) {
         // Mirrors runRequestTitleSave()'s T11a/T11b split.

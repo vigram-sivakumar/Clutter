@@ -36,7 +36,7 @@ function surfaces(note: Page) {
   const state = new EffectivePageState(
     vault,
     new VaultQuery(vault),
-    { getDraft: () => undefined, getSession: () => undefined } as never,
+    { getDraft: () => undefined, getSession: () => undefined, getLiveTitle: () => undefined, getLiveDescription: () => undefined, subscribeCommittedFields: () => () => {} } as never,
     new Workspace(),
     new DocumentRegistry()
   );
