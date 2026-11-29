@@ -1,7 +1,7 @@
 import type { TagBatchResult } from '@core/application/tags/TagOperations';
 import type { ToastApi } from '@components/toast/ToastProvider';
 
-export type TagBatchKind = 'delete' | 'restyle';
+export type TagBatchKind = 'delete' | 'restyle' | 'rename';
 
 /**
  * The user-facing message for a tag batch that did not finish every note, or `null` when it did. A batch
@@ -14,15 +14,20 @@ export function tagBatchFailureMessage(result: TagBatchResult, kind: TagBatchKin
     return null;
   }
 
+  if (result.skipped.some(note => note.reason === 'unpersisted-draft')) {
+    return 'Save or discard the draft before trying again.';
+  }
   const unfinished = result.failed.length + result.skipped.length;
 
   if (result.updatedPageIds.length === 0) {
-    return kind === 'delete' ? 'Couldn’t delete the tag' : 'Couldn’t restyle the tags';
+    return kind === 'delete' ? 'Couldn’t delete the tag' : kind === 'rename' ? 'Couldn’t rename the tag' : 'Couldn’t restyle the tags';
   }
 
   return kind === 'delete'
     ? `Couldn’t remove the tag from ${unfinished} of ${result.attemptedPageCount} notes`
-    : `Couldn’t restyle ${unfinished} of ${result.attemptedPageCount} notes`;
+    : kind === 'rename'
+      ? `Couldn’t rename the tag in ${unfinished} of ${result.attemptedPageCount} notes`
+      : `Couldn’t restyle ${unfinished} of ${result.attemptedPageCount} notes`;
 }
 
 /** Shows the message for an unfinished batch (and keeps the per-note detail in the console); silent when complete. */

@@ -1,5 +1,5 @@
 import type { NavigationRouter } from '@core/application/navigation/NavigationRouter';
-import type { TagOperations } from '@core/application/tags/TagOperations';
+import type { TagOperations, TagBatchResult } from '@core/application/tags/TagOperations';
 import type { FilteredView } from '@core/workspace/Workspace';
 import { formatTagDisplayLabel, serializeTagName } from '@core/vault/models/Tag';
 
@@ -57,7 +57,8 @@ export function createTagCollectionRenameHandler(
   navigation: NavigationRouter,
   currentTagName: string,
   /** Told the name when it is refused only because another tag already has it (not for an empty or malformed one). */
-  onNameTaken?: (name: string) => void
+  onNameTaken?: (name: string) => void,
+  onIncomplete?: (result: TagBatchResult) => void
 ): (value: string) => void | boolean {
   return (value) => {
     if (!tagOperations.canRename(currentTagName, value)) {
@@ -82,7 +83,10 @@ export function createTagCollectionRenameHandler(
     // reject-and-stay-open.
     void tagOperations
       .rename(currentTagName, newName)
-      .then(() => navigation.openTag(newName))
+      .then((result) => {
+        if (result.complete) navigation.openTag(newName);
+        else onIncomplete?.(result);
+      })
       .catch(() => {});
   };
 }

@@ -145,7 +145,7 @@ function scriptedRename(vault: Vault, p1: Page, p2: Page, gate: ReturnType<typeo
 function tagOperations(rename: (oldName: string, newName: string) => Promise<void>): TagOperations {
   return {
     updateMetadata: vi.fn(() => Promise.resolve()),
-    rename,
+    rename: async (oldName: string, newName: string) => { await rename(oldName, newName); return { attemptedPageCount: 0, updatedPageIds: [], skipped: [], failed: [], complete: true }; },
     canRename: (_old: string, next: string) => next.trim() !== '',
     countUnusedTags: () => 0,
     deleteUnusedTags: vi.fn(() => Promise.resolve(0)),

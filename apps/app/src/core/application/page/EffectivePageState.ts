@@ -20,6 +20,7 @@ type Unsubscribe = () => void;
 /** One immutable body identity, valid even after a newer revision replaces it. */
 export type BodySnapshot = Readonly<{ pageId: string; source: DocumentRevision | PageSource; markdown: string }>;
 export type BodyAnalysis = Omit<PageAnalysis, 'aliases'>;
+export type OpenTagUse = Readonly<{ pageId: string; isDraft: boolean; names: readonly string[] }>;
 
 /**
  * Per-id reconciliation of what's Committed (an open DocumentSession/draft)
@@ -182,6 +183,28 @@ export class EffectivePageState {
     };
     this.bodyAnalyses.set(snapshot.source, analysis);
     return analysis;
+  }
+
+  /**
+   * Conservative action/cleanup input, not visible membership. All non-disposed
+   * registry sessions participate, including sessions outside the open view set
+   * and archived sources. Keep the draft descriptor and body facts independent.
+   */
+  public getOpenTagUses(): readonly OpenTagUse[] {
+    const uses: OpenTagUse[] = [];
+    for (const session of this.documentRegistry.getAll()) {
+      if (this.liveSession(session.id) !== session) continue;
+      const page = this.vault.getPage(session.id);
+      const draft = page ? undefined : this.pageOperations.getDraft(session.id);
+      const revision = session.currentRevision;
+      const snapshot: BodySnapshot = { pageId: session.id, source: revision, markdown: revision.markdown };
+      const names = [
+        ...this.getBodyAnalysis(snapshot).tags.map(tag => tag.name),
+        ...(page?.metadata.tags ?? draft?.tags ?? []),
+      ];
+      if (names.length) uses.push({ pageId: session.id, isDraft: draft !== undefined, names });
+    }
+    return uses;
   }
 
   /** Active tasks with open sessions/drafts overriding durable analysis, without waiting for autosave. */

@@ -105,7 +105,7 @@ function fakeTagOperations(
 ): TagOperations {
   return {
     updateMetadata: vi.fn(() => Promise.resolve()),
-    rename,
+    rename: async (oldName: string, newName: string) => { await rename(oldName, newName); return { attemptedPageCount: 0, updatedPageIds: [], skipped: [], failed: [], complete: true }; },
     canRename,
     // A refused, non-empty name that has no character outside the grammar is a duplicate in these stubs.
     isNameTaken: (oldName: string, newName: string) =>
@@ -408,7 +408,7 @@ describe('Sidebar Tags — invalid-character rename, real TagOperations (no mock
         return /^[A-Za-z0-9_-]+$/.test(trimmed.replace(/\s+/g, '-'));
       },
       isNameTaken: () => false,
-      rename: vi.fn(() => Promise.resolve()),
+      rename: vi.fn(() => Promise.resolve({ attemptedPageCount: 0, updatedPageIds: [], skipped: [], failed: [], complete: true })),
     } as unknown as TagOperations;
 
     render(<Tags vault={vault} navigation={fakeNavigation()} tagOperations={tagOperations} {...extraPanelProps()} />);
@@ -435,7 +435,7 @@ describe('Sidebar Tags — invalid-character rename, real TagOperations (no mock
         return /^[A-Za-z0-9_-]+$/.test(trimmed.replace(/\s+/g, '-'));
       },
       isNameTaken: () => false,
-      rename: vi.fn(() => Promise.resolve()),
+      rename: vi.fn(() => Promise.resolve({ attemptedPageCount: 0, updatedPageIds: [], skipped: [], failed: [], complete: true })),
     } as unknown as TagOperations;
 
     render(<Tags vault={vault} navigation={fakeNavigation()} tagOperations={tagOperations} {...extraPanelProps()} />);

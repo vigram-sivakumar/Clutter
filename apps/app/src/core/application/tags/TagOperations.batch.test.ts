@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TagOperations } from './TagOperations';
+import { EffectivePageState } from '../page/EffectivePageState';
 import { Vault } from '../../vault/models/Vault';
 import { VaultProjectionBuilder } from '../../vault/knowledge/VaultProjectionBuilder';
 import { TagBuilder } from '../../vault/knowledge/TagBuilder';
@@ -19,6 +20,7 @@ import { TagMetadataStore } from '../../vault/persistence/TagMetadataStore';
 import { InMemoryVaultFileSystem } from '../../vault/testing/InMemoryVaultFileSystem';
 import { Workspace } from '../../workspace/Workspace';
 import { DocumentRegistry } from '../../engine/DocumentRegistry';
+import { DocumentTransaction } from '../../engine/DocumentTransaction';
 import { SaveCoordinator } from '../../engine/SaveCoordinator';
 import { FolderOperations } from '../folder/FolderOperations';
 import { FolderPathResolver } from '../../vault/persistence/FolderPathResolver';
@@ -108,7 +110,8 @@ function setup(documents: Record<string, string>, definitions: Record<string, un
     new DailyNoteService(),
     () => {}
   );
-  const tagOperations = new TagOperations(vault, store, fileSystem, pageOperations);
+  const effectivePageState = new EffectivePageState(vault, new VaultQuery(vault), pageOperations, workspace, registry);
+  const tagOperations = new TagOperations(vault, store, fileSystem, pageOperations, effectivePageState);
 
   const body = (id: string) => vault.getPage(id)!.source.markdown;
   const frontmatterTags = (id: string) => vault.getPage(id)!.metadata.tags ?? [];
@@ -116,7 +119,7 @@ function setup(documents: Record<string, string>, definitions: Record<string, un
   const definitionsOnDisk = () =>
     JSON.parse(fileSystem.getFileSync(`${ROOT}/.clutter/tags.json`) ?? '{"tags":{}}').tags;
 
-  return { vault, fileSystem, store, registry, pageOperations, tagOperations, body, frontmatterTags, onDisk, definitionsOnDisk };
+  return { vault, fileSystem, store, registry, pageOperations, effectivePageState, tagOperations, body, frontmatterTags, onDisk, definitionsOnDisk };
 }
 
 beforeEach(() => {
@@ -950,6 +953,7 @@ describe('TagOperations.restyle', () => {
       t.store,
       t.fileSystem,
       t.pageOperations,
+      t.effectivePageState,
       { renameKey } as never,
       { renameTag } as never
     );
@@ -995,5 +999,67 @@ describe('TagOperations.restyle', () => {
     await t.tagOperations.restyle('title');
 
     expect(t.tagOperations.checkNewTagName('Fresh Idea')).toEqual({ ok: true, name: 'fresh-idea' });
+  });
+});
+
+describe('TagOperations — current usage safety (ADR-081)', () => {
+  it('rejects a collision with a tag that exists only in a live session, without discarding durable collisions', () => {
+    const t = setup({ a: 'saved #old', b: 'saved #durable' });
+    t.registry.open('a', 'current #New-tag');
+    t.registry.open('b', 'removed on screen');
+    expect(t.tagOperations.checkNewTagName('new_tag')).toMatchObject({ ok: false, reason: 'duplicate', existingName: 'New-tag' });
+    expect(t.tagOperations.checkNewTagName('durable')).toMatchObject({ ok: false, reason: 'duplicate' });
+    expect(t.tagOperations.canRename('old', 'new tag')).toBe(false);
+    expect(t.tagOperations.isNameTaken('old', 'new tag')).toBe(true);
+    t.registry.clear();
+    expect(t.tagOperations.checkNewTagName('new_tag')).toMatchObject({ ok: true });
+    t.effectivePageState.dispose();
+  });
+
+  it('protects unsaved inline and descriptor tags from explicit unused cleanup, then releases protection on discard', async () => {
+    const t = setup({ a: 'saved' }, { live: {}, descriptor: {}, inline: {}, unused: {} });
+    t.registry.open('a', 'current #live');
+    const id = await t.pageOperations.openDraft({ folderId: null, tags: ['descriptor'] });
+    t.registry.get(id)!.commit(new DocumentTransaction('draft #inline'));
+    expect(t.tagOperations.countUnusedTags()).toBe(1);
+    expect(await t.tagOperations.deleteUnusedTags()).toBe(1);
+    expect(Object.keys(t.definitionsOnDisk()).sort()).toEqual(['descriptor', 'inline', 'live']);
+    expect(t.vault.getPage(id)).toBeUndefined();
+    t.pageOperations.close(id);
+    t.registry.close('a');
+    expect(t.tagOperations.countUnusedTags()).toBe(3);
+    expect(await t.tagOperations.deleteUnusedTags()).toBe(3);
+    t.effectivePageState.dispose();
+  });
+
+  it('does not rewrite saved notes or move definitions when a matching draft has no durable file', async () => {
+    const t = setup({ a: 'saved #design' }, { design: { name: 'design', icon: '🎨' } });
+    const id = await t.pageOperations.openDraft({ folderId: null, tags: ['design'] });
+    const session = t.registry.get(id)!;
+    const before = session.currentRevision;
+    const result = await t.tagOperations.rename('design', 'research');
+    expect(result).toMatchObject({ complete: false, updatedPageIds: [], skipped: [{ pageId: id, path: '', reason: 'unpersisted-draft' }] });
+    expect(t.body('a')).toBe('saved #design');
+    expect(t.definitionsOnDisk()).toEqual({ design: { name: 'design', icon: '🎨' } });
+    expect(t.vault.getPage(id)).toBeUndefined();
+    expect(session.currentRevision).toBe(before);
+    expect(t.pageOperations.getDraft(id)?.tags).toEqual(['design']);
+    t.pageOperations.close(id);
+    expect((await t.tagOperations.rename('design', 'research')).complete).toBe(true);
+    expect(t.body('a')).toBe('saved #research');
+    t.effectivePageState.dispose();
+  });
+
+  it('does not report a draft-only delete or restyle as complete or force promotion', async () => {
+    const t = setup({}, { design: { name: 'design' } });
+    const id = await t.pageOperations.openDraft({ folderId: null, tags: ['design'] });
+    expect((await t.tagOperations.deleteTag('design')).complete).toBe(false);
+    expect((await t.tagOperations.removeFromNotes('design')).complete).toBe(false);
+    expect((await t.tagOperations.restyle('title')).complete).toBe(false);
+    expect(t.definitionsOnDisk()).toEqual({ design: { name: 'design' } });
+    expect(t.vault.getPage(id)).toBeUndefined();
+    expect(t.pageOperations.getDraft(id)?.tags).toEqual(['design']);
+    t.pageOperations.close(id);
+    t.effectivePageState.dispose();
   });
 });

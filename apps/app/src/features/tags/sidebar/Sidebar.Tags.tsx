@@ -269,7 +269,8 @@ export function Tags({
             setPendingRenames((current) => [...current, pending]);
             void tagOperations
               .rename(oldName, newName)
-              .catch(() => {})
+              .then((result) => reportTagBatch(toast, result, 'rename'))
+              .catch((error: unknown) => toast.fail('Couldn’t rename the tag', error))
               .finally(() => setPendingRenames((current) => current.filter((entry) => entry !== pending)));
           },
         },

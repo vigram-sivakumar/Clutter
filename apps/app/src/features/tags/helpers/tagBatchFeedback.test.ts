@@ -12,6 +12,12 @@ const result = (patch: Partial<TagBatchResult>): TagBatchResult => ({
 });
 
 describe('tagBatchFailureMessage', () => {
+  it('explains an unpersisted draft blocker for each tag batch action', () => {
+    const blocked = result({ complete: false, updatedPageIds: [], skipped: [{ pageId: 'draft', path: '', reason: 'unpersisted-draft' }] });
+    for (const kind of ['rename', 'delete', 'restyle'] as const) {
+      expect(tagBatchFailureMessage(blocked, kind)).toBe('Save or discard the draft before trying again.');
+    }
+  });
   it('is null for a complete batch', () => {
     expect(tagBatchFailureMessage(result({}), 'delete')).toBeNull();
     expect(tagBatchFailureMessage(result({}), 'restyle')).toBeNull();

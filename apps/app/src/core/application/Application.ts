@@ -48,7 +48,6 @@ import { PageOperations, SHUTDOWN_FLUSH_TIMEOUT_MS } from './page/PageOperations
 
 /** How long shutdown waits for the one confirmation attempt of saved-but-not-yet-durable revisions. */
 const SHUTDOWN_DURABILITY_TIMEOUT_MS = 3_000;
-import { TagExtractor } from '../vault/ingest/extractors/TagExtractor';
 import type { AssetMoveFeedback, AssetMovePolicy } from '../vault/persistence/AssetMovePolicy';
 import { planMovedAssetReferences, type MovedAssetReferenceDeps } from './asset/rewriteMovedAssetReferences';
 import { normalizeTagName } from '../vault/models/Tag';
@@ -905,30 +904,25 @@ export class Application {
     // DocumentSession or the Gate's existing 'save' kind — TaskOperations
     // itself no longer touches Vault or the Gate directly.
     this.taskOperations = new TaskOperations(this.pageOperations, new TaskTransferRecoveryStore(this.fileSystem, vault.root), normalizeMarkdownForSave);
-    // Not Gate-backed, deliberately — tag definitions are application
-    // configuration (.clutter/tags.json), not Vault domain content, so they
-    // are outside the Persistence Gate's scope (ARCHITECTURE_RULES.md rule
-    // 2). TagMetadataStore is the single reader/writer of that file;
-    // TagOperations writes definitions through it and edits notes only
-    // through PageOperations.
-    this.tagOperations = new TagOperations(
-      vault,
-      this.tagMetadataStore,
-      this.fileSystem,
-      this.pageOperations,
-      this.collectionViewConfigStore,
-      this.tagExpansionStore
-    );
-    // ADR-020: constructed after query/workspace/pageOperations all exist
-    // above — the projection reconciling Vault (Durable) with
-    // PageOperations/DocumentEditing (Committed) state. No production
-    // consumer yet; this milestone only wires its lifecycle.
+    // ADR-020/081: one read reconciliation owner, shared by presentation and
+    // tag safety. It never depends on TagOperations.
     this.effectivePageState = new EffectivePageState(
       vault,
       this.query,
       this.pageOperations,
       this.workspace,
       this.documentRegistry
+    );
+    // Tag definitions are application configuration, not Vault content;
+    // TagMetadataStore owns the file, and PageOperations owns note edits.
+    this.tagOperations = new TagOperations(
+      vault,
+      this.tagMetadataStore,
+      this.fileSystem,
+      this.pageOperations,
+      this.effectivePageState,
+      this.collectionViewConfigStore,
+      this.tagExpansionStore
     );
     // ADR-023: the read-side classification layer — for a page/folder plus
     // a named product concept (Notes, Daily Notes, a system folder,
@@ -1419,7 +1413,7 @@ export class Application {
       return await this.tagOperations.deleteUnusedTags({
         mayProceed: () => this.autoDeleteUnusedTags && this.canCleanUpTags(),
         isStillReferenced: (key) => {
-          referencedElsewhere ??= new Set([...this.openNoteTagKeys(), ...this.archivedNoteTagKeys()]);
+          referencedElsewhere ??= this.archivedNoteTagKeys();
 
           return referencedElsewhere.has(key);
         },
@@ -1464,19 +1458,6 @@ export class Application {
   }
 
   /** The tags (by normalized name) named in the text of every open note, saved or not — a draft included. */
-  private openNoteTagKeys(): ReadonlySet<string> {
-    const extractor = new TagExtractor();
-    const keys = new Set<string>();
-
-    for (const session of this.documentRegistry.getAll()) {
-      for (const occurrence of extractor.extract(session.currentRevision.markdown)) {
-        keys.add(normalizeTagName(occurrence.name));
-      }
-    }
-
-    return keys;
-  }
-
   /** The cleanup run in progress, so a second request joins it instead of racing it. */
   private archiveCleanupInFlight: Promise<number> | undefined;
 

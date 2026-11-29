@@ -101,7 +101,8 @@ function setup(seed: Record<string, TagMetadataEntry> = {}) {
     vault,
     new TagMetadataStore(fileSystem, ROOT),
     fileSystem,
-    { getSession: () => undefined } as unknown as PageOperations
+    { getSession: () => undefined } as unknown as PageOperations,
+    { getOpenTagUses: () => [] }
   );
   const declare = vi.spyOn(tagOperations, 'declare');
 

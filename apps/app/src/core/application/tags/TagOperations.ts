@@ -18,7 +18,7 @@ import {
   type TagEditResult,
 } from '../../vault/ingest/tag/tagEdits';
 import { FrontmatterParser } from '../../vault/ingest/FrontmatterParser';
-import { findTagOccurrences } from '../../vault/ingest/tag/findTagOccurrences';
+import type { EffectivePageState } from '../page/EffectivePageState';
 import type { Page } from '../../vault/models/Page';
 import type { TagMetadataStore } from '../../vault/persistence/TagMetadataStore';
 import type { VaultFileSystem } from '../../vault/providers/VaultFileSystem';
@@ -31,7 +31,7 @@ import { collectionViewKeyForTag } from '../collection/collectionViewKey';
 export type TagBatchSkipReason =
   // The file on disk no longer matches what Clutter last read — an external
   // edit it hasn't reconciled yet. Re-running once Sync has caught up completes it.
-  'changed-on-disk';
+  'changed-on-disk' | 'unpersisted-draft';
 
 /**
  * What a planned batch (rename, remove-from-notes, delete) actually did.
@@ -107,6 +107,7 @@ export class TagOperations {
     private readonly metadataStore: TagMetadataStore,
     private readonly fileSystem: VaultFileSystem,
     private readonly pageOperations: PageOperations,
+    private readonly effectivePageState: Pick<EffectivePageState, 'getOpenTagUses'>,
     // Optional — only real boot (Application.attachVault) supplies it;
     // existing tests constructing TagOperations directly are unaffected.
     // Used solely by rename() below to move a renamed tag's persisted
@@ -207,7 +208,7 @@ export class TagOperations {
 
     const matches = (name: string): boolean => normalizeTagName(name) === oldKey;
 
-    const result = await this.rewriteNotes(oldKey, this.affectedPages(matches), {
+    const result = await this.rewriteNotes(oldKey, this.affectedPages(matches), matches, {
       body: (markdown) => renameTagInMarkdown(markdown, matches, canonicalName),
       tags: (tags) => renameTagInList(tags, matches, canonicalName),
     });
@@ -277,7 +278,7 @@ export class TagOperations {
     // below are still indexed by.
     const previousNames = Array.from(this.vault.tags(), (tag) => tag.name);
 
-    const result = await this.rewriteNotes(`restyle:${style}`, this.affectedPages(differs), {
+    const result = await this.rewriteNotes(`restyle:${style}`, this.affectedPages(differs), differs, {
       body: (markdown) => restyleTagsInMarkdown(markdown, restyleName),
       tags: (tags) => restyleTagList(tags, restyleName),
     });
@@ -355,7 +356,7 @@ export class TagOperations {
       return { ok: false, reason: 'invalid' };
     }
 
-    const existing = this.vault.getTagByName(name);
+    const existing = this.existingTag(name);
 
     if (existing) {
       return { ok: false, reason: 'duplicate', existingName: existing.name };
@@ -404,7 +405,7 @@ export class TagOperations {
     const key = normalizeTagName(name);
     const matches = (candidate: string): boolean => normalizeTagName(candidate) === key;
 
-    return this.rewriteNotes(key, this.affectedPages(matches), {
+    return this.rewriteNotes(key, this.affectedPages(matches), matches, {
       body: (markdown) => removeTagFromMarkdown(markdown, matches),
       tags: (tags) => removeTagFromList(tags, matches),
     });
@@ -416,7 +417,7 @@ export class TagOperations {
    * nothing declares doesn't exist), so these are all definitions.
    */
   countUnusedTags(): number {
-    return Array.from(this.vault.tags()).filter((tag) => tag.usageCount === 0).length;
+    return this.unusedTags().length;
   }
 
   /**
@@ -440,8 +441,7 @@ export class TagOperations {
       }
 
       const unused = new Set(
-        Array.from(this.vault.tags())
-          .filter((tag) => tag.usageCount === 0)
+        this.unusedTags()
           .map((tag) => normalizeTagName(tag.name))
           .filter((key) => !options.isStillReferenced?.(key))
       );
@@ -532,12 +532,39 @@ export class TagOperations {
    * `newKey === oldKey`) never collides with itself; collision only matters
    * against a genuinely *different* existing tag — used or declared.
    */
-  private findCollision(oldKey: string, newKey: string): Tag | undefined {
+  private findCollision(oldKey: string, newKey: string): Pick<Tag, 'name'> | undefined {
     if (newKey === oldKey) {
       return undefined;
     }
 
-    return Array.from(this.vault.tags()).find((tag) => normalizeTagName(tag.name) === newKey);
+    return this.existingTag(newKey);
+  }
+
+  /** Durable identity remains a collision even if an unsaved edit removes it. */
+  private existingTag(name: string): Pick<Tag, 'name'> | undefined {
+    const durable = this.vault.getTagByName(name);
+    if (durable) return durable;
+    const key = normalizeTagName(name);
+    for (const use of this.effectivePageState.getOpenTagUses()) {
+      const page = this.vault.getPage(use.pageId);
+      if (page && this.vault.isPageEffectivelyArchived(page)) continue;
+      const spelling = use.names.find(candidate => normalizeTagName(candidate) === key);
+      if (spelling !== undefined) return { name: serializeTagName(spelling) };
+    }
+    return undefined;
+  }
+
+  private unusedTags(): Tag[] {
+    const openKeys = new Set(this.effectivePageState.getOpenTagUses()
+      .flatMap(use => use.names.map(normalizeTagName)));
+    return Array.from(this.vault.tags()).filter(tag =>
+      tag.usageCount === 0 && !openKeys.has(normalizeTagName(tag.name)));
+  }
+
+  private draftBlockers(matches: (name: string) => boolean): TagBatchResult['skipped'] {
+    return this.effectivePageState.getOpenTagUses()
+      .filter(use => use.isDraft && use.names.some(matches))
+      .map(use => ({ pageId: use.pageId, path: '', reason: 'unpersisted-draft' as const }));
   }
 
   /** Writes the definitions through the store and publishes them to the Vault projection. */
@@ -585,11 +612,18 @@ export class TagOperations {
   private async rewriteNotes(
     label: string,
     affected: readonly Page[],
+    matches: (name: string) => boolean,
     edits: {
       readonly body: (markdown: string) => TagEditResult;
       readonly tags: (tags: readonly string[]) => string[] | null;
     }
   ): Promise<TagBatchResult> {
+    // An aggregate operation must not promote an unpersisted draft through
+    // updateMetadata(). Report the blocker before touching saved notes.
+    const draftBlockers = this.draftBlockers(matches);
+    if (draftBlockers.length) {
+      return { attemptedPageCount: draftBlockers.length, updatedPageIds: [], skipped: draftBlockers, failed: [], complete: false };
+    }
     const updatedPageIds: string[] = [];
     const skipped: { pageId: string; path: string; reason: TagBatchSkipReason }[] = [];
     const failed: { pageId: string; path: string; message: string }[] = [];
@@ -644,6 +678,10 @@ export class TagOperations {
       }
     }
 
+    // A draft may have acquired the tag while saved-note writes were awaited.
+    // Do not move or delete its definition on an incomplete batch.
+    const lateDraftBlockers = this.draftBlockers(matches);
+    skipped.push(...lateDraftBlockers);
     if (failed.length > 0 || skipped.length > 0) {
       console.warn(
         `TagOperations: tag batch for "${label}" is incomplete — ${failed.length} failed, ` +
@@ -652,7 +690,7 @@ export class TagOperations {
     }
 
     return {
-      attemptedPageCount: affected.length,
+      attemptedPageCount: affected.length + lateDraftBlockers.length,
       updatedPageIds,
       skipped,
       failed,
@@ -669,6 +707,7 @@ export class TagOperations {
    * unsaved editor text the durable analysis cannot answer for.
    */
   private affectedPages(matches: (name: string) => boolean): Page[] {
+    const openUses = new Map(this.effectivePageState.getOpenTagUses().map(use => [use.pageId, use.names]));
     return Array.from(this.vault.pages())
       .filter((page) => {
         if (page.analysis.tags.some((occurrence) => matches(occurrence.name))) {
@@ -679,13 +718,7 @@ export class TagOperations {
           return true;
         }
 
-        const unsaved = this.pageOperations.getSession(page.id)?.currentRevision.markdown;
-
-        return (
-          unsaved !== undefined &&
-          unsaved !== page.source.markdown &&
-          findTagOccurrences(unsaved).some((span) => matches(span.name))
-        );
+        return openUses.get(page.id)?.some(matches) ?? false;
       })
       .sort((a, b) => a.path.localeCompare(b.path));
   }

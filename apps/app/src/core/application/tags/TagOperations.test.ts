@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TagOperations } from './TagOperations';
+import { EffectivePageState } from '../page/EffectivePageState';
+import { VaultQuery } from '../../vault/queries/VaultQuery';
 import { Vault } from '../../vault/models/Vault';
 import { VaultProjectionBuilder } from '../../vault/knowledge/VaultProjectionBuilder';
 import { TagBuilder } from '../../vault/knowledge/TagBuilder';
@@ -115,13 +117,15 @@ function setup(pages: Page[]) {
   );
 
   const store = new TagMetadataStore(fileSystem, ROOT);
+  const effectivePageState = new EffectivePageState(vault, new VaultQuery(vault), pageOperations, workspace, documentRegistry);
 
   return {
+    effectivePageState,
     vault,
     fileSystem,
     pageOperations,
     store,
-    tagOperations: new TagOperations(vault, store, fileSystem, pageOperations),
+    tagOperations: new TagOperations(vault, store, fileSystem, pageOperations, effectivePageState),
   };
 }
 
@@ -326,7 +330,7 @@ describe('TagOperations.canRename', () => {
 describe('TagOperations.rename', () => {
   it('moves the renamed tag\'s persisted Tags-sidebar expansion state to its new name (ADR-035)', async () => {
     const page = buildPage('p1', '#product-design');
-    const { vault, fileSystem, pageOperations, store } = setup([page]);
+    const { vault, fileSystem, pageOperations, store, effectivePageState } = setup([page]);
     const tagExpansionStore = TagExpansionStore.empty(fileSystem, ROOT);
     tagExpansionStore.toggleExpanded('product-design');
     const tagOperations = new TagOperations(
@@ -334,6 +338,7 @@ describe('TagOperations.rename', () => {
       store,
       fileSystem,
       pageOperations,
+      effectivePageState,
       undefined,
       tagExpansionStore
     );

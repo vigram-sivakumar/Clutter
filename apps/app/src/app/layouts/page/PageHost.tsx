@@ -2691,7 +2691,8 @@ export function PageHost({
             application.tagOperations,
             application.navigation,
             view.tagName,
-            (name) => showNameTaken(toast, name)
+            (name) => showNameTaken(toast, name),
+            (result) => reportTagBatch(toast, result, 'rename')
           )
         : undefined;
     // Page-header-controls configuration: every filtered view that reaches
