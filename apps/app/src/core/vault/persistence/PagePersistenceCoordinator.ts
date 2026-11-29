@@ -16,6 +16,7 @@ import { readPageFileTimes } from '../ingest/readResourceMetadata';
 import { PageBuilder } from '../ingest/PageBuilder';
 import { FolderBuilder } from '../ingest/FolderBuilder';
 import { FolderPathResolver } from './FolderPathResolver';
+import { writeParseRebuildReplace } from './writeParseRebuildReplace';
 import type { ScannedPage, ScannedDirectory } from '../ingest/VaultScanResult';
 import { VaultPath } from '../ingest/VaultPath';
 import { MoveService } from './MoveService';
@@ -236,8 +237,8 @@ export class RestoreConflictError extends Error {
 }
 
 /**
- * Sole owner of the write -> parse -> rebuild -> vault.replacePage pipeline
- * for page content.
+ * Sole owner of app-initiated page writes. The internal replacement
+ * pipeline is shared with Sync's narrowly scoped repair entry point.
  *
  * Every writer of page content — edit-saves, archive, restore, and any
  * future structural mutation — must go through here. A single per-page queue
@@ -1077,21 +1078,15 @@ export class PagePersistenceCoordinator {
           }
         }
 
-        const document = this.serializer.serializeDocument(page, current.source.markdown);
-
-        await this.fileSystem.writeFile(page.path, document, 'replace');
-
-        const parsed = this.parser.parse(document);
-        const rebuilt = this.rebuilder.rebuild(
+        const result = await writeParseRebuildReplace(
+          { fileSystem: this.fileSystem, vault: this.vault, serializer: this.serializer, parser: this.parser, rebuilder: this.rebuilder },
           page,
-          parsed,
-          await readPageFileTimes(this.fileSystem, page.path),
-          contentIdentity(document)
+          current.source.markdown,
+          document => this.fileSystem.writeFile(page.path, document, 'replace')
         );
-
-        this.vault.replacePage(rebuilt);
-
-        return { status: 'saved', page: rebuilt } as const;
+        if (result.status === 'install-rejected') throw result.error;
+        if (result.status === 'skipped') throw new Error('Archive replacement was skipped');
+        return { status: 'saved', page: result.page } as const;
       }
     );
   }
@@ -1900,32 +1895,23 @@ export class PagePersistenceCoordinator {
   }
 
   /**
-   * Shared by every kind above: serialize the given Page/markdown pair,
-   * write it to disk, re-parse what was written, and rebuild the Vault's
-   * Page from that. Sync's own metadata-repair write path shares this same
-   * shape (see VaultSyncService), so the mechanics of "write, then trust
-   * only what a re-read confirms" exist in exactly one place.
+   * Gate policy for save/restore and the create-race fallback. The shared
+   * replacement helper owns the actual serialize/write/parse/rebuild/install
+   * sequence; this method retains the Gate's guard and result contract.
    */
   private async writeParseRebuildReplace(
     page: Page,
     markdown: string,
     expectedDiskFingerprint?: string
   ): Promise<PersistenceResult> {
-    const document = this.serializer.serializeDocument(page, markdown);
-
-    await this.replaceFileGuarded(page, document, expectedDiskFingerprint);
-
-    const parsed = this.parser.parse(document);
-    const rebuilt = this.rebuilder.rebuild(
+    const result = await writeParseRebuildReplace(
+      { fileSystem: this.fileSystem, vault: this.vault, serializer: this.serializer, parser: this.parser, rebuilder: this.rebuilder },
       page,
-      parsed,
-      await readPageFileTimes(this.fileSystem, page.path),
-      contentIdentity(document)
+      markdown,
+      document => this.replaceFileGuarded(page, document, expectedDiskFingerprint)
     );
-
-    try {
-      this.vault.replacePage(rebuilt);
-    } catch (error) {
+    if (result.status === 'install-rejected') {
+      const error = result.error;
       return {
         status: 'abandoned',
         reason: `Vault rejected the persisted page after a successful write: ${
@@ -1933,7 +1919,7 @@ export class PagePersistenceCoordinator {
         }`,
       };
     }
-
-    return { status: 'saved', page: rebuilt };
+    if (result.status === 'skipped') throw new Error('Guarded page replacement was skipped');
+    return { status: 'saved', page: result.page };
   }
 }

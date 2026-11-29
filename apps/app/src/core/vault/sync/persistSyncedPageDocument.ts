@@ -7,6 +7,7 @@ import { PageRebuilder } from '../ingest/PageRebuilder';
 import { readPageFileTimes } from '../ingest/readResourceMetadata';
 import { contentIdentity } from '../../shared/identity/textFingerprint';
 import { AtomicNotCommittedError, isWriteConflict } from '../atomicWrite/atomicWriteErrors';
+import { writeParseRebuildReplace } from '../persistence/writeParseRebuildReplace';
 
 export interface PersistSyncedPageDocumentDeps {
   readonly fileSystem: VaultFileSystem;
@@ -44,38 +45,32 @@ export async function persistSyncedPageDocument(
   markdown: string,
   inspectedText?: string
 ): Promise<Page | null> {
-  const document = deps.serializer.serializeDocument(page, markdown);
+  const result = await writeParseRebuildReplace(deps, page, markdown, async document => {
+    if (!deps.fileSystem.writesAreAtomic) {
+      await deps.fileSystem.writeFile(page.path, document, 'replace');
+      return;
+    }
 
-  if (!deps.fileSystem.writesAreAtomic) {
-    await deps.fileSystem.writeFile(page.path, document, 'replace');
-  } else {
     const current = inspectedText ?? (await deps.fileSystem.readFile(page.path));
-
     if (await changedSinceInspected(deps.fileSystem, page, current)) {
-      return skipStaleRepair(deps, page, 'the file changed after it was inspected');
+      skipStaleRepair(deps, page, 'the file changed after it was inspected');
+      return false;
     }
 
     try {
       await deps.fileSystem.writeFile(page.path, document, { replaceIf: current });
     } catch (error) {
       if (isWriteConflict(error) || (error instanceof AtomicNotCommittedError && error.reason === 'targetMissing')) {
-        return skipStaleRepair(deps, page, 'the file changed or disappeared while it was being repaired');
+        skipStaleRepair(deps, page, 'the file changed or disappeared while it was being repaired');
+        return false;
       }
       throw error;
     }
-  }
+  });
 
-  const parsed = deps.parser.parse(document);
-  const rebuilt = deps.rebuilder.rebuild(
-    page,
-    parsed,
-    await readPageFileTimes(deps.fileSystem, page.path),
-    contentIdentity(document)
-  );
-
-  deps.vault.replacePage(rebuilt);
-
-  return rebuilt;
+  if (result.status === 'skipped') return null;
+  if (result.status === 'install-rejected') throw result.error;
+  return result.page;
 }
 
 /**
@@ -93,10 +88,8 @@ async function changedSinceInspected(fileSystem: VaultFileSystem, page: Page, cu
   return now !== undefined && now.modifiedAt !== inspected;
 }
 
-/** `null`: no repair was applied. The caller carries on with the page it had (it must not install the refused one). */
-function skipStaleRepair(deps: PersistSyncedPageDocumentDeps, page: Page, why: string): null {
+/** Request reconciliation rather than installing the refused repair. */
+function skipStaleRepair(deps: PersistSyncedPageDocumentDeps, page: Page, why: string): void {
   console.warn(`Sync: a repair of ${page.path} was skipped because ${why}; it will be reconciled from disk.`);
   deps.onStale?.(page.path);
-
-  return null;
 }

@@ -11,6 +11,8 @@ import { KnowledgeGraph } from '../models/graph/KnowledgeGraph';
 import { InMemoryAtomicVaultWriter } from '../testing/InMemoryAtomicVaultWriter';
 import { InMemoryVaultFileSystem } from '../testing/InMemoryVaultFileSystem';
 import { persistSyncedPageDocument } from './persistSyncedPageDocument';
+import { PagePersistenceCoordinator } from '../persistence/PagePersistenceCoordinator';
+import { MoveService } from '../persistence/MoveService';
 import { contentIdentity } from '../../shared/identity/textFingerprint';
 
 const ROOT = '/vault';
@@ -172,5 +174,51 @@ describe('persistSyncedPageDocument under the atomic provider: a repair never ov
     await persistSyncedPageDocument(deps, page, 'body as scanned');
 
     expect(await disk.readFile(PATH)).toContain('body as scanned');
+  });
+});
+
+
+describe('shared replacement pipeline (spec §§4–5)', () => {
+  it('installs exactly the serialized revision for both queued saves and inspected Sync repairs', async () => {
+    const gateFixture = await setup({ atomic: true, identity: true });
+    const syncFixture = await setup({ atomic: true, identity: true });
+    const { deps, vault, page, disk } = gateFixture;
+    const gate = new PagePersistenceCoordinator(
+      deps.fileSystem, vault, deps.serializer, deps.parser, deps.rebuilder,
+      new MoveService(vault, deps.fileSystem)
+    );
+    const first = gate.enqueue(page.id, { kind: 'save', content: 'first' });
+    const second = gate.enqueue(page.id, { kind: 'save', content: '# Final\n\n- [ ] Task #work' });
+    expect((await first).status).toBe('saved');
+    expect((await second).status).toBe('saved');
+    const repaired = await persistSyncedPageDocument(syncFixture.deps, syncFixture.page, '# Final\n\n- [ ] Task #work');
+    const saved = vault.getPage(page.id)!;
+    expect(await disk.readFile(PATH)).toBe(await syncFixture.disk.readFile(PATH));
+    expect(saved.source).toEqual(repaired?.source);
+    expect(saved.analysis).toEqual(repaired?.analysis);
+    expect(saved.metadata).toEqual(repaired?.metadata);
+    expect(saved.sourceFingerprint).toBe(contentIdentity(await disk.readFile(PATH)));
+    expect(repaired?.sourceFingerprint).toBe(saved.sourceFingerprint);
+    expect(syncFixture.vault.getPage(page.id)).toEqual(repaired);
+  });
+
+  it('never parses or installs a refused Sync replacement', async () => {
+    const { disk, deps, page, vault, stale } = await setup({ atomic: true, identity: true });
+    await disk.writeFile(PATH, 'external change');
+    const parse = vi.spyOn(deps.parser, 'parse');
+    const rebuild = vi.spyOn(deps.rebuilder, 'rebuild');
+    const replace = vi.spyOn(vault, 'replacePage');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      expect(await persistSyncedPageDocument(deps, page, 'stale')).toBeNull();
+      expect(parse).not.toHaveBeenCalled();
+      expect(rebuild).not.toHaveBeenCalled();
+      expect(replace).not.toHaveBeenCalled();
+      expect(stale).toEqual([PATH]);
+      expect(vault.getPage(page.id)).toBe(page);
+      expect(await disk.readFile(PATH)).toBe('external change');
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
