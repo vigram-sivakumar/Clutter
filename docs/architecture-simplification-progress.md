@@ -398,3 +398,8 @@ Owner terminal evidence at `eda23b0809df83ca68ae5d99c8dd2451bcf510c4`: productio
 ### D06 preparation — registry lifecycle scope (2026-11-29)
 
 Read pinned registry/projection and existing lifecycle tests, facade open/draft/close/delete ordering, Application teardown and accepted ADR-080/spec API. Recorded exact proposed responsibilities and observer-time regression matrix in invariant audit. Registry events must not be conflated with initialized disk fingerprint or completed navigation; preserve disposal-before-removal and genuine Workspace eligibility. Constructor/consumer closure and baseline native task retest remain open. No runtime edits, new ADR, tests rerun, promotion or release. Build remains accepted at eda23b08.
+
+
+### Baseline native acceptance (2026-11-29)
+
+Owner confirmed manual test passed for the original task correction following the previously accepted build. Baseline regression 18,096/967, production build and native task retest accepted for unchanged runtime. No new test execution claimed. D06 consumer/constructor closure and remaining Stage A semantic/contract coverage remain open; no runtime modifications, main integration or release.
