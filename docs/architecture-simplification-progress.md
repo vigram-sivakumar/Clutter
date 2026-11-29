@@ -269,3 +269,7 @@ Owner approved D01/D02/D12 combined. Verified main `a32574b6117a820a59a64caf3308
 ### Phase 10 — full regression acceptance (2026-11-29)
 
 Owner supplied Vitest summary: 18,086/18,086 tests, 967/967 files, 217.32s, start 09:49:16. Expected count matches measured; NavigationRouter (28), AssetCatalogBuilder (12), MembershipSelector (75) passed. No failed tests or unhandled-error summary. Verified remote candidate `34cc3734b5b5cfd4b60975c5c4fee1f3d1202f2a`. Transcript is latter part of the regression run and does not independently establish exact local HEAD, production build output or native verification. Record automated acceptance only. Build confirmation, native shortcut/catalog acceptance and explicit main promotion approval remain pending under §7. No runtime changes, main update or release. Main remains `a32574b6117a820a59a64caf33087d6d79abc688`.
+
+### Phase 10 — build and native acceptance (2026-11-29)
+
+Owner replied "passed" to the request for production build and manual verification confirmation. Record both as owner-confirmed; separate build output, exact local HEAD and case-by-case native results were not supplied. Full regression evidence remains 18,086/18,086 tests across 967 files, 217.32s. Accepted runtime `34cc3734b5b5cfd4b60975c5c4fee1f3d1202f2a`; later commits are documentation-only. Await explicit main promotion approval under §7. Main remains `a32574b6117a820a59a64caf33087d6d79abc688`; no release/tag.
