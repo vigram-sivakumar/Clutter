@@ -1383,9 +1383,11 @@ describe('VaultSyncService: sync correctness', () => {
     expect(session.isDirty).toBe(false);
   });
 
-  it('duplicate events: three identical changed events for the same content do not corrupt vault state', async () => {
+  it('duplicate events: three identical observations publish only the first changed revision', async () => {
     const existing = buildPage('Note.md', 'Original body', 'note-1');
-    const { vault, fileSystem, watcher } = setup([existing]);
+    const { vault, fileSystem, watcher, documentRegistry, service } = setup([existing]);
+    const session = documentRegistry.open(existing.id, existing.source.markdown);
+    const read = vi.spyOn(fileSystem, 'readFile');
 
     fileSystem.seedFile(`${ROOT}/Note.md`, '---\nid: note-1\n---\nStable body');
 
@@ -1395,23 +1397,32 @@ describe('VaultSyncService: sync correctness', () => {
     });
 
     watcher.emit({ type: 'changed', path: 'Note.md' });
-    await flush();
-    watcher.emit({ type: 'changed', path: 'Note.md' });
-    await flush();
-    watcher.emit({ type: 'changed', path: 'Note.md' });
-    await flush();
+    await service.whenIdle();
+    const installed = vault.getPage('note-1')!;
+    const revision = session.currentRevision;
+    expect(installed.source.markdown).toBe('Stable body');
+    expect(revision.markdown).toBe('Stable body');
+    expect(session.isDirty).toBe(false);
+    expect(notificationCount).toBe(1);
 
+    watcher.emit({ type: 'changed', path: 'Note.md' });
+    await service.whenIdle();
+    watcher.emit({ type: 'changed', path: 'Note.md' });
+    await service.whenIdle();
+
+    // Every signal is inspected. Only the installed content identity and
+    // unchanged file facts, not a path counter or timing window, allow a no-op.
+    expect(read.mock.calls.filter(([path]) => path === `${ROOT}/Note.md`).length).toBeGreaterThanOrEqual(3);
     const final = vault.getPage('note-1')!;
+    expect(final).toBe(installed);
+    expect(vault.getPageByPath(`${ROOT}/Note.md`)).toBe(final);
     expect(final.source.markdown).toBe('Stable body');
     expect(vault.pageCount).toBe(1);
-
-    // No deduplication currently exists: each of the three identical events
-    // is fully re-processed (read + parse + rebuild + replacePage), so the
-    // Vault emits one change notification per event rather than collapsing
-    // them. State stays correct here only because every event happened to
-    // carry the same content — see the out-of-order test below for what
-    // happens when they don't.
-    expect(notificationCount).toBe(3);
+    expect(session.currentRevision).toBe(revision);
+    expect(session.savedRevision).toBe(revision);
+    expect(session.isDirty).toBe(false);
+    expect(notificationCount).toBe(1);
+    service.dispose();
   });
 
   it('FIXED (was a race): a slow read for an earlier change no longer resolves after a fast read for a later change', async () => {
