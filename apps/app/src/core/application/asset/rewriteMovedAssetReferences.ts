@@ -191,7 +191,9 @@ async function plan(
     seenPages.add(page.id);
     const where = page.path;
     const live = open.get(page.id);
-    const inText = scanText(page.source.markdown, where) || (live !== undefined && live !== page.source.markdown && scanText(live, where));
+    const inSavedText = scanText(page.source.markdown, where);
+    const inLiveText = live !== undefined && live !== page.source.markdown && scanText(live, where);
+    const inText = inSavedText || inLiveText;
     const cover = page.metadata.cover?.trim() ?? '';
     const coverMatch = match(cover);
 

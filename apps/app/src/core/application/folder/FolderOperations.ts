@@ -589,12 +589,10 @@ export class FolderOperations {
    * `PageOperations.rewriteReferencesAfterRename()`'s single-target shape, batched over every target this
    * one operation moved at once, so a page referencing several of them is rewritten, and saved, once.
    *
-   * Three checks drop a target from the mapping — never the whole operation, and never the whole batch
-   * for one referencing page — mirroring rewriteReferencesAfterRename()'s own per-target safeguards:
-   * - the entry is gone by the time this runs (nothing left to point at);
-   * - it didn't actually move (same reasoning as a no-op rename: nothing to rewrite);
-   * - something else now occupies its old path (the old text may mean that, not this — "old-path-reoccupied");
-   * - its new path has no spelling `[[...]]`/`![[...]]` can carry ("unsupported-title").
+   * Build destinations from the exact admitted subtree and installed root,
+   * never a later relocation. No-op/unrepresentable targets are omitted;
+   * revalidate all mapped identities/paths at the actual source mutation.
+   * A stale mapping conservatively refuses that source and reports it incomplete.
    */
   private async rewriteReferencesAfterFolderMove(baseline: FolderMoveReferenceBaseline, installedPath: string): Promise<ReferenceRewriteSummary> {
     if (baseline.referencingPageIds.length === 0) {

@@ -511,3 +511,86 @@ describe('the Move picker in every place an asset can be moved from', () => {
     expect(vault.getResource('logo.png')!.path).toBe(`${ROOT}/Assets/logo.png`);
   });
 });
+
+describe('ADR-083 reference intent at the actual mutation boundary', () => {
+  it('preserves a newer page cover, folder cover and avatar selected after move planning', async () => {
+    const { application, vault, text } = await openSpace({
+      resources: [image('logo.png', assets)],
+      pages: [note('cover', 'Body', { cover: 'Assets/logo.png' })],
+      folders: [folder('proj', 'Proj', null, 'Assets/logo.png')],
+      avatar: 'Assets/logo.png',
+      allow: true,
+    });
+    const ops = application.pageOperations;
+    const folders = application.folderOperations;
+    const profile = application.spaceProfileStore;
+    const newPageCover = 'https://example.com/new-page.png';
+    const newFolderCover = 'https://example.com/new-folder.png';
+    const newAvatar = { type: 'image' as const, src: 'https://example.com/new-avatar.png' };
+    const realPage = ops.updateMetadata.bind(ops);
+    const realFolder = folders.updateMetadata.bind(folders);
+    const realAvatar = profile.setAvatar.bind(profile);
+    vi.spyOn(ops, 'updateMetadata').mockImplementation(async (id, patch, options) => {
+      if (options?.expectedCover !== undefined) await realPage(id, { cover: newPageCover });
+      return realPage(id, patch, options);
+    });
+    vi.spyOn(folders, 'updateMetadata').mockImplementation(async (id, patch, reference) => {
+      if (reference) await realFolder(id, { cover: newFolderCover });
+      return realFolder(id, patch, reference);
+    });
+    vi.spyOn(profile, 'setAvatar').mockImplementation(async (avatar, condition) => {
+      if (condition) await realAvatar(newAvatar);
+      return realAvatar(avatar, condition);
+    });
+
+    const summary = await application.resourceOperations.moveResource('logo.png', 'docs');
+    expect(summary?.complete).toBe(true);
+    expect(vault.getPage('cover')?.metadata.cover).toBe(newPageCover);
+    expect(vault.getFolder('proj')?.metadata.cover).toBe(newFolderCover);
+    expect(profile.profile?.avatar).toEqual(newAvatar);
+    expect(await text(ROOT + '/cover.md')).toContain(newPageCover);
+    expect(await text(ROOT + '/Proj/.folder.md')).toContain(newFolderCover);
+  });
+
+  it('reports an obsolete move instead of applying its queued body and cover references', async () => {
+    const { application, vault, text } = await openSpace({
+      resources: [image('logo.png', assets)],
+      pages: [note('a', '![[Assets/logo.png]]', { cover: 'Assets/logo.png' })],
+      allow: true,
+    });
+    let entered!: () => void, resume!: () => void;
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    const held = new Promise<void>(resolve => { resume = resolve; });
+    const ops = application.pageOperations;
+    const real = ops.mutateBody.bind(ops);
+    vi.spyOn(ops, 'mutateBody').mockImplementation(async (id, transform, options) => {
+      if (options?.referenceGuard) { entered(); await held; }
+      return real(id, transform, options);
+    });
+    const first = application.resourceOperations.moveResource('logo.png', 'docs');
+    await started;
+    try {
+      await application.resourceOperations.moveResource('logo.png', 'sub');
+      expect(vault.getResource('logo.png')?.path).toBe(ROOT + '/Assets/Sub/logo.png');
+    } finally {
+      resume();
+    }
+    const summary = await first;
+    expect(summary?.complete).toBe(false);
+    expect(summary?.failed.map(failure => failure.usage)).toEqual(['text', 'cover']);
+    expect(vault.getPage('a')?.metadata.cover).toBe('Assets/logo.png');
+    expect(await text(ROOT + '/a.md')).toContain('![[Assets/logo.png]]');
+    expect(await text(ROOT + '/a.md')).not.toContain('Docs/logo.png');
+  });
+
+  it('updates an asset folder cover referencing its own relocated descendant without a queue cycle', async () => {
+    const owned = folder('owned', 'Owned', assets, 'Assets/Owned/logo.png');
+    const { application, vault, text } = await openSpace({
+      folders: [owned], resources: [image('logo.png', owned)], allow: true,
+    });
+    const summary = await application.folderOperations.move('owned', 'docs');
+    expect(summary?.complete).toBe(true);
+    expect(vault.getFolder('owned')?.metadata.cover).toBe('Docs/Owned/logo.png');
+    expect(await text(ROOT + '/Docs/Owned/.folder.md')).toContain('Docs/Owned/logo.png');
+  });
+});

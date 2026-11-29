@@ -1345,8 +1345,29 @@ export class PageOperations {
       );
     }
 
+    if (session && options.referenceGuard) {
+      const guarded = await this.coordinator.commitReferenceEdit(pageId, options.referenceGuard, () => {
+        if (this.documentRegistry.get(pageId) !== session) throw new Error('Reference source session changed');
+        this.assertEditable(pageId, options);
+        const revision = session.currentRevision;
+        const next = transform(revision.markdown, revision, this.getOpenedFromSource(pageId));
+        const current = this.vault.getPage(pageId);
+        if (current && this.vault.isPageEffectivelyArchived(current)) return { revision, next };
+        this.commitEdit(pageId, next, options);
+        return undefined;
+      });
+      if (guarded) {
+        // An archived open note must write through; never await that save
+        // under the synchronous reference commit lease.
+        if (this.documentRegistry.get(pageId) !== session || session.currentRevision !== guarded.revision) {
+          throw new Error('Reference source revision changed');
+        }
+        await this.save(pageId, guarded.next, options);
+      }
+      return;
+    }
+
     if (session) {
-      options.referenceGuard?.assertCurrent();
       const revision = session.currentRevision;
       const next = transform(revision.markdown, revision, this.getOpenedFromSource(pageId));
 
@@ -1364,7 +1385,7 @@ export class PageOperations {
     const result = await this.enqueueGate(pageId, {
       kind: 'save',
       content: page!.source.markdown,
-      referenceGuard: options.referenceGuard,
+      ...(options.referenceGuard && { referenceGuard: options.referenceGuard }),
       transform: (markdown, source) => {
         this.assertEditable(pageId, options);
         return transform(markdown, source);
@@ -2290,6 +2311,7 @@ export class PageOperations {
 
   private async saveOnce(pageId: string, markdown: string, options: EditOptions): Promise<void> {
     this.assertEditable(pageId, options);
+    options.referenceGuard?.assertCurrent();
     const session = this.documentRegistry.get(pageId);
 
     if (!session) {
@@ -2338,7 +2360,7 @@ export class PageOperations {
         const result = await this.enqueueGate(pageId, {
           kind: 'save',
           content: durableContent,
-          referenceGuard: options.referenceGuard,
+          ...(options.referenceGuard && { referenceGuard: options.referenceGuard }),
           // The Gate samples the captured session's base at dequeue.
         }, () => this.assertEditable(pageId, options));
 
@@ -2425,7 +2447,7 @@ export class PageOperations {
 
       const result = await this.enqueueGate(pageId, {
         kind: 'save',
-        referenceGuard: options.referenceGuard,
+        ...(options.referenceGuard && { referenceGuard: options.referenceGuard }),
         metadataTransform: current => {
           if (this.vault.isPageEffectivelyArchived(current) && !options.allowArchived) {
             throw new Error(`Cannot edit archived page: ${pageId}. Restore it before editing.`);
@@ -3674,7 +3696,27 @@ export class PageOperations {
     const rewrittenPageIds: string[] = [];
     const skipped: { pageId: string; path: string; reason: ReferenceRewriteSkipReason }[] = [];
     const failed: { pageId: string; path: string; message: string }[] = [];
-    const transform = (markdown: string): string => rewriteHeadingReferences(markdown, from, to, targetsPage);
+    const targetPage = this.vault.getPage(pageId);
+    const expectedHeadings = targetPage?.analysis.headings.map(heading => heading.text);
+    const guard: ReferenceMutationGuard = {
+      paths: targetPage ? [targetPage.path] : [],
+      assertCurrent: () => {
+        const live = this.vault.getPage(pageId);
+        if (!live || live.path !== targetPage?.path || !expectedHeadings ||
+            live.analysis.headings.length !== expectedHeadings.length ||
+            live.analysis.headings.some((heading, index) => heading.text !== expectedHeadings[index])) {
+          throw new Error('Heading relocation no longer current');
+        }
+      },
+    };
+    const transform = (markdown: string): string => {
+      guard.assertCurrent();
+      // Resolve aliases/paths again against the current index at the actual
+      // mutation, not the discovery-time memo.
+      const liveIndex = new PageIndex(this.vault.pages(), this.vault.root);
+      return rewriteHeadingReferences(markdown, from, to, target =>
+        resolver.resolve([{ sourcePageId: '', target }], liveIndex)[0]?.targetPageId === pageId);
+    };
 
     for (const candidate of sources) {
       const source = this.vault.getPage(candidate.id);
@@ -3702,7 +3744,8 @@ export class PageOperations {
           continue;
         }
 
-        await this.mutateBody(source.id, transform, { allowArchived: true });
+        await this.mutateBody(source.id, transform, { allowArchived: true, referenceGuard: guard });
+        guard.assertCurrent();
         rewrittenPageIds.push(source.id);
       } catch (error) {
         failed.push({

@@ -1956,6 +1956,26 @@ export class PagePersistenceCoordinator {
   }
 
   /** ADR-083: refuse follow-up work if a captured resource is no longer at its installed destination. */
+  /**
+   * The open-session broker commits synchronously, but reference targets
+   * must not be physically moving at that instant. Admit its complete
+   * footprint; release before any save or other awaited Gate work.
+   */
+  public async commitReferenceEdit<T>(pageId: string, guard: ReferenceMutationGuard, commit: () => T): Promise<T> {
+    for (;;) {
+      const source = this.vault.getPage(pageId);
+      if (!source) throw new Error(`Page not found: ${pageId}`);
+      const release = await this.inFlight.acquire([source.path, ...guard.paths]);
+      try {
+        if (this.vault.getPage(pageId)?.path !== source.path) continue;
+        guard.assertCurrent();
+        return commit();
+      } finally {
+        release();
+      }
+    }
+  }
+
   /** Shared path/identity check for every relocation reference writer. */
   public assertRelocationCurrent(kind: 'page' | 'folder' | 'resource', id: string, oldPath: string, newPath: string): void {
     const current = kind === 'page' ? this.vault.getPage(id) :

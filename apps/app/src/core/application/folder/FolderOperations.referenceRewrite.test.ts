@@ -332,3 +332,34 @@ describe('FolderOperations.move() — reference rewriting', () => {
     await expect(folderOperations.move('does-not-exist', null)).resolves.toBeUndefined();
   });
 });
+
+describe('ADR-083 superseded folder relocations', () => {
+  it('reports incomplete rather than writing links into the first installed subtree after a second rename', async () => {
+    const projects = makeFolder('projects', ROOT + '/Projects');
+    const { vault, folderOperations, pageOperations } = await setup([projects], [
+      { id: 'plan', rel: 'Projects/Plan.md', parentId: projects.id, body: 'Plan' },
+      { id: 'src', rel: 'Source.md', body: '[[Projects/Plan]] [[Initiatives/Plan]]' },
+    ]);
+    const real = pageOperations.mutateBody.bind(pageOperations);
+    let entered!: () => void, resume!: () => void;
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    const held = new Promise<void>(resolve => { resume = resolve; });
+    let first = true;
+    vi.spyOn(pageOperations, 'mutateBody').mockImplementation(async (id, transform, options) => {
+      if (first) { first = false; entered(); await held; }
+      return real(id, transform, options);
+    });
+    const earlier = folderOperations.rename('projects', 'Initiatives');
+    await started;
+    try {
+      const later = await folderOperations.rename('projects', 'Final');
+      expect(later?.complete).toBe(true);
+    } finally {
+      resume();
+    }
+    const summary = await earlier;
+    expect(summary?.complete).toBe(false);
+    expect(vault.getFolder('projects')?.path).toBe(ROOT + '/Final');
+    expect(bodyOf(vault, 'src')).toBe('[[Projects/Plan]] [[Final/Plan]]');
+  });
+});

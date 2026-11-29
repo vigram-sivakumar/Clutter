@@ -397,3 +397,33 @@ describe('PageOperations.rename — reference rewriting', () => {
     expect(bodyOf(vault, 'src')).toBe('[[Team Meeting#H|x]] draft');
   });
 });
+
+describe('ADR-083 superseded page relocations', () => {
+  it('captures the second rename baseline at admission and refuses the obsolete first rewrite', async () => {
+    const { vault, pageOperations } = setup([
+      TARGET, { id: 'src', rel: 'Source.md', body: '[[Meeting Notes]] [[Team Meeting]]' },
+    ]);
+    const real = pageOperations.mutateBody.bind(pageOperations);
+    let entered!: () => void, resume!: () => void;
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    const held = new Promise<void>(resolve => { resume = resolve; });
+    let first = true;
+    vi.spyOn(pageOperations, 'mutateBody').mockImplementation(async (id, transform, options) => {
+      if (first) { first = false; entered(); await held; }
+      return real(id, transform, options);
+    });
+    const earlier = pageOperations.rename(TARGET.id, 'Team Meeting');
+    await started;
+    try {
+      const later = await pageOperations.rename(TARGET.id, 'Final Meeting');
+      expect(later.complete).toBe(true);
+      expect(vault.getPage(TARGET.id)?.path).toBe(ROOT + '/Final Meeting.md');
+    } finally {
+      resume();
+    }
+    const summary = await earlier;
+    expect(summary.complete).toBe(false);
+    expect(summary.failed).toEqual([expect.objectContaining({ pageId: 'src', message: expect.stringContaining('no longer current') })]);
+    expect(bodyOf(vault, 'src')).toBe('[[Meeting Notes]] [[Final Meeting]]');
+  });
+});
