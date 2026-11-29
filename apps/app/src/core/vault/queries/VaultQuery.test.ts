@@ -612,3 +612,53 @@ describe('VaultQuery.getFolderAndAncestorIds', () => {
     expect(query.getFolderAndAncestorIds('nonexistent')).toEqual([]);
   });
 });
+
+describe('ADR-080 lazy parent membership', () => {
+  it('matches fresh canonical scans at notification time across structural and metadata changes', () => {
+    const folder = makeFolder('f', 'Projects');
+    const nested = makeFolder('nested', 'Projects/Nested', folder.id);
+    const a = makePage('a', 'Projects/Nested/Note 2', nested.id);
+    const b = makePage('b', 'Projects/Nested/Note 10', nested.id);
+    const asset = makeResource('asset', 'Projects/Nested/photo.png', 'image', nested.id);
+    const vault = makeVault([folder, nested], [a, b], [asset]);
+    const query = new VaultQuery(vault);
+    const compare = (x: { name: string }, y: { name: string }) =>
+      x.name.localeCompare(y.name, undefined, { numeric: true, sensitivity: 'base' });
+    const assertOracle = () => {
+      for (const id of [null, 'f', 'nested', 'other', 'missing']) {
+        const expectedPages = [...vault.pages()].filter(item => item.parentId === id).sort(compare);
+        const expectedFolders = [...vault.folders()].filter(item => item.parentId === id).sort(compare);
+        const expectedResources = [...vault.resources()].filter(item => item.parentId === id).sort(compare);
+        const actualPages = id === null ? query.getRootPages() : query.getChildPages(id);
+        const actualFolders = id === null ? query.getRootFolders() : query.getChildFolders(id);
+        const actualResources = id === null ? query.getRootResources() : query.getChildResources(id);
+        expect(actualPages).toEqual(expectedPages);
+        expect(actualFolders).toEqual(expectedFolders);
+        expect(actualResources).toEqual(expectedResources);
+        actualPages.forEach((item, i) => expect(item).toBe(expectedPages[i]));
+        actualFolders.forEach((item, i) => expect(item).toBe(expectedFolders[i]));
+        actualResources.forEach((item, i) => expect(item).toBe(expectedResources[i]));
+        actualPages.length = actualFolders.length = actualResources.length = 0;
+      }
+    };
+    assertOracle(); // seed every lazy index before mutation
+    const unsubscribe = vault.subscribe(assertOracle);
+    vault.replacePage({ ...a, metadata: { ...a.metadata, favorite: true } });
+    vault.updateFolderMetadata('nested', { favorite: true });
+    vault.updateResourceMetadata('asset', { size: 123, createdAt: null, modifiedAt: null });
+    vault.addFolder(makeFolder('other', 'Other'));
+    vault.replacePage({ ...b, path: '/vault/Other/Note 10.md', parentId: 'other' });
+    vault.updatePagePath('b', '/vault/Note 10.md', null);
+    vault.updateResourcePath('asset', '/vault/Other/photo.png', 'other');
+    vault.addPage(makePage('c', 'Other/Another', 'other'));
+    vault.addResource(makeResource('r2', 'Other/second.png', 'image', 'other'));
+    vault.moveFolder('nested', '/vault/Other/Nested', 'other');
+    expect(() => vault.moveFolder('other', '/vault/Projects', null)).toThrow();
+    assertOracle();
+    vault.removePage('b');
+    vault.removeResource('asset');
+    vault.removeFolder('other');
+    assertOracle();
+    unsubscribe();
+  });
+});

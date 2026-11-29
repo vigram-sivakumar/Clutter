@@ -6,6 +6,7 @@ import { findFirstHeadingOccurrence } from '@core/vault/ingest/extractors/headin
 
 export class PageIndex {
   private readonly pagesByPath = new Map<string, Page>();
+  private readonly pagesById = new Map<string, Page>();
   private readonly pagesByAlias = new Map<string, Page[]>();
   private readonly pages: readonly Page[];
 
@@ -18,6 +19,8 @@ export class PageIndex {
 
     for (const page of this.pages) {
       this.pagesByPath.set(page.path, page);
+      // Preserve the former Array.find first-match semantics, even for malformed duplicate ids.
+      if (!this.pagesById.has(page.id)) this.pagesById.set(page.id, page);
 
       for (const alias of page.analysis.aliases) {
         const pagesWithAlias = this.pagesByAlias.get(alias.value);
@@ -51,7 +54,7 @@ export class PageIndex {
   }
 
   findHeading(pageId: string, heading: string): Heading | undefined {
-    const page = this.pages.find((page) => page.id === pageId);
+    const page = this.pagesById.get(pageId);
     if (!page) {
       return undefined;
     }
@@ -64,14 +67,12 @@ export class PageIndex {
     pageId: string,
     blockReference: string
   ): BlockReference | undefined {
-    const page = this.pages.find((page) => page.id === pageId);
+    const page = this.pagesById.get(pageId);
     return page?.analysis.blockReferences.find(
       (item) => item.id === blockReference
     );
   }
 
-  // TODO(v2): Promote frequently used lookups to dedicated indexes if
-  // linear scans become a measurable bottleneck.
   all(): readonly Page[] {
     return this.pages;
   }

@@ -69,10 +69,7 @@ export class VaultQuery {
 
   public getRootFolders(sortMode: FolderSortMode = 'title'): Folder[] {
     return sortFolders(
-      collectMatching(
-        this.vault.folders(),
-        (folder) => folder.parentId === null
-      ),
+      this.vault.foldersInParent(null),
       sortMode
     );
   }
@@ -82,20 +79,14 @@ export class VaultQuery {
     sortMode: FolderSortMode = 'title'
   ): Folder[] {
     return sortFolders(
-      collectMatching(
-        this.vault.folders(),
-        (folder) => folder.parentId === parentId
-      ),
+      this.vault.foldersInParent(parentId),
       sortMode
     );
   }
 
   public getChildPages(parentId: string): Page[] {
     return sortPages(
-      collectMatching(
-        this.vault.pages(),
-        (page) => page.parentId === parentId
-      )
+      this.vault.pagesInParent(parentId)
     );
   }
 
@@ -103,7 +94,7 @@ export class VaultQuery {
   // pages — see sortPages/compareByName above.
   public getRootPages(): Page[] {
     return sortPages(
-      collectMatching(this.vault.pages(), (page) => page.parentId === null)
+      this.vault.pagesInParent(null)
     );
   }
 
@@ -111,20 +102,14 @@ export class VaultQuery {
   // VaultResource (image/pdf) instead of Page.
   public getChildResources(parentId: string): VaultResource[] {
     return sortResources(
-      collectMatching(
-        this.vault.resources(),
-        (resource) => resource.parentId === parentId
-      )
+      this.vault.resourcesInParent(parentId)
     );
   }
 
   // Mirrors getRootPages exactly, for VaultResource instead of Page.
   public getRootResources(): VaultResource[] {
     return sortResources(
-      collectMatching(
-        this.vault.resources(),
-        (resource) => resource.parentId === null
-      )
+      this.vault.resourcesInParent(null)
     );
   }
 

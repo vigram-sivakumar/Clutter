@@ -80,7 +80,12 @@ export class VaultPath {
    * treats X as case-insensitive," not a new convention.
    */
   static equalsCaseInsensitive(a: string, b: string): boolean {
-    return a.toLowerCase() === b.toLowerCase();
+    return VaultPath.caseInsensitiveKey(a) === VaultPath.caseInsensitiveKey(b);
+  }
+
+  /** Same folding as equalsCaseInsensitive, for disposable collision lookup tables. */
+  static caseInsensitiveKey(path: string): string {
+    return path.toLowerCase();
   }
 
   /**

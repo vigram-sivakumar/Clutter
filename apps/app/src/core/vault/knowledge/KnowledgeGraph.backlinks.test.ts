@@ -5,6 +5,8 @@ import { PageAnalysisMapper } from '../ingest/PageAnalysisMapper';
 import { Vault } from '../models/Vault';
 import type { Page } from '../models/Page';
 import { KnowledgeGraphBuilder } from './KnowledgeGraphBuilder';
+import { PageIndex } from './PageIndex';
+import { taskInboxPath } from '../initialize/ReservedResources';
 import { TagBuilder } from './TagBuilder';
 import { TaskBuilder } from './TaskBuilder';
 import { VaultProjectionBuilder } from './VaultProjectionBuilder';
@@ -151,5 +153,32 @@ describe('Vault.knowledgeGraph() backlinks', () => {
 
     vault.replacePage(page('s', 'Source.md', 'gone again'));
     expect(vault.knowledgeGraph().incomingEdges('t')).toEqual([]);
+  });
+});
+
+describe('ADR-080 PageIndex fragment lookup', () => {
+  it('preserves first page and first fragment matches in a fixed snapshot', () => {
+    const first = page('duplicate', 'First.md');
+    const firstHeading = { text: 'Same', level: 1 };
+    const firstBlock = { id: 'detail' };
+    const original: Page = { ...first, analysis: { ...first.analysis,
+      headings: [firstHeading, { text: 'Same', level: 2 }],
+      blockReferences: [firstBlock, { id: 'detail' }],
+    } };
+    const second = page('duplicate', 'Second.md', '# Different');
+    const index = new PageIndex([original, second], ROOT);
+    expect(index.findHeading('duplicate', 'Same')).toBe(firstHeading);
+    expect(index.findHeading('duplicate', 'Different')).toBeUndefined();
+    expect(index.findBlockReference('duplicate', 'detail')).toBe(firstBlock);
+    expect(index.findBlockReference('missing', 'detail')).toBeUndefined();
+    expect(index.all()).toEqual([original, second]);
+  });
+
+  it('excludes the task Inbox from fragment lookup as well as path lookup', () => {
+    const inbox = { ...page('inbox', 'Inbox.md', '# Private'), path: taskInboxPath(ROOT) };
+    const index = new PageIndex([inbox], ROOT);
+    expect(index.findByPath(inbox.path)).toBeUndefined();
+    expect(index.findHeading(inbox.id, 'Private')).toBeUndefined();
+    expect(index.all()).toEqual([]);
   });
 });

@@ -116,6 +116,7 @@ Pure transformation: raw file bytes → typed, identity-resolved `Page`/`Folder`
     static filename(path: string): string;
     static parentDirectory(path: string): string;
     static isDescendantOf(path: string, ancestorPath: string): boolean;
+    static caseInsensitiveKey(path: string): string; // same folding as equalsCaseInsensitive
   }
 
 + interface HeadingOccurrence {
@@ -196,6 +197,11 @@ Be the single in-memory source of truth for what pages, folders, and supported n
     getReservedFolder(kind: ReservedFolderKind): Folder;
     pages(): Iterable<Page>;
     folders(): Iterable<Folder>;
+    // ADR-080: internal raw membership, fresh arrays in canonical insertion order;
+    // VaultQuery remains the owner of sorting and callers retain visibility rules.
+    pagesInParent(parentId: string | null): Page[];
+    foldersInParent(parentId: string | null): Folder[];
+    resourcesInParent(parentId: string | null): VaultResource[];
     tags(): Iterable<Tag>;
     tasks(): Iterable<TaskOccurrence>;
     knowledgeGraph(): KnowledgeGraph;   // lazy — builds on first call after invalidation, see §3a

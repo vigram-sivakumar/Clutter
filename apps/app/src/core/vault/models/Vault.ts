@@ -99,6 +99,31 @@ export type VaultChangeEvent =
 
 type VaultChangeListener = (event: VaultChangeEvent) => void;
 
+function indexParents(entities: Iterable<{ readonly id: string; readonly parentId: string | null }>): Map<string | null, string[]> {
+  const index = new Map<string | null, string[]>();
+  for (const entity of entities) {
+    const ids = index.get(entity.parentId);
+    if (ids) ids.push(entity.id);
+    else index.set(entity.parentId, [entity.id]);
+  }
+  return index;
+}
+
+function resolveParent<T>(index: Map<string | null, string[]>, entities: ReadonlyMap<string, T>, parentId: string | null): T[] {
+  return (index.get(parentId) ?? []).map(id => entities.get(id)!);
+}
+
+// Temporary preflight index for bulk moves: same first match and path folding
+// as the existing single-path collision checks, without one scan per descendant.
+function indexCollisionPaths<T extends { readonly path: string }>(entities: Iterable<T>): Map<string, T> {
+  const index = new Map<string, T>();
+  for (const entity of entities) {
+    const key = VaultPath.caseInsensitiveKey(entity.path);
+    if (!index.has(key)) index.set(key, entity);
+  }
+  return index;
+}
+
 /**
  * Immutable in-memory representation of a vault.
  *
@@ -125,8 +150,8 @@ export class Vault {
   // Vault-wide projections derived from page analysis.
   //
   // Page.analysis is the canonical owner of extracted semantics. These are
-  // disposable projections rebuilt from Pages after every mutation via
-  // projectionBuilder, never mutated incrementally in place.
+  // disposable projections derived from Pages: tags/tasks update source contributions,
+  // while graph/embeds rebuild lazily (ADR-080).
   private readonly tagsByName = new Map<string, Tag>();
   // The same tags by normalized identity, so a lookup by any spelling finds the tag.
   private readonly tagsByKey = new Map<string, Tag>();
@@ -139,7 +164,14 @@ export class Vault {
   // moves, metadata swaps) goes through the same index with a full rebuild.
   private tagIndex: TagIndex | null = null;
   private publishedTags: readonly Tag[] | null = null;
-  private readonly taskList = new Array<TaskOccurrence>();
+  // Keep the constructor's supplied sequence exactly until the first projection refresh.
+  // Thereafter contributions follow canonical page insertion order, including empty slots.
+  private initialTasks: readonly TaskOccurrence[] | null;
+  private tasksByPage: Map<string, readonly TaskOccurrence[]> | null = null;
+  private projectedTaskCount = 0;
+  private pagesByParent: Map<string | null, string[]> | null = null;
+  private foldersByParent: Map<string | null, string[]> | null = null;
+  private resourcesByParent: Map<string | null, string[]> | null = null;
   // Lazy: null means invalidated since the last mutation. Rebuilt on next
   // access to embeds()/knowledgeGraph(), not on every mutation — neither
   // has a shipped consumer yet (see ADR-004/ADR-016). Two consecutive
@@ -206,9 +238,8 @@ export class Vault {
       this.tagsByKey.set(normalizeTagName(tag.name), tag);
     }
 
-    for (const task of tasks) {
-      this.taskList.push(task);
-    }
+    this.initialTasks = Array.from(tasks);
+    this.projectedTaskCount = this.initialTasks.length;
 
     for (const page of pages) {
       if (this.pagesById.has(page.id)) {
@@ -528,19 +559,15 @@ export class Vault {
    * of Templates takes effect immediately.
    */
   *tasks(): IterableIterator<TaskOccurrence> {
-    for (const task of this.taskList) {
-      const page = this.pagesById.get(task.sourcePageId);
-
-      if (page && this.isFolderWithinReservedFolder(page.parentId, 'templates')) {
-        continue;
+    // Preserve filtering by the occurrence's source id, including constructor-supplied tasks.
+    const groups = this.initialTasks !== null ? [this.initialTasks] : this.tasksByPage!.values();
+    for (const group of groups) {
+      for (const task of group) {
+        const page = this.pagesById.get(task.sourcePageId);
+        if (page && this.isFolderWithinReservedFolder(page.parentId, 'templates')) continue;
+        if (page && this.isPageEffectivelyArchived(page)) continue;
+        yield task;
       }
-
-      // An archived note's tasks are not active tasks (nor those of a note inside an archived folder).
-      if (page && this.isPageEffectivelyArchived(page)) {
-        continue;
-      }
-
-      yield task;
     }
   }
 
@@ -558,7 +585,7 @@ export class Vault {
   }
 
   get taskCount(): number {
-    return this.taskList.length;
+    return this.projectedTaskCount;
   }
 
   get embedCount(): number {
@@ -604,7 +631,7 @@ export class Vault {
    * The incremental counterpart of refreshProjections() for a mutation that
    * changed exactly one page: only that page's tag contribution is
    * replaced (`page` set) or dropped (`removedPageId` set); every other
-   * page is left alone. Tasks keep their existing whole-vault rebuild.
+   * page is left alone. Tasks likewise update one source contribution once seeded.
    */
   private refreshProjectionsForPage(change: {
     readonly page?: Page;
@@ -630,7 +657,16 @@ export class Vault {
     }
 
     this.publishTags();
-    this.refreshTasks();
+    if (this.tasksByPage === null) {
+      this.refreshTasks();
+    } else {
+      if (change.page) this.setTaskContribution(change.page);
+      if (change.removedPageId) {
+        this.projectedTaskCount -= this.tasksByPage.get(change.removedPageId)?.length ?? 0;
+        this.tasksByPage.delete(change.removedPageId);
+      }
+      this.invalidateLazyProjections();
+    }
   }
 
   private publishTags(): void {
@@ -650,13 +686,22 @@ export class Vault {
     }
   }
 
+  private setTaskContribution(page: Page): void {
+    const index = this.tasksByPage!;
+    const next = this.isPageEffectivelyArchived(page) ? [] : page.analysis.tasks;
+    this.projectedTaskCount += next.length - (index.get(page.id)?.length ?? 0);
+    index.set(page.id, next);
+  }
+
   private refreshTasks(): void {
-    const tasks = this.projectionBuilder.buildTasks(this.activePages());
+    this.initialTasks = null;
+    this.tasksByPage = new Map();
+    this.projectedTaskCount = 0;
+    for (const page of this.pagesById.values()) this.setTaskContribution(page);
+    this.invalidateLazyProjections();
+  }
 
-    this.taskList.length = 0;
-    // Avoid the engine's argument-count limit on large task projections.
-    for (const task of tasks) this.taskList.push(task);
-
+  private invalidateLazyProjections(): void {
     this._embeds = null;
     this._knowledgeGraph = null;
   }
@@ -678,6 +723,22 @@ export class Vault {
     this._knowledgeGraph = lazy.knowledgeGraph;
   }
 
+  /** Raw, unsorted parent membership. Fresh arrays of current canonical entities. */
+  pagesInParent(parentId: string | null): Page[] {
+    this.pagesByParent ??= indexParents(this.pagesById.values());
+    return resolveParent(this.pagesByParent, this.pagesById, parentId);
+  }
+
+  foldersInParent(parentId: string | null): Folder[] {
+    this.foldersByParent ??= indexParents(this.foldersById.values());
+    return resolveParent(this.foldersByParent, this.foldersById, parentId);
+  }
+
+  resourcesInParent(parentId: string | null): VaultResource[] {
+    this.resourcesByParent ??= indexParents(this.resourcesById.values());
+    return resolveParent(this.resourcesByParent, this.resourcesById, parentId);
+  }
+
   getPage(id: string): Page | undefined {
     return this.pagesById.get(id);
   }
@@ -691,6 +752,22 @@ export class Vault {
   }
 
   private notify(event: VaultChangeEvent): void {
+    // Invalidate derived membership before any observer can read it.
+    // Metadata replacement resolves the current object through the canonical id map.
+    switch (event.type) {
+      case 'page-added': case 'page-removed': case 'page-moved':
+        this.pagesByParent = null;
+        break;
+      case 'resource-added': case 'resource-removed': case 'resource-moved':
+        this.resourcesByParent = null;
+        break;
+      case 'folder-added':
+        this.foldersByParent = null;
+        break;
+      case 'folder-moved': case 'folder-removed':
+        this.foldersByParent = this.pagesByParent = this.resourcesByParent = null;
+        break;
+    }
     for (const listener of this.listeners) {
       listener(event);
     }
@@ -778,6 +855,7 @@ export class Vault {
     }
 
     this.pagesByPath.set(resolved.path, resolved);
+    if (existing.parentId !== resolved.parentId) this.pagesByParent = null;
     this.refreshProjectionsForPage({ page: resolved });
 
     if (existing.path === page.path) {
@@ -1329,8 +1407,9 @@ export class Vault {
       );
     }
 
+    const folderCollisionPaths = indexCollisionPaths(this.foldersByPath.values());
     for (const [id, nextPath] of folderPathUpdates) {
-      const occupant = this.getFolderByPathCaseInsensitive(nextPath);
+      const occupant = folderCollisionPaths.get(VaultPath.caseInsensitiveKey(nextPath));
 
       if (occupant && occupant.id !== id && !folderPathUpdates.has(occupant.id)) {
         throw new Error(`Folder path already in use: ${nextPath}`);
@@ -1351,8 +1430,9 @@ export class Vault {
       );
     }
 
+    const pageCollisionPaths = pagePathUpdates.size > 0 ? indexCollisionPaths(this.pagesByPath.values()) : null;
     for (const [id, nextPath] of pagePathUpdates) {
-      const occupant = this.getPageByPathCaseInsensitive(nextPath);
+      const occupant = pageCollisionPaths!.get(VaultPath.caseInsensitiveKey(nextPath));
 
       if (occupant && occupant.id !== id && !pagePathUpdates.has(occupant.id)) {
         throw new Error(`Path already in use by another page: ${nextPath}`);
@@ -1376,8 +1456,9 @@ export class Vault {
       resourcePathUpdates.set(resource.id, path + resource.path.slice(oldPrefix.length));
     }
 
+    const resourceCollisionPaths = resourcePathUpdates.size > 0 ? indexCollisionPaths(this.resourcesByPath.values()) : null;
     for (const [id, nextPath] of resourcePathUpdates) {
-      const occupant = this.getResourceByPathCaseInsensitive(nextPath);
+      const occupant = resourceCollisionPaths!.get(VaultPath.caseInsensitiveKey(nextPath));
 
       if (occupant && occupant.id !== id && !resourcePathUpdates.has(occupant.id)) {
         throw new Error(`Path already in use by another resource: ${nextPath}`);

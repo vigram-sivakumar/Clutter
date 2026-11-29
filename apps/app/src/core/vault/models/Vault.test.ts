@@ -1834,3 +1834,93 @@ describe('Vault.tasks excludes tasks inside templates', () => {
     expect([...vault.tasks()]).toHaveLength(0);
   });
 });
+
+describe('ADR-080 task contributions', () => {
+  function taskPage(id: string, path: string, parentId: string | null, texts: string[]): Page {
+    return makePage({ id, path, parentId, analysis: {
+      ...defaultAnalysis,
+      tasks: texts.map((text, i) => ({
+        sourcePageId: id, text, completed: i % 2 === 1,
+        rawText: '- [ ] ' + text, startOffset: i * 40, endOffset: i * 40 + 6 + text.length,
+      })),
+    } });
+  }
+
+  it('preserves the supplied startup sequence and count, then agrees with fresh derivation at every mutation', () => {
+    const templates = makeFolder({ id: 'templates', path: '/vault/Templates' });
+    const archive = makeFolder({ id: 'archive', path: '/vault/Archive' });
+    const a = taskPage('a', '/vault/A.md', null, ['same', 'same']);
+    const b = taskPage('b', '/vault/B.md', null, []);
+    const c = taskPage('c', '/vault/Templates/C.md', templates.id, ['template']);
+    const d = taskPage('d', '/vault/Archive/D.md', archive.id, ['archived']);
+    const seed = [...d.analysis.tasks, ...a.analysis.tasks, ...c.analysis.tasks];
+    const vault = new Vault('/vault', [a, b, c, d], [templates, archive], [], seed, [],
+      new KnowledgeGraph([]), new VaultProjectionBuilder());
+    expect(vault.taskCount).toBe(seed.length);
+    expect([...vault.tasks()]).toEqual(a.analysis.tasks);
+
+    const assertOracle = () => {
+      const active = [...vault.pages()].filter(page => !vault.isPageEffectivelyArchived(page));
+      const tasks = new TaskBuilder().build(active);
+      expect(vault.taskCount).toBe(tasks.length);
+      expect([...vault.tasks()]).toEqual(tasks.filter(task => {
+        const page = vault.getPage(task.sourcePageId)!;
+        return !vault.isFolderWithinReservedFolder(page.parentId, 'templates');
+      }));
+    };
+    const unsubscribe = vault.subscribe(assertOracle);
+    vault.replacePage({ ...a, metadata: { ...a.metadata, favorite: true } });
+    vault.replacePage(taskPage('b', b.path, null, ['new']));
+    vault.replacePage(taskPage('a', a.path, null, []));
+    vault.replacePage(taskPage('a', a.path, null, ['first again']));
+    vault.replacePage({ ...d, path: '/vault/D.md', parentId: null });
+    vault.replacePage({ ...c, path: '/vault/Archive/C.md', parentId: archive.id });
+    vault.updatePagePath('b', '/vault/Templates/B.md', templates.id);
+    vault.removePage('a');
+    vault.addPage(taskPage('a', '/vault/A.md', null, ['added last']));
+    vault.moveFolder(templates.id, '/vault/Other', null);
+    vault.removeFolder(archive.id);
+    assertOracle();
+    unsubscribe();
+  });
+
+  it('does not re-evaluate unrelated pages on a single replacement after the first refresh', () => {
+    const pages = Array.from({ length: 100 }, (_, i) => taskPage('p' + i, '/vault/P' + i + '.md', null, ['task']));
+    const vault = makeVault(pages);
+    const first = pages[0]!;
+    vault.replacePage(first);
+    const archiveCheck = vi.spyOn(vault, 'isPageEffectivelyArchived');
+    try {
+      vault.replacePage({ ...first, metadata: { ...first.metadata, favorite: true } });
+      expect(archiveCheck.mock.calls.every(([page]) => page.path === first.path)).toBe(true);
+      expect(archiveCheck.mock.calls.length).toBeLessThanOrEqual(2);
+      expect(vault.taskCount).toBe(100);
+    } finally {
+      archiveCheck.mockRestore();
+    }
+  });
+});
+
+describe('ADR-080 bulk collision preflight', () => {
+  it.each(['folder', 'page', 'resource'] as const)('rejects a case-folded %s descendant collision before any mutation', (kind) => {
+    const { projects, design, notes } = makeProjectsHierarchy();
+    const hero = makeResource({ id: 'hero', path: '/vault/Projects/Design/hero.png', parentId: design.id });
+    const conflictingFolder = makeFolder({ id: 'conflict-folder', path: '/vault/WORK/dEsIgN' });
+    const conflictingPage = makePage({ id: 'conflict-page', path: '/vault/WORK/DESIGN/NOTES.MD' });
+    const conflictingResource = makeResource({ id: 'conflict-resource', path: '/vault/WORK/DESIGN/HERO.PNG' });
+    const vault = makeVault(
+      kind === 'page' ? [notes, conflictingPage] : [notes],
+      kind === 'folder' ? [projects, design, conflictingFolder] : [projects, design],
+      kind === 'resource' ? [hero, conflictingResource] : [hero]
+    );
+    const listener = vi.fn();
+    vault.subscribe(listener);
+    const snapshot = { pages: [...vault.pages()], folders: [...vault.folders()], resources: [...vault.resources()] };
+    expect(() => vault.moveFolder(projects.id, '/vault/Work', null)).toThrow(/already in use/);
+    expect([...vault.pages()]).toEqual(snapshot.pages);
+    expect([...vault.folders()]).toEqual(snapshot.folders);
+    expect([...vault.resources()]).toEqual(snapshot.resources);
+    expect(vault.getPageByPath(notes.path)).toBe(notes);
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
