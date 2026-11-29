@@ -71,7 +71,7 @@ export class FolderPathResolver {
    */
   resolveArchiveDestination(
     folderId: string,
-    /** Destinations an archive in flight has claimed but the Vault index does not show yet (see MoveService.resolveArchiveDestination). */
+    /** Destinations excluded by this attempt (see MoveService.resolveArchiveDestination). */
     isClaimed: (path: string) => boolean = () => false
   ): { path: string; parentId: string } {
     const folder = this.vault.getFolder(folderId);

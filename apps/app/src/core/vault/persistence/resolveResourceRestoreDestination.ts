@@ -2,25 +2,15 @@ import type { Vault } from '../models/Vault';
 import type { VaultResource } from '../models/VaultResource';
 import { VaultPath } from '../ingest/VaultPath';
 import { ASSETS_DIRECTORY_NAME } from '../initialize/ensureAssetsDirectory';
-import type { ResourceArchiveMetadataStore } from './ResourceArchiveMetadataStore';
+import type { ResourceArchiveMetadataEntry } from './ResourceArchiveMetadataStore';
 
 /**
  * Computes where an archived resource should return to on Restore —
- * the VaultResource counterpart to MoveService.resolveRestoreDestination/
- * FolderPathResolver.resolveRestoreDestination, but a standalone function
- * rather than a MoveService method: unlike every other resolver in this
- * file, restoring a resource needs to read `.clutter/resource-archive.json`
- * (async I/O against ResourceArchiveMetadataStore). ADR-083: resolution is
- * read-only with respect to disk and Vault entities. Missing Assets/ is an
- * explicit precondition for the Gate to ensure, then resolve again.
- * MoveService's constructor is shared by every Page/Folder call site in
- * the app (~70 at last count) — adding a ResourceArchiveMetadataStore
- * dependency there for this one resource-only resolver would force every
- * one of those unrelated call sites to change for a capability none of
- * them use. A standalone function, taking its collaborators as explicit
- * parameters, is the smaller, correctly-scoped alternative — the same
- * reasoning resolveFolderPathOrRoot already applies to a shared resolver
- * that doesn't need to be a class method.
+ * the VaultResource counterpart to MoveService.resolveRestoreDestination
+ * and FolderPathResolver.resolveRestoreDestination. The caller supplies one
+ * snapshot of the archive provenance store; the resolver does not read
+ * disk, publish records or create folders. ADR-083: a missing Assets
+ * fallback is an explicit Gate dependency, not a resolution side effect.
  *
  * Resolution rules (per the approved Resource Restore design):
  * - Case A: an archive record exists for `resource`'s current (archived)
@@ -51,12 +41,11 @@ export type ResourceRestoreDestination =
   | { readonly path: string; readonly parentId: string | null; readonly needsAssetsFolder?: never }
   | { readonly path: string; readonly needsAssetsFolder: true; readonly parentId?: never };
 
-export async function resolveResourceRestoreDestination(
+export function resolveResourceRestoreDestination(
   resource: VaultResource,
   vault: Vault,
-  resourceArchiveStore: ResourceArchiveMetadataStore
-): Promise<ResourceRestoreDestination> {
-  const entries = await resourceArchiveStore.read();
+  entries: ReadonlyMap<string, ResourceArchiveMetadataEntry>
+): ResourceRestoreDestination {
   const originalPath = entries.get(resource.path)?.originalPath;
 
   if (originalPath !== undefined) {

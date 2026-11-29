@@ -69,7 +69,7 @@ describe('resolveResourceRestoreDestination', () => {
     const store = new ResourceArchiveMetadataStore(fileSystem, ROOT);
     await store.record(`${ROOT}/Archive/hero.png`, `${ROOT}/Projects/Website/hero.png`);
 
-    const destination = await resolveResourceRestoreDestination(resource, vault, store);
+    const destination = resolveResourceRestoreDestination(resource, vault, await store.read());
 
     expect(destination).toEqual({
       path: `${ROOT}/Projects/Website/hero.png`,
@@ -85,7 +85,7 @@ describe('resolveResourceRestoreDestination', () => {
     const store = new ResourceArchiveMetadataStore(fileSystem, ROOT);
     await store.record(`${ROOT}/Archive/hero.png`, `${ROOT}/hero.png`);
 
-    const destination = await resolveResourceRestoreDestination(resource, vault, store);
+    const destination = resolveResourceRestoreDestination(resource, vault, await store.read());
 
     expect(destination).toEqual({ path: `${ROOT}/hero.png`, parentId: null });
   });
@@ -98,7 +98,7 @@ describe('resolveResourceRestoreDestination', () => {
     const store = new ResourceArchiveMetadataStore(fileSystem, ROOT);
     await store.record(`${ROOT}/Archive/hero.png`, `${ROOT}/Projects/Website/hero.png`);
 
-    await resolveResourceRestoreDestination(resource, vault, store);
+    resolveResourceRestoreDestination(resource, vault, await store.read());
 
     expect(await fileSystem.exists(`${ROOT}/Assets`)).toBe(false);
   });
@@ -110,7 +110,7 @@ describe('resolveResourceRestoreDestination', () => {
     const store = new ResourceArchiveMetadataStore(fileSystem, ROOT);
     await store.record(`${ROOT}/Archive/hero.png`, `${ROOT}/Projects/Website/hero.png`);
 
-    const destination = await resolveResourceRestoreDestination(resource, vault, store);
+    const destination = resolveResourceRestoreDestination(resource, vault, await store.read());
 
     expect(destination.path).toBe(`${ROOT}/Assets/hero.png`);
     expect(destination).toEqual({ path: `${ROOT}/Assets/hero.png`, needsAssetsFolder: true });
@@ -125,7 +125,7 @@ describe('resolveResourceRestoreDestination', () => {
     const store = new ResourceArchiveMetadataStore(fileSystem, ROOT);
     // No store.record() call — the file doesn't exist at all.
 
-    const destination = await resolveResourceRestoreDestination(resource, vault, store);
+    const destination = resolveResourceRestoreDestination(resource, vault, await store.read());
 
     expect(destination.path).toBe(`${ROOT}/Assets/hero.png`);
   });
@@ -137,7 +137,7 @@ describe('resolveResourceRestoreDestination', () => {
     const fileSystem = new InMemoryVaultFileSystem();
     const store = new ResourceArchiveMetadataStore(fileSystem, ROOT);
 
-    const destination = await resolveResourceRestoreDestination(resource, vault, store);
+    const destination = resolveResourceRestoreDestination(resource, vault, await store.read());
 
     expect(destination).toEqual({ path: `${ROOT}/Assets/hero.png`, parentId: 'folder-assets' });
   });
@@ -152,7 +152,7 @@ describe('resolveResourceRestoreDestination', () => {
     await store.record(`${ROOT}/Archive/other.png`, `${ROOT}/Projects/Website/other.png`);
     // No record for hero.png specifically — must not accidentally match otherResource's record.
 
-    const destination = await resolveResourceRestoreDestination(resource, vault, store);
+    const destination = resolveResourceRestoreDestination(resource, vault, await store.read());
 
     expect(destination.path).toBe(`${ROOT}/Assets/hero.png`);
   });
@@ -171,7 +171,7 @@ describe('resolveResourceRestoreDestination', () => {
       const store = new ResourceArchiveMetadataStore(fileSystem, ROOT);
       await store.record(`${ROOT}/Archive/hero.png`, `${ROOT}/Projects/Website/hero.png`);
 
-      const destination = await resolveResourceRestoreDestination(resource, vault, store);
+      const destination = resolveResourceRestoreDestination(resource, vault, await store.read());
       if (destination.needsAssetsFolder) throw new Error('Unexpected missing Assets folder');
 
       expect(() => {
@@ -188,7 +188,7 @@ describe('resolveResourceRestoreDestination', () => {
       const store = new ResourceArchiveMetadataStore(fileSystem, ROOT);
       // No record — falls back to Assets/, which is already occupied.
 
-      const destination = await resolveResourceRestoreDestination(resource, vault, store);
+      const destination = resolveResourceRestoreDestination(resource, vault, await store.read());
       if (destination.needsAssetsFolder) throw new Error('Unexpected missing Assets folder');
 
       expect(() => {
@@ -204,8 +204,8 @@ it('re-resolves a previously missing fallback using the current registered ident
   const vault = makeVault([], [resource]);
   const fileSystem = new InMemoryVaultFileSystem();
   const store = new ResourceArchiveMetadataStore(fileSystem, ROOT);
-  expect(await resolveResourceRestoreDestination(resource, vault, store)).toEqual({ path: `${ROOT}/Assets/hero.png`, needsAssetsFolder: true });
+  expect(resolveResourceRestoreDestination(resource, vault, await store.read())).toEqual({ path: `${ROOT}/Assets/hero.png`, needsAssetsFolder: true });
   vault.addFolder(makeFolder('current-assets', `${ROOT}/Assets`));
-  expect(await resolveResourceRestoreDestination(resource, vault, store)).toEqual({ path: `${ROOT}/Assets/hero.png`, parentId: 'current-assets' });
+  expect(resolveResourceRestoreDestination(resource, vault, await store.read())).toEqual({ path: `${ROOT}/Assets/hero.png`, parentId: 'current-assets' });
   expect(await fileSystem.exists(`${ROOT}/Assets`)).toBe(false);
 });

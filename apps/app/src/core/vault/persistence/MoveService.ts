@@ -36,9 +36,9 @@ export class MoveService {
    * `originalPath`, never this filename) is completely unaffected.
    */
   /**
-   * `isClaimed` names destinations the Vault index does not know about yet — one another archive in flight has
-   * chosen but not yet committed, or one already refused by the filesystem. A name is taken if either the index or
-   * `isClaimed` says so; both go through the same collision-free naming rule.
+   * `isClaimed` excludes destinations not available to this attempt (including
+   * those already refused by the filesystem). ADR-083 admission separately
+   * protects the selected source and destination and revalidates after waiting.
    */
   resolveArchiveDestination(
     current: Page,

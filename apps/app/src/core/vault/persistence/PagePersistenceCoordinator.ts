@@ -554,8 +554,9 @@ export class PagePersistenceCoordinator {
           this.assertDestinationEditable(operation.destinationFolderId);
           return plan(resource.path, this.moveService.resolveResourceMoveDestination(resource, operation.destinationFolderId));
         }
-        if (!(await this.resourceArchiveStore.read()).has(resource.path)) throw new RestoreNeedsDestinationError(id);
-        const destination = await resolveResourceRestoreDestination(resource, this.vault, this.resourceArchiveStore);
+        const entries = await this.resourceArchiveStore.read();
+        if (!entries.has(resource.path)) throw new RestoreNeedsDestinationError(id);
+        const destination = resolveResourceRestoreDestination(resource, this.vault, entries);
         if (destination.needsAssetsFolder) return ensure('assets-fallback');
         return plan(resource.path, destination);
       }
@@ -1698,9 +1699,9 @@ export class PagePersistenceCoordinator {
    * Restores a VaultResource from Archive/ — the symmetric counterpart to
    * runArchiveResource. resolveResourceRestoreDestination (Step 3) already
    * encodes the full destination rule (original path if its parent still
-   * exists, else the managed Assets/ folder) and reads
-   * `.clutter/resource-archive.json` itself. The Gate explicitly ensures a
-   * missing fallback before resolving again and moving.
+   * exists, else the managed Assets/ folder) from the Gate's current
+   * provenance snapshot. The Gate explicitly ensures a missing fallback
+   * before resolving again and moving.
    *
    * Ordering matters, same as archive: the provenance record is removed
    * only after the filesystem move has actually succeeded — if either the
