@@ -3083,8 +3083,14 @@ describe('ADR-083 coalesced page identities', () => {
     const original = buildPage('Z Original.md', 'Original', 'note-1');
     const { vault, fileSystem, watcher, service } = setup([original]);
     const bytes = '---\nid: note-1\n---\nOriginal';
+    // seedFile does not register directories. A root scan must see a real
+    // root, otherwise this exercises root deletion instead of duplicates.
+    await fileSystem.createDirectory(ROOT);
     fileSystem.seedFile(ROOT + '/A Copy.md', bytes);
     fileSystem.seedFile(original.path, bytes);
+    expect(await fileSystem.exists(ROOT)).toBe(true);
+    const entries = await fileSystem.readDirectory(ROOT);
+    expect(entries.map(entry => entry.path)).toEqual([ROOT + '/A Copy.md', original.path]);
     watcher.emit({ type: 'changed', path: '' });
     await service.whenIdle();
     expect(vault.getPage(original.id)?.path).toBe(original.path);
