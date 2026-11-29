@@ -206,7 +206,8 @@ function setup(
     vault,
     query,
     pageOperations,
-    workspace
+    workspace,
+    documentRegistry
   );
   const membershipSelector = new MembershipSelector(
     vault,

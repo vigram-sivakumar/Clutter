@@ -87,7 +87,7 @@ function setup(pages: Page[]) {
     new DailyNoteService(),
     () => {}
   );
-  const effectivePageState = new EffectivePageState(vault, query, pageOperations, workspace);
+  const effectivePageState = new EffectivePageState(vault, query, pageOperations, workspace, documentRegistry);
 
   return { vault, workspace, pageOperations, folderOperations, effectivePageState };
 }

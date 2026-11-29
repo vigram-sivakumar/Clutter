@@ -153,7 +153,8 @@ function setup(folders: Folder[], pages: Page[]) {
     vault,
     query,
     pageOperations,
-    workspace
+    workspace,
+    documentRegistry
   );
 
   return { vault, query, workspace, pageOperations, effectivePageState };

@@ -95,3 +95,44 @@ describe('DocumentRegistry.clear', () => {
     expect(registry.size).toBe(0);
   });
 });
+
+describe('DocumentRegistry: membership observation (ADR-080)', () => {
+  it('notifies settled membership once per real transition, including one clear', () => {
+    const registry = new DocumentRegistry();
+    const snapshots: string[][] = [];
+    const unsubscribe = registry.subscribe(() => {
+      snapshots.push(registry.getAll().map(session => session.id));
+      expect(registry.getAll().every(session => session.state !== DocumentState.Disposed)).toBe(true);
+    });
+    const a = registry.open('a', 'first');
+    expect(registry.open('a', 'ignored')).toBe(a);
+    registry.open('b', '');
+    registry.close('missing');
+    registry.close('a');
+    expect(a.state).toBe(DocumentState.Disposed);
+    expect(registry.open('a', 'replacement')).not.toBe(a);
+    registry.clear();
+    registry.clear();
+    expect(snapshots).toEqual([['a'], ['a', 'b'], ['b'], ['b', 'a'], []]);
+    unsubscribe();
+    registry.open('c', '');
+    expect(snapshots).toHaveLength(5);
+  });
+
+  it('keeps direct terminal disposal notifications before the membership event', () => {
+    const registry = new DocumentRegistry();
+    const session = registry.open('a', '');
+    const events: string[] = [];
+    session.subscribe(() => {
+      expect(session.state).toBe(DocumentState.Disposed);
+      expect(registry.get('a')).toBe(session);
+      events.push('disposed');
+    });
+    registry.subscribe(() => {
+      expect(registry.get('a')).toBeUndefined();
+      events.push('removed');
+    });
+    registry.close('a');
+    expect(events).toEqual(['disposed', 'removed']);
+  });
+});

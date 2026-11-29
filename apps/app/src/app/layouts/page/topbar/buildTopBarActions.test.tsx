@@ -191,7 +191,7 @@ function setup(folders: Folder[], pages: Page[] = []) {
     new DailyNoteService(),
     () => {}
   );
-  const effectivePageState = new EffectivePageState(vault, query, pageOperations, workspace);
+  const effectivePageState = new EffectivePageState(vault, query, pageOperations, workspace, documentRegistry);
   const membershipSelector = new MembershipSelector(vault, query, effectivePageState);
 
   return { vault, membershipSelector, folderOperations, pageOperations };

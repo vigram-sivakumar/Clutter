@@ -30,6 +30,17 @@ export class DocumentRegistry {
    * draft). A session is created lazily when the document is opened.
    */
   private readonly sessions = new Map<string, DocumentSession>();
+  private readonly listeners = new Set<() => void>();
+
+  /** Observe settled registry membership, independently of Workspace navigation (ADR-080). */
+  public subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  }
+
+  private notify(): void {
+    for (const listener of this.listeners) listener();
+  }
 
   /**
    * Opens a document and returns its authoritative DocumentSession.
@@ -47,6 +58,7 @@ export class DocumentRegistry {
     const session = new DocumentSession(id, initialContent);
 
     this.sessions.set(id, session);
+    this.notify();
 
     return session;
   }
@@ -90,6 +102,7 @@ export class DocumentRegistry {
 
     session.markDisposed();
     this.sessions.delete(pageId);
+    this.notify();
   }
 
   /**
@@ -110,11 +123,13 @@ export class DocumentRegistry {
    * reporting live lifecycle state.
    */
   public clear(): void {
+    if (this.sessions.size === 0) return;
     for (const session of this.sessions.values()) {
       session.markDisposed();
     }
 
     this.sessions.clear();
+    this.notify();
   }
 
   /**

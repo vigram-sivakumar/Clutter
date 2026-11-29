@@ -124,7 +124,7 @@ function setup(folders: Folder[], pages: Page[] = [], resources: VaultResource[]
   const membershipSelector = new MembershipSelector(
     vault,
     query,
-    new EffectivePageState(vault, query, pageOperations, workspace)
+    new EffectivePageState(vault, query, pageOperations, workspace, documentRegistry)
   );
 
   return {

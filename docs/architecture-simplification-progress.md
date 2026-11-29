@@ -408,3 +408,8 @@ Owner confirmed manual test passed for the original task correction following th
 ### D06 constructor and lifecycle inventory (2026-11-29)
 
 Pinned source review of all 20 identified literal EffectivePageState constructors (one Application, 19 tests) and registry membership entrypoints including folder subtree deletion and activated eager create. Exact per-path dispositions and observer-time contract issues recorded, including markDisposed before removal, draft descriptor cleanup after close, saved-session fingerprint initialization after open, and retained Workspace navigation eligibility. Existing read shapes and grammar/persistence policy unchanged. Baseline verified; actual compiler/test consumer closure and remaining Stage A semantic/contract coverage still open. No runtime changes; no tests rerun. Preserve previously recorded runtime freeze unless owner explicitly approves separately gated D06 sequencing. Main and release unchanged.
+
+
+### D06 — direct registry lifecycle candidate (2026-11-29)
+
+Owner approved separately gated D06 sequencing after verified baseline. Candidate based on `226e510251e4ff7ea5e46ef3e7648a9aa6a79fc4`: direct registry membership observer, identity-keyed EffectivePageState subscriptions and non-disposed draft/session reads, injected shared registry, 19 fixture migrations, six new lifecycle regressions. Workspace eligibility, existing grammar, save/atomic/recovery/Sync and editor unchanged. No independent build/test/native execution; candidate UNVERIFIED on isolated testing branch. Full app regression, production build and applicable native checks required at this coherent high-risk batch gate; no unrelated runtime work pending result. Wider audit remains open, main/release unchanged.

@@ -5,6 +5,7 @@ import { PageOperations } from './PageOperations';
 import { PagePersistenceCoordinator } from '../../vault/persistence/PagePersistenceCoordinator';
 import { Workspace } from '../../workspace/Workspace';
 import { DocumentRegistry } from '../../engine/DocumentRegistry';
+import { DocumentTransaction } from '../../engine/DocumentTransaction';
 import { SaveCoordinator } from '../../engine/SaveCoordinator';
 import { Vault } from '../../vault/models/Vault';
 import { VaultQuery } from '../../vault/queries/VaultQuery';
@@ -89,10 +90,11 @@ function setup() {
     vault,
     query,
     pageOperations,
-    workspace
+    workspace,
+    documentRegistry
   );
 
-  return { vault, query, workspace, pageOperations, effectivePageState };
+  return { vault, query, workspace, documentRegistry, pageOperations, effectivePageState };
 }
 
 describe('EffectivePageState: draft-only entries', () => {
@@ -518,5 +520,72 @@ describe('EffectivePageState: live task projection', () => {
     ]);
     await pageOperations.save(id, '- [x] Original @2026-11-13\n- [ ] Added @2026-11-12');
     expect(effectivePageState.getTasks()).toHaveLength(2);
+  });
+});
+
+describe('EffectivePageState: registry ownership (ADR-080)', () => {
+  it('observes a durable page session independent of workspace, without changing task eligibility', async () => {
+    const { workspace, documentRegistry, pageOperations, effectivePageState } = setup();
+    const id = await pageOperations.openDraft({ folderId: null, title: 'Stored' });
+    await pageOperations.save(id, '- [ ] Durable');
+    pageOperations.close(id);
+    expect(workspace.openPages).not.toContain(id);
+
+    const durableTasks = effectivePageState.getTasks();
+    expect(durableTasks).toHaveLength(1);
+    const snapshots: (string | undefined)[] = [];
+    effectivePageState.subscribe(() => snapshots.push(effectivePageState.getPage(id)?.markdown));
+    const first = documentRegistry.open(id, '- [ ] Durable');
+    expect(effectivePageState.subscribedSessionCount).toBe(1);
+    first.commit(new DocumentTransaction('- [ ] Unsaved'));
+    expect(snapshots).toEqual(['- [ ] Durable', '- [ ] Unsaved']);
+    expect(effectivePageState.getTasks()).toEqual(durableTasks);
+    documentRegistry.close(id);
+    expect(snapshots.at(-1)).toBe('- [ ] Durable');
+    expect(snapshots).toHaveLength(3);
+    expect(effectivePageState.subscribedSessionCount).toBe(0);
+
+    const replacement = documentRegistry.open(id, 'replacement');
+    expect(replacement).not.toBe(first);
+    expect(effectivePageState.subscribedSessionCount).toBe(1);
+    replacement.commit(new DocumentTransaction('second revision'));
+    first.commit(new DocumentTransaction('stale'));
+    expect(snapshots.slice(3)).toEqual(['replacement', 'second revision']);
+    documentRegistry.clear();
+    expect(snapshots.at(-1)).toBe('- [ ] Durable');
+    expect(effectivePageState.subscribedSessionCount).toBe(0);
+  });
+
+  it('does not expose a phantom draft when registry closure precedes view/descriptor cleanup', async () => {
+    const { documentRegistry, pageOperations, effectivePageState } = setup();
+    const id = await pageOperations.openDraft({ folderId: null, tags: ['work'] });
+    expect(effectivePageState.hasDraftForTag('work')).toBe(true);
+    const snapshots: unknown[] = [];
+    effectivePageState.subscribe(() => snapshots.push({
+      page: effectivePageState.getPage(id),
+      children: effectivePageState.getChildPages(null).map(page => page.id),
+      tagged: effectivePageState.hasDraftForTag('work'),
+    }));
+    documentRegistry.close(id);
+    expect(snapshots).toEqual([{ page: undefined, children: [], tagged: false }]);
+    expect(effectivePageState.subscribedSessionCount).toBe(0);
+    pageOperations.close(id);
+  });
+
+  it('observes sessions already present at construction and detaches on disposal', () => {
+    const { vault, query, workspace, documentRegistry, pageOperations, effectivePageState } = setup();
+    effectivePageState.dispose();
+    const session = documentRegistry.open('existing', '');
+    const projection = new EffectivePageState(vault, query, pageOperations, workspace, documentRegistry);
+    const listener = vi.fn();
+    projection.subscribe(listener);
+    expect(projection.subscribedSessionCount).toBe(1);
+    session.commit(new DocumentTransaction('edit'));
+    expect(listener).toHaveBeenCalledTimes(1);
+    projection.dispose();
+    documentRegistry.clear();
+    documentRegistry.open('new', '');
+    expect(projection.subscribedSessionCount).toBe(0);
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });

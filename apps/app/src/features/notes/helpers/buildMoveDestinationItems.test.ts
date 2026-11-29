@@ -100,7 +100,7 @@ function makeMembershipSelector(folders: Folder[], root: string = ROOT): Members
     new DailyNoteService(),
     () => {}
   );
-  const effectivePageState = new EffectivePageState(vault, query, pageOperations, workspace);
+  const effectivePageState = new EffectivePageState(vault, query, pageOperations, workspace, documentRegistry);
 
   return new MembershipSelector(vault, query, effectivePageState);
 }

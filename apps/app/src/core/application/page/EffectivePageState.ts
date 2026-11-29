@@ -1,6 +1,9 @@
 import { isTaskInboxPath } from '../../vault/initialize/ReservedResources';
 import { TaskExtractor, type ScannedTask } from '../../vault/ingest/extractors/TaskExtractor';
 import type { DocumentRevision } from '../../engine/DocumentRevision';
+import type { DocumentRegistry } from '../../engine/DocumentRegistry';
+import type { DocumentSession } from '../../engine/DocumentSession';
+import { DocumentState } from '../../engine/DocumentState';
 import { PageAnalysisMapper } from '../../vault/ingest/PageAnalysisMapper';
 import type { TaskOccurrence } from '../../vault/models/occurrences/TaskOccurrence';
 import type { Vault } from '../../vault/models/Vault';
@@ -85,30 +88,31 @@ export interface EffectivePage {
  * task-extraction memo, keyed solely by immutable revision identity
  * (ADR-020 §7 and the demonstrated repeated-read cost; like ADR-061).
  *
- * Workspace.subscribe is used to learn when the open-id set changes only
- * because it's currently the sole observable proxy for DocumentSession
- * existence (ADR-020 §4's named caveat) — DocumentRegistry has no
- * subscribe/notify of its own. This is an implementation dependency, not
- * the conceptual one.
+ * ADR-080: observe registry membership directly, by actual session identity.
+ * Workspace notifications still describe view/draft membership and retargeting,
+ * not session existence.
  */
 export class EffectivePageState {
-  private readonly sessionUnsubscribes = new Map<string, Unsubscribe>();
+  private readonly sessionUnsubscribes = new Map<DocumentSession, Unsubscribe>();
   private readonly liveTaskScans = new WeakMap<DocumentRevision, readonly ScannedTask[]>();
   private readonly taskExtractor = new TaskExtractor();
   private readonly analysisMapper = new PageAnalysisMapper();
   private readonly listeners = new Set<() => void>();
   private readonly vaultUnsubscribe: Unsubscribe;
   private readonly workspaceUnsubscribe: Unsubscribe;
+  private readonly registryUnsubscribe: Unsubscribe;
   private disposed = false;
 
   constructor(
     private readonly vault: Vault,
     private readonly query: VaultQuery,
     private readonly pageOperations: PageOperations,
-    private readonly workspace: Workspace
+    private readonly workspace: Workspace,
+    private readonly documentRegistry: DocumentRegistry
   ) {
     this.vaultUnsubscribe = this.vault.subscribe(() => this.notify());
-    this.workspaceUnsubscribe = this.workspace.subscribe(() => {
+    this.workspaceUnsubscribe = this.workspace.subscribe(() => this.notify());
+    this.registryUnsubscribe = this.documentRegistry.subscribe(() => {
       this.syncSessionSubscriptions();
       this.notify();
     });
@@ -153,7 +157,7 @@ export class EffectivePageState {
 
   /** Only immutable parser output is memoised; eligibility, source identity and ordering are always read fresh. */
   private scanLiveTasks(id: string, markdown: string): readonly ScannedTask[] {
-    const revision = this.pageOperations.getSession(id)?.currentRevision;
+    const revision = this.liveSession(id)?.currentRevision;
     if (!revision || revision.markdown !== markdown) return this.taskExtractor.extract(markdown);
     let tasks = this.liveTaskScans.get(revision);
     if (tasks === undefined) {
@@ -248,6 +252,7 @@ export class EffectivePageState {
     return this.workspace.openPages.filter(
       (id) =>
         !this.vault.getPage(id) &&
+        this.liveSession(id) !== undefined &&
         (this.pageOperations.getDraft(id)?.tags ?? []).some((tag) => normalizeTagName(tag) === key)
     );
   }
@@ -271,7 +276,7 @@ export class EffectivePageState {
   }
 
   /**
-   * Unsubscribes from Vault, Workspace, and every currently-tracked
+   * Unsubscribes from Vault, Workspace, DocumentRegistry, and every currently-tracked
    * DocumentSession. Idempotent, mirroring Application.close()'s own
    * idempotency (safe under React Strict Mode / repeated teardown calls).
    * Must run before DocumentRegistry.clear() in Application.close()'s
@@ -286,6 +291,7 @@ export class EffectivePageState {
 
     this.vaultUnsubscribe();
     this.workspaceUnsubscribe();
+    this.registryUnsubscribe();
 
     for (const unsubscribe of this.sessionUnsubscribes.values()) {
       unsubscribe();
@@ -308,11 +314,12 @@ export class EffectivePageState {
     if (page && isTaskInboxPath(this.vault.root, page.path)) return undefined;
     const draft = page ? undefined : this.pageOperations.getDraft(id);
 
-    if (!page && !draft) {
+    const session = this.liveSession(id);
+    // A descriptor can outlive its session during facade teardown. It is
+    // not an independent draft authority once the session has closed.
+    if (!page && (!draft || !session)) {
       return undefined;
     }
-
-    const session = this.pageOperations.getSession(id);
     const dates = page ? resolveEffectivePageDates(page) : undefined;
 
     return {
@@ -344,39 +351,33 @@ export class EffectivePageState {
     };
   }
 
+  private liveSession(id: string): DocumentSession | undefined {
+    const session = this.documentRegistry.get(id);
+    return session?.state === DocumentState.Disposed ? undefined : session;
+  }
+
   /**
-   * Diffs Workspace's own open-id set (the sole observable proxy for
-   * DocumentSession existence, per this class's own doc comment) against
-   * the ids this class currently holds a session subscription for, adding
-   * and removing subscriptions to match. Called on construction and on
-   * every Workspace notification — never maintains its own independent
-   * copy of the open-id set, only the resulting unsubscribe handles.
+   * Reconcile subscriptions only when actual registry membership changes.
+   * Object identity distinguishes a reopened document from its old session.
+   * The map stores unsubscribe handles, never another copy of document state.
    */
   private syncSessionSubscriptions(): void {
-    const openIds = new Set(this.workspace.openPages);
+    const sessions = new Set(this.documentRegistry.getAll());
 
-    for (const [id, unsubscribe] of this.sessionUnsubscribes) {
-      if (!openIds.has(id)) {
+    for (const [session, unsubscribe] of this.sessionUnsubscribes) {
+      if (!sessions.has(session)) {
         unsubscribe();
-        this.sessionUnsubscribes.delete(id);
+        this.sessionUnsubscribes.delete(session);
       }
     }
 
-    for (const id of openIds) {
-      if (this.sessionUnsubscribes.has(id)) {
-        continue;
-      }
-
-      const session = this.pageOperations.getSession(id);
-
-      if (!session) {
-        continue;
-      }
-
-      this.sessionUnsubscribes.set(
-        id,
-        session.subscribe(() => this.notify())
-      );
+    for (const session of sessions) {
+      if (this.sessionUnsubscribes.has(session)) continue;
+      this.sessionUnsubscribes.set(session, session.subscribe(() => {
+        // Disposal notifies direct session observers before registry removal.
+        // Publish the membership transition from the registry instead.
+        if (this.liveSession(session.id) === session) this.notify();
+      }));
     }
   }
 

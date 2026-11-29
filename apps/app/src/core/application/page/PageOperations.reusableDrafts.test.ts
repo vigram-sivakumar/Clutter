@@ -104,7 +104,8 @@ function setup(folders: Folder[] = []) {
     vault,
     query,
     pageOperations,
-    workspace
+    workspace,
+    documentRegistry
   );
 
   return {

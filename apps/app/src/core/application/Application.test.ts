@@ -111,6 +111,24 @@ describe('Application.close — EffectivePageState disposal (ADR-020, M2)', () =
     return application;
   }
 
+  it('wires EffectivePageState to the actual registry and releases it on close', async () => {
+    const application = attach();
+    const projection = application.effectivePageState;
+    const listener = vi.fn();
+    projection.subscribe(listener);
+    application.documentRegistry.open('registry-only', '');
+    expect(projection.subscribedSessionCount).toBe(1);
+    expect(listener).toHaveBeenCalledTimes(1);
+    await application.close();
+    expect(projection.subscribedSessionCount).toBe(0);
+    expect(application.documentRegistry.size).toBe(0);
+    const callsAfterClose = listener.mock.calls.length;
+    application.documentRegistry.open('after-close', '');
+    expect(projection.subscribedSessionCount).toBe(0);
+    expect(listener).toHaveBeenCalledTimes(callsAfterClose);
+    application.documentRegistry.clear();
+  });
+
   it('disposes EffectivePageState exactly once, even across repeated close() calls', async () => {
     const application = attach();
     const disposeSpy = vi.spyOn(application.effectivePageState, 'dispose');

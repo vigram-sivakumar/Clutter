@@ -927,7 +927,8 @@ export class Application {
       vault,
       this.query,
       this.pageOperations,
-      this.workspace
+      this.workspace,
+      this.documentRegistry
     );
     // ADR-023: the read-side classification layer — for a page/folder plus
     // a named product concept (Notes, Daily Notes, a system folder,

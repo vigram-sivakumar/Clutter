@@ -167,7 +167,8 @@ function makeMembershipSelector(vault: Vault): MembershipSelector {
     vault,
     query,
     pageOperations,
-    workspace
+    workspace,
+    documentRegistry
   );
 
   return new MembershipSelector(vault, query, effectivePageState);

@@ -116,7 +116,7 @@ function setup(resources: VaultResource[]) {
     new DailyNoteService(),
     () => {}
   );
-  const effectivePageState = new EffectivePageState(vault, query, pageOperations, workspace);
+  const effectivePageState = new EffectivePageState(vault, query, pageOperations, workspace, documentRegistry);
   const membershipSelector = new MembershipSelector(vault, query, effectivePageState);
 
   return { vault, query, workspace, membershipSelector };

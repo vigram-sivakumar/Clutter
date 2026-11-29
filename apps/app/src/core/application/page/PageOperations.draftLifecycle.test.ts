@@ -106,7 +106,8 @@ function setup(folders: Folder[] = []) {
     vault,
     query,
     pageOperations,
-    workspace
+    workspace,
+    documentRegistry
   );
 
   const navigation = new NavigationRouter(folderOperations, pageOperations, vault, workspace);

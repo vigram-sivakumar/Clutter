@@ -8,6 +8,7 @@ import { VaultProjectionBuilder } from '@core/vault/knowledge/VaultProjectionBui
 import { KnowledgeGraph } from '@core/vault/models/graph/KnowledgeGraph';
 import { PageBuilder } from '@core/vault/ingest/PageBuilder';
 import { Workspace } from '@core/workspace/Workspace';
+import { DocumentRegistry } from '@core/engine/DocumentRegistry';
 import type { Page } from '@core/vault/models/Page';
 import type { PageFileTimes } from '@core/vault/models/effectivePageDates';
 
@@ -36,7 +37,8 @@ function surfaces(note: Page) {
     vault,
     new VaultQuery(vault),
     { getDraft: () => undefined, getSession: () => undefined } as never,
-    new Workspace()
+    new Workspace(),
+    new DocumentRegistry()
   );
   const effective = state.getPage(note.id)!;
   const rows = buildPageProperties(note, { isEffectivelyArchived: false });
