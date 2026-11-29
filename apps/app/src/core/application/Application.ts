@@ -1213,7 +1213,11 @@ export class Application {
       }
       const value = await write();
       const path = `${this.rootPath}/${value.reference}`;
-      await this.vaultSyncService.reconcileKnownPath(path, scope);
+      try {
+        await this.vaultSyncService.reconcileKnownPath(path, scope);
+      } catch (error) {
+        throw new Error(`Asset written but not registered: ${path}`, { cause: error });
+      }
       const resource = this.vault.getResourceByPath(path);
       if (!resource) throw new Error('The file was saved, but the vault did not pick it up, so no references were changed.');
       return { value, resource };

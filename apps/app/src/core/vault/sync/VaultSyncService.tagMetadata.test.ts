@@ -10,9 +10,7 @@ import { FakeVaultFileSystemWatcher } from '../testing/FakeVaultFileSystemWatche
 import { FakeIdGenerator } from '../testing/FakeIdGenerator';
 import { FrontmatterSerializer } from '../ingest/FrontmatterSerializer';
 import { TagMetadataStore } from '../persistence/TagMetadataStore';
-import { SelfWriteRegistry } from '../providers/SelfWriteRegistry';
-import { SelfWriteAwareFileSystem } from '../providers/SelfWriteAwareFileSystem';
-import { SelfWriteAwareWatcher } from '../providers/SelfWriteAwareWatcher';
+import { InFlightPaths } from '../providers/InFlightPaths';
 
 const ROOT = '/vault';
 const TAGS = `${ROOT}/.clutter/tags.json`;
@@ -25,10 +23,9 @@ beforeEach(() => {
 
 function setup() {
   const raw = new InMemoryVaultFileSystem();
-  const registry = new SelfWriteRegistry();
-  const fileSystem = new SelfWriteAwareFileSystem(raw, registry, ROOT);
+  const fileSystem = raw;
   const rawWatcher = new FakeVaultFileSystemWatcher();
-  const watcher = new SelfWriteAwareWatcher(rawWatcher, registry);
+  const watcher = rawWatcher;
   const store = new TagMetadataStore(fileSystem, ROOT);
   const vault = new Vault(ROOT, [], [], [], [], [], new KnowledgeGraph([]), new VaultProjectionBuilder());
   const writes: string[] = [];
@@ -45,7 +42,8 @@ function setup() {
     new DocumentRegistry(),
     new FrontmatterSerializer(),
     new FakeIdGenerator(),
-    store
+    store,
+    new InFlightPaths()
   );
 
   return { raw, fileSystem, rawWatcher, store, vault, writes };

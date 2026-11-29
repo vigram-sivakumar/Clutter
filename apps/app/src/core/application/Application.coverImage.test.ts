@@ -195,7 +195,7 @@ describe('Application.resolveCoverImageForDisplay', () => {
 });
 
 describe('Application.importCoverAsset', () => {
-  it('delegates to importCoverAsset using the application filesystem', async () => {
+  it('imports into Attachments and registers under shared admission', async () => {
     const vaultRoot = '/vault';
     const fileSystem = new InMemoryVaultFileSystem();
     fileSystem.seedFile('/external/photo.png', 'bytes');
