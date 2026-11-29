@@ -237,3 +237,7 @@ Source review: retained the separate native OS status and theme mechanisms; no c
 ### Phase 7 — regression and native acceptance (2026-11-29)
 
 Owner supplied full-run Vitest summary: 18,080/18,080 tests, 967/967 files, 214.18s, start 09:16:49; no failed tests or unhandled-error summary. Expected count matches measured. Owner confirmed manual tests passed. Remote candidate verified at `ca68877af8dd2fce8414c9845aae2a5bebf8e16f`. Transcript is the latter part of the regression output, not exact local HEAD or preceding production build output; build confirmation and explicit main promotion approval remain required under §7. No source or test changes after the accepted candidate, no release. Main remains `e6afaf60a1d36c7c080f44bec16de71132418403`.
+
+### Phase 7 — promotion approval (2026-11-29)
+
+Owner replied "proceed" to the combined request for production build confirmation and approval to merge Phase 7 into main. Accept the build and promotion on the owner's confirmation of that request; separate build stdout and exact local HEAD were not supplied. Full regression transcript: 18,080/18,080 tests, 967/967 files, 214.18s, and manual acceptance recorded above. Accepted runtime `ca68877af8dd2fce8414c9845aae2a5bebf8e16f`; subsequent commits are documentation-only. Promote by non-forced fast-forward from `e6afaf60a1d36c7c080f44bec16de71132418403` and verify main. No release/tag. Begin Phase 8 with a read-only audit from accepted main.
