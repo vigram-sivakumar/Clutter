@@ -4,7 +4,9 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { renderTags, type TagRowActions } from './renderTags';
+import { renderTags as renderTagRows, type TagRowActions } from './renderTags';
+import { groupTagLineContexts } from '@core/presentation/getTagLineContexts';
+import { normalizeTagName } from '@core/vault/models/Tag';
 import { Workspace } from '@core/workspace/Workspace';
 import type { EffectivePageState } from '@core/application/page/EffectivePageState';
 import type { TagExpansionStore } from '@core/application/tags/TagExpansionStore';
@@ -59,7 +61,33 @@ const renderOptions = {
   effectivePageState: fakeEffectivePageState,
 };
 
-/** A minimal raw Page — only the fields getTagLineContexts actually reads (source.markdown, analysis.tags). */
+/** Adapt the existing renderer fixtures to the new shared projection boundary.
+ * The actual membership/grouping contract is covered by EffectivePageState tests.
+ * These presentation tests keep the original note/context/range and query-spy assertions.
+ */
+function renderTags(tags: Parameters<typeof renderTagRows>[0], options: Parameters<typeof renderTagRows>[1] & { vault: Vault }) {
+  const { vault, effectivePageState, ...rest } = options;
+  const projection = {
+    ...effectivePageState,
+    getTagChildren(name: string) {
+      const children = effectivePageState.getPagesByTag(name).map(note => {
+        const page = vault.getPage(note.id);
+        const source = page?.source ?? { markdown: note.markdown };
+        const lineContexts = groupTagLineContexts(source.markdown, page?.analysis.tags ?? [], name);
+        return {
+          note,
+          snapshot: { pageId: note.id, source, markdown: source.markdown },
+          hasFrontmatterMembership: note.isDraft || (page?.metadata.tags ?? []).some(tag => normalizeTagName(tag) === normalizeTagName(name)),
+          lineContexts,
+        };
+      });
+      return [...children.filter(child => child.lineContexts.length), ...children.filter(child => !child.lineContexts.length)];
+    },
+  } as unknown as EffectivePageState;
+  return renderTagRows(tags, { ...rest, effectivePageState: projection });
+}
+
+/** A minimal raw Page — the source and analysis used by the presentation fixtures. */
 function fakePage(overrides: {
   id?: string;
   markdown: string;
@@ -1058,7 +1086,7 @@ describe('renderTags', () => {
 
       fireEvent.click(getContextEntryByLine(container, markdown));
 
-      expect(onOpenContextEntry).toHaveBeenCalledWith('p1', [{ from: 24, to: 31 }]);
+      expect(onOpenContextEntry).toHaveBeenCalledWith('p1', [{ from: 24, to: 31 }], expect.objectContaining({ pageId: 'p1', markdown }));
       expect(onOpenNoteEntry).not.toHaveBeenCalled();
     });
 
@@ -1095,10 +1123,10 @@ describe('renderTags', () => {
       expect(entries).toHaveLength(2);
 
       fireEvent.click(entries[0]!);
-      expect(onOpenContextEntry).toHaveBeenLastCalledWith('p1', [{ from: firstHash, to: firstHash + 7 }]);
+      expect(onOpenContextEntry).toHaveBeenLastCalledWith('p1', [{ from: firstHash, to: firstHash + 7 }], expect.objectContaining({ pageId: 'p1', markdown }));
 
       fireEvent.click(entries[1]!);
-      expect(onOpenContextEntry).toHaveBeenLastCalledWith('p1', [{ from: secondHash, to: secondHash + 7 }]);
+      expect(onOpenContextEntry).toHaveBeenLastCalledWith('p1', [{ from: secondHash, to: secondHash + 7 }], expect.objectContaining({ pageId: 'p1', markdown }));
     });
 
     it('never mutates the page object/Markdown source while rendering or clicking', () => {

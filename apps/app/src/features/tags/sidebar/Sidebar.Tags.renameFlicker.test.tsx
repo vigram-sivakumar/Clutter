@@ -162,7 +162,7 @@ function Panel({ vault, operations }: { vault: Vault; operations: TagOperations 
       tagOperations={operations}
       pageOperations={{ open: vi.fn() } as unknown as PageOperations}
       folderOperations={{ create: vi.fn() } as unknown as FolderOperations}
-      effectivePageState={{ getPagesByTag: () => [], hasDraftForTag: () => false } as unknown as EffectivePageState}
+      effectivePageState={{ getPagesByTag: () => [], hasDraftForTag: () => false, tags: () => [...vault.tags()], getTagByName: (name: string) => vault.getTagByName(name), getTagChildren: () => [] } as unknown as EffectivePageState}
       membershipSelector={
         {
           vaultRoot: '/vault',

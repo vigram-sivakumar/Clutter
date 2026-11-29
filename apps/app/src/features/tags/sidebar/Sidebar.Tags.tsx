@@ -5,7 +5,7 @@ import type { NavigationRouter } from '@core/application/navigation/NavigationRo
 import type { TagOperations } from '@core/application/tags/TagOperations';
 import type { PageOperations } from '@core/application/page/PageOperations';
 import type { FolderOperations } from '@core/application/folder/FolderOperations';
-import type { EffectivePageState } from '@core/application/page/EffectivePageState';
+import type { EffectivePageState, BodySnapshot } from '@core/application/page/EffectivePageState';
 import type { MembershipSelector } from '@core/application/membership/MembershipSelector';
 import type { Workspace } from '@core/workspace/Workspace';
 import type { PendingEditorReveal } from '@app/layouts/page/PendingEditorReveal';
@@ -89,7 +89,7 @@ export function Tags({
   // Renames confirmed but not finished: the list is drawn with them applied (see applyPendingTagRenames), so the row shows
   // its new name — and stays pinned, with its emoji — from the moment Enter is pressed until the Vault catches up.
   const [pendingRenames, setPendingRenames] = useState<readonly PendingTagRename[]>([]);
-  const tags = applyPendingTagRenames([...vault.tags()], pendingRenames);
+  const tags = applyPendingTagRenames([...effectivePageState.tags()], pendingRenames);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   // Single owner of "which row's rename session is active" — same
   // editingId/onStartRename/onRenameEnd shape Sidebar.Notes.tsx already
@@ -111,7 +111,7 @@ export function Tags({
     effectivePageState,
     { openSystemFolder: openSystemFolderThrough(navigation) }
   );
-  const resolveTag = createTagResolver(navigation, vault);
+  const resolveTag = createTagResolver(navigation, effectivePageState);
   const resolveEmbed = createPageEmbedResolver(vault, effectivePageState);
 
   // Independent "which note row's menu/rename session is open" state for
@@ -154,12 +154,12 @@ export function Tags({
   // pipeline — but per-line: `ranges` already comes from
   // getTagLineContexts (one context entry's own exact occurrence
   // offsets), never recomputed by a second filter over analysis.tags.
-  const onOpenContextEntry = (pageId: string, ranges: readonly SourceRange[]): void => {
+  const onOpenContextEntry = (pageId: string, ranges: readonly SourceRange[], snapshot: BodySnapshot): void => {
     setDirectlyOpenedNoteId(null);
     pageOperations.open(pageId);
 
     if (ranges.length > 0) {
-      onRequestReveal({ pageId, ranges });
+      onRequestReveal({ pageId, ranges, snapshot });
     }
   };
 
@@ -187,7 +187,6 @@ export function Tags({
           void pageOperations.open(pageId);
         },
         directlyOpenedNoteId,
-        vault,
         tagExpansionStore,
         workspace,
         effectivePageState,

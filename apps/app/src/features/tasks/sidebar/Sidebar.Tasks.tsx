@@ -76,7 +76,7 @@ export function Tasks({
   const resolveWikiLink = createWikiLinkResolver(vault, pageOperations, folderOperations, undefined, {
     openSystemFolder: openSystemFolderThrough(navigation),
   });
-  const resolveTag = createTagResolver(navigation, vault);
+  const resolveTag = createTagResolver(navigation, effectivePageState);
   const resolveEmbed = createPageEmbedResolver(vault, effectivePageState);
 
   // Clicking a task opens its source note — the same PageOperations.open()

@@ -252,7 +252,7 @@ export function Notes({
     effectivePageState,
     { openSystemFolder: openSystemFolderThrough(navigation) }
   );
-  const resolveTag = createTagResolver(navigation, vault);
+  const resolveTag = createTagResolver(navigation, effectivePageState);
   const resolveEmbed = createPageEmbedResolver(vault, effectivePageState);
 
   // Single owner of "which row's overflow menu/rename session is open" —

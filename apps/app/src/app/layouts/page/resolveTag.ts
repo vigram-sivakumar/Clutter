@@ -32,7 +32,7 @@ import { readShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
  */
 export function createTagResolver(
   navigation: NavigationRouter,
-  vault: Vault,
+  catalogue: Pick<Vault, 'getTagByName'>,
   /**
    * `requireExisting: true` for an archived note: its tags stay clickable only while the tag currently exists
    * in the tag model (a tag whose every use is archived is not an active tag). Default: always opens.
@@ -41,7 +41,7 @@ export function createTagResolver(
 ): ResolveTag {
   return (name) => {
     // getTagByName resolves any spelling of the tag's identity in O(1).
-    const preferred = vault.getTagByName(name);
+    const preferred = catalogue.getTagByName(name);
 
     return {
       status: 'resolved',
@@ -50,7 +50,7 @@ export function createTagResolver(
       // the editor, rebuilding its decorations on a change, follows it).
       ...(readShowTagEmojis() && preferred?.icon ? { icon: preferred.icon } : {}),
       activate: () => {
-        if (requireExisting && !vault.getTagByName(name)) {
+        if (requireExisting && !catalogue.getTagByName(name)) {
           return;
         }
 

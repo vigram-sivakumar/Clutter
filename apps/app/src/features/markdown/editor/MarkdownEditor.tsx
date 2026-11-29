@@ -1731,7 +1731,9 @@ export const MarkdownEditor = forwardRef<
     if (!view || !pendingReveal) {
       return;
     }
-    applyEditorReveal(view, pendingReveal.ranges);
+    if (!pendingReveal.validate || pendingReveal.validate(view.state.doc.toString())) {
+      applyEditorReveal(view, pendingReveal.ranges);
+    }
     onRevealApplied?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingReveal]);

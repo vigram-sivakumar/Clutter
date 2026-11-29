@@ -171,3 +171,13 @@ const TAG_NAME_COLLATOR = new Intl.Collator(undefined, { sensitivity: 'base' });
 export function compareTagNames(a: string, b: string): number {
   return TAG_NAME_COLLATOR.compare(a, b);
 }
+
+/** One normalized page contribution; first spelling wins, irrespective of occurrence count. */
+export function tagUsageContribution(names: Iterable<string>): ReadonlyMap<string, string> {
+  const contribution = new Map<string, string>();
+  for (const name of names) {
+    const key = normalizeTagName(name);
+    if (key && !contribution.has(key)) contribution.set(key, name);
+  }
+  return contribution;
+}

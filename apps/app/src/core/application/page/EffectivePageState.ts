@@ -1,4 +1,4 @@
-import { isTaskInboxPath } from '../../vault/initialize/ReservedResources';
+import { isTaskInboxPath, taskInboxPath } from '../../vault/initialize/ReservedResources';
 import { MarkdownAnalyzer } from '../../vault/ingest/analysis/MarkdownAnalyzer';
 import type { DocumentRevision } from '../../engine/DocumentRevision';
 import type { DocumentRegistry } from '../../engine/DocumentRegistry';
@@ -13,7 +13,8 @@ import type { Workspace } from '../../workspace/Workspace';
 import type { PageType, PageSource, PageAnalysis } from '../../vault/models/Page';
 import { resolveEffectivePageDates } from '../../vault/models/effectivePageDates';
 import type { PageOperations } from './PageOperations';
-import { normalizeTagName } from '../../vault/models/Tag';
+import { normalizeTagName, serializeTagName, compareTagNames, tagUsageContribution, type Tag } from '../../vault/models/Tag';
+import { groupTagLineContexts, type TagLineContext } from '../../presentation/getTagLineContexts';
 
 type Unsubscribe = () => void;
 
@@ -21,6 +22,21 @@ type Unsubscribe = () => void;
 export type BodySnapshot = Readonly<{ pageId: string; source: DocumentRevision | PageSource; markdown: string }>;
 export type BodyAnalysis = Omit<PageAnalysis, 'aliases'>;
 export type OpenTagUse = Readonly<{ pageId: string; isDraft: boolean; names: readonly string[] }>;
+export interface TagChild {
+  readonly note: EffectivePage;
+  readonly snapshot: BodySnapshot;
+  readonly hasFrontmatterMembership: boolean;
+  readonly lineContexts: readonly TagLineContext[];
+}
+interface TagDelta {
+  readonly removed: Set<string>;
+  readonly added: Map<string, string>;
+}
+interface LiveTags {
+  readonly byKey: ReadonlyMap<string, Tag>;
+  readonly tags: readonly Tag[];
+  readonly deltas: ReadonlyMap<string, TagDelta>;
+}
 
 /**
  * Per-id reconciliation of what's Committed (an open DocumentSession/draft)
@@ -108,6 +124,7 @@ export class EffectivePageState {
   private readonly registryUnsubscribe: Unsubscribe;
   private readonly fieldsUnsubscribe: Unsubscribe;
   private version = 0;
+  private liveTags: LiveTags | undefined;
 
   /** Stable external-store snapshot; increments before notifying any consumer. */
   public readonly getSnapshot = (): number => this.version;
@@ -146,6 +163,13 @@ export class EffectivePageState {
     if (!page && (!revision || !this.pageOperations.getDraft(pageId))) return undefined;
     const source = revision ?? page?.source;
     return source ? { pageId, source, markdown: source.markdown } : undefined;
+  }
+
+  /** Exact identity, or opening an unchanged durable source into a session. */
+  public isBodySnapshotCurrent(snapshot: BodySnapshot): boolean {
+    const current = this.getBodySnapshot(snapshot.pageId);
+    if (!current || current.markdown !== snapshot.markdown) return false;
+    return current.source === snapshot.source || this.vault.getPage(snapshot.pageId)?.source === snapshot.source;
   }
 
   /**
@@ -285,42 +309,122 @@ export class EffectivePageState {
       );
   }
 
-  /**
-   * Every page that should currently be shown under the tag `name`: the
-   * pages the TagIndex says use it (inline or frontmatter — exactly what
-   * `Tag.usageCount` counts), plus any open, not-yet-promoted draft opened
-   * with this tag (a tag's "new note"), appended after the durable ones like
-   * getChildPages() does — it vanishes with the draft if abandoned. Each is
-   * resolved through resolve() so a currently-open page's live, uncommitted
-   * title/description/icon show correctly, same as every other page-list read
-   * here.
-   */
+  /** Current eligible membership, keeping retained durable ids in index order. */
   public getPagesByTag(name: string): EffectivePage[] {
-    const durableIds = this.query.getPagesByTag(name).map((page) => page.id);
+    const delta = this.tagProjection().deltas.get(normalizeTagName(name));
+    const ids = new Set(this.query.getPagesByTag(name).map(page => page.id));
+    for (const id of delta?.removed ?? []) ids.delete(id);
+    for (const id of delta?.added.keys() ?? []) ids.add(id);
+    return [...ids].map(id => this.resolve(id)).filter((entry): entry is EffectivePage => entry !== undefined);
+  }
 
-    return [...durableIds, ...this.draftIdsForTag(name)]
-      .map((id) => this.resolve(id))
-      .filter((entry): entry is EffectivePage => entry !== undefined);
+  public tags(): readonly Tag[] {
+    return this.tagProjection().tags;
+  }
+
+  public getTagByName(name: string): Tag | undefined {
+    return this.tagProjection().byKey.get(normalizeTagName(name));
+  }
+
+  public hasDraftForTag(name: string): boolean {
+    const delta = this.tagProjection().deltas.get(normalizeTagName(name));
+    return [...(delta?.added.keys() ?? [])].some(id => !this.vault.getPage(id));
+  }
+
+  /** One child model for both tag surfaces, from one selected source. */
+  public getTagChildren(name: string): readonly TagChild[] {
+    const key = normalizeTagName(name);
+    const inline: TagChild[] = [];
+    const other: TagChild[] = [];
+    for (const note of this.getPagesByTag(name)) {
+      const snapshot = this.getBodySnapshot(note.id);
+      if (!snapshot) continue;
+      const tags = this.getBodyAnalysis(snapshot).tags;
+      const child: TagChild = {
+        note,
+        snapshot,
+        hasFrontmatterMembership: this.metadataTagNames(note.id).some(tag => normalizeTagName(tag) === key),
+        lineContexts: groupTagLineContexts(snapshot.markdown, tags, name),
+      };
+      (tags.some(tag => normalizeTagName(tag.name) === key) ? inline : other).push(child);
+    }
+    return [...inline, ...other];
+  }
+
+  private metadataTagNames(id: string): readonly string[] {
+    const page = this.vault.getPage(id);
+    return page ? page.metadata.tags ?? [] : this.pageOperations.getDraft(id)?.tags ?? [];
   }
 
   /**
-   * Whether an open draft carries the tag `name` — all it takes for an
-   * otherwise-unused tag to be worth expanding. Looks only at the open
-   * pages, never the vault.
+   * Derived once per notification, never a second authoritative tag index.
+   * Cost is proportional to the durable catalogue and open contributions,
+   * not all pages or all membership lists.
    */
-  public hasDraftForTag(name: string): boolean {
-    return this.draftIdsForTag(name).length > 0;
-  }
+  private tagProjection(): LiveTags {
+    if (this.liveTags) return this.liveTags;
+    const deltas = new Map<string, TagDelta>();
+    const deltaFor = (key: string): TagDelta => {
+      let delta = deltas.get(key);
+      if (!delta) {
+        delta = { removed: new Set(), added: new Map() };
+        deltas.set(key, delta);
+      }
+      return delta;
+    };
+    const replace = (id: string, before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>): void => {
+      for (const key of before.keys()) {
+        if (!after.has(key)) deltaFor(key).removed.add(id);
+      }
+      for (const [key, spelling] of after) {
+        if (!before.has(key)) deltaFor(key).added.set(id, spelling);
+      }
+    };
+    const durableContribution = (page: NonNullable<ReturnType<Vault['getPage']>>) =>
+      tagUsageContribution([...page.analysis.tags.map(tag => tag.name), ...(page.metadata.tags ?? [])]);
 
-  private draftIdsForTag(name: string): string[] {
-    const key = normalizeTagName(name);
+    // The internal Task Inbox is not a page-list row. Its durable index
+    // contribution remains intact for safety; exclude it only here.
+    const inbox = this.vault.getPageByPath(taskInboxPath(this.vault.root));
+    if (inbox && !this.vault.isPageEffectivelyArchived(inbox)) {
+      replace(inbox.id, durableContribution(inbox), new Map());
+    }
+    const openViews = new Set(this.workspace.openPages);
+    for (const session of this.documentRegistry.getAll()) {
+      if (this.liveSession(session.id) !== session || session.id === inbox?.id) continue;
+      const page = this.vault.getPage(session.id);
+      if (page ? this.vault.isPageEffectivelyArchived(page) : !openViews.has(session.id)) continue;
+      const draft = page ? undefined : this.pageOperations.getDraft(session.id);
+      if (!page && (!draft || this.vault.isFolderWithinReservedFolder(draft.folderId, 'archive'))) continue;
+      const snapshot = this.getBodySnapshot(session.id);
+      if (!snapshot || (page && page.source.markdown === snapshot.markdown)) continue;
+      const before = page ? durableContribution(page) : new Map<string, string>();
+      const after = tagUsageContribution([
+        ...this.getBodyAnalysis(snapshot).tags.map(tag => tag.name),
+        ...this.metadataTagNames(session.id),
+      ]);
+      replace(session.id, before, after);
+    }
 
-    return this.workspace.openPages.filter(
-      (id) =>
-        !this.vault.getPage(id) &&
-        this.liveSession(id) !== undefined &&
-        (this.pageOperations.getDraft(id)?.tags ?? []).some((tag) => normalizeTagName(tag) === key)
-    );
+    const byKey = new Map<string, Tag>();
+    for (const tag of this.vault.tags()) {
+      const key = normalizeTagName(tag.name);
+      const delta = deltas.get(key);
+      const usageCount = tag.usageCount - (delta?.removed.size ?? 0) + (delta?.added.size ?? 0);
+      if (usageCount > 0 || tag.declared) {
+        byKey.set(key, usageCount === tag.usageCount ? tag : { ...tag, usageCount });
+      }
+    }
+    for (const [key, delta] of deltas) {
+      if (byKey.has(key) || !delta.added.size) continue;
+      byKey.set(key, {
+        name: serializeTagName(delta.added.values().next().value!),
+        usageCount: delta.added.size,
+        favorite: false,
+        declared: false,
+      });
+    }
+    return this.liveTags = { byKey, tags: [...byKey.values()].sort((a, b) => compareTagNames(a.name, b.name)), deltas };
   }
 
   /**
@@ -365,6 +469,7 @@ export class EffectivePageState {
     }
 
     this.sessionUnsubscribes.clear();
+    this.liveTags = undefined;
     this.listeners.clear();
   }
 
@@ -445,6 +550,7 @@ export class EffectivePageState {
   }
 
   private notify(): void {
+    this.liveTags = undefined;
     this.version += 1;
     for (const listener of this.listeners) {
       listener();

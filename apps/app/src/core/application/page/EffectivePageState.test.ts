@@ -717,3 +717,86 @@ describe('EffectivePageState: coherent source snapshots (ADR-081)', () => {
     }
   });
 });
+
+describe('EffectivePageState — live tag membership and contexts (ADR-081)', () => {
+  it('replaces saved inline membership with current facts while preserving independent frontmatter and durable metadata', async () => {
+    const { vault, pageOperations, effectivePageState } = setup();
+    const id = await pageOperations.openDraft({ folderId: null, title: 'Saved', tags: ['retained'] });
+    await pageOperations.save(id, 'Before #old #retained');
+    expect(effectivePageState.getTagByName('old')?.usageCount).toBe(1);
+    const seen: number[] = [];
+    const unsubscribe = effectivePageState.subscribe(() => seen.push(effectivePageState.getTagByName('new')?.usageCount ?? 0));
+    pageOperations.commitEdit(id, 'First #new #new\nSecond #new');
+    expect(effectivePageState.getTagByName('old')).toBeUndefined();
+    expect(effectivePageState.getPagesByTag('old')).toEqual([]);
+    expect(vault.getTagByName('old')?.usageCount).toBe(1);
+    expect(effectivePageState.getTagByName('new')?.usageCount).toBe(1);
+    expect(effectivePageState.getPagesByTag('new').map(page => page.id)).toEqual([id]);
+    const child = effectivePageState.getTagChildren('new')[0]!;
+    expect(child.hasFrontmatterMembership).toBe(false);
+    expect(child.lineContexts.map(context => context.ranges)).toEqual([[{ from: 6, to: 10 }, { from: 11, to: 15 }], [{ from: 23, to: 27 }]]);
+    expect(effectivePageState.getTagChildren('retained')[0]).toMatchObject({ hasFrontmatterMembership: true, lineContexts: [] });
+    expect(seen.at(-1)).toBe(1);
+    pageOperations.commitEdit(id, 'No inline tags');
+    expect(effectivePageState.getTagByName('new')).toBeUndefined();
+    expect(effectivePageState.getPagesByTag('new')).toEqual([]);
+    expect(effectivePageState.getTagByName('retained')?.usageCount).toBe(1);
+    expect(effectivePageState.isBodySnapshotCurrent(child.snapshot)).toBe(false);
+    unsubscribe();
+    pageOperations.close(id);
+    effectivePageState.dispose();
+  });
+
+  it('counts visible draft membership once, survives promotion and removes discarded draft-only tags', async () => {
+    const { vault, pageOperations, effectivePageState } = setup();
+    const id = await pageOperations.openDraft({ folderId: null, title: 'Draft', tags: ['Project-design'] });
+    pageOperations.commitEdit(id, '#project_design #draft-only');
+    expect(vault.getPage(id)).toBeUndefined();
+    expect(effectivePageState.getTagByName('project design')?.usageCount).toBe(1);
+    expect(effectivePageState.getTagChildren('project design')[0]).toMatchObject({ hasFrontmatterMembership: true });
+    expect(effectivePageState.getTagByName('draft-only')?.declared).toBe(false);
+    expect(effectivePageState.hasDraftForTag('draft-only')).toBe(true);
+    await pageOperations.save(id, '#project_design #draft-only');
+    expect(effectivePageState.getTagByName('project design')?.usageCount).toBe(1);
+    expect(effectivePageState.hasDraftForTag('draft-only')).toBe(false);
+    const abandoned = await pageOperations.openDraft({ folderId: null, title: 'Abandoned' });
+    pageOperations.commitEdit(abandoned, '#temporary');
+    expect(effectivePageState.getTagByName('temporary')?.usageCount).toBe(1);
+    pageOperations.close(abandoned);
+    expect(effectivePageState.getTagByName('temporary')).toBeUndefined();
+    pageOperations.close(id);
+    effectivePageState.dispose();
+  });
+
+  it('retains declared zero-usage definitions and does not scan the vault for catalogue or membership', async () => {
+    const { vault, pageOperations, effectivePageState } = setup();
+    vault.setTagMetadata(new Map([['old', { name: 'Old', icon: '📦', favorite: true }]]));
+    const id = await pageOperations.openDraft({ folderId: null, title: 'Saved' });
+    await pageOperations.save(id, '#old');
+    const pages = vi.spyOn(vault, 'pages');
+    pageOperations.commitEdit(id, 'removed');
+    expect(effectivePageState.getTagByName('old')).toMatchObject({ declared: true, icon: '📦', favorite: true, usageCount: 0 });
+    expect(effectivePageState.getPagesByTag('old')).toEqual([]);
+    expect(effectivePageState.tags()).toBe(effectivePageState.tags());
+    expect(pages).not.toHaveBeenCalled();
+    pages.mockRestore();
+    pageOperations.close(id);
+    effectivePageState.dispose();
+  });
+
+  it('accepts an unchanged durable-to-open source but rejects a replaced live session even with identical text', async () => {
+    const { documentRegistry, pageOperations, effectivePageState } = setup();
+    const id = await pageOperations.openDraft({ folderId: null, title: 'Saved' });
+    await pageOperations.save(id, '#tag');
+    pageOperations.close(id);
+    const durable = effectivePageState.getBodySnapshot(id)!;
+    documentRegistry.open(id, '#tag');
+    expect(effectivePageState.isBodySnapshotCurrent(durable)).toBe(true);
+    const live = effectivePageState.getBodySnapshot(id)!;
+    documentRegistry.close(id);
+    documentRegistry.open(id, '#tag');
+    expect(effectivePageState.isBodySnapshotCurrent(live)).toBe(false);
+    documentRegistry.close(id);
+    effectivePageState.dispose();
+  });
+});

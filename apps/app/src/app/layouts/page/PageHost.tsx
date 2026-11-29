@@ -837,9 +837,9 @@ export function PageHost({
     ? (url: string): void => coverImageActions.saveToVault(url)
     : undefined;
   // Same per-render, stateless-glue composition as resolveWikiLink above.
-  const resolveTag = createTagResolver(application.navigation, vault);
+  const resolveTag = createTagResolver(application.navigation, application.effectivePageState);
   // Same per-render, stateless-glue composition as resolveWikiLink above.
-  const getTagSuggestions = createTagSuggester(vault);
+  const getTagSuggestions = createTagSuggester(application.effectivePageState);
   // Same per-render, stateless-glue composition as resolveWikiLink above.
   const resolveDate = createDateResolver(vault, application.pageOperations);
   // The one resolver set every note preview draws through — every collection body
@@ -938,7 +938,12 @@ export function PageHost({
   // `revealRange()`/`revealRanges()` call from an effect here.
   const editorPendingReveal =
     pendingReveal && pendingReveal.pageId === activePageId
-      ? { ranges: pendingReveal.ranges }
+      ? {
+          ranges: pendingReveal.ranges,
+          ...(pendingReveal.snapshot && {
+            validate: (markdown: string) => application.effectivePageState.isBodySnapshotCurrent(pendingReveal.snapshot!) && markdown === pendingReveal.snapshot!.markdown,
+          }),
+        }
       : null;
 
   // Shared by both `toCollectionPageModel` call sites below (folder
@@ -949,10 +954,8 @@ export function PageHost({
   // every occurrence of that tag in the clicked note's own Markdown and
   // requests a reveal for all of them at once — the same
   // `onRequestReveal`/`pendingReveal` pipeline Sidebar's Tasks panel
-  // already drives (`AppLayout`'s own doc comment on that state). Reading
-  // `vault.getPage(id)` fresh here (not `page`, this component's own
-  // *active* page) is deliberate: the clicked note is very often a
-  // *different* page than the one currently open.
+  // already drives. Resolve the semantic tag query against the current
+  // body snapshot, not the saved Page or a range from an old row.
   const openNoteFromCollection = (id: string, revealTagName?: string): void => {
     application.pageOperations.open(id);
 
@@ -960,11 +963,12 @@ export function PageHost({
       return;
     }
 
-    const clickedPage = vault.getPage(id);
-    const ranges = getTagOccurrenceRanges(clickedPage, revealTagName);
+    const snapshot = application.effectivePageState.getBodySnapshot(id);
+    if (!snapshot) return;
+    const ranges = getTagOccurrenceRanges(application.effectivePageState.getBodyAnalysis(snapshot).tags, revealTagName);
 
     if (ranges.length > 0) {
-      onRequestReveal({ pageId: id, ranges });
+      onRequestReveal({ pageId: id, ranges, snapshot });
     }
   };
 
@@ -2714,7 +2718,7 @@ export function PageHost({
     // once. Workspace/Favorites have none.
     const tagEmoji =
       view.kind === 'tag'
-        ? (vault.getTagByName(view.tagName)?.icon ?? undefined)
+        ? (application.effectivePageState.getTagByName(view.tagName)?.icon ?? undefined)
         : undefined;
     // What each filtered view can create comes from its CollectionDefinition: Workspace (the
     // vault's own root listing) a note and a folder, a Tag's notes a note, Favorites nothing —
@@ -2891,11 +2895,11 @@ export function PageHost({
       // activate → navigation.openTag), not a second navigation.
       onOpenTag: (name) =>
         (isArchived
-          ? createTagResolver(application.navigation, vault, {
+          ? createTagResolver(application.navigation, application.effectivePageState, {
               requireExisting: true,
             })
           : resolveTag)(name).activate(),
-      getTagIcon: (name) => vault.getTagByName(name)?.icon,
+      getTagIcon: (name) => application.effectivePageState.getTagByName(name)?.icon,
       aliases: {
         // The one write path for page metadata.
         onCommit: (aliases) =>
@@ -3376,7 +3380,7 @@ export function PageHost({
       )
     : resolveWikiLink;
   const editorResolveTag = isPageArchived
-    ? createTagResolver(application.navigation, vault, {
+    ? createTagResolver(application.navigation, application.effectivePageState, {
         requireExisting: true,
       })
     : resolveTag;

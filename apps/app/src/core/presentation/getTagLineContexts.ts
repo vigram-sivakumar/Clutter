@@ -1,6 +1,5 @@
 import type { Page } from '@core/vault/models';
-import type { SourceRange } from './getTagOccurrenceRanges';
-import { normalizeTagName } from '../vault/models/Tag';
+import { getTagOccurrenceRanges, type SourceRange } from './getTagOccurrenceRanges';
 
 /**
  * One distinct Markdown line in a page's body that contains at least one
@@ -17,8 +16,8 @@ export interface TagLineContext {
 }
 
 /**
- * Groups every occurrence of `tagName` in `page`'s current body by its
- * containing line, in document order (page.analysis.tags is already
+ * Groups every occurrence of `tagName` in one selected body by its
+ * containing line, in document order (the selected analysis is already
  * produced in document order by TagExtractor's own line-by-line walk, so
  * grouping by first-seen line preserves it with no extra sort). Two
  * occurrences of the tag on two lines with byte-for-byte identical text
@@ -27,27 +26,14 @@ export interface TagLineContext {
  * lets a caller reveal the correct line even when its text duplicates
  * another line elsewhere in the same note.
  */
-export function getTagLineContexts(
-  page: Page | undefined,
-  tagName: string
-): TagLineContext[] {
-  if (!page) {
-    return [];
-  }
-
-  const markdown = page.source.markdown;
-  const occurrences = page.analysis.tags
-    .filter((occurrence) => normalizeTagName(occurrence.name) === normalizeTagName(tagName))
-    .filter(
-      (occurrence): occurrence is typeof occurrence & { startOffset: number; endOffset: number } =>
-        occurrence.startOffset !== undefined && occurrence.endOffset !== undefined
-    );
+export function groupTagLineContexts(markdown: string, tags: Page['analysis']['tags'], tagName: string): TagLineContext[] {
+  const occurrences = getTagOccurrenceRanges(tags, tagName);
 
   const byLineStart = new Map<number, { lineText: string; ranges: SourceRange[] }>();
 
   for (const occurrence of occurrences) {
-    const lineStart = markdown.lastIndexOf('\n', occurrence.startOffset - 1) + 1;
-    const nextNewline = markdown.indexOf('\n', occurrence.endOffset);
+    const lineStart = markdown.lastIndexOf('\n', occurrence.from - 1) + 1;
+    const nextNewline = markdown.indexOf('\n', occurrence.to);
     const lineEnd = nextNewline === -1 ? markdown.length : nextNewline;
 
     let entry = byLineStart.get(lineStart);
@@ -56,7 +42,7 @@ export function getTagLineContexts(
       byLineStart.set(lineStart, entry);
     }
 
-    entry.ranges.push({ from: occurrence.startOffset, to: occurrence.endOffset });
+    entry.ranges.push(occurrence);
   }
 
   return [...byLineStart.values()];

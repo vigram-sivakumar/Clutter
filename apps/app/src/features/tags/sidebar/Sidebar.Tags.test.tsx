@@ -21,7 +21,19 @@ import type { Page } from '@core/vault/models/Page';
 
 import { ToastProvider } from '@components/toast/ToastProvider';
 import { resetNameTakenToast } from '@components/toast/showNameTaken';
-import { Tags } from './Sidebar.Tags';
+import { Tags as TagPanel } from './Sidebar.Tags';
+
+// Renderer fixtures use the supplied durable-only catalogue; the real live
+// projection is exercised in the EffectivePageState and Application suites.
+function Tags(props: Parameters<typeof TagPanel>[0]) {
+  const effectivePageState = {
+    ...props.effectivePageState,
+    tags: () => [...props.vault.tags()],
+    getTagByName: (name: string) => props.vault.getTagByName(name),
+    getTagChildren: () => [],
+  } as unknown as EffectivePageState;
+  return <TagPanel {...props} effectivePageState={effectivePageState} />;
+}
 
 // The overflow menu's Overlay positioning effect needs this in jsdom —
 // same stub renderTags.test.tsx/Tag.test.tsx already use.

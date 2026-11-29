@@ -1,5 +1,5 @@
 import type { Page, Tag, TagMetadataEntry } from '../models';
-import { compareTagNames, normalizeTagName, serializeTagName } from '../models/Tag';
+import { compareTagNames, serializeTagName, tagUsageContribution } from '../models/Tag';
 
 /**
  * The runtime tag index: derived, disposable, never persisted, always
@@ -153,20 +153,9 @@ export class TagIndex {
    * holding it both ways is one page of that tag.
    */
   private contributionOf(page: Page): ReadonlyMap<string, string> {
-    const contribution = new Map<string, string>();
-    const names = [
-      ...page.analysis.tags.map((occurrence) => occurrence.name),
+    return tagUsageContribution([
+      ...page.analysis.tags.map(occurrence => occurrence.name),
       ...(page.metadata.tags ?? []),
-    ];
-
-    for (const name of names) {
-      const key = normalizeTagName(name);
-
-      if (key && !contribution.has(key)) {
-        contribution.set(key, name);
-      }
-    }
-
-    return contribution;
+    ]);
   }
 }

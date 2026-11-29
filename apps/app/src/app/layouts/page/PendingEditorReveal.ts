@@ -1,3 +1,5 @@
+import type { BodySnapshot } from '@core/application/page/EffectivePageState';
+
 /**
  * A single pending "land on this content" request — the generalized form
  * of what was originally Tasks sidebar's own "Show in note" request
@@ -29,5 +31,7 @@
  */
 export interface PendingEditorReveal {
   readonly pageId: string;
+  /** Source provenance for migrated positional requests (ADR-081). */
+  readonly snapshot?: BodySnapshot;
   readonly ranges: readonly { readonly from: number; readonly to: number }[];
 }

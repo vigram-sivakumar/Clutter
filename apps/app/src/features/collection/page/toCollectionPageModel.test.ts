@@ -175,6 +175,7 @@ function setup(folders: Folder[], pages: Page[]) {
     query,
     workspace,
     pageOperations,
+    documentRegistry,
     effectivePageState,
     membershipSelector,
   };
@@ -1102,5 +1103,30 @@ describe('toCollectionPageModel — an archived folder shows its real, archived 
     expect(model.notes.map((entry) => entry.id).sort()).toEqual(['a', 'b']);
     expect(model.folders.map((entry) => entry.id)).toEqual(['sub']);
     expect(model.folders[0]!.noteCount).toBe(1);
+  });
+});
+
+describe('Tag collection — current shared membership (ADR-081)', () => {
+  it('renders current inline context and removes stale saved membership without a write', () => {
+    const note = makePage({
+      id: 'live', name: 'Live', parentId: null,
+      source: { markdown: 'Saved #old' },
+      analysis: { ...defaultAnalysis, tags: [{ name: 'old', sourcePageId: 'live', startOffset: 6, endOffset: 10 }] },
+    });
+    const { vault, query, workspace, documentRegistry, effectivePageState, membershipSelector } = setup([], [note]);
+    documentRegistry.open(note.id, 'Current #new\nCurrent #new');
+    const model = (tagName: string) => toCollectionPageModel(
+      { view: { kind: 'tag', tagName } }, vault, query, effectivePageState, membershipSelector, workspace,
+      { onOpenFolder: vi.fn(), onOpenNote: vi.fn(), onOpenDraftNote: vi.fn() }
+    );
+    expect(model('old').notes).toEqual([]);
+    expect(model('new').notes.map(entry => entry.tagLine)).toEqual(['Current #new', 'Current #new']);
+    expect(model('new').notes.map(entry => entry.noteId)).toEqual(['live', 'live']);
+    expect(vault.getPage(note.id)?.source.markdown).toBe('Saved #old');
+    expect(effectivePageState.getTagByName('new')?.usageCount).toBe(1);
+    documentRegistry.close(note.id);
+    expect(model('new').notes).toEqual([]);
+    expect(model('old').notes.map(entry => entry.tagLine)).toEqual(['Saved #old']);
+    effectivePageState.dispose();
   });
 });

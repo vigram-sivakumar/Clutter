@@ -100,6 +100,8 @@ export interface MarkdownEditorProps {
    */
   readonly pendingReveal?: {
     readonly ranges: readonly { readonly from: number; readonly to: number }[];
+    /** Injected source guard, evaluated against the actual root document at application time. */
+    readonly validate?: (markdown: string) => boolean;
   } | null;
   /**
    * Fires exactly once, immediately after `pendingReveal` above has been

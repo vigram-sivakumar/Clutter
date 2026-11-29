@@ -9,22 +9,15 @@ import { buildTagMenuHandlers } from './buildTagMenuHandlers';
 import { groupTagsByFavorite } from './groupTagsByFavorite';
 import {
   formatTagDisplayLabel,
-  normalizeTagName,
   type Tag as TagModel,
 } from '@core/vault/models/Tag';
 import {
   PageEntry,
   type NoteRowActions,
 } from '@features/notes/sidebar/FolderTree';
-import type { Vault } from '@core/vault/models';
-import type { EffectivePage } from '@core/application/page/EffectivePageState';
 import type { Workspace } from '@core/workspace/Workspace';
-import type { EffectivePageState } from '@core/application/page/EffectivePageState';
+import type { EffectivePageState, BodySnapshot } from '@core/application/page/EffectivePageState';
 import type { TagExpansionStore } from '@core/application/tags/TagExpansionStore';
-import {
-  getTagLineContexts,
-  type TagLineContext,
-} from '@core/presentation/getTagLineContexts';
 import type { SourceRange } from '@core/presentation/getTagOccurrenceRanges';
 import type {
   ResolveTag,
@@ -71,13 +64,7 @@ interface RenderTagsOptions {
    * Mirrors Tag collection's own "Open note" entry point (PageHost's
    * openNoteFromCollection), just per-line rather than whole-note.
    */
-  onOpenContextEntry(pageId: string, ranges: readonly SourceRange[]): void;
-  /**
-   * Raw Vault read access — needed to resolve a page's current
-   * `analysis.tags`/`source.markdown` for getTagLineContexts (EffectivePage
-   * carries neither). Read-only; no write path touches this.
-   */
-  vault: Vault;
+  onOpenContextEntry(pageId: string, ranges: readonly SourceRange[], snapshot: BodySnapshot): void;
   /**
    * Single owner of "is this tag expanded in the sidebar," persisted
    * across reloads (see `TagExpansionStore`'s own doc comment for why
@@ -93,13 +80,7 @@ interface RenderTagsOptions {
    */
   workspace: Workspace;
   /**
-   * The one tag->notes read the Tag Collection page also uses
-   * (getPagesByTag: the tag index's pages plus open drafts) and the
-   * open-draft check (hasDraftForTag). Why a note belongs to the tag — an
-   * inline occurrence, note-level frontmatter membership, or both
-   * (PageMetadata.tags's own doc comment: independent, never synchronized)
-   * — is read off those few notes' own pages, never from a second vault
-   * query.
+   * Shared current membership, source snapshots and context model (ADR-081).
    */
   effectivePageState: EffectivePageState;
   /**
@@ -152,70 +133,6 @@ interface RenderTagsOptions {
 
 const REVEAL_IN_NOTES_SIDEBAR_ITEM_ID = 'reveal-in-notes-sidebar';
 
-/**
- * One note that belongs to a tag, plus everything about *why* it does —
- * the two reasons (PageMetadata.tags's own doc comment) are independent
- * and both rendered when both apply, never collapsed into one row. See
- * the module's own "TagContextEntry vs. NoteEntry" distinction.
- */
-interface TagChild {
-  readonly note: EffectivePage;
-  readonly hasFrontmatterMembership: boolean;
-  readonly lineContexts: readonly TagLineContext[];
-}
-
-/**
- * Resolves everything an expanded tag needs to render its children:
- * every note that belongs to it (the tag index already unions inline and
- * frontmatter membership, one entry per note — the same note can have
- * both, and still gets exactly one TagChild carrying both facts, per the
- * module's own "do not deduplicate into one item" rule *between* a note
- * entry and its context entries), each annotated with its frontmatter
- * membership flag and its inline occurrences grouped by line
- * (getTagLineContexts). Ordering: notes with an inline occurrence first,
- * then frontmatter-only notes and drafts, each in the index's own order —
- * no new sort.
- */
-function getTagChildren(
-  tagName: string,
-  vault: Vault,
-  effectivePageState: EffectivePageState
-): TagChild[] {
-  const key = normalizeTagName(tagName);
-  // One index-backed read (EffectivePageState.getPagesByTag: the pages the tag
-  // index says use it, plus open drafts); everything below only looks at those
-  // pages, never the rest of the vault.
-  const children = effectivePageState.getPagesByTag(tagName).map((note) => {
-    const page = vault.getPage(note.id);
-
-    return {
-      note,
-      page,
-      hasInline:
-        page?.analysis.tags.some(
-          (occurrence) => normalizeTagName(occurrence.name) === key
-        ) ?? false,
-      // A draft carries the tag as note-level membership, like a frontmatter entry.
-      hasFrontmatterMembership:
-        note.isDraft ||
-        (page?.metadata.tags ?? []).some(
-          (tag) => normalizeTagName(tag) === key
-        ),
-    };
-  });
-
-  // Notes with an inline occurrence first, then the frontmatter-only ones (and
-  // drafts) — each group in the index's order, no new sort.
-  return [
-    ...children.filter((child) => child.hasInline),
-    ...children.filter((child) => !child.hasInline),
-  ].map(({ note, page, hasFrontmatterMembership }) => ({
-    note,
-    hasFrontmatterMembership,
-    lineContexts: getTagLineContexts(page, tagName),
-  }));
-}
-
 function renderTagRow(
   tag: TagModel,
   isFavorite: boolean,
@@ -225,7 +142,6 @@ function renderTagRow(
     onOpenTag,
     onOpenNoteEntry,
     onOpenContextEntry,
-    vault,
     tagExpansionStore,
     workspace,
     effectivePageState,
@@ -257,7 +173,7 @@ function renderTagRow(
   // at all for a collapsed or empty tag; every read here is an existing
   // index/already-computed analysis, never a fresh Markdown parse.
   const children = isExpanded
-    ? getTagChildren(tag.name, vault, effectivePageState)
+    ? effectivePageState.getTagChildren(tag.name)
     : [];
 
   return (
@@ -312,7 +228,7 @@ function renderTagRow(
         }
       />
       {isExpanded &&
-        children.map(({ note, hasFrontmatterMembership, lineContexts }) => (
+        children.map(({ note, snapshot, hasFrontmatterMembership, lineContexts }) => (
           <Fragment key={note.id}>
             {/* Ordering within one note: frontmatter note-level entry
                 first, then its inline occurrences in document order —
@@ -367,8 +283,8 @@ function renderTagRow(
                 key={`${note.id}-context-${index}`}
                 level={1}
                 lineText={context.lineText}
-                onClick={() => onOpenContextEntry(note.id, context.ranges)}
-                onShowInNote={() => onOpenContextEntry(note.id, context.ranges)}
+                onClick={() => onOpenContextEntry(note.id, context.ranges, snapshot)}
+                onShowInNote={() => onOpenContextEntry(note.id, context.ranges, snapshot)}
                 resolveWikiLink={resolveWikiLink}
                 resolveTag={resolveTag}
                 resolveEmbed={resolveEmbed}

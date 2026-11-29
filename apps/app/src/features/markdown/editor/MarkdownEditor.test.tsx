@@ -460,6 +460,26 @@ describe('MarkdownEditor imperative focus handle', () => {
       });
     });
 
+    it('consumes a stale source request without highlighting, selecting or editing the current document', () => {
+      const content = 'First #tag\nSecond #tag';
+      const onRevealApplied = vi.fn();
+      const validate = vi.fn((markdown: string) => markdown === 'Old #tag');
+      const { container, rerender } = render(
+        <MarkdownEditor pageId="test-page" markdown={content}
+          pendingReveal={{ ranges: [{ from: 6, to: 10 }], validate }} onRevealApplied={onRevealApplied} />
+      );
+      const view = EditorView.findFromDOM(container as unknown as HTMLElement)!;
+      expect(validate).toHaveBeenCalledWith(content);
+      expect(onRevealApplied).toHaveBeenCalledTimes(1);
+      expect(view.state.doc.toString()).toBe(content);
+      expect(view.state.selection.main.empty).toBe(true);
+      expect(lineFor(view, 0).className).not.toContain('cm-reveal-line');
+      rerender(<MarkdownEditor pageId="test-page" markdown={content}
+        pendingReveal={{ ranges: [{ from: 6, to: 10 }], validate: markdown => markdown === content }} onRevealApplied={onRevealApplied} />);
+      expect(lineFor(view, 0).className).toContain('cm-reveal-line');
+      expect(onRevealApplied).toHaveBeenCalledTimes(2);
+    });
+
     it('never selects the target text when applied via the prop', () => {
       const content = '- [ ] Buy groceries\n- [ ] Finish report';
       const { container } = render(

@@ -130,7 +130,7 @@ export function DailyNotes({
     undefined,
     { openSystemFolder: openSystemFolderThrough(navigation) }
   );
-  const resolveTag = createTagResolver(navigation, vault);
+  const resolveTag = createTagResolver(navigation, effectivePageState);
   const resolveEmbed = createPageEmbedResolver(vault, effectivePageState);
 
   return (

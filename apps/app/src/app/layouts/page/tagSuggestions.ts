@@ -1,4 +1,4 @@
-import type { Vault } from '@core/vault/models/Vault';
+import type { Tag } from '@core/vault/models/Tag';
 import { normalizeTagName, formatTagDisplayLabel } from '@core/vault/models/Tag';
 import type { GetTagSuggestions } from '@features/markdown/editor/codemirror/tag/tagSuggestion';
 
@@ -27,11 +27,11 @@ import type { GetTagSuggestions } from '@features/markdown/editor/codemirror/tag
  * comment already establishes a tag needs no explicit creation step, so
  * there is nothing to offer beyond existing vault tags.
  */
-export function createTagSuggester(vault: Vault): GetTagSuggestions {
+export function createTagSuggester(catalogue: { tags(): Iterable<Tag> }): GetTagSuggestions {
   return (query) => {
     const normalizedQuery = normalizeTagName(query.trim());
 
-    return Array.from(vault.tags())
+    return Array.from(catalogue.tags())
       .filter((tag) => normalizeTagName(tag.name).includes(normalizedQuery))
       .map((tag) => formatTagDisplayLabel(tag.name))
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));

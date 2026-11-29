@@ -7,7 +7,7 @@ export interface SourceRange {
 }
 
 /**
- * Every occurrence of `tagName` in `page`'s current analysis, as reveal
+ * Every occurrence of `tagName` in the selected source's analysis, as reveal
  * ranges (PendingEditorReveal's own shape) — the one implementation of
  * "which ranges does clicking this tag on this page reveal," shared by
  * Tag collection's "Open note" (PageHost's openNoteFromCollection) and the
@@ -15,10 +15,10 @@ export interface SourceRange {
  * page.analysis.tags on its own.
  */
 export function getTagOccurrenceRanges(
-  page: Page | undefined,
+  tags: Page['analysis']['tags'],
   tagName: string
 ): SourceRange[] {
-  return (page?.analysis.tags ?? [])
+  return tags
     .filter((occurrence) => normalizeTagName(occurrence.name) === normalizeTagName(tagName))
     .filter(
       (occurrence): occurrence is typeof occurrence & { startOffset: number; endOffset: number } =>
