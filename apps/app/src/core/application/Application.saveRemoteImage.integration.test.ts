@@ -11,7 +11,8 @@ vi.mock('@shared/helpers/appFetch', () => ({
   appFetch: (url: string, init?: unknown) => appFetchMock(url, init),
 }));
 
-import { Application } from './Application';
+import { Application, SpaceQuiescedError } from './Application';
+import type { InFlightPaths } from '../vault/providers/InFlightPaths';
 import { PageCreator } from './page/PageCreator';
 import { PageFactory } from './page/PageFactory';
 import { DailyNoteService } from './daily-notes/DailyNoteService';
@@ -370,5 +371,165 @@ describe('ADR-083 admitted ingress and registration', () => {
     const result = await saving;
     expect(result.failed).toEqual([]);
     expect(vault.getPage('page-b')?.source.markdown).toContain(result.reference);
+  });
+});
+
+
+describe('ADR-083 ingress ordering through Application', () => {
+  const admissionOf = (application: Application): InFlightPaths => Reflect.get(application, 'inFlightPaths');
+
+  it.each(['local', 'paste'] as const)('registers %s ingress before an archive or delete may validate changed descendants', async kind => {
+    for (const structural of ['archive', 'delete'] as const) {
+      const { application, vault, fileSystem } = await setup(files());
+      fileSystem.seedFile('/external/photo.png', 'photo bytes');
+      const entered = ingressLatch(), resume = ingressLatch();
+      const copy = fileSystem.copyFile.bind(fileSystem);
+      const write = fileSystem.writeBinaryFile.bind(fileSystem);
+      vi.spyOn(fileSystem, 'copyFile').mockImplementation(async (from, to) => {
+        entered.release(); await resume.promise; return copy(from, to);
+      });
+      vi.spyOn(fileSystem, 'writeBinaryFile').mockImplementation(async (path, bytes) => {
+        entered.release(); await resume.promise; return write(path, bytes);
+      });
+      const importing = kind === 'local'
+        ? application.importAsset('/external/photo.png', ROOT + '/Proj')
+        : application.importPastedAsset('photo.png', 'image/png', new Uint8Array([65, 66]), ROOT + '/Proj');
+      await entered.promise;
+      const mutate = () => structural === 'archive'
+        ? application.folderOperations.archive('folder-c')
+        : application.folderOperations.delete('folder-c', { allowActive: true });
+      const pending = mutate();
+      const refusal = expect(pending).rejects.toThrow(/affected items changed/);
+      try {
+        await vi.waitFor(() => expect(admissionOf(application).pendingScopeCount).toBe(2));
+        expect(vault.getResourceByPath(ROOT + '/Proj/photo.png')).toBeUndefined();
+      } finally { resume.release(); }
+      expect(await importing).toBe('Proj/photo.png');
+      await refusal;
+      expect(vault.getResourceByPath(ROOT + '/Proj/photo.png')?.parentId).toBe('folder-c');
+      expect(await fileSystem.readFile(ROOT + '/Proj/photo.png')).toBe(kind === 'local' ? 'photo bytes' : 'AB');
+      await mutate();
+      if (structural === 'archive') {
+        expect(vault.getResourceByPath(ROOT + '/Archive/Proj/photo.png')?.parentId).toBe('folder-c');
+        expect(await fileSystem.readFile(ROOT + '/Archive/Proj/photo.png')).toBe(kind === 'local' ? 'photo bytes' : 'AB');
+      } else {
+        expect(vault.getFolder('folder-c')).toBeUndefined();
+        expect(await fileSystem.exists(ROOT + '/Proj/photo.png')).toBe(false);
+      }
+      expect(admissionOf(application).pendingScopeCount).toBe(0);
+    }
+  });
+
+  it.each(['archive', 'delete', 'rename'] as const)('refuses a queued paste when destination %s wins admission', async structural => {
+    const { application, vault, fileSystem } = await setup(files());
+    const entered = ingressLatch(), resume = ingressLatch();
+    const move = fileSystem.moveFile.bind(fileSystem);
+    const trash = fileSystem.trashFile.bind(fileSystem);
+    vi.spyOn(fileSystem, 'moveFile').mockImplementation(async (from, to, options) => {
+      if (from === ROOT + '/Proj') { entered.release(); await resume.promise; }
+      return move(from, to, options);
+    });
+    vi.spyOn(fileSystem, 'trashFile').mockImplementation(async path => {
+      if (path === ROOT + '/Proj') { entered.release(); await resume.promise; }
+      return trash(path);
+    });
+    const write = vi.spyOn(fileSystem, 'writeBinaryFile');
+    const mutation = structural === 'archive' ? application.folderOperations.archive('folder-c') :
+      structural === 'delete' ? application.folderOperations.delete('folder-c', { allowActive: true }) :
+      application.folderOperations.rename('folder-c', 'Renamed');
+    await entered.promise;
+    const importing = application.importPastedAsset('photo.png', 'image/png', new Uint8Array([65]), ROOT + '/Proj');
+    const refusal = expect(importing).rejects.toThrow(/destination changed|archived folder/);
+    try {
+      await vi.waitFor(() => expect(admissionOf(application).pendingScopeCount).toBe(2));
+      expect(write).not.toHaveBeenCalled();
+    } finally { resume.release(); }
+    await Promise.all([mutation, refusal]);
+    expect(write).not.toHaveBeenCalled();
+    expect(vault.getResourceByPath(ROOT + '/Proj/photo.png')).toBeUndefined();
+    expect(await fileSystem.exists(ROOT + '/Proj/photo.png')).toBe(false);
+    expect(admissionOf(application).pendingScopeCount).toBe(0);
+  });
+
+  it('holds binary ingress until same-scope registration and converges repeated external observations', async () => {
+    const { application, vault, fileSystem } = await setup(files());
+    const entered = ingressLatch(), resume = ingressLatch();
+    const write = fileSystem.writeBinaryFile.bind(fileSystem);
+    vi.spyOn(fileSystem, 'writeBinaryFile').mockImplementation(async (path, bytes) => {
+      await write(path, bytes);
+      entered.release();
+      await resume.promise;
+    });
+    const importing = application.importPastedAsset('photo.png', 'image/png', new Uint8Array([65, 66]), ROOT + '/Proj');
+    await entered.promise;
+    const path = ROOT + '/Proj/photo.png';
+    const observing = application.vaultSyncService.reconcileKnownPath(path);
+    try {
+      await vi.waitFor(() => expect(admissionOf(application).pendingScopeCount).toBe(2));
+      expect(vault.getResourceByPath(path)).toBeUndefined();
+    } finally { resume.release(); }
+    expect(await importing).toBe('Proj/photo.png');
+    const id = vault.getResourceByPath(path)?.id;
+    expect(id).toBeDefined();
+    await observing;
+    await application.vaultSyncService.reconcileKnownPath(ROOT);
+    expect(vault.getResourceByPath(path)?.id).toBe(id);
+    expect([...vault.resources()].filter(resource => resource.path === path)).toHaveLength(1);
+    expect(await fileSystem.readBinaryFile(path)).toEqual(new Uint8Array([65, 66]));
+    expect(admissionOf(application).pendingScopeCount).toBe(0);
+  });
+
+  it('copies a cover from within the Space before a competing source-folder rename', async () => {
+    const source = ROOT + '/Proj/source.png';
+    const { application, vault, fileSystem } = await setup({ ...files(), [source]: 'photo bytes' });
+    const entered = ingressLatch(), resume = ingressLatch();
+    const copy = fileSystem.copyFile.bind(fileSystem);
+    vi.spyOn(fileSystem, 'copyFile').mockImplementation(async (from, to) => {
+      entered.release(); await resume.promise; return copy(from, to);
+    });
+    const importing = application.importCoverAsset(source);
+    await entered.promise;
+    const moving = application.folderOperations.rename('folder-c', 'Renamed');
+    try {
+      await vi.waitFor(() => expect(admissionOf(application).pendingScopeCount).toBe(2));
+      expect(await fileSystem.exists(source)).toBe(true);
+    } finally { resume.release(); }
+    const reference = await importing;
+    await moving;
+    expect(reference).toBe('Attachments/source 2.png');
+    expect(vault.getResourceByPath(ROOT + '/' + reference)).toBeDefined();
+    expect(await fileSystem.readFile(ROOT + '/' + reference)).toBe('photo bytes');
+    expect(await fileSystem.readFile(ROOT + '/Renamed/source.png')).toBe('photo bytes');
+    expect(admissionOf(application).pendingScopeCount).toBe(0);
+  });
+
+  it.each(['paste', 'duplicate'] as const)('drains active %s and refuses new ingress before sealing the Space', async kind => {
+    const { application, vault, fileSystem } = await setup(files());
+    const entered = ingressLatch(), resume = ingressLatch();
+    const write = fileSystem.writeBinaryFile.bind(fileSystem);
+    const duplicate = fileSystem.duplicate.bind(fileSystem);
+    vi.spyOn(fileSystem, 'writeBinaryFile').mockImplementation(async (path, bytes) => {
+      entered.release(); await resume.promise; return write(path, bytes);
+    });
+    vi.spyOn(fileSystem, 'duplicate').mockImplementation(async (path, type) => {
+      entered.release(); await resume.promise; return duplicate(path, type);
+    });
+    const seal = vi.fn();
+    Reflect.set(application, 'sealFileSystem', seal);
+    const work = kind === 'paste'
+      ? application.importPastedAsset('photo.png', 'image/png', new Uint8Array([65]), ROOT + '/Proj')
+      : application.pageOperations.duplicate('page-a');
+    await entered.promise;
+    const closing = application.quiesceForRename({ timeoutMs: 3000 });
+    try {
+      await expect(application.importAsset('/external/new.png')).rejects.toBeInstanceOf(SpaceQuiescedError);
+      expect(seal).not.toHaveBeenCalled();
+    } finally { resume.release(); }
+    const result = await work;
+    expect(await closing).toEqual({ ok: true });
+    expect(seal).toHaveBeenCalledOnce();
+    if (kind === 'paste') expect(vault.getResourceByPath(ROOT + '/' + result)).toBeDefined();
+    else expect(vault.getPage(result)?.id).not.toBe('page-a');
+    expect(admissionOf(application).pendingScopeCount).toBe(0);
   });
 });
