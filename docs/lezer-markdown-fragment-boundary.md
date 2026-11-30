@@ -1,6 +1,6 @@
 # Lezer Markdown open-start fragment boundary — candidate investigation
 
-Status: targeted regression and performance verified; owner reports full regression and native acceptance passed; exact final runtime verification provenance pending.
+Status: accepted for main promotion on owner-confirmed final runtime verification, targeted regression and comparative performance evidence.
 
 ## Evidence
 
@@ -25,7 +25,7 @@ No upstream release fixing this exact reproduction has been verified. Remove the
 - 0062109a: production TypeScript/Vite build passed (chunk-size warning reported); 89/89 targeted tests passed (2 files, 4.17 s). Exact node ranges, nested structural transitions, reversible edits and distant subtree identity reuse passed. The large-document test requires over 80% reuse of eligible measured heading objects, not a timing threshold. Working tree clean.
 - 335ac5ed: removed temporary diagnostic logging and microtasks; owner subsequently reported original native reproduction fixed and all tests passed. Exact full-suite count, tested SHA, clean-install output and complete native editor/table checklist have not yet been supplied. Do not infer that every required gate has passed from this report alone.
 
-Remaining: confirm the full regression and clean installation were performed against the final runtime revision (335ac5ed or later with the same runtime tree). Owner has confirmed broader native editor/table manual checks passed and explicitly approved promotion. No release.
+Owner confirms clean installation and successful full regression after pulling 335ac5ed, as well as broader native editor/table checks and promotion approval. No release.
 
 ### Comparative performance — verified at 38de77c2
 
@@ -41,4 +41,6 @@ No material timing regression observed in these workloads. Patched incremental p
 
 ### Owner acceptance report — 2026-11-30
 
-Owner reports 18,000+ application tests passed in approximately 280 seconds; exact count, duration and tested SHA were not retained. Owner confirms the original native defect and broader native editor/table manual checks passed. Explicit approval for fast-forward promotion received. Remote comparison at 767c2cab shows main f60ee26f is an ancestor (16 commits ahead, zero behind), with no lockfile changes. The exact clean-install and full-suite runtime provenance is still outstanding; do not claim an independently verified final gate or promote until resolved.
+Owner reports 18,000+ application tests passed in approximately 280 seconds; exact count, duration and tested SHA were not retained. Owner confirms the original native defect and broader native editor/table manual checks passed. Explicit approval for fast-forward promotion received. Remote comparison at 767c2cab shows main f60ee26f is an ancestor (16 commits ahead, zero behind), with no lockfile changes. Owner subsequently confirms the full regression was run after pulling 335ac5ed and running npm ci. Exact counts and logs remain unavailable; this is owner-attested evidence, not independently captured output.
+
+Final runtime comparison against 335ac5ed confirms only the investigation documentation and standalone benchmark script changed after the verified runtime checkpoint. Promotion approved; fast-forward only.
