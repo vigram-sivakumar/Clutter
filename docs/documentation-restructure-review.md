@@ -26,3 +26,21 @@ This checkpoint does not complete the repository-wide audit. Remaining: all unex
 Before retirement, review every binding source clause and its destination; report unresolved divergence and obtain owner approval of the complete migration map. Preserve root agent discovery and the entire [mandatory rulebook](implementation-rules.md). Existing architecture enforcement, parser guards, release checks and public-site paths must retain their semantics. Review final diff and run required architecture checks, build, full regression and applicable native checks before explicit fast-forward promotion approval. No release.
 
 **Evidence status:** preparation based on pinned GitHub source and prior owner-reported verification, not a newly executed build or runtime test. Exact source/reference audit and final local acceptance remain outstanding.
+
+## Second checkpoint — core specification coverage
+
+All remaining numbered sections of the pinned specification (1–3, 6/6a/7/8, 10–12), sequence specifications, concluding rationale and task amendments now have temporary extraction destinations. No original source section is deleted. Resource lifecycle has a separate cross-reference draft rather than another full copy of the domain/facade sections.
+
+| Original section | Preparation destination | Reconciliation focus |
+|---|---|---|
+| 1 | [Platform](architecture/platform.md) | Native per-path lock versus domain scope admission; conditional writer/API |
+| 2 | [Ingest](architecture/ingest.md) | Scanner I/O, diagnostic discovery, identity repair and managed Inbox source |
+| 3 | [Domain model](architecture/domain-model.md) | Rebuildability, source contributions, resource and library membership |
+| 6, 6a, 7 | [Application](architecture/application.md) | Exact facade APIs, live fields, welcome status and existing folder operations |
+| 8 | [Navigation](architecture/navigation.md) | Current intents, history, fallback and retired task views |
+| 10 | [Spaces and Workspace](architecture/spaces-and-workspace.md) | Session store, legacy Search tab, Space registry and proposed ADR-073 |
+| 11 | [Composition root](architecture/composition-root.md) | Startup options, lifecycle admission and composition collaborators |
+| 12 | [UI and features](architecture/ui-features.md) | Facade/read ownership, permanent interaction rules |
+| Sequences, rationale, task amendments | [Sequences](architecture/sequences.md) | Current cross-owner diagrams and historical evidence placement |
+
+Source-confirmed discrepancies are review items, not approval to change the architecture. Original API examples remain temporarily verbatim with corrected ADR link prefixes, including outdated language. Complete exact API and decision reconciliation during preparation; final authority must not retain duplicate working blocks. This checkpoint is documentation-only; no runtime changes, test changes, new test execution, release or legal/product-content changes. Next: product/editor/design-system and engineering/distribution preparation, then unified decision catalogue and complete reference/cutover audit.

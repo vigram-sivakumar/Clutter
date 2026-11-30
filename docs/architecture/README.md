@@ -31,6 +31,19 @@ This is a responsibility diagram, not an assertion that every arrow represents a
 - [Read models](read-models.md): derived indexes, committed read provenance, membership.
 - [Durability](durability.md): committed, durable and reconciled guarantees; crash recovery.
 
+## Additional core review drafts
+
+- [Platform and native filesystem](platform.md)
+- [Vault ingest and canonical parsing](ingest.md)
+- [Vault domain model](domain-model.md)
+- [Application facades](application.md)
+- [Resource lifecycle](resource-lifecycle.md)
+- [Navigation and intent routing](navigation.md)
+- [Spaces and Workspace](spaces-and-workspace.md)
+- [Composition root](composition-root.md)
+- [UI and feature boundaries](ui-features.md)
+- [Cross-subsystem sequences and amendments](sequences.md)
+
 ## Still governed by existing specification
 
-Platform, ingest, domain model, facade APIs, resource lifecycle, navigation, workspace, composition root and UI/feature contracts remain in the [frozen specification](../architecture-specification.md). Consult the [architecture rules](../../ARCHITECTURE_RULES.md) and [decision records](../adr/README.md). The full section extraction and sequence crosswalk remain open; the preparation ledger identifies discrepancies rather than silently changing a decision.
+Platform, ingest, domain model, facade APIs, resource lifecycle, navigation, workspace, composition root and UI/feature contracts remain in the [frozen specification](../architecture-specification.md). Consult the [architecture rules](../../ARCHITECTURE_RULES.md) and [decision records](../adr/README.md). All numbered sections, sequence specifications and trailing amendments now have temporary extraction destinations. The preparation ledger identifies discrepancies; exact API, source, decision and test reconciliation remains open.
