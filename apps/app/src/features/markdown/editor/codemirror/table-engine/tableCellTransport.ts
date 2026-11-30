@@ -1,6 +1,6 @@
 import { ChangeSet, EditorSelection, EditorState, StateField, Text, type ChangeSpec, type Extension, type Transaction, type TransactionSpec } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
-import { sharedMarkdownParser } from '../../../render/sharedMarkdownParser';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { tableCellBreakRanges } from '../../../render/inlineSpan';
 import { encodeWikiLinkTableSource } from '@core/vault/ingest/grammar/wikiLinkScanner';
 import { recordInternalClipboardText } from '../paste/externalPaste';

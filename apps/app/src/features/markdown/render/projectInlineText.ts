@@ -1,8 +1,9 @@
 import { logicalCellText, projectTableCellSource } from '@core/vault/ingest/grammar/tableCellSourceProjection';
 import type { TagLineContext } from '@core/presentation/getTagLineContexts';
 import { tokenizeInline, type InlineSpan } from './inlineSpan';
-import { sharedMarkdownParser } from './sharedMarkdownParser';
-import { trimEdgeWhitespace, type CompactBlockSelection, compactBlockSpans } from './blocks/selectCompactBlock';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
+import type { CompactBlockSelection } from '@core/presentation/selectCompactBlock';
+import { trimEdgeWhitespace, compactBlockSpans } from './blocks/selectedBlockSpans';
 import { readDateLabel, readEmbedLabel, readTagLabel, readWikiLinkLabel, type InlineLabelResolvers } from './inlineLabels';
 
 /** Pure string projection of already selected semantic content. No

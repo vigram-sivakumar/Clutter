@@ -12,7 +12,7 @@ import { EditorSelection } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { parser as commonMarkParser } from '@lezer/markdown';
 
-import { sharedMarkdownParser } from '../../render/sharedMarkdownParser';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { renderMarkdownBlocks } from '../../render/renderMarkdownBlocks';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from './buildEditorExtensions';
 import { createEditorView } from './createEditorView';

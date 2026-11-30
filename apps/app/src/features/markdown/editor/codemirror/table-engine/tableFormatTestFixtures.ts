@@ -1,4 +1,4 @@
-import { sharedMarkdownParser } from '../../../render/sharedMarkdownParser';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { planTableEdit } from './tableCommands';
 
 /** Test-only non-identity persistence policy, using the canonical explicit

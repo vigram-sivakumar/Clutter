@@ -1,6 +1,6 @@
 import { invertedEffects } from '@codemirror/commands';
 import { EditorState, StateEffect, Transaction } from '@codemirror/state';
-import { sharedMarkdownParser } from '../../../render/sharedMarkdownParser';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { projectableTableSnapshot } from './tableModel';
 import { type TableInteraction } from './tableInteraction';
 

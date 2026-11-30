@@ -1,7 +1,7 @@
 import {
   compactBlockText,
   selectCompactBlock,
-} from '@features/markdown/render/blocks/selectCompactBlock';
+} from './selectCompactBlock';
 
 /**
  * Extracts a Daily Note's body-content fallback label, for use when the

@@ -13,7 +13,7 @@ import { ensureSyntaxTree, indentUnit } from '@codemirror/language';
 import { EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 
-import { sharedMarkdownParser } from '../../../render/sharedMarkdownParser';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { renderMarkdownBlocks } from '../../../render/renderMarkdownBlocks';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { createEditorView } from '../createEditorView';

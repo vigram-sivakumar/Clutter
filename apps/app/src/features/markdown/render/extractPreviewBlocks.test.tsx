@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_PREVIEW_LIMITS, extractPreviewBlocks, type PreviewLimits } from './extractPreviewBlocks';
 import { renderMarkdownBlocks } from './renderMarkdownBlocks';
-import { sharedMarkdownParser } from './sharedMarkdownParser';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 
 afterEach(() => {
   cleanup();

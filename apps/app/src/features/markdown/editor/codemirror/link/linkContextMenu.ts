@@ -5,7 +5,7 @@ import type { SyntaxNode } from '@lezer/common';
 import { resolveNavigationUrl } from '@shared/helpers/openExternalUrl';
 
 import { decodeLinkDestination } from '../../../render/inlineSpan';
-import { sharedMarkdownParser } from '../../../render/sharedMarkdownParser';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 
 export interface EditorLink {
   readonly from: number;

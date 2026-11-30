@@ -1,7 +1,8 @@
 import { createElement, type ReactNode } from 'react';
 import type { SyntaxNode } from '@lezer/common';
 
-import { dividerLabelText, trimEdgeWhitespace } from './blocks/selectCompactBlock';
+import { dividerLabelText } from '@core/presentation/selectCompactBlock';
+import { trimEdgeWhitespace } from './blocks/selectedBlockSpans';
 import { tokenizeInline, type InlineSpan } from './inlineSpan';
 import { renderRichMarkdownSpans, type RichMarkdownResolvers } from './renderRichMarkdownSpans';
 import { DEFAULT_PREVIEW_LIMITS, extractPreviewBlocks, type PreviewLimits } from './extractPreviewBlocks';

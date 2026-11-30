@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Repository-wide architecture evidence collector. Diagnostic, not a compliance gate.
+ * Repository-wide architecture evidence collector; optional narrow core/UI boundary gate.
  * Run at repository root: node apps/app/scripts/audit-architecture.mjs > /tmp/clutter-architecture-audit.jsonl
  * Reads tracked files only, never edits files or imports application runtime.
  */
@@ -9,6 +9,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript';
 import { createAuditResolver } from './audit-architecture-resolution.mjs';
+import { isExplicitTypeOnly, coreUiBoundaryViolation } from './audit-architecture-policy.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 const root = git('rev-parse', '--show-toplevel').trim();
@@ -19,7 +20,8 @@ if (git('status', '--porcelain=v1', '--untracked-files=no').trim()) {
 const paths = git('ls-files', '-z').split('\0').filter(Boolean);
 const tracked = new Set(paths);
 const emit = (record) => process.stdout.write(JSON.stringify(record) + '\n');
-const counts = { tracked: paths.length, classified: 0, syntaxFiles: 0, textFiles: 0, imports: 0, candidates: 0, parseDiagnostics: 0, readErrors: 0, unresolvedLocalImports: 0, configDiagnostics: 0, compilerResolvedTrackedImports: 0, trackedAssetImports: 0 };
+const checkCoreUi = process.argv.includes('--check-core-ui');
+const counts = { tracked: paths.length, classified: 0, syntaxFiles: 0, textFiles: 0, imports: 0, candidates: 0, parseDiagnostics: 0, readErrors: 0, unresolvedLocalImports: 0, configDiagnostics: 0, compilerResolvedTrackedImports: 0, trackedAssetImports: 0, coreUiBoundaryViolations: 0 };
 const byRole = {};
 const byFamily = {};
 const codeExt = /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/i;
@@ -111,7 +113,13 @@ for (const path of paths) {
       if (resolution.resolution === 'unresolved-local') counts.unresolvedLocalImports++;
       if (resolution.resolution === 'typescript') counts.compilerResolvedTrackedImports++;
       if (resolution.resolution === 'tracked-asset') counts.trackedAssetImports++;
-      emit({ kind: 'import', path, ...location(node), specifier, typeOnly, form, ...resolution });
+      const record = { kind: 'import', path, ...location(node), specifier, typeOnly, form, ...resolution };
+      emit(record);
+      const violation = coreUiBoundaryViolation(record);
+      if (violation) {
+        counts.coreUiBoundaryViolations++;
+        emit({ ...record, kind: 'boundaryViolation', rule: violation });
+      }
     };
     const candidate = (node, name, form, extra = []) => {
       const matches = Object.entries(families).filter(([, regex]) => regex.test(name)).map(([key]) => key);
@@ -124,9 +132,7 @@ for (const path of paths) {
     function visit(node) {
       if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
         if (node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier)) {
-          const typeOnly = ts.isImportDeclaration(node)
-            ? !!node.importClause?.isTypeOnly
-            : !!node.isTypeOnly;
+          const typeOnly = isExplicitTypeOnly(node);
           recordImport(node, node.moduleSpecifier.text, typeOnly, ts.isImportDeclaration(node) ? 'import' : 'export');
         }
       } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
@@ -167,4 +173,4 @@ for (const path of paths) {
   }
 }
 emit({ kind: 'summary', revision, counts, byRole, byFamily, note: 'All candidates require source/contract review. Unresolved local imports can include non-TS assets/config aliases. Tests, docs, generated and lockfile contents require separate classification/review. No architecture acceptance inferred.' });
-if (counts.readErrors || counts.parseDiagnostics || counts.configDiagnostics) process.exitCode = 1;
+if (counts.readErrors || counts.parseDiagnostics || counts.configDiagnostics || (checkCoreUi && counts.coreUiBoundaryViolations)) process.exitCode = 1;

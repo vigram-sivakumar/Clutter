@@ -1,6 +1,6 @@
 import type { SyntaxNode } from '@lezer/common';
 
-import { sharedMarkdownParser } from './sharedMarkdownParser';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 
 /**
  * Safeguards for a bounded document preview — *work* limits, not the

@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { writeEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
-import { sharedMarkdownParser } from '../../../render/sharedMarkdownParser';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { deleteBulletMarkerSeparator, markdownEnterCommand } from '../enter/markdownEnterKeymap';
 import { markdownIndentMore } from '../indent/markdownIndentKeymap';
 import { markdownLanguageExtension } from '../markdownLanguage';

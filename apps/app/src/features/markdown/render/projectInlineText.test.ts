@@ -3,7 +3,7 @@ import { projectSelectedText, projectTagContext, projectDailyNoteSelection } fro
 import { groupTagLineContexts } from '@core/presentation/getTagLineContexts';
 import { TagExtractor } from '@core/vault/ingest/extractors/TagExtractor';
 import type { Page } from '@core/vault/models';
-import { selectCompactBlock } from './blocks/selectCompactBlock';
+import { selectCompactBlock } from '@core/presentation/selectCompactBlock';
 
 describe('single-string projection', () => {
   it('flattens nested formatting, code and semantic labels without DOM or activation', () => {

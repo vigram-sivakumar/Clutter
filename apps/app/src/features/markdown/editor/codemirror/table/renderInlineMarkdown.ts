@@ -1,4 +1,4 @@
-import { sharedMarkdownParser } from '../../../render/sharedMarkdownParser';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { tokenizeInline, tokenizeLinkLabel, type InlineSpan, type TokenizeInlineOptions } from '../../../render/inlineSpan';
 import { fallbackWikiLinkResolution } from '../wikilink/wikiLinkResolution';
 import type { EditorView, WidgetType } from '@codemirror/view';

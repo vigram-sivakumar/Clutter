@@ -5,7 +5,7 @@ import { EditorView } from '@codemirror/view';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { findAllTables } from './tableGeometry';
-import { sharedMarkdownParser } from '../../../render/sharedMarkdownParser';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { createTableTransaction } from '../table-engine/tableTransaction';
 import { planTableEdit } from '../table-engine/tableCommands';
 import { TableEngineError } from '../table-engine/tableModel';

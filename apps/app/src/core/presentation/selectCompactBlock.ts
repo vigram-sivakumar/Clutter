@@ -1,11 +1,10 @@
 import type { SyntaxNode } from '@lezer/common';
 
-import { matchStraightLabeledDivider, matchWrappedDivider } from '../../../../core/vault/ingest/grammar/dividerLabelMatch';
-import { sharedMarkdownParser } from '../sharedMarkdownParser';
-import { tokenizeInline, type InlineSpan, type TokenizeInlineOptions } from '../inlineSpan';
+import { matchStraightLabeledDivider, matchWrappedDivider } from '../vault/ingest/grammar/dividerLabelMatch';
+import { sharedMarkdownParser } from './sharedMarkdownParser';
 
 /**
- * The block-selection half of the compact-rendering policy — "which block
+ * The shared read-only block-selection policy — "which block
  * of the document, if any, becomes the compact representation." Reads the
  * exact same `sharedMarkdownParser` tree every other CM6-independent
  * rendering surface parses with (never a second, regex-based Markdown
@@ -207,59 +206,11 @@ export function selectCompactBlock(text: string): CompactBlockSelection | null {
 }
 
 /**
- * Trims leading/trailing whitespace left over from a removed structural
- * marker (a heading's `#`, a list item's `-`/`[ ]`, ...) — `tokenizeInline`
- * only removes the marker's own characters, never the separating space
- * that follows it, so a selected block's first/last span otherwise carries
- * that space verbatim (` Architecture` instead of `Architecture`). Only
- * the outer edges are trimmed, never interior whitespace, so multi-word
- * content is untouched.
- */
-export function trimEdgeWhitespace(spans: readonly InlineSpan[]): InlineSpan[] {
-  if (spans.length === 0) {
-    return [];
-  }
-  const result = spans.slice();
-
-  const first = result[0]!;
-  if (first.kind === 'text') {
-    const trimmed = first.value.replace(/^\s+/, '');
-    if (trimmed.length === 0) {
-      result.shift();
-    } else {
-      result[0] = { kind: 'text', value: trimmed };
-    }
-  }
-
-  const lastIndex = result.length - 1;
-  const last = lastIndex >= 0 ? result[lastIndex] : undefined;
-  if (last && last.kind === 'text') {
-    const trimmed = last.value.replace(/\s+$/, '');
-    if (trimmed.length === 0) {
-      result.pop();
-    } else {
-      result[lastIndex] = { kind: 'text', value: trimmed };
-    }
-  }
-
-  return result;
-}
-
-/** The selected block's inline content, tokenized through the real inline pipeline — used by `tokenizeCompactMarkdown`. */
-export function compactBlockSpans(selection: CompactBlockSelection, text: string, options?: TokenizeInlineOptions): InlineSpan[] {
-  if (selection.dividerLabel !== null) {
-    return [{ kind: 'text', value: selection.dividerLabel }];
-  }
-  return trimEdgeWhitespace(tokenizeInline(selection.node, text, selection.contentFrom, options));
-}
-
-/**
  * The selected block's content as a plain string, markers stripped but
  * any inline Markdown left as raw source (bold/WikiLink/Tag/Date/etc. are
  * not resolved here — see `stripStructuralMarkers`'s own doc comment) —
  * used by `getDailyNotePrimaryDisplayText`, whose own contract is a plain
- * string that a second, full compact-render pass tokenizes for inline
- * formatting. Truncated to its own first line only, matching this
+ * string fallback for non-rendering callers. Truncated to its own first line only, matching this
  * function's one existing caller's long-standing "first line, not the
  * whole paragraph" behavior for a genuinely multi-line paragraph (never
  * exercised by a single-line block, which is simply returned whole).

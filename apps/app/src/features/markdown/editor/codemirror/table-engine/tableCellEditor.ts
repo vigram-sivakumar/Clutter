@@ -20,7 +20,7 @@ import { formatShortcutsKeymap } from '../format/formatShortcutsKeymap';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import type { ParticipantResolvers } from '../highlight/inlineLivePreviewParticipants';
 import { inlinePreviewExtensions, inlineTokenMouseExtensions, refreshInlinePresentation } from '../highlight/inlineLivePreviewRegion';
-import { sharedMarkdownParser } from '../../../render/sharedMarkdownParser';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { handleProjectedTokenPress, paintInlineMarkdown, renderInlineMarkdown } from '../table/renderInlineMarkdown';
 import { createCellTransaction, editableCell, type CellAddress } from './tableCellTransaction';
 import { cellLineBreaks, insertCellLineBreak, logicalCellText, tableCellTransport } from './tableCellTransport';

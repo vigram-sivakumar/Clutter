@@ -11,7 +11,7 @@ import {
 } from '@shared/helpers/openExternalUrl';
 import { isWebUrl } from '@core/vault/ingest/frontmatter/customFrontmatter';
 import { parseWebUrl } from '@shared/helpers/parseWebUrl';
-import { sharedMarkdownParser } from '@features/markdown/render/sharedMarkdownParser';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { AppIcon } from '@shared/icon';
 
 import type { PropertyEditability } from './PropertyList.types';
