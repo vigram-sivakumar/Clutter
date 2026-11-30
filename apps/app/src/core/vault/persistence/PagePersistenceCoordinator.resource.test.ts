@@ -1031,7 +1031,14 @@ describe('ADR-083 partial resource archive provenance', () => {
       throw new Error('Provenance removal refused');
     });
     await expect(coordinator.enqueue(resource.id, { kind: 'restore-resource' })).rejects.toThrow('Provenance removal refused');
-    expect(move).toHaveBeenCalledOnce();
+    // The non-atomic test provider stages the JSON store's update in a
+    // sibling temp file and renames it into place. Assert both operations
+    // precisely: the user resource is moved once, never replayed.
+    const metadataPath = ROOT + '/.clutter/resource-archive.json';
+    expect(move.mock.calls).toEqual([
+      [archived, original, { noClobber: true }],
+      ...(!replaced ? [[metadataPath + '.tmp', metadataPath]] : []),
+    ]);
     expect(await fileSystem.readFile(original)).toBe('binary-content');
     expect((await resourceArchiveStore.read()).has(archived)).toBe(replaced);
     if (replaced) {
