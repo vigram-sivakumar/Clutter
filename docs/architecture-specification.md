@@ -713,6 +713,7 @@ Own the live edit buffer, revision tracking, and save-lifecycle state for pages 
 
 - class DocumentSession {
     commit(transaction: DocumentTransaction): DocumentRevision;
+    publishInstalled(transaction: DocumentTransaction, fingerprint: string | undefined): void;
     beginSave(): void;
     markSaved(revision: DocumentRevision): void;
     markSaveFailed(): void;
@@ -726,6 +727,8 @@ Own the live edit buffer, revision tracking, and save-lifecycle state for pages 
 [ADR-018](./adr/018-document-editing-identity-decoupling.md): `open`'s first parameter and `DocumentSession`'s own identity are a bare `id`, not a `Page` — `DocumentEditing` has no reference to `Page` or `Vault` anywhere. This was already this section's literal text; the shipped code had drifted from it (`open(page: Page)`) until ADR-018 corrected the code to match, rather than the reverse. `currentRevision`/`isDirty` are likewise a correction toward already-shipped code (`DocumentSession.ts`), added to this listing by [ADR-031](./adr/031-app-initiated-body-mutation-routing.md) because that ADR's dispatch rule depends on both being part of `DocumentEditing`'s stated public contract, not merely present in the implementation.
 
 [ADR-031](./adr/031-app-initiated-body-mutation-routing.md): `DocumentSession` is the exclusive owner of a page's current content for as long as a session is open for it. `commit(transaction)` is the canonical target for **every** app-initiated body mutation while a session is open — not only editor keystrokes — but it is never called directly for this purpose: `PageOperations.mutateBody()` (§6) reaches it exclusively through `PageOperations.commitEdit()`, the same method a keystroke-originated edit already uses, because `commitEdit()` is what also arms `SaveCoordinator`'s autosave timer — a bare `session.commit()` call would leave a non-editor-originated mutation committed but with no scheduled persistence. `DocumentEditing` itself remains unaware of any of this — `commit()` has no notion of "editor-originated" versus not, since a commit is a commit regardless of what produced the `DocumentTransaction` — this preserves ADR-018's identity-free boundary exactly, pushing all session-vs-`Vault` routing logic, and the choice of `commitEdit()` over `commit()`, up into `PageOperations`.
+
+[ADR-084](./adr/084-confirmed-relocation-reference-maintenance.md) B2 publication refinement: for content already installed on disk (guarded maintenance, Sync's eligible clean-session adoption, and explicit disk-version adoption), `publishInstalled` publishes the current and saved revision, Clean state and corresponding disk fingerprint together before notifying observers. Reuse the ordinary revision construction/no-op rule; disposed sessions remain inert. This is an in-memory acknowledgement only, never an edit or persistence entrypoint. A reentrant edit or save observing the published revision starts from that settled base; the earlier acknowledgement must not clear its newer lifecycle/timers. Ordinary commits and ordinary save completions retain their existing contracts.
 
 ### Internal collaborators
 `- DocumentRevision`, `- DocumentTransaction`, `- DocumentState`, `- SaveCoordinator`.
