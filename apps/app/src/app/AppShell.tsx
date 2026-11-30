@@ -3,6 +3,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import { BrowserRecoveryStorage } from '../core/recovery/RecoveryStorage';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { listen } from '@tauri-apps/api/event';
+import { message } from '@tauri-apps/plugin-dialog';
 
 import {
   Application,
@@ -394,7 +395,6 @@ function AppShellContent() {
   const reportSparkleFailure = useCallback(async (error: unknown) => {
     console.error('Clutter Sparkle action failed:', error);
     const detail = (error instanceof Error ? error.message : String(error ?? '')).trim();
-    const { message } = await import('@tauri-apps/plugin-dialog');
     await message(detail || 'The updater returned an empty error. Check the Clutter Sparkle diagnostic log.', { title: 'Clutter Update', kind: 'error' });
   }, []);
 

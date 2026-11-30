@@ -61,6 +61,7 @@ function bundleReport(): Plugin {
       }
       for (const chunk of chunks) if (chunk.isEntry) visit(chunk.fileName);
       const moduleGroup = (id: string) => {
+        if (id === '\0clutter-emoji-catalogue') return 'emojibase-data';
         const clean = id.replaceAll('\\', '/');
         const marker = '/node_modules/';
         const index = clean.lastIndexOf(marker);
@@ -104,8 +105,37 @@ function bundleReport(): Plugin {
   };
 }
 
+
+// EmojiTray is the sole catalogue consumer. Resolve its import to a
+// projected virtual module rather than relying on a dependency transform
+// (which dev pre-bundling or test externalisation could bypass).
+// Keep every entry, original order, search tags and skin variants.
+function emojiCatalogueProjection(): Plugin {
+  const specifier = 'emojibase-data/en/data.json';
+  const virtualId = '\0clutter-emoji-catalogue';
+  return {
+    name: 'clutter-emoji-catalogue-projection',
+    enforce: 'pre',
+    resolveId(id) {
+      if (id === specifier) return virtualId;
+    },
+    load(id) {
+      if (id !== virtualId) return;
+      const filename = createRequire(import.meta.url).resolve(specifier);
+      this.addWatchFile(filename);
+      const source = JSON.parse(fs.readFileSync(filename, 'utf8'));
+      if (!Array.isArray(source)) throw new Error('Expected emojibase catalogue array');
+      const projected = source.map(({ hexcode, emoji, label, group, tags, skins }) => ({
+        hexcode, emoji, label, group, tags,
+        skins: skins?.map(({ tone, emoji }: { tone: unknown; emoji: string }) => ({ tone, emoji })),
+      }));
+      return 'export default ' + JSON.stringify(projected) + ';';
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), svgr(), ...(process.env.CLUTTER_BUNDLE_REPORT === '1' ? [bundleReport()] : [])],
+  plugins: [emojiCatalogueProjection(), react(), svgr(), ...(process.env.CLUTTER_BUNDLE_REPORT === '1' ? [bundleReport()] : [])],
 
   define: {
     __PARSE_DEPENDENCY_VERSIONS__: JSON.stringify(parseDependencyVersions),
@@ -123,6 +153,8 @@ export default defineConfig({
       '@devtools': path.resolve(__dirname, 'devtools'),
     },
   },
+
+  optimizeDeps: { exclude: ['emojibase-data/en/data.json'] },
 
   server: {
     // VITE_PORT lets the Tauri dev flow (dev:tauri, tauri.conf.json's
