@@ -1,3 +1,4 @@
+import type { DocumentTransaction } from './DocumentTransaction';
 import { DocumentRevision } from './DocumentRevision';
 import { DocumentSession } from './DocumentSession';
 import { DocumentState } from './DocumentState';
@@ -394,12 +395,17 @@ export class SaveCoordinator {
    * installed revision only after the Gate acknowledges the bytes.
    * Do not clear an independently started newer save.
    */
-  public acknowledgeInstalledEdit(session: DocumentSession, revision: DocumentRevision): void {
-    session.markSaved(revision);
+  public acknowledgeInstalledEdit(
+    session: DocumentSession,
+    transaction: DocumentTransaction,
+    fingerprint: string | undefined
+  ): void {
+    if (session.state === DocumentState.Disposed) return;
+    // Retire the previous revision's timers before notifying observers.
+    // A reentrant edit may arm its own timers or start a new save.
     this.resetRetries(session.id);
-    if (!session.isDirty && !this.activeSaves.has(session.id)) {
-      this.cancelTimers(session.id);
-    }
+    if (!this.activeSaves.has(session.id)) this.cancelTimers(session.id);
+    session.publishInstalled(transaction, fingerprint);
   }
 
   /**

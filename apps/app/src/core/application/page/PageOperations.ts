@@ -1438,9 +1438,9 @@ export class PageOperations {
             this.emitUnsaved(pageId);
             return;
           }
-          session.diskFingerprint = fingerprint ?? inspectedBase ?? sampledBase;
-          const installedRevision = session.commit(new DocumentTransaction(proposed));
-          this.saveCoordinator.acknowledgeInstalledEdit(session, installedRevision);
+          this.saveCoordinator.acknowledgeInstalledEdit(
+            session, new DocumentTransaction(proposed), fingerprint ?? inspectedBase ?? sampledBase
+          );
           this.refreshSaveFailures();
           this.emitUnsaved(pageId);
         },
@@ -1773,8 +1773,7 @@ export class PageOperations {
     for (const { key } of this.channelStates(pageId)) {
       this.saveCoordinator.cancelPendingRetry(key);
     }
-    session.markSaved(session.commit(new DocumentTransaction(page.source.markdown)));
-    session.diskFingerprint = page.sourceFingerprint;
+    session.publishInstalled(new DocumentTransaction(page.source.markdown), page.sourceFingerprint);
     this.refreshSaveFailures();
     this.emitUnsaved(pageId);
   }

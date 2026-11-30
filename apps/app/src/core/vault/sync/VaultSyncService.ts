@@ -19,7 +19,6 @@ import type { VaultScanResult } from '../ingest/VaultScanResult';
 import { buildDiscoveredEntities } from '../ingest/buildDiscoveredEntities';
 import { resolveDuplicateId } from '../ingest/identity/resolveDuplicateId';
 import type { DocumentRegistry } from '../../engine/DocumentRegistry';
-import type { DocumentSession } from '../../engine/DocumentSession';
 import { DocumentTransaction } from '../../engine/DocumentTransaction';
 import { FrontmatterParser, type ParsedMarkdown } from '../ingest/FrontmatterParser';
 import { FrontmatterSerializer } from '../ingest/FrontmatterSerializer';
@@ -1587,23 +1586,6 @@ export class VaultSyncService {
   }
 
   /**
-   * Commits an externally-synced revision into an open session and
-   * immediately marks it saved, since it already reflects what's on disk
-   * — there is nothing pending to persist. Without this, DocumentSession's
-   * isDirty (`currentRevision !== savedRevision`) flips true after the
-   * first external commit and never resets on its own, so the `!isDirty`
-   * guard every one of this file's three commit call sites uses would
-   * then block every subsequent external change to the same open page
-   * until an unrelated local save happened to run. This is the one place
-   * that pairing happens, shared by all three call sites rather than
-   * repeated at each.
-   */
-  private applyExternalRevision(session: DocumentSession, markdown: string): void {
-    const revision = session.commit(new DocumentTransaction(markdown));
-    session.markSaved(revision);
-  }
-
-  /**
    * DocumentSession convergence as part of reconciliation, not a per-caller
    * afterthought: every place in this file that determines a page's
    * effective external content (a plain edit, a subtree scan picking up a
@@ -1633,10 +1615,9 @@ export class VaultSyncService {
     const session = this.documentRegistry.get(pageId);
 
     if (session && !session.isDirty) {
-      this.applyExternalRevision(session, markdown);
-      // A clean session now corresponds to what is on disk; a dirty one keeps the version it started from, so its
-      // next save is recognised as a conflict instead of overwriting this (ADR-063).
-      session.diskFingerprint = this.vault.getPage(pageId)?.sourceFingerprint;
+      // A clean session adopts the installed revision and its base in one
+      // notification; a dirty one retains its original base (ADR-063).
+      session.publishInstalled(new DocumentTransaction(markdown), this.vault.getPage(pageId)?.sourceFingerprint);
     }
   }
 

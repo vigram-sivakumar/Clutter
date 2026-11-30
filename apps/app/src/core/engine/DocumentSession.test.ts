@@ -163,3 +163,41 @@ describe('DocumentSession: every state-mutating method is inert once Disposed', 
     expect(notifications).toBe(0);
   });
 });
+
+describe('DocumentSession installed publication (ADR-084)', () => {
+  it('notifies with a settled revision and base, preserving a reentrant edit', () => {
+    const session = new DocumentSession('page-1', 'Old');
+    session.diskFingerprint = 'old-base';
+    const seen: Array<{ current: string; saved: string; base: string | undefined; dirty: boolean }> = [];
+    session.subscribe(() => {
+      seen.push({ current: session.currentRevision.markdown, saved: session.savedRevision.markdown,
+        base: session.diskFingerprint, dirty: session.isDirty });
+      if (seen.length === 1) session.commit(new DocumentTransaction('New plus typing'));
+    });
+    session.publishInstalled(new DocumentTransaction('New'), 'new-base');
+    expect(seen).toEqual([
+      { current: 'New', saved: 'New', base: 'new-base', dirty: false },
+      { current: 'New plus typing', saved: 'New', base: 'new-base', dirty: true },
+    ]);
+    expect(session.savedRevision.number).toBe(1);
+    expect(session.currentRevision.number).toBe(2);
+  });
+
+  it('updates a metadata-only base without fabricating a revision and is inert after disposal', () => {
+    const session = new DocumentSession('page-1', 'Same');
+    const revision = session.currentRevision;
+    let notifications = 0;
+    session.subscribe(() => { notifications += 1; });
+    session.publishInstalled(new DocumentTransaction('Same'), 'metadata-base');
+    expect(session.currentRevision).toBe(revision);
+    expect(session.savedRevision).toBe(revision);
+    expect(session.diskFingerprint).toBe('metadata-base');
+    expect(notifications).toBe(1);
+    session.markDisposed();
+    session.publishInstalled(new DocumentTransaction('Late'), 'late-base');
+    expect(session.state).toBe(DocumentState.Disposed);
+    expect(session.currentRevision).toBe(revision);
+    expect(session.diskFingerprint).toBe('metadata-base');
+    expect(notifications).toBe(2);
+  });
+});

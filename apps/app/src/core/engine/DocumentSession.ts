@@ -90,18 +90,32 @@ export class DocumentSession {
     if (this._state === DocumentState.Disposed) {
       return this._currentRevision;
     }
-    // Ignore no-op transactions to preserve a meaningful revision history.
-    if (transaction.markdown === this._currentRevision.markdown) {
-      return this._currentRevision;
-    }
-    const nextRevision = new DocumentRevision(
-      this._currentRevision.number + 1,
-      transaction.markdown
-    );
-
-    this._currentRevision = nextRevision;
+    const nextRevision = this.advanceRevision(transaction);
+    if (nextRevision === null) return this._currentRevision;
     this.notify();
 
+    return nextRevision;
+  }
+
+  /**
+   * Publish content already installed on disk (ADR-084). Observers must
+   * see its revision, saved base and lifecycle as one settled snapshot,
+   * before a reentrant edit, save or disposal can begin.
+   */
+  public publishInstalled(transaction: DocumentTransaction, fingerprint: string | undefined): void {
+    if (this._state === DocumentState.Disposed) return;
+    this.advanceRevision(transaction);
+    this._savedRevision = this._currentRevision;
+    this.diskFingerprint = fingerprint;
+    this._state = DocumentState.Clean;
+    this.notify();
+  }
+
+  /** The same revision construction/no-op rule for edits and installed content. */
+  private advanceRevision(transaction: DocumentTransaction): DocumentRevision | null {
+    if (transaction.markdown === this._currentRevision.markdown) return null;
+    const nextRevision = new DocumentRevision(this._currentRevision.number + 1, transaction.markdown);
+    this._currentRevision = nextRevision;
     return nextRevision;
   }
 

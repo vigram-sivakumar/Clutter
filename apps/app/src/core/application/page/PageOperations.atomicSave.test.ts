@@ -79,7 +79,7 @@ function buildPage(): Page {
   });
 }
 
-function setup(page: Page, fileSystem?: VaultFileSystem) {
+function setup(page: Page, fileSystem?: VaultFileSystem, normalizeMarkdownForSave?: (markdown: string) => string) {
   const vault = new Vault(
     ROOT,
     [page],
@@ -130,7 +130,9 @@ function setup(page: Page, fileSystem?: VaultFileSystem) {
     new PageCreator(new UuidGenerator(), new PageFactory()),
     folderOperations,
     new DailyNoteService(),
-    () => {}
+    () => {},
+    undefined,
+    normalizeMarkdownForSave
   );
 
   return {
@@ -158,7 +160,7 @@ import type { InspectionResult } from '../../vault/atomicWrite/AtomicWriteContra
  * situation (a refusal, a save in doubt, a save installed with a flush gap) and what the user and the recovery record
  * must see.
  */
-async function openOnAtomicProvider() {
+async function openOnAtomicProvider(normalizeMarkdownForSave?: (markdown: string) => string) {
   const seeded = buildPage();
   const seededText = new FrontmatterSerializer().serializeDocument(seeded, seeded.source.markdown);
   // As a scan would have built it: carrying the identity of the text on disk.
@@ -170,7 +172,7 @@ async function openOnAtomicProvider() {
   let recheck: (path: string) => void = () => undefined;
   const tracker = new DurabilityTracker(writer, { delaysMs: [1_000, 2_000], onChange: (path) => recheck(path) });
   const atomic = new AtomicWriteFileSystem(disk, writer, tracker);
-  const parts = setup(page, atomic);
+  const parts = setup(page, atomic, normalizeMarkdownForSave);
 
   const storage = new MemoryRecoveryStorage();
   const journal = new RecoveryJournal({
@@ -631,6 +633,76 @@ describe('ADR-084 guarded durable reference mutation', () => {
     expect(session.isDirty).toBe(false);
     expect(vault.getPage(page.id)?.source.markdown).toBe('Rewritten body plus my text');
     expect(session.diskFingerprint).toBe(contentIdentity(await disk.readFile(page.path)));
+  });
+
+
+  it('publishes an installed rewrite as a settled base before a reentrant user edit', async () => {
+    const { pageOperations, page, session, disk } = await openOnAtomicProvider();
+    const seen: Array<{ dirty: boolean; saved: string; fingerprint: string | undefined }> = [];
+    const unsubscribe = session.subscribe(() => {
+      if (session.currentRevision.markdown !== 'Rewritten body') return;
+      seen.push({ dirty: session.isDirty, saved: session.savedRevision.markdown, fingerprint: session.diskFingerprint });
+      pageOperations.commitEdit(page.id, 'Rewritten body plus reentrant typing');
+    });
+    await pageOperations.mutateBody(page.id, rewrite, {
+      referenceGuard: { paths: [page.path], assertCurrent: () => {} },
+    });
+    unsubscribe();
+    expect(seen).toEqual([{ dirty: false, saved: 'Rewritten body',
+      fingerprint: contentIdentity(await disk.readFile(page.path)) }]);
+    expect(session.currentRevision.markdown).toBe('Rewritten body plus reentrant typing');
+    expect(session.savedRevision.markdown).toBe('Rewritten body');
+    expect(session.isDirty).toBe(true);
+    await pageOperations.requestSave(page.id);
+    expect(await disk.readFile(page.path)).toContain('Rewritten body plus reentrant typing');
+    expect(session.isDirty).toBe(false);
+  });
+
+  it('does not clear a reentrant ordinary save lifecycle while publishing the installed revision', async () => {
+    const { pageOperations, page, session, disk } = await openOnAtomicProvider();
+    let direct: Promise<void> | undefined;
+    let started = false;
+    const unsubscribe = session.subscribe(() => {
+      if (started || session.currentRevision.markdown !== 'Rewritten body') return;
+      started = true;
+      direct = pageOperations.save(page.id, 'Rewritten body then direct save');
+      expect(session.state).toBe(DocumentState.Saving);
+    });
+    await pageOperations.mutateBody(page.id, rewrite, {
+      referenceGuard: { paths: [page.path], assertCurrent: () => {} },
+    });
+    unsubscribe();
+    expect(direct).toBeDefined();
+    await direct;
+    expect(session.currentRevision.markdown).toBe('Rewritten body then direct save');
+    expect(session.savedRevision).toBe(session.currentRevision);
+    expect(session.diskFingerprint).toBe(contentIdentity(await disk.readFile(page.path)));
+  });
+
+  it('preserves the raw installed editor revision when durable normalization differs', async () => {
+    const { pageOperations, page, session, disk, vault } = await openOnAtomicProvider(text => text.replace('  spacing', ' spacing'));
+    pageOperations.commitEdit(page.id, 'Original body  spacing');
+    await pageOperations.mutateBody(page.id, rewrite, {
+      referenceGuard: { paths: [page.path], assertCurrent: () => {} },
+    });
+    expect(session.currentRevision.markdown).toBe('Rewritten body  spacing');
+    expect(session.savedRevision).toBe(session.currentRevision);
+    expect(session.isDirty).toBe(false);
+    expect(vault.getPage(page.id)?.source.markdown).toBe('Rewritten body spacing');
+    expect(session.diskFingerprint).toBe(contentIdentity(await disk.readFile(page.path)));
+  });
+
+  it('acknowledges a normalized-equivalent rewrite without another physical write', async () => {
+    const { pageOperations, page, session, disk, writer } = await openOnAtomicProvider(text => text.replace('Original  body', 'Original body'));
+    const before = await disk.readFile(page.path);
+    await pageOperations.mutateBody(page.id, text => text.replace('Original body', 'Original  body'), {
+      referenceGuard: { paths: [page.path], assertCurrent: () => {} },
+    });
+    expect(session.currentRevision.markdown).toBe('Original  body');
+    expect(session.savedRevision).toBe(session.currentRevision);
+    expect(session.isDirty).toBe(false);
+    expect(await disk.readFile(page.path)).toBe(before);
+    expect(writer.calls.filter(call => call.startsWith('write:'))).toEqual([]);
   });
 
   it('does not introduce a speculative revision when a queued guard refuses', async () => {
