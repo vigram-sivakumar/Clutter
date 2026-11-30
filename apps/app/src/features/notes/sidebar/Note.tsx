@@ -9,9 +9,6 @@ import { useChangeIconTrigger } from '@components/change-icon-picker/useChangeIc
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
 import { AppIcon } from '@shared/icon';
 import { getPageIcon } from '@core/presentation/getPageIcon';
-import { renderCompactMarkdown } from '@features/markdown/render/renderCompactMarkdown';
-import type { ResolveTag, ResolveWikiLink } from '@features/markdown/editor/MarkdownEditor';
-import type { ResolvePageEmbed } from '@features/markdown/render/blocks/pageEmbedResolution';
 
 import './Note.css';
 
@@ -22,15 +19,6 @@ interface NoteProps extends Omit<EntryProps, 'children'> {
   titlePlaceholder?: string;
   emoji?: string | null;
 
-  /**
-   * Injected exactly like the page editor's own WikiLink/Tag/embed
-   * resolution (see MarkdownEditor's props of the same name) — omitted
-   * falls back to renderCompactMarkdown's own unresolved/raw-text
-   * fallback, never a second resolution implementation.
-   */
-  resolveWikiLink?: ResolveWikiLink;
-  resolveTag?: ResolveTag;
-  resolveEmbed?: ResolvePageEmbed;
 
   /** Renders the title as an EditableText field instead of static text. */
   isEditing?: boolean;
@@ -85,9 +73,6 @@ export function Note({
   titleStyle = 'default',
   titlePlaceholder,
   emoji,
-  resolveWikiLink,
-  resolveTag,
-  resolveEmbed,
   isEditing = false,
   onTitleCommit,
   onTitleEdit,
@@ -168,7 +153,7 @@ export function Note({
                 : 'note__title truncate'
             }
           >
-            {renderCompactMarkdown(title ?? '', { resolveWikiLink, resolveTag, resolveEmbed })}
+            {title ?? ''}
           </span>
         )}
       </Entry>

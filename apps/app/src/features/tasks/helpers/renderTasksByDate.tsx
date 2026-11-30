@@ -1,3 +1,4 @@
+import { projectSelectedText } from '@features/markdown/render/projectInlineText';
 import { Fragment } from 'react';
 import { groupByTaskDueDate } from './groupByTaskDueDate';
 import './renderTasksByDate.css';
@@ -108,7 +109,7 @@ export function renderTaskRow<T extends TaskOccurrence>(
       // just made by Duplicate, or the same line in two notes) must never
       // share a React key. See TaskOccurrence's own positional-identity note.
       key={`${task.sourcePageId}:${task.startOffset ?? task.text}`}
-      title={formatTaskTitle(task.text, dueDate, task.dueTime)}
+      title={projectSelectedText(formatTaskTitle(task.text, dueDate, task.dueTime), { resolveWikiLink, resolveTag, resolveEmbed })}
       dueDate={dueDateLabel}
       isOverdue={isOverdue}
       date={dueDate}
@@ -120,9 +121,6 @@ export function renderTaskRow<T extends TaskOccurrence>(
       onDuplicate={() => onDuplicateTask(task)}
       onDelete={() => onDeleteTask(task)}
       onEdit={onEditTask && (() => onEditTask(task))}
-      resolveWikiLink={resolveWikiLink}
-      resolveTag={resolveTag}
-      resolveEmbed={resolveEmbed}
     />
   );
 }

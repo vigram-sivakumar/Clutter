@@ -1,3 +1,4 @@
+import { projectSelectedText } from '@features/markdown/render/projectInlineText';
 import type { FavoriteItem } from '../models/FavoriteItem';
 import { Folder as FolderEntry } from './Folder';
 import { Note as NoteEntry } from './Note';
@@ -94,13 +95,10 @@ export function FavoriteList({
       return (
         <NoteEntry
           key={item.id}
-          title={isEditing ? (hasGeneratedName ? '' : rawName) : item.title}
+          title={isEditing ? (hasGeneratedName ? '' : rawName) : projectSelectedText(item.title, { resolveWikiLink, resolveTag, resolveEmbed })}
           titlePlaceholder={isEditing && hasGeneratedName ? getPageTitlePlaceholder('note') : undefined}
           titleStyle={item.titleStyle}
           emoji={item.emoji}
-          resolveWikiLink={resolveWikiLink}
-          resolveTag={resolveTag}
-          resolveEmbed={resolveEmbed}
           selected={workspace.activePageId === item.id}
           // A row mid-rename must not also navigate on click.
           onClick={isEditing ? undefined : () => onOpenPage(item.id)}

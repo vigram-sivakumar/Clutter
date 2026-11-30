@@ -7,12 +7,6 @@ import {
 } from '@components/menu/OverflowMenu';
 import { buildTaskMenu } from '../helpers/buildTaskMenu';
 import type { ResourceActionHandlers } from '@core/presentation/resourceActions/resourceActionTypes';
-import { renderCompactMarkdown } from '@features/markdown/render/renderCompactMarkdown';
-import type {
-  ResolveTag,
-  ResolveWikiLink,
-} from '@features/markdown/editor/MarkdownEditor';
-import type { ResolvePageEmbed } from '@features/markdown/render/blocks/pageEmbedResolution';
 import { TaskDatePicker } from './TaskDatePicker';
 import './Task.css';
 
@@ -46,16 +40,6 @@ interface TaskProps extends Omit<EntryProps, 'children'> {
   /** Deletes the task's line from its source note. Omitted hides the menu item entirely. */
   onDelete?: () => void;
 
-  /**
-   * Injected exactly like the page editor's own WikiLink/Tag/embed
-   * resolution (see MarkdownEditor's props of the same name, and Note's
-   * identical prop doc comment) — omitted falls back to
-   * renderCompactMarkdown's own unresolved/raw-text fallback, never a
-   * second resolution implementation.
-   */
-  resolveWikiLink?: ResolveWikiLink;
-  resolveTag?: ResolveTag;
-  resolveEmbed?: ResolvePageEmbed;
 }
 
 export function Task({
@@ -70,9 +54,6 @@ export function Task({
   onOpenInNote,
   onDuplicate,
   onDelete,
-  resolveWikiLink,
-  resolveTag,
-  resolveEmbed,
   ...entryProps
 }: TaskProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -128,11 +109,7 @@ export function Task({
         }
       >
         <span className={`task-title truncate ${isChecked ? 'is-completed' : ''}`}>
-          {renderCompactMarkdown(title ?? '', {
-            resolveWikiLink,
-            resolveTag,
-            resolveEmbed,
-          })}
+          {title ?? ''}
         </span>
       </Entry>
 

@@ -1,3 +1,4 @@
+import { projectTagContext } from '@features/markdown/render/projectInlineText';
 import { Fragment } from 'react/jsx-runtime';
 import { Section } from '@app/layouts/sidebar/section/Section';
 import { EmptyEntry } from '@components/entry/EmptyEntry';
@@ -282,12 +283,9 @@ function renderTagRow(
                 // against a previous one.
                 key={`${note.id}-context-${index}`}
                 level={1}
-                lineText={context.lineText}
+                lineText={projectTagContext(context, snapshot.markdown, { resolveWikiLink, resolveTag, resolveEmbed })}
                 onClick={() => onOpenContextEntry(note.id, context.ranges, snapshot)}
                 onShowInNote={() => onOpenContextEntry(note.id, context.ranges, snapshot)}
-                resolveWikiLink={resolveWikiLink}
-                resolveTag={resolveTag}
-                resolveEmbed={resolveEmbed}
               />
             ))}
           </Fragment>

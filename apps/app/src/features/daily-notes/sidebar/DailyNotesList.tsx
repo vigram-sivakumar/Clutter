@@ -1,3 +1,4 @@
+import { projectDailyNoteSelection } from '@features/markdown/render/projectInlineText';
 import {
   forwardRef,
   useEffect,
@@ -459,7 +460,8 @@ export const DailyNotesList = forwardRef<
 
   const renderPages = (pages: TimelineEntry[]) =>
     pages.map((entry) => {
-      const label = getDailyNotePreviewLabel(entry);
+      const label = getDailyNotePreviewLabel(entry, (selection, markdown) =>
+        projectDailyNoteSelection(selection, markdown, { resolveWikiLink, resolveTag, resolveEmbed }));
 
       return (
         <div
@@ -476,9 +478,6 @@ export const DailyNotesList = forwardRef<
             key={entry.id}
             title={label.text}
             titleStyle={getPageDisplayLabelStyle(label)}
-            resolveWikiLink={resolveWikiLink}
-            resolveTag={resolveTag}
-            resolveEmbed={resolveEmbed}
             date={entry.name}
             isToday={isToday(entry.name)}
             emoji={entry.icon}

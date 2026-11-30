@@ -1,3 +1,4 @@
+import { projectSelectedText } from '@features/markdown/render/projectInlineText';
 // React
 import { Fragment } from 'react/jsx-runtime';
 import { useFolderItemLimit } from '@shared/helpers/folderItemLimitPreference';
@@ -480,15 +481,12 @@ export function PageEntry({
   return (
     <NoteEntry
       data-testid={testIds.sidebar.noteItem(entry.id)}
-      title={isEditing ? noteEditingValue : label.text}
+      title={isEditing ? noteEditingValue : projectSelectedText(label.text, { resolveWikiLink, resolveTag, resolveEmbed })}
       titlePlaceholder={
         isEditing && hasGeneratedName ? getPageTitlePlaceholder(entry.type) : undefined
       }
       titleStyle={getPageDisplayLabelStyle(label)}
       emoji={entry.icon}
-      resolveWikiLink={resolveWikiLink}
-      resolveTag={resolveTag}
-      resolveEmbed={resolveEmbed}
       level={level}
       className={drag?.isSource ? 'entry--drag-source' : undefined}
       onPointerDown={drag?.onPointerDown}
