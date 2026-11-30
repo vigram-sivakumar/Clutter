@@ -10,16 +10,14 @@ import {
 } from '@codemirror/view';
 
 /**
- * Marks every physical line of an indented code block (`CodeBlock`: 4+ leading columns at the start of a block,
- * CommonMark) with `cm-indented-code-line`, so `MarkdownEditor.css` can set it in the monospace font. Presentation
- * only, and deliberately nothing like a fenced block's card: no background, language label or copy button, since
- * an indented block has no fence to hang those on. The text stays in `state.doc` untouched.
+ * Paints the parser-owned CodeText of an indented CodeBlock with the existing inline-code content class.
+ * Structural indentation and container markers stay outside the mark; no fence controls or document changes.
  */
-const INDENTED_CODE_LINE = Decoration.line({ class: 'cm-indented-code-line' });
+const INDENTED_CODE_TEXT = Decoration.mark({ class: 'tok-code' });
 
 function buildIndentedCodeLineDecorations(view: EditorView): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>();
-  let lastLineFrom = -1;
+  let lastFrom = -1;
 
   for (const { from, to } of view.visibleRanges) {
     syntaxTree(view.state).iterate({
@@ -29,15 +27,16 @@ function buildIndentedCodeLineDecorations(view: EditorView): DecorationSet {
         if (node.name !== 'CodeBlock') {
           return;
         }
-        const first = view.state.doc.lineAt(node.from).number;
-        const last = view.state.doc.lineAt(node.to).number;
-        for (let number = first; number <= last; number++) {
-          const line = view.state.doc.line(number);
-          if (line.from > lastLineFrom) {
-            builder.add(line.from, line.from, INDENTED_CODE_LINE);
-            lastLineFrom = line.from;
+        for (const text of node.node.getChildren('CodeText')) {
+          // CodeText owns the literal content, not the four structural columns.
+          const end = view.state.doc.lineAt(text.from).to;
+          const to = Math.min(text.to, end);
+          if (text.from > lastFrom && text.from < to) {
+            builder.add(text.from, to, INDENTED_CODE_TEXT);
+            lastFrom = text.from;
           }
         }
+        return false;
       },
     });
   }
@@ -59,7 +58,7 @@ export function indentedCodeLineDecoration(): Extension {
       }
 
       update(update: ViewUpdate) {
-        if (update.docChanged || update.viewportChanged) {
+        if (update.docChanged || update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state)) {
           this.decorations = buildIndentedCodeLineDecorations(update.view);
         }
       }

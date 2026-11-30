@@ -180,11 +180,25 @@ describe('editor: indented code lines', () => {
     expect(view.dom.querySelector('.cm-bullet-list-marker, .cm-list-line, .cm-list-marker')).toBeNull();
   });
 
-  it('marks the lines of an indented code block (and only those) so they render in the monospace font', () => {
+  it('reuses the existing inline code class on literal content, not indentation or surrounding lines', () => {
     const view = mount('para\n\n    one\n    two\n\nafter');
-    const lines = [...view.contentDOM.querySelectorAll('.cm-line')].map((line) => line.classList.contains('cm-indented-code-line'));
+    const lines = [...view.contentDOM.querySelectorAll('.cm-line')].map((line) => line.querySelector('.tok-code')?.textContent ?? null);
+    expect(lines).toEqual([null, null, 'one', 'two', null, null]);
+    expect(view.contentDOM.querySelector('.tok-code .tok-code')).toBeNull();
+  });
 
-    expect(lines).toEqual([false, false, true, true, false, false]);
+  it('keeps real inline code and indented code separate and does not style list markers as code', () => {
+    const view = mount('para `inline`\n\n    # literal\n\n- item\n    - child');
+    expect([...view.contentDOM.querySelectorAll('.tok-code')].map(node => node.textContent)).toEqual(['inline', '# literal']);
+    expect(view.contentDOM.querySelector('.tok-code .tok-code')).toBeNull();
+  });
+
+  it('removes the inline-code styling when outdenting changes the parsed block to prose', () => {
+    const view = mount('para\n\n    code|');
+    expect(view.contentDOM.querySelector('.tok-code')?.textContent).toBe('code');
+    press(view, 'Tab', true);
+    expect(view.state.doc.toString()).toBe('para\n\ncode');
+    expect(view.contentDOM.querySelector('.tok-code')).toBeNull();
   });
 
   it('a hyphen or `inline code` inside indented code stays literal text', () => {
