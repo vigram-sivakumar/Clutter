@@ -36,7 +36,7 @@ import {
 import { isInsideArchiveFolder } from './ArchiveMetadataReconciler';
 import { reconcilePageTemplateMarker } from './reconcileTemplateMetadata';
 import { persistSyncedPageDocument } from './persistSyncedPageDocument';
-import { confirmFileMissing } from './confirmFileMissing';
+import { confirmFileMissing, confirmPathOrAncestorMissing } from './confirmFileMissing';
 
 /** An observation belongs to one admitted reconciliation, never a live index. */
 type RelocationEvidence = {
@@ -1406,11 +1406,7 @@ export class VaultSyncService {
 
   /** A missing ancestor may prove absence too, but an unreadable listing never does. */
   private async positivelyMissing(path: string): Promise<boolean> {
-    for (let current = path; VaultPath.isDescendantOf(current, this.vault.root); current = this.directoryOf(current)) {
-      if (await this.fileSystem.exists(current)) return false;
-      if (await confirmFileMissing(this.fileSystem, current)) return true;
-    }
-    return false;
+    return confirmPathOrAncestorMissing(this.fileSystem, this.vault.root, path);
   }
 
   /** The `id` in a directory's `.folder.md`, if it has one. */
