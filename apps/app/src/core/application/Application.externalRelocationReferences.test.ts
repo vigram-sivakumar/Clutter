@@ -12,6 +12,9 @@ import { DailyNoteService } from './daily-notes/DailyNoteService';
 import { UuidGenerator } from '../shared/identity/UuidGenerator';
 import { VaultBuilder, VaultScanner } from '../vault/ingest';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
+import { AtomicWriteFileSystem } from '../vault/atomicWrite/AtomicWriteFileSystem';
+import { InMemoryAtomicVaultWriter } from '../vault/testing/InMemoryAtomicVaultWriter';
+import type { VaultFileSystem } from '../vault/providers/VaultFileSystem';
 import { BrowserFileSystemWatcher } from '../vault/providers/BrowserFileSystemWatcher';
 import type { VaultFileChange, VaultFileChangeListener } from '../vault/providers/VaultFileSystemWatcher';
 
@@ -33,8 +36,12 @@ async function setup(files: Record<string, string> = {
   const disk = new InMemoryVaultFileSystem(files);
   await disk.createDirectory(ROOT);
   for (const path of Object.keys(files)) await disk.createDirectory(path.slice(0, path.lastIndexOf('/')));
-  const { vault } = new VaultBuilder(new UuidGenerator()).build(await new VaultScanner(disk).scan(ROOT));
-  const app = new Application(vault, disk);
+  return attach(disk);
+}
+
+async function attach(disk: InMemoryVaultFileSystem, provider: VaultFileSystem = disk) {
+  const { vault } = new VaultBuilder(new UuidGenerator()).build(await new VaultScanner(provider).scan(ROOT));
+  const app = new Application(vault, provider);
   Reflect.set(app, 'rootPath', ROOT);
   Reflect.set(app, 'isRootConfirmedMissing', async () => false);
   const listeners = new Set<VaultFileChangeListener>();
@@ -230,5 +237,107 @@ describe('ADR-084 external relocation through Application', () => {
     resume.release();
     await idle();
     expect(await disk.readFile(ROOT + '/Source.md')).toContain(body);
+  });
+});
+
+describe('ADR-084 independent conditional-provider compositions', () => {
+  async function pair() {
+    const disk = new InMemoryVaultFileSystem({
+      '/vault/Old.md': document('target', '# Heading\nBody ^block'),
+      '/vault/Source.md': document('source', body),
+    });
+    await disk.createDirectory(ROOT);
+    const firstWriter = new InMemoryAtomicVaultWriter(disk);
+    const secondWriter = new InMemoryAtomicVaultWriter(disk);
+    const first = await attach(disk, new AtomicWriteFileSystem(disk, firstWriter));
+    const second = await attach(disk, new AtomicWriteFileSystem(disk, secondWriter));
+    const relocation = { type: 'moved', fromPath: 'Old.md', toPath: 'New.md' } as const;
+    const reconcileSource = { type: 'changed', path: 'Source.md' } as const;
+    return { disk, first, second, firstWriter, secondWriter, relocation, reconcileSource };
+  }
+
+  it('a second clean observer converges on the winning durable bytes and repeated events are no-ops', async () => {
+    const { disk, first, second, firstWriter, secondWriter, relocation, reconcileSource } = await pair();
+    await disk.moveFile(ROOT + '/Old.md', ROOT + '/New.md');
+    first.emit(relocation);
+    await first.idle();
+    const installed = await disk.readFile(ROOT + '/Source.md');
+    expect(installed).toContain(rewritten);
+    second.emit(reconcileSource);
+    await second.idle();
+    second.emit(relocation);
+    await second.idle();
+    expect(second.vault.getPage('target')?.path).toBe(ROOT + '/New.md');
+    expect(second.vault.getPage('source')?.source.markdown).toBe(rewritten);
+    for (const instance of [first, second]) {
+      instance.emit(relocation);
+      instance.emit(reconcileSource);
+      await instance.idle();
+      expect(instance.feedback).not.toHaveBeenCalled();
+    }
+    expect(firstWriter.calls.filter(call => call === 'write:replaceIfContent:/vault/Source.md')).toHaveLength(1);
+    expect(secondWriter.calls.filter(call => call.includes('/vault/Source.md') && call.startsWith('write:'))).toHaveLength(0);
+    expect(await disk.readFile(ROOT + '/Source.md')).toBe(installed);
+    const reopened = await attach(disk);
+    expect(reopened.vault.getPage('target')?.path).toBe(ROOT + '/New.md');
+    expect(reopened.vault.getPage('source')?.source.markdown).toBe(rewritten);
+  });
+
+  it.each([false, true])('a competing writer (dirty=%s) cannot replace the winning bytes from a stale base', async dirty => {
+    const { disk, first, second, firstWriter, secondWriter, relocation, reconcileSource } = await pair();
+    if (dirty) {
+      await second.app.pageOperations.open('source');
+      second.app.pageOperations.commitEdit('source', body + '\nLocal unsaved text');
+    }
+    const entered = latch(), resume = latch();
+    const original = secondWriter.write.bind(secondWriter);
+    const spy = vi.spyOn(secondWriter, 'write').mockImplementation(async attempt => {
+      if (attempt.path === ROOT + '/Source.md') {
+        expect(attempt.intent.kind).toBe('replaceIfContent');
+        entered.release();
+        await resume.promise;
+      }
+      return original(attempt);
+    });
+    await disk.moveFile(ROOT + '/Old.md', ROOT + '/New.md');
+    second.emit(relocation);
+    await entered.promise;
+    try {
+      first.emit(relocation);
+      await first.idle();
+      expect(await disk.readFile(ROOT + '/Source.md')).toContain(rewritten);
+    } finally {
+      resume.release();
+    }
+    await second.idle();
+    expect(firstWriter.calls.filter(call => call === 'write:replaceIfContent:/vault/Source.md')).toHaveLength(1);
+    expect(spy).toHaveBeenCalled();
+    expect(await disk.readFile(ROOT + '/Source.md')).not.toContain('Local unsaved text');
+    second.emit(reconcileSource);
+    await second.idle();
+    expect(second.vault.getPage('source')?.source.markdown).toBe(rewritten);
+    if (dirty) {
+      const session = second.app.pageOperations.getSession('source')!;
+      expect(session.currentRevision.markdown).toBe(body + '\nLocal unsaved text');
+      expect(session.isDirty).toBe(true);
+      expect(second.feedback).toHaveBeenCalledWith(expect.objectContaining({ complete: false }));
+      // Stop the still-dirty test editor's autosave before leaving this case.
+      Reflect.get(second.app, 'saveCoordinator').cancelAllTimers();
+    }
+    expect(await disk.readFile(ROOT + '/Source.md')).toContain(rewritten);
+  });
+
+  it('external resource relocation leaves binary references unchanged rather than guessing identity', async () => {
+    const { disk, app, move, idle, vault } = await setup({
+      '/vault/Assets/logo.png': 'same bytes',
+      '/vault/Source.md': document('source', '[[Assets/logo.png]] ![[Assets/logo.png]] ![](Assets/logo.png)'),
+    });
+    const capture = vi.spyOn(app.pageOperations, 'captureExternalRelocationReferences');
+    const before = await disk.readFile(ROOT + '/Source.md');
+    await move('Assets/logo.png', 'Assets/renamed.png');
+    await idle();
+    expect(vault.getResourceByPath(ROOT + '/Assets/renamed.png')).toBeDefined();
+    expect(capture).not.toHaveBeenCalled();
+    expect(await disk.readFile(ROOT + '/Source.md')).toBe(before);
   });
 });
