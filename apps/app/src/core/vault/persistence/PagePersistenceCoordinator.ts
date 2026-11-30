@@ -552,7 +552,8 @@ export class PagePersistenceCoordinator {
           };
           try {
             if (current.operation.kind === 'save' || current.operation.kind === 'update-folder-metadata') {
-              await this.validateReferenceGuard(current.operation.referenceGuard);
+              const validation = this.validateReferenceGuard(current.operation.referenceGuard);
+              if (validation) await validation;
             }
             if (current.operation.kind === 'move' || current.operation.kind === 'rename' || current.operation.kind === 'move-folder') {
               current.operation.captureReferences?.();
@@ -2156,7 +2157,8 @@ export class PagePersistenceCoordinator {
       const release = await this.inFlight.acquire([source.path, ...guard.paths]);
       try {
         if (this.vault.getPage(pageId)?.path !== source.path) continue;
-        await this.validateReferenceGuard(guard);
+        const validation = this.validateReferenceGuard(guard);
+        if (validation) await validation;
         if (this.vault.getPage(pageId)?.path !== source.path) continue;
         return commit();
       } finally {
@@ -2165,13 +2167,11 @@ export class PagePersistenceCoordinator {
     }
   }
 
-  private async validateReferenceGuard(guard?: ReferenceMutationGuard): Promise<void> {
+  private validateReferenceGuard(guard?: ReferenceMutationGuard): Promise<void> | undefined {
     if (!guard) return;
     guard.assertCurrent();
-    if (guard.validateAdmitted) {
-      await guard.validateAdmitted();
-      guard.assertCurrent();
-    }
+    // Preserve the synchronous path for existing internal guards.
+    return guard.validateAdmitted?.().then(() => guard.assertCurrent());
   }
 
   /**
