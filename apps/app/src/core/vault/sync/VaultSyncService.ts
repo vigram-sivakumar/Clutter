@@ -1333,12 +1333,22 @@ export class VaultSyncService {
     for (const move of folderMoves) {
       const current = this.vault.getFolder(move.id);
       if (current && current.path !== move.to && !(await this.fileSystem.exists(move.from))) {
+        // The observation is a plan, not authority to adopt a destination
+        // whose bytes have changed in another process since discovery.
+        if (!(await this.directoryIsFolder(current, move.to, async path => {
+          if (!(await this.fileSystem.exists(path))) return undefined;
+          const id = this.frontmatterParser.parse(await this.fileSystem.readFile(path)).frontmatter.id;
+          return typeof id === 'string' && id !== '' ? id : undefined;
+        }))) throw new Error(`Relocation folder identity changed: ${move.to}`);
         await this.applyMove(current.path, move.to, false, scope);
       }
     }
     for (const move of pageMoves) {
       const current = this.vault.getPage(move.id);
       if (current && current.path !== move.to && !(await this.fileSystem.exists(move.from))) {
+        if (this.frontmatterParser.parse(await this.fileSystem.readFile(move.to)).frontmatter.id !== current.id) {
+          throw new Error(`Relocation page identity changed: ${move.to}`);
+        }
         await this.applyMove(current.path, move.to, false, scope);
       }
     }
@@ -1666,7 +1676,44 @@ export class VaultSyncService {
    * cheaper single-notify path with no extra read/write.
    */
   private async handleMoved(fromPath: string, toPath: string, scope: AdmittedScope): Promise<void> {
-    await this.applyMove(this.resolvePath(fromPath), this.resolvePath(toPath), true, scope);
+    const from = this.resolvePath(fromPath);
+    const to = this.resolvePath(toPath);
+    scope.require([this.scopeForPath(from), this.scopeForPath(to)]);
+    const folder = this.vault.getFolderByPath(from);
+    if (folder && !(await this.fileSystem.exists(from)) &&
+        await this.fileSystem.exists(to + '/.folder.md') &&
+        this.frontmatterParser.parse(await this.fileSystem.readFile(to + '/.folder.md')).frontmatter.id === folder.id) {
+      // A confirmed folder move may be part of a compound external change.
+      // Keep the cheap cascade for an intact subtree, but use the same
+      // admitted preflight as a coalesced observation when a child differs.
+      const descendants = this.vault.getDescendantFoldersAndPages(folder.id);
+      const resources = [...this.vault.resources()].filter(resource => VaultPath.isDescendantOf(resource.path, from));
+      const translated = (path: string) => to + path.slice(from.length);
+      let differs = false;
+      for (const child of descendants.folders) {
+        if (!(await this.fileSystem.exists(translated(child.path)))) { differs = true; break; }
+        const marker = translated(child.path) + '/.folder.md';
+        if (await this.fileSystem.exists(marker)) {
+          const id = this.frontmatterParser.parse(await this.fileSystem.readFile(marker)).frontmatter.id;
+          if (id && id !== child.id) { differs = true; break; }
+        }
+      }
+      if (!differs) for (const page of descendants.pages) {
+        const path = translated(page.path);
+        if (!(await this.fileSystem.exists(path))) { differs = true; break; }
+        const id = this.frontmatterParser.parse(await this.fileSystem.readFile(path)).frontmatter.id;
+        if (id && id !== page.id) { differs = true; break; }
+      }
+      if (!differs) for (const resource of resources) {
+        if (!(await this.fileSystem.exists(translated(resource.path)))) { differs = true; break; }
+      }
+      if (differs) {
+        scope.require([this.vault.root]);
+        await this.reconcileDirectorySubtree(this.vault.root, scope);
+        return;
+      }
+    }
+    await this.applyMove(from, to, true, scope);
   }
 
   /**
