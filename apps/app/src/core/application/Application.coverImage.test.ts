@@ -16,6 +16,8 @@ import type { VaultResource } from '../vault/models/VaultResource';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
 import { KnowledgeGraph } from '../vault/models/graph/KnowledgeGraph';
 import { VaultProjectionBuilder } from '../vault/knowledge/VaultProjectionBuilder';
+import { VaultScanner } from '../vault/ingest/VaultScanner';
+import { VaultBuilder } from '../vault/ingest/VaultBuilder';
 
 function setRootPath(application: Application, rootPath: string): void {
   Reflect.set(application, 'rootPath', rootPath);
@@ -216,6 +218,61 @@ describe('Application.importCoverAsset', () => {
     // allocation scope, without waiting for a watcher event.
     expect(application.vault.getResourceByPath(`${vaultRoot}/Attachments/photo.png`)).toBeDefined();
   });
+
+  async function setupImport(sourcePath: string, bytes: string, existing = false) {
+    const root = '/vault';
+    const fileSystem = new InMemoryVaultFileSystem();
+    await fileSystem.createDirectory(root);
+    fileSystem.seedFile(sourcePath, bytes);
+    if (existing) {
+      await fileSystem.createDirectory(root + '/Attachments');
+      fileSystem.seedFile(root + '/Attachments/photo.png', 'existing');
+    }
+    const vault = new VaultBuilder(new UuidGenerator()).build(await new VaultScanner(fileSystem).scan(root)).vault;
+    const application = new Application(vault, fileSystem, { toLoadableUrl: path => path });
+    setRootPath(application, root);
+    application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
+    return { application, vault, fileSystem, root };
+  }
+
+  it('copies the source into Attachments and returns a vault-relative reference without removing the source', async () => {
+    const source = '/Users/me/Downloads/photo.png';
+    const { application, vault, fileSystem, root } = await setupImport(source, 'image-bytes');
+    const reference = await application.importCoverAsset(source);
+    expect(reference).toBe('Attachments/photo.png');
+    expect(fileSystem.getFileSync(root + '/' + reference)).toBe('image-bytes');
+    expect(fileSystem.getFileSync(source)).toBe('image-bytes');
+    expect(vault.getResourceByPath(root + '/' + reference)).toBeDefined();
+  });
+
+  it('creates and registers Attachments on first import', async () => {
+    const { application, vault, fileSystem, root } = await setupImport('/external/photo.png', 'bytes');
+    expect(await fileSystem.exists(root + '/Attachments')).toBe(false);
+    await application.importCoverAsset('/external/photo.png');
+    expect(await fileSystem.exists(root + '/Attachments')).toBe(true);
+    expect(vault.getFolderByPath(root + '/Attachments')).toBeDefined();
+  });
+
+  it('resolves filename collisions using the numeric suffix convention', async () => {
+    const { application, vault, fileSystem, root } = await setupImport('/external/photo.png', 'first', true);
+    const originalId = vault.getResourceByPath(root + '/Attachments/photo.png')?.id;
+    const reference = await application.importCoverAsset('/external/photo.png');
+    expect(reference).toBe('Attachments/photo 2.png');
+    expect(fileSystem.getFileSync(root + '/' + reference)).toBe('first');
+    expect(fileSystem.getFileSync(root + '/Attachments/photo.png')).toBe('existing');
+    expect(vault.getResourceByPath(root + '/Attachments/photo.png')?.id).toBe(originalId);
+    expect(vault.getResourceByPath(root + '/' + reference)?.id).toBeDefined();
+    expect(vault.getResourceByPath(root + '/' + reference)?.id).not.toBe(originalId);
+  });
+
+  it('preserves the original file extension', async () => {
+    const { application, vault, fileSystem, root } = await setupImport('/external/scan.jpeg', 'jpeg-bytes');
+    const reference = await application.importCoverAsset('/external/scan.jpeg');
+    expect(reference).toBe('Attachments/scan.jpeg');
+    expect(fileSystem.getFileSync(root + '/' + reference)).toBe('jpeg-bytes');
+    expect(vault.getResourceByPath(root + '/' + reference)).toBeDefined();
+  });
+
 });
 
 describe('Application — Unsplash covers are hotlinked, never rehosted (ADR-054)', () => {
