@@ -26,6 +26,8 @@ const pdfjsMock = vi.hoisted(() => {
   return { state };
 });
 
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: 'worker.mjs' }));
+
 vi.mock('pdfjs-dist', () => {
   class FakeOutputScale {
     sx = 1;
@@ -36,6 +38,8 @@ vi.mock('pdfjs-dist', () => {
   }
 
   return {
+    GlobalWorkerOptions: {},
+    getDocument: () => { throw new Error('unexpected document open'); },
     OutputScale: FakeOutputScale,
   };
 });

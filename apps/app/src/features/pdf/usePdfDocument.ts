@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
-
-import './pdfWorker';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { openPdfDocument } from './pdfWorker';
 
 export type PdfDocumentState =
   | { readonly status: 'loading' }
@@ -32,7 +31,7 @@ export function usePdfDocument(url: string): PdfDocumentState {
     const requestId = ++requestIdRef.current;
     setState({ status: 'loading' });
 
-    const loadingTask = getDocument(url);
+    const loadingTask = openPdfDocument(url);
 
     loadingTask.promise
       .then((doc) => {
@@ -50,7 +49,7 @@ export function usePdfDocument(url: string): PdfDocumentState {
 
     return () => {
       requestIdRef.current++;
-      void loadingTask.destroy();
+      void loadingTask.destroy().catch(() => {});
     };
   }, [url]);
 

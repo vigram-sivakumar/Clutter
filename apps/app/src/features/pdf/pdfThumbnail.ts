@@ -1,6 +1,4 @@
-import { getDocument } from 'pdfjs-dist';
-
-import './pdfWorker';
+import { openPdfDocument } from './pdfWorker';
 
 /**
  * A PDF's first page as a small image, for list rows (the CM6 completion popup builds plain DOM,
@@ -25,7 +23,7 @@ export function renderPdfThumbnail(url: string, size: number): Promise<string | 
 }
 
 async function render(url: string, size: number): Promise<string | null> {
-  const loadingTask = getDocument(url);
+  const loadingTask = openPdfDocument(url);
   try {
     const doc = await loadingTask.promise;
     const page = await doc.getPage(1);
@@ -47,6 +45,6 @@ async function render(url: string, size: number): Promise<string | null> {
     await page.render({ canvasContext: context, viewport }).promise;
     return canvas.toDataURL('image/png');
   } finally {
-    void loadingTask.destroy();
+    void loadingTask.destroy().catch(() => {});
   }
 }

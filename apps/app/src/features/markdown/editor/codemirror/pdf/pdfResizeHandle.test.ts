@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { history, redo, undo } from '@codemirror/commands';
@@ -480,3 +480,7 @@ describe('no regression to pagination or PDF controls after a resize', () => {
     expect(view.dom.querySelector('[data-source-revealed="true"]')).not.toBeNull();
   });
 });
+
+// These interaction fixtures exercise the already-loaded PDF runtime; the cold
+// module admission and cancellation path has its own dedicated tests.
+beforeAll(async () => { await (await import('@features/pdf/pdfWorker')).loadPdfRuntime(); });

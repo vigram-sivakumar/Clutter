@@ -27,7 +27,11 @@ const pdfjsMock = vi.hoisted(() => {
   return { rejectRender: (reason: unknown) => rejectRender?.(reason), setRejecter: (fn: (reason: unknown) => void) => (rejectRender = fn) };
 });
 
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: 'worker.mjs' }));
+
 vi.mock('pdfjs-dist', () => ({
+  GlobalWorkerOptions: {},
+  getDocument: () => { throw new Error('unexpected document open'); },
   OutputScale: class {
     sx = 1;
     sy = 1;
@@ -76,6 +80,8 @@ describe('renderPdfPage — cancelling mid-text-layer-render never produces an u
   });
 
   it('calling cancel() while the text-layer render is still in flight does not reject unhandled', async () => {
+    const { loadPdfRuntime } = await import('./pdfWorker');
+    await loadPdfRuntime();
     const { renderPdfPage } = await import('./pdfPageRenderer');
 
     const unhandled = vi.fn();

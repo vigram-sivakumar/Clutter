@@ -22,7 +22,11 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const dprMock = vi.hoisted(() => ({ dpr: 2 }));
 
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: 'worker.mjs' }));
+
 vi.mock('pdfjs-dist', () => ({
+  GlobalWorkerOptions: {},
+  getDocument: () => { throw new Error('unexpected document open'); },
   OutputScale: class {
     sx = dprMock.dpr;
     sy = dprMock.dpr;

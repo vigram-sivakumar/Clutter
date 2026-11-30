@@ -426,3 +426,7 @@ describe('PageHost: the Assets collection plugs into the standard collection arc
     ).toEqual(['img-a', 'img-z']);
   });
 });
+
+// These interaction fixtures exercise the already-loaded PDF runtime; the cold
+// module admission and cancellation path has its own dedicated tests.
+beforeAll(async () => { await (await import('@features/pdf/pdfWorker')).loadPdfRuntime(); });

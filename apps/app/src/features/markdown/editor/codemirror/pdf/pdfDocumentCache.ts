@@ -1,4 +1,5 @@
-import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { openPdfDocument, type PdfLoadingHandle } from '@features/pdf/pdfWorker';
 
 /**
  * Caches an in-flight/loaded `PDFDocumentProxy` per URL, scoped to one
@@ -26,7 +27,7 @@ import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
  * the network fetch/parse.
  *
  * **Ownership, not per-widget destroy.** Individual `PdfEmbedWidget`
- * instances never call `doc.destroy()` themselves (unlike `usePdfDocument.ts`,
+ * instances never destroy the document loading task themselves (unlike `usePdfDocument.ts`,
  * whose one-`PdfViewer`-per-open lifecycle makes per-mount destroy correct)
  * — a widget for the same URL is routinely reconstructed many times across
  * a single editing session, and there is no reliable, race-free point at
@@ -34,7 +35,7 @@ import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
  * about-to-be-mounted widget for the *same* URL still needs the cached
  * document. Ownership is pushed up to this cache's own lifetime instead:
  * `destroyAll()` is called exactly once, when the whole extension is torn
- * down (`embedLivePreview.ts`'s `ViewPlugin.destroy()` — i.e. when the
+ * down, including cancellation before the runtime or document resolves (`embedLivePreview.ts`'s `ViewPlugin.destroy()` — i.e. when the
  * `MarkdownEditor` itself unmounts), which is the one point at which no
  * widget for any URL in this document can possibly still need it.
  */
@@ -44,32 +45,34 @@ export interface PdfDocumentCache {
 }
 
 export function createPdfDocumentCache(): PdfDocumentCache {
-  const entries = new Map<string, Promise<PDFDocumentProxy>>();
+  const entries = new Map<string, PdfLoadingHandle>();
 
   return {
     get(url) {
       const existing = entries.get(url);
       if (existing) {
-        return existing;
+        return existing.promise;
       }
 
-      const promise = getDocument(url).promise;
-      entries.set(url, promise);
+      const entry = openPdfDocument(url);
+      const promise = entry.promise;
+      entries.set(url, entry);
       // A failed load must not poison the cache forever — a missing/corrupt
       // PDF that's later fixed (rename-back, replaced file) should get a
       // genuinely fresh attempt on the next reveal-toggle/rebuild, not a
       // permanently-rejecting cached promise.
       promise.catch(() => {
-        if (entries.get(url) === promise) {
+        if (entries.get(url) === entry) {
           entries.delete(url);
+          void entry.destroy().catch(() => {});
         }
       });
       return promise;
     },
 
     destroyAll() {
-      for (const promise of entries.values()) {
-        promise.then((doc) => doc.destroy()).catch(() => {});
+      for (const entry of entries.values()) {
+        void entry.destroy().catch(() => {});
       }
       entries.clear();
     },

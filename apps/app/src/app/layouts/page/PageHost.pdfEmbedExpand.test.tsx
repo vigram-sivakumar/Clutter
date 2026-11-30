@@ -236,3 +236,7 @@ describe('PageHost: inline PDF embed Expand control opens the real PdfOverlay', 
     expect(document.querySelector('.pdf-overlay .pdf-viewer__title')?.textContent).toBe('Meeting Notes.pdf');
   });
 });
+
+// These interaction fixtures exercise the already-loaded PDF runtime; the cold
+// module admission and cancellation path has its own dedicated tests.
+beforeAll(async () => { await (await import('@features/pdf/pdfWorker')).loadPdfRuntime(); });

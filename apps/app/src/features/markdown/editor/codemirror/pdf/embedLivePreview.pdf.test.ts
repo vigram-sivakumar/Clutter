@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { history } from '@codemirror/commands';
@@ -1319,3 +1319,7 @@ describe('embedLivePreview — PDF embeds, floating controls layout-aware visibi
     }
   });
 });
+
+// These interaction fixtures exercise the already-loaded PDF runtime; the cold
+// module admission and cancellation path has its own dedicated tests.
+beforeAll(async () => { await (await import('@features/pdf/pdfWorker')).loadPdfRuntime(); });

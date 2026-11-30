@@ -527,3 +527,7 @@ describe('PdfViewer — Fit-Width', () => {
     expect(screen.getByText('125%')).toBeInTheDocument();
   });
 });
+
+// These interaction fixtures exercise the already-loaded PDF runtime; the cold
+// module admission and cancellation path has its own dedicated tests.
+beforeAll(async () => { await (await import('@features/pdf/pdfWorker')).loadPdfRuntime(); });

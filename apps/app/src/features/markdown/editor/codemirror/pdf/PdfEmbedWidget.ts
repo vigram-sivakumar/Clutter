@@ -3,7 +3,6 @@ import { EditorSelection } from '@codemirror/state';
 import { WidgetType, type EditorView } from '@codemirror/view';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
-import '@features/pdf/pdfWorker';
 // `.pdf-viewer__page`/`.pdf-viewer__page-canvas`/`.pdf-viewer__status`/
 // `.pdf-viewer__spinner`/`.pdf-viewer__page-indicator`/`.pdf-viewer__title`/
 // `.textLayer` are flat, un-namespaced class selectors (no `.pdf-viewer`
