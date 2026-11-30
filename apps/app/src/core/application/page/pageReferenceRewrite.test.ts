@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   detectHeadingRename,
+  buildRelocationReferencePlan,
+  rewriteReferenceTargetMap,
+  relocationReferenceTarget,
+  type RelocationReferenceEntry,
   isRepresentableHeadingFragment,
   isRepresentableLinkTarget,
   pageLinkTarget,
@@ -208,4 +212,48 @@ it('rewrites decoded targets and headings by their exact escaped source spans', 
   const md = '| A | B |\n|---|---|\n| [[A\\!\\#H\\!\\|Alias]] | other |';
   expect(rewriteReferenceTargets(md, 'A!', 'New')).toBe(md.replace('A\\!', 'New'));
   expect(rewriteHeadingReferences(md, 'H!', 'Next', target => target === 'A!')).toBe(md.replace('H\\!', 'Next'));
+});
+
+
+describe('ADR-084 shared relocation reference plan', () => {
+  it('maps actual installed paths and validates each changed identity without chaining replacements', () => {
+    const entries: RelocationReferenceEntry[] = [
+      { kind: 'folder', id: 'folder', oldPath: '/vault/Projects', newPath: '/vault/Research' },
+      { kind: 'page', id: 'a', oldPath: '/vault/Projects/A.md', newPath: '/vault/Research/B.md' },
+      { kind: 'page', id: 'b', oldPath: '/vault/Research/B.md', newPath: '/vault/Elsewhere.md' },
+      { kind: 'page', id: 'same', oldPath: '/vault/Unchanged.md', newPath: '/vault/Unchanged.md' },
+    ];
+    const checked: string[] = [];
+    const { mapping, guard } = buildRelocationReferencePlan('/vault', entries, entry => checked.push(entry.id));
+    expect([...mapping]).toEqual([
+      ['Projects/', 'Research/'],
+      ['Projects/A', 'Research/B'],
+      ['Research/B', 'Elsewhere'],
+    ]);
+    expect(guard.paths).toEqual([
+      '/vault/Projects', '/vault/Research',
+      '/vault/Projects/A.md', '/vault/Research/B.md',
+      '/vault/Research/B.md', '/vault/Elsewhere.md',
+    ]);
+    expect(checked).toEqual([]);
+    guard.assertCurrent();
+    expect(checked).toEqual(['folder', 'a', 'b']);
+    expect(rewriteReferenceTargetMap('[[Projects/]] [[Projects/A#H|alias]] ![[Research/B]] [[Unchanged]]', mapping))
+      .toBe('[[Research/]] [[Research/B#H|alias]] ![[Elsewhere]] [[Unchanged]]');
+  });
+
+  it('retains the single-target guard refusal and does not validate unchanged identities', () => {
+    const entries: RelocationReferenceEntry[] = [
+      { kind: 'page', id: 'unchanged', oldPath: '/vault/Stable.md', newPath: '/vault/Stable.md' },
+      { kind: 'page', id: 'moved', oldPath: '/vault/A.md', newPath: '/vault/B.md' },
+    ];
+    const { mapping, guard } = buildRelocationReferencePlan('/vault', entries, entry => {
+      expect(entry.id).toBe('moved');
+      throw new Error('Relocation no longer current');
+    });
+    expect([...mapping]).toEqual([['A', 'B']]);
+    expect(() => guard.assertCurrent()).toThrow('Relocation no longer current');
+    expect(relocationReferenceTarget('folder', '/vault/Projects', '/vault')).toBe('Projects/');
+    expect(relocationReferenceTarget('page', '/vault/Projects.md', '/vault')).toBe('Projects');
+  });
 });
