@@ -1,3 +1,4 @@
+import { logicalCellText, projectTableCellSource } from '@core/vault/ingest/grammar/tableCellSourceProjection';
 import type { TagLineContext } from '@core/presentation/getTagLineContexts';
 import { tokenizeInline, type InlineSpan } from './inlineSpan';
 import { sharedMarkdownParser } from './sharedMarkdownParser';
@@ -6,17 +7,17 @@ import { readDateLabel, readEmbedLabel, readTagLabel, readWikiLinkLabel, type In
 
 /** Pure string projection of already selected semantic content. No
  * document selection, DOM, source mutation or activation. */
-export function projectInlineText(spans: readonly InlineSpan[], resolvers: InlineLabelResolvers = {}): string {
+export function projectInlineText(spans: readonly InlineSpan[], resolvers: InlineLabelResolvers = {}, readSourceText: (value: string) => string = value => value): string {
   function label(span: InlineSpan): string {
     if ('children' in span) return span.children.map(label).join('');
     switch (span.kind) {
       case 'text':
-      case 'code': return span.value;
+      case 'code': return readSourceText(span.value);
       case 'wikilink': return readWikiLinkLabel(span.path, span.alias, resolvers.resolveWikiLink).displayLabel;
       case 'tag': return '#' + readTagLabel(span.name, resolvers.resolveTag).displayLabel;
       case 'date': return '@' + readDateLabel(span.isoDate, span.time).label;
-      case 'link': return span.label;
-      case 'image': return span.alt;
+      case 'link': return readSourceText(span.label);
+      case 'image': return readSourceText(span.alt);
       case 'embed': return readEmbedLabel(span.path, resolvers.resolveEmbed);
     }
   }
@@ -30,9 +31,10 @@ export function projectSelectedText(text: string, resolvers: InlineLabelResolver
 
 /** Read cells in the exact full-source syntax context. */
 export function projectTagContext(context: TagLineContext, markdown: string, resolvers: InlineLabelResolvers = {}): string {
-  return context.cell
-    ? projectInlineText(tokenizeInline(context.cell, markdown, undefined, { includeTableBreaks: true }), resolvers)
-    : projectSelectedText(context.lineText, resolvers);
+  if (!context.cell) return projectSelectedText(context.lineText, resolvers);
+  const raw = markdown.slice(context.cell.from, context.cell.to);
+  const decode = projectTableCellSource(raw).canonical ? logicalCellText : undefined;
+  return projectInlineText(tokenizeInline(context.cell, markdown, undefined, { includeTableBreaks: true }), resolvers, decode);
 }
 
 /** Daily Notes retain the first physical line of their selected block. */

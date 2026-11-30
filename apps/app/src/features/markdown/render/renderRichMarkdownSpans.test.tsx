@@ -8,11 +8,11 @@ import type { ResolveTag, TagResolution } from '../editor/codemirror/tag/tagReso
 import type { ResolveWikiLink, WikiLinkResolution } from '../editor/codemirror/wikilink/wikiLinkResolution';
 import type { PageEmbedResolution, ResolvePageEmbed } from './blocks/pageEmbedResolution';
 import { renderRichMarkdownSpans, type RichMarkdownResolvers } from './renderRichMarkdownSpans';
-import { tokenizeCompactMarkdown } from './tokenizeCompactMarkdown';
+import { tokenizeSelectedBlock } from './selectedBlockTestSupport';
 
 /** Test the rich inline owner with selected source; no production compact adapter. */
 function renderRichSelection(markdown: string, resolvers: RichMarkdownResolvers = {}) {
-  return <>{renderRichMarkdownSpans(tokenizeCompactMarkdown(markdown), resolvers)}</>;
+  return <>{renderRichMarkdownSpans(tokenizeSelectedBlock(markdown), resolvers)}</>;
 }
 import { pinDateFormat } from '@shared/testing/pinDateFormat';
 

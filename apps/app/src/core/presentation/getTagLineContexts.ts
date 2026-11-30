@@ -18,7 +18,7 @@ export function groupTagLineContexts(markdown: string, tags: Page['analysis']['t
   if (occurrences.length === 0) return [];
   // The ingest grammar is authoritative for both Tag and TableCell.
   // A physical pipe alone is not evidence of table membership.
-  const tree = tagParser.parse(markdown);
+  const tree = markdown.includes('|') ? tagParser.parse(markdown) : undefined;
   const contexts = new Map<string, { lineText: string; ranges: SourceRange[]; cell?: SyntaxNode }>();
 
   for (const occurrence of occurrences) {
@@ -26,9 +26,9 @@ export function groupTagLineContexts(markdown: string, tags: Page['analysis']['t
     const nextNewline = markdown.indexOf('\n', occurrence.to);
     const lineEnd = nextNewline === -1 ? markdown.length : nextNewline;
     let cell: SyntaxNode | undefined;
-    let node: SyntaxNode | null = tree.resolveInner(occurrence.from, 1);
+    let node: SyntaxNode | null = tree?.resolveInner(occurrence.from, 1) ?? null;
     // Match the actual authoritative occurrence, not a repeated string.
-    if (node.name === 'Tag' && node.from === occurrence.from && node.to === occurrence.to) {
+    if (node?.name === 'Tag' && node.from === occurrence.from && node.to === occurrence.to) {
       for (node = node.parent; node; node = node.parent) {
         if (node.name === 'TableCell' &&
             (node.parent?.name === 'TableHeader' || node.parent?.name === 'TableRow') &&

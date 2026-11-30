@@ -31,6 +31,13 @@ describe('single-string projection', () => {
     expect(contexts[1]!.cell!.from).not.toBe(contexts[3]!.cell!.from);
   });
 
+  it('decodes transported literal pipes without changing resolved labels', () => {
+    const markdown = '| A | B |\n| --- | --- |\n| A \\| B #work | Other |';
+    const tags = new TagExtractor().extract(markdown) as unknown as Page['analysis']['tags'];
+    const contexts = groupTagLineContexts(markdown, tags, 'work');
+    expect(contexts.map(context => projectTagContext(context, markdown))).toEqual(['A | B #work']);
+  });
+
   it('keeps ordinary line grouping and excludes literal code/escaped tags', () => {
     const markdown = 'first #work #work\nnext #work\n`#work` \\#work';
     const tags = new TagExtractor().extract(markdown) as unknown as Page['analysis']['tags'];
