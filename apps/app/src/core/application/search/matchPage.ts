@@ -318,6 +318,42 @@ function positionsOf(text: string, token: string, cap: number): number[] {
 }
 
 /**
+ * Positions arrive in ascending order from positionsOf. Visit them by
+ * increasing distance from the anchor, choosing the lower position first
+ * on a tie (the original ascending exhaustive scan's tie rule).
+ * The first non-overlapping occurrence is therefore exactly the one that
+ * scan would select, without checking every farther occurrence.
+ */
+function nearestFreePosition(
+  positions: readonly number[],
+  length: number,
+  anchor: number,
+  taken: readonly (readonly [number, number])[]
+): number | undefined {
+  let low = 0;
+  let high = positions.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (positions[middle]! < anchor) low = middle + 1;
+    else high = middle;
+  }
+
+  let left = low - 1;
+  let right = low;
+  while (left >= 0 || right < positions.length) {
+    const position = right >= positions.length ||
+      (left >= 0 && anchor - positions[left]! <= positions[right]! - anchor)
+      ? positions[left--]!
+      : positions[right++]!;
+
+    if (taken.every(([from, to]) => position + length <= from || position >= to)) {
+      return position;
+    }
+  }
+  return undefined;
+}
+
+/**
  * Gives every query word an occurrence of its own — two words never share a stretch of text, so `new n` is not
  * satisfied by the single word "new" — and measures how close together such a set can be. Null when no such set
  * exists; otherwise the length of the tightest window holding one, or `span: null` when the words are all present
@@ -342,15 +378,7 @@ function placeTokens(
     let placed = true;
 
     for (let token = 1; token < positionsByToken.length && placed; token++) {
-      let nearest: number | undefined;
-
-      for (const position of positionsByToken[token]!) {
-        const free = taken.every(([from, to]) => position + lengths[token]! <= from || position >= to);
-
-        if (free && (nearest === undefined || Math.abs(position - anchor) < Math.abs(nearest - anchor))) {
-          nearest = position;
-        }
-      }
+      const nearest = nearestFreePosition(positionsByToken[token]!, lengths[token]!, anchor, taken);
 
       if (nearest === undefined) {
         placed = false;

@@ -650,3 +650,84 @@ describe('completeness and word order', () => {
     expect(scoreOf('new note', { title: 'x' }, 'new note')).toBe(scoreOf('new note', { title: 'x' }, 'new note, '.repeat(60)));
   });
 });
+
+describe('proximity placement — exhaustive scoring parity', () => {
+  // Independent reproduction of the previous ascending exhaustive scan.
+  // ASCII fixtures isolate placement: no phrase fast path (two spaces or
+  // newline between words), no fuzzy metadata or Markdown delimiters.
+  function exhaustiveBody(query: string, text: string): Classification | null {
+    const tokens = parseQuery(query)!.tokens;
+    const wordStart = (at: number) => at === 0 || !/[a-z0-9]/.test(text[at - 1]!);
+    const positions = tokens.map(token => {
+      const found: number[] = [];
+      for (let at = text.indexOf(token); at >= 0 && found.length < 30; at = text.indexOf(token, at + 1)) {
+        if (token.length >= 3 || wordStart(at)) found.push(at);
+      }
+      return found;
+    });
+    if (positions.some(found => !found.length)) return null;
+    let feasible = false;
+    let best: number | null = null;
+    let bestOrdered = true;
+    for (const anchor of positions[0]!) {
+      const taken: [number, number][] = [[anchor, anchor + tokens[0]!.length]];
+      let start = anchor;
+      let end = anchor + tokens[0]!.length;
+      let previous = anchor;
+      let ordered = true;
+      for (let i = 1; i < tokens.length; i++) {
+        const length = tokens[i]!.length;
+        let nearest: number | undefined;
+        for (const position of positions[i]!) {
+          if (taken.every(([from, to]) => position + length <= from || position >= to) &&
+            (nearest === undefined || Math.abs(position - anchor) < Math.abs(nearest - anchor))) {
+            nearest = position;
+          }
+        }
+        if (nearest === undefined) break;
+        taken.push([nearest, nearest + length]);
+        start = Math.min(start, nearest);
+        end = Math.max(end, nearest + length);
+        ordered &&= nearest > previous;
+        previous = nearest;
+      }
+      if (taken.length !== tokens.length) continue;
+      feasible = true;
+      const span = end - start;
+      if (span <= 200 && !text.slice(start, end).includes('\n') && (best === null || span < best)) {
+        best = span;
+        bestOrdered = ordered;
+      }
+    }
+    if (!feasible) return null;
+    const quality = best === null ? 35 : positions.every(found => found.some(wordStart)) ? 60 : 35;
+    const proximity = best === null ? 10 : Math.min(bestOrdered ? 70 : 40, Math.max(20, 70 - (best - query.length) * 0.8));
+    return { cls: 'body', score: (best === null ? 250 : 320) + 0.45 * quality + 0.2 * proximity, pendingBody: true, fuzzy: false };
+  }
+
+  it('preserves score, order, non-overlap, tie-breaking, line boundaries and capped occurrence sets', () => {
+    const words = ['alpha', 'alpine', 'beta', 'alphabet', 'a', 'b', 'gamma', 'megabeta', 'x'];
+    const queries = ['alpha a', 'alpha beta', 'a alpha beta', 'beta alpha al', 'alpha beta gamma', 'al a b', 'alpha beta a gamma'];
+    let seed = 7919;
+    const next = (n: number) => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed % n;
+    };
+    const fixtures = [
+      'alpha', 'a  alpha  a', 'alpha  beta  alpha', 'alpha\nbeta',
+      'beta  alpha  beta', 'alphabet  alpha  beta  alpine', 'megabeta  alpha',
+      'alpha  ' + 'x  '.repeat(100) + 'beta',
+      'alpha  '.repeat(40) + 'beta  a',
+      'beta  '.repeat(40) + 'alpha  a',
+      ...Array.from({ length: 240 }, () =>
+        Array.from({ length: 2 + next(95) }, () => words[next(words.length)]! + (next(5) === 0 ? '\n' : '  ')).join('')
+      ),
+    ];
+    for (const query of queries) {
+      for (const text of fixtures) {
+        expect(classification(query, { title: 'unrelated' }, text), query + ': ' + text)
+          .toEqual(exhaustiveBody(query, text));
+      }
+    }
+  });
+});
