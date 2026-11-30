@@ -43,7 +43,6 @@ import {
   referencesHeading,
   rewriteHeadingReferences,
   rewriteReferenceTargetMap,
-  rewriteReferenceTargets,
   type HeadingRename,
   type ReferenceRewriteSkipReason,
   type ReferenceRewriteSummary,
@@ -3406,11 +3405,9 @@ export class PageOperations {
   }
 
   /**
-   * The second half of rename(): rewrites each referencing note's links and embeds from the old path to
-   * the new one, one note at a time, through mutateBody — so an open editor's unsaved text is the text
-   * that is rewritten, and every write goes through the Gate. The rename itself has already succeeded
-   * and stays so: nothing here throws, one note's failure never stops the rest, and everything left
-   * undone is reported (and logged) rather than hidden.
+   * A single admitted page move/rename has its own reporting policy for
+   * reoccupied paths and unrepresentable titles. Execute it through the
+   * same per-source pipeline as a batch of folder/relocation targets.
    */
   private async rewriteReferencesAfterRename(
     pageId: string,
@@ -3421,104 +3418,52 @@ export class PageOperations {
     const root = this.vault.root;
     const from = pageLinkTarget(oldPath, root);
     const to = pageLinkTarget(newPath, root);
+    if (from === to) return NO_REFERENCE_REWRITE;
 
-    if (from === to) {
-      return NO_REFERENCE_REWRITE;
-    }
-
-    const rewrittenPageIds: string[] = [];
-    const skipped: { pageId: string; path: string; reason: ReferenceRewriteSkipReason }[] = [];
-    const failed: { pageId: string; path: string; message: string }[] = [];
     const guard: ReferenceMutationGuard = {
       paths: [oldPath, newPath],
       assertCurrent: () => this.coordinator.assertRelocationCurrent('page', pageId, oldPath, newPath),
     };
-    const transform = (markdown: string): string => rewriteReferenceTargets(markdown, from, to);
-
-    for (const sourceId of referencingPageIds) {
-      const source = this.vault.getPage(sourceId);
-
-      if (!source) {
-        continue;
+    return this.executeRelocationReferenceRewrite(
+      referencingPageIds,
+      new Map([[from, to]]),
+      guard,
+      `references to "${from}" were not all updated to "${to}"`,
+      () => {
+        if (this.vault.getPageByPath(oldPath)) return 'old-path-reoccupied';
+        if (!isRepresentableLinkTarget(to)) return 'unsupported-title';
+        return undefined;
       }
-
-      try {
-        // Someone created a note at the old path since: the old text may now mean that note.
-        if (this.vault.getPageByPath(oldPath)) {
-          skipped.push({ pageId: sourceId, path: source.path, reason: 'old-path-reoccupied' });
-          continue;
-        }
-
-        if (!isRepresentableLinkTarget(to)) {
-          skipped.push({ pageId: sourceId, path: source.path, reason: 'unsupported-title' });
-          continue;
-        }
-
-        if (!(await this.matchesDisk(source))) {
-          skipped.push({ pageId: sourceId, path: source.path, reason: 'changed-on-disk' });
-          continue;
-        }
-
-        const session = this.documentRegistry.get(sourceId);
-        const current = session?.currentRevision.markdown ?? source.source.markdown;
-
-        // Nothing to write when the text has no reference left to point (no pointless save).
-        if (transform(current) === current) {
-          continue;
-        }
-
-        guard?.assertCurrent();
-        await this.mutateBody(sourceId, transform, { allowArchived: true, referenceGuard: guard });
-
-        if (session && !this.vault.isPageEffectivelyArchived(source)) {
-          await this.requestSave(sourceId);
-          if (session.isDirty || session.state === DocumentState.SaveError) throw new Error('Reference changes have not been saved');
-        }
-
-        guard?.assertCurrent();
-        rewrittenPageIds.push(sourceId);
-      } catch (error) {
-        failed.push({
-          pageId: sourceId,
-          path: source.path,
-          message: error instanceof Error ? error.message : String(error),
-        });
-      }
-    }
-
-    const complete = failed.length === 0 && skipped.length === 0;
-
-    if (!complete) {
-      console.warn(
-        `PageOperations: references to "${from}" were not all updated to "${to}" — ` +
-          `${failed.length} failed, ${skipped.length} skipped (${[...new Set(skipped.map((s) => s.reason))].join(', ') || 'none'}).`
-      );
-    }
-
-    return { rewrittenPageIds, skipped, failed, complete };
+    );
   }
 
   /**
-   * The batched counterpart to rewriteReferencesAfterRename(), for when more than one target changed in
-   * a single operation — a moved/renamed folder's own folder-link target plus every descendant page's and
-   * descendant folder's, all at once. Same per-page mechanics (current session text so unsaved edits
-   * survive, the disk-change guard, one mutateBody + at most one requestSave, one failure never stopping
-   * the rest, a summary instead of a throw), but one rewrite-and-save per referencing page covers every
-   * target in `mapping` it happens to reference, rather than one save per moved target.
-   *
-   * Which old->new pairs belong in `mapping` — and whether a given pair is still safe to rewrite (a
-   * representable new target, an old path nobody has reoccupied since) — is the caller's judgment, made
-   * with whatever it alone knows about what moved; this method only executes an already-decided,
-   * already-filtered mapping against an already-found list of referencing pages. `FolderOperations.move()`/
-   * `.rename()` are its only callers today (via the Composition Root's injected closure, the same
-   * constructor-injected-hook shape `prepareNavigation`/`flushPagesBeforeArchive` already use) — the one
-   * aggregate-over extension of rewriteReferencesAfterRename()'s single-target shape, not a second
-   * implementation of "find references, rewrite, save."
+   * Execute the caller's already-filtered mapping for one relocation
+   * batch. One rewrite and save per source, regardless of target count.
+   * FolderOperations retains its mapping and feedback policy. ADR-084
+   * external relocation will use this same application-owned executor.
    */
   public async rewriteReferences(
     referencingPageIds: readonly string[],
     mapping: ReadonlyMap<string, string>,
     guard?: ReferenceMutationGuard
+  ): Promise<ReferenceRewriteSummary> {
+    return this.executeRelocationReferenceRewrite(
+      referencingPageIds,
+      mapping,
+      guard,
+      `a batch of ${mapping.size} moved reference target(s) was not fully carried into every page that pointed at them`
+    );
+  }
+
+  /** Preserve the current session, disk-change checks, guarded mutation
+   * and per-source outcome accounting for both relocation entry points. */
+  private async executeRelocationReferenceRewrite(
+    referencingPageIds: readonly string[],
+    mapping: ReadonlyMap<string, string>,
+    guard: ReferenceMutationGuard | undefined,
+    description: string,
+    preflight?: () => ReferenceRewriteSkipReason | undefined
   ): Promise<ReferenceRewriteSummary> {
     if (mapping.size === 0 || referencingPageIds.length === 0) {
       return NO_REFERENCE_REWRITE;
@@ -3537,6 +3482,11 @@ export class PageOperations {
       }
 
       try {
+        const reason = preflight?.();
+        if (reason) {
+          skipped.push({ pageId: sourceId, path: source.path, reason });
+          continue;
+        }
         if (!(await this.matchesDisk(source))) {
           skipped.push({ pageId: sourceId, path: source.path, reason: 'changed-on-disk' });
           continue;
@@ -3573,7 +3523,7 @@ export class PageOperations {
 
     if (!complete) {
       console.warn(
-        `PageOperations: a batch of ${mapping.size} moved reference target(s) was not fully carried into every page that pointed at them — ` +
+        `PageOperations: ${description} — ` +
           `${failed.length} failed, ${skipped.length} skipped (${[...new Set(skipped.map((s) => s.reason))].join(', ') || 'none'}).`
       );
     }
