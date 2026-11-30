@@ -603,3 +603,177 @@ describe('an edit saved through the atomic provider', () => {
     });
   });
 });
+
+
+describe('ADR-084 guarded durable reference mutation', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const rewrite = (text: string) => text.replace('Original body', 'Rewritten body');
+  function latch() {
+    let release!: () => void;
+    const promise = new Promise<void>(resolve => { release = resolve; });
+    return { promise, release };
+  }
+
+  it('publishes only the installed revision, including already committed dirty text', async () => {
+    const parts = await openOnAtomicProvider();
+    const { pageOperations, page, session, disk, vault } = parts;
+    pageOperations.commitEdit(page.id, 'Original body plus my text');
+    const validate = vi.fn(async () => {
+      expect(session.currentRevision.markdown).toBe('Original body plus my text');
+    });
+    await pageOperations.mutateBody(page.id, rewrite, {
+      referenceGuard: { paths: [page.path], assertCurrent: () => {}, validateAdmitted: validate },
+    });
+    expect(validate).toHaveBeenCalled();
+    expect(session.currentRevision.markdown).toBe('Rewritten body plus my text');
+    expect(session.isDirty).toBe(false);
+    expect(vault.getPage(page.id)?.source.markdown).toBe('Rewritten body plus my text');
+    expect(session.diskFingerprint).toBe(contentIdentity(await disk.readFile(page.path)));
+  });
+
+  it('does not introduce a speculative revision when a queued guard refuses', async () => {
+    const { pageOperations, page, session, disk, writer } = await openOnAtomicProvider();
+    pageOperations.commitEdit(page.id, 'Original body plus my text');
+    const revision = session.currentRevision;
+    const bytes = await disk.readFile(page.path);
+    await expect(pageOperations.mutateBody(page.id, rewrite, {
+      referenceGuard: {
+        paths: [page.path], assertCurrent: () => {},
+        validateAdmitted: async () => { throw new Error('Superseded destination'); },
+      },
+    })).rejects.toThrow('Superseded destination');
+    expect(session.currentRevision).toBe(revision);
+    expect(await disk.readFile(page.path)).toBe(bytes);
+    expect(writer.calls.filter(call => call.startsWith('write:'))).toEqual([]);
+    await pageOperations.requestSave(page.id);
+    expect(await disk.readFile(page.path)).toContain('Original body plus my text');
+    expect(await disk.readFile(page.path)).not.toContain('Rewritten body');
+  });
+
+  it('does not publish or retry a proposed rewrite after a refused physical write', async () => {
+    const { pageOperations, page, session, disk, writer } = await openOnAtomicProvider();
+    pageOperations.commitEdit(page.id, 'Original body plus my text');
+    const revision = session.currentRevision;
+    writer.inject({ kind: 'not-committed', reason: 'readOnlyTarget' });
+    await expect(pageOperations.mutateBody(page.id, rewrite, {
+      referenceGuard: { paths: [page.path], assertCurrent: () => {} },
+    })).rejects.toBeDefined();
+    expect(session.currentRevision).toBe(revision);
+    expect(session.isDirty).toBe(true);
+    expect(await disk.readFile(page.path)).toContain('Original body');
+    await pageOperations.requestSave(page.id);
+    expect(await disk.readFile(page.path)).toContain('Original body plus my text');
+    expect(await disk.readFile(page.path)).not.toContain('Rewritten body');
+  });
+
+  it('refuses a changed source on disk without transforming the open editor', async () => {
+    const { pageOperations, page, session, disk, writer } = await openOnAtomicProvider();
+    const revision = session.currentRevision;
+    const external = (await disk.readFile(page.path)).replace('Original body', 'External edit');
+    await disk.writeFile(page.path, external);
+    const transform = vi.fn(rewrite);
+    await expect(pageOperations.mutateBody(page.id, transform, {
+      referenceGuard: { paths: [page.path], assertCurrent: () => {} },
+    })).rejects.toBeDefined();
+    expect(transform).not.toHaveBeenCalled();
+    expect(session.currentRevision).toBe(revision);
+    expect(await disk.readFile(page.path)).toBe(external);
+    expect(writer.calls.filter(call => call.startsWith('write:'))).toEqual([]);
+  });
+
+  it('preserves typing during the physical write and refuses to advance the newer buffer base', async () => {
+    const { pageOperations, page, session, disk, writer, vault } = await openOnAtomicProvider();
+    const started = latch(), resume = latch();
+    const base = session.diskFingerprint;
+    const write = writer.write.bind(writer);
+    vi.spyOn(writer, 'write').mockImplementation(async attempt => {
+      started.release();
+      await resume.promise;
+      return write(attempt);
+    });
+    const mutation = pageOperations.mutateBody(page.id, rewrite, {
+      referenceGuard: { paths: [page.path], assertCurrent: () => {} },
+    });
+    const outcome = expect(mutation).rejects.toThrow('unsaved content retained');
+    await started.promise;
+    expect(session.currentRevision.markdown).toBe('Original body');
+    pageOperations.commitEdit(page.id, 'Original body typed during write');
+    const latest = session.currentRevision;
+    resume.release();
+    await outcome;
+    expect(session.currentRevision).toBe(latest);
+    expect(session.diskFingerprint).toBe(base);
+    expect(session.isDirty).toBe(true);
+    expect(vault.getPage(page.id)?.source.markdown).toBe('Rewritten body');
+    await pageOperations.requestSave(page.id);
+    expect(session.currentRevision).toBe(latest);
+    expect(await disk.readFile(page.path)).toContain('Rewritten body');
+    expect(await disk.readFile(page.path)).not.toContain('typed during write');
+  });
+
+  it('refuses a competing direct save rather than overwriting the already-installed reference revision', async () => {
+    const { pageOperations, page, session, disk, writer } = await openOnAtomicProvider();
+    const started = latch(), resume = latch();
+    const base = session.diskFingerprint;
+    const write = writer.write.bind(writer);
+    vi.spyOn(writer, 'write').mockImplementation(async attempt => {
+      started.release();
+      await resume.promise;
+      return write(attempt);
+    });
+    const mutation = pageOperations.mutateBody(page.id, rewrite, {
+      referenceGuard: { paths: [page.path], assertCurrent: () => {} },
+    });
+    const refused = expect(mutation).rejects.toThrow('unsaved content retained');
+    await started.promise;
+    const direct = pageOperations.save(page.id, 'Original body direct edit');
+    const directRefused = expect(direct).rejects.toBeDefined();
+    resume.release();
+    await Promise.all([refused, directRefused]);
+    expect(session.currentRevision.markdown).toBe('Original body direct edit');
+    expect(session.diskFingerprint).toBe(base);
+    expect(session.isDirty).toBe(true);
+    expect(await disk.readFile(page.path)).toContain('Rewritten body');
+  });
+
+  it('refuses a disposed and reopened session before any source transform', async () => {
+    const { pageOperations, page, session, documentRegistry, disk, writer } = await openOnAtomicProvider();
+    const started = latch(), resume = latch();
+    const transform = vi.fn(rewrite);
+    const bytes = await disk.readFile(page.path);
+    const mutation = pageOperations.mutateBody(page.id, transform, {
+      referenceGuard: {
+        paths: [page.path], assertCurrent: () => {},
+        validateAdmitted: async () => { started.release(); await resume.promise; },
+      },
+    });
+    const refused = expect(mutation).rejects.toBeDefined();
+    await started.promise;
+    documentRegistry.close(page.id);
+    const reopened = documentRegistry.open(page.id, page.source.markdown);
+    reopened.diskFingerprint = page.sourceFingerprint;
+    resume.release();
+    await refused;
+    expect(session.state).toBe(DocumentState.Disposed);
+    expect(reopened.currentRevision.markdown).toBe('Original body');
+    expect(transform).not.toHaveBeenCalled();
+    expect(await disk.readFile(page.path)).toBe(bytes);
+    expect(writer.calls.filter(call => call.startsWith('write:'))).toEqual([]);
+  });
+
+  it('does not persist unrelated dirty text when the guarded transform is already a no-op', async () => {
+    const { pageOperations, page, session, disk, writer } = await openOnAtomicProvider();
+    pageOperations.commitEdit(page.id, 'My unrelated unsaved text');
+    const revision = session.currentRevision;
+    const bytes = await disk.readFile(page.path);
+    await pageOperations.mutateBody(page.id, rewrite, {
+      referenceGuard: { paths: [page.path], assertCurrent: () => {} },
+    });
+    expect(session.currentRevision).toBe(revision);
+    expect(session.isDirty).toBe(true);
+    expect(await disk.readFile(page.path)).toBe(bytes);
+    expect(writer.calls.filter(call => call.startsWith('write:'))).toEqual([]);
+  });
+});
