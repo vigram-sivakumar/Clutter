@@ -25,11 +25,11 @@ export interface PageReference {
   readonly ranges: readonly SourceRange[];
   /**
    * The referencing line, and only that line, as its own document — what the entry's read-only editor preview
-   * renders. `null` when it should not be previewed in the editor (it holds an embed, or is very long; see
-   * `extractReferenceLine`): the entry then shows `excerpt` through the compact renderer instead.
+   * renders. `null` when it should not be previewed in the editor (it is empty or very long; see
+   * `extractReferenceLine`): the entry then shows `excerpt` as plain text instead.
    */
   readonly line: string | null;
-  /** The referencing line, trimmed of its list/heading marker — the compact fallback for `line`. */
+  /** The referencing line, trimmed of its list/heading marker — the plain-text fallback for `line`. */
   readonly excerpt: string;
   /** Present when this entry is a task surfaced under the Daily Note matching its due date. */
   readonly task?: SourcedTask;

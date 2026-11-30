@@ -1,18 +1,13 @@
 /**
  * Work limit for a reference preview, not a visual contract (the preview's own max-height clips what is left).
- * A line over it is not extracted: the caller falls back to the compact one-line rendering instead of building
+ * A line over it is not extracted: the caller falls back to the plain-text excerpt instead of building
  * an editor view around a very long line.
  */
 export const MAX_REFERENCE_LINE_CHARS = 1500;
 
-const EMBED = /!\[\[/;
-
-/**
- * Whether `text` holds an embed (`![[...]]`). The editor renders an embed's content, which a reference never
- * shows, so such text is not previewed in the editor.
- */
-export function containsEmbed(text: string): boolean {
-  return EMBED.test(text);
+/** Shared bounded-work policy for note and task previews. */
+export function canPreviewReference(text: string): boolean {
+  return text.length > 0 && text.length <= MAX_REFERENCE_LINE_CHARS;
 }
 
 /** A reference's line: where it starts (its identity within the page) and what to preview of it. */
@@ -21,7 +16,7 @@ export interface ReferenceLine {
   readonly from: number;
   /**
    * The line as its own document, for the editor preview, or `null` when it should not be previewed in the
-   * editor: it holds an embed, or it is over the work limit. The caller then shows the compact rendering.
+   * editor: it is empty or over the work limit. The caller then shows the plain-text excerpt.
    *
    * Only the line itself — never the rest of the paragraph, list or quote it belongs to — verbatim apart from
    * its leading indentation, which is dropped so a nested list item (or an indented continuation line) reads
@@ -43,11 +38,6 @@ export function extractReferenceLine(
 
   return {
     from,
-    text:
-      text.length === 0 ||
-      text.length > MAX_REFERENCE_LINE_CHARS ||
-      containsEmbed(text)
-        ? null
-        : text,
+    text: canPreviewReference(text) ? text : null,
   };
 }

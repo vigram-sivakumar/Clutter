@@ -687,51 +687,30 @@ describe('PageReferences: editor previews', () => {
     );
   });
 
-  it('shows a line with an embed compactly, never rendering the embedded content', () => {
-    setup(
-      [TARGET, page('n', 'Alpha.md', 'above\nsee ![[Target]] here\nbelow')],
-      'target',
-      {
-        resolveEmbed: () => ({
-          status: 'resolved',
-          pageId: 'target',
-          title: 'Target',
-          markdown: 'Embedded body that must not appear',
-          icon: 'note',
-          emoji: null,
-        }),
-      }
-    );
-
-    // No editor of any kind — so no nested editor for the embed either — and only the embed's own line.
-    expect(previews()).toHaveLength(0);
-    expect(document.querySelector('.cm-editor')).toBeNull();
+  it('shows an embed through read-only WikiLink presentation, never embedded content', () => {
+    setup([TARGET, page('n', 'Alpha.md', 'above\nsee ![[Target]] here\nbelow')], 'target', {
+      resolveWikiLink: () => ({
+        status: 'resolved', pageId: 'target', displayLabel: 'Target',
+        activate: () => {}, icon: 'note', emoji: null,
+      }),
+    });
+    expect(previews()).toHaveLength(1);
+    expect(document.querySelectorAll('.cm-editor')).toHaveLength(1);
     expect(document.querySelector('.cm-note-embed')).toBeNull();
-    const body = document.querySelector('.reference-entry__body.line-clamp-3');
-    expect(body).not.toBeNull();
-    // The embed is drawn as a wiki link (the editor's wiki-link DOM), titled by what it embeds.
-    expect(
-      body!.querySelector('.tok-wikilink .tok-wikilink__icon-wrap')
-    ).not.toBeNull();
-    expect(body!.querySelector('.tok-wikilink__title')).toHaveTextContent(
-      'Target'
-    );
-    expect(body!.textContent).toContain('see');
-    expect(body!.textContent).not.toContain(
-      'Embedded body that must not appear'
-    );
-    expect(body!.textContent).not.toContain('above');
-    expect(body!.textContent).not.toContain('below');
+    const body = document.querySelector('.reference-preview')!;
+    expect(body.querySelector('.tok-wikilink .tok-wikilink__icon-wrap')).not.toBeNull();
+    expect(body.querySelector('.tok-wikilink__title')).toHaveTextContent('Target');
+    expect(body.textContent).toContain('see');
+    expect(body.textContent).not.toContain('above');
+    expect(body.textContent).not.toContain('below');
+    expect(EditorView.findFromDOM(previews()[0]!)!.state.doc.toString()).toBe('see ![[Target]] here');
   });
 
-  it('shows a task with an embed compactly too', () => {
+  it('shows a task embed through the same read-only preview', () => {
     setup([TARGET, page('t', 'Planner.md', '- [ ] open ![[Target]]')]);
-
-    expect(previews()).toHaveLength(0);
+    expect(previews()).toHaveLength(1);
     expect(document.querySelector('.cm-note-embed')).toBeNull();
-    expect(
-      document.querySelector('.reference-entry__body.line-clamp-3')
-    ).not.toBeNull();
+    expect(document.querySelector('.reference-preview .tok-wikilink')).not.toBeNull();
   });
 
   it('previews a task through the same view, with completed styling when it is done', () => {
@@ -750,13 +729,16 @@ describe('PageReferences: editor previews', () => {
     expect(done!).toHaveClass('cm-task-completed');
   });
 
-  it('falls back to the compact one-line rendering when the line is too long to preview', () => {
-    setup([TARGET, page('big', 'Big.md', `${'x'.repeat(1600)} [[Target]]`)]);
-
+  it('falls back to plain text when the line is too long to preview', () => {
+    const text = `${'x'.repeat(1600)} [[Target]]`;
+    setup([TARGET, page('big', 'Big.md', text), page('task', 'Task.md', '- [ ] ' + text)]);
     expect(previews()).toHaveLength(0);
-    expect(
-      document.querySelector('.reference-entry__body.line-clamp-3')
-    ).not.toBeNull();
+    const bodies = document.querySelectorAll('.reference-entry__body.line-clamp-3');
+    expect(bodies).toHaveLength(2);
+    for (const body of bodies) {
+      expect(body.textContent).toBe(text);
+      expect(body.querySelector('.tok-wikilink')).toBeNull();
+    }
   });
 
   it('builds the extension list once for every entry in the section', () => {

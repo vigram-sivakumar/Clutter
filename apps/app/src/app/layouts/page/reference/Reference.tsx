@@ -104,11 +104,11 @@ export function ReferenceGroup({
 }
 
 interface ReferenceEntryProps {
-  /** The compact context: a task's text, or the line that references the open page. Shown when there is no `preview`. */
+  /** The plain-text fallback: a task's text, or the line that references the open page. Shown when there is no `preview`. */
   children?: ReactNode;
   /**
    * A read-only editor preview of the reference's Markdown (`ReferencePreview`, which is itself the entry's body
-   * element), shown instead of `children`. Absent when no block could be extracted — the compact `children` is the fallback.
+   * element), shown instead of `children`. Absent when no block could be extracted — plain-text `children` is the fallback.
    */
   preview?: ReactNode;
   /** Present only for a task: renders the checkbox. */

@@ -537,11 +537,11 @@ describe('getPageReferences', () => {
       expect(notes.map((entry) => entry.line)).toEqual([`- nested **bold** and ${T} ~~old~~`]);
     });
 
-    it('does not preview a line that holds an embed in the editor, so the embedded content never renders', () => {
+    it('passes embed source unchanged to the read-only reference renderer', () => {
       const { notes } = refs(`before\nsee ![[Projects/Target]] now\nafter`);
 
       expect(notes).toHaveLength(1);
-      expect(notes[0]!.line).toBeNull();
+      expect(notes[0]!.line).toBe('see ![[Projects/Target]] now');
       expect(notes[0]!.excerpt).toBe('see ![[Projects/Target]] now');
     });
 

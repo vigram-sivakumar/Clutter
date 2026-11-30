@@ -164,36 +164,53 @@ describe('ReferencePreview', () => {
     expect(tabbable()).toEqual([]);
   });
 
-  it('bounds embed nesting: an embed in a preview renders, but what that embed embeds does not (no unbounded views)', async () => {
-    const notes: Record<string, string> = {
-      A: 'inside A ![[B]]',
-      B: 'inside B ![[C]]',
-      C: 'inside C ![[A]]',
-    };
-    const resolvePageEmbed = (path: string) => ({
-      status: 'resolved' as const,
-      pageId: path,
-      title: path,
-      markdown: notes[path] ?? '',
-      icon: 'note' as const,
-      emoji: null,
-    });
-    const shared = createReferencePreviewExtensions(() => ({
-      resolvePageEmbed,
-      // Page targets: the image and PDF resolvers decline first, as they do in production.
-      resolveEmbedImage: () => ({ status: 'unresolved', alt: '' }),
-      resolveEmbedPdf: () => ({ status: 'non-pdf' }),
+  it('projects note, image and PDF embeds as WikiLinks without rendering embedded content or changing source', () => {
+    const activate = vi.fn();
+    const resolveWikiLink = vi.fn((path: string, alias: string | null) => ({
+      status: 'resolved' as const, pageId: path, displayLabel: alias ?? path, activate,
+      icon: 'note' as const, emoji: null,
     }));
+    const shared = createReferencePreviewExtensions(() => ({ resolveWikiLink }));
+    const markdown = 'Start ![[A|My alias]] ![[photo.png|300,fit]] ![[paper.pdf]]';
+    const { container } = render(<ReferencePreview markdown={markdown} extensions={shared} />);
+    expect(container.querySelectorAll('.cm-editor')).toHaveLength(1);
+    expect([...container.querySelectorAll('.tok-wikilink__title')].map(el => el.textContent)).toEqual(['My alias', 'photo.png', 'paper.pdf']);
+    expect(resolveWikiLink).toHaveBeenCalledWith('A', 'My alias');
+    expect(resolveWikiLink).toHaveBeenCalledWith('photo.png', null);
+    expect(container.querySelector('.cm-note-embed')).toBeNull();
+    expect(viewOf(container).state.doc.toString()).toBe(markdown);
+    expect(activate).not.toHaveBeenCalled();
+  });
 
-    render(<ReferencePreview markdown={'Start ![[A]]'} extensions={shared} />);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+  it('keeps unresolved and ambiguous embeds literal as WikiLinks and does not reinterpret code', () => {
+    const resolveWikiLink = (path: string) => ({
+      status: path === 'Ambiguous' ? 'ambiguous' as const : 'unresolved' as const,
+      displayLabel: path, activate: () => {},
+    });
+    const shared = createReferencePreviewExtensions(() => ({ resolveWikiLink }));
+    const markdown = 'see ![[Missing]] ![[Ambiguous]] `![[Literal]]`';
+    const { container } = render(<ReferencePreview markdown={markdown} extensions={shared} />);
+    expect(container.querySelector('[data-wikilink-status="unresolved"] .tok-wikilink__title')).toHaveTextContent('[[Missing]]');
+    expect(container.querySelector('[data-wikilink-status="ambiguous"] .tok-wikilink__title')).toHaveTextContent('[[Ambiguous]]');
+    expect(container.querySelectorAll('.tok-wikilink')).toHaveLength(2);
+    expect(viewOf(container).state.doc.toString()).toBe(markdown);
+  });
 
-    const root = document.querySelector('.reference-preview')!;
+  it('composes struck embed WikiLinks with a single strike owner', () => {
+    const markdown = '~~before **![[A]]** after~~';
+    const { container } = render(<ReferencePreview markdown={markdown} extensions={extensions} />);
+    expect(container.querySelector('.tok-wikilink')).toHaveClass('tok-strike');
+    expect(container.querySelector('.tok-strike .tok-strike')).toBeNull();
+    expect(viewOf(container).state.doc.toString()).toBe(markdown);
+  });
 
-    // The preview itself, plus exactly one nested view for ![[A]]; ![[B]] inside A is refused, not rendered.
-    expect(root.querySelectorAll('.cm-editor')).toHaveLength(2);
-    expect(root.textContent).toContain('inside A');
-    expect(root.textContent).not.toContain('inside B');
+  it('projects embeds through the existing read-only table cell renderer', () => {
+    const markdown = '| Ref | Other |\n| --- | --- |\n| ![[A]] | ~~![[B]]~~ |';
+    const { container } = render(<ReferencePreview markdown={markdown} extensions={extensions} />);
+    expect(container.querySelectorAll('.tok-wikilink')).toHaveLength(2);
+    expect(container.querySelector('.tok-wikilink.tok-strike')).not.toBeNull();
+    expect(container.querySelector('.tok-strike .tok-strike')).toBeNull();
+    expect(viewOf(container).state.doc.toString()).toBe(markdown);
   });
 
   it("applies the editor's completed-task styling to a completed task, and recreates the view when that changes", () => {

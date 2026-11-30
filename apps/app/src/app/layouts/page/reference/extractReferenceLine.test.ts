@@ -36,9 +36,9 @@ describe('extractReferenceLine', () => {
     expect(around('- item\n        deep [[T]]').text).toBe('deep [[T]]');
   });
 
-  it('has no text for a line that holds an embed, so no embedded content is rendered', () => {
-    expect(around('see ![[T]] here', '![[T]]').text).toBeNull();
-    expect(around('[[T]] and ![[Other]]').text).toBeNull();
+  it('retains the original embed source for syntax-aware read-only previews', () => {
+    expect(around('see ![[T]] here', '![[T]]').text).toBe('see ![[T]] here');
+    expect(around('[[T]] and ![[Other]]').text).toBe('[[T]] and ![[Other]]');
     expect(around('![[T]]', '![[T]]').from).toBe(0);
   });
 

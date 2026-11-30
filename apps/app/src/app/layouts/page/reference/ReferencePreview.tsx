@@ -7,27 +7,18 @@ import {
   createEditorView,
   syncMarkdownIntoView,
 } from '@features/markdown/editor/codemirror/createEditorView';
-import type { ResolveEmbedImage } from '@features/markdown/editor/codemirror/embed/embedImageResolution';
 import type { ResolveImageSrc } from '@features/markdown/editor/codemirror/image/imageSrcResolution';
-import type { ResolveEmbedPdf } from '@features/markdown/editor/codemirror/pdf/embedPdfResolution';
 import type { ResolveDate } from '@features/markdown/editor/codemirror/date/dateResolution';
 import type { ResolveTag } from '@features/markdown/editor/codemirror/tag/tagResolution';
 import type { ResolveWikiLink } from '@features/markdown/editor/codemirror/wikilink/wikiLinkResolution';
-import type { ResolvePageEmbed } from '@features/markdown/render/blocks/pageEmbedResolution';
 import { refreshEditorPresentation } from '@features/markdown/editor/codemirror/highlight/inlineLivePreviewRegion';
-
-/** How deep a note embed inside a preview may nest: the embed itself renders, anything it embeds does not. */
-const PREVIEW_MAX_EMBED_DEPTH = 1;
 
 /** The resolvers the editor's rendering reads — the same ones the page editor is handed. Any may be absent. */
 export interface ReferencePreviewContext {
   readonly resolveWikiLink?: ResolveWikiLink;
   readonly resolveTag?: ResolveTag;
   readonly resolveDate?: ResolveDate;
-  readonly resolveEmbedImage?: ResolveEmbedImage;
-  readonly resolveEmbedPdf?: ResolveEmbedPdf;
   readonly resolveImageSrc?: ResolveImageSrc;
-  readonly resolvePageEmbed?: ResolvePageEmbed;
 }
 
 const noop = () => undefined;
@@ -49,20 +40,20 @@ export function createReferencePreviewExtensions(
   return [
     ...buildEditorExtensions({
       readOnly: true,
+      embedAsWikiLink: true,
       resolveWikiLink: () => getContext().resolveWikiLink,
       resolveTag: () => getContext().resolveTag,
       resolveDate: () => getContext().resolveDate,
-      resolveEmbedImage: () => getContext().resolveEmbedImage,
-      resolveEmbedPdf: () => getContext().resolveEmbedPdf,
+      // Reference embeds use WikiLink presentation, never media.
+      resolveEmbedImage: noop,
+      resolveEmbedPdf: noop,
       resolveImageSrc: () => getContext().resolveImageSrc,
-      resolvePageEmbed: () => getContext().resolvePageEmbed,
       // A preview offers nothing to click: no image overlay, no PDF viewer, no menus, no "open note" — the entry
       // around it is the one navigation target.
       onImageClick: noop,
       onOpenImageMenu: noop,
       onPdfEmbedClick: noop,
       onOpenPdfMenu: noop,
-      maxEmbedDepth: PREVIEW_MAX_EMBED_DEPTH,
       // Only keys fold/collapse persistence, which a preview does not have (`getFoldStateStore` is omitted).
       hostPageId: 'references-preview',
     }),
@@ -141,7 +132,7 @@ export function ReferencePreview({
     });
     viewRef.current = view;
 
-    // Widgets are drawn as the document or viewport changes (and inside nested embeds), so keep them out too.
+    // Widgets are drawn as the document or viewport changes, so keep them out too.
     removeFromTabOrder(parent);
     const keepOut = new MutationObserver(() => removeFromTabOrder(parent));
     keepOut.observe(parent, { childList: true, subtree: true });
@@ -166,7 +157,7 @@ export function ReferencePreview({
   }, [presentationRevision]);
 
   // `.markdown__editor` is what scopes the editor's CSS; Reference.css undoes its page-column layout.
-  // `reference-entry__body` makes this the entry's body element, as the compact text is when there is no preview.
+  // `reference-entry__body` makes this the entry's body element, as the plain fallback is when there is no preview.
   return (
     <div
       ref={hostRef}

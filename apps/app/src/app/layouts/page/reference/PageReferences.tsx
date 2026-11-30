@@ -1,12 +1,10 @@
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 
-import { renderCompactMarkdown } from '@features/markdown/render/renderCompactMarkdown';
 import type {
   ResolveTag,
   ResolveWikiLink,
 } from '@features/markdown/editor/MarkdownEditor';
-import type { ResolvePageEmbed } from '@features/markdown/render/blocks/pageEmbedResolution';
 import type { PendingEditorReveal } from '@app/layouts/page/PendingEditorReveal';
 import type { PageOperations } from '@core/application/page/PageOperations';
 import type { TaskOperations } from '@core/application/task/TaskOperations';
@@ -15,7 +13,7 @@ import type { BodySnapshot, SourcedTask } from '@core/application/page/Effective
 import { useToast } from '@components/toast/ToastProvider';
 import { createTaskActions } from '@features/tasks/helpers/createTaskActions';
 
-import { containsEmbed } from './extractReferenceLine';
+import { canPreviewReference } from './extractReferenceLine';
 import { getSourceNoteHeadings } from './sourceNoteHeadings';
 import type { PageReference, PageReferences as ReferencesData } from './getPageReferences';
 import { References, ReferenceEntry, ReferenceGroup } from './Reference';
@@ -40,11 +38,8 @@ interface PageReferencesProps {
   readonly onRequestReveal: (reveal: PendingEditorReveal) => void;
   readonly resolveWikiLink?: ResolveWikiLink;
   readonly resolveTag?: ResolveTag;
-  readonly resolveEmbed?: ResolvePageEmbed;
   /** The rest of what the editor's own rendering resolves through, so a preview draws images, PDFs and dates like the note does. */
   readonly resolveDate?: ReferencePreviewContext['resolveDate'];
-  readonly resolveEmbedImage?: ReferencePreviewContext['resolveEmbedImage'];
-  readonly resolveEmbedPdf?: ReferencePreviewContext['resolveEmbedPdf'];
   readonly resolveImageSrc?: ReferencePreviewContext['resolveImageSrc'];
 }
 
@@ -90,10 +85,7 @@ export function PageReferences({
   onRequestReveal,
   resolveWikiLink,
   resolveTag,
-  resolveEmbed,
   resolveDate,
-  resolveEmbedImage,
-  resolveEmbedPdf,
   resolveImageSrc,
 }: PageReferencesProps) {
   const taskActions = createTaskActions(taskOperations, useToast());
@@ -105,10 +97,7 @@ export function PageReferences({
     resolveWikiLink,
     resolveTag,
     resolveDate,
-    resolveEmbedImage,
-    resolveEmbedPdf,
-    resolveImageSrc,
-    resolvePageEmbed: resolveEmbed,
+        resolveImageSrc,
   };
   const [previewExtensions] = useState(() =>
     createReferencePreviewExtensions(() => previewContext.current)
@@ -117,14 +106,6 @@ export function PageReferences({
   if (!isVisible) {
     return null;
   }
-
-  // A line holding a note embed is shown compactly, with the embed drawn as a wiki link (never its content).
-  const resolvers = {
-    resolveWikiLink,
-    resolveTag,
-    resolveEmbed,
-    embedAsWikiLink: true,
-  };
 
   const openSource = (
     sourcePageId: string,
@@ -156,7 +137,7 @@ export function PageReferences({
       key={JSON.stringify(['task', task.sourcePageId, task.startOffset ?? task.text])}
       isChecked={task.completed}
       onCheckedChange={() => taskActions.toggleComplete(task)}
-      preview={containsEmbed(task.text) ? undefined : (
+      preview={!canPreviewReference(task.text) ? undefined : (
         <ReferencePreview
           markdown={task.text}
           extensions={previewExtensions}
@@ -166,7 +147,7 @@ export function PageReferences({
       )}
       onOpen={() => openSource(task.sourcePageId, ranges, task.snapshot)}
     >
-      {renderCompactMarkdown(task.text, resolvers)}
+      {!canPreviewReference(task.text) ? task.text : undefined}
     </ReferenceEntry>
   );
 
@@ -179,7 +160,7 @@ export function PageReferences({
         )}
         onOpen={() => openSource(page.id, ranges, snapshot)}
       >
-        {renderCompactMarkdown(excerpt, resolvers)}
+        {line === null ? excerpt : undefined}
       </ReferenceEntry>
     );
 

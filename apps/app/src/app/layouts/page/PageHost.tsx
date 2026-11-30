@@ -3684,10 +3684,7 @@ export function PageHost({
               onRequestReveal={onRequestReveal}
               resolveWikiLink={resolveWikiLink}
               resolveTag={resolveTag}
-              resolveEmbed={resolvePageEmbed}
               resolveDate={resolveDate}
-              resolveEmbedImage={resolveEmbedImage}
-              resolveEmbedPdf={resolveEmbedPdf}
               resolveImageSrc={resolveImageSrc}
             />
             <div className="markdown__bottom-spacer" aria-hidden="true" />
