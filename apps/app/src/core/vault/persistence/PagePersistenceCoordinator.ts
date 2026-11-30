@@ -551,7 +551,11 @@ export class PagePersistenceCoordinator {
             }
           };
           try {
-            if (current.operation.kind === 'save' || current.operation.kind === 'update-folder-metadata') {
+            if (current.operation.kind === 'save' && current.operation.transform && current.operation.referenceGuard) {
+              // For guarded body transforms, inspect the admitted source
+              // before the one asynchronous dependency validation below.
+              current.operation.referenceGuard.assertCurrent();
+            } else if (current.operation.kind === 'save' || current.operation.kind === 'update-folder-metadata') {
               const validation = this.validateReferenceGuard(current.operation.referenceGuard);
               if (validation) await validation;
             }
