@@ -201,7 +201,7 @@ describe('heading rename -> references (editor saves)', () => {
     expect(bodyOf(vault, 'src')).toBe('[[Alpha#Key Decisions]] [[Other#Decisions]] ![[Alpha#Key Decisions]]');
   });
 
-  it('preserves unsaved text in an open referencing note, which stays dirty for its own autosave', async () => {
+  it('preserves unsaved text in an open referencing note and makes the guarded rewrite durable', async () => {
     const { vault, documentRegistry, pageOperations } = setup([TARGET, SOURCE]);
     // The target is opened first so that opening `src` (which flushes the PREVIOUS page) leaves `src` dirty.
     await pageOperations.open('target');
@@ -214,8 +214,8 @@ describe('heading rename -> references (editor saves)', () => {
     expect(documentRegistry.get('src')!.currentRevision.markdown).toBe(
       [...refsTo('Key Decisions'), ...BLOCK_REFS, 'prose Decisions', 'unsaved [[Meeting Notes#Key Decisions]]'].join('\n')
     );
-    expect(documentRegistry.get('src')!.isDirty).toBe(true);
-    expect(bodyOf(vault, 'src')).toBe(SOURCE.body); // durable only through its own autosave
+    expect(documentRegistry.get('src')!.isDirty).toBe(false);
+    expect(bodyOf(vault, 'src')).toBe(documentRegistry.get('src')!.currentRevision.markdown);
   });
 
   it('does not overwrite a note that changed on disk; the others are still updated', async () => {
