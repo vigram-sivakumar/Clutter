@@ -1315,16 +1315,7 @@ export class Application {
 
         return avatar?.type === 'image' ? avatar.src : undefined;
       },
-      writeBody: async (pageId, transform, guard) => {
-        await this.pageOperations.mutateBody(pageId, transform, { allowArchived: true, referenceGuard: guard });
-        const page = this.vault.getPage(pageId);
-
-        // An open note's rewritten text is saved like any edit; an archived one has no editor to save from.
-        if (this.documentRegistry.get(pageId) && page && !this.vault.isPageEffectivelyArchived(page)) {
-          await this.pageOperations.requestSave(pageId);
-          if (this.documentRegistry.get(pageId)?.isDirty) throw new Error('Reference changes have not been saved');
-        }
-      },
+      writeBody: (pageId, transform, guard) => this.pageOperations.mutateBody(pageId, transform, { allowArchived: true, referenceGuard: guard }),
       writePageCover: (pageId, cover, expectedCover, guard) => this.pageOperations.updateMetadata(pageId, { cover }, { allowArchived: true, expectedCover, referenceGuard: guard }),
       writeFolderCover: (folderId, cover, expectedCover, guard) => this.folderOperations.updateMetadata(folderId, { cover }, { guard, expectedCover }),
       writeAvatar: async (reference, expected, guard) => {
