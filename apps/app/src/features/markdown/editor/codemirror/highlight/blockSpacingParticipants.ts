@@ -1,3 +1,6 @@
+import type { EditorState } from '@codemirror/state';
+import { embedAsWikiLinkPresentation } from '../wikilink/wikiLinkDecorations';
+
 /**
  * The single opt-in registry for `blockSeparatorDecoration.ts`: which
  * syntax node names can sit *mid-line*, sharing a physical line with
@@ -15,4 +18,10 @@
  * system too, on its own terms — see `lineSeparatorDecoration.ts`'s doc
  * comment.
  */
-export const BLOCK_SPACING_PARTICIPANTS: ReadonlySet<string> = new Set(['Image', 'Embed']);
+const BLOCK_SPACING_PARTICIPANTS: ReadonlySet<string> = new Set(['Image', 'Embed']);
+
+/** Only constructs actually presented as blocks participate in same-line spacing. */
+export function isBlockSpacingParticipant(state: EditorState, nodeName: string): boolean {
+  return BLOCK_SPACING_PARTICIPANTS.has(nodeName) &&
+    !(nodeName === 'Embed' && state.facet(embedAsWikiLinkPresentation));
+}

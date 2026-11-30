@@ -196,6 +196,16 @@ describe('ReferencePreview', () => {
     expect(viewOf(container).state.doc.toString()).toBe(markdown);
   });
 
+  it('keeps projected embeds inline without media separators, while ordinary images retain their spacing', () => {
+    const markdown = 'before ![[A]] after ![[B]] end';
+    const { container, rerender } = render(<ReferencePreview markdown={markdown} extensions={extensions} />);
+    expect(container.querySelectorAll('.tok-wikilink')).toHaveLength(2);
+    expect(container.querySelectorAll('.cm-block-separator')).toHaveLength(0);
+    expect(viewOf(container).state.doc.toString()).toBe(markdown);
+    rerender(<ReferencePreview markdown="before ![alt](https://example.com/a.png) after" extensions={extensions} />);
+    expect(container.querySelectorAll('.cm-block-separator')).toHaveLength(2);
+  });
+
   it('composes struck embed WikiLinks with a single strike owner', () => {
     const markdown = '~~before **![[A]]** after~~';
     const { container } = render(<ReferencePreview markdown={markdown} extensions={extensions} />);

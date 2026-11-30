@@ -38,7 +38,7 @@ interface PageReferencesProps {
   readonly onRequestReveal: (reveal: PendingEditorReveal) => void;
   readonly resolveWikiLink?: ResolveWikiLink;
   readonly resolveTag?: ResolveTag;
-  /** The rest of what the editor's own rendering resolves through, so a preview draws images, PDFs and dates like the note does. */
+  /** The rest of what the editor's own rendering resolves through, so a preview draws ordinary Markdown images and dates like the note does. */
   readonly resolveDate?: ReferencePreviewContext['resolveDate'];
   readonly resolveImageSrc?: ReferencePreviewContext['resolveImageSrc'];
 }
@@ -97,7 +97,7 @@ export function PageReferences({
     resolveWikiLink,
     resolveTag,
     resolveDate,
-        resolveImageSrc,
+    resolveImageSrc,
   };
   const [previewExtensions] = useState(() =>
     createReferencePreviewExtensions(() => previewContext.current)

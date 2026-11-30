@@ -4,7 +4,7 @@ import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemir
 import type { SyntaxNode } from '@lezer/common';
 
 import { findTableStartingAt } from '../table/tableGeometry';
-import { BLOCK_SPACING_PARTICIPANTS } from './blockSpacingParticipants';
+import { isBlockSpacingParticipant } from './blockSpacingParticipants';
 import { pendingBreakLineNumber } from './hardBreakMarkerDecoration';
 import { lineProbePos, resolveBoundaryHeight, SEPARATOR, type SeparatorHeight } from './separatorScope';
 
@@ -114,7 +114,7 @@ function firstNonWhitespaceOffset(text: string): number {
 function nearestParticipant(state: EditorState, probePos: number): SyntaxNode | null {
   let node: SyntaxNode | null = syntaxTree(state).resolveInner(probePos, 1);
   for (; node; node = node.parent) {
-    if (BLOCK_SPACING_PARTICIPANTS.has(node.name)) {
+    if (isBlockSpacingParticipant(state, node.name)) {
       return node;
     }
   }
@@ -238,7 +238,7 @@ function buildInlineParticipantSeparators(state: EditorState): Range<Decoration>
 
   syntaxTree(state).iterate({
     enter: (node) => {
-      if (!BLOCK_SPACING_PARTICIPANTS.has(node.name)) {
+      if (!isBlockSpacingParticipant(state, node.name)) {
         return;
       }
 
