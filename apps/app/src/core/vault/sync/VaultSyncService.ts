@@ -555,7 +555,7 @@ export class VaultSyncService {
       this.vault.removePage(page.id);
       return;
     }
-    const destination = await this.findRelocatedPagePath(page);
+    const destination = await this.findRelocatedPagePath(page, scope);
 
     if (destination !== undefined && (await this.applyMove(page.path, destination, false, scope))) {
       return;
@@ -579,35 +579,36 @@ export class VaultSyncService {
   /**
    * The path of an untracked Markdown file whose frontmatter `id` is `page.id`, if there is one. Lists the vault
    * tree without reading content, then reads only the Markdown files no Page tracks — normally none, so the cost
-   * is the directory listing. A listing or read failure means "not found" (the page is then treated as deleted).
+   * is the directory listing. Existing-root listing/read failures propagate;
+   * a failed observation is not proof of absence.
    */
-  private async findRelocatedPagePath(page: Page): Promise<string | undefined> {
+  private async findRelocatedPagePath(page: Page, scope: AdmittedScope): Promise<string | undefined> {
+    scope.require([this.vault.root]);
+    // Preserve the existing root-loss contract; an unreadable existing root
+    // is not proof of deletion.
+    if (!(await this.fileSystem.exists(this.vault.root))) return undefined;
     const pending = [this.vault.root];
     const matches: string[] = [];
 
-    try {
-      while (pending.length > 0) {
-        const directory = pending.pop()!;
+    while (pending.length > 0) {
+      const directory = pending.pop()!;
 
-        for (const entry of await this.fileSystem.readDirectory(directory)) {
-          if (entry.isDirectory) {
-            if (!isClutterInternalPath(this.vault.root, entry.path)) {
-              pending.push(entry.path);
-            }
-            continue;
+      for (const entry of await this.fileSystem.readDirectory(directory)) {
+        if (entry.isDirectory) {
+          if (!isClutterInternalPath(this.vault.root, entry.path)) {
+            pending.push(entry.path);
           }
+          continue;
+        }
 
-          if (!this.isPageFilePath(entry.path) || this.vault.getPageByPath(entry.path)) {
-            continue;
-          }
+        if (!this.isPageFilePath(entry.path) || this.vault.getPageByPath(entry.path)) {
+          continue;
+        }
 
-          if ((await this.readFrontmatterId(entry.path)) === page.id) {
-            matches.push(entry.path);
-          }
+        if ((await this.readIdentityIfPresent(entry.path)) === page.id) {
+          matches.push(entry.path);
         }
       }
-    } catch {
-      return undefined;
     }
 
     // Multiple candidates cannot establish which physical file is the move.
@@ -911,8 +912,8 @@ export class VaultSyncService {
     // through a second mechanism.
     const isVaultRoot = absolutePath === this.vault.root;
 
-    let trackedFolder = isVaultRoot ? undefined : this.vault.getFolderByPath(absolutePath);
-    let parentId = isVaultRoot
+    const trackedFolder = isVaultRoot ? undefined : this.vault.getFolderByPath(absolutePath);
+    const parentId = isVaultRoot
       ? null
       : trackedFolder
         ? trackedFolder.parentId
@@ -962,15 +963,11 @@ export class VaultSyncService {
         // finish the scan within the same complete admitted footprint.
         scope.require([this.vault.root]);
         if (!(await this.positivelyMissing(claimant.path)) ||
-            await this.findRelocatedFolderPath(claimant, true) !== absolutePath) {
+            await this.findRelocatedFolderPath(claimant, scope, true) !== absolutePath) {
           throw new Error(`Unresolved relocation parent identity: ${absolutePath}`);
         }
-        if (!(await this.applyMove(claimant.path, absolutePath, false, scope))) {
-          throw new Error(`Relocation parent move refused: ${absolutePath}`);
-        }
-        trackedFolder = this.vault.getFolderByPath(absolutePath);
-        if (!trackedFolder || trackedFolder.id !== claimant.id) throw new Error(`Relocation parent not installed: ${absolutePath}`);
-        parentId = trackedFolder.parentId;
+        await this.reconcileDirectorySubtree(this.vault.root, scope);
+        return;
       }
     }
 
@@ -985,7 +982,7 @@ export class VaultSyncService {
 
     // Discover cross-subtree moves before adding copies or removing missing
     // identities. Expansion here must precede the scan's install/repair diff.
-    if (diskExists) await this.reconcileSubtreeRelocations(scanResult, scope);
+    if (diskExists && await this.reconcileSubtreeRelocations(scanResult, scope)) return;
 
     // Ids already claimed by a path this scan itself will rediscover are
     // excluded from "claimed" — otherwise an unchanged, already-tracked
@@ -1199,7 +1196,7 @@ export class VaultSyncService {
    * A destination with a new parent needs its real ancestor chain admitted
    * before relocation. The same parent discovery is used by paired moves.
    */
-  private async reconcileSubtreeRelocations(scan: VaultScanResult, scope: AdmittedScope): Promise<void> {
+  private async reconcileSubtreeRelocations(scan: VaultScanResult, scope: AdmittedScope): Promise<boolean> {
     const inside = (path: string) => path === scan.rootPath || VaultPath.isDescendantOf(path, scan.rootPath);
     const directories = new Set(scan.directories.map(directory => directory.path));
     const files = new Set(scan.pages.map(page => page.path));
@@ -1221,12 +1218,14 @@ export class VaultSyncService {
       }
     }
 
-    const folderMoves: { from: string; to: string }[] = [];
-    const beneathMovedFolder = (path: string) => folderMoves.some(move =>
-      path === move.from || VaultPath.isDescendantOf(path, move.from));
-    // Parent first: a whole-folder move already carries its descendants.
+    const folderMoves: { id: string; from: string; to: string }[] = [];
+    // Parent first, but a descendant is carried only if its actual
+    // discovered destination matches the most specific ancestor move.
+    const carriedPath = (path: string) => {
+      const ancestor = [...folderMoves].reverse().find(move => VaultPath.isDescendantOf(path, move.from));
+      return ancestor ? ancestor.to + path.slice(ancestor.from.length) : undefined;
+    };
     for (const folder of [...folderCandidates.values()].sort((a, b) => a.path.length - b.path.length)) {
-      if (beneathMovedFolder(folder.path)) continue;
       scope.require([folder.path]);
       if (await this.fileSystem.exists(folder.path)) continue;
       const strict = arrivingParentClaims.has(folder.id);
@@ -1234,16 +1233,23 @@ export class VaultSyncService {
         scope.require([this.vault.root]);
         if (!(await this.positivelyMissing(folder.path))) throw new Error(`Unresolved relocation parent identity: ${folder.path}`);
       }
-      const to = await this.findRelocatedFolderPath(folder, strict);
+      const to = await this.findRelocatedFolderPath(folder, scope, strict);
       if (to === undefined) {
         if (strict) throw new Error(`Unresolved relocation parent identity: ${folder.path}`);
         continue;
       }
+      if (to === carriedPath(folder.path)) continue;
       scope.require([to]);
       await this.planRelocationParents(to, scope);
-      folderMoves.push({ from: folder.path, to });
+      folderMoves.push({ id: folder.id, from: folder.path, to });
     }
 
+    // A folder move affects descendants outside a narrow observation as
+    // well. Discover them in one root observation before any install.
+    if (folderMoves.length && scan.rootPath !== this.vault.root) {
+      await this.reconcileDirectorySubtree(this.vault.root, scope);
+      return true;
+    }
     for (const page of this.vault.pages()) {
       if (inside(page.path) && !files.has(page.path)) pageCandidates.set(page.id, page);
     }
@@ -1253,25 +1259,33 @@ export class VaultSyncService {
       const claimant = typeof id === 'string' && id ? this.vault.getPage(id) : undefined;
       if (claimant && claimant.path !== file.path) pageCandidates.set(claimant.id, claimant);
     }
-    const pageMoves: { from: string; to: string }[] = [];
+    const pageMoves: { id: string; from: string; to: string }[] = [];
     for (const page of pageCandidates.values()) {
-      if (beneathMovedFolder(page.path) || isTaskInboxPath(this.vault.root, page.path)) continue;
+      if (isTaskInboxPath(this.vault.root, page.path)) continue;
       scope.require([page.path]);
       if (await this.fileSystem.exists(page.path)) continue;
-      const to = await this.findRelocatedPagePath(page);
-      if (to === undefined) continue;
+      const to = await this.findRelocatedPagePath(page, scope);
+      if (to === undefined || to === carriedPath(page.path)) continue;
       scope.require([to]);
       await this.planRelocationParents(to, scope);
-      pageMoves.push({ from: page.path, to });
+      pageMoves.push({ id: page.id, from: page.path, to });
     }
 
     // Every candidate's scope has now been checked. No partial scan
     // installation occurs on the path-expansion retry.
-    for (const move of [...folderMoves, ...pageMoves]) {
-      if (!(await this.fileSystem.exists(move.from))) {
-        await this.applyMove(move.from, move.to, false, scope);
+    for (const move of folderMoves) {
+      const current = this.vault.getFolder(move.id);
+      if (current && current.path !== move.to && !(await this.fileSystem.exists(move.from))) {
+        await this.applyMove(current.path, move.to, false, scope);
       }
     }
+    for (const move of pageMoves) {
+      const current = this.vault.getPage(move.id);
+      if (current && current.path !== move.to && !(await this.fileSystem.exists(move.from))) {
+        await this.applyMove(current.path, move.to, false, scope);
+      }
+    }
+    return false;
   }
 
   /**
@@ -1280,7 +1294,7 @@ export class VaultSyncService {
    * `moved` is whether the Vault entry was relocated; `destination` is the directory found, if any.
    */
   private async relocateFolderIfMoved(folder: Folder, scope: AdmittedScope): Promise<{ moved: boolean; destination?: string }> {
-    const destination = await this.findRelocatedFolderPath(folder);
+    const destination = await this.findRelocatedFolderPath(folder, scope);
 
     if (destination === undefined) {
       return { moved: false };
@@ -1291,37 +1305,38 @@ export class VaultSyncService {
       return { moved: false };
     }
 
-    return { moved: await this.applyMove(folder.path, destination, false, scope), destination };
+    await this.reconcileDirectorySubtree(this.vault.root, scope);
+    return { moved: this.vault.getFolder(folder.id)?.path === destination, destination };
   }
 
   /**
    * The one untracked directory that is `folder` at a new place, or undefined. Several candidates (a copy as well as
-   * the moved folder, two identical layouts) are ambiguous and are never guessed between. A listing failure means
-   * "not found", so the folder is then treated as deleted exactly as before.
+   * the moved folder, two identical layouts) are ambiguous and are never guessed between. Existing-root
+   * listing/read failures propagate before any destructive diff.
    */
-  private async findRelocatedFolderPath(folder: Folder, strict = false): Promise<string | undefined> {
+  private async findRelocatedFolderPath(folder: Folder, scope: AdmittedScope, strict = false): Promise<string | undefined> {
+    scope.require([this.vault.root]);
+    if (!(await this.fileSystem.exists(this.vault.root))) {
+      if (strict) throw new Error('Cannot inspect relocation identities: Space root missing');
+      return undefined;
+    }
     const pending = [this.vault.root];
     const matches: string[] = [];
 
-    try {
-      while (pending.length > 0) {
-        const directory = pending.pop()!;
+    while (pending.length > 0) {
+      const directory = pending.pop()!;
 
-        for (const entry of await this.fileSystem.readDirectory(directory)) {
-          if (!entry.isDirectory || isClutterInternalPath(this.vault.root, entry.path)) {
-            continue;
-          }
+      for (const entry of await this.fileSystem.readDirectory(directory)) {
+        if (!entry.isDirectory || isClutterInternalPath(this.vault.root, entry.path)) {
+          continue;
+        }
 
-          pending.push(entry.path);
+        pending.push(entry.path);
 
-          if (!this.vault.getFolderByPath(entry.path) && (await this.directoryIsFolder(folder, entry.path, strict))) {
-            matches.push(entry.path);
-          }
+        if (!this.vault.getFolderByPath(entry.path) && (await this.directoryIsFolder(folder, entry.path, true))) {
+          matches.push(entry.path);
         }
       }
-    } catch (error) {
-      if (strict) throw error;
-      return undefined;
     }
 
     return matches.length === 1 ? matches[0] : undefined;
@@ -2035,7 +2050,7 @@ export class VaultSyncService {
             VaultPath.isDescendantOf(claimant.path, ancestor.claimant.path) &&
             path === ancestor.folder.path + claimant.path.slice(ancestor.claimant.path.length));
           if (!carried && (!(await this.positivelyMissing(claimant.path)) ||
-              await this.findRelocatedFolderPath(claimant, true) !== path)) {
+              await this.findRelocatedFolderPath(claimant, scope, true) !== path)) {
             throw new Error(`Unresolved relocation parent identity: ${path}`);
           }
           if (VaultPath.isDescendantOf(path, claimant.path)) throw new Error(`Invalid relocation parent: ${path}`);
