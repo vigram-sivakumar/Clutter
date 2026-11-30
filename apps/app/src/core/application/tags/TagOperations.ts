@@ -460,6 +460,52 @@ export class TagOperations {
     return removed;
   }
 
+  /** Automatic cleanup owns archived-reference protection; the caller supplies Space lifecycle admission. */
+  async runAutomaticCleanup(mayProceed: () => boolean): Promise<number> {
+    if (!mayProceed()) {
+      return 0;
+    }
+
+    try {
+      // Read once per write (the check below is called for each candidate, all inside one synchronous step).
+      let referencedElsewhere: ReadonlySet<string> | null = null;
+
+      return await this.deleteUnusedTags({
+        mayProceed,
+        isStillReferenced: (key) => {
+          referencedElsewhere ??= this.archivedNoteTagKeys();
+
+          return referencedElsewhere.has(key);
+        },
+      });
+    } catch (error) {
+      // Housekeeping: a failure leaves the definitions as they were and is tried again after the next change.
+      console.warn('Removing unused tags failed:', error);
+
+      return 0;
+    }
+  }
+
+  /**
+   * The tags (by normalized name) of the archived notes. The Vault's tag index counts only active notes, so a tag used
+   * only by an archived one reads as unused there — but the note can be restored, and it still references the tag.
+   */
+  private archivedNoteTagKeys(): ReadonlySet<string> {
+    const keys = new Set<string>();
+
+    for (const page of this.vault.pages()) {
+      if (!this.vault.isPageEffectivelyArchived(page)) {
+        continue;
+      }
+
+      for (const name of [...page.analysis.tags.map((occurrence) => occurrence.name), ...(page.metadata.tags ?? [])]) {
+        keys.add(normalizeTagName(name));
+      }
+    }
+
+    return keys;
+  }
+
   /**
    * Deletes the tag's *definition* only: its name spelling, icon and
    * favorite. Notes are untouched, so a tag that is still used reverts to an

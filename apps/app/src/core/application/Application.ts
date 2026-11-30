@@ -50,7 +50,6 @@ import { PageOperations, SHUTDOWN_FLUSH_TIMEOUT_MS } from './page/PageOperations
 const SHUTDOWN_DURABILITY_TIMEOUT_MS = 3_000;
 import type { AssetMoveFeedback, AssetMovePolicy } from '../vault/persistence/AssetMovePolicy';
 import { planMovedAssetReferences, type MovedAssetReferenceDeps } from './asset/rewriteMovedAssetReferences';
-import { normalizeTagName } from '../vault/models/Tag';
 import { EffectivePageState } from './page/EffectivePageState';
 import { MembershipSelector } from './membership/MembershipSelector';
 import { SearchService } from './search/SearchService';
@@ -1413,28 +1412,7 @@ export class Application {
    * simply made again after the next change. Resolves how many definitions were removed.
    */
   public async runUnusedTagCleanupIfEnabled(): Promise<number> {
-    if (!this.autoDeleteUnusedTags || !this.canCleanUpTags()) {
-      return 0;
-    }
-
-    try {
-      // Read once per write (the check below is called for each candidate, all inside one synchronous step).
-      let referencedElsewhere: ReadonlySet<string> | null = null;
-
-      return await this.tagOperations.deleteUnusedTags({
-        mayProceed: () => this.autoDeleteUnusedTags && this.canCleanUpTags(),
-        isStillReferenced: (key) => {
-          referencedElsewhere ??= this.archivedNoteTagKeys();
-
-          return referencedElsewhere.has(key);
-        },
-      });
-    } catch (error) {
-      // Housekeeping: a failure leaves the definitions as they were and is tried again after the next change.
-      console.warn('Removing unused tags failed:', error);
-
-      return 0;
-    }
+    return this.tagOperations.runAutomaticCleanup(() => this.autoDeleteUnusedTags && this.canCleanUpTags());
   }
 
   private canCleanUpTags(): boolean {
@@ -1446,26 +1424,6 @@ export class Application {
       !this.folderOperations.hasUnsavedWork() &&
       !this.persistenceCoordinator.hasPendingOperations()
     );
-  }
-
-  /**
-   * The tags (by normalized name) of the archived notes. The Vault's tag index counts only active notes, so a tag used
-   * only by an archived one reads as unused there — but the note can be restored, and it still references the tag.
-   */
-  private archivedNoteTagKeys(): ReadonlySet<string> {
-    const keys = new Set<string>();
-
-    for (const page of this.vault.pages()) {
-      if (!this.vault.isPageEffectivelyArchived(page)) {
-        continue;
-      }
-
-      for (const name of [...page.analysis.tags.map((occurrence) => occurrence.name), ...(page.metadata.tags ?? [])]) {
-        keys.add(normalizeTagName(name));
-      }
-    }
-
-    return keys;
   }
 
   /** The tags (by normalized name) named in the text of every open note, saved or not — a draft included. */

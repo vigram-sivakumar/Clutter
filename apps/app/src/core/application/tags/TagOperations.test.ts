@@ -530,3 +530,15 @@ describe('TagOperations.rename', () => {
     expect(body).not.toContain('product-design');
   });
 });
+
+describe('TagOperations automatic cleanup', () => {
+  it('leaves definitions intact when admission closes before the write', async () => {
+    const { vault, tagOperations } = setup([]);
+    await tagOperations.declare('unused');
+    let checks = 0;
+    expect(await tagOperations.runAutomaticCleanup(() => ++checks === 1)).toBe(0);
+    expect(vault.getTagByName('unused')).toBeDefined();
+    expect(await tagOperations.runAutomaticCleanup(() => true)).toBe(1);
+    expect(vault.getTagByName('unused')).toBeUndefined();
+  });
+});
