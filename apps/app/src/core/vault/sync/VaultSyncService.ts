@@ -1687,7 +1687,6 @@ export class VaultSyncService {
       // Keep the cheap cascade for an intact subtree, but use the same
       // admitted preflight as a coalesced observation when a child differs.
       const descendants = this.vault.getDescendantFoldersAndPages(folder.id);
-      const resources = [...this.vault.resources()].filter(resource => VaultPath.isDescendantOf(resource.path, from));
       const translated = (path: string) => to + path.slice(from.length);
       let differs = false;
       for (const child of descendants.folders) {
@@ -1704,7 +1703,7 @@ export class VaultSyncService {
         const id = this.frontmatterParser.parse(await this.fileSystem.readFile(path)).frontmatter.id;
         if (id && id !== page.id) { differs = true; break; }
       }
-      if (!differs) for (const resource of resources) {
+      if (!differs) for (const resource of descendants.resources) {
         if (!(await this.fileSystem.exists(translated(resource.path)))) { differs = true; break; }
       }
       if (differs) {
