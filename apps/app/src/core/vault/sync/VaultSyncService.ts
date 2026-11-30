@@ -584,16 +584,14 @@ export class VaultSyncService {
    */
   private async findRelocatedPagePath(page: Page, scope: AdmittedScope): Promise<string | undefined> {
     scope.require([this.vault.root]);
-    // Preserve the existing root-loss contract; an unreadable existing root
-    // is not proof of deletion.
-    if (!(await this.fileSystem.exists(this.vault.root))) return undefined;
     const pending = [this.vault.root];
     const matches: string[] = [];
 
     while (pending.length > 0) {
       const directory = pending.pop()!;
 
-      for (const entry of await this.fileSystem.readDirectory(directory)) {
+      const entries = await this.listRelocationDirectory(directory);
+      for (const entry of entries) {
         if (entry.isDirectory) {
           if (!isClutterInternalPath(this.vault.root, entry.path)) {
             pending.push(entry.path);
@@ -605,7 +603,9 @@ export class VaultSyncService {
           continue;
         }
 
-        if ((await this.readIdentityIfPresent(entry.path)) === page.id) {
+        // The listing already proves a candidate exists; a failed read
+        // must not be interpreted as a nonmatching id.
+        if (this.frontmatterParser.parse(await this.fileSystem.readFile(entry.path)).frontmatter.id === page.id) {
           matches.push(entry.path);
         }
       }
@@ -1290,7 +1290,7 @@ export class VaultSyncService {
 
   /**
    * Fix 1. The directory of a tracked folder is gone: look for the same folder at a path the Vault does not track
-   * and apply it as a move (`applyMove(..., false)`: a refusal returns here, it never re-enters reconciliation).
+   * and use the existing coalesced root preflight before installing its relocation.
    * `moved` is whether the Vault entry was relocated; `destination` is the directory found, if any.
    */
   private async relocateFolderIfMoved(folder: Folder, scope: AdmittedScope): Promise<{ moved: boolean; destination?: string }> {
@@ -1316,17 +1316,14 @@ export class VaultSyncService {
    */
   private async findRelocatedFolderPath(folder: Folder, scope: AdmittedScope, strict = false): Promise<string | undefined> {
     scope.require([this.vault.root]);
-    if (!(await this.fileSystem.exists(this.vault.root))) {
-      if (strict) throw new Error('Cannot inspect relocation identities: Space root missing');
-      return undefined;
-    }
     const pending = [this.vault.root];
     const matches: string[] = [];
 
     while (pending.length > 0) {
       const directory = pending.pop()!;
 
-      for (const entry of await this.fileSystem.readDirectory(directory)) {
+      const entries = await this.listRelocationDirectory(directory, strict);
+      for (const entry of entries) {
         if (!entry.isDirectory || isClutterInternalPath(this.vault.root, entry.path)) {
           continue;
         }
@@ -1340,6 +1337,17 @@ export class VaultSyncService {
     }
 
     return matches.length === 1 ? matches[0] : undefined;
+  }
+
+  /** Preserve genuine root-loss convergence without swallowing a failed
+   * listing anywhere in an existing Space. The caller holds root admission. */
+  private async listRelocationDirectory(directory: string, strict = false) {
+    try {
+      return await this.fileSystem.readDirectory(directory);
+    } catch (error) {
+      if (!strict && directory === this.vault.root && !(await this.fileSystem.exists(directory))) return [];
+      throw error;
+    }
   }
 
   /** A missing ancestor may prove absence too, but an unreadable listing never does. */
