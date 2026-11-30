@@ -389,6 +389,20 @@ export class SaveCoordinator {
   }
 
   /**
+   * A guarded maintenance save did not publish a speculative editor
+   * revision or start an ordinary save. Its caller publishes the exact
+   * installed revision only after the Gate acknowledges the bytes.
+   * Do not clear an independently started newer save.
+   */
+  public acknowledgeInstalledEdit(session: DocumentSession, revision: DocumentRevision): void {
+    session.markSaved(revision);
+    this.resetRetries(session.id);
+    if (!session.isDirty && !this.activeSaves.has(session.id)) {
+      this.cancelTimers(session.id);
+    }
+  }
+
+  /**
    * Marks a save operation as failed.
    *
    * Stale failures are ignored using the same revision guard as successful
