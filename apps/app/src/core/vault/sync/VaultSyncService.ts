@@ -1204,6 +1204,7 @@ export class VaultSyncService {
     const directories = new Set(scan.directories.map(directory => directory.path));
     const files = new Set(scan.pages.map(page => page.path));
     const folderCandidates = new Map<string, Folder>();
+    const arrivingParentClaims = new Set<string>();
     const pageCandidates = new Map<string, Page>();
 
     for (const folder of this.vault.folders()) {
@@ -1214,7 +1215,10 @@ export class VaultSyncService {
       const id = directory.frontmatter?.id;
       const claimant = typeof id === 'string' && id ? this.vault.getFolder(id) :
         await this.findMovedFolderClaimant(directory.path, scope);
-      if (claimant && claimant.path !== directory.path) folderCandidates.set(claimant.id, claimant);
+      if (claimant && claimant.path !== directory.path) {
+        folderCandidates.set(claimant.id, claimant);
+        if (typeof id === 'string' && id === claimant.id) arrivingParentClaims.add(claimant.id);
+      }
     }
 
     const folderMoves: { from: string; to: string }[] = [];
@@ -1225,8 +1229,16 @@ export class VaultSyncService {
       if (beneathMovedFolder(folder.path)) continue;
       scope.require([folder.path]);
       if (await this.fileSystem.exists(folder.path)) continue;
-      const to = await this.findRelocatedFolderPath(folder);
-      if (to === undefined) continue;
+      const strict = arrivingParentClaims.has(folder.id);
+      if (strict) {
+        scope.require([this.vault.root]);
+        if (!(await this.positivelyMissing(folder.path))) throw new Error(`Unresolved relocation parent identity: ${folder.path}`);
+      }
+      const to = await this.findRelocatedFolderPath(folder, strict);
+      if (to === undefined) {
+        if (strict) throw new Error(`Unresolved relocation parent identity: ${folder.path}`);
+        continue;
+      }
       scope.require([to]);
       await this.planRelocationParents(to, scope);
       folderMoves.push({ from: folder.path, to });
