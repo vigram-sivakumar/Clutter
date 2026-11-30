@@ -12,7 +12,7 @@ Start with [AGENTS.md](../AGENTS.md), [the implementation rulebook](implementati
 
 - [Architecture](architecture/README.md): first review drafts covering persistence, synchronisation, document lifecycle, read models and durability.
 - [Product and UX](product/README.md), [Markdown editor](editor/README.md), [Design system](design-system/README.md): initial drafts; existing [editor decisions](editor-architecture-decisions.md), [table baseline](table-rewrite-progress.md), [feature matrix](editor-feature-matrix.md) and [writing principles](writing-principles.md) until their replacements are ready.
-- Engineering, testing and distribution: existing [implementation rulebook](implementation-rules.md), [application testing guide](../apps/app/TESTING.md), [build and distribution guide](building-and-distribution.md) and [release security audit](release-architecture-security-audit.md).
+- [Engineering](engineering/README.md), [Testing](testing/README.md) and [Distribution](distribution/README.md): initial drafts; existing [implementation rulebook](implementation-rules.md), [application testing guide](../apps/app/TESTING.md), [build and distribution guide](building-and-distribution.md) and [release security audit](release-architecture-security-audit.md).
 - [Decision records](adr/README.md): existing catalogue; known omissions and stale statuses are under review.
 - [Preparation ledger](documentation-restructure-review.md): scope, evidence, unresolved discrepancies and retirement gate.
 
