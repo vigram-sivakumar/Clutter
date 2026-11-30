@@ -43,6 +43,7 @@ import {
   referencesHeading,
   rewriteHeadingReferences,
   rewriteReferenceTargetMap,
+  buildRelocationReferencePlan,
   type HeadingRename,
   type ReferenceRewriteSkipReason,
   type ReferenceRewriteSummary,
@@ -3420,13 +3421,12 @@ export class PageOperations {
     const to = pageLinkTarget(newPath, root);
     if (from === to) return NO_REFERENCE_REWRITE;
 
-    const guard: ReferenceMutationGuard = {
-      paths: [oldPath, newPath],
-      assertCurrent: () => this.coordinator.assertRelocationCurrent('page', pageId, oldPath, newPath),
-    };
+    const { mapping, guard } = buildRelocationReferencePlan(root, [
+      { kind: 'page', id: pageId, oldPath, newPath },
+    ], entry => this.coordinator.assertRelocationCurrent(entry.kind, entry.id, entry.oldPath, entry.newPath));
     return this.executeRelocationReferenceRewrite(
       referencingPageIds,
-      new Map([[from, to]]),
+      mapping,
       guard,
       `references to "${from}" were not all updated to "${to}"`,
       () => {
