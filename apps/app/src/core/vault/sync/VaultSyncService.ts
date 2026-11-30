@@ -38,6 +38,13 @@ import { reconcilePageTemplateMarker } from './reconcileTemplateMetadata';
 import { persistSyncedPageDocument } from './persistSyncedPageDocument';
 import { confirmFileMissing } from './confirmFileMissing';
 
+/** An observation belongs to one admitted reconciliation, never a live index. */
+type RelocationEvidence = {
+  readonly directories: readonly string[];
+  readonly uniquePagePath: (id: string) => Promise<string | undefined>;
+  readonly identityAt: (path: string) => Promise<string | undefined>;
+};
+
 type RelocationParent = { readonly folder: Folder; readonly claimant?: Folder; readonly kind: 'new' | 'copy' | 'move' };
 
 /** A refused repair reconciles its path at most this many times within this window. */
@@ -582,37 +589,85 @@ export class VaultSyncService {
    * is the directory listing. Existing-root listing/read failures propagate;
    * a failed observation is not proof of absence.
    */
-  private async findRelocatedPagePath(page: Page, scope: AdmittedScope): Promise<string | undefined> {
+  private async findRelocatedPagePath(page: Page, scope: AdmittedScope, evidence?: RelocationEvidence): Promise<string | undefined> {
     scope.require([this.vault.root]);
-    const pending = [this.vault.root];
-    const matches: string[] = [];
+    return (evidence ?? await this.observeRelocationIdentities(scope)).uniquePagePath(page.id);
+  }
 
-    while (pending.length > 0) {
-      const directory = pending.pop()!;
-
-      const entries = await this.listRelocationDirectory(directory);
-      for (const entry of entries) {
-        if (entry.isDirectory) {
-          if (!isClutterInternalPath(this.vault.root, entry.path)) {
+  /**
+   * Reuse the complete root scan when already available. Otherwise list
+   * the public tree once and lazily read only the identities needed by
+   * relocation discovery. Both inputs use the same uniqueness policy.
+   * No observation survives a scope restart or becomes a persistent index.
+   */
+  private async observeRelocationIdentities(
+    scope: AdmittedScope, scan?: VaultScanResult, strict = false
+  ): Promise<RelocationEvidence> {
+    scope.require([this.vault.root]);
+    const directories: string[] = [];
+    const paths = new Set<string>();
+    const identities = new Map<string, Promise<string | undefined>>();
+    const record = (path: string, id: unknown) => {
+      paths.add(path);
+      identities.set(path, Promise.resolve(typeof id === 'string' && id !== '' ? id : undefined));
+    };
+    if (scan?.rootPath === this.vault.root) {
+      for (const directory of scan.directories) {
+        if (directory.path === this.vault.root) continue;
+        if (!this.vault.getFolderByPath(directory.path)) directories.push(directory.path);
+        record(directory.path + '/.folder.md', directory.frontmatter?.id);
+      }
+      for (const page of scan.pages) {
+        if (!isClutterInternalPath(this.vault.root, page.path)) record(page.path, page.frontmatter.id);
+      }
+    } else {
+      const pending = [this.vault.root];
+      while (pending.length) {
+        const directory = pending.pop()!;
+        for (const entry of await this.listRelocationDirectory(directory, strict)) {
+          if (isClutterInternalPath(this.vault.root, entry.path)) continue;
+          if (entry.isDirectory) {
             pending.push(entry.path);
+            if (!this.vault.getFolderByPath(entry.path)) directories.push(entry.path);
+          } else if (entry.name === '.folder.md' || this.isPageFilePath(entry.path)) {
+            paths.add(entry.path);
           }
-          continue;
-        }
-
-        if (!this.isPageFilePath(entry.path) || this.vault.getPageByPath(entry.path)) {
-          continue;
-        }
-
-        // The listing already proves a candidate exists; a failed read
-        // must not be interpreted as a nonmatching id.
-        if (this.frontmatterParser.parse(await this.fileSystem.readFile(entry.path)).frontmatter.id === page.id) {
-          matches.push(entry.path);
         }
       }
     }
-
-    // Multiple candidates cannot establish which physical file is the move.
-    return matches.length === 1 ? matches[0] : undefined;
+    const identityAt = (path: string): Promise<string | undefined> => {
+      if (!paths.has(path)) return Promise.resolve(undefined);
+      let identity = identities.get(path);
+      if (!identity) {
+        identity = this.fileSystem.readFile(path).then(bytes => {
+          const id = this.frontmatterParser.parse(bytes).frontmatter.id;
+          return typeof id === 'string' && id !== '' ? id : undefined;
+        });
+        identities.set(path, identity);
+      }
+      return identity;
+    };
+    // Capture the candidates before any Vault installation. A duplicate
+    // remains ambiguous even if another candidate is considered first.
+    const untrackedPages = [...paths].filter(path =>
+      this.isPageFilePath(path) && !this.vault.getPageByPath(path));
+    let pageIndex: Promise<Map<string, string[]>> | undefined;
+    const uniquePagePath = async (id: string) => {
+      pageIndex ??= (async () => {
+        const byId = new Map<string, string[]>();
+        for (const path of untrackedPages) {
+          const observed = await identityAt(path);
+          if (observed === undefined) continue;
+          const matches = byId.get(observed) ?? [];
+          matches.push(path);
+          byId.set(observed, matches);
+        }
+        return byId;
+      })();
+      const matches = (await pageIndex).get(id);
+      return matches?.length === 1 ? matches[0] : undefined;
+    };
+    return { directories, identityAt, uniquePagePath };
   }
 
   private async readFrontmatterId(absolutePath: string): Promise<string | undefined> {
@@ -1200,6 +1255,8 @@ export class VaultSyncService {
     const inside = (path: string) => path === scan.rootPath || VaultPath.isDescendantOf(path, scan.rootPath);
     const directories = new Set(scan.directories.map(directory => directory.path));
     const files = new Set(scan.pages.map(page => page.path));
+    let observation: Promise<RelocationEvidence> | undefined;
+    const evidence = () => observation ??= this.observeRelocationIdentities(scope, scan);
     const folderCandidates = new Map<string, Folder>();
     const arrivingParentClaims = new Set<string>();
     const pageCandidates = new Map<string, Page>();
@@ -1233,14 +1290,14 @@ export class VaultSyncService {
         scope.require([this.vault.root]);
         if (!(await this.positivelyMissing(folder.path))) throw new Error(`Unresolved relocation parent identity: ${folder.path}`);
       }
-      const to = await this.findRelocatedFolderPath(folder, scope, strict);
+      const to = await this.findRelocatedFolderPath(folder, scope, strict, await evidence());
       if (to === undefined) {
         if (strict) throw new Error(`Unresolved relocation parent identity: ${folder.path}`);
         continue;
       }
       if (to === carriedPath(folder.path)) continue;
       scope.require([to]);
-      await this.planRelocationParents(to, scope);
+      await this.planRelocationParents(to, scope, await evidence());
       folderMoves.push({ id: folder.id, from: folder.path, to });
     }
 
@@ -1264,10 +1321,10 @@ export class VaultSyncService {
       if (isTaskInboxPath(this.vault.root, page.path)) continue;
       scope.require([page.path]);
       if (await this.fileSystem.exists(page.path)) continue;
-      const to = await this.findRelocatedPagePath(page, scope);
+      const to = await this.findRelocatedPagePath(page, scope, await evidence());
       if (to === undefined || to === carriedPath(page.path)) continue;
       scope.require([to]);
-      await this.planRelocationParents(to, scope);
+      await this.planRelocationParents(to, scope, await evidence());
       pageMoves.push({ id: page.id, from: page.path, to });
     }
 
@@ -1314,28 +1371,15 @@ export class VaultSyncService {
    * the moved folder, two identical layouts) are ambiguous and are never guessed between. Existing-root
    * listing/read failures propagate before any destructive diff.
    */
-  private async findRelocatedFolderPath(folder: Folder, scope: AdmittedScope, strict = false): Promise<string | undefined> {
+  private async findRelocatedFolderPath(
+    folder: Folder, scope: AdmittedScope, strict = false, evidence?: RelocationEvidence
+  ): Promise<string | undefined> {
     scope.require([this.vault.root]);
-    const pending = [this.vault.root];
+    const observed = evidence ?? await this.observeRelocationIdentities(scope, undefined, strict);
     const matches: string[] = [];
-
-    while (pending.length > 0) {
-      const directory = pending.pop()!;
-
-      const entries = await this.listRelocationDirectory(directory, strict);
-      for (const entry of entries) {
-        if (!entry.isDirectory || isClutterInternalPath(this.vault.root, entry.path)) {
-          continue;
-        }
-
-        pending.push(entry.path);
-
-        if (!this.vault.getFolderByPath(entry.path) && (await this.directoryIsFolder(folder, entry.path, true))) {
-          matches.push(entry.path);
-        }
-      }
+    for (const directory of observed.directories) {
+      if (await this.directoryIsFolder(folder, directory, observed.identityAt)) matches.push(directory);
     }
-
     return matches.length === 1 ? matches[0] : undefined;
   }
 
@@ -1359,16 +1403,6 @@ export class VaultSyncService {
     return false;
   }
 
-  /** Strict identity discovery: unlike legacy deletion discovery, failed reads are not nonmatches. */
-  private async readIdentityIfPresent(path: string): Promise<string | undefined> {
-    if (!(await this.fileSystem.exists(path))) {
-      if (await this.positivelyMissing(path)) return undefined;
-      throw new Error(`Cannot confirm identity absence: ${path}`);
-    }
-    const id = this.frontmatterParser.parse(await this.fileSystem.readFile(path)).frontmatter.id;
-    return typeof id === 'string' && id !== '' ? id : undefined;
-  }
-
   /** The `id` in a directory's `.folder.md`, if it has one. */
   private async readFolderId(directory: string): Promise<string | undefined> {
     return this.readFrontmatterId(`${directory}/.folder.md`);
@@ -1379,8 +1413,8 @@ export class VaultSyncService {
    * another folder). Without one, identity comes from the notes: the folder must hold at least one page, and every
    * page the Vault has under it must be at the same relative path in `directory` carrying the same id.
    */
-  private async directoryIsFolder(folder: Folder, directory: string, strict = false): Promise<boolean> {
-    const persistedId = strict ? await this.readIdentityIfPresent(`${directory}/.folder.md`) : await this.readFolderId(directory);
+  private async directoryIsFolder(folder: Folder, directory: string, identityAt = (path: string) => this.readFrontmatterId(path)): Promise<boolean> {
+    const persistedId = await identityAt(`${directory}/.folder.md`);
 
     if (persistedId !== undefined) {
       return persistedId === folder.id;
@@ -1395,7 +1429,7 @@ export class VaultSyncService {
     for (const page of pages) {
       const candidate = `${directory}${page.path.slice(folder.path.length)}`;
 
-      if ((strict ? await this.readIdentityIfPresent(candidate) : await this.readFrontmatterId(candidate)) !== page.id) {
+      if (await identityAt(candidate) !== page.id) {
         return false;
       }
     }
@@ -2003,7 +2037,7 @@ export class VaultSyncService {
    * moved item's old parent id. A claimed marker is a copy only with a
    * positively present original; a move requires a unique confirmed destination.
    */
-  private async planRelocationParents(destination: string, scope: AdmittedScope): Promise<readonly RelocationParent[]> {
+  private async planRelocationParents(destination: string, scope: AdmittedScope, evidence?: RelocationEvidence): Promise<readonly RelocationParent[]> {
     const parentPath = this.directoryOf(destination);
     if (this.resolveParentId(parentPath) !== undefined) return [];
     const topmost = this.topmostUnknownDirectory(destination);
@@ -2054,11 +2088,8 @@ export class VaultSyncService {
           // A uniqueness search really reads the entire public Space. Reserve
           // that footprint before any parent is installed, not a guessed leaf.
           scope.require([this.vault.root]);
-          const carried = planned.some(ancestor => ancestor.kind === 'move' && ancestor.claimant &&
-            VaultPath.isDescendantOf(claimant.path, ancestor.claimant.path) &&
-            path === ancestor.folder.path + claimant.path.slice(ancestor.claimant.path.length));
-          if (!carried && (!(await this.positivelyMissing(claimant.path)) ||
-              await this.findRelocatedFolderPath(claimant, scope, true) !== path)) {
+          if (!(await this.positivelyMissing(claimant.path)) ||
+              await this.findRelocatedFolderPath(claimant, scope, true, evidence) !== path) {
             throw new Error(`Unresolved relocation parent identity: ${path}`);
           }
           if (VaultPath.isDescendantOf(path, claimant.path)) throw new Error(`Invalid relocation parent: ${path}`);
