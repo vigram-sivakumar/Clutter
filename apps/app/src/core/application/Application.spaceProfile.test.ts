@@ -9,7 +9,6 @@ import { Application } from './Application';
 import { SpaceProfileStore } from './space/SpaceProfileStore';
 import { Vault } from '../vault/models/Vault';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 import { KnowledgeGraph } from '../vault/models/graph/KnowledgeGraph';
 import { VaultProjectionBuilder } from '../vault/knowledge/VaultProjectionBuilder';
 import { PageCreator } from './page/PageCreator';
@@ -27,7 +26,6 @@ async function createApplication(fileSystem = new InMemoryVaultFileSystem(), res
   const application = new Application(
     vault,
     fileSystem,
-    new SelfWriteRegistry(),
     { toLoadableUrl: (path) => path },
     // The nine stores between the resolver and the Space profile keep their defaults.
     undefined,

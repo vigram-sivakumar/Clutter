@@ -21,7 +21,6 @@ import { DailyNoteService } from './daily-notes/DailyNoteService';
 import { UuidGenerator } from '../shared/identity/UuidGenerator';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
 import { FakeIdGenerator } from '../vault/testing/FakeIdGenerator';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 import { VaultScanner } from '../vault/ingest/VaultScanner';
 import { VaultBuilder } from '../vault/ingest/VaultBuilder';
 import { coverAttributionFor } from '../integrations/unsplash/unsplashAttribution';
@@ -42,7 +41,7 @@ async function setup(files: Record<string, string>) {
   }
   const scan = await new VaultScanner(fileSystem).scan(ROOT);
   const { vault } = new VaultBuilder(new FakeIdGenerator()).build(scan);
-  const application = new Application(vault, fileSystem, new SelfWriteRegistry());
+  const application = new Application(vault, fileSystem);
   Reflect.set(application, 'rootPath', ROOT);
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
   return { application, vault, fileSystem };

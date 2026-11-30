@@ -15,7 +15,6 @@ import { VaultQuery } from '../vault/queries/VaultQuery';
 import { VaultProjectionBuilder } from '../vault/knowledge/VaultProjectionBuilder';
 import { KnowledgeGraph } from '../vault/models/graph/KnowledgeGraph';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 import { PageBuilder } from '../vault/ingest/PageBuilder';
 import type { Page } from '../vault/models/Page';
 import type { Folder } from '../vault/models/Folder';
@@ -61,10 +60,9 @@ describe('Application.attachVault', () => {
   it('constructs every vault-dependent subsystem exactly once', () => {
     const vault = makeVault();
     const fileSystem = new InMemoryVaultFileSystem();
-    const selfWriteRegistry = new SelfWriteRegistry();
     const pageCreator = new PageCreator(new UuidGenerator(), new PageFactory());
 
-    const application = new Application(vault, fileSystem, selfWriteRegistry);
+    const application = new Application(vault, fileSystem);
     application.attachVault(vault, pageCreator, new DailyNoteService());
 
     expect(application.pageOperations).toBeInstanceOf(PageOperations);
@@ -80,9 +78,8 @@ describe('Application.attachVault', () => {
   it('exposes the vault passed to the constructor unchanged', () => {
     const vault = makeVault();
     const fileSystem = new InMemoryVaultFileSystem();
-    const selfWriteRegistry = new SelfWriteRegistry();
 
-    const application = new Application(vault, fileSystem, selfWriteRegistry);
+    const application = new Application(vault, fileSystem);
 
     expect(application.vault).toBe(vault);
   });
@@ -90,9 +87,8 @@ describe('Application.attachVault', () => {
   it('constructs a single shared VaultQuery instance in the constructor, per rule 6', () => {
     const vault = makeVault();
     const fileSystem = new InMemoryVaultFileSystem();
-    const selfWriteRegistry = new SelfWriteRegistry();
 
-    const application = new Application(vault, fileSystem, selfWriteRegistry);
+    const application = new Application(vault, fileSystem);
 
     expect(application.query).toBeInstanceOf(VaultQuery);
   });
@@ -102,10 +98,9 @@ describe('Application.close — EffectivePageState disposal (ADR-020, M2)', () =
   function attach(): Application {
     const vault = makeVault();
     const fileSystem = new InMemoryVaultFileSystem();
-    const selfWriteRegistry = new SelfWriteRegistry();
     const pageCreator = new PageCreator(new UuidGenerator(), new PageFactory());
 
-    const application = new Application(vault, fileSystem, selfWriteRegistry);
+    const application = new Application(vault, fileSystem);
     application.attachVault(vault, pageCreator, new DailyNoteService());
 
     return application;
@@ -235,10 +230,9 @@ describe('Application: recovers when the active Vault resource disappears (exter
       new VaultProjectionBuilder()
     );
     const fileSystem = new InMemoryVaultFileSystem();
-    const selfWriteRegistry = new SelfWriteRegistry();
     const pageCreator = new PageCreator(new UuidGenerator(), new PageFactory());
 
-    const application = new Application(vault, fileSystem, selfWriteRegistry);
+    const application = new Application(vault, fileSystem);
     application.attachVault(vault, pageCreator, new DailyNoteService());
 
     return { application, vault, fileSystem };

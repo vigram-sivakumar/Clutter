@@ -7,7 +7,6 @@ import { DailyNoteService } from './daily-notes/DailyNoteService';
 import { UuidGenerator } from '../shared/identity/UuidGenerator';
 import { VaultBuilder, VaultScanner } from '../vault/ingest';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 import { createWikiLinkResolver } from '../../app/layouts/page/resolveWikiLink';
 import { createPageEmbedResolver } from '../../app/layouts/page/resolvePageEmbed';
 import { resolveResourceEmbed } from '../../app/layouts/page/resolveResourceEmbed';
@@ -46,7 +45,7 @@ async function makeFileSystem(): Promise<InMemoryVaultFileSystem> {
 /** What bootstrap does with the same files: scan, build, construct, attach, load the archive records. */
 async function start(fileSystem: InMemoryVaultFileSystem) {
   const { vault } = new VaultBuilder(new UuidGenerator()).build(await new VaultScanner(fileSystem).scan(ROOT));
-  const application = new Application(vault, fileSystem, new SelfWriteRegistry());
+  const application = new Application(vault, fileSystem);
   Reflect.set(application, 'rootPath', ROOT);
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
   await application.loadArchivedResourceOrigins();

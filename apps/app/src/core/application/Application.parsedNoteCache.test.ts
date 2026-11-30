@@ -10,7 +10,6 @@ import { VaultProjectionBuilder } from '../vault/knowledge/VaultProjectionBuilde
 import { KnowledgeGraph } from '../vault/models/graph/KnowledgeGraph';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
 import { InMemoryParsedNoteCacheBackend } from '../vault/testing/InMemoryParsedNoteCacheBackend';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 import { browserCoverImageUrlResolver } from '../vault/providers/BrowserCoverImageUrlResolver';
 import { ParsedNoteCache } from '../vault/persistence/parsedNoteCache';
 import { VaultScanner } from '../vault/ingest';
@@ -52,7 +51,6 @@ function makeApplication(cache?: ParsedNoteCache) {
   const application = new Application(
     vault,
     fileSystem,
-    new SelfWriteRegistry(),
     browserCoverImageUrlResolver,
     undefined,
     undefined,

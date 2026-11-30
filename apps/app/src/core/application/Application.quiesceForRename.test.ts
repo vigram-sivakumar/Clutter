@@ -14,7 +14,6 @@ import { Vault } from '../vault/models/Vault';
 import { VaultProjectionBuilder } from '../vault/knowledge/VaultProjectionBuilder';
 import { KnowledgeGraph } from '../vault/models/graph/KnowledgeGraph';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 
 /**
  * The state `quiesceForRename` reads, stubbed so each test can say what is dirty, queued or in flight and when it
@@ -38,7 +37,7 @@ interface Internals {
 
 function setup() {
   const vault = new Vault('/vault', [], [], [], [], [], new KnowledgeGraph([]), new VaultProjectionBuilder());
-  const application = new Application(vault, new InMemoryVaultFileSystem(), new SelfWriteRegistry());
+  const application = new Application(vault, new InMemoryVaultFileSystem());
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
   const internals = application as unknown as Internals;
   internals.rootPath = '/vault';

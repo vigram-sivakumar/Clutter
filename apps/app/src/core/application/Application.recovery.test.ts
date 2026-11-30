@@ -12,7 +12,6 @@ import { DailyNoteService } from './daily-notes/DailyNoteService';
 import { UuidGenerator } from '../shared/identity/UuidGenerator';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
 import { FakeIdGenerator } from '../vault/testing/FakeIdGenerator';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 import { VaultScanner } from '../vault/ingest/VaultScanner';
 import { VaultBuilder } from '../vault/ingest/VaultBuilder';
 import { MemoryRecoveryStorage } from '../recovery/RecoveryStorage';
@@ -28,7 +27,7 @@ async function startRun(storage: MemoryRecoveryStorage, files: Record<string, st
   await fileSystem.createDirectory(ROOT);
   const scan = await new VaultScanner(fileSystem).scan(ROOT);
   const { vault } = new VaultBuilder(new FakeIdGenerator()).build(scan);
-  const application = new Application(vault, fileSystem, new SelfWriteRegistry());
+  const application = new Application(vault, fileSystem);
   Reflect.set(application, 'rootPath', ROOT);
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
   application.attachRecovery(storage, ROOT);

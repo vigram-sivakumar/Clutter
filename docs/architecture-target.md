@@ -1,6 +1,6 @@
 # Clutter — Target Architecture (12-Month Horizon)
 
-This is an evolutionary design, not a rewrite. It starts from the independent assessment in `docs/architecture-assessment.md` and keeps every subsystem that assessment found to be working and correctly scoped: `Vault` as the domain model, `VaultFileSystem` as the storage seam, the self-write echo-suppression pattern, the Rust watcher boundary, `Workspace` as navigation state, and the feature-callback UI pattern. It replaces exactly one thing: the fact that "mutate a page" currently has three different implementations with three different safety guarantees. Everything else changes shape only where the current shape is actively blocking the stated goal (one capability, one owner, one write path).
+This is an evolutionary design, not a rewrite. It starts from the independent assessment in `docs/architecture-assessment.md` and keeps every subsystem that assessment found to be working and correctly scoped: `Vault` as the domain model, `VaultFileSystem` as the storage seam, the Rust watcher boundary, `Workspace` as navigation state, and the feature-callback UI pattern. It replaces exactly one thing: the fact that "mutate a page" currently has three different implementations with three different safety guarantees. Everything else changes shape only where the current shape is actively blocking the stated goal (one capability, one owner, one write path).
 
 Nothing here proposes touching the Rust layer, the ingest pipeline's parsing logic, or the domain model's field shapes. Those are sound.
 
@@ -14,7 +14,7 @@ For each subsystem: why it exists, what it owns, what it must never own, who may
 
 **Why it exists:** Isolate OS/runtime-specific I/O (native filesystem watching, raw file operations) from everything that reasons about vaults, pages, or folders.
 
-**Owns:** Rust `notify`-based watching and rename-pairing (unchanged — this layer is already correctly scoped); the concrete `VaultFileSystem`/`VaultFileSystemWatcher` implementations (`LocalFileSystem`, `LocalFileSystemWatcher`); the `SelfWriteRegistry` echo-suppression pair.
+**Owns:** Rust `notify`-based watching and rename-pairing (unchanged — this layer is already correctly scoped); the concrete `VaultFileSystem`/`VaultFileSystemWatcher` implementations (`LocalFileSystem`, `LocalFileSystemWatcher`). Raw watcher observations are delivered to Sync under ADR-083.
 
 **Must never own:** Any knowledge of what a "page," "folder," or "vault" is. Must never own path-shape assumptions beyond what the `VaultFileSystem` interface itself defines (this is currently violated — see §11).
 
@@ -223,7 +223,7 @@ depends on nothing. Drawn separately because it's parallel to the Vault, not lay
 | Whether a draft is promoted, whether a rename is valid, etc. (business rules) | `PageOperations` / `FolderOperations` | Called by UI/Navigation; never duplicated elsewhere |
 | What folder/page is currently open, expanded, etc. | `Workspace` | Updated by the application layer after an operation; read by UI |
 | What a raw file's bytes mean (frontmatter, extracted tags/tasks/etc.) | Vault Ingest | Called by Persistence Gate, Sync, and Composition Root's startup scan only |
-| Whether an incoming filesystem event is real or an echo of our own write | `SelfWriteRegistry` (Platform) | Consulted by Sync and Platform's watcher wrapper only |
+| Whether an observed filesystem change requires reconciliation | Sync | Reads disk under shared path admission; unchanged observations are no-ops |
 | Named user intents that span more than one operation or are pure navigation | Navigation/Intent Router | Called by UI/shortcuts; never contains a capability's actual logic |
 
 ---
@@ -266,7 +266,6 @@ apps/app/src/
   platform/
     filesystem/           # VaultFileSystem interface + LocalFileSystem impl
     watcher/               # VaultFileSystemWatcher interface + LocalFileSystemWatcher impl
-    self-write/            # SelfWriteRegistry + the two SelfWriteAware wrappers
     testing/               # InMemoryVaultFileSystem, FakeVaultFileSystemWatcher
 
   vault/

@@ -14,7 +14,6 @@ import { Vault } from '../vault/models/Vault';
 import { VaultProjectionBuilder } from '../vault/knowledge/VaultProjectionBuilder';
 import { KnowledgeGraph } from '../vault/models/graph/KnowledgeGraph';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 import { PageBuilder } from '../vault/ingest/PageBuilder';
 import { browserCoverImageUrlResolver } from '../vault/providers/BrowserCoverImageUrlResolver';
 import type { Page } from '../vault/models/Page';
@@ -59,7 +58,6 @@ async function boot(pages: Page[], workspaceSession?: unknown) {
   const application = new Application(
     vault,
     fileSystem,
-    new SelfWriteRegistry(),
     browserCoverImageUrlResolver,
     FoldStateStore.empty(fileSystem, ROOT),
     CollectionViewConfigStore.empty(fileSystem, ROOT),

@@ -18,7 +18,6 @@ import { VaultProjectionBuilder } from '../vault/knowledge/VaultProjectionBuilde
 import { KnowledgeGraph } from '../vault/models/graph/KnowledgeGraph';
 import { FrontmatterSerializer } from '../vault/ingest/FrontmatterSerializer';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 import { PageBuilder } from '../vault/ingest/PageBuilder';
 import { EmbedExtractor } from '../vault/ingest/extractors/EmbedExtractor';
 import { AssetMoveRefusedError, type AssetMoveFeedback } from '../vault/persistence/AssetMovePolicy';
@@ -126,7 +125,7 @@ async function openSpace(options: Options = {}) {
     new Map(),
     resources
   );
-  const application = new Application(vault, fileSystem, new SelfWriteRegistry());
+  const application = new Application(vault, fileSystem);
   Reflect.set(application, 'rootPath', ROOT);
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
   if (options.allow) await application.setAllowMovingAssetsToFolders(true);

@@ -22,7 +22,6 @@ import { FrontmatterParser } from '../../core/vault/ingest/FrontmatterParser';
 import { VaultBuilder } from '../../core/vault/ingest/VaultBuilder';
 import { VaultScanner } from '../../core/vault/ingest/VaultScanner';
 import type { VaultFileSystem } from '../../core/vault/providers/VaultFileSystem';
-import { SelfWriteRegistry } from '../../core/vault/providers/SelfWriteRegistry';
 import { FakeIdGenerator } from '../../core/vault/testing/FakeIdGenerator';
 import { InMemoryAtomicVaultWriter } from '../../core/vault/testing/InMemoryAtomicVaultWriter';
 import type { InMemoryVaultFileSystem } from '../../core/vault/testing/InMemoryVaultFileSystem';
@@ -63,7 +62,7 @@ const atomicStack = (disk: InMemoryVaultFileSystem) => {
 async function reopen(rig: WelcomeRig): Promise<Application> {
   const scan = await new VaultScanner(rig.fileSystem).scan(SPACE_ROOT);
   const { vault } = new VaultBuilder(new FakeIdGenerator()).build(scan);
-  const application = new Application(vault, rig.fileSystem, new SelfWriteRegistry());
+  const application = new Application(vault, rig.fileSystem);
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
 
   return application;
@@ -216,13 +215,14 @@ describe('the first-run gate: nothing is shown until the install is complete and
     expect(fourth).toEqual({ open: true, installed: false });
   });
 
-  it('Sync registering the folder first, inside the Gate write, no longer closes the gate: the Space opens with both folders under their shipped ids', async () => {
-    let beforeMarker: (() => Promise<void>) | null = null;
+  it('Sync arriving during the Gate write waits for admission and does not close the gate: the Space opens with both folders under their shipped ids', async () => {
+    const pendingSync: Promise<void>[] = [];
+    let beforeMarker: (() => void) | null = null;
     const rig = await makeWelcomeRig((disk) => {
       const stack = atomicStack(disk);
       const hooked = Object.create(stack.fileSystem) as VaultFileSystem;
       hooked.writeFile = async (path, contents, intent) => {
-        if (path === abs('Welcome to Clutter/.folder.md')) await beforeMarker?.();
+        if (path === abs('Welcome to Clutter/.folder.md')) beforeMarker?.();
 
         return stack.fileSystem.writeFile(path, contents, intent);
       };
@@ -230,10 +230,17 @@ describe('the first-run gate: nothing is shown until the install is complete and
       return { fileSystem: hooked, writer: stack.writer };
     });
     useShippedManifest(rig.application, rig);
-    beforeMarker = () => rig.application.vaultSyncService.reconcileKnownPath(abs('Welcome to Clutter'));
+    beforeMarker = () => {
+      const observation = rig.application.vaultSyncService.reconcileKnownPath(abs('Welcome to Clutter'));
+      pendingSync.push(observation);
+      // Observe rejection immediately; Promise.all below still propagates it.
+      void observation.catch(() => {});
+    };
 
     const outcome = await prepareWelcomeSpace(rig.application);
     beforeMarker = null;
+    expect(pendingSync.length).toBeGreaterThan(0);
+    await Promise.all(pendingSync);
 
     expect(outcome).toEqual({ open: true, installed: true });
     await everythingIsThere(rig, rig.application);

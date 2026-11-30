@@ -290,7 +290,7 @@ describe('applyTemplateToNote — a draft', () => {
 describe('applyTemplateToNote — a daily note', () => {
   it('promotes the empty daily draft at its own date and path, with the same id, and skips the icon', async () => {
     const env = setup(TEMPLATE, null);
-    const path = DailyNotePath.absoluteFrom(`${ROOT}/Daily Notes`, new Date(2026, 9, 10));
+    const path = DailyNotePath.absoluteFrom(ROOT, new Date(2026, 9, 10));
     const draftId = await env.pageOperations.openAtPath(path, { type: 'daily-note' });
 
     await apply(env, draftId, 'daily-note', { tags: env.pageOperations.getDraft(draftId)?.tags });

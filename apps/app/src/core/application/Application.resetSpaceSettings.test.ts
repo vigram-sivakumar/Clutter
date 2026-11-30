@@ -19,7 +19,6 @@ import { VaultProjectionBuilder } from '../vault/knowledge/VaultProjectionBuilde
 import { KnowledgeGraph } from '../vault/models/graph/KnowledgeGraph';
 import { FrontmatterSerializer } from '../vault/ingest/FrontmatterSerializer';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 import { PageBuilder } from '../vault/ingest/PageBuilder';
 import { browserCoverImageUrlResolver } from '../vault/providers/BrowserCoverImageUrlResolver';
 import { flushWorkspaceStateWrites } from '../vault/initialize/workspaceStateFile';
@@ -83,7 +82,6 @@ async function boot() {
   const application = new Application(
     vault,
     fileSystem,
-    new SelfWriteRegistry(),
     browserCoverImageUrlResolver,
     FoldStateStore.empty(fileSystem, ROOT),
     CollectionViewConfigStore.empty(fileSystem, ROOT),

@@ -11,7 +11,6 @@ import type { Folder } from '../vault/models/Folder';
 import { VaultProjectionBuilder } from '../vault/knowledge/VaultProjectionBuilder';
 import { KnowledgeGraph } from '../vault/models/graph/KnowledgeGraph';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn().mockResolvedValue(undefined),
@@ -67,7 +66,6 @@ async function setup(saved?: string, fileSystem = new InMemoryVaultFileSystem())
   const application = new Application(
     vault,
     fileSystem,
-    new SelfWriteRegistry(),
     { toLoadableUrl: (path: string) => path },
     undefined,
     undefined,

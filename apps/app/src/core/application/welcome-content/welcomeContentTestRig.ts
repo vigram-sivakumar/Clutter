@@ -15,7 +15,6 @@ import { PageFactory } from '../page/PageFactory';
 import { KnowledgeGraph } from '../../vault/models/graph/KnowledgeGraph';
 import { Vault } from '../../vault/models/Vault';
 import { VaultProjectionBuilder } from '../../vault/knowledge/VaultProjectionBuilder';
-import { SelfWriteRegistry } from '../../vault/providers/SelfWriteRegistry';
 import { InMemoryVaultFileSystem } from '../../vault/testing/InMemoryVaultFileSystem';
 import type { VaultFileSystem } from '../../vault/providers/VaultFileSystem';
 import { UuidGenerator } from '../../shared/identity/UuidGenerator';
@@ -86,7 +85,7 @@ export async function makeWelcomeRig(makeFileSystem: WelcomeFileSystemFactory): 
   await disk.createDirectory(SPACE_ROOT);
   const { fileSystem, writer } = makeFileSystem(disk);
   const vault = new Vault(SPACE_ROOT, [], [], [], [], [], new KnowledgeGraph([]), new VaultProjectionBuilder());
-  const application = new Application(vault, fileSystem, new SelfWriteRegistry());
+  const application = new Application(vault, fileSystem);
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
 
   return { application, vault, disk, writer, fileSystem };

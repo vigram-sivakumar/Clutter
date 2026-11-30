@@ -19,7 +19,6 @@ import type { Folder } from '@core/vault/models/Folder';
 import { VaultProjectionBuilder } from '@core/vault/knowledge/VaultProjectionBuilder';
 import { KnowledgeGraph } from '@core/vault/models/graph/KnowledgeGraph';
 import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '@core/vault/providers/SelfWriteRegistry';
 import { FrontmatterSerializer } from '@core/vault/ingest/FrontmatterSerializer';
 import { PageCreator } from '@core/application/page/PageCreator';
 import { PageFactory } from '@core/application/page/PageFactory';
@@ -177,8 +176,7 @@ async function setup(
   );
   const application = new Application(
     vault,
-    fileSystem,
-    new SelfWriteRegistry()
+    fileSystem
   );
   application.attachVault(
     vault,

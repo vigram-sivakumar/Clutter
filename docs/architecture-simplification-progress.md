@@ -712,3 +712,17 @@ Owner transcript shows fast-forward to `b36c75d744db84ced936a4412326fb21147e4aff
 Owner terminal transcript confirms exact `604cd540a5d40c00a10f5ee1fa186a80140da48c`, clean working tree, tsc + Vite production build (5.38s), 4,987/4,987 tests in 258/258 files, 16.78s, no reported unhandled-error summary. All five Duplicate tests now pass with the real Composition Root fixture. Existing mixed dialog static/dynamic import and large bundle warnings remain; no new warning claim or performance acceptance. Affected internal gate passed, not full M2 acceptance. No need to rerun identical runtime for this documentation-only checkpoint.
 
 Entry review at the verified SHA: VaultSyncService.planRelocationParents still refuses any claimed folder id, even when the original directory is positively present (copy) or uniquely relocated. It is shared by paired moves and coalesced preflight; any correction must reuse existing duplicate-id/relocation ownership, distinguish unreadable/ambiguous facts and reserve all affected endpoints before installation. Do not patch just the thrown error. importAsset.writeToFreeAssetName still uses the module-level per-root queue around naming/write; keep it until all public and private callers and their admission are inventoried. The exact branch-wide source inventory for SelfWrite retirement and raw ingress is not obtainable from connector code search (default branch only; many test fixture consumers). Request pinned git grep from owner before deleting or migrating those paths. No further runtime edits in this checkpoint. Pending: complete closure under ADR-083, full/native gates including combined M1 acceptance. Main and release unchanged.
+
+### M2 closure Batch A — legacy SelfWrite retirement (2026-11-30)
+
+- Migrated 80 Application constructor calls and removed the obsolete constructor slot.
+- Retired the registry, two wrappers and eight obsolete counter tests.
+- Preserved the seven live watcher reconciliation integration tests.
+- Migrated archived-import, Welcome Space, Daily Note template and Duplicate UI fixtures.
+- Focused verification: 99/99 tests across 4/4 files.
+- Combined affected gate: 9037/9037 tests across 495/495 files, 87.23s, no reported unhandled errors; diff check passed.
+- Corrected the Save to vault fixture return contract after identifying a caught TypeError in the passing regression output. Focused verification pending.
+- Updated active architecture documentation; historical ADR decisions remain preserved.
+- Public asset admission and private avatar allocation remain unchanged.
+- Parent identity conflicts, partial archive provenance, final compliance, full regression and native acceptance remain open.
+- Main unchanged.

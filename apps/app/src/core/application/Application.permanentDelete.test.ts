@@ -12,7 +12,6 @@ import { VaultProjectionBuilder } from '../vault/knowledge/VaultProjectionBuilde
 import { KnowledgeGraph } from '../vault/models/graph/KnowledgeGraph';
 import { FrontmatterSerializer } from '../vault/ingest/FrontmatterSerializer';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 import { PageBuilder } from '../vault/ingest/PageBuilder';
 import { VaultBuilder, VaultScanner } from '../vault/ingest';
 import { ParsedNoteCache, sha256Hex } from '../vault/persistence/parsedNoteCache/ParsedNoteCache';
@@ -94,7 +93,7 @@ async function setup() {
     new KnowledgeGraph([]),
     new VaultProjectionBuilder()
   );
-  const application = new Application(vault, fileSystem, new SelfWriteRegistry());
+  const application = new Application(vault, fileSystem);
   Reflect.set(application, 'rootPath', ROOT);
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
 
@@ -270,7 +269,7 @@ describe('permanently deleting through the real Application: the parsed-note cac
       Array.from(vault.folders(), (folder) => ({ id: folder.id, path: `${folder.path}/.folder.md` }))
     );
     const application = new Application(
-      vault, fileSystem, new SelfWriteRegistry(), undefined as never,
+      vault, fileSystem, undefined as never,
       undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
       cache
     );

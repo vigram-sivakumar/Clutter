@@ -13,7 +13,6 @@ import { VaultProjectionBuilder } from '../../vault/knowledge/VaultProjectionBui
 import { KnowledgeGraph } from '../../vault/models/graph/KnowledgeGraph';
 import { FrontmatterSerializer } from '../../vault/ingest/FrontmatterSerializer';
 import { InMemoryVaultFileSystem } from '../../vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '../../vault/providers/SelfWriteRegistry';
 import { PageBuilder } from '../../vault/ingest/PageBuilder';
 import { VaultRootMissingError } from '../../vault/providers/VaultRootMissingError';
 import { ImageReferenceExtractor } from '../../vault/ingest/extractors/ImageReferenceExtractor';
@@ -119,7 +118,7 @@ async function setup(
     new Map(),
     resources
   );
-  const application = new Application(vault, fileSystem, new SelfWriteRegistry());
+  const application = new Application(vault, fileSystem);
   Reflect.set(application, 'rootPath', ROOT);
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
 

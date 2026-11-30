@@ -23,7 +23,6 @@ import { VaultProjectionBuilder } from '@core/vault/knowledge/VaultProjectionBui
 import { KnowledgeGraphBuilder } from '@core/vault/knowledge/KnowledgeGraphBuilder';
 import { MarkdownAnalyzer } from '@core/vault/ingest/analysis/MarkdownAnalyzer';
 import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '@core/vault/providers/SelfWriteRegistry';
 import { PageCreator } from '@core/application/page/PageCreator';
 import { PageFactory } from '@core/application/page/PageFactory';
 import { PageBuilder } from '@core/vault/ingest/PageBuilder';
@@ -159,8 +158,7 @@ function makeApplication(
   );
   const application = new Application(
     vault,
-    new InMemoryVaultFileSystem(),
-    new SelfWriteRegistry()
+    new InMemoryVaultFileSystem()
   );
   application.attachVault(
     vault,

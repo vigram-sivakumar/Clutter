@@ -13,7 +13,6 @@ import { VaultProjectionBuilder } from '@core/vault/knowledge/VaultProjectionBui
 import { TagBuilder } from '@core/vault/knowledge/TagBuilder';
 import { KnowledgeGraph } from '@core/vault/models/graph/KnowledgeGraph';
 import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '@core/vault/providers/SelfWriteRegistry';
 import { PageCreator } from '@core/application/page/PageCreator';
 import { PageFactory } from '@core/application/page/PageFactory';
 import { PageBuilder } from '@core/vault/ingest/PageBuilder';
@@ -98,7 +97,7 @@ async function openApplication(): Promise<{ application: Application; a: Page; b
     new Map(),
     []
   );
-  const application = new Application(vault, new InMemoryVaultFileSystem(), new SelfWriteRegistry());
+  const application = new Application(vault, new InMemoryVaultFileSystem());
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
   await application.pageOperations.open('alpha');
   return { application, a, b };

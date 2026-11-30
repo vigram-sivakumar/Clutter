@@ -26,7 +26,6 @@ import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSy
 import { TasksViewConfigStore } from '@core/application/task/TasksViewConfigStore';
 import { CollectionViewConfigStore } from '@core/application/collection/CollectionViewConfigStore';
 import { flushWorkspaceStateWrites } from '@core/vault/initialize/workspaceStateFile';
-import { SelfWriteRegistry } from '@core/vault/providers/SelfWriteRegistry';
 import { PageCreator } from '@core/application/page/PageCreator';
 import { PageFactory } from '@core/application/page/PageFactory';
 import { PageBuilder } from '@core/vault/ingest/PageBuilder';
@@ -118,7 +117,6 @@ async function boot(fileSystem: InMemoryVaultFileSystem) {
   const application = new Application(
     vault,
     fileSystem,
-    new SelfWriteRegistry(),
     undefined,
     undefined,
     collectionViewConfigStore,

@@ -16,7 +16,6 @@ import { Vault } from '../vault/models/Vault';
 import { VaultProjectionBuilder } from '../vault/knowledge/VaultProjectionBuilder';
 import { KnowledgeGraph } from '../vault/models/graph/KnowledgeGraph';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 
 const ROOT = '/space';
 const FILE = `${ROOT}/.clutter/workspace.json`;
@@ -28,7 +27,6 @@ async function openSpace(fileSystem = new InMemoryVaultFileSystem()) {
   const application = new Application(
     vault,
     fileSystem,
-    new SelfWriteRegistry(),
     { toLoadableUrl: (path: string) => path },
     undefined,
     undefined,

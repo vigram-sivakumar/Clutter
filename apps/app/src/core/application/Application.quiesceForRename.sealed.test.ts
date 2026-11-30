@@ -14,7 +14,6 @@ import { Vault } from '../vault/models/Vault';
 import { VaultProjectionBuilder } from '../vault/knowledge/VaultProjectionBuilder';
 import { KnowledgeGraph } from '../vault/models/graph/KnowledgeGraph';
 import { LostableVaultFileSystem } from '../vault/testing/LostableVaultFileSystem';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 import { VaultRootMissingError } from '../vault/providers/VaultRootMissingError';
 import { mergeAndWriteWorkspaceStateFile } from '../vault/initialize/workspaceStateFile';
 
@@ -26,7 +25,7 @@ import { mergeAndWriteWorkspaceStateFile } from '../vault/initialize/workspaceSt
 function setup() {
   const fileSystem = new LostableVaultFileSystem('/vault');
   const vault = new Vault('/vault', [], [], [], [], [], new KnowledgeGraph([]), new VaultProjectionBuilder());
-  const application = new Application(vault, fileSystem, new SelfWriteRegistry());
+  const application = new Application(vault, fileSystem);
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
   const internals = application as unknown as {
     rootPath: string;

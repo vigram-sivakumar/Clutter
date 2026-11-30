@@ -14,7 +14,6 @@ import { Vault } from '../vault/models/Vault';
 import { VaultProjectionBuilder } from '../vault/knowledge/VaultProjectionBuilder';
 import { KnowledgeGraph } from '../vault/models/graph/KnowledgeGraph';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 import type { VaultFileChange } from '../vault/providers/VaultFileSystemWatcher';
 
 interface Internals {
@@ -31,7 +30,7 @@ interface Internals {
 
 function setup(isMissing: (path: string) => Promise<boolean>) {
   const vault = new Vault('/vault', [], [], [], [], [], new KnowledgeGraph([]), new VaultProjectionBuilder());
-  const application = new Application(vault, new InMemoryVaultFileSystem(), new SelfWriteRegistry());
+  const application = new Application(vault, new InMemoryVaultFileSystem());
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
   const internals = application as unknown as Internals;
   internals.rootPath = '/vault';

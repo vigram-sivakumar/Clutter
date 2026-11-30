@@ -11,7 +11,6 @@ import type { Folder } from '@core/vault/models/Folder';
 import { VaultProjectionBuilder } from '@core/vault/knowledge/VaultProjectionBuilder';
 import { KnowledgeGraph } from '@core/vault/models/graph/KnowledgeGraph';
 import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '@core/vault/providers/SelfWriteRegistry';
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn().mockResolvedValue(undefined),
@@ -44,7 +43,7 @@ const folder = (id: string, name: string, parent: Folder | null = null, icon: st
 
 function setup(folders: Folder[]) {
   const vault = new Vault(ROOT, [], folders, [], [], [], new KnowledgeGraph([]), new VaultProjectionBuilder(), new Map(), []);
-  const application = new Application(vault, new InMemoryVaultFileSystem(), new SelfWriteRegistry());
+  const application = new Application(vault, new InMemoryVaultFileSystem());
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
   return { vault, selector: application.membershipSelector };
 }

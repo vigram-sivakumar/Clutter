@@ -1376,8 +1376,8 @@ export class PagePersistenceCoordinator {
    * Relocates via a single atomic fileSystem.moveFile() — the same
    * primitive MoveService.movePage() itself uses for every other
    * cross-path change (rename/move/restore) — rather than a write-then-
-   * delete pair: moveFile is wrapped by SelfWriteAwareFileSystem (the
-   * watcher's echo of it is suppressed) and, being one OS-level rename,
+   * delete pair: moveFile is protected by shared path admission (ADR-083)
+   * and, being one OS-level rename,
    * has no window where both the old and new files exist. The corrected
    * frontmatter is then written in place at the (already-relocated)
    * destination path — a same-path write, with none of a cross-path

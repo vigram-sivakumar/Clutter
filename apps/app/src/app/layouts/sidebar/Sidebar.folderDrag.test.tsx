@@ -12,7 +12,6 @@ import { Vault } from '@core/vault/models/Vault';
 import { VaultProjectionBuilder } from '@core/vault/knowledge/VaultProjectionBuilder';
 import { KnowledgeGraph } from '@core/vault/models/graph/KnowledgeGraph';
 import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '@core/vault/providers/SelfWriteRegistry';
 import { PageCreator } from '@core/application/page/PageCreator';
 import { PageFactory } from '@core/application/page/PageFactory';
 import { UuidGenerator } from '@core/shared/identity/UuidGenerator';
@@ -50,7 +49,7 @@ async function build(tree: Array<[name: string, parent: string | null]>, notes: 
   fileSystem = new InMemoryVaultFileSystem();
   const vault = new Vault(ROOT, [], [], [], [], [], new KnowledgeGraph([]), new VaultProjectionBuilder());
   // (A directly constructed Application gets throw-away stores rooted at ''; the real one is bootstrapped with a loaded store.)
-  application = new Application(vault, fileSystem, new SelfWriteRegistry(), undefined, undefined, CollectionViewConfigStore.empty(fileSystem, ROOT));
+  application = new Application(vault, fileSystem, undefined, undefined, CollectionViewConfigStore.empty(fileSystem, ROOT));
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
   for (const [name, parent] of tree) {
     ids[name] = await application.folderOperations.create(name, parent === null ? null : ids[parent]!);
@@ -427,7 +426,7 @@ describe('mixed notes and folders in one manual sequence', () => {
     cleanup();
     const loaded = await CollectionViewConfigStore.load(fileSystem, ROOT);
     const vault = application.vault;
-    application = new Application(vault, fileSystem, new SelfWriteRegistry(), undefined, undefined, loaded);
+    application = new Application(vault, fileSystem, undefined, undefined, loaded);
     application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
     for (const folder of application.vault.folders()) application.workspace.setFolderExpanded(folder.id, true);
     render(<AppLayout application={application} />);
@@ -650,7 +649,7 @@ async function restart() {
   cleanup();
   const loaded = await CollectionViewConfigStore.load(fileSystem, ROOT);
   const vault = application.vault;
-  application = new Application(vault, fileSystem, new SelfWriteRegistry(), undefined, undefined, loaded);
+  application = new Application(vault, fileSystem, undefined, undefined, loaded);
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
   for (const folder of application.vault.folders()) application.workspace.setFolderExpanded(folder.id, true);
   render(<AppLayout application={application} />);

@@ -11,7 +11,6 @@ import { VaultProjectionBuilder } from '../../vault/knowledge/VaultProjectionBui
 import { KnowledgeGraph } from '../../vault/models/graph/KnowledgeGraph';
 import { FrontmatterSerializer } from '../../vault/ingest/FrontmatterSerializer';
 import { InMemoryVaultFileSystem } from '../../vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '../../vault/providers/SelfWriteRegistry';
 import { PageBuilder } from '../../vault/ingest/PageBuilder';
 import { DailyNotePath } from '../../vault/ingest/DailyNotePath';
 import type { Page } from '../../vault/models/Page';
@@ -56,7 +55,7 @@ async function boot() {
     fileSystem.seedFile(seeded.path, serializer.serializeDocument(seeded, seeded.source.markdown));
   }
   const vault = new Vault(ROOT, pages, [], [], [], [], new KnowledgeGraph([]), new VaultProjectionBuilder());
-  const application = new Application(vault, fileSystem, new SelfWriteRegistry());
+  const application = new Application(vault, fileSystem);
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
 
   /** What every "set this note's cover" call site does: the new cover, plus the default position for a note without one. */

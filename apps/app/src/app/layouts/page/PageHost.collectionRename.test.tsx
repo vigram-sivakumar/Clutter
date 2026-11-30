@@ -12,7 +12,6 @@ import { Vault } from '@core/vault/models/Vault';
 import { VaultProjectionBuilder } from '@core/vault/knowledge/VaultProjectionBuilder';
 import { KnowledgeGraph } from '@core/vault/models/graph/KnowledgeGraph';
 import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '@core/vault/providers/SelfWriteRegistry';
 import { PageCreator } from '@core/application/page/PageCreator';
 import { PageFactory } from '@core/application/page/PageFactory';
 import { UuidGenerator } from '@core/shared/identity/UuidGenerator';
@@ -46,7 +45,7 @@ const ids: Record<string, string> = {};
 async function build(folders: Array<[string, string | null]>, notes: Array<[string, string]> = []) {
   fileSystem = new InMemoryVaultFileSystem();
   const vault = new Vault(ROOT, [], [], [], [], [], new KnowledgeGraph([]), new VaultProjectionBuilder());
-  application = new Application(vault, fileSystem, new SelfWriteRegistry(), undefined, undefined, CollectionViewConfigStore.empty(fileSystem, ROOT));
+  application = new Application(vault, fileSystem, undefined, undefined, CollectionViewConfigStore.empty(fileSystem, ROOT));
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
   for (const [name, parent] of folders) {
     ids[name] = await application.folderOperations.create(name, parent === null ? null : ids[parent]!);

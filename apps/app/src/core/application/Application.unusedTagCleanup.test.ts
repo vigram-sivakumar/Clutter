@@ -18,7 +18,6 @@ import { TagBuilder } from '../vault/knowledge/TagBuilder';
 import { KnowledgeGraph } from '../vault/models/graph/KnowledgeGraph';
 import { FrontmatterSerializer } from '../vault/ingest/FrontmatterSerializer';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 import { PageBuilder } from '../vault/ingest/PageBuilder';
 import { TagExtractor } from '../vault/ingest/extractors/TagExtractor';
 import { serializeTagMetadataFile } from '../vault/persistence/tagMetadataFile';
@@ -73,7 +72,6 @@ async function openSpace(options: { pages: Page[]; declared: Record<string, TagM
   const application = new Application(
     vault,
     fileSystem,
-    new SelfWriteRegistry(),
     // Everything else is the constructor's own default; only the tag definitions are read from this Space's folder.
     ...([undefined, undefined, undefined, undefined, undefined, undefined, new TagMetadataStore(fileSystem, ROOT)] as const)
   );

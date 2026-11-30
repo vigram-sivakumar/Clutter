@@ -112,7 +112,6 @@ import { rewriteRemoteAssetReferences } from './asset/rewriteRemoteAssetReferenc
 import { saveRemoteImage, type SaveToVaultResult } from './asset/saveRemoteImage';
 import { importRemoteAsset } from '../vault/asset/importRemoteAsset';
 import { fetchRemoteAsset } from '../vault/providers/fetchRemoteAsset';
-import type { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 import { InFlightPaths } from '../vault/providers/InFlightPaths';
 import { ASSETS_DIRECTORY_NAME } from '../vault/initialize/ensureAssetsDirectory';
 import { attachDevTools } from '@devtools/index';
@@ -582,7 +581,6 @@ export class Application {
     const application = new Application(
       vault,
       fileSystem,
-      undefined,
       runningInTauri ? localCoverImageUrlResolver : browserCoverImageUrlResolver,
       foldStateStore,
       collectionViewConfigStore,
@@ -647,8 +645,6 @@ export class Application {
   constructor(
     vault: Vault,
     fileSystem: VaultFileSystem,
-    // Transitional constructor slot for existing isolated test fixtures; not used by live Sync.
-    _legacySelfWrites?: SelfWriteRegistry,
     coverImageUrlResolver: CoverImageUrlResolver = localCoverImageUrlResolver,
     // Defaults to an empty, non-persisting store for the many existing
     // tests that construct Application directly without exercising fold

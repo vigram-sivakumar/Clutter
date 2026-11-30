@@ -11,7 +11,6 @@ import { Vault } from '@core/vault/models/Vault';
 import { VaultProjectionBuilder } from '@core/vault/knowledge/VaultProjectionBuilder';
 import { KnowledgeGraph } from '@core/vault/models/graph/KnowledgeGraph';
 import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '@core/vault/providers/SelfWriteRegistry';
 import { PageCreator } from '@core/application/page/PageCreator';
 import { PageFactory } from '@core/application/page/PageFactory';
 import { PageBuilder } from '@core/vault/ingest/PageBuilder';
@@ -121,7 +120,7 @@ function makeApplication(pages: Page[], resources: VaultResource[] = []): Applic
     new Map(),
     resources
   );
-  const application = new Application(vault, new InMemoryVaultFileSystem(), new SelfWriteRegistry());
+  const application = new Application(vault, new InMemoryVaultFileSystem());
   // bootstrap() sets this in the app; a vault-local reference resolves against it.
   Reflect.set(application, 'rootPath', ROOT);
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
@@ -172,7 +171,15 @@ describe('PageHost: cover image file actions', () => {
     const application = makeApplication([page]);
     const save = vi
       .spyOn(application, 'saveRemoteImageToVault')
-      .mockResolvedValue({ outcome: 'saved' } as never);
+      .mockResolvedValue({
+        reference: 'Assets/mountain.png',
+        assetPath: '/vault/Assets/mountain.png',
+        reusedExisting: false,
+        rewritten: 1,
+        failed: [],
+        skippedArchived: 0,
+        skippedHidden: 0,
+      });
     await application.pageOperations.open(page.id);
     render(<AppLayout application={application} />);
     await flush();
@@ -241,7 +248,15 @@ describe('PageHost: cover image file actions', () => {
     it('Save to vault runs the one save pipeline for the photo URL (which reports the download itself)', async () => {
       const page = buildNoteWithCover(photo, credit);
       const application = makeApplication([page]);
-      const save = vi.spyOn(application, 'saveRemoteImageToVault').mockResolvedValue({ outcome: 'saved' } as never);
+      const save = vi.spyOn(application, 'saveRemoteImageToVault').mockResolvedValue({
+        reference: 'Assets/mountain.png',
+        assetPath: '/vault/Assets/mountain.png',
+        reusedExisting: false,
+        rewritten: 1,
+        failed: [],
+        skippedArchived: 0,
+        skippedHidden: 0,
+      });
       await application.pageOperations.open(page.id);
       render(<AppLayout application={application} />);
       await flush();
@@ -490,7 +505,15 @@ describe('PageHost: an image embedded in the note — Save to vault', () => {
     const application = makeApplication([page]);
     const save = vi
       .spyOn(application, 'saveRemoteImageToVault')
-      .mockResolvedValue({ outcome: 'saved' } as never);
+      .mockResolvedValue({
+        reference: 'Assets/mountain.png',
+        assetPath: '/vault/Assets/mountain.png',
+        reusedExisting: false,
+        rewritten: 1,
+        failed: [],
+        skippedArchived: 0,
+        skippedHidden: 0,
+      });
     await openImageMenu(application, page);
 
     fireEvent.click(screen.getByText('Save to vault'));

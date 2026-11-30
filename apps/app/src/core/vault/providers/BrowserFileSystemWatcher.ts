@@ -9,7 +9,7 @@ import type {
  * backend's vault lives entirely in-memory (InMemoryVaultFileSystem), so
  * there is no external process that can mutate it out-of-band — start()/
  * stop() are therefore no-ops rather than a real subscription, and no event
- * is ever emitted. subscribe() still exists so SelfWriteAwareWatcher and
+ * is ever emitted. subscribe() still exists so
  * VaultSyncService can wire up exactly as they do against the real watcher.
  */
 export class BrowserFileSystemWatcher implements VaultFileSystemWatcher {

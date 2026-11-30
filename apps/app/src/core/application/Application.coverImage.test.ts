@@ -14,7 +14,6 @@ import { UuidGenerator } from '../shared/identity/UuidGenerator';
 import { Vault } from '../vault/models/Vault';
 import type { VaultResource } from '../vault/models/VaultResource';
 import { InMemoryVaultFileSystem } from '../vault/testing/InMemoryVaultFileSystem';
-import { SelfWriteRegistry } from '../vault/providers/SelfWriteRegistry';
 import { KnowledgeGraph } from '../vault/models/graph/KnowledgeGraph';
 import { VaultProjectionBuilder } from '../vault/knowledge/VaultProjectionBuilder';
 
@@ -51,7 +50,6 @@ describe('Application.resolveCoverImageForDisplay', () => {
     const application = new Application(
       makeVault(vaultRoot, resources),
       new InMemoryVaultFileSystem(),
-      new SelfWriteRegistry(),
       resolver
     );
     setRootPath(application, vaultRoot);
@@ -102,7 +100,6 @@ describe('Application.resolveCoverImageForDisplay', () => {
     const application = new Application(
       vault,
       new InMemoryVaultFileSystem(),
-      new SelfWriteRegistry(),
       loadable
     );
     setRootPath(application, vaultRoot);
@@ -122,7 +119,6 @@ describe('Application.resolveCoverImageForDisplay', () => {
     const application = new Application(
       vault,
       new InMemoryVaultFileSystem(),
-      new SelfWriteRegistry(),
       loadable
     );
     setRootPath(application, vaultRoot);
@@ -202,7 +198,6 @@ describe('Application.importCoverAsset', () => {
     const application = new Application(
       makeVault(vaultRoot),
       fileSystem,
-      new SelfWriteRegistry(),
       { toLoadableUrl: (path) => path }
     );
     setRootPath(application, vaultRoot);
@@ -231,7 +226,6 @@ describe('Application — Unsplash covers are hotlinked, never rehosted (ADR-054
     const application = new Application(
       makeVault(vaultRoot),
       new InMemoryVaultFileSystem(),
-      new SelfWriteRegistry(),
       { toLoadableUrl: (path) => path }
     );
     setRootPath(application, vaultRoot);
