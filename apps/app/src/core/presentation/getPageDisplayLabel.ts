@@ -99,14 +99,17 @@ export function getPageDisplayLabel(page: PageDisplayLabelInput): PageDisplayLab
  * primary body content -> the generic "Start typing..." placeholder when the note is empty. The
  * panel's row already carries the date as its own day badge.
  */
-export function getDailyNotePreviewLabel(page: PageDisplayLabelInput): PageDisplayLabel {
+export function getDailyNotePreviewLabel(
+  page: PageDisplayLabelInput,
+  project?: Parameters<typeof getDailyNotePrimaryDisplayText>[1]
+): PageDisplayLabel {
   const description = page.description?.trim();
 
   if (description) {
     return { text: description, source: 'description' };
   }
 
-  const content = getDailyNotePrimaryDisplayText(page.markdown);
+  const content = getDailyNotePrimaryDisplayText(page.markdown, project);
 
   if (content) {
     return { text: content, source: 'content' };

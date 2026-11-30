@@ -1,17 +1,13 @@
 import { Fragment, type ReactNode } from 'react';
 
-import {
-  formatDateReferenceDisplay,
-  isValidDateReference,
-  serializeDateReference,
-} from '@shared/helpers/time/dateReference';
+import { readDateLabel, readEmbedLabel, readTagLabel, readWikiLinkLabel, type InlineLabelResolvers } from './inlineLabels';
 
 import { classifyEmbedTargetExtension } from '../editor/codemirror/embed/embedTargetKind';
 import { PAGE_IDENTITY_ICON_BY_KIND } from '../editor/codemirror/mediaPresentation/pageIdentityIcons';
 import type { ResolveEmbedImage } from '../editor/codemirror/embed/embedImageResolution';
 import type { ResolveImageSrc } from '../editor/codemirror/image/imageSrcResolution';
-import { fallbackTagResolution, type ResolveTag } from '../editor/codemirror/tag/tagResolution';
-import { fallbackWikiLinkResolution, type ResolveWikiLink } from '../editor/codemirror/wikilink/wikiLinkResolution';
+import { type ResolveTag } from '../editor/codemirror/tag/tagResolution';
+import { type ResolveWikiLink } from '../editor/codemirror/wikilink/wikiLinkResolution';
 import type { ResolvePageEmbed } from './blocks/pageEmbedResolution';
 import type { InlineSpan } from './inlineSpan';
 
@@ -30,12 +26,9 @@ import './CompactMarkdown.css';
  * injected; omitting `resolveEmbed` falls back to the embed's own raw
  * target path, the same no-resolver convention.
  */
-export interface RichMarkdownResolvers {
+export interface RichMarkdownResolvers extends InlineLabelResolvers {
   /** Opt-in external URL activation; omitted by sidebar and preview callers. */
   readonly onOpenLink?: (url: string) => void;
-  readonly resolveWikiLink?: ResolveWikiLink;
-  readonly resolveTag?: ResolveTag;
-  readonly resolveEmbed?: ResolvePageEmbed;
   /**
    * Opt-in real image display, used only by the Card view's block renderer
    * (`renderMarkdownBlocks`) — the same `ResolveEmbedImage`/`ResolveImageSrc`
@@ -91,9 +84,7 @@ function renderDate(isoDate: string, time: string | undefined, key: number, stru
   // Mirrors DateWidget.ts exactly: a shape-valid-but-calendar-invalid date
   // still renders, as its own raw text, rather than throwing or silently
   // reformatting something meaningless.
-  const reference = time === undefined ? { isoDate } : { isoDate, time };
-  const valid = isValidDateReference(reference);
-  const label = valid ? formatDateReferenceDisplay(reference) : serializeDateReference(reference);
+  const { valid, label } = readDateLabel(isoDate, time);
 
   return (
     <span
@@ -114,7 +105,7 @@ function renderWikiLink(
   key: number,
   struck: boolean
 ): ReactNode {
-  const resolution = resolveWikiLink ? resolveWikiLink(path, alias) : fallbackWikiLinkResolution(path);
+  const resolution = readWikiLinkLabel(path, alias, resolveWikiLink);
 
   return (
     <span
@@ -151,11 +142,7 @@ function renderWikiLink(
  * rendering.
  */
 function renderEmbed(path: string, resolveEmbed: ResolvePageEmbed | undefined): ReactNode {
-  if (!resolveEmbed) {
-    return path;
-  }
-  const resolution = resolveEmbed(path);
-  return resolution.status === 'resolved' ? resolution.title : resolution.displayLabel;
+  return readEmbedLabel(path, resolveEmbed);
 }
 
 /**
@@ -205,7 +192,7 @@ function renderLink(
 }
 
 function renderTag(name: string, resolveTag: ResolveTag | undefined, key: number, struck: boolean): ReactNode {
-  const resolution = resolveTag ? resolveTag(name) : fallbackTagResolution(name);
+  const resolution = readTagLabel(name, resolveTag);
 
   return (
     <span

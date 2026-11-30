@@ -39,12 +39,15 @@ import {
  * shape exactly (a plain `string | null`), so no caller elsewhere in the
  * codebase needs to change.
  */
-export function getDailyNotePrimaryDisplayText(markdown: string): string | null {
+export function getDailyNotePrimaryDisplayText(
+  markdown: string,
+  project = compactBlockText
+): string | null {
   const selection = selectCompactBlock(markdown);
   if (!selection) {
     return null;
   }
 
-  const text = compactBlockText(selection, markdown);
+  const text = project(selection, markdown);
   return text.length > 0 ? text : null;
 }

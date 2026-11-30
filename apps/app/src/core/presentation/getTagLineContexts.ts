@@ -1,49 +1,56 @@
+import type { SyntaxNode } from '@lezer/common';
 import type { Page } from '@core/vault/models';
+import { tagParser } from '../vault/ingest/tag/tagParser';
 import { getTagOccurrenceRanges, type SourceRange } from './getTagOccurrenceRanges';
 
-/**
- * One distinct Markdown line in a page's body that contains at least one
- * occurrence of a given tag — the Tags sidebar's "inline context entry"
- * unit (see TagContextEntry.tsx). `ranges` carries every occurrence's
- * own `{from, to}` on that line (almost always one, but a tag repeated
- * twice on the same line collapses to a single context entry carrying
- * both ranges, mirroring the editor's own reveal mechanism's per-line
- * highlighting — never two visually-identical rows for the same line).
- */
+/** One selected tag context, keyed by original source bounds, never display text.
+ * Ordinary contexts remain physical lines; a recognised table cell carries
+ * its original syntax node so presentation can read the original source without
+ * reinterpreting a cell as a standalone Markdown document. The node is transient. */
 export interface TagLineContext {
   readonly ranges: readonly SourceRange[];
   readonly lineText: string;
+  readonly cell?: SyntaxNode;
 }
 
-/**
- * Groups every occurrence of `tagName` in one selected body by its
- * containing line, in document order (the selected analysis is already
- * produced in document order by TagExtractor's own line-by-line walk, so
- * grouping by first-seen line preserves it with no extra sort). Two
- * occurrences of the tag on two lines with byte-for-byte identical text
- * still produce two separate entries — each carries its own line's exact
- * offsets, never resolved by comparing `lineText`, which is exactly what
- * lets a caller reveal the correct line even when its text duplicates
- * another line elsewhere in the same note.
- */
 export function groupTagLineContexts(markdown: string, tags: Page['analysis']['tags'], tagName: string): TagLineContext[] {
   const occurrences = getTagOccurrenceRanges(tags, tagName);
-
-  const byLineStart = new Map<number, { lineText: string; ranges: SourceRange[] }>();
+  if (occurrences.length === 0) return [];
+  // The ingest grammar is authoritative for both Tag and TableCell.
+  // A physical pipe alone is not evidence of table membership.
+  const tree = tagParser.parse(markdown);
+  const contexts = new Map<string, { lineText: string; ranges: SourceRange[]; cell?: SyntaxNode }>();
 
   for (const occurrence of occurrences) {
     const lineStart = markdown.lastIndexOf('\n', occurrence.from - 1) + 1;
     const nextNewline = markdown.indexOf('\n', occurrence.to);
     const lineEnd = nextNewline === -1 ? markdown.length : nextNewline;
-
-    let entry = byLineStart.get(lineStart);
-    if (!entry) {
-      entry = { lineText: markdown.slice(lineStart, lineEnd), ranges: [] };
-      byLineStart.set(lineStart, entry);
+    let cell: SyntaxNode | undefined;
+    let node: SyntaxNode | null = tree.resolveInner(occurrence.from, 1);
+    // Match the actual authoritative occurrence, not a repeated string.
+    if (node.name === 'Tag' && node.from === occurrence.from && node.to === occurrence.to) {
+      for (node = node.parent; node; node = node.parent) {
+        if (node.name === 'TableCell' &&
+            (node.parent?.name === 'TableHeader' || node.parent?.name === 'TableRow') &&
+            node.parent.parent?.name === 'Table') {
+          cell = node;
+          break;
+        }
+      }
     }
 
-    entry.ranges.push(occurrence);
+    const key = cell ? `cell:${cell.from}:${cell.to}` : `line:${lineStart}`;
+    let context = contexts.get(key);
+    if (!context) {
+      context = {
+        lineText: cell ? markdown.slice(cell.from, cell.to).trim() : markdown.slice(lineStart, lineEnd),
+        ranges: [],
+        ...(cell ? { cell } : {}),
+      };
+      contexts.set(key, context);
+    }
+    context.ranges.push(occurrence);
   }
 
-  return [...byLineStart.values()];
+  return [...contexts.values()];
 }
