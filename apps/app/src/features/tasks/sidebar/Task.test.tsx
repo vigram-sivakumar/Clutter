@@ -1,5 +1,6 @@
-import { projectSelectedText } from '@features/markdown/render/projectInlineText';
 // @vitest-environment jsdom
+
+import { projectSelectedText } from '@features/markdown/render/projectInlineText';
 
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';

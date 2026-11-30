@@ -129,15 +129,7 @@ function fakePage(overrides: {
   };
 }
 
-/**
- * A context entry's line renders through renderCompactMarkdown, which
- * splits special syntax (e.g. the tag itself) into nested spans — so the
- * full line text is never one single text node once it contains a
- * `#tag`, and `screen.getByText(fullLine)` can't match it. These query
- * by the wrapping `.tag-context-entry__text` span's own textContent
- * instead, which concatenates all of its descendants' text regardless
- * of how renderCompactMarkdown split them.
- */
+/** Read the row's already-projected string. */
 function getContextEntryTexts(container: HTMLElement): HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>('.tag-context-entry__text')];
 }
@@ -237,6 +229,28 @@ afterEach(() => {
 });
 
 describe('renderTags', () => {
+  it('renders one text-only context per tagged table cell and reveals its original occurrences', () => {
+    const markdown = '| H #design | B |\n| --- | --- |\n| **Same** #design #design | Same #design |';
+    const tagOccurrences = [...markdown.matchAll(/#design/g)].map(match => ({
+      name: 'design', startOffset: match.index!, endOffset: match.index! + match[0].length,
+    }));
+    const page = fakePage({ markdown, tagOccurrences });
+    const vault = { getPage: () => page } as unknown as Vault;
+    const effectivePageState = {
+      getPagesByTag: () => [fakeNote()], hasDraftForTag: () => false,
+    } as unknown as EffectivePageState;
+    const onOpenContextEntry = vi.fn();
+    const { container } = render(<>{renderTags([
+      { name: 'design', favorite: false, declared: false, usageCount: 1 },
+    ], { ...renderOptions, vault, effectivePageState, tagExpansionStore: spyStore(true).store, onOpenContextEntry })}</>);
+    const contexts = getContextEntryTexts(container);
+    expect(contexts.map(row => row.textContent)).toEqual(['H #design', 'Same #design #design', 'Same #design']);
+    expect(contexts.every(row => row.childElementCount === 0)).toBe(true);
+    fireEvent.click(contexts[2]!);
+    const last = tagOccurrences[3]!;
+    expect(onOpenContextEntry).toHaveBeenCalledWith('p1', [{ from: last.startOffset, to: last.endOffset }], expect.objectContaining({ markdown }));
+  });
+
   it('renders the assigned icon for a tag that has one', () => {
     const { container } = render(
       <>{renderTags([{ name: 'project', icon: '📦', favorite: false, declared: false, usageCount: 0 }], renderOptions)}</>

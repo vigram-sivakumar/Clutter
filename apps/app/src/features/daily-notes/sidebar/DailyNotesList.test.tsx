@@ -1008,6 +1008,20 @@ describe("DailyNotesList — the side panel keeps its content preview", () => {
     expect(screen.getByText('Meeting notes')).toBeInTheDocument();
   });
 
+  it('keeps the description literal and takes precedence over projected body content', () => {
+    const { vault, query, membershipSelector, workspace } = setupWithNote({ description: '**Literal**', markdown: '**Body**' });
+    renderList({ vault, query, membershipSelector, workspace });
+    expect(screen.getByText('**Literal**')).toBeInTheDocument();
+    expect(screen.queryByText('Body')).toBeNull();
+  });
+
+  it('skips a table and projects the first meaningful body line as a string', () => {
+    const { vault, query, membershipSelector, workspace } = setupWithNote({ markdown: '| A | B |\n| --- | --- |\n| one | two |\n\n**Meeting** notes\nNext line' });
+    renderList({ vault, query, membershipSelector, workspace });
+    expect(screen.getByText('Meeting notes').childElementCount).toBe(0);
+    expect(screen.queryByText('Next line')).toBeNull();
+  });
+
   it('a Daily Note with a description shows the description', () => {
     const { vault, query, membershipSelector, workspace } = setupWithNote({ description: 'Planning day' });
 

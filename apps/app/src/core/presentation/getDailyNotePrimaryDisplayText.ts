@@ -29,15 +29,9 @@ import {
  * which calls this function only once `description` is already known to be
  * empty.
  *
- * Returns a plain string, still containing any inline Markdown syntax the
- * selected block's own content carries (bold, WikiLink, Tag, Date, ...) —
- * unresolved on purpose. This string flows into `PageDisplayLabel.text`
- * and from there into a sidebar row's own `renderCompactMarkdown` call
- * (`DailyNote.tsx`), which is what actually tokenizes and renders that
- * inline content; this function's own job ends at "which block, and what
- * is its marker-stripped raw text," matching its pre-existing contract
- * shape exactly (a plain `string | null`), so no caller elsewhere in the
- * codebase needs to change.
+ * Returns the selected block's projected text. The sidebar supplies the semantic
+ * string projector, using the already parsed selection; other callers retain
+ * the existing marker-stripped text default.
  */
 export function getDailyNotePrimaryDisplayText(
   markdown: string,

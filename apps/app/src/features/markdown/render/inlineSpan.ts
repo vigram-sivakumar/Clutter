@@ -10,13 +10,8 @@ import { scanWikiLink, type WikiLinkSourceContext } from '../../../core/vault/in
 import { wikiLinkSourceContextForNode } from '../../../core/vault/ingest/grammar/wikiLinkSyntax';
 
 /**
- * Inline span vocabulary for a read-only Markdown rendering surface —
- * currently only the compact/sidebar renderer (`tokenizeCompactMarkdown`/
- * `renderCompactMarkdown`) — kept as its own module (rather than inlined
- * into that renderer) so a second CM6-independent rendering surface,
- * should one ever exist, shares this exact vocabulary instead of
- * independently deciding what counts as bold/italic/strikethrough/code/
- * highlight/WikiLink/Tag/Date/link/image.
+ * Shared semantic inline vocabulary for rich cards, editor projection and
+ * readable strings. Each consumer uses the same parsed construct semantics.
  *
  * The four "styled container" kinds (`bold`/`italic`/`strikethrough`/
  * `highlight`) carry `children: InlineSpan[]` rather than a flat `value`
