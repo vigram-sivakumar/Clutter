@@ -3337,7 +3337,7 @@ describe('ADR-083 relocation into a newly discovered parent', () => {
 
 
 describe('ADR-083 compound coalesced folder relocation', () => {
-  it.each(['', 'Projects', 'New'] as const)('preserves carried and independently moved descendants when observing "%s"', async observed => {
+  it.each(['', 'Projects', 'New', 'paired'] as const)('preserves carried and independently moved descendants when observing "%s"', async observed => {
     const projects = makeProjectsFolder();
     const sub = {
       ...makeArchiveSubfolder('folder-sub', 'Sub'),
@@ -3348,7 +3348,7 @@ describe('ADR-083 compound coalesced folder relocation', () => {
     const keep = { ...buildPage('Projects/Keep.md', 'Keep', 'keep'), parentId: projects.id };
     const independent = { ...buildPage('Projects/Note.md', 'Independent', 'independent'), parentId: projects.id };
     const nested = { ...buildPage('Projects/Sub/Nested.md', 'Nested', 'nested'), parentId: sub.id };
-    const { vault, fileSystem, documentRegistry, service, admission } = setup([keep, independent, nested], [projects, sub]);
+    const { vault, fileSystem, documentRegistry, service, admission, watcher } = setup([keep, independent, nested], [projects, sub]);
     await fileSystem.createDirectory(ROOT + '/New');
     await fileSystem.createDirectory(ROOT + '/MovedSub');
     const marker = '---\nid: folder-projects\n---\n';
@@ -3369,7 +3369,10 @@ describe('ADR-083 compound coalesced folder relocation', () => {
       for (const folder of [projects, sub]) if (!vault.getFolder(folder.id)) missing.push(folder.id);
     });
     const write = vi.spyOn(fileSystem, 'writeFile');
-    await service.reconcileKnownPath(observed ? ROOT + '/' + observed : ROOT);
+    if (observed === 'paired') {
+      watcher.emit({ type: 'moved', fromPath: 'Projects', toPath: 'New' });
+      await service.whenIdle();
+    } else await service.reconcileKnownPath(observed ? ROOT + '/' + observed : ROOT);
     expect(vault.getFolder(projects.id)?.path).toBe(ROOT + '/New');
     expect(vault.getFolder(sub.id)?.path).toBe(ROOT + '/MovedSub');
     expect(vault.getFolder(sub.id)?.parentId).toBeNull();
@@ -3394,6 +3397,46 @@ describe('ADR-083 compound coalesced folder relocation', () => {
     await service.reconcileKnownPath(ROOT);
     expect(write).not.toHaveBeenCalled();
     expect(missing).toEqual([]);
+    expect(admission.pendingScopeCount).toBe(0);
+    service.dispose();
+  });
+});
+
+
+describe('ADR-083 relocation discovery work', () => {
+  it.each([2, 40] as const)('uses bounded root discovery for %s carried notes', async count => {
+    const projects = makeProjectsFolder();
+    const notes = Array.from({ length: count }, (_, i) => ({
+      ...buildPage('Projects/Note ' + i + '.md', 'Body ' + i, 'note-' + i), parentId: projects.id,
+    }));
+    const { vault, fileSystem, service, admission, documentRegistry } = setup(notes, [projects]);
+    await fileSystem.createDirectory(ROOT + '/New');
+    fileSystem.seedFile(ROOT + '/New/.folder.md', '---\nid: folder-projects\n---\n');
+    for (const [i, note] of notes.entries()) {
+      fileSystem.seedFile(ROOT + '/New/Note ' + i + '.md', '---\nid: ' + note.id + '\n---\nBody ' + i);
+    }
+    const sessions = notes.map(note => documentRegistry.open(note.id, note.source.markdown));
+    const list = vi.spyOn(fileSystem, 'readDirectory');
+    const read = vi.spyOn(fileSystem, 'readFile');
+    const write = vi.spyOn(fileSystem, 'writeFile');
+    const missing: string[] = [];
+    vault.subscribe(() => { for (const note of notes) if (!vault.getPage(note.id)) missing.push(note.id); });
+    await service.reconcileKnownPath(projects.path);
+    // One identity walk, one complete scan, and a small constant number
+    // of endpoint/absence listings. Never one Space scan per descendant.
+    expect(list.mock.calls.filter(([path]) => path === ROOT).length).toBeLessThanOrEqual(6);
+    expect(list.mock.calls.length).toBeLessThanOrEqual(12);
+    for (const [i, note] of notes.entries()) {
+      const destination = ROOT + '/New/Note ' + i + '.md';
+      expect(vault.getPage(note.id)?.path).toBe(destination);
+      expect(vault.getPageByPath(destination)?.id).toBe(note.id);
+      expect(documentRegistry.get(note.id)).toBe(sessions[i]);
+      expect(read.mock.calls.filter(([path]) => path === destination).length).toBeLessThanOrEqual(2);
+    }
+    expect(vault.getFolder(projects.id)?.path).toBe(ROOT + '/New');
+    expect(vault.pageCount).toBe(count);
+    expect(missing).toEqual([]);
+    expect(write).not.toHaveBeenCalled();
     expect(admission.pendingScopeCount).toBe(0);
     service.dispose();
   });
