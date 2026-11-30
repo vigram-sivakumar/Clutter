@@ -60,7 +60,7 @@ For each subsystem: why it exists, what it owns, what it must never own, who may
 
 **Why it exists:** Reconcile external filesystem changes (edits made outside the app) into the domain model.
 
-**Owns:** Watch-event classification, per-path serialization (`VaultSyncCoordinator`), and archive-metadata repair.
+**Owns:** Watch-event classification, per-path serialization (`VaultSyncCoordinator`), and archive-metadata repair. ADR-084 adds reporting proven installed external relocation facts through the Composition Root after admission and the Sync identity tail release; PageOperations and the existing asset policy own reference maintenance. Sync does not rewrite body content or depend on application facades.
 
 **Must never own:** App-initiated writes. Sync only ever reacts to events Platform reports; it must never be a second way for the *app* to write a page (today `persistSyncedPageDocument` is structurally identical to the Persistence Gate's own write pipeline — target state consolidates the "write → parse → rebuild → replace" step into one shared internal function that both Sync and the Persistence Gate call, so there's one implementation of that shape even though there remain two triggers and two queues, which is legitimate since the triggers have genuinely different failure semantics).
 
