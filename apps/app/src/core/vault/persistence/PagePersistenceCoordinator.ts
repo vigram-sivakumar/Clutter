@@ -894,6 +894,11 @@ export class PagePersistenceCoordinator {
         if (markdown === undefined) throw new Error('Body save requires content or a transform');
         if (guardedBody && !patch && markdown === current.source.markdown) {
           // No remaining reference needs replacement; do not rewrite bytes.
+          // If normalization made a proposed session edit identical to the
+          // durable text, its acknowledgement still needs the inspected base.
+          if (expected !== undefined && contentIdentity(await this.fileSystem.readFile(current.path)) !== expected) {
+            throw new AtomicExternalChangeError(current.path);
+          }
           operation.sessionContext?.acknowledge(current.sourceFingerprint, expected);
           return { status: 'saved', page: current };
         }
