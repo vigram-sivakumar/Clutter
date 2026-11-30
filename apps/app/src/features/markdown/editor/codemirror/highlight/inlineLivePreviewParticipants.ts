@@ -9,6 +9,8 @@ import { isConstructEngaged, isDelimitedMarkConstruct } from '../semanticToken/t
 import { renderTag } from '../tag/tagDecorations';
 import type { ResolveTag } from '../tag/tagResolution';
 import type { ResolveWikiLink } from '../wikilink/wikiLinkResolution';
+import { embedAsWikiLinkPresentation } from '../wikilink/wikiLinkDecorations';
+import { scanEmbed } from '@core/vault/ingest/grammar/embedScanner';
 import { ConcealedMarkerWidget } from './ConcealedMarkerWidget';
 
 /**
@@ -163,7 +165,7 @@ function delimitedInlineRenderer(
       // text and concealed zero-width marker ranges compose into this mark
       // the same way regardless of inclusivity, so this is purely additive.
       const strikeClasses = collectActiveStrikeClass(node, state);
-      const strikeGaps = splitOwnedStrike(node.node, openMark.to, closeMark.from, strikeClasses);
+      const strikeGaps = splitOwnedStrike(node.node, openMark.to, closeMark.from, strikeClasses, state);
       const classes = [contentClass, ...(strikeGaps === null ? strikeClasses : [])].join(' ');
       decorations.push(
         Decoration.mark({
@@ -290,7 +292,8 @@ export const STRIKETHROUGH_PROTECTED_NODE_NAMES: ReadonlySet<string> = new Set([
  * `.tok-strike` disappear entirely instead of wrapping the image.
  */
 function collectProtectedRanges(
-  root: SyntaxNode
+  root: SyntaxNode,
+  state: EditorState
 ): { from: number; to: number }[] {
   const ranges: { from: number; to: number }[] = [];
   const cursor = root.cursor();
@@ -305,7 +308,10 @@ function collectProtectedRanges(
     const ownedUrl = name === 'URL' && (parentName === 'Link' || parentName === 'Autolink' || parentName === 'Image');
     // Destinationless Link nodes do not render their own link decoration.
     const literalLink = name === 'Link' && (!cursor.node.getChild('URL') || !bracketedLabelMarks(cursor.node));
-    if (STRIKETHROUGH_PROTECTED_NODE_NAMES.has(name) && !ownedUrl && !literalLink) {
+    // An Embed owns its strike only in the view that projects it as a WikiLink.
+    const projectedEmbed = name === 'Embed' && state.facet(embedAsWikiLinkPresentation) &&
+      !!scanEmbed(state.sliceDoc(cursor.from, cursor.to), 0)?.path.trim();
+    if ((STRIKETHROUGH_PROTECTED_NODE_NAMES.has(name) || projectedEmbed) && !ownedUrl && !literalLink) {
       ranges.push({ from: cursor.from, to: cursor.to });
     }
     hasNext = cursor.next(name !== 'Image');
@@ -408,11 +414,12 @@ function splitOwnedStrike(
   node: SyntaxNode,
   from: number,
   to: number,
-  strikeClasses: readonly string[]
+  strikeClasses: readonly string[],
+  state: EditorState
 ): Range<Decoration>[] | null {
   if (strikeClasses.length === 0) return null;
   const protectedRanges = mergeProtectedRanges(
-    collectProtectedRanges(node).filter(range => range.from >= from && range.to <= to)
+    collectProtectedRanges(node, state).filter(range => range.from >= from && range.to <= to)
   );
   if (protectedRanges.length === 0) return null;
   return computeStrikethroughGaps(from, to, protectedRanges).map(gap =>
@@ -511,7 +518,7 @@ const strikethroughRenderer: ParticipantRenderer = (node, state) => {
 
   if (openMark.to < closeMark.from) {
     const protectedRanges = mergeProtectedRanges(
-      collectProtectedRanges(strikeNode)
+      collectProtectedRanges(strikeNode, state)
     );
     const gaps = computeStrikethroughGaps(
       openMark.to,
@@ -933,7 +940,7 @@ const linkRenderer: ParticipantRenderer = (node, state) => {
     // Non-empty label: unchanged from before the URL fallback — the URL
     // portion (`](url "title")`) stays concealed as one combined range,
     // exactly as it always has.
-    const strikeGaps = splitOwnedStrike(linkNode, openMark.to, labelCloseMark.from, strikeClasses);
+    const strikeGaps = splitOwnedStrike(linkNode, openMark.to, labelCloseMark.from, strikeClasses, state);
     decorations.push(
       ...linkContentDecorations(openMark.to, labelCloseMark.from, strikeGaps === null ? strikeClasses : []),
       ...(strikeGaps ?? [])

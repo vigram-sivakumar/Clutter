@@ -39,6 +39,7 @@ import { horizontalRuleDecoration } from './hr/horizontalRuleDecoration';
 import type { OnImageClick, OnOpenImageMenu } from './image/ImageWidget';
 import { imageLivePreview } from './image/imageLivePreview';
 import { embedLivePreview } from './embed/embedLivePreview';
+import { embedAsWikiLinkPresentation } from './wikilink/wikiLinkDecorations';
 import { fencedCodeFenceAutoClose } from './fencedCode/fencedCodeFenceAutoClose';
 import { fencedCodeHighlighting } from './fencedCode/fencedCodeHighlighting';
 import type { OnOpenPdfMenu, OnPdfEmbedClick } from './pdf/PdfEmbedWidget';
@@ -86,6 +87,8 @@ import { blockRangeSelection } from './blockRangeSelection';
  * included unconditionally, for both callers.
  */
 export interface BuildEditorExtensionsOptions {
+  /** References-only immutable presentation policy. */
+  readonly embedAsWikiLink?: boolean;
   readonly resolveWikiLink: () => ResolveWikiLink | undefined;
   readonly getWikiLinkSuggestions?: () => GetWikiLinkSuggestions | undefined;
   readonly getEmbedSuggestions?: () => GetEmbedSuggestions | undefined;
@@ -236,7 +239,7 @@ function buildRenderingExtensions(options: Omit<BuildEditorExtensionsOptions, 'r
     ...fencedCodeHighlighting(),
     inlinePreviewExtensions({ resolveWikiLink, resolveTag, resolveDate }),
     imageLivePreview(onImageClick, onOpenImageMenu, resolveImageSrc),
-    embedLivePreview({
+    options.embedAsWikiLink ? embedAsWikiLinkPresentation.of(true) : embedLivePreview({
       resolveEmbedImage,
       onImageClick,
       onOpenImageMenu,

@@ -427,7 +427,8 @@ function tokenizeChildren(
 
     if (n.name === 'Embed') {
       pushText(cursor, n.from);
-      spans.push(readEmbed(n, text));
+      const span = readEmbed(n, text);
+      spans.push(options.includePresentationSource && span.kind === 'embed' ? { ...span, presentationSource: n } : span);
       cursor = n.to;
       return;
     }

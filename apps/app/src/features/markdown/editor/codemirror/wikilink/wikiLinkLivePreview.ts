@@ -11,7 +11,8 @@ import {
 } from '@codemirror/view';
 import { collectActiveInlineClasses } from '../highlight/inlineLivePreviewParticipants';
 import { isConstructEngaged } from '../semanticToken/tokenEngagement';
-import { getWikiLinkMarkerRanges, renderWikiLink } from './wikiLinkDecorations';
+import { embedAsWikiLinkPresentation, getWikiLinkMarkerRanges, renderEmbedAsWikiLink, renderWikiLink } from './wikiLinkDecorations';
+import { scanEmbed } from '@core/vault/ingest/grammar/embedScanner';
 import type { ResolveWikiLink } from './wikiLinkResolution';
 import type { WikiLinkSourceContext } from '@core/vault/ingest/grammar/wikiLinkScanner';
 import { wikiLinkSourceContextForNode } from '@core/vault/ingest/grammar/wikiLinkSyntax';
@@ -89,7 +90,8 @@ function buildDecorations(
       from,
       to,
       enter: (node) => {
-        if (node.name !== 'WikiLink') {
+        const projectedEmbed = node.name === 'Embed' && view.state.facet(embedAsWikiLinkPresentation);
+        if (node.name !== 'WikiLink' && !projectedEmbed) {
           return;
         }
 
@@ -103,7 +105,7 @@ function buildDecorations(
         }
 
         const context = sourceContext ?? wikiLinkSourceContextForNode(node.node);
-        if (isConstructEngaged(view.state, node.node)) {
+        if (!projectedEmbed && isConstructEngaged(view.state, node.node)) {
           // Engaged: the raw source stays ordinary, undecorated document
           // text — see this function's own doc comment above — except for
           // its own `[[`/`|`/`]]` punctuation, which now paints via the
@@ -122,7 +124,10 @@ function buildDecorations(
 
         const raw = view.state.sliceDoc(node.from, node.to);
         const extraClasses = [...collectActiveInlineClasses(node, view.state)];
-        const widget = renderWikiLink(raw, getResolver, extraClasses, context);
+        const embed = projectedEmbed ? scanEmbed(raw, 0) : null;
+        const widget = projectedEmbed
+          ? (embed ? renderEmbedAsWikiLink(embed.path, embed.alias, getResolver, extraClasses) : null)
+          : renderWikiLink(raw, getResolver, extraClasses, context);
         if (!widget) {
           return;
         }

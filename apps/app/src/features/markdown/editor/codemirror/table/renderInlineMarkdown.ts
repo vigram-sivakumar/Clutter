@@ -3,7 +3,7 @@ import { tokenizeInline, tokenizeLinkLabel, type InlineSpan, type TokenizeInline
 import { fallbackWikiLinkResolution } from '../wikilink/wikiLinkResolution';
 import type { EditorView, WidgetType } from '@codemirror/view';
 import { INLINE_CONTENT_CLASS_BY_NODE_NAME, STRIKETHROUGH_PROTECTED_NODE_NAMES, collectActiveInlineClasses, collectActiveStrikeClass, linkContentClasses, type ParticipantResolvers } from '../highlight/inlineLivePreviewParticipants';
-import { renderWikiLink } from '../wikilink/wikiLinkDecorations';
+import { embedAsWikiLinkPresentation, renderEmbedAsWikiLink, renderWikiLink } from '../wikilink/wikiLinkDecorations';
 import { renderTag } from '../tag/tagDecorations';
 import { renderDate } from '../date/dateDecorations';
 import { getWikiLinkSourceActivation } from '../wikilink/wikiLinkActivation';
@@ -68,8 +68,8 @@ export function renderInlineMarkdown(text: string): string {
 
 type RenderLeaf = (span: InlineSpan) => string | undefined;
 
-function renderSpans(spans: readonly InlineSpan[], styled: boolean, renderLeaf?: RenderLeaf, struck = false): string {
-  return spans.map((span) => renderSpan(span, styled, renderLeaf, struck)).join('');
+function renderSpans(spans: readonly InlineSpan[], styled: boolean, renderLeaf?: RenderLeaf, struck = false, projectEmbeds = false): string {
+  return spans.map((span) => renderSpan(span, styled, renderLeaf, struck, projectEmbeds)).join('');
 }
 
 /** On-screen projection only. Actual token DOM comes from the same widget
@@ -83,11 +83,15 @@ export function paintInlineMarkdown(
   const options: TokenizeInlineOptions = { includeSemanticSource: true, includeActivationSource: true, includePresentationSource: true, preserveDestinationlessLinks: true, wikiLinkContext: 'table', includeTableBreaks: true };
   const spans = tokenizeInline(tree.topNode, text, undefined, options);
   const nodes: HTMLElement[] = [];
+  const projectEmbeds = view.state.facet(embedAsWikiLinkPresentation);
   const renderLeaf: RenderLeaf = span => {
     let widget: WidgetType | null = null;
     const classes = span.activationSource ? collectActiveInlineClasses(span.activationSource) : [];
     if (span.kind === 'wikilink' && span.source !== undefined) {
       widget = renderWikiLink(span.source, resolvers.resolveWikiLink ?? (() => undefined), classes, 'table');
+    } else if (span.kind === 'embed' && projectEmbeds) {
+      widget = renderEmbedAsWikiLink(span.path, span.alias, resolvers.resolveWikiLink ?? (() => undefined),
+        span.presentationSource ? collectActiveInlineClasses(span.presentationSource) : []);
     } else if (span.kind === 'tag' && span.source !== undefined) {
       widget = renderTag(span.source, resolvers.resolveTag ?? (() => undefined), classes);
     } else if (span.kind === 'date' && span.source !== undefined) {
@@ -99,7 +103,7 @@ export function paintInlineMarkdown(
       const strikeClasses = occurrence ? collectActiveStrikeClass(occurrence) : [];
       // Preserve a single strike owner even when the struck label has its
       // own formatting/widget descendants. Underline stays on the title.
-      const splitStrike = strikeClasses.length > 0 && label !== null && containsProtectedSpan(label);
+      const splitStrike = strikeClasses.length > 0 && label !== null && containsProtectedSpan(label, projectEmbeds);
       const [outerClass, titleClass] = linkContentClasses(splitStrike ? [] : strikeClasses);
       element.className = outerClass;
       const title = element.appendChild(host.ownerDocument.createElement('span'));
@@ -145,7 +149,7 @@ export function paintInlineMarkdown(
     return `<span data-inline-widget="${index}"></span>`;
   };
   function paintSpans(target: HTMLElement, content: readonly InlineSpan[], struck = false): void {
-    target.innerHTML = renderSpans(content, true, renderLeaf, struck);
+    target.innerHTML = renderSpans(content, true, renderLeaf, struck, projectEmbeds);
     for (const placeholder of target.querySelectorAll<HTMLElement>('[data-inline-widget]')) {
       placeholder.replaceWith(nodes[Number(placeholder.dataset.inlineWidget)]!);
     }
@@ -166,18 +170,19 @@ function escapeHtml(value: string): string {
  * styled container may own the strike itself only when no descendant
  * claims it; otherwise render its children with the same strike intent.
  * Unlike CM6 ranges, nested HTML can express this directly. */
-function containsProtectedSpan(spans: readonly InlineSpan[]): boolean {
+function containsProtectedSpan(spans: readonly InlineSpan[], projectEmbeds = false): boolean {
   return spans.some(span => {
     const source = span.presentationSource ?? span.activationSource;
     return span.kind === 'strikethrough' ||
+      (projectEmbeds && span.kind === 'embed' && !!span.path.trim()) ||
       (source !== undefined && STRIKETHROUGH_PROTECTED_NODE_NAMES.has(source.name)) ||
-      ('children' in span && containsProtectedSpan(span.children));
+      ('children' in span && containsProtectedSpan(span.children, projectEmbeds));
   });
 }
 
 const strikeClass = INLINE_CONTENT_CLASS_BY_NODE_NAME.get('Strikethrough')!;
 
-function renderSpan(span: InlineSpan, styled: boolean, renderLeaf?: RenderLeaf, struck = false): string {
+function renderSpan(span: InlineSpan, styled: boolean, renderLeaf?: RenderLeaf, struck = false, projectEmbeds = false): string {
   const leaf = renderLeaf?.(span);
   if (leaf !== undefined) return leaf;
   const classFor = (name: string) => INLINE_CONTENT_CLASS_BY_NODE_NAME.get(name)!;
@@ -185,9 +190,9 @@ function renderSpan(span: InlineSpan, styled: boolean, renderLeaf?: RenderLeaf, 
   const tok = (name: string): string => (styled ? ` class="${classFor(name)}"` : '');
   const tokWith = (name: string, own: string): string => `class="${styled ? `${classFor(name)}${struck && renderLeaf ? ` ${strikeClass}` : ''} ` : ''}${own}"`;
   const container = (tag: string, name: string, children: readonly InlineSpan[]) => {
-    const splitStrike = !!renderLeaf && struck && containsProtectedSpan(children);
+    const splitStrike = !!renderLeaf && struck && containsProtectedSpan(children, projectEmbeds);
     const classes = styled ? ` class="${classFor(name)}${struck && renderLeaf && !splitStrike ? ` ${strikeClass}` : ''}"` : '';
-    return `<${tag}${classes}>${renderSpans(children, styled, renderLeaf, splitStrike)}</${tag}>`;
+    return `<${tag}${classes}>${renderSpans(children, styled, renderLeaf, splitStrike, projectEmbeds)}</${tag}>`;
   };
   switch (span.kind) {
     case 'text':
@@ -198,7 +203,7 @@ function renderSpan(span: InlineSpan, styled: boolean, renderLeaf?: RenderLeaf, 
       return container('em', 'Emphasis', span.children);
     case 'strikethrough':
       return renderLeaf
-        ? renderSpans(span.children, styled, renderLeaf, true)
+        ? renderSpans(span.children, styled, renderLeaf, true, projectEmbeds)
         : `<s${tok('Strikethrough')}>${renderSpans(span.children, styled, renderLeaf)}</s>`;
     case 'highlight':
       return styled

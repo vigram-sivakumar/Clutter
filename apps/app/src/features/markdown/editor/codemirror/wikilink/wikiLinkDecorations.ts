@@ -1,8 +1,13 @@
 import type { WidgetType } from '@codemirror/view';
+import { Facet } from '@codemirror/state';
+import { resolveEmbedAliasFields } from '../mediaPresentation/mediaPresentationUpdate';
 
 import { scanWikiLink, type WikiLinkSourceContext } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
 import { fallbackWikiLinkResolution, type ResolveWikiLink } from './wikiLinkResolution';
 import { WikiLinkWidget } from './WikiLinkWidget';
+
+/** Immutable view policy; normal editors render actual embeds. */
+export const embedAsWikiLinkPresentation = Facet.define<boolean, boolean>({ combine: values => values.some(Boolean) });
 
 /**
  * WikiLink's own at-rest rendering fact: given the node's raw matched
@@ -43,6 +48,18 @@ export function renderWikiLink(
   const resolver = getResolver();
   const resolution = resolver?.(match.path, match.alias) ?? fallbackWikiLinkResolution(match.path, context === 'table' ? match.alias : null);
   return new WikiLinkWidget(match.path, match.alias, resolution, extraClasses);
+}
+
+/** Project parsed Embed fields through the existing WikiLink widget.
+ * Presentation metadata is not an alias; unresolved targets stay literal. */
+export function renderEmbedAsWikiLink(path: string, alias: string | null,
+  getResolver: () => ResolveWikiLink | undefined, extraClasses: readonly string[] = []
+): WidgetType | null {
+  if (!path.trim()) return null;
+  const { displayAlias } = resolveEmbedAliasFields(alias);
+  const resolved = getResolver()?.(path, displayAlias) ?? fallbackWikiLinkResolution(path, displayAlias);
+  const resolution = resolved.status === 'resolved' ? resolved : { ...resolved, displayLabel: `[[${path}]]` };
+  return new WikiLinkWidget(path, displayAlias, resolution, extraClasses);
 }
 
 /**
