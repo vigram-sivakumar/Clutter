@@ -1,3 +1,4 @@
+import type { TagContextReveal } from '@features/collection/page/CollectionPageModel';
 import { openExternalUrl } from '@shared/helpers/openExternalUrl';
 import { Button } from '@components/button/Button';
 import { AppIcon } from '@shared/icon';
@@ -962,8 +963,14 @@ export function PageHost({
   // `onRequestReveal`/`pendingReveal` pipeline Sidebar's Tasks panel
   // already drives. Resolve the semantic tag query against the current
   // body snapshot, not the saved Page or a range from an old row.
-  const openNoteFromCollection = (id: string, revealTagName?: string): void => {
+  const openNoteFromCollection = (id: string, revealTagName?: string, context?: TagContextReveal): void => {
     application.pageOperations.open(id);
+    if (context) {
+      if (context.snapshot.pageId === id && application.effectivePageState.isBodySnapshotCurrent(context.snapshot) && context.ranges.length > 0) {
+        onRequestReveal({ pageId: id, snapshot: context.snapshot, ranges: context.ranges });
+      }
+      return;
+    }
 
     if (!revealTagName) {
       return;
@@ -2616,11 +2623,6 @@ export function PageHost({
             view={view === 'tasks-all' ? TASKS_TAB_VIEW[tasksTab] : view}
             tasks={currentTasks}
             inboxPageId={inboxPageId}
-            onOpenLink={(url) => {
-              void openExternalUrl(url).catch((error) =>
-                toast.fail('Couldn’t open the link', error)
-              );
-            }}
             onToggleComplete={taskActions.toggleComplete}
             onOpenTask={(task) => {
               if (task.sourcePageId === inboxPageId) setEditingTask(task);
@@ -2688,6 +2690,7 @@ export function PageHost({
       application.membershipSelector,
       workspace,
       {
+        tagLabelResolvers: notePreviewResolvers,
         onOpenFolder,
         onOpenNote: openNoteFromCollection,
         onOpenDraftNote: (id: string) => application.pageOperations.open(id),

@@ -160,8 +160,6 @@ interface RenderNoteListOptions {
   /** The list's trailing Create row's handler; absent, none renders. */
   onCreate?: () => void;
   createLabel?: string;
-  /** Resolves a Tag collection's matching content lines (wiki links, tags, embeds) — the Card mode's `previewResolvers`. */
-  resolvers?: NotePreviewResolvers;
 }
 
 /**
@@ -178,7 +176,7 @@ interface RenderNoteListOptions {
 function renderNoteList(
   entries: readonly CollectionEntryModel[],
   visible: readonly PropertyId[] = DEFAULT_VIEW.visible,
-  { coverFor, onCreate, createLabel = 'New note', resolvers, dragProps, selectionFor }: RenderNoteListOptions = {}
+  { coverFor, onCreate, createLabel = 'New note', dragProps, selectionFor }: RenderNoteListOptions = {}
 ) {
   return (
     <CollectionDataList
@@ -186,7 +184,6 @@ function renderNoteList(
         const item = toNoteListItem(entry, {
           visible,
           cover: visible.includes('cover') ? coverFor?.(entry) : undefined,
-          resolvers,
         });
         const drag = dragProps?.(entry);
         const selection = selectionFor?.(entry);
@@ -210,8 +207,6 @@ interface RenderNoteTableOptions {
   /** The table's trailing Create row's handler — absent, none renders (the Archive has nothing to create). */
   onCreate?: () => void;
   createLabel?: string;
-  /** Resolves a Tag collection's matching content lines (wiki links, tags, embeds) — the Card mode's `previewResolvers`. */
-  resolvers?: NotePreviewResolvers;
 }
 
 /**
@@ -224,7 +219,7 @@ interface RenderNoteTableOptions {
 function renderNoteTable(
   entries: readonly CollectionEntryModel[],
   visible: readonly PropertyId[] = DEFAULT_VIEW.visible,
-  { coverFor, onCreate, createLabel = 'New note', resolvers, dragProps, selectionFor }: RenderNoteTableOptions = {}
+  { coverFor, onCreate, createLabel = 'New note', dragProps, selectionFor }: RenderNoteTableOptions = {}
 ) {
   return (
     <CollectionDataTable
@@ -233,7 +228,6 @@ function renderNoteTable(
         const row = toNoteTableRow(entry, {
           visible,
           cover: coverFor?.(entry),
-          resolvers,
         });
         const drag = dragProps?.(entry);
         const selection = selectionFor?.(entry);

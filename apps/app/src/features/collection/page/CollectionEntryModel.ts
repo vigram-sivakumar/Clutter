@@ -48,8 +48,8 @@ export interface CollectionEntryModel {
   /** The Unsplash credit for the note's cover (ADR-054) — layout payload, not a collection property. */
   readonly coverCredit?: CoverCredit | null;
   /**
-   * Only ever set on a Tag collection's matching-content entry — one per distinct body line that contains the tag
-   * (`getTagLineContexts`, the same lines the Tags sidebar lists as separate rows): that exact Markdown line. Such an
+   * Only ever set on a Tag collection's matching-content entry — one per distinct body line or recognised table cell that contains the tag
+   * (`getTagLineContexts`, the same contexts the Tags sidebar lists as separate rows): the projected readable string. Such an
    * entry's `id` is unique to the line, so `noteId` carries the source note's identity. An entry without it is the
    * note itself (a frontmatter-membership note entry, like the sidebar's), drawn with the note's own name.
    */

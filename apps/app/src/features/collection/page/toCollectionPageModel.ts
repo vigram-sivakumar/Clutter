@@ -1,3 +1,4 @@
+import { projectTagContext } from '@features/markdown/render/projectInlineText';
 import type { Folder } from '@core/vault/models';
 import type { Vault } from '@core/vault/models/Vault';
 import type { VaultQuery } from '@core/vault/queries/VaultQuery';
@@ -16,6 +17,7 @@ import type { CollectionEntryModel, CollectionEntryValues } from './CollectionEn
 import type {
   CollectionPageActions,
   CollectionPageModel,
+  TagContextReveal,
 } from './CollectionPageModel';
 
 /**
@@ -85,7 +87,7 @@ function toCollectionEntry(
    * Tag collection only: for a matching-content entry, the one body line it stands for (`tagLine`, with its `index`
    * among the note's lines making the entry id unique).
    */
-  tagEntry?: { readonly line?: { readonly text: string; readonly index: number } }
+  tagEntry?: { readonly line?: { readonly text: string; readonly index: number; readonly reveal: TagContextReveal } }
 ): CollectionEntryModel {
   const type = isFolder(entry) ? 'folder' : 'note';
   const { title, icon, emoji } = buildEntryPresentation(entry);
@@ -131,7 +133,8 @@ function toCollectionEntry(
         return;
       }
 
-      actions.onOpenNote(entry.id, revealTagName);
+      if (tagLine) actions.onOpenNote(entry.id, revealTagName, tagLine.reveal);
+      else actions.onOpenNote(entry.id, revealTagName);
     },
   };
 }
@@ -221,13 +224,17 @@ function toFilteredCollectionPageModel(
 ): CollectionPageModel {
   if (view.kind === 'tag') {
     const tag = effectivePageState.getTagByName(view.tagName);
-    const notes = effectivePageState.getTagChildren(view.tagName).flatMap(({ note: child, lineContexts, hasFrontmatterMembership }) => {
+    const notes = effectivePageState.getTagChildren(view.tagName).flatMap(({ note: child, snapshot, lineContexts, hasFrontmatterMembership }) => {
       const selected = workspace.activePageId === child.id;
-      const entryFor = (line?: { text: string; index: number }) =>
+      const entryFor = (line?: { text: string; index: number; reveal: TagContextReveal }) =>
         toCollectionEntry(child, actions, selected, membershipSelector, view.tagName, { line });
       return [
         ...(hasFrontmatterMembership || lineContexts.length === 0 ? [entryFor()] : []),
-        ...lineContexts.map((context, index) => entryFor({ text: context.lineText, index })),
+        ...lineContexts.map((context, index) => entryFor({
+          text: projectTagContext(context, snapshot.markdown, actions.tagLabelResolvers),
+          index,
+          reveal: { snapshot, ranges: context.ranges },
+        })),
       ];
     });
 

@@ -14,7 +14,7 @@ import { buildTaskMenu } from '../helpers/buildTaskMenu';
 import { TaskDueDateButton } from './TaskDueDateButton';
 import { TaskTitleActions } from './TaskTitleActions';
 import { Checkbox } from '@components/checkbox/Checkbox';
-import { renderCompactMarkdown } from '@features/markdown/render/renderCompactMarkdown';
+import { projectSelectedText } from '@features/markdown/render/projectInlineText';
 import { taskPropertyValues } from '../helpers/taskPropertyValues';
 import { sortEntries } from '@core/properties/collectionSort';
 import type { PropertyValues } from '@core/properties/collectionProperties';
@@ -40,6 +40,7 @@ export interface TaskSourceLink {
 
 /** One All Tasks row's worth of data: the task, where it lives, and its raw property values (what the shared sort engine and layouts read). */
 interface TaskEntry<T extends TaskOccurrence> {
+  readonly titleText: string;
   readonly id: string;
   readonly task: T;
   readonly source: TaskSourceLink | undefined;
@@ -49,7 +50,6 @@ interface TaskEntry<T extends TaskOccurrence> {
 export interface TasksCollectionBodyProps<T extends TaskOccurrence = TaskOccurrence> {
   readonly view: TasksCollectionView;
   readonly inboxPageId?: string;
-  readonly onOpenLink?: (url: string) => void;
   readonly tasks: readonly T[];
   readonly onToggleComplete: (task: T) => void;
   readonly onOpenTask: (task: T) => void;
@@ -108,7 +108,6 @@ function TasksPageBody({ children }: { readonly children: ReactNode }) {
 export function TasksCollectionBody<T extends TaskOccurrence>({
   view,
   inboxPageId,
-  onOpenLink,
   tasks,
   onToggleComplete,
   onOpenTask,
@@ -161,13 +160,15 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
 
   const toEntry = (task: T): TaskEntry<T> => {
     const source = getSource?.(task);
+    const values = taskPropertyValues(task, source?.label);
 
     return {
+      titleText: projectSelectedText(values.name ?? '', { resolveWikiLink, resolveTag, resolveEmbed }),
       task,
       source,
       // Positional, not task.text — two textually-identical tasks must never share a key.
       id: `${task.sourcePageId}:${task.startOffset ?? task.text}`,
-      values: taskPropertyValues(task, source?.label),
+      values,
     };
   };
 
@@ -207,14 +208,9 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
     );
   }
 
-  const titleOf = ({ task, values }: TaskEntry<T>) => (
+  const titleOf = ({ task, titleText }: TaskEntry<T>) => (
     <span className={`task-title ${task.completed ? 'is-completed' : ''}`}>
-      {renderCompactMarkdown(values.name ?? '', {
-        resolveWikiLink,
-        resolveTag,
-        resolveEmbed,
-        onOpenLink,
-      })}
+      {titleText}
     </span>
   );
   const checkboxOf = ({ task }: TaskEntry<T>) => (

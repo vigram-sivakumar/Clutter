@@ -11,7 +11,6 @@ import type { PropertyId } from '@core/properties/collectionProperties';
 import { propertyValueCells } from '../../properties/tableColumns';
 import { toNoteCoverImage } from './toNoteCoverImage';
 import { showsDescriptionSnippet, toNoteTagContent } from './toNoteTagContent';
-import type { CompactMarkdownResolvers } from '@features/markdown/render/renderCompactMarkdown';
 
 /**
  * The empty-description fallback text. Currently NOT shown in the table (an empty description
@@ -22,7 +21,6 @@ const SHOW_EMPTY_DESCRIPTION_PLACEHOLDER = false;
 
 export interface NoteTableRowOptions {
   /** How a Tag collection's matching content lines resolve their wiki links, tags and embeds (see `toNoteTagContent`). */
-  readonly resolvers?: CompactMarkdownResolvers;
   /**
    * The visible properties (from the resolved view) — must be the same ones the table's columns
    * were built from. Description is not a column: it is drawn inside the Name cell (its
@@ -48,10 +46,10 @@ export interface NoteTableRowOptions {
  */
 export function toNoteTableRow(
   entry: CollectionEntryModel,
-  { visible, cover, resolvers }: NoteTableRowOptions
+  { visible, cover }: NoteTableRowOptions
 ): CollectionDataTableRow {
   const showDescription = showsDescriptionSnippet(entry, visible);
-  const tagContent = toNoteTagContent(entry, resolvers);
+  const tagContent = toNoteTagContent(entry);
   const cells: Record<string, CollectionTableCellValue> = {
     name: {
       variant: 'header',

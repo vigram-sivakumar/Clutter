@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 
 import { AppIcon } from '@shared/icon';
-import { renderCompactMarkdown, type CompactMarkdownResolvers } from '@features/markdown/render/renderCompactMarkdown';
 import { CollectionSourceLink } from '../entry/CollectionSourceLink';
 import { TAG_CONTEXT_ICON } from '@features/tags/sidebar/TagContextEntry';
 
@@ -11,7 +10,7 @@ import type { CollectionEntryModel } from '../../page/CollectionEntryModel';
 export interface NoteTagContent {
   /** The matching-content icon, in place of the note icon. */
   readonly leading: ReactNode;
-  /** The matching line, rendered as compact Markdown. */
+  /** The matching context's already-projected readable string. */
   readonly titleContent: ReactNode;
   /**
    * The Source property's value, drawn exactly as the Task Collection draws its Source (`CollectionSourceLink`): the
@@ -33,12 +32,11 @@ export function showsDescriptionSnippet(entry: CollectionEntryModel, visible: re
 /**
  * A Tag collection matching-content entry's Name cell: the one Markdown line it stands for (`getTagLineContexts`, the
  * same lines the Tags sidebar lists as separate rows) with the sidebar's content icon (`TAG_CONTEXT_ICON`), rendered
- * through the same `renderCompactMarkdown`. An entry that is the note itself (frontmatter-only membership, a draft —
+ * from the shared source-context projection. An entry that is the note itself (frontmatter-only membership, a draft —
  * the sidebar's note entry) has no line, so it keeps its own name and icon. Outside a Tag collection this returns nothing.
  */
 export function toNoteTagContent(
-  entry: CollectionEntryModel,
-  resolvers: CompactMarkdownResolvers | undefined
+  entry: CollectionEntryModel
 ): NoteTagContent | undefined {
   const line = entry.tagLine;
 
@@ -48,7 +46,7 @@ export function toNoteTagContent(
 
   return {
     leading: <AppIcon icon={TAG_CONTEXT_ICON} />,
-    titleContent: renderCompactMarkdown(line, resolvers),
+    titleContent: line,
     source: entry.values.source !== undefined && (
       <CollectionSourceLink
         label={entry.values.source}

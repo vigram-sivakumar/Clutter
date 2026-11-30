@@ -9,11 +9,9 @@ import { PROPERTY_IDS, type PropertyId } from '@core/properties/collectionProper
 import { formatPropertyValue, valueProperties } from '../../properties/formatProperty';
 import { toNoteCoverImage } from './toNoteCoverImage';
 import { showsDescriptionSnippet, toNoteTagContent } from './toNoteTagContent';
-import type { CompactMarkdownResolvers } from '@features/markdown/render/renderCompactMarkdown';
 
 export interface NoteListItemOptions {
   /** How a Tag collection's matching content lines resolve their wiki links, tags and embeds (see `toNoteTagContent`). */
-  readonly resolvers?: CompactMarkdownResolvers;
   /** The visible properties (from the resolved view) — a property that isn't visible is omitted, never a blanked-out but still-fetched value. */
   readonly visible: readonly PropertyId[];
   /**
@@ -36,10 +34,10 @@ export interface NoteListItemOptions {
  */
 export function toNoteListItem(
   entry: CollectionEntryModel,
-  { visible, cover, resolvers }: NoteListItemOptions
+  { visible, cover }: NoteListItemOptions
 ): CollectionDataListItem {
   // Every visible plain-value property, in canonical order, that this note actually has.
-  const tagContent = toNoteTagContent(entry, resolvers);
+  const tagContent = toNoteTagContent(entry);
   // Source is drawn as the Task Collection's source link (a trailing node), not as a plain metadata value.
   const valued = valueProperties(tagContent ? visible.filter((id) => id !== 'source') : visible)
     .map((id) => ({ id, value: formatPropertyValue(id, entry.values) }))
