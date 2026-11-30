@@ -1,4 +1,5 @@
 import type { VaultFileSystem } from '../providers/VaultFileSystem';
+import { VaultPath } from '../ingest/VaultPath';
 
 const normalizeName = (name: string) => name.normalize('NFC').toLowerCase();
 
@@ -45,4 +46,21 @@ async function listDirectory(fileSystem: VaultFileSystem, directory: string): Pr
   } catch {
     return null;
   }
+}
+
+/** Positive absence of a path or of a containing directory, within a known Space.
+ * The caller must admit the actual ancestor listing footprint before inspection.
+ * A missing root, unreadable ancestor or existing endpoint is not proof.
+ */
+export async function confirmPathOrAncestorMissing(
+  fileSystem: VaultFileSystem,
+  root: string,
+  path: string,
+  listings = new Map<string, Promise<ReadonlySet<string> | null>>()
+): Promise<boolean> {
+  for (let current = path; VaultPath.isDescendantOf(current, root); current = VaultPath.parentDirectory(current)) {
+    if (await fileSystem.exists(current)) return false;
+    if (await confirmFileMissing(fileSystem, current, listings)) return true;
+  }
+  return false;
 }
