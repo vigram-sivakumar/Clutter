@@ -2,6 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { PagePersistenceCoordinator, RestoreNeedsDestinationError } from './PagePersistenceCoordinator';
 import { MoveService } from './MoveService';
 import { ResourceArchiveMetadataStore } from './ResourceArchiveMetadataStore';
+import { InFlightPaths } from '../providers/InFlightPaths';
+import { VaultSyncService } from '../sync/VaultSyncService';
+import { FakeVaultFileSystemWatcher } from '../testing/FakeVaultFileSystemWatcher';
+import { FakeIdGenerator } from '../testing/FakeIdGenerator';
+import { DocumentRegistry } from '../../engine/DocumentRegistry';
 import { Vault } from '../../vault/models/Vault';
 import { VaultProjectionBuilder } from '../../vault/knowledge/VaultProjectionBuilder';
 import { KnowledgeGraph } from '../../vault/models/graph/KnowledgeGraph';
@@ -82,6 +87,7 @@ function setup(
   fileSystem.seedFile(resource.path, 'binary-content');
   const moveService = new MoveService(vault, fileSystem);
   const resourceArchiveStore = new ResourceArchiveMetadataStore(fileSystem, ROOT);
+  const inFlight = new InFlightPaths();
   const coordinator = new PagePersistenceCoordinator(
     fileSystem,
     vault,
@@ -89,10 +95,11 @@ function setup(
     new FrontmatterParser(),
     new PageRebuilder(),
     moveService,
-    resourceArchiveStore
+    resourceArchiveStore,
+    inFlight
   );
 
-  return { vault, fileSystem, resourceArchiveStore, coordinator };
+  return { vault, fileSystem, resourceArchiveStore, coordinator, inFlight };
 }
 
 // A no-op VaultFileSystem wrapper that records which methods were called,
@@ -1003,5 +1010,37 @@ describe('PagePersistenceCoordinator: resource operation ordering', () => {
     expect(resultB.status).toBe('resource-renamed');
     expect(vault.getResource('resource-a')!.path).toBe(`${ROOT}/renamed-a.png`);
     expect(vault.getResource('resource-b')!.path).toBe(`${ROOT}/renamed-b.png`);
+  });
+});
+
+
+describe('ADR-083 partial resource archive provenance', () => {
+  it.each([false, true])('reconciles failed provenance removal after restore (replacement occupant: %s)', async replaced => {
+    const archived = ROOT + '/Archive/hero.png';
+    const original = ROOT + '/hero.png';
+    const resource = makeResource('resource-1', archived, ARCHIVE_FOLDER_ID);
+    const { vault, fileSystem, resourceArchiveStore, coordinator, inFlight } = setup(resource, [makeArchiveFolder()]);
+    await fileSystem.createDirectory(ROOT + '/Archive');
+    await resourceArchiveStore.record(archived, original, '2026-11-29T10:00:00.000Z');
+    const sync = new VaultSyncService(vault, fileSystem, new FakeVaultFileSystemWatcher(), new DocumentRegistry(),
+      new FrontmatterSerializer(), new FakeIdGenerator(), undefined, inFlight);
+    coordinator.setPartialRelocationReconciler((id, from, to, scope) => sync.reconcileKnownRelocation(id, from, to, scope));
+    const move = vi.spyOn(fileSystem, 'moveFile');
+    vi.spyOn(resourceArchiveStore, 'remove').mockImplementationOnce(async () => {
+      if (replaced) fileSystem.seedFile(archived, 'replacement binary');
+      throw new Error('Provenance removal refused');
+    });
+    await expect(coordinator.enqueue(resource.id, { kind: 'restore-resource' })).rejects.toThrow('Provenance removal refused');
+    expect(move).toHaveBeenCalledOnce();
+    expect(await fileSystem.readFile(original)).toBe('binary-content');
+    expect((await resourceArchiveStore.read()).has(archived)).toBe(replaced);
+    if (replaced) {
+      expect(await fileSystem.readFile(archived)).toBe('replacement binary');
+    } else {
+      expect(vault.getResource(resource.id)?.path).toBe(original);
+      expect(vault.getResourceByPath(archived)).toBeUndefined();
+    }
+    expect(inFlight.pendingScopeCount).toBe(0);
+    sync.dispose();
   });
 });
