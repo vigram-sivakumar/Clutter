@@ -212,9 +212,9 @@ describe('VaultSyncService: a page moved by another instance keeps its Vault ent
     await settle();
 
     expect(ctx.vault.getPageByPath(`${ROOT}/Old.md`)).toBeUndefined(); // existing deletion behaviour
-    // ADR-083: one discovery and one fresh lookup after expanding the
-    // complete source + destination lease. A third lookup would be re-entry.
-    expect(ctx.fileSystem.listings.filter((path) => path === ROOT)).toHaveLength(2);
+    // ADR-083: the complete discovery footprint is admitted before the
+    // first lookup; no speculative root scan under a leaf lease.
+    expect(ctx.fileSystem.listings.filter((path) => path === ROOT)).toHaveLength(1);
     expect(ctx.inFlight.pendingScopeCount).toBe(0);
     expect(errors).not.toHaveBeenCalled();
     errors.mockRestore();
@@ -231,11 +231,12 @@ describe('VaultSyncService: a page moved by another instance keeps its Vault ent
     const release = await ctx.inFlight.acquire([first]);
     try {
       ctx.watcher.emit({ type: 'deleted', path: 'Old.md' });
-      // Discovery found New.md, released Old.md and queued the whole scope.
+      // Discovery released the old leaf and queued the whole read scope.
       await vi.waitFor(() => {
         expect(ctx.inFlight.pendingScopeCount).toBe(2);
         expect(ctx.inFlight.covers(`${ROOT}/Old.md`)).toBe(false);
       });
+      expect(ctx.fileSystem.listings.filter(path => path === ROOT)).toEqual([]);
       expect(ctx.vault.getPage('p1')?.path).toBe(`${ROOT}/Old.md`);
       // Another instance can still move on disk; the lease is in-process only.
       await ctx.inner.deleteFile(first);
@@ -417,5 +418,45 @@ describe('VaultSyncService: repeated movement of the same note (stale created fo
 
     expect(ctx.vault.getPage('p1')).toBeUndefined();
     expect(ctx.removed).toEqual(['p1']);
+  });
+});
+
+
+describe('ADR-083 admitted relocation identity reads', () => {
+  it('does not discard a page when an existing Space listing is refused', async () => {
+    const ctx = setup([page('p1', 'Old.md')]);
+    await ctx.inner.createDirectory(ROOT);
+    ctx.inner.seedFile(ROOT + '/New.md', document('p1'));
+    const session = ctx.documentRegistry.open('p1', 'body');
+    vi.spyOn(ctx.fileSystem, 'readDirectory').mockRejectedValueOnce(new Error('Listing refused'));
+    await expect(ctx.service.reconcileKnownPath(ROOT + '/Old.md')).rejects.toThrow('Listing refused');
+    expect(ctx.vault.getPage('p1')?.path).toBe(ROOT + '/Old.md');
+    expect(ctx.documentRegistry.get('p1')).toBe(session);
+    expect(ctx.removed).toEqual([]);
+    expect(ctx.inFlight.pendingScopeCount).toBe(0);
+    await ctx.service.reconcileKnownPath(ROOT + '/Old.md');
+    expect(ctx.vault.getPage('p1')?.path).toBe(ROOT + '/New.md');
+    ctx.service.dispose();
+  });
+
+  it('does not choose a destination while another candidate cannot be read', async () => {
+    const ctx = setup([page('p1', 'Old.md')]);
+    await ctx.inner.createDirectory(ROOT);
+    ctx.inner.seedFile(ROOT + '/New.md', document('p1'));
+    ctx.inner.seedFile(ROOT + '/Other.md', document('other'));
+    const read = ctx.fileSystem.readFile.bind(ctx.fileSystem);
+    const refused = vi.spyOn(ctx.fileSystem, 'readFile').mockImplementation(async path => {
+      if (path === ROOT + '/Other.md') throw new Error('Candidate read refused');
+      return read(path);
+    });
+    await expect(ctx.service.reconcileKnownPath(ROOT + '/Old.md')).rejects.toThrow('Candidate read refused');
+    expect(ctx.vault.getPage('p1')?.path).toBe(ROOT + '/Old.md');
+    expect(ctx.vault.getPageByPath(ROOT + '/New.md')).toBeUndefined();
+    expect(ctx.removed).toEqual([]);
+    expect(ctx.inFlight.pendingScopeCount).toBe(0);
+    refused.mockRestore();
+    await ctx.service.reconcileKnownPath(ROOT + '/Old.md');
+    expect(ctx.vault.getPage('p1')?.path).toBe(ROOT + '/New.md');
+    ctx.service.dispose();
   });
 });
