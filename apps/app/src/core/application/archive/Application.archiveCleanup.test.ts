@@ -143,6 +143,17 @@ afterEach(() => {
 });
 
 describe('Application.purgeExpiredArchivedItems', () => {
+  it('does not start a second cleanup owner while the current run is pending', async () => {
+    const { application } = await setup();
+    vi.setSystemTime(day(2026, 6, 1));
+    await application.pageOperations.archive('note-a');
+    const first = application.purgeExpiredArchivedItems(day(2026, 7, 1));
+    const second = application.purgeExpiredArchivedItems(day(2026, 7, 2));
+    expect(second).toBe(first);
+    expect(await first).toBe(1);
+    expect(await application.purgeExpiredArchivedItems(day(2026, 7, 2))).toBe(0);
+  });
+
   it('deletes a note archived 30 calendar days ago, and not one archived 29 days ago', async () => {
     const { application, vault } = await setup();
     vi.setSystemTime(day(2026, 6, 1));
