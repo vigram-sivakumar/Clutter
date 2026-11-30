@@ -36,7 +36,7 @@ import {
 import { isInsideArchiveFolder } from './ArchiveMetadataReconciler';
 import { reconcilePageTemplateMarker } from './reconcileTemplateMetadata';
 import { persistSyncedPageDocument } from './persistSyncedPageDocument';
-import { confirmFileMissing, confirmPathOrAncestorMissing } from './confirmFileMissing';
+import { confirmPathOrAncestorMissing } from './confirmFileMissing';
 
 /** An observation belongs to one admitted reconciliation, never a live index. */
 type RelocationEvidence = {
