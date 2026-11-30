@@ -6,14 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FrontmatterParser } from '@core/vault/ingest/FrontmatterParser';
 
-import type { CompactMarkdownResolvers } from './renderCompactMarkdown';
+import type { RichMarkdownResolvers } from './renderRichMarkdownSpans';
 import { renderMarkdownBlocks } from './renderMarkdownBlocks';
 
 afterEach(() => {
   cleanup();
 });
 
-function renderBlocks(markdown: string, resolvers: CompactMarkdownResolvers = {}) {
+function renderBlocks(markdown: string, resolvers: RichMarkdownResolvers = {}) {
   return render(<div data-testid="root">{renderMarkdownBlocks(markdown, resolvers)}</div>).container
     .firstElementChild as HTMLElement;
 }

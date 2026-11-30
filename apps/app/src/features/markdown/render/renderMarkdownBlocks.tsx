@@ -3,7 +3,7 @@ import type { SyntaxNode } from '@lezer/common';
 
 import { dividerLabelText, trimEdgeWhitespace } from './blocks/selectCompactBlock';
 import { tokenizeInline, type InlineSpan } from './inlineSpan';
-import { renderCompactSpans, type CompactMarkdownResolvers } from './renderCompactMarkdown';
+import { renderRichMarkdownSpans, type RichMarkdownResolvers } from './renderRichMarkdownSpans';
 import { DEFAULT_PREVIEW_LIMITS, extractPreviewBlocks, type PreviewLimits } from './extractPreviewBlocks';
 
 /**
@@ -14,7 +14,7 @@ import { DEFAULT_PREVIEW_LIMITS, extractPreviewBlocks, type PreviewLimits } from
  *
  * Not a second Markdown implementation: the tree comes from
  * `sharedMarkdownParser` (the exact grammar the editor parses with), every
- * block's inline content is `tokenizeInline` -> `renderCompactSpans` (the
+ * block's inline content is `tokenizeInline` -> `renderRichMarkdownSpans` (the
  * same span vocabulary and renderer the compact surface uses, including its
  * strike-ownership contract), and this module only maps *block* node names
  * to HTML elements. Deterministic and side-effect free: no anchors, no
@@ -38,7 +38,7 @@ import { DEFAULT_PREVIEW_LIMITS, extractPreviewBlocks, type PreviewLimits } from
 
 interface BlockContext {
   readonly text: string;
-  readonly resolvers: CompactMarkdownResolvers;
+  readonly resolvers: RichMarkdownResolvers;
 }
 
 const HEADING_NODE_LEVELS: Readonly<Record<string, number>> = {
@@ -101,7 +101,7 @@ function TaskCheckboxIcon({ checked }: { checked: boolean }): ReactNode {
 }
 
 function renderInline(node: SyntaxNode, ctx: BlockContext, from?: number): ReactNode[] {
-  return renderCompactSpans(trimEdgeWhitespace(tokenizeInline(node, ctx.text, from, { includeImageSrc: true })), ctx.resolvers);
+  return renderRichMarkdownSpans(trimEdgeWhitespace(tokenizeInline(node, ctx.text, from, { includeImageSrc: true })), ctx.resolvers);
 }
 
 /**
@@ -134,11 +134,11 @@ function splitSpansIntoLines(spans: readonly InlineSpan[]): InlineSpan[][] {
 function renderLines(node: SyntaxNode, ctx: BlockContext, from?: number): ReactNode[] {
   const lines = splitSpansIntoLines(tokenizeInline(node, ctx.text, from, { includeImageSrc: true }));
   if (lines.length <= 1) {
-    return lines.length === 0 ? [] : renderCompactSpans(lines[0]!, ctx.resolvers);
+    return lines.length === 0 ? [] : renderRichMarkdownSpans(lines[0]!, ctx.resolvers);
   }
   return lines.map((line, index) => (
     <span key={index} className="markdown-blocks__line">
-      {renderCompactSpans(line, ctx.resolvers)}
+      {renderRichMarkdownSpans(line, ctx.resolvers)}
     </span>
   ));
 }
@@ -339,7 +339,7 @@ function renderBlockChildren(parent: SyntaxNode, ctx: BlockContext): ReactNode[]
  */
 export function renderMarkdownBlocks(
   markdown: string,
-  resolvers: CompactMarkdownResolvers = {},
+  resolvers: RichMarkdownResolvers = {},
   limits: PreviewLimits = DEFAULT_PREVIEW_LIMITS
 ): ReactNode {
   const { text, blocks } = extractPreviewBlocks(markdown, limits);

@@ -1,4 +1,4 @@
-import type { CompactMarkdownResolvers } from '@features/markdown/render/renderCompactMarkdown';
+import type { RichMarkdownResolvers } from '@features/markdown/render/renderRichMarkdownSpans';
 
 /**
  * The injected resolution a note preview needs — the existing page resolvers
@@ -7,7 +7,7 @@ import type { CompactMarkdownResolvers } from '@features/markdown/render/renderC
  * `Application.resolveCoverImageForDisplay`'s shape (a persisted cover
  * reference -> a loadable URL, `null` when none).
  */
-export interface NotePreviewResolvers extends CompactMarkdownResolvers {
+export interface NotePreviewResolvers extends RichMarkdownResolvers {
   readonly resolveCoverImage?: (cover: string) => string | null;
 }
 

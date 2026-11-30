@@ -1,7 +1,7 @@
 import { useMemo, type CSSProperties } from 'react';
 import { CollectionImage } from '@features/collection/components/media/CollectionImage';
 import { ScaledCanvas } from '@features/collection/components/scale/ScaledCanvas';
-import type { CompactMarkdownResolvers } from '@features/markdown/render/renderCompactMarkdown';
+import type { RichMarkdownResolvers } from '@features/markdown/render/renderRichMarkdownSpans';
 import { renderMarkdownBlocks } from '@features/markdown/render/renderMarkdownBlocks';
 import { useEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
 import './NotePageCanvas.css';
@@ -16,7 +16,7 @@ export interface NotePageCanvasProps {
   coverUrl?: string | null;
   /** Vertical focal point (0–100) the cover was framed with. Defaults to centred. */
   coverPositionAbove?: number;
-  resolvers?: CompactMarkdownResolvers;
+  resolvers?: RichMarkdownResolvers;
   /** Extra class on the viewport (e.g. the headless inset). */
   className?: string;
   /** The viewport's left and right inset, as a CSS length (default 4px). A host card passes its own so the page text lines up with the card's other sections. */
@@ -24,7 +24,7 @@ export interface NotePageCanvasProps {
 }
 
 /** Parsed and rendered only once ScaledCanvas mounts its children (near the viewport), so a long grid doesn't parse every note up front. */
-function NotePageBody({ markdown, resolvers }: { markdown: string; resolvers?: CompactMarkdownResolvers }) {
+function NotePageBody({ markdown, resolvers }: { markdown: string; resolvers?: RichMarkdownResolvers }) {
   // The parse depends on the Enable emoji lists setting (`sharedMarkdownParser`), so the blocks follow it.
   const emojiLists = useEnableEmojiLists();
   // eslint-disable-next-line react-hooks/exhaustive-deps
