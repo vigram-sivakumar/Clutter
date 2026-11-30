@@ -1,6 +1,6 @@
 # Lezer Markdown open-start fragment boundary — candidate investigation
 
-Status: unverified testing-branch candidate, not an accepted architecture decision.
+Status: targeted regression verified; final acceptance pending on isolated testing branch.
 
 ## Evidence
 
@@ -17,3 +17,12 @@ A version-guarded, idempotent install script applies the same one-condition chan
 Compare incremental and fresh trees including node ranges for direct edits, indentation, nested lists/quotes, fences, tables, paste/range replacement, undo/redo and repeated edits. Verify unaffected subtree identity reuse and large-document timing. Run targeted parser/editor tests, build, full application suite and native editor/table acceptance contract under implementation-rules section 7. Resolve the separate table-above fixture failure without dropping meaningful coverage. Remove temporary diagnostics before promotion.
 
 No upstream release fixing this exact reproduction has been verified. Remove the script and lifecycle hook when a compatible upstream version passes the complete regression matrix without the patch. Re-evaluate on any dependency upgrade. No main integration or release without explicit approval.
+
+## Verification ledger — 2026-11-30
+
+- 2765c6ba: patch applied successfully to ESM and CJS; 75/76 targeted tests passed. All eight original parser failures resolved. The remaining table-above failure preceded the edit and was caused by the test helper consuming a literal table pipe as a caret marker.
+- 21d86f8d: explicit cursor fixture preserves all source pipes and the original table DOM assertion; 76/76 tests passed (2 files, 4.12 s).
+- 0062109a: production TypeScript/Vite build passed (chunk-size warning reported); 89/89 targeted tests passed (2 files, 4.17 s). Exact node ranges, nested structural transitions, reversible edits and distant subtree identity reuse passed. The large-document test requires over 80% reuse of eligible measured heading objects, not a timing threshold. Working tree clean.
+- 335ac5ed: removed temporary diagnostic logging and microtasks; owner subsequently reported original native reproduction fixed and all tests passed. Exact full-suite count, tested SHA, clean-install output and complete native editor/table checklist have not yet been supplied. Do not infer that every required gate has passed from this report alone.
+
+Remaining: comparative timing against the unmodified locked parser; record exact full regression and build evidence, clean install and lockfile status; confirm complete applicable native contract; review final diff and obtain explicit promotion approval. No release.
