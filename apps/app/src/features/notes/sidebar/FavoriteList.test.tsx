@@ -67,8 +67,8 @@ describe('FavoriteList — no unknown DOM props leak through Entry (React consol
   });
 });
 
-describe('FavoriteList — compact Markdown title rendering', () => {
-  it('renders a favorited note title as compact Markdown, not raw syntax', () => {
+describe('FavoriteList — single-string title presentation', () => {
+  it('renders a favorited note title as readable text, not raw syntax', () => {
     const items: FavoriteItem[] = [
       {
         id: 'note-1',
@@ -89,9 +89,10 @@ describe('FavoriteList — compact Markdown title rendering', () => {
     );
 
     const titleEl = container.querySelector('.note__title')!;
-    expect(titleEl.querySelector('strong')).toHaveTextContent('Ship');
-    expect(titleEl.querySelector('.compact-markdown-wikilink')).toHaveTextContent('Project Alpha');
-    expect(titleEl.querySelector('.compact-markdown-tag')).toHaveTextContent('#urgent');
+    expect(titleEl).toHaveTextContent('Ship');
+    expect(titleEl.childElementCount).toBe(0);
+    expect(titleEl).toHaveTextContent('Project Alpha');
+    expect(titleEl).toHaveTextContent('#urgent');
     expect(titleEl).not.toHaveTextContent('**Ship**');
   });
 
@@ -116,7 +117,7 @@ describe('FavoriteList — compact Markdown title rendering', () => {
     );
 
     expect(resolveWikiLink).toHaveBeenCalledWith('Projects/Alpha', 'Alpha');
-    expect(container.querySelector('.compact-markdown-wikilink')).toHaveTextContent('Resolved Label');
+    expect(container.querySelector('.note__title')).toHaveTextContent('Resolved Label');
   });
 
   it('a favorited folder title (plain name, never Markdown-bearing) still renders unaffected', () => {

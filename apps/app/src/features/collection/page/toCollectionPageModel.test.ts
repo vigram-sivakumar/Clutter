@@ -1130,3 +1130,25 @@ describe('Tag collection — current shared membership (ADR-081)', () => {
     effectivePageState.dispose();
   });
 });
+
+
+describe('table tag context projection', () => {
+  it('keeps distinct cells and exact clicked-cell reveal provenance', () => {
+    const markdown = '| Head #project | Other |\n| --- | --- |\n| **A** #project #project | B #project |\n| **A** #project #project | none |';
+    const tags = [...markdown.matchAll(/#project/g)].map(match => ({
+      name: 'project', sourcePageId: 'table-page', startOffset: match.index!, endOffset: match.index! + '#project'.length,
+    }));
+    const page = makePage({ id: 'table-page', name: 'Table', parentId: null, source: { markdown }, analysis: { ...defaultAnalysis, tags } });
+    const { vault, query, effectivePageState, membershipSelector, workspace } = setup([], [page]);
+    const onOpenNote = vi.fn();
+    const model = toCollectionPageModel({ view: { kind: 'tag', tagName: 'project' } }, vault, query, effectivePageState, membershipSelector, workspace,
+      { onOpenFolder: vi.fn(), onOpenNote, onOpenDraftNote: vi.fn() });
+    expect(model.notes.map(entry => entry.tagLine)).toEqual(['Head #project', 'A #project #project', 'B #project', 'A #project #project']);
+    expect(new Set(model.notes.map(entry => entry.id)).size).toBe(4);
+    model.notes[3]!.onClick();
+    expect(onOpenNote).toHaveBeenCalledWith('table-page', 'project', {
+      snapshot: expect.objectContaining({ pageId: 'table-page', markdown }),
+      ranges: tags.slice(4).map(tag => ({ from: tag.startOffset, to: tag.endOffset })),
+    });
+  });
+});

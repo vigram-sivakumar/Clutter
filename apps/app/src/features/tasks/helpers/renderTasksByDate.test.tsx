@@ -273,7 +273,7 @@ describe('renderTasksByDate', () => {
       // combined text content rather than querying one exact text node.
       const title = container.querySelector('.task-title')!;
       expect(title).toHaveTextContent('Moved from @1 August to');
-      expect(title.querySelector('.compact-markdown-date')).toHaveTextContent('@1 August');
+      expect(title.childElementCount).toBe(0);
     });
 
     it('formats two tasks with different bare dates independently in the same render, without cross-contamination', () => {

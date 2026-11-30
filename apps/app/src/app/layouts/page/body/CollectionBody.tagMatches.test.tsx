@@ -12,7 +12,7 @@ import { CollectionBody } from './CollectionBody';
 
 afterEach(cleanup);
 
-const LINE = 'Ship the **#project** plan today';
+const LINE = 'Ship the #project plan today';
 
 /** The markup of the icon the Tags sidebar puts on a matching-content row. */
 const sidebarIconMarkup = () => {
@@ -28,11 +28,12 @@ describe.each(['list', 'table'] as const)('Tag collection note entries — %s', 
     visible = tagVisible()
   ) => render(<CollectionBody notes={notes} viewMode={viewMode} visible={visible} />);
 
-  it('the Name is the matching content (Markdown rendered), not the filename; no description is drawn under it', () => {
+  it('the Name is the matching content (already projected string), not the filename; no description is drawn under it', () => {
     const { container } = body();
 
     expect(container.querySelector('.collection-entry__title')).toHaveTextContent('Ship the #project plan today');
     expect(container.querySelector('.collection-entry__title')).not.toHaveTextContent('**');
+    expect(container.querySelector('.collection-entry__title strong, .collection-entry__title em')).toBeNull();
     expect(container.querySelector('.collection-entry__title')).not.toHaveTextContent('Bullets');
     expect(container.querySelector('.collection-entry__description')).toBeNull();
   });

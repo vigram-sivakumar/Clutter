@@ -1,3 +1,4 @@
+import { projectSelectedText } from '@features/markdown/render/projectInlineText';
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
@@ -26,23 +27,24 @@ afterEach(() => {
   cleanup();
 });
 
-describe('DailyNote — compact Markdown title rendering', () => {
+describe('DailyNote — single-string title presentation', () => {
   it('renders a plain-text title verbatim, unchanged from before', () => {
     render(<DailyNote title="Plain title" />);
 
     expect(screen.getByText('Plain title')).toBeDefined();
   });
 
-  it('renders mixed Markdown in the title as compact Markdown, not raw syntax', () => {
+  it('renders mixed Markdown in the title as a readable string, not raw syntax', () => {
     const { container } = render(
-      <DailyNote title="**Ship** [[Project Alpha]] by @2020-01-15 #urgent" />
+      <DailyNote title={projectSelectedText("**Ship** [[Project Alpha]] by @2020-01-15 #urgent")} />
     );
 
     const titleEl = container.querySelector('.daily-note__title')!;
-    expect(titleEl.querySelector('strong')).toHaveTextContent('Ship');
-    expect(titleEl.querySelector('.compact-markdown-wikilink')).toHaveTextContent('Project Alpha');
-    expect(titleEl.querySelector('.compact-markdown-tag')).toHaveTextContent('#urgent');
-    expect(titleEl.querySelector('.compact-markdown-date')).toHaveTextContent('@15 Jan 2020');
+    expect(titleEl).toHaveTextContent('Ship');
+    expect(titleEl.childElementCount).toBe(0);
+    expect(titleEl).toHaveTextContent('Project Alpha');
+    expect(titleEl).toHaveTextContent('#urgent');
+    expect(titleEl).toHaveTextContent('@15 Jan 2020');
     expect(titleEl).not.toHaveTextContent('**Ship**');
     expect(titleEl).not.toHaveTextContent('[[Project Alpha]]');
   });
@@ -54,10 +56,10 @@ describe('DailyNote — compact Markdown title rendering', () => {
       activate: () => {},
     });
 
-    const { container } = render(<DailyNote title="#Product_design" resolveTag={resolveTag} />);
+    const { container } = render(<DailyNote title={projectSelectedText('#Product_design', { resolveTag })} />);
 
     expect(resolveTag).toHaveBeenCalledWith('Product_design');
-    expect(container.querySelector('.compact-markdown-tag')).toHaveTextContent('#Resolved Tag');
+    expect(container.querySelector('.daily-note__title')).toHaveTextContent('#Resolved Tag');
   });
 
   it('resolves an Embed title through the injected resolveEmbed, not the raw target path', () => {
@@ -70,7 +72,7 @@ describe('DailyNote — compact Markdown title rendering', () => {
       emoji: null,
     });
 
-    const { container } = render(<DailyNote title="![[Projects/Alpha]]" resolveEmbed={resolveEmbed} />);
+    const { container } = render(<DailyNote title={projectSelectedText('![[Projects/Alpha]]', { resolveEmbed })} />);
 
     expect(resolveEmbed).toHaveBeenCalledWith('Projects/Alpha');
     expect(container.querySelector('.daily-note__title')).toHaveTextContent('Project Alpha');
@@ -79,9 +81,9 @@ describe('DailyNote — compact Markdown title rendering', () => {
 
   it('row click still fires normally when the title contains Markdown', () => {
     const onClick = vi.fn();
-    render(<DailyNote title="**Ship** it" onClick={onClick} />);
+    render(<DailyNote title="Ship it" onClick={onClick} />);
 
-    fireEvent.click(screen.getByText('Ship').closest('.entry')!);
+    fireEvent.click(screen.getByText('Ship it').closest('.entry')!);
 
     expect(onClick).toHaveBeenCalled();
   });

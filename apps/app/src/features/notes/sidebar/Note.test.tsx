@@ -1,3 +1,4 @@
+import { projectSelectedText } from '@features/markdown/render/projectInlineText';
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
@@ -151,23 +152,24 @@ describe('Note — sidebar Change icon wiring', () => {
   });
 });
 
-describe('Note — compact Markdown title rendering', () => {
+describe('Note — single-string title presentation', () => {
   it('renders a plain-text title verbatim, unchanged from before', () => {
     render(<Note title="Plain title" />);
 
     expect(screen.getByText('Plain title')).toBeDefined();
   });
 
-  it('renders mixed Markdown in the title as compact Markdown, not raw syntax', () => {
+  it('renders mixed Markdown in the title as a readable string, not raw syntax', () => {
     const { container } = render(
-      <Note title="**Ship** [[Project Alpha]] by @2020-01-15 #urgent" />
+      <Note title={projectSelectedText("**Ship** [[Project Alpha]] by @2020-01-15 #urgent")} />
     );
 
     const titleEl = container.querySelector('.note__title')!;
-    expect(titleEl.querySelector('strong')).toHaveTextContent('Ship');
-    expect(titleEl.querySelector('.compact-markdown-wikilink')).toHaveTextContent('Project Alpha');
-    expect(titleEl.querySelector('.compact-markdown-tag')).toHaveTextContent('#urgent');
-    expect(titleEl.querySelector('.compact-markdown-date')).toHaveTextContent('@15 January 2020');
+    expect(titleEl).toHaveTextContent('Ship');
+    expect(titleEl.childElementCount).toBe(0);
+    expect(titleEl).toHaveTextContent('Project Alpha');
+    expect(titleEl).toHaveTextContent('#urgent');
+    expect(titleEl).toHaveTextContent('@15 January 2020');
     // The raw syntax itself must never leak through as literal text.
     expect(titleEl).not.toHaveTextContent('**Ship**');
     expect(titleEl).not.toHaveTextContent('[[Project Alpha]]');
@@ -181,11 +183,11 @@ describe('Note — compact Markdown title rendering', () => {
     });
 
     const { container } = render(
-      <Note title="[[Projects/Alpha|Alpha]]" resolveWikiLink={resolveWikiLink} />
+      <Note title={projectSelectedText('[[Projects/Alpha|Alpha]]', { resolveWikiLink })} />
     );
 
     expect(resolveWikiLink).toHaveBeenCalledWith('Projects/Alpha', 'Alpha');
-    expect(container.querySelector('.compact-markdown-wikilink')).toHaveTextContent('Resolved Label');
+    expect(container.querySelector('.note__title')).toHaveTextContent('Resolved Label');
   });
 
   it('resolves an Embed title through the injected resolveEmbed, not the raw target path', () => {
@@ -198,7 +200,7 @@ describe('Note — compact Markdown title rendering', () => {
       emoji: null,
     });
 
-    const { container } = render(<Note title="![[Projects/Alpha]]" resolveEmbed={resolveEmbed} />);
+    const { container } = render(<Note title={projectSelectedText('![[Projects/Alpha]]', { resolveEmbed })} />);
 
     expect(resolveEmbed).toHaveBeenCalledWith('Projects/Alpha');
     expect(container).toHaveTextContent('Project Alpha');
@@ -207,9 +209,9 @@ describe('Note — compact Markdown title rendering', () => {
 
   it('row click still fires normally when the title contains Markdown', () => {
     const onClick = vi.fn();
-    render(<Note title="**Ship** it" onClick={onClick} />);
+    render(<Note title="Ship it" onClick={onClick} />);
 
-    fireEvent.click(screen.getByText('Ship').closest('.entry')!);
+    fireEvent.click(screen.getByText('Ship it').closest('.entry')!);
 
     expect(onClick).toHaveBeenCalled();
   });

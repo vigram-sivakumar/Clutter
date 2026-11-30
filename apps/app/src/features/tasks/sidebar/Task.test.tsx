@@ -1,3 +1,4 @@
+import { projectSelectedText } from '@features/markdown/render/projectInlineText';
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
@@ -25,35 +26,36 @@ afterEach(() => {
   cleanup();
 });
 
-describe('Task — compact Markdown title rendering', () => {
+describe('Task — single-string title presentation', () => {
   it('renders a plain-text title verbatim, unchanged from before', () => {
     render(<Task title="Plain title" isChecked={false} />);
 
     expect(screen.getByText('Plain title')).toBeDefined();
   });
 
-  it('renders **bold**, *italic*, ~~strikethrough~~, and `code` as semantic HTML, not raw syntax', () => {
+  it('renders **bold**, *italic*, ~~strikethrough~~, and `code` as one readable string, not raw syntax', () => {
     const { container } = render(
-      <Task title="**bold** *italic* ~~strike~~ `code`" isChecked={false} />
+      <Task title={projectSelectedText('**bold** *italic* ~~strike~~ `code`')} isChecked={false} />
     );
 
     const title = container.querySelector('.task-title')!;
-    expect(title.querySelector('strong')).toHaveTextContent('bold');
-    expect(title.querySelector('em')).toHaveTextContent('italic');
-    expect(title.querySelector('s')).toHaveTextContent('strike');
-    expect(title.querySelector('code')).toHaveTextContent('code');
+    expect(title).toHaveTextContent('bold');
+    expect(title).toHaveTextContent('italic');
+    expect(title).toHaveTextContent('strike');
+    expect(title).toHaveTextContent('code');
+    expect(title.childElementCount).toBe(0);
     expect(title).not.toHaveTextContent('**bold**');
     expect(title).not.toHaveTextContent('~~strike~~');
   });
 
   it('renders a WikiLink and a Tag through the shared compact renderer', () => {
     const { container } = render(
-      <Task title="[[Project Alpha]] #urgent" isChecked={false} />
+      <Task title={projectSelectedText('[[Project Alpha]] #urgent')} isChecked={false} />
     );
 
     const title = container.querySelector('.task-title')!;
-    expect(title.querySelector('.compact-markdown-wikilink')).toHaveTextContent('Project Alpha');
-    expect(title.querySelector('.compact-markdown-tag')).toHaveTextContent('#urgent');
+    expect(title).toHaveTextContent('Project Alpha');
+    expect(title).toHaveTextContent('#urgent');
   });
 
   it('resolves a WikiLink/Tag title through injected resolvers, not the fallback', () => {
@@ -70,18 +72,16 @@ describe('Task — compact Markdown title rendering', () => {
 
     const { container } = render(
       <Task
-        title="[[Projects/Alpha|Alpha]] #urgent"
+        title={projectSelectedText('[[Projects/Alpha|Alpha]] #urgent', { resolveWikiLink, resolveTag })}
         isChecked={false}
-        resolveWikiLink={resolveWikiLink}
-        resolveTag={resolveTag}
       />
     );
 
     expect(resolveWikiLink).toHaveBeenCalledWith('Projects/Alpha', 'Alpha');
     expect(resolveTag).toHaveBeenCalledWith('urgent');
     const title = container.querySelector('.task-title')!;
-    expect(title.querySelector('.compact-markdown-wikilink')).toHaveTextContent('Resolved Link');
-    expect(title.querySelector('.compact-markdown-tag')).toHaveTextContent('#Resolved Tag');
+    expect(title).toHaveTextContent('Resolved Link');
+    expect(title).toHaveTextContent('#Resolved Tag');
   });
 
   it('resolves an Embed title through the injected resolveEmbed, not the raw target path', () => {
@@ -95,7 +95,7 @@ describe('Task — compact Markdown title rendering', () => {
     });
 
     const { container } = render(
-      <Task title="![[Projects/Alpha]]" isChecked={false} resolveEmbed={resolveEmbed} />
+      <Task title={projectSelectedText('![[Projects/Alpha]]', { resolveEmbed })} isChecked={false} />
     );
 
     expect(resolveEmbed).toHaveBeenCalledWith('Projects/Alpha');
@@ -104,11 +104,11 @@ describe('Task — compact Markdown title rendering', () => {
   });
 
   it('renders a shape-valid but calendar-invalid bare date as its own raw, unformatted text', () => {
-    const { container } = render(<Task title="Follow up @2026-13-45" isChecked={false} />);
+    const { container } = render(<Task title={projectSelectedText('Follow up @2026-13-45')} isChecked={false} />);
 
-    const dateSpan = container.querySelector('.compact-markdown-date')!;
-    expect(dateSpan).toHaveAttribute('data-date-status', 'invalid');
-    expect(dateSpan).toHaveTextContent('@2026-13-45');
+    const title = container.querySelector('.task-title')!;
+    expect(title).toHaveTextContent('@2026-13-45');
+    expect(title.childElementCount).toBe(0);
   });
 
   it('row click and checkbox toggle still fire normally when the title contains Markdown', () => {
@@ -116,7 +116,7 @@ describe('Task — compact Markdown title rendering', () => {
     const onCheckedChange = vi.fn();
     render(
       <Task
-        title="**Ship** it"
+        title="Ship it"
         isChecked={false}
         onClick={onClick}
         onCheckedChange={onCheckedChange}
@@ -127,12 +127,12 @@ describe('Task — compact Markdown title rendering', () => {
     expect(onCheckedChange).toHaveBeenCalled();
     expect(onClick).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByText('Ship').closest('.entry')!);
+    fireEvent.click(screen.getByText('Ship it').closest('.entry')!);
     expect(onClick).toHaveBeenCalled();
   });
 
   it('still renders the trailing due-date badge unaffected by title Markdown', () => {
-    render(<Task title="**Ship** it" dueDate="20 Aug" isChecked={false} />);
+    render(<Task title="Ship it" dueDate="20 Aug" isChecked={false} />);
 
     expect(screen.getByText('20 Aug')).toBeDefined();
   });

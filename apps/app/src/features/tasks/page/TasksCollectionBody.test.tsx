@@ -1239,12 +1239,8 @@ describe('TasksCollectionBody', () => {
       expect(resolveWikiLink).toHaveBeenCalledWith('Project Alpha', null);
       expect(resolveTag).toHaveBeenCalledWith('urgent');
       const title = container.querySelector('.task-title')!;
-      expect(
-        title.querySelector('.compact-markdown-wikilink')
-      ).toHaveTextContent('Resolved Link');
-      expect(title.querySelector('.compact-markdown-tag')).toHaveTextContent(
-        '#Resolved Tag'
-      );
+      expect(title).toHaveTextContent('Resolved Link #Resolved Tag');
+      expect(title.childElementCount).toBe(0);
     });
 
     it('renders bold/italic Markdown in the tasks-unscheduled and tasks-all views', () => {
@@ -1264,7 +1260,7 @@ describe('TasksCollectionBody', () => {
         />
       );
       expect(
-        completedResult.container.querySelector('strong')
+        completedResult.container.querySelector('.task-title')
       ).toHaveTextContent('Ship');
       completedResult.unmount();
 
@@ -1278,9 +1274,8 @@ describe('TasksCollectionBody', () => {
           onChangeDueDate={vi.fn()}
         />
       );
-      expect(unscheduledResult.container.querySelector('em')).toHaveTextContent(
-        'urgent'
-      );
+      expect(unscheduledResult.container.querySelector('.task-title')).toHaveTextContent('urgent work');
+      expect(unscheduledResult.container.querySelector('.task-title em')).toBeNull();
       unscheduledResult.unmount();
 
       const all = task({ text: '~~old~~ new' });
@@ -1293,7 +1288,8 @@ describe('TasksCollectionBody', () => {
           onChangeDueDate={vi.fn()}
         />
       );
-      expect(allResult.container.querySelector('s')).toHaveTextContent('old');
+      expect(allResult.container.querySelector('.task-title')).toHaveTextContent('old new');
+      expect(allResult.container.querySelector('.task-title s')).toBeNull();
     });
 
     it('falls back to unresolved raw-text rendering when no resolvers are passed', () => {
@@ -1312,9 +1308,9 @@ describe('TasksCollectionBody', () => {
         />
       );
 
-      const wikilink = container.querySelector('.compact-markdown-wikilink')!;
-      expect(wikilink).toHaveTextContent('Project Alpha');
-      expect(wikilink).toHaveAttribute('data-wikilink-status', 'unresolved');
+      const title = container.querySelector('.task-title')!;
+      expect(title).toHaveTextContent('Project Alpha');
+      expect(title.childElementCount).toBe(0);
     });
   });
 });
@@ -1411,23 +1407,20 @@ it('distinguishes an empty Inbox from completed tasks hidden by settings', () =>
 
 
 describe('task collection Markdown links', () => {
-  it.each(['list', 'table'] as const)('opens URLs and labeled links without opening the task in %s layout', (layout) => {
-    const onOpenLink = vi.fn(); const onOpenTask = vi.fn();
+  it.each(['list', 'table'] as const)('shows URL and labeled-link text as one title, and activates the row in %s layout', (layout) => {
+    const onOpenTask = vi.fn();
     render(<TasksCollectionBody
       view="tasks-all"
       tasks={[task({ text: 'Read [Clutter](https://clutter.app/docs) and https://example.com/help', startOffset: 0 })]}
       collectionView={resolveCollectionView(TASKS_COLLECTION, { layout })}
-      onOpenLink={onOpenLink} onOpenTask={onOpenTask}
+      onOpenTask={onOpenTask}
       onToggleComplete={vi.fn()} onChangeDueDate={vi.fn()}
     />);
-    const labeled = screen.getByRole('link', { name: 'Clutter' });
-    expect(labeled).toHaveAttribute('href', 'https://clutter.app/docs');
+    const title = screen.getByText('Read Clutter and https://example.com/help');
+    expect(title.childElementCount).toBe(0);
+    expect(screen.queryByRole('link', { name: 'Clutter' })).toBeNull();
     expect(screen.queryByText('https://clutter.app/docs')).toBeNull();
-    fireEvent.click(labeled);
-    fireEvent.click(screen.getByRole('link', { name: 'https://example.com/help' }));
-    expect(onOpenLink.mock.calls).toEqual([['https://clutter.app/docs'], ['https://example.com/help']]);
-    expect(onOpenTask).not.toHaveBeenCalled();
-    fireEvent.keyDown(labeled, { key: 'Enter' });
-    expect(onOpenTask).not.toHaveBeenCalled();
+    fireEvent.click(title);
+    expect(onOpenTask).toHaveBeenCalledTimes(1);
   });
 });
