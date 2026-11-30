@@ -3575,6 +3575,7 @@ export class PageOperations {
       // is read from disk. Admit that complete footprint, not guessed leaves.
       const result = await this.rewriteReferences(sourceIds, mapping, {
         paths: [root],
+        convergeIdentical: true,
         assertCurrent: () => {
           assertWritable();
           guard.assertCurrent();
@@ -3624,7 +3625,9 @@ export class PageOperations {
           skipped.push({ pageId: sourceId, path: source.path, reason });
           continue;
         }
-        if (!(await this.matchesDisk(source))) {
+        // External maintenance lets the Gate test the full intended bytes
+        // on its conditional provider. Other callers retain their preflight.
+        if (!guard?.convergeIdentical && !(await this.matchesDisk(source))) {
           skipped.push({ pageId: sourceId, path: source.path, reason: 'changed-on-disk' });
           continue;
         }

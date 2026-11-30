@@ -650,10 +650,31 @@ export class VaultSyncService {
    * relocation discovery. Both inputs use the same uniqueness policy.
    * No observation survives a scope restart or becomes a persistent index.
    */
-  private async observeRelocationIdentities(
+  private observeRelocationIdentities(
     scope: AdmittedScope, scan?: VaultScanResult, strict = false
   ): Promise<RelocationEvidence> {
     scope.require([this.vault.root]);
+    const observation = this.relocationObservations.get(scope);
+    if (observation && !scan) {
+      // A permissive root-loss result is not a strict observation. Keep
+      // that original model-convergence policy, and share only a complete
+      // actual listing from an existing root.
+      return this.observeWatcherRelocationIdentities(observation, strict);
+    }
+    return this.collectRelocationIdentities(scan, strict);
+  }
+
+  private async observeWatcherRelocationIdentities(observation: RelocationObservation, strict: boolean): Promise<RelocationEvidence> {
+    if (!observation.evidence) {
+      if (!strict && !(await this.fileSystem.exists(this.vault.root))) {
+        return this.collectRelocationIdentities(undefined, false);
+      }
+      observation.evidence ??= this.collectRelocationIdentities(undefined, true);
+    }
+    return observation.evidence;
+  }
+
+  private async collectRelocationIdentities(scan?: VaultScanResult, strict = false): Promise<RelocationEvidence> {
     const directories: string[] = [];
     const paths = new Set<string>();
     const identities = new Map<string, Promise<string | undefined>>();
@@ -1781,8 +1802,7 @@ export class VaultSyncService {
     scope.require([this.vault.root]);
     try {
       if (!(await confirmPathOrAncestorMissing(this.fileSystem, this.vault.root, from, observation.listings))) return;
-      observation.evidence ??= this.observeRelocationIdentities(scope, undefined, true);
-      const evidence = await observation.evidence;
+      const evidence = await this.observeRelocationIdentities(scope, undefined, true);
       const candidates: { kind: 'page' | 'folder'; id: string; path: string; status: string }[] = [];
       if (folder) {
         const descendants = this.vault.getDescendantFoldersAndPages(folder.id);

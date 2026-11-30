@@ -3580,4 +3580,27 @@ describe('ADR-084 confirmed relocation receipts', () => {
     await flush();
     expect(reports.flat().some(fact => fact.kind === 'folder')).toBe(false);
   });
+
+  it('shares one actual listing and identity observation for source-only discovery and receipt proof', async () => {
+    const original = buildPage('Old.md', 'Body', 'note-1');
+    const unrelated = makeProjectsFolder();
+    const notes = Array.from({ length: 200 }, (_, i) => ({
+      ...buildPage('Projects/Note ' + i + '.md', 'Body', 'unrelated-' + i), parentId: unrelated.id,
+    }));
+    const report = vi.fn();
+    const { fileSystem, watcher, service } = setup([original, ...notes], [unrelated], [], report);
+    await fileSystem.createDirectory(ROOT + '/Projects');
+    fileSystem.seedFile(ROOT + '/Projects/.folder.md', '---\nid: folder-projects\n---\n');
+    fileSystem.seedFile(ROOT + '/New.md', '---\nid: note-1\n---\nBody');
+    for (const note of notes) fileSystem.seedFile(note.path, '---\nid: ' + note.id + '\n---\nBody');
+    const list = vi.spyOn(fileSystem, 'readDirectory');
+    const read = vi.spyOn(fileSystem, 'readFile');
+    watcher.emit({ type: 'deleted', path: 'Old.md' });
+    await service.whenIdle();
+    await flush();
+    expect(report).toHaveBeenCalledOnce();
+    expect(list.mock.calls.filter(([path]) => path === unrelated.path)).toHaveLength(1);
+    for (const note of notes) expect(read.mock.calls.filter(([path]) => path === note.path)).toHaveLength(1);
+  });
+
 });

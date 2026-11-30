@@ -50,6 +50,8 @@ export interface ReferenceMutationGuard {
   readonly assertCurrent: () => void;
   /** Inspect only the declared admitted footprint; never enqueue or acquire. */
   readonly validateAdmitted?: () => Promise<void>;
+  /** Confirmed external maintenance may adopt exact intended bytes, never retry a stale write. */
+  readonly convergeIdentical?: boolean;
 }
 
 export interface SaveSessionContext {
@@ -874,16 +876,27 @@ export class PagePersistenceCoordinator {
           throw new AtomicExternalChangeError(current.path);
         }
         const guardedBody = operation.referenceGuard !== undefined && operation.transform !== undefined;
+        const convergeIdentical = guardedBody && operation.referenceGuard?.convergeIdentical === true &&
+          this.fileSystem.writesAreAtomic === true;
+        let divergentSource: string | undefined;
         if (guardedBody) {
           const bytes = await this.fileSystem.readFile(current.path);
           const fingerprint = contentIdentity(bytes);
           const known = expected ?? current.sourceFingerprint;
-          if (known !== undefined && known !== fingerprint) throw new AtomicExternalChangeError(current.path);
           const parsed = this.parser.parse(bytes);
           const persistedId = parsed.frontmatter.id;
-          if ((typeof persistedId === 'string' && persistedId !== '' && persistedId !== current.id) ||
-              parsed.body !== current.source.markdown) throw new AtomicExternalChangeError(current.path);
-          expected = fingerprint;
+          if (typeof persistedId === 'string' && persistedId !== '' && persistedId !== current.id) {
+            throw new AtomicExternalChangeError(current.path);
+          }
+          if ((known !== undefined && known !== fingerprint) || parsed.body !== current.source.markdown) {
+            if (!convergeIdentical || known === undefined) throw new AtomicExternalChangeError(current.path);
+            // Transform only the already-known source/session, never the
+            // divergent disk body. The full serialized result must match.
+            divergentSource = bytes;
+            expected = known;
+          } else {
+            expected = fingerprint;
+          }
           const validation = this.validateReferenceGuard(operation.referenceGuard);
           if (validation) await validation;
         }
@@ -892,6 +905,10 @@ export class PagePersistenceCoordinator {
           ? current.source.markdown
           : operation.transform ? operation.transform(current.source.markdown, current.source) : operation.content;
         if (markdown === undefined) throw new Error('Body save requires content or a transform');
+        if (divergentSource !== undefined && (markdown === current.source.markdown ||
+            this.serializer.serializeDocument(target, markdown) !== divergentSource)) {
+          throw new AtomicExternalChangeError(current.path);
+        }
         if (guardedBody && !patch && markdown === current.source.markdown) {
           // No remaining reference needs replacement; do not rewrite bytes.
           // If normalization made a proposed session edit identical to the
@@ -902,7 +919,10 @@ export class PagePersistenceCoordinator {
           operation.sessionContext?.acknowledge(current.sourceFingerprint, expected);
           return { status: 'saved', page: current };
         }
-        const result = await this.writeParseRebuildReplace(target, markdown, expected, guardedBody);
+        const revalidateConvergence = convergeIdentical ? async () => {
+          await this.validateReferenceGuard(operation.referenceGuard);
+        } : undefined;
+        const result = await this.writeParseRebuildReplace(target, markdown, expected, guardedBody, revalidateConvergence);
         if (result.status === 'saved' && base &&
             (!operation.metadataTransform || base.fingerprint === current.sourceFingerprint)) {
           operation.sessionContext?.acknowledge(result.page.sourceFingerprint, expected);
@@ -2341,7 +2361,12 @@ export class PagePersistenceCoordinator {
    * another application, and because the expectation is the session's base and not the Vault's latest, it keeps
    * refusing every later save of the same session until the conflict is resolved. Any other provider writes as before.
    */
-  private async replaceFileGuarded(page: Page, document: string, expectedDiskFingerprint?: string, inspectNonAtomic = false): Promise<void> {
+  private async replaceFileGuarded(page: Page, document: string, expectedDiskFingerprint?: string, inspectNonAtomic = false,
+    revalidateConvergence?: () => Promise<void>): Promise<void> {
+    const confirmIdentical = async () => {
+      await revalidateConvergence?.();
+      if (await this.fileSystem.readFile(page.path) !== document) throw new AtomicExternalChangeError(page.path);
+    };
     if (!this.fileSystem.writesAreAtomic) {
       if (inspectNonAtomic && expectedDiskFingerprint !== undefined &&
           contentIdentity(await this.fileSystem.readFile(page.path)) !== expectedDiskFingerprint) {
@@ -2372,6 +2397,7 @@ export class PagePersistenceCoordinator {
       // instance Sync's metadata repair applied the same change first), the intended write has been made: nothing
       // is overwritten and nothing is lost, so there is nothing to refuse. Any other text is an external edit.
       if (current === document) {
+        if (revalidateConvergence) await confirmIdentical();
         return;
       }
 
@@ -2381,6 +2407,12 @@ export class PagePersistenceCoordinator {
     try {
       await this.fileSystem.writeFile(page.path, document, { replaceIf: current });
     } catch (error) {
+      // A conditional loser may adopt only the entire intended document.
+      // Never retry the replacement, or classify uncertainty as convergence.
+      if (revalidateConvergence && error instanceof AtomicNotCommittedError && error.reason === 'staleExpected') {
+        await confirmIdentical();
+        return;
+      }
       // Changed between the read above and the rename: the same conflict, found by the writer.
       if (isWriteConflict(error)) throw new AtomicExternalChangeError(page.path);
       throw error;
@@ -2396,13 +2428,14 @@ export class PagePersistenceCoordinator {
     page: Page,
     markdown: string,
     expectedDiskFingerprint?: string,
-    inspectNonAtomic = false
+    inspectNonAtomic = false,
+    revalidateConvergence?: () => Promise<void>
   ): Promise<PersistenceResult> {
     const result = await writeParseRebuildReplace(
       { fileSystem: this.fileSystem, vault: this.vault, serializer: this.serializer, parser: this.parser, rebuilder: this.rebuilder },
       page,
       markdown,
-      document => this.replaceFileGuarded(page, document, expectedDiskFingerprint, inspectNonAtomic)
+      document => this.replaceFileGuarded(page, document, expectedDiskFingerprint, inspectNonAtomic, revalidateConvergence)
     );
     if (result.status === 'install-rejected') {
       const error = result.error;

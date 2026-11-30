@@ -316,6 +316,7 @@ describe('ADR-084 independent conditional-provider compositions', () => {
     second.emit(reconcileSource);
     await second.idle();
     expect(second.vault.getPage('source')?.source.markdown).toBe(rewritten);
+    if (!dirty) expect(second.feedback).not.toHaveBeenCalled();
     if (dirty) {
       const session = second.app.pageOperations.getSession('source')!;
       expect(session.currentRevision.markdown).toBe(body + '\nLocal unsaved text');
@@ -325,6 +326,50 @@ describe('ADR-084 independent conditional-provider compositions', () => {
       Reflect.get(second.app, 'saveCoordinator').cancelAllTimers();
     }
     expect(await disk.readFile(ROOT + '/Source.md')).toContain(rewritten);
+  });
+
+  it.each(['closed', 'clean-open', 'dirty-open'] as const)('classifies a late %s observer using exact durable bytes, not a source rewrite retry', async mode => {
+    const { disk, first, second, secondWriter, relocation } = await pair();
+    if (mode !== 'closed') await second.app.pageOperations.open('source');
+    if (mode === 'dirty-open') second.app.pageOperations.commitEdit('source', body + '\nLocal edit');
+    await disk.moveFile(ROOT + '/Old.md', ROOT + '/New.md');
+    first.emit(relocation);
+    await first.idle();
+    const installed = await disk.readFile(ROOT + '/Source.md');
+    // No source changed event: second's Vault still has the old body/base.
+    second.emit(relocation);
+    await second.idle();
+    expect(secondWriter.calls.filter(call => call.startsWith('write:') && call.endsWith('/Source.md'))).toHaveLength(0);
+    expect(await disk.readFile(ROOT + '/Source.md')).toBe(installed);
+    if (mode === 'dirty-open') {
+      const session = second.app.pageOperations.getSession('source')!;
+      expect(session.currentRevision.markdown).toBe(body + '\nLocal edit');
+      expect(session.isDirty).toBe(true);
+      expect(second.feedback).toHaveBeenCalledWith(expect.objectContaining({ complete: false }));
+      Reflect.get(second.app, 'saveCoordinator').cancelAllTimers();
+    } else {
+      expect(second.vault.getPage('source')?.source.markdown).toBe(rewritten);
+      expect(second.feedback).not.toHaveBeenCalled();
+      if (mode === 'clean-open') {
+        const session = second.app.pageOperations.getSession('source')!;
+        expect(session.currentRevision.markdown).toBe(rewritten);
+        expect(session.isDirty).toBe(false);
+      }
+    }
+  });
+
+  it('does not classify matching body with different metadata as identical convergence', async () => {
+    const { disk, first, second, secondWriter, relocation } = await pair();
+    await disk.moveFile(ROOT + '/Old.md', ROOT + '/New.md');
+    first.emit(relocation);
+    await first.idle();
+    const installed = (await disk.readFile(ROOT + '/Source.md')).replace('id: source', 'id: source\ndescription: External metadata');
+    disk.seedFile(ROOT + '/Source.md', installed);
+    second.emit(relocation);
+    await second.idle();
+    expect(second.feedback).toHaveBeenCalledWith(expect.objectContaining({ complete: false }));
+    expect(secondWriter.calls.filter(call => call.startsWith('write:') && call.endsWith('/Source.md'))).toHaveLength(0);
+    expect(await disk.readFile(ROOT + '/Source.md')).toBe(installed);
   });
 
   it('external resource relocation leaves binary references unchanged rather than guessing identity', async () => {
