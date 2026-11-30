@@ -4,7 +4,7 @@ import { Decoration, type DecorationSet, EditorView, ViewPlugin, type PluginValu
 
 import { DividerLabelWidget, type DividerKind } from './DividerLabelWidget';
 import { matchStraightLabeledDivider, matchWrappedDivider } from '../../../../../core/vault/ingest/grammar/dividerLabelMatch';
-import { isPhysicalLineEngaged } from '../highlight/liveMarkDecoration';
+import { isPhysicalLineEngaged } from '../highlight/liveMarkEngagement';
 
 /**
  * Live Preview rendering for horizontal rules: native CommonMark `---`/

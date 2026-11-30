@@ -1,6 +1,7 @@
 import type { Extension } from '@codemirror/state';
 
-import { liveMarkDecoration, type MarkRangeSelector } from './liveMarkDecoration';
+import { liveMarkDecoration } from './liveMarkDecoration';
+import type { MarkRangeSelector } from './liveMarkEngagement';
 
 /**
  * Live Preview marker hiding for ATX headings (`# `/`## `/etc.) and Setext

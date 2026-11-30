@@ -12,7 +12,7 @@ import { completionPopupDOM } from '../completionPopup/completionTooltipSpace';
 
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { createEditorView } from '../createEditorView';
-import { refreshInlinePresentation } from '../highlight/inlineLivePreviewRegion';
+import { refreshInlinePresentation } from '../highlight/refreshEditorPresentation';
 import { openExternalUrl } from '@shared/helpers/openExternalUrl';
 import { cspNonceExtension } from '../cspNonce';
 import { editorTheme } from '../editorTheme';

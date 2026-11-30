@@ -15,7 +15,7 @@ import {
 import type { SyntaxNode } from '@lezer/common';
 
 import type { TokenNodeRange } from '../semanticToken/tokenEngagement';
-import { isPhysicalLineEngaged } from './liveMarkDecoration';
+import { isPhysicalLineEngaged } from './liveMarkEngagement';
 import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 
 /**

@@ -17,7 +17,7 @@ import type { PageEmbedResolution, ResolvePageEmbed } from '../../../render/bloc
 import type { NoteEmbedAncestry } from './noteEmbedAncestry';
 import { embedFolderPath, NoteEmbedWidget, trimEmptyEdgeLines, type OnOpenNoteEmbedMenu, type FoldStatePersistence } from './NoteEmbedWidget';
 import { editorRevealHighlight, setRevealHighlight } from '../highlight/editorRevealHighlight';
-import { refreshEditorPresentation } from '../highlight/inlineLivePreviewRegion';
+import { refreshEditorPresentation } from '../highlight/refreshEditorPresentation';
 
 /** Every fixture here targets a page (never a real Vault resource) — both resolvers always decline, matching real production wiring. */
 const declineImage: ResolveEmbedImage = () => ({ status: 'unresolved', alt: '' });

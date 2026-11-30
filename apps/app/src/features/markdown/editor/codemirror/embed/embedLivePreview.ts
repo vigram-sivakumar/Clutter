@@ -1,4 +1,4 @@
-import { refreshInlinePresentation } from '../highlight/inlineLivePreviewRegion';
+import { refreshInlinePresentation } from '../highlight/refreshEditorPresentation';
 import { syntaxTree } from '@codemirror/language';
 import { Prec, type EditorState, type Extension, type Range } from '@codemirror/state';
 import {

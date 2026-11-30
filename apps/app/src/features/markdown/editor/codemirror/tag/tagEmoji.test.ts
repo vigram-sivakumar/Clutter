@@ -5,7 +5,8 @@ import { EditorView } from '@codemirror/view';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { createInlineLivePreviewParticipants, type ParticipantResolvers } from '../highlight/inlineLivePreviewParticipants';
-import { inlineLivePreviewRegion, refreshInlinePresentation } from '../highlight/inlineLivePreviewRegion';
+import { inlineLivePreviewRegion } from '../highlight/inlineLivePreviewRegion';
+import { refreshInlinePresentation } from '../highlight/refreshEditorPresentation';
 import type { ResolveTag, TagResolution } from './tagResolution';
 import { TagWidget } from './TagWidget';
 

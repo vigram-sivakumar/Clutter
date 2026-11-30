@@ -115,7 +115,7 @@ export type {
 export type { OnPdfEmbedClick } from './codemirror/pdf/PdfEmbedWidget';
 export type { ResolveImageResource } from './codemirror/image/imageResourceResolution';
 export type { ResolveImageSrc, ImageSrcResolution } from './codemirror/image/imageSrcResolution';
-import { refreshEditorPresentation } from './codemirror/highlight/inlineLivePreviewRegion';
+import { refreshEditorPresentation } from './codemirror/highlight/refreshEditorPresentation';
 import { subscribeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
 import { subscribeEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
 import { subscribeShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';

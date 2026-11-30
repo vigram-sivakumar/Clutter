@@ -11,7 +11,7 @@ import type { ResolveImageSrc } from '@features/markdown/editor/codemirror/image
 import type { ResolveDate } from '@features/markdown/editor/codemirror/date/dateResolution';
 import type { ResolveTag } from '@features/markdown/editor/codemirror/tag/tagResolution';
 import type { ResolveWikiLink } from '@features/markdown/editor/codemirror/wikilink/wikiLinkResolution';
-import { refreshEditorPresentation } from '@features/markdown/editor/codemirror/highlight/inlineLivePreviewRegion';
+import { refreshEditorPresentation } from '@features/markdown/editor/codemirror/highlight/refreshEditorPresentation';
 
 /** The resolvers the editor's rendering reads — the same ones the page editor is handed. Any may be absent. */
 export interface ReferencePreviewContext {

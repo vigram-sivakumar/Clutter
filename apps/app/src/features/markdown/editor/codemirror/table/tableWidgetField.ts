@@ -4,7 +4,7 @@ import { StateField, type EditorState, type Extension, type Range } from '@codem
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { projectableTableSnapshot } from '../table-engine/tableModel';
 import { TableProjection } from '../table-engine/tableProjection';
-import { refreshInlinePresentation } from '../highlight/inlineLivePreviewRegion';
+import { refreshInlinePresentation } from '../highlight/refreshEditorPresentation';
 import { tableDeletionSelectionChanged, tableDeletionSelectionField } from './tableDeletionSelection';
 import type { OnTableHandleMenuChange } from './tableHandleMenuSync';
 import { findAllTables, tableIntersectsSelectionRange } from './tableGeometry';

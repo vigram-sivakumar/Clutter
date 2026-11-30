@@ -6,7 +6,7 @@ import {
   type TokenNodePredicate,
   type TokenNodeRange,
 } from '../semanticToken/tokenEngagement';
-import { isMarkEngaged, type MarkEngagementMode, type MarkRangeSelector } from './liveMarkDecoration';
+import { isMarkEngaged, type MarkEngagementMode, type MarkRangeSelector } from './liveMarkEngagement';
 
 /**
  * Fixes the one gap `liveMarkDecoration.ts`'s empty `Decoration.replace({})`
