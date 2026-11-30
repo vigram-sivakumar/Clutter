@@ -44,6 +44,41 @@ function buildIndentedCodeLineDecorations(view: EditorView): DecorationSet {
   return builder.finish();
 }
 
+// Temporary development-only investigation. Read-only, removed after diagnosis.
+function reportIndentedCodeUpdate(update: ViewUpdate, decorations: DecorationSet, rebuilt: boolean): void {
+  if (!import.meta.env.DEV || import.meta.env.MODE === 'test' || (!update.docChanged && !rebuilt)) return;
+  const view = update.view;
+  const state = update.state;
+  const ranges: { from: number; to: number; text: string }[] = [];
+  decorations.between(0, state.doc.length, (from, to) => {
+    ranges.push({ from, to, text: state.doc.sliceString(from, to) });
+  });
+  const snapshot = {
+    events: update.transactions.map(tr => ({
+      indent: tr.isUserEvent('input.indent'),
+      dedent: tr.isUserEvent('delete.dedent'),
+      changed: tr.docChanged,
+    })),
+    before: update.startState.doc.toString(),
+    after: state.doc.toString(),
+    treeBefore: syntaxTree(update.startState).toString(),
+    treeAfter: syntaxTree(state).toString(),
+    treeChanged: syntaxTree(update.startState) !== syntaxTree(state),
+    rebuilt,
+    ranges,
+  };
+  // ViewPlugin.update runs before CM6 reconciles the DOM. Observe the result
+  // after the update, without requesting a redraw or dispatching a transaction.
+  queueMicrotask(() => {
+    const current = view.state === state;
+    const dom = current ? Array.from(view.contentDOM.querySelectorAll('.cm-line'), line => ({
+      text: line.textContent,
+      code: Array.from(line.querySelectorAll('.tok-code'), span => span.textContent),
+    })) : null;
+    console.info('[indented-code-diagnostic]', JSON.stringify({ ...snapshot, current, dom }));
+  });
+}
+
 interface IndentedCodeLinePlugin extends PluginValue {
   decorations: DecorationSet;
 }
@@ -58,9 +93,11 @@ export function indentedCodeLineDecoration(): Extension {
       }
 
       update(update: ViewUpdate) {
-        if (update.docChanged || update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state)) {
+        const rebuilt = update.docChanged || update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state);
+        if (rebuilt) {
           this.decorations = buildIndentedCodeLineDecorations(update.view);
         }
+        reportIndentedCodeUpdate(update, this.decorations, rebuilt);
       }
     },
     { decorations: (p) => p.decorations }
