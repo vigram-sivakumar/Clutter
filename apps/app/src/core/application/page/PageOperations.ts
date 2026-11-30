@@ -44,6 +44,8 @@ import {
   rewriteHeadingReferences,
   rewriteReferenceTargetMap,
   buildRelocationReferencePlan,
+  relocationReferenceTarget,
+  type RelocationReferenceEntry,
   type HeadingRename,
   type ReferenceRewriteSkipReason,
   type ReferenceRewriteSummary,
@@ -3540,6 +3542,55 @@ export class PageOperations {
       guard,
       `a batch of ${mapping.size} moved reference target(s) was not fully carried into every page that pointed at them`
     );
+  }
+
+  /**
+   * Capture one immutable pre-transition reference-source view. Sync only
+   * supplies proven installed identity/path facts later; source discovery,
+   * syntax policy and durable writes remain here.
+   */
+  public captureExternalRelocationReferences(): (
+    entries: readonly RelocationReferenceEntry[], assertWritable: () => void
+  ) => Promise<ReferenceRewriteSummary> {
+    const pages = [...this.vault.pages()];
+    const live = new Map(this.documentRegistry.getAll().map(session => [session.id, session.currentRevision.markdown]));
+    const sources = (targets: ReadonlySet<string>) =>
+      findReferencingPageIds(pages, id => live.get(id), targets);
+
+    return async (entries, assertWritable) => {
+      const root = this.vault.root;
+      const eligible: RelocationReferenceEntry[] = [];
+      const unsupported = new Set<string>();
+      for (const entry of entries) {
+        const from = relocationReferenceTarget(entry.kind, entry.oldPath, root);
+        const to = relocationReferenceTarget(entry.kind, entry.newPath, root);
+        if (from === to) continue;
+        if (!isRepresentableLinkTarget(to)) unsupported.add(from);
+        else eligible.push(entry);
+      }
+      const { mapping, guard } = buildRelocationReferencePlan(root, eligible,
+        entry => this.coordinator.assertRelocationCurrent(entry.kind, entry.id, entry.oldPath, entry.newPath));
+      const sourceIds = sources(new Set(mapping.keys()));
+      // Old ancestor absence may inspect the root and destination identity
+      // is read from disk. Admit that complete footprint, not guessed leaves.
+      const result = await this.rewriteReferences(sourceIds, mapping, {
+        paths: [root],
+        assertCurrent: () => {
+          assertWritable();
+          guard.assertCurrent();
+        },
+        validateAdmitted: async () => {
+          for (const entry of eligible) {
+            await this.coordinator.assertConfirmedRelocationOnDisk(entry.kind, entry.id, entry.oldPath, entry.newPath);
+          }
+        },
+      });
+      const skipped = sources(unsupported).flatMap(pageId => {
+        const page = this.vault.getPage(pageId);
+        return page ? [{ pageId, path: page.path, reason: 'unsupported-title' as const }] : [];
+      });
+      return skipped.length ? { ...result, skipped: [...result.skipped, ...skipped], complete: false } : result;
+    };
   }
 
   /** Preserve the current session, disk-change checks, guarded mutation

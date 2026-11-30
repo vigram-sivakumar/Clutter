@@ -164,3 +164,22 @@ describe('VaultSyncCoordinator', () => {
     expect(order).toEqual(['page-start', 'path-start', 'path-end', 'page-end']);
   });
 });
+
+describe('ADR-084 synchronous release handoff', () => {
+  it('registers the continuation after lane release and before an idle waiter resumes', async () => {
+    const coordinator = new VaultSyncCoordinator();
+    let release!: () => void;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    const events: string[] = [];
+    const operation = coordinator.runExclusive({ type: 'page', id: 'a' }, async () => {
+      await hold;
+    }, () => {
+      expect(coordinator.pendingKeyCount).toBe(0);
+      events.push('handoff');
+    });
+    const idle = coordinator.whenIdle().then(() => { events.push('idle'); });
+    release();
+    await Promise.all([operation, idle]);
+    expect(events).toEqual(['handoff', 'idle']);
+  });
+});

@@ -960,6 +960,23 @@ export class Application {
           .catch((error: unknown) => {
             console.warn(`Sync: could not update the archive record for ${path}`, error);
           });
+      },
+      () => {
+        const rewrite = this.pageOperations.captureExternalRelocationReferences();
+        return facts => {
+          // An admitted Sync observation may finish during the existing
+          // drain. Register its continuation synchronously, before starting
+          // any user-body write. No new work after root loss or sealing.
+          const assertWritable = () => {
+            if (this.rootLost || this.writeAdmission === 'sealed') throw new SpaceQuiescedError();
+          };
+          void this.trackWrite(async () => {
+            await Promise.resolve();
+            assertWritable();
+            const summary = await rewrite(facts, assertWritable);
+            if (!summary.complete) this.folderOperations.pageReferenceFeedback?.(summary);
+          }, true).catch(error => console.warn('Sync: external reference maintenance incomplete', error));
+        };
       }
     );
 
@@ -2110,8 +2127,9 @@ export class Application {
     }
   }
 
-  private trackWrite<T>(run: () => Promise<T>): Promise<T> {
-    if (this.writeAdmission !== 'open') {
+  private trackWrite<T>(run: () => Promise<T>, admittedContinuation = false): Promise<T> {
+    if (this.rootLost || this.writeAdmission === 'sealed' ||
+        (!admittedContinuation && this.writeAdmission !== 'open')) {
       return Promise.reject(new SpaceQuiescedError());
     }
     const running = run();
@@ -2294,9 +2312,14 @@ export class Application {
       try {
         await Promise.race([
           (async () => {
-            await Promise.allSettled([...this.activeWrites, this.archiveCleanupInFlight]);
-            await this.persistenceCoordinator.whenIdle();
-            await this.vaultSyncService.whenIdle();
+            // Sync may hand off new already-admitted reference work while
+            // we drain. Re-sample all existing owners until jointly idle.
+            do {
+              await this.vaultSyncService.whenIdle();
+              await Promise.allSettled([...this.activeWrites, this.archiveCleanupInFlight]);
+              await this.persistenceCoordinator.whenIdle();
+            } while (this.activeWrites.size > 0 || this.vaultSyncService.hasPendingOperations() ||
+              this.persistenceCoordinator.hasPendingOperations());
           })(),
           new Promise<void>(resolve => { timer = setTimeout(resolve, SHUTDOWN_FLUSH_TIMEOUT_MS); }),
         ]);

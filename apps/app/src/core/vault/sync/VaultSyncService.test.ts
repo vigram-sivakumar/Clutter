@@ -174,7 +174,7 @@ function setup(pages: Page[] = [], folders: Folder[] = [], resources: VaultResou
     undefined,
     admission,
     undefined,
-    onConfirmedRelocations
+    onConfirmedRelocations ? () => onConfirmedRelocations : undefined
   );
 
   return { vault, fileSystem, watcher, documentRegistry, service, admission };

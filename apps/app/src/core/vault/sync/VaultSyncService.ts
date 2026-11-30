@@ -62,6 +62,7 @@ type RelocationObservation = {
   evidence?: Promise<RelocationEvidence>;
   readonly baseline: Map<string, RelocationBaseline>;
   readonly listings: Map<string, Promise<ReadonlySet<string> | null>>;
+  deliver?: (facts: readonly ConfirmedRelocation[]) => void;
 };
 
 type RelocationParent = { readonly folder: Folder; readonly claimant?: Folder; readonly kind: 'new' | 'copy' | 'move' };
@@ -101,8 +102,9 @@ export class VaultSyncService {
     // Told when a tracked resource's file is gone from disk and the Vault dropped it, so its archive record (if it
     // had one) can be reconciled. Defaulted so every existing construction site is unchanged.
     private readonly onResourceGone: (absolutePath: string) => void = () => {},
-    // Optional until the Application lifecycle consumer is wired (ADR-084).
-    private readonly onConfirmedRelocations?: (facts: readonly ConfirmedRelocation[]) => void
+    // Capture Application's reference-source baseline before installation;
+    // the returned synchronous handoff runs only after release (ADR-084).
+    private readonly prepareConfirmedRelocations?: () => (facts: readonly ConfirmedRelocation[]) => void
   ) {
     this.vault = vault;
     this.fileSystem = fileSystem;
@@ -370,37 +372,36 @@ export class VaultSyncService {
         key.type === 'folder' ? this.vault.getFolder(key.id)?.path : undefined;
       return [...involvedPaths, ...(identityPath ? [identityPath] : [])].map(path => this.scopeForPath(path));
     };
-    const facts: ConfirmedRelocation[] = [];
-    try {
-      await this.coordinator.runExclusive(key, async () => {
+    const deliveries: (() => void)[] = [];
+    await this.coordinator.runExclusive(key, async () => {
+      if (this.disposed) return;
+      await this.inFlight.runScoped(scopes(), async scope => {
         if (this.disposed) return;
-        await this.inFlight.runScoped(scopes(), async scope => {
-          if (this.disposed) return;
-          scope.require(scopes());
-          if (!watcherOrigin || !this.onConfirmedRelocations) {
-            await operation(scope);
-            return;
-          }
-          const observation: RelocationObservation = { baseline: new Map(), listings: new Map() };
-          this.relocationObservations.set(scope, observation);
+        scope.require(scopes());
+        if (!watcherOrigin || !this.prepareConfirmedRelocations) {
+          await operation(scope);
+          return;
+        }
+        const observation: RelocationObservation = { baseline: new Map(), listings: new Map() };
+        this.relocationObservations.set(scope, observation);
+        try {
+          await operation(scope);
+        } finally {
+          // Preserve installed facts on failure, discard uninstalled plans.
           try {
-            await operation(scope);
+            const facts = await this.finishRelocationObservation(observation);
+            const deliver = observation.deliver;
+            if (facts.length && deliver) deliveries.push(() => deliver(facts));
           } finally {
-            // Preserve proven installed facts even if a later independent
-            // item failed. Uninstalled plans never become receipts.
-            try {
-              facts.push(...await this.finishRelocationObservation(observation));
-            } finally {
-              this.relocationObservations.delete(scope);
-            }
+            this.relocationObservations.delete(scope);
           }
-        });
+        }
       });
-    } finally {
-      // Both the admission and the identity tail have released. Never
-      // await a callback which can enqueue Gate work under either.
-      if (!this.disposed && facts.length) this.onConfirmedRelocations?.(facts);
-    }
+    }, () => {
+      // Scope and this identity operation released. Register Application
+      // work synchronously before coordinator idle waiters can resume.
+      if (!this.disposed) for (const deliver of deliveries) deliver();
+    });
   }
 
   /**
@@ -1798,6 +1799,9 @@ export class VaultSyncService {
             !(await confirmPathOrAncestorMissing(this.fileSystem, this.vault.root, candidate.path, observation.listings))) continue;
         observation.baseline.set(key, { kind: candidate.kind, id: candidate.id, oldPath: candidate.path,
           expectedPath, status: candidate.status });
+      }
+      if (observation.baseline.size && !observation.deliver) {
+        observation.deliver = this.prepareConfirmedRelocations?.();
       }
     } catch (error) {
       if (error instanceof ScopeExpansion) throw error;

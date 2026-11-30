@@ -48,7 +48,7 @@ export class VaultSyncCoordinator {
    * newer operation has been queued behind it, its key's queue entry is
    * removed so the map never grows unbounded.
    */
-  public runExclusive<T>(key: SyncKey, operation: () => Promise<T>): Promise<T> {
+  public runExclusive<T>(key: SyncKey, operation: () => Promise<T>, afterRelease?: () => void): Promise<T> {
     const normalizedKey = this.normalize(key);
     const previous = this.queues.get(normalizedKey) ?? Promise.resolve();
 
@@ -60,6 +60,9 @@ export class VaultSyncCoordinator {
       if (this.queues.get(normalizedKey) === next) {
         this.queues.delete(normalizedKey);
       }
+      // Synchronous handoff, registered before idle waiters or the next
+      // lane operation. Never await follow-up work from this callback.
+      afterRelease?.();
     });
   }
 
