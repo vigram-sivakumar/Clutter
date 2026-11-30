@@ -933,3 +933,7 @@ Owner-provided full regression log confirms 18,346/18,346 tests across 971/971 f
 ### M3f — owner manual acceptance (2026-11-30)
 
 Owner confirmed all manual tests passed following the eight-item native acceptance checklist (sidebar plain strings, Daily Note selection/description, tag cell contexts, list/table parity, exact reveal, reference embed projection, rich cards, editor table/undo/save). Full automated gate at 981f2e08: 18,346/18,346, 971/971, 229.84s, clean tree. Build output absent from the pasted excerpt; the prescribed chained command reached HEAD after full tests, but build timing is not recorded. Manual confirmation is owner-reported. M3 functional acceptance complete; explicit main promotion approval pending. No release. Retain unconfirmed intermittent separator lifecycle diagnosis and performance measurements for M4, plus outstanding native independent-process/fault-harness coverage previously recorded.
+
+### M3 promotion authorised (2026-11-30)
+
+Owner explicitly approved proceeding following all manual checks and the acceptance report. Exact runtime candidate 981f2e08 passed 18,346/971, with clean tree. The two acceptance commits since that gate changed only this progress document; no runtime or test changes. Promote by non-force fast-forward from c566a7c0, retain testing branch for M4. M3 functional acceptance complete; build command success inferred from the chained terminal output, build log not visible. No release authorised. M4 performance/enforcement and previously recorded independent native/fault-harness gaps remain open.
