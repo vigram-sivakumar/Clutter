@@ -532,4 +532,77 @@ describe('ADR-083 ingress ordering through Application', () => {
     else expect(vault.getPage(result)?.id).not.toBe('page-a');
     expect(admissionOf(application).pendingScopeCount).toBe(0);
   });
+
+  it.each(['cover', 'paste'] as const)('rejects %s when its ensured folder disappears before the ensure result returns', async kind => {
+    const { application, vault, fileSystem } = await setup(files());
+    fileSystem.seedFile('/external/photo.png', 'photo bytes');
+    const ensure = application.folderOperations.ensureReservedFolder.bind(application.folderOperations);
+    vi.spyOn(application.folderOperations, 'ensureReservedFolder').mockImplementationOnce(async id => {
+      const folder = await ensure(id);
+      // Actual disk deletion and Sync reconciliation, before the caller
+      // can capture the returned folder identity for its raw write.
+      await fileSystem.trashFile(folder.path);
+      await application.vaultSyncService.reconcileKnownPath(folder.path);
+      return folder;
+    });
+    const copy = vi.spyOn(fileSystem, 'copyFile');
+    const write = vi.spyOn(fileSystem, 'writeBinaryFile');
+    const work = kind === 'cover' ? application.importCoverAsset('/external/photo.png') :
+      application.importPastedAsset('photo.png', 'image/png', new Uint8Array([65]));
+    await expect(work).rejects.toThrow(/destination changed/);
+    expect(copy).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+    expect(vault.getFolderByPath(ROOT + '/Attachments')).toBeUndefined();
+    expect(await fileSystem.exists(ROOT + '/Attachments/photo.png')).toBe(false);
+    expect(admissionOf(application).pendingScopeCount).toBe(0);
+  });
+
+  it('refuses the obsolete source path when the in-Space source folder moves before cover copy', async () => {
+    const source = ROOT + '/Proj/source.png';
+    const { application, fileSystem } = await setup({ ...files(), [source]: 'photo bytes' });
+    const entered = ingressLatch(), resume = ingressLatch();
+    const move = fileSystem.moveFile.bind(fileSystem);
+    vi.spyOn(fileSystem, 'moveFile').mockImplementation(async (from, to, options) => {
+      if (from === ROOT + '/Proj') { entered.release(); await resume.promise; }
+      return move(from, to, options);
+    });
+    const moving = application.folderOperations.rename('folder-c', 'Renamed');
+    await entered.promise;
+    const importing = application.importCoverAsset(source);
+    const refusal = expect(importing).rejects.toThrow(/source file not found/);
+    try {
+      await vi.waitFor(() => expect(admissionOf(application).pendingScopeCount).toBeGreaterThan(1));
+    } finally { resume.release(); }
+    await Promise.all([moving, refusal]);
+    expect(await fileSystem.readFile(ROOT + '/Renamed/source.png')).toBe('photo bytes');
+    expect((await fileSystem.readDirectory(ROOT + '/Attachments')).filter(entry => entry.name.endsWith('.png'))).toEqual([]);
+    expect(admissionOf(application).pendingScopeCount).toBe(0);
+  });
+
+  it('does not rewrite remote references after the registered resource is archived before the write', async () => {
+    const { application, vault, fileSystem } = await setup(files());
+    appFetchMock.mockReset();
+    appFetchMock.mockImplementation(async () => image());
+    const entered = ingressLatch(), resume = ingressLatch();
+    const update = application.pageOperations.updateMetadata.bind(application.pageOperations);
+    vi.spyOn(application.pageOperations, 'updateMetadata').mockImplementationOnce(async (...args) => {
+      entered.release(); await resume.promise; return update(...args);
+    });
+    const saving = application.saveRemoteImageToVault(URL_);
+    await entered.promise;
+    try {
+      const resource = [...vault.resources()].find(item => item.path.startsWith(ROOT + '/Assets/') && item.path.endsWith('.jpg'));
+      expect(resource).toBeDefined();
+      await application.resourceOperations.archiveResource(resource!.id);
+    } finally { resume.release(); }
+    const result = await saving;
+    expect(result.failed.length).toBeGreaterThan(0);
+    expect(result.rewritten).toBe(0);
+    expect(await fileSystem.readFile(ROOT + '/A.md')).toContain(URL_);
+    expect(await fileSystem.readFile(ROOT + '/B.md')).toContain(URL_);
+    expect(await fileSystem.readFile(ROOT + '/Proj/.folder.md')).toContain(URL_);
+    expect(await fileSystem.exists(result.assetPath)).toBe(false);
+    expect(admissionOf(application).pendingScopeCount).toBe(0);
+  });
+
 });
