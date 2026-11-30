@@ -54,7 +54,7 @@ export interface ReferenceMutationGuard {
 
 export interface SaveSessionContext {
   readonly getBase: () => { readonly fingerprint: string | undefined } | null;
-  readonly acknowledge: (fingerprint: string | undefined) => void;
+  readonly acknowledge: (fingerprint: string | undefined, inspectedBase?: string) => void;
 }
 
 /** ADR-083: exact current durable identities in a destructive operation's scope. */
@@ -860,15 +860,43 @@ export class PagePersistenceCoordinator {
             base.fingerprint !== current.sourceFingerprint) {
           throw new AtomicExternalChangeError(current.path);
         }
+        // An admitted reference transform is maintenance of an inspected
+        // source, not authority to replace an unrelated newer document.
+        // Session-owned bases also prevent a queued non-atomic save from
+        // undoing a durable maintenance write whose session publication failed.
+        let expected = base?.fingerprint ?? operation.expectedDiskFingerprint;
+        if (!this.fileSystem.writesAreAtomic && base?.fingerprint !== undefined &&
+            current.sourceFingerprint !== undefined && base.fingerprint !== current.sourceFingerprint) {
+          throw new AtomicExternalChangeError(current.path);
+        }
+        const guardedBody = operation.referenceGuard !== undefined && operation.transform !== undefined;
+        if (guardedBody) {
+          const bytes = await this.fileSystem.readFile(current.path);
+          const fingerprint = contentIdentity(bytes);
+          const known = expected ?? current.sourceFingerprint;
+          if (known !== undefined && known !== fingerprint) throw new AtomicExternalChangeError(current.path);
+          const parsed = this.parser.parse(bytes);
+          const persistedId = parsed.frontmatter.id;
+          if ((typeof persistedId === 'string' && persistedId !== '' && persistedId !== current.id) ||
+              parsed.body !== current.source.markdown) throw new AtomicExternalChangeError(current.path);
+          expected = fingerprint;
+          const validation = this.validateReferenceGuard(operation.referenceGuard);
+          if (validation) await validation;
+        }
         const target = patch ? { ...current, metadata: { ...current.metadata, ...patch } } : current;
         const markdown = operation.metadataTransform
           ? current.source.markdown
           : operation.transform ? operation.transform(current.source.markdown, current.source) : operation.content;
         if (markdown === undefined) throw new Error('Body save requires content or a transform');
-        const result = await this.writeParseRebuildReplace(target, markdown, base?.fingerprint ?? operation.expectedDiskFingerprint);
+        if (guardedBody && !patch && markdown === current.source.markdown) {
+          // No remaining reference needs replacement; do not rewrite bytes.
+          operation.sessionContext?.acknowledge(current.sourceFingerprint, expected);
+          return { status: 'saved', page: current };
+        }
+        const result = await this.writeParseRebuildReplace(target, markdown, expected, guardedBody);
         if (result.status === 'saved' && base &&
             (!operation.metadataTransform || base.fingerprint === current.sourceFingerprint)) {
-          operation.sessionContext?.acknowledge(result.page.sourceFingerprint);
+          operation.sessionContext?.acknowledge(result.page.sourceFingerprint, expected);
         }
         return result;
       }
@@ -2304,8 +2332,12 @@ export class PagePersistenceCoordinator {
    * another application, and because the expectation is the session's base and not the Vault's latest, it keeps
    * refusing every later save of the same session until the conflict is resolved. Any other provider writes as before.
    */
-  private async replaceFileGuarded(page: Page, document: string, expectedDiskFingerprint?: string): Promise<void> {
+  private async replaceFileGuarded(page: Page, document: string, expectedDiskFingerprint?: string, inspectNonAtomic = false): Promise<void> {
     if (!this.fileSystem.writesAreAtomic) {
+      if (inspectNonAtomic && expectedDiskFingerprint !== undefined &&
+          contentIdentity(await this.fileSystem.readFile(page.path)) !== expectedDiskFingerprint) {
+        throw new AtomicExternalChangeError(page.path);
+      }
       await this.fileSystem.writeFile(page.path, document, 'replace');
       return;
     }
@@ -2354,13 +2386,14 @@ export class PagePersistenceCoordinator {
   private async writeParseRebuildReplace(
     page: Page,
     markdown: string,
-    expectedDiskFingerprint?: string
+    expectedDiskFingerprint?: string,
+    inspectNonAtomic = false
   ): Promise<PersistenceResult> {
     const result = await writeParseRebuildReplace(
       { fileSystem: this.fileSystem, vault: this.vault, serializer: this.serializer, parser: this.parser, rebuilder: this.rebuilder },
       page,
       markdown,
-      document => this.replaceFileGuarded(page, document, expectedDiskFingerprint)
+      document => this.replaceFileGuarded(page, document, expectedDiskFingerprint, inspectNonAtomic)
     );
     if (result.status === 'install-rejected') {
       const error = result.error;
