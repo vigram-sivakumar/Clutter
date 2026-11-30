@@ -721,8 +721,16 @@ Entry review at the verified SHA: VaultSyncService.planRelocationParents still r
 - Migrated archived-import, Welcome Space, Daily Note template and Duplicate UI fixtures.
 - Focused verification: 99/99 tests across 4/4 files.
 - Combined affected gate: 9037/9037 tests across 495/495 files, 87.23s, no reported unhandled errors; diff check passed.
-- Corrected the Save to vault fixture return contract after identifying a caught TypeError in the passing regression output. Focused verification pending.
+- Corrected the Save to vault fixture return contract after identifying a caught TypeError in the passing regression output. Owner focused verification: 24/24 tests, 6.54s, no recurrence of the TypeError. Unsplash tracking HTTP 400 remains a test-isolation observation.
 - Updated active architecture documentation; historical ADR decisions remain preserved.
 - Public asset admission and private avatar allocation remain unchanged.
 - Parent identity conflicts, partial archive provenance, final compliance, full regression and native acceptance remain open.
 - Main unchanged.
+
+### M2 closure Batch B1 — parent identity candidate (2026-11-30)
+
+- Batch A owner commit/push: `8f43f5158d4ee3ffb1bb48c1b3ee4e3a770ba1ab`; clean working tree, 79 files changed, 150 insertions and 633 deletions. Combined and focused evidence above. Main unchanged.
+- Candidate `05510ac9e2cb45f47d9082bdd9d1b8e6e35c9176`: claimed destination parent is planned read-only under shared admission. A positively present original permits existing duplicate-id allocation and conditional Sync folder-document repair before installing the copy; a vanished claimant requires positive absence and a unique strict whole-Space discovery under root scope. No new identity allocator or persistence owner. Reuse the existing move interpreter and refresh the affected entity after parent cascade.
+- Arriving folder claims reconcile parent and newly observed children under the same admitted scope; coalesced scans check persisted arriving claims before their destructive diff. Ordinary legacy source-only deletion semantics are not redefined by this candidate.
+- Tests added for copied and moved parents (known path, paired event, coalesced root), ambiguous/unreadable evidence (known path and root), session/bytes preservation, repeated reconcile and expanded scope waiting for a competing descendant lease. The latter is an admission-level latch, not native editor/save evidence.
+- Build and affected regression execution pending owner local verification; no acceptance yet. Review external-change races, nested parent/cascade cases and scope-expansion failure paths before closing B1. B2 partial archive provenance and B3 remaining ingress concurrency/queue ownership still pending. Full suite/compliance/native acceptance remain open. No main promotion.
