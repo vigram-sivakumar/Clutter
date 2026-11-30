@@ -1,6 +1,10 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import ts from 'typescript';
+import { createRequire } from 'node:module';
+import type { Node } from 'typescript';
+
+// Use Node's installed compiler directly; this test-only tool does not need Vite transformation.
+const ts = createRequire(import.meta.url)('typescript') as typeof import('typescript');
 
 const PLUGIN = '@tauri-apps/plugin-fs';
 
@@ -27,13 +31,13 @@ export function inspectPluginFsImports(source: string, filename = 'source.ts'): 
   const file = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);
   const names: string[] = [];
   const unsupported: ImportEvidence['unsupported'] = [];
-  const isPlugin = (node: ts.Node | undefined): boolean =>
+  const isPlugin = (node: Node | undefined): boolean =>
     !!node && ts.isStringLiteralLike(node) && node.text === PLUGIN;
-  const reject = (node: ts.Node, form: string) => {
+  const reject = (node: Node, form: string) => {
     unsupported.push({ line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1, form });
   };
 
-  function visit(node: ts.Node): void {
+  function visit(node: Node): void {
     if (ts.isImportDeclaration(node) && isPlugin(node.moduleSpecifier)) {
       const clause = node.importClause;
       if (!clause?.isTypeOnly) {

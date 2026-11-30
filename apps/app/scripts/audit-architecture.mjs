@@ -5,9 +5,10 @@
  * Reads tracked files only, never edits files or imports application runtime.
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync, existsSync, statSync } from 'node:fs';
-import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { readFileSync, statSync } from 'node:fs';
+import { resolve } from 'node:path';
 import ts from 'typescript';
+import { createAuditResolver } from './audit-architecture-resolution.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 const root = git('rev-parse', '--show-toplevel').trim();
@@ -18,8 +19,7 @@ if (git('status', '--porcelain=v1', '--untracked-files=no').trim()) {
 const paths = git('ls-files', '-z').split('\0').filter(Boolean);
 const tracked = new Set(paths);
 const emit = (record) => process.stdout.write(JSON.stringify(record) + '\n');
-const relativePath = (path) => relative(root, path).split(sep).join('/');
-const counts = { tracked: paths.length, classified: 0, syntaxFiles: 0, textFiles: 0, imports: 0, candidates: 0, parseDiagnostics: 0, readErrors: 0, unresolvedLocalImports: 0 };
+const counts = { tracked: paths.length, classified: 0, syntaxFiles: 0, textFiles: 0, imports: 0, candidates: 0, parseDiagnostics: 0, readErrors: 0, unresolvedLocalImports: 0, configDiagnostics: 0, compilerResolvedTrackedImports: 0, trackedAssetImports: 0 };
 const byRole = {};
 const byFamily = {};
 const codeExt = /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/i;
@@ -52,43 +52,10 @@ const families = {
 const construction = /(?:Application|Operations|Coordinator|Service|Registry|Session|Workspace|Selector|Store|Projection|Builder|Rebuilder|Parser|Extractor|Analyzer|Mapper|Resolver|Index|FileSystem|Watcher|EditorView|EditorState|Worker|Map|Set|WeakMap|WeakSet)$/;
 const textPattern = /\b(?:tauri::command|invoke_handler|generate_handler|std::fs|tokio::fs|write_all|sync_all|rename|remove_file|create_dir|Command::new|spawn|Mutex|RwLock|Atomic\w*|watcher|notify|capabilities|permissions|allowlist|entitlements|security|updater|signing|notari[sz]|sandbox|release|publish|cargo|npm|fsync|flock|rm\s+-[rf]+|git\s+push|wrangler)\b/gi;
 
-const configs = new Map();
-const moduleCaches = new Map();
-function configFor(filename) {
-  let dir = dirname(filename);
-  while (dir === root || dir.startsWith(root + sep)) {
-    const path = resolve(dir, 'tsconfig.json');
-    if (tracked.has(relativePath(path)) && existsSync(path)) {
-      if (!configs.has(path)) {
-        const parsed = ts.readConfigFile(path, ts.sys.readFile);
-        if (parsed.error) {
-          emit({ kind: 'configDiagnostic', path: relativePath(path), message: ts.flattenDiagnosticMessageText(parsed.error.messageText, '\n') });
-          configs.set(path, {});
-        } else {
-          const result = ts.convertCompilerOptionsFromJson(parsed.config.compilerOptions ?? {}, dir);
-          for (const diagnostic of result.errors) emit({ kind: 'configDiagnostic', path: relativePath(path), message: ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n') });
-          configs.set(path, result.options);
-        }
-      }
-      return { key: path, options: configs.get(path) };
-    }
-    const parent = dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return { key: root, options: { moduleResolution: ts.ModuleResolutionKind.Bundler, module: ts.ModuleKind.ESNext, allowJs: true } };
-}
-
-function resolveImport(specifier, filename) {
-  const { key, options } = configFor(filename);
-  if (!moduleCaches.has(key)) moduleCaches.set(key, ts.createModuleResolutionCache(root, x => x, options));
-  const result = ts.resolveModuleName(specifier, filename, options, ts.sys, moduleCaches.get(key)).resolvedModule;
-  const local = specifier.startsWith('.') || isAbsolute(specifier) || /^@(?:app|components|features|design-system|styles|core|shared|devtools)\//.test(specifier);
-  const target = result ? relativePath(result.resolvedFileName) : null;
-  const trackedTarget = target !== null && tracked.has(target);
-  if (local && !trackedTarget) counts.unresolvedLocalImports++;
-  return { target: trackedTarget ? target : null, local, resolved: !!result, trackedTarget };
-}
+const resolveImport = createAuditResolver(root, tracked, diagnostic => {
+  counts.configDiagnostics++;
+  emit({ kind: 'configDiagnostic', ...diagnostic });
+});
 
 function memberName(node) {
   if (ts.isIdentifier(node)) return node.text;
@@ -140,7 +107,11 @@ for (const path of paths) {
     const snippet = (node) => node.getText(file).replace(/\s+/g, ' ').slice(0, 180);
     const recordImport = (node, specifier, typeOnly, form) => {
       counts.imports++;
-      emit({ kind: 'import', path, ...location(node), specifier, typeOnly, form, ...resolveImport(specifier, filename) });
+      const resolution = resolveImport(specifier, filename);
+      if (resolution.resolution === 'unresolved-local') counts.unresolvedLocalImports++;
+      if (resolution.resolution === 'typescript') counts.compilerResolvedTrackedImports++;
+      if (resolution.resolution === 'tracked-asset') counts.trackedAssetImports++;
+      emit({ kind: 'import', path, ...location(node), specifier, typeOnly, form, ...resolution });
     };
     const candidate = (node, name, form, extra = []) => {
       const matches = Object.entries(families).filter(([, regex]) => regex.test(name)).map(([key]) => key);
@@ -196,4 +167,4 @@ for (const path of paths) {
   }
 }
 emit({ kind: 'summary', revision, counts, byRole, byFamily, note: 'All candidates require source/contract review. Unresolved local imports can include non-TS assets/config aliases. Tests, docs, generated and lockfile contents require separate classification/review. No architecture acceptance inferred.' });
-if (counts.readErrors || counts.parseDiagnostics) process.exitCode = 1;
+if (counts.readErrors || counts.parseDiagnostics || counts.configDiagnostics) process.exitCode = 1;
