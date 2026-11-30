@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { VaultSyncService } from './VaultSyncService';
+import { VaultSyncService, type ConfirmedRelocation } from './VaultSyncService';
 import { Vault } from '../models/Vault';
 import { VaultProjectionBuilder } from '../knowledge/VaultProjectionBuilder';
 import { KnowledgeGraph } from '../models/graph/KnowledgeGraph';
@@ -157,7 +157,8 @@ function archivedDiskDocument(pageId: string, body: string): string {
   ].join('\n');
 }
 
-function setup(pages: Page[] = [], folders: Folder[] = [], resources: VaultResource[] = []) {
+function setup(pages: Page[] = [], folders: Folder[] = [], resources: VaultResource[] = [],
+  onConfirmedRelocations?: (facts: readonly ConfirmedRelocation[]) => void) {
   const vault = makeVault(pages, folders, resources);
   const fileSystem = new InMemoryVaultFileSystem();
   const watcher = new FakeVaultFileSystemWatcher();
@@ -171,7 +172,9 @@ function setup(pages: Page[] = [], folders: Folder[] = [], resources: VaultResou
     new FrontmatterSerializer(),
     new FakeIdGenerator(),
     undefined,
-    admission
+    admission,
+    undefined,
+    onConfirmedRelocations
   );
 
   return { vault, fileSystem, watcher, documentRegistry, service, admission };
@@ -3439,5 +3442,99 @@ describe('ADR-083 relocation discovery work', () => {
     expect(write).not.toHaveBeenCalled();
     expect(admission.pendingScopeCount).toBe(0);
     service.dispose();
+  });
+});
+
+describe('ADR-084 confirmed relocation receipts', () => {
+  it.each(['paired', 'source-only', 'destination-first'] as const)('reports a proven %s page relocation after admission and lane release', async origin => {
+    const reports: ConfirmedRelocation[][] = [];
+    const original = buildPage('Old.md', 'Body', 'note-1');
+    const { vault, fileSystem, watcher, service, admission } = setup([original], [], [], facts => {
+      expect(admission.covers(ROOT)).toBe(false);
+      expect(service.hasPendingOperations()).toBe(false);
+      reports.push([...facts]);
+    });
+    fileSystem.seedFile(ROOT + '/New.md', '---\nid: note-1\n---\nBody');
+    if (origin === 'paired') watcher.emit({ type: 'moved', fromPath: 'Old.md', toPath: 'New.md' });
+    else if (origin === 'source-only') watcher.emit({ type: 'deleted', path: 'Old.md' });
+    else watcher.emit({ type: 'created', path: 'New.md', isDirectory: false });
+    await service.whenIdle();
+    await flush();
+    expect(vault.getPage('note-1')?.path).toBe(ROOT + '/New.md');
+    expect(reports).toEqual([[{ kind: 'page', id: 'note-1', oldPath: ROOT + '/Old.md', newPath: ROOT + '/New.md' }]]);
+    watcher.emit({ type: 'moved', fromPath: 'Old.md', toPath: 'New.md' });
+    await service.whenIdle();
+    await flush();
+    expect(reports).toHaveLength(1);
+  });
+
+  it('does not report known-path or partial Gate recovery as watcher intent', async () => {
+    const report = vi.fn();
+    const original = buildPage('Old.md', 'Body', 'note-1');
+    const { vault, fileSystem, watcher, service } = setup([original], [], [], report);
+    fileSystem.seedFile(ROOT + '/New.md', '---\nid: note-1\n---\nBody');
+    await service.reconcileKnownRelocation('note-1', ROOT + '/Old.md', ROOT + '/New.md');
+    expect(vault.getPage('note-1')?.path).toBe(ROOT + '/New.md');
+    watcher.emit({ type: 'moved', fromPath: 'Old.md', toPath: 'New.md' });
+    await service.whenIdle();
+    await flush();
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it('does not turn duplicate persisted identities or unproven paired files into a rewrite receipt', async () => {
+    const report = vi.fn();
+    const original = buildPage('Old.md', 'Body', 'note-1');
+    const { fileSystem, watcher, service } = setup([original], [], [], report);
+    fileSystem.seedFile(ROOT + '/New.md', '---\nid: note-1\n---\nBody');
+    fileSystem.seedFile(ROOT + '/Copy.md', '---\nid: note-1\n---\nBody');
+    watcher.emit({ type: 'moved', fromPath: 'Old.md', toPath: 'New.md' });
+    await service.whenIdle();
+    await flush();
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it('does not treat a copy while the old source exists as relocation', async () => {
+    const report = vi.fn();
+    const original = buildPage('Old.md', 'Body', 'note-1');
+    const { fileSystem, watcher, service } = setup([original], [], [], report);
+    fileSystem.seedFile(ROOT + '/Old.md', '---\nid: note-1\n---\nBody');
+    fileSystem.seedFile(ROOT + '/Copy.md', '---\nid: note-1\n---\nBody');
+    watcher.emit({ type: 'created', path: 'Copy.md', isDirectory: false });
+    await service.whenIdle();
+    await flush();
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it('reports a compound folder and independently relocated descendant at their actual final paths', async () => {
+    const reports: ConfirmedRelocation[][] = [];
+    const folder = makeProjectsFolder();
+    const carried = { ...buildPage('Projects/Carried.md', 'Body', 'carried'), parentId: folder.id };
+    const divergent = { ...buildPage('Projects/Divergent.md', 'Body', 'divergent'), parentId: folder.id };
+    const { vault, fileSystem, watcher, service } = setup([carried, divergent], [folder], [], facts => reports.push([...facts]));
+    fileSystem.seedFile(ROOT + '/Renamed/.folder.md', '---\nid: folder-projects\n---\n');
+    fileSystem.seedFile(ROOT + '/Renamed/Carried.md', '---\nid: carried\n---\nBody');
+    fileSystem.seedFile(ROOT + '/Elsewhere.md', '---\nid: divergent\n---\nBody');
+    watcher.emit({ type: 'changed', path: '' });
+    await service.whenIdle();
+    await flush();
+    expect(vault.getPage('divergent')?.path).toBe(ROOT + '/Elsewhere.md');
+    expect(reports.flat()).toEqual(expect.arrayContaining([
+      { kind: 'folder', id: folder.id, oldPath: ROOT + '/Projects', newPath: ROOT + '/Renamed' },
+      { kind: 'page', id: 'carried', oldPath: ROOT + '/Projects/Carried.md', newPath: ROOT + '/Renamed/Carried.md' },
+      { kind: 'page', id: 'divergent', oldPath: ROOT + '/Projects/Divergent.md', newPath: ROOT + '/Elsewhere.md' },
+    ]));
+    expect(reports.flat()).toHaveLength(3);
+  });
+
+  it('does not issue a folder receipt from markerless relative-layout evidence alone', async () => {
+    const reports: ConfirmedRelocation[][] = [];
+    const folder = makeProjectsFolder();
+    const child = { ...buildPage('Projects/Child.md', 'Body', 'child'), parentId: folder.id };
+    const { fileSystem, watcher, service } = setup([child], [folder], [], facts => reports.push([...facts]));
+    fileSystem.seedFile(ROOT + '/Renamed/Child.md', '---\nid: child\n---\nBody');
+    watcher.emit({ type: 'moved', fromPath: 'Projects', toPath: 'Renamed' });
+    await service.whenIdle();
+    await flush();
+    expect(reports.flat().some(fact => fact.kind === 'folder')).toBe(false);
   });
 });

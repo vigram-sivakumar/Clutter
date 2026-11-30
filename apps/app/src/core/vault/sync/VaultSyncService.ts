@@ -42,6 +42,26 @@ type RelocationEvidence = {
   readonly directories: readonly string[];
   readonly uniquePagePath: (id: string) => Promise<string | undefined>;
   readonly identityAt: (path: string) => Promise<string | undefined>;
+  readonly uniquePersistedPath: (kind: 'page' | 'folder', id: string) => Promise<string | undefined>;
+};
+
+/** A positively proven, installed watcher-originated identity transition.
+ * Not a permission to write: Application must revalidate at mutation admission. */
+export interface ConfirmedRelocation {
+  readonly kind: 'page' | 'folder';
+  readonly id: string;
+  readonly oldPath: string;
+  readonly newPath: string;
+}
+
+type RelocationBaseline = Omit<ConfirmedRelocation, 'newPath'> & {
+  readonly expectedPath: string;
+  readonly status: string;
+};
+type RelocationObservation = {
+  evidence?: Promise<RelocationEvidence>;
+  readonly baseline: Map<string, RelocationBaseline>;
+  readonly listings: Map<string, Promise<ReadonlySet<string> | null>>;
 };
 
 type RelocationParent = { readonly folder: Folder; readonly claimant?: Folder; readonly kind: 'new' | 'copy' | 'move' };
@@ -80,7 +100,9 @@ export class VaultSyncService {
     private readonly inFlight: InFlightPaths = new InFlightPaths(),
     // Told when a tracked resource's file is gone from disk and the Vault dropped it, so its archive record (if it
     // had one) can be reconciled. Defaulted so every existing construction site is unchanged.
-    private readonly onResourceGone: (absolutePath: string) => void = () => {}
+    private readonly onResourceGone: (absolutePath: string) => void = () => {},
+    // Optional until the Application lifecycle consumer is wired (ADR-084).
+    private readonly onConfirmedRelocations?: (facts: readonly ConfirmedRelocation[]) => void
   ) {
     this.vault = vault;
     this.fileSystem = fileSystem;
@@ -100,6 +122,9 @@ export class VaultSyncService {
   }
 
   private disposed = false;
+  // Scope-local origin/evidence, not a global active observation. Disjoint
+  // watcher operations may overlap; known-path and Gate recovery never opt in.
+  private readonly relocationObservations = new WeakMap<AdmittedScope, RelocationObservation>();
 
   public dispose(): void {
     if (this.disposed) return;
@@ -255,19 +280,19 @@ export class VaultSyncService {
     switch (change.type) {
       case 'created':
         this.dispatch(this.resolvePath(change.path), scope =>
-          this.handleCreated(change.path, change.isDirectory, scope)
+          this.handleCreated(change.path, change.isDirectory, scope), [this.resolvePath(change.path)], true
         );
         break;
 
       case 'changed':
         this.dispatch(this.resolvePath(change.path), scope =>
-          this.handleChanged(change.path, scope)
+          this.handleChanged(change.path, scope), [this.resolvePath(change.path)], true
         );
         break;
 
       case 'deleted':
         this.dispatch(this.resolvePath(change.path), scope =>
-          this.handleDeleted(change.path, scope)
+          this.handleDeleted(change.path, scope), [this.resolvePath(change.path)], true
         );
         break;
 
@@ -275,7 +300,7 @@ export class VaultSyncService {
         this.dispatch(
           this.resolvePath(change.fromPath),
           scope => this.handleMoved(change.fromPath, change.toPath, scope),
-          [this.resolvePath(change.fromPath), this.resolvePath(change.toPath)]
+          [this.resolvePath(change.fromPath), this.resolvePath(change.toPath)], true
         );
         break;
     }
@@ -320,9 +345,10 @@ export class VaultSyncService {
   private dispatch(
     absolutePath: string,
     operation: (scope: AdmittedScope) => Promise<void>,
-    involvedPaths: readonly string[] = [absolutePath]
+    involvedPaths: readonly string[] = [absolutePath],
+    watcherOrigin = false
   ): void {
-    void this.runAdmitted(absolutePath, involvedPaths, operation).catch((error: unknown) => {
+    void this.runAdmitted(absolutePath, involvedPaths, operation, watcherOrigin).catch((error: unknown) => {
       console.error('VaultSyncService: failed to handle filesystem change', error);
     });
   }
@@ -331,10 +357,11 @@ export class VaultSyncService {
     return VaultPath.filename(path) === '.folder.md' ? this.directoryOf(path) : path;
   }
 
-  private runAdmitted(
+  private async runAdmitted(
     absolutePath: string,
     involvedPaths: readonly string[],
-    operation: (scope: AdmittedScope) => Promise<void>
+    operation: (scope: AdmittedScope) => Promise<void>,
+    watcherOrigin = false
   ): Promise<void> {
     if (this.disposed) return Promise.resolve();
     const key = this.resolveKey(absolutePath);
@@ -343,14 +370,37 @@ export class VaultSyncService {
         key.type === 'folder' ? this.vault.getFolder(key.id)?.path : undefined;
       return [...involvedPaths, ...(identityPath ? [identityPath] : [])].map(path => this.scopeForPath(path));
     };
-    return this.coordinator.runExclusive(key, async () => {
-      if (this.disposed) return;
-      await this.inFlight.runScoped(scopes(), async scope => {
+    const facts: ConfirmedRelocation[] = [];
+    try {
+      await this.coordinator.runExclusive(key, async () => {
         if (this.disposed) return;
-        scope.require(scopes());
-        await operation(scope);
+        await this.inFlight.runScoped(scopes(), async scope => {
+          if (this.disposed) return;
+          scope.require(scopes());
+          if (!watcherOrigin || !this.onConfirmedRelocations) {
+            await operation(scope);
+            return;
+          }
+          const observation: RelocationObservation = { baseline: new Map(), listings: new Map() };
+          this.relocationObservations.set(scope, observation);
+          try {
+            await operation(scope);
+          } finally {
+            // Preserve proven installed facts even if a later independent
+            // item failed. Uninstalled plans never become receipts.
+            try {
+              facts.push(...await this.finishRelocationObservation(observation));
+            } finally {
+              this.relocationObservations.delete(scope);
+            }
+          }
+        });
       });
-    });
+    } finally {
+      // Both the admission and the identity tail have released. Never
+      // await a callback which can enqueue Gate work under either.
+      if (!this.disposed && facts.length) this.onConfirmedRelocations?.(facts);
+    }
   }
 
   /**
@@ -666,7 +716,28 @@ export class VaultSyncService {
       const matches = (await pageIndex).get(id);
       return matches?.length === 1 ? matches[0] : undefined;
     };
-    return { directories, identityAt, uniquePagePath };
+    // The model's permissive discovery index above intentionally considers
+    // untracked pages. A rewrite receipt needs stronger uniqueness across
+    // ALL persisted public identities, including already tracked paths.
+    let persistedIndex: Promise<Map<string, string[]>> | undefined;
+    const uniquePersistedPath = async (kind: 'page' | 'folder', id: string) => {
+      persistedIndex ??= (async () => {
+        const byIdentity = new Map<string, string[]>();
+        for (const path of paths) {
+          const observed = await identityAt(path);
+          if (observed === undefined) continue;
+          const marker = VaultPath.filename(path) === '.folder.md';
+          const key = (marker ? 'folder:' : 'page:') + observed;
+          const matches = byIdentity.get(key) ?? [];
+          matches.push(marker ? VaultPath.parentDirectory(path) : path);
+          byIdentity.set(key, matches);
+        }
+        return byIdentity;
+      })();
+      const matches = (await persistedIndex).get(kind + ':' + id);
+      return matches?.length === 1 ? matches[0] : undefined;
+    };
+    return { directories, identityAt, uniquePagePath, uniquePersistedPath };
   }
 
   private async readFrontmatterId(absolutePath: string): Promise<string | undefined> {
@@ -791,7 +862,7 @@ export class VaultSyncService {
       this.dispatch(
         claimant.path,
         admitted => this.adoptRelocatedPage(claimant.id, absolutePath, admitted),
-        [claimant.path, absolutePath]
+        [claimant.path, absolutePath], this.relocationObservations.has(scope)
       );
       return;
     }
@@ -1692,6 +1763,72 @@ export class VaultSyncService {
     await this.applyMove(from, to, true, scope);
   }
 
+  /** Capture pre-cascade identity/path candidates once for this admitted
+   * observation, before the model can lose their original paths. */
+  private async captureRelocationBaseline(from: string, to: string, scope: AdmittedScope): Promise<void> {
+    const observation = this.relocationObservations.get(scope);
+    if (!observation || from === to || VaultPath.equalsCaseInsensitive(from, to) ||
+        !VaultPath.isDescendantOf(from, this.vault.root) || !VaultPath.isDescendantOf(to, this.vault.root) ||
+        isClutterInternalPath(this.vault.root, from) || isClutterInternalPath(this.vault.root, to)) return;
+    const folder = this.vault.getFolderByPath(from);
+    const page = this.vault.getPageByPath(from);
+    if (!folder && !page) return;
+
+    // Strong uniqueness and old-ancestor absence require complete root
+    // admission. Expand BEFORE any model transition; never use a partial
+    // startup scan or a failed read as proof of uniqueness.
+    scope.require([this.vault.root]);
+    try {
+      if (!(await confirmPathOrAncestorMissing(this.fileSystem, this.vault.root, from, observation.listings))) return;
+      observation.evidence ??= this.observeRelocationIdentities(scope, undefined, true);
+      const evidence = await observation.evidence;
+      const candidates: { kind: 'page' | 'folder'; id: string; path: string; status: string }[] = [];
+      if (folder) {
+        const descendants = this.vault.getDescendantFoldersAndPages(folder.id);
+        for (const item of [folder, ...descendants.folders]) candidates.push({ kind: 'folder', id: item.id, path: item.path, status: item.metadata.status });
+        for (const item of descendants.pages) candidates.push({ kind: 'page', id: item.id, path: item.path, status: item.metadata.status });
+      } else if (page) {
+        candidates.push({ kind: 'page', id: page.id, path: page.path, status: page.metadata.status });
+      }
+      for (const candidate of candidates) {
+        const key = candidate.kind + ':' + candidate.id;
+        if (observation.baseline.has(key)) continue;
+        const expectedPath = await evidence.uniquePersistedPath(candidate.kind, candidate.id);
+        if (!expectedPath || VaultPath.equalsCaseInsensitive(candidate.path, expectedPath) ||
+            !(await confirmPathOrAncestorMissing(this.fileSystem, this.vault.root, candidate.path, observation.listings))) continue;
+        observation.baseline.set(key, { kind: candidate.kind, id: candidate.id, oldPath: candidate.path,
+          expectedPath, status: candidate.status });
+      }
+    } catch (error) {
+      if (error instanceof ScopeExpansion) throw error;
+      // Existing model reconciliation remains permissive; unreadable
+      // evidence cannot authorise a body rewrite.
+      console.warn('Sync: could not prove relocation reference identity', error);
+    }
+  }
+
+  private async finishRelocationObservation(observation: RelocationObservation): Promise<ConfirmedRelocation[]> {
+    const facts: ConfirmedRelocation[] = [];
+    const listings = new Map<string, Promise<ReadonlySet<string> | null>>();
+    for (const entry of observation.baseline.values()) {
+      const current = entry.kind === 'page' ? this.vault.getPage(entry.id) : this.vault.getFolder(entry.id);
+      if (!current || current.path !== entry.expectedPath || current.metadata.status !== entry.status ||
+          isInsideArchiveFolder(entry.oldPath, this.vault.root) !== isInsideArchiveFolder(current.path, this.vault.root)) continue;
+      try {
+        if (!(await confirmPathOrAncestorMissing(this.fileSystem, this.vault.root, entry.oldPath, listings))) continue;
+        const identity = entry.kind === 'page' ? await this.readFrontmatterId(current.path) : await this.readFolderId(current.path);
+        if (identity !== entry.id) continue;
+        // Recheck the actual installed identity after endpoint reads.
+        const installed = entry.kind === 'page' ? this.vault.getPage(entry.id) : this.vault.getFolder(entry.id);
+        if (installed?.path !== current.path || installed.metadata.status !== entry.status) continue;
+        facts.push({ kind: entry.kind, id: entry.id, oldPath: entry.oldPath, newPath: current.path });
+      } catch (error) {
+        console.warn('Sync: could not confirm installed relocation', error);
+      }
+    }
+    return facts;
+  }
+
   /**
    * The body of `handleMoved`, on absolute paths. Resolves to whether the move was committed to the Vault.
    *
@@ -1702,6 +1839,7 @@ export class VaultSyncService {
    */
   private async applyMove(absoluteFrom: string, absoluteTo: string, fallbackOnRefusal: boolean, scope: AdmittedScope): Promise<boolean> {
     scope.require([this.scopeForPath(absoluteFrom), this.scopeForPath(absoluteTo)]);
+    await this.captureRelocationBaseline(absoluteFrom, absoluteTo, scope);
 
     // ADR-024: an external rename and an external move of a folder are the
     // same event (the OS/notify-crate reports one `moved` event for a
