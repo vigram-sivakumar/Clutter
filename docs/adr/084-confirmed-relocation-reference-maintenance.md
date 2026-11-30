@@ -1,6 +1,6 @@
 # ADR-084 — Confirmed relocation reference maintenance
 
-Status: Proposed (owner approved pursuing external relocation parity on 2026-11-30; precise contract below awaits acceptance under implementation-rules §§4–5).
+Status: Accepted for implementation by owner on 2026-11-30 (not runtime acceptance).
 Evidence: `743a5991973b14db4be42d0fbfb514f4b1d6b71d`, M1/M2 native acceptance report 2026-11-30.
 
 ## Context
@@ -40,7 +40,7 @@ Preferred: explicit proven facts from the existing interpreter, same application
 
 ## Consequences and verification
 
-Before runtime implementation accept the exact contract and amend spec §§4–6, target/compliance docs and ADR-083 cross-reference. Inventory all internal/external rename/move/asset/archive paths, feedback routes, reference forms, lifecycle drain, and actual identity guarantees. Implement in coherent batches on existing testing branch:
+The owner accepted the exact contract on 2026-11-30. Amend spec §§4–6, target/compliance docs and ADR-083 cross-reference before runtime implementation. Inventory all internal/external rename/move/asset/archive paths, feedback routes, reference forms, lifecycle drain, and actual identity guarantees. Implement in coherent batches on existing testing branch:
 
 A. Shared page/folder mapping + rewrite owner, preserve internal behavior; characterize parser/resolve safety (exact targets, aliases/fragments, embeds, duplicate names, literal text, unsupported path).
 B. Proven external relocation receipts + post-release application follow-up, one batch per observation, no internal echo or partial recovery duplication. Include page and nested folder moves, both event orders and paired/coalesced, independent descendants, source/destination reoccupation, uncertain evidence, copy/delete, rapid moves, case-only, app close and Space switch. Deterministic latch tests for scope/identity-tail release and conflicting Gate saves.
