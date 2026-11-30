@@ -278,7 +278,7 @@ export class PageOperations {
   // settle before completeSave() has acknowledged the session revision.
   // This is observation of existing attempts, not another write queue.
   // Session identity prevents a reopened note joining a disposed session.
-  private readonly pendingBodySaves = new WeakMap<DocumentSession, Set<Promise<void>>>();
+  private readonly pendingBodySaves = new WeakMap<DocumentSession, Map<Promise<void>, 'ordinary' | 'reference'>>();
 
   /**
    * Per-persisted-page title edit/save state — the title channel's
@@ -1349,7 +1349,7 @@ export class PageOperations {
     if (session && options.referenceGuard) {
       const guard = options.referenceGuard;
       if (!page) throw new Error('Reference maintenance requires a persisted source');
-      return this.trackBodySave(session, () => this.persistGuardedReferenceEdit(pageId, session, transform, options, guard));
+      return this.trackBodySave(session, () => this.persistGuardedReferenceEdit(pageId, session, transform, options, guard), 'reference');
     }
 
     if (session) {
@@ -1417,7 +1417,7 @@ export class PageOperations {
             return;
           }
           if (session.currentRevision !== revision || session.diskFingerprint !== sampledBase ||
-              (this.pendingBodySaves.get(session)?.size ?? 0) > 1) {
+              [...(this.pendingBodySaves.get(session)?.values() ?? [])].some(kind => kind === 'ordinary')) {
             // The disk write landed, but a competing edit/save owns the
             // editor now. Never advance its base over the newer buffer.
             if (session.diskFingerprint === sampledBase && sampledBase === undefined) {
@@ -1429,7 +1429,7 @@ export class PageOperations {
             this.emitUnsaved(pageId);
             return;
           }
-          session.diskFingerprint = fingerprint ?? sampledBase;
+          session.diskFingerprint = fingerprint ?? inspectedBase ?? sampledBase;
           const installedRevision = session.commit(new DocumentTransaction(proposed));
           this.saveCoordinator.acknowledgeInstalledEdit(session, installedRevision);
           this.refreshSaveFailures();
@@ -1562,7 +1562,7 @@ export class PageOperations {
         // Re-evaluate the latest committed revision after they settle, even
         // if a new edit arrived during a direct save. Do not immediately
         // retry a failed attempt: retain the established failure policy.
-        const settled = await Promise.allSettled([...pending]);
+        const settled = await Promise.allSettled([...pending.keys()]);
         if (settled.some(result => result.status === 'rejected') &&
             session.state === DocumentState.SaveError) return;
         continue;
@@ -2352,8 +2352,8 @@ export class PageOperations {
     return this.trackBodySave(session, () => this.saveOnce(pageId, markdown, options));
   }
 
-  private trackBodySave(session: DocumentSession, run: () => Promise<void>): Promise<void> {
-    const pending = this.pendingBodySaves.get(session) ?? new Set<Promise<void>>();
+  private trackBodySave(session: DocumentSession, run: () => Promise<void>, kind: 'ordinary' | 'reference' = 'ordinary'): Promise<void> {
+    const pending = this.pendingBodySaves.get(session) ?? new Map<Promise<void>, 'ordinary' | 'reference'>();
     this.pendingBodySaves.set(session, pending);
     // Register before beginSave() can synchronously notify a subscriber
     // that requests a flush. Invoke saveOnce synchronously as before;
@@ -2364,7 +2364,7 @@ export class PageOperations {
       resolve = done;
       reject = fail;
     });
-    pending.add(completion);
+    pending.set(completion, kind);
     const settled = () => {
       pending.delete(completion);
       if (pending.size === 0) this.pendingBodySaves.delete(session);
