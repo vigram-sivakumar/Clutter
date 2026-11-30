@@ -2,7 +2,7 @@ import { formatClockTime, type DateReference } from '@shared/helpers/time/dateRe
 import { formatAbsoluteDate } from '@shared/helpers/time/dateDisplay';
 import { toISODate } from '@shared/helpers/time/helpers/toISODate';
 
-import { readWeekStart, startOfWeek, type WeekStart } from '@features/daily-notes/calendar/weekStart';
+import { readWeekStart, startOfWeek, type WeekStart } from '@shared/helpers/time/weekStart';
 import { resolveDateExpression, resolveDayOfMonth, suggestDateExpressions, type DateExpressionContext } from './dateExpressions';
 import { parseTimeToken, resolveDateQuery, to24Hour } from './dateQueryResolver';
 

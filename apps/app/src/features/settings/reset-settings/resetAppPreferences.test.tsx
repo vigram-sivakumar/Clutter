@@ -4,7 +4,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resetThemeStoreForTests, useTheme } from '@design-system/useTheme';
-import { DEFAULT_WEEK_START, readWeekStart, useWeekStart, writeWeekStart } from '@features/daily-notes/calendar/weekStart';
+import { DEFAULT_WEEK_START, readWeekStart, useWeekStart, writeWeekStart } from '@shared/helpers/time/weekStart';
 import {
   DEFAULT_HEADER_SEPARATOR_MODE,
   DEFAULT_HEADER_SEPARATOR_STYLE,

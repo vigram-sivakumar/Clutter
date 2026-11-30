@@ -1,4 +1,4 @@
-import { useFileDropTarget, type FileDropOptions } from '@shared/hooks/useFileDropTarget';
+import { useFileDropTarget, type FileDropOptions } from '@components/drag-ghost/useFileDropTarget';
 import type { PropertiesControl } from './header/propertiesControl';
 import type { CoverApplyResult } from './header/PageHeaderMoreActionsMenu';
 import { PageDivider, type DividerVariant } from './PageDivider';

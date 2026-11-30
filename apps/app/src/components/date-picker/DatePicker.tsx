@@ -5,8 +5,8 @@ import { Entry } from '@components/entry/Entry';
 import { Overlay } from '@components/overlay/Overlay';
 import type { OverlayBackdrop } from '@components/overlay/Overlay.types';
 import { AppIcon } from '@shared/icon';
-import { Calendar } from '@features/daily-notes/calendar/components/calendar/Calendar';
-import type { CalendarMode } from '@features/daily-notes/calendar/models/CalendarMode';
+import { Calendar } from '@components/calendar/components/calendar/Calendar';
+import type { CalendarMode } from '@components/calendar/models/CalendarMode';
 import './DatePicker.css';
 
 export interface DatePickerProps {

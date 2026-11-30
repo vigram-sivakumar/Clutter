@@ -6,8 +6,8 @@ import { Button } from '@components/button/Button';
 import { AppIcon } from '@shared/icon';
 import { Overlay } from '@components/overlay/Overlay';
 import { useOverlay } from '@components/overlay/hooks/useOverlay';
-import { Calendar } from '@features/daily-notes/calendar/components/calendar/Calendar';
-import type { CalendarMode } from '@features/daily-notes/calendar/models/CalendarMode';
+import { Calendar } from '@components/calendar/components/calendar/Calendar';
+import type { CalendarMode } from '@components/calendar/models/CalendarMode';
 import './DailyNoteNavControls.css';
 
 /** The individual controls of the row, in the order they are drawn. */

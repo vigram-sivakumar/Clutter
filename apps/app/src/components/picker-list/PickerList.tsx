@@ -6,7 +6,7 @@ import { Search } from '@components/search/Search';
 import { Entry } from '@components/entry/Entry';
 import { Pill } from '@components/property-list/Pill';
 import { MenuGroupTitle } from '@components/menu/MenuGroupTitle';
-import { FolderLeading } from '@features/notes/sidebar/FolderLeading';
+import { FolderLeading } from '@components/folder-leading/FolderLeading';
 import { AppIcon } from '@shared/icon';
 import { SpaceAvatar } from '@components/space-avatar/SpaceAvatar';
 import { useActiveSpaceAvatar } from '@components/space-avatar/ActiveSpaceAvatarContext';

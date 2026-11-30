@@ -1,6 +1,6 @@
 import { DEFAULT_TASK_LOCATION, writeDefaultTaskLocation } from '@shared/helpers/defaultTaskLocationPreference';
 import { resetThemePreference } from '@design-system/useTheme';
-import { resetWeekStart } from '@features/daily-notes/calendar/weekStart';
+import { resetWeekStart } from '@shared/helpers/time/weekStart';
 import { resetHeaderSeparator } from '@app/layouts/page/headerSeparator';
 import { clearLegacyAppSettings } from '@shared/helpers/legacyAppSettings';
 import { DEFAULT_APPLY_TEMPLATE_COVER, writeApplyTemplateCover } from '@shared/helpers/applyTemplateCoverPreference';

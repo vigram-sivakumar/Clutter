@@ -1,8 +1,8 @@
 import { useState } from 'react';
 
-import type { CalendarMode } from '@features/daily-notes/calendar/models/CalendarMode';
+import type { CalendarMode } from '@components/calendar/models/CalendarMode';
 import { Section } from '@app/layouts/sidebar/section/Section';
-import { Calendar } from '@features/daily-notes/calendar/components/calendar/Calendar';
+import { Calendar } from '@components/calendar/components/calendar/Calendar';
 import type { Vault } from '@core/vault/models';
 
 import { datesWithNotes } from '@features/daily-notes/calendar/helpers/datesWithNotes';

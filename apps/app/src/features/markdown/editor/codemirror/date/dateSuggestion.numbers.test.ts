@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { writeWeekStart } from '@features/daily-notes/calendar/weekStart';
+import { writeWeekStart } from '@shared/helpers/time/weekStart';
 import { setSystemLocaleOverride } from '@shared/helpers/time/dateLocale';
 import { writeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
 import { getDateSuggestions } from './dateSuggestion';

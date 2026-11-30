@@ -1,6 +1,7 @@
 import { Caret } from '@components/caret/Caret';
 import { AppIcon } from '@shared/icon';
 import { getPageIcon } from '@core/presentation/getPageIcon';
+import './FolderLeading.css';
 
 interface FolderLeadingProps {
   emoji?: string | null;
@@ -13,7 +14,7 @@ interface FolderLeadingProps {
 /**
  * The shared caret/icon leading-slot composition for a folder row — the
  * grid overlay (folder__caret and folder__icon share one grid cell,
- * Folder.css crossfades between them on hover) only works when both are
+ * FolderLeading.css crossfades between them on hover) only works when both are
  * rendered inside the exact folder__leading wrapper, so every folder-shaped
  * row renders this instead
  * of reimplementing the caret+icon markup itself.

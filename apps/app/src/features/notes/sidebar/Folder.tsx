@@ -10,7 +10,7 @@ import { ChangeIconPicker } from '@components/change-icon-picker/ChangeIconPicke
 import { useChangeIconTrigger } from '@components/change-icon-picker/useChangeIconTrigger';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
 import { AppIcon } from '@shared/icon';
-import { FolderLeading } from './FolderLeading';
+import { FolderLeading } from '@components/folder-leading/FolderLeading';
 import './Folder.css';
 
 export interface FolderProps extends Omit<EntryProps, 'children'> {

@@ -13,7 +13,7 @@ import { getMonth } from '../../helpers/getMonth';
 import { moveCalendar } from '../../helpers/moveCalendar';
 import { getCalendarTitle } from '../../helpers/getCalendarTitle';
 import { toISODate } from '@shared/helpers/time/helpers/toISODate';
-import { useWeekStart } from '../../weekStart';
+import { useWeekStart } from '@shared/helpers/time/weekStart';
 
 interface CalendarProps {
   mode: CalendarMode;

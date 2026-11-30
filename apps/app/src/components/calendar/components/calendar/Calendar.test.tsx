@@ -10,7 +10,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { writeWeekStart } from '../../weekStart';
+import { writeWeekStart } from '@shared/helpers/time/weekStart';
 import { Calendar } from './Calendar';
 
 beforeEach(() => {
