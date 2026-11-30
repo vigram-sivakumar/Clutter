@@ -18,6 +18,7 @@ import { resolveEffectivePageDates } from '../models/effectivePageDates';
 import type { Folder } from '../models/Folder';
 import type { VaultResource } from '../models/VaultResource';
 import type { VaultFileSystem } from '../providers/VaultFileSystem';
+import { InFlightPaths } from '../providers/InFlightPaths';
 
 const ROOT = '/vault';
 
@@ -161,16 +162,19 @@ function setup(pages: Page[] = [], folders: Folder[] = [], resources: VaultResou
   const fileSystem = new InMemoryVaultFileSystem();
   const watcher = new FakeVaultFileSystemWatcher();
   const documentRegistry = new DocumentRegistry();
+  const admission = new InFlightPaths();
   const service = new VaultSyncService(
     vault,
     fileSystem,
     watcher,
     documentRegistry,
     new FrontmatterSerializer(),
-    new FakeIdGenerator()
+    new FakeIdGenerator(),
+    undefined,
+    admission
   );
 
-  return { vault, fileSystem, watcher, documentRegistry, service };
+  return { vault, fileSystem, watcher, documentRegistry, service, admission };
 }
 
 describe('VaultSyncService', () => {
@@ -3278,6 +3282,7 @@ describe('ADR-083 relocation into a newly discovered parent', () => {
     });
     const session = documentRegistry.open(original.id, original.source.markdown);
     await expect(service.reconcileKnownPath(destination)).rejects.toThrow(/Unresolved relocation parent identity|Injected unreadable marker/);
+    await expect(service.reconcileKnownPath(ROOT)).rejects.toThrow(/Unresolved relocation parent identity|Injected unreadable marker/);
     expect(vault.getFolder(projects.id)?.path).toBe(projects.path);
     expect(vault.getPage(original.id)?.path).toBe(original.path);
     expect(documentRegistry.get(original.id)).toBe(session);
@@ -3287,4 +3292,45 @@ describe('ADR-083 relocation into a newly discovered parent', () => {
     expect(await read(ROOT + '/Other/.folder.md')).toBe(marker);
     service.dispose();
   });
+
+  it('expands the copied parent scope before repair and waits for a descendant writer', async () => {
+    const projects = makeProjectsFolder();
+    const original = { ...buildPage('Projects/Note.md', 'Original', 'note-1'), parentId: projects.id };
+    const { vault, fileSystem, service, admission } = setup([original], [projects]);
+    await fileSystem.createDirectory(projects.path);
+    await fileSystem.createDirectory(ROOT + '/New');
+    const marker = '---\nid: folder-projects\n---\n';
+    const bytes = '---\nid: note-1\n---\nOriginal';
+    fileSystem.seedFile(projects.path + '/.folder.md', marker);
+    fileSystem.seedFile(ROOT + '/New/.folder.md', marker);
+    fileSystem.seedFile(ROOT + '/New/Note.md', bytes);
+
+    const lease = await admission.acquireScope([projects.path + '/Sibling.md']);
+    let requested!: () => void;
+    const expanded = new Promise<void>(resolve => { requested = resolve; });
+    const acquire = admission.acquireScope.bind(admission);
+    vi.spyOn(admission, 'acquireScope').mockImplementation(paths => {
+      const pending = acquire(paths);
+      if (paths.some(path => path.toLowerCase() === projects.path.toLowerCase())) requested();
+      return pending;
+    });
+    const operation = service.reconcileKnownPath(ROOT + '/New/Note.md');
+    try {
+      await Promise.race([expanded, operation.then(() => { throw new Error('Reconciliation completed without expanded admission'); })]);
+      expect(vault.getFolderByPath(ROOT + '/New')).toBeUndefined();
+      expect(vault.getPage(original.id)?.path).toBe(original.path);
+      expect(await fileSystem.readFile(ROOT + '/New/.folder.md')).toBe(marker);
+      fileSystem.seedFile(projects.path + '/Sibling.md', '---\nid: sibling\n---\nDurable edit');
+    } finally {
+      lease.release();
+      await operation;
+    }
+    expect(vault.getPage(original.id)?.path).toBe(ROOT + '/New/Note.md');
+    expect(vault.getFolderByPath(ROOT + '/New')?.id).not.toBe(projects.id);
+    expect(await fileSystem.readFile(projects.path + '/Sibling.md')).toContain('Durable edit');
+    expect(await fileSystem.readFile(projects.path + '/.folder.md')).toBe(marker);
+    expect(admission.pendingScopeCount).toBe(0);
+    service.dispose();
+  });
+
 });
