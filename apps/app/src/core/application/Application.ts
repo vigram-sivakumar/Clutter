@@ -1170,10 +1170,10 @@ export class Application {
     return this.trackWrite(() => this.runImportAsset(sourceAbsolutePath, destinationFolderPath));
   }
 
-  private async runImportAsset(sourceAbsolutePath: string, destinationFolderPath?: string): Promise<string> {
+  private async runImportAsset(sourceAbsolutePath: string, destinationFolderPath?: string, expectedDestinationId?: string): Promise<string> {
     const { value } = await this.admitMediaImport(destinationFolderPath, async () => ({
       reference: await importAsset(this.fileSystem, this.rootPath, sourceAbsolutePath, destinationFolderPath),
-    }));
+    }), expectedDestinationId);
     return value.reference;
   }
 
@@ -1193,15 +1193,16 @@ export class Application {
    */
   private async admitMediaImport<T extends { readonly reference: string }>(
     destinationFolderPath: string | undefined,
-    write: () => Promise<T>
+    write: () => Promise<T>,
+    expectedDestinationId?: string
   ): Promise<{ value: T; resource: VaultResource }> {
     const destination = destinationFolderPath ?? `${this.rootPath}/${ASSETS_DIRECTORY_NAME}`;
-    const intended = this.vault.getFolderByPath(destination);
+    const intendedId = expectedDestinationId ?? this.vault.getFolderByPath(destination)?.id;
     const { scope, release } = await this.inFlightPaths.acquireScope([this.rootPath]);
     try {
       if (this.writeAdmission === 'sealed') throw new SpaceQuiescedError();
       const current = this.vault.getFolderByPath(destination);
-      if (intended && current?.id !== intended.id) {
+      if (intendedId !== undefined && current?.id !== intendedId) {
         throw new Error(`Import destination changed: ${destination}`);
       }
       if (current && this.vault.isFolderEffectivelyArchived(current.id)) {
@@ -1223,11 +1224,13 @@ export class Application {
   }
 
   private async runImportPastedAsset(name: string, mimeType: string, bytes: Uint8Array, destinationFolderPath?: string): Promise<string> {
-    const destination = destinationFolderPath ?? `${this.rootPath}/${RESERVED_FOLDER_IDS.attachments}`;
-    if (destinationFolderPath === undefined) await this.folderOperations.ensureReservedFolder('attachments');
+    const ensured = destinationFolderPath === undefined
+      ? await this.folderOperations.ensureReservedFolder('attachments')
+      : undefined;
+    const destination = destinationFolderPath ?? ensured!.path;
     const { value } = await this.admitMediaImport(destination, async () => ({
       reference: await importAssetBytes(this.fileSystem, this.rootPath, pastedAssetFileName(name, mimeType), bytes, destination),
-    }));
+    }), ensured?.id);
     return value.reference;
   }
 
@@ -1719,8 +1722,8 @@ export class Application {
 
   /**
    * Copies an external image into `{vaultRoot}/Attachments/` and returns the
-   * vault-relative reference for frontmatter storage. Non-Gate write —
-   * same carve-out as TagOperations' `.clutter/*` writes.
+   * vault-relative reference for frontmatter storage. Raw media ingress is
+   * Application-owned and admitted under ADR-083; it is not private infrastructure.
    *
    * The copy is reconciled into the Vault before this resolves (ADR-040)
    * instead of relying on delivery of a watcher event. ADR-083 admits
@@ -1732,7 +1735,7 @@ export class Application {
 
   private async runImportCoverAsset(sourceAbsolutePath: string): Promise<string> {
     const destination = await this.folderOperations.ensureReservedFolder('attachments');
-    return this.runImportAsset(sourceAbsolutePath, destination.path);
+    return this.runImportAsset(sourceAbsolutePath, destination.path, destination.id);
   }
 
   /**
