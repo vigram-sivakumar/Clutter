@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PagePersistenceCoordinator, type PersistenceOperation } from '../persistence/PagePersistenceCoordinator';
+import { PagePersistenceCoordinator, type PersistenceOperation, type ReferenceMutationGuard } from '../persistence/PagePersistenceCoordinator';
 import { MoveService } from '../persistence/MoveService';
 import { Vault } from '../models/Vault';
 import { VaultProjectionBuilder } from '../knowledge/VaultProjectionBuilder';
@@ -500,6 +500,106 @@ describe('ADR-083 captured archive metadata recovery', () => {
     const entity = kind === 'page' ? vault.getPage(id) : vault.getFolder(id);
     expect(entity?.path).toBe(destination);
     expect(entity?.metadata.originalPath).toBeNull();
+    expect(inFlight.pendingScopeCount).toBe(0);
+    sync.dispose();
+  });
+});
+
+
+describe('ADR-084 admitted relocation disk proof', () => {
+  function guardFor(gate: PagePersistenceCoordinator): ReferenceMutationGuard {
+    const destination = DESTINATION + '/A.md';
+    return {
+      // Positive absence may require listing the old folder's parent.
+      paths: [ROOT],
+      assertCurrent: () => gate.assertRelocationCurrent('page', 'a', NOTE, destination),
+      validateAdmitted: () => gate.assertConfirmedRelocationOnDisk('page', 'a', NOTE, destination),
+    };
+  }
+
+  it('validates a moved descendant under the actual scope before writing its referencing source', async () => {
+    const { vault, fileSystem, inFlight, gate, sync } = await setup();
+    await fileSystem.createDirectory(ROOT);
+    await gate.enqueue('projects', rename);
+    const guard = guardFor(gate);
+    const validate = vi.fn(async () => {
+      expect(inFlight.covers(NOTE)).toBe(true);
+      expect(inFlight.covers(DESTINATION + '/A.md')).toBe(true);
+      await guard.validateAdmitted!();
+    });
+    const result = await gate.enqueue('other', {
+      kind: 'save', content: '[[Renamed/A]]',
+      referenceGuard: { ...guard, validateAdmitted: validate },
+    });
+    expect(result.status).toBe('saved');
+    expect(validate).toHaveBeenCalledOnce();
+    expect(vault.getPage('a')?.path).toBe(DESTINATION + '/A.md');
+    expect(vault.getPage('other')?.source.markdown).toBe('[[Renamed/A]]');
+    expect(await fileSystem.readFile(SIBLING)).toContain('[[Renamed/A]]');
+    expect(inFlight.pendingScopeCount).toBe(0);
+    sync.dispose();
+  });
+
+  it.each(['old-reoccupied', 'destination-replaced', 'absence-unreadable'] as const)(
+    'refuses %s on disk even while the Vault still agrees with the relocation', async mode => {
+      const { vault, fileSystem, inFlight, gate, sync } = await setup();
+      await fileSystem.createDirectory(ROOT);
+      await gate.enqueue('projects', rename);
+      if (mode === 'old-reoccupied') {
+        await fileSystem.createDirectory(SOURCE);
+        fileSystem.seedFile(NOTE, document('different', 'Reused old path'));
+      } else if (mode === 'destination-replaced') {
+        fileSystem.seedFile(DESTINATION + '/A.md', document('different', 'Replacement'));
+      } else {
+        const list = fileSystem.readDirectory.bind(fileSystem);
+        vi.spyOn(fileSystem, 'readDirectory').mockImplementation(async path => {
+          if (path === ROOT) throw new Error('Cannot list Space');
+          return list(path);
+        });
+      }
+      const bytes = await fileSystem.readFile(SIBLING);
+      const writes = vi.spyOn(fileSystem, 'writeFile');
+      const transform = vi.fn(() => '[[Renamed/A]]');
+      expect(() => gate.assertRelocationCurrent('page', 'a', NOTE, DESTINATION + '/A.md')).not.toThrow();
+      await expect(gate.enqueue('other', {
+        kind: 'save', content: 'Original', transform, referenceGuard: guardFor(gate),
+      })).rejects.toThrow(mode === 'destination-replaced' ? 'destination identity' : 'source absence');
+      expect(transform).not.toHaveBeenCalled();
+      expect(writes).not.toHaveBeenCalled();
+      expect(await fileSystem.readFile(SIBLING)).toBe(bytes);
+      expect(vault.getPage('other')?.source.markdown).toBe('Original');
+      expect(inFlight.pendingScopeCount).toBe(0);
+      sync.dispose();
+    }
+  );
+
+  it('holds the admitted scope during asynchronous validation and refuses an open-session commit without changing text', async () => {
+    const { vault, fileSystem, inFlight, gate, sync, registry } = await setup();
+    await fileSystem.createDirectory(ROOT);
+    await gate.enqueue('projects', rename);
+    const session = registry.open('other', vault.getPage('other')!.source.markdown);
+    const revision = session.currentRevision;
+    const entered = latch(), resume = latch();
+    const guard = guardFor(gate);
+    const commit = vi.fn(() => { throw new Error('Must not commit'); });
+    const attempt = gate.commitReferenceEdit('other', {
+      ...guard,
+      validateAdmitted: async () => {
+        entered.release();
+        await resume.promise;
+        await guard.validateAdmitted!();
+      },
+    }, commit);
+    const refused = expect(attempt).rejects.toThrow('destination identity');
+    await entered.promise;
+    expect(inFlight.covers(SIBLING)).toBe(true);
+    expect(inFlight.covers(DESTINATION + '/A.md')).toBe(true);
+    // An external process bypasses in-process admission.
+    fileSystem.seedFile(DESTINATION + '/A.md', document('different', 'Replacement'));
+    resume.release();
+    await refused;
+    expect(commit).not.toHaveBeenCalled();
+    expect(session.currentRevision).toBe(revision);
     expect(inFlight.pendingScopeCount).toBe(0);
     sync.dispose();
   });
