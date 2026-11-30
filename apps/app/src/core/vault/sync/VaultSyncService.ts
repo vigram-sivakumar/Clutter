@@ -911,8 +911,8 @@ export class VaultSyncService {
     // through a second mechanism.
     const isVaultRoot = absolutePath === this.vault.root;
 
-    const trackedFolder = isVaultRoot ? undefined : this.vault.getFolderByPath(absolutePath);
-    const parentId = isVaultRoot
+    let trackedFolder = isVaultRoot ? undefined : this.vault.getFolderByPath(absolutePath);
+    let parentId = isVaultRoot
       ? null
       : trackedFolder
         ? trackedFolder.parentId
@@ -957,11 +957,20 @@ export class VaultSyncService {
       const claimant = await this.findMovedFolderClaimant(absolutePath, scope);
 
       if (claimant) {
-        this.dispatch(claimant.path, admitted => this.adoptRelocatedFolder(claimant.id, absolutePath, admitted), [
-          claimant.path,
-          absolutePath,
-        ]);
-        return;
+        // The destination may contain independently arrived children as
+        // well as those carried by the parent. Resolve the parent and
+        // finish the scan within the same complete admitted footprint.
+        scope.require([this.vault.root]);
+        if (!(await this.positivelyMissing(claimant.path)) ||
+            await this.findRelocatedFolderPath(claimant, true) !== absolutePath) {
+          throw new Error(`Unresolved relocation parent identity: ${absolutePath}`);
+        }
+        if (!(await this.applyMove(claimant.path, absolutePath, false, scope))) {
+          throw new Error(`Relocation parent move refused: ${absolutePath}`);
+        }
+        trackedFolder = this.vault.getFolderByPath(absolutePath);
+        if (!trackedFolder || trackedFolder.id !== claimant.id) throw new Error(`Relocation parent not installed: ${absolutePath}`);
+        parentId = trackedFolder.parentId;
       }
     }
 
@@ -1429,29 +1438,6 @@ export class VaultSyncService {
   }
 
   /**
-   * Fix 2's queued half, on the folder's own lane (handed off by `dispatch`, never awaited by the caller). The Vault
-   * is re-read here, not trusted from when this was queued: the folder may already have been relocated by its own
-   * `moved` event, by the old path's reconcile, or by an earlier hand-off.
-   */
-  private async adoptRelocatedFolder(folderId: string, destination: string, scope: AdmittedScope): Promise<void> {
-    scope.require([destination]);
-    if (this.vault.getFolderByPath(destination)) {
-      return;
-    }
-
-    const current = this.vault.getFolder(folderId);
-
-    if (current) {
-      // Resolves the vanished path: relocates the folder to the destination, or removes it.
-      await this.reconcilePath(current.path, scope);
-    }
-
-    if (!this.vault.getFolderByPath(destination)) {
-      await this.reconcileDirectorySubtree(destination, scope);
-    }
-  }
-
-  /**
    * Reconcile the recognised metadata of an existing folder marker, using
    * the startup builder's defaults. A marker with stale archive status
    * outside Archive still follows the existing archive-repair path.
@@ -1715,7 +1701,7 @@ export class VaultSyncService {
     let page = this.vault.getPageByPath(absoluteFrom);
 
     if (!page) {
-      const resource = this.vault.getResourceByPath(absoluteFrom);
+      let resource = this.vault.getResourceByPath(absoluteFrom);
 
       if (resource) {
         // The resource-scoped counterpart to the page branch below: no
@@ -1737,6 +1723,10 @@ export class VaultSyncService {
         }
 
         const resolvedResourceParentId = await this.ensureRelocationParent(absoluteTo, scope);
+        resource = this.vault.getResource(resource.id);
+        if (!resource) return false;
+        if (resource.path === absoluteTo) return true;
+        if (this.isDestinationTrackedByOther(absoluteTo, resource.id)) return false;
 
         // One Vault mutation, one `resource-moved` notification — no
         // archive-metadata repair (ResourceArchiveMetadataStore's
