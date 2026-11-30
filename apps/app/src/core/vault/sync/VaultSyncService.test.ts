@@ -3334,3 +3334,67 @@ describe('ADR-083 relocation into a newly discovered parent', () => {
   });
 
 });
+
+
+describe('ADR-083 compound coalesced folder relocation', () => {
+  it.each(['', 'Projects', 'New'] as const)('preserves carried and independently moved descendants when observing "%s"', async observed => {
+    const projects = makeProjectsFolder();
+    const sub = {
+      ...makeArchiveSubfolder('folder-sub', 'Sub'),
+      path: ROOT + '/Projects/Sub',
+      parentId: projects.id,
+      metadata: { ...defaultFolderMetadata },
+    };
+    const keep = { ...buildPage('Projects/Keep.md', 'Keep', 'keep'), parentId: projects.id };
+    const independent = { ...buildPage('Projects/Note.md', 'Independent', 'independent'), parentId: projects.id };
+    const nested = { ...buildPage('Projects/Sub/Nested.md', 'Nested', 'nested'), parentId: sub.id };
+    const { vault, fileSystem, documentRegistry, service, admission } = setup([keep, independent, nested], [projects, sub]);
+    await fileSystem.createDirectory(ROOT + '/New');
+    await fileSystem.createDirectory(ROOT + '/MovedSub');
+    const marker = '---\nid: folder-projects\n---\n';
+    const subMarker = '---\nid: folder-sub\n---\n';
+    const keepBytes = '---\nid: keep\n---\nKeep';
+    const independentBytes = '---\nid: independent\n---\nIndependent';
+    const nestedBytes = '---\nid: nested\n---\nNested';
+    fileSystem.seedFile(ROOT + '/New/.folder.md', marker);
+    fileSystem.seedFile(ROOT + '/MovedSub/.folder.md', subMarker);
+    fileSystem.seedFile(ROOT + '/New/Keep.md', keepBytes);
+    fileSystem.seedFile(ROOT + '/Other.md', independentBytes);
+    fileSystem.seedFile(ROOT + '/MovedSub/Nested.md', nestedBytes);
+    const notes = [keep, independent, nested];
+    const sessions = notes.map(note => documentRegistry.open(note.id, note.source.markdown));
+    const missing: string[] = [];
+    vault.subscribe(() => {
+      for (const note of notes) if (!vault.getPage(note.id)) missing.push(note.id);
+      for (const folder of [projects, sub]) if (!vault.getFolder(folder.id)) missing.push(folder.id);
+    });
+    const write = vi.spyOn(fileSystem, 'writeFile');
+    await service.reconcileKnownPath(observed ? ROOT + '/' + observed : ROOT);
+    expect(vault.getFolder(projects.id)?.path).toBe(ROOT + '/New');
+    expect(vault.getFolder(sub.id)?.path).toBe(ROOT + '/MovedSub');
+    expect(vault.getFolder(sub.id)?.parentId).toBeNull();
+    expect(vault.getPage(keep.id)?.path).toBe(ROOT + '/New/Keep.md');
+    expect(vault.getPage(keep.id)?.parentId).toBe(projects.id);
+    expect(vault.getPage(independent.id)?.path).toBe(ROOT + '/Other.md');
+    expect(vault.getPage(independent.id)?.parentId).toBeNull();
+    expect(vault.getPage(nested.id)?.path).toBe(ROOT + '/MovedSub/Nested.md');
+    expect(vault.getPage(nested.id)?.parentId).toBe(sub.id);
+    expect(vault.pageCount).toBe(3);
+    expect([...vault.folders()]).toHaveLength(2);
+    for (const [i, note] of notes.entries()) {
+      expect(documentRegistry.get(note.id)).toBe(sessions[i]);
+      expect(vault.getPageByPath(note.path)).toBeUndefined();
+    }
+    expect(missing).toEqual([]);
+    expect(await fileSystem.readFile(ROOT + '/New/.folder.md')).toBe(marker);
+    expect(await fileSystem.readFile(ROOT + '/MovedSub/.folder.md')).toBe(subMarker);
+    expect(await fileSystem.readFile(ROOT + '/New/Keep.md')).toBe(keepBytes);
+    expect(await fileSystem.readFile(ROOT + '/Other.md')).toBe(independentBytes);
+    expect(await fileSystem.readFile(ROOT + '/MovedSub/Nested.md')).toBe(nestedBytes);
+    await service.reconcileKnownPath(ROOT);
+    expect(write).not.toHaveBeenCalled();
+    expect(missing).toEqual([]);
+    expect(admission.pendingScopeCount).toBe(0);
+    service.dispose();
+  });
+});
