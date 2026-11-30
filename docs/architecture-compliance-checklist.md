@@ -37,6 +37,9 @@ If a PR touches multiple subsystems, run every relevant section separately for e
 - [ ] Does this PR allow overlapping canonical filesystem scopes to execute concurrently across Gate/Sync, reserve only a partial scope while waiting, or await conflicting nested work while holding a structural lease/tail? (ADR-083; must be NO.)
 - [ ] For changed structural admission paths, are source/destination revalidation, collision retries, release on failure and disjoint concurrency covered by deterministic tests? (ADR-083; must be YES when applicable.)
 
+- [ ] Does external relocation reference maintenance originate body writes in Sync, use an unproven/copy/deletion/recovery receipt, await a Gate callback under a structural lease or identity tail, or bypass conditional source and endpoint validation? (ADR-084; must be NO.)
+- [ ] Do changed relocation-reference paths preserve exact-target semantics, dirty content, actual final descendant paths, lifecycle drain and incomplete-result reporting, with deterministic concurrency and echo tests? (ADR-084; must be YES when applicable.)
+
 ## Application Layer Rules
 
 - [ ] Does this PR add a method to `PageOperations`/`FolderOperations`/`NavigationRouter` whose entire body is an unconditional forward to another method (a pure pass-through facade)?
