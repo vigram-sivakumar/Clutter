@@ -92,7 +92,7 @@ describe('Application.quiesceForRename', () => {
     let finishImport!: () => void;
     const running = new Promise<string>((resolve) => (finishImport = () => resolve('Assets/a.png')));
     const runImport = vi
-      .spyOn(application as unknown as { runImportAsset: () => Promise<string> }, 'runImportAsset')
+      .spyOn((application as unknown as { mediaImports: { importAsset: () => Promise<string> } }).mediaImports, 'importAsset')
       .mockReturnValue(running);
     const pending = application.importAsset('/tmp/a.png');
     expect(runImport).toHaveBeenCalledOnce();
@@ -159,7 +159,7 @@ describe('Application.quiesceForRename', () => {
     const { application, seal, state } = setup();
     state.unsavedPages = true;
     await application.quiesceForRename({ timeoutMs: 40 });
-    vi.spyOn(application as unknown as { runImportAsset: () => Promise<string> }, 'runImportAsset').mockResolvedValue(
+    vi.spyOn((application as unknown as { mediaImports: { importAsset: () => Promise<string> } }).mediaImports, 'importAsset').mockResolvedValue(
       'Assets/a.png'
     );
 
