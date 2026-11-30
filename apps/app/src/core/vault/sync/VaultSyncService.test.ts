@@ -3454,6 +3454,7 @@ describe('ADR-084 confirmed relocation receipts', () => {
       expect(service.hasPendingOperations()).toBe(false);
       reports.push([...facts]);
     });
+    await fileSystem.createDirectory(ROOT);
     fileSystem.seedFile(ROOT + '/New.md', '---\nid: note-1\n---\nBody');
     if (origin === 'paired') watcher.emit({ type: 'moved', fromPath: 'Old.md', toPath: 'New.md' });
     else if (origin === 'source-only') watcher.emit({ type: 'deleted', path: 'Old.md' });
@@ -3472,6 +3473,7 @@ describe('ADR-084 confirmed relocation receipts', () => {
     const report = vi.fn();
     const original = buildPage('Old.md', 'Body', 'note-1');
     const { vault, fileSystem, watcher, service } = setup([original], [], [], report);
+    await fileSystem.createDirectory(ROOT);
     fileSystem.seedFile(ROOT + '/New.md', '---\nid: note-1\n---\nBody');
     await service.reconcileKnownRelocation('note-1', ROOT + '/Old.md', ROOT + '/New.md');
     expect(vault.getPage('note-1')?.path).toBe(ROOT + '/New.md');
@@ -3481,10 +3483,11 @@ describe('ADR-084 confirmed relocation receipts', () => {
     expect(report).not.toHaveBeenCalled();
   });
 
-  it('does not turn duplicate persisted identities or unproven paired files into a rewrite receipt', async () => {
+  it('does not turn duplicate persisted identities into a rewrite receipt', async () => {
     const report = vi.fn();
     const original = buildPage('Old.md', 'Body', 'note-1');
     const { fileSystem, watcher, service } = setup([original], [], [], report);
+    await fileSystem.createDirectory(ROOT);
     fileSystem.seedFile(ROOT + '/New.md', '---\nid: note-1\n---\nBody');
     fileSystem.seedFile(ROOT + '/Copy.md', '---\nid: note-1\n---\nBody');
     watcher.emit({ type: 'moved', fromPath: 'Old.md', toPath: 'New.md' });
@@ -3497,6 +3500,7 @@ describe('ADR-084 confirmed relocation receipts', () => {
     const report = vi.fn();
     const original = buildPage('Old.md', 'Body', 'note-1');
     const { fileSystem, watcher, service } = setup([original], [], [], report);
+    await fileSystem.createDirectory(ROOT);
     fileSystem.seedFile(ROOT + '/Old.md', '---\nid: note-1\n---\nBody');
     fileSystem.seedFile(ROOT + '/Copy.md', '---\nid: note-1\n---\nBody');
     watcher.emit({ type: 'created', path: 'Copy.md', isDirectory: false });
@@ -3511,6 +3515,7 @@ describe('ADR-084 confirmed relocation receipts', () => {
     const carried = { ...buildPage('Projects/Carried.md', 'Body', 'carried'), parentId: folder.id };
     const divergent = { ...buildPage('Projects/Divergent.md', 'Body', 'divergent'), parentId: folder.id };
     const { vault, fileSystem, watcher, service } = setup([carried, divergent], [folder], [], facts => reports.push([...facts]));
+    await fileSystem.createDirectory(ROOT + '/Renamed');
     fileSystem.seedFile(ROOT + '/Renamed/.folder.md', '---\nid: folder-projects\n---\n');
     fileSystem.seedFile(ROOT + '/Renamed/Carried.md', '---\nid: carried\n---\nBody');
     fileSystem.seedFile(ROOT + '/Elsewhere.md', '---\nid: divergent\n---\nBody');
@@ -3526,11 +3531,49 @@ describe('ADR-084 confirmed relocation receipts', () => {
     expect(reports.flat()).toHaveLength(3);
   });
 
+  it('does not report a known-path destination-first handoff as watcher intent', async () => {
+    const report = vi.fn();
+    const original = buildPage('Old.md', 'Body', 'note-1');
+    const { vault, fileSystem, service } = setup([original], [], [], report);
+    await fileSystem.createDirectory(ROOT);
+    fileSystem.seedFile(ROOT + '/New.md', '---\nid: note-1\n---\nBody');
+    await service.reconcileKnownPath(ROOT + '/New.md');
+    await service.whenIdle();
+    await flush();
+    expect(vault.getPage('note-1')?.path).toBe(ROOT + '/New.md');
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it.each(['missing-id', 'reoccupied', 'case-only', 'unreadable', 'archive'] as const)(
+    'refuses receipt for %s evidence without inventing a rewrite', async reason => {
+      const report = vi.fn();
+      const original = buildPage('Old.md', 'Body', 'note-1');
+      const { fileSystem, watcher, service } = setup([original], [makeArchiveFolder()], [], report);
+      await fileSystem.createDirectory(ROOT + '/Archive');
+      const target = reason === 'case-only' ? 'old.md' : reason === 'archive' ? 'Archive/New.md' : 'New.md';
+      fileSystem.seedFile(ROOT + '/' + target, reason === 'missing-id' ? 'Body' : '---\nid: note-1\n---\nBody');
+      if (reason === 'reoccupied') fileSystem.seedFile(ROOT + '/Old.md', '---\nid: other\n---\nOther');
+      if (reason === 'unreadable') {
+        fileSystem.seedFile(ROOT + '/Unrelated.md', '---\nid: unknown\n---\nOther');
+        const read = fileSystem.readFile.bind(fileSystem);
+        vi.spyOn(fileSystem, 'readFile').mockImplementation(async path => {
+          if (path === ROOT + '/Unrelated.md') throw new Error('Unreadable identity');
+          return read(path);
+        });
+      }
+      watcher.emit({ type: 'moved', fromPath: 'Old.md', toPath: target });
+      await service.whenIdle();
+      await flush();
+      expect(report).not.toHaveBeenCalled();
+    }
+  );
+
   it('does not issue a folder receipt from markerless relative-layout evidence alone', async () => {
     const reports: ConfirmedRelocation[][] = [];
     const folder = makeProjectsFolder();
     const child = { ...buildPage('Projects/Child.md', 'Body', 'child'), parentId: folder.id };
     const { fileSystem, watcher, service } = setup([child], [folder], [], facts => reports.push([...facts]));
+    await fileSystem.createDirectory(ROOT + '/Renamed');
     fileSystem.seedFile(ROOT + '/Renamed/Child.md', '---\nid: child\n---\nBody');
     watcher.emit({ type: 'moved', fromPath: 'Projects', toPath: 'Renamed' });
     await service.whenIdle();

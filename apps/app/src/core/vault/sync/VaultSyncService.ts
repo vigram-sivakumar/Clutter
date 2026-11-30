@@ -1839,7 +1839,7 @@ export class VaultSyncService {
    */
   private async applyMove(absoluteFrom: string, absoluteTo: string, fallbackOnRefusal: boolean, scope: AdmittedScope): Promise<boolean> {
     scope.require([this.scopeForPath(absoluteFrom), this.scopeForPath(absoluteTo)]);
-    await this.captureRelocationBaseline(absoluteFrom, absoluteTo, scope);
+    if (this.relocationObservations.has(scope)) await this.captureRelocationBaseline(absoluteFrom, absoluteTo, scope);
 
     // ADR-024: an external rename and an external move of a folder are the
     // same event (the OS/notify-crate reports one `moved` event for a
