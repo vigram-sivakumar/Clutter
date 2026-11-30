@@ -776,4 +776,34 @@ describe('ADR-084 guarded durable reference mutation', () => {
     expect(await disk.readFile(page.path)).toBe(bytes);
     expect(writer.calls.filter(call => call.startsWith('write:'))).toEqual([]);
   });
+
+  it('retains the prior editor revision and refuses blind replay when a write outcome is unknown', async () => {
+    const { pageOperations, page, session, disk, writer } = await openOnAtomicProvider();
+    const revision = session.currentRevision;
+    const bytes = await disk.readFile(page.path);
+    writer.inject({ kind: 'uncertain', takesEffect: false });
+    vi.spyOn(writer, 'inspect').mockResolvedValue({ status: 'failed', detail: 'Cannot inspect' });
+    await expect(pageOperations.mutateBody(page.id, rewrite, {
+      referenceGuard: { paths: [page.path], assertCurrent: () => {} },
+    })).rejects.toBeDefined();
+    expect(session.currentRevision).toBe(revision);
+    expect(await disk.readFile(page.path)).toBe(bytes);
+    await pageOperations.requestSave(page.id);
+    expect(writer.calls.filter(call => call.startsWith('write:'))).toHaveLength(1);
+  });
+
+  it('refuses a changed closed source at the admitted transform boundary', async () => {
+    const { pageOperations, page, documentRegistry, disk, writer } = await openOnAtomicProvider();
+    documentRegistry.close(page.id);
+    const external = (await disk.readFile(page.path)).replace('Original body', 'External edit');
+    await disk.writeFile(page.path, external);
+    const transform = vi.fn(rewrite);
+    await expect(pageOperations.mutateBody(page.id, transform, {
+      referenceGuard: { paths: [page.path], assertCurrent: () => {} },
+    })).rejects.toBeDefined();
+    expect(transform).not.toHaveBeenCalled();
+    expect(await disk.readFile(page.path)).toBe(external);
+    expect(writer.calls.filter(call => call.startsWith('write:'))).toEqual([]);
+  });
+
 });
