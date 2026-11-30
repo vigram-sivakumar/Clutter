@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { auditPluginFsSource } from './testing/pluginFsSourceAudit';
 
 /**
  * What the webview may ask the fs plugin to do is exactly what Clutter's own code asks of it, and nothing that
@@ -27,27 +28,7 @@ const CAPABILITY = JSON.parse(readFileSync(join(SRC, '..', 'src-tauri', 'capabil
 };
 const PLUGIN_FS = readFileSync(join(SRC, '..', '..', '..', 'node_modules', '@tauri-apps', 'plugin-fs', 'dist-js', 'index.js'), 'utf8');
 
-function sourceFiles(directory: string): string[] {
-  return readdirSync(directory).flatMap((name) => {
-    const path = join(directory, name);
-    if (statSync(path).isDirectory()) return name === 'node_modules' ? [] : sourceFiles(path);
-    return /\.(ts|tsx)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) ? [path] : [];
-  });
-}
-
-/** Every function Clutter's non-test source imports from the fs plugin. */
-function importedPluginFunctions(): Set<string> {
-  const found = new Set<string>();
-  for (const file of sourceFiles(SRC)) {
-    for (const match of readFileSync(file, 'utf8').matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*'@tauri-apps\/plugin-fs'/g)) {
-      for (const name of match[1]!.split(',')) {
-        const imported = name.trim().split(/\s+as\s+/)[0]!;
-        if (imported) found.add(imported);
-      }
-    }
-  }
-  return found;
-}
+const sourceAudit = auditPluginFsSource(SRC);
 
 /** The plugin command a JS function invokes, read from the installed package rather than assumed. */
 function commandOf(functionName: string): string {
@@ -68,7 +49,8 @@ const grantedFsPermissions = () =>
 
 describe('the fs plugin permissions are exactly what Clutter uses', { timeout: 30_000 }, () => {
   it('grants one permission per plugin function the source imports, and no more', () => {
-    const needed = [...importedPluginFunctions()].map((name) => permissionFor(commandOf(name))).sort();
+    expect(sourceAudit.unsupported).toEqual([]);
+    const needed = [...new Set(sourceAudit.imports.map((entry) => entry.name))].map((name) => permissionFor(commandOf(name))).sort();
 
     expect(grantedFsPermissions()).toEqual([...new Set(needed)]);
   });

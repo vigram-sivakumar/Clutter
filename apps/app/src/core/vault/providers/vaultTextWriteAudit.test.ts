@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { auditPluginFsSource, sourceFiles } from './testing/pluginFsSourceAudit';
 
 /**
  * ADR-063: "one switch covers every writer" is only true while every vault text write goes through
@@ -9,27 +10,18 @@ import { describe, expect, it } from 'vitest';
  */
 const SRC = join(__dirname, '..', '..', '..');
 
-function sourceFiles(directory: string): string[] {
-  return readdirSync(directory).flatMap((name) => {
-    const path = join(directory, name);
-    if (statSync(path).isDirectory()) return name === 'node_modules' ? [] : sourceFiles(path);
-    return /\.(ts|tsx)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) ? [path] : [];
-  });
-}
+const sourceAudit = auditPluginFsSource(SRC);
 
 /** The non-test files that import `primitive` from the fs plugin. */
 function importersOf(primitive: string): string[] {
-  return sourceFiles(SRC)
-    .filter((file) => {
-      const match = /import\s*\{([^}]*)\}\s*from\s*'@tauri-apps\/plugin-fs'/.exec(readFileSync(file, 'utf8'));
-
-      return match !== null && match[1]!.split(',').some((name) => name.trim().split(/\s+as\s+/)[0] === primitive);
-    })
-    .map((file) => relative(SRC, file).split('\\').join('/'))
-    .sort();
+  return [...new Set(sourceAudit.imports.filter((entry) => entry.name === primitive).map((entry) => entry.path))].sort();
 }
 
 describe('vault text writes have one door', { timeout: 30_000 }, () => {
+  it('uses only explicit named fs plugin value imports', () => {
+    expect(sourceAudit.unsupported).toEqual([]);
+  });
+
   it('the plugin\'s writeTextFile, which truncates in place, is imported by nobody and is not granted', () => {
     // Vault text goes through the atomic provider; recovery records through the native `recovery_write`
     // (`recovery_store.rs`), which takes a key and a name and never a path.
