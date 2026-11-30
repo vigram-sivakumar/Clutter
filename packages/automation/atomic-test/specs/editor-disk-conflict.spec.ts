@@ -1,7 +1,6 @@
 import fs from 'node:fs';
-import { testIds } from '../../../../apps/app/src/shared/testing/selectors';
 import { assertIsolatedProfile } from '../isolation';
-import { HOME, openFirstNote, registerSpace, temporaryFiles, typeAtEnd } from './helpers';
+import { HOME, openNote, registerSpace, temporaryFiles, typeAtEnd } from './helpers';
 
 // Another application edits the open note while the editor holds unsaved typing. The editor must not overwrite it,
 // however many times it tries to save, and Save as new note must resolve the conflict without touching the file.
@@ -20,10 +19,10 @@ describe('an edit made elsewhere is never overwritten by the editor', () => {
     fs.mkdirSync(`${ROOT}/.clutter`, { recursive: true });
     fs.writeFileSync(NOTE, '---\nid: note-welcome\nfavorite: false\nstatus: active\n---\nOriginal body\n');
     await registerSpace(ROOT);
-    await openFirstNote(testIds.sidebar.tab);
+    await openNote('note-welcome', 'Original body');
 
     // Unsaved typing, then another application writes the file before the autosave runs.
-    await typeAtEnd(' my unsaved words');
+    await typeAtEnd('note-welcome', 'Original body', ' my unsaved words');
     fs.writeFileSync(NOTE, EXTERNAL);
 
     const notice = await $('[data-testid="save-failure-notice"]');
@@ -34,7 +33,7 @@ describe('an edit made elsewhere is never overwritten by the editor', () => {
     expect(fs.readFileSync(NOTE, 'utf8')).toBe(EXTERNAL);
 
     // More typing and more autosaves: the file stays the external version, byte for byte.
-    await typeAtEnd(' and more words');
+    await typeAtEnd('note-welcome', 'my unsaved words', ' and more words');
     await browser.pause(6000);
     expect(fs.readFileSync(NOTE, 'utf8')).toBe(EXTERNAL);
     expect(temporaryFiles(ROOT)).toEqual([]);

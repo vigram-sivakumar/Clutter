@@ -1,9 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { appendEvidence } from '../evidence.mjs';
-import { testIds } from '../../../../apps/app/src/shared/testing/selectors';
 import { assertIsolatedProfile } from '../isolation';
-import { HOME, openFirstNote, recoveryFiles, registerSpace, typeAtEnd } from './helpers';
+import { HOME, openNote, recoveryFiles, registerSpace, typeAtEnd } from './helpers';
 
 // Part 1 of 3: edit, wait until the recovery snapshot exists but the autosave has not yet run, then kill -9 the app.
 const ROOT = `${HOME}/Documents/CrashVault`;
@@ -17,9 +16,9 @@ describe('crash, part 1: the app is killed with unsaved work', () => {
     fs.mkdirSync(`${ROOT}/.clutter`, { recursive: true });
     fs.writeFileSync(NOTE, ORIGINAL);
     await registerSpace(ROOT);
-    await openFirstNote(testIds.sidebar.tab);
+    await openNote('note-welcome', 'Before the crash');
 
-    await typeAtEnd(' typed before the kill');
+    await typeAtEnd('note-welcome', 'Before the crash', ' typed before the kill');
     const deadline = Date.now() + 10000;
     while (recoveryFiles().length === 0 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
     const snapshots = recoveryFiles().length;

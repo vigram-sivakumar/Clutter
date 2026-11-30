@@ -1,7 +1,6 @@
 import fs from 'node:fs';
-import { testIds } from '../../../../apps/app/src/shared/testing/selectors';
 import { assertIsolatedProfile } from '../isolation';
-import { HOME, openFirstNote, registerSpace, temporaryFiles, typeAtEnd } from './helpers';
+import { HOME, openNote, registerSpace, temporaryFiles, typeAtEnd } from './helpers';
 
 // Another application saves atomically (writes a temporary file, renames it over the note) while the note is open.
 // The app must converge on the new content without treating the rename as a deletion or a move, and its own next
@@ -20,7 +19,7 @@ describe('an external atomic replace of the open note', () => {
     fs.mkdirSync(`${ROOT}/.clutter`, { recursive: true });
     fs.writeFileSync(NOTE, '---\nid: note-welcome\nfavorite: false\nstatus: active\n---\nOriginal body\n');
     await registerSpace(ROOT);
-    await openFirstNote(testIds.sidebar.tab);
+    await openNote('note-welcome', 'Original body');
     expect((await $$('[data-testid^="sidebar.noteItem."]')).length).toBe(1);
 
     // The other application's save: a hidden temporary file, then a rename over the note.
@@ -37,7 +36,7 @@ describe('an external atomic replace of the open note', () => {
     expect((await $$('[data-testid^="sidebar.noteItem."]')).length).toBe(1);
     expect(fs.existsSync(NOTE)).toBe(true);
 
-    await typeAtEnd(' then Clutter');
+    await typeAtEnd('note-welcome', 'Replaced by another app', ' then Clutter');
     await browser.waitUntil(() => fs.readFileSync(NOTE, 'utf8').includes('then Clutter'), { timeout: 20000 });
     const saved = fs.readFileSync(NOTE, 'utf8');
     expect(saved).toContain('Replaced by another app');

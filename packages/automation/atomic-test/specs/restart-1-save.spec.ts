@@ -1,6 +1,6 @@
 import fs from 'node:fs';
-import { testIds } from '../../../../apps/app/src/shared/testing/selectors';
 import { assertIsolatedProfile } from '../isolation';
+import { openNote, registerSpace, typeAtEnd } from './helpers';
 
 // Part 1 of 2 (the next spec file is a fresh launch of the app with the same profile): open a Space, save an edit,
 // and leave the Space registered so the next launch reopens it.
@@ -14,24 +14,10 @@ describe('restart, part 1: a Space opened and saved to', () => {
     await assertIsolatedProfile({ fakeHome: HOME, approvedRoot: `${HOME}/Documents` });
     fs.mkdirSync(`${ROOT}/.clutter`, { recursive: true });
     fs.writeFileSync(NOTE, '---\nid: note-welcome\nfavorite: false\nstatus: active\n---\nBefore restart\n');
-    await browser.execute((root: string) => localStorage.setItem('clutter.spaces.v1', JSON.stringify({ paths: [root], activePath: root })), ROOT);
-    await browser.refresh();
+    await registerSpace(ROOT);
 
-    await (await $(`[data-testid="${testIds.sidebar.tab('notes')}"]`)).waitForExist({ timeout: 30000 });
-    await (await $(`[data-testid="${testIds.sidebar.tab('notes')}"]`)).click();
-    await (await $('[data-testid^="sidebar.noteItem."]')).click();
-    await (await $('.cm-content')).waitForExist({ timeout: 15000 });
-    await browser.execute(() => {
-      const content = document.querySelector('.cm-content') as HTMLElement;
-      content.focus();
-      const range = document.createRange();
-      range.selectNodeContents(content);
-      range.collapse(false);
-      const selection = window.getSelection()!;
-      selection.removeAllRanges();
-      selection.addRange(range);
-      document.execCommand('insertText', false, ' first launch');
-    });
+    await openNote('note-welcome', 'Before restart');
+    await typeAtEnd('note-welcome', 'Before restart', ' first launch');
     await browser.waitUntil(() => fs.readFileSync(NOTE, 'utf8').includes('first launch'), { timeout: 20000 });
     expect(fs.readdirSync(ROOT).filter((name) => name.startsWith('.clutter-tmp.'))).toEqual([]);
   });

@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { testIds } from '../../../../apps/app/src/shared/testing/selectors';
 import { assertIsolatedProfile } from '../isolation';
+import { openNote, registerSpace, typeAtEnd } from './helpers';
 
 const HOME = process.env.CLUTTER_FAKE_HOME as string;
 const ROOT = `${HOME}/Documents/FullVault`;
@@ -46,15 +46,8 @@ describe('a disk that fills during an autosave, in the real app', () => {
     fs.mkdirSync(`${ROOT}/.clutter`);
     fs.writeFileSync(NOTE, ORIGINAL);
 
-    await browser.execute((root: string) => localStorage.setItem('clutter.spaces.v1', JSON.stringify({ paths: [root], activePath: root })), ROOT);
-    await browser.refresh();
-    const notesTab = await $(`[data-testid="${testIds.sidebar.tab('notes')}"]`);
-    await notesTab.waitForExist({ timeout: 30000 });
-    await notesTab.click();
-    const item = await $('[data-testid^="sidebar.noteItem."]');
-    await item.waitForExist({ timeout: 30000 });
-    await item.click();
-    await (await $('.cm-content')).waitForExist({ timeout: 15000 });
+    await registerSpace(ROOT);
+    await openNote('note-welcome', 'Original body');
 
     // Fill the volume completely (Clutter's own settings writes have already happened).
     const fillers: string[] = [];
@@ -79,17 +72,7 @@ describe('a disk that fills during an autosave, in the real app', () => {
       }
     }
 
-    await browser.execute(() => {
-      const content = document.querySelector('.cm-content') as HTMLElement;
-      content.focus();
-      const range = document.createRange();
-      range.selectNodeContents(content);
-      range.collapse(false);
-      const selection = window.getSelection()!;
-      selection.removeAllRanges();
-      selection.addRange(range);
-      document.execCommand('insertText', false, ' typed while the disk was full');
-    });
+    await typeAtEnd('note-welcome', 'Original body', ' typed while the disk was full');
 
     // The save cannot be written: wait until the app has had time to try (the autosave debounce is 2 s).
     await browser.pause(6000);
@@ -104,6 +87,8 @@ describe('a disk that fills during an autosave, in the real app', () => {
 
     expect(whileFull.file).toBe(ORIGINAL); // the original note is intact
     expect(whileFull.leftovers).toEqual([]); // no half-written temporary file
+    expect(whileFull.editor).toContain('Original body'); // same note, not a Daily Note
+    expect(whileFull.page).toContain('Couldn’t save changes');
     expect(whileFull.editor).toContain('typed while the disk was full'); // the editor keeps the work
     expect(whileFull.recovery).toBeGreaterThan(0); // and it is protected outside the vault
 

@@ -1,7 +1,6 @@
 import fs from 'node:fs';
-import { testIds } from '../../../../apps/app/src/shared/testing/selectors';
 import { assertIsolatedProfile } from '../isolation';
-import { HOME, openFirstNote, recoveryFiles, temporaryFiles } from './helpers';
+import { HOME, openNote, recoveryFiles, temporaryFiles } from './helpers';
 
 // Part 2 of 3: the relaunch offers the unsaved work; Restore puts it back as an unsaved edit and the normal save writes it.
 const ROOT = `${HOME}/Documents/CrashVault`;
@@ -33,6 +32,6 @@ describe('crash, part 2: the relaunch offers the unsaved work', () => {
     await browser.waitUntil(() => recoveryFiles().length === 0, { timeout: 30000, timeoutMsg: 'the recovery snapshot was not cleared after the save' });
     expect(fs.readFileSync(NOTE, 'utf8')).toContain('Before the crash');
     expect(temporaryFiles(ROOT)).toEqual([]);
-    await openFirstNote(testIds.sidebar.tab);
+    await openNote('note-welcome', 'typed before the kill');
   });
 });

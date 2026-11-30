@@ -1,7 +1,6 @@
 import fs from 'node:fs';
-import { testIds } from '../../../../apps/app/src/shared/testing/selectors';
 import { assertIsolatedProfile } from '../isolation';
-import { HOME, openFirstNote, registerSpace, temporaryFiles, typeAtEnd } from './helpers';
+import { HOME, openNote, registerSpace, temporaryFiles, typeAtEnd } from './helpers';
 
 // One cell of the build matrix (is the native writer compiled in?). The runner sets CLUTTER_MATRIX_EXPECT:
 //   atomic        saves replace the file whole (new inode)
@@ -46,8 +45,8 @@ describe(`build matrix cell: expect ${EXPECT}, native commands ${NATIVE}`, () =>
       return;
     }
 
-    await openFirstNote(testIds.sidebar.tab);
-    await typeAtEnd(' matrix edit');
+    await openNote('note-welcome', 'Original body');
+    await typeAtEnd('note-welcome', 'Original body', ' matrix edit');
     await browser.waitUntil(() => fs.readFileSync(NOTE, 'utf8').includes('matrix edit'), { timeout: 20000, timeoutMsg: 'the edit never reached the file' });
     const after = fs.statSync(NOTE);
     console.log('MATRIX-RESULT ' + JSON.stringify({ expect: EXPECT, native: NATIVE, inodeChanged: before.ino !== after.ino, birthKept: before.birthtimeMs === after.birthtimeMs }));

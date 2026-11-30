@@ -1,6 +1,6 @@
 import fs from 'node:fs';
-import { testIds } from '../../../../apps/app/src/shared/testing/selectors';
 import { assertIsolatedProfile } from '../isolation';
+import { openNote, registerSpace, typeAtEnd } from './helpers';
 
 const HOME = process.env.CLUTTER_FAKE_HOME as string;
 const ROOT = `${HOME}/Documents/AtomicVault`;
@@ -21,36 +21,12 @@ describe('an edit autosaves through the atomic writer in the real app', () => {
     const before = fs.statSync(NOTE);
 
     // The isolated profile has no Spaces: register the disposable one and reload so the app opens it.
-    await browser.execute((root: string) => localStorage.setItem('clutter.spaces.v1', JSON.stringify({ paths: [root], activePath: root })), ROOT);
-    await browser.refresh();
+    await registerSpace(ROOT);
 
-    const notesTab = await $(`[data-testid="${testIds.sidebar.tab('notes')}"]`);
-    await notesTab.waitForExist({ timeout: 30000 });
-    await notesTab.click();
+    await openNote('note-welcome', 'Original body');
     const pageText = (await browser.execute(() => document.body.innerText)) as string;
     expect(pageText).not.toContain('Couldn’t save the space settings');
-
-    const item = await $('[data-testid^="sidebar.noteItem."]');
-    await item.waitForExist({ timeout: 30000 });
-    await item.click();
-
-    const body = await $('.cm-content');
-    await body.waitForExist({ timeout: 15000 });
-    const line = await $('.cm-line');
-    await line.click();
-    await browser.execute(() => (document.querySelector('.cm-content') as HTMLElement).focus());
-    // WebDriver key events do not reach this embedded WebKit's contenteditable; an input command does, and goes
-    // through the same beforeinput/input path as typing.
-    await browser.execute(() => {
-      const content = document.querySelector('.cm-content') as HTMLElement;
-      const range = document.createRange();
-      range.selectNodeContents(content);
-      range.collapse(false);
-      const selection = window.getSelection()!;
-      selection.removeAllRanges();
-      selection.addRange(range);
-      document.execCommand('insertText', false, ' typed by the test');
-    });
+    await typeAtEnd('note-welcome', 'Original body', ' typed by the test');
     await browser.waitUntil(() => fs.readFileSync(NOTE, 'utf8').includes('typed by the test'), {
       timeout: 20000,
       timeoutMsg: 'the edit never reached the file',
