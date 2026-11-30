@@ -4,6 +4,8 @@ import svgr from 'vite-plugin-svgr';
 import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import { gzipSync } from 'node:zlib';
+import type { Plugin } from 'vite';
 
 // The packages whose grammar the page analyzer depends on. Their resolved
 // versions become part of the parsed-note cache fingerprint (ADR-053), so a
@@ -37,8 +39,73 @@ const parseDependencyVersions = Object.fromEntries(
   PARSE_DEPENDENCIES.map((name) => [name, resolvedPackageVersion(name)])
 );
 
+
+// Opt-in build diagnostics only. No emitted assets or changes to chunking.
+// Entry static reachability is a bundle-size proxy, not WebKit startup time.
+// Rollup's renderedLength is pre-final-minification attribution, not bytes
+// attributable to a module in the final compressed bundle.
+function bundleReport(): Plugin {
+  return {
+    name: 'clutter-bundle-report',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      const chunks = Object.values(bundle).filter(item => item.type === 'chunk');
+      const byName = new Map(chunks.map(chunk => [chunk.fileName, chunk]));
+      const entryStatic = new Set<string>();
+      function visit(name: string) {
+        const chunk = byName.get(name);
+        if (!chunk || entryStatic.has(name)) return;
+        entryStatic.add(name);
+        for (const dependency of chunk.imports) visit(dependency);
+      }
+      for (const chunk of chunks) if (chunk.isEntry) visit(chunk.fileName);
+      const moduleGroup = (id: string) => {
+        const clean = id.replaceAll('\\', '/');
+        const marker = '/node_modules/';
+        const index = clean.lastIndexOf(marker);
+        if (index !== -1) {
+          const parts = clean.slice(index + marker.length).split('/');
+          return parts[0]?.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0] ?? '(unknown package)';
+        }
+        const app = clean.lastIndexOf('/apps/app/src/');
+        return app === -1 ? '(other local or virtual)' : 'app/' + clean.slice(app + '/apps/app/src/'.length).split('/').slice(0, 2).join('/');
+      };
+      const groups = new Map<string, number>();
+      const rows = chunks.map(chunk => {
+        const staticEntryReachable = entryStatic.has(chunk.fileName);
+        if (staticEntryReachable) {
+          for (const [id, module] of Object.entries(chunk.modules)) {
+            const group = moduleGroup(id);
+            groups.set(group, (groups.get(group) ?? 0) + module.renderedLength);
+          }
+        }
+        return {
+          file: chunk.fileName, isEntry: chunk.isEntry, staticEntryReachable,
+          rawBytes: Buffer.byteLength(chunk.code), gzipBytes: gzipSync(chunk.code).byteLength,
+          moduleCount: Object.keys(chunk.modules).length,
+          imports: [...chunk.imports].sort(), dynamicImports: [...chunk.dynamicImports].sort(),
+        };
+      }).sort((a, b) => a.file.localeCompare(b.file));
+      const totals = (selected: typeof rows) => ({
+        chunks: selected.length,
+        rawBytes: selected.reduce((sum, row) => sum + row.rawBytes, 0),
+        gzipBytes: selected.reduce((sum, row) => sum + row.gzipBytes, 0),
+      });
+      console.log(JSON.stringify({
+        diagnostic: 'bundle-v1', node: process.version,
+        entryStatic: totals(rows.filter(row => row.staticEntryReachable)),
+        allJsChunks: totals(rows),
+        entryStaticGroupsByRenderedLength: [...groups].sort((a, b) => b[1] - a[1]),
+        chunks: rows,
+        note: 'JS chunks at generateBundle only; excludes separately emitted assets/worker/font/CSS bytes and runtime timings. Group lengths are Rollup attribution estimates.',
+      }));
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), svgr()],
+  plugins: [react(), svgr(), ...(process.env.CLUTTER_BUNDLE_REPORT === '1' ? [bundleReport()] : [])],
 
   define: {
     __PARSE_DEPENDENCY_VERSIONS__: JSON.stringify(parseDependencyVersions),
