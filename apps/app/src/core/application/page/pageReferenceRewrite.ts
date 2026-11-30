@@ -38,6 +38,53 @@ export function pageLinkTarget(path: string, root: string): string {
   return VaultPath.withoutExtension(VaultPath.relativeTo(path, root));
 }
 
+/** A path target belonging to a page or folder before an admitted relocation. */
+export interface RelocationReferenceBaselineEntry {
+  readonly kind: 'page' | 'folder';
+  readonly id: string;
+  readonly oldPath: string;
+}
+
+/** The destination actually installed by the relocation interpreter. */
+export interface RelocationReferenceEntry extends RelocationReferenceBaselineEntry {
+  readonly newPath: string;
+}
+
+export function relocationReferenceTarget(kind: RelocationReferenceBaselineEntry['kind'], path: string, root: string): string {
+  const target = pageLinkTarget(path, root);
+  return kind === 'folder' ? `${target}/` : target;
+}
+
+/**
+ * Shared exact-target mapping and mutation guard. The caller owns entry
+ * eligibility (including how unsupported targets are reported); no new
+ * path is inferred here. All mapped identities are revalidated together.
+ */
+export function buildRelocationReferencePlan(
+  root: string,
+  entries: readonly RelocationReferenceEntry[],
+  assertRelocationCurrent: (entry: RelocationReferenceEntry) => void
+) {
+  const mapping = new Map<string, string>();
+  const moved: RelocationReferenceEntry[] = [];
+  for (const entry of entries) {
+    const from = relocationReferenceTarget(entry.kind, entry.oldPath, root);
+    const to = relocationReferenceTarget(entry.kind, entry.newPath, root);
+    if (from === to) continue;
+    mapping.set(from, to);
+    moved.push(entry);
+  }
+  return {
+    mapping,
+    guard: {
+      paths: moved.flatMap(entry => [entry.oldPath, entry.newPath]),
+      assertCurrent: () => {
+        for (const entry of moved) assertRelocationCurrent(entry);
+      },
+    },
+  };
+}
+
 /**
  * Whether `target` can be written as `[[target]]` / `![[target]]` and still be read back, identically,
  * by both the editor's scanner and the ingest extractors. `\` `|` `]` are the grammar's escape and
