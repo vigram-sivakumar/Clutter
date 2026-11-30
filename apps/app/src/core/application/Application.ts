@@ -94,7 +94,6 @@ import type { CoverImageUrlResolver } from '../vault/providers/CoverImageUrlReso
 import { localCoverImageUrlResolver } from '../vault/providers/LocalCoverImageUrlResolver';
 import { registerVaultAssetScope } from '../vault/providers/registerVaultAssetScope';
 import { ensureSpaceAccessIfDesktop } from '../vault/providers/ensureSpaceAccessIfDesktop';
-import { RESERVED_FOLDER_IDS } from '../vault/initialize/ReservedResources';
 import { classifySupportedResourceFile } from '../vault/ingest/SupportedResourceKind';
 import { isClutterInternalPath } from '../vault/initialize/ReservedResources';
 import { findCoverCredit } from './page/coverCredit';
