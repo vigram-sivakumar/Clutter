@@ -2,10 +2,12 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { testIds } from '../../../../apps/app/src/shared/testing/selectors';
 import { assertIsolatedProfile } from '../isolation';
-import { HOME, temporaryFiles, typeAtEnd } from './helpers';
+import { HOME, registerSpace, temporaryFiles } from './helpers';
 
-// What a user gets when the Space lives on a volume the atomic writer does not support (ADR-063: APFS only). The
-// writer refuses; nothing is written and nothing falls back to another writer. Real disk images, real app.
+// Every registered Space is classified before bootstrap scans or writes (ADR-063 / current
+// assertSpaceFilesystemSupported contract). Unsupported volumes are refused at open,
+// not opened read-only. Real disk images, real app. Low-level writer refusal is covered
+// separately by native atomic writer/IPC tests.
 const ORIGINAL = '---\nid: note-welcome\nfavorite: false\nstatus: active\n---\nOriginal body\n';
 
 for (const [format, label] of [['ExFAT', 'exfat'], ['MS-DOS', 'fat32'], ['HFS+J', 'hfsplus']] as const) {
@@ -22,7 +24,7 @@ for (const [format, label] of [['ExFAT', 'exfat'], ['MS-DOS', 'fat32'], ['HFS+J'
       }
     });
 
-    it('opens, but refuses to save, says so, and writes nothing', async () => {
+    it('refuses to open, explains why, preserves the registry and writes nothing', async () => {
       await browser.pause(3000);
       await assertIsolatedProfile({ fakeHome: HOME, approvedRoot: `${HOME}/Documents` });
       fs.mkdirSync(root, { recursive: true });
@@ -31,30 +33,44 @@ for (const [format, label] of [['ExFAT', 'exfat'], ['MS-DOS', 'fat32'], ['HFS+J'
       fs.mkdirSync(`${root}/.clutter`);
       fs.writeFileSync(`${root}/Welcome.md`, ORIGINAL);
 
-      await browser.execute((value: string) => localStorage.setItem('clutter.spaces.v1', JSON.stringify({ paths: [value], activePath: value })), root);
-      await browser.refresh();
-      const notes = await $(`[data-testid="${testIds.sidebar.tab('notes')}"]`);
-      await notes.waitForExist({ timeout: 30000 });
-      await notes.click();
-      const item = await $('[data-testid^="sidebar.noteItem."]');
-      await item.waitForExist({ timeout: 30000 });
-      await item.click();
-      await (await $('.cm-content')).waitForExist({ timeout: 15000 });
-      const opened = (await browser.execute(() => document.querySelector('.cm-content')?.textContent)) as string;
-      expect(opened).toContain('Original body');
+      // Observe the exact pre-open state after mounting and writing our fixture.
+      const before = fs.statSync(`${root}/Welcome.md`);
+      const rootEntries = fs.readdirSync(root).sort();
+      const clutterEntries = fs.readdirSync(`${root}/.clutter`).sort();
+      const registry = JSON.stringify({ paths: [root], activePath: root });
+      const reason = `Couldn’t open “Vol-${label}”: not on an APFS drive`;
 
-      await typeAtEnd(' edited');
-      const seen = async () => ((await browser.execute(() => document.body.innerText)) as string);
-      await browser.pause(15000); // past the autosave debounce and its automatic retries
-      const text = await seen();
-      console.log(`VOLUME ${format}:`, JSON.stringify(text.split('\n').filter((line) => /save|Save|space settings|location|safely/i.test(line))));
-      expect(fs.readFileSync(`${root}/Welcome.md`, 'utf8')).toBe(ORIGINAL); // untouched
+      await registerSpace(root);
+      await browser.waitUntil(async () => {
+        return browser.execute((message: string) => {
+          const text = document.body.innerText;
+          return text.includes('Let’s create a space') && text.includes(message);
+        }, reason);
+      }, { timeout: 30000, timeoutMsg: 'Expected Welcome and exact unsupported-volume refusal' });
+
+      const actual = await browser.execute((tab: string) => ({
+        text: document.body.innerText,
+        registry: localStorage.getItem('clutter.spaces.v1'),
+        hasNotes: document.querySelector('[data-testid="' + tab + '"]') !== null,
+        hasEditor: document.querySelector('.cm-content') !== null,
+        alerts: Array.from(document.querySelectorAll('[role="alert"]'), element => element.textContent ?? ''),
+      }), testIds.sidebar.tab('notes'));
+      console.log(`VOLUME ${format}:`, JSON.stringify(actual));
+      expect(actual.alerts.filter(text => text.includes(reason))).toHaveLength(1);
+      expect(actual.hasNotes).toBe(false);
+      expect(actual.hasEditor).toBe(false);
+      expect(actual.registry).toBe(registry);
+      expect(actual.text).not.toContain('Couldn’t save the space settings');
+      expect(actual.text).not.toContain('Can’t save safely to this location');
+
+      // The refusal must not initialise, repair, replace or write anything.
+      expect(fs.readFileSync(`${root}/Welcome.md`, 'utf8')).toBe(ORIGINAL);
+      const after = fs.statSync(`${root}/Welcome.md`);
+      expect(after.ino).toBe(before.ino);
+      expect(after.mtimeMs).toBe(before.mtimeMs);
+      expect(fs.readdirSync(root).sort()).toEqual(rootEntries);
+      expect(fs.readdirSync(`${root}/.clutter`).sort()).toEqual(clutterEntries);
       expect(temporaryFiles(root)).toEqual([]);
-      expect(text).toContain('Can’t save safely to this location');
-      // One cause, one explanation: the Space's automatic settings write failed for the same reason, and is not announced
-      // as a separate "couldn’t save the space settings" (docs/writing-principles.md, "Choose the surface").
-      expect(text).not.toContain('Couldn’t save the space settings');
-      expect(text.split('Can’t save safely to this location').length - 1).toBe(1);
     });
   });
 }
