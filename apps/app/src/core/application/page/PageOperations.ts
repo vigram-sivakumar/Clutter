@@ -1,6 +1,6 @@
 import { isTaskInboxPath } from '../../vault/initialize/ReservedResources';
 import { NameTakenError } from '../NameTakenError';
-import { classifySaveFailure, classifyWriteRefusal, isRetryableSaveFailure, type SaveFailureKind, type WriteRefusal } from '../../vault/atomicWrite/atomicWriteErrors';
+import { AtomicExternalChangeError, classifySaveFailure, classifyWriteRefusal, isRetryableSaveFailure, type SaveFailureKind, type WriteRefusal } from '../../vault/atomicWrite/atomicWriteErrors';
 import type {
   CreateFromSourceOutcome,
   ShippedPageSource,
@@ -1373,12 +1373,18 @@ export class PageOperations {
       ...(options.referenceGuard && { referenceGuard: options.referenceGuard }),
       transform: (markdown, source) => {
         this.assertEditable(pageId, options);
+        if (options.referenceGuard && this.documentRegistry.get(pageId)) {
+          throw new Error('Reference source session changed');
+        }
         return transform(markdown, source);
       },
     });
 
     if (result.status === 'abandoned') {
       throw new MutateBodyAbandonedError(pageId, result.reason);
+    }
+    if (options.referenceGuard && this.documentRegistry.get(pageId)) {
+      throw new Error('Reference source opened during maintenance; reconcile the installed disk result');
     }
   }
 
@@ -1399,6 +1405,7 @@ export class PageOperations {
     let revision: DocumentRevision | undefined;
     let proposed: string | undefined;
     let publicationFailed = false;
+    let headingsBefore: readonly string[] | undefined;
     const result = await this.coordinator.enqueue(pageId, {
       kind: 'save',
       content: '',
@@ -1424,6 +1431,8 @@ export class PageOperations {
               session.diskFingerprint = inspectedBase;
             }
             this.saveCoordinator.rejectSaveRequest(session);
+            const path = this.vault.getPage(pageId)?.path;
+            if (path) this.failureKinds.set(pageId, classifySaveFailure(new AtomicExternalChangeError(path)));
             publicationFailed = true;
             this.refreshSaveFailures();
             this.emitUnsaved(pageId);
@@ -1440,7 +1449,11 @@ export class PageOperations {
         if (this.documentRegistry.get(pageId) !== session || session.state === DocumentState.Disposed ||
             session.diskFingerprint !== sampledBase) throw new Error('Reference source session changed');
         this.assertEditable(pageId, options);
+        if ([...(this.pendingBodySaves.get(session)?.values() ?? [])].some(kind => kind === 'ordinary')) {
+          throw new Error('Reference source has a competing body save');
+        }
         revision = session.currentRevision;
+        headingsBefore = this.durableHeadings(pageId);
         const next = transform(revision.markdown, revision, this.getOpenedFromSource(pageId));
         if (next === revision.markdown) return durableMarkdown;
         proposed = next;
@@ -1449,6 +1462,14 @@ export class PageOperations {
     });
     if (result.status !== 'saved') {
       throw new Error(result.status === 'abandoned' ? result.reason : 'Reference changes have not been saved');
+    }
+    // A dirty source can include a genuine user heading edit. Preserve
+    // that maintenance trigger after the Gate tail has released, without
+    // re-entering requestSave or retrying an unchanged heading baseline.
+    const headingsAfter = this.durableHeadings(pageId);
+    if (headingsBefore && headingsAfter && (headingsBefore.length !== headingsAfter.length ||
+        headingsBefore.some((heading, index) => heading !== headingsAfter[index]))) {
+      await this.reconcileHeadingRename(pageId, headingsBefore);
     }
     if (publicationFailed) throw new Error('Reference changes reached disk but the editor changed; unsaved content retained');
   }
@@ -3665,8 +3686,8 @@ export class PageOperations {
    * same guards as the note-rename rewrite (current session text so unsaved edits survive, disk-change
    * guard, one failure never stops the rest, a summary instead of a throw). What differs: a reference
    * belongs to this page by resolving to it (path, else a unique alias — the graph's own LinkResolver), not
-   * by its text; and other pages' saves are never awaited (a session page is left to its own autosave), so
-   * two pages rewriting each other's references cannot wait on one another.
+   * by its text. Guarded body transforms await the existing Gate result, never another page's
+   * requestSave loop, and run after the original Gate tail has released.
    */
   private async rewriteHeadingReferencesAfterRename(pageId: string, rename: HeadingRename): Promise<ReferenceRewriteSummary> {
     const { from, to } = rename;
