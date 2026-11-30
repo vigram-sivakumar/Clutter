@@ -8,9 +8,11 @@ vi.hoisted(() => {
 import { render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
-import { EditorSelection } from '@codemirror/state';
+import { EditorSelection, EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
-import { parser as commonMarkParser } from '@lezer/markdown';
+import { parser as commonMarkParser, Table } from '@lezer/markdown';
+import { TreeFragment } from '@lezer/common';
+import { markdownLanguageExtension } from './markdownLanguage';
 
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { renderMarkdownBlocks } from '../../render/renderMarkdownBlocks';
@@ -241,6 +243,70 @@ describe('editor: indented code lines', () => {
 
     // para, S, blank, S, then three code lines with nothing between them.
     expect(kinds.join('')).toBe('LSLSLLL');
+  });
+});
+
+describe('incremental block reclassification with a table present', () => {
+  // Exact native reproduction: a table directly follows the two prose lines.
+  const prose = 'This is line one\nThis is line two';
+  const table = '|   |   |   |\n|---|---|---|\n|   |   |   |';
+  const fixtures = [
+    ['no table (control)', prose, 0],
+    ['adjacent table below', prose + '\n' + table, 0],
+    ['blank-separated table below', prose + '\n\n' + table, 0],
+    ['table above', table + '\n\n' + prose, table.length + 2],
+  ] as const;
+  const parsers = [
+    ['upstream GFM', commonMarkParser.configure(Table)],
+    ['canonical Clutter', sharedMarkdownParser],
+  ] as const;
+
+  for (const [name, parser] of parsers) {
+    it.each(fixtures)(name + ': %s', (_fixture, source, at) => {
+      const indented = source.slice(0, at) + '    ' + source.slice(at);
+      const initial = parser.parse(source);
+      const inserted = TreeFragment.applyChanges(TreeFragment.addTree(initial), [
+        { fromA: at, toA: at, fromB: at, toB: at + 4 },
+      ], 0);
+      const first = parser.parse(indented, inserted);
+      expect(first.toString(), 'indent versus fresh').toBe(parser.parse(indented).toString());
+      const deleted = TreeFragment.applyChanges(TreeFragment.addTree(first, inserted), [
+        { fromA: at, toA: at + 4, fromB: at, toB: at },
+      ], 0);
+      const second = parser.parse(source, deleted);
+      expect(second.toString(), 'dedent versus fresh').toBe(initial.toString());
+    });
+  }
+
+  it.each(fixtures)('language state only: %s', (_fixture, source, at) => {
+    let state = EditorState.create({ doc: source, extensions: [markdownLanguageExtension()] });
+    const check = () => {
+      expect(syntaxTree(state).toString()).toBe(sharedMarkdownParser.parse(state.doc.toString()).toString());
+    };
+    check();
+    state = state.update({ changes: { from: at, insert: '    ' } }).state;
+    check();
+    state = state.update({ changes: { from: at, to: at + 4 } }).state;
+    expect(state.doc.toString()).toBe(source);
+    check();
+  });
+
+  it.each(fixtures)('production editor: %s', (_fixture, source, at) => {
+    const view = mount(source.slice(0, at) + '|' + source.slice(at));
+    const check = () => {
+      expect(syntaxTree(view.state).toString()).toBe(sharedMarkdownParser.parse(view.state.doc.toString()).toString());
+    };
+    check();
+    if (source.includes(table)) expect(view.contentDOM.querySelector('table')).not.toBeNull();
+    view.dispatch({ selection: EditorSelection.cursor(at + 'This is line one'.length) });
+    press(view, 'Tab');
+    expect(view.state.doc.toString()).toBe(source.slice(0, at) + '    ' + source.slice(at));
+    check();
+    expect(view.contentDOM.querySelector('.cm-line .tok-code')?.textContent).toBe('This is line one');
+    press(view, 'Tab', true);
+    expect(view.state.doc.toString()).toBe(source);
+    check();
+    expect(view.contentDOM.querySelector('.cm-line .tok-code')).toBeNull();
   });
 });
 
