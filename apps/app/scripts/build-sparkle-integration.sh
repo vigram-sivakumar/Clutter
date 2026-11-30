@@ -28,6 +28,7 @@ case "$MODE" in
 esac
 SIGNING=adhoc
 if [ "$MODE" = beta ]; then
+  python3 -I "$HERE/release-provenance.py" source
   SIGNING="${CLUTTER_DIRECT_SIGNING:-adhoc}"
   case "$SIGNING" in
     adhoc) ;;
@@ -216,6 +217,7 @@ if [ "$MODE" = beta ]; then
   (cd "$STAGING" && shasum -a 256 "$NAME" "$DMG_NAME" appcast.xml $(find . -maxdepth 1 -name '*.delta' -print) > SHA256SUMS)
   mkdir -p "$(dirname "$RELEASE")"
   [ ! -e "$RELEASE" ] || { echo "Release directory already exists: $RELEASE. Publish the existing verified artifacts or choose a new version." >&2; exit 1; }
+  python3 -I "$HERE/release-provenance.py" prepare "$STAGING" direct "$VERSION" "$BUILD_NUMBER"
   mv "$STAGING" "$RELEASE"
   echo "Sparkle direct build $VERSION (build $BUILD_NUMBER) is ready."
   echo "DMG: $RELEASE/$DMG_NAME"

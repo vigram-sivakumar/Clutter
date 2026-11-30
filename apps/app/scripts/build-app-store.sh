@@ -20,6 +20,30 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE/.."
 
+VERSION=$(node -p "require('./package.json').version")
+CONFIG_BUILD_NUMBER=$(python3 -c "import json; print(json.load(open('src-tauri/tauri.conf.json'))['bundle']['macOS']['bundleVersion'])")
+BUILD_NUMBER="${APP_STORE_BUILD_NUMBER:-$CONFIG_BUILD_NUMBER}"
+[[ "$BUILD_NUMBER" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || { echo 'Invalid build number' >&2; exit 1; }
+RELEASE="$PWD/src-tauri/target/appstore/releases/$VERSION/$BUILD_NUMBER"
+if [ "${APP_STORE_UPLOAD:-0}" = 1 ]; then
+  : "${APP_STORE_API_KEY:?Set App Store Connect API key ID}"
+  : "${APP_STORE_API_ISSUER:?Set App Store Connect API issuer ID}"
+  TMP=$(mktemp -d)
+  trap 'rm -rf -- "$TMP"' EXIT
+  mkdir "$TMP/release"
+  cp -R "$RELEASE/." "$TMP/release/"
+  python3 -I "$HERE/release-provenance.py" verify "$TMP/release" appstore "$VERSION" "$BUILD_NUMBER"
+  PKG="$TMP/release/Clutter-AppStore.pkg"
+  pkgutil --check-signature "$PKG"
+  xcrun altool --validate-app -f "$PKG" -t macos --apiKey "$APP_STORE_API_KEY" --apiIssuer "$APP_STORE_API_ISSUER"
+  xcrun altool --upload-app -f "$PKG" -t macos --apiKey "$APP_STORE_API_KEY" --apiIssuer "$APP_STORE_API_ISSUER"
+  exit 0
+fi
+if [ "${APP_STORE_DRY_RUN:-0}" != 1 ]; then
+  python3 -I "$HERE/release-provenance.py" source
+  [ ! -e "$RELEASE" ] || { echo 'Prepared App Store build already exists; choose a new build number.' >&2; exit 1; }
+fi
+
 MISSING=()
 for NAME in APPLE_SIGNING_IDENTITY APPLE_INSTALLER_IDENTITY APPLE_PROVISIONING_PROFILE; do
   [ -n "${!NAME:-}" ] || MISSING+=("$NAME")
@@ -92,10 +116,11 @@ PKG="$TARGET/universal-apple-darwin/release/bundle/Clutter-AppStore.pkg"
 rm -f "$PKG"
 xcrun productbuild --component "$BUNDLE" /Applications --sign "$APPLE_INSTALLER_IDENTITY" "$PKG"
 pkgutil --check-signature "$PKG"
-echo "ready to upload (Transporter or xcrun altool): $PKG"
-if [ "${APP_STORE_UPLOAD:-0}" = 1 ]; then
-  : "${APP_STORE_API_KEY:?Set App Store Connect API key ID}"
-  : "${APP_STORE_API_ISSUER:?Set App Store Connect API issuer ID}"
-  xcrun altool --validate-app -f "$PKG" -t macos --apiKey "$APP_STORE_API_KEY" --apiIssuer "$APP_STORE_API_ISSUER"
-  xcrun altool --upload-app -f "$PKG" -t macos --apiKey "$APP_STORE_API_KEY" --apiIssuer "$APP_STORE_API_ISSUER"
-fi
+mkdir -p "$(dirname "$RELEASE")"
+STAGING=$(mktemp -d "$(dirname "$RELEASE")/.prepare.XXXXXX")
+trap 'rm -rf -- "$STAGING"' EXIT
+cp "$PKG" "$STAGING/Clutter-AppStore.pkg"
+python3 -I "$HERE/release-provenance.py" prepare "$STAGING" appstore "$VERSION" "$BUILD_NUMBER"
+[ ! -e "$RELEASE" ] || { echo 'Prepared App Store build already exists' >&2; exit 1; }
+mv "$STAGING" "$RELEASE"
+echo "Prepared $RELEASE/Clutter-AppStore.pkg; nothing uploaded."

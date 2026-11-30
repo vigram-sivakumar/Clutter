@@ -23,6 +23,7 @@ for path in pathlib.Path(sys.argv[1]).glob('*.sh'):
 print('Release shell and Python syntax passed')
 PY
 python3 -I "$HERE/test-compare-bundles.py"
+python3 -I "$HERE/test-release-provenance.py"
 npm run check:version
 VITE_CLUTTER_SPARKLE_UPDATES=1 npm run build
 cargo test --manifest-path src-tauri/Cargo.toml --test command_permissions

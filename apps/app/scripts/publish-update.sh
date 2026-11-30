@@ -23,6 +23,17 @@ mkdir "$LOCK" 2>/dev/null || { echo "A publisher is active; inspect $LOCK before
 TMP=""
 trap 'if [ -n "$TMP" ]; then rm -rf -- "$TMP"; fi; rmdir "$LOCK"' EXIT
 TMP=$(mktemp -d)
+BUILD_NUMBER=$(python3 - "$VERSION" <<'PY'
+import sys
+major, minor, patch = map(int, sys.argv[1].split("."))
+print(major * 1000000 + minor * 1000 + patch + 1)
+PY
+)
+# Snapshot approved bytes into the private publisher directory before verification and upload.
+mkdir "$TMP/release"
+cp -R "$DIR/." "$TMP/release/"
+DIR="$TMP/release"
+python3 -I "$HERE/release-provenance.py" verify "$DIR" direct "$VERSION" "$BUILD_NUMBER"
 "$HERE/verify-bundle.sh" "$APP" --sparkle-direct
 bash "$HERE/prepare-sparkle-sdk.sh" "$PWD/src-tauri/target/sparkle-integration" "$TMP/sdk"
 SIGN_TOOL="$TMP/sdk/bin/sign_update"
