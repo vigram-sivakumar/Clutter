@@ -193,6 +193,33 @@ describe('editor: indented code lines', () => {
     expect(view.contentDOM.querySelector('.tok-code .tok-code')).toBeNull();
   });
 
+  it.each([[2, 1], [1, 2]])('reclassifies two adjacent lines when outdented in order %i, %i', (first, second) => {
+    const view = mount('This is line one|\nthis is line two');
+    const check = (source: string, styled: (string | null)[]) => {
+      expect(view.state.doc.toString()).toBe(source);
+      const fresh = CLUTTER_SHAPE(source);
+      expect(shape(syntaxTree(view.state).topNode as unknown as Node)).toBe(fresh);
+      const lines = [...view.contentDOM.querySelectorAll('.cm-line')];
+      expect(lines.map(line => line.querySelector('.tok-code')?.textContent ?? null)).toEqual(styled);
+    };
+    const moveAndPress = (line: number, shift = false) => {
+      view.dispatch({ selection: EditorSelection.cursor(view.state.doc.line(line).to) });
+      press(view, 'Tab', shift);
+    };
+    moveAndPress(1);
+    check('    This is line one\nthis is line two', ['This is line one', null]);
+    moveAndPress(2);
+    check('    This is line one\n    this is line two', ['This is line one', 'this is line two']);
+    moveAndPress(first, true);
+    if (first === 2) {
+      check('    This is line one\nthis is line two', ['This is line one', null]);
+    } else {
+      check('This is line one\n    this is line two', [null, null]);
+    }
+    moveAndPress(second, true);
+    check('This is line one\nthis is line two', [null, null]);
+  });
+
   it('removes the inline-code styling when outdenting changes the parsed block to prose', () => {
     const view = mount('para\n\n    code|');
     expect(view.contentDOM.querySelector('.tok-code')?.textContent).toBe('code');
