@@ -6,11 +6,8 @@ import { retryDestinationCollision, type VaultFileSystem } from '../providers/Va
 
 /**
  * Copies an external file into `{vaultRoot}/Assets/` and returns the
- * vault-relative reference (`Assets/<filename>`). The generic form of what
- * was previously `importCoverAsset`'s own body — that logic never actually
- * depended on the file being a cover image (no image-only validation, no
- * cover-specific metadata), so this is an extraction, not a
- * generalization: `importCoverAsset` now delegates here unchanged.
+ * vault-relative reference (`Assets/<filename>`). The same allocator serves
+ * cover imports into Attachments through Application; no standalone cover writer.
  *
  * Raw user-content ingress: the live Application holds ADR-083 admission
  * across allocation, copy and Sync registration. This helper owns only
