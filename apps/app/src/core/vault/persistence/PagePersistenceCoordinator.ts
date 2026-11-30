@@ -23,7 +23,7 @@ import { VaultPath } from '../ingest/VaultPath';
 import { MoveService } from './MoveService';
 import { ResourceArchiveMetadataStore } from './ResourceArchiveMetadataStore';
 import { resolveResourceRestoreDestination } from './resolveResourceRestoreDestination';
-import { confirmFileMissing } from '../sync/confirmFileMissing';
+import { confirmFileMissing, confirmPathOrAncestorMissing } from '../sync/confirmFileMissing';
 import { ensureAssetsFolder } from './ensureAssetsFolder';
 import { ASSETS_DIRECTORY_NAME } from '../initialize/ensureAssetsDirectory';
 import { resolveFolderPathOrRoot } from './resolveFolderPathOrRoot';
@@ -48,6 +48,8 @@ import {
 export interface ReferenceMutationGuard {
   readonly paths: readonly string[];
   readonly assertCurrent: () => void;
+  /** Inspect only the declared admitted footprint; never enqueue or acquire. */
+  readonly validateAdmitted?: () => Promise<void>;
 }
 
 export interface SaveSessionContext {
@@ -550,7 +552,7 @@ export class PagePersistenceCoordinator {
           };
           try {
             if (current.operation.kind === 'save' || current.operation.kind === 'update-folder-metadata') {
-              current.operation.referenceGuard?.assertCurrent();
+              await this.validateReferenceGuard(current.operation.referenceGuard);
             }
             if (current.operation.kind === 'move' || current.operation.kind === 'rename' || current.operation.kind === 'move-folder') {
               current.operation.captureReferences?.();
@@ -2154,12 +2156,44 @@ export class PagePersistenceCoordinator {
       const release = await this.inFlight.acquire([source.path, ...guard.paths]);
       try {
         if (this.vault.getPage(pageId)?.path !== source.path) continue;
-        guard.assertCurrent();
+        await this.validateReferenceGuard(guard);
+        if (this.vault.getPage(pageId)?.path !== source.path) continue;
         return commit();
       } finally {
         release();
       }
     }
+  }
+
+  private async validateReferenceGuard(guard?: ReferenceMutationGuard): Promise<void> {
+    if (!guard) return;
+    guard.assertCurrent();
+    if (guard.validateAdmitted) {
+      await guard.validateAdmitted();
+      guard.assertCurrent();
+    }
+  }
+
+  /**
+   * ADR-084: a receipt with established uniqueness still needs positive
+   * endpoint evidence at the actual mutation boundary. The caller admits
+   * the entire source-absence listing and destination inspection footprint.
+   * No writes, no nested lane. Case-only spelling requires separate native
+   * proof and is conservatively refused here.
+   */
+  public async assertConfirmedRelocationOnDisk(
+    kind: 'page' | 'folder', id: string, oldPath: string, newPath: string
+  ): Promise<void> {
+    this.assertRelocationCurrent(kind, id, oldPath, newPath);
+    if (VaultPath.caseInsensitiveKey(oldPath) === VaultPath.caseInsensitiveKey(newPath) ||
+        !(await confirmPathOrAncestorMissing(this.fileSystem, this.vault.root, oldPath))) {
+      throw new Error(`Cannot confirm reference source absence: ${oldPath}`);
+    }
+    const matches = kind === 'page'
+      ? await this.destinationMatchesPageIdentity(newPath, id)
+      : await this.destinationMatchesFolderIdentity(newPath, id);
+    if (!matches) throw new Error(`Cannot confirm reference destination identity: ${newPath}`);
+    this.assertRelocationCurrent(kind, id, oldPath, newPath);
   }
 
   /** Shared path/identity check for every relocation reference writer. */
