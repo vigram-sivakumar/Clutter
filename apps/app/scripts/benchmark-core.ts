@@ -3,7 +3,7 @@
  * native calls, user Spaces, timing thresholds or CI/test-suite integration.
  * From apps/app: node --expose-gc --max-old-space-size=8192 --import tsx scripts/benchmark-core.ts [sizes...]
  * Default sizes: 1000 10000 50000. Compare identical runs on the same machine.
- * --persistence runs only ADR-083 synthetic allocation/relocation metrics (default 1000 10000).
+ * --persistence runs ADR-083 synthetic allocation/relocation metrics and ADR-084 watcher receipt metrics (default 1000 10000).
  */
 import { performance } from 'node:perf_hooks';
 import { arch, cpus, platform, release, totalmem } from 'node:os';
@@ -18,7 +18,7 @@ import { LinkResolver } from '../src/core/vault/knowledge/LinkResolver';
 import { DocumentRegistry } from '../src/core/engine/DocumentRegistry';
 import type { Page } from '../src/core/vault/models/Page';
 import { FrontmatterSerializer } from '../src/core/vault/ingest/FrontmatterSerializer';
-import { VaultSyncService } from '../src/core/vault/sync/VaultSyncService';
+import { VaultSyncService, type ConfirmedRelocation } from '../src/core/vault/sync/VaultSyncService';
 import { InFlightPaths } from '../src/core/vault/providers/InFlightPaths';
 import { InMemoryVaultFileSystem } from '../src/core/vault/testing/InMemoryVaultFileSystem';
 import { FakeVaultFileSystemWatcher } from '../src/core/vault/testing/FakeVaultFileSystemWatcher';
@@ -231,7 +231,8 @@ async function runPersistence(size: number) {
   for (const resource of vault.resources()) disk.seedFile(resource.path, 'synthetic-media');
   const admission = new InFlightPaths();
   const registry = new DocumentRegistry();
-  const sync = new VaultSyncService(vault, disk, new FakeVaultFileSystemWatcher(), registry, serializer, ids, undefined, admission);
+  const watcher = new FakeVaultFileSystemWatcher();
+  let sync = new VaultSyncService(vault, disk, watcher, registry, serializer, ids, undefined, admission);
   const originalList = disk.readDirectory.bind(disk);
   const originalRead = disk.readFile.bind(disk);
   let listings = 0, rootListings = 0, reads = 0;
@@ -305,6 +306,56 @@ async function runPersistence(size: number) {
       }
       [folderFrom, folderTo] = [folderTo, folderFrom];
       return descendants.length;
+    });
+
+    // ADR-084: the known-path metrics above intentionally do not activate
+    // watcher receipts. Compare separately with the actual watcher-origin
+    // branch and strict identity proof enabled. The consumer only collects
+    // facts: Application reference-source discovery, body saves and native
+    // filesystem latency are NOT measured by these metrics.
+    sync.dispose();
+    let receipts: ConfirmedRelocation[] = [];
+    sync = new VaultSyncService(vault, disk, watcher, registry, serializer, ids, undefined, admission,
+      undefined, () => facts => { receipts.push(...facts); });
+    const assertReceipts = (expected: readonly ConfirmedRelocation[]) => {
+      if (receipts.length !== expected.length) throw new Error('Unexpected confirmed receipt count: ' + receipts.length + ' / ' + expected.length);
+      const byIdentity = new Map(receipts.map(fact => [fact.kind + ':' + fact.id, fact]));
+      for (const entry of expected) {
+        const actual = byIdentity.get(entry.kind + ':' + entry.id);
+        if (actual?.oldPath !== entry.oldPath || actual.newPath !== entry.newPath) {
+          throw new Error('Incorrect confirmed relocation receipt: ' + entry.id);
+        }
+      }
+    };
+    await measurePersistence('watcher source-only note relocation with confirmed receipt', async () => {
+      receipts = [];
+      await disk.moveFile(pageFrom, pageTo, { noClobber: true });
+    }, async () => {
+      watcher.emit({ type: 'deleted', path: VaultPath.relativeTo(pageFrom, ROOT) });
+      await sync.whenIdle();
+      if (vault.getPage(page.id)?.path !== pageTo || registry.get(page.id) !== session) {
+        throw new Error('Watcher note relocation lost identity');
+      }
+      assertReceipts([{ kind: 'page', id: page.id, oldPath: pageFrom, newPath: pageTo }]);
+      [pageFrom, pageTo] = [pageTo, pageFrom];
+      return receipts.length;
+    });
+    await measurePersistence('watcher source-only folder relocation with confirmed descendant receipts', async () => {
+      receipts = [];
+      await disk.moveFile(folderFrom, folderTo, { noClobber: true });
+    }, async () => {
+      watcher.emit({ type: 'deleted', path: VaultPath.relativeTo(folderFrom, ROOT) });
+      await sync.whenIdle();
+      if (vault.getFolder(folder.id)?.path !== folderTo) throw new Error('Watcher folder relocation lost identity');
+      const expected: ConfirmedRelocation[] = [{ kind: 'folder', id: folder.id, oldPath: folderFrom, newPath: folderTo }];
+      for (const note of descendants) {
+        const suffix = note.path.slice(folder.path.length);
+        if (vault.getPage(note.id)?.path !== folderTo + suffix) throw new Error('Watcher folder relocation lost descendant ' + note.id);
+        expected.push({ kind: 'page', id: note.id, oldPath: folderFrom + suffix, newPath: folderTo + suffix });
+      }
+      assertReceipts(expected);
+      [folderFrom, folderTo] = [folderTo, folderFrom];
+      return receipts.length;
     });
   } finally {
     sync.dispose();
