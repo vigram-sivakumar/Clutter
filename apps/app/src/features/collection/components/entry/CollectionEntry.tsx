@@ -30,7 +30,7 @@ export interface CollectionEntryProps extends Omit<
    */
   selection?: CollectionItemSelection;
   title: string;
-  /** Replaces the plain-text title (an inline rename editor, a task's compact-markdown title). */
+  /** Replaces the plain-text title (an inline rename editor, a task's readable title). */
   titleContent?: ReactNode;
   description?: ReactNode;
   /**

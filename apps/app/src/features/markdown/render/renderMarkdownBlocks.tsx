@@ -8,7 +8,7 @@ import { DEFAULT_PREVIEW_LIMITS, extractPreviewBlocks, type PreviewLimits } from
 
 /**
  * Block-level, read-only React rendering of a whole Markdown document — the
- * counterpart to `renderCompactMarkdown`'s single-inline-run output, for
+ * rich preview renderer for
  * surfaces that show document *structure* without CodeMirror (currently the
  * Card view's `NotePageCanvas`).
  *

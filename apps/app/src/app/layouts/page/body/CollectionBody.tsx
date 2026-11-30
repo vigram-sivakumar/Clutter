@@ -330,7 +330,6 @@ export function CollectionBody({
       onCreate: createInNotes,
       createLabel: emptyCreateLabel ?? 'New note',
       coverFor,
-      resolvers: previewResolvers,
       dragProps: entryProps,
       selectionFor,
     }) : viewMode === 'card' ? (
@@ -356,7 +355,6 @@ export function CollectionBody({
       onCreate: createInNotes,
       createLabel: emptyCreateLabel ?? 'New note',
       coverFor,
-      resolvers: previewResolvers,
       dragProps: entryProps,
       selectionFor,
     });

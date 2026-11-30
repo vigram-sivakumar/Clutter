@@ -1,5 +1,4 @@
 import type { TagContextReveal } from '@features/collection/page/CollectionPageModel';
-import { openExternalUrl } from '@shared/helpers/openExternalUrl';
 import { Button } from '@components/button/Button';
 import { AppIcon } from '@shared/icon';
 import { taskInboxPath } from '@core/vault/initialize/ReservedResources';

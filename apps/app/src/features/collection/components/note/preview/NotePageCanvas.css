@@ -132,10 +132,10 @@
   margin-top: var(--note-page-canvas-list-item-gap);
 }
 /* embed (image, PDF, note) -> surrounding content: larger gap. */
-.note-page-canvas .markdown-blocks__paragraph:has(> .compact-markdown-image),
+.note-page-canvas .markdown-blocks__paragraph:has(> .rich-markdown-image),
 .note-page-canvas
-  .markdown-blocks__paragraph:has(> .compact-markdown-image-missing),
-.note-page-canvas .markdown-blocks__paragraph:has(> .compact-markdown-embed) {
+  .markdown-blocks__paragraph:has(> .rich-markdown-image-missing),
+.note-page-canvas .markdown-blocks__paragraph:has(> .rich-markdown-embed) {
   margin-block: var(--note-page-canvas-space-lg);
 }
 
@@ -392,7 +392,7 @@
   color: var(--foreground-tertiary);
 }
 
-/* ---- Inline (the compact renderer's classes; its own stylesheet is intentionally minimal) ---- */
+/* ---- Rich inline presentation; scoped to the card canvas ---- */
 
 .note-page-canvas strong {
   font-weight: 700;
@@ -416,18 +416,18 @@
   font-size: 1em;
 }
 /* Inline code inside emphasis is not italic text: keep it the size it has everywhere else. */
-.note-page-canvas em .compact-markdown-code {
+.note-page-canvas em .rich-markdown-code {
   font-size: calc(0.9em / var(--font-italic-scale));
 }
 .note-page-canvas s,
-.note-page-canvas .compact-markdown-struck {
+.note-page-canvas .rich-markdown-struck {
   text-decoration: line-through;
 }
-.note-page-canvas .compact-markdown-highlight {
+.note-page-canvas .rich-markdown-highlight {
   background: var(--md-highlight-surface);
   color: inherit;
 }
-.note-page-canvas .compact-markdown-code {
+.note-page-canvas .rich-markdown-code {
   padding: 0.1em 0.35em;
   background: var(--md-inline-code-surface);
   color: var(--md-inline-code-foreground);
@@ -435,21 +435,21 @@
   font-family: ui-monospace, monospace;
   font-size: 0.9em;
 }
-.note-page-canvas .compact-markdown-link {
+.note-page-canvas .rich-markdown-link {
   color: var(--md-link-foreground);
 }
-.note-page-canvas .compact-markdown-link-title {
+.note-page-canvas .rich-markdown-link-title {
   text-decoration: underline;
   text-decoration-color: var(--md-link-underline);
 }
-.note-page-canvas .compact-markdown-wikilink {
+.note-page-canvas .rich-markdown-wikilink {
   color: var(--md-wiki-foreground);
 }
-.note-page-canvas .compact-markdown-wikilink-title {
+.note-page-canvas .rich-markdown-wikilink-title {
   text-decoration: underline;
   text-decoration-color: var(--link-underline);
 }
-.note-page-canvas .compact-markdown-tag {
+.note-page-canvas .rich-markdown-tag {
   padding-inline: 0.3em;
   background: var(--md-tag-surface);
   color: var(--md-tag-foreground);
@@ -457,12 +457,12 @@
   font-size: 0.9em;
   font-weight: var(--fw-medium);
 }
-.note-page-canvas .compact-markdown-date {
+.note-page-canvas .rich-markdown-date {
   color: var(--md-date-foreground);
 }
 
 /* Images: constrained to the document column, never overflowing the viewport. */
-.note-page-canvas .compact-markdown-image {
+.note-page-canvas .rich-markdown-image {
   display: block;
   /*
    * Space above and below the image itself, wherever it sits: inside a list
@@ -477,7 +477,7 @@
   object-fit: contain;
   border-radius: var(--radius-md);
 }
-.note-page-canvas .compact-markdown-image-missing {
+.note-page-canvas .rich-markdown-image-missing {
   color: var(--foreground-tertiary);
 }
 
@@ -498,13 +498,13 @@
 .note-page-canvas
   .note-page-canvas__body
   > :first-child
-  > .compact-markdown-image:first-child {
+  > .rich-markdown-image:first-child {
   margin-top: 0;
 }
 .note-page-canvas
   .note-page-canvas__body
   > :last-child
-  > .compact-markdown-image:last-child {
+  > .rich-markdown-image:last-child {
   margin-bottom: 0;
 }
 
@@ -528,3 +528,10 @@
   border-radius: var(--space-16);
   margin-bottom: var(--space-20);
 }
+
+/* Preserve rich preview prefix typography from the former shared stylesheet. */
+.note-page-canvas .rich-markdown-tag .rich-markdown-tag-prefix { opacity: 1; padding-right: 2px; }
+.note-page-canvas .rich-markdown-tag[data-tag-status='unresolved'] { opacity: 1; }
+.note-page-canvas .rich-markdown-highlight { padding: 0 0.15em; }
+.note-page-canvas .rich-markdown-date .rich-markdown-date-prefix { opacity: 1; font-feature-settings: 'case' 1; }
+.note-page-canvas .rich-markdown-date[data-date-status='invalid'] { opacity: 1; font-feature-settings: 'case' 1; }

@@ -20,7 +20,7 @@ function renderBlocks(markdown: string, resolvers: RichMarkdownResolvers = {}) {
 
 /**
  * Maps parsed blocks -> elements. Tokenization/inline-styling behavior is
- * already covered by tokenizeCompactMarkdown.test.ts / renderCompactMarkdown.test.tsx;
+ * already covered by tokenizeCompactMarkdown.test.ts / renderRichMarkdownSpans.test.tsx;
  * these tests only pin the block mapping and what the surface refuses to emit.
  */
 describe('renderMarkdownBlocks — block mapping', () => {
@@ -152,8 +152,8 @@ describe('renderMarkdownBlocks — block mapping', () => {
     expect(p.querySelector('s')?.textContent).toBe('gone');
     expect(p.querySelector('mark')?.textContent).toBe('hi');
     expect(p.querySelector('code')?.textContent).toBe('code');
-    expect(p.querySelector('.compact-markdown-tag')).toBeInTheDocument();
-    expect(p.querySelector('.compact-markdown-date')).toBeInTheDocument();
+    expect(p.querySelector('.rich-markdown-tag')).toBeInTheDocument();
+    expect(p.querySelector('.rich-markdown-date')).toBeInTheDocument();
   });
 
   it('omits constructs it does not support rather than exposing their source', () => {
@@ -212,8 +212,8 @@ describe('renderMarkdownBlocks — safety', () => {
     expect(root.querySelector('[href]')).toBeNull();
     expect(root.querySelector('[tabindex]')).toBeNull();
     expect(root.querySelector('button, input, [role="link"]')).toBeNull();
-    expect(root.querySelector('.compact-markdown-link')).toBeInTheDocument();
-    expect(root.querySelector('.compact-markdown-wikilink')).toBeInTheDocument();
+    expect(root.querySelector('.rich-markdown-link')).toBeInTheDocument();
+    expect(root.querySelector('.rich-markdown-wikilink')).toBeInTheDocument();
   });
 
   it('does not render frontmatter when given the body the vault parser produces', () => {
@@ -259,7 +259,7 @@ describe('renderMarkdownBlocks — images and resolvers', () => {
     const root = renderBlocks('![[missing.png]]', { resolveEmbedImage, resolveEmbed });
 
     expect(root.querySelector('img')).toBeNull();
-    expect(root.querySelector('.compact-markdown-image-missing')?.textContent).toBe('missing');
+    expect(root.querySelector('.rich-markdown-image-missing')?.textContent).toBe('missing');
     expect(resolveEmbed).not.toHaveBeenCalled();
   });
 
@@ -295,8 +295,8 @@ describe('renderMarkdownBlocks — images and resolvers', () => {
       resolveTag: resolveTag as never,
     });
 
-    expect(root.querySelector('.compact-markdown-wikilink')?.textContent).toBe('Resolved Title');
-    expect(root.querySelector('.compact-markdown-tag')?.textContent).toContain('Real Tag');
+    expect(root.querySelector('.rich-markdown-wikilink')?.textContent).toBe('Resolved Title');
+    expect(root.querySelector('.rich-markdown-tag')?.textContent).toContain('Real Tag');
   });
 });
 

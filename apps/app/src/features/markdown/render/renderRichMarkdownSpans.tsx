@@ -3,7 +3,6 @@ import { Fragment, type ReactNode } from 'react';
 import { readDateLabel, readEmbedLabel, readTagLabel, readWikiLinkLabel, type InlineLabelResolvers } from './inlineLabels';
 
 import { classifyEmbedTargetExtension } from '../editor/codemirror/embed/embedTargetKind';
-import { PAGE_IDENTITY_ICON_BY_KIND } from '../editor/codemirror/mediaPresentation/pageIdentityIcons';
 import type { ResolveEmbedImage } from '../editor/codemirror/embed/embedImageResolution';
 import type { ResolveImageSrc } from '../editor/codemirror/image/imageSrcResolution';
 import { type ResolveTag } from '../editor/codemirror/tag/tagResolution';
@@ -11,9 +10,7 @@ import { type ResolveWikiLink } from '../editor/codemirror/wikilink/wikiLinkReso
 import type { ResolvePageEmbed } from './blocks/pageEmbedResolution';
 import type { InlineSpan } from './inlineSpan';
 
-import { resolveNavigationUrl } from '@shared/helpers/openExternalUrl';
 
-import './CompactMarkdown.css';
 
 /**
  * Injected exactly like the page editor's own WikiLink/Tag/embed
@@ -27,8 +24,6 @@ import './CompactMarkdown.css';
  * target path, the same no-resolver convention.
  */
 export interface RichMarkdownResolvers extends InlineLabelResolvers {
-  /** Opt-in external URL activation; omitted by sidebar and preview callers. */
-  readonly onOpenLink?: (url: string) => void;
   /**
    * Opt-in real image display, used only by the Card view's block renderer
    * (`renderMarkdownBlocks`) — the same `ResolveEmbedImage`/`ResolveImageSrc`
@@ -38,17 +33,10 @@ export interface RichMarkdownResolvers extends InlineLabelResolvers {
    */
   readonly resolveEmbedImage?: ResolveEmbedImage;
   readonly resolveImageSrc?: ResolveImageSrc;
-  /**
-   * Opt-in: show a note embed (`![[Note]]`) the way the editor shows a wiki link — the editor's own wiki-link DOM
-   * and classes (`tok-wikilink`, its icon/emoji and underlined title; `MarkdownEditor.css`), with the target's own
-   * icon or emoji — instead of its title as plain text. Used by References, which shows the line holding the
-   * embed but never the embedded note.
-   */
-  readonly embedAsWikiLink?: boolean;
 }
 
 /**
- * Strike-ownership class (`.compact-markdown-struck` in `CompactMarkdown.css`) per the Strikethrough Rendering Contract
+ * Strike-ownership class (`.rich-markdown-struck` in `NotePageCanvas.css`) per the Strikethrough Rendering Contract
  * (`apps/app/src/features/markdown/editor/codemirror/highlight/STRIKETHROUGH.md`):
  * a semantic construct that owns its own foreground styling must also own
  * its own `text-decoration-line: line-through` when struck, rather than
@@ -56,14 +44,14 @@ export interface RichMarkdownResolvers extends InlineLabelResolvers {
  * resolves to `currentColor` of *whichever element declares the line*, not
  * of the content it happens to visually cross, so only self-owning gets
  * the line drawn in the construct's own color (verified live: an ancestor
- * `<s>` around a struck `.compact-markdown-code` painted its line in the
+ * `<s>` around a struck `.rich-markdown-code` painted its line in the
  * `<s>`'s own ambient color, not the code's red).
  *
  * Link and WikiLink also carry their own CSS underline, but — mirroring the
  * editor's own `.tok-link`/`.tok-link-title` and `.tok-wikilink`/
  * `.tok-wikilink__title` split (`MarkdownEditor.css`) — that underline lives
- * on a separate inner element (`compact-markdown-link-title`/
- * `-wikilink-title`, `CompactMarkdown.css`), never on the same element as
+ * on a separate inner element (`rich-markdown-link-title`/
+ * `-wikilink-title`, `NotePageCanvas.css`), never on the same element as
  * this style. `text-decoration-color`/`-thickness` apply uniformly to every
  * decoration line declared on one element, so composing `line-through` onto
  * the *same* element as an underline tuned for a subtle look would make the
@@ -72,7 +60,7 @@ export interface RichMarkdownResolvers extends InlineLabelResolvers {
  * its own underline, so it always renders at the default thickness/color
  * like every other construct's strike.
  */
-const STRIKE_CLASS = 'compact-markdown-struck';
+const STRIKE_CLASS = 'rich-markdown-struck';
 
 /** Appends `STRIKE_CLASS` to `base` (or returns it alone / undefined). */
 function strikeClass(base: string | undefined, struck: boolean): string | undefined {
@@ -89,10 +77,10 @@ function renderDate(isoDate: string, time: string | undefined, key: number, stru
   return (
     <span
       key={key}
-      className={strikeClass('compact-markdown-date', struck)}
+      className={strikeClass('rich-markdown-date', struck)}
       data-date-status={valid ? 'valid' : 'invalid'}
     >
-      <span className="compact-markdown-date-prefix">@</span>
+      <span className="rich-markdown-date-prefix">@</span>
       {label}
     </span>
   );
@@ -110,10 +98,10 @@ function renderWikiLink(
   return (
     <span
       key={key}
-      className={strikeClass('compact-markdown-wikilink', struck)}
+      className={strikeClass('rich-markdown-wikilink', struck)}
       data-wikilink-status={resolution.status}
     >
-      <span className="compact-markdown-wikilink-title">{resolution.displayLabel}</span>
+      <span className="rich-markdown-wikilink-title">{resolution.displayLabel}</span>
     </span>
   );
 }
@@ -145,48 +133,15 @@ function renderEmbed(path: string, resolveEmbed: ResolvePageEmbed | undefined): 
   return readEmbedLabel(path, resolveEmbed);
 }
 
-/**
- * Markdown Link, Autolink, and bare URL all tokenize to the same `'link'`
- * span kind (`inlineSpan.ts`) and so share this one rendering case and
- * visual treatment — a real styled `<span>`, not a bare string, using the
- * exact same semantic tokens the editor's `.tok-link`/`.tok-link-title`
- * already use (`--md-link-foreground`/`--md-link-underline`,
- * `CompactMarkdown.css`), never `.tok-link` itself. Deliberately still a
- * `<span>` by default. Task collections opt into an anchor on the inner title;
- * the outer span retains ownership of its existing composed strike.
- */
+/** Inert rich link label; the card is the sole click target. */
 function renderLink(
   span: Extract<InlineSpan, { kind: 'link' }>,
   key: number,
-  struck: boolean,
-  onOpenLink: RichMarkdownResolvers['onOpenLink']
+  struck: boolean
 ): ReactNode {
-  let href: string | undefined;
-  if (onOpenLink && span.href) {
-    try {
-      const resolved = resolveNavigationUrl(span.href);
-      // A real anchor must not expose executable or local-file destinations.
-      if (['https:', 'http:', 'mailto:', 'tel:'].includes(new URL(resolved).protocol)) href = resolved;
-    } catch { /* Keep unsupported destinations as the existing non-interactive text. */ }
-  }
   return (
-    <span key={key} className={strikeClass('compact-markdown-link', struck)}>
-      {href ? (
-        <a
-          className="compact-markdown-link-title"
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            onOpenLink?.(href);
-          }}
-          onKeyDown={(event) => event.stopPropagation()}
-        >
-          {span.label}
-        </a>
-      ) : <span className="compact-markdown-link-title">{span.label}</span>}
+    <span key={key} className={strikeClass('rich-markdown-link', struck)}>
+      <span className="rich-markdown-link-title">{span.label}</span>
     </span>
   );
 }
@@ -197,10 +152,10 @@ function renderTag(name: string, resolveTag: ResolveTag | undefined, key: number
   return (
     <span
       key={key}
-      className={strikeClass('compact-markdown-tag', struck)}
+      className={strikeClass('rich-markdown-tag', struck)}
       data-tag-status={resolution.status}
     >
-      <span className="compact-markdown-tag-prefix">#</span>
+      <span className="rich-markdown-tag-prefix">#</span>
       {resolution.displayLabel}
     </span>
   );
@@ -323,13 +278,13 @@ function renderRichMarkdownSpan(span: InlineSpan, resolvers: RichMarkdownResolve
       return <Fragment key={key}>{renderStruckChildren(span.children, resolvers)}</Fragment>;
     case 'highlight':
       return (
-        <mark key={key} className={strikeClass('compact-markdown-highlight', struck)}>
+        <mark key={key} className={strikeClass('rich-markdown-highlight', struck)}>
           {renderRichMarkdownSpans(span.children, resolvers)}
         </mark>
       );
     case 'code':
       return (
-        <code key={key} className={strikeClass('compact-markdown-code', struck)}>
+        <code key={key} className={strikeClass('rich-markdown-code', struck)}>
           {span.value}
         </code>
       );
@@ -340,7 +295,7 @@ function renderRichMarkdownSpan(span: InlineSpan, resolvers: RichMarkdownResolve
     case 'date':
       return renderDate(span.isoDate, span.time, key, struck);
     case 'link':
-      return renderLink(span, key, struck, resolvers.onOpenLink);
+      return renderLink(span, key, struck);
     case 'image':
       return renderImage(span, resolvers, key);
     case 'embed':
@@ -370,7 +325,7 @@ function renderImage(
   }
   const resolution = resolvers.resolveImageSrc(span.src);
   const url = resolution.status === 'resolved' ? resolution.url : span.src;
-  return <img key={key} className="compact-markdown-image" src={url} alt={span.alt} draggable={false} />;
+  return <img key={key} className="rich-markdown-image" src={url} alt={span.alt} draggable={false} />;
 }
 
 /**
@@ -390,60 +345,20 @@ function renderEmbedSpan(
   if (resolvers.resolveEmbedImage && classifyEmbedTargetExtension(path) === 'image') {
     const resolution = resolvers.resolveEmbedImage(path, alias);
     if (resolution.status === 'image') {
-      return <img key={key} className="compact-markdown-image" src={resolution.url} alt={resolution.alt} draggable={false} />;
+      return <img key={key} className="rich-markdown-image" src={resolution.url} alt={resolution.alt} draggable={false} />;
     }
     if (resolution.status === 'unresolved') {
       return (
-        <span key={key} className="compact-markdown-image-missing">
+        <span key={key} className="rich-markdown-image-missing">
           {resolution.alt}
         </span>
       );
     }
   }
-  if (resolvers.embedAsWikiLink && resolvers.resolveEmbed) {
-    return renderEmbedWikiLink(path, resolvers.resolveEmbed, key);
-  }
   // A hook for surfaces that lay out a block embed (a note or PDF, shown here by its title) differently from running text; unstyled by default.
   return (
-    <span key={key} className="compact-markdown-embed">
+    <span key={key} className="rich-markdown-embed">
       {renderEmbed(path, resolvers.resolveEmbed)}
     </span>
   );
 }
-
-/**
- * A note embed drawn as the editor draws a wiki link: the same element and class structure `WikiLinkWidget.ts`
- * builds (an icon-wrap holding the page's emoji or its default icon, then the underlined title), so the shared
- * `.tok-wikilink*` rules in `MarkdownEditor.css` give the font, emoji and icon sizing. An embed that does not
- * resolve gets the generic note icon and the unresolved status, as an unresolved wiki link does.
- */
-function renderEmbedWikiLink(path: string, resolveEmbed: ResolvePageEmbed, key: number): ReactNode {
-  const resolution = resolveEmbed(path);
-  const resolved = resolution.status === 'resolved';
-  const label = resolution.status === 'resolved' ? resolution.title : resolution.displayLabel;
-  const emoji = resolution.status === 'resolved' ? resolution.emoji : null;
-  const icon = resolution.status === 'resolved' ? resolution.icon : 'note';
-
-  return (
-    <span
-      key={key}
-      className="tok-wikilink compact-markdown-embed-wikilink"
-      data-wikilink-status={resolved ? 'resolved' : 'unresolved'}
-    >
-      {emoji ? (
-        <span className="tok-wikilink__icon-wrap">
-          <span className="tok-wikilink__emoji">{emoji}</span>
-        </span>
-      ) : (
-        <span
-          className="tok-wikilink__icon-wrap"
-          dangerouslySetInnerHTML={{
-            __html: PAGE_IDENTITY_ICON_BY_KIND[icon].replace('<svg ', '<svg class="tok-wikilink__icon" '),
-          }}
-        />
-      )}
-      <span className="tok-wikilink__title">{label}</span>
-    </span>
-  );
-}
-
