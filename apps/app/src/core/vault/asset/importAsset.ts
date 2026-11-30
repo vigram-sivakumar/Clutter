@@ -12,10 +12,9 @@ import { retryDestinationCollision, type VaultFileSystem } from '../providers/Va
  * cover-specific metadata), so this is an extraction, not a
  * generalization: `importCoverAsset` now delegates here unchanged.
  *
- * Non-Gate write — an asset file never becomes a `Page`/`Folder` in the
- * Vault domain model, so it falls outside what the Persistence Gate
- * governs at all (ARCHITECTURE_RULES.md rule 2's own scope clause), the
- * same reasoning `importCoverAsset` already relied on.
+ * Raw user-content ingress: the live Application holds ADR-083 admission
+ * across allocation, copy and Sync registration. This helper owns only
+ * name selection and no-clobber I/O, not domain installation.
  */
 export async function importAsset(
   fileSystem: VaultFileSystem,
@@ -104,6 +103,10 @@ export function mediaNameKey(name: string): string {
   return name.normalize('NFC').toLowerCase();
 }
 
+// Retained allocation protection for callers outside a single Application's
+// admission lifetime (including private managed avatars and multiple
+// compositions in this process). This is not a cross-process lock or a
+// substitute for the live Application's admitted public namespace scan.
 const importQueues = new Map<string, Promise<unknown>>();
 function serializeMediaImport<T>(root: string, run: () => Promise<T>): Promise<T> {
   const previous = importQueues.get(root) ?? Promise.resolve();
@@ -161,8 +164,8 @@ export function pastedAssetFileName(name: string, mimeType: string): string {
 
 /**
  * Writes bytes from the clipboard into `{vaultRoot}/Assets/` (collision-free, like `importAsset`) and
- * returns the vault-relative reference. The bytes-in counterpart of `importAsset`; non-Gate for the same
- * reason (an asset file never becomes a Page/Folder).
+ * returns the vault-relative reference. The bytes-in counterpart of `importAsset`; live callers hold
+ * the same ADR-083 admission through registration.
  */
 export async function importAssetBytes(
   fileSystem: VaultFileSystem,
