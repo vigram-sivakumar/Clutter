@@ -3,7 +3,7 @@ import type { UnsplashOrientation } from '@core/integrations/unsplash/UnsplashAp
 import type { CoverCredit } from '@core/vault/models/PageMetadata';
 import './ImagePicker.css';
 import { ImagePickerLink } from './ImagePicker.Link';
-import { ImagePickerUpload } from './ImagePicker.Upload';
+import { ImagePickerUpload } from '@components/image-picker-upload/ImagePicker.Upload';
 import { ImagePickerAsset } from './ImagePicker.Asset';
 import { ImagePickerUnsplash } from './ImagePicker.Unsplash';
 import { AppIcon } from '@shared/icon';

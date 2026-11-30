@@ -1,5 +1,5 @@
 import type { FolderItemLimitChoice } from '@shared/helpers/folderItemLimitPreference';
-import { SettingsChoice } from '../settings-entry/SettingsChoice';
+import { SettingsChoice } from '@components/settings-entry/SettingsChoice';
 
 const OPTIONS: readonly { value: FolderItemLimitChoice; label: string }[] = [
   { value: 5, label: '5 items' },

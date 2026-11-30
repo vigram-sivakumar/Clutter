@@ -1,6 +1,6 @@
 import { Switch } from '@components/switch/Switch';
 import { useApplyTemplateCover, writeApplyTemplateCover } from '@shared/helpers/applyTemplateCoverPreference';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function ApplyTemplateCoverSetting() {
   const apply = useApplyTemplateCover();

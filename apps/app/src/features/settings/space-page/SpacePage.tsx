@@ -8,7 +8,7 @@ import { AppIcon } from '@shared/icon';
 import { isValidSpaceFolderName } from '@core/vault/ingest/spaceFolderName';
 import { Pill } from '@components/property-list/Pill';
 import { CHANGE_LOCATION_LABEL } from '@components/missing-space-dialog/MissingSpaceDialog';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
 import { SettingsSection } from '../settings-section/SettingsSection';
 import './SpacePage.css';

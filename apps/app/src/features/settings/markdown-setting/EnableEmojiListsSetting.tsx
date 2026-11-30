@@ -1,6 +1,6 @@
 import { Switch } from '@components/switch/Switch';
 import { useEnableEmojiLists, writeEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function EnableEmojiListsSetting() {
   const enabled = useEnableEmojiLists();

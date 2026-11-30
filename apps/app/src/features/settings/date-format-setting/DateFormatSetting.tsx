@@ -6,7 +6,7 @@ import {
   type DateFormatChoice,
 } from '@shared/helpers/time/dateFormatPreference';
 import { formatDateFormatExample } from '@shared/helpers/time/dateDisplay';
-import { SettingsChoice } from '../settings-entry/SettingsChoice';
+import { SettingsChoice } from '@components/settings-entry/SettingsChoice';
 
 interface DateFormatOption {
   readonly value: DateFormatChoice;

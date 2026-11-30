@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_SPACE_SETTINGS, type SpaceSettingsSource } from '../space-settings/SpaceSettingsSource';
-import { SettingsChoice } from '../settings-entry/SettingsChoice';
+import { SettingsChoice } from '@components/settings-entry/SettingsChoice';
 
 // The note's own layout names are `'above'` and `'side'`; the cover menu on a note calls them Top and Right.
 const OPTIONS: readonly { value: 'side' | 'above'; label: string }[] = [

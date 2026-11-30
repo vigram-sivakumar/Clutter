@@ -1,6 +1,6 @@
 import { Switch } from '@components/switch/Switch';
 import { useShowAssetsInFolders, writeShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPreference';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function ShowAssetsInFoldersSetting() {
   const show = useShowAssetsInFolders();

@@ -3,7 +3,7 @@ import {
   useWeekStart,
   writeWeekStart,
 } from '@features/daily-notes/calendar/weekStart';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function WeekStartSetting() {
   const weekStart = useWeekStart();

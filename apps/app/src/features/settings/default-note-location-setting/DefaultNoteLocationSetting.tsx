@@ -6,7 +6,7 @@ import { Overlay } from '@components/overlay/Overlay';
 import { getPageIcon } from '@core/presentation/getPageIcon';
 import { getSystemLocationPresentation } from '@core/presentation/systemPresentation';
 import { AppIcon } from '@shared/icon';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 /** A folder a new note can be created in. */
 export interface NoteLocationOption {

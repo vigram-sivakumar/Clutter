@@ -38,6 +38,8 @@ export function summarizeAppDependencies(records) {
   const root = 'apps/app/src/';
   const graph = new Map();
   const byLayer = new Map();
+  const placementEdges = [];
+  const selfImports = [];
   for (const edge of records) {
     if (edge.typeOnly || edge.resolution !== 'typescript' ||
       !edge.path.startsWith(root) || !edge.target?.startsWith(root)) continue;
@@ -48,6 +50,10 @@ export function summarizeAppDependencies(records) {
     const layer = path => path.slice(root.length).split('/')[0];
     const key = layer(edge.path) + ' -> ' + layer(edge.target);
     byLayer.set(key, (byLayer.get(key) ?? 0) + 1);
+    if (edge.path === edge.target) selfImports.push(edge.path);
+    if (['features -> app', 'components -> app', 'components -> features', 'shared -> components'].includes(key)) {
+      placementEdges.push({ from: edge.path.slice(root.length), to: edge.target.slice(root.length) });
+    }
   }
   // Tarjan SCC: a single traversal of the graph; include self-imports.
   let next = 0;
@@ -82,6 +88,8 @@ export function summarizeAppDependencies(records) {
     edges: [...graph.values()].reduce((count, set) => count + set.size, 0),
     byLayer: Object.fromEntries([...byLayer].sort(([a], [b]) => a.localeCompare(b))),
     cycles,
+    selfImports: selfImports.sort(),
+    placementEdges: placementEdges.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to)),
   };
 }
 
@@ -121,4 +129,22 @@ export function guardedNativeCommandReference(path, command) {
   const root = 'apps/app/src/';
   if (!path.startsWith(root) || !Object.hasOwn(protectedOwners, command)) return null;
   return { command, allowed: protectedOwners[command].includes(path.slice(root.length)) };
+}
+
+
+// One existing intentional recursive construction: the embed factory builds
+// the same permanently read-only editor extensions for eligible descendant
+// notes. Ancestry and max-depth checks precede construction. This exception
+// applies to exactly the mutual pair, not larger SCCs or self-imports.
+const embedCycle = [
+  'apps/app/src/features/markdown/editor/codemirror/buildEditorExtensions.ts',
+  'apps/app/src/features/markdown/editor/codemirror/embed/embedLivePreview.ts',
+];
+
+export function unexpectedDependencyCycles(graph) {
+  return graph.cycles.filter(group =>
+    group.length !== embedCycle.length ||
+    group.some((path, index) => path !== embedCycle[index]) ||
+    group.some(path => graph.selfImports.includes(path))
+  );
 }

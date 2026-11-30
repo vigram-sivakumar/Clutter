@@ -1,6 +1,6 @@
 import { Switch } from '@components/switch/Switch';
 import { useShowDailyNoteEmoji, writeShowDailyNoteEmoji } from '@shared/helpers/showDailyNoteEmojiPreference';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function ShowDailyNoteEmojiSetting() {
   const show = useShowDailyNoteEmoji();

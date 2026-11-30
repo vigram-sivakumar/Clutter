@@ -5,7 +5,7 @@ import { Button } from '@components/button/Button';
 import { EmojiTray } from '@components/emoji-tray/EmojiTray';
 import { Popover } from '@components/popover/Popover';
 import { Tab, Tabs } from '@components/tabs/Tabs';
-import { ImagePickerUpload } from '@app/layouts/page/cover/image-picker/ImagePicker.Upload';
+import { ImagePickerUpload } from '@components/image-picker-upload/ImagePicker.Upload';
 import './SpaceAvatarPicker.css';
 
 type AvatarTab = 'emoji' | 'image';

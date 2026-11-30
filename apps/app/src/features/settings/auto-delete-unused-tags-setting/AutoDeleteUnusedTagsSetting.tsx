@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { Switch } from '@components/switch/Switch';
 import { DEFAULT_SPACE_SETTINGS, type SpaceSettingsSource } from '../space-settings/SpaceSettingsSource';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 const noopSubscribe = () => () => {};
 

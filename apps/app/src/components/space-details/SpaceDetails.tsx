@@ -15,7 +15,7 @@ import {
   FOLDER_EXISTS_MESSAGE,
   RENAME_REFUSED_MESSAGE,
 } from '@core/vault/providers/spaceFolders';
-import { SettingsEntry } from '@features/settings/settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import { Input } from '../input/Input';
 import { useToast } from '../toast/ToastProvider';
 import './SpaceDetails.css';

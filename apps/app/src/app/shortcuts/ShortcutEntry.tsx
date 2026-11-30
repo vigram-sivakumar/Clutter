@@ -1,6 +1,6 @@
 import { ShortcutKey } from '@components/shortcut-key/ShortcutKey';
 import { AppIcon } from '@shared/icon';
-import { SettingsEntry } from '@features/settings/settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import type { ShortcutRow } from './shortcutRows';
 import './ShortcutsDialog.css';
 

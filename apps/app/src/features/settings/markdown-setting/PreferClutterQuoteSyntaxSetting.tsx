@@ -3,7 +3,7 @@ import {
   usePreferClutterQuoteSyntax,
   writePreferClutterQuoteSyntax,
 } from '@shared/helpers/preferClutterQuoteSyntaxPreference';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function PreferClutterQuoteSyntaxSetting() {
   const enabled = usePreferClutterQuoteSyntax();

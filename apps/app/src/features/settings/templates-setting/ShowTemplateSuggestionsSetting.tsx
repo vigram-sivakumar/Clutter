@@ -3,7 +3,7 @@ import {
   useShowTemplateSuggestions,
   writeShowTemplateSuggestions,
 } from '@shared/helpers/showTemplateSuggestionsPreference';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function ShowTemplateSuggestionsSetting() {
   const show = useShowTemplateSuggestions();

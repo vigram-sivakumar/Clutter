@@ -9,7 +9,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript';
 import { createAuditResolver } from './audit-architecture-resolution.mjs';
-import { isExplicitTypeOnly, coreUiBoundaryViolation, summarizeAppDependencies, guardedNativeCommandReference } from './audit-architecture-policy.mjs';
+import { isExplicitTypeOnly, coreUiBoundaryViolation, summarizeAppDependencies, guardedNativeCommandReference, unexpectedDependencyCycles } from './audit-architecture-policy.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 const root = git('rev-parse', '--show-toplevel').trim();
@@ -22,12 +22,13 @@ const tracked = new Set(paths);
 const emit = (record) => process.stdout.write(JSON.stringify(record) + '\n');
 const checkCoreUi = process.argv.includes('--check-core-ui');
 const checkNativeOwners = process.argv.includes('--check-native-owners');
+const checkCycles = process.argv.includes('--check-cycles');
 const importRecords = [];
-const counts = { tracked: paths.length, classified: 0, syntaxFiles: 0, textFiles: 0, imports: 0, candidates: 0, parseDiagnostics: 0, readErrors: 0, unresolvedLocalImports: 0, configDiagnostics: 0, compilerResolvedTrackedImports: 0, trackedAssetImports: 0, coreUiBoundaryViolations: 0, nativeCommandReferences: 0, nativeOwnerViolations: 0 };
+const counts = { tracked: paths.length, classified: 0, syntaxFiles: 0, textFiles: 0, imports: 0, candidates: 0, parseDiagnostics: 0, readErrors: 0, unresolvedLocalImports: 0, configDiagnostics: 0, compilerResolvedTrackedImports: 0, trackedAssetImports: 0, coreUiBoundaryViolations: 0, nativeCommandReferences: 0, nativeOwnerViolations: 0, unexpectedDependencyCycles: 0 };
 const byRole = {};
 const byFamily = {};
 const codeExt = /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/i;
-const textExt = /\.(?:rs|sh|bash|py|json|toml|ya?ml|html|css|scss|sql|plist|entitlements|xcprivacy|md)$/i;
+const textExt = /\.(?:rs|m|mm|h|sh|bash|py|json|toml|ya?ml|html|css|scss|sql|plist|entitlements|xcprivacy|md)$/i;
 const isTest = /(?:^|\/)(?:__tests__|fixtures|testing|test|tests)(?:\/|$)|\.(?:test|spec)\.[^/]+$/i;
 const lockFile = /(?:^|\/)(?:package-lock\.json|Cargo\.lock|pnpm-lock\.yaml|yarn\.lock)$/;
 const generated = /(?:^|\/)(?:dist|target|node_modules|gen\/schemas)(?:\/|$)/;
@@ -36,7 +37,7 @@ function role(path) {
   if (generated.test(path)) return 'generated-candidate';
   if (isTest.test(path)) return 'test-or-fixture';
   if (/\.md$/i.test(path)) return 'contract-or-doc';
-  if (codeExt.test(path) || /\.(?:rs|sh|bash|py)$/i.test(path)) return 'source-or-tool';
+  if (codeExt.test(path) || /\.(?:rs|m|mm|h|sh|bash|py)$/i.test(path)) return 'source-or-tool';
   if (textExt.test(path)) return 'configuration-or-text';
   return 'other-resource';
 }
@@ -54,7 +55,7 @@ const families = {
   I07_cache: /^(?:Map|Set|WeakMap|WeakSet|useMemo|useCallback|memo|invalidate|invalidateCache|clearCache|rebuild|refreshProjections|refreshTasks|buildTasks|buildTags|sort|filter|find|flatMap|reduce|cache|memoize|gc)$/,
 };
 const construction = /(?:Application|Operations|Coordinator|Service|Registry|Session|Workspace|Selector|Store|Projection|Builder|Rebuilder|Parser|Extractor|Analyzer|Mapper|Resolver|Index|FileSystem|Watcher|EditorView|EditorState|Worker|Map|Set|WeakMap|WeakSet)$/;
-const textPattern = /\b(?:tauri::command|invoke_handler|generate_handler|std::fs|tokio::fs|write_all|sync_all|rename|remove_file|create_dir|Command::new|spawn|Mutex|RwLock|Atomic\w*|watcher|notify|capabilities|permissions|allowlist|entitlements|security|updater|signing|notari[sz]|sandbox|release|publish|cargo|npm|fsync|flock|rm\s+-[rf]+|git\s+push|wrangler)\b/gi;
+const textPattern = /\b(?:NSApplication|dispatch_async|dispatch_get_main_queue|SPUUpdater|SPUStandardUpdaterController|tauri::command|invoke_handler|generate_handler|std::fs|tokio::fs|write_all|sync_all|rename|remove_file|create_dir|Command::new|spawn|Mutex|RwLock|Atomic\w*|watcher|notify|capabilities|permissions|allowlist|entitlements|security|updater|signing|notari[sz]|sandbox|release|publish|cargo|npm|fsync|flock|rm\s+-[rf]+|git\s+push|wrangler)\b/gi;
 
 const resolveImport = createAuditResolver(root, tracked, diagnostic => {
   counts.configDiagnostics++;
@@ -184,5 +185,8 @@ for (const path of paths) {
   }
 }
 const dependencyGraph = summarizeAppDependencies(importRecords);
+const unexpectedCycles = unexpectedDependencyCycles(dependencyGraph);
+counts.unexpectedDependencyCycles = unexpectedCycles.length;
+for (const members of unexpectedCycles) emit({ kind: 'dependencyCycleViolation', members });
 emit({ kind: 'summary', revision, counts, byRole, byFamily, dependencyGraph, note: 'All candidates require source/contract review. Unresolved local imports can include non-TS assets/config aliases. Tests, docs, generated and lockfile contents require separate classification/review. No architecture acceptance inferred.' });
-if (counts.readErrors || counts.parseDiagnostics || counts.configDiagnostics || (checkCoreUi && counts.coreUiBoundaryViolations) || (checkNativeOwners && counts.nativeOwnerViolations)) process.exitCode = 1;
+if (counts.readErrors || counts.parseDiagnostics || counts.configDiagnostics || (checkCoreUi && counts.coreUiBoundaryViolations) || (checkNativeOwners && counts.nativeOwnerViolations) || (checkCycles && counts.unexpectedDependencyCycles)) process.exitCode = 1;

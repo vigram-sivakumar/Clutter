@@ -5,7 +5,7 @@ import { TemplatePicker } from '@components/template-picker/TemplatePicker';
 import type { CollectionEntryModel } from '@features/collection/page/CollectionEntryModel';
 import { AppIcon } from '@shared/icon';
 import type { PreferredTemplatesContext } from '@core/application/templates/PreferredTemplatesStore';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
 import { SettingsSection } from '../settings-section/SettingsSection';
 import './PreferredTemplates.css';

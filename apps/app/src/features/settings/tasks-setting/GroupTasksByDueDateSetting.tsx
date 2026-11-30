@@ -3,7 +3,7 @@ import {
   useGroupTasksByDueDate,
   writeGroupTasksByDueDate,
 } from '@shared/helpers/groupTasksByDueDatePreference';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function GroupTasksByDueDateSetting() {
   const group = useGroupTasksByDueDate();

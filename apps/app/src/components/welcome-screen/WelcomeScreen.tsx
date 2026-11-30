@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useToast } from '../toast/ToastProvider';
 
-import { SettingsEntry } from '@features/settings/settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import { AppIcon } from '@shared/icon';
 import './WelcomeScreen.css';
 

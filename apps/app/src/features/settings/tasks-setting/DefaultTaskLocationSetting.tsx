@@ -4,7 +4,7 @@ import {
   subscribeDefaultTaskLocation,
   writeDefaultTaskLocation,
 } from '@shared/helpers/defaultTaskLocationPreference';
-import { SettingsChoice } from '../settings-entry/SettingsChoice';
+import { SettingsChoice } from '@components/settings-entry/SettingsChoice';
 
 const OPTIONS = [
   { value: 'inbox', label: 'Inbox' },

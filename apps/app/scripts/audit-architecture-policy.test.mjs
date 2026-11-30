@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
-import { isExplicitTypeOnly, coreUiBoundaryViolation, summarizeAppDependencies, guardedNativeCommandReference } from './audit-architecture-policy.mjs';
+import { isExplicitTypeOnly, coreUiBoundaryViolation, summarizeAppDependencies, guardedNativeCommandReference, unexpectedDependencyCycles } from './audit-architecture-policy.mjs';
 
 test('classifies explicitly type-only clauses without treating mixed or side-effect imports as type-only', () => {
   const cases = [
@@ -64,4 +64,23 @@ test('guards exact native persistence command references and permits the existin
   assert.equal(guardedNativeCommandReference(p + 'features/notes/editor.ts', 'frontend_ready'), null);
   assert.equal(guardedNativeCommandReference('packages/automation/test.ts', 'atomic_write_file'), null);
   assert.equal(guardedNativeCommandReference(p + 'features/notes/editor.ts', 'constructor'), null);
+});
+
+
+test('reports UI placement edges separately and rejects any cycle beyond the precise recursive embed pair', () => {
+  const p = 'apps/app/src/';
+  const a = 'features/markdown/editor/codemirror/buildEditorExtensions.ts';
+  const b = 'features/markdown/editor/codemirror/embed/embedLivePreview.ts';
+  const edge = (from, to, extra = {}) => ({ path: p + from, target: p + to, resolution: 'typescript', typeOnly: false, ...extra });
+  const baseline = [edge(a, b), edge(b, a), edge('features/view.ts', 'app/layout.ts'), edge('components/picker.ts', 'features/folder.ts'), edge('components/picker.ts', 'features/folder.ts'), edge('core/c.ts', 'features/view.ts', { typeOnly: true })];
+  const graph = summarizeAppDependencies(baseline);
+  assert.deepEqual(unexpectedDependencyCycles(graph), []);
+  assert.deepEqual(graph.placementEdges, [
+    { from: 'components/picker.ts', to: 'features/folder.ts' },
+    { from: 'features/view.ts', to: 'app/layout.ts' },
+  ]);
+  assert.deepEqual(unexpectedDependencyCycles(summarizeAppDependencies([])), []);
+  assert.equal(unexpectedDependencyCycles(summarizeAppDependencies([...baseline, edge(a, a)])).length, 1);
+  assert.equal(unexpectedDependencyCycles(summarizeAppDependencies([...baseline, edge(a, 'features/extra.ts'), edge('features/extra.ts', b)])).length, 1);
+  assert.equal(unexpectedDependencyCycles(summarizeAppDependencies([...baseline, edge('core/c.ts', 'core/c.ts')])).length, 1);
 });

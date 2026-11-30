@@ -1,5 +1,5 @@
 import { Button } from '@components/button/Button';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export type DirectUpdateStatus =
   | 'idle'

@@ -1,5 +1,5 @@
 import type { StartupBehavior } from '@core/application/Application';
-import { SettingsChoice } from '../settings-entry/SettingsChoice';
+import { SettingsChoice } from '@components/settings-entry/SettingsChoice';
 import { useStartupBehavior, writeStartupBehavior } from './startupPreference';
 
 const OPTIONS: { value: StartupBehavior; label: string }[] = [

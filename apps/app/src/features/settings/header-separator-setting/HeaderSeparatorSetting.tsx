@@ -3,7 +3,7 @@ import {
   writeHeaderSeparatorMode,
   type HeaderSeparatorMode,
 } from '@app/layouts/page/headerSeparator';
-import { SettingsChoice } from '../settings-entry/SettingsChoice';
+import { SettingsChoice } from '@components/settings-entry/SettingsChoice';
 
 const OPTIONS: { value: HeaderSeparatorMode; label: string }[] = [
   { value: 'automatic', label: 'Automatic' },

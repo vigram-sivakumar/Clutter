@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { Button } from '@components/button/Button';
 import { Switch } from '@components/switch/Switch';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import {
   LAUNCH_AT_LOGIN_STATUS_CHANGED_EVENT,
   markLaunchAtLoginInitialized,

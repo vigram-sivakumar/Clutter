@@ -1,5 +1,5 @@
 import { useTheme, type ThemePreference } from '@design-system/useTheme';
-import { SettingsChoice } from '../settings-entry/SettingsChoice';
+import { SettingsChoice } from '@components/settings-entry/SettingsChoice';
 
 const OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'Use system theme' },

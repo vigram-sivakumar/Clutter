@@ -3,7 +3,7 @@ import { useToast } from '@components/toast/ToastProvider';
 import { AppIcon } from '@shared/icon';
 import { openExternalUrl } from '@shared/helpers/openExternalUrl';
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
 
 const DISCORD_URL = 'https://discord.gg/kbPgnmAet5';

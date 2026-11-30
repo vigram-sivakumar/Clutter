@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { Button } from '@components/button/Button';
 import { RoundIconButton } from '@components/button/RoundIconButton';
 import { Dialog } from '@components/dialog/Dialog';
-import { SettingsEntry } from '@features/settings/settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import '@components/confirmation/Confirmation.css';
 import '@components/space-details/SpaceDetails.css';
 import './MissingSpaceDialog.css';

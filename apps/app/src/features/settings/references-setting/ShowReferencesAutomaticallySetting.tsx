@@ -3,7 +3,7 @@ import {
   useShowReferencesAutomatically,
   writeShowReferencesAutomatically,
 } from '@shared/helpers/showReferencesAutomaticallyPreference';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 
 export function ShowReferencesAutomaticallySetting() {
   const show = useShowReferencesAutomatically();

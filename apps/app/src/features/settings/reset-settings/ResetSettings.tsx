@@ -3,7 +3,7 @@ import { Button } from '@components/button/Button';
 import { Confirmation } from '@components/confirmation/Confirmation';
 import { Dialog } from '@components/dialog/Dialog';
 import { useToast } from '@components/toast/ToastProvider';
-import { SettingsEntry } from '../settings-entry/SettingsEntry';
+import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
 import { resetAppPreferences } from './resetAppPreferences';
 import type { ResetSettingsOutcome } from './resetSettingsToDefaults';

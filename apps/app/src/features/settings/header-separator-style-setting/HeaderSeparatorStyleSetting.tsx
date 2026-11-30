@@ -4,7 +4,7 @@ import {
   writeHeaderSeparatorStyle,
   type HeaderSeparatorStyle,
 } from '@app/layouts/page/headerSeparator';
-import { SettingsChoice } from '../settings-entry/SettingsChoice';
+import { SettingsChoice } from '@components/settings-entry/SettingsChoice';
 import './HeaderSeparatorStyleSetting.css';
 
 /** The divider's variants under their user-facing names. */
