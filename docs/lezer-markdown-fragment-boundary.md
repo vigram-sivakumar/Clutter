@@ -25,4 +25,16 @@ No upstream release fixing this exact reproduction has been verified. Remove the
 - 0062109a: production TypeScript/Vite build passed (chunk-size warning reported); 89/89 targeted tests passed (2 files, 4.17 s). Exact node ranges, nested structural transitions, reversible edits and distant subtree identity reuse passed. The large-document test requires over 80% reuse of eligible measured heading objects, not a timing threshold. Working tree clean.
 - 335ac5ed: removed temporary diagnostic logging and microtasks; owner subsequently reported original native reproduction fixed and all tests passed. Exact full-suite count, tested SHA, clean-install output and complete native editor/table checklist have not yet been supplied. Do not infer that every required gate has passed from this report alone.
 
-Remaining: comparative timing against the unmodified locked parser; record exact full regression and build evidence, clean install and lockfile status; confirm complete applicable native contract; review final diff and obtain explicit promotion approval. No release.
+Remaining: record exact full regression and build evidence, clean install and lockfile status; confirm complete applicable native contract; review final diff and obtain explicit promotion approval. No release.
+
+### Comparative performance — verified at 38de77c2
+
+Benchmark command: `node scripts/benchmark-lezer-markdown.mjs`. 20 warm-up and 61 measured iterations per fixture; median milliseconds, original locked CJS parser vs patched CJS parser vs fresh patched parse. Working tree clean.
+
+| Fixture | Characters | Original | Patched | Fresh | Original / patched correctness |
+|---|---:|---:|---:|---:|---|
+| Ordinary insertion | 36180 | 0.423 | 0.417 | 3.755 | pass / pass |
+| Leading structural outdent | 36208 | 0.425 | 0.435 | 3.700 | fail / pass |
+| Middle structural outdent | 36208 | 0.491 | 0.479 | 3.747 | pass / pass |
+
+No material timing regression observed in these workloads. Patched incremental parsing remains substantially faster than fresh parsing. This is a local parser microbenchmark, not a claim about every workload or native UI latency.
