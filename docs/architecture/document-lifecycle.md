@@ -1,0 +1,83 @@
+# Document lifecycle and committed edits
+
+> **Review draft — not authoritative.** Prepared against `3768345ac2af63ced653088d256f192f3f714501`. Existing approved specifications, decisions and mandatory governance remain in force until the owner approves the coordinated cutover. Do not use this draft to resolve a disagreement by changing runtime behaviour.
+
+## Contract summary
+
+**Owners:** `DocumentRegistry` and `DocumentSession` own open body identity/revisions; `SaveCoordinator` owns save lifecycle and timers; `PageOperations` brokers mutations and owns committed field channels. `DocumentEditing` is not an independent persistence service. A meaningful draft promotion uses the existing facade and Gate; an unopened body mutation follows the broker's durable transform path. A guarded installed-body publication is an acknowledgement, not a second save or edit entrypoint.
+
+See [persistence](persistence.md), [read models](read-models.md) and [durability](durability.md).
+
+## Reconciliation before cutover
+
+Source at the pinned revision: [SaveCoordinator](../../apps/app/src/core/engine/SaveCoordinator.ts) defines a 2,000 ms autosave debounce, 30,000 ms ceiling and retry delays of 2,000, 4,000, 8,000, 16,000 and 30,000 ms. Separate save-channel and installed-edit acknowledgement APIs exist. [EffectivePageState](../../apps/app/src/core/application/page/EffectivePageState.ts) observes session lifecycle and committed fields. `DocumentRegistry.subscribe` is implemented; the old pending-Phase-11 comment in the preserved API is stale. Exact registry/session method signatures, draft promotion, field channels and close/drain rules require reconciliation with sections 6/11 and ADR-017/037/059/080/081/082/084. Editor undo/redo is owned by CodeMirror history; do not describe a future revision-log implementation as current behaviour.
+
+## Existing specification extraction
+
+The following preserves the full original section 9 of the [frozen specification](../architecture-specification.md), including its historical wording and examples, with decision links adjusted for this location. It is a temporary review working block, not a second permanent specification. Reconcile every API, amendment and cross-reference before retiring the old section.
+
+### Responsibilities
+Own the live edit buffer, revision tracking, and save-lifecycle state for pages currently open in an editor — kept as `PageOperations`'s internal collaborator, not a peer application-layer service.
+
+### Public API (internal to `application/` — not exported outside it)
+
+```ts
+- class DocumentRegistry {
+    open(id: string, initialContent: string): DocumentSession;
+    get(pageId: string): DocumentSession | undefined;
+    getAll(): readonly DocumentSession[];
+    close(pageId: string): void;
+    clear(): void;
+    subscribe(listener: () => void): () => void; // ADR-080 accepted; implementation pending Phase 11 gate
+  }
+
+- class DocumentSession {
+    commit(transaction: DocumentTransaction): DocumentRevision;
+    publishInstalled(transaction: DocumentTransaction, fingerprint: string | undefined): void;
+    beginSave(): void;
+    markSaved(revision: DocumentRevision): void;
+    markSaveFailed(): void;
+    subscribe(listener: () => void): Unsubscribe;
+    get id(): string;
+    get currentRevision(): DocumentRevision;
+    get isDirty(): boolean;
+  }
+```
+
+[ADR-018](../adr/018-document-editing-identity-decoupling.md): `open`'s first parameter and `DocumentSession`'s own identity are a bare `id`, not a `Page` — `DocumentEditing` has no reference to `Page` or `Vault` anywhere. This was already this section's literal text; the shipped code had drifted from it (`open(page: Page)`) until ADR-018 corrected the code to match, rather than the reverse. `currentRevision`/`isDirty` are likewise a correction toward already-shipped code (`DocumentSession.ts`), added to this listing by [ADR-031](../adr/031-app-initiated-body-mutation-routing.md) because that ADR's dispatch rule depends on both being part of `DocumentEditing`'s stated public contract, not merely present in the implementation.
+
+[ADR-031](../adr/031-app-initiated-body-mutation-routing.md): `DocumentSession` is the exclusive owner of a page's current content for as long as a session is open for it. `commit(transaction)` is the canonical target for **every** app-initiated body mutation while a session is open — not only editor keystrokes — but it is never called directly for this purpose: `PageOperations.mutateBody()` (§6) reaches it exclusively through `PageOperations.commitEdit()`, the same method a keystroke-originated edit already uses, because `commitEdit()` is what also arms `SaveCoordinator`'s autosave timer — a bare `session.commit()` call would leave a non-editor-originated mutation committed but with no scheduled persistence. `DocumentEditing` itself remains unaware of any of this — `commit()` has no notion of "editor-originated" versus not, since a commit is a commit regardless of what produced the `DocumentTransaction` — this preserves ADR-018's identity-free boundary exactly, pushing all session-vs-`Vault` routing logic, and the choice of `commitEdit()` over `commit()`, up into `PageOperations`.
+
+[ADR-084](../adr/084-confirmed-relocation-reference-maintenance.md) B2 publication refinement: for content already installed on disk (guarded maintenance, Sync's eligible clean-session adoption, and explicit disk-version adoption), `publishInstalled` publishes the current and saved revision, Clean state and corresponding disk fingerprint together before notifying observers. Reuse the ordinary revision construction/no-op rule; disposed sessions remain inert. This is an in-memory acknowledgement only, never an edit or persistence entrypoint. A reentrant edit or save observing the published revision starts from that settled base; the earlier acknowledgement must not clear its newer lifecycle/timers. Ordinary commits and ordinary save completions retain their existing contracts.
+
+### Internal collaborators
+`- DocumentRevision`, `- DocumentTransaction`, `- DocumentState`, `- SaveCoordinator`.
+
+### Lifecycle
+A `DocumentSession` is created on `PageOperations.open()` (seeded from the Vault's current content), `openDraft()`, or `openAtPath()` (both seeded empty — [ADR-017](../adr/017-draft-page-lifecycle.md); the id is real and stable from creation, whether or not a `Vault` page exists yet), and destroyed on `PageOperations.close()`. It is not persisted — closing and reopening a page creates a fresh session.
+
+### Invariants
+- `SaveCoordinator` guards against stale completions: if save #1 is still in flight when save #2 begins, save #1's eventual completion must not overwrite save #2's in-progress state.
+- A `DocumentSession` never writes to disk itself — it only tracks state and hands a committed transaction to `PageOperations.save()`, which is what talks to the Gate.
+
+### Concurrency model
+One `SaveCoordinator` entry per page id, tracking the currently in-flight save's identity so a late-arriving completion for a superseded save is discarded rather than corrupting state.
+
+### Ownership
+Owns in-memory edit state only. Must never own persisted state (that's `Vault`) or the actual write (that's the Gate).
+
+### Extension points
+This is the seam a future richer editor (structured blocks, concurrent cursors, undo/redo) extends — `DocumentTransaction` is deliberately already shaped as a discrete, replayable unit for that reason. No redesign needed to grow into that; it's sized for today and shaped for tomorrow. [ADR-031](../adr/031-app-initiated-body-mutation-routing.md) is the first concrete case of this seam being used by something other than the editor itself — task mutation, and every future body-mutating feature, propose a `DocumentTransaction` against an `id` exactly the way a keystroke does, with no change to `DocumentEditing` required.
+
+### Testing strategy
+State-machine tests: verify every legal transition (Loading→Clean→Saving→Clean, Saving→SaveError, stale-completion rejection) and that illegal transitions are impossible to construct.
+
+### Example
+```ts
+const session = documentRegistry.open(pageId, page.source.markdown);
+const revision = session.commit(new DocumentTransaction(newMarkdown));
+session.beginSave();
+// ... PageOperations.save() enqueues the write via the Gate, then:
+session.markSaved(revision);
+```
+
