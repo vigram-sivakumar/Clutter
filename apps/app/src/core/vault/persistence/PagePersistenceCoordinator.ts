@@ -1438,6 +1438,7 @@ export class PagePersistenceCoordinator {
     // Keep the original revision expectation across the move and the
     // metadata rewrite, including same-id recovery of an interrupted move.
     const expected = this.structuralSourceFingerprint(current);
+    let acknowledged = false;
     if (current.path !== page.path) {
       const candidateAlreadyMoved =
         !(await this.fileSystem.exists(current.path)) &&
@@ -1459,6 +1460,7 @@ export class PagePersistenceCoordinator {
         // only the native filesystem can refuse an external collision.
         destination.onMoveAttempted?.();
         await this.fileSystem.moveFile(current.path, page.path, { noClobber: true });
+        acknowledged = true;
         destination.onMoved?.();
       }
     }
@@ -1467,11 +1469,49 @@ export class PagePersistenceCoordinator {
       { fileSystem: this.fileSystem, vault: this.vault, serializer: this.serializer, parser: this.parser, rebuilder: this.rebuilder },
       page,
       current.source.markdown,
-      document => this.replaceFileGuarded(page, document, expected)
+      document => this.completeCapturedArchiveWrite(
+        acknowledged, current.path, page.path,
+        async () => expected !== undefined && await this.destinationMatchesPageIdentity(page.path, current.id) &&
+          contentIdentity(await this.fileSystem.readFile(page.path)) === expected,
+        () => this.replaceFileGuarded(page, document, expected)
+      )
     );
     if (result.status === 'install-rejected') throw result.error;
     if (result.status === 'skipped') throw new Error('Archive replacement was skipped');
     return { status: 'saved', page: result.page } as const;
+  }
+
+  /**
+   * One bounded attempt to complete the original archive metadata intent.
+   * Only an acknowledged relocation and a positively not-committed,
+   * retryable atomic write qualify. No retry of uncertain writes, conflicts,
+   * markerless identities or a previous operation's inferred move.
+   * The original error still reaches the caller; the existing same-scope
+   * Sync recovery installs what was actually written before admission ends.
+   */
+  private async completeCapturedArchiveWrite(
+    acknowledged: boolean,
+    from: string,
+    to: string,
+    unchangedIdentityAndContent: () => Promise<boolean>,
+    write: () => Promise<void>
+  ): Promise<void> {
+    try {
+      await write();
+    } catch (error) {
+      if (acknowledged && this.fileSystem.writesAreAtomic &&
+          error instanceof AtomicNotCommittedError && error.retryable &&
+          (error.reason === 'io' || error.reason === 'insufficientSpace')) {
+        try {
+          if (await confirmFileMissing(this.fileSystem, from) && await unchangedIdentityAndContent()) {
+            await write();
+          }
+        } catch (recoveryError) {
+          console.warn('Captured archive metadata could not be completed:', to, recoveryError);
+        }
+      }
+      throw error;
+    }
   }
 
   /**
@@ -1561,13 +1601,20 @@ export class PagePersistenceCoordinator {
     if (alreadyMoved) destination.onMoved?.();
     const inspected = await this.inspectFolderDocument(folder, finalFolder, alreadyMoved);
 
+    let acknowledged = false;
     if (!alreadyMoved) {
       destination.onMoveAttempted?.();
       await this.fileSystem.moveFile(folder.path, destination.path, { noClobber: true });
+      acknowledged = true;
       destination.onMoved?.();
     }
 
-    await this.replaceFolderDocument(finalFolder, inspected);
+    await this.completeCapturedArchiveWrite(
+      acknowledged, folder.path, finalFolder.path,
+      async () => typeof inspected === 'string' && await this.destinationMatchesFolderIdentity(finalFolder.path, folderId) &&
+        await this.fileSystem.readFile(`${finalFolder.path}/.folder.md`) === inspected,
+      () => this.replaceFolderDocument(finalFolder, inspected)
+    );
 
     this.vault.archiveFolder(folderId, destination.path, destination.parentId!, archivePatch);
 
@@ -1946,14 +1993,31 @@ export class PagePersistenceCoordinator {
       };
     }
 
+    let acknowledged = false;
     if (destination.path !== resource.path) {
       this.assertResourceDestinationAvailable(destination.path, resource.id);
       destination.onMoveAttempted?.();
       await this.fileSystem.moveFile(resource.path, destination.path, { noClobber: true });
+      acknowledged = true;
       destination.onMoved?.();
     }
 
-    await this.resourceArchiveStore.remove(resource.path);
+    try {
+      await this.resourceArchiveStore.remove(resource.path);
+    } catch (error) {
+      // Never remove a record for a replacement occupant. Reuse the store's
+      // confirmed-missing cleanup inside its own serialized merge.
+      if (acknowledged) {
+        try {
+          await this.resourceArchiveStore.removeRecordsOfMissingFiles(
+            path => confirmFileMissing(this.fileSystem, path), [resource.path]
+          );
+        } catch (cleanupError) {
+          console.warn('Restored resource archive record remains unresolved:', resource.path, cleanupError);
+        }
+      }
+      throw error;
+    }
 
     try {
       this.vault.updateResourcePath(resourceId, destination.path, destination.parentId);
