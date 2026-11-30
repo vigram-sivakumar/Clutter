@@ -9,7 +9,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript';
 import { createAuditResolver } from './audit-architecture-resolution.mjs';
-import { isExplicitTypeOnly, coreUiBoundaryViolation, summarizeAppDependencies, guardedNativeCommandReference, unexpectedDependencyCycles } from './audit-architecture-policy.mjs';
+import { isExplicitTypeOnly, coreUiBoundaryViolation, summarizeAppDependencies, guardedNativeCommandReference, unexpectedDependencyCycles, sharedPlacementViolation, inspectSourceOwnership } from './audit-architecture-policy.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 const root = git('rev-parse', '--show-toplevel').trim();
@@ -23,8 +23,9 @@ const emit = (record) => process.stdout.write(JSON.stringify(record) + '\n');
 const checkCoreUi = process.argv.includes('--check-core-ui');
 const checkNativeOwners = process.argv.includes('--check-native-owners');
 const checkCycles = process.argv.includes('--check-cycles');
+const checkSourceOwners = process.argv.includes('--check-source-owners');
 const importRecords = [];
-const counts = { tracked: paths.length, classified: 0, syntaxFiles: 0, textFiles: 0, imports: 0, candidates: 0, parseDiagnostics: 0, readErrors: 0, unresolvedLocalImports: 0, configDiagnostics: 0, compilerResolvedTrackedImports: 0, trackedAssetImports: 0, coreUiBoundaryViolations: 0, nativeCommandReferences: 0, nativeOwnerViolations: 0, unexpectedDependencyCycles: 0 };
+const counts = { tracked: paths.length, classified: 0, syntaxFiles: 0, textFiles: 0, imports: 0, candidates: 0, parseDiagnostics: 0, readErrors: 0, unresolvedLocalImports: 0, configDiagnostics: 0, compilerResolvedTrackedImports: 0, trackedAssetImports: 0, coreUiBoundaryViolations: 0, nativeCommandReferences: 0, nativeOwnerViolations: 0, unexpectedDependencyCycles: 0, sharedPlacementViolations: 0, sourceOwnerReferences: 0, sourceOwnerViolations: 0 };
 const byRole = {};
 const byFamily = {};
 const codeExt = /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/i;
@@ -105,6 +106,11 @@ for (const path of paths) {
       counts.parseDiagnostics++;
       emit({ kind: 'parseDiagnostic', path, start: diagnostic.start, message: ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n') });
     }
+    for (const entry of inspectSourceOwnership(path, file)) {
+      counts.sourceOwnerReferences++;
+      if (!entry.allowed) counts.sourceOwnerViolations++;
+      emit({ kind: 'sourceOwnershipReference', path, ...entry });
+    }
     const location = (node) => {
       const pos = file.getLineAndCharacterOfPosition(node.getStart(file));
       return { line: pos.line + 1, column: pos.character + 1 };
@@ -119,6 +125,11 @@ for (const path of paths) {
       const record = { kind: 'import', path, ...location(node), specifier, typeOnly, form, ...resolution };
       emit(record);
       importRecords.push(record);
+      const placementViolation = sharedPlacementViolation(record);
+      if (placementViolation) {
+        counts.sharedPlacementViolations++;
+        emit({ ...record, kind: 'boundaryViolation', rule: placementViolation });
+      }
       const violation = coreUiBoundaryViolation(record);
       if (violation) {
         counts.coreUiBoundaryViolations++;
@@ -189,4 +200,4 @@ const unexpectedCycles = unexpectedDependencyCycles(dependencyGraph);
 counts.unexpectedDependencyCycles = unexpectedCycles.length;
 for (const members of unexpectedCycles) emit({ kind: 'dependencyCycleViolation', members });
 emit({ kind: 'summary', revision, counts, byRole, byFamily, dependencyGraph, note: 'All candidates require source/contract review. Unresolved local imports can include non-TS assets/config aliases. Tests, docs, generated and lockfile contents require separate classification/review. No architecture acceptance inferred.' });
-if (counts.readErrors || counts.parseDiagnostics || counts.configDiagnostics || (checkCoreUi && counts.coreUiBoundaryViolations) || (checkNativeOwners && counts.nativeOwnerViolations) || (checkCycles && counts.unexpectedDependencyCycles)) process.exitCode = 1;
+if (counts.readErrors || counts.parseDiagnostics || counts.configDiagnostics || (checkCoreUi && counts.coreUiBoundaryViolations) || (checkNativeOwners && counts.nativeOwnerViolations) || (checkCycles && counts.unexpectedDependencyCycles) || (checkSourceOwners && (counts.sharedPlacementViolations || counts.sourceOwnerViolations))) process.exitCode = 1;

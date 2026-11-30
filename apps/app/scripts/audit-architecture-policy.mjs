@@ -148,3 +148,88 @@ export function unexpectedDependencyCycles(graph) {
     group.some(path => graph.selfImports.includes(path))
   );
 }
+
+
+/** Shared primitives must not acquire a dependency on a feature or shell;
+ * shared utilities must not render UI components. app/features are peers
+ * in the architecture target and their integration edges remain evidence. */
+export function sharedPlacementViolation(record) {
+  if (record.typeOnly || !record.target) return null;
+  const root = 'apps/app/src/';
+  if (!record.path.startsWith(root) || !record.target.startsWith(root)) return null;
+  const from = record.path.slice(root.length).split('/')[0];
+  const to = record.target.slice(root.length).split('/')[0];
+  if (from === 'components' && ['app', 'features'].includes(to)) return 'component-to-shell-or-feature';
+  if (from === 'shared' && ['app', 'features', 'components'].includes(to)) return 'shared-to-ui';
+  return null;
+}
+
+const rootOwner = 'core/application/Application.ts';
+const constructionOwners = {
+  Workspace: [rootOwner],
+  DocumentRegistry: [rootOwner],
+  PagePersistenceCoordinator: [rootOwner],
+  PageOperations: [rootOwner],
+  FolderOperations: [rootOwner],
+  NavigationRouter: [rootOwner],
+  VaultSyncService: [rootOwner],
+  LocalFileSystemWatcher: [rootOwner],
+  VaultQuery: [rootOwner, 'core/application/page/PageOperations.ts'],
+  LocalVaultProvider: [rootOwner, 'core/vault/providers/openVaultFileSystem.ts'],
+};
+
+function staticName(node) {
+  if (!node) return '';
+  if (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) return node.text;
+  if (ts.isPropertyAccessExpression(node)) return node.name.text;
+  if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) return node.argumentExpression.text;
+  if (ts.isComputedPropertyName(node) && ts.isStringLiteralLike(node.expression)) return node.expression.text;
+  return '';
+}
+
+/** Narrow syntactic owner tripwires. Named import aliases are recognised,
+ * but arbitrary runtime aliases, reflective calls and computed names require
+ * separate semantic review. Does not enforce service behavior. */
+export function inspectSourceOwnership(path, file) {
+  const root = 'apps/app/src/';
+  if (!path.startsWith(root)) return [];
+  const relative = path.slice(root.length);
+  const editor = 'features/markdown/editor/';
+  const inEditor = relative.startsWith(editor);
+  const aliases = new Map();
+  for (const node of file.statements) {
+    if (!ts.isImportDeclaration(node) || node.importClause?.isTypeOnly) continue;
+    const named = node.importClause?.namedBindings;
+    if (named && ts.isNamedImports(named)) {
+      for (const entry of named.elements) if (!entry.isTypeOnly) aliases.set(entry.name.text, (entry.propertyName ?? entry.name).text);
+    }
+  }
+  const evidence = [];
+  function record(node, rule, name, allowed) {
+    evidence.push({ line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1, rule, name, allowed });
+  }
+  function visit(node) {
+    if (ts.isNewExpression(node)) {
+      const raw = staticName(node.expression);
+      const name = ts.isIdentifier(node.expression) ? aliases.get(raw) ?? raw : raw;
+      if (Object.hasOwn(constructionOwners, name)) record(node, 'service-construction', name, constructionOwners[name].includes(relative));
+    }
+    if (inEditor && ts.isCallExpression(node)) {
+      const name = staticName(node.expression);
+      if (name === 'domEventHandlers' && node.arguments[0] && ts.isObjectLiteralExpression(node.arguments[0])) {
+        for (const prop of node.arguments[0].properties) {
+          if (staticName(prop.name) === 'paste') record(prop, 'editor-paste-registration', 'domEventHandlers', relative === editor + 'codemirror/paste/pasteRouting.ts');
+        }
+      }
+      if (name === 'addEventListener' && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text === 'paste') {
+        record(node, 'editor-paste-registration', 'addEventListener', relative === editor + 'codemirror/table-engine/tableProjection.ts');
+      }
+    }
+    if (inEditor && ts.isJsxAttribute(node) && ['onPaste', 'onPasteCapture'].includes(staticName(node.name))) {
+      record(node, 'editor-paste-registration', staticName(node.name), false);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(file);
+  return evidence;
+}

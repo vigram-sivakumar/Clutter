@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
-import { isExplicitTypeOnly, coreUiBoundaryViolation, summarizeAppDependencies, guardedNativeCommandReference, unexpectedDependencyCycles } from './audit-architecture-policy.mjs';
+import { isExplicitTypeOnly, coreUiBoundaryViolation, summarizeAppDependencies, guardedNativeCommandReference, unexpectedDependencyCycles, sharedPlacementViolation, inspectSourceOwnership } from './audit-architecture-policy.mjs';
 
 test('classifies explicitly type-only clauses without treating mixed or side-effect imports as type-only', () => {
   const cases = [
@@ -83,4 +83,37 @@ test('reports UI placement edges separately and rejects any cycle beyond the pre
   assert.equal(unexpectedDependencyCycles(summarizeAppDependencies([...baseline, edge(a, a)])).length, 1);
   assert.equal(unexpectedDependencyCycles(summarizeAppDependencies([...baseline, edge(a, 'features/extra.ts'), edge('features/extra.ts', b)])).length, 1);
   assert.equal(unexpectedDependencyCycles(summarizeAppDependencies([...baseline, edge('core/c.ts', 'core/c.ts')])).length, 1);
+});
+
+
+test('keeps shared utilities and components below shell/feature integration without banning UI peers', () => {
+  const root = 'apps/app/src/';
+  const edge = (from, to, typeOnly = false) => ({ path: root + from, target: root + to, typeOnly });
+  assert.equal(sharedPlacementViolation(edge('components/picker.ts', 'features/notes.ts')), 'component-to-shell-or-feature');
+  assert.equal(sharedPlacementViolation(edge('components/picker.ts', 'app/layout.ts')), 'component-to-shell-or-feature');
+  assert.equal(sharedPlacementViolation(edge('shared/helpers/drop.ts', 'components/feedback.ts')), 'shared-to-ui');
+  assert.equal(sharedPlacementViolation(edge('shared/helpers/drop.ts', 'features/view.ts')), 'shared-to-ui');
+  assert.equal(sharedPlacementViolation(edge('shared/helpers/drop.ts', 'app/layout.ts')), 'shared-to-ui');
+  assert.equal(sharedPlacementViolation(edge('features/view.ts', 'app/layout.ts')), null);
+  assert.equal(sharedPlacementViolation(edge('components/picker.ts', 'features/notes.ts', true)), null);
+  assert.equal(sharedPlacementViolation(edge('components/picker.ts', 'core/presentation/icon.ts')), null);
+});
+
+test('reports named and aliased service construction and preserves the two explicit provider owners', () => {
+  const p = 'apps/app/src/';
+  const source = "import { VaultQuery as Query } from './query'; new Query(vault); new services.Workspace(); new LocalVaultProvider(root); // new PageOperations()";
+  const file = ts.createSourceFile('fixture.ts', source, ts.ScriptTarget.Latest, true);
+  assert.deepEqual(inspectSourceOwnership(p + 'features/view.ts', file).map(({name,allowed}) => [name,allowed]), [['VaultQuery',false],['Workspace',false],['LocalVaultProvider',false]]);
+  assert.equal(inspectSourceOwnership(p + 'core/application/Application.ts', file).every(entry => entry.allowed), true);
+  assert.deepEqual(inspectSourceOwnership(p + 'core/vault/providers/openVaultFileSystem.ts', file).map(entry => entry.allowed), [false,false,true]);
+});
+
+test('finds literal paste registrations including renamed arguments, shorthand and quoted/computed keys', () => {
+  const p = 'apps/app/src/features/markdown/editor/codemirror/';
+  const file = ts.createSourceFile('fixture.tsx', "EditorView.domEventHandlers({ ['paste'](differentName) {}, paste, 'paste': handler }); root.addEventListener(\"paste\", callback, true); const jsx = <div onPasteCapture={handler} />; const text = 'paste(event) {}';", ts.ScriptTarget.Latest, true);
+  const entries = inspectSourceOwnership(p + 'paste/other.tsx', file);
+  assert.deepEqual(entries.map(entry => entry.name), ['domEventHandlers','domEventHandlers','domEventHandlers','addEventListener','onPasteCapture']);
+  assert.equal(entries.every(entry => !entry.allowed), true);
+  assert.deepEqual(inspectSourceOwnership(p + 'paste/pasteRouting.ts', file).map(entry => entry.allowed), [true,true,true,false,false]);
+  assert.deepEqual(inspectSourceOwnership(p + 'table-engine/tableProjection.ts', file).map(entry => entry.allowed), [false,false,false,true,false]);
 });
