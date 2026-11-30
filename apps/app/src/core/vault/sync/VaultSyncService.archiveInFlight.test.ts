@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { VaultSyncService } from './VaultSyncService';
 import { Vault } from '../models/Vault';
@@ -132,19 +132,56 @@ describe('VaultSyncService while the Persistence Gate has an archive in flight',
     expect(vault.pageCount).toBe(1);
   });
 
-  it('keeps handling events for other paths at once', async () => {
+  it('keeps handling genuinely disjoint content observations while an archive is admitted', async () => {
     const note = page('a', 'Note.md');
     const other = page('c', 'Other.md');
-    const { vault, fileSystem, watcher, inFlight } = setup([note, other]);
-    fileSystem.seedFile(`${ROOT}/Note.md`, document('a'));
+    const { vault, fileSystem, watcher, inFlight, service } = setup([note, other]);
+    await fileSystem.createDirectory(`${ROOT}/Archive`);
+    fileSystem.seedFile(`${ROOT}/Archive/Note.md`, document('a'));
+    fileSystem.seedFile(`${ROOT}/Other.md`, document('c', 'External edit'));
     const release = await inFlight.acquire([`${ROOT}/Note.md`, `${ROOT}/Archive/Note.md`]);
 
-    watcher.emit({ type: 'deleted', path: 'Other.md' });
-    await flush();
+    try {
+      watcher.emit({ type: 'changed', path: 'Other.md' });
+      await service.whenIdle();
+      expect(vault.getPage('c')?.source.markdown).toBe('External edit');
+      expect(vault.getPage('a')?.path).toBe(`${ROOT}/Note.md`);
+      expect(inFlight.pendingScopeCount).toBe(1);
+      commitArchive(vault, 'a', `${ROOT}/Archive/Note.md`);
+    } finally {
+      release();
+      service.dispose();
+    }
+    expect(inFlight.pendingScopeCount).toBe(0);
+  });
 
+  it('waits for overlapping Space-wide deletion discovery, then removes only the missing page', async () => {
+    const note = page('a', 'Note.md');
+    const other = page('c', 'Other.md');
+    const { vault, fileSystem, watcher, inFlight, service } = setup([note, other]);
+    await fileSystem.createDirectory(`${ROOT}/Archive`);
+    fileSystem.seedFile(`${ROOT}/Archive/Note.md`, document('a'));
+    const release = await inFlight.acquire([`${ROOT}/Note.md`, `${ROOT}/Archive/Note.md`]);
+
+    try {
+      watcher.emit({ type: 'deleted', path: 'Other.md' });
+      await vi.waitFor(() => {
+        expect(inFlight.pendingScopeCount).toBe(2);
+        expect(inFlight.covers(`${ROOT}/Other.md`)).toBe(false);
+      });
+      expect(vault.getPage('c')?.path).toBe(`${ROOT}/Other.md`);
+      expect(vault.getPage('a')?.path).toBe(`${ROOT}/Note.md`);
+      commitArchive(vault, 'a', `${ROOT}/Archive/Note.md`);
+    } finally {
+      release();
+    }
+    await service.whenIdle();
     expect(vault.getPage('c')).toBeUndefined();
-    expect(vault.getPage('a')).toBeDefined();
-    release();
+    expect(vault.getPage('a')?.path).toBe(`${ROOT}/Archive/Note.md`);
+    expect(vault.getPageByPath(`${ROOT}/Archive/Note.md`)?.id).toBe('a');
+    expect(vault.pageCount).toBe(1);
+    expect(inFlight.pendingScopeCount).toBe(0);
+    service.dispose();
   });
 
   it('handles delayed and duplicated events after the Gate has finished without disturbing the committed page', async () => {
