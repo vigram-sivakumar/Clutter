@@ -659,9 +659,18 @@ describe('ADR-084 guarded durable reference mutation', () => {
   });
 
   it('does not clear a reentrant ordinary save lifecycle while publishing the installed revision', async () => {
-    const { pageOperations, page, session, disk } = await openOnAtomicProvider();
+    const { pageOperations, page, session, disk, writer } = await openOnAtomicProvider();
     let direct: Promise<void> | undefined;
     let started = false;
+    const directWriteStarted = latch(), resumeDirect = latch();
+    const write = writer.write.bind(writer);
+    vi.spyOn(writer, 'write').mockImplementation(async attempt => {
+      if (started) {
+        directWriteStarted.release();
+        await resumeDirect.promise;
+      }
+      return write(attempt);
+    });
     const unsubscribe = session.subscribe(() => {
       if (started || session.currentRevision.markdown !== 'Rewritten body') return;
       started = true;
@@ -673,10 +682,39 @@ describe('ADR-084 guarded durable reference mutation', () => {
     });
     unsubscribe();
     expect(direct).toBeDefined();
+    await directWriteStarted.promise;
+    try {
+      expect(session.state).toBe(DocumentState.Saving);
+      expect(session.savedRevision.markdown).toBe('Rewritten body');
+      expect(session.isDirty).toBe(true);
+    } finally {
+      resumeDirect.release();
+    }
     await direct;
     expect(session.currentRevision.markdown).toBe('Rewritten body then direct save');
     expect(session.savedRevision).toBe(session.currentRevision);
     expect(session.diskFingerprint).toBe(contentIdentity(await disk.readFile(page.path)));
+  });
+
+  it('does not mutate or resurrect a session disposed by an installed-revision observer', async () => {
+    const { pageOperations, page, session, disk, documentRegistry, vault } = await openOnAtomicProvider();
+    const unsubscribe = session.subscribe(() => {
+      if (session.state === DocumentState.Disposed || session.currentRevision.markdown !== 'Rewritten body') return;
+      documentRegistry.close(page.id);
+      const installed = vault.getPage(page.id)!;
+      const replacement = documentRegistry.open(page.id, installed.source.markdown);
+      replacement.diskFingerprint = installed.sourceFingerprint;
+    });
+    await pageOperations.mutateBody(page.id, rewrite, {
+      referenceGuard: { paths: [page.path], assertCurrent: () => {} },
+    });
+    unsubscribe();
+    const replacement = documentRegistry.get(page.id)!;
+    expect(replacement).not.toBe(session);
+    expect(session.state).toBe(DocumentState.Disposed);
+    expect(replacement.currentRevision.markdown).toBe('Rewritten body');
+    expect(replacement.isDirty).toBe(false);
+    expect(replacement.diskFingerprint).toBe(contentIdentity(await disk.readFile(page.path)));
   });
 
   it('preserves the raw installed editor revision when durable normalization differs', async () => {
