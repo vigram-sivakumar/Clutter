@@ -163,11 +163,68 @@ function benchmark(count: number): void {
   );
 }
 
-const sizes = process.argv.slice(2).map(Number).filter(Boolean);
+// Optional targeted slice diagnostic: observe the real ranking job from its
+// iterator, without adding clocks or hooks to production search. The slice
+// that exhausts the iterator may include the final sort AND confirmation.
+// GC/JIT and an individual page parse can still dominate a slice.
+function benchmarkSlices(count: number): void {
+  const { pages, rareWord, commonWord, titleWord } = makeVault(count);
+  pages.forEach(page => page.markdown.charCodeAt(0));
+  for (const [label, queryText, prepared] of [
+    ['rare cold', rareWord, false],
+    ['partial phrase prepared', commonWord + ' ' + titleWord.slice(0, 1), true],
+  ] as const) {
+    const candidates = buildCandidates(pages);
+    if (prepared) candidates.forEach(candidate => candidate.body.prefilter);
+    let exhausted = false;
+    let visited = 0;
+    const observed = {
+      *[Symbol.iterator]() {
+        for (const candidate of candidates) {
+          visited++;
+          yield candidate;
+        }
+        exhausted = true;
+      },
+    };
+    const job = new RankingJob(parseQuery(queryText)!, observed, LIMIT);
+    const slices: { phase: string; ms: number; candidates: number; hits: number }[] = [];
+    while (true) {
+      const before = visited;
+      const hits = job.hits.length;
+      const wasExhausted = exhausted;
+      const slice = time(() => job.step(8));
+      slices.push({
+        phase: wasExhausted ? 'confirmation' : exhausted ? 'scan-to-confirm' : 'scan',
+        ms: slice.ms,
+        candidates: visited - before,
+        hits: job.hits.length - hits,
+      });
+      if (slice.value) break;
+    }
+    const phases = ['scan', 'scan-to-confirm', 'confirmation'].map(phase => {
+      const rows = slices.filter(slice => slice.phase === phase);
+      return {
+        phase, count: rows.length,
+        totalMs: rows.reduce((sum, slice) => sum + slice.ms, 0),
+        maxMs: rows.length ? Math.max(...rows.map(slice => slice.ms)) : null,
+      };
+    });
+    console.log(JSON.stringify({
+      diagnostic: 'search-slices-v1', notes: count, workload: label,
+      visited, hits: job.hits.length, phases,
+      slowest: [...slices].sort((a, b) => b.ms - a.ms).slice(0, 5),
+    }));
+  }
+}
+
+const sliceOnly = process.argv.includes('--slices-only');
+const sizes = process.argv.slice(2).filter(arg => arg !== '--slices-only').map(Number).filter(Boolean);
 
 console.log(`node ${process.version} · ${process.platform} ${process.arch} · ${new Date().toISOString()}`);
 if (!gc) console.log('(run with --expose-gc for stable heap numbers)');
 
 for (const size of sizes.length > 0 ? sizes : [1000, 10000, 50000]) {
-  benchmark(size);
+  if (sliceOnly) benchmarkSlices(size);
+  else benchmark(size);
 }
