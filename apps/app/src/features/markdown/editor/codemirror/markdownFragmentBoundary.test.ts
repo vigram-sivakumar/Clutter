@@ -58,7 +58,7 @@ describe('structural edits at different document boundaries', () => {
     let source = prefix + a + suffix;
     let tree = markdown.parse(source);
     let fragments = TreeFragment.addTree(tree);
-    for (const [oldText, newText] of [[a, b], [b, a], [a, b], [b, a]]) {
+    for (const [oldText, newText] of [[a, b], [b, a], [a, b], [b, a]] as const) {
       const from = prefix.length;
       expect(source.slice(from, from + oldText.length)).toBe(oldText);
       source = prefix + newText + suffix;
