@@ -27,25 +27,16 @@ import {
   NO_REFERENCE_REWRITE,
   findReferencingPageIds,
   isRepresentableLinkTarget,
-  pageLinkTarget,
+  relocationReferenceTarget,
+  buildRelocationReferencePlan,
+  type RelocationReferenceBaselineEntry,
+  type RelocationReferenceEntry,
   type ReferenceRewriteSummary,
 } from '../page/pageReferenceRewrite';
 
-/**
- * One page or folder inside a moving/renaming folder's own subtree, captured before the operation runs:
- * its id (stable across the move) and its WikiLink-relevant path as it was before — the pair
- * `rewriteReferencesAfterFolderMove` needs to compute that one target's old->new mapping entry once the
- * operation has actually resolved the folder's (and so every descendant's) real new path.
- */
-interface FolderMoveReferenceEntry {
-  readonly kind: 'page' | 'folder';
-  readonly id: string;
-  readonly oldPath: string;
-}
-
 /** What `captureReferenceRewriteBaseline` found before a folder move/rename actually ran. */
 interface FolderMoveReferenceBaseline {
-  readonly entries: readonly FolderMoveReferenceEntry[];
+  readonly entries: readonly RelocationReferenceBaselineEntry[];
   readonly referencingPageIds: readonly string[];
 }
 
@@ -536,12 +527,6 @@ export class FolderOperations {
     return this.findSiblingFolder(VaultPath.parentDirectory(folder.path), trimmedName, folder.id);
   }
 
-  /** `folderId`'s own WikiLink folder-link target (`Projects/`), or a page's ordinary target (`Projects/Roadmap`). */
-  private referenceTarget(kind: 'page' | 'folder', path: string): string {
-    const target = pageLinkTarget(path, this.vault.root);
-    return kind === 'folder' ? `${target}/` : target;
-  }
-
   /**
    * Everything move()/rename() need captured BEFORE the operation actually runs: every id whose
    * WikiLink-relevant path is about to change — the folder itself (its own folder-link target), every
@@ -563,13 +548,13 @@ export class FolderOperations {
 
     const { folders, pages } = this.vault.getDescendantFoldersAndPages(folderId);
 
-    const entries: FolderMoveReferenceEntry[] = [
+    const entries: RelocationReferenceBaselineEntry[] = [
       { kind: 'folder', id: folderId, oldPath: folder.path },
       ...folders.map((descendant) => ({ kind: 'folder' as const, id: descendant.id, oldPath: descendant.path })),
       ...pages.map((page) => ({ kind: 'page' as const, id: page.id, oldPath: page.path })),
     ];
 
-    const oldTargets = new Set(entries.map((entry) => this.referenceTarget(entry.kind, entry.oldPath)));
+    const oldTargets = new Set(entries.map((entry) => relocationReferenceTarget(entry.kind, entry.oldPath, this.vault.root)));
 
     return {
       entries,
@@ -599,28 +584,18 @@ export class FolderOperations {
       return NO_REFERENCE_REWRITE;
     }
 
-    const mapping = new Map<string, string>();
     const rootPath = baseline.entries[0]!.oldPath;
-    const moved: { entry: FolderMoveReferenceEntry; newPath: string }[] = [];
+    const moved: RelocationReferenceEntry[] = [];
 
     for (const entry of baseline.entries) {
       const newPath = installedPath + entry.oldPath.slice(rootPath.length);
-      const from = this.referenceTarget(entry.kind, entry.oldPath);
-      const to = this.referenceTarget(entry.kind, newPath);
-      if (from === to || !isRepresentableLinkTarget(to)) continue;
-      mapping.set(from, to);
-      moved.push({ entry, newPath });
+      if (!isRepresentableLinkTarget(relocationReferenceTarget(entry.kind, newPath, this.vault.root))) continue;
+      moved.push({ ...entry, newPath });
     }
 
+    const { mapping, guard } = buildRelocationReferencePlan(this.vault.root, moved,
+      entry => this.coordinator.assertRelocationCurrent(entry.kind, entry.id, entry.oldPath, entry.newPath));
     if (mapping.size === 0) return NO_REFERENCE_REWRITE;
-    const guard: ReferenceMutationGuard = {
-      paths: moved.flatMap(({ entry, newPath }) => [entry.oldPath, newPath]),
-      assertCurrent: () => {
-        for (const { entry, newPath } of moved) {
-          this.coordinator.assertRelocationCurrent(entry.kind, entry.id, entry.oldPath, newPath);
-        }
-      },
-    };
     const summary = await this.rewriteReferences(baseline.referencingPageIds, mapping, guard);
 
     if (!summary.complete) {
