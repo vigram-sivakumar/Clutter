@@ -9,6 +9,9 @@ import { FrontmatterParser } from '../ingest/FrontmatterParser';
 import { PageRebuilder } from '../ingest/PageRebuilder';
 import { PageBuilder } from '../ingest/PageBuilder';
 import { InMemoryVaultFileSystem } from '../testing/InMemoryVaultFileSystem';
+import { InMemoryAtomicVaultWriter } from '../testing/InMemoryAtomicVaultWriter';
+import { AtomicWriteFileSystem } from '../atomicWrite/AtomicWriteFileSystem';
+import { AtomicNotCommittedError } from '../atomicWrite/atomicWriteErrors';
 import { InFlightPaths } from '../providers/InFlightPaths';
 import { VaultSyncService } from './VaultSyncService';
 import { FakeVaultFileSystemWatcher } from '../testing/FakeVaultFileSystemWatcher';
@@ -423,6 +426,81 @@ describe('ADR-083 unacknowledged physical relocation', () => {
     expect(reconcile).not.toHaveBeenCalled();
     expect(vault.getPage('a')?.path).toBe(NOTE);
     expect(await fileSystem.readFile(destination)).toBe(document('other-identity', 'Unrelated'));
+    sync.dispose();
+  });
+});
+
+
+describe('ADR-083 captured archive metadata recovery', () => {
+  it.each(['page', 'folder'] as const)('completes a transient atomic refusal for an acknowledged %s archive without replaying the move', async kind => {
+    const { vault, fileSystem: disk, sync: originalSync, registry, watcher, inFlight } = await setup();
+    originalSync.dispose();
+    const writer = new InMemoryAtomicVaultWriter(disk);
+    const fs = new AtomicWriteFileSystem(disk, writer);
+    const serializer = new FrontmatterSerializer();
+    const gate = new PagePersistenceCoordinator(fs, vault, serializer, new FrontmatterParser(), new PageRebuilder(),
+      new MoveService(vault, fs), undefined, inFlight);
+    const sync = new VaultSyncService(vault, fs, watcher, registry, serializer, new FakeIdGenerator(), undefined, inFlight);
+    gate.setPartialRelocationReconciler((id, from, to, scope) => sync.reconcileKnownRelocation(id, from, to, scope));
+    const session = registry.open('a', 'Original');
+    const move = vi.spyOn(fs, 'moveFile');
+    writer.inject({ kind: 'not-committed', reason: 'io' });
+    const destination = kind === 'page' ? archivePath + '/A.md' : archivePath + '/Projects';
+    const target = kind === 'page' ? destination : destination + '/.folder.md';
+    const originalPath = kind === 'page' ? NOTE : SOURCE;
+    const id = kind === 'page' ? 'a' : 'projects';
+    await expect(gate.enqueue(id, kind === 'page' ? { kind: 'archive' } : { kind: 'archive-folder' }))
+      .rejects.toBeInstanceOf(AtomicNotCommittedError);
+    expect(move).toHaveBeenCalledOnce();
+    expect(writer.calls.filter(call => call.startsWith('write:') && call.endsWith(':' + target))).toHaveLength(2);
+    const parsed = new FrontmatterParser().parse(await disk.readFile(target)).frontmatter;
+    expect(parsed.id).toBe(id);
+    expect(parsed.originalPath).toBe(originalPath);
+    expect(parsed.originalParentId ?? null).toBe(kind === 'page' ? 'projects' : null);
+    expect(parsed.archivedAt).toBeTruthy();
+    const entity = kind === 'page' ? vault.getPage(id) : vault.getFolder(id);
+    expect(entity?.path).toBe(destination);
+    expect(entity?.metadata.originalPath).toBe(originalPath);
+    expect(entity?.metadata.archivedAt).toBe(parsed.archivedAt);
+    expect(registry.get('a')).toBe(session);
+    expect(await disk.readFile(kind === 'page' ? destination : destination + '/A.md')).toContain('Original');
+    expect(await disk.exists(originalPath)).toBe(false);
+    expect(inFlight.pendingScopeCount).toBe(0);
+    sync.dispose();
+  });
+
+  it.each(['page', 'folder'] as const)('does not complete captured %s provenance after external content changes', async kind => {
+    const { vault, fileSystem: disk, sync: originalSync, registry, watcher, inFlight } = await setup();
+    originalSync.dispose();
+    const writer = new InMemoryAtomicVaultWriter(disk);
+    const fs = new AtomicWriteFileSystem(disk, writer);
+    const serializer = new FrontmatterSerializer();
+    const gate = new PagePersistenceCoordinator(fs, vault, serializer, new FrontmatterParser(), new PageRebuilder(),
+      new MoveService(vault, fs), undefined, inFlight);
+    const sync = new VaultSyncService(vault, fs, watcher, registry, serializer, new FakeIdGenerator(), undefined, inFlight);
+    gate.setPartialRelocationReconciler((id, from, to, scope) => sync.reconcileKnownRelocation(id, from, to, scope));
+    const destination = kind === 'page' ? archivePath + '/A.md' : archivePath + '/Projects';
+    const target = kind === 'page' ? destination : destination + '/.folder.md';
+    const id = kind === 'page' ? 'a' : 'projects';
+    const external = kind === 'page' ? document('a', 'External edit') :
+      serializer.serializeFolderDocument({ ...vault.getFolder('projects')!, metadata: { ...vault.getFolder('projects')!.metadata, description: 'External edit' } });
+    const write = writer.write.bind(writer);
+    writer.inject({ kind: 'not-committed', reason: 'io' });
+    vi.spyOn(writer, 'write').mockImplementationOnce(async attempt => {
+      const result = await write(attempt);
+      await disk.writeFile(target, external);
+      return result;
+    });
+    const move = vi.spyOn(fs, 'moveFile');
+    await expect(gate.enqueue(id, kind === 'page' ? { kind: 'archive' } : { kind: 'archive-folder' }))
+      .rejects.toBeInstanceOf(AtomicNotCommittedError);
+    expect(move).toHaveBeenCalledOnce();
+    expect(writer.calls.filter(call => call.startsWith('write:') && call.endsWith(':' + target))).toHaveLength(1);
+    expect(await disk.readFile(target)).toBe(external);
+    const entity = kind === 'page' ? vault.getPage(id) : vault.getFolder(id);
+    expect(entity?.path).toBe(destination);
+    expect(entity?.metadata.originalPath).toBeNull();
+    expect(inFlight.pendingScopeCount).toBe(0);
     sync.dispose();
   });
 });
