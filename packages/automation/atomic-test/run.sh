@@ -4,7 +4,14 @@
 set -euo pipefail
 SCRATCH="${1:?usage: run.sh <scratch-dir> [spec-glob]}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
+SCRATCH="$(cd "$SCRATCH" && pwd)"
 export CLUTTER_ATOMIC_TEST_BINARY="$SCRATCH/clutter-atomictest"
+[ -x "$CLUTTER_ATOMIC_TEST_BINARY" ] && [ -f "$SCRATCH/dist/index.html" ] || { echo 'Missing isolated build' >&2; exit 1; }
+unset CLUTTER_ATOMIC_SPEC
+node "$HERE/evidence.mjs" plan "${2:-}"
+EVIDENCE_DIR="$(mktemp -d "$SCRATCH/atomic-evidence.XXXXXX")"
+export CLUTTER_ATOMIC_EVIDENCE="$EVIDENCE_DIR/events.jsonl"
+touch "$CLUTTER_ATOMIC_EVIDENCE"
 export CLUTTER_FAKE_HOME="/private/tmp/clutter-atomictest-home-$$"
 [ -n "${2:-}" ] && export CLUTTER_ATOMIC_SPEC="$2"
 # The isolated binary's WebKit storage (localStorage, so the Space registry) outlives a run and lives under the real
@@ -27,12 +34,12 @@ cleanup() {
 trap cleanup EXIT
 sleep 1
 cd "$HERE/.."
-# The crash specs kill the app on purpose, so wdio cannot close that session and exits non-zero even when every
-# test passed. The verdict is therefore read from the specs' own results: no failed test, and at least one passed.
-LOG="$(mktemp)"
-npx wdio run atomic-test/wdio.atomic.conf.ts 2>&1 | tee "$LOG" || true
-FAILED=$(grep -c "✖" "$LOG" || true)
-PASSED=$(grep -c "✓" "$LOG" || true)
-rm -f "$LOG"
-echo "atomic-test: $PASSED passed, $FAILED failed"
-[ "$FAILED" -eq 0 ] && [ "$PASSED" -gt 0 ]
+# Preserve the process status and full log. Only the explicit intentional
+# crash worker can exit non-zero, and only with full test/recovery evidence.
+set +e
+npx wdio run atomic-test/wdio.atomic.conf.ts 2>&1 | tee "$EVIDENCE_DIR/wdio.log"
+STATUSES=("${PIPESTATUS[@]}")
+set -e
+echo "Atomic evidence: $EVIDENCE_DIR"
+[ "${STATUSES[1]}" -eq 0 ] || { echo 'Could not retain WDIO log' >&2; exit 1; }
+node "$HERE/evidence.mjs" verify "${CLUTTER_ATOMIC_SPEC:-}" "$CLUTTER_ATOMIC_EVIDENCE" "${STATUSES[0]}"

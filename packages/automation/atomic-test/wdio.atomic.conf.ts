@@ -5,6 +5,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import AutomationSessionBootstrap from '../bootstrap/session';
+import { appendEvidence, selectSpecs } from './evidence.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const binary = process.env.CLUTTER_ATOMIC_TEST_BINARY ?? '';
@@ -17,11 +18,25 @@ if (!/^\/(private\/)?tmp\/clutter-atomictest-/.test(fakeHome)) {
   throw new Error(`Refusing to run: CLUTTER_FAKE_HOME must be /tmp/clutter-atomictest-*, got ${JSON.stringify(fakeHome)}`);
 }
 
+let workerSpec: string | undefined;
+function singleSpec(specs: string[]): string {
+  if (specs.length !== 1) throw new Error('Expected one isolated spec per worker');
+  return path.basename(specs[0]!);
+}
+
 export const config: WebdriverIO.Config = {
   runner: 'local',
-  specs: [path.join(__dirname, process.env.CLUTTER_ATOMIC_SPEC ?? 'specs/*.spec.ts')],
-  // The build-matrix spec needs the expectation of its cell: only run-matrix.sh runs it.
-  exclude: process.env.CLUTTER_ATOMIC_SPEC ? [] : [path.join(__dirname, 'specs/build-matrix.spec.ts')],
+  specs: selectSpecs(__dirname, process.env.CLUTTER_ATOMIC_SPEC).map(name => path.join(__dirname, 'specs', name)),
+  beforeSession(_config, _caps, specs) {
+    workerSpec = singleSpec(specs);
+  },
+  afterTest(test, _context, result) {
+    if (!workerSpec) throw new Error('Missing worker spec identity');
+    appendEvidence({ kind: 'test', spec: workerSpec, title: test.parent + ' / ' + test.title, passed: result.passed === true });
+  },
+  onWorkerEnd(_cid, exitCode, specs, retries) {
+    appendEvidence({ kind: 'worker', spec: singleSpec(specs), exitCode, retries });
+  },
   maxInstances: 1,
   services: [
     ['@wdio/tauri-service', { driverProvider: 'embedded', env: { TAURI_AUTOMATION: '1', HOME: fakeHome } }],

@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { appendEvidence } from '../evidence.mjs';
 import { testIds } from '../../../../apps/app/src/shared/testing/selectors';
 import { assertIsolatedProfile } from '../isolation';
 import { HOME, openFirstNote, recoveryFiles, registerSpace, typeAtEnd } from './helpers';
@@ -31,5 +32,6 @@ describe('crash, part 1: the app is killed with unsaved work', () => {
     for (const pid of execFileSync('pgrep', ['-x', 'clutter-atomictest']).toString().split('\n').filter(Boolean)) {
       process.kill(Number(pid), 'SIGKILL');
     }
+    appendEvidence({ kind: 'kill', spec: 'crash-1-kill.spec.ts' });
   });
 });
