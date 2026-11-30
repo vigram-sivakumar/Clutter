@@ -1347,25 +1347,9 @@ export class PageOperations {
     }
 
     if (session && options.referenceGuard) {
-      const guarded = await this.coordinator.commitReferenceEdit(pageId, options.referenceGuard, () => {
-        if (this.documentRegistry.get(pageId) !== session) throw new Error('Reference source session changed');
-        this.assertEditable(pageId, options);
-        const revision = session.currentRevision;
-        const next = transform(revision.markdown, revision, this.getOpenedFromSource(pageId));
-        const current = this.vault.getPage(pageId);
-        if (current && this.vault.isPageEffectivelyArchived(current)) return { revision, next };
-        this.commitEdit(pageId, next, options);
-        return undefined;
-      });
-      if (guarded) {
-        // An archived open note must write through; never await that save
-        // under the synchronous reference commit lease.
-        if (this.documentRegistry.get(pageId) !== session || session.currentRevision !== guarded.revision) {
-          throw new Error('Reference source revision changed');
-        }
-        await this.save(pageId, guarded.next, options);
-      }
-      return;
+      const guard = options.referenceGuard;
+      if (!page) throw new Error('Reference maintenance requires a persisted source');
+      return this.trackBodySave(session, () => this.persistGuardedReferenceEdit(pageId, session, transform, options, guard));
     }
 
     if (session) {
@@ -1396,6 +1380,77 @@ export class PageOperations {
     if (result.status === 'abandoned') {
       throw new MutateBodyAbandonedError(pageId, result.reason);
     }
+  }
+
+  /**
+   * The guard accompanies the transform to durable installation. No
+   * speculative editor revision or autosave timer is created. The Gate
+   * samples the live session at admitted dequeue and acknowledges the
+   * installed result before releasing its existing per-id tail.
+   */
+  private async persistGuardedReferenceEdit(
+    pageId: string,
+    session: DocumentSession,
+    transform: (markdown: string, source: DocumentRevision | PageSource, openedFrom?: PageSource) => string,
+    options: EditOptions,
+    guard: ReferenceMutationGuard
+  ): Promise<void> {
+    let sampledBase: string | undefined;
+    let revision: DocumentRevision | undefined;
+    let proposed: string | undefined;
+    let publicationFailed = false;
+    const result = await this.coordinator.enqueue(pageId, {
+      kind: 'save',
+      content: '',
+      referenceGuard: guard,
+      sessionContext: {
+        getBase: () => {
+          this.assertEditable(pageId, options);
+          if (this.documentRegistry.get(pageId) !== session || session.state === DocumentState.Disposed) return null;
+          sampledBase = session.diskFingerprint;
+          return { fingerprint: sampledBase };
+        },
+        acknowledge: (fingerprint, inspectedBase) => {
+          if (proposed === undefined) return;
+          if (this.documentRegistry.get(pageId) !== session || session.state === DocumentState.Disposed) {
+            publicationFailed = true;
+            return;
+          }
+          if (session.currentRevision !== revision || session.diskFingerprint !== sampledBase ||
+              (this.pendingBodySaves.get(session)?.size ?? 0) > 1) {
+            // The disk write landed, but a competing edit/save owns the
+            // editor now. Never advance its base over the newer buffer.
+            if (session.diskFingerprint === sampledBase && sampledBase === undefined) {
+              session.diskFingerprint = inspectedBase;
+            }
+            this.saveCoordinator.rejectSaveRequest(session);
+            publicationFailed = true;
+            this.refreshSaveFailures();
+            this.emitUnsaved(pageId);
+            return;
+          }
+          session.diskFingerprint = fingerprint ?? sampledBase;
+          const installedRevision = session.commit(new DocumentTransaction(proposed));
+          this.saveCoordinator.acknowledgeInstalledEdit(session, installedRevision);
+          this.refreshSaveFailures();
+          this.emitUnsaved(pageId);
+        },
+      },
+      transform: (durableMarkdown) => {
+        if (this.documentRegistry.get(pageId) !== session || session.state === DocumentState.Disposed ||
+            session.diskFingerprint !== sampledBase) throw new Error('Reference source session changed');
+        this.assertEditable(pageId, options);
+        revision = session.currentRevision;
+        const next = transform(revision.markdown, revision, this.getOpenedFromSource(pageId));
+        if (next === revision.markdown) return durableMarkdown;
+        proposed = next;
+        return this.normalizeMarkdownForSave ? this.normalizeMarkdownForSave(next) : next;
+      },
+    });
+    if (result.status !== 'saved') {
+      throw new Error(result.status === 'abandoned' ? result.reason : 'Reference changes have not been saved');
+    }
+    if (publicationFailed) throw new Error('Reference changes reached disk but the editor changed; unsaved content retained');
   }
 
   /**
@@ -2287,6 +2342,17 @@ export class PageOperations {
   public save(pageId: string, markdown: string, options: EditOptions = {}): Promise<void> {
     const session = this.documentRegistry.get(pageId);
     if (!session) return this.saveOnce(pageId, markdown, options);
+    if (options.referenceGuard) {
+      const expected = session.currentRevision;
+      return this.mutateBody(pageId, (_current, source) => {
+        if (source !== expected) throw new Error('Reference source revision changed');
+        return markdown;
+      }, options);
+    }
+    return this.trackBodySave(session, () => this.saveOnce(pageId, markdown, options));
+  }
+
+  private trackBodySave(session: DocumentSession, run: () => Promise<void>): Promise<void> {
     const pending = this.pendingBodySaves.get(session) ?? new Set<Promise<void>>();
     this.pendingBodySaves.set(session, pending);
     // Register before beginSave() can synchronously notify a subscriber
@@ -2303,7 +2369,7 @@ export class PageOperations {
       pending.delete(completion);
       if (pending.size === 0) this.pendingBodySaves.delete(session);
     };
-    void this.saveOnce(pageId, markdown, options).then(
+    void run().then(
       () => { settled(); resolve(); },
       error => { settled(); reject(error); }
     );
@@ -3503,7 +3569,7 @@ export class PageOperations {
         guard?.assertCurrent();
         await this.mutateBody(sourceId, transform, { allowArchived: true, referenceGuard: guard });
 
-        if (session && !this.vault.isPageEffectivelyArchived(source)) {
+        if (!guard && session && !this.vault.isPageEffectivelyArchived(source)) {
           await this.requestSave(sourceId);
           if (session.isDirty || session.state === DocumentState.SaveError) throw new Error('Reference changes have not been saved');
         }
@@ -3538,7 +3604,8 @@ export class PageOperations {
 
   /**
    * After a successful editor save: if exactly one heading was renamed, points every link and embed that
-   * names the old heading at the new one. Never throws and never awaits another page's save.
+   * names the old heading at the new one. Never throws or awaits another page's requestSave loop;
+   * guarded maintenance uses the existing Gate after the original body save releases its tail.
    *
    * The baseline is `pendingHeadingBaselines.get(pageId)` — the headings the references last agreed with —
    * else the headings just before this save. Outcomes:
