@@ -136,10 +136,10 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function mount(source: string): EditorView {
-  const marked = source.indexOf('|');
-  const doc = source.replace('|', '');
-  const pos = marked < 0 ? doc.length : marked;
+function mount(source: string, explicitCursor?: number): EditorView {
+  const marked = explicitCursor === undefined ? source.indexOf('|') : -1;
+  const doc = marked < 0 ? source : source.slice(0, marked) + source.slice(marked + 1);
+  const pos = explicitCursor ?? (marked < 0 ? doc.length : marked);
   const parent = document.createElement('div');
   document.body.appendChild(parent);
   const view = createEditorView({
@@ -292,7 +292,9 @@ describe('incremental block reclassification with a table present', () => {
   });
 
   it.each(fixtures)('production editor: %s', (_fixture, source, at) => {
-    const view = mount(source.slice(0, at) + '|' + source.slice(at));
+    // Literal table pipes must not be interpreted as the caret marker.
+    const view = mount(source, at);
+    expect(view.state.doc.toString()).toBe(source);
     const check = () => {
       expect(syntaxTree(view.state).toString()).toBe(sharedMarkdownParser.parse(view.state.doc.toString()).toString());
     };
