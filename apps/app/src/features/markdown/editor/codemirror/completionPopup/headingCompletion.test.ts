@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CompletionContext,
   acceptCompletion,
@@ -25,6 +25,16 @@ const HEADINGS = [
   { kind: 'heading' as const, heading: 'Appendix', level: 1 },
 ];
 
+const mountedViews: EditorView[] = [];
+
+afterEach(() => {
+  mountedViews.splice(0).forEach(view => {
+    const parent = view.dom.parentElement;
+    view.destroy();
+    parent?.remove();
+  });
+});
+
 function mount(doc: string, getHeadings: GetHeadingSuggestions | undefined, extra: boolean = false): EditorView {
   const parent = document.createElement('div');
   document.body.appendChild(parent);
@@ -36,7 +46,9 @@ function mount(doc: string, getHeadings: GetHeadingSuggestions | undefined, extr
       ...(extra ? [semanticCompletion(() => () => [], undefined, () => () => [], () => getHeadings), wikiLinkAutocomplete()] : []),
     ],
   });
-  return new EditorView({ state, parent });
+  const view = new EditorView({ state, parent });
+  mountedViews.push(view);
+  return view;
 }
 
 function type(view: EditorView, pos: number, text: string): number {
@@ -44,8 +56,20 @@ function type(view: EditorView, pos: number, text: string): number {
   return pos + text.length;
 }
 
-// The query runs after `activateOnTypingDelay` (100ms); accepting / moving is ignored for `interactionDelay` (75ms) after it opens.
-const waitForQuery = () => new Promise((resolve) => setTimeout(resolve, 250));
+// CM6 measures interactionDelay (75ms) from the actual popup open,
+// not from the triggering input. Under concurrent test load, a delayed
+// query can open shortly before a fixed input-relative sleep expires.
+// Observe the real popup first, then allow its own interaction window
+// to expire. Do not retry the acceptance command or bypass its guard.
+async function waitForHeadingPopup(view: EditorView): Promise<void> {
+  await vi.waitFor(() => {
+    expect(completionStatus(view.state)).toBe('active');
+    expect(currentCompletions(view.state).map(c => c.label)).toEqual(['Setup', 'Appendix']);
+  }, { timeout: 2000, interval: 20 });
+  await new Promise<void>(resolve => setTimeout(resolve, 100));
+  expect(completionStatus(view.state)).toBe('active');
+  expect(currentCompletions(view.state).map(c => c.label)).toEqual(['Setup', 'Appendix']);
+}
 
 describe('headingCompletionResult', () => {
   const apply = vi.fn();
@@ -151,7 +175,7 @@ describe('accepting a heading through the real completion popup', () => {
   async function open(doc: string, typed: string) {
     const view = mount(doc, () => HEADINGS, true);
     type(view, doc.length, typed);
-    await waitForQuery();
+    await waitForHeadingPopup(view);
     return view;
   }
 
@@ -160,7 +184,7 @@ describe('accepting a heading through the real completion popup', () => {
 
     expect(completionStatus(view.state)).toBe('active');
     expect(currentCompletions(view.state).map((c) => c.label)).toEqual(['Setup', 'Appendix']);
-    acceptCompletion(view);
+    expect(acceptCompletion(view)).toBe(true);
 
     expect(view.state.doc.toString()).toBe('x [[Note B#Setup]] ');
   });
@@ -169,7 +193,7 @@ describe('accepting a heading through the real completion popup', () => {
     const view = await open('x ![[Note B', '#');
 
     expect(currentCompletions(view.state).map((c) => c.label)).toEqual(['Setup', 'Appendix']);
-    acceptCompletion(view);
+    expect(acceptCompletion(view)).toBe(true);
 
     expect(view.state.doc.toString()).toBe('x\n![[Note B#Setup]]');
     expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 2, to: view.state.doc.length });
@@ -178,9 +202,9 @@ describe('accepting a heading through the real completion popup', () => {
   it.each(['[[', '![['])('%s: the arrow keys move the selection and Enter accepts the highlighted heading', async (opener) => {
     const view = await open(`x ${opener}Note B`, '#');
 
-    moveCompletionSelection(true)(view);
+    expect(moveCompletionSelection(true)(view)).toBe(true);
     expect((selectedCompletion(view.state) as HeadingCompletion).target).toBe('Note B#Appendix');
-    acceptCompletion(view);
+    expect(acceptCompletion(view)).toBe(true);
 
     expect(view.state.doc.toString()).toContain(`${opener}Note B#Appendix]]`);
   });
