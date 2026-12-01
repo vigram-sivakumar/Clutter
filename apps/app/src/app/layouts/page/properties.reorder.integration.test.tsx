@@ -7,12 +7,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { FrontmatterParser } from '@core/vault/ingest/FrontmatterParser';
 import { readPropertySequence, type PropertyFrontmatter } from '@core/vault/ingest/frontmatter/propertyLines';
 
-import { AppIcon } from '@shared/icon';
-
 import { PropertiesHarness } from './propertiesTestHarness';
 
 /**
- * Reordering the Properties list through the real PropertyList: dragging a row by its label (the existing
+ * Reordering the Properties list through the real PropertyList: dragging a row by its menu button (the existing
  * pointer-drag, ghost and insertion line), and Move up / Move down in the row's menu — both end in the one
  * reorder write. jsdom measures everything as 0, so rows are laid out here: 32px tall with a 6px gap,
  * from y = 100.
@@ -77,7 +75,7 @@ const names = () => [...document.querySelectorAll('.property-list__row')].map((r
 const rowOf = (name: string) =>
   [...document.querySelectorAll<HTMLElement>('.property-list__row')].find((row) => row.querySelector('.property-list__name')?.textContent === name)!;
 const labelOf = (name: string) => rowOf(name).querySelector<HTMLElement>('.property-list__name')!;
-const handleOf = (name: string) => rowOf(name).querySelector<HTMLElement>('.property-list__drag-handle')!;
+const triggerOf = (name: string) => screen.getByRole('button', { name: `${name} actions` });
 const feedback = () => [...document.body.querySelectorAll<HTMLElement>('[data-drop-feedback]')];
 const ghost = () => document.body.querySelector('.drag-ghost');
 
@@ -89,11 +87,11 @@ const release = (y: number) => act(() => void fireEvent.pointerUp(document, { po
 // Rows: Tags 100, a 138, b 176, c 214 — middles 116, 154, 192, 230.
 const CENTER = (index: number) => ROW_TOP + index * ROW_STEP + ROW_HEIGHT / 2;
 
-describe('dragging a property by its handle', () => {
+describe('dragging a property by its menu button', () => {
   it('drops it after the last row: the insertion line shows below it, and the whole new order is written', () => {
     const { latest, onLines } = setup(START);
 
-    press(handleOf('a'), CENTER(1));
+    press(triggerOf('a'), CENTER(1));
     move(CENTER(3) + 20);
 
     expect(ghost()).not.toBeNull();
@@ -108,12 +106,16 @@ describe('dragging a property by its handle', () => {
     expect(names()).toEqual(['Tags', 'b', 'c', 'a']);
     expect(feedback()).toHaveLength(0);
     expect(ghost()).toBeNull();
+    // The browser's release click must not open the menu or write again.
+    fireEvent.click(triggerOf('a'));
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(onLines).toHaveBeenCalledOnce();
   });
 
   it('drops it before the first row — system and custom properties are one list', () => {
     const { latest } = setup(START);
 
-    press(handleOf('c'), CENTER(3));
+    press(triggerOf('c'), CENTER(3));
     move(ROW_TOP + 2);
 
     expect(feedback()[0]!.style.top).toBe(`${ROW_TOP}px`);
@@ -125,7 +127,7 @@ describe('dragging a property by its handle', () => {
   it('between two rows: before the one whose middle is below the pointer', () => {
     const { latest } = setup(START);
 
-    press(handleOf('c'), CENTER(3));
+    press(triggerOf('c'), CENTER(3));
     move(CENTER(1) + 4); // just below a's middle: before b
     expect(feedback()[0]!.style.top).toBe(`${ROW_TOP + 2 * ROW_STEP}px`);
     release(CENTER(1) + 4);
@@ -136,7 +138,7 @@ describe('dragging a property by its handle', () => {
   it('dropping where it already is shows no line and writes nothing', () => {
     const { onLines } = setup(START);
 
-    press(handleOf('a'), CENTER(1));
+    press(triggerOf('a'), CENTER(1));
     move(CENTER(1) + 6); // still within its own slot
     expect(feedback()).toHaveLength(0);
     release(CENTER(1) + 6);
@@ -147,7 +149,7 @@ describe('dragging a property by its handle', () => {
   it('Escape cancels: the line and ghost go, and nothing is written even when released over a slot', () => {
     const { onLines } = setup(START);
 
-    press(handleOf('a'), CENTER(1));
+    press(triggerOf('a'), CENTER(1));
     move(CENTER(3) + 20);
     expect(feedback()).toHaveLength(1);
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -155,28 +157,32 @@ describe('dragging a property by its handle', () => {
     expect(feedback()).toHaveLength(0);
     expect(ghost()).toBeNull();
     release(CENTER(3) + 20);
+    fireEvent.click(triggerOf('a'));
+    expect(screen.queryByRole('menu')).toBeNull();
     expect(onLines).not.toHaveBeenCalled();
     expect(names()).toEqual(['Tags', 'a', 'b', 'c']);
   });
 
-  it('a plain click on the handle is not a drag: no ghost, no write', () => {
+  it('a click below the threshold opens the menu: no ghost, no write', () => {
     const { onLines } = setup(START);
 
-    press(handleOf('a'), CENTER(1));
+    press(triggerOf('a'), CENTER(1));
     move(CENTER(1) + 1); // inside the drag threshold
     release(CENTER(1) + 1);
+    fireEvent.click(triggerOf('a'));
 
     expect(ghost()).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Move up' })).toBeInTheDocument();
     expect(onLines).not.toHaveBeenCalled();
   });
 
-  it('only the handle drags: pressing and moving on the label, an editable label, a value or the menu button never starts one', () => {
+  it('only the menu trigger drags: the label, editable label, type icon and value never start one', () => {
     const { onLines } = setup(START);
     const attempts: Element[] = [
       labelOf('a'),
       labelOf('a').querySelector('[role="textbox"]')!,
       rowOf('a').querySelector('.property-list__value')!,
-      screen.getByRole('button', { name: 'a actions' }),
+      labelOf('a').querySelector('.property__icon--type')!,
     ];
 
     for (const target of attempts) {
@@ -191,34 +197,51 @@ describe('dragging a property by its handle', () => {
     expect(names()).toEqual(['Tags', 'a', 'b', 'c']);
   });
 
-  it('every reorderable row has a handle drawn with the drag-handle icon, outside the accessibility tree; a draft row has none', () => {
-    setup('tags:\n  - x\na: 1');
-    const expected = render(<AppIcon icon="dragHandle" />).container.querySelector('svg')!.outerHTML;
-    cleanup();
+  it('every reorderable row has one xs action button and no separate drag handle; a draft row has no reorder trigger', () => {
     setup('tags:\n  - x\na: 1');
 
     for (const name of ['Tags', 'a']) {
-      const handle = handleOf(name);
-      expect(handle).toHaveAttribute('aria-hidden', 'true');
-      expect(handle.querySelector('svg')!.outerHTML).toBe(expected);
+      const trigger = triggerOf(name);
+      expect(trigger).toHaveClass('button--xs', 'button--icon');
+      expect(trigger.querySelector('[data-icon="moreHorizontal"]')).not.toBeNull();
+      expect(rowOf(name).querySelector('.property-list__drag-handle')).toBeNull();
     }
 
     fireEvent.click(screen.getByRole('button', { name: 'Add a property' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
     const draftRow = [...document.querySelectorAll('.property-list__row')].at(-1)!;
     expect(draftRow.querySelector('.property-list__drag-handle')).toBeNull();
+    expect(draftRow.querySelector('.property__menu-button')).toBeNull();
   });
 
-  it('is not offered on an archived note: no handle, no drag', () => {
+  it('is not offered on an archived note: no trigger, no drag', () => {
     const { onLines } = setup(START, { status: 'archived' });
 
     expect(document.querySelector('.property-list__drag-handle')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'a actions' })).toBeNull();
     press(labelOf('a'), CENTER(1));
     move(CENTER(3) + 20);
     expect(ghost()).toBeNull();
     release(CENTER(3) + 20);
 
     expect(onLines).not.toHaveBeenCalled();
+  });
+
+  it('a fresh menu click works after a drag and its suppressed release click', async () => {
+    const { latest, onLines } = setup(START);
+    press(triggerOf('a'), CENTER(1));
+    move(CENTER(3) + 20);
+    release(CENTER(3) + 20);
+    fireEvent.click(triggerOf('a'));
+    expect(screen.queryByRole('menu')).toBeNull();
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    press(triggerOf('a'), CENTER(3));
+    release(CENTER(3));
+    fireEvent.click(triggerOf('a'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move up' }));
+    expect(order(latest())).toEqual(['tags', 'b', 'a', 'c']);
+    expect(onLines).toHaveBeenCalledTimes(2);
   });
 
   it('a property being named (a draft) is never moved and stays last', () => {

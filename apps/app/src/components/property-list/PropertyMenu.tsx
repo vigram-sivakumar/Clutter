@@ -7,7 +7,7 @@ import type { PropertyActions } from './PropertyList.types';
 
 /**
  * A Property's menu: the horizontal-dots button shown in its icon's place
- * while its name is hovered (PropertyList.css). It lists the actions the
+ * while its name is hovered or its button is keyboard-focused (PropertyList.css). It lists the actions the
  * adapter supplies — Move up / Move down (when the row can be reordered),
  * Clear, then after a divider Delete —
  * the divider only when something precedes it, and nothing at all renders
@@ -22,7 +22,7 @@ export function PropertyMenu({
   name: string;
   actions: PropertyActions;
   /**
-   * Move up / Move down — the keyboard and menu way to do what dragging the label does. Present only
+   * Move up / Move down — the keyboard and menu way to do what dragging the menu button does. Present only
    * when the row can be reordered; a direction that has nowhere to go (the first row's up, the last
    * row's down) is `null` and shown disabled.
    */
@@ -52,6 +52,7 @@ export function PropertyMenu({
       items={items}
       open={open}
       onOpenChange={setOpen}
+      buttonSize="xs"
       side="bottom"
       alignment="start"
       icon="moreHorizontal"

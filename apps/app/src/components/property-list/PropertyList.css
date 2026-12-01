@@ -36,24 +36,34 @@
   width: min(200px, calc(50% - var(--space-12) / 2));
   color: var(--foreground-secondary);
 }
-/* The name's icon is the property's type. For a Property with a menu,
-   hovering the name (or keeping its menu open) swaps it for the menu's
-   horizontal-dots button, in the same place and size. */
+/* The type icon and the xs menu button occupy the same design-system icon slot.
+   Keep the trigger in the tab order; reveal it on hover, keyboard focus or while open. */
+.property-list__name .entry__leading {
+  display: grid;
+  grid-template-columns: var(--icon-wrapper-sm);
+}
+.property-list__name .property__icon,
 .property-list__name .property__menu-button {
-  display: none;
-  height: 20px;
-  width: 20px;
-  min-width: 0;
-  padding: 0;
+  grid-area: 1 / 1;
+}
+.property-list__name .property__menu-button {
+  opacity: 0;
+  pointer-events: none;
 }
 .property-list__name:hover .property__menu-button,
+.property-list__name .property__menu-button:focus-visible,
 .property-list__name .property__menu-button[aria-expanded='true'] {
-  display: inline-flex;
+  opacity: 1;
+  pointer-events: auto;
 }
 .property-list__name:hover:has(.property__menu-button) .property__icon--type,
-.property-list__name:has(.property__menu-button[aria-expanded='true'])
-  .property__icon--type {
-  display: none;
+.property-list__name:has(.property__menu-button:focus-visible) .property__icon--type,
+.property-list__name:has(.property__menu-button[aria-expanded='true']) .property__icon--type {
+  visibility: hidden;
+}
+.property-list__row[data-property-orderable='true'] .property__menu-button {
+  cursor: grab;
+  touch-action: none;
 }
 .property-list__value {
   min-width: 0px;

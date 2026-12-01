@@ -164,7 +164,7 @@ The model is smaller: one set (`visible`, system keys only), one override (`show
 
 ## Amendment — property ordering
 
-Users can reorder the Properties list — system and custom properties together — by dragging a row's handle, or with Move up / Move down in its menu. **The frontmatter is the single source of truth**: the order of the list is the **physical order of the note's top-level frontmatter entries**, and reordering moves an entry in the file. There is no ordering list and no separate store. (An earlier iteration kept the order in a `properties.order` list; it was removed in favour of this model — see "Leftover `order`" below.)
+Users can reorder the Properties list — system and custom properties together — by dragging a row's menu trigger (originally a separate handle; superseded by the amendment below), or with Move up / Move down in its menu. **The frontmatter is the single source of truth**: the order of the list is the **physical order of the note's top-level frontmatter entries**, and reordering moves an entry in the file. There is no ordering list and no separate store. (An earlier iteration kept the order in a `properties.order` list; it was removed in favour of this model — see "Leftover `order`" below.)
 
 ### The architecture
 
@@ -193,6 +193,14 @@ Clutter has no external users, so there is no permanent compatibility layer. A n
 ### The UI
 
 `buildPageProperties` returns the rows in `readPropertySequence` order, each with a stable `id` (`system:<key>`, `custom:<name>`, `draft:<n>`) — its React key and drag identity — and an `orderKey`. `PropertyList` takes `onReorder(orderKeys, movedKey)`: a row is dragged by its **drag handle** — a six-dot `dragHandle` icon (`AppIcon`) at the left of the row's type icon, outside the row, shown only while the row is hovered (opacity, so moving the pointer to it keeps the row hovered); only the handle starts a drag, never the label, a value or the menu button — using the existing `usePointerDrag` threshold, with the existing ghost, insertion line and edge auto-scroll; Escape cancels, a drop in place writes nothing, and the click after a drag is swallowed. `PropertyMenu` adds Move up / Move down (disabled at the ends), which call the same reorder. `PageHost` passes `reorderProperties` unless the page is archived.
+
+## Amendment — property icon alignment and shared menu/drag trigger (2026-12-01)
+
+Owner-approved change to the preceding **The UI** clause only: retire the separate six-dot handle. The horizontal-dots property menu replaces the type icon on label hover, keyboard focus or while open. A click opens its existing menu; only a reorderable row's menu button starts a pointer drag, using the existing 4px threshold and release-click suppression. The row remains the drag source; ghost, insertion line, auto-scroll, Escape cancellation, no-op drop and Move up/down remain unchanged. The label text, value, other controls, drafts and archived rows cannot initiate reorder. Keep the same facade and frontmatter write contract (as further amended by ADR-058 and ADR-082).
+
+The type icon and xs menu use the existing 20px icon slot/button token with a 16px SVG. Keep both footer ghost buttons medium (28px). Align the plus centre with the property icon centre using `margin-inline-start: calc((var(--icon-wrapper-sm) - var(--height-md)) / 2)` (currently -4px) instead of the hardcoded -6px. Preserve the 32px row height and the footer/picker/management semantics. No new design tokens or shared-component changes.
+
+Verification: migrated reorder integration cases and added release-click suppression and subsequent menu activation; footer tests assert medium button classes. Native layout, keyboard/pointer behaviour, build and regression suite require execution on the isolated candidate before acceptance.
 
 ## Amendment — quoted custom-property names
 

@@ -51,7 +51,7 @@ describe('AddPropertyRow — at rest', () => {
     setup();
 
     expect(rowText()).toEqual(['']);
-    expect(screen.getByRole('button', { name: 'Add a property' })).toHaveClass('button--icon');
+    expect(screen.getByRole('button', { name: 'Add a property' })).toHaveClass('button--icon', 'button--medium');
     expect(rowIcons()).toBe(1);
     expect(menu()).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -235,7 +235,8 @@ describe('AddPropertyRow — separate management menu', () => {
     render(<AddPropertyRow onAddCustomProperty={vi.fn()} onHideProperties={vi.fn()} onDeleteAll={vi.fn()} />);
     expect(rowText()).toEqual(['']);
     expect(rowIcons()).toBe(2);
-    expect(screen.getByRole('button', { name: 'Manage properties' })).toHaveClass('button--icon');
+    expect(screen.getByRole('button', { name: 'Add a property' })).toHaveClass('button--icon', 'button--medium');
+    expect(screen.getByRole('button', { name: 'Manage properties' })).toHaveClass('button--icon', 'button--medium');
     manage();
     expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Hide properties', 'Delete all']);
     expect(screen.getByRole('separator').nextElementSibling?.textContent).toBe('Delete all');

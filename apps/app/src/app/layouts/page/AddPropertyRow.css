@@ -1,8 +1,7 @@
-/* Pulls the "+ Add a property" button's left edge in line with the rows'
-   content. The wrapper is also the type menu's anchor, so the menu moves
-   with it. */
+/* Align the medium footer button's centre with the smaller property icon slot.
+   The wrapper is also the type menu's anchor. */
 .property-list__add-row {
-  margin-left: -6px;
+  margin-inline-start: calc((var(--icon-wrapper-sm) - var(--height-md)) / 2);
 
   /* As tall as a property row (the list's --height-lg), with the button
      centred in it, so swapping between this and the placeholder row while

@@ -20,7 +20,6 @@ import {
 } from './propertyTypeRegistry';
 
 import './PropertyList.css';
-import './PropertyListDragHandle.css';
 
 interface PropertyListProps {
   items: PropertyListItem[];
@@ -47,6 +46,7 @@ interface InsertionTarget {
 }
 
 const ROW_SELECTOR = '[data-property-orderable="true"]';
+const MENU_TRIGGER_SELECTOR = '.property__menu-button';
 
 export type { PropertyListItem };
 
@@ -197,28 +197,19 @@ export function PropertyList({
             data-property-orderable={
               orderKey !== undefined ? 'true' : undefined
             }
-            // A drag starts from the row's drag handle only — never from the label, a value, the menu
-            // button or any other control, which keep their own pointer behavior.
+            // Only the row menu trigger admits a drag; keep the row as the source for the existing
+            // ghost and geometry. A press below the shared threshold remains an ordinary menu click.
             onPointerDown={
               orderKey === undefined
                 ? undefined
                 : (event) => {
-                    if (
-                      (event.target as HTMLElement).closest(
-                        '.property-list__drag-handle'
-                      )
-                    ) {
-                      press(event, { orderKey });
+                    const trigger = (event.target as HTMLElement).closest(MENU_TRIGGER_SELECTOR);
+                    if (trigger && event.currentTarget.contains(trigger)) {
+                      press(event, { orderKey }, { allowFrom: MENU_TRIGGER_SELECTOR });
                     }
                   }
             }
           >
-            {orderKey !== undefined && (
-              // Pointer affordance only: Move up / Move down in the row's menu are the keyboard way.
-              <span className="property-list__drag-handle" aria-hidden="true">
-                <AppIcon icon="dragHandle" />
-              </span>
-            )}
             <Entry
               className="property-list__name"
               leading={
@@ -227,8 +218,7 @@ export function PropertyList({
                     className="property__icon property__icon--type"
                     icon={propertyTypeRegistry[item.type].icon}
                   />
-                  {/* Replaces the type icon while the name is hovered
-                    (PropertyList.css) — only when there is something to do. */}
+                  {/* Replaces the type icon on hover or keyboard focus, without changing the slot. */}
                   {(item.onClear ||
                     item.onDelete ||
                     (canReorder && item.orderKey !== undefined)) && (
