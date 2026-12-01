@@ -16,7 +16,7 @@ import type { RenumberEdit } from './orderedListRenumbering';
  * `OrderedList`'s structural membership to change, the affected items
  * renumber accordingly"*, stated generally, not *"whenever Tab/Space does
  * it."* Real Enter/Backspace/Delete/selection-delete presses routinely
- * create or remove list-membership boundaries (`docs/durability-model.md`
+ * create or remove list-membership boundaries (`docs/architecture/durability-contract.md`
  * is unrelated; see this module's own investigation reports —
  * `LOCKED_RULES_AUDIT.md`, `BLANK_LINE_BOUNDARY_REPORT.md`,
  * `FINAL_GATE_REPORT.md`, `CHAINING_CLOSED_REPORT.md` — for the full

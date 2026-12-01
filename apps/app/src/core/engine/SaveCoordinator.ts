@@ -16,18 +16,18 @@ import { DocumentState } from './DocumentState';
  * already in flight for genuinely newer content evaluates to 'suppress'
  * here — the restart is realized by the save-completion path re-checking
  * isDirty once the in-flight save resolves, not by this method tracking a
- * separate deferred-request flag (autosave-execution-model.md §4.1's own
+ * separate deferred-request flag (docs/archive/legacy/autosave-execution-model.md §4.1's own
  * "Note on pendingRequeue").
  */
 export type SaveDecision = 'execute' | 'suppress';
 
 /**
  * Debounce window: how long to wait after the *last* commit before
- * autosaving, reset on every commit (autosave-execution-model.md §5).
+ * autosaving, reset on every commit (docs/archive/legacy/autosave-execution-model.md §5).
  * Ceiling: the maximum time a continuously-dirty session can go without an
  * autosave attempt, armed once per dirty streak and never reset.
  *
- * Both are placeholder values, not tuned ones — autosave-strategy-analysis.md
+ * Both are placeholder values, not tuned ones — docs/archive/legacy/autosave-strategy-analysis.md
  * §7 Risk 3 explicitly defers exact tuning as a product decision, separate
  * from this architecture. Exported so changing them later is a one-line
  * edit, not a design change.
@@ -46,7 +46,7 @@ export const SAVE_RETRY_DELAYS_MS: readonly number[] = [2000, 4000, 8000, 16000,
 /**
  * Coordinates persistence for committed document revisions — and, more
  * generally, for any *channel* of persistable content belonging to a
- * document (autosave-execution-model.md §9's "Rename" row anticipated this:
+ * document (docs/archive/legacy/autosave-execution-model.md §9's "Rename" row anticipated this:
  * "a debounced title-autosave would be a second SaveCoordinator-managed
  * timer of the same kind... not a new state, not a new coalescing rule").
  *
@@ -103,7 +103,7 @@ export class SaveCoordinator {
    * Ceiling timer handles, keyed by channel key. Armed once per dirty
    * streak (only when no entry already exists) and deliberately never
    * reset by subsequent commits — this is what bounds an unbroken typing
-   * session (autosave-strategy-analysis.md §1). At most one entry per key
+   * session (docs/archive/legacy/autosave-strategy-analysis.md §1). At most one entry per key
    * at any time.
    */
   private readonly ceilingTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -118,7 +118,7 @@ export class SaveCoordinator {
   /**
    * Arms/resets a channel's autosave timers in response to a real
    * (non-no-op) commit — the mechanical half of autosave scheduling
-   * (autosave-execution-model.md §5), generalized from "per session" to
+   * (docs/archive/legacy/autosave-execution-model.md §5), generalized from "per session" to
    * "per channel key" so a second channel (title) can be timed
    * independently of the body. `onFire` is a caller-supplied closure
    * (PageOperations.requestSave()/requestTitleSave() for this key),
@@ -128,7 +128,7 @@ export class SaveCoordinator {
    * `onFire`'s own target already calls. Keeping this method policy-free
    * is what keeps the callback direction one-way: it only ever calls a
    * function it was handed, never reaches back into PageOperations on its
-   * own initiative (autosave-ownership.md §3/§4).
+   * own initiative (docs/archive/legacy/autosave-ownership.md §3/§4).
    *
    * `options` lets a channel use a different cadence than the body's
    * defaults (AUTOSAVE_DEBOUNCE_MS/AUTOSAVE_CEILING_MS) — the mechanism
@@ -175,7 +175,7 @@ export class SaveCoordinator {
    * Clears both timers for the given channel key, if armed. Called when a
    * channel becomes fully caught up (see completeSave()/completeChannelSave())
    * and when a session is closed (PageOperations.close()/delete()) — the
-   * two moments autosave-execution-model.md §5 names as requiring
+   * two moments docs/archive/legacy/autosave-execution-model.md §5 names as requiring
    * cancellation. Safe to call for a key with no armed timers (no-op).
    */
   public cancelTimers(key: string): void {
@@ -288,7 +288,7 @@ export class SaveCoordinator {
 
   /**
    * Decides whether a save request for the given channel should execute or
-   * be suppressed, per autosave-execution-model.md §4.1's coalescing table
+   * be suppressed, per docs/archive/legacy/autosave-execution-model.md §4.1's coalescing table
    * — generalized from "the session's own state" to explicit (state,
    * isDirty) inputs so the identical decision applies to any channel, not
    * only the DocumentSession-backed body one. Body call sites pass
@@ -361,7 +361,7 @@ export class SaveCoordinator {
    * This prevents stale save completions from overwriting newer edits.
    *
    * Cancels this session's autosave timers if it's now fully caught up
-   * (autosave-execution-model.md §5: "both timers are cleared together the
+   * (docs/archive/legacy/autosave-execution-model.md §5: "both timers are cleared together the
    * moment the session becomes clean"). If new content committed while
    * this save was in flight, the session is still dirty here — timers are
    * deliberately left untouched in that case, since PageOperations.
@@ -493,7 +493,7 @@ export class SaveCoordinator {
    * a stale completion for (unlike failSave(), which exists precisely to
    * ignore a late-arriving failure for a save a newer one has since
    * superseded). This is the synchronous-validation-failure path
-   * (autosave-execution-model.md §1.3a's T11a — an archived page, or a
+   * (docs/archive/legacy/autosave-execution-model.md §1.3a's T11a — an archived page, or a
    * missing session, rejected by PageOperations.save() before it ever
    * calls beginSave()): there is nothing to supersede, because nothing
    * started, so no revision-matching guard is needed or correct here.

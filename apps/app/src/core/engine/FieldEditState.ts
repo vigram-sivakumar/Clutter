@@ -10,7 +10,7 @@ import { DocumentState } from './DocumentState';
  * Deliberately not shared code with DocumentSession: DocumentSession's
  * commit() takes a DocumentTransaction and produces a numbered
  * DocumentRevision, is wired to React via subscribe/notify, and is
- * frozen behavior specified by autosave-execution-model.md — composing
+ * frozen behavior specified by docs/archive/legacy/autosave-execution-model.md — composing
  * FieldEditState underneath it would touch that already-tested,
  * carefully-specified state machine for a stylistic DRY concern with no
  * behavioral gain. Reusing DocumentState (the enum) rather than

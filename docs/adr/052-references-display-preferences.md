@@ -36,7 +36,7 @@ A new `ReferencesDisplayStore` (`core/application/references/`), a sibling of `T
 - **Menu:** one definition, `toggle-references`, group `view`, order 10, for `note` and `daily-note` (the only kinds that render References). Label `Hide references` / `Show references` from a new `ResourceActionContext.referencesHidden` fact (true when the section is not currently displayed — an explicit hide *or* an automatically hidden empty section — so the label always names what the click will do). Availability: `activeOnly` (hidden for archived notes, as for Properties) and `persistedOnly` (disabled on the topbar for a draft, ADR-017 item 9). The sidebar/favorites profile omits it. Placement follows the group logic: between Create template and Reveal in Finder, divider above and below.
 - **Menu is not coupled to reference detection for availability** — the action is always offered on an eligible note. Only its *label* reads whether the section is currently displayed, which PageHost derives from the same reference list it already passes to the section (computed once, memoized on the knowledge graph; detection itself is unchanged).
 
-## Durability (see [durability-model.md](../durability-model.md))
+## Durability (see [durability-model.md](../architecture/durability-contract.md))
 
 This change affects **none of the three stages**. Committed, Durable and Reconciled describe note content and metadata that flows through `DocumentEditing`, the Persistence Gate and Sync; this state is neither. It is Clutter-owned application configuration under `.clutter/*`, outside the Gate by design (ARCHITECTURE_RULES.md rule 2, Scope note).
 

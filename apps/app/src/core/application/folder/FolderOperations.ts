@@ -123,7 +123,7 @@ export class FolderOperations {
      * page-agnostic navigation hook, not a page-specific callback:
      * FolderOperations has no concept of pages or persistence and must
      * not gain one just to flush an outgoing page's autosave
-     * (autosave-execution-model.md §2, T5). The Composition Root supplies
+     * (docs/archive/legacy/autosave-execution-model.md §2, T5). The Composition Root supplies
      * the actual behavior (today: flush whatever page is active via
      * PageOperations.flushActivePage()) — this class only knows it must
      * call the hook, never what the hook does.

@@ -5,7 +5,7 @@ import { DocumentState } from './DocumentState';
 import { DocumentTransaction } from './DocumentTransaction';
 
 /**
- * One test per row of autosave-execution-model.md §4.1's coalescing table.
+ * One test per row of docs/archive/legacy/autosave-execution-model.md §4.1's coalescing table.
  * Reachable rows are driven through DocumentSession's real public API
  * (commit/beginSave/markSaved/markSaveFailed/markDisposed) rather than
  * constructed directly, so these tests exercise the actual state machine,

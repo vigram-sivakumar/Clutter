@@ -54,7 +54,7 @@ import type { EditorHistorySnapshot } from './createEditorView';
  * DOM structure. See `MarkdownEditor.tsx`'s `findScrollableAncestor`.
  *
  * Session-lifetime, in-memory only, deliberately — not a persistence
- * mechanism. `durability-model.md`'s Committed/Durable/Reconciled stages
+ * mechanism. `docs/architecture/durability-contract.md`'s Committed/Durable/Reconciled stages
  * are untouched by any of this; a page's actual content still flows
  * through the existing `onEdit`/`onFlush` path exactly as before. A page
  * not currently cached here — never opened this session, or explicitly

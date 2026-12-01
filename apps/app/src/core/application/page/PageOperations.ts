@@ -86,7 +86,7 @@ import type { AdmittedScope, InFlightPaths } from '../../vault/providers/InFligh
  * pending saves before giving up and letting the application close
  * anyway. A placeholder value, not a tuned one — same status as
  * SaveCoordinator's AUTOSAVE_DEBOUNCE_MS/AUTOSAVE_CEILING_MS
- * (autosave-strategy-analysis.md §7 Risk 2 explicitly defers exact
+ * (docs/archive/legacy/autosave-strategy-analysis.md §7 Risk 2 explicitly defers exact
  * tuning as a product decision, separate from this architecture).
  */
 export type RestoreOutcome =
@@ -428,7 +428,7 @@ export class PageOperations {
    * This exists to answer exactly one question: "the active page is about
    * to change (or be cleared) — does whatever was active need flushing
    * first?" It is the shared implementation behind every navigation entry
-   * point's outgoing-page save request (autosave-execution-model.md §2,
+   * point's outgoing-page save request (docs/archive/legacy/autosave-execution-model.md §2,
    * T5) — this facade's own open()/openDraft()/openAtPath()/create(), and
    * (indirectly, via the page-agnostic prepareNavigation hook —
    * FolderOperations.ts) FolderOperations.open(). It is public only
@@ -438,7 +438,7 @@ export class PageOperations {
    *
    * Do NOT call this to "make sure a page is saved" outside of a
    * navigation transition — for that, call requestSave(pageId) directly
-   * (autosave-execution-model.md §3), which operates on an explicit id
+   * (docs/archive/legacy/autosave-execution-model.md §3), which operates on an explicit id
    * regardless of what Workspace currently considers active. This method
    * exists specifically because navigation code doesn't have (and
    * shouldn't need) that id in hand — it reads workspace.activePageId
@@ -452,9 +452,9 @@ export class PageOperations {
    * existence checks and *before* the corresponding workspace.openPage()
    * — never the reverse — so a navigation attempt that's about to fail
    * never triggers a flush for a switch that isn't actually happening.
-   * Fire-and-forget by design (autosave-strategy-analysis.md §1 —
+   * Fire-and-forget by design (docs/archive/legacy/autosave-strategy-analysis.md §1 —
    * navigation must not block on the outgoing save's completion);
-   * requestSave() itself never throws (autosave-execution-model.md
+   * requestSave() itself never throws (docs/archive/legacy/autosave-execution-model.md
    * §1.3a), so there is nothing to catch here.
    */
   public flushActivePage(): void {
@@ -1108,7 +1108,7 @@ export class PageOperations {
   public close(pageId: string): void {
     this.workspace.closePage(pageId);
     this.documentRegistry.close(pageId);
-    // No armed timer may survive a closed session (autosave-execution-model.md
+    // No armed timer may survive a closed session (docs/archive/legacy/autosave-execution-model.md
     // §5) — cancelled explicitly here rather than relied upon to merely
     // resolve as a harmless no-op if it fires, since a cancelled timer
     // structurally cannot fire at all.
@@ -1478,9 +1478,9 @@ export class PageOperations {
 
   /**
    * Commits a new revision into the page's open session without persisting
-   * it — the Committed-stage half of autosave (durability-model.md, Stage
+   * it — the Committed-stage half of autosave (docs/architecture/durability-contract.md, Stage
    * 1), decoupled from the Durable-stage write save() performs
-   * (autosave-execution-model.md §3.1). No Gate call, no draft-promotion
+   * (docs/archive/legacy/autosave-execution-model.md §3.1). No Gate call, no draft-promotion
    * check, no DocumentState transition beyond what DocumentSession.commit()
    * itself already does (a no-op commit leaves state untouched; a real one
    * stays in whatever state it was already in — Clean or Saving).
@@ -1490,7 +1490,7 @@ export class PageOperations {
    * nothing to commit into, nothing to do.
    *
    * A real (non-no-op) commit arms/resets this session's autosave timers
-   * (autosave-execution-model.md §5) — checked via DocumentSession.commit()'s
+   * (docs/archive/legacy/autosave-execution-model.md §5) — checked via DocumentSession.commit()'s
    * own return value (a no-op returns the same revision reference it was
    * already holding), so an identical-content commit never wastes a timer
    * reset on nothing actually having changed.
@@ -1520,7 +1520,7 @@ export class PageOperations {
   /**
    * The single entry point every background save trigger (debounce, blur,
    * navigation-away, shutdown-flush) calls — never save() directly, and
-   * never SaveCoordinator directly (autosave-execution-model.md §3).
+   * never SaveCoordinator directly (docs/archive/legacy/autosave-execution-model.md §3).
    *
    * Carries no payload: a save request is a signal ("make this session
    * durable if it isn't already"), not content — the content to persist is
@@ -1532,14 +1532,14 @@ export class PageOperations {
    * that content is picked up and saved too, within this same call, before
    * it resolves — so a caller awaiting requestSave() (e.g. a future
    * shutdown flush) can rely on its resolution meaning "durable," not
-   * "attempted once." See autosave-execution-model.md §2 (T9/T10) and §4.1.
+   * "attempted once." See docs/archive/legacy/autosave-execution-model.md §2 (T9/T10) and §4.1.
    *
    * Never throws: every failure this method's own save() call can produce —
    * synchronous (archived page, missing session) or asynchronous (a Gate
    * failure) — is caught here and converted into the session's SaveError
    * state via SaveCoordinator.failSave(), so a background trigger that
    * doesn't await this call's result can never produce an unhandled
-   * rejection (autosave-execution-model.md §1.3a, §6).
+   * rejection (docs/archive/legacy/autosave-execution-model.md §1.3a, §6).
    *
    * Concurrent calls for the same pageId share one underlying attempt: if
    * a call is already in flight for this id, this returns that exact same
@@ -1984,7 +1984,7 @@ export class PageOperations {
 
   /**
    * Commits a persisted page's title in memory only — the title-channel
-   * counterpart to commitEdit() (autosave-execution-model.md §3.1's
+   * counterpart to commitEdit() (docs/archive/legacy/autosave-execution-model.md §3.1's
    * "commit without persisting" contract), then arms the title channel's
    * own, longer-cadence timers (TITLE_AUTOSAVE_DEBOUNCE_MS/CEILING_MS —
    * see their own doc comment for why title uses a different policy than
@@ -2251,7 +2251,7 @@ export class PageOperations {
   }
 
   /**
-   * Shutdown flush (autosave-execution-model.md §7): flushes every
+   * Shutdown flush (docs/archive/legacy/autosave-execution-model.md §7): flushes every
    * session that either has unsaved content or is already mid-save,
    * bounded by timeoutMs so a single hung write can never block
    * application exit indefinitely. Called once, from Application.close(),
@@ -2430,7 +2430,7 @@ export class PageOperations {
     this.saveCoordinator.beginSave(session);
 
     const revision = session.currentRevision;
-    // Table-column normalization (durability-model.md's Durable stage
+    // Table-column normalization (docs/architecture/durability-contract.md's Durable stage
     // only) — applied to the string handed to the Gate/draft-persist path,
     // never to `revision` itself: `session`'s own committed content (what
     // the open editor's `syncMarkdownIntoView`/undo history/dirty-check

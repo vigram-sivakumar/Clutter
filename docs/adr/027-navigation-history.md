@@ -106,7 +106,7 @@ If every remaining entry in the direction being walked is stale, the `while` loo
 
 ### Persistence
 
-Navigation history is in-memory only, exactly like the rest of `Workspace`'s state (ADR-006) and explicitly out of scope per `docs/durability-model.md` (undo/version history is named there as out of scope today). It resets on every app restart — `backStack`/`forwardStack` start empty on `Application.bootstrap()`, same as `openPageIds`. No `workspace.json` involvement; this ADR does not reopen ADR-006's persistence question.
+Navigation history is in-memory only, exactly like the rest of `Workspace`'s state (ADR-006) and explicitly out of scope per `docs/architecture/durability-contract.md` (undo/version history is named there as out of scope today). It resets on every app restart — `backStack`/`forwardStack` start empty on `Application.bootstrap()`, same as `openPageIds`. No `workspace.json` involvement; this ADR does not reopen ADR-006's persistence question.
 
 ### Non-goals (deliberately deferred, not gaps)
 

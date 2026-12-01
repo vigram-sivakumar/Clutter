@@ -47,3 +47,5 @@ This is a responsibility diagram, not an assertion that every arrow represents a
 ## Still governed by existing specification
 
 Platform, ingest, domain model, facade APIs, resource lifecycle, navigation, workspace, composition root and UI/feature contracts remain in the [frozen specification](../architecture-specification.md). Consult the [architecture rules](../../ARCHITECTURE_RULES.md) and [decision records](../adr/README.md). All 18 original top-level section bodies are verified as preserved in the temporary extraction destinations; see the [exact section preservation map](../engineering/documentation-migration.md#frozen-architecture-specification--exact-section-preservation). Current source crosswalks are explicitly separate from these historical working blocks. The preparation ledger identifies discrepancies; exact API, source, decision and test reconciliation remains open.
+
+The [full durability guarantee record](durability-contract.md) retains the original applicable guarantees and exclusions, with later amendments identified in [durability](durability.md).

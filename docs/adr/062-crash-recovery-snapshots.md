@@ -1,10 +1,10 @@
 # ADR-062: Crash recovery — session-tagged snapshots of unsaved work, kept outside the vault
 
-**Status:** Proposed (implemented in the working tree; the desktop-app behaviour — force-quit, the real data directory — is not yet verified, see *Verification*). Builds on [ADR-001](./001-single-persistence-gate.md), [ADR-053](./053-persistent-parsed-note-cache.md) and `docs/durability-model.md`.
+**Status:** Proposed (implemented in the working tree; the desktop-app behaviour — force-quit, the real data directory — is not yet verified, see *Verification*). Builds on [ADR-001](./001-single-persistence-gate.md), [ADR-053](./053-persistent-parsed-note-cache.md) and `docs/architecture/durability-contract.md`.
 
 ## Context
 
-Unsaved work lives only in memory (`DocumentSession` for a body, `FieldEditState` for a title or description, a draft descriptor for a note that has no file yet). A crash, Force Quit, logout or Dock Quit bypasses the close flow, so everything typed since the last successful save is lost. `durability-model.md` records this as the *Committed* stage's accepted limit. No other mechanism preserves editor revisions: `editorHistoryCache` is session-lifetime, `localStorage` holds UI preferences, and `.clutter/workspace.json` keeps a note's source only as a fold-state staleness guard.
+Unsaved work lives only in memory (`DocumentSession` for a body, `FieldEditState` for a title or description, a draft descriptor for a note that has no file yet). A crash, Force Quit, logout or Dock Quit bypasses the close flow, so everything typed since the last successful save is lost. `docs/architecture/durability-contract.md` records this as the *Committed* stage's accepted limit. No other mechanism preserves editor revisions: `editorHistoryCache` is session-lifetime, `localStorage` holds UI preferences, and `.clutter/workspace.json` keeps a note's source only as a fold-state staleness guard.
 
 ## Decision
 

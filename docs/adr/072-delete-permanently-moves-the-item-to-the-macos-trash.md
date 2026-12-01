@@ -1,6 +1,6 @@
 # ADR-072: Delete Permanently moves the item to the macOS Trash (`NSFileManager trashItemAtURL`); `deleteFile` stays a hard delete
 
-**Status: Accepted** (2026-11-12). Builds on [ADR-001](./001-single-persistence-gate.md), [ADR-024](./024-folder-aggregate-lifecycle.md), [ADR-026](./026-folder-archive-lifecycle.md) and [ADR-063](./063-atomic-vault-saves.md). Changes the "recoverability from deletion" statement in `docs/durability-model.md`. Adds no subsystem, write path or recovery system. The UI label stays **Delete Permanently**. The API was chosen after the Finder Put Back test below. **Not verified:** behaviour in a signed, App Sandbox build (a release-validation requirement; see *Sandbox and distribution*).
+**Status: Accepted** (2026-11-12). Builds on [ADR-001](./001-single-persistence-gate.md), [ADR-024](./024-folder-aggregate-lifecycle.md), [ADR-026](./026-folder-archive-lifecycle.md) and [ADR-063](./063-atomic-vault-saves.md). Changes the "recoverability from deletion" statement in `docs/architecture/durability-contract.md`. Adds no subsystem, write path or recovery system. The UI label stays **Delete Permanently**. The API was chosen after the Finder Put Back test below. **Not verified:** behaviour in a signed, App Sandbox build (a release-validation requirement; see *Sandbox and distribution*).
 
 ## Context
 
@@ -75,7 +75,7 @@ Decision: **`NSFileManager trashItemAtURL`**, because it gives normal Finder Tra
 - The delete path gains a macOS-only native dependency; `trash_path` is the only command that reaches the user's Trash.
 - Disk space is not freed until the user empties the Trash.
 - The watcher sees the item vanish exactly as it does today; no ordering change. The Trash is outside every Space.
-- `docs/durability-model.md` line 42 ("not a move to OS trash") becomes false and must be reworded; the "Does not add trash" statements in ADR-024 and ADR-026 refer to an app-owned trash and are clarified, not contradicted.
+- `docs/architecture/durability-contract.md` line 42 ("not a move to OS trash") becomes false and must be reworded; the "Does not add trash" statements in ADR-024 and ADR-026 refer to an app-owned trash and are clarified, not contradicted.
 
 ## Tests
 
@@ -86,4 +86,4 @@ Decision: **`NSFileManager trashItemAtURL`**, because it gives normal Finder Tra
 
 ## Documents to update when implemented
 
-`docs/durability-model.md` (line 42); `docs/architecture-specification.md` (`VaultFileSystem` interface and the delete flow); `ARCHITECTURE_RULES.md` (rule 2 and its regression signature); ADR-024 and ADR-026 (clarification notes); `docs/building-and-distribution.md` (evidence row, with what was and was not verified); `docs/distribution/app-store-checklist.md` §6; the `vault_entries.rs` module comment and the `deleteFile` doc comment in `VaultFileSystem.ts`.
+`docs/architecture/durability-contract.md` (line 42); `docs/architecture-specification.md` (`VaultFileSystem` interface and the delete flow); `ARCHITECTURE_RULES.md` (rule 2 and its regression signature); ADR-024 and ADR-026 (clarification notes); `docs/building-and-distribution.md` (evidence row, with what was and was not verified); `docs/distribution/app-store-checklist.md` §6; the `vault_entries.rs` module comment and the `deleteFile` doc comment in `VaultFileSystem.ts`.

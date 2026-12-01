@@ -13,7 +13,7 @@ import type { VaultFileSystem } from '../providers/VaultFileSystem';
  * `moveFile` does not do (it never replaces: the destination exists, so it
  * throws `DestinationExistsError`), so it works only over a provider whose
  * move replaces. It guarantees atomicity, not durability: nothing here syncs
- * to disk (see docs/durability-model.md).
+ * to disk (see docs/architecture/durability-contract.md).
  *
  * A failed write removes its temp file (best effort) and rethrows; the
  * target is untouched.

@@ -62,7 +62,7 @@ export interface EditableTextProps {
   /**
    * Called on every input event with the live, uncommitted draft text —
    * the same continuous-commit shape MarkdownEditor's onEdit already gives
-   * the body (autosave-execution-model.md §3.1). Optional: a consumer that
+   * the body (docs/archive/legacy/autosave-execution-model.md §3.1). Optional: a consumer that
    * only wants the final, blur/Enter-committed value omits this and uses
    * onCommit alone, same as before this prop existed. A consumer that
    * wants continuous, debounced persistence while typing (a persisted
@@ -75,7 +75,7 @@ export interface EditableTextProps {
    * that already fired and persisted *before* Escape was pressed. That
    * narrower residual gap is a real, disclosed trade-off of continuous
    * autosave (no rollback/undo model exists in this architecture, per
-   * durability-model.md's explicit scope) — but an ordinary Escape, pressed
+   * docs/architecture/durability-contract.md's explicit scope) — but an ordinary Escape, pressed
    * before any debounce/ceiling has fired, is now fully cancelled: nothing
    * is persisted for that session at all.
    */

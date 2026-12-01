@@ -2,7 +2,7 @@
 
 > **Review draft — not authoritative.** Prepared against `3768345ac2af63ced653088d256f192f3f714501`. Existing approved specifications, decisions and mandatory governance remain in force until the owner approves the coordinated cutover. Do not use this draft to resolve a disagreement by changing runtime behaviour.
 
-The existing [durability model](../durability-model.md) defines three distinct stages. This draft preserves their conceptual boundary while identifying historical statements that need correction before retirement.
+The existing [durability model](durability-contract.md) defines three distinct stages. This draft preserves their conceptual boundary while identifying historical statements that need correction before retirement.
 
 | Stage | Guarantee | Does not guarantee |
 |---|---|---|
@@ -25,7 +25,7 @@ The original model's statement that undo/redo does not exist is stale when appli
 
 ## Durability vocabulary — corrected guarantees and exclusions
 
-Use Committed/Durable/Reconciled in every persistence, editing or Sync decision, identifying which stage changes and which guarantee is affected. The [original durability model](../durability-model.md) is retained; the following corrects stale portions of that model rather than introducing new guarantees.
+Use Committed/Durable/Reconciled in every persistence, editing or Sync decision, identifying which stage changes and which guarantee is affected. The [original durability model](durability-contract.md) is retained; the following corrects stale portions of that model rather than introducing new guarantees.
 
 **Committed:** body keystrokes and ordinary app body transforms through PageOperations.commitEdit create immutable DocumentSession revisions without waiting for persistence. Title/description are facade-owned committed scalar channels, not DocumentSession revisions. Refused archived/structural edits do not commit. Draft and uncommitted input must be distinguished from installed durable entities. Commitment alone does not prove storage access, disk space, successful later write, crash survival or recovery. Existing CM6 undo/redo is user editing history (including table history and template effects); the old claim that undo/redo does not exist is superseded by the editor decisions. There is still no retained saved-content version history.
 
@@ -108,3 +108,7 @@ Current Application attaches holdRecord by receiving page's current path and dur
 [TauriRecoveryStorage](../../apps/app/src/core/recovery/TauriRecoveryStorage.ts) reads app-data recovery directory through fs plugin, maps only not-found to empty/null, and routes every write/remove through recovery_write/recovery_remove. [recovery_store.rs](../../apps/app/src-tauri/src/recovery_store.rs) derives app-data root itself; receives key and filename, never arbitrary path. Plain ASCII components (alphanumeric first, then alphanumeric/dot/underscore/hyphen), maximum 192 bytes; write only .json, removal .json or .json.tmp; maximum record payload 8 MiB. Reject symlink recovery root/key folder. Replace only own fixed temp name, exclusive create mode 0600, write all, sync_all file, rename over record, best-effort directory sync; failed write cleans its temp best effort and returns error. A symlink at record target is replaced, not followed. Removal is idempotent on missing file/directory. These are app-data snapshot guarantees, not the native Vault atomic writer's full APFS/metadata/durability outcome protocol. No unrestricted plugin write or recovery auto-apply.
 
 Existing tests: [record/journal](../../apps/app/src/core/recovery/RecoveryJournal.test.ts), [durability hold](../../apps/app/src/core/recovery/RecoveryJournal.durability.test.ts), [native adapter](../../apps/app/src/core/recovery/TauriRecoveryStorage.test.ts), [recovery operations](../../apps/app/src/core/application/recovery/RecoveryOperations.test.ts), [Application recovery](../../apps/app/src/core/application/Application.recovery.test.ts), [dialog](../../apps/app/src/app/layouts/app-layout/status/RecoveryDialog.test.tsx) and native recovery_store tests. Located sources only. Preserve historical measured timing/force-quit evidence from ADR-062 and later ledgers, not fresh verification.
+
+## Relocated guarantee record and precedence
+
+The full [durability contract](durability-contract.md) preserves the original three-stage vocabulary and every explicit exclusion. Read the corrections above with ADR-062/063/072/081–084 and the current lifecycle and persistence contracts. Do not mistake a confirmed installation or resolved requestSave promise for a verified physical-durability guarantee. Historical title-as-revision, absence of editor undo and transitional self-write suppression statements are superseded; the model remains binding for its applicable guarantees until the coordinated authority cutover. No new guarantee or acceptance is created here.

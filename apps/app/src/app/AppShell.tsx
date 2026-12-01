@@ -359,7 +359,7 @@ function AppShellContent() {
   const commitChainRef = useRef<Promise<void>>(Promise.resolve());
 
   // Intercept the actual window close so dirty content isn't silently lost
-  // (autosave-execution-model.md §7) — Application.close() flushes it. The
+  // (docs/archive/legacy/autosave-execution-model.md §7) — Application.close() flushes it. The
   // handler is registered here, ahead of and independent of the vault
   // bootstrap, and copes with Application not existing yet (see
   // createWindowCloseHandler). Application itself stays unaware of the Tauri

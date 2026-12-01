@@ -200,7 +200,7 @@ describe('FolderOperations.open()', () => {
     // The hook here does something FolderOperations has no concept of
     // (touching a page-shaped id) — proving this facade doesn't know or
     // care what the callback represents, only that it's invoked before
-    // the workspace switch (autosave-ownership.md's page-agnostic
+    // the workspace switch (docs/archive/legacy/autosave-ownership.md's page-agnostic
     // navigation hook design).
     const calls: string[] = [];
     const prepareNavigation = () => calls.push('flushed-something-page-shaped');

@@ -1675,7 +1675,7 @@ export class Application {
    * commit()/beginSave()/markSaved()/markSaveFailed() calls become inert
    * and there would be nothing left to flush.
    *
-   * This is the orderly-shutdown entry point (autosave-execution-model.md
+   * This is the orderly-shutdown entry point (docs/archive/legacy/autosave-execution-model.md
    * §7) — it knows nothing about *why* it's being called (window close,
    * app quit, a future vault-switch flow) or how that event is detected;
    * that's the caller's job (see AppShell.tsx's Tauri close-request
@@ -2000,7 +2000,7 @@ export class Application {
     // no concept of timers, and PageOperations.close()/delete() (the
     // usual place timers are cancelled) is never called for this
     // whole-vault teardown path. Found during M5's pre-implementation
-    // audit (autosave-execution-model.md §5's "cleared at the same moment
+    // audit (docs/archive/legacy/autosave-execution-model.md §5's "cleared at the same moment
     // the session is marked Disposed" applies here too, not just to the
     // single-session close() path).
     this.saveCoordinator.cancelAllTimers();

@@ -80,7 +80,7 @@ export class DocumentSession {
    * A successful commit produces a new immutable revision,
    * which becomes the session's current revision.
    *
-   * A no-op once Disposed: Disposed is terminal (autosave-execution-model.md
+   * A no-op once Disposed: Disposed is terminal (docs/archive/legacy/autosave-execution-model.md
    * §1.6 — "any pending timer or in-flight-save completion for it must be
    * inert"), so a commit that arrives after disposal (e.g. a keystroke
    * event racing session teardown) must not resurrect any other state,

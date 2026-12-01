@@ -1177,7 +1177,7 @@ export function PageHost({
       folderMenu={collectionItemMenu}
     />
   );
-  // Committed-stage only (autosave-execution-model.md §3.1) — no Gate call,
+  // Committed-stage only (docs/archive/legacy/autosave-execution-model.md §3.1) — no Gate call,
   // no persistence. Durable-stage persistence is a separate, payload-free
   // request (onRequestSave below), fired on blur.
   const onUpdateMarkdown = (pageId: string, markdown: string): void => {

@@ -84,7 +84,7 @@ describe('DocumentSession.markDisposed', () => {
 });
 
 /**
- * autosave-execution-model.md §1.6: "once Disposed... any pending timer or
+ * docs/archive/legacy/autosave-execution-model.md §1.6: "once Disposed... any pending timer or
  * in-flight-save completion for it must be inert." Found during M4's final
  * audit — a save already in flight when disposal happens can otherwise
  * "resurrect" the session's state once it completes, since none of these

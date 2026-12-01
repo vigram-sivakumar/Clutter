@@ -4,7 +4,7 @@
 
 ## Context
 
-Dogfooding surfaced a UI-lag report: creating a new Note/Daily Note doesn't appear in the sidebar until it's persisted, and editing a page's body while its title is blank doesn't update the sidebar label until the next save. The persistence pipeline (Committed → Durable → Reconciled, per `docs/durability-model.md`) is behaving exactly as specified — the gap is that every sidebar-tree component (`FolderTree`, `Sidebar.Notes`, `DailyNotesList`) reads exclusively through `VaultQuery`/`Vault`, and `Vault` is, by design (`ARCHITECTURE_RULES.md` rule 3; `architecture-target.md:52`, "May depend on: Vault Ingest... nothing else"), Durable-stage-only. It cannot and must not know about an open `DocumentSession` or an unpersisted draft.
+Dogfooding surfaced a UI-lag report: creating a new Note/Daily Note doesn't appear in the sidebar until it's persisted, and editing a page's body while its title is blank doesn't update the sidebar label until the next save. The persistence pipeline (Committed → Durable → Reconciled, per `docs/architecture/durability-contract.md`) is behaving exactly as specified — the gap is that every sidebar-tree component (`FolderTree`, `Sidebar.Notes`, `DailyNotesList`) reads exclusively through `VaultQuery`/`Vault`, and `Vault` is, by design (`ARCHITECTURE_RULES.md` rule 3; `architecture-target.md:52`, "May depend on: Vault Ingest... nothing else"), Durable-stage-only. It cannot and must not know about an open `DocumentSession` or an unpersisted draft.
 
 This ADR records the investigation's conclusions as the frozen contract for closing that gap, without weakening any existing rule in `ARCHITECTURE_RULES.md` or any subsystem contract in `architecture-specification.md`.
 
@@ -12,7 +12,7 @@ This ADR records the investigation's conclusions as the frozen contract for clos
 
 ### 1. Naming and responsibility, independent of any consumer
 
-The responsibility is: **for a given page id, reconcile what is Committed (an open `DocumentSession`/draft, if one exists) with what is Durable (a `Vault` entry, if one exists) into a single effective answer to "does this page currently exist, and what should it currently be called."** This is deliberately named around the domain fact being reconciled, not around any UI act ("presented") and not around `durability-model.md`'s Stage 3 term "Reconciled" (already claimed by `Sync`'s external-filesystem reconciliation — a different problem). Working name: **Effective Page State**.
+The responsibility is: **for a given page id, reconcile what is Committed (an open `DocumentSession`/draft, if one exists) with what is Durable (a `Vault` entry, if one exists) into a single effective answer to "does this page currently exist, and what should it currently be called."** This is deliberately named around the domain fact being reconciled, not around any UI act ("presented") and not around `docs/architecture/durability-contract.md`'s Stage 3 term "Reconciled" (already claimed by `Sync`'s external-filesystem reconciliation — a different problem). Working name: **Effective Page State**.
 
 Every current and planned consumer (Sidebar, Favorites, Recent Notes, Tabs, Quick Switcher, Search's candidate/label half) depends on at least one of this responsibility's two facets — existence, or label — confirmed consumer-by-consumer during investigation. None needs anything beyond them; full-text search over unsaved body content is explicitly excluded (see Non-Goals).
 

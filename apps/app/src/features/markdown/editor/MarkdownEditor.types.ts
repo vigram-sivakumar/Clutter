@@ -113,7 +113,7 @@ export interface MarkdownEditorProps {
   /**
    * Fires on every content change (typing, paste, deletion) — commits into
    * the document session's Committed stage only, no persistence
-   * (autosave-execution-model.md §3.1). Called unconditionally on every
+   * (docs/archive/legacy/autosave-execution-model.md §3.1). Called unconditionally on every
    * document-changing transaction; the session's own no-op guard is what
    * filters out anything that isn't a real change, so this component
    * doesn't need its own diffing.
@@ -132,7 +132,7 @@ export interface MarkdownEditorProps {
    */
   readonly onMetadataHistoryStep?: (change: MetadataHistoryChange) => void;
   /**
-   * Fires on blur — a save request, not a payload (autosave-execution-model.md
+   * Fires on blur — a save request, not a payload (docs/archive/legacy/autosave-execution-model.md
    * §0): asks the system to make this session durable if it isn't already,
    * never carries content itself. The content to persist is always
    * whatever the session's own current revision holds by the time this

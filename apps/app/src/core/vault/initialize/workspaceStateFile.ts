@@ -58,7 +58,7 @@ export async function readWorkspaceStateFileText(
  * Process-wide rather than per-vault — only one vault is open at a time,
  * and serializing writes across vaults would merely be slower, never
  * incorrect. Not an atomic-write mechanism (write-then-rename remains out
- * of scope — docs/durability-model.md).
+ * of scope — docs/architecture/durability-contract.md).
  *
  * A malformed on-disk file at write time (e.g. corrupted externally,
  * mid-session) is treated as empty rather than throwing — this is a
