@@ -53,3 +53,26 @@ The [original caret ODR](https://github.com/vigram-sivakumar/Clutter/blob/376834
 9. Adjacent deletion landing at node.to and engaging the link was an observation, not an instruction to fix it.
 
 The original three open product questions (case matching, folder targets, empty local alias) are separately routed in the ODR register and semantic-token contract. Preserve the six original verification gaps in §17: actual drag across a widget; exact Enter result for each inline construct; real IME; nested Tag/Date widening; precise horizontal-rule boundary geometry; and actual WikiLink non-character-key deletion/navigation. These are dated gaps, not assertions that current code is defective or that subsequent tests never closed them. The original synthetic-key limitation precludes claiming native execution from source inspection. Consult subsequent accepted evidence before closure; do not invent a new implementation task or mark native verification passed by relocation.
+
+## List Item ODR section disposition — review checkpoint
+
+The [original List Item ODR](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/list-item-architecture-odr.md) remains binding according to later amendments; its live record remains at the original path pending detailed clause and consumer reconciliation. The following routes cover all original top-level numbered sections and the trailing gaps, not a claim that every nested clause has been migrated.
+
+| Original section | Candidate owner / disposition |
+| --- | --- |
+| 0 | Current extension wiring; historical enabled/commit claims need current source verification. |
+| 1 | Parser/source ownership; actual ListItem/ListMark ranges, same-line collapse versus physical nesting. Earlier indented-code removal is superseded. |
+| 2–5 | DOM geometry and list marker representation, caret association, selection gap; preserve exact accepted limitations and rejected alternatives. |
+| 6–8 | Keyboard contract; Enter, same-line-first marker policy, marker/content and empty-item deletion, ordered versus bullet distinctions. |
+| 9–11 | Shared per-line indentation, keyboard and chained operation matrices; later amendments in §§18–22 and current admission guards govern. |
+| 12–13 | Shared versus kind-specific rules; ordered-marker representation, numbering and continuation. Earlier task status is historical. |
+| 14 | Parser nesting and numbering investigation; original recommendations not automatic authority. |
+| 15 | Enter renumber guard for digit-width growth and shrink; preserve structural protection and selective refusal. |
+| 16–17 | Membership-based normalization and structural hazard investigations; later source-confirmed admission guards qualify historical gaps. |
+| 18 | Logical-level approach explicitly reverted in §18.16; no revival by migration. |
+| 19–20 | Ordered empty-item and full-item selection deletion renumbering; preserve original exact boundaries and tests. |
+| 21 | Ordered Tab/Shift-Tab numbering normalization implemented after earlier pending entries. |
+| 22 | Four-space canonical indentation source; later growth ceiling and safety guard in current keyboard owner. |
+| Open questions / tracked gaps | Preserve original dated limitations and amendments; compare subsequent implementation/evidence before marking closed. |
+
+This section is a routing register, not a replacement for the original matrices. No new implementation or acceptance is inferred.

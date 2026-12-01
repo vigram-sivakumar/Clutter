@@ -12,7 +12,7 @@ Decision records are not limited to files named ADR or ODR. The [editor decision
 | [Keyboard caret behaviour ODR](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-research/keyboard-caret-behavior-odr-v1.md) | Nine resolved decisions, three product questions and six dated verification gaps routed to [caret contract](../editor/keyboard-and-folding.md#caret-odr-decision-disposition) |
 | [List item architecture ODR](../list-item-architecture-odr.md) | Reconcile later soft-break and fold decisions |
 | [Distribution ODR — original](https://github.com/vigram-sivakumar/Clutter/blob/210bca2d1df4a43857406215c4a5e5f191d52ad7/docs/sparkle-updater-and-beta-distribution-odr.md) | Approved channel differences, release gates and subsequent amendments; [current contract](../distribution/release.md#distribution-decision-provenance) |
-| [DOM structure agreement](../markdown-dom-structure-agreement.md) | Extract binding geometry/source rules; distinguish proposed migrations |
+| [DOM structure agreement](../editor/dom-geometry.md) | Binding invariants relocated with full original agreement and explicit historical-plan qualification |
 | [Table selection and clipboard](../table-range-selection-clipboard-ux-contract.md) | Reconcile against production engine acceptance and later ledger |
 | [Table rewrite ledger](../table-rewrite-progress.md) | Extract current contracts; preserve historical milestones, failures and owner approvals |
 | [Compact Markdown migration](../archive/legacy/compact-markdown-implementation-plan.md) | Preserve accepted single-string and read-only Reference decisions |

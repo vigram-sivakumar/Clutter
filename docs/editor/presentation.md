@@ -10,7 +10,7 @@
 | Rich cards | Separate rich painter |
 | Production table | Static inactive cells; at most one active nested cell per root; root owns history |
 
-Sources: [compact/reference migration](../archive/legacy/compact-markdown-implementation-plan.md), [table ADR](../adr/034-table-architecture-html-projection-active-cell-editor.md), [DOM agreement](../markdown-dom-structure-agreement.md).
+Sources: [compact/reference migration](../archive/legacy/compact-markdown-implementation-plan.md), [table ADR](../adr/034-table-architecture-html-projection-active-cell-editor.md), [DOM agreement](dom-geometry.md).
 
 ## Direct source evidence
 

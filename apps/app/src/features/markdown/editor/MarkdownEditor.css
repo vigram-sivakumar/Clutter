@@ -264,7 +264,7 @@
 }
 
 /*
- * Inline marker DOM (docs/markdown-dom-structure-agreement.md §7, first
+ * Inline marker DOM (docs/editor/dom-geometry.md §7, first
  * slice — Emphasis/StrongEmphasis/Strikethrough/Highlight/InlineCode;
  * later extended to Link/Autolink, and — via `liveMarkDecoration.ts`,
  * `wikiLinkLivePreview.ts`, `imageLivePreview.ts`, `embedLivePreview.ts`,

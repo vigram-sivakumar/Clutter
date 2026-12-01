@@ -345,7 +345,7 @@ describe('inlineLivePreviewRegion', () => {
 
   // ===================================================================
   // Engaged nested marker representation (inline marker DOM migration,
-  // docs/markdown-dom-structure-agreement.md §7 — nested-marker fix)
+  // docs/editor/dom-geometry.md §7 — nested-marker fix)
   //
   // Regression coverage for the confirmed bug: previously, an engaged
   // region only ever represented the region root's own two marks
