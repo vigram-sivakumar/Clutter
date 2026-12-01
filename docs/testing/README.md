@@ -11,7 +11,7 @@
 | Real Tauri/WebKit UI and filesystem | Separate [automation workspace](../../packages/automation/AUTOMATION.md), packaged/manual acceptance |
 | Architecture | [Engineering](../engineering/README.md) static policy plus semantic integration review |
 
-The older [apps/app testing guide](../../apps/app/TESTING.md) describes app tests as unit-only and includes a workspace-level test:run command. This is incomplete: current source includes integration/full-stack tests, and test:run is defined in the root [package.json](../../package.json), not [apps/app/package.json](../../apps/app/package.json). Keep the existing automation boundary, selectors and native acceptance contract; reconcile the stale guide before retirement.
+The app package runs colocated unit, integration and full-stack tests with Vitest; real Tauri automation belongs to the separate automation workspace. The [root package.json](../../package.json) defines `test:run`, while [apps/app/package.json](../../apps/app/package.json) defines `test` (Vitest). The [app testing entrypoint](../../apps/app/TESTING.md) delegates to this guide. The [original package guide](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/apps/app/TESTING.md) remains historical evidence, not a second current test contract.
 
 ## Root commands
 
@@ -23,6 +23,14 @@ npm exec --workspace=apps/app -- vitest run <affected-paths>
 ```
 
 The root postinstall applies the guarded parser correction; an install with scripts disabled requires explicit correction before build/test. Vitest uses forks with eight workers because timezone tests modify process.env.TZ; it retains the existing environment, setup and inclusion patterns. See [test tuning evidence](../archive/legacy/test-performance-progress.md). Do not convert to threads, change timeouts, skip tests or assume count equality proves runtime equivalence.
+
+## Native automation and development tooling
+
+End-to-end/UI automation against the real Tauri application lives in [packages/automation](../../packages/automation/AUTOMATION.md), a separate workspace that consumes the compiled binary over WebDriver. The app package deliberately has neither WebdriverIO nor Playwright as a dependency; plain browser tests are not a substitute for the actual native webview and filesystem. Follow the automation workspace's own execution guide.
+
+Stable `data-testid` selectors consumed by automation are owned by the application in [selectors.ts](../../apps/app/src/shared/testing/selectors.ts), not by development tooling. Add and apply the shared selector before writing an automation scenario that targets a new UI element.
+
+[devtools/](../../apps/app/devtools/index.ts) is optional, development-only interactive debugging/inspection tooling, exposed as `window.__clutter_devtools` under the `import.meta.env.DEV` and `VITE_DEVTOOLS=true` gates. It is not automation infrastructure and must not enter production builds.
 
 ## Required acceptance
 
