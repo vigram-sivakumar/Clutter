@@ -4,14 +4,14 @@ This is the acceptance procedure for the isolated documentation restructuring ca
 
 ## 1. Exact revision and local evidence
 
-From a clean checkout of the candidate branch, execute the following from the repository root. Record the actual candidate SHA, not merely the branch name. The existing migration-register audit inventories every tracked blob's retired-path mentions, including comments, historical records and code examples. Do not edit or run builds inside the original source archive.
+From a clean checkout of the candidate branch, execute the following from the repository root. Record the actual candidate SHA, not merely the branch name. The existing migration-register audit inventories every tracked blob's retired-path mentions, including comments, historical records and code examples. Do not edit or run builds inside the original source archive. The whitespace gate covers every changed path except the immutable snapshots under docs/archive/legacy/. Those snapshots are subject to the stronger exact Git-blob identity and inventory check in step 2. Historical Markdown hard breaks must not be stripped to satisfy a whitespace heuristic.
 
 ```bash
 set -euo pipefail
 git status --short
 test -z "$(git status --porcelain --untracked-files=no)"
 git rev-parse HEAD
-git diff --check 3768345ac2af63ced653088d256f192f3f714501 HEAD
+git diff --check 3768345ac2af63ced653088d256f192f3f714501 HEAD -- . ':(exclude,glob)docs/archive/legacy/**'
 git show HEAD:docs/engineering/documentation-migration.md |
   awk '/^```bash$/{a=1;next} a && /^```$/{exit} a{print}' |
   bash
@@ -57,6 +57,11 @@ rows = re.findall(r"^\| `(docs/[^|]+?)` \| `([0-9a-f]{40})` \| archive-after-gat
 assert len(rows) == len({row[0] for row in rows}) == len({row[2] for row in rows}) == 67, "archive inventory cardinality"
 pointers = {"docs/building-and-distribution.md", "docs/privacy-release.md", "docs/sparkle-updater-and-beta-distribution-odr.md"}
 archive_errors = 0
+expected_archives = {row[2] for row in rows}
+actual_archives = {path for path in blobs if path.startswith("docs/archive/legacy/")}
+for path in sorted(actual_archives - expected_archives):
+    archive_errors += 1
+    emit("archive_error", archive=path, reason="unexpected archive blob")
 for old, expected, archive in rows:
     if blobs.get(archive) != expected or (old in blobs) != (old in pointers):
         archive_errors += 1
