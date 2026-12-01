@@ -12,38 +12,9 @@ Reconcile feature entrypoints against [AppShell](../../apps/app/src/app/AppShell
 
 ## Existing specification extraction
 
-The following preserves the original section of the [frozen specification](frozen-specification.md), including historical wording and examples, with relative decision links adjusted for this location. These are temporary working blocks; reconcile every API and clause before replacing the original.
+The former temporary extraction is now a direct reference to the full relocated binding specification. All original clauses, diagrams, examples and applicable amendments remain there; the source crosswalk in this page does not supersede an accepted decision. Consult the original sections together with later accepted ADRs:
 
-## 12. UI / Features
-
-### Responsibilities
-Render the product; dispatch user actions to `PageOperations`/`FolderOperations`/`NavigationRouter` via props.
-
-### Public API
-N/A in the subsystem-contract sense — this is the consumer, not a service with a contract other code depends on. The contract runs the other direction: every feature component's props are typed against the facade interfaces above.
-
-### Internal collaborators
-Shared `components/` primitives; `VaultQuery` (constructed once, passed down — never `new VaultQuery(vault)` inside a component body).
-
-### Lifecycle
-Standard React component lifecycle; no special rules beyond receiving facades as props/context rather than importing `Application` directly.
-
-### Invariants
-No feature component imports a concrete application-layer class; all receive typed facade references from `PageHost`/composition.
-
-### Concurrency model
-N/A (React's own scheduling).
-
-### Ownership
-Owns presentation only.
-
-### Extension points
-New features are new folders under `features/`, following the existing callback-prop pattern.
-
-### Testing strategy
-Component tests with mock facades (`PageOperations`/`FolderOperations` test doubles implementing the same interface) — never a real `Application` instance in a UI unit test.
-
-
+- [12. UI / Features](frozen-specification.md#12-ui--features)
 
 ## Accepted shell integration and presentation boundaries
 
