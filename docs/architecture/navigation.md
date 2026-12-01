@@ -10,6 +10,16 @@ NavigationRouter resolves and dispatches view intents and replays history via ex
 
 [NavigationRouter](../../apps/app/src/core/application/navigation/NavigationRouter.ts) exposes back/forward, restore and current collection/tag intents. The old task-view intent catalogue must be reconciled with ADR-050/051/074/077/078 and actual public methods; current Tasks tabs are not all independent navigation intents. Preserve fallback, history replay without recursive recording, stale-entry handling and reserved-view eligibility. Keep Rule 9 and existing intent/facade boundaries; review unconditional forwards rather than introducing new APIs.
 
+## Current public intents and replay rules
+
+[NavigationRouter.ts](../../apps/app/src/core/application/navigation/NavigationRouter.ts) exposes void back(), forward(), openArchive(), openInbox(), openTemplates(), openAssets(), openWorkspace(), openFavorites(), openTaskInbox(), openAllTasks(), openTasksUnplanned(), openTag(name). restore(view: ActiveView) returns Promise<boolean>. No openSomedayTasks, openCompletedTasks, openAllTags or openAllNotes method in the pinned source.
+
+The actual filtered-view union in [Workspace.ts](../../apps/app/src/core/workspace/Workspace.ts) is workspace, favorites, tasks-all, tasks-inbox, tasks-unscheduled, assets, tag (tagName payload). These are route identities, not the Tasks tab datasets Today/Upcoming/Unplanned/Completed. The old independent task navigation methods below are historical. Workspace and Favorites are query views without synthetic folder IDs. Assets is a filtered view; the actual membership is local Assets-zone library (ADR-079), not the older broad-catalog description in NavigationRouter's comment.
+
+Archive/Inbox/Templates go through ensureReservedFolder then FolderOperations.open: these navigation intents may materialize required reserved folders, but they do not create knowledge content or directly write files. Task Inbox is its own filtered-view intent. Page and folder open remain existing facade actions; the router must not wrap every single call without actual intent policy.
+
+History replay loops over stale entries, discards absent page/folder targets, retains existing archived/renamed identities and live drafts, then pops for replay and reopens via normal facade with recordHistory false (filtered view via Workspace). It does not invoke fallback merely because stack is exhausted. An emptied tag history view can reopen as empty. Startup restore is stricter: persisted page or folder must exist, draft never qualifies, tag must still be in durable catalogue. False means caller chooses fallback; no history push or fallback inside restore. The application owns active-view loss policy. The exact history error and draft abandonment matrix still needs consumer/test reconciliation.
+
 ## Existing specification extraction
 
 The following preserves the original section of the [frozen specification](../architecture-specification.md), including historical wording and examples, with relative decision links adjusted for this location. These are temporary working blocks; reconcile every API and clause before replacing the original.

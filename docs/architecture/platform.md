@@ -10,6 +10,31 @@ Platform owns OS-level I/O and watcher mechanics, not domain mutation policy. Ap
 
 [VaultFileSystem](../../apps/app/src/core/vault/providers/VaultFileSystem.ts) declares write intents (`create`, `replace`, `upsert`, conditional `replaceIf`), raw file stat, destination collision semantics and bounded automatic destination retries. [LocalVaultProvider](../../apps/app/src/core/vault/providers/LocalFileSystem.ts), [AtomicWriteFileSystem](../../apps/app/src/core/vault/atomicWrite/AtomicWriteFileSystem.ts) and [native atomic replacement](../../apps/app/src-tauri/src/atomic_replace.rs) implement distinct boundaries. The native source explicitly documents per-path locking; the original blanket statement below that Platform has no concurrency control must be narrowed to domain policy rather than native physical safety. Preserve scope authorization, symlink/volume validation, no-clobber and outcome reporting; reconcile exact interfaces with ADR-063/069 and native tests. Do not infer external-process lock protection.
 
+## Current filesystem interface and physical-operation boundary
+
+The actual [VaultFileSystem.ts](../../apps/app/src/core/vault/providers/VaultFileSystem.ts) is the infrastructure contract, not the old minimal API sample. It declares:
+
+| Operation | Signature / boundary |
+| --- | --- |
+| Probe and read | exists(path): Promise<boolean>; readDirectory(path): Promise<VaultEntry[]>; readFile(path): Promise<string> |
+| Directory | createDirectory(path, options?: CreateDirectoryOptions): Promise<void> |
+| Text | writeFile(path, contents, intent?: VaultWriteIntent): Promise<void> |
+| Internal cleanup | deleteFile(path, { recursive? }?): Promise<void> |
+| User permanent deletion | optional trashFile(path): Promise<void>; always through trashThrough |
+| Move | moveFile(sourcePath, destinationPath, options?: MoveFileOptions): Promise<void> |
+| Copy | copyFile(sourceAbsolutePath, destinationAbsolutePath): Promise<void> |
+| Duplicate | optional duplicate(sourcePath, kind: 'file' or 'directory'): Promise<string> |
+| Metadata | optional stat(path): Promise<VaultFileStat> |
+| Binary | optional writeBinaryFile(path, bytes): Promise<void>; readBinaryFile(path): Promise<Uint8Array> |
+
+VaultEntry is name/path/isDirectory. VaultFileStat carries byte size and nullable Date birth/modification times; no fabricated timestamps. writesAreAtomic is optional capability evidence, not a guarantee that every provider or web fixture supports native durable replacement.
+
+CreateDirectoryOptions.exclusive means create exactly one directory, refuse any existing entry and never create missing parent; default directory creation is idempotent and recursive. MoveFileOptions.noClobber means atomically refuse destination occupation rather than preflight exists; ordinary rename may replace. Copy and binary creation must never overwrite. DestinationExistsError carries destinationPath and EEXIST. retryDestinationCollision defaults to eight attempts and only retries that typed collision, with a newly calculated destination; never automatically suffix a user-selected exact destination or hide restore conflict. The optional provider duplicate primitive retains its file/directory type even though the product only authorizes Note Duplicate (ADR-028/029); no new folder Duplicate capability follows.
+
+VaultWriteIntent is create, replace, upsert or replaceIf exact text. The caller supplies intent, not an existence probe. Replace never recreates a deleted note, create refuses occupied path, upsert is reserved for app-state/appropriate folder metadata, conditional replacement requires matching actual bytes. The interface comments describe weaker test/browser/plugin provider semantics; they are not permission to downgrade the in-force native text-write contract. Desktop safety is governed by ADR-063/069 and native implementation. trashThrough rejects if Trash unsupported; no hard-delete fallback. Native/provider locks and checks implement physical safety; shared admitted scope and domain ordering are Gate/Sync policy, not additional Platform business logic.
+
+Exact provider-specific authorization, native outcome union, filesystem error mapping and test matrix still require review. The source interface has been read, no physical operation or test executed.
+
 ## Existing specification extraction
 
 The following preserves the original section of the [frozen specification](../architecture-specification.md), including historical wording and examples, with relative decision links adjusted for this location. These are temporary working blocks; reconcile every API and clause before replacing the original.
