@@ -96,6 +96,18 @@ function selectEmbedAtDeletionBoundary(direction: 'backspace' | 'delete'): Comma
       if (!adjacent || !isStandaloneEmbed(view.state, adjacent)) return false;
     }
 
+    // Removing a blank line is not merging two non-empty source lines.
+    // Consume the separator and any horizontal whitespace in that line,
+    // without selecting or deleting the neighbouring embed. Keep the
+    // ordinary text/table commands as the owner of all other blank lines.
+    if (/^[ \t]*$/.test(line.text)) {
+      const from = direction === 'backspace' ? view.state.doc.line(line.number - 1).to : line.from;
+      const to = direction === 'backspace' ? line.to : view.state.doc.line(line.number + 1).from;
+      view.dispatch({ changes: { from, to }, selection: EditorSelection.cursor(from), scrollIntoView: true,
+        userEvent: direction === 'backspace' ? 'delete.backward' : 'delete.forward' });
+      return true;
+    }
+
     selectEmbedObject(view, adjacent.from, adjacent.to);
     return true;
   };

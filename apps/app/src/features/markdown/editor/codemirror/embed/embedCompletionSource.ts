@@ -9,7 +9,6 @@ import { serializeEmbed } from './embedSerialize';
 import { lastUnescapedSlashOffset, splitAtFirstUnescapedPipe } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
 import { referencePathVisibility } from '../completionPopup/completionRow';
 import { headingCompletionResult, type GetHeadingSuggestions } from '../completionPopup/headingCompletion';
-import { DEFAULT_IMAGE_UI_STATE, setImageUiState } from '../image/imageUiState';
 import { insertedEmbedEffects } from './insertedEmbedEffects';
 import { syncEmbedObjectSelection } from './embedObjectSelection';
 import type { EmbedTargetSuggestion, GetEmbedSuggestions } from './embedSuggestion';
@@ -35,54 +34,32 @@ export const EMBED_TRIGGER_PATTERN = /!\[\[[^\]|\n]*$/;
  * same way, differing only in what `insert` text they compose (a
  * resource's own `path`, or `${pagePart}#${heading}` for a heading
  * suggestion — see `toCompletion`/`toHeadingCompletion`).
- * Media is rendered and selected; note and heading embeds retain their existing line-below behaviour.
+ * Every standalone embed is rendered and selected, independent of target kind.
+ * A new editable line is created only by the existing navigation/Enter commands.
  */
-function applyEmbedInsert(insert: string, view: EditorView, from: number, to: number, selectMedia = false): void {
+function applyEmbedInsert(insert: string, view: EditorView, from: number, to: number): void {
   const state = view.state;
   const existing = findEmbedAt(state, from);
   const original = state.changes({ from, to, insert });
   const originalStart = existing?.from ?? from;
   const provisionalEnd = existing ? existing.to + insert.length - (to - from) : from + insert.length;
   const normalized = normalizeEmbedInsertion(state, original);
-  let changes = normalized.changes;
+  const changes = normalized.changes;
   const embedStart = normalized.boundaries.mapPos(original.mapPos(originalStart, -1), 1);
   const embedEnd = normalized.boundaries.mapPos(provisionalEnd, -1);
 
   // The target is a real parsed node only in its allowed grammar context.
   // Mixed protected contexts stay raw and do not receive block selection.
-  let scratch = state.update({ changes, selection: { anchor: embedEnd } });
+  const scratch = state.update({ changes, selection: { anchor: embedEnd } });
   const node = findEmbedAt(scratch.state, embedStart);
   if (!node || !isStandaloneEmbed(scratch.state, node)) {
     view.dispatch({ changes, selection: { anchor: embedEnd }, userEvent: 'input.complete' });
     return;
   }
 
-  if (selectMedia) {
-    const effects = insertedEmbedEffects(scratch.state, node.from, node.to);
-    view.dispatch({ changes, selection: { anchor: embedEnd }, effects, scrollIntoView: true, userEvent: 'input.complete' });
-    syncEmbedObjectSelection(view);
-    return;
-  }
-
-  // Note/heading acceptance retains the existing editable-line-below
-  // behaviour. If separating following prose created that line already,
-  // use it instead of adding a second break. Otherwise reuse a blank line
-  // below, or insert a new one, all within this same history event.
-  const line = scratch.state.doc.lineAt(node.to);
-  const hadFollowingText = /\S/.test(normalized.provisional.sliceDoc(provisionalEnd, normalized.provisional.doc.lineAt(provisionalEnd).to));
-  const nextLine = line.number < scratch.state.doc.lines ? scratch.state.doc.line(line.number + 1) : null;
-  const nextEmbed = nextLine && findEmbedAt(scratch.state, nextLine.from);
-  const reuseBelow = nextLine && (/^\s*$/.test(nextLine.text) || (hadFollowingText && !nextEmbed));
-  if (!reuseBelow) {
-    changes = changes.compose(scratch.state.changes({ from: line.to, insert: '\n' }));
-  }
-  const selection = { anchor: line.to + 1 };
-  scratch = state.update({ changes, selection });
-  const finalNode = findEmbedAt(scratch.state, embedStart);
-  const effects = finalNode
-    ? [setImageUiState.of({ pos: finalNode.from, to: finalNode.to, state: DEFAULT_IMAGE_UI_STATE })]
-    : [];
-  view.dispatch({ changes, selection, effects, userEvent: 'input.complete' });
+  const effects = insertedEmbedEffects(scratch.state, node.from, node.to);
+  view.dispatch({ changes, selection: { anchor: embedEnd }, effects, scrollIntoView: true, userEvent: 'input.complete' });
+  syncEmbedObjectSelection(view);
 }
 
 function toCompletion(
@@ -95,7 +72,7 @@ function toCompletion(
     suggestion,
     ...(suggestion.kind === 'page' ? embedPageRow(suggestion, showPath) : embedResourceRow(suggestion, showPath)),
     apply(view, _completion, from, to) {
-      applyEmbedInsert(insertText(suggestion.path), view, from, to, suggestion.kind === 'resource');
+      applyEmbedInsert(insertText(suggestion.path), view, from, to);
     },
   };
 

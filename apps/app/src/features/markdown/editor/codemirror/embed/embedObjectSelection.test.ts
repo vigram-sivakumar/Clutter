@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { forceParsing } from '@codemirror/language';
-import { defaultKeymap } from '@codemirror/commands';
+import { defaultKeymap, history, undo, redo } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { imageUiStateField } from '../image/imageUiState';
+import { embedBlockBoundaryNormalization } from './embedBlockBoundaries';
 
 import {
   embedObjectSelectionField,
@@ -23,6 +24,8 @@ function mount(doc: string, anchor = 0, readOnly = false): EditorView {
     selection: { anchor },
     extensions: [
       markdownLanguageExtension(),
+      embedBlockBoundaryNormalization(),
+      history(),
       imageUiStateField,
       ...(readOnly ? [EditorState.readOnly.of(true)] : []),
       embedObjectSelectionField,
@@ -351,6 +354,35 @@ describe('embedObjectSelectionKeymap', () => {
     });
     expect(marker.classList.contains('cm-embed-object-selected')).toBe(true);
     expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it.each(['Backspace', 'Delete'])('%s removes a blank line between two rendered embeds without selecting or deleting either', key => {
+    const first = '![[note]]';
+    const second = '![[image.png]]';
+    const doc = first + '\n\n' + second;
+    const view = mount(doc, first.length + 1);
+    addRenderedEmbedMarker(view, 0);
+    addRenderedEmbedMarker(view, first.length + 2);
+    press(view, key);
+    expect(view.state.doc.toString()).toBe(first + '\n' + second);
+    expect(view.state.field(embedObjectSelectionField)).toBeNull();
+    undo(view);
+    expect(view.state.doc.toString()).toBe(doc);
+    redo(view);
+    expect(view.state.doc.toString()).toBe(first + '\n' + second);
+  });
+
+  it.each([
+    { key: 'Backspace', doc: '![[note]]\n', anchor: 10, from: 0, expected: '![[note]]' },
+    { key: 'Delete', doc: '\n![[note]]', anchor: 0, from: 1, expected: '![[note]]' },
+    { key: 'Backspace', doc: '![[note]]\n  \ntext', anchor: 10, from: 0, expected: '![[note]]\ntext' },
+    { key: 'Delete', doc: 'text\n  \n![[note]]', anchor: 7, from: 8, expected: 'text\n![[note]]' },
+  ])('$key removes a blank or whitespace-only line beside an embed: $doc', ({ key, doc, anchor, from, expected }) => {
+    const view = mount(doc, anchor);
+    addRenderedEmbedMarker(view, from);
+    press(view, key);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.field(embedObjectSelectionField)).toBeNull();
   });
 
   it('Escape clears object selection without editing the Markdown', () => {

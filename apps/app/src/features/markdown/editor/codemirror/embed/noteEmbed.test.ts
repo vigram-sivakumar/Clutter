@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorState, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { history } from '@codemirror/commands';
+import { history, undo } from '@codemirror/commands';
+import { CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
+import { embedCompletionSource } from './embedCompletionSource';
 import { foldable, foldEffect, foldState, forceParsing } from '@codemirror/language';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
@@ -138,6 +140,36 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('renders and selects a newly completed note immediately above an existing embed without an extra line', () => {
+    const before = '[[Text]] ![[Oth';
+    const doc = before + '\n![[Existing]]';
+    const view = mountView(doc, resolverFor({
+      'Other Note': { status: 'resolved', pageId: 'other', title: 'Other Note', markdown: 'Body.', icon: 'note', emoji: null },
+      Existing: { status: 'resolved', pageId: 'existing', title: 'Existing', markdown: 'Existing body.', icon: 'note', emoji: null },
+    }));
+    view.dispatch({ selection: { anchor: before.length } });
+    const source = embedCompletionSource(() => () => [{ kind: 'page', path: 'Other Note', title: 'Other Note', breadcrumb: null }]);
+    const result = source(new CompletionContext(view.state, before.length, false)) as CompletionResult;
+    const option = result.options[0]!;
+    if (typeof option.apply !== 'function') throw new Error('Expected an embed completion apply function');
+    option.apply(view, option, result.from, result.to ?? before.length);
+
+    const from = '[[Text]]\n'.length;
+    const to = from + '![[Other Note]]'.length;
+    expect(view.state.doc.toString()).toBe('[[Text]]\n![[Other Note]]\n![[Existing]]');
+    expect(view.state.field(embedObjectSelectionField)).toEqual({ from, to });
+    const cards = Array.from(view.dom.querySelectorAll<HTMLElement>('[data-embed-from]'));
+    expect(cards).toHaveLength(2);
+    expect(cards[0]?.classList.contains('cm-embed-object-selected')).toBe(true);
+    expect(cards[1]?.classList.contains('cm-embed-object-selected')).toBe(false);
+
+    view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    expect(view.state.field(embedObjectSelectionField)).toEqual({ from: to + 1, to: view.state.doc.length });
+    expect(view.state.doc.toString()).toBe('[[Text]]\n![[Other Note]]\n![[Existing]]');
+    undo(view);
+    expect(view.state.doc.toString()).toBe(doc);
   });
 
   it('highlights a note embed during a host document range selection without rebuilding its nested editor', () => {

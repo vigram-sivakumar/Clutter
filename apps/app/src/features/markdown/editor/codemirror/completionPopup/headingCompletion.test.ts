@@ -14,6 +14,7 @@ import { EditorView } from '@codemirror/view';
 
 import { semanticCompletion } from '../completion';
 import { embedCompletionSource } from '../embed/embedCompletionSource';
+import { embedObjectSelectionField } from '../embed/embedObjectSelection';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { acceptReferenceForDisplayName, wikiLinkAutocomplete } from '../wikilink/wikiLinkAutocomplete';
 import { wikiLinkCompletionSource } from '../wikilink/wikiLinkCompletionSource';
@@ -31,6 +32,7 @@ function mount(doc: string, getHeadings: GetHeadingSuggestions | undefined, extr
     doc,
     extensions: [
       markdownLanguageExtension(),
+      embedObjectSelectionField,
       ...(extra ? [semanticCompletion(() => () => [], undefined, () => () => [], () => getHeadings), wikiLinkAutocomplete()] : []),
     ],
   });
@@ -169,7 +171,8 @@ describe('accepting a heading through the real completion popup', () => {
     expect(currentCompletions(view.state).map((c) => c.label)).toEqual(['Setup', 'Appendix']);
     acceptCompletion(view);
 
-    expect(view.state.doc.toString()).toBe('x\n![[Note B#Setup]]\n');
+    expect(view.state.doc.toString()).toBe('x\n![[Note B#Setup]]');
+    expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 2, to: view.state.doc.length });
   });
 
   it.each(['[[', '![['])('%s: the arrow keys move the selection and Enter accepts the highlighted heading', async (opener) => {

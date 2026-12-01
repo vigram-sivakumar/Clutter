@@ -418,7 +418,7 @@ describe('embedCompletionSource — heading suggestions (![[Page#, ADR-032)', ()
   });
 });
 
-describe('embedCompletionSource — media selection and note line breaks', () => {
+describe('embedCompletionSource — unified object selection', () => {
   const image = { kind: 'resource' as const, path: 'hero.png', title: 'hero.png', breadcrumb: null, resourceKind: 'image' as const };
   const pdf = { kind: 'resource' as const, path: 'plan.pdf', title: 'plan.pdf', breadcrumb: null, resourceKind: 'pdf' as const };
 
@@ -461,26 +461,48 @@ describe('embedCompletionSource — media selection and note line breaks', () =>
     expect(view.state.selection.main.head).toBe(view.state.doc.length);
   });
 
-  it('reuses an existing blank line below a note embed', () => {
+  it('selects a note embed without creating a trailing line at document end', () => {
+    const view = accept('![[her', 6, note);
+    expect(view.state.doc.toString()).toBe('![[Hero]]');
+    expect(view.state.selection.main.head).toBe(9);
+    expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 0, to: 9 });
+    expect(view.dom.classList.contains('cm-embed-object-selection-active')).toBe(true);
+  });
+
+  it('preserves an existing blank line below a note embed without moving into it', () => {
     const view = accept('![[her\n\nnext', 6, note);
-
     expect(view.state.doc.toString()).toBe('![[Hero]]\n\nnext');
-    expect(view.state.selection.main.head).toBe(view.state.doc.line(2).from);
-    expect(view.state.field(embedObjectSelectionField)).toBeNull();
+    expect(view.state.selection.main.head).toBe(view.state.doc.line(1).to);
+    expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 0, to: 9 });
   });
 
-  it('adds one break after a note embed and preserves the following content line', () => {
+  it('preserves the next content line without inserting an extra break', () => {
     const view = accept('![[her\nnext', 6, note);
-
-    expect(view.state.doc.toString()).toBe('![[Hero]]\n\nnext');
-    expect(view.state.selection.main.head).toBe(view.state.doc.line(2).from);
+    expect(view.state.doc.toString()).toBe('![[Hero]]\nnext');
+    expect(view.state.selection.main.head).toBe(view.state.doc.line(1).to);
+    expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 0, to: 9 });
   });
 
-  it('moves text after a note completion onto the new line, after the cursor', () => {
+  it('moves following prose onto its own line and selects the completed note', () => {
     const view = accept('x ![[her tail', 8, note);
-
     expect(view.state.doc.toString()).toBe('x\n![[Hero]]\ntail');
-    expect(view.state.selection.main.head).toBe(view.state.doc.line(3).from);
+    expect(view.state.selection.main.head).toBe(view.state.doc.line(2).to);
+    expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 2, to: 11 });
+  });
+
+  it('inserting a note after an inline WikiLink above an existing embed creates no blank line', () => {
+    const before = '[[Text]] ![[her';
+    const input = before + '\n![[Existing]]';
+    const view = accept(input, before.length, note);
+    const expected = '[[Text]]\n![[Hero]]\n![[Existing]]';
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 9, to: 18 });
+    expect(view.state.selection.main.head).toBe(18);
+    undo(view);
+    expect(view.state.doc.toString()).toBe(input);
+    expect(view.state.field(embedObjectSelectionField)).toBeNull();
+    redo(view);
+    expect(view.state.doc.toString()).toBe(expected);
   });
 
   it('selects a completed image reference while preserving its alias and surrounding text', () => {
@@ -524,11 +546,11 @@ describe('embedCompletionSource — media selection and note line breaks', () =>
     expect(view.state.doc.toString()).toBe('x\n![[hero.png]]\ntail');
   });
 
-  it('a heading embed (a section of a note, rendered as a block) breaks the line too', () => {
+  it('a heading embed selects the block without creating a trailing line', () => {
     const parent = document.createElement('div');
     document.body.appendChild(parent);
     const view = new EditorView({
-      state: EditorState.create({ doc: 'x ![[Note B#Set', extensions: [markdownLanguageExtension()] }),
+      state: EditorState.create({ doc: 'x ![[Note B#Set', extensions: [markdownLanguageExtension(), embedObjectSelectionField] }),
       parent,
     });
     const source = embedCompletionSource(
@@ -541,8 +563,9 @@ describe('embedCompletionSource — media selection and note line breaks', () =>
       option.apply(view, option, result?.from ?? 0, 15);
     }
 
-    expect(view.state.doc.toString()).toBe('x\n![[Note B#Setup]]\n');
+    expect(view.state.doc.toString()).toBe('x\n![[Note B#Setup]]');
     expect(view.state.selection.main.head).toBe(view.state.doc.length);
+    expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 2, to: view.state.doc.length });
   });
 
   it.each([
@@ -552,10 +575,10 @@ describe('embedCompletionSource — media selection and note line breaks', () =>
       { kind: 'page' as const, path: '2026-08-24', title: '2026-08-24', breadcrumb: null, dailyNote: true },
       '![[2026-08-24]]',
     ],
-  ])('%s inserts its canonical path and breaks the line', (_label, suggestion, embed) => {
+  ])('%s inserts its canonical path and selects the block', (_label, suggestion, embed) => {
     const parent = document.createElement('div');
     document.body.appendChild(parent);
-    const state = EditorState.create({ doc: 'Intro ![[Aug', extensions: [markdownLanguageExtension(), history()] });
+    const state = EditorState.create({ doc: 'Intro ![[Aug', extensions: [markdownLanguageExtension(), embedObjectSelectionField, history()] });
     const view = new EditorView({ state, parent });
     const source = embedCompletionSource(() => () => [suggestion]);
     const result = call(source, contextAt(view, 12));
@@ -565,8 +588,9 @@ describe('embedCompletionSource — media selection and note line breaks', () =>
       option.apply(view, option, result?.from ?? 0, 12);
     }
 
-    expect(view.state.doc.toString()).toBe(`Intro\n${embed}\n`);
-    expect(view.state.selection.main.head).toBe(view.state.doc.line(3).from);
+    expect(view.state.doc.toString()).toBe(`Intro\n${embed}`);
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+    expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 6, to: view.state.doc.length });
 
     undo(view);
     expect(view.state.doc.toString()).toBe('Intro ![[Aug');
