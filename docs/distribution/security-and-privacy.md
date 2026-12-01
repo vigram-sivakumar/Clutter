@@ -8,7 +8,7 @@ The [release architecture/security audit](../archive/legacy/release-architecture
 
 ## Public documents and external evidence
 
-[Privacy release record](../privacy-release.md), [privacy audit](../privacy-audit-2026-11-06.md), [privacy and App Store](../privacy-and-app-store.md), [App Store checklist](../mac-app-store-release-checklist.md), [public policy](../privacy-policy.md) and [support](../support.md) retain their original paths. Public-site files and legal/public text are protected from incidental restructuring. Older statements about unpublished policy or missing links must be reconciled against the later publication evidence, not blindly copied.
+[Original privacy release evidence](https://github.com/vigram-sivakumar/Clutter/blob/4222dd3aa8090a774a557e30df8058a4faccf317/docs/privacy-release.md), [privacy audit](../privacy-audit-2026-11-06.md), [privacy and App Store](../privacy-and-app-store.md), [App Store checklist](../mac-app-store-release-checklist.md), [public policy](../privacy-policy.md) and [support](../support.md) remain accessible; the former privacy release path is an approved compatibility pointer. Public-site files and legal/public text are protected from incidental restructuring. Older statements about unpublished policy or missing links must be reconciled against the later publication evidence, not blindly copied.
 
 The 25 November Cloudflare dashboard confirmation closed the agreed logging verification scope. Account-wide API enumeration returned 403 and independent provider retention periods remain unverified; preserve those qualifications. This is historical evidence, not a fresh service check. Do not change external configuration or claim new privacy assurances.
 
