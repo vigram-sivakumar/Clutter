@@ -224,3 +224,19 @@ Verified all 18 top-level section bodies against the pinned original `docs/archi
 | [ADR-076 list-only](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-specification.md#L1138-L1141) | 1138–1141 | [sequences](../architecture/sequences.md) | Body matched |
 
 The current contract sections have been expanded in platform, ingest, navigation, workspace, lifecycle, composition and sequences. Continue clause-by-clause disposition against the exact preserved source before cutover; historical examples are not live API contracts. Do not erase an unreviewed clause to reduce duplication.
+
+
+## Autosave and durability reconciliation boundaries
+
+| Original record | Current destination and disposition |
+| --- | --- |
+| [durability-model.md](../durability-model.md) | [Durability](../architecture/durability.md); preserve all stage guarantees and exclusions; old title-as-revision, no-undo and transitional suppression claims superseded |
+| [autosave-ownership.md](../autosave-ownership.md) | [Document lifecycle](../architecture/document-lifecycle.md); owner split remains, old implementation state is research evidence |
+| [autosave-strategy-analysis.md](../autosave-strategy-analysis.md) | Document lifecycle cadence; preserve alternatives and historical baseline; do not use competitor claims as current authority |
+| [autosave-execution-model.md](../autosave-execution-model.md) | Document lifecycle state/channel/queue rules; T1–T13 including T11a/b require exact disposition, old void requestSave and unreachable Disposed corrected |
+| [autosave-validation-review.md](../autosave-validation-review.md) | Document lifecycle and testing; five Important findings are historical implementation gaps, not new pending defects; self-write conclusion superseded; preserve evidence |
+| [autosave-implementation-roadmap.md](../autosave-implementation-roadmap.md) | Document lifecycle and testing; M1–M8 planning history, never restart roadmap without current defect |
+| [title-body-persistence-consistency-investigation.md](../title-body-persistence-consistency-investigation.md) | Document lifecycle scalar/body boundaries; shared dirty/timer sketch superseded by next investigation |
+| [title-autosave-engine-vs-policy-investigation.md](../title-autosave-engine-vs-policy-investigation.md) | Document lifecycle separate channel contract; retain ADR-018 rationale and no second writer |
+
+Current source verification for registry/session/coordinator, scalar field state, facade channel loops and journal/record shape is documented. Exact transitions, all original clause dispositions and test/native evidence still block retirement. No original document has been moved.

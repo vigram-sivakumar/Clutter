@@ -22,6 +22,28 @@ Source at the pinned revision: [SaveCoordinator](../../apps/app/src/core/engine/
 
 This is a source-verified API/cadence correction to section 9, not a new lifecycle state machine. PageOperations remains mutation broker, Gate owns durable acknowledgement and exact base, native writer outcome controls uncertainty. Full title/description channel, draft materialization/close, recovery and save-failure matrices still require source/test mapping. No tests executed.
 
+## Autosave channel policy and failure boundaries
+
+The research chain ([strategy](../autosave-strategy-analysis.md), [ownership](../autosave-ownership.md), [execution](../autosave-execution-model.md), [validation](../autosave-validation-review.md), [roadmap](../autosave-implementation-roadmap.md)) describes the original body-autosave design. The [title/body consistency investigation](../title-body-persistence-consistency-investigation.md) and its [engine-versus-policy correction](../title-autosave-engine-vs-policy-investigation.md) reject a single OR-ed dirty flag/timer for multiple fields. Preserve that correction: reuse scheduling mechanism, not body identity or cadence.
+
+| Channel | Commit and policy owner | Default debounce / ceiling | Persistence |
+| --- | --- | --- | --- |
+| Page body | DocumentSession, brokered by PageOperations | 2 s / 30 s | Existing save or draft create |
+| Page title | PageOperations scalar FieldEditState | 4 s / 60 s | Existing rename |
+| Page description | PageOperations scalar FieldEditState | 2 s / 30 s | Existing updateMetadata, empty becomes null |
+| Folder name | FolderOperations scalar FieldEditState | 4 s / 60 s | Existing folder rename/move |
+| Folder description | FolderOperations scalar FieldEditState | 2 s / 30 s | Existing updateMetadata |
+
+[FieldEditState.ts](../../apps/app/src/core/engine/FieldEditState.ts) holds current and saved scalar values, shared DocumentState vocabulary and equality-derived dirty state; no Page/Vault dependency, body revision or independently stored history. Disposed is terminal; commit is memory-only and unchanged value is no-op. A scalar save completion can be Clean yet dirty because a newer value exists. Do not refactor DocumentSession to compose this helper solely for syntactic DRY; their distinct revision/observer semantics are intentional.
+
+[PageOperations.ts](../../apps/app/src/core/application/page/PageOperations.ts) requestSave(pageId), requestTitleSave(pageId), requestDescriptionSave(pageId) all return Promise<void> (old freeze statement's void requestSave is obsolete). Same-channel concurrent requests join the existing promise. Body request loop guards actual registry session identity, joins already-started direct attempts outside admission, re-evaluates latest revision after settlement and does not immediately retry a failed attempt in SaveError. Matching save completion followed by newer dirty content can loop; a new save request while Saving is not a parallel writer. The existing heading-reference reconciliation runs after ordinary body save. Different channels may schedule independently but the same Gate governs physical ordering. An already-disposed/stale revision never becomes a new session on completion.
+
+A preflight rejection before beginSave and an asynchronous Gate rejection after beginSave are distinct failure routes (historical T11a/T11b); preserve existing classification and avoid duplicate failure transition. Retain actual unsaved content and bounded retry policy. NameTakenError in title save is a rejected choice, not a successful rename or general failed disk save; current channel returns to idle with saved value unchanged, the title editor reports validation/revert policy. Metadata-only update works on dequeued Page; body is never carried over from a stale scalar snapshot. [FolderOperations.ts](../../apps/app/src/core/application/folder/FolderOperations.ts) uses the same channel mechanism with its own name/description ownership.
+
+Navigation and close flush through existing facades, not direct SaveCoordinator UI calls. PageOperations.flushAll(timeoutMs) snapshots dirty-or-Saving body/title/description channels, joins their independent requests with allSettled and bounds the wait; FolderOperations has its own flush. Application coordinates actual shutdown (default SHUTDOWN_FLUSH_TIMEOUT_MS = 5000), and native/recovery protection is separate from that wait. Do not describe 5 seconds as a guaranteed total close duration or cancellation of an already-admitted physical write. See [composition root](composition-root.md).
+
+The original roadmap's missing Disposed wiring, commit-only verb, coalescing and timer milestones are historical plans; the current named methods exist. The earlier validation conclusion about SelfWriteRegistry is historical after ADR-083 retirement, not present Sync policy. Multi-window/collaboration/AI-specific cadence proposals remain outside accepted current scope. Preserve the full T1–T13 (T11a/b) transition/trigger matrix, actual failure paths and regression evidence during final clause migration; this summary does not establish every transition has been revalidated.
+
 ## Existing specification extraction
 
 The following preserves the full original section 9 of the [frozen specification](../architecture-specification.md), including its historical wording and examples, with decision links adjusted for this location. It is a temporary review working block, not a second permanent specification. Reconcile every API, amendment and cross-reference before retiring the old section.
