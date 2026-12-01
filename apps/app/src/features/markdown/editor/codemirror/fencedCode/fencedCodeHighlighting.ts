@@ -186,7 +186,7 @@ export const fencedCodeHighlightSpecs = [
  * node types belonging to that language's own tree, never to the outer
  * Markdown tree it's nested inside. One scoped `HighlightStyle` per
  * registered language, built from `fencedCodeHighlightSpecs` above — see
- * `docs/editor-architecture-decisions.md`'s fenced-code entry.
+ * `docs/decisions/editor-decision-log.md`'s fenced-code entry.
  */
 function buildFencedCodeHighlighters(): Extension[] {
   return fencedCodeLanguageDescriptions

@@ -2,7 +2,7 @@
  * The injected Embed-image resolution contract — the seam
  * `embedLivePreview.ts` calls to turn an Embed's target path into
  * something it can hand `ImageWidget`, without ever importing `Vault`
- * itself (docs/editor-architecture-decisions.md, "Editor/persistence
+ * itself (docs/decisions/editor-decision-log.md, "Editor/persistence
  * boundary"). Composed in the app layer (resolveEmbedImage.ts) from
  * `resolveResourceEmbed()` + `Application.resolveResourceImageUrl()` —
  * this file only defines the shape, never the lookup.

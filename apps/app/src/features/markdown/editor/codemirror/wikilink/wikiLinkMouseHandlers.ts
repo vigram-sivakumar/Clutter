@@ -26,7 +26,7 @@ export function handleWikiLinkClick(
 /**
  * Mouse interaction for WikiLinks — a thin adapter over the generic
  * `tokenMouseHandlers` mechanism, shared by every semantic inline
- * construct kind (docs/editor-architecture-decisions.md §11).
+ * construct kind (docs/decisions/editor-decision-log.md §11).
  */
 export function wikiLinkEditCaret(raw: string, to: number): number {
   return raw.endsWith(']]') ? to - 2 : to;

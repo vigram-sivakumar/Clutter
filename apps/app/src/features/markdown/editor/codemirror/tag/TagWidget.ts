@@ -26,7 +26,7 @@ import type { TagResolution } from './tagResolution';
  *
  * `extraClasses` (inline-formatting composition — see
  * `collectActiveInlineClasses` in `inlineLivePreviewParticipants.ts` and
- * docs/editor-architecture-decisions.md's "Inline formatting composition
+ * docs/decisions/editor-decision-log.md's "Inline formatting composition
  * at the token level"): the content class of every enclosing delimited-mark
  * construct (e.g. `tok-strike` for `~~#tag~~`), applied directly onto this
  * widget's own root element so its CSS (e.g. `.tok-strike`'s

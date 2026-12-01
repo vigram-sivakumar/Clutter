@@ -11,7 +11,7 @@
  * them through this boundary for no reason. The *only* thing that
  * genuinely needs app-layer injection is `activate()`, since opening the
  * Daily Note needs `PageOperations`/`Vault.root` — classes the editor
- * never imports itself (docs/editor-architecture-decisions.md,
+ * never imports itself (docs/decisions/editor-decision-log.md,
  * "Editor/persistence boundary").
  */
 export interface DateResolution {

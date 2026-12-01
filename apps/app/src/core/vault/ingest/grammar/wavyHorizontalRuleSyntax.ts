@@ -7,7 +7,7 @@ const CHAR = '~';
 
 /**
  * The `WavyHorizontalRule` Lezer node — a distinct node type per Clutter's
- * own semantic-kind convention (see `docs/editor-architecture-decisions.md`
+ * own semantic-kind convention (see `docs/decisions/editor-decision-log.md`
  * §"Distinct Lezer node types per semantic kind"), not a variant tag on the
  * core `HorizontalRule` node. Registered through the same public
  * `MarkdownConfig` mechanism `wikiLinkSyntax.ts`/`tagSyntax.ts`/

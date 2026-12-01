@@ -10,7 +10,7 @@ import { resolveResourceEmbed } from './resolveResourceEmbed';
  * Composes `resolveResourceEmbed()` + `Application.resolveResourceImageUrl()`
  * into the editor's injected `ResolveEmbedImage` boundary — the editor
  * itself never imports `Vault` or `Application`
- * (docs/editor-architecture-decisions.md, "Editor/persistence boundary").
+ * (docs/decisions/editor-decision-log.md, "Editor/persistence boundary").
  * Presentation-layer glue in the same vein as `resolveWikiLink.ts`/
  * `wikiLinkSuggestions.ts`, not a new Resource lookup: `resolveResourceEmbed()`
  * is the one and only place an Embed target string turns into a

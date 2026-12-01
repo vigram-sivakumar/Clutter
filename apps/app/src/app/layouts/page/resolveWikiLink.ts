@@ -38,7 +38,7 @@ import { resolvePageIdentityIcon } from './resolvePageIdentityIcon';
  * Composes `Vault` + `PageOperations`/`FolderOperations`/
  * `EffectivePageState` into the editor's injected `ResolveWikiLink`
  * boundary — the editor itself never imports any of them
- * (docs/editor-architecture-decisions.md, "Editor/persistence boundary").
+ * (docs/decisions/editor-decision-log.md, "Editor/persistence boundary").
  * This is presentation-layer glue in the same vein as
  * `buildBreadcrumbs`/`toResourcePageModel` (both already live under
  * `app/layouts/page/` or `core/presentation/`), not a new navigation or
@@ -272,7 +272,7 @@ export function createWikiLinkResolver(
     }
 
     // WikiLink targets are canonically vault-relative, no extension
-    // (docs/editor-architecture-decisions.md, "Path normalization");
+    // (docs/decisions/editor-decision-log.md, "Path normalization");
     // Vault.getPageByPath keys on the root-prefixed filesystem path
     // (confirmed against Vault.getFolderByPath's identical
     // `${this.root}/${relativePath}` composition and
@@ -439,7 +439,7 @@ export function findPagesByAlias(vault: Vault, alias: string): Page[] {
  * reference, run twice against the one `Vault`), so the target may have
  * already been created by the time this actually runs. `Vault` is
  * already the single source of truth this whole feature is built on
- * (docs/editor-architecture-decisions.md's "one-way pipeline" — nothing
+ * (docs/decisions/editor-decision-log.md's "one-way pipeline" — nothing
  * here duplicates that state in a second, parallel bookkeeping
  * structure), and `PageOperations.create()`/`FolderOperations.create()`
  * are both known not to be idempotent themselves (they always create
@@ -459,7 +459,7 @@ export function findPagesByAlias(vault: Vault, alias: string): Page[] {
  * unresolved reference's own `activate()`, below) want the historical
  * create-and-open behavior; `wikiLinkSuggestions.ts`'s autocomplete
  * acceptance passes `false`, since accepting a completion must only
- * insert/create, never navigate (docs/editor-architecture-decisions.md's
+ * insert/create, never navigate (docs/decisions/editor-decision-log.md's
  * "autocomplete acceptance is insertion-only" invariant).
  */
 /**

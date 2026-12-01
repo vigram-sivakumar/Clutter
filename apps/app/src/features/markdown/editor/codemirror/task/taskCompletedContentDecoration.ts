@@ -15,7 +15,7 @@ import { isTaskMarkerChecked, TASK_COMPLETED_CLASS, taskMarkerOfListItem } from 
  * Gives a completed task's rendered *content* (everything after the
  * checkbox) a real `cm-task-completed`-classed wrapping `Decoration.mark`,
  * replacing the old `.cm-line:has(.cm-task-checkbox[aria-checked='true'])`
- * line-level CSS rule (docs/editor-architecture-decisions.md's "Inline
+ * line-level CSS rule (docs/decisions/editor-decision-log.md's "Inline
  * formatting composition at the token level" — extended to editor/task
  * state, not just syntax-tree-derived `tok-*` formatting).
  *

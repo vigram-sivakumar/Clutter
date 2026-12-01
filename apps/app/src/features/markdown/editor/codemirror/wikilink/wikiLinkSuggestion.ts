@@ -3,7 +3,7 @@ import type { SystemIcon } from '@shared/icon';
 /**
  * The injected WikiLink autocomplete contract — mirrors
  * `wikiLinkResolution.ts`'s `ResolveWikiLink` shape and the same boundary
- * rule (docs/editor-architecture-decisions.md, "Editor/persistence
+ * rule (docs/decisions/editor-decision-log.md, "Editor/persistence
  * boundary"): the editor never imports `Vault`/`PageOperations`/
  * `FolderOperations` itself, it only calls a function the app layer
  * supplies.

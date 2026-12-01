@@ -3,7 +3,7 @@ import type { HeadingSuggestion } from '../completionPopup/headingCompletion';
 /**
  * The injected Embed autocomplete contract — the resource-scoped
  * counterpart to wikilink/wikiLinkSuggestion.ts's `WikiLinkSuggestion`,
- * same boundary rule (docs/editor-architecture-decisions.md, "Editor/
+ * same boundary rule (docs/decisions/editor-decision-log.md, "Editor/
  * persistence boundary"): the editor never imports `Vault`/
  * `MembershipSelector` itself, it only calls a function the app layer
  * supplies.

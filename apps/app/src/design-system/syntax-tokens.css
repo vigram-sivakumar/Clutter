@@ -15,7 +15,7 @@
  *      backtick) background/foreground. These aren't language-syntax colors
  *      (they don't come from VS Code's theme, and don't vary by tag), but
  *      they're just as clearly "code," not generic app UI — grouped here per
- *      `docs/editor-architecture-decisions.md`'s code-surface-tokens entry,
+ *      `docs/decisions/editor-decision-log.md`'s code-surface-tokens entry,
  *      following the same construct-scoped-alias convention theme.css
  *      already uses for Tag/Date/Link/blockquote-marker
  *      (--md-tag-foreground/--md-tag-foreground etc.). Every one of these is

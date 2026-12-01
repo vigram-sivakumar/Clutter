@@ -73,7 +73,7 @@ writing.
 Clutter never stores anything except the literal Markdown a user typed,
 pasted, or loaded. There is no second document model, no AST-as-source,
 no rewriting on read. This is a pre-existing, Locked, foundational
-principle of the whole editor (`docs/editor-architecture-decisions.md`),
+principle of the whole editor (`docs/decisions/editor-decision-log.md`),
 and every bullet-list mechanism in this document obeys it without
 exception — confirmed empirically for every construct described below,
 not merely assumed.
@@ -182,7 +182,7 @@ for the exact GFM subset enabled.
 
 Two independent, sufficient reasons, both already established and Locked
 elsewhere in this codebase before this investigation began
-(`docs/editor-architecture-decisions.md`):
+(`docs/decisions/editor-decision-log.md`):
 
 1. **Markdown remains the sole canonical source of truth**, and Clutter
    syntax extensions only ever claim text that would otherwise be
@@ -810,7 +810,7 @@ are arbitrary or safe to delete.
 
 Both are the **same two techniques already rejected once**, for a
 different construct (concealed inline emphasis/heading markers,
-`docs/editor-architecture-decisions.md`'s own concealed-marker saga), and
+`docs/decisions/editor-decision-log.md`'s own concealed-marker saga), and
 independently re-confirmed inapplicable here:
 
 - **`font-size: 0` (or near-zero) on the real text**: zeroes

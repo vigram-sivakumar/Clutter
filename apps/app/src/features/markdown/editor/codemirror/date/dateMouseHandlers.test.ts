@@ -151,7 +151,7 @@ describe('handleDateClick', () => {
 });
 
 // CORRECTED 2026-09-26 (nested-inline-rendering generic fix — see
-// docs/editor-architecture-decisions.md's correction of that name and
+// docs/decisions/editor-decision-log.md's correction of that name and
 // tokenEngagement.ts's `widenThroughFlushAncestors`). Previously this block
 // asserted a Date nested inside an enclosing delimited-mark construct must
 // decline to activate whenever the cursor merely engaged that enclosing

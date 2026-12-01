@@ -1419,7 +1419,7 @@ export const MarkdownEditor = forwardRef<
       doc: startDoc,
       parent: container,
       // Per-document CM6 undo/redo history + scroll preservation
-      // (docs/editor-architecture-decisions.md's entries of that name):
+      // (docs/decisions/editor-decision-log.md's entries of that name):
       // `createEditorView` itself guards both against a stale/mismatched
       // cache entry (its own `restoreHistory`/`restoreScrollEffect`
       // doc comments) — silently falls back to a fresh state (and default
@@ -1505,7 +1505,7 @@ export const MarkdownEditor = forwardRef<
     // carries selection along automatically, but focus is a DOM/EditorView
     // concern EditorState knows nothing about (confirmed by reading CM6's
     // own state/view separation, not assumed). Priority, per
-    // docs/editor-architecture-decisions.md's "Focus restoration" entry:
+    // docs/decisions/editor-decision-log.md's "Focus restoration" entry:
     // (1) a restorable cached session with real, established prior
     // engagement (`hasEstablishedEditingPosition` — not merely "a cache
     // entry exists": one gets written on *every* unmount unconditionally,

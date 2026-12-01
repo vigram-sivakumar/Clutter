@@ -100,7 +100,7 @@ export function formatTagDisplayLabel(name: string): string {
  * This is what Clutter *shows and writes*: `Tag.name`, a renamed tag's new
  * Markdown, a newly-created tag, autocomplete insertion. It is never applied
  * to text already in a note ("lenient reader, strict writer",
- * `docs/editor-architecture-decisions.md`): `#design_system` typed by the
+ * `docs/decisions/editor-decision-log.md`): `#design_system` typed by the
  * user stays as typed until a rename rewrites it, yet is the same tag as
  * `#design-system` everywhere (`normalizeTagName`).
  */

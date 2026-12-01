@@ -610,7 +610,7 @@
 
 /*
  * Fenced code — wrapper-free architecture (2026-09-16 migration; see
- * `docs/editor-architecture-decisions.md`'s Architecture-B investigation
+ * `docs/decisions/editor-decision-log.md`'s Architecture-B investigation
  * and migration entries). `fencedCodeBlockWrapper.ts`/`EditorView.blockWrappers`
  * has been deleted outright, in three phases: Phase 1 made every one of the
  * wrapper's remaining responsibilities work correctly with `.cm-code-block`
@@ -729,7 +729,7 @@
   );
   /* No max-height/overflow here — reverted 2026-09-12, root cause
      architectural (CM6's `posAtCoords` has no concept of a second,
-     independent scroll offset). See `docs/editor-architecture-decisions.md`'s
+     independent scroll offset). See `docs/decisions/editor-decision-log.md`'s
      "Fenced code max-height" entry before ever reintroducing
      `overflow-y`/`overflow-x`/`max-height` on any element in this layout
      path. */
@@ -1250,7 +1250,7 @@
  * family alike sit *inside* this one mark; none of them additionally
  * carry the class on their own root (a widget-level composition of this
  * class via `isNodeOnCompletedTask` used to exist in each widget's own
- * renderer, per docs/editor-architecture-decisions.md's "Inline
+ * renderer, per docs/decisions/editor-decision-log.md's "Inline
  * formatting composition at the token level" — **removed 2026-09-13**:
  * it doubled up the class on two nested elements for one occurrence,
  * which compounds non-idempotent styling like this rule's `color`/`opacity`
@@ -1792,7 +1792,7 @@
  * A `.tok-strike .tok-wikilink` descendant-selector rule and a completed-task
  * descendant-selector rule used to live here too — both superseded by
  * inline-formatting composition at the token level (see
- * docs/editor-architecture-decisions.md, "Inline formatting composition at
+ * docs/decisions/editor-decision-log.md, "Inline formatting composition at
  * the token level"): WikiLink/Tag/Date's own widgets now carry
  * `collectActiveInlineClasses`'s enclosing delimited-mark content classes
  * (including `tok-strike`) directly on their own root element, so the
@@ -1990,7 +1990,7 @@
  * along with `foldGutter()` itself: with no `gutter()`/`gutters()` mounted
  * anywhere in this editor any more (fenced-code line numbers were always
  * plain CSS counters, never a real gutter — see
- * docs/editor-architecture-decisions.md's Locked entry on that), there is
+ * docs/decisions/editor-decision-log.md's Locked entry on that), there is
  * no `.cm-gutters` element left for that fix to apply to.
  *
  * A real `<button>`, always present in the DOM for every foldable line —

@@ -40,7 +40,7 @@ export function isDelimitedMarkConstruct(node: SyntaxNode): boolean {
 /**
  * Generic reveal-on-engagement query mechanism, extracted from the
  * WikiLink vertical slice once it proved this part is genuinely
- * kind-agnostic (docs/editor-architecture-decisions.md §11). Every
+ * kind-agnostic (docs/decisions/editor-decision-log.md §11). Every
  * semantic inline construct kind shares this: engagement is derived
  * purely from selection containment against a Lezer node range, never
  * stored state. Which node names count as "a semantic inline token" is
@@ -126,7 +126,7 @@ function resolveTokenNode(
  * engagement independently.
  *
  * **Corrected 2026-09-26 (nested-inline-rendering generic fix, see
- * docs/editor-architecture-decisions.md's correction of that name).**
+ * docs/decisions/editor-decision-log.md's correction of that name).**
  * Superseded the previous `widenToEnclosingDelimitedRegion`, which widened
  * through *every* enclosing delimited-mark ancestor unconditionally,
  * regardless of whether this node was flush against that ancestor's own
@@ -147,7 +147,7 @@ function resolveTokenNode(
  * own outer boundary must still show the whole thing as one coherent
  * raw/rendered unit rather than a broken half-revealed-half-widget seam
  * (the original regression `widenToEnclosingDelimitedRegion` was written
- * to fix — see docs/editor-architecture-decisions.md's "regression:
+ * to fix — see docs/decisions/editor-decision-log.md's "regression:
  * engagement boundary matches the enclosing formatting region, no gap").
  *
  * Ordinary block containers (Paragraph, Document, ListItem, TableCell,

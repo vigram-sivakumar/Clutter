@@ -25,7 +25,7 @@ import { inlineLivePreviewRegion } from './inlineLivePreviewRegion';
  * comments for the full mechanism. `WikiLink` joined
  * `STRIKETHROUGH_PROTECTED_NODE_NAMES` once `.tok-wikilink`'s outer element
  * stopped being an atomic (`inline-flex`) box for line-wrapping — see
- * `docs/editor-architecture-decisions.md`'s "WikiLink wrapping" entry —
+ * `docs/decisions/editor-decision-log.md`'s "WikiLink wrapping" entry —
  * so it needs the exact same protection Link/Autolink/URL already had.
  *
  * **2026-09-28 double-decoration fix**: `Tag`, `InlineCode`, `Date`,

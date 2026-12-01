@@ -133,7 +133,7 @@ describe('scanWikiLink — never crosses a physical line break', () => {
   // own single-line content model. A cross-line WikiLink node would
   // reach wikiLinkLivePreview.ts's ViewPlugin-sourced Decoration.replace()
   // and CM6 throws "Decorations that replace line breaks may not be
-  // specified via plugins" for that — see docs/editor-architecture-decisions.md.
+  // specified via plugins" for that — see docs/decisions/editor-decision-log.md.
   it('a `[[` left unclosed by a newline before the `]]` is not matched — the whole thing is invalid, same as any other unterminated match', () => {
     expect(scanWikiLink('[[Some Page\nName]]', 0)).toBeNull();
   });

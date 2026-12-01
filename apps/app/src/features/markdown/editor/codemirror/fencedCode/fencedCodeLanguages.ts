@@ -10,7 +10,7 @@ import { python } from '@codemirror/lang-python';
  * `markdown({ codeLanguages })` option (`markdownLanguage.ts`) — this is
  * CM6's native mechanism for resolving a fenced code block's info string
  * (` ```js `) to a nested language parser via `@lezer/markdown`'s
- * `parseCode`/`parseMixed`; see `docs/editor-architecture-decisions.md`'s
+ * `parseCode`/`parseMixed`; see `docs/decisions/editor-decision-log.md`'s
  * fenced-code entry for the investigation that ruled out any custom
  * parsing/highlighting layer here.
  *
@@ -145,7 +145,7 @@ export const fencedCodeLanguageDescriptions: LanguageDescription[] = [
     // parser, confirmed against its source. `StreamLanguage.define(...)`
     // produces a genuine `Language` whose tokens carry real
     // `@lezer/highlight` tags (confirmed in this codebase's own prior
-    // investigation, see `docs/editor-architecture-decisions.md`), so it
+    // investigation, see `docs/decisions/editor-decision-log.md`), so it
     // composes with `fencedCodeHighlighting.ts`'s `scope` mechanism
     // identically to every Lezer-based entry above — no special-casing
     // needed anywhere else in this file or its consumers.

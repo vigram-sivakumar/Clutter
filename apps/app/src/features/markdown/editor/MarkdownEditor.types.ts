@@ -53,7 +53,7 @@ export interface MarkdownEditorProps {
    * to the title) wants this editor focused when there's no restorable
    * cached session to make that decision instead. Read once at mount —
    * `false`/omitted for every existing test call site, which don't
-   * exercise this policy. See `docs/editor-architecture-decisions.md`'s
+   * exercise this policy. See `docs/decisions/editor-decision-log.md`'s
    * "Focus restoration" entry for the full priority rule (a restorable
    * cached session always wins over this flag; this flag only decides
    * when there's no session to restore).

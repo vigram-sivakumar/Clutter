@@ -362,7 +362,7 @@ const TASK_COLLECTION_VIEWS: ReadonlySet<string> = new Set<TasksCollectionView>(
  * existing behavior, untouched here), and a non-empty title means the
  * user is opening an already-named note to keep editing its body, so the
  * editor should be ready to type into immediately. See
- * `docs/editor-architecture-decisions.md`'s "Focus restoration" entry.
+ * `docs/decisions/editor-decision-log.md`'s "Focus restoration" entry.
  */
 function focusEditorOnOpen(title: string): boolean {
   return title !== '';

@@ -3,7 +3,7 @@
  * `imageLivePreview.ts` calls to turn a native `![alt](url)` node's own
  * destination into a loadable `<img src>` when that destination happens to
  * be a local Vault path, without ever importing `Vault` itself
- * (docs/editor-architecture-decisions.md, "Editor/persistence boundary").
+ * (docs/decisions/editor-decision-log.md, "Editor/persistence boundary").
  * Composed in the app layer (resolveImageSrc.ts) from the *same*
  * `resolveResourceEmbed()` a local Resource *embed* (`![[path]]`) already
  * uses — this file only defines the shape, never a second lookup.

@@ -12,7 +12,7 @@ import { inlineLivePreviewRegion } from './codemirror/highlight/inlineLivePrevie
 
 /**
  * Regression tripwire for `.cm-marker--concealed`'s current concealment
- * technique (docs/editor-architecture-decisions.md's
+ * technique (docs/decisions/editor-decision-log.md's
  * `Decoration.replace()`-with-widget entry, 2026-08-27): concealed markers
  * are `ConcealedMarkerWidget`s (`Decoration.replace({widget})`) — an empty,
  * independently-styled box, not the marker's own real (CSS-suppressed)

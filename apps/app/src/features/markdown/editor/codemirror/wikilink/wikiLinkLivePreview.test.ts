@@ -154,7 +154,7 @@ describe('wikiLinkLivePreview', () => {
   // differ, never whether the note icon exists at all. Previously
   // `WikiLinkWidget.toDOM()` built the icon-wrap/title-span pair only for
   // `status === 'resolved'`, falling back to flat `textContent` (no icon)
-  // for `unresolved`/`ambiguous`. See docs/editor-architecture-decisions.md
+  // for `unresolved`/`ambiguous`. See docs/decisions/editor-decision-log.md
   // for the fix.
   // ===================================================================
   describe('REGRESSION: resolved and unresolved WikiLinks share the identical icon+title DOM structure', () => {
@@ -650,7 +650,7 @@ describe('wikiLinkLivePreview', () => {
   });
 
   // ===================================================================
-  // Editor/task-state composition (docs/editor-architecture-decisions.md's
+  // Editor/task-state composition (docs/decisions/editor-decision-log.md's
   // "Inline formatting composition at the token level", extended):
   // **Removed 2026-09-13.** This file no longer reads `isNodeOnCompletedTask`/
   // composes `TASK_COMPLETED_CLASS` onto the WikiLink widget's own root —
@@ -709,7 +709,7 @@ describe('wikiLinkLivePreview', () => {
   // ancestor from Strikethrough's `.tok-strike` (a completed task's
   // strikethrough is a line-level rule keyed off the checkbox's
   // aria-checked state, not `~~~~` syntax), discovered and fixed
-  // alongside it — see docs/editor-architecture-decisions.md's "Atomic
+  // alongside it — see docs/decisions/editor-decision-log.md's "Atomic
   // inline widgets and text-decoration composition".
   // ===================================================================
   describe('regression: WikiLink inside a completed task shares the checked task line', () => {
@@ -878,7 +878,7 @@ describe('wikiLinkLivePreview', () => {
   // WikiLink's own rendering merely because it shares an ancestor with the
   // caret, unless the WikiLink is that ancestor's entire zero-gap content
   // (in which case the pre-existing "no impossible mixed state" invariant
-  // still applies). See docs/editor-architecture-decisions.md's correction
+  // still applies). See docs/decisions/editor-decision-log.md's correction
   // of this name and `tokenEngagement.ts`'s `widenThroughFlushAncestors`.
   // ===================================================================
   describe('REGRESSION: a parent construct being engaged never disables a sibling WikiLink\'s own rendering', () => {
@@ -1008,7 +1008,7 @@ describe('wikiLinkLivePreview', () => {
 // ViewPlugin, and CM6 throws "Decorations that replace line breaks may
 // not be specified via plugins" for any ViewPlugin-sourced
 // Decoration.replace() whose range crosses a line — see
-// docs/editor-architecture-decisions.md and the investigation that traced
+// docs/decisions/editor-decision-log.md and the investigation that traced
 // this crash. Mounting a real EditorView here (not just checking the
 // syntax tree) is deliberate: it's the actual code path that threw.
 // =====================================================================

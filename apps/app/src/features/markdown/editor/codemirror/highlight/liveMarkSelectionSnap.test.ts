@@ -20,7 +20,7 @@ import { headingMarkerDecoration } from './headingMarkerDecoration';
  * `emphasisMarkerDecoration()`/`strikethroughMarkerDecoration()` were
  * retired (superseded by `inlineLivePreviewRegion`'s shared mechanism,
  * which does not use `liveMarkDecoration`/`liveMarkSelectionSnap` at all —
- * see docs/editor-architecture-decisions.md's "Duplicate decoration
+ * see docs/decisions/editor-decision-log.md's "Duplicate decoration
  * ownership cleanup" entry). `liveMarkSelectionSnap` itself remains a real,
  * still-used mechanism (heading, and dormant blockquote/list), so its
  * generic behavior is still covered below via heading alone.

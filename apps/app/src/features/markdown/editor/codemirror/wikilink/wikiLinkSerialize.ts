@@ -26,7 +26,7 @@ function escapeSegment(value: string): string {
  * Normalizes a path/alias value for canonical serialization: trims
  * incidental leading/trailing whitespace. This is a writer-side rule only
  * — the parser never rewrites existing non-canonical text just because it
- * was read (docs/editor-architecture-decisions.md, "lenient reader,
+ * was read (docs/decisions/editor-decision-log.md, "lenient reader,
  * strict writer").
  */
 function normalize(value: string): string {

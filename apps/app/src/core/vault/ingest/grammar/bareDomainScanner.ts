@@ -10,7 +10,7 @@
  * on text Autolink already claimed).
  *
  * **Recognition rule** (approved after dedicated false-positive research —
- * see `docs/editor-architecture-decisions.md`'s bare-domain entry for the
+ * see `docs/decisions/editor-decision-log.md`'s bare-domain entry for the
  * full investigation trail, including why a purely structural "dotted
  * alnum" rule was rejected as too permissive for a technical-writing
  * editor): dot-separated DNS-shaped labels, at least two, whose final

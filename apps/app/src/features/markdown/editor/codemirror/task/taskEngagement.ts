@@ -30,7 +30,7 @@ export function findAtRestTaskMarkerAt(
  * `TaskList` extension. Read leniently (`x` or `X`, matching
  * `TaskExtractor.ts`'s own `TASK_LINE_PATTERN`), so an existing `[X]` in a
  * vault is recognized as checked without ever being rewritten just because
- * it was read (docs/editor-architecture-decisions.md's "lenient reader,
+ * it was read (docs/decisions/editor-decision-log.md's "lenient reader,
  * strict writer").
  */
 export function isTaskMarkerChecked(raw: string): boolean {

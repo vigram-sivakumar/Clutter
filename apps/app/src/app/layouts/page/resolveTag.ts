@@ -8,7 +8,7 @@ import { readShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
  * Composes `NavigationRouter` (and, as of separator-normalized display,
  * `Vault`) into the editor's injected `ResolveTag` boundary — the editor
  * itself never imports either directly
- * (docs/editor-architecture-decisions.md, "Editor/persistence boundary").
+ * (docs/decisions/editor-decision-log.md, "Editor/persistence boundary").
  * Mirrors `resolveWikiLink.ts`'s role, deliberately much smaller.
  *
  * `status` is still deliberately NOT a `vault.tags()` existence check —

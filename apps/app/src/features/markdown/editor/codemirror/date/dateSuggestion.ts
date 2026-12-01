@@ -30,7 +30,7 @@ export interface DateSuggestion {
 
 /**
  * Relative-keyword shorthand — `Today`/`Tomorrow`/`Yesterday` only
- * (locked in docs/editor-architecture-decisions.md: insertion-time
+ * (locked in docs/decisions/editor-decision-log.md: insertion-time
  * shorthand only, never persisted).
  */
 const RELATIVE_OFFSETS: ReadonlyMap<string, number> = new Map([

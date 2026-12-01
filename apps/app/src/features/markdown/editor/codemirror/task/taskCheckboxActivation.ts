@@ -14,7 +14,7 @@ import type { TaskMarkerNodeRange } from './taskEngagement';
  *
  * Always writes canonical lowercase `x` regardless of whether the read
  * character was `x` or `X` — "lenient reader, strict writer"
- * (docs/editor-architecture-decisions.md), the same convention every other
+ * (docs/decisions/editor-decision-log.md), the same convention every other
  * construct's writer already follows.
  *
  * `requestImmediateSave`, if supplied, is called *after* the dispatch —

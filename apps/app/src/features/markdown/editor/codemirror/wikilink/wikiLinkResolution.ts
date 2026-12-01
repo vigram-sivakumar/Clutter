@@ -10,7 +10,7 @@ import type { SystemIcon } from '@shared/icon';
  * call rather than three the editor composes itself. This is a pragmatic
  * simplification for this one concrete kind: the display-label precedence
  * chain (explicit reference label > filename, per
- * docs/editor-architecture-decisions.md) is computed entirely on the
+ * docs/decisions/editor-decision-log.md) is computed entirely on the
  * app-layer side of this boundary, where `Vault`/`EffectivePageState`
  * access actually lives — the editor never sees a path resolve to
  * anything beyond this one result object, and never computes a display
@@ -74,7 +74,7 @@ export type WikiLinkResolution =
 /**
  * Injected by the feature/app layer — the editor never imports `Vault`,
  * `VaultQuery`, `EffectivePageState`, or `PageOperations` itself
- * (docs/editor-architecture-decisions.md, "Editor/persistence boundary").
+ * (docs/decisions/editor-decision-log.md, "Editor/persistence boundary").
  * `localAlias` is `null` when the reference has no `|alias` segment; the
  * resolver, not the editor, decides what to display in that case.
  */

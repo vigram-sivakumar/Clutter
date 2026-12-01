@@ -31,7 +31,7 @@ export type FindCompletionZone = (state: EditorState, pos: number) => Completion
  * Markdown construct needs, extracted from what were, until now,
  * near-identical hand-written pairs in `wikiLinkAutocomplete.ts` and
  * `embedAutocomplete.ts` (and entirely absent for Date/Tag — see
- * docs/editor-architecture-decisions.md's "Currently wired vs. dormant"
+ * docs/decisions/editor-decision-log.md's "Currently wired vs. dormant"
  * lineage and the 2026-09 autocomplete-lifecycle-unification investigation
  * report for the full audit this consolidates).
  *

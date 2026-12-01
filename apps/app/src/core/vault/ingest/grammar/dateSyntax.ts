@@ -6,7 +6,7 @@ const AT = '@'.charCodeAt(0);
 
 /**
  * The `Date` Lezer node — the first construct in the `@`-family (locked in
- * docs/editor-architecture-decisions.md's `@Today`/relative-date entries,
+ * docs/decisions/editor-decision-log.md's `@Today`/relative-date entries,
  * which already anticipated one shared `@`-triggered inline-parser
  * function disambiguating multiple kinds). Registered through the same
  * public `MarkdownConfig` mechanism `wikiLinkSyntax.ts`/`tagSyntax.ts` use.

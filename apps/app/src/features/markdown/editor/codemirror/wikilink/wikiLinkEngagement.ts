@@ -14,7 +14,7 @@ export const isWikiLinkNode = (nodeName: string): boolean => nodeName === 'WikiL
 
 /**
  * Engagement is derived from selection containment alone, never stored
- * state (docs/editor-architecture-decisions.md) — see
+ * state (docs/decisions/editor-decision-log.md) — see
  * `semanticToken/tokenEngagement.ts` for the shared mechanism this
  * delegates to.
  */

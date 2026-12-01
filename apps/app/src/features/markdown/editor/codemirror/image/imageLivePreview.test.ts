@@ -1077,7 +1077,7 @@ describe('Image accessibility', () => {
  * Composition/nesting verification — Image was pulled out of the shared
  * `inlineLivePreviewRegion` traversal into its own standalone extension
  * (same move WikiLink already made, for a different reason), which is
- * exactly the shape of change `docs/editor-architecture-decisions.md`'s
+ * exactly the shape of change `docs/decisions/editor-decision-log.md`'s
  * "Standalone-renderer extraction" section warns can silently break
  * composition with an enclosing shared-traversal construct. Investigated
  * directly (mounted `EditorView`, real DOM) rather than assumed correct by

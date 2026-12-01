@@ -14,7 +14,7 @@ import { headingMarkerDecoration } from './headingMarkerDecoration';
  * now emitted directly by `inlineLivePreviewRegion.ts`'s own unconditional
  * heading branch rather than the retired, independent
  * `headingHighlighting()` — see that file's doc comment and
- * docs/editor-architecture-decisions.md's "Heading content classing moved
+ * docs/decisions/editor-decision-log.md's "Heading content classing moved
  * into the shared decoration source" correction entry for why.
  *
  * Mounts the same combination of extensions `MarkdownEditor.tsx` actually

@@ -8,7 +8,7 @@ import type { GetTagSuggestions } from '@features/markdown/editor/codemirror/tag
  * (`resolveTag.ts`), same file-placement reasoning as
  * `wikiLinkSuggestions.ts`'s `createWikiLinkSuggester`: this is
  * presentation-layer glue, the editor itself never imports `Vault`
- * (docs/editor-architecture-decisions.md, "Editor/persistence boundary").
+ * (docs/decisions/editor-decision-log.md, "Editor/persistence boundary").
  *
  * Matching mirrors `createWikiLinkSuggester`'s own convention — no fuzzy
  * matching, no ranking beyond a fixed deterministic (alphabetical,

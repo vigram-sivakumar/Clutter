@@ -14,7 +14,7 @@ const noResolvers = { resolveTag: () => undefined, resolveDate: () => undefined 
  * (Pass 2's E5) on a large, densely-formatted document. Not a strict
  * regression gate — no established baseline exists yet to compare
  * against — this records a first measurement so a future change has
- * something to compare to. See docs/editor-architecture-decisions.md's
+ * something to compare to. See docs/decisions/editor-decision-log.md's
  * "ordinary-marker verification (2026-08-27)" entry for the recorded
  * numbers and interpretation.
  */

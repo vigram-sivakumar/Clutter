@@ -28,7 +28,7 @@ import { getImagePresentation } from '../mediaPresentation/mediaPresentationUpda
  * state," reflecting the 2026-09-02 UX baseline's explicit "leaving source
  * editing" requirement. This supersedes the 2026-09-01 entry's stronger
  * claim that Image never consults selection at all — recorded as a
- * superseding note in docs/editor-architecture-decisions.md, not a silent
+ * superseding note in docs/decisions/editor-decision-log.md, not a silent
  * reversal.
  *
  * `displayMode` replaces the earlier two-state `fullWidth: boolean` — a

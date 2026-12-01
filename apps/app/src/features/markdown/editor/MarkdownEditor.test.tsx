@@ -17,7 +17,7 @@ import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSy
 // Many tests below reuse the same `pageId="test-page"` (and often the same
 // markdown text) across independent `it()` blocks. Since a restorable
 // cached session now unconditionally focuses the editor on mount (see
-// docs/editor-architecture-decisions.md's "Focus restoration" entry) — not
+// docs/decisions/editor-decision-log.md's "Focus restoration" entry) — not
 // gated by any per-test focus action, just "does a matching entry exist"
 // — a session left behind by an earlier test would otherwise silently
 // autofocus a later, unrelated test's editor. Cleared before every test,
@@ -830,7 +830,7 @@ describe('MarkdownEditor: no duplicate same-class decoration wrapping (same-rang
   // independently-registered decoration sources targeting the same syntax
   // node range produce nested duplicate wrappers instead of one correctly
   // composed element — confirmed once already for headings (see
-  // docs/editor-architecture-decisions.md's "Heading content classing
+  // docs/decisions/editor-decision-log.md's "Heading content classing
   // moved into the shared decoration source"), where two sources each
   // emitting `tok-heading1` on the same range rendered as
   // `<span class="tok-heading1"><span class="tok-heading1">...`.

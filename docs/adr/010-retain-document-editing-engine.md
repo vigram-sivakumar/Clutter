@@ -8,7 +8,7 @@
 
 The question this ADR settles: given the capability facades (ADR-002) are being introduced anyway, should `DocumentEditing` be simplified down to match today's minimal editor, with the expectation of rebuilding it when a richer editor is prioritized?
 
-**Note (added later, non-normative):** the `contentEditable`-field description above is contemporaneous context from when this ADR was written. `MarkdownEditor.tsx` has since migrated to a CodeMirror 6 `EditorView` (see `docs/editor-architecture-decisions.md`). This does not change the decision below — `DocumentEditing` remains `PageOperations`'s internal collaborator regardless of what the editor's own rendering layer is built on.
+**Note (added later, non-normative):** the `contentEditable`-field description above is contemporaneous context from when this ADR was written. `MarkdownEditor.tsx` has since migrated to a CodeMirror 6 `EditorView` (see `docs/decisions/editor-decision-log.md`). This does not change the decision below — `DocumentEditing` remains `PageOperations`'s internal collaborator regardless of what the editor's own rendering layer is built on.
 
 ## Decision
 

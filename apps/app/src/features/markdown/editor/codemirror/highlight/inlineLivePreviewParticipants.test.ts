@@ -9,7 +9,7 @@ import { collectActiveInlineClasses } from './inlineLivePreviewParticipants';
 
 /**
  * Direct unit coverage for `collectActiveInlineClasses` — the mechanism
- * docs/editor-architecture-decisions.md's "Inline formatting composition at
+ * docs/decisions/editor-decision-log.md's "Inline formatting composition at
  * the token level" entry describes, since 2026-09-27 corrected (see that
  * document's "active-parent-formatting fix" entry) to also consult each
  * ancestor's own engagement state, not just tree containment. Exercised

@@ -113,7 +113,7 @@ export type OnOpenNoteEmbedMenu = (params: OpenNoteEmbedMenuParams) => void;
  * `FoldStateStore`'s public surface (`core/application/editor/FoldStateStore.ts`),
  * not an import of that concrete class: `codemirror/embed/`'s own boundary
  * rule (`boundary.test.ts`, "Editor/persistence boundary" —
- * docs/editor-architecture-decisions.md) forbids reaching into
+ * docs/decisions/editor-decision-log.md) forbids reaching into
  * `core/application` at all, the same way every other Vault-backed
  * capability here (resolution, suggestions) is injected as a plain
  * function rather than a concrete class reference. `FoldStateStore`
@@ -166,7 +166,7 @@ const nestedViews = new WeakMap<HTMLElement, EditorView>();
  * page's (or page section's) content through a real, nested, permanently
  * read-only CM6 `EditorView`, not a hand-built parallel DOM renderer.
  * This is a deliberate architectural choice, confirmed by direct
- * investigation (docs/editor-architecture-decisions.md): CM6's own
+ * investigation (docs/decisions/editor-decision-log.md): CM6's own
  * decoration/widget system (headings, emphasis, image sizing/alignment,
  * PDF embeds, task checkboxes) is fundamentally tied to a live
  * `EditorView`/`view.state`/`view.visibleRanges` — there is no headless

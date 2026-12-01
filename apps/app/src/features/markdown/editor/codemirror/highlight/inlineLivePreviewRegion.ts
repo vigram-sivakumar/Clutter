@@ -22,7 +22,7 @@ import type { TokenMouseOptions } from '../semanticToken/tokenMouseHandlers';
 
 /**
  * Heading content classing (`tok-heading1`-`tok-heading6`), folded into
- * this shared decoration source per docs/editor-architecture-decisions.md's
+ * this shared decoration source per docs/decisions/editor-decision-log.md's
  * "Heading content classing moved into the shared decoration source"
  * correction entry. Previously a second, independent `syntaxHighlighting()`
  * extension (`headingHighlighting()`) — which composed *incorrectly*
@@ -72,7 +72,7 @@ const HEADING_CLASS_BY_NODE_NAME: ReadonlyMap<string, string> = new Map([
  * visibility. Originally built per the Inline Live Preview Region ODR
  * (docs/archive/legacy/editor-research/inline-live-preview-region-odr-v1.md); its central
  * "ancestor-or-self engaged ⇒ whole region is source" rule is **superseded
- * below (2026-09-26 correction)** — see docs/editor-architecture-decisions.md's
+ * below (2026-09-26 correction)** — see docs/decisions/editor-decision-log.md's
  * correction entry of that name for the full investigation. Supersedes
  * `emphasisLivePreview.ts` (Emphasis/StrongEmphasis) and
  * `strikethroughLivePreview.ts` (Strikethrough), both retired in the same
@@ -215,7 +215,7 @@ function buildDecorations(
           // in this engaged construct is never forced raw merely because
           // this ancestor is engaged. See this function's own doc comment
           // ("Corrected rule (2026-09-26)") for the full rationale and
-          // docs/editor-architecture-decisions.md's correction entry for
+          // docs/decisions/editor-decision-log.md's correction entry for
           // the investigation this replaces.
           ranges.push(...revealedMarkNodeRanges(node.node));
           return;

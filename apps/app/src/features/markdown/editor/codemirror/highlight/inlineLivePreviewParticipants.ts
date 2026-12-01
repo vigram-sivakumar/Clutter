@@ -100,7 +100,7 @@ export type ParticipantRenderer = (
  * corrects it.
  *
  * **`markerClass` (2026-08-27, `Decoration.replace()`-with-widget
- * concealment — see docs/editor-architecture-decisions.md's entry of that
+ * concealment — see docs/decisions/editor-decision-log.md's entry of that
  * name for the full investigation, including the two rejected CSS-only
  * predecessors that both lived on this same `Decoration.mark` path):**
  * when provided, marker ranges are concealed via `Decoration.replace()`
@@ -576,7 +576,7 @@ export const INLINE_CONTENT_CLASS_BY_NODE_NAME: ReadonlyMap<string, string> = ne
  * (`isDelimitedMarkConstruct`) — the same termination `widenToEnclosingLivePreviewRegion`
  * already relies on.
  *
- * Per docs/editor-architecture-decisions.md's "Inline formatting
+ * Per docs/decisions/editor-decision-log.md's "Inline formatting
  * composition at the token level": a widget-family participant applies
  * these classes directly onto its own rendered root element (alongside its
  * own `tok-*` class), so an ancestor's CSS (e.g. `.tok-strike`'s
@@ -588,7 +588,7 @@ export const INLINE_CONTENT_CLASS_BY_NODE_NAME: ReadonlyMap<string, string> = ne
  * here asks CSS to cross an element boundary at all.
  *
  * **"Inside X" vs. "X is active" — corrected 2026-09-27 (active-parent-
- * formatting fix, see docs/editor-architecture-decisions.md's entry of
+ * formatting fix, see docs/decisions/editor-decision-log.md's entry of
  * that name).** Previously this function composed an ancestor's content
  * class purely from tree containment, with no regard for whether that
  * ancestor was currently engaged. That was correct for an *inactive*
@@ -619,7 +619,7 @@ export const INLINE_CONTENT_CLASS_BY_NODE_NAME: ReadonlyMap<string, string> = ne
  * Takes `state` for exactly this one purpose (engagement is state-
  * dependent) — still no other state source is read (e.g. completed-task
  * line state, which is a *different*, independently-solved concern — see
- * `docs/editor-architecture-decisions.md`). Adding a new delimited-mark
+ * `docs/decisions/editor-decision-log.md`). Adding a new delimited-mark
  * construct never requires touching this function: it only needs a
  * `contentClass` entry above, the same one its own participant
  * registration already needs.
@@ -779,7 +779,7 @@ const MARKER_CONSTRUCTS: ReadonlyMap<
  * bare `URL`, none of which have markers of their own to reveal).
  *
  * **Single-node, not a subtree walk — corrected 2026-09-26 (nested-inline-
- * rendering generic fix, see docs/editor-architecture-decisions.md's
+ * rendering generic fix, see docs/decisions/editor-decision-log.md's
  * correction of that name).** Superseded the previous `revealedMarkerRanges`,
  * which walked an *entire* engaged region's subtree and revealed every
  * nested marker-contract construct's marks unconditionally — correct only
@@ -874,7 +874,7 @@ function widgetReplaceRenderer(
 /**
  * Renderer for `Link` (`[label](url "title")`) — conceals the Markdown
  * syntax while keeping the label ordinary, character-editable text; never
- * atomic. Per docs/editor-architecture-decisions.md's "Shared live-preview
+ * atomic. Per docs/decisions/editor-decision-log.md's "Shared live-preview
  * participant contract — confirmed via Link": `Link`'s contract is "hide
  * syntax, keep the visible content editable, reveal everything when
  * engaged" — the same contract every `delimitedInlineRenderer` participant
@@ -968,7 +968,7 @@ const linkRenderer: ParticipantRenderer = (node, state) => {
 /**
  * Renderer for a bare `URL` occurrence (no `Link`/`Autolink` wrapper) —
  * reuses `Link`'s own `tok-link` class rather than inventing a second
- * visual convention, per docs/editor-architecture-decisions.md's "Link/URL
+ * visual convention, per docs/decisions/editor-decision-log.md's "Link/URL
  * styling — resolved". No concealment: unlike `Link`, a bare URL has no
  * bracket/paren syntax to hide, so its at-rest and engaged forms are
  * identical by construction — it still participates in the shared

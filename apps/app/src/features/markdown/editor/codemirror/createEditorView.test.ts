@@ -235,7 +235,7 @@ describe('syncMarkdownIntoView — external syncs must not corrupt undo history'
 
 /**
  * Regression coverage for per-document CM6 undo/redo history + scroll
- * preservation (docs/editor-architecture-decisions.md's entries of that
+ * preservation (docs/decisions/editor-decision-log.md's entries of that
  * name). `MarkdownEditor.tsx`'s own mount/unmount effect is the real
  * integration point (`getCachedEditorSession`/`setCachedEditorSession`
  * around `createEditorView`'s `restoreHistory`/`restoreScrollEffect`

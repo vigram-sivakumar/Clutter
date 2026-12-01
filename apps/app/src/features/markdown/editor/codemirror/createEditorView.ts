@@ -45,7 +45,7 @@ import {
 // `headingMarkerDecoration()` is wired for real now, via `MarkdownEditor.tsx`'s
 // own extension list, not here. `markdownHighlighting()`/`markdownHighlightStyle`
 // (the stale commented-out import that used to sit here) was retired
-// outright — per docs/editor-architecture-decisions.md's "markdownHighlighting()
+// outright — per docs/decisions/editor-decision-log.md's "markdownHighlighting()
 // retired" entry, every tag it mapped (heading1-6, emphasis, strong,
 // strikethrough, highlight, monospace) already had a dedicated Live Preview
 // decoration owner, making it a standing duplicate-ownership risk with no
@@ -156,7 +156,7 @@ export interface CreateEditorViewOptions {
    * page id, right before this view is constructed for a page the user
    * is returning to) — when supplied *and* its own embedded document text
    * matches `doc`, the view's undo/redo history is restored from it
-   * instead of starting fresh. Per docs/editor-architecture-decisions.md's
+   * instead of starting fresh. Per docs/decisions/editor-decision-log.md's
    * "Per-document CM6 undo/redo history preservation" entry: the doc-text
    * match check is load-bearing, not defensive boilerplate — a snapshot
    * whose embedded document no longer matches `doc` (something changed

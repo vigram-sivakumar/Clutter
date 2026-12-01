@@ -2083,7 +2083,7 @@ describe('PageOperations.create()', () => {
 
   // Regression: WikiLink autocomplete's "+ Create" acceptance must only
   // insert/create a page, never switch the user away from the page they're
-  // currently editing (docs/editor-architecture-decisions.md's
+  // currently editing (docs/decisions/editor-decision-log.md's
   // "autocomplete acceptance is insertion-only" invariant). `activate:
   // false` is the option that lets a caller opt out of create()'s default
   // "also make this the active view" behavior.

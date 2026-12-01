@@ -8,7 +8,7 @@ import type { ResolveDate } from '@features/markdown/editor/MarkdownEditor';
 /**
  * Composes `Vault` + `PageOperations` into the editor's injected
  * `ResolveDate` boundary — the editor itself never imports either
- * (docs/editor-architecture-decisions.md, "Editor/persistence boundary").
+ * (docs/decisions/editor-decision-log.md, "Editor/persistence boundary").
  * Mirrors `resolveTag.ts`'s role, same reason it's this small: activation
  * is the only thing here that needs app-layer capabilities at all (see
  * `dateResolution.ts`'s own comment) — reuses the existing, already-shipped

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 /**
  * Static boundary check for codemirror/embed/ — the Embed-scoped
  * counterpart to wikilink/boundary.test.ts, same rule
- * (docs/editor-architecture-decisions.md, "Editor/persistence boundary"):
+ * (docs/decisions/editor-decision-log.md, "Editor/persistence boundary"):
  * no file here may import Vault/VaultQuery/EffectivePageState/
  * PageOperations/MembershipSelector, or reach into core/vault or
  * core/application at all. Resolution and suggestions are entirely

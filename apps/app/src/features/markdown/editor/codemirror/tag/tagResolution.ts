@@ -49,7 +49,7 @@ export type TagResolution =
 /**
  * Injected by the feature/app layer — the editor never imports `Vault`,
  * `NavigationRouter`, or any application-layer class itself
- * (docs/editor-architecture-decisions.md, "Editor/persistence boundary").
+ * (docs/decisions/editor-decision-log.md, "Editor/persistence boundary").
  * `name` is the tag identifier without the leading `#`.
  */
 export type ResolveTag = (name: string) => TagResolution;

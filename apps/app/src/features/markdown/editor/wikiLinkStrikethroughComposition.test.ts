@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Regression coverage for docs/editor-architecture-decisions.md's "Inline
+ * Regression coverage for docs/decisions/editor-decision-log.md's "Inline
  * formatting composition at the token level" entry, extended to
  * editor/task state: both decorating contexts that used to need their own
  * `.tok-strike .tok-wikilink` / `.cm-line:has(...) .tok-wikilink`

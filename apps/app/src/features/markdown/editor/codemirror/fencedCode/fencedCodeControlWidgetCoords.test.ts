@@ -11,7 +11,7 @@ import { coordsAtFencedCodeControlWidget } from './fencedCodeControlWidgetCoords
  * a button's real, CSS-displaced screen position instead of its logical
  * document position) is not something a jsdom test can reproduce or
  * disprove — that was verified live, in the real Clutter webapp, per this
- * feature's own investigation (see `docs/editor-architecture-decisions.md`).
+ * feature's own investigation (see `docs/decisions/editor-decision-log.md`).
  *
  * What jsdom *can* verify, and what these tests actually check: the
  * traversal logic itself — given a DOM shaped exactly like CM6 renders it

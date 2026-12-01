@@ -8,7 +8,7 @@ const OPEN_BRACKET = '['.charCodeAt(0);
 /**
  * The `Embed` Lezer node — `![[path]]`, a distinct node type from
  * `WikiLink`, per the locked architecture decision
- * (docs/editor-architecture-decisions.md: "The same pattern applies
+ * (docs/decisions/editor-decision-log.md: "The same pattern applies
  * identically to a future `![[embed]]` vs. `Image`" — distinct Lezer node
  * types per semantic kind, not a shared generic node, and `before: "Image"`
  * plus a continuation-lookahead check so Embed wins over the native

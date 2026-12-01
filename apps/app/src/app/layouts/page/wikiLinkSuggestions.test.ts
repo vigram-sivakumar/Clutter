@@ -347,7 +347,7 @@ describe('createWikiLinkSuggester', () => {
 
   // Regression: accepting "+ Create" must only insert/create the WikiLink,
   // never navigate to the newly created page — autocomplete acceptance is
-  // insertion-only (docs/editor-architecture-decisions.md). Distinct from
+  // insertion-only (docs/decisions/editor-decision-log.md). Distinct from
   // an explicit click on an unresolved WikiLink already in the document
   // (resolveWikiLink.test.ts's own "activate() on an unresolved WikiLink"
   // suite), which still creates-and-opens, unchanged.

@@ -28,7 +28,7 @@ import { __clearAllCachedEditorHistoryForTests } from './codemirror/editorHistor
  *
  * These pin the invariant MarkdownEditor's layout-effect sync relies on: the `markdown` prop is the
  * session's live text, and the view and the session only differ when something OTHER than the editor
- * changed the document. docs/editor-architecture-decisions.md, "External Markdown changes sync…".
+ * changed the document. docs/decisions/editor-decision-log.md, "External Markdown changes sync…".
  */
 
 class ResizeObserverMock {

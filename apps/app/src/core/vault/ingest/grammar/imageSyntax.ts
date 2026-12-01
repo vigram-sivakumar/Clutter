@@ -20,7 +20,7 @@ const CLOSE_PAREN = ')'.charCodeAt(0);
  * That is spec-correct Markdown behavior, not a bug in the grammar — but
  * this project's own product requirement is that a literal space in a
  * local Vault filename must still work, unencoded, unbracketed, exactly
- * as written (`docs/editor-architecture-decisions.md`-style boundary: the
+ * as written (`docs/decisions/editor-decision-log.md`-style boundary: the
  * canonical Markdown a user types is never silently rewritten).
  *
  * Deliberately declines (`-1`) for every case native `Image` already

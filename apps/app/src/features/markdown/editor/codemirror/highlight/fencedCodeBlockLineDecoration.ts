@@ -25,7 +25,7 @@ import { isTokenEngaged } from '../semanticToken/tokenEngagement';
  * **Owns the complete visual card again as of the 2026-09-16 wrapper-removal
  * migration — structural grouping is `fencedCodeBlockWrapper.ts`'s only
  * remaining job, and even that is being phased out (see
- * `docs/editor-architecture-decisions.md`).** Two independent, back-to-back
+ * `docs/decisions/editor-decision-log.md`).** Two independent, back-to-back
  * blocks (no blank line between them) are two separate DOM subtrees without
  * any wrapper's help: `--first`/`--last` are derived from each block's own
  * `FencedCode` node `.from`/`.to` directly (never DOM adjacency), so nothing

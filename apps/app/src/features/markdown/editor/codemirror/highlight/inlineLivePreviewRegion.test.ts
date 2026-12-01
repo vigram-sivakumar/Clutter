@@ -61,7 +61,7 @@ function mountViewWithSelection(
  * What a user actually sees, as opposed to raw `textContent`. Concealed
  * markers (Emphasis/StrongEmphasis/Strikethrough/Highlight/InlineCode, at
  * rest) are `ConcealedMarkerWidget`s — `Decoration.replace()` with an
- * empty widget (2026-08-27, see docs/editor-architecture-decisions.md's
+ * empty widget (2026-08-27, see docs/decisions/editor-decision-log.md's
  * `Decoration.replace()`-with-widget entry) — so as of this migration
  * their `.cm-marker--concealed` element already contributes no text of
  * its own, and a plain `textContent` walk would already skip them
@@ -820,7 +820,7 @@ describe('inlineLivePreviewRegion', () => {
   // ===================================================================
   // [label](url) — Link. A shared marker-hiding participant (like
   // Emphasis/Strikethrough/etc.), never a widget-replace/atomic one —
-  // docs/editor-architecture-decisions.md, "Shared live-preview
+  // docs/decisions/editor-decision-log.md, "Shared live-preview
   // participant contract — confirmed via Link".
   // ===================================================================
   describe('[label](url) (Link)', () => {
@@ -1002,7 +1002,7 @@ describe('inlineLivePreviewRegion', () => {
   // ===================================================================
   // <https://example.com> — Autolink, and bare `https://example.com` —
   // URL. Reuse Link's own mechanism/CSS class rather than a second visual
-  // convention — docs/editor-architecture-decisions.md, "Link/URL styling
+  // convention — docs/decisions/editor-decision-log.md, "Link/URL styling
   // — resolved". Autolink registers delimitedInlineRenderer unmodified
   // (its `LinkMark`/`URL`/`LinkMark` shape already fits); bare URL gets
   // its own minimal renderer that just applies the same `tok-link` class,
@@ -1315,7 +1315,7 @@ describe('inlineLivePreviewRegion', () => {
   });
 
   // ===================================================================
-  // Editor/task-state composition (docs/editor-architecture-decisions.md's
+  // Editor/task-state composition (docs/decisions/editor-decision-log.md's
   // "Inline formatting composition at the token level", extended):
   // **Removed 2026-09-13.** `widgetReplaceRenderer` (this file) no longer
   // reads `isNodeOnCompletedTask`/composes `TASK_COMPLETED_CLASS` onto a
@@ -1665,7 +1665,7 @@ describe('inlineLivePreviewRegion', () => {
   // ANY parent delimited-mark construct (bold, italic, strikethrough,
   // highlight) must not disable a nested WikiLink/Tag/Link/URL/other
   // formatting construct's own rendering, at any nesting depth. See
-  // docs/editor-architecture-decisions.md's correction of this name and
+  // docs/decisions/editor-decision-log.md's correction of this name and
   // `tokenEngagement.ts`'s `widenThroughFlushAncestors` for the mechanism.
   // WikiLink's own equivalent coverage lives in wikiLinkLivePreview.test.ts
   // since it isn't a participant of this shared traversal.

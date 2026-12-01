@@ -207,7 +207,7 @@ describe('WikiLink — native Markdown coexistence (§4 load-bearing safety net)
   });
 
   it('**[[Page]]** composes correctly: WikiLink nests as a direct child of StrongEmphasis', () => {
-    // Resolves the Open item carried in docs/editor-architecture-decisions.md
+    // Resolves the Open item carried in docs/decisions/editor-decision-log.md
     // ("exact resulting tree shape ... wasn't empirically confirmed") —
     // confirmed here: WikiLink sits as a direct child of StrongEmphasis,
     // between its two EmphasisMark children, exactly the composition the

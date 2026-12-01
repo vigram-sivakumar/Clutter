@@ -1,7 +1,7 @@
 /**
  * The injected Tag autocomplete contract — mirrors
  * `wikiLinkSuggestion.ts`'s `GetWikiLinkSuggestions` shape and the same
- * boundary rule (docs/editor-architecture-decisions.md, "Editor/persistence
+ * boundary rule (docs/decisions/editor-decision-log.md, "Editor/persistence
  * boundary"): the editor never imports `Vault` itself, it only calls a
  * function the app layer supplies.
  *

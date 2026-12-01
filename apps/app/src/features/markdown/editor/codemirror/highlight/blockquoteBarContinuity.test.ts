@@ -20,7 +20,7 @@ import { createEditorView } from '../createEditorView';
  * the bar has to continue through it — and must not through anything else. CSS cannot be laid out in jsdom, so these
  * pin the two things the fix rests on: the DOM sequence the real editor produces, and the rules that read it. (The
  * rendered result was checked in headless Chrome against the real rules; see the entry in
- * `docs/editor-architecture-decisions.md`.)
+ * `docs/decisions/editor-decision-log.md`.)
  */
 const REQUIRED: Omit<BuildEditorExtensionsOptions, 'readOnly' | 'hostPageId'> = {
   resolveWikiLink: () => undefined,

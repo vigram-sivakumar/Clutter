@@ -12,7 +12,7 @@ import type { ResolveEmbedPdf } from '../pdf/embedPdfResolution';
 import type { PageEmbedResolution, ResolvePageEmbed } from '../../../render/blocks/pageEmbedResolution';
 
 /**
- * Coverage for docs/editor-architecture-decisions.md's "Inline formatting
+ * Coverage for docs/decisions/editor-decision-log.md's "Inline formatting
  * composition at the token level" entry, extended to editor/task state: a
  * completed task's rendered content must carry `cm-task-completed`,
  * replacing the old `.cm-line:has(.cm-task-checkbox[aria-checked='true'])`

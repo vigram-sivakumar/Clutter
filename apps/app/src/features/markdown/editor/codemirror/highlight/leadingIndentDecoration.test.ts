@@ -63,7 +63,7 @@ function visibleText(line: HTMLElement): string {
  * claim this architecture rests on — that `coordsAtPos`/`posAtCoords`
  * resolve every logical position correctly, and that indentation and
  * text share the same vertical caret geometry — needs a real browser and
- * was verified there directly (see docs/editor-architecture-decisions.md's
+ * was verified there directly (see docs/decisions/editor-decision-log.md's
  * indentation-rendering entry); it is not, and cannot be, re-asserted
  * here.
  */

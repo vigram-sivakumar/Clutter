@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Static boundary check, made a literal test assertion rather than a
- * stated-but-unenforced convention (docs/editor-architecture-decisions.md,
+ * stated-but-unenforced convention (docs/decisions/editor-decision-log.md,
  * "Editor/persistence boundary"): no file under codemirror/wikilink/ (or
  * its sibling codemirror/semanticToken/, extracted per §11 — the shared
  * mechanism is even more strictly obligated to stay kind-agnostic, since

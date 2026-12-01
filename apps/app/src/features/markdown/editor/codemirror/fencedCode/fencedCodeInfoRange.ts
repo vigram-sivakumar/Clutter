@@ -126,7 +126,7 @@ export function resolveFencedCodeTextRange(
  * **Retargeted from `.closest('.cm-code-block')` to `.closest('.cm-code-block-line')`
  * (2026-09-16, wrapper-removal migration)** — `fencedCodeBlockWrapper.ts`'s
  * `.cm-code-block` no longer carries any visual/hover-scoping role (see
- * `docs/editor-architecture-decisions.md`), and both buttons this resolves
+ * `docs/decisions/editor-decision-log.md`), and both buttons this resolves
  * for have only ever lived on the opening-fence *line* regardless, so the
  * line element itself is the correct, narrower closest-ancestor target.
  *

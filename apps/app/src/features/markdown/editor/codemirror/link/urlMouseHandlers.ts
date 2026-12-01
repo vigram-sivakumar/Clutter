@@ -19,7 +19,7 @@ export function handleUrlClick(view: EditorView, pos: number): boolean {
  * adapter over the generic `tokenMouseHandlers` mechanism. Navigation-only:
  * no styling/decoration/concealment is introduced by this file, matching
  * the still-open bare-URL rendering question in
- * docs/editor-architecture-decisions.md — only its navigation piece is
+ * docs/decisions/editor-decision-log.md — only its navigation piece is
  * resolved here.
  */
 export function urlMouseHandlers(options: TokenMouseOptions = {}): Extension {

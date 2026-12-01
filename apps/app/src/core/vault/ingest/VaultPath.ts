@@ -53,7 +53,7 @@ export class VaultPath {
    * every directory segment — unlike `pageName()`/`stemName()`, which both
    * discard the directory because their only callers ever needed the bare
    * filename for display. A canonical WikiLink target
-   * (`docs/editor-architecture-decisions.md`'s "vault-relative, no
+   * (`docs/decisions/editor-decision-log.md`'s "vault-relative, no
    * extension") needs the full relative path with `.md` stripped, e.g.
    * `Projects/Roadmap.md` -> `Projects/Roadmap`, so this keeps everything
    * before the extension rather than re-deriving just the filename.

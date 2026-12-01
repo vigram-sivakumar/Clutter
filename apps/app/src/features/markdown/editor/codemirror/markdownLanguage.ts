@@ -60,7 +60,7 @@ import { readEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference
  * command (`nonTightLists: false`) and prepend two narrow handlers for the
  * empty-continuation cases CM6 leaves unhandled. Leaving `addKeymap` on
  * would install a second, competing Enter binding at the same precedence;
- * see `docs/editor-architecture-decisions.md`'s forensic note on
+ * see `docs/decisions/editor-decision-log.md`'s forensic note on
  * hand-rolled keymaps racing lang-markdown's own defaults.
  *
  * Any caller mounting this for real editing must wire `markdownEnterKeymap()`

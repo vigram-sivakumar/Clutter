@@ -20,7 +20,7 @@ import type { SyntaxNode } from '@lezer/common';
  * Live Preview rendering for **bullet** (`-`, `*`, `+`) **and ordered**
  * (`1.`, `1)`, ...) list markers. Task checklists and any editing-behavior
  * work beyond what this file and `markdownEnterKeymap.ts` already cover are
- * still out of scope; see docs/editor-architecture-decisions.md for that
+ * still out of scope; see docs/decisions/editor-decision-log.md for that
  * boundary and docs/editor/list-item-contract.md for the full record.
  *
  * **Bullet and ordered markers share one `buildDecorations` pass and one
@@ -431,7 +431,7 @@ const MARKER_MARK_DOT = Decoration.mark({
  * The fix adds exactly the kind of real, empty DOM boundary a *non-empty*
  * item already gets for free from its own following text — mirroring
  * CM6's own internal `cm-widgetBuffer` mechanism (confirmed in this
- * codebase's own `docs/editor-architecture-decisions.md`, "Caret
+ * codebase's own `docs/decisions/editor-decision-log.md`, "Caret
  * visually jumps to Copy/Format/Actions buttons") — rather than
  * widening the marker's own `Decoration.mark` into a `Decoration.replace`
  * widget, which would reopen the exact click-position regression this

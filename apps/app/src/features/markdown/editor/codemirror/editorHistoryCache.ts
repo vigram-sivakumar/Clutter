@@ -6,7 +6,7 @@ import type { EditorHistorySnapshot } from './createEditorView';
  * In-memory `pageId -> CachedEditorSession` cache, keyed by the same
  * `activePageId` React already uses as `<MarkdownEditor key={activePageId}>`
  * (`PageHost.tsx`) — this is the state that `key` prop's remount currently
- * discards on every page switch. See docs/editor-architecture-decisions.md's
+ * discards on every page switch. See docs/decisions/editor-decision-log.md's
  * "Per-document CM6 undo/redo history preservation" entry for the
  * investigation this implements (verified end-to-end against the real
  * `@codemirror/state`/`commands` APIs before this was written): each

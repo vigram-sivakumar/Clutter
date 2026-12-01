@@ -12,7 +12,7 @@ The shared extension/participant mechanism owns visibility/engagement; construct
 
 The permanent [strikethrough contract](../../apps/app/src/features/markdown/editor/codemirror/highlight/STRIKETHROUGH.md) remains binding. One strike painter per character: no nested tok-strike element, no independent overlapping strike decoration over a protected semantic child, and no underline style leaking into a strike. Fix ownership of the painted range, not its colour, opacity, z-index or an extra pseudo-element. Static HTML projection and live range decorations need equivalent semantic outcomes, not identical DOM. The older compact renderer terminology must be reconciled with [current presentation](presentation.md) and production table/card consumers; do not treat retired compact rows as another renderer to maintain.
 
-[CLAUDE.md](../../CLAUDE.md) forbids margin on CM6-managed line/block elements. Established padding/card backgrounds remain valid only where consistent with the DOM geometry contract. The later wrapper-free fenced-code decision in the [editor decision log](../editor-architecture-decisions.md) supersedes earlier blockWrappers experiments; preserve the reason, not their obsolete implementation recipe.
+[CLAUDE.md](../../CLAUDE.md) forbids margin on CM6-managed line/block elements. Established padding/card backgrounds remain valid only where consistent with the DOM geometry contract. The later wrapper-free fenced-code decision in the [editor decision log](../decisions/editor-decision-log.md) supersedes earlier blockWrappers experiments; preserve the reason, not their obsolete implementation recipe.
 
 ## Scope still to reconcile
 

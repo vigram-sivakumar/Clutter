@@ -31,7 +31,7 @@ import { wikiLinkSourceContextForNode } from '@core/vault/ingest/grammar/wikiLin
  * wrapped.
  *
  * **History, kept for context (full record in
- * docs/editor-architecture-decisions.md): two workarounds were tried here
+ * docs/decisions/editor-decision-log.md): two workarounds were tried here
  * and both were removed once shown unnecessary.** (1) Folder-path
  * concealment while engaged, paired with a bespoke ArrowLeft/ArrowRight
  * keymap to hop over the hidden text — removed 2026-09-09 once an audit

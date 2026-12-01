@@ -16,7 +16,7 @@ export const isEmbedNode = (nodeName: string): boolean => nodeName === 'Embed';
  * Engagement is derived from selection containment alone, never stored
  * state — same rule WikiLink's engagement already follows (see
  * wikilink/wikiLinkEngagement.ts and
- * docs/editor-architecture-decisions.md), delegated to the same shared
+ * docs/decisions/editor-decision-log.md), delegated to the same shared
  * mechanism.
  */
 export function isEngaged(state: EditorState, node: EmbedNodeRange): boolean {

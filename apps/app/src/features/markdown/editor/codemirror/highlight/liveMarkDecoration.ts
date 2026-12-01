@@ -31,7 +31,7 @@ import { liveMarkSelectionSnap } from './liveMarkSelectionSnap';
  * into the selection along with the word.
  *
  * The fix, per the already-decided direction in
- * docs/editor-architecture-decisions.md's "Verified against installed
+ * docs/decisions/editor-decision-log.md's "Verified against installed
  * APIs" section ("ordinary Live-Preview-hidden inline marks ... Both use
  * `Decoration.replace`/`WidgetType`; only tokens additionally register in
  * `atomicRanges`"): collapse the marker range with `Decoration.replace({})`

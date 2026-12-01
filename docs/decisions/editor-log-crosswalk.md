@@ -2,7 +2,7 @@
 
 > **Review draft — not authoritative.** Prepared against `3768345ac2af63ced653088d256f192f3f714501`. Existing approved decisions and governance remain binding until coordinated cutover. Source observations are not new decisions.
 
-All top-level sections of the pinned [original editor log](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-architecture-decisions.md) are listed in order. Section numbers are migration-local indices, not new ODR ids. Original line ranges refer to the pinned fetched text. Destinations are relative to docs/. Candidate dispositions do not approve contracts or certify nested clauses; original remains intact until each embedded decision and amendment has an exact traceable destination.
+All top-level sections of the pinned [original editor log](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-architecture-decisions.md) are listed in order. Section numbers are migration-local indices, not new ODR ids. Original line ranges refer to the pinned fetched text. Destinations are relative to docs/. Candidate dispositions do not approve contracts or certify nested clauses; the full [relocated decision log](editor-decision-log.md) retains all embedded decisions and amendments until exact clause-level reconciliation is complete.
 
 | Section | Original lines | Heading | Proposed destination | Disposition / review |
 | --- | --- | --- | --- | --- |

@@ -27,7 +27,7 @@ function resolvedTargetId(resolution: Extract<WikiLinkResolution, { status: 'res
  *
  * `extraClasses` — inline-formatting composition (see
  * `collectActiveInlineClasses` in `inlineLivePreviewParticipants.ts` and
- * docs/editor-architecture-decisions.md's "Inline formatting composition
+ * docs/decisions/editor-decision-log.md's "Inline formatting composition
  * at the token level"): the content class of every enclosing delimited-mark
  * construct (`~~[[Page]]~~` → `tok-strike`, arbitrary depth/order), applied
  * directly onto this widget's own root element. This is what lets
@@ -76,7 +76,7 @@ export class WikiLinkWidget extends WidgetType {
     // Baseline accessibility hook (§6) — not a final ARIA design. Whether
     // "link" is the right role for every status, and the exact wording of
     // the accessible name, is a deferred, deliberately unresolved question
-    // (docs/editor-architecture-decisions.md, "hidden Markdown syntax
+    // (docs/decisions/editor-decision-log.md, "hidden Markdown syntax
     // exposed to accessibility" is still open).
     span.setAttribute('role', 'link');
     span.setAttribute('aria-label', `${this.resolution.status}: ${this.resolution.displayLabel}`);

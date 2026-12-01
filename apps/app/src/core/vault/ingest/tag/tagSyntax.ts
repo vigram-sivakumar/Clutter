@@ -19,7 +19,7 @@ const HASH = '#'.charCodeAt(0);
  * space-required rule for ATX headings means a `#` immediately followed by
  * a space is already claimed by the block-level `ATXHeading` parser before
  * inline parsing ever runs on that line at all (locked in
- * docs/editor-architecture-decisions.md: "`#tag` vs. ATX heading resolves
+ * docs/decisions/editor-decision-log.md: "`#tag` vs. ATX heading resolves
  * automatically, no extension logic needed"). This parser only ever sees a
  * `#` that survived block-level heading recognition, i.e. one with no
  * following space — so it only has to decide "is this the start of a valid

@@ -37,7 +37,7 @@ import { canCreateReferencedPage, createReferencedPage } from './resolveWikiLink
  * injected `GetWikiLinkSuggestions` boundary — the autocomplete counterpart
  * to `createWikiLinkResolver` above, same file-placement reasoning: this is
  * presentation-layer glue, the editor itself never imports `Vault` or
- * either facade (docs/editor-architecture-decisions.md, "Editor/persistence
+ * either facade (docs/decisions/editor-decision-log.md, "Editor/persistence
  * boundary").
  *
  * Matching is deliberately the simplest thing that already has a precedent
@@ -130,7 +130,7 @@ export function createWikiLinkSuggester(
       path,
       create: () => {
         // Autocomplete acceptance is insertion-only — never navigates to
-        // the newly created page (docs/editor-architecture-decisions.md's
+        // the newly created page (docs/decisions/editor-decision-log.md's
         // "autocomplete acceptance is insertion-only" invariant).
         void createReferencedPage(vault, folderOperations, pageOperations, path, false).catch((error: unknown) =>
           onCreateFailed ? onCreateFailed(error) : console.error('Creating the linked note failed', error)
@@ -383,7 +383,7 @@ export function findPageMatches(
 /**
  * `page.path` is root-prefixed with a `.md` extension (Vault's own storage
  * shape); WikiLink targets are vault-relative with no extension
- * (docs/editor-architecture-decisions.md, "Path normalization") — the
+ * (docs/decisions/editor-decision-log.md, "Path normalization") — the
  * inverse of the composition `resolveWikiLink.ts`'s resolver already does
  * at its own resolution boundary (`${vault.root}/${path}.md`), same
  * "never stored that way, only computed at the boundary" reasoning

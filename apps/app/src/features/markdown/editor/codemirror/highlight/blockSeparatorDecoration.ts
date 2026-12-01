@@ -150,7 +150,7 @@ function nearestParticipant(state: EditorState, probePos: number): SyntaxNode | 
  * there is no such boundary to collide with — every line boundary in the
  * document, fenced-code entry included, uses this function's one ordinary
  * `separatorRange(height, line.from, -1)` path uniformly, with zero
- * per-construct branching.** See `docs/editor-architecture-decisions.md`'s
+ * per-construct branching.** See `docs/decisions/editor-decision-log.md`'s
  * wrapper-removal entry for the fuller before/after account.
  */
 /**

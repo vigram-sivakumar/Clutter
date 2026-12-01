@@ -2,7 +2,7 @@
 
 > **Review draft — not authoritative.** Prepared against `3768345ac2af63ced653088d256f192f3f714501`. The original records remain binding according to their approved status. An index entry is not proof of implementation or verification.
 
-Decision records are not limited to files named ADR or ODR. The [editor decision log](../editor-architecture-decisions.md) has dated Locked, Recommended, Superseded and Open entries, including multiple reversals. Do not treat the entire log as one decision. Preserve each dated clause and its later amendment. The records below are source candidates, not a complete status audit.
+Decision records are not limited to files named ADR or ODR. The [editor decision log](editor-decision-log.md) has dated Locked, Recommended, Superseded and Open entries, including multiple reversals. Do not treat the entire log as one decision. Preserve each dated clause and its later amendment. The records below are source candidates, not a complete status audit.
 
 | Record | Required treatment |
 | --- | --- |
