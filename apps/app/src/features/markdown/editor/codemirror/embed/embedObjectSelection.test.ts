@@ -356,7 +356,7 @@ describe('embedObjectSelectionKeymap', () => {
     expect(view.state.doc.toString()).toBe(doc);
   });
 
-  it.each(['Backspace', 'Delete'])('%s removes a blank line between two rendered embeds without selecting or deleting either', key => {
+  it.each(['Backspace', 'Delete'])('%s removes a blank line and selects the embed in the deletion direction', key => {
     const first = '![[note]]';
     const second = '![[image.png]]';
     const doc = first + '\n\n' + second;
@@ -365,8 +365,13 @@ describe('embedObjectSelectionKeymap', () => {
     addRenderedEmbedMarker(view, first.length + 2);
     press(view, key);
     expect(view.state.doc.toString()).toBe(first + '\n' + second);
-    expect(view.state.field(embedObjectSelectionField)).toBeNull();
+    const expected = key === 'Backspace'
+      ? { from: 0, to: first.length }
+      : { from: first.length + 1, to: view.state.doc.length };
+    expect(view.state.field(embedObjectSelectionField)).toEqual(expected);
+    expect(view.dom.classList.contains('cm-embed-object-selection-active')).toBe(true);
     undo(view);
+    expect(view.state.field(embedObjectSelectionField)).toBeNull();
     expect(view.state.doc.toString()).toBe(doc);
     redo(view);
     expect(view.state.doc.toString()).toBe(first + '\n' + second);
@@ -382,7 +387,9 @@ describe('embedObjectSelectionKeymap', () => {
     addRenderedEmbedMarker(view, from);
     press(view, key);
     expect(view.state.doc.toString()).toBe(expected);
-    expect(view.state.field(embedObjectSelectionField)).toBeNull();
+    const selectedFrom = expected.indexOf('![[note]]');
+    expect(view.state.field(embedObjectSelectionField)).toEqual({ from: selectedFrom, to: selectedFrom + '![[note]]'.length });
+    expect(view.dom.classList.contains('cm-embed-object-selection-active')).toBe(true);
   });
 
   it('Escape clears object selection without editing the Markdown', () => {

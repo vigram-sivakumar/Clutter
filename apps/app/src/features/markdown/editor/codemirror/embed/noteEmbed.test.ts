@@ -172,6 +172,39 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
     expect(view.state.doc.toString()).toBe(doc);
   });
 
+  it.each(['Backspace', 'Delete'])('%s removes only the intervening empty line and highlights the actual note widget', key => {
+    const first = '![[Other Note]]';
+    const second = '![[Existing]]';
+    const doc = '[[Text]]\n' + first + '\n\n' + second;
+    const view = mountView(doc, resolverFor({
+      'Other Note': { status: 'resolved', pageId: 'other', title: 'Other Note', markdown: 'Body.', icon: 'note', emoji: null },
+      Existing: { status: 'resolved', pageId: 'existing', title: 'Existing', markdown: 'Existing body.', icon: 'note', emoji: null },
+    }));
+    const firstFrom = '[[Text]]\n'.length;
+    const firstTo = firstFrom + first.length;
+    view.dispatch({ selection: { anchor: firstTo + 1 } });
+    view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+    const expected = '[[Text]]\n' + first + '\n' + second;
+    expect(view.state.doc.toString()).toBe(expected);
+    const selected = key === 'Backspace'
+      ? { from: firstFrom, to: firstTo }
+      : { from: firstTo + 1, to: expected.length };
+    expect(view.state.field(embedObjectSelectionField)).toEqual(selected);
+    expect(view.dom.classList.contains('cm-embed-object-selection-active')).toBe(true);
+    const cards = Array.from(view.dom.querySelectorAll<HTMLElement>('[data-embed-from]'));
+    expect(cards).toHaveLength(2);
+    expect(cards[0]?.classList.contains('cm-embed-object-selected')).toBe(key === 'Backspace');
+    expect(cards[1]?.classList.contains('cm-embed-object-selected')).toBe(key === 'Delete');
+
+    // A subsequent deletion removes the selected object, not its neighbour.
+    view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    expect(view.state.doc.toString()).toBe(key === 'Backspace'
+      ? '[[Text]]\n\n' + second
+      : '[[Text]]\n' + first + '\n');
+    expect(view.state.field(embedObjectSelectionField)).toBeNull();
+  });
+
   it('highlights a note embed during a host document range selection without rebuilding its nested editor', () => {
     const doc = 'Before.\n\n![[Other Note]]\n\nAfter.';
     const view = mountView(doc, resolverFor({
