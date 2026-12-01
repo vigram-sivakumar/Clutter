@@ -15,7 +15,7 @@
 - [Media widgets and note embeds](media-widgets.md)
 - [Editor session and history](session-and-history.md)
 
-Existing authorities: [editor decisions](../editor-architecture-decisions.md), [DOM structure agreement](dom-geometry.md), [feature matrix](../editor-feature-matrix.md), [table rewrite ledger](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/archive/legacy/table-rewrite-progress.md) and [table selection/clipboard contract](table-selection-and-clipboard.md). Earlier entries may be superseded by later decisions; preserve their evidence.
+Existing authorities: [editor decisions](../editor-architecture-decisions.md), [DOM structure agreement](dom-geometry.md), [feature matrix](../editor-feature-matrix.md), [table rewrite ledger](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/table-rewrite-progress.md) and [table selection/clipboard contract](table-selection-and-clipboard.md). Earlier entries may be superseded by later decisions; preserve their evidence.
 
 First-pass contracts span these editor areas; full clause-level, consumer, native and regression evidence reconciliation remains outstanding.
 

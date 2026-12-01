@@ -4,7 +4,7 @@
 
 ## Authority and acceptance boundary
 
-[ADR-034](../adr/034-table-architecture-html-projection-active-cell-editor.md) selected real HTML table projection plus an active nested CM6 editor, with root CM6 owning the sole Markdown document, transaction stream and undo/redo history. The [production ledger](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/archive/legacy/table-rewrite-progress.md) records M1–M13 closure, legacy retirement, shared-editor parity, native IME/CSP verification and controlled release 0.0.17 on 28 November. Its historical staged/flagged, compatibility, manual column resize and pending-milestone text is not the current engine contract. [Final source audit](../archive/legacy/table-final-source-audit.md) is dated evidence, not a new acceptance report.
+[ADR-034](../adr/034-table-architecture-html-projection-active-cell-editor.md) selected real HTML table projection plus an active nested CM6 editor, with root CM6 owning the sole Markdown document, transaction stream and undo/redo history. The [production ledger](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/table-rewrite-progress.md) records M1–M13 closure, legacy retirement, shared-editor parity, native IME/CSP verification and controlled release 0.0.17 on 28 November. Its historical staged/flagged, compatibility, manual column resize and pending-milestone text is not the current engine contract. [Final source audit](../archive/legacy/table-final-source-audit.md) is dated evidence, not a new acceptance report.
 
 ## Ownership and exact-source edits
 
