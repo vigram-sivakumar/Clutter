@@ -35,3 +35,25 @@ This pass covers these amendment chains only. The full editor log, research file
 ## Editor log section register
 
 [Section migration register](editor-log-crosswalk.md) enumerates all 77 original top-level sections with pinned line ranges and candidate owners, including explicit supersessions. Section-level routing only; preserve original records until embedded decisions and replacements are individually validated.
+
+## Explicit disposition of the original Open section
+
+The [original Open section](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-architecture-decisions.md#L335-L352) must not be treated as one unresolved decision or as an approved future feature list. This crosswalk keeps unresolved design items visible rather than silently settling them at migration.
+
+| Original question | Disposition for migration |
+| --- | --- |
+| WikiLink case sensitivity | Existing resolver delegates to Vault path lookup; exact normalization/alias comparison evidence remains a separate check. Do not introduce new matching behavior from the original research question. |
+| Folder path targets | Earlier recommended unresolved default is obsolete. Pinned [resolveWikiLink](../../apps/app/src/app/layouts/page/resolveWikiLink.ts) and [non-page cases](../../apps/app/src/app/layouts/page/resolveWikiLink.nonPage.test.ts) establish explicit trailing slash folder-only, bare root note then Inbox then aliases, non-page fallback, archived-origin fallback. Missing folder creates nothing; fragment is note-only. Document actual resolver, retain earlier recommendation as history. |
+| Empty local alias | Original recommendation is not approval. Keep parser/serializer behavior and test evidence distinct from resolver's nullish label precedence; do not assume empty string and null are interchangeable. |
+| Tag resolution entity model | Original question requires current Tags projection/activation contract, not a Page entity. Existing tagActivation delegates to injected ResolveTag or fallback; no editor-owned tag entity or new write path. |
+| Unresolved person mentions | No approved person/entity implementation identified by this review. Preserve as open/out-of-scope, do not implement a create-on-click feature. |
+| Deliberately-relative live template | Unapproved distinct syntax, retain as open/out-of-scope; ordinary date shorthand does not authorize it. |
+| Relative @due keyword values | Original question is undecided, not a grammar extension approval; check current grammar before claiming support. |
+| GFM @-family parser ordering | Original entry expressly resolved 18 Aug; retain implementation/verification evidence. |
+| Semantic token under bold | Original entry expressly resolved by observed tree and regression; preserve grammar nesting evidence. |
+| Engagement discoverability | Prototype/user experience question, not a new architectural requirement; no assumed closure. |
+| Bare URL / Autolink rendering | Original question later explicitly resolved by 25 Aug Locked styling entry: shared tok-link convention and delimited Autolink vs unconcealed URL; retain subsequent inline/strikethrough amendments. |
+| Link/URL click activation | Original later Locked entry resolves activation, not independent unresolved design. Current semantic activation and external URL owner must remain distinct from Vault-relative WikiLink. |
+| Link/URL styling | Original later Locked entry resolves styling; current shared renderer ownership and later composition corrections take precedence over early investigation. |
+
+This is disposition of every listed bullet in that historical section, not all 77 editor log sections' nested clauses. Existing folder/non-page tests were inspected by case name; no tests executed. Remaining explicitly open questions and detailed parser/tag semantics cannot be converted to new decisions just to finish the wiki.
