@@ -11,6 +11,7 @@ import { computeImagePresentationUpdate, getImagePresentation } from '../mediaPr
 import { getImageUiState, presentationOnlyEdit, setImageUiState } from '../image/imageUiState';
 import { findAllTables } from '../table/tableGeometry';
 import { embedLivePreview } from './embedLivePreview';
+import { embedBlockBoundaryNormalization } from './embedBlockBoundaries';
 import { blockRangeSelection } from '../blockRangeSelection';
 import { embedCompletionSource } from './embedCompletionSource';
 import { embedAutocomplete } from './embedAutocomplete';
@@ -85,6 +86,7 @@ function mountView(
     extensions: [
       history(),
       markdownLanguageExtension(),
+      embedBlockBoundaryNormalization(),
       blockRangeSelection(),
       embedLivePreview({
         hostPageId: 'test-host-page',
@@ -195,7 +197,7 @@ const HERO = '![[hero.png]]';
 describe('embedLivePreview — rendering (cursor already outside — "at rest")', () => {
   it('renders a resolved root-level image resource', () => {
     const view = mountView(
-      `x ${HERO}`,
+      `x\n${HERO}`,
       resolverFor({ 'hero.png': imageResolution('app://vault/hero.png', 'hero.png', 'hero.png') })
     );
 
@@ -207,7 +209,7 @@ describe('embedLivePreview — rendering (cursor already outside — "at rest")'
 
   it('renders a resolved nested image resource', () => {
     const view = mountView(
-      'x ![[Projects/A/hero.png]]',
+      'x\n![[Projects/A/hero.png]]',
       resolverFor({
         'Projects/A/hero.png': imageResolution('app://vault/Projects/A/hero.png', 'Projects/A/hero.png', 'hero.png'),
       })
@@ -218,7 +220,7 @@ describe('embedLivePreview — rendering (cursor already outside — "at rest")'
 
   it('renders a resolved resource inside the managed Assets/ folder', () => {
     const view = mountView(
-      'x ![[Assets/hero.png]]',
+      'x\n![[Assets/hero.png]]',
       resolverFor({
         'Assets/hero.png': imageResolution('app://vault/Assets/hero.png', 'Assets/hero.png', 'hero.png'),
       })
@@ -236,7 +238,7 @@ describe('embedLivePreview — rendering (cursor already outside — "at rest")'
   });
 
   it('a missing/unresolved (but non-empty) resource renders the broken-resource state, never a real <img> load attempt', () => {
-    const view = mountView('x ![[missing.png]]', resolverFor({}));
+    const view = mountView('x\n![[missing.png]]', resolverFor({}));
 
     expect(getImg(view)).toBeNull();
     expect(view.dom.querySelector('.cm-invalid-embed')).not.toBeNull();
@@ -245,7 +247,7 @@ describe('embedLivePreview — rendering (cursor already outside — "at rest")'
 
   it('an invalid image URL/load failure for an otherwise-resolved resource renders the custom broken state, via the exact same ImageWidget onerror mechanism standard images already use', () => {
     const view = mountView(
-      `x ${HERO}`,
+      `x\n${HERO}`,
       resolverFor({ 'hero.png': imageResolution('app://vault/hero.png', 'hero.png', 'hero.png') })
     );
     expect(getImg(view)).not.toBeNull();
@@ -268,7 +270,7 @@ describe('embedLivePreview — rendering (cursor already outside — "at rest")'
     const parent = document.createElement('div');
     document.body.appendChild(parent);
     const state = EditorState.create({
-      doc: `x ${HERO}`,
+      doc: `x\n${HERO}`,
       extensions: [markdownLanguageExtension(), embedLivePreview({
       hostPageId: 'test-host-page',
       resolveEmbedImage: () => undefined,
@@ -347,18 +349,20 @@ describe('embedLivePreview — global media/embed block-flow contract (.cm-media
   });
 
   it('a broken asset-embed root also carries .cm-media-block — the contract applies in every state', () => {
-    const view = mountView('x ![[missing.png]]', resolverFor({}));
+    const view = mountView('x\n![[missing.png]]', resolverFor({}));
     const broken = view.dom.querySelector('.cm-invalid-embed');
     expect(broken).not.toBeNull();
     expect(broken?.classList.contains('cm-media-block')).toBe(true);
   });
 
-  it('a narrow custom-width asset embed still carries .cm-media-block mid-paragraph, with real text immediately before and after it on the same Markdown line', () => {
+  it('legacy mixed image embeds remain editable source without a block widget or a source rewrite', () => {
     const resolve = resolverFor({ 'image.png': imageResolution('app://vault/image.png', 'image.png', 'image.png') });
     const view = mountView('Some text here. ![[image.png|320]] More text here.', resolve);
     expect(view.dom.textContent).toContain('Some text here.');
     expect(view.dom.textContent).toContain('More text here.');
-    expect(getContainer(view).classList.contains('cm-media-block')).toBe(true);
+    expect(view.dom.querySelector('.cm-image-container')).toBeNull();
+    expect(view.dom.textContent).toContain('![[image.png|320]]');
+    expect(view.state.doc.toString()).toBe('Some text here. ![[image.png|320]] More text here.');
   });
 });
 
@@ -420,6 +424,7 @@ describe('embedLivePreview — first-leave rendering lifecycle (Flow A/B/C style
     view.dispatch({
       changes: { from: prefix.length, insert: HERO },
       selection: { anchor: prefix.length + HERO.length },
+      userEvent: 'input.type',
     });
     return view;
   }
@@ -494,7 +499,7 @@ describe('embedLivePreview — Edit source still works exactly like standard ima
   const resolve = resolverFor({ 'hero.png': imageResolution('app://vault/hero.png', 'hero.png', 'hero.png') });
 
   it('Edit reveals the raw Embed source above the still-rendered image, caret at the end', () => {
-    const view = mountView(`x ${HERO}`, resolve);
+    const view = mountView(`x\n${HERO}`, resolve);
 
     clickEdit(view);
     settleAllProbes();
@@ -503,12 +508,12 @@ describe('embedLivePreview — Edit source still works exactly like standard ima
     expect(getImg(view)).not.toBeNull(); // both representations coexist, per the shared ImageWidget contract
     const sel = view.state.selection.main;
     expect(sel.empty).toBe(true);
-    expect(sel.from).toBe(`x ${HERO}`.length);
+    expect(sel.from).toBe(`x\n${HERO}`.length);
   });
 
   it('while editing, the revealed source is ordinary document text — clicking it does not open the image overlay or navigate', () => {
     const onImageClick = vi.fn();
-    const view = mountView(`x ${HERO}`, resolve, 0, onImageClick);
+    const view = mountView(`x\n${HERO}`, resolve, 0, onImageClick);
 
     clickEdit(view);
     view.dom.querySelector('.cm-line')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -534,7 +539,7 @@ describe('embedLivePreview — remove', () => {
   it("opening the size menu for a resolved embed reports the exact node pos/to computeEmbedRemovalRange (MarkdownEditor.tsx's own handleRemoveImage) needs — Remove for a working embed is MarkdownEditor-level wiring shared unchanged with standard images, not this plugin's own concern", () => {
     let captured: OpenImageMenuParams | null = null;
     const view = mountView(
-      `See: ${HERO}`,
+      `See:\n${HERO}`,
       resolverFor({ 'hero.png': imageResolution('app://vault/hero.png', 'hero.png', 'hero.png') }),
       0,
       () => {},
@@ -550,19 +555,19 @@ describe('embedLivePreview — remove', () => {
   });
 
   it('deleting a broken (unresolved) embed removes only the Markdown, never touches any resource — no VaultResource exists to touch, by construction', () => {
-    const view = mountView(`See: ![[missing.png]]`, resolverFor({}));
+    const view = mountView(`See:\n![[missing.png]]`, resolverFor({}));
     const deleteButton = view.dom.querySelector<HTMLButtonElement>('.cm-invalid-embed__control[aria-label="Remove image"]');
     expect(deleteButton).not.toBeNull();
 
     deleteButton!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-    expect(view.state.doc.toString()).toBe('');
+    expect(view.state.doc.toString()).toBe('See:');
   });
 
   it('undo restores a deleted broken embed, redo removes it again', () => {
     const parent = document.createElement('div');
     document.body.appendChild(parent);
-    const doc = 'See: ![[missing.png]]';
+    const doc = 'See:\n![[missing.png]]';
     const state = EditorState.create({
       doc,
       extensions: [history(), markdownLanguageExtension(), embedLivePreview({
@@ -579,13 +584,13 @@ describe('embedLivePreview — remove', () => {
 
     const deleteButton = view.dom.querySelector<HTMLButtonElement>('.cm-invalid-embed__control[aria-label="Remove image"]')!;
     deleteButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(view.state.doc.toString()).toBe('');
+    expect(view.state.doc.toString()).toBe('See:');
 
     undo(view);
     expect(view.state.doc.toString()).toBe(doc);
 
     redo(view);
-    expect(view.state.doc.toString()).toBe('');
+    expect(view.state.doc.toString()).toBe('See:');
   });
 });
 
@@ -593,7 +598,7 @@ describe('embedLivePreview — controls: copyUrl threading', () => {
   it("Copy link/Set-as-cover receive the vault-relative embed path (copyUrl), never the resolved app:// URL", () => {
     let captured: OpenImageMenuParams | null = null;
     const view = mountView(
-      'x ![[Projects/A/hero.png]]',
+      'x\n![[Projects/A/hero.png]]',
       resolverFor({
         'Projects/A/hero.png': imageResolution('app://vault/Projects/A/hero.png', 'Projects/A/hero.png', 'hero.png'),
       }),
@@ -640,7 +645,7 @@ describe('embedLivePreview — controls: copyUrl threading', () => {
   it("double-clicking the image (opening ImageOverlay) also receives copyUrl as its own image-click callback's third argument — what ImageOverlay's own resource resolution resolves against", () => {
     const calls: Array<[string, string, string | undefined]> = [];
     const view = mountView(
-      'x ![[Projects/A/hero.png]]',
+      'x\n![[Projects/A/hero.png]]',
       resolverFor({
         'Projects/A/hero.png': imageResolution('app://vault/Projects/A/hero.png', 'Projects/A/hero.png', 'hero.png'),
       }),
@@ -670,7 +675,7 @@ describe('embedLivePreview — consecutive embeds are independent', () => {
   // coverage), not something this test suite needs to re-prove.
   it('two valid embeds on separate lines render independently, no whitespace inserted', () => {
     const view = mountView(
-      'x ![[one.png]]\ny ![[two.png]]',
+      'x\n![[one.png]]\ny\n![[two.png]]',
       resolverFor({
         'one.png': imageResolution('app://vault/one.png', 'one.png', 'one.png'),
         'two.png': imageResolution('app://vault/two.png', 'two.png', 'two.png'),
@@ -680,12 +685,12 @@ describe('embedLivePreview — consecutive embeds are independent', () => {
     const imgs = [...view.dom.querySelectorAll('img.tok-image')] as HTMLImageElement[];
     expect(imgs).toHaveLength(2);
     expect(imgs.map((img) => img.src).sort()).toEqual(['app://vault/one.png', 'app://vault/two.png']);
-    expect(view.state.doc.toString()).toBe('x ![[one.png]]\ny ![[two.png]]');
+    expect(view.state.doc.toString()).toBe('x\n![[one.png]]\ny\n![[two.png]]');
   });
 
   it('a valid embed followed by a missing one on the next line: the first renders working, the second renders broken, independently', () => {
     const view = mountView(
-      'x ![[valid.png]]\ny ![[missing.png]]',
+      'x\n![[valid.png]]\ny\n![[missing.png]]',
       resolverFor({ 'valid.png': imageResolution('app://vault/valid.png', 'valid.png', 'valid.png') })
     );
 
@@ -695,17 +700,17 @@ describe('embedLivePreview — consecutive embeds are independent', () => {
 
   it('deleting one embed does not affect its neighbor', () => {
     const view = mountView(
-      'x ![[one.png]]\ny ![[two.png]]',
+      'x\n![[one.png]]\ny\n![[two.png]]',
       resolverFor({
         'one.png': imageResolution('app://vault/one.png', 'one.png', 'one.png'),
         'two.png': imageResolution('app://vault/two.png', 'two.png', 'two.png'),
       })
     );
 
-    view.dispatch({ changes: { from: 0, to: 'x ![[one.png]]\n'.length, insert: '' } });
+    view.dispatch({ changes: { from: 0, to: 'x\n![[one.png]]\n'.length, insert: '' } });
     settleAllProbes();
 
-    expect(view.state.doc.toString()).toBe('y ![[two.png]]');
+    expect(view.state.doc.toString()).toBe('y\n![[two.png]]');
     expect(getImg(view)?.src).toBe('app://vault/two.png');
   });
 
@@ -723,10 +728,11 @@ describe('embedLivePreview — consecutive embeds are independent', () => {
     // the caret through an insertion made at/after its own old position,
     // so this is load-bearing, not decoration (see imageLivePreview.test.ts's
     // identical note on its own equivalent helper).
-    view.dispatch({ changes: { from: 0, insert: ONE }, selection: { anchor: ONE.length } });
+    view.dispatch({ changes: { from: 0, insert: ONE }, selection: { anchor: ONE.length }, userEvent: 'input.type' });
     expect(getImg(view)).toBeNull();
 
-    view.dispatch({ changes: { from: ONE.length, insert: TWO }, selection: { anchor: ONE.length + TWO.length } });
+    view.dispatch({ changes: { from: ONE.length, insert: TWO }, selection: { anchor: ONE.length + TWO.length }, userEvent: 'input.type' });
+    expect(view.state.doc.toString()).toBe(`${ONE}\n${TWO}`);
     settleAllProbes();
 
     // #1's caret moved past its own boundary as a direct consequence of
@@ -752,7 +758,7 @@ describe('embedLivePreview — consecutive embeds are independent', () => {
     // raw Markdown for it — navigation is not editing.
     view.dispatch({ selection: { anchor: 3 } }); // inside "one.png"
     expect(view.dom.querySelectorAll('img.tok-image').length).toBe(2);
-    view.dispatch({ selection: { anchor: ONE.length + 3 } }); // inside "two.png"
+    view.dispatch({ selection: { anchor: ONE.length + 1 + 3 } }); // inside "two.png"
     expect(view.dom.querySelectorAll('img.tok-image').length).toBe(2);
   });
 });
@@ -762,7 +768,7 @@ describe('embedLivePreview — lifecycle (Resource Sync/Reconciliation implicati
     let resolve: ResolveEmbedImage = resolverFor({
       'hero.png': imageResolution('app://vault/hero.png', 'hero.png', 'hero.png'),
     });
-    const view = mountView(`x ${HERO}`, (path, alias) => resolve(path, alias));
+    const view = mountView(`x\n${HERO}`, (path, alias) => resolve(path, alias));
     expect(getImg(view)).not.toBeNull();
 
     // The resource was renamed/moved externally — a real ResolveEmbedImage
@@ -782,7 +788,7 @@ describe('embedLivePreview — lifecycle (Resource Sync/Reconciliation implicati
     let resolve: ResolveEmbedImage = resolverFor({
       'hero.png': imageResolution('app://vault/hero.png', 'hero.png', 'hero.png'),
     });
-    const view = mountView(`x ${HERO}`, (path, alias) => resolve(path, alias));
+    const view = mountView(`x\n${HERO}`, (path, alias) => resolve(path, alias));
     expect(getImg(view)).not.toBeNull();
 
     resolve = resolverFor({});
@@ -793,7 +799,7 @@ describe('embedLivePreview — lifecycle (Resource Sync/Reconciliation implicati
 
   it('restored resource: an embed resolves again once its exact original path is valid again', () => {
     let resolve: ResolveEmbedImage = resolverFor({});
-    const view = mountView(`x ${HERO}`, (path, alias) => resolve(path, alias));
+    const view = mountView(`x\n${HERO}`, (path, alias) => resolve(path, alias));
     expect(view.dom.querySelector('.cm-invalid-embed')).not.toBeNull();
 
     resolve = resolverFor({ 'hero.png': imageResolution('app://vault/hero.png', 'hero.png', 'hero.png') });

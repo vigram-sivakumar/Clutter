@@ -3,6 +3,7 @@ import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
 import { findEmbedAt } from './embedEngagement';
+import { isStandaloneEmbed, normalizeEmbedInsertion } from './embedBlockBoundaries';
 import { embedPageRow, embedResourceRow, type EmbedCompletion } from './embedCompletionRow';
 import { serializeEmbed } from './embedSerialize';
 import { lastUnescapedSlashOffset, splitAtFirstUnescapedPipe } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
@@ -37,75 +38,51 @@ export const EMBED_TRIGGER_PATTERN = /!\[\[[^\]|\n]*$/;
  * Media is rendered and selected; note and heading embeds retain their existing line-below behaviour.
  */
 function applyEmbedInsert(insert: string, view: EditorView, from: number, to: number, selectMedia = false): void {
-  // Mirrors wikiLinkCompletionSource.ts's identical fix, one node
-  // type over: reactivating completion inside an ALREADY-CLOSED
-  // `![[reference]]` replaces only the bare reference text, leaving
-  // whatever already follows it (bare `]]`, or `|alias]]`) untouched
-  // — so `from + insert.length` alone lands the cursor mid-syntax
-  // instead of after the complete construct. `existingBeforeChange`
-  // (looked up in the PRE-change state, the only state `from`/`to`
-  // are meaningful against) is that already-closed node's own end;
-  // the fresh (`![[query`, no existing brackets yet) case has no such
-  // node and falls back to `from + insert.length`, already correct
-  // there since `serializeEmbed` appended its own `]]` into `insert`.
-  const existingBeforeChange = findEmbedAt(view.state, from);
-  const embedEndBefore = existingBeforeChange ? existingBeforeChange.to : to;
-  const embedEndAfter = existingBeforeChange
-    ? existingBeforeChange.to + (insert.length - (to - from))
-    : from + insert.length;
+  const state = view.state;
+  const existing = findEmbedAt(state, from);
+  const original = state.changes({ from, to, insert });
+  const originalStart = existing?.from ?? from;
+  const provisionalEnd = existing ? existing.to + insert.length - (to - from) : from + insert.length;
+  const normalized = normalizeEmbedInsertion(state, original);
+  let changes = normalized.changes;
+  const embedStart = normalized.boundaries.mapPos(original.mapPos(originalStart, -1), 1);
+  const embedEnd = normalized.boundaries.mapPos(provisionalEnd, -1);
+
+  // The target is a real parsed node only in its allowed grammar context.
+  // Mixed protected contexts stay raw and do not receive block selection.
+  let scratch = state.update({ changes, selection: { anchor: embedEnd } });
+  const node = findEmbedAt(scratch.state, embedStart);
+  if (!node || !isStandaloneEmbed(scratch.state, node)) {
+    view.dispatch({ changes, selection: { anchor: embedEnd }, userEvent: 'input.complete' });
+    return;
+  }
 
   if (selectMedia) {
-    const changes = { from, to, insert };
-    const selection = { anchor: embedEndAfter };
-    const scratch = view.state.update({ changes, selection });
-    const effects = insertedEmbedEffects(scratch.state, existingBeforeChange?.from ?? from, embedEndAfter);
-    view.dispatch({ changes, selection, effects, scrollIntoView: true, userEvent: 'input.complete' });
+    const effects = insertedEmbedEffects(scratch.state, node.from, node.to);
+    view.dispatch({ changes, selection: { anchor: embedEnd }, effects, scrollIntoView: true, userEvent: 'input.complete' });
     syncEmbedObjectSelection(view);
     return;
   }
 
-  // An embed renders as a block (an image, a PDF, an embedded note), so the cursor leaves it for
-  // its own line: exactly one line break after the embed, in this same transaction (one undo
-  // step). A blank line already below is reused rather than stacking another; any text that
-  // followed the embed on its line moves down with the break, as Enter would do.
-  const { doc } = view.state;
-  const line = doc.lineAt(embedEndBefore);
-  const blankLineBelow =
-    embedEndBefore === line.to && line.number < doc.lines && /^\s*$/.test(doc.line(line.number + 1).text);
-
-  const changes: { from: number; to?: number; insert: string }[] = [{ from, to, insert }];
-  if (!blankLineBelow) {
-    if (embedEndBefore === to) {
-      // Fresh `![[query`: the replaced range ends exactly where the break goes.
-      changes[0] = { from, to, insert: `${insert}\n` };
-    } else {
-      changes.push({ from: embedEndBefore, insert: '\n' });
-    }
+  // Note/heading acceptance retains the existing editable-line-below
+  // behaviour. If separating following prose created that line already,
+  // use it instead of adding a second break. Otherwise reuse a blank line
+  // below, or insert a new one, all within this same history event.
+  const line = scratch.state.doc.lineAt(node.to);
+  const hadFollowingText = /\S/.test(normalized.provisional.sliceDoc(provisionalEnd, normalized.provisional.doc.lineAt(provisionalEnd).to));
+  const nextLine = line.number < scratch.state.doc.lines ? scratch.state.doc.line(line.number + 1) : null;
+  const nextEmbed = nextLine && findEmbedAt(scratch.state, nextLine.from);
+  const reuseBelow = nextLine && (/^\s*$/.test(nextLine.text) || (hadFollowingText && !nextEmbed));
+  if (!reuseBelow) {
+    changes = changes.compose(scratch.state.changes({ from: line.to, insert: '\n' }));
   }
-  const selection = { anchor: embedEndAfter + 1 };
-
-  // Phase 2 (2026-09 rendering-lifecycle unification): explicitly
-  // completing the target — as opposed to merely typing/pasting one
-  // — renders immediately, per this milestone's own product
-  // requirement. A scratch (never dispatched) `state.update()` is
-  // how the resulting Embed node's own exact `[from, to)` is known
-  // *before* the real dispatch, so the `setImageUiState` effect
-  // below can be included in the very same transaction as the
-  // insert — one atomic change, not two, so undo/redo treats
-  // "select this suggestion" as a single step, same as every other
-  // completion's own apply(). `pendingFirstLeave: false` (the
-  // default) is what lets `embedLivePreview.ts`'s own render gate
-  // skip its "stay raw" branch for this occurrence even though the
-  // cursor lands at its own `to` — which is otherwise
-  // indistinguishable, by selection alone, from a fresh, still-being-
-  // typed embed. See that file's own guard-2 doc comment.
-  const scratch = view.state.update({ changes, selection });
-  const node = findEmbedAt(scratch.state, from);
-  const effects = node
-    ? [setImageUiState.of({ pos: node.from, to: node.to, state: DEFAULT_IMAGE_UI_STATE })]
+  const selection = { anchor: line.to + 1 };
+  scratch = state.update({ changes, selection });
+  const finalNode = findEmbedAt(scratch.state, embedStart);
+  const effects = finalNode
+    ? [setImageUiState.of({ pos: finalNode.from, to: finalNode.to, state: DEFAULT_IMAGE_UI_STATE })]
     : [];
-
-  view.dispatch({ changes, selection, effects });
+  view.dispatch({ changes, selection, effects, userEvent: 'input.complete' });
 }
 
 function toCompletion(

@@ -116,7 +116,7 @@ describe('embedCompletionSource — fresh, not-yet-closed ![[query', () => {
       option.apply(view, option, result?.from ?? 0, 9);
     }
 
-    expect(view.state.doc.toString()).toBe('x ![[Projects/hero.png]] y');
+    expect(view.state.doc.toString()).toBe('x\n![[Projects/hero.png]]\ny');
   });
 
   it("apply() places the cursor immediately after the closing ']]' it just inserted", () => {
@@ -216,7 +216,7 @@ describe('embedCompletionSource — reactivating inside an already-closed Embed'
       option.apply(view, option, result?.from ?? 0, result?.to ?? 0);
     }
 
-    expect(view.state.doc.toString()).toBe('x ![[hero.png]] y');
+    expect(view.state.doc.toString()).toBe('x\n![[hero.png]]\ny');
   });
 
   it(
@@ -237,8 +237,8 @@ describe('embedCompletionSource — reactivating inside an already-closed Embed'
         option.apply(view, option, result?.from ?? 0, result?.to ?? 0);
       }
 
-      expect(view.state.doc.toString()).toBe('x ![[hero.png]] y');
-      expect(view.state.selection.main.head).toBe('x ![[hero.png]]'.length);
+      expect(view.state.doc.toString()).toBe('x\n![[hero.png]]\ny');
+      expect(view.state.selection.main.head).toBe('x\n![[hero.png]]'.length);
     }
   );
 
@@ -380,7 +380,7 @@ describe('embedCompletionSource — heading suggestions (![[Page#, ADR-032)', ()
       option.apply(view, option, result?.from ?? 0, 15);
     }
 
-    expect(view.state.doc.toString()).toBe('x ![[Note B#Setup]]\n y');
+    expect(view.state.doc.toString()).toBe('x\n![[Note B#Setup]]\ny');
   });
 
   it('reactivating inside an already-closed ![[Page#Heading]] offers heading suggestions again, scoped to the page portion', () => {
@@ -414,7 +414,7 @@ describe('embedCompletionSource — heading suggestions (![[Page#, ADR-032)', ()
       option.apply(view, option, result?.from ?? 0, result?.to ?? 0);
     }
 
-    expect(view.state.doc.toString()).toBe('x ![[Note B#Setup]]\n y');
+    expect(view.state.doc.toString()).toBe('x\n![[Note B#Setup]]\ny');
   });
 });
 
@@ -454,10 +454,10 @@ describe('embedCompletionSource — media selection and note line breaks', () =>
     expect(view.dom.classList.contains('cm-embed-object-selection-active')).toBe(true);
   });
 
-  it('preserves text before the embed on its line', () => {
+  it('preserves text before the embed on a separate source line', () => {
     const view = accept('Some text ![[her', 16);
 
-    expect(view.state.doc.toString()).toBe('Some text ![[hero.png]]');
+    expect(view.state.doc.toString()).toBe('Some text\n![[hero.png]]');
     expect(view.state.selection.main.head).toBe(view.state.doc.length);
   });
 
@@ -479,15 +479,15 @@ describe('embedCompletionSource — media selection and note line breaks', () =>
   it('moves text after a note completion onto the new line, after the cursor', () => {
     const view = accept('x ![[her tail', 8, note);
 
-    expect(view.state.doc.toString()).toBe('x ![[Hero]]\n tail');
-    expect(view.state.selection.main.head).toBe(view.state.doc.line(2).from);
+    expect(view.state.doc.toString()).toBe('x\n![[Hero]]\ntail');
+    expect(view.state.selection.main.head).toBe(view.state.doc.line(3).from);
   });
 
   it('selects a completed image reference while preserving its alias and surrounding text', () => {
     const view = accept('x ![[her|Cap]] y', 8);
-    const end = 'x ![[hero.png|Cap]]'.length;
+    const end = 'x\n![[hero.png|Cap]]'.length;
 
-    expect(view.state.doc.toString()).toBe('x ![[hero.png|Cap]] y');
+    expect(view.state.doc.toString()).toBe('x\n![[hero.png|Cap]]\ny');
     expect(view.state.selection.main.head).toBe(end);
     expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 2, to: end });
   });
@@ -502,7 +502,7 @@ describe('embedCompletionSource — media selection and note line breaks', () =>
   it('selects the completed PDF embed', () => {
     const view = accept('Some text ![[pla', 16, pdf);
 
-    expect(view.state.doc.toString()).toBe('Some text ![[plan.pdf]]');
+    expect(view.state.doc.toString()).toBe('Some text\n![[plan.pdf]]');
     expect(view.state.selection.main.head).toBe(view.state.doc.length);
     expect(view.state.field(embedObjectSelectionField)).toEqual({
       from: 'Some text '.length,
@@ -513,7 +513,7 @@ describe('embedCompletionSource — media selection and note line breaks', () =>
 
   it('undo and redo restore the exact image completion source in one step', () => {
     const view = accept('x ![[her tail', 8);
-    expect(view.state.doc.toString()).toBe('x ![[hero.png]] tail');
+    expect(view.state.doc.toString()).toBe('x\n![[hero.png]]\ntail');
     expect(view.state.field(embedObjectSelectionField)).not.toBeNull();
 
     undo(view);
@@ -521,7 +521,7 @@ describe('embedCompletionSource — media selection and note line breaks', () =>
     expect(view.state.field(embedObjectSelectionField)).toBeNull();
 
     redo(view);
-    expect(view.state.doc.toString()).toBe('x ![[hero.png]] tail');
+    expect(view.state.doc.toString()).toBe('x\n![[hero.png]]\ntail');
   });
 
   it('a heading embed (a section of a note, rendered as a block) breaks the line too', () => {
@@ -541,7 +541,7 @@ describe('embedCompletionSource — media selection and note line breaks', () =>
       option.apply(view, option, result?.from ?? 0, 15);
     }
 
-    expect(view.state.doc.toString()).toBe('x ![[Note B#Setup]]\n');
+    expect(view.state.doc.toString()).toBe('x\n![[Note B#Setup]]\n');
     expect(view.state.selection.main.head).toBe(view.state.doc.length);
   });
 
@@ -565,8 +565,8 @@ describe('embedCompletionSource — media selection and note line breaks', () =>
       option.apply(view, option, result?.from ?? 0, 12);
     }
 
-    expect(view.state.doc.toString()).toBe(`Intro ${embed}\n`);
-    expect(view.state.selection.main.head).toBe(view.state.doc.line(2).from);
+    expect(view.state.doc.toString()).toBe(`Intro\n${embed}\n`);
+    expect(view.state.selection.main.head).toBe(view.state.doc.line(3).from);
 
     undo(view);
     expect(view.state.doc.toString()).toBe('Intro ![[Aug');

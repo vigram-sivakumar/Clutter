@@ -1,4 +1,5 @@
 import { syntaxTree } from '@codemirror/language';
+import { isStandaloneEmbed } from './embedBlockBoundaries';
 import { EditorSelection, Prec, StateEffect, StateField, type Extension } from '@codemirror/state';
 
 import { EditorView, keymap, ViewPlugin, type Command, type KeyBinding } from '@codemirror/view';
@@ -87,12 +88,12 @@ function selectEmbedAtDeletionBoundary(direction: 'backspace' | 'delete'): Comma
       if (position !== line.from || line.number <= 1) return false;
       const previousLine = view.state.doc.line(line.number - 1);
       adjacent = findRenderedEmbedOnLine(view, previousLine.number);
-      if (!adjacent || adjacent.from !== previousLine.from || adjacent.to !== previousLine.to) return false;
+      if (!adjacent || !isStandaloneEmbed(view.state, adjacent)) return false;
     } else {
       if (position !== line.to || line.number >= view.state.doc.lines) return false;
       const nextLine = view.state.doc.line(line.number + 1);
       adjacent = findRenderedEmbedOnLine(view, nextLine.number);
-      if (!adjacent || adjacent.from !== nextLine.from || adjacent.to !== nextLine.to) return false;
+      if (!adjacent || !isStandaloneEmbed(view.state, adjacent)) return false;
     }
 
     selectEmbedObject(view, adjacent.from, adjacent.to);
@@ -103,28 +104,24 @@ function selectEmbedAtDeletionBoundary(direction: 'backspace' | 'delete'): Comma
 function adjacentEditablePosition(view: EditorView, selection: EmbedObjectSelection, direction: 'before' | 'after'): number {
   const { doc } = view.state;
   if (direction === 'before') {
-    return selection.from > 0 && doc.sliceString(selection.from - 1, selection.from) === '\n'
-      ? selection.from - 1
-      : selection.from;
+    const start = doc.lineAt(selection.from).from;
+    return start > 0 ? start - 1 : start;
   }
-  if (selection.to < doc.length && doc.sliceString(selection.to, selection.to + 1) === '\n') {
-    return selection.to + 1;
-  }
-  return selection.to;
+  const end = doc.lineAt(selection.to).to;
+  return end < doc.length ? end + 1 : end;
 }
 
 export function embedObjectSelectionKeymap(): Extension {
   const moveOutOfSelection = (direction: 'before' | 'after'): Command => (view) => {
     const selected = view.state.field(embedObjectSelectionField, false) ?? null;
     if (!selected) return false;
-    const hasFollowingNewline =
-      selected.to < view.state.doc.length &&
-      view.state.doc.sliceString(selected.to, selected.to + 1) === '\n';
-    if (direction === 'before' && selected.from === 0) return true;
-    if (direction === 'after' && !hasFollowingNewline && selected.to === view.state.doc.length) {
+    const start = view.state.doc.lineAt(selected.from).from;
+    const end = view.state.doc.lineAt(selected.to).to;
+    if (direction === 'before' && start === 0) return true;
+    if (direction === 'after' && end === view.state.doc.length) {
       view.dispatch({
-        changes: { from: selected.to, insert: '\n' },
-        selection: EditorSelection.cursor(selected.to + 1),
+        changes: { from: end, insert: '\n' },
+        selection: EditorSelection.cursor(end + 1),
         scrollIntoView: true,
       });
       view.focus();
@@ -148,10 +145,11 @@ export function embedObjectSelectionKeymap(): Extension {
     // Enter always creates a fresh editable line directly below the embed.
     // If another line already follows, preserve it and insert a blank line
     // between the embed and that content.
+    const end = view.state.doc.lineAt(selected.to).to;
     view.dispatch({
-      changes: { from: selected.to, insert: '\n' },
+      changes: { from: end, insert: '\n' },
       effects: embedObjectSelectionChanged.of(null),
-      selection: EditorSelection.cursor(selected.to + 1),
+      selection: EditorSelection.cursor(end + 1),
       scrollIntoView: true,
       userEvent: 'input',
     });

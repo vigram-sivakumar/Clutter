@@ -169,7 +169,7 @@ describe('accepting a heading through the real completion popup', () => {
     expect(currentCompletions(view.state).map((c) => c.label)).toEqual(['Setup', 'Appendix']);
     acceptCompletion(view);
 
-    expect(view.state.doc.toString()).toBe('x ![[Note B#Setup]]\n');
+    expect(view.state.doc.toString()).toBe('x\n![[Note B#Setup]]\n');
   });
 
   it.each(['[[', '![['])('%s: the arrow keys move the selection and Enter accepts the highlighted heading', async (opener) => {

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { PasteAssets } from './assetPaste';
 import { pasteRouting } from './pasteRouting';
+import { markdownLanguageExtension } from '../markdownLanguage';
 
 function file(name: string, type: string, content: string): File {
   const bytes = new TextEncoder().encode(content);
@@ -26,7 +27,7 @@ function mount(doc: string, assets: PasteAssets | undefined, cursor = doc.length
     state: EditorState.create({
       doc,
       selection: { anchor: cursor },
-      extensions: [pasteRouting(() => assets), history()],
+      extensions: [markdownLanguageExtension(), pasteRouting(() => assets), history()],
     }),
     parent,
   });
@@ -71,8 +72,8 @@ describe('pasting files', () => {
 
     expect(event.defaultPrevented).toBe(true);
     expect(stored).toEqual(['shot.png:3']);
-    expect(view.state.doc.toString()).toBe('Hello ![[Assets/shot.png]] world');
-    expect(view.state.selection.main.head).toBe('Hello ![[Assets/shot.png]]'.length);
+    expect(view.state.doc.toString()).toBe('Hello\n![[Assets/shot.png]]\nworld');
+    expect(view.state.selection.main.head).toBe('Hello\n![[Assets/shot.png]]'.length);
   });
 
   it('several images keep the clipboard order, one per line', async () => {
@@ -157,7 +158,7 @@ describe('pasting files', () => {
     undo(view);
     expect(view.state.doc.toString()).toBe('Hi');
     redo(view);
-    expect(view.state.doc.toString()).toBe('Hi![[Assets/a.png]]\n![[Assets/b.png]]');
+    expect(view.state.doc.toString()).toBe('Hi\n![[Assets/a.png]]\n![[Assets/b.png]]');
   });
 
   it('goes at the caret when the document changed while the files were being stored', async () => {
@@ -168,7 +169,7 @@ describe('pasting files', () => {
     view.dispatch({ changes: { from: 0, insert: 'XX' }, selection: { anchor: 3 } });
     await settle();
 
-    expect(view.state.doc.toString()).toBe('XXa![[Assets/a.png]]b');
+    expect(view.state.doc.toString()).toBe('XXa\n![[Assets/a.png]]\nb');
   });
 });
 

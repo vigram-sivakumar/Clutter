@@ -22,6 +22,7 @@ import { resolveEmbedAliasFields } from '../mediaPresentation/mediaPresentationU
 import { resolveImagePresentation, resolvePdfPresentation } from '../mediaPresentation/mediaPresentationModel';
 import { getEmbedMarkerRanges, scanEmbed } from '../../../../../core/vault/ingest/grammar/embedScanner';
 import { findEmbedAt, isEngaged } from './embedEngagement';
+import { isStandaloneEmbed } from './embedBlockBoundaries';
 import {
   embedObjectSelectionField,
   embedObjectSelectionKeymap,
@@ -306,6 +307,14 @@ function buildDecorations(
         const markerRanges = getEmbedMarkerRanges(raw).map(({ from, to }) =>
           Decoration.mark({ class: 'cm-marker cm-embed-marker' }).range(node.from + from, node.from + to)
         );
+
+        // Legacy mixed lines remain real editable source, not a block
+        // widget pretending to own only part of a CM6 line. Reading never
+        // rewrites the note. Read-only projections retain their display.
+        if (!view.state.readOnly && !isStandaloneEmbed(view.state, node)) {
+          ranges.push(...markerRanges);
+          return;
+        }
 
         const baseUi = getImageUiState(view.state, node.from, node.to);
 
@@ -669,6 +678,7 @@ export function embedLivePreview(options: EmbedLivePreviewOptions): Extension {
         const selectionChanged =
           update.startState.field(embedObjectSelectionField) !== update.state.field(embedObjectSelectionField);
         const decorationsChanged = update.docChanged || update.viewportChanged || update.selectionSet || uiChanged ||
+          update.startState.readOnly !== update.state.readOnly ||
           update.transactions.some(tr => tr.effects.some(effect => effect.is(refreshInlinePresentation)));
         if (decorationsChanged) {
           ({ decorations: this.decorations, atomic: this.atomic } = buildDecorations(

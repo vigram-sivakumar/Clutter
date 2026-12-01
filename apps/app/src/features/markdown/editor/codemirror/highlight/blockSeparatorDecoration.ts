@@ -114,7 +114,7 @@ function firstNonWhitespaceOffset(text: string): number {
 function nearestParticipant(state: EditorState, probePos: number): SyntaxNode | null {
   let node: SyntaxNode | null = syntaxTree(state).resolveInner(probePos, 1);
   for (; node; node = node.parent) {
-    if (isBlockSpacingParticipant(state, node.name)) {
+    if (isBlockSpacingParticipant(state, node)) {
       return node;
     }
   }
@@ -238,7 +238,7 @@ function buildInlineParticipantSeparators(state: EditorState): Range<Decoration>
 
   syntaxTree(state).iterate({
     enter: (node) => {
-      if (!isBlockSpacingParticipant(state, node.name)) {
+      if (!isBlockSpacingParticipant(state, node)) {
         return;
       }
 
@@ -292,7 +292,7 @@ const blockSeparatorField = StateField.define<DecorationSet>({
   },
   update(value, tr) {
     // The spacing after a pending hard break (right after Shift+Enter) follows the caret, not just the text.
-    if (tr.docChanged || (tr.selection && pendingBreakLineNumber(tr.startState) !== pendingBreakLineNumber(tr.state))) {
+    if (tr.docChanged || tr.startState.readOnly !== tr.state.readOnly || (tr.selection && pendingBreakLineNumber(tr.startState) !== pendingBreakLineNumber(tr.state))) {
       return Decoration.set(buildSeparators(tr.state), true);
     }
     return value;

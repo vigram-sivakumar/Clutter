@@ -351,6 +351,12 @@ describe('blockSeparatorDecoration — fenced code', () => {
 });
 
 describe('blockSeparatorDecoration — Image/Embed', () => {
+  it('does not insert block separators into editable legacy mixed embed source', () => {
+    const view = mountView('before ![[note]] after');
+    expect(separatorHeights(view)).toEqual([]);
+    expect(view.state.doc.toString()).toBe('before ![[note]] after');
+    destroyView(view);
+  });
   it('an image alone on its own line gets normal 12px from its neighbors, no separate intra-line handling', () => {
     const view = mountView('Above\n![img](https://example.com/a.png)\nBelow');
     expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.normal]);

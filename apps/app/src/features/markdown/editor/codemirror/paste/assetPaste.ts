@@ -1,6 +1,7 @@
 import { EditorSelection, type EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
+import { normalizeEmbedInsertion } from '../embed/embedBlockBoundaries';
 import { serializeEmbed } from '../embed/embedSerialize';
 import { syncEmbedObjectSelection } from '../embed/embedObjectSelection';
 
@@ -181,12 +182,16 @@ export function embedPasted(view: EditorView, assets: PasteAssets, input: AssetP
       const unchanged = view.state.doc.eq(docAtStart);
       const at = unchanged ? { from, to } : { from: view.state.selection.main.head, to: view.state.selection.main.head };
       const { leading, body, trailing } = plan.block && !inTable ? blockBoundaries(view.state, at, insert) : { leading: '', body: insert, trailing: '' };
-      const changes = { ...at, insert: leading + body + trailing };
-      const selection = EditorSelection.cursor(at.from + leading.length + body.length);
+      const text = leading + body + trailing;
+      const original = view.state.changes({ ...at, insert: text });
+      const normalized = inTable ? null : normalizeEmbedInsertion(view.state, original);
+      const changes = normalized?.changes ?? original;
+      const map = (pos: number, assoc: -1 | 1) => normalized?.boundaries.mapPos(pos, assoc) ?? pos;
+      const selection = EditorSelection.cursor(map(at.from + leading.length + body.length, -1));
       const inserted = new Set(pieces.flatMap((piece) => piece.reference === undefined ? [] : [serializeEmbed(piece.reference)]));
       const scratch = view.state.update({ changes, selection });
       const effects = !inTable && inserted.size
-        ? insertedEmbedEffects(scratch.state, at.from, at.from + changes.insert.length, (raw) => inserted.has(raw))
+        ? insertedEmbedEffects(scratch.state, map(at.from, -1), map(at.from + text.length, 1), (raw) => inserted.has(raw))
         : [];
       view.dispatch({
         changes,

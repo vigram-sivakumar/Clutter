@@ -452,7 +452,7 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
   it('More actions invokes the injected callback with this button as the anchor and the embed’s own node position', () => {
     const onOpenNoteEmbedMenu = vi.fn();
     const view = mountView(
-      'x ![[Other Note]]',
+      'x\n![[Other Note]]',
       resolverFor({
         'Other Note': { status: 'resolved', pageId: 'page-other', title: 'Other Note', markdown: 'Body.', icon: 'note', emoji: null },
       }),

@@ -39,6 +39,7 @@ import { horizontalRuleDecoration } from './hr/horizontalRuleDecoration';
 import type { OnImageClick, OnOpenImageMenu } from './image/ImageWidget';
 import { imageLivePreview } from './image/imageLivePreview';
 import { embedLivePreview } from './embed/embedLivePreview';
+import { embedBlockBoundaryNormalization } from './embed/embedBlockBoundaries';
 import { embedAsWikiLinkPresentation } from './wikilink/wikiLinkDecorations';
 import { fencedCodeFenceAutoClose } from './fencedCode/fencedCodeFenceAutoClose';
 import { fencedCodeHighlighting } from './fencedCode/fencedCodeHighlighting';
@@ -324,6 +325,7 @@ function buildModeExtensions(options: BuildEditorExtensionsOptions): EditorModeP
     markdownEnterKeymap(),
     markdownIndentKeymap(),
     orderedListStructuralNormalization(),
+    embedBlockBoundaryNormalization(),
     pasteRouting(getPasteAssets ?? (() => undefined)),
     externalPasteNormalization(),
     // Leading blank-line deletion takes precedence over whole-table arming.

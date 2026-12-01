@@ -225,7 +225,7 @@ const PDF = '![[document.pdf]]';
 describe('embedLivePreview — PDF embeds, rendering (at rest)', () => {
   it('renders a resolved PDF embed as a single-page preview — title shown, page canvas rendered', async () => {
     const view = mountView(
-      `x ${PDF}`,
+      `x\n${PDF}`,
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
     );
@@ -243,7 +243,7 @@ describe('embedLivePreview — PDF embeds, rendering (at rest)', () => {
     // real `createEmbedPdfResolver` (resolveEmbedPdf.ts) returns exactly
     // this for a missing target whose extension isn't `.pdf`.
     const resolveEmbedPdf = vi.fn(pdfResolverFor({}));
-    const view = mountView('x ![[missing.png]]', imageResolverFor({}), resolveEmbedPdf);
+    const view = mountView('x\n![[missing.png]]', imageResolverFor({}), resolveEmbedPdf);
 
     expect(getPdfEmbed(view)).toBeNull();
     const broken = view.dom.querySelector('.cm-invalid-embed');
@@ -271,7 +271,7 @@ describe('embedLivePreview — PDF embeds, rendering (at rest)', () => {
     const resolveEmbedPdf = vi.fn(
       pdfResolverFor({ 'missing.pdf': { status: 'unresolved', title: 'missing' } })
     );
-    const view = mountView('x ![[missing.pdf]]', imageResolverFor({}), resolveEmbedPdf);
+    const view = mountView('x\n![[missing.pdf]]', imageResolverFor({}), resolveEmbedPdf);
 
     expect(resolveEmbedPdf).toHaveBeenCalledWith('missing.pdf', null);
     // `.cm-pdf-embed` is never present here — the broken card is the
@@ -325,7 +325,7 @@ describe('embedLivePreview — PDF embeds, rendering (at rest)', () => {
 
   it('a resolved-but-non-pdf outcome renders nothing — raw Markdown stays exactly as written', () => {
     const view = mountView(
-      'x ![[note.txt]]',
+      'x\n![[note.txt]]',
       imageResolverFor({ 'note.txt': { status: 'non-image' } }),
       pdfResolverFor({ 'note.txt': { status: 'non-pdf' } })
     );
@@ -339,7 +339,7 @@ describe('embedLivePreview — PDF embeds, rendering (at rest)', () => {
     pdfjsMock.state.shouldFail = true;
     try {
       const view = mountView(
-        `x ${PDF}`,
+        `x\n${PDF}`,
         imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
         pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
       );
@@ -404,7 +404,7 @@ describe('embedLivePreview — PDF embeds, rendering (at rest)', () => {
 describe('embedLivePreview — PDF embeds, global media/embed block-flow contract (.cm-media-block)', () => {
   it('a working PDF embed root carries .cm-media-block', () => {
     const view = mountView(
-      `x ${PDF}`,
+      `x\n${PDF}`,
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
     );
@@ -412,13 +412,13 @@ describe('embedLivePreview — PDF embeds, global media/embed block-flow contrac
   });
 
   it('a broken PDF embed root also carries .cm-media-block — the contract applies in every state', () => {
-    const view = mountView('x ![[missing.pdf]]', imageResolverFor({}), pdfResolverFor({}));
+    const view = mountView('x\n![[missing.pdf]]', imageResolverFor({}), pdfResolverFor({}));
     const broken = view.dom.querySelector('.cm-invalid-embed');
     expect(broken).not.toBeNull();
     expect(broken?.classList.contains('cm-media-block')).toBe(true);
   });
 
-  it('a custom-width PDF embed mid-paragraph (real text immediately before and after, one Markdown line) still carries .cm-media-block', () => {
+  it('legacy mixed PDF source stays editable without a block widget or a source rewrite', () => {
     const view = mountView(
       'Some text here. ![[document.pdf|320]] More text here.',
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
@@ -426,7 +426,9 @@ describe('embedLivePreview — PDF embeds, global media/embed block-flow contrac
     );
     expect(view.dom.textContent).toContain('Some text here.');
     expect(view.dom.textContent).toContain('More text here.');
-    expect(getPdfEmbed(view)?.classList.contains('cm-media-block')).toBe(true);
+    expect(getPdfEmbed(view)).toBeNull();
+    expect(view.dom.textContent).toContain('![[document.pdf|320]]');
+    expect(view.state.doc.toString()).toBe('Some text here. ![[document.pdf|320]] More text here.');
   });
 });
 
@@ -448,13 +450,13 @@ describe('embedLivePreview — PDF embeds, empty/incomplete syntax stays raw (sh
 describe('embedLivePreview — PDF embeds, first-leave lifecycle', () => {
   it('a freshly typed PDF embed stays raw until the caret leaves, then renders', () => {
     const view = mountView(
-      'x |',
+      'x\n|',
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') }),
-      1
+      2
     );
 
-    view.dispatch({ changes: { from: 1, to: 2, insert: PDF }, selection: { anchor: 1 + PDF.length } });
+    view.dispatch({ changes: { from: 2, to: 3, insert: PDF }, selection: { anchor: 2 + PDF.length } });
     expect(getPdfEmbed(view)).toBeNull();
     expect(view.dom.textContent).toContain(PDF);
 
@@ -469,7 +471,7 @@ describe('embedLivePreview — PDF embeds, autocomplete renders immediately on s
       { kind: 'resource', path: 'document.pdf', title: 'document.pdf', breadcrumb: '', resourceKind: 'pdf' },
     ];
     const view = mountFullView(
-      'x ![[',
+      'x\n![[',
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') }),
       getEmbedSuggestions,
@@ -483,14 +485,14 @@ describe('embedLivePreview — PDF embeds, autocomplete renders immediately on s
     // branch renders immediately rather than staying raw.
     view.dispatch({ changes: { from: 5, to: 5, insert: 'document.pdf]]' } });
 
-    expect(view.state.doc.toString()).toBe(`x ${PDF}`);
+    expect(view.state.doc.toString()).toBe(`x\n${PDF}`);
   });
 });
 
 describe('embedLivePreview — PDF embeds, edit-source reveal/hide lifecycle', () => {
   it('Edit source reveals the raw Markdown alongside the rendered widget; hides again on leave', () => {
     const view = mountView(
-      `x ${PDF}`,
+      `x\n${PDF}`,
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
     );
@@ -508,7 +510,7 @@ describe('embedLivePreview — PDF embeds, edit-source reveal/hide lifecycle', (
 
   it('regression: Edit source on a missing-PDF broken card reveals the raw Markdown (the card used to stay unchanged)', () => {
     const view = mountView(
-      'x ![[missing.pdf]]',
+      'x\n![[missing.pdf]]',
       imageResolverFor({}),
       pdfResolverFor({ 'missing.pdf': { status: 'unresolved', title: 'missing' } })
     );
@@ -524,7 +526,7 @@ describe('embedLivePreview — PDF embeds, edit-source reveal/hide lifecycle', (
   it('regression (2026-09 edit-source flicker fix): reveal/hide toggles never re-fetch an already-loaded PDF document', async () => {
     pdfjsMock.state.getDocumentUrls.length = 0;
     const view = mountView(
-      `x ${PDF}`,
+      `x\n${PDF}`,
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
     );
@@ -552,7 +554,7 @@ describe('embedLivePreview — PDF embeds, Expand control', () => {
   it('clicking Expand invokes the injected callback with the embed’s own vault-relative path', () => {
     const onPdfEmbedClick = vi.fn();
     const view = mountView(
-      `x ${PDF}`,
+      `x\n${PDF}`,
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') }),
       0,
@@ -568,7 +570,7 @@ describe('embedLivePreview — PDF embeds, Expand control', () => {
 
   it('Expand opens the existing PdfOverlay (via the injected callback) — never a second PDF reader/overlay of its own', () => {
     const view = mountView(
-      `x ${PDF}`,
+      `x\n${PDF}`,
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
     );
@@ -586,7 +588,7 @@ describe('embedLivePreview — PDF embeds, More actions control', () => {
   it('clicking More actions invokes the injected callback with this button as the anchor, the embed’s already-resolved resourceId, and its position and end', () => {
     const onOpenPdfMenu = vi.fn();
     const view = mountView(
-      `x ${PDF}`,
+      `x\n${PDF}`,
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({
         'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf', 'resource-1'),
@@ -672,7 +674,7 @@ describe('embedLivePreview — PDF embeds, consecutive and mixed-content indepen
 describe('embedLivePreview — PDF embeds, single-page preview presentation (not a miniature reader, not a vertical stack)', () => {
   it('renders exactly one page — no reader chrome, no vertical multi-page stack, no scroll region', async () => {
     const view = mountView(
-      `x ${PDF}`,
+      `x\n${PDF}`,
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
     );
@@ -699,7 +701,7 @@ describe('embedLivePreview — PDF embeds, single-page preview presentation (not
 
   it('has no inline zoom controls and no zoom percentage anywhere', async () => {
     const view = mountView(
-      `x ${PDF}`,
+      `x\n${PDF}`,
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
     );
@@ -715,7 +717,7 @@ describe('embedLivePreview — PDF embeds, single-page preview presentation (not
 
   it('page navigation is hidden entirely for a single-page document — matching PdfViewer’s own convention', async () => {
     const view = mountView(
-      `x ${PDF}`,
+      `x\n${PDF}`,
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
     );
@@ -731,7 +733,7 @@ describe('embedLivePreview — PDF embeds, single-page preview presentation (not
     pdfjsMock.state.numPages = 4;
     try {
       const view = mountView(
-        `x ${PDF}`,
+        `x\n${PDF}`,
         imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
         pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
       );
@@ -756,7 +758,7 @@ describe('embedLivePreview — PDF embeds, single-page preview presentation (not
     pdfjsMock.state.numPages = 4;
     try {
       const view = mountView(
-        `x ${PDF}`,
+        `x\n${PDF}`,
         imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
         pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
       );
@@ -774,7 +776,7 @@ describe('embedLivePreview — PDF embeds, single-page preview presentation (not
 
   it('More actions, Expand, and Edit source are floating `.cm-pdf-control` buttons — the exact same visual system ImageWidget’s own controls use, not a PdfViewer-toolbar button', () => {
     const view = mountView(
-      `x ${PDF}`,
+      `x\n${PDF}`,
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
     );
@@ -794,7 +796,7 @@ describe('embedLivePreview — PDF embeds, single-page preview presentation (not
 
   it('the embed container stays within the editor width so the CodeMirror line never overflows horizontally', () => {
     const view = mountView(
-      `x ${PDF}`,
+      `x\n${PDF}`,
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
     );
@@ -816,7 +818,7 @@ describe('embedLivePreview — PDF embeds, pagination', () => {
     pdfjsMock.state.numPages = 4;
     try {
       const view = mountView(
-        `x ${PDF}`,
+        `x\n${PDF}`,
         imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
         pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
       );
@@ -837,7 +839,7 @@ describe('embedLivePreview — PDF embeds, pagination', () => {
     pdfjsMock.state.numPages = 4;
     try {
       const view = mountView(
-        `x ${PDF}`,
+        `x\n${PDF}`,
         imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
         pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
       );
@@ -869,7 +871,7 @@ describe('embedLivePreview — PDF embeds, pagination', () => {
     pdfjsMock.state.numPages = 3;
     try {
       const view = mountView(
-        `x ${PDF}`,
+        `x\n${PDF}`,
         imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
         pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
       );
@@ -897,7 +899,7 @@ describe('embedLivePreview — PDF embeds, pagination', () => {
     pdfjsMock.state.numPages = 3;
     try {
       const view = mountView(
-        `x ${PDF}`,
+        `x\n${PDF}`,
         imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
         pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
       );
@@ -934,7 +936,7 @@ describe('embedLivePreview — PDF embeds, pagination', () => {
       pdfjsMock.state.numPages = 3;
       try {
         const view = mountView(
-          `x ${PDF}`,
+          `x\n${PDF}`,
           imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
           pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
         );
@@ -971,7 +973,7 @@ describe('embedLivePreview — PDF embeds, pagination', () => {
       pdfjsMock.state.numPages = 3;
       try {
         const view = mountView(
-          `x ${PDF}`,
+          `x\n${PDF}`,
           imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
           pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
         );
@@ -1001,7 +1003,7 @@ describe('embedLivePreview — PDF embeds, pagination', () => {
       pdfjsMock.state.numPages = 3;
       try {
         const view = mountView(
-          `x ${PDF}`,
+          `x\n${PDF}`,
           imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
           pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
         );
@@ -1029,7 +1031,7 @@ describe('embedLivePreview — PDF embeds, pagination', () => {
       pdfjsMock.state.numPages = 2;
       try {
         const view = mountView(
-          `x ${PDF}`,
+          `x\n${PDF}`,
           imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
           pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
         );
@@ -1059,7 +1061,7 @@ describe('embedLivePreview — PDF embeds, pagination', () => {
       pdfjsMock.state.numPages = 3;
       try {
         const view = mountView(
-          `x ${PDF}`,
+          `x\n${PDF}`,
           imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
           pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
         );
@@ -1088,7 +1090,7 @@ describe('embedLivePreview — PDF embeds, pagination', () => {
       pdfjsMock.state.numPages = 2;
       try {
         const view = mountView(
-          `x ${PDF}`,
+          `x\n${PDF}`,
           imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
           pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
         );
@@ -1116,7 +1118,7 @@ describe('embedLivePreview — PDF embeds, pagination', () => {
       pdfjsMock.state.numPages = 4;
       try {
         const view = mountView(
-          `x ${PDF}`,
+          `x\n${PDF}`,
           imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
           pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
         );
@@ -1141,7 +1143,7 @@ describe('embedLivePreview — PDF embeds, pagination', () => {
 describe('embedLivePreview — PDF embeds, Fit-Width', () => {
   it('computes the PDF.js viewport scale from the embed’s own available width — the canvas width matches it, preserving aspect ratio', async () => {
     const view = mountView(
-      `x ${PDF}`,
+      `x\n${PDF}`,
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
     );
@@ -1164,7 +1166,7 @@ describe('embedLivePreview — PDF embeds, Fit-Width', () => {
     pdfjsMock.state.numPages = 3;
     try {
       const view = mountView(
-        `x ${PDF}`,
+        `x\n${PDF}`,
         imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
         pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
       );
@@ -1192,7 +1194,7 @@ describe('embedLivePreview — PDF embeds, Fit-Width', () => {
 describe('embedLivePreview — PDF embeds, floating controls sizing with custom widths', () => {
   it('floating action controls use the shared .cm-pdf-control class which has flex-shrink: 0 — preventing shrinking with custom PDF width', () => {
     const view = mountView(
-      'x ![[document.pdf|320]]',
+      'x\n![[document.pdf|320]]',
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
     );
@@ -1218,7 +1220,7 @@ describe('embedLivePreview — PDF embeds, floating controls sizing with custom 
     pdfjsMock.state.numPages = 2;
     try {
       const view = mountView(
-        'x ![[document.pdf|320]]',
+        'x\n![[document.pdf|320]]',
         imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
         pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
       );
@@ -1242,7 +1244,7 @@ describe('embedLivePreview — PDF embeds, floating controls sizing with custom 
 describe('embedLivePreview — PDF embeds, floating controls layout-aware visibility', () => {
   it('hidden controls occupy 0 width, title gets full header width', () => {
     const view = mountView(
-      'x ![[document.pdf]]',
+      'x\n![[document.pdf]]',
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
     );
@@ -1268,7 +1270,7 @@ describe('embedLivePreview — PDF embeds, floating controls layout-aware visibi
 
   it('with very long title and hidden controls, title uses full header width', () => {
     const view = mountView(
-      'x ![[very-long-file-name-that-is-definitely-much-longer-than-typical.pdf]]',
+      'x\n![[very-long-file-name-that-is-definitely-much-longer-than-typical.pdf]]',
       imageResolverFor({
         'very-long-file-name-that-is-definitely-much-longer-than-typical.pdf': {
           status: 'non-image',
@@ -1296,7 +1298,7 @@ describe('embedLivePreview — PDF embeds, floating controls layout-aware visibi
 
   it('controls expand to intrinsic width on hover and title truncates appropriately', () => {
     const view = mountView(
-      'x ![[document.pdf]]',
+      'x\n![[document.pdf]]',
       imageResolverFor({ 'document.pdf': { status: 'non-image' } }),
       pdfResolverFor({ 'document.pdf': pdfResolution('app://vault/document.pdf', 'document', 'document.pdf') })
     );
