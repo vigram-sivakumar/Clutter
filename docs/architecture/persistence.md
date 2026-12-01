@@ -2,6 +2,35 @@
 
 > **Review draft — not authoritative.** Prepared against `3768345ac2af63ced653088d256f192f3f714501`. Existing approved specifications, decisions and mandatory governance remain in force until the owner approves the coordinated cutover. Do not use this draft to resolve a disagreement by changing runtime behaviour.
 
+## Current operation and ordering contract crosswalk
+
+The discriminated union and runtime dispatch in [PagePersistenceCoordinator.ts](../../apps/app/src/core/vault/persistence/PagePersistenceCoordinator.ts) resolve stale earlier operation lists. The only entry for normal durable domain mutation is enqueue(id, operation): Promise<PersistenceResult>. The union has these 19 distinct kind strings; save has two mutually exclusive input shapes.
+
+| Aggregate | Operation kinds |
+| --- | --- |
+| Page | save, create, archive, restore, delete, move, rename |
+| Folder | create-folder, delete-folder, move-folder, archive-folder, restore-folder, update-folder-metadata, ensure-reserved-folder |
+| Resource | rename-resource, archive-resource, restore-resource, move-resource, delete-resource |
+
+There are 19 distinct strings in the table (7 page + 7 folder + 5 resource); no rename-folder kind. The reserved-folder ensure has fixed path identity and no speculative marker file; dependencies are ensured before dependent admission. Resource create/duplicate/media ingress use their sanctioned provider/Sync paths, not invented Gate kinds.
+
+Save body input carries content, optional transform(current Markdown, actual PageSource), optional metadata patch, optional expectedDiskFingerprint and sessionContext/referenceGuard. Metadata-only input carries metadataTransform(current Page): Partial<PageMetadata> or null; content, body transform, captured metadata and fixed disk base are mutually forbidden. A null transform result is a no-op saved result. A session-owned base and a fixed fingerprint cannot coexist. SaveSessionContext.getBase supplies the current fingerprint or null refusal; acknowledge records the installed fingerprint and inspected base inside the existing execution boundary. A diverged metadata edit cannot overwrite a newer body.
+
+Result statuses: saved (Page), deleted, abandoned (reason); folder-created/deleted/renamed/archived/restored/metadata-updated; resource-renamed/archived/restored/moved/deleted. Entity-bearing results carry the installed entity. Folder-renamed and resource-moved may additionally carry referenceUpdate; they are not proof that all dependent rewrites completed.
+
+### Admission and queue separation
+
+[InFlightPaths.ts](../../apps/app/src/core/vault/providers/InFlightPaths.ts) owns no domain state or I/O. It canonicalises path keys using VaultPath.normalizeForMatch and caseInsensitiveKey; equality and ancestor/descendant boundaries conflict. All requested paths are installed atomically before a promise resolves. An earlier blocked conflicting request cannot be bypassed; disjoint requests may proceed. Release is idempotent. acquireScope returns an AdmittedScope whose require rejects uncovered paths with ScopeExpansion and rejects use after release. runScoped releases the whole set and retries after expansion. covers is diagnostic observation only, not permission to mutate.
+
+Gate enqueue keeps identity FIFO (rejection does not poison later requests). It resolves admission using current identities, ensures dependencies, acquires the complete footprint, resolves again, and retries if paths changed. Empty/no-longer-existing scope produces abandonment. Structural source/destination proof and edit holds are checked before physical mutation; archive collisions choose a fresh admitted candidate only before relocation. Require-archived is checked at dequeue so an earlier restore cannot be undone by a later queued permanent delete. StructuralEditProof.expected carries exact page/folder/resource ids; assertReady is synchronous application proof, not a callback that flushes/enqueues while held.
+
+A physical move followed by failed install/metadata handling must reconcile the observed endpoints. When possible, recovery uses the actual held scope without a nested Sync lane; otherwise defer recovery until release, but before a subsequent same-id physical request can read stale state. A failed IPC response is not itself proof of a failed move. A separate asset reference follow-up runs after the physical identity tail/scope release; it can report incomplete. hasPendingOperations/whenIdle include outstanding Gate follow-ups, not just physical queue entries.
+
+ReferenceMutationGuard declares paths, assertCurrent, optional validateAdmitted and convergeIdentical. Endpoint inspection stays within declared admitted footprint. Confirmed external reference maintenance can converge only exact intended bytes; no replay of stale source. A guard is not a second writer. See [ADR-082](../adr/082-queued-page-write-intent-and-session-base.md), [ADR-083](../adr/083-overlapping-path-operation-admission.md), [ADR-084](../adr/084-confirmed-relocation-reference-maintenance.md).
+
+Representative located regression sources: [admission](../../apps/app/src/core/vault/providers/InFlightPaths.test.ts), [archive concurrency](../../apps/app/src/core/vault/persistence/PagePersistenceCoordinator.archiveConcurrency.test.ts), [resource operations](../../apps/app/src/core/vault/persistence/PagePersistenceCoordinator.resource.test.ts), [folder atomic metadata](../../apps/app/src/core/vault/persistence/PagePersistenceCoordinator.folderMetadataAtomic.test.ts), [restore idempotence](../../apps/app/src/core/vault/persistence/PagePersistenceCoordinator.restoreIdempotent.test.ts). No new execution; exact per-kind effects, native outcomes and all tests must be mapped before final cutover.
+
+
 ## Contract summary
 
 **Owner:** `PagePersistenceCoordinator`, with one shared `InFlightPaths` instance injected by Application. Application facades decide whether and what to mutate; the Gate decides how to perform durable domain mutations safely. Ordered identity tails and admitted path scopes are separate, complementary guarantees. Exact current paths and source identities are revalidated after waits. Native atomic replacement, conditional content checks and no-clobber semantics remain distinct from process-local admission. Do not introduce a direct page/folder writer or a second queue to bypass the Gate.

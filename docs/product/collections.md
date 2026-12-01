@@ -1,0 +1,27 @@
+# Collections, sidebar ordering and membership
+
+> **Review draft — not authoritative.** Prepared against `3768345ac2af63ced653088d256f192f3f714501`. Existing approved decisions and governance remain binding until coordinated cutover. Source observations are not new decisions.
+
+## One collection framework
+
+[collectionDefinitions.ts](../../apps/app/src/core/presentation/collection/collectionDefinitions.ts) declares kind, allowed/default layout, offered/default/required properties, grouping and sort capabilities, actions and named behaviors. [collectionProperties.ts](../../apps/app/src/core/properties/collectionProperties.ts) owns global property labels/types/order; definition membership order is not rendered property order. [resolveCollectionView.ts](../../apps/app/src/core/presentation/collection/resolveCollectionView.ts) resolves stored settings against capabilities; [CollectionViewConfigStore.ts](../../apps/app/src/core/application/collection/CollectionViewConfigStore.ts) owns persisted presentation choices. Membership is separate from sort, layout and property display. No task-specific parallel collection configuration.
+
+| Collection | Source-verified defaults / constraints |
+| --- | --- |
+| Ordinary folder / Workspace | List, Table, Card; Table default; title required; create note/folder/from-template |
+| Note Inbox | Note-shaped collection, notes only, create note/from-template; not the managed Task Inbox |
+| Templates | Note-shaped layouts, create notes/folders, no From template |
+| Daily Notes | Calendar-generated root/year/month behaviors, no arbitrary creation actions |
+| Favorites | Query view, no create; not a synthetic folder |
+| Archive | List/Table, Table default; name/archived default Table, name default List; no create |
+| Tag | Shared note properties plus Source; List title only; create note in context |
+| Assets | List/Table/Card, Card default with media only; name required except Card; explicit library membership |
+| Tasks | List-only, no layout/property configuration; per-view grouping and sorting; see [Tasks](tasks.md) |
+
+For the base note collection, Table defaults to name, description, cover and last edited, List name only, Card name/cover/last edited. Created is offered but off by default. Asset Table defaults to name/size, List name, Card no metadata. Exact definitions and required fields remain in the source, not independently duplicated in UI. Archive membership and individual restore follow actual hierarchy. Workspace/Favorites are query aggregations, not persisted folder ids. Hidden and archived membership follows the existing MembershipSelector, not the chosen layout.
+
+## Sidebar sort and Manual ordering
+
+[ADR-055](../adr/055-manual-sidebar-order.md) and [ADR-066](../adr/066-folder-collection-page-shares-the-sidebar-sort.md) share ordinary folder collection and sidebar sort/order via the same store level key. [sidebarSort.ts](../../apps/app/src/core/properties/sidebarSort.ts) defines Name, Created, Last edited and Manual options; retired kind key is not offered. Default Name A–Z; new date key defaults newest first; re-picking a nonmanual active key reverses direction. Manual has no direction. Missing stored manual order is seeded from displayed order; choosing another sort retains saved arrangement. Notes/folders are one sibling sequence; files follow and are not manual-order identities. Kind-prefixed f:/n: ids prevent collisions; normalization discards invalid/duplicate entries. Positional successful drop switches the destination level to Manual; plain move leaves destination sort unchanged, cross-parent source sort untouched. Existing [sidebarOrderActions.ts](../../apps/app/src/features/notes/sidebar/sidebarOrderActions.ts) owns write intent, not a separate collection sort engine.
+
+The permanent collection-scroll rule is .page__content as vertical scroller and exactly one shared trailing spacer outside conditional content; see [agent governance crosswalk](../engineering/agent-governance.md). Located [definition](../../apps/app/src/core/presentation/collection/collectionDefinitions.test.ts), [view resolver](../../apps/app/src/core/presentation/collection/resolveCollectionView.test.ts), [property architecture](../../apps/app/src/core/properties/collectionPropertyArchitecture.test.ts) and [rendering integration](../../apps/app/src/app/layouts/page/body/collectionPropertyRendering.test.tsx) tests. Exact current per-surface layout/sort/menu action and selection contracts still require consumer review; no tests executed.

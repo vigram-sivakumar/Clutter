@@ -2,6 +2,57 @@
 
 > **Review draft — not authoritative.** Prepared against `3768345ac2af63ced653088d256f192f3f714501`. Existing approved specifications, decisions and mandatory governance remain in force until the owner approves the coordinated cutover. Do not change runtime behaviour to resolve a discrepancy in this draft.
 
+## Current facade contract crosswalk — pinned source
+
+The source signatures below correct older API descriptions in the temporary extraction further down. They are not proposed new APIs. Preserve the full extraction until all remaining methods, dependency boundaries and callers are reconciled.
+
+### Page lifecycle and identity
+
+[PageOperations.ts](../../apps/app/src/core/application/page/PageOperations.ts) is the UI/application mutation broker; no caller should bypass it to implement another body, property or title write.
+
+| Method | Current boundary |
+| --- | --- |
+| open(pageId, options?) | Promise<void>; recordHistory optional; a persisted Task Inbox identity routes to its filtered view, not a normal editor |
+| openDraft(options) | Promise<string>; folderId may be null, optional type/title/tags; acquires the existing draft slot |
+| openAtPath(path, options) | Promise<string>; opens existing deterministic path or acquires draft |
+| ensureAtPath(path, options) | Promise<string>; non-activating resolve/create, coalesces simultaneous calls by path |
+| getDraft(pageId) | DraftInfo or undefined; folderId, type, title?, tags?, deterministicPath? |
+| create(options) | Promise<string>; eager create; activation may be disabled |
+| createFromSource(source) | Promise<CreateFromSourceOutcome>; branded shipped content only |
+| duplicate(pageId) | Promise<string>; note-only, provider-owned ingress and reconciliation |
+| close(pageId), flushActivePage() | Existing navigation/flush owners, not independent saves |
+| move(pageId, destinationFolderId) | Promise<ReferenceRewriteSummary>; null destination means root |
+| rename(pageId, title) | Promise<ReferenceRewriteSummary>; returns rewrite outcome, not merely completion |
+| archive(pageId) | Promise<void>; flush/protect structural targets |
+| delete(pageId, options?) | Promise<void>; normally archived only, allowActive is narrow explicit replacement exception |
+| restore(pageId, options?) | Promise<RestoreOutcome>; onConflict inbox/replace; destinationFolderId optional, null means root |
+
+RestoreOutcome is a union: restored with movedToInbox boolean; conflict with existingPageId; needs-destination when no recorded original location. Folder/resource restore instead rejects with RestoreNeedsDestinationError when an explicit location is needed. Do not flatten the difference into a common void API.
+
+### Body, scalar channels and guarded writes
+
+- mutateBody(pageId, transform, options?) returns Promise<void>. Transform receives actual Markdown, DocumentRevision or PageSource, and optional proven opened-from PageSource. For ordinary open-session edits, commitEdit owns the mutation and scheduling. Closed body transforms use the existing Gate against the dequeued source. Guarded maintenance uses ADR-084's distinct proof/publication path within the same save kind.
+- getOpenedFromSource only returns the durable source if the actual session is initial, not disposed, its recorded source is still the Vault's identical source object, and text agrees. It is not an equality-based substitute for provenance.
+- getBodyForMutation reads current editable body; mutateBodyAndSave routes through the broker, requests persistence and verifies the intended durable result. These methods support guarded multi-document work, including Inbox transfer, not a second ordinary save path.
+- commitEdit, requestSave, save, commitTitle/requestTitleSave/cancelTitleEdit and commitDescription/requestDescriptionSave/cancelDescriptionEdit retain their separate channels. Save and updateMetadata both take EditOptions (allowArchived?, referenceGuard?, expectedCover?). These are narrow internal permissions/proofs, not a UI override to edit archived notes.
+- saveFailureStatus, saveFailureKind, failedSavePageIds, subscribeSaveFailures, saveFailureSnapshot, retrySave and saveUnsavedAsNewNote are the existing failure/recovery boundary. subscribeUnsaved, unsavedPageIds/count, recoverableState, hasUnsavedWork and flushAll expose shutdown/recovery evidence; UI classifies failures through the exported facade helpers, not atomic writer internals.
+- updateMetadata and all property methods use the existing save operation. Metadata-only property transformation reads the actual dequeued Page, rechecks archive eligibility and returns null for no change. See [Properties](../product/properties.md); the old properties.visible/properties.show examples below are superseded by ADR-058.
+
+### Folder, resource and feature facades
+
+[FolderOperations.ts](../../apps/app/src/core/application/folder/FolderOperations.ts): open with optional recordHistory; create(name,parentId), createFromSource, ensureReservedFolder, delete(folderId,{allowActive?}), rename, move, archive, restore, updateMetadata; separate name and description commit/request/cancel, flushActiveFolder, hasUnsavedWork, flushAll. Both create parentId and move destinationFolderId accept null. Rename returns ReferenceRewriteSummary or undefined; move returns AssetMoveReferenceSummary or undefined, with separate page-reference feedback. Restore takes optional destinationFolderId and returns void on success. Folder rename is the Gate's move-folder variant, not a separate operation.
+
+[ResourceOperations.ts](../../apps/app/src/core/application/resource/ResourceOperations.ts): renameResource, archiveResource, restoreResource, deleteResource, moveResource. Restore accepts explicit destination; move returns AssetMoveReferenceSummary or undefined and reports/refuses unsafe asset relocation. The existing thin facade translates Gate outcomes; no new owner or generic resource CRUD framework.
+
+[TagOperations.ts](../../apps/app/src/core/application/tags/TagOperations.ts): canRename/isNameTaken, rename(oldName,newName,{merge?}), restyle, checkNewTagName, declare(name,{icon?}), removeFromNotes, countUnusedTags, deleteUnusedTags, runAutomaticCleanup, deleteDefinition, deleteTag, updateMetadata. See [Tags](../product/tags.md) for batch/result and cleanup semantics.
+
+[TaskOperations.ts](../../apps/app/src/core/application/task/TaskOperations.ts): create(pageId,title,dueDate?), tidyInbox(vaultRoot,inboxPageId), and selected-occurrence delete, duplicate, update(task,{title,dueDate}), toggleComplete, setDueDate, removeDueDate, setDate, clearDate, updateMetadata. Every selected action takes SourcedTask. All return Promise<void>. No alternate line lookup or persistent task record. See [Tasks](../product/tasks.md).
+
+### Source and regression inventory
+
+Representative existing suites: [draft lifecycle](../../apps/app/src/core/application/page/PageOperations.draftLifecycle.test.ts), [atomic saves](../../apps/app/src/core/application/page/PageOperations.atomicSave.test.ts), [body mutation](../../apps/app/src/core/application/page/PageOperations.mutateBody.test.ts), [rename references](../../apps/app/src/core/application/page/PageOperations.renameReferences.test.ts), [folder reference rewrite](../../apps/app/src/core/application/folder/FolderOperations.referenceRewrite.test.ts), [task provenance](../../apps/app/src/core/application/task/TaskOperations.test.ts), [tag batch](../../apps/app/src/core/application/tags/TagOperations.batch.test.ts). These are located at the pinned revision, not executed in this pass. The complete facade options, dependency/consumer map and per-clause acceptance still need review; the preserved original extraction is not an independent new contract.
+
+
 ## Contract summary
 
 Application facades own capability policy, validation and lifecycle orchestration. PageOperations brokers live and closed body mutations, committed field channels, draft promotion and page actions; FolderOperations owns folder actions and field lifecycle. ResourceOperations and TagOperations own their respective policy boundaries; task actions consume sourced occurrences rather than independently locating lookalikes. WelcomeContentService provisions through approved create-only facade paths and the existing known-path ingress reconciliation. Persistence and admission stay with the existing owners, not facades or UI. See [document lifecycle](document-lifecycle.md), [persistence](persistence.md), [resource lifecycle](resource-lifecycle.md) and [read models](read-models.md).
