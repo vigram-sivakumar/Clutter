@@ -1,6 +1,6 @@
 # Embed block boundaries
 
-Status: owner-approved UX direction, 1 December 2026. Implementation candidate; automated and native verification pending.
+Status: owner-approved UX direction, 1 December 2026. Full automated regression, enforced architecture audit and owner-reported manual acceptance passed; separate main promotion approval pending. Build success is inferred from the supplied chained-command context, not independently visible in the terminal excerpt.
 
 ## Problem and decision
 
@@ -74,3 +74,10 @@ Owner-supplied terminal output confirms 18,446/18,446 tests and 977/977 files pa
 Verified remote comparison from the atomic selection correction `413808c3f24eaeda40c3207a47c9cf7d89d081c1` to the tested revision contains only documentation and the heading completion test change; production runtime is unchanged. Source review of the shared object-selection command confirms the empty-line removal dispatch supplies the mapped post-change selection effect in the same transaction, and syncs the existing highlight/caret-layer class. Existing shared object-selection tests exercise both directions, whitespace-only and document-edge cases, undo/redo, and existing navigation/selection commands. Actual note-widget tests assert directional selection, both widget highlights and second-press removal. The passing suite is automated evidence for these assertions, not proof of native WebKit caret painting.
 
 Outstanding before acceptance: build and architecture policy evidence (not visible in this transcript), and native verification of the prior caret regression on the corrected runtime, including directional selection on empty-line removal and subsequent deletion. Reuse the earlier applicable native acceptance evidence only where the behaviour is unaffected and the exact runtime provenance is established; do not treat the previous reported native defect as accepted. No new runtime changes or main promotion. A documentation-only record of these results does not require rerunning the already-passed full suite. Main promotion and release still require separate owner approval.
+
+
+### Native acceptance and architecture audit — 1 December 2026
+
+The owner explicitly reports that manual tests passed after the atomic-selection correction. The accompanying terminal excerpt reports the architecture audit summary at `a546b752b407f7c07b2176c5e0be87130de80a60`: 2,920/2,920 tracked files classified, zero parse/read/config diagnostics, zero unresolved local imports, zero core/UI boundary, native owner, unexpected dependency cycle, shared placement and source owner violations. The existing recognised buildEditorExtensions/embedLivePreview cycle remains in the inventory and is not an unexpected cycle. The audit's candidate records are not findings of violations or a substitute for semantic review.
+
+The requested command chains the production build before the architecture audit; reaching the audit is consistent with a successful build if that command was run unchanged. The supplied excerpt does not independently display the build output, invocation or final diff check, so those are not represented as directly observed evidence. The full automated gate at 4d10e220f9c264f15040fef075e4fa5ebd8d14bc remains applicable: remote comparison confirms only this decision record changed before the audited revision. Native acceptance is owner-reported, not independently executed remotely. No further runtime changes are authorised by recording these results. Separate owner approval for fast-forward promotion is outstanding; no release.
