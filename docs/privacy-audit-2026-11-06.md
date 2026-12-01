@@ -1,6 +1,6 @@
 # Privacy and data collection audit (2026-11-06)
 
-A repository-wide audit done before Mac App Store submission. It extends [privacy-and-app-store.md](./privacy-and-app-store.md) (the first audit and the privacy manifest) and feeds [mac-app-store-release-checklist.md](./mac-app-store-release-checklist.md). It does not replace the first audit; where the two differ, this one is newer.
+A repository-wide audit done before Mac App Store submission. It extends [privacy-and-app-store.md](./privacy-and-app-store.md) (the first audit and the privacy manifest) and feeds [mac-app-store-release-checklist.md](distribution/app-store-checklist.md). It does not replace the first audit; where the two differ, this one is newer.
 
 Method: code and built-bundle inspection, the deployed Worker's response headers (`/health` and one invalid request), and current official pages. **Confirmed** means observed in code or build output. **External confirmation** means it cannot be settled from this repository. Nothing here is legal advice, and the privacy policy is not drafted yet.
 

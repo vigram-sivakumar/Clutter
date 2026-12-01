@@ -45,7 +45,7 @@ Decision: **`NSFileManager trashItemAtURL`**, because it gives normal Finder Tra
 - The item is moved by the system into the user's real Trash (`~/.Trash`, or the volume's `.Trashes`), not the app container. Access to the source comes from the Space's bookmark and runtime scope, the same grant that allows `delete_path` today.
 - Security-scoped access is held by the process; `trash_path` does not start or stop scopes itself.
 - No new privacy-manifest category is expected; confirm in `docs/privacy-and-app-store.md`.
-- **Release-validation requirement.** Not verified, and the ADR does not claim it: behaviour inside the App Sandbox from a bookmark-restored Space outside Documents, in a signed (Developer ID or App Store) build, on external, cloud-synced and non-APFS volumes. The tests above were unsandboxed. These go on the sandboxed test pass in `docs/mac-app-store-release-checklist.md` §6 and are only ticked when observed in such a build.
+- **Release-validation requirement.** Not verified, and the ADR does not claim it: behaviour inside the App Sandbox from a bookmark-restored Space outside Documents, in a signed (Developer ID or App Store) build, on external, cloud-synced and non-APFS volumes. The tests above were unsandboxed. These go on the sandboxed test pass in `docs/distribution/app-store-checklist.md` §6 and are only ticked when observed in such a build.
 
 ## Error handling
 
@@ -86,4 +86,4 @@ Decision: **`NSFileManager trashItemAtURL`**, because it gives normal Finder Tra
 
 ## Documents to update when implemented
 
-`docs/durability-model.md` (line 42); `docs/architecture-specification.md` (`VaultFileSystem` interface and the delete flow); `ARCHITECTURE_RULES.md` (rule 2 and its regression signature); ADR-024 and ADR-026 (clarification notes); `docs/building-and-distribution.md` (evidence row, with what was and was not verified); `docs/mac-app-store-release-checklist.md` §6; the `vault_entries.rs` module comment and the `deleteFile` doc comment in `VaultFileSystem.ts`.
+`docs/durability-model.md` (line 42); `docs/architecture-specification.md` (`VaultFileSystem` interface and the delete flow); `ARCHITECTURE_RULES.md` (rule 2 and its regression signature); ADR-024 and ADR-026 (clarification notes); `docs/building-and-distribution.md` (evidence row, with what was and was not verified); `docs/distribution/app-store-checklist.md` §6; the `vault_entries.rs` module comment and the `deleteFile` doc comment in `VaultFileSystem.ts`.
