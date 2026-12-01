@@ -35,13 +35,13 @@ This status supersedes older checkboxes where evidence has advanced. Builds on t
 
 ## 1. Very easy: copy and simple configuration
 
-- [x] **1.1 HTML title.** Now "Clutter" (2026-11-06). [index.html:6](../../apps/app/index.html#L6) says "Editor V2 – Test". Code change. Effort: S
+- [x] **1.1 HTML title.** Now "Clutter" (2026-11-06), as confirmed by [index.html:6](../../apps/app/index.html#L6). The former title was "Editor V2 – Test". Code change. Effort: S
 - [x] **1.2 Dev page in the bundle.** Deleted (2026-11-06). Remove `apps/app/public/dev-shell-experiment.html`; it is copied into `dist`. Code change. Effort: S
 - [x] **1.3 Cargo metadata.** Done 2026-11-06: description and author set; no `license` on purpose (decision below). Was: `authors = ["you"]`, `description = "A Tauri App"`, empty `license` in [Cargo.toml](../../apps/app/src-tauri/Cargo.toml). Also keep `Cargo.lock` in step (`check:version` enforces the version). Effort: S
 - [x] **1.4 Copyright.** Set in tauri.conf.json (2026-11-06); the About panel reads it. Was: About panel now reads `bundle.copyright`; the value itself waits on the copyright-holder decision (not invented). Was: Add `bundle.copyright` to [tauri.conf.json](../../apps/app/src-tauri/tauri.conf.json). Set copyright and credits on the About item in [app_menu.rs](../../apps/app/src-tauri/src/app_menu.rs). Effort: S
 - [x] **1.5 Minimum system version.** `minimumSystemVersion` 13.3 (2026-11-06). Was: Set `bundle.macOS.minimumSystemVersion` from decision 0. Effort: S
 - [x] **1.6 Build number.** `bundleVersion` `"1"` in tauri.conf.json; raise per upload with `APP_STORE_BUILD_NUMBER` (2026-11-06). Was: `CFBundleVersion` is `1.0.0`, the same as the short version. It must increase on every upload; decide how it is set. Effort: S
-- [x] **1.7 Stale comments.** Fixed 2026-11-06 (Entitlements.plist, lib.rs, writeFileAtomic.ts). Was: [Entitlements.plist](../../apps/app/src-tauri/Entitlements.plist) mentions "link previews" (none exist). [lib.rs:7-9](../../apps/app/src-tauri/src/lib.rs#L7-L9) says the atomic writer is off by default (it is on). The doc comment in `writeFileAtomic.ts` is wrong and its fallback branch is dead. Effort: S
+- [x] **1.7 Stale comments.** Fixed 2026-11-06 (Entitlements.plist, lib.rs, writeFileAtomic.ts). Was: [Entitlements.plist](../../apps/app/src-tauri/Entitlements.plist) mentions "link previews" (none exist). The former `lib.rs` comment described the atomic writer as off by default; the old comment and fallback in `writeFileAtomic.ts` were identified as stale. See the [current native entrypoint](../../apps/app/src-tauri/src/lib.rs) and the [release atomic-write contract](release.md#filesystem-and-atomic-write-release-gates), not the old line positions. Effort: S
 - [x] **1.8 Check `.DS_Store` in welcome content.** Verified 2026-11-07: the one in `src/welcome-content` is git-ignored, and the bundle only globs `*.md` and images (`welcomeContentManifest.ts`); `dist/` contains no `.DS_Store`. Was: `src/welcome-content` contains one; confirm it never lands in a user's Space. Effort: S
 
 ## 2. Easy: documents and assets
@@ -81,9 +81,9 @@ This status supersedes older checkboxes where evidence has advanced. Builds on t
 - [ ] **4.2 Signing change and bookmarks.** A bookmark made under an ad-hoc signature may not resolve under the App Store signature. Test it; it affects only people who used test builds. Effort: M
 - [ ] **4.3 Sandboxed test pass on the final signed build.** See section 6. Depends on 3.12, 5.1. Effort: L
 - [ ] **4.4 Revocation message.** A revoked or moved folder shows a generic "missing, unreadable, or outside the allowed location" message. Consider specific wording, and test denying access ([space_access.rs](../../apps/app/src-tauri/src/space_access.rs), `useSpaceRegistry.ts:159`). Effort: M
-- [ ] **4.5 Bookmark path equality** ([space_access.rs:201](../../apps/app/src-tauri/src/space_access.rs#L201)). A symlink or case difference between stored and resolved path becomes `NeedsReselect`. Mitigated because linked Spaces are refused at add time; verify with `/var` vs `/private/var` style paths. Effort: S to M
+- [ ] **4.5 Bookmark path equality** ([bookmark restore boundary](../../apps/app/src-tauri/src/space_access.rs#L274-L299)). A symlink or case difference between stored and resolved path becomes `NeedsReselect`. Mitigated because linked Spaces are refused at add time; verify with `/var` vs `/private/var` style paths. Effort: S to M
 - [ ] **4.6 Per-Space scope for no-clobber commands.** `move_file_no_clobber`, `delete_path` and the copy and write commands are scoped to the union of all authorized Spaces, not one Space. Optional hardening. Effort: M
-- [ ] **4.7 Directory move race.** [move_no_clobber.rs:59-64](../../apps/app/src-tauri/src/move_no_clobber.rs#L59-L64) is check-then-rename and can replace an empty directory. Optional. Effort: S
+- [ ] **4.7 Directory move race.** [directory move branch](../../apps/app/src-tauri/src/move_no_clobber.rs#L61-L66) is check-then-rename and can replace an empty directory. Optional. Effort: S
 - [ ] **4.8 Folder duplication of binary files.** ADR-063 says `VaultEntryDuplicator` may corrupt binaries through a UTF-8 round trip. Verify or fix. Effort: M
 - [ ] **4.9 Cloud-synced and external volumes.** Spaces in iCloud Drive, Dropbox, OneDrive, `/Volumes` and non-APFS drives are unvalidated in the sandbox. Test, or state the limit in review notes. Effort: M
 
