@@ -202,7 +202,7 @@ export interface CreateEditorViewOptions {
    * `true`, preserving both existing callers' exact prior behavior
    * (neither previously had a way to opt out; `history()` was added
    * unconditionally below). The table active-cell nested `EditorView`
-   * (Architecture E, ADR-034 — docs/table-implementation-plan.md, M2) is
+   * (Architecture E, ADR-034 — docs/archive/legacy/table-implementation-plan.md, M2) is
    * the first caller to pass `false`: root CM6 must remain the sole
    * undo/redo history owner, so the nested editor has no independent
    * history field at all — not merely one that's never invoked — and its

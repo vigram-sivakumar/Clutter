@@ -169,7 +169,7 @@ When local execution is unavailable to an agent, the owner authorises publishing
 
 ### Required table and editor regression contract
 
-Before any further table enhancement, establish a verified stability checkpoint on the active development branch. Audit the changes since the last accepted table-engine baseline using `docs/table-rewrite-progress.md` and actual Git history; do not assume historical acceptance applies to newer commits.
+Before any further table enhancement, establish a verified stability checkpoint on the active development branch. Audit the changes since the last accepted table-engine baseline using `docs/archive/legacy/table-rewrite-progress.md` and actual Git history; do not assume historical acceptance applies to newer commits.
 
 Preserve these invariants:
 - Markdown is the sole document source of truth; root CodeMirror owns the only document transaction stream and undo/redo history (ADR-034).

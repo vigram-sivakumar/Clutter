@@ -4,7 +4,7 @@
 
 ## Authority and acceptance boundary
 
-[ADR-034](../adr/034-table-architecture-html-projection-active-cell-editor.md) selected real HTML table projection plus an active nested CM6 editor, with root CM6 owning the sole Markdown document, transaction stream and undo/redo history. The [production ledger](../table-rewrite-progress.md) records M1–M13 closure, legacy retirement, shared-editor parity, native IME/CSP verification and controlled release 0.0.17 on 28 November. Its historical staged/flagged, compatibility, manual column resize and pending-milestone text is not the current engine contract. [Final source audit](../archive/legacy/table-final-source-audit.md) is dated evidence, not a new acceptance report.
+[ADR-034](../adr/034-table-architecture-html-projection-active-cell-editor.md) selected real HTML table projection plus an active nested CM6 editor, with root CM6 owning the sole Markdown document, transaction stream and undo/redo history. The [production ledger](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/archive/legacy/table-rewrite-progress.md) records M1–M13 closure, legacy retirement, shared-editor parity, native IME/CSP verification and controlled release 0.0.17 on 28 November. Its historical staged/flagged, compatibility, manual column resize and pending-milestone text is not the current engine contract. [Final source audit](../archive/legacy/table-final-source-audit.md) is dated evidence, not a new acceptance report.
 
 ## Ownership and exact-source edits
 
@@ -22,7 +22,7 @@ A table model has a nonempty header, same-width body rows, one alignment per col
 
 ## Navigation and selection
 
-The pinned [tableLiveWiring.test.ts](../../apps/app/src/features/markdown/editor/codemirror/table/tableLiveWiring.test.ts) and controller implement the following current behaviour, replacing the earlier prototype comparison in the [range/clipboard UX contract](../table-range-selection-clipboard-ux-contract.md).
+The pinned [tableLiveWiring.test.ts](../../apps/app/src/features/markdown/editor/codemirror/table/tableLiveWiring.test.ts) and controller implement the following current behaviour, replacing the earlier prototype comparison in the [range/clipboard UX contract](table-selection-and-clipboard.md).
 
 | Interaction | Current contract |
 | --- | --- |
@@ -50,3 +50,9 @@ Arrows within the live text editor preserve ordinary caret movement, including v
 The pinned test sources include [engine](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableEngine.test.ts), [cell transactions](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableCellTransaction.test.ts), [transport](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableCellTransport.test.ts), [clipboard](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableClipboard.test.ts), [interaction](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableInteraction.test.ts), [history/creation](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableHistoryAndCreation.test.ts) and live wiring. The [mandatory editor/table gate](../engineering/implementation-workflow.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents) remains unchanged. Native WebKit geometry, pointer, caret, selection, IME and clipboard require actual native evidence.
 
 This draft reconciles current major owner boundaries and representative behaviour, not every table/clipboard/source edge or historical decision. No tests were executed in this documentation pass. Full detailed range/axis/object interactions, exact syntax/format restrictions, shared inline parity and native regression crosswalk must be retained before retiring older contracts.
+
+## Production decision and historical plan disposition
+
+The [ADR-034 implementation plan](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/table-implementation-plan.md) is historical: its old modules, milestones, pending cutover and migration preparation do not prescribe further implementation. The [closed production ledger](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/table-rewrite-progress.md) records the final accepted baseline, exact history, subsequent refinements, limitations and owner approvals; older staged and compatibility states are superseded. The released 0.0.17 baseline was 560e07ad (17,949/17,949 tests, 967 files, 196.44s; native acceptance owner-reported). Main integration and controlled direct release were accepted, not independent public signing/Intel/CI verification. Do not reopen M1–M13 or restore legacy compatibility/resize based on the ledger. Later architecture acceptance must be checked against the actual current Git tree.
+
+The [detailed selection and clipboard decision record](table-selection-and-clipboard.md) preserves the original clauses and explicit production amendments: navigation uses the head, not drag anchor; printable input for a multi-cell range is ignored, single-cell selection typing replaces; grid paste starts at geometric top-left; clear/cut retains valid range; rectangular presentation does not imply rewriting ragged source on read. Preserve copy representations, no-shift overwrite, fit expansion and empty-cell handling under current validation; use the actual paste matrix and controller for exact edge conditions. No new behavior or verification is inferred from historical plans.

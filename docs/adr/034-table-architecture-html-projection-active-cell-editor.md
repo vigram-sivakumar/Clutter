@@ -1,6 +1,6 @@
 # ADR-034: Table Rendering — Real HTML `<table>` Projection + One Reusable Active-Cell CodeMirror 6 Editor
 
-**Status:** Accepted (architectural basis for the upcoming table rewrite — no production Clutter table code has been changed yet). Implementation blueprint: [table-implementation-plan.md](../table-implementation-plan.md).
+**Status:** Accepted (architectural basis for the upcoming table rewrite — no production Clutter table code has been changed yet). Historical implementation blueprint (superseded by accepted production implementation): [table-implementation-plan.md](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/archive/legacy/table-implementation-plan.md).
 
 ## Decision
 

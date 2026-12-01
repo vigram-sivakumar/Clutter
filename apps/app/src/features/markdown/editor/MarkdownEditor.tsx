@@ -330,7 +330,7 @@ export const MarkdownEditor = forwardRef<
   const activeEditorCleanupRef = useRef<(() => void) | null>(null);
   /**
    * The table active-cell controller (Architecture E, ADR-034 —
-   * docs/table-implementation-plan.md, M5) — one instance per root
+   * docs/archive/legacy/table-implementation-plan.md, M5) — one instance per root
    * `EditorView` (§D), constructed alongside `view` in the mount effect
    * below and destroyed alongside it in that same effect's cleanup.
    * `null` before the first mount effect run, exactly like `viewRef`

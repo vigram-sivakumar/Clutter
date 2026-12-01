@@ -41,4 +41,4 @@ implementation-specific suites were retired during M13.
 
 Clipboard HTML fixtures are reconstructions, not a capture of every
 application's macOS pasteboard. A packaged/sandboxed smoke check with actual
-clipboard content is still part of the final verification gate. See the accepted step 6b and nested URL Paste as entries in docs/table-rewrite-progress.md for actual packaged macOS evidence and remaining IME/CSP limitations.
+clipboard content is still part of the final verification gate. See the accepted step 6b and nested URL Paste as entries in docs/archive/legacy/table-rewrite-progress.md for actual packaged macOS evidence and remaining IME/CSP limitations.
