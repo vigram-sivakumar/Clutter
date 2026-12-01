@@ -144,3 +144,7 @@ Received and inspected the owner's complete 1,187-line reference report at exact
 ## Archive migration — first physical relocation
 
 Owner approved the proposed archive layout and three compatibility exceptions. Created 67 byte-identical historical snapshots plus a catalogue with pinned original links. Retired 10 original low-dependency research/ledger paths after reviewing their 31 reported matches, updating actual candidate relative citations and retaining exact original blob evidence. Deferred title-icon-image plan retained explicitly as research, not a new feature. Remaining 57 old paths are retained until their binding and reference disposition is safe; archive copies are staged evidence, not replacement authority. Raw snapshot relative links are original historical spellings, not verified live navigation; pinned source catalogue is available. Root discovery, stable decisions, protected docs and runtime untouched. No approval claim for incomplete final wiki or main merge/release.
+
+## Archive migration — second relocation
+
+Relocated 12 further historical research/planning/acceptance records; reviewed 62 input audit lines, original source status and existing later crosswalks. Rebased exact live references including path-only edits to two stable ADRs, retained decision and progress records; original evidence stays pinned. 22 originals retired in total and 45 staged originals remain. No decision approval, runtime change, new feature, test result or release inferred. Final authority and archive navigation migration remains open.

@@ -15,7 +15,7 @@
 
 ## Existing authoritative material and cutover
 
-Full existing domain/resource and facade sections are preserved in [domain model](domain-model.md) and [application](application.md); the durable ordering and external observation contracts remain in [persistence](persistence.md) and [sync](sync.md). Review [media ownership plan](../media-ownership-and-reference-plan.md), [ADR-079](../adr/079-assets-library-catalog-contract.md), [ADR-083](../adr/083-overlapping-path-operation-admission.md) and [ADR-084](../adr/084-confirmed-relocation-reference-maintenance.md). Complete exact relocation, archive/restore, delete, move-zone and import consumer/test reconciliation before treating this summary as authoritative. Do not alter runtime, storage schema, supported resource types or accepted UX during migration.
+Full existing domain/resource and facade sections are preserved in [domain model](domain-model.md) and [application](application.md); the durable ordering and external observation contracts remain in [persistence](persistence.md) and [sync](sync.md). Review [media ownership plan](../archive/legacy/media-ownership-and-reference-plan.md), [ADR-079](../adr/079-assets-library-catalog-contract.md), [ADR-083](../adr/083-overlapping-path-operation-admission.md) and [ADR-084](../adr/084-confirmed-relocation-reference-maintenance.md). Complete exact relocation, archive/restore, delete, move-zone and import consumer/test reconciliation before treating this summary as authoritative. Do not alter runtime, storage schema, supported resource types or accepted UX during migration.
 
 
 ## Automatic archive retention owner

@@ -4,7 +4,7 @@
 
 ## Context
 
-Two new navigation destinations are needed: clicking the sidebar's "Workspace" section header should show root-level folders+notes as a collection page; clicking "Favorites" should show the favorited folders+notes as a collection page. `docs/architecture-evolution-roadmap.md` §3 already names the gap this falls into ("Workspace Active-View Model") and states this exact kind of change requires a spec §10 amendment before implementation. This ADR is that amendment, scoped narrowly to the two views actually needed now.
+Two new navigation destinations are needed: clicking the sidebar's "Workspace" section header should show root-level folders+notes as a collection page; clicking "Favorites" should show the favorited folders+notes as a collection page. `docs/archive/legacy/architecture-evolution-roadmap.md` §3 already names the gap this falls into ("Workspace Active-View Model") and states this exact kind of change requires a spec §10 amendment before implementation. This ADR is that amendment, scoped narrowly to the two views actually needed now.
 
 Investigation established:
 

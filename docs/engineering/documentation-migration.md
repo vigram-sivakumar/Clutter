@@ -98,19 +98,19 @@ This is the **file-level proposed destination map**, not the complete clause/anc
 | [adr/README.md](../adr/README.md) | Consolidate navigation, retain compatibility until audit | decisions/README.md; decisions/adr-register.md | Existing index incomplete/stale; all original ADRs retained. |
 | [architecture-assessment.md](../architecture-assessment.md) | Archive after extraction | architecture/README.md; engineering/README.md; decisions/ | Original audit and evidence for governing rules. |
 | [architecture-compliance-checklist.md](../architecture-compliance-checklist.md) | Consolidate / keep until enforcement crosswalk | engineering/architecture-compliance.md | All checklist items and exceptions; exact anchors and enforcement links. |
-| [architecture-evolution-roadmap.md](../architecture-evolution-roadmap.md) | Archive after extraction | architecture/; engineering/ | Separate completed phases, accepted deferrals, open scope and historical plans. |
-| [architecture-invariant-audit.md](../architecture-invariant-audit.md) | Archive after extraction | architecture/; engineering/; testing/ | Preserve R-numbered findings, disposition and source evidence. |
+| [architecture-evolution-roadmap.md](../archive/legacy/architecture-evolution-roadmap.md) | Archive after extraction | architecture/; engineering/ | Separate completed phases, accepted deferrals, open scope and historical plans. |
+| [architecture-invariant-audit.md](../archive/legacy/architecture-invariant-audit.md) | Archive after extraction | architecture/; engineering/; testing/ | Preserve R-numbered findings, disposition and source evidence. |
 | [architecture-simplification-progress.md](../architecture-simplification-progress.md) | Archive after extraction | architecture/; decisions/; testing/; engineering/ | Preserve accepted changes, exact SHAs/test counts, residual gates and evidence. |
 | [architecture-specification.md](../architecture-specification.md) | Consolidate; retire old authority only after cutover | architecture/ | All numbered sections, exact contracts, invariants, examples, sequence and amendments. |
 | [architecture-target.md](../architecture-target.md) | Archive after extraction | architecture/; engineering/; decisions/ | Original capability map, dependency design, phases and rationale; check against current source. |
 | [autosave-execution-model.md](../autosave-execution-model.md) | Consolidate + historical evidence | architecture/document-lifecycle.md; architecture/persistence.md; architecture/durability.md | Scheduling, exact state transitions and failure cases. |
-| [autosave-implementation-roadmap.md](../autosave-implementation-roadmap.md) | Archive after extraction | architecture/document-lifecycle.md; testing/ | Separate approved contracts from obsolete planned work. |
+| [autosave-implementation-roadmap.md](../archive/legacy/autosave-implementation-roadmap.md) | Archive after extraction | architecture/document-lifecycle.md; testing/ | Separate approved contracts from obsolete planned work. |
 | [autosave-ownership.md](../autosave-ownership.md) | Consolidate + historical evidence | architecture/document-lifecycle.md; architecture/persistence.md | Owner boundaries, channel and lifecycle rules. |
 | [autosave-strategy-analysis.md](../autosave-strategy-analysis.md) | Archive after extraction | architecture/document-lifecycle.md; decisions/ | Preserve alternatives, evidence and accepted choices. |
-| [autosave-validation-review.md](../autosave-validation-review.md) | Archive after extraction | testing/; architecture/durability.md | Preserve validation evidence and unverified limitations. |
+| [autosave-validation-review.md](../archive/legacy/autosave-validation-review.md) | Archive after extraction | testing/; architecture/durability.md | Preserve validation evidence and unverified limitations. |
 | [building-and-distribution.md](../building-and-distribution.md) | Consolidate + historical evidence | distribution/release.md; distribution/security-and-privacy.md | Current release provenance and channel paths; keep historical sandbox evidence. |
 | [cm6-native-concealment-research.md](../archive/legacy/cm6-native-concealment-research.md) | Archive after extraction | editor/inline-preview.md; editor/keyboard-and-folding.md | Empirical concealment and native geometry evidence; distinguish rejected mechanisms. |
-| [compact-markdown-implementation-plan.md](../compact-markdown-implementation-plan.md) | Archive after extraction | editor/presentation.md; product/notes-and-references.md | Current string projections, read-only references and rich cards; preserve migration evidence. |
+| [compact-markdown-implementation-plan.md](../archive/legacy/compact-markdown-implementation-plan.md) | Archive after extraction | editor/presentation.md; product/notes-and-references.md | Current string projections, read-only references and rich cards; preserve migration evidence. |
 | [durability-model.md](../durability-model.md) | Consolidate + historical evidence | architecture/durability.md | Committed/Durable/Reconciled guarantees, recovery and deletion amendments. |
 | [editor-architecture-decisions.md](../editor-architecture-decisions.md) | Consolidate + historical evidence | editor/; decisions/ | Every dated decision needs status, destination and later amendment; not a wholesale summary. |
 | [editor-feature-matrix.md](../editor-feature-matrix.md) | Consolidate | editor/; testing/ | All supported behaviour and coverage; distinguish old TODOs. |
@@ -138,10 +138,10 @@ This is the **file-level proposed destination map**, not the complete clause/anc
 | [list-soft-break-progress.md](../archive/legacy/list-soft-break-progress.md) | Archive after extraction | editor/keyboard-and-folding.md; testing/ | Preserve hard-break and fold retirement acceptance and structural helper recovery. |
 | [mac-app-store-release-checklist.md](../mac-app-store-release-checklist.md) | Consolidate | distribution/app-store-checklist.md | Do not mark deferred signing, credentials, Intel or external validation as passed. |
 | [markdown-dom-structure-agreement.md](../markdown-dom-structure-agreement.md) | Consolidate | editor/inline-preview.md; editor/keyboard-and-folding.md | Core invariants, marker/content boundaries, approved exceptions and geometry evidence. |
-| [media-ownership-and-reference-plan.md](../media-ownership-and-reference-plan.md) | Consolidate | architecture/resource-lifecycle.md; product/media.md | Reconcile accepted current media owner and ingress admission. |
+| [media-ownership-and-reference-plan.md](../archive/legacy/media-ownership-and-reference-plan.md) | Consolidate | architecture/resource-lifecycle.md; product/media.md | Reconcile accepted current media owner and ingress admission. |
 | [naming-conventions.md](../naming-conventions.md) | Consolidate | engineering/naming.md | Retain conventions; reconcile stale architecture examples, no file renames in runtime. |
 | [native-settings-subscription-progress.md](../archive/legacy/native-settings-subscription-progress.md) | Archive after extraction | architecture/ui-features.md; product/settings.md | Accepted ownership and subscription evidence. |
-| [obsidian-vs-clutter-editor-audit.md](../obsidian-vs-clutter-editor-audit.md) | Archive after extraction | editor/; decisions/ | Competitor comparison is evidence, not product authority. |
+| [obsidian-vs-clutter-editor-audit.md](../archive/legacy/obsidian-vs-clutter-editor-audit.md) | Archive after extraction | editor/; decisions/ | Competitor comparison is evidence, not product authority. |
 | [page-title-icon-image-plan.md](../archive/legacy/page-title-icon-image-plan.md) | Consolidate + historical evidence | product/notes-and-references.md; product/media.md | Separate title/icon/cover choices, owner and exact behaviour. |
 | [privacy-and-app-store.md](../privacy-and-app-store.md) | Consolidate + historical evidence | distribution/security-and-privacy.md; distribution/app-store-checklist.md | Preserve privacy manifest, encryption and external review state. |
 | [privacy-audit-2026-11-06.md](../privacy-audit-2026-11-06.md) | Archive after extraction | distribution/security-and-privacy.md | Historical audit findings with exact scope and date. |
@@ -150,8 +150,8 @@ This is the **file-level proposed destination map**, not the complete clause/anc
 | [public-site/contact/index.html](../public-site/contact/index.html) | Protected — retain exact path/content | public-site/contact/index.html | Public deployment content. |
 | [public-site/index.html](../public-site/index.html) | Protected — retain exact path/content | public-site/index.html | Public deployment content. |
 | [public-site/privacy/index.html](../public-site/privacy/index.html) | Protected — retain exact path/content | public-site/privacy/index.html | Published legal HTML. |
-| [release-architecture-security-audit.md](../release-architecture-security-audit.md) | Archive after extraction | distribution/security-and-privacy.md; distribution/release.md; testing/ | Exact dated findings, remediations, deferred gates and independent evidence. |
-| [sidebar-final-integration-progress.md](../sidebar-final-integration-progress.md) | Archive after extraction | architecture/ui-features.md; product/collections.md | Accepted final shell scope and evidence. |
+| [release-architecture-security-audit.md](../archive/legacy/release-architecture-security-audit.md) | Archive after extraction | distribution/security-and-privacy.md; distribution/release.md; testing/ | Exact dated findings, remediations, deferred gates and independent evidence. |
+| [sidebar-final-integration-progress.md](../archive/legacy/sidebar-final-integration-progress.md) | Archive after extraction | architecture/ui-features.md; product/collections.md | Accepted final shell scope and evidence. |
 | [sidebar-search-action-progress.md](../archive/legacy/sidebar-search-action-progress.md) | Archive after extraction | product/search.md; architecture/ui-features.md | Search/Create placement, no historical tab revival. |
 | [sidebar-shell-integration-progress.md](../archive/legacy/sidebar-shell-integration-progress.md) | Archive after extraction | architecture/ui-features.md | Shared shell state/ownership and acceptance. |
 | [sidebar-sort-invalidation-progress.md](../archive/legacy/sidebar-sort-invalidation-progress.md) | Archive after extraction | product/collections.md; architecture/read-models.md | One sort invalidation owner and source evidence. |
@@ -159,7 +159,7 @@ This is the **file-level proposed destination map**, not the complete clause/anc
 | [sparkle-signing-key-recovery.md](../sparkle-signing-key-recovery.md) | Protected operational runbook — retain path | sparkle-signing-key-recovery.md | Signing recovery procedure and exact evidence; no key material or credential action. |
 | [sparkle-updater-and-beta-distribution-odr.md](../sparkle-updater-and-beta-distribution-odr.md) | Consolidate + historical decision evidence | distribution/release.md; distribution/security-and-privacy.md; decisions/ | Preserve channel choice, signing, rejected Tauri updater, prepare/publish and current direct permissions. |
 | [support.md](../support.md) | Protected — retain exact path/content | support.md | Public support copy; stale guidance recorded separately. |
-| [table-final-source-audit.md](../table-final-source-audit.md) | Archive after extraction | editor/tables.md; editor/inline-preview.md; testing/ | Dated audit and parity evidence, reconcile later acceptance. |
+| [table-final-source-audit.md](../archive/legacy/table-final-source-audit.md) | Archive after extraction | editor/tables.md; editor/inline-preview.md; testing/ | Dated audit and parity evidence, reconcile later acceptance. |
 | [table-implementation-plan.md](../table-implementation-plan.md) | Archive after extraction | editor/tables.md; testing/ | Historical plan; production engine retired legacy fallback. |
 | [table-range-selection-clipboard-ux-contract.md](../table-range-selection-clipboard-ux-contract.md) | Consolidate + historical evidence | editor/tables.md | Earlier anchor/typing/paste/Tab rules amended by validated implementation; preserve exact final interactions. |
 | [table-rewrite-progress.md](../table-rewrite-progress.md) | Archive after extraction | editor/tables.md; editor/inline-preview.md; testing/ | All acceptance and exact history; no old staged renderer or resize revived. |
@@ -170,8 +170,8 @@ This is the **file-level proposed destination map**, not the complete clause/anc
 | [testing/asset-drag-drop.md](../testing/asset-drag-drop.md) | Retain pending consolidation | testing/asset-drag-drop.md | Preserve native and automated acceptance matrix. |
 | [third-party-dependency-inventory.json](../third-party-dependency-inventory.json) | Protected machine-readable input — retain exact path/content | third-party-dependency-inventory.json | Do not move or modify until build consumers independently audited. |
 | [third-party-dependency-licenses.md](../third-party-dependency-licenses.md) | Retain licence evidence; link | third-party-dependency-licenses.md; distribution/security-and-privacy.md | Exact package/asset licence rationale and refresh process. |
-| [title-autosave-engine-vs-policy-investigation.md](../title-autosave-engine-vs-policy-investigation.md) | Archive after extraction | architecture/document-lifecycle.md; architecture/durability.md | Separate scalar edit channel and save policy; preserve alternatives. |
-| [title-body-persistence-consistency-investigation.md](../title-body-persistence-consistency-investigation.md) | Archive after extraction | architecture/document-lifecycle.md; architecture/persistence.md | Exact body/title consistency and failure evidence. |
+| [title-autosave-engine-vs-policy-investigation.md](../archive/legacy/title-autosave-engine-vs-policy-investigation.md) | Archive after extraction | architecture/document-lifecycle.md; architecture/durability.md | Separate scalar edit channel and save policy; preserve alternatives. |
+| [title-body-persistence-consistency-investigation.md](../archive/legacy/title-body-persistence-consistency-investigation.md) | Archive after extraction | architecture/document-lifecycle.md; architecture/persistence.md | Exact body/title consistency and failure evidence. |
 | [writing-principles.md](../writing-principles.md) | Consolidate with all conventions preserved | design-system/writing-and-feedback.md | All copy conventions and surface policy, distinguish remaining deviations. |
 
 ## Repository documentation and discovery outside docs/
@@ -234,10 +234,10 @@ The current contract sections have been expanded in platform, ingest, navigation
 | [autosave-ownership.md](../autosave-ownership.md) | [Document lifecycle](../architecture/document-lifecycle.md); owner split remains, old implementation state is research evidence |
 | [autosave-strategy-analysis.md](../autosave-strategy-analysis.md) | Document lifecycle cadence; preserve alternatives and historical baseline; do not use competitor claims as current authority |
 | [autosave-execution-model.md](../autosave-execution-model.md) | Document lifecycle state/channel/queue rules; T1–T13 including T11a/b require exact disposition, old void requestSave and unreachable Disposed corrected |
-| [autosave-validation-review.md](../autosave-validation-review.md) | Document lifecycle and testing; five Important findings are historical implementation gaps, not new pending defects; self-write conclusion superseded; preserve evidence |
-| [autosave-implementation-roadmap.md](../autosave-implementation-roadmap.md) | Document lifecycle and testing; M1–M8 planning history, never restart roadmap without current defect |
-| [title-body-persistence-consistency-investigation.md](../title-body-persistence-consistency-investigation.md) | Document lifecycle scalar/body boundaries; shared dirty/timer sketch superseded by next investigation |
-| [title-autosave-engine-vs-policy-investigation.md](../title-autosave-engine-vs-policy-investigation.md) | Document lifecycle separate channel contract; retain ADR-018 rationale and no second writer |
+| [autosave-validation-review.md](../archive/legacy/autosave-validation-review.md) | Document lifecycle and testing; five Important findings are historical implementation gaps, not new pending defects; self-write conclusion superseded; preserve evidence |
+| [autosave-implementation-roadmap.md](../archive/legacy/autosave-implementation-roadmap.md) | Document lifecycle and testing; M1–M8 planning history, never restart roadmap without current defect |
+| [title-body-persistence-consistency-investigation.md](../archive/legacy/title-body-persistence-consistency-investigation.md) | Document lifecycle scalar/body boundaries; shared dirty/timer sketch superseded by next investigation |
+| [title-autosave-engine-vs-policy-investigation.md](../archive/legacy/title-autosave-engine-vs-policy-investigation.md) | Document lifecycle separate channel contract; retain ADR-018 rationale and no second writer |
 
 Current source verification for registry/session/coordinator, scalar field state, facade channel loops and journal/record shape is documented. Exact transitions, all original clause dispositions and test/native evidence still block retirement. No original document has been moved.
 
@@ -271,9 +271,9 @@ The invariant audit's original I01–I08 matrix and R01–R59 dispositions are r
 | [sidebar-shell-integration-progress.md](../archive/legacy/sidebar-shell-integration-progress.md) | Historical combined acceptance; UI shell |
 | [sidebar-sort-invalidation-progress.md](../archive/legacy/sidebar-sort-invalidation-progress.md) | Historical targeted regression correction; collections/shared sorting |
 | [native-settings-subscription-progress.md](../archive/legacy/native-settings-subscription-progress.md) | Earlier pending candidate closed by combined acceptance; Settings |
-| [sidebar-final-integration-progress.md](../sidebar-final-integration-progress.md) | Historical final combined gate; UI shell/testing |
+| [sidebar-final-integration-progress.md](../archive/legacy/sidebar-final-integration-progress.md) | Historical final combined gate; UI shell/testing |
 | [test-performance-progress.md](../archive/legacy/test-performance-progress.md) | Historical experiment and approved eight-fork configuration; testing |
-| [compact-markdown-implementation-plan.md](../compact-markdown-implementation-plan.md) | Accepted M3 direction, pending wording superseded; editor presentation/read provenance |
+| [compact-markdown-implementation-plan.md](../archive/legacy/compact-markdown-implementation-plan.md) | Accepted M3 direction, pending wording superseded; editor presentation/read provenance |
 
 Preserve all original records and exact commit/evidence relationships until the individual binding clause and inbound reference migrations are complete.
 
@@ -595,3 +595,22 @@ The following 10 original paths are now retired (not pointer exceptions). The up
 - [list-soft-break-progress.md](../archive/legacy/list-soft-break-progress.md)
 
 The other 57 snapshots are staged copies while their original paths remain in force according to existing approval status. Do not remove those originals or activate the proposed agent wrappers simply because the snapshots now exist: binding clause extraction, active/legacy reference disposition and archive link navigation are not yet complete. This is an isolated testing-branch archival migration batch, not the completed coordinated authority switch. The three approved pointer exceptions are not installed until their original paths are actually retired. Existing root instructions, runtime, stable ADRs and ten protected source documents remain untouched. No runtime tests or release/merge requested by this archival batch; exact non-doc tree comparison and final cutover checks remain required.
+
+## Second physical relocation — historical research, planning and acceptance evidence
+
+Reviewed 62 audit hit lines for these 12 original targets and inspected the original source status and later crosswalks. All inbound live Markdown links and exact inline path citations in affected non-archive documents were routed to the original preserved snapshot. Stable ADR-021/022 and retained original records received reference-path-only edits; their original bytes remain retrievable at the pinned baseline. No decision status or policy is changed. The approved portions of the compact Markdown and media plans remain binding to the extent not superseded by later accepted decisions; relocation does not convert them into rejected proposals. Deferred features and security/native/external acceptance remain deferred. The dated architecture invariant and table/release audits remain evidence, not new implementation authorisation.
+
+- [autosave-implementation-roadmap.md](../archive/legacy/autosave-implementation-roadmap.md)
+- [autosave-validation-review.md](../archive/legacy/autosave-validation-review.md)
+- [title-autosave-engine-vs-policy-investigation.md](../archive/legacy/title-autosave-engine-vs-policy-investigation.md)
+- [title-body-persistence-consistency-investigation.md](../archive/legacy/title-body-persistence-consistency-investigation.md)
+- [sidebar-final-integration-progress.md](../archive/legacy/sidebar-final-integration-progress.md)
+- [architecture-evolution-roadmap.md](../archive/legacy/architecture-evolution-roadmap.md)
+- [architecture-invariant-audit.md](../archive/legacy/architecture-invariant-audit.md)
+- [compact-markdown-implementation-plan.md](../archive/legacy/compact-markdown-implementation-plan.md)
+- [media-ownership-and-reference-plan.md](../archive/legacy/media-ownership-and-reference-plan.md)
+- [obsidian-vs-clutter-editor-audit.md](../archive/legacy/obsidian-vs-clutter-editor-audit.md)
+- [table-final-source-audit.md](../archive/legacy/table-final-source-audit.md)
+- [release-architecture-security-audit.md](../archive/legacy/release-architecture-security-audit.md)
+
+Total 22 original paths retired; 45 originals remain. All 67 baseline snapshots stay byte-identical. The archive's historical links retain original spelling, with pinned source context available through the catalogue; final navigation reconciliation is still required. This does not activate draft wiki authorities or retire governance, editor decision contracts or the frozen specification.

@@ -24,7 +24,7 @@ This is a source-verified API/cadence correction to section 9, not a new lifecyc
 
 ## Autosave channel policy and failure boundaries
 
-The research chain ([strategy](../autosave-strategy-analysis.md), [ownership](../autosave-ownership.md), [execution](../autosave-execution-model.md), [validation](../autosave-validation-review.md), [roadmap](../autosave-implementation-roadmap.md)) describes the original body-autosave design. The [title/body consistency investigation](../title-body-persistence-consistency-investigation.md) and its [engine-versus-policy correction](../title-autosave-engine-vs-policy-investigation.md) reject a single OR-ed dirty flag/timer for multiple fields. Preserve that correction: reuse scheduling mechanism, not body identity or cadence.
+The research chain ([strategy](../autosave-strategy-analysis.md), [ownership](../autosave-ownership.md), [execution](../autosave-execution-model.md), [validation](../archive/legacy/autosave-validation-review.md), [roadmap](../archive/legacy/autosave-implementation-roadmap.md)) describes the original body-autosave design. The [title/body consistency investigation](../archive/legacy/title-body-persistence-consistency-investigation.md) and its [engine-versus-policy correction](../archive/legacy/title-autosave-engine-vs-policy-investigation.md) reject a single OR-ed dirty flag/timer for multiple fields. Preserve that correction: reuse scheduling mechanism, not body identity or cadence.
 
 | Channel | Commit and policy owner | Default debounce / ceiling | Persistence |
 | --- | --- | --- | --- |

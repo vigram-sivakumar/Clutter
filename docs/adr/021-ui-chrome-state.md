@@ -66,11 +66,11 @@ None of these are permanently forbidden from ever reaching `Workspace` — the b
 
 ### Persistence
 
-**Everything added here stays session-only**, consistent with ADR-006's deliberate, still-unrevoked stance: `.clutter/workspace.json`/a `WorkspaceSnapshot` serializer is explicitly named as future, additive, and gated on an actual product decision — not something this ADR triggers. `docs/architecture-evolution-roadmap.md` §3 already scopes this exact persistence work ("Folder Persistence (workspace-level)," sized S–M, zero dependencies) as a separate, later item; this ADR does not pull it forward. If/when that decision is made, every field this ADR adds becomes a natural, additive line in that serializer — nothing here needs to be redesigned to become persistable later.
+**Everything added here stays session-only**, consistent with ADR-006's deliberate, still-unrevoked stance: `.clutter/workspace.json`/a `WorkspaceSnapshot` serializer is explicitly named as future, additive, and gated on an actual product decision — not something this ADR triggers. `docs/archive/legacy/architecture-evolution-roadmap.md` §3 already scopes this exact persistence work ("Folder Persistence (workspace-level)," sized S–M, zero dependencies) as a separate, later item; this ADR does not pull it forward. If/when that decision is made, every field this ADR adds becomes a natural, additive line in that serializer — nothing here needs to be redesigned to become persistable later.
 
 ### Explicitly out of scope
 
-- The `docs/architecture-evolution-roadmap.md` §3 "Workspace Active-View Model" item (replacing `activePageId`/`activeFolderId` with a tagged `activeView` union to support "viewing Favorites"/"viewing All Tasks") is a different, larger, already-separately-scoped decision — it concerns which *content view* the main pane shows, not which *sidebar tab* is showing. Not touched here.
+- The `docs/archive/legacy/architecture-evolution-roadmap.md` §3 "Workspace Active-View Model" item (replacing `activePageId`/`activeFolderId` with a tagged `activeView` union to support "viewing Favorites"/"viewing All Tasks") is a different, larger, already-separately-scoped decision — it concerns which *content view* the main pane shows, not which *sidebar tab* is showing. Not touched here.
 - Navigation history (back/forward) — ADR-016's scope, not this one.
 - Splitter/panel geometry's eventual shared home, if a second consumer ever appears — deferred until that happens.
 

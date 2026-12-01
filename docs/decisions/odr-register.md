@@ -15,7 +15,7 @@ Decision records are not limited to files named ADR or ODR. The [editor decision
 | [DOM structure agreement](../markdown-dom-structure-agreement.md) | Extract binding geometry/source rules; distinguish proposed migrations |
 | [Table selection and clipboard](../table-range-selection-clipboard-ux-contract.md) | Reconcile against production engine acceptance and later ledger |
 | [Table rewrite ledger](../table-rewrite-progress.md) | Extract current contracts; preserve historical milestones, failures and owner approvals |
-| [Compact Markdown migration](../compact-markdown-implementation-plan.md) | Preserve accepted single-string and read-only Reference decisions |
+| [Compact Markdown migration](../archive/legacy/compact-markdown-implementation-plan.md) | Preserve accepted single-string and read-only Reference decisions |
 | [Lezer fragment boundary](../lezer-markdown-fragment-boundary.md) | Preserve accepted parser correction and removal criteria |
 | [Editor research index](../editor-research/README.md) | Review every linked research file and embedded decision; retain empirical evidence |
 | [Architecture simplification ledger](../architecture-simplification-progress.md) | Preserve implementation/verification provenance for later ADRs and owner-approved UX decisions |

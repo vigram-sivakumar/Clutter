@@ -6,7 +6,7 @@
 
 The [distribution ODR](../sparkle-updater-and-beta-distribution-odr.md) defines one Markdown/persistence architecture with universal macOS artifacts. Direct DMG and Terminal installations use the unsandboxed Sparkle variant; the App Store variant retains the sandbox, security-scoped bookmarks and Apple update mechanism. This supersedes the earlier assertion that all packaged variants are sandboxed. Both require atomic writes and native authorisation. Direct Create Space uses Documents without Clutter's folder-authorisation panel; macOS may still request access. Profile migration preserves originals and does not move Space folders.
 
-The pinned [Tauri config](../../apps/app/src-tauri/tauri.conf.json) uses `com.vigram.clutter`, minimum macOS 13.3 and the base entitlements; it runs version, atomic, privacy and production build checks before packaging. Base config alone does not describe the direct channel override. The universal architecture is not evidence of Intel runtime validation. Apple Silicon evidence and deferred Intel, Developer ID, notarization and App Store credential gates are recorded in the ODR and [security audit](../release-architecture-security-audit.md).
+The pinned [Tauri config](../../apps/app/src-tauri/tauri.conf.json) uses `com.vigram.clutter`, minimum macOS 13.3 and the base entitlements; it runs version, atomic, privacy and production build checks before packaging. Base config alone does not describe the direct channel override. The universal architecture is not evidence of Intel runtime validation. Apple Silicon evidence and deferred Intel, Developer ID, notarization and App Store credential gates are recorded in the ODR and [security audit](../archive/legacy/release-architecture-security-audit.md).
 
 ## Commands and gates
 

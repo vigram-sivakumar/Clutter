@@ -4,7 +4,7 @@
 
 ## Security boundaries and evidence
 
-The [release architecture/security audit](../release-architecture-security-audit.md) is a dated evidence ledger, not certification. Keep filesystem authorisation, atomic writes, recovery, renderer/IPC trust boundaries, network permissions, Worker configuration and distribution gates separate. The [base Tauri configuration](../../apps/app/src-tauri/tauri.conf.json) contains production CSP, empty static asset scope and default capability selection; dev CSP is separate. This is configuration evidence, not a proof of all effective native grants or packaged CSP behaviour. Read actual permission, native and renderer owners before making security assertions.
+The [release architecture/security audit](../archive/legacy/release-architecture-security-audit.md) is a dated evidence ledger, not certification. Keep filesystem authorisation, atomic writes, recovery, renderer/IPC trust boundaries, network permissions, Worker configuration and distribution gates separate. The [base Tauri configuration](../../apps/app/src-tauri/tauri.conf.json) contains production CSP, empty static asset scope and default capability selection; dev CSP is separate. This is configuration evidence, not a proof of all effective native grants or packaged CSP behaviour. Read actual permission, native and renderer owners before making security assertions.
 
 ## Public documents and external evidence
 
