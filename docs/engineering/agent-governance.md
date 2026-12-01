@@ -2,7 +2,7 @@
 
 The governance relocation is active on the documentation testing branch. [AGENTS.md](../../AGENTS.md) is the universal mandatory entry; [CLAUDE.md](../../CLAUDE.md) and [Copilot instructions](../../.github/copilot-instructions.md) delegate to it. The [implementation workflow](implementation-workflow.md), [architecture compliance checklist](architecture-compliance.md), [naming](naming.md) and [writing principles](../design-system/writing-and-feedback.md) are the full-fidelity canonical governance documents. [ARCHITECTURE_RULES.md](../../ARCHITECTURE_RULES.md) retains its 14 rules and enforcement criteria, with only relocated governance references changed.
 
-The [frozen specification](../architecture-specification.md), [durability model](../durability-model.md), [editor decision log](../editor-architecture-decisions.md), [table ledger](../table-rewrite-progress.md) and approved amendments still govern until their respective authority migration. The remaining wiki summaries cannot override these contracts. The actual AGENTS text deliberately continues to require these original records until that gate, rather than assuming all candidate wiki contracts are final.
+The relocated [frozen specification](../architecture/frozen-specification.md), [durability contract](../architecture/durability-contract.md), [editor decision log](../decisions/editor-decision-log.md) and accepted amendments retain their original binding status. The [closed table rewrite ledger](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/table-rewrite-progress.md) remains historical verification evidence, not a new implementation instruction. AGENTS continues to require these records and the relevant topical wiki; the draft summaries cannot override the binding contracts until their reconciliation and acceptance are verified.
 
 ## Preservation and discovery
 
@@ -12,4 +12,4 @@ See [governance preservation](governance-preservation.md) for full-text and clau
 
 ## Remaining authority migration
 
-Reconcile and update the remaining frozen-spec, target/assessment, durability, editor and table references together with their owning contracts and approved historical archive destinations. Preserve unresolved decisions, exact verification evidence and all mandatory gates. Final branch promotion still requires exact candidate checks and explicit owner approval. No release is authorized.
+All inventoried original full records have been relocated or archived. Reconcile the remaining topical summaries against the relocated binding records and accepted amendments, verify live references and anchors, and distinguish historical evidence from current instructions. Preserve unresolved decisions, exact verification evidence and all mandatory gates. Final branch promotion still requires exact candidate checks and explicit owner approval. No release is authorized.

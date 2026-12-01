@@ -1,6 +1,6 @@
 # Historical evidence archive
 
-All 67 snapshots are exact original Git blobs from 3768345ac2af63ced653088d256f192f3f714501; their decision status, text and historical implementation evidence are preserved. Twenty-six original paths are retired; the remaining 41 copies are staged while original authority remains in force. This is not the final wiki authority cutover.
+All 67 snapshots are exact original Git blobs from 3768345ac2af63ced653088d256f192f3f714501; their decision status, text and historical implementation evidence are preserved. All 67 original full records have been relocated or archived; only the three approved non-normative compatibility pointers remain at former paths. Binding relocated records and accepted amendments remain in force. This is not final wiki authority cutover or promotion approval.
 
 Snapshot-internal relative links preserve original spelling and may not resolve from the relocated directory. Use the pinned original source links below for historical navigation. The final migration must separately resolve archive navigation and active references. The [migration register](../engineering/documentation-migration.md) records the approved layout and execution status.
 
