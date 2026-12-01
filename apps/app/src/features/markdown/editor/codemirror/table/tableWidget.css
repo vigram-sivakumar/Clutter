@@ -109,7 +109,7 @@
    * cached "collapsed border" model, rather than each cell simply
    * painting its own border. Root-caused via direct WKWebView
    * investigation (Tauri app, real OS focus loss/regain — see
-   * `docs/tauri-webkit-editor-issues.md`-style findings, not reproducible
+   * `docs/testing/native-webkit.md`-style findings, not reproducible
    * in a Chromium-only check): after the app regained OS focus and the
    * table's stale compositing layer had to repaint, the horizontal
    * `border-bottom` segments repainted before the vertical `border-right`

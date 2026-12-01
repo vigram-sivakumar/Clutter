@@ -47,3 +47,7 @@ The [Lezer correction record](../lezer-markdown-fragment-boundary.md) is a separ
 ## Historical performance observations
 
 M4b measured entry-static JS 3,498,420 to 2,526,428 bytes (27.78% reduction), gzip 944,747 to 754,865 bytes (20.10%); separate PDF runtime and emoji projection explain the measured static-entry change. Later reported emitted main and separate PDF sizes differ slightly. Search nearest-occurrence comparison recorded single-run warm partial phrase medians (1k/10k/50k): 15.3/132/642 ms before, 14.4/122.0/592.7 ms after. Longest cold slice was 67.7 vs 52.0 ms, cause unestablished; no statistical, universal or native startup latency claim. Preserve [M4b ledger](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-simplification-progress.md#L1001-L1050). The worker tuning selection of eight forks retained timezone isolation and machine headroom; twelve was faster in one run, threads failed; no retuning authorized.
+
+## Native WebKit evidence
+
+[WebKit caret and geometry investigation](native-webkit.md) preserves the full empirical record, reproduction corpus, direction-dependent thresholds, trusted-input methodology and independent navigation checks. These are historical measured outcomes, not proof of the current exact candidate. Later accepted editor decisions supersede obsolete CSS/decoration recipes. Keep real native verification distinct from jsdom and Chromium.

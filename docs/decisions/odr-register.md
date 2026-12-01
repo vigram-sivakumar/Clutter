@@ -17,7 +17,7 @@ Decision records are not limited to files named ADR or ODR. The [editor decision
 | [Table rewrite ledger](../table-rewrite-progress.md) | Extract current contracts; preserve historical milestones, failures and owner approvals |
 | [Compact Markdown migration](../archive/legacy/compact-markdown-implementation-plan.md) | Preserve accepted single-string and read-only Reference decisions |
 | [Lezer fragment boundary](../lezer-markdown-fragment-boundary.md) | Preserve accepted parser correction and removal criteria |
-| [Editor research index](../editor-research/README.md) | Review every linked research file and embedded decision; retain empirical evidence |
+| [Editor research index — original](https://github.com/vigram-sivakumar/Clutter/blob/df521d50398cbe045bd8e54b55e0459a32c11b76/docs/editor-research/README.md) | Research sequence preserved; [editor evidence navigation](../editor/README.md#research-and-decision-evidence), archived originals and amendment routes retained |
 | [Architecture simplification ledger](../architecture-simplification-progress.md) | Preserve implementation/verification provenance for later ADRs and owner-approved UX decisions |
 
 No ODR is newly declared superseded or binding by this inventory. Full per-clause review and exact authoritative destination mapping remain pending.

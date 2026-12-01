@@ -1,5 +1,7 @@
 # Tauri / WebKit Editor Issues
 
+> **Historical empirical record.** Relocated without altering the original investigation text. [Original context](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/tauri-webkit-editor-issues.md) · [Exact archive](../archive/legacy/tauri-webkit-editor-issues.md). Later accepted rendering decisions supersede historical implementation recipes. This record is not current-candidate native acceptance.
+
 ## Purpose
 
 This document records WebKit/Tauri-specific behavior discovered while testing the Markdown editor — especially behavior that differs from Chromium and affects DOM rendering, caret geometry, selection, or keyboard navigation. It is the durable record for this class of issue; do not fold this material into the architecture specification, the ADR log, or the editor architecture decisions doc — those govern the editor's design, not browser-engine quirks discovered while verifying it.

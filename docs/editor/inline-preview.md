@@ -35,3 +35,5 @@ The [accepted original ODR](https://github.com/vigram-sivakumar/Clutter/blob/376
 - §4.12 and §9: demonstrate structural invariants with representative participants, including nested and flush versus non-flush cases, rather than a combinatorial rule matrix. Preserve regression coverage for original failure cases under the amended expected results.
 
 Original migration phases, module splits, renderer primitives and unresolved research are historical implementation context, not additional authority. The original ODR remains accessible in full, with its normative algorithm, alternatives and acceptance plan. No new decision or regression result is inferred by moving it.
+
+Native caret and geometry changes must respect the [WebKit verification record](../testing/native-webkit.md), including independent ArrowUp and ArrowDown sweeps, horizontal navigation, negligible concealed marker geometry and trusted native input. The historical 0.05px measurement is not a mandate to reintroduce a superseded concealment technique. The original corpus and methodology remain intact.
