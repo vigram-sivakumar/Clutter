@@ -70,7 +70,7 @@ const HEADING_CLASS_BY_NODE_NAME: ReadonlyMap<string, string> = new Map([
 /**
  * The single authoritative mechanism for resolving inline Live Preview
  * visibility. Originally built per the Inline Live Preview Region ODR
- * (docs/editor-research/inline-live-preview-region-odr-v1.md); its central
+ * (docs/archive/legacy/editor-research/inline-live-preview-region-odr-v1.md); its central
  * "ancestor-or-self engaged ⇒ whole region is source" rule is **superseded
  * below (2026-09-26 correction)** — see docs/editor-architecture-decisions.md's
  * correction entry of that name for the full investigation. Supersedes

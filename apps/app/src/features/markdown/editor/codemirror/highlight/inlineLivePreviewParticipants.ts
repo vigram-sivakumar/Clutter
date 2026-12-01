@@ -17,7 +17,7 @@ import { ConcealedMarkerWidget } from './ConcealedMarkerWidget';
  * Declaration of which Markdown constructs participate in inline Live
  * Preview visibility, and how each one renders **when it is not
  * revealed** — per the Inline Live Preview Region ODR
- * (docs/editor-research/inline-live-preview-region-odr-v1.md).
+ * (docs/archive/legacy/editor-research/inline-live-preview-region-odr-v1.md).
  *
  * ODR §4.5: a participant's renderer owns decoration and visual
  * representation **only**. It never computes, consults, or overrides

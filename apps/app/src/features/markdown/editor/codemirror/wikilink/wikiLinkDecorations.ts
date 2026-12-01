@@ -21,7 +21,7 @@ export const embedAsWikiLinkPresentation = Facet.define<boolean, boolean>({ comb
  * function owns only the WikiLink-specific facts (scanning, resolution,
  * widget construction), per ODR §4.5; it has no opinion on engagement,
  * tree traversal, or atomic-range membership, all of which are the
- * shared mechanism's responsibility (docs/editor-research/inline-live-preview-region-odr-v1.md).
+ * shared mechanism's responsibility (docs/archive/legacy/editor-research/inline-live-preview-region-odr-v1.md).
  *
  * An empty or whitespace-only path (`[[]]`, `[[ ]]` — both valid,
  * well-formed WikiLink syntax) also returns `null`, same as a stale-tree

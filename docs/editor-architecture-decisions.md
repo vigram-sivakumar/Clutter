@@ -371,7 +371,7 @@ _Recommended, not locked._ Full research: [cm6-live-preview-rendering-architectu
 
 ## Nested inline Live Preview visibility — Locked (2026-08-24)
 
-**Full contract: [inline-live-preview-region-odr-v1.md](./editor-research/inline-live-preview-region-odr-v1.md). Accepted, binding; implementation not yet performed.**
+**Full contract: [inline-live-preview-region-odr-v1.md](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-research/inline-live-preview-region-odr-v1.md). Accepted, binding; implementation not yet performed.**
 
 - **Live Preview visibility resolves at the structural inline _rendering-region_ level, not per construct and never per plugin.** A node renders as source iff some visibility-participating **ancestor-or-self** is directly engaged. The syntax tree is authoritative for containment; `isTokenEngaged` stays the unchanged primitive for _direct_ engagement and is never duplicated or replaced.
 - **A nested region has one coherent preview/source state** — mixed outer-revealed/inner-concealed output is a contract violation. Construct renderers own decoration only, never engagement policy. No pairwise or combination-specific logic is permitted, and adding a construct must not require touching existing constructs.
