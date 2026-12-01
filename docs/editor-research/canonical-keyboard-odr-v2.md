@@ -25,8 +25,8 @@ contract is ambiguous.
 Companion/evidence documents (retained, not rewritten, per this archive's
 own no-rewrite convention):
 [keyboard-odr-test-matrix.md](./keyboard-odr-test-matrix.md),
-[backspace-indentation-investigation.md](./backspace-indentation-investigation.md),
-[legacy-editor-keyboard-behavior-recovery.md](./legacy-editor-keyboard-behavior-recovery.md),
+[backspace-indentation-investigation.md](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-research/backspace-indentation-investigation.md),
+[legacy-editor-keyboard-behavior-recovery.md](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-research/legacy-editor-keyboard-behavior-recovery.md),
 [canonical-keyboard-odr-v1.md](./canonical-keyboard-odr-v1.md) (historical).
 
 ---
@@ -324,7 +324,7 @@ list-item no-op cell called out above kept distinct from it.
 removes one 3-space indentation unit according to the §1 model — **not**
 arbitrary individual characters, and **not** the CM6-default
 tab-stop-modulo-2 behavior empirically observed pre-adoption
-(`backspace-indentation-investigation.md` §1.3). This is a direct,
+([backspace-indentation-investigation.md](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-research/backspace-indentation-investigation.md) §1.3). This is a direct,
 named change from currently observed behavior — see §7.2.
 
 **Distinct from indentation-Backspace** (must not be merged into one
@@ -334,14 +334,14 @@ case, restating the frozen requirement from `keyboard-odr-test-matrix.md`):
 - Deletion of indentation (caret position #2, this section's own scope)
 - Marker deletion (caret position #5, inside the marker itself — the
   corruption-producing gap already flagged `[A]` in
-  `backspace-indentation-investigation.md`, **still unresolved, not
+  [backspace-indentation-investigation.md](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-research/backspace-indentation-investigation.md), **still unresolved, not
   addressed by the indentation contract at all** — restated in §7.3)
 - Structural list dedent (caret position #6/#8, at content-start —
   production's existing marker-preserving `deleteMarkupBackwardSubtreeAware`,
   preserved as a mechanism per §3's note, delta recomputed to exactly 3)
 - Deletion at content start (alias of the above)
 - Deletion immediately before a marker (caret position #4 — this is the
-  position `backspace-indentation-investigation.md` §1.5 found never
+  position [backspace-indentation-investigation.md](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-research/backspace-indentation-investigation.md) §1.5 found never
   reaches Clutter's own structural code at all; under §1 adoption it
   **should**, per the contract's own "Backspace... remove one 3-space
   indentation unit" language, but doing so requires the fix flagged in
@@ -485,7 +485,7 @@ this pass, listed only for completeness). **Not decided here.**
 
 ### 7.2 Backspace must change from currently-observed behavior, not merely be redocumented
 
-`backspace-indentation-investigation.md` established `[A]` that
+[backspace-indentation-investigation.md](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-research/backspace-indentation-investigation.md) established `[A]` that
 caret-before-marker Backspace currently uses CM6's generic
 `indentUnit`-modulo-2 snapping (or, for some widths, upstream
 `deleteMarkupBackward`'s single-line edit) — never Clutter's own

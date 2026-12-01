@@ -14,7 +14,7 @@ recorded here are **frozen invariants to test against**, not approval to
 implement or change any current behavior. Do not read anything in this
 document as authorization to touch keyboard-handling code.
 
-Companion document: `legacy-editor-keyboard-behavior-recovery.md` (evidence
+Companion document: [legacy-editor-keyboard-behavior-recovery.md](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-research/legacy-editor-keyboard-behavior-recovery.md) (evidence
 layer — the recovered old-editor matrix this ODR will eventually be
 reconciled against). This document is the decision/invariant layer; that one
 is the evidence layer. Same relationship as
@@ -540,7 +540,7 @@ eventual ODR decision is made against verified facts rather than assumption.
 
 Full findings, live-executed against the real extension stack (no
 production code or test files modified — a scratch spec was created,
-used, and deleted): [backspace-indentation-investigation.md](./backspace-indentation-investigation.md).
+used, and deleted): [backspace-indentation-investigation.md](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-research/backspace-indentation-investigation.md).
 
 **Summary of what was verified [A] (directly observed by executing the real
 code):**
