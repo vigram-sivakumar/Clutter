@@ -82,6 +82,9 @@ If a PR touches multiple subsystems, run every relevant section separately for e
 
 - [ ] Was the root cause identified and the current baseline recorded? **(must be YES)**
 - [ ] Were architecture and interaction contracts checked, with the smallest correct change and regression coverage? **(must be YES)**
+- [ ] Was the [behavioural preservation gate](implementation-workflow.md#behavioural-preservation-gate-owner-approved-2026-12-01) completed, including the pre-edit impact matrix and final production/test diff review, for every affected contract? **(must be YES before publishing a runtime candidate)**
+- [ ] Does any runtime or test change silently supersede an approved invariant, weaken protected assertions, or treat a prohibited state as an expected result?
+- [ ] Are affected interaction sequences, negative assertions, shared entrypoints and the regression counterexample covered, with actual execution evidence distinguished from source review and missing checks? **(must be YES for coverage/review before candidate publication and required execution at acceptance)**
 - [ ] Were required type/build and complete affected regression checks actually executed and passed, including full app regression at the risk-based batch, promotion and release gates under §7? **(must be YES at acceptance, or not applicable for documentation-only changes)**
 - [ ] Did the author identify all affected consumers of the root architectural responsibility and verify actual integration paths, not just a symptom or changed file? **(must be YES for runtime corrections)**
 - [ ] Was native WebKit/Tauri behaviour verified on the changed revision where required by rulebook §7? **(must be YES, or explicitly not applicable)**

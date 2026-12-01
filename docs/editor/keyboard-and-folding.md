@@ -20,6 +20,10 @@ Backspace first handles a hard-break boundary, literal same-line marker chains, 
 
 [editorDefaultKeymap.ts](../../apps/app/src/features/markdown/editor/codemirror/editorDefaultKeymap.ts) removes Mod-[ and Mod-] from the CM6 default keymap, because application Go back/forward own them. A no-op handler would still intercept the event. Table cells have separate intentional navigation and visual line-break handling; see [tables](tables.md).
 
+## Rendered embed keyboard contract
+
+The [permanent embed atomicity invariant](../decisions/embed-block-boundaries.md#permanent-embed-atomicity-invariant) is binding: a rendered standalone embed is an atomic object, not a text caret destination. The canonical decision specifies directional boundary deletion, empty-line removal with object selection, explicit source editing, navigation and required regression coverage. Preserve these rules alongside ordinary text/list/table keyboard contracts; a change to whitespace handling must not silently weaken object selection.
+
 ## Fold ownership
 
 The owner-approved 28 November UX replaces the earlier list/paragraph fold design. [foldSemantics.ts](../../apps/app/src/features/markdown/editor/codemirror/fold/foldSemantics.ts) is the positive allowlist for document folds: heading opening lines (ATX H1–H6, Setext H1/H2) and fenced-code opening lines. CM6 owns the fold state and effects. Generic paragraph, list, task, quote and table folds are not exposed. Saved folds are restored only if their exact range matches a currently eligible fold; malformed, stale and retired ranges must not hide content. Whole note-embed collapse is a separate widget mechanism, not a document fold; no inner embed fold controls.
