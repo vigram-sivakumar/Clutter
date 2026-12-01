@@ -4,7 +4,7 @@
 
 ## Context
 
-Phase 5 shipped target-doc items 16-17 (the Ingest folder merge, the `VaultPath` extraction) plus one item bundled in during planning (relocating the Persistence Gate and `MoveService` to their target-specified folder). As with every prior phase, re-grounding the plan in the current repository — rather than reusing the original migration plan's assumptions — surfaced real divergences, plus one genuine self-contradiction inside `architecture-target.md` itself, not just between the docs and the code. This ADR records all of it, following `docs/engineering/implementation-workflow.md`'s divergence process.
+Phase 5 shipped target-doc items 16-17 (the Ingest folder merge, the `VaultPath` extraction) plus one item bundled in during planning (relocating the Persistence Gate and `MoveService` to their target-specified folder). As with every prior phase, re-grounding the plan in the current repository — rather than reusing the original migration plan's assumptions — surfaced real divergences, plus one genuine self-contradiction inside `docs/archive/legacy/architecture-target.md` itself, not just between the docs and the code. This ADR records all of it, following `docs/engineering/implementation-workflow.md`'s divergence process.
 
 ## Decisions
 
@@ -22,9 +22,9 @@ The actual set, found by grepping the whole tree for `.split('/')`/`.lastIndexOf
 
 **Disposition:** permanent. `VaultPath`'s regression signature (`ARCHITECTURE_RULES.md` rule 10) is now mechanically absent from the codebase outside `vault/ingest/VaultPath.ts` and `platform/`.
 
-### 3. `VaultPath` is a pure value object, placed inside `vault/ingest/`, resolving a self-contradiction in `architecture-target.md`
+### 3. `VaultPath` is a pure value object, placed inside `vault/ingest/`, resolving a self-contradiction in `docs/archive/legacy/architecture-target.md`
 
-`architecture-target.md` §11 is titled "Storage Extensibility Seam (cross-cutting, **not a folder** — a rule)" and its prose says path logic "goes through one small `VaultPath` helper in Vault Ingest." But the same document's Folder Organization diagram listed `vault/path/` as an independent top-level folder, a sibling of `ingest/` — directly contradicting §11's own heading. This wasn't a code-vs-doc gap like every other finding in this migration; it was the target document disagreeing with itself.
+`docs/archive/legacy/architecture-target.md` §11 is titled "Storage Extensibility Seam (cross-cutting, **not a folder** — a rule)" and its prose says path logic "goes through one small `VaultPath` helper in Vault Ingest." But the same document's Folder Organization diagram listed `vault/path/` as an independent top-level folder, a sibling of `ingest/` — directly contradicting §11's own heading. This wasn't a code-vs-doc gap like every other finding in this migration; it was the target document disagreeing with itself.
 
 Resolved per explicit direction: `VaultPath` is a file, `vault/ingest/VaultPath.ts`, not a new folder — matching §11's prose. The Folder Organization diagram is corrected in this same commit to remove the contradictory `path/` row. This also settles a dependency question for free: `Vault` (domain model, `vault/model/`) importing `VaultPath` needs no new entry in the dependency diagram, since spec §3 already allows `Vault` to depend on Vault Ingest.
 

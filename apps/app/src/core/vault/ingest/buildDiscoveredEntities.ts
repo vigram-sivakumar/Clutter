@@ -76,7 +76,7 @@ export interface DiscoveredEntitiesOptions {
  * The one implementation both VaultBuilder (initial scan, scoped to the
  * whole vault) and VaultSyncService (incremental scan, scoped to a subtree
  * just discovered on disk) build entities from — per
- * docs/architecture-specification.md §2's identity-resolution determinism
+ * docs/architecture/frozen-specification.md §2's identity-resolution determinism
  * invariant, scan and sync must not maintain two different interpretations
  * of the same filesystem shape.
  */

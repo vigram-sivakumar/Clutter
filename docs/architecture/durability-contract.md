@@ -6,7 +6,7 @@
 
 This document defines the durability vocabulary Clutter's architecture already implements, so that future ADRs and implementation work can refer to a specific stage by name instead of re-deriving what "saved" means each time the question comes up.
 
-**This is not an ADR.** It makes no decision, proposes no feature, and changes no code. It is a precise description of guarantees the current, frozen architecture (`architecture-specification.md`) already makes — and, equally precisely, guarantees it does not make. This revision reflects ADR-062's separate crash-recovery safety net and ADR-063's in-force atomic writer. Future version history and cloud sync remain outside this model.
+**This is not an ADR.** It makes no decision, proposes no feature, and changes no code. It is a precise description of guarantees the current, frozen architecture (`docs/architecture/frozen-specification.md`) already makes — and, equally precisely, guarantees it does not make. This revision reflects ADR-062's separate crash-recovery safety net and ADR-063's in-force atomic writer. Future version history and cloud sync remain outside this model.
 
 **How to use this document:** a future ADR proposing a change to persistence, editing, or sync behavior should state which stage(s) it affects, using the names below, and whether it changes that stage's guarantee or adds a new one. "This strengthens Durable's guarantee against power loss" or "this adds a new stage between Committed and Durable" are the kinds of statements this vocabulary exists to make possible.
 

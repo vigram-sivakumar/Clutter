@@ -1,6 +1,6 @@
 # ADR-053: A persistent parsed-note cache — a content-addressed memo of `FrontmatterParser.parse`, stored in the application cache directory
 
-**Status:** Accepted (approved for implementation, 2026-10-14, with the revisions below incorporated). Builds on [ADR-004](./004-lazy-projections.md) and ARCHITECTURE_RULES.md rule 8 ("derived data is disposable"); sits inside rule 2's scope note (caches are outside the Persistence Gate). Its Platform, Vault Ingest and Composition Root additions (a native cache store and backend seam, an optional memo argument on `VaultScanner`/`DocumentLoader`, a `FrontmatterParser.split`, and the `Application` wiring) amend `architecture-specification.md` §1/§2/§11; the specification is updated with this ADR's acceptance (docs/engineering/implementation-workflow.md §4).
+**Status:** Accepted (approved for implementation, 2026-10-14, with the revisions below incorporated). Builds on [ADR-004](./004-lazy-projections.md) and ARCHITECTURE_RULES.md rule 8 ("derived data is disposable"); sits inside rule 2's scope note (caches are outside the Persistence Gate). Its Platform, Vault Ingest and Composition Root additions (a native cache store and backend seam, an optional memo argument on `VaultScanner`/`DocumentLoader`, a `FrontmatterParser.split`, and the `Application` wiring) amend `docs/architecture/frozen-specification.md` §1/§2/§11; the specification is updated with this ADR's acceptance (docs/engineering/implementation-workflow.md §4).
 
 ## Context
 

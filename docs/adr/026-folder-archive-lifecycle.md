@@ -117,7 +117,7 @@ A page or folder nested inside an archived folder must not appear in ordinary wo
 ## Consequences
 
 - `Folder` gains full lifecycle parity with `Page`: create, delete, move, rename, archive, restore — all through `FolderOperations` and the Persistence Gate.
-- `architecture-specification.md` §7 (`FolderOperations`'s public API) gains `archive(folderId)`/`restore(folderId)` once this ADR is accepted — not before.
+- `docs/architecture/frozen-specification.md` §7 (`FolderOperations`'s public API) gains `archive(folderId)`/`restore(folderId)` once this ADR is accepted — not before.
 - `MembershipSelector` gains one new predicate; no other subsystem's contract changes.
 
 ## Why This Approach Is Preferred

@@ -1,6 +1,6 @@
 # Architecture Compliance Checklist
 
-Use this during PR review against `docs/architecture-specification.md`. It does not explain the architecture — see that document and `ARCHITECTURE_RULES.md` for rationale.
+Use this during PR review against `docs/architecture/frozen-specification.md`. It does not explain the architecture — see that document and `ARCHITECTURE_RULES.md` for rationale.
 
 **Convention:** every item is phrased so the required answer is **No**, unless marked **(must be YES)**. A "Yes" on an unmarked item is a violation: block the PR, or require an ADR amendment if the author believes the rule itself is wrong. Don't silently wave it through as "just this once" — that is precisely the pattern that produced the current fragmentation.
 
@@ -15,7 +15,7 @@ If a PR touches multiple subsystems, run every relevant section separately for e
 - [ ] Does this PR add a dependency from `Workspace` to anything other than nothing (Workspace must remain dependency-free)?
 - [ ] Does this PR make `NavigationRouter` depend on the Persistence Gate directly (instead of going through `PageOperations`/`FolderOperations`)?
 - [ ] Does this PR make Sync depend on the application layer (`PageOperations`/`FolderOperations`) rather than only on Platform, Vault Ingest, and Vault?
-- [ ] Does this PR introduce a new cross-subsystem import that isn't reflected in the dependency diagram in `docs/architecture-target.md`?
+- [ ] Does this PR introduce a new cross-subsystem import that isn't reflected in the dependency diagram in `docs/archive/legacy/architecture-target.md`?
 
 ## Ownership Rules
 
@@ -106,7 +106,7 @@ For batching and editor/table work use the verification cadence and full regress
 - [ ] Does this PR reintroduce anything already deleted as dead (orphaned `packages/` code, the confirmed-dead files, the unused `overlay` barrel) under a new name?
 - [ ] Does this PR mark something "temporary" or "TODO: fix later" without an issue/ADR reference and a phase it belongs to?
 - [ ] Does this PR complete a migration-plan phase only partially, in a way that leaves the codebase with *both* the old and new pattern live for the same capability with no tracking issue for finishing the migration?
-- [ ] Does this PR change `docs/architecture-specification.md` to match what the code does, instead of changing the code to match the spec — without an accompanying ADR explaining why the spec itself was wrong?
+- [ ] Does this PR change `docs/architecture/frozen-specification.md` to match what the code does, instead of changing the code to match the spec — without an accompanying ADR explaining why the spec itself was wrong?
 
 ---
 

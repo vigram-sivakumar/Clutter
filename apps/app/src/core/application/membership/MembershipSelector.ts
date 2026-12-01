@@ -322,7 +322,7 @@ export class MembershipSelector {
    * rule alone — they are ordinary, fully-synced vault content, never
    * excluded from scanning or sync (VaultScanner/VaultSyncService only ever
    * exclude `.clutter` itself, via isClutterInternalPath — see
-   * docs/architecture-specification.md and ReservedResources.ts). Renaming
+   * docs/architecture/frozen-specification.md and ReservedResources.ts). Renaming
    * `Project` -> `.Project` externally still updates the Vault (Sync's
    * job); this predicate only decides whether the *already-synced* result
    * renders, which is why it lives here and not in VaultScanner/Sync.

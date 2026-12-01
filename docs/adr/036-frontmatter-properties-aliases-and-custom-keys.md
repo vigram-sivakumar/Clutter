@@ -4,7 +4,7 @@
 
 ## Context
 
-The page Properties panel (`components/property-list/`, fed by `app/layouts/page/buildPageProperties.ts`) grew from read-only display into editing, one Property at a time. Two of those steps changed what the Vault Ingest and `PageOperations` contracts must cover, and neither was reflected in `architecture-specification.md`:
+The page Properties panel (`components/property-list/`, fed by `app/layouts/page/buildPageProperties.ts`) grew from read-only display into editing, one Property at a time. Two of those steps changed what the Vault Ingest and `PageOperations` contracts must cover, and neither was reflected in `docs/architecture/frozen-specification.md`:
 
 1. **Aliases became editable.** `aliases` was parsed for link resolution (`Page.analysis.aliases`) but was *not* one of the keys Clutter writes: `FrontmatterParser` captured its raw lines into `PageFrontmatter.unownedLines` and `FrontmatterSerializer` wrote them back verbatim (`PageMetadata.unownedFrontmatter`). Editing aliases on top of that would have produced two writers of the same key — an edited list plus the verbatim old lines — or, if the verbatim lines were dropped, lost every alias written in a form the edit path didn't parse.
 

@@ -13,7 +13,7 @@ export interface ResolvedDuplicateId {
  * calls this helper. Anywhere this runs, the id it's checking is about to
  * become a brand-new Folder/Page entry — so a collision here can only mean
  * two distinct files/directories persisted the same frontmatter `id`, i.e.
- * a genuine copy (see docs/architecture-specification.md's identity
+ * a genuine copy (see docs/architecture/frozen-specification.md's identity
  * determinism invariant: this is what keeps that invariant true when two
  * physical files disagree with it).
  *

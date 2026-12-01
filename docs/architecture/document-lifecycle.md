@@ -46,7 +46,7 @@ The original roadmap's missing Disposed wiring, commit-only verb, coalescing and
 
 ## Existing specification extraction
 
-The following preserves the full original section 9 of the [frozen specification](../architecture-specification.md), including its historical wording and examples, with decision links adjusted for this location. It is a temporary review working block, not a second permanent specification. Reconcile every API, amendment and cross-reference before retiring the old section.
+The following preserves the full original section 9 of the [frozen specification](frozen-specification.md), including its historical wording and examples, with decision links adjusted for this location. It is a temporary review working block, not a second permanent specification. Reconcile every API, amendment and cross-reference before retiring the old section.
 
 ### Responsibilities
 Own the live edit buffer, revision tracking, and save-lifecycle state for pages currently open in an editor — kept as `PageOperations`'s internal collaborator, not a peer application-layer service.

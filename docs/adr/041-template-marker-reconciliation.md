@@ -47,7 +47,7 @@ This is the same shape of problem [ADR-026](./026-folder-archive-lifecycle.md)'s
 
 ## Consequences
 
-- `docs/architecture-specification.md` §Sync: the "Sync never initiates a write" invariant's exception now names template-marker repair beside archive-metadata repair; the internal-collaborator list and the move sequence mention it.
+- `docs/architecture/frozen-specification.md` §Sync: the "Sync never initiates a write" invariant's exception now names template-marker repair beside archive-metadata repair; the internal-collaborator list and the move sequence mention it.
 - Sync gains a second, narrow, frontmatter-only write (same pipeline, same justification as archive repair). It never changes a note's body.
 - A user's own scalar `kind` is replaced when the page enters `Templates/` and is not restored when it leaves (only `kind: template` is removed). That is the accepted cost of "update it if it exists".
 - Moving a whole **folder** into or out of `Templates/` is not repaired live (there is no folder-level rule and the subtree scan does not run the page rule); the startup pass repairs its pages on the next launch.

@@ -20,7 +20,7 @@ Introduce `PageOperations` and `FolderOperations` as the complete application-la
 
 - Two files (`PageOperations.ts`, `FolderOperations.ts`) now carry meaningfully more code each than any single one of the six files they replace. This is intentional — the review's central finding was that the problem was too many files for one concept, not that individual files were too large.
 - A genuinely new aggregate (Templates, Attachments, whatever comes next) gets its own facade following the identical shape, rather than being folded into `PageOperations` — this is the release valve that keeps the two current facades from becoming a dumping ground for unrelated concepts.
-- Existing tests for the six retired files carry over largely unchanged (per the migration plan in `docs/architecture-target.md`), since the underlying logic doesn't change, only its file location and its write path (per ADR-001).
+- Existing tests for the six retired files carry over largely unchanged (per the migration plan in `docs/archive/legacy/architecture-target.md`), since the underlying logic doesn't change, only its file location and its write path (per ADR-001).
 
 ## Why This Approach Is Preferred
 

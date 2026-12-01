@@ -46,7 +46,7 @@ Adopt **Design B**.
 2. `DocumentRegistry.open(id: string, initialContent: string): DocumentSession` — matches spec §9's already-stated signature exactly; this is a correction toward the frozen spec, not a new decision requiring a spec amendment for this method.
 3. `SaveCoordinator`'s five `session.page.id` lookups become `session.id` — mechanical, no behavioral change for already-persisted pages.
 4. Callers that need domain metadata alongside a session (title, path, type, whether the id is backed by a real `Vault` page) resolve it independently at the call site — `vault.getPage(id)` when it exists, or a small, separately-owned descriptor when it doesn't (defined and owned by whichever facade needs it — `PageOperations` for drafts, per ADR-017 — not by `DocumentEditing`). `toResourcePageModel` already takes `page: Page` and `session: DocumentSession` as independent parameters and never reads `session.page` — no change needed there.
-5. `architecture-specification.md` §9 is corrected to match this shipped, now-conformant signature (removing the pre-existing, undocumented divergence), once accepted.
+5. `docs/architecture/frozen-specification.md` §9 is corrected to match this shipped, now-conformant signature (removing the pre-existing, undocumented divergence), once accepted.
 
 ## Relationship to ADR-017
 
@@ -65,7 +65,7 @@ See the Evaluation Summary above (Designs A and C) for the full comparison; summ
 - `PageOperations` (and any future facade with the same need) becomes responsible for pairing a session with domain metadata when both exist — a small, explicit responsibility it already partially has (it already reads `Vault` for its own purposes; this adds one more read, not a new capability).
 - Test doubles for `DocumentSession`/`DocumentRegistry` no longer need to construct a full `Page` shape — a real, if secondary, testing-ergonomics improvement across the whole editing-engine test suite.
 - Templates, AI-proposed edits, a future plugin-exposed "current document," and future collaborative editing all compose with this shape without requiring any further change to `DocumentEditing` itself — each is "propose a `DocumentTransaction` against an id," which this design already does without qualification.
-- `architecture-specification.md` §9 changes from divergent-but-undocumented to conformant — a strict improvement in spec accuracy with no behavior change for any already-persisted-page code path.
+- `docs/architecture/frozen-specification.md` §9 changes from divergent-but-undocumented to conformant — a strict improvement in spec accuracy with no behavior change for any already-persisted-page code path.
 
 ## Why This Approach Is Preferred
 

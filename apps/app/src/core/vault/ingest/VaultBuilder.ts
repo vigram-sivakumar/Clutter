@@ -21,7 +21,7 @@ export interface VaultBuildResult {
    * scan (a genuine duplicate) and were built with a freshly generated id
    * instead. The caller is responsible for repairing the persisted
    * frontmatter to match — VaultBuilder stays read-only w.r.t. disk, per
-   * Ingest's invariant (docs/architecture-specification.md §2).
+   * Ingest's invariant (docs/architecture/frozen-specification.md §2).
    */
   readonly reassignedPagePaths: ReadonlySet<string>;
   /** Same as reassignedPagePaths, for folders (their `.folder.md`). */

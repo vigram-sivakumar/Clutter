@@ -8,7 +8,7 @@ This document records WebKit/Tauri-specific behavior discovered while testing th
 
 ## Scope
 
-These are frontend Markdown-editor rendering/caret-navigation issues specific to the Tauri/WebKit runtime. They do not involve backend persistence, the filesystem, the Vault, or any of the twelve subsystems `docs/architecture-specification.md` governs. Nothing in this document should be read as an architecture decision — it is a record of measured browser-engine behavior and the minimal fixes it required.
+These are frontend Markdown-editor rendering/caret-navigation issues specific to the Tauri/WebKit runtime. They do not involve backend persistence, the filesystem, the Vault, or any of the twelve subsystems `docs/architecture/frozen-specification.md` governs. Nothing in this document should be read as an architecture decision — it is a record of measured browser-engine behavior and the minimal fixes it required.
 
 ## Issue 1 — Zero-font-size concealed markers break ArrowDown
 

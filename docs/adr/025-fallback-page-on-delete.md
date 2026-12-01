@@ -8,7 +8,7 @@ Deleting the currently-active page (e.g. the only open Daily Note draft in an em
 
 The only place in the codebase that has ever decided "what page should be showing" from nothing is `Application.open()`, called exactly once at boot. `ADR-019` §"Why This Approach Is Preferred" already named `Application.open()` as "the correct long-term owner" of this class of decision, anticipating a future choice between Open Today's Note / Restore Last Session / Open Empty Workspace, and deliberately left it unparameterized until a real second caller existed. Deleting the active page down to nothing is that second caller.
 
-`docs/architecture-specification.md` §6's Delete sequence and §10 (`Workspace`) document `closePage(pageId)` only as "closes a page" — the next-active-page selection policy (`openPageIds.at(-1)`) and the missing "what happens when there's nothing left" step were both undocumented before this ADR.
+`docs/architecture/frozen-specification.md` §6's Delete sequence and §10 (`Workspace`) document `closePage(pageId)` only as "closes a page" — the next-active-page selection policy (`openPageIds.at(-1)`) and the missing "what happens when there's nothing left" step were both undocumented before this ADR.
 
 ## Decision
 
@@ -34,7 +34,7 @@ The only place in the codebase that has ever decided "what page should be showin
 
 ## Consequences
 
-- `docs/architecture-specification.md` §6 (Internal collaborators, Delete sequence) is amended to name the new callback and the new final step.
+- `docs/architecture/frozen-specification.md` §6 (Internal collaborators, Delete sequence) is amended to name the new callback and the new final step.
 - `PageOperations`'s constructor signature changes (one new trailing parameter); every construction call site (`Application.attachVault()` and all test fixtures building `PageOperations` directly) is updated to pass it — a no-op `() => {}` everywhere the test doesn't care about fallback behavior, a `vi.fn()` spy where the new regression tests assert on it.
 - No public API listed in spec §6's `PageOperations` code block changes — `delete()`'s signature and externally-observable contract (resolves `Promise<void>`, no existence check) are unchanged; only its post-condition (never leaves `Workspace` without an active page/folder when the vault has one available) is strengthened.
 - The `VaultSyncService`/Gate TOCTOU race (Decision item 6) remains open — a candidate for a future, narrowly-scoped ADR of its own (likely: a shared lock keyed by path/id spanning both coordinators, or routing Sync's file reads through the same queue the Gate uses for that id).

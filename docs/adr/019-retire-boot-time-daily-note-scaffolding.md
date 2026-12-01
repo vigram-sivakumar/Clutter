@@ -27,7 +27,7 @@ Separately, `Application.open()`'s hardcoded "resolve or draft today's note" beh
 
 ## Consequences
 
-- `docs/architecture-specification.md` §11 (Composition Root) is amended to match: the public API surface stays `bootstrap`/`attachVault`/`open`/`close` unchanged, but the Lifecycle prose and the Startup sequence's `ensureDirectoryForToday` step and `todayNotePath` references are removed/updated — per `docs/engineering/implementation-workflow.md` §4's divergence process, spec updated after this ADR, not silently.
+- `docs/architecture/frozen-specification.md` §11 (Composition Root) is amended to match: the public API surface stays `bootstrap`/`attachVault`/`open`/`close` unchanged, but the Lifecycle prose and the Startup sequence's `ensureDirectoryForToday` step and `todayNotePath` references are removed/updated — per `docs/engineering/implementation-workflow.md` §4's divergence process, spec updated after this ADR, not silently.
 - `DailyNoteService`'s constructor signature changes (drops `VaultFileSystem`); every construction call site (`Application.bootstrap()` and existing tests) updates to the zero-argument form.
 - ADR-017 §9's disclosed exception is now fully closed; no boot-time directory write remains anywhere in the Daily Notes path. Folder materialization has exactly one mechanism (`ensureFolderChain`, persist-time) and one caller (`PageOperations.persistDraft`).
 - `Application.open()`'s public shape (no parameters, decides internally) is unchanged from today's signature — this ADR is a dependency removal and an internal computation change, not a public API change requiring further spec amendment beyond the Lifecycle prose.

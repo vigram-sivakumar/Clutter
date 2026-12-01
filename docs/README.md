@@ -6,7 +6,7 @@ Clutter is a Markdown-native, local-first notes application for macOS. This entr
 
 ## Mandatory reading today
 
-Start with [AGENTS.md](../AGENTS.md), [the implementation rulebook](engineering/implementation-workflow.md), [architecture rules](../ARCHITECTURE_RULES.md), [compliance checklist](engineering/architecture-compliance.md) and the relevant [frozen architecture specification](architecture-specification.md). AGENTS.md contains the permanent constraints for every agent; [CLAUDE.md](../CLAUDE.md) and [Copilot instructions](../.github/copilot-instructions.md) delegate to it. The existing regression gate applies unchanged.
+Start with [AGENTS.md](../AGENTS.md), [the implementation rulebook](engineering/implementation-workflow.md), [architecture rules](../ARCHITECTURE_RULES.md), [compliance checklist](engineering/architecture-compliance.md) and the relevant [frozen architecture specification](architecture/frozen-specification.md). AGENTS.md contains the permanent constraints for every agent; [CLAUDE.md](../CLAUDE.md) and [Copilot instructions](../.github/copilot-instructions.md) delegate to it. The existing regression gate applies unchanged.
 
 ## Wiki preparation
 

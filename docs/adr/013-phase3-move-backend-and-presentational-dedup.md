@@ -4,13 +4,13 @@
 
 ## Context
 
-Phase 3 shipped the four items `docs/architecture-target.md`'s migration plan lists (items 9–12): expose `PageOperations.move`, expose `restore` in the UI, add a `delete` UI entry point, and de-duplicate the topbar-actions and page-model files. Re-reading the architecture documents fresh against the post-Phase-2 codebase (rather than reusing the original migration plan's assumptions) surfaced the same category of divergence ADR-011 and ADR-012 already recorded for Phases 1 and 2. This ADR records each one, following `docs/engineering/implementation-workflow.md`'s divergence-reporting requirement.
+Phase 3 shipped the four items `docs/archive/legacy/architecture-target.md`'s migration plan lists (items 9–12): expose `PageOperations.move`, expose `restore` in the UI, add a `delete` UI entry point, and de-duplicate the topbar-actions and page-model files. Re-reading the architecture documents fresh against the post-Phase-2 codebase (rather than reusing the original migration plan's assumptions) surfaced the same category of divergence ADR-011 and ADR-012 already recorded for Phases 1 and 2. This ADR records each one, following `docs/engineering/implementation-workflow.md`'s divergence-reporting requirement.
 
 ## Decisions
 
 ### 1. Move: backend built and tested; UI deferred, not left inert
 
-`docs/architecture-target.md`'s Phase 3 item 9 says "Phase 2 makes it a one-line facade addition." In practice this needed three commits, not one: `MoveService.resolveMoveDestination` (a new method, sibling to the existing `resolveArchiveDestination`/`resolveRestoreDestination`), a new `move` kind on `PersistenceOperation` (matching `architecture-specification.md` §5 with zero shape divergence — the first Gate kind added in this migration that didn't need one), and `PageOperations.move(pageId, destinationFolderId)` (matching spec §6 exactly). All three are shipped, tested, and unused by any caller — the same status `PageOperations.rename()` already has.
+`docs/archive/legacy/architecture-target.md`'s Phase 3 item 9 says "Phase 2 makes it a one-line facade addition." In practice this needed three commits, not one: `MoveService.resolveMoveDestination` (a new method, sibling to the existing `resolveArchiveDestination`/`resolveRestoreDestination`), a new `move` kind on `PersistenceOperation` (matching `docs/architecture/frozen-specification.md` §5 with zero shape divergence — the first Gate kind added in this migration that didn't need one), and `PageOperations.move(pageId, destinationFolderId)` (matching spec §6 exactly). All three are shipped, tested, and unused by any caller — the same status `PageOperations.rename()` already has.
 
 The item's other half — "wire a 'Move to…' UI entry point" — was not done. No destination-picker/modal component exists anywhere in the codebase (`components/` has no dialog primitive at all), and building one is net-new UI machinery, not a wiring task. Rather than leave the existing `move-to` note-menu item inert indefinitely (a live control presenting as if it works, `docs/engineering/architecture-compliance.md`'s UI Rules violation), a repo-wide search was run for every caller of `PageOperations.move()`, every `move-to`/"Move to…" reference, and every shortcut/command-palette/context-menu/automation surface. The note topbar menu was the only hit anywhere. The item was removed, not just documented as inert — closing the checklist violation rather than papering over it.
 
@@ -26,7 +26,7 @@ Neither `restore` nor `delete` had an existing menu item to "wire" — grep conf
 
 `NoteTopBarActions`/`DailyNoteTopBarActions`/`FolderTopBarActions` — already found to have diverged from each other during Phase 2 (Folder was missing the `onArchive` wiring the other two gained) — were unified into `ResourceTopBarActions`, parameterized by a menu config array and a handlers-by-item-id map. Placed in `app/layouts/page/topbar/` (beside `topBarRegistry.tsx`/`buildTopBarActions.tsx`, the existing resource-agnostic orchestration layer) rather than inside the `notes` feature, since it now serves three resource types.
 
-Folder's `archive` and `move-to` menu items were removed in the same commit, for two different reasons: `archive` because `FolderOperations` has no archive concept in the frozen spec at all (`architecture-specification.md` §7 lists only `open`/`create`/`move`/`rename` — a permanent impossibility, not a deferred one); `move-to` because folder-move has no Gate/UI support yet (the same deferred-not-impossible status page `move-to` had, until Decision 1 above removed that one too).
+Folder's `archive` and `move-to` menu items were removed in the same commit, for two different reasons: `archive` because `FolderOperations` has no archive concept in the frozen spec at all (`docs/architecture/frozen-specification.md` §7 lists only `open`/`create`/`move`/`rename` — a permanent impossibility, not a deferred one); `move-to` because folder-move has no Gate/UI support yet (the same deferred-not-impossible status page `move-to` had, until Decision 1 above removed that one too).
 
 **Disposition:** Shipped in full. `folderTopBarMenu.config.ts`'s remaining items (`add-a-description`, `add-to-favorite`) are still inert for reasons unrelated to archive/move — out of this phase's chartered scope, same disposition as the assessment's original finding about them.
 
@@ -40,7 +40,7 @@ Placed in `app/layouts/page/toResourcePageModel.ts`, beside `PageHost.tsx`, its 
 
 **Disposition:** Shipped in full. `Page.Title.tsx`'s no-op `onCommit` is tracked, no phase assigned — it resolves naturally once a future phase builds `PageOperations.rename()` end-to-end and needs a real commit handler to wire it to.
 
-### 5. `architecture-target.md`'s Phase 3 text corrected
+### 5. `docs/archive/legacy/architecture-target.md`'s Phase 3 text corrected
 
 See the "Executed differently" blockquote added under Migration Plan Phase 3, following the same pattern ADR-011/ADR-012 already established for Phases 1–2.
 

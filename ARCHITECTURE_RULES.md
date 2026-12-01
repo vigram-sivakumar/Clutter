@@ -1,6 +1,6 @@
 # Clutter Architecture Rules
 
-These are the rules that define Clutter's architecture and should still be true after years of development, regardless of which features exist. They are derived from `docs/architecture-specification.md` and are enforced, not aspirational — every rule below states its enforcement mechanism and what counts as a regression against it. Day-to-day compliance is checked via `docs/engineering/architecture-compliance.md`; the ADRs in `docs/adr/` record why each rule was chosen over the alternatives.
+These are the rules that define Clutter's architecture and should still be true after years of development, regardless of which features exist. They are derived from `docs/architecture/frozen-specification.md` and are enforced, not aspirational — every rule below states its enforcement mechanism and what counts as a regression against it. Day-to-day compliance is checked via `docs/engineering/architecture-compliance.md`; the ADRs in `docs/adr/` record why each rule was chosen over the alternatives.
 
 If a rule and a deadline conflict, the deadline yields, or the rule is formally amended via a new ADR. It is never silently bypassed "for now."
 
@@ -94,7 +94,7 @@ If a rule and a deadline conflict, the deadline yields, or the rule is formally 
 
 **How it is enforced:** An ESLint architectural-boundary configuration (the project has precedent for this exact mechanism) mapping each folder to its allowed import sources, checked in CI on every PR, not just at review time. Compliance checklist, "Dependency Rules" section as the manual backstop until that lint config exists.
 
-**Regression signature:** Any import statement whose source folder is architecturally "above" the importing file per the diagram in `docs/architecture-target.md`.
+**Regression signature:** Any import statement whose source folder is architecturally "above" the importing file per the diagram in `docs/archive/legacy/architecture-target.md`.
 
 ---
 

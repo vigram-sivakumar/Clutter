@@ -86,4 +86,4 @@ Decision: **`NSFileManager trashItemAtURL`**, because it gives normal Finder Tra
 
 ## Documents to update when implemented
 
-`docs/architecture/durability-contract.md` (line 42); `docs/architecture-specification.md` (`VaultFileSystem` interface and the delete flow); `ARCHITECTURE_RULES.md` (rule 2 and its regression signature); ADR-024 and ADR-026 (clarification notes); `docs/building-and-distribution.md` (evidence row, with what was and was not verified); `docs/distribution/app-store-checklist.md` §6; the `vault_entries.rs` module comment and the `deleteFile` doc comment in `VaultFileSystem.ts`.
+`docs/architecture/durability-contract.md` (line 42); `docs/architecture/frozen-specification.md` (`VaultFileSystem` interface and the delete flow); `ARCHITECTURE_RULES.md` (rule 2 and its regression signature); ADR-024 and ADR-026 (clarification notes); `docs/building-and-distribution.md` (evidence row, with what was and was not verified); `docs/distribution/app-store-checklist.md` §6; the `vault_entries.rs` module comment and the `deleteFile` doc comment in `VaultFileSystem.ts`.

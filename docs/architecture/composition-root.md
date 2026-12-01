@@ -20,7 +20,7 @@ quiesceForRename({timeoutMs?,signal?}={}) refuses closed/lost/non-open Space as 
 
 ## Existing specification extraction
 
-The following preserves the original section of the [frozen specification](../architecture-specification.md), including historical wording and examples, with relative decision links adjusted for this location. These are temporary working blocks; reconcile every API and clause before replacing the original.
+The following preserves the original section of the [frozen specification](frozen-specification.md), including historical wording and examples, with relative decision links adjusted for this location. These are temporary working blocks; reconcile every API and clause before replacing the original.
 
 ## 11. Composition Root
 

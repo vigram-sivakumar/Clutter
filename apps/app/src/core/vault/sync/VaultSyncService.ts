@@ -1037,7 +1037,7 @@ export class VaultSyncService {
    * rules VaultBuilder's initial scan uses, via the shared
    * buildDiscoveredEntities helper — is what makes this reconciliation
    * correct regardless of which events did or didn't fire for descendants
-   * (docs/architecture-specification.md §4: Sync reacts to "something
+   * (docs/architecture/frozen-specification.md §4: Sync reacts to "something
    * changed here," the resulting state is determined by reading disk, not
    * by trusting one event to mean one entity).
    *
@@ -1719,7 +1719,7 @@ export class VaultSyncService {
    * reconcilePath() re-checks disk itself rather than assuming the event is
    * complete or accurate. This is what makes a directory-level `changed`
    * event that actually represents a deletion (a coalesced/ambiguous
-   * watcher signal — see docs/architecture-specification.md §4) converge to
+   * watcher signal — see docs/architecture/frozen-specification.md §4) converge to
    * the same correct outcome as an ordinary per-path `deleted` event:
    * either way, reconcilePath finds nothing on disk and removes whatever
    * Vault still tracks there, cascading through Vault.removeFolder() for a

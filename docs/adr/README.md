@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-These record why the target architecture (`docs/architecture-target.md`, frozen in `docs/architecture-specification.md`) made the specific calls it did, for the decisions future contributors are most likely to question or want to relitigate. Each ADR is either **Accepted** (binding — changing it requires a new ADR that supersedes it, not a PR that quietly drifts) or, if one is ever superseded, marked **Superseded by ADR-XXX**.
+These record why the target architecture (`docs/archive/legacy/architecture-target.md`, frozen in `docs/architecture/frozen-specification.md`) made the specific calls it did, for the decisions future contributors are most likely to question or want to relitigate. Each ADR is either **Accepted** (binding — changing it requires a new ADR that supersedes it, not a PR that quietly drifts) or, if one is ever superseded, marked **Superseded by ADR-XXX**.
 
 | ADR | Title | Status |
 |---|---|---|

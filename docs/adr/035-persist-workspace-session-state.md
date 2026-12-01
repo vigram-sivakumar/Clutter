@@ -195,7 +195,7 @@ Also considered: **persisting `activePageId` only** — rejected, since `ActiveV
 
 ## Consequences
 
-- `docs/architecture-specification.md` §10 is amended: `Workspace` itself remains in-memory, but its session state is persisted by `WorkspaceSessionStore`, outside `Workspace`.
+- `docs/architecture/frozen-specification.md` §10 is amended: `Workspace` itself remains in-memory, but its session state is persisted by `WorkspaceSessionStore`, outside `Workspace`.
 - `.clutter/workspace.json` gains a fifth owner and a fifth top-level key (`workspaceSession`), and the first per-key schema version.
 - A new, tiny runtime owner, `DailyNotesSidebarState`, replaces `DailyNotesList`'s two local `useState`s.
 - Boot gains one load step (bootstrap), one seed step (bootstrap), one restore branch (`open()`), and one deferred subscription (end of `open()`).

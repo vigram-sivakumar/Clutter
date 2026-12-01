@@ -34,7 +34,7 @@ Source at the pinned revision: [VaultSyncService](../../apps/app/src/core/vault/
 
 ## Existing specification extraction
 
-The following preserves the full original section 4 of the [frozen specification](../architecture-specification.md), including its historical wording and examples, with decision links adjusted for this location. It is a temporary review working block, not a second permanent specification. Reconcile every API, amendment and cross-reference before retiring the old section.
+The following preserves the full original section 4 of the [frozen specification](frozen-specification.md), including its historical wording and examples, with decision links adjusted for this location. It is a temporary review working block, not a second permanent specification. Reconcile every API, amendment and cross-reference before retiring the old section.
 
 ### Responsibilities
 Reconcile filesystem changes made outside the app into the Vault.

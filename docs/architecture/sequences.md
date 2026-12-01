@@ -29,7 +29,7 @@ This table is not sufficient to retire original detailed sequences: exact calls,
 
 ## Existing specification extraction
 
-The following preserves the original sections of the [frozen specification](../architecture-specification.md), including historical wording and examples, with relative decision links adjusted for this location. These are temporary working blocks; reconcile every API and clause before replacing the original.
+The following preserves the original sections of the [frozen specification](frozen-specification.md), including historical wording and examples, with relative decision links adjusted for this location. These are temporary working blocks; reconcile every API and clause before replacing the original.
 
 ## Sequence Specifications
 

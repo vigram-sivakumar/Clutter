@@ -78,7 +78,7 @@ Adopt **Model A**, stated as a standing rule, not a `TaskOperations`-specific fi
 
 ## Consequences
 
-- `docs/architecture-specification.md` §5 (Persistence Gate), §6 (`PageOperations`), and §9 (`DocumentEditing`) are amended in this same documentation pass to state this routing rule as part of their frozen contracts (see this ADR's companion doc edits).
+- `docs/architecture/frozen-specification.md` §5 (Persistence Gate), §6 (`PageOperations`), and §9 (`DocumentEditing`) are amended in this same documentation pass to state this routing rule as part of their frozen contracts (see this ADR's companion doc edits).
 - `docs/architecture/durability-contract.md` Stage 1 ("Committed") is amended in this same pass to state that an app-initiated mutation routed through `PageOperations.mutateBody()`'s session branch enters Committed exactly as a user keystroke does — same guarantee, same non-guarantees, no new stage.
 - `docs/engineering/architecture-compliance.md` gains one item (Application Layer Rules) checking that a PR adding or modifying an app-initiated body mutation routes through `PageOperations.mutateBody()` rather than reading `Vault`/`DocumentRegistry`/`DocumentSession` directly from a feature facade.
 - **`TaskOperations.mutate()` is rewritten** to call `PageOperations.mutateBody()` instead of reading `Vault` and enqueueing the Gate directly (see Implementation Record below).

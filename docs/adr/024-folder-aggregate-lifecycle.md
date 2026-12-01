@@ -139,7 +139,7 @@ Raised before implementation began: the frontend is under active redesign and do
 
 ## Non-Goals
 
-- **Does not implement `Page.rename()`.** Still not implemented, per the frozen spec's own note (`architecture-specification.md` §6) — unrelated to this ADR, not touched.
+- **Does not implement `Page.rename()`.** Still not implemented, per the frozen spec's own note (`docs/architecture/frozen-specification.md` §6) — unrelated to this ADR, not touched.
 - **Does not add folder-level undo, trash, or soft-delete.** Matches `Page.delete()`'s existing hard-delete-only behavior, per `docs/architecture/durability-contract.md`'s explicit current scope. *(Clarified by [ADR-072](./072-delete-permanently-moves-the-item-to-the-macos-trash.md): a permanent delete now moves the folder to the macOS Trash. That is the operating system's Trash, not an app-owned trash, soft-delete or undo, so this statement about Clutter's own scope stands.)*
 - **Does not change `MembershipSelector`'s contract** (§7).
 - **Does not implement the confirmation dialog's UI itself** — only names that one must exist for a non-empty folder (§ "Resolved product decisions" #1); the dialog's copy/component is implementation work, not an architectural decision.
@@ -148,7 +148,7 @@ Raised before implementation began: the frontend is under active redesign and do
 
 - `Folder` becomes a true first-class aggregate with the same lifecycle shape `Page` has: create, delete, move, rename, all through exactly one facade (`FolderOperations`) and one Gate.
 - External folder deletion, rename, move, and creation all reconcile incrementally — no restart required, closing the gap the original audit's Issue 2 identified (generalized from "sync doesn't handle folder deletion" to "sync now has full folder lifecycle parity with pages").
-- `architecture-target.md`'s Ownership Diagram and Capability Map both gain rows for folder delete/move/rename, mirroring the existing page rows.
+- `docs/archive/legacy/architecture-target.md`'s Ownership Diagram and Capability Map both gain rows for folder delete/move/rename, mirroring the existing page rows.
 - No existing frozen contract changes shape except the two additive extensions named above (`VaultChangeEvent`'s new variant, `PersistenceOperation`'s two new kinds) — `Vault.moveFolder()`, `LocalFileSystem.moveFile()`, `FolderBuilder`, and `MembershipSelector` are all reused exactly as they already exist.
 
 ## Why This Approach Is Preferred

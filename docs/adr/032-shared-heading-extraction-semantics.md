@@ -22,7 +22,7 @@ Direct verification (against the real, installed `@lezer/markdown@1.7.2`, not as
 
 ### 1. One shared, pure heading-extraction API, newly public from Vault Ingest
 
-Add, as a new public (`+`) export of Vault Ingest (`architecture-specification.md` §2):
+Add, as a new public (`+`) export of Vault Ingest (`docs/architecture/frozen-specification.md` §2):
 
 ```ts
 export interface HeadingOccurrence {
@@ -70,7 +70,7 @@ Durable and live consumers therefore differ only in which markdown string they s
 - Does not implement `MarkdownReadRenderer`, `NoteEmbed`, or any heading autocomplete UI — this ADR establishes only the shared extraction/matching primitives those features will later consume.
 - Does not change `PageIndex`'s internal storage strategy (still a linear scan; `PageIndex.ts`'s own `TODO(v2)` about dedicated indexes is untouched and out of scope here).
 - Does not decide whether blockquote-nested headings should ever be selectable as note-embed targets in a future UI — only that the shared extraction function does not surface them as top-level document headings by default.
-- Does not give `EffectivePageState` a formal `architecture-specification.md` section — that is a separate, pre-existing documentation-reconciliation gap, unrelated to this ADR's narrow scope, and remains explicitly out of scope here.
+- Does not give `EffectivePageState` a formal `docs/architecture/frozen-specification.md` section — that is a separate, pre-existing documentation-reconciliation gap, unrelated to this ADR's narrow scope, and remains explicitly out of scope here.
 - Does not change `Vault`, `PageOperations`, the Persistence Gate, Sync, or any write path. Does not change `DocumentSession`/`DocumentRegistry`, and neither is imported by anything this ADR adds.
 
 ## Consequences
