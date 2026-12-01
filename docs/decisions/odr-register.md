@@ -11,7 +11,7 @@ Decision records are not limited to files named ADR or ODR. The [editor decision
 | [Inline live-preview region ODR](../editor-research/inline-live-preview-region-odr-v1.md) | Reconcile engagement, nested rendering and range ownership |
 | [Keyboard caret behaviour ODR](../editor-research/keyboard-caret-behavior-odr-v1.md) | Reconcile caret ownership and native evidence |
 | [List item architecture ODR](../list-item-architecture-odr.md) | Reconcile later soft-break and fold decisions |
-| [Distribution ODR](../sparkle-updater-and-beta-distribution-odr.md) | Preserve approved channel differences, release gates and subsequent amendments |
+| [Distribution ODR — original](https://github.com/vigram-sivakumar/Clutter/blob/210bca2d1df4a43857406215c4a5e5f191d52ad7/docs/sparkle-updater-and-beta-distribution-odr.md) | Approved channel differences, release gates and subsequent amendments; [current contract](../distribution/release.md#distribution-decision-provenance) |
 | [DOM structure agreement](../markdown-dom-structure-agreement.md) | Extract binding geometry/source rules; distinguish proposed migrations |
 | [Table selection and clipboard](../table-range-selection-clipboard-ux-contract.md) | Reconcile against production engine acceptance and later ledger |
 | [Table rewrite ledger](../table-rewrite-progress.md) | Extract current contracts; preserve historical milestones, failures and owner approvals |
