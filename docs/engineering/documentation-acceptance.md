@@ -1,0 +1,193 @@
+# Documentation migration acceptance
+
+This is the acceptance procedure for the isolated documentation restructuring candidate, not a new architecture rule or an acceptance result. Follow [implementation workflow §7](implementation-workflow.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents). The relocated binding records and approved amendments govern; source crosswalks are not independent normative replacements. No runtime or release changes are authorised by this procedure.
+
+## 1. Exact revision and local evidence
+
+From a clean checkout of the candidate branch, execute the following from the repository root. Record the actual candidate SHA, not merely the branch name. The existing migration-register audit inventories every tracked blob's retired-path mentions, including comments, historical records and code examples. Do not edit or run builds inside the original source archive.
+
+```bash
+set -euo pipefail
+git status --short
+test -z "$(git status --porcelain --untracked-files=no)"
+git rev-parse HEAD
+git diff --check 3768345ac2af63ced653088d256f192f3f714501 HEAD
+git show HEAD:docs/engineering/documentation-migration.md |
+  awk '/^```bash$/{a=1;next} a && /^```$/{exit} a{print}' |
+  bash
+head -n 1 /tmp/clutter-doc-reference-audit.jsonl
+tail -n 1 /tmp/clutter-doc-reference-audit.jsonl
+```
+
+Review every matching line from the raw audit. Classify as live authority, historical evidence, literal example, executable consumer, or protected external consumer. In particular, archive snapshot-internal references retain original spelling; their original immutable source is available from the archive catalogue. Do not rewrite those snapshots or change test identities to obtain an artificially clean report.
+
+## 2. Archive identity and literal Markdown link candidates
+
+The following read-only audit complements the raw tracked-tree scan. It verifies each archive identity and the three compatibility paths. It also enumerates suspect literal relative Markdown destinations, fragments and source line ranges in tracked Markdown files, including ADRs and root instruction files. Fenced blocks and simple inline-code spans are excluded from link interpretation, not from the separate raw-reference audit. Historical snapshots are reported separately, not treated as live authority. This is a conservative candidate collector, not a complete CommonMark/GitHub parser or proof of no broken links. Reference definitions are checked independently of whether used; multiline syntax, dynamic paths, embedded HTML hrefs, complex code spans, rendered heading edge cases and external consumers need review.
+
+```bash
+python3 - <<'PY' > /tmp/clutter-doc-link-audit.jsonl
+import json, pathlib, posixpath, re, subprocess, unicodedata
+from urllib.parse import unquote, urlsplit
+
+def git(*args):
+    return subprocess.check_output(["git", *args])
+
+def emit(kind, **fields):
+    print(json.dumps({"kind": kind, **fields}, ensure_ascii=True))
+
+if git("status", "--porcelain", "--untracked-files=no"):
+    raise SystemExit("tracked checkout is dirty")
+head = git("rev-parse", "HEAD").decode().strip()
+blobs = {}
+for entry in git("ls-tree", "-rz", head).split(b"\0"):
+    if not entry:
+        continue
+    metadata, path = entry.split(b"\t", 1)
+    mode, kind, sha = metadata.decode().split()
+    if kind == "blob":
+        blobs[path.decode("utf-8", "surrogateescape")] = sha
+
+def read(path):
+    return git("cat-file", "blob", blobs[path]).decode("utf-8")
+
+emit("header", head=head, tracked_blobs=len(blobs))
+manifest = read("docs/engineering/documentation-migration.md")
+rows = re.findall(r"^\| `(docs/[^|]+?)` \| `([0-9a-f]{40})` \| archive-after-gate \| `(docs/archive/legacy/[^|]+?)` \|$", manifest, re.M)
+assert len(rows) == len({row[0] for row in rows}) == len({row[2] for row in rows}) == 67, "archive inventory cardinality"
+pointers = {"docs/building-and-distribution.md", "docs/privacy-release.md", "docs/sparkle-updater-and-beta-distribution-odr.md"}
+archive_errors = 0
+for old, expected, archive in rows:
+    if blobs.get(archive) != expected or (old in blobs) != (old in pointers):
+        archive_errors += 1
+        emit("archive_error", original=old, archive=archive, expected=expected, actual=blobs.get(archive), original_exists=old in blobs)
+
+def outside_fences(content):
+    fence = None
+    for number, line in enumerate(content.splitlines(), 1):
+        match = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        if fence:
+            if match and match[1][0] == fence[0] and len(match[1]) >= len(fence) and not match[2].strip():
+                fence = None
+            continue
+        if match:
+            fence = match[1]
+            continue
+        yield number, line
+
+def slug(title):
+    title = re.sub(r"<[^>]+>", "", title).lower()
+    return "".join(c for c in title if c in " -_" or unicodedata.category(c)[0] in "LMN").replace(" ", "-")
+
+md = {}
+for path in sorted(blobs):
+    if path.lower().endswith((".md", ".markdown")):
+        try:
+            md[path] = read(path)
+        except UnicodeError:
+            emit("markdown_decode_error", path=path)
+anchors = {}
+for path, content in md.items():
+    found = set()
+    for _, line in outside_fences(content):
+        found.update(re.findall(r'''(?:id|name)=["']([^"']+)["']''', line))
+        match = re.match(r"^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$", line)
+        if match:
+            base = slug(match[1])
+            name = base
+            suffix = 1
+            while name in found:
+                name = f"{base}-{suffix}"
+                suffix += 1
+            found.add(name)
+    anchors[path] = found
+
+inline = re.compile(r"\]\(\s*(?:<([^>]+)>|([^\s)]+))")
+definition = re.compile(r"^ {0,3}\[[^\]]+\]:\s*(?:<([^>]+)>|(\S+))")
+line_counts = {}
+def inspect(path, number, raw):
+    if not raw or raw.startswith(("//", "mailto:")):
+        return
+    try:
+        url = urlsplit(raw)
+    except ValueError:
+        emit("unparsed_url", path=path, line=number, target=raw)
+        return
+    if url.scheme or url.netloc:
+        return
+    dest = unquote(url.path)
+    fragment = unquote(url.fragment)
+    if dest.startswith("/"):
+        emit("root_relative_review", path=path, line=number, target=raw)
+        return
+    target = posixpath.normpath(posixpath.join(posixpath.dirname(path), dest)) if dest else path
+    scope = "historical_snapshot" if path.startswith("docs/archive/legacy/") else "review"
+    issue = None
+    if target not in blobs:
+        if not any(p.startswith(target.rstrip("/") + "/") for p in blobs):
+            issue = "missing_path"
+    elif fragment:
+        line_match = re.fullmatch(r"L(\d+)(?:-L(\d+))?", fragment)
+        if line_match:
+            if target not in line_counts:
+                try:
+                    line_counts[target] = len(read(target).splitlines())
+                except UnicodeError:
+                    line_counts[target] = 0
+            first = int(line_match[1])
+            last = int(line_match[2] or first)
+            if not 1 <= first <= last <= line_counts[target]:
+                issue = "line_range"
+        elif target in anchors and fragment not in anchors[target]:
+            issue = "heading_candidate"
+        elif target not in anchors:
+            issue = "non_markdown_fragment"
+    if issue:
+        emit("link_candidate", scope=scope, issue=issue, path=path, line=number, target=raw)
+
+checked = 0
+for path, content in md.items():
+    for number, line in outside_fences(content):
+        line = re.sub(r"`[^`]*`", "", line)
+        for pattern in (inline, definition):
+            for match in pattern.finditer(line):
+                checked += 1
+                inspect(path, number, match[1] or match[2])
+emit("summary", head=head, archives=len(rows), archive_errors=archive_errors, markdown_files=len(md), literal_destinations=checked)
+if archive_errors:
+    raise SystemExit("archive integrity check failed")
+PY
+head -n 1 /tmp/clutter-doc-link-audit.jsonl
+tail -n 1 /tmp/clutter-doc-link-audit.jsonl
+```
+
+The audit output contains exact locations for review; zero automatic archive errors does not establish that every link candidate is harmless. Check actual source line meaning, not just line bounds. Retain the two JSONL reports and reconcile every genuine live-reference issue before promotion.
+
+## 3. Remaining decision disposition
+
+| Contract | Current disposition before promotion |
+| --- | --- |
+| Frozen architecture, durability, editor decisions, list, table and DOM records | Relocated in full, with their original approval status and applicable later amendments. Do not replace them with unverified summaries. |
+| Topical architecture/product/editor crosswalks | Review evidence. An authority switch requires verified clause, consumer and test reconciliation; do not infer approval from moving the files. |
+| Search ADR-061 | Recovered owner decisions support short-query policy, word-edit thresholds and template/asset expansion. Exact tag-order and folder-scope approval still need explicit reconciliation; runtime unchanged. |
+| Standalone folder creation | Accepted Phase 2 ledger and recovered owner context support open collection after creation; contextual Move picker does not navigate. Preserve existing behavior unless a later explicit decision supersedes it. |
+| Distribution and historical investigations | Preserve accepted guarantees, pending checklist states, archive identity and actual evidence; no publication authorised. |
+
+## 4. Required promotion verification
+
+The final candidate's non-documentation blobs differ from main because of source-comment relocation. The exact 124-source-path diff was reviewed; that is not identical runtime tree proof. Do not reuse the previous regression as an exact-candidate pass. After the reference and decision review is complete, run from the exact candidate checkout:
+
+```bash
+set -euo pipefail
+test -z "$(git status --porcelain --untracked-files=no)"
+git rev-parse HEAD
+npm ci
+npm run build --workspace=apps/app
+node apps/app/scripts/audit-architecture.mjs --check-core-ui --check-native-owners --check-cycles --check-source-owners > /tmp/clutter-architecture-audit.jsonl
+node --test apps/app/scripts/audit-architecture-policy.test.mjs apps/app/scripts/audit-architecture-resolution.test.mjs
+npm run test:run
+git rev-parse HEAD
+git status --short
+```
+
+Record each result, full suite count and duration, diagnostics and exact SHA; do not suppress failures. Review applicable native verification under §7; no new executable/native behavior is intended, but the promotion gate remains mandatory. No change in packaged artifact, signing, distribution or publication is authorised. After all required evidence and owner approval, merge only the exact accepted candidate by fast-forward. If main advances, re-evaluate scope and verification before promotion.

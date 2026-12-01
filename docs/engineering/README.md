@@ -34,6 +34,7 @@ These four full-fidelity documents replace the old locations. [Governance preser
 
 - [File-level migration map](documentation-migration.md)
 - [Agent governance and discovery](agent-governance.md)
+- [Documentation acceptance procedure](documentation-acceptance.md)
 
 The agent governance crosswalk records the activated discovery files; other architecture contracts remain governed by the frozen specification and approved amendments until their own cutover.
 
