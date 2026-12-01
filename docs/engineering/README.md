@@ -20,3 +20,10 @@ node --test apps/app/scripts/audit-architecture-policy.test.mjs apps/app/scripts
 The first command fails on read/parse/config diagnostics and selected violations. The guarded source and native checks are narrow syntactic checks; computed names, arbitrary data flow and full authorisation are not proven. Candidate counts are evidence to review, not automatically violations. Do not claim CI enforcement from policy prose: the pinned .github directory contains Copilot instructions but no workflows. See [architecture simplification ledger](../architecture-simplification-progress.md) for historical results and limitations.
 
 [Testing](../testing/README.md) defines execution evidence. [Distribution](../distribution/README.md) defines separate packaging and publication gates. Full governance relocation and enforcement-reference migration remain pending.
+
+## Documentation cutover preparation
+
+- [File-level migration map](documentation-migration.md)
+- [Agent governance and discovery](agent-governance.md)
+
+These drafts do not replace the existing root instructions or rulebook.

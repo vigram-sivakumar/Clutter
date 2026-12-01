@@ -14,6 +14,7 @@ Start with [AGENTS.md](../AGENTS.md), [the implementation rulebook](implementati
 - [Product and UX](product/README.md), [Markdown editor](editor/README.md), [Design system](design-system/README.md): initial drafts; existing [editor decisions](editor-architecture-decisions.md), [table baseline](table-rewrite-progress.md), [feature matrix](editor-feature-matrix.md) and [writing principles](writing-principles.md) until their replacements are ready.
 - [Engineering](engineering/README.md), [Testing](testing/README.md) and [Distribution](distribution/README.md): initial drafts; existing [implementation rulebook](implementation-rules.md), [application testing guide](../apps/app/TESTING.md), [build and distribution guide](building-and-distribution.md) and [release security audit](release-architecture-security-audit.md).
 - [Decisions](decisions/README.md): initial ADR and ODR inventories; the [existing ADR index](adr/README.md) remains in place.
+- [File-level migration map](engineering/documentation-migration.md) and [agent governance crosswalk](engineering/agent-governance.md): proposed destinations, not cutover approval.
 - [Preparation ledger](documentation-restructure-review.md): scope, evidence, unresolved discrepancies and retirement gate.
 
 Planned destination families are architecture, product, editor, design-system, engineering, testing, distribution, decisions and archive. Only existing paths are linked here. No existing entry point is retired or redirected during preparation.
