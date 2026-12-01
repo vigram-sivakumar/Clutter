@@ -45,3 +45,5 @@ Open committed revisions replace eligible durable contributions for that source;
 ## Before cutover
 
 Complete section 3 and 6 extraction from the [frozen specification](../architecture-specification.md), including exact API types and eligibility for drafts, archived content, tags, tasks, search, references, title/description and folder collections. Reconcile cache schema and invalidation, membership exclusions, source identity and exact consumer tests. The compact presentation plan belongs to the editor/product presentation contract, not the data model. Preserve verified M1/M2 acceptance provenance from the [ledger](../architecture-simplification-progress.md); no new tests have run during drafting.
+
+Historical [tag architecture research](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/tag-architecture-research.md) must be read under the later EffectivePageState/catalogue, coherent committed read and rebuildable index decisions. Its proposed storage/cache choices and dated performance estimates are not acceptance evidence.

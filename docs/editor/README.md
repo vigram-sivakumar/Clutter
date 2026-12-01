@@ -15,10 +15,14 @@
 - [Media widgets and note embeds](media-widgets.md)
 - [Editor session and history](session-and-history.md)
 
-Existing authorities: [editor decisions](../editor-architecture-decisions.md), [DOM structure agreement](dom-geometry.md), [feature matrix](../editor-feature-matrix.md), [table rewrite ledger](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/table-rewrite-progress.md) and [table selection/clipboard contract](table-selection-and-clipboard.md). Earlier entries may be superseded by later decisions; preserve their evidence.
+Existing authorities: [editor decisions](../editor-architecture-decisions.md), [DOM structure agreement](dom-geometry.md), [historical feature matrix](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-feature-matrix.md), [table rewrite ledger](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/table-rewrite-progress.md) and [table selection/clipboard contract](table-selection-and-clipboard.md). Earlier entries may be superseded by later decisions; preserve their evidence.
 
 First-pass contracts span these editor areas; full clause-level, consumer, native and regression evidence reconciliation remains outstanding.
 
 ## Research and decision evidence
 
 The semantic-inline, keyboard and live-preview investigations are now preserved in the [historical research archive](../archive/legacy/editor-research/README.md), with the [last reconciled research index](https://github.com/vigram-sivakumar/Clutter/blob/df521d50398cbe045bd8e54b55e0459a32c11b76/docs/editor-research/README.md) retaining their ordering and amendment notes. See the [ODR register](../decisions/odr-register.md) for accepted and superseded clauses; the old research directory is not an independent current specification. The caret ODR and its native limitations are routed in [keyboard and folding](keyboard-and-folding.md#caret-odr-decision-disposition). Engine-specific observations and reproduction corpus live under [native WebKit evidence](../testing/native-webkit.md).
+
+## Feature inventory and historical comparison
+
+The [September feature matrix](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-feature-matrix.md) remains immutable historical evidence, not a current roadmap. Its 49 feature rows (22 inline, 20 block, seven interaction) and competitor comparison are preserved. For current supported behavior and ownership, use the feature areas above and the actual grammar/wiring/tests. In particular production tables shipped, standard indented code returned, list/paragraph folding retired, and semantic rendering/geometry was amended. Do not revive the former table rewrite, mention/property or callout implementation sequence from the historical matrix; unsupported/unapproved proposals require separate product decisions. Old task and nesting gaps must be checked against subsequent accepted evidence rather than treated as current defects. No competitor claims have been refreshed and no new test run is implied.

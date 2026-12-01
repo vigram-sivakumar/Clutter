@@ -10,7 +10,7 @@
  * not escaped, not inside a URL, not a heading marker) is decided by the
  * Markdown parse tree, never by a second scan.
  *
- * Grammar (docs/tag-architecture-research.md §2):
+ * Grammar (docs/archive/legacy/tag-architecture-research.md §2):
  * - A tag is `#` followed by a run of Unicode letters, numbers, combining
  *   marks, `_` and `-`.
  * - The run must contain at least one letter (`#1984`, `#123`, `#_` are

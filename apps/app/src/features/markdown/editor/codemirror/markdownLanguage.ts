@@ -14,7 +14,7 @@ import { readEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference
  *   rule (`after: "Autolink"`) has something real to test against once
  *   that parser exists.
  * - `Table` is enabled (Phase 0 of the table milestone,
- *   docs/editor-feature-matrix.md — grammar only, no Live Preview
+ *   docs/archive/legacy/editor-feature-matrix.md — grammar only, no Live Preview
  *   rendering yet: an unstyled pipe table still shows its raw `|`/`-`
  *   syntax exactly as before this change). Registered `before:
  *   "SetextHeading"` by GFM's own bundle — confirmed empirically this
