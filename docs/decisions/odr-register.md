@@ -31,3 +31,7 @@ No ODR is newly declared superseded or binding by this inventory. Full per-claus
 - The later [architecture acceptance ledger](../architecture-simplification-progress.md) records the M5.6 owner evidence: 18,371/18,371 across 975 app test files, native atomic test and packaged acceptance at runtime tree 61f76a5c. This is retained historical evidence; no test was re-executed for this documentation work. Do not revive stale candidate status merely because older ADR headers precede acceptance.
 
 This pass covers these amendment chains only. The full editor log, research files, table and list ledgers still require section-level extraction and source/test mapping.
+
+## Editor log section register
+
+[Section migration register](editor-log-crosswalk.md) enumerates all 77 original top-level sections with pinned line ranges and candidate owners, including explicit supersessions. Section-level routing only; preserve original records until embedded decisions and replacements are individually validated.

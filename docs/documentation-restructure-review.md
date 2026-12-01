@@ -88,3 +88,7 @@ Added four product contract drafts and corrected earlier working text. Source/de
 ### Search implementation provenance
 
 Commit 1778d6d7281514a04037cc4b625459e7b01a26b6 explicitly introduced global search across notes, templates, assets and folders and is a verified ancestor of the pinned main. It is implementation history, not sufficient proof of explicit owner approval for every scoring/scope divergence from ADR-061. Keep the search discrepancy open pending precise decision provenance. No runtime changes.
+
+## Eleventh checkpoint — semantic editor contracts and section routing
+
+Pinned grammar, WikiLink/Embed scanner, table transport, serializer, injected resolvers, completion, token engagement, fenced-code registry/actions/coordinates, useDocumentSession and image/note-embed source reviewed. Added semantic tokens, fenced code, media widgets and session/history drafts. Enumerated all 77 top-level editor log sections with pinned line ranges, candidate owners and dispositions. Not a complete clause audit. Recorded later relative-date and alias-label rules, applicable Format action, wrapper retirement, explicit image reveal and history corrections. Exact nested activation, media presentation persistence, history/cache and native/test crosswalk remain open. No original files, runtime or agent instructions changed; no test execution.
