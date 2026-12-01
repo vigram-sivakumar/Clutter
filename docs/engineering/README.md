@@ -26,9 +26,9 @@ The first command fails on read/parse/config diagnostics and selected violations
 - [Implementation workflow](implementation-workflow.md): complete rulebook text, including §7 and operational contract.
 - [Architecture compliance](architecture-compliance.md): complete review checklist.
 - [Naming](naming.md): complete conventions and historical examples pending reconciliation.
-- [Governance preservation](governance-preservation.md): exact-text comparison and cutover prerequisites.
+- [Writing principles](../design-system/writing-and-feedback.md): complete writing and feedback policy.
 
-These four full-fidelity documents replace the old locations. The exact historical originals are archived; they are not competing authorities.
+These four full-fidelity documents replace the old locations. [Governance preservation](governance-preservation.md) records the exact-text comparison and cutover prerequisites; it is evidence, not a second rulebook. The exact historical originals are archived; they are not competing authorities.
 
 ## Documentation cutover preparation
 
