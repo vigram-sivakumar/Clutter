@@ -75,6 +75,6 @@ describe('embed rows keep their grouped, path-showing layout', () => {
     expect(note.section?.name).toBe('Notes');
     expect(note.row.path).toBe('Projects');
     expect(image.section?.name).toBe('Assets');
-    expect(image.row.path).toBe('Assets');
+    expect(image.row.path).toBe('Images');
   });
 });

@@ -117,16 +117,23 @@ export function discoverReferenceTargets(
   const query = rawQuery.trim();
   const empty = query === '';
   const byPath = query.includes('/');
+  const foldedPathQuery = byPath ? foldString(query) : '';
   const eligiblePages = Array.from(vault.pages()).filter((page) => !isArchived(page) && !isTaskInboxPath(vault.root, page.path));
   const pages = empty ? sortByLastEdited(eligiblePages, lastEditedMs, (page) => page.name) : eligiblePages;
   const pageByTarget = new Map<string, Page>();
   const entries: RankEntry<ReferenceTarget>[] = [];
   const add = (suggestion: ReferenceTarget, name: string, aliases: readonly string[], updatedMs: number): void => {
+    // A qualified query must actually occur in the durable relative path.
+    // Ranking may order these matches, but fuzzy titles or aliases must not
+    // admit a target outside the requested path. Preserve the existing Embed
+    // substring semantics, including nested paths and partial filenames.
+    if (byPath && !foldString(suggestion.path).includes(foldedPathQuery)) return;
+
     entries.push({
       key: `${suggestion.kind}:${suggestion.path}`,
       suggestion,
       title: byPath ? suggestion.path : name,
-      aliases,
+      aliases: byPath ? [] : aliases,
       updatedMs,
     });
   };
@@ -177,7 +184,9 @@ export function discoverReferenceTargets(
 
   const tokens = parseQuery(query)?.tokens ?? [];
 
-  return rankByMatchQuality(query, entries).map(({ suggestion, matchedBy }) => {
+  // A literal qualified-path match remains eligible even if the general
+  // relevance scorer cannot rank it (for example, a partial path segment).
+  return rankByMatchQuality(query, entries, byPath).map(({ suggestion, matchedBy }) => {
     // A page found by an alias carries it, so accepting inserts `[[full/path|Alias]]`.
     if (matchedBy === 'alias' && suggestion.kind === 'page') {
       const page = pageByTarget.get(`page:${suggestion.path}`);

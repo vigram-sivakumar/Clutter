@@ -392,4 +392,47 @@ describe('shared WikiLink and Embed target discovery', () => {
     expect(embed('missing')).toEqual([]);
     expect(suggest('missing')).toEqual([expect.objectContaining({ kind: 'create' })]);
   });
+
+  it('restricts qualified queries to literal canonical paths before ranking, for both triggers', () => {
+    const outside = page('My Project Notes');
+    const aliasOutside = {
+      ...outside,
+      analysis: { ...outside.analysis, aliases: [{ value: 'Projects/Roadmap' }] },
+    } as Page;
+    const { vault, selector, suggest } = setup(
+      [aliasOutside, page('Projects'), page('Projects/Roadmap'), page('Projects/Sub/Plan'), page('Other/Roadmap')],
+      [folder('Projects'), folder('Projects/Sub'), folder('Project'), folder('Other')],
+      [resource('Projects/plan.pdf', 'pdf'), resource('Other/plan.pdf', 'pdf'), resource('Project/plan.pdf', 'pdf')]
+    );
+    const embed = createEmbedSuggester(vault, selector);
+    const commonPaths = (query: string) => suggest(query)
+      .filter((item) => item.kind === 'page' || item.kind === 'asset')
+      .map((item) => item.path).sort();
+    const embedPaths = (query: string) => embed(query).map((item) => item.path).sort();
+
+    for (const query of ['Projects/', 'PROJECTS/']) {
+      const expected = ['Projects/Roadmap', 'Projects/Sub/Plan', 'Projects/plan.pdf'];
+      expect(commonPaths(query)).toEqual(expected);
+      expect(embedPaths(query)).toEqual(expected);
+      expect(suggest(query).filter((item) => item.kind === 'folder').map((item) => item.path).sort())
+        .toEqual(['Projects/', 'Projects/Sub/']);
+    }
+    for (const [query, expected] of [
+      ['Projects/road', ['Projects/Roadmap']],
+      ['Projects/Sub/p', ['Projects/Sub/Plan']],
+      ['Projects/plan.p', ['Projects/plan.pdf']],
+      ['Projects/oad', []],
+      ['Sub/Plan', ['Projects/Sub/Plan']],
+      ['Projects/Roadmap', ['Projects/Roadmap']],
+    ] as const) {
+      expect(commonPaths(query)).toEqual(expected);
+      expect(embedPaths(query)).toEqual(expected);
+    }
+    expect(embed('Projects/Roadmap')[0]).not.toHaveProperty('alias');
+    expect(suggest('Projects/Roadmap')[0]).not.toHaveProperty('alias');
+    expect(embed('Projects/Roadmp')).toEqual([]);
+    expect(suggest('Projects/Roadmp')).toEqual([expect.objectContaining({ kind: 'create', path: 'Projects/Roadmp' })]);
+    // Unqualified title discovery is still available.
+    expect(embed('my project notes')).toEqual([expect.objectContaining({ path: 'My Project Notes' })]);
+  });
 });
