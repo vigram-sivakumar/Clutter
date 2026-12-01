@@ -1179,7 +1179,7 @@ export const MarkdownEditor = forwardRef<
   // (`MarkdownEditorProps`'s own doc comment on that prop explains why the
   // real Task/Tag navigation flows go through the prop, not these
   // methods). One business rule, one implementation, per
-  // docs/implementation-rules.md's "never duplicate a business rule" rule
+  // docs/engineering/implementation-workflow.md's "never duplicate a business rule" rule
   // — a future search/backlink/mention navigation gets this same behavior
   // for free by calling `revealRanges`, not by writing a parallel version.
   //

@@ -3089,10 +3089,10 @@ absolute "never write to `state.doc` beyond whitespace" rule (no such
 absolute rule exists in this codebase — Enter already disproves it), but
 it does require deliberately, explicitly amending Tab's own specific,
 tested, Locked contract in §9 — which this document's own operational
-process (`docs/implementation-rules.md`) treats as exactly the kind of
+process (`docs/engineering/implementation-workflow.md`) treats as exactly the kind of
 change that needs a stated, explicit decision before implementation,
 not a silent patch (§9's own contract is exactly the kind of "frozen
-architectural invariant" `implementation-rules.md`'s Failure Conditions
+architectural invariant" `docs/engineering/implementation-workflow.md`'s Failure Conditions
 section names as a stop-and-escalate trigger, not a judgment call to
 make silently while implementing something else).
 
@@ -3181,7 +3181,7 @@ structure ahead of the parser":
 7. **Before writing any of this**, per §14.5's own conclusion: amend
    §9's stated contract explicitly (a short, dated addendum recording
    the decision and its scope — mirroring how §13.5 recorded the
-   Backspace-symmetry decision), so `docs/implementation-rules.md`'s own
+   Backspace-symmetry decision), so `docs/engineering/implementation-workflow.md`'s own
    "preserve every public contract... unless the specification itself is
    amended first" rule is satisfied before, not after, implementation.
 
@@ -3483,7 +3483,7 @@ _mechanism_ of consulting the tree from indent-related code is not
 itself new or forbidden. What would be new is Tab's own step-size
 computation depending on that lookup's result — a direct amendment to
 §9's own quoted contract sentence above, not an implementation detail
-within it. Per `implementation-rules.md`'s own operational contract, this
+within it. Per `docs/engineering/implementation-workflow.md`'s own operational contract, this
 is exactly the shape of change that needs a stated, dated decision (a
 short addendum to §9, analogous to how §13.5 amended the Backspace
 contract) before any code is written — not something to implement as a

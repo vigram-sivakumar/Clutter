@@ -450,7 +450,7 @@ export function findPagesByAlias(vault: Vault, alias: string): Page[] {
  * Exported so `wikiLinkSuggestions.ts`'s "Create page" autocomplete option
  * can call this exact same implementation — one
  * page-creation-from-a-WikiLink-path mechanism, not two
- * (docs/implementation-rules.md rule 4).
+ * (docs/engineering/implementation-workflow.md rule 4).
  *
  * `activate` (default `true`) gates every navigation this function would
  * otherwise perform — both the "already exists, just open it" early

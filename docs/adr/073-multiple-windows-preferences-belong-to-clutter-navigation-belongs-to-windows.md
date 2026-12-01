@@ -375,7 +375,7 @@ Stores that load `.clutter/workspace.json` keys once (`SpaceProfileStore`, `Coll
 
 ## Phased implementation plan
 
-Each phase is independently verified and committed, and single-window behaviour is re-verified in every phase. No menu item is exposed until Phase 7, so no control is ever wired to an unfinished capability (`implementation-rules.md` §2 rule 12).
+Each phase is independently verified and committed, and single-window behaviour is re-verified in every phase. No menu item is exposed until Phase 7, so no control is ever wired to an unfinished capability (`docs/engineering/implementation-workflow.md` §2 rule 12).
 
 | Phase | Scope | Exit criteria |
 |---|---|---|

@@ -12,7 +12,7 @@ Last updated 28 November 2026 (Asia/Kolkata).
 - The table engine is frozen at this accepted baseline; no outstanding table implementation or regression item is recorded. Start new features from current main on separate scoped branches under §7. Reopen table work only for a demonstrated regression or separately approved enhancement.
 - Wider public distribution with Developer ID signing/notarisation, CI required-check/branch protection verification, and independent Intel execution are separate follow-ups, not table closure blockers. The released package is ad-hoc signed for controlled distribution.
 
-This is the implementation ledger. Architecture belongs in [ADR-034](adr/034-table-architecture-html-projection-active-cell-editor.md) and range behavior in the [UX contract and prototype comparison](table-range-selection-clipboard-ux-contract.md). Follow [AGENTS.md](../AGENTS.md), [CLAUDE.md](../CLAUDE.md) and the [implementation rules](implementation-rules.md). Historical checkpoints below are retained as evidence; the current status above and the latest dated acceptance entries supersede their pending items.
+This is the implementation ledger. Architecture belongs in [ADR-034](adr/034-table-architecture-html-projection-active-cell-editor.md) and range behavior in the [UX contract and prototype comparison](table-range-selection-clipboard-ux-contract.md). Follow [AGENTS.md](../AGENTS.md), [CLAUDE.md](../CLAUDE.md) and the [implementation rules](engineering/implementation-workflow.md). Historical checkpoints below are retained as evidence; the current status above and the latest dated acceptance entries supersede their pending items.
 
 ### Historical resume snapshot — superseded
 
@@ -283,7 +283,7 @@ Owner acceptance on 26 November 2026 closes the remaining manual native WebKit c
 
 ### Final gate review and evidence
 
-The final diff was reviewed against AGENTS.md, implementation-rules.md §§1–4 and §7, and the architecture compliance checklist. This is post-migration UI/Features stabilisation. Runtime changes are confined to TableCellEditor and removal of the duplicate projection listener. Markdown and root CodeMirror retain document transactions and history, the existing controller retains logical table interaction, and the projection retains cell DOM mapping. At most one nested editor is active. Read-only, parsing, serialization, bounded automatic layout and persistence contracts retain their existing owners. The diff adds no filesystem writes, Vault mutations, concurrency surface, long-lived subsystem, or public application API. Additional Gate concurrency tests are therefore inapplicable.
+The final diff was reviewed against AGENTS.md, docs/engineering/implementation-workflow.md §§1–4 and §7, and the architecture compliance checklist. This is post-migration UI/Features stabilisation. Runtime changes are confined to TableCellEditor and removal of the duplicate projection listener. Markdown and root CodeMirror retain document transactions and history, the existing controller retains logical table interaction, and the projection retains cell DOM mapping. At most one nested editor is active. Read-only, parsing, serialization, bounded automatic layout and persistence contracts retain their existing owners. The diff adds no filesystem writes, Vault mutations, concurrency surface, long-lived subsystem, or public application API. Additional Gate concurrency tests are therefore inapplicable.
 
 Existing Assets and media tests were migrated to behaviour introduced by `71ba3c241` and `bfe041be5`. Assertions cover canonical source, surrounding text, selected media, note line breaks, history, library membership and indexed attachments. No tests were skipped or deleted. The Assets membership difference from frozen §3c is explicitly escalated in [proposed ADR-079](adr/079-assets-library-catalog-contract.md). Its acceptance remains an owner decision before main integration or release. The frozen specification retains its authority.
 
@@ -344,7 +344,7 @@ Owner native screenshot on the tag/date candidate shows the autocomplete popup c
 
 ## Resume checkpoint — 2026-11-26, after tag/date completion and clipping correction
 
-**Start here in a new chat.** Read AGENTS.md, implementation-rules.md §7, ADR-034 and this ledger before making changes. Repository: `vigram-sivakumar/Clutter`. Active isolated branch: `testing/table-tag-date-completion`. Main and development/table-editor verified identical remotely at `8c50bc48ae6633ccdcc573ccd9e434a60485313e`. Do not merge, release, or add features until the regression gate is green and the owner approves promotion.
+**Start here in a new chat.** Read AGENTS.md, docs/engineering/implementation-workflow.md §7, ADR-034 and this ledger before making changes. Repository: `vigram-sivakumar/Clutter`. Active isolated branch: `testing/table-tag-date-completion`. Main and development/table-editor verified identical remotely at `8c50bc48ae6633ccdcc573ccd9e434a60485313e`. Do not merge, release, or add features until the regression gate is green and the owner approves promotion.
 
 ### Current evidence and blocker
 

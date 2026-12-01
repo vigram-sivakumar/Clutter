@@ -25,7 +25,7 @@ export type InactiveAvatarOutcome =
   /** The write did not happen: the profile on disk is as it was. `message` is safe to show. */
   | { status: 'failed'; message: string };
 
-/** What to tell the user when nothing was changed. Sentence case, no ending period (docs/writing-principles.md). */
+/** What to tell the user when nothing was changed. Sentence case, no ending period (docs/design-system/writing-and-feedback.md). */
 export function describeInactiveAvatarRefusal(reason: InactiveAvatarRefusal): string {
   switch (reason) {
     case 'busy':

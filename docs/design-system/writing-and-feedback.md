@@ -1,7 +1,5 @@
 # Clutter — Writing Principles
 
-> **Staged full-fidelity migration — not authoritative yet.** The original remains binding until the coordinated documentation cutover. Original text is preserved below; existing path references and historical examples remain pending migration/reconciliation. No rule has been weakened or newly approved.
-
 ## Purpose and scope
 
 This document guides how user-facing copy is written in Clutter: empty states, buttons, menus, tooltips, placeholders, dialogs, notifications, loading states, and errors.

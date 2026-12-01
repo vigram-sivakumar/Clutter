@@ -1,6 +1,6 @@
 # Clutter Architecture Rules
 
-These are the rules that define Clutter's architecture and should still be true after years of development, regardless of which features exist. They are derived from `docs/architecture-specification.md` and are enforced, not aspirational — every rule below states its enforcement mechanism and what counts as a regression against it. Day-to-day compliance is checked via `docs/architecture-compliance-checklist.md`; the ADRs in `docs/adr/` record why each rule was chosen over the alternatives.
+These are the rules that define Clutter's architecture and should still be true after years of development, regardless of which features exist. They are derived from `docs/architecture-specification.md` and are enforced, not aspirational — every rule below states its enforcement mechanism and what counts as a regression against it. Day-to-day compliance is checked via `docs/engineering/architecture-compliance.md`; the ADRs in `docs/adr/` record why each rule was chosen over the alternatives.
 
 If a rule and a deadline conflict, the deadline yields, or the rule is formally amended via a new ADR. It is never silently bypassed "for now."
 
@@ -172,7 +172,7 @@ If a rule and a deadline conflict, the deadline yields, or the rule is formally 
 
 ## 14. Every implementation preserves verified architecture and behaviour
 
-**Rule:** All contributors and AI agents follow the mandatory workflow in [the implementation rulebook §7](docs/implementation-rules.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents), including presentation changes and direct development-branch work. Preserve subsystem ownership and previously accepted interaction contracts; do not publish unverified runtime changes to shared development or main. Isolated `testing/<task>` candidates are permitted only under the owner-approved verification exception in §7.
+**Rule:** All contributors and AI agents follow the mandatory workflow in [the implementation rulebook §7](docs/engineering/implementation-workflow.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents), including presentation changes and direct development-branch work. Preserve subsystem ownership and previously accepted interaction contracts; do not publish unverified runtime changes to shared development or main. Isolated `testing/<task>` candidates are permitted only under the owner-approved verification exception in §7.
 
 **Why it exists:** Table layout and visual-selection changes exposed hidden dependencies between CSS, selection rendering, keyboard navigation and pointer handling. Passing an earlier milestone or inspecting source alone does not establish that later changes preserve its behaviour.
 

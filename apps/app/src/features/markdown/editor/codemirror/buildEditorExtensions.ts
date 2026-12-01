@@ -78,7 +78,7 @@ import { blockRangeSelection } from './blockRangeSelection';
  * nested, permanently read-only `EditorView`) can call it identically,
  * so both render through the exact same headings/emphasis/image/PDF/
  * checkbox/embed decorations — the actual product requirement behind
- * this extraction (docs/implementation-rules.md's "reuse, don't
+ * this extraction (docs/engineering/implementation-workflow.md's "reuse, don't
  * duplicate" rule). Only `readOnly: true` differs anything below, and
  * only where a mutating capability (editing keymaps, autocomplete,
  * ordered-list renumbering, the task-checkbox toggle handler) has no

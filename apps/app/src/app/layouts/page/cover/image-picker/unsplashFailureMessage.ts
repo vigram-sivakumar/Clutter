@@ -9,7 +9,7 @@ const LINK_FAILURE = 'Couldn’t add this image. Try again later';
 /**
  * The words for a failed Unsplash request, shared by the search picker and the pasted-link picker so the two never
  * word one failure differently. Chosen by the error's `kind`, never by its message text; an error that is not an
- * `UnsplashRequestError` gets the neutral failure. Copy follows docs/writing-principles.md (name what failed, say what
+ * `UnsplashRequestError` gets the neutral failure. Copy follows docs/design-system/writing-and-feedback.md (name what failed, say what
  * to do, no blame, no ending period).
  *
  * The raw error is never returned. What a developer needs (the kind and the HTTP status) goes to the console;

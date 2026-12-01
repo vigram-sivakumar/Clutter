@@ -326,7 +326,7 @@ export class Application {
     // only here — no other subsystem's code changes. InMemoryVaultFileSystem
     // already exists as the canonical non-Tauri VaultFileSystem
     // implementation (spec §1's testing strategy), so the web runtime reuses
-    // it directly rather than duplicating its logic (implementation-rules.md
+    // it directly rather than duplicating its logic (docs/engineering/implementation-workflow.md
     // §2 rule 4) — a fresh, disposable in-memory vault, never the real
     // Tauri-backed one.
     const runningInTauri = isTauri();

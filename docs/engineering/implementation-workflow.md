@@ -1,8 +1,6 @@
 # Clutter — Implementation Rulebook
 
-> **Staged full-fidelity migration — not authoritative yet.** The original remains binding until the coordinated documentation cutover. Original text is preserved below; existing path references and historical examples remain pending migration/reconciliation. No rule has been weakened or newly approved.
-
-This document governs **how** architecture changes are implemented, not what the architecture is. The architecture itself is frozen in `docs/architecture-specification.md`, motivated by `docs/architecture-target.md`, and justified against evidence in `docs/architecture-assessment.md`. `ARCHITECTURE_RULES.md` and `docs/architecture-compliance-checklist.md` state *what* must be true of the code; this document states *how implementation work must proceed* so that what's true of the code stays true after every change.
+This document governs **how** architecture changes are implemented, not what the architecture is. The architecture itself is frozen in `docs/architecture-specification.md`, motivated by `docs/architecture-target.md`, and justified against evidence in `docs/architecture-assessment.md`. `ARCHITECTURE_RULES.md` and `docs/engineering/architecture-compliance.md` state *what* must be true of the code; this document states *how implementation work must proceed* so that what's true of the code stays true after every change.
 
 Every rule below traces back to one of the three source documents. None of them are new architectural opinions — where this document says "never X," the assessment already found X caused a problem, the target document already decided against X, or the specification already defines a contract X would violate.
 

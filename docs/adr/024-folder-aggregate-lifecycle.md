@@ -25,7 +25,7 @@ This ADR's job is the same kind of job ADR-020 and ADR-023 did: name the missing
 
 ### 1. Scope: one new Vault mutation, two new Gate operation kinds, full Sync parity — no new subsystem
 
-Per `implementation-rules.md` §6 ("when a new subsystem is justified... not merely because an existing subsystem feels crowded"), this is **not** a new subsystem. It is `Folder` catching up to `Page`'s existing shape, inside the existing five: `Vault` (one new mutation method), Vault Ingest (no change — `FolderBuilder`/`IdentityResolver` already handle the no-`.folder.md` case), Persistence Gate (two new `PersistenceOperation` kinds), Sync (three new/extended handlers), `FolderOperations` (two new facade methods). No new class of subsystem is introduced.
+Per `docs/engineering/implementation-workflow.md` §6 ("when a new subsystem is justified... not merely because an existing subsystem feels crowded"), this is **not** a new subsystem. It is `Folder` catching up to `Page`'s existing shape, inside the existing five: `Vault` (one new mutation method), Vault Ingest (no change — `FolderBuilder`/`IdentityResolver` already handle the no-`.folder.md` case), Persistence Gate (two new `PersistenceOperation` kinds), Sync (three new/extended handlers), `FolderOperations` (two new facade methods). No new class of subsystem is introduced.
 
 ### 2. `Vault.removeFolder(folderId: string): void`
 

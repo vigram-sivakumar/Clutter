@@ -3938,7 +3938,7 @@ describe('AppShell: switching Spaces', () => {
   });
 });
 
-// "One cause, one actionable explanation" (docs/writing-principles.md, "Choose the surface"): the failed write of a
+// "One cause, one actionable explanation" (docs/design-system/writing-and-feedback.md, "Choose the surface"): the failed write of a
 // Space's own profile when it opens.
 describe('AppShell: a Space profile that cannot be written when it opens', () => {
   async function openWithProfileFailure(error: unknown) {

@@ -1,7 +1,5 @@
 # Naming Conventions
 
-> **Staged full-fidelity migration — not authoritative yet.** The original remains binding until the coordinated documentation cutover. Original text is preserved below; existing path references and historical examples remain pending migration/reconciliation. No rule has been weakened or newly approved.
-
 This document defines how files, folders, and exports are named in Clutter. These rules apply to all new code and should be adopted when touching existing code.
 
 The goal is one clear rule per kind of artifact — not a mix of historical patterns.

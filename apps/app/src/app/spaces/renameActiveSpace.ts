@@ -59,7 +59,7 @@ export type RenameRefusal =
   | 'unsupported'
   | 'cancelled';
 
-/** What to tell the user when nothing was changed. Sentence case, no ending period (docs/writing-principles.md). */
+/** What to tell the user when nothing was changed. Sentence case, no ending period (docs/design-system/writing-and-feedback.md). */
 export function describeRenameRefusal(reason: RenameRefusal): string {
   switch (reason) {
     case 'invalid-name':

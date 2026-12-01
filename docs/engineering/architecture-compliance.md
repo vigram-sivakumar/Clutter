@@ -1,7 +1,5 @@
 # Architecture Compliance Checklist
 
-> **Staged full-fidelity migration — not authoritative yet.** The original remains binding until the coordinated documentation cutover. Original text is preserved below; existing path references and historical examples remain pending migration/reconciliation. No rule has been weakened or newly approved.
-
 Use this during PR review against `docs/architecture-specification.md`. It does not explain the architecture — see that document and `ARCHITECTURE_RULES.md` for rationale.
 
 **Convention:** every item is phrased so the required answer is **No**, unless marked **(must be YES)**. A "Yes" on an unmarked item is a violation: block the PR, or require an ADR amendment if the author believes the rule itself is wrong. Don't silently wave it through as "just this once" — that is precisely the pattern that produced the current fragmentation.
@@ -90,7 +88,7 @@ If a PR touches multiple subsystems, run every relevant section separately for e
 - [ ] Did the author skip, weaken, or misrepresent a check, or commit/push unverified runtime work to shared development or main? (must be No)
 - [ ] Are the checks, outcomes, deviations and verified milestone recorded? **(must be YES)**
 
-For batching and editor/table work use the verification cadence and full regression contract in [implementation-rules.md §7](../implementation-rules.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents). A failed/unavailable required check blocks promotion from an isolated `testing/<task>` candidate to shared development or main; a prior accepted milestone is not evidence for a newer revision.
+For batching and editor/table work use the verification cadence and full regression contract in [implementation workflow §7](implementation-workflow.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents). A failed/unavailable required check blocks promotion from an isolated `testing/<task>` candidate to shared development or main; a prior accepted milestone is not evidence for a newer revision.
 
 ## Testing Rules
 

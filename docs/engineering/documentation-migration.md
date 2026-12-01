@@ -97,7 +97,7 @@ This is the **file-level proposed destination map**, not the complete clause/anc
 | [adr/084-confirmed-relocation-reference-maintenance.md](../adr/084-confirmed-relocation-reference-maintenance.md) | Retain original ID and record at stable path | decisions/adr-register.md; owning contract in register | Original rationale, exact status/amendments and evidence; current contract separate. |
 | [adr/README.md](../adr/README.md) | Consolidate navigation, retain compatibility until audit | decisions/README.md; decisions/adr-register.md | Existing index incomplete/stale; all original ADRs retained. |
 | [architecture-assessment.md](../architecture-assessment.md) | Archive after extraction | architecture/README.md; engineering/README.md; decisions/ | Original audit and evidence for governing rules. |
-| [architecture-compliance-checklist.md](../architecture-compliance-checklist.md) | Consolidate / keep until enforcement crosswalk | engineering/architecture-compliance.md | All checklist items and exceptions; exact anchors and enforcement links. |
+| [architecture-compliance-checklist.md](../archive/legacy/architecture-compliance-checklist.md) | Consolidate / keep until enforcement crosswalk | engineering/architecture-compliance.md | All checklist items and exceptions; exact anchors and enforcement links. |
 | [architecture-evolution-roadmap.md](../archive/legacy/architecture-evolution-roadmap.md) | Archive after extraction | architecture/; engineering/ | Separate completed phases, accepted deferrals, open scope and historical plans. |
 | [architecture-invariant-audit.md](../archive/legacy/architecture-invariant-audit.md) | Archive after extraction | architecture/; engineering/; testing/ | Preserve R-numbered findings, disposition and source evidence. |
 | [architecture-simplification-progress.md](../architecture-simplification-progress.md) | Archive after extraction | architecture/; decisions/; testing/; engineering/ | Preserve accepted changes, exact SHAs/test counts, residual gates and evidence. |
@@ -132,14 +132,14 @@ This is the **file-level proposed destination map**, not the complete clause/anc
 | [editor-research/keyboard-caret-behavior-odr-v1.md](../editor-research/keyboard-caret-behavior-odr-v1.md) | Archive after clause review | editor/keyboard-and-folding.md; decisions/odr-register.md | Preserve complete research/ODR source and evidence; distinguish accepted decisions and hypotheses. |
 | [editor-research/keyboard-odr-test-matrix.md](../editor-research/keyboard-odr-test-matrix.md) | Archive after clause review | editor/keyboard-and-folding.md; testing/ | Preserve complete research/ODR source and evidence; distinguish accepted decisions and hypotheses. |
 | [editor-research/legacy-editor-keyboard-behavior-recovery.md](../editor-research/legacy-editor-keyboard-behavior-recovery.md) | Archive after clause review | editor/keyboard-and-folding.md; decisions/odr-register.md | Preserve complete research/ODR source and evidence; distinguish accepted decisions and hypotheses. |
-| [implementation-rules.md](../implementation-rules.md) | Consolidate only with identical gate | engineering/implementation-workflow.md | Preserve §§1–7, mandatory cadence, exception, escalation and operational contract in full. |
+| [implementation-rules.md](../archive/legacy/implementation-rules.md) | Consolidate only with identical gate | engineering/implementation-workflow.md | Preserve §§1–7, mandatory cadence, exception, escalation and operational contract in full. |
 | [lezer-markdown-fragment-boundary.md](../lezer-markdown-fragment-boundary.md) | Retain evidence; extract active rule | editor/parser.md; testing/ | Exact guarded patch and upstream removal gate. |
 | [list-item-architecture-odr.md](../list-item-architecture-odr.md) | Consolidate + historical evidence | editor/keyboard-and-folding.md; decisions/ | Full list/keyboard contracts and evidence; retain exact numbering/caret decisions. |
 | [list-soft-break-progress.md](../archive/legacy/list-soft-break-progress.md) | Archive after extraction | editor/keyboard-and-folding.md; testing/ | Preserve hard-break and fold retirement acceptance and structural helper recovery. |
 | [mac-app-store-release-checklist.md](../mac-app-store-release-checklist.md) | Consolidate | distribution/app-store-checklist.md | Do not mark deferred signing, credentials, Intel or external validation as passed. |
 | [markdown-dom-structure-agreement.md](../markdown-dom-structure-agreement.md) | Consolidate | editor/inline-preview.md; editor/keyboard-and-folding.md | Core invariants, marker/content boundaries, approved exceptions and geometry evidence. |
 | [media-ownership-and-reference-plan.md](../archive/legacy/media-ownership-and-reference-plan.md) | Consolidate | architecture/resource-lifecycle.md; product/media.md | Reconcile accepted current media owner and ingress admission. |
-| [naming-conventions.md](../naming-conventions.md) | Consolidate | engineering/naming.md | Retain conventions; reconcile stale architecture examples, no file renames in runtime. |
+| [naming-conventions.md](../archive/legacy/naming-conventions.md) | Consolidate | engineering/naming.md | Retain conventions; reconcile stale architecture examples, no file renames in runtime. |
 | [native-settings-subscription-progress.md](../archive/legacy/native-settings-subscription-progress.md) | Archive after extraction | architecture/ui-features.md; product/settings.md | Accepted ownership and subscription evidence. |
 | [obsidian-vs-clutter-editor-audit.md](../archive/legacy/obsidian-vs-clutter-editor-audit.md) | Archive after extraction | editor/; decisions/ | Competitor comparison is evidence, not product authority. |
 | [page-title-icon-image-plan.md](../archive/legacy/page-title-icon-image-plan.md) | Consolidate + historical evidence | product/notes-and-references.md; product/media.md | Separate title/icon/cover choices, owner and exact behaviour. |
@@ -172,7 +172,7 @@ This is the **file-level proposed destination map**, not the complete clause/anc
 | [third-party-dependency-licenses.md](../third-party-dependency-licenses.md) | Retain licence evidence; link | third-party-dependency-licenses.md; distribution/security-and-privacy.md | Exact package/asset licence rationale and refresh process. |
 | [title-autosave-engine-vs-policy-investigation.md](../archive/legacy/title-autosave-engine-vs-policy-investigation.md) | Archive after extraction | architecture/document-lifecycle.md; architecture/durability.md | Separate scalar edit channel and save policy; preserve alternatives. |
 | [title-body-persistence-consistency-investigation.md](../archive/legacy/title-body-persistence-consistency-investigation.md) | Archive after extraction | architecture/document-lifecycle.md; architecture/persistence.md | Exact body/title consistency and failure evidence. |
-| [writing-principles.md](../writing-principles.md) | Consolidate with all conventions preserved | design-system/writing-and-feedback.md | All copy conventions and surface policy, distinguish remaining deviations. |
+| [writing-principles.md](../archive/legacy/writing-principles.md) | Consolidate with all conventions preserved | design-system/writing-and-feedback.md | All copy conventions and surface policy, distinguish remaining deviations. |
 
 ## Repository documentation and discovery outside docs/
 
@@ -614,3 +614,14 @@ Reviewed 62 audit hit lines for these 12 original targets and inspected the orig
 - [release-architecture-security-audit.md](../archive/legacy/release-architecture-security-audit.md)
 
 Total 22 original paths retired; 45 originals remain. All 67 baseline snapshots stay byte-identical. The archive's historical links retain original spelling, with pinned source context available through the catalogue; final navigation reconciliation is still required. This does not activate draft wiki authorities or retire governance, editor decision contracts or the frozen specification.
+
+## Governance authority migration — approved scope
+
+Owner's approved restructuring scope includes agent instruction consolidation. The four original governance files have been relocated to their canonical owners with original text retained in full. All four original blobs remain byte-identical in the historical archive; the old root-level docs copies are retired. All 66 compliance checks, original rulebook clauses, mandatory §7, naming and writing conventions are preserved. Only location references change.
+
+- AGENTS.md is the sole universal mandatory root instruction owner. It retains the exact previous workflow and all permanent Claude sections. The actual root reading path still requires the original frozen spec, target/assessment, durability, editor decision log and table ledger until their own authority migration.
+- CLAUDE.md and .github/copilot-instructions.md are discovery wrappers; root ARCHITECTURE_RULES.md retains all 14 rules and changes only two governance paths.
+- Historical ADR and retained source-document path citations updated without decision-status changes; exact original history remains at the pinned baseline. Eleven matching source/test comment lines are location-only updates (no executable statement or test assertion changed); the WelcomeScreen test description intentionally retains its historical writing-principles citation so test identity remains unchanged. The archive manifest resolves that citation to the exact original.
+- Four former originals are retired (26 of 67 total); 41 remain until their authority and reference dispositions are safe. No new compatibility pointers are approved beyond the prior three.
+
+The source comment edits mean the exact non-documentation blob tree no longer matches main byte-for-byte. Verify the exact final candidate under the repository promotion gate; do not automatically reuse old runtime evidence solely on a comment-only assessment. No tests or native verification are executed by this migration. No main merge or release.

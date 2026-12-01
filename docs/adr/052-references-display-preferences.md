@@ -61,7 +61,7 @@ Its guarantee is the same best-effort posture ADR-033 accepted for fold state:
 - `References` gains a `showWhenEmpty` prop: with no lists it renders the `0 References` header (and no body) instead of `null`. Its default stays `null`, so the automatic behavior is unchanged.
 - No change to `getPageReferences`, the knowledge graph, navigation, frontmatter or the Persistence Gate.
 
-## Compliance checklist (architecture-compliance-checklist.md)
+## Compliance checklist (docs/engineering/architecture-compliance.md)
 
 | Section | Result |
 |---|---|

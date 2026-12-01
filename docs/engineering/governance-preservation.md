@@ -4,16 +4,16 @@
 
 ## Full-text preservation
 
-The four candidate documents retain their source texts in full (excluding added review banner and relocation of the checklist's Markdown links). The copy was verified by reversing these changes and comparing exact fetched strings. Original paths remain in place; temporary duplication is intentional until atomic authority migration. No summary replaces a mandatory checklist or gate. Do not retain two normative copies after cutover.
+The four candidate documents retain their source texts in full (excluding added review banner and relocation of the checklist's Markdown links). The copy was verified by reversing these changes and comparing exact fetched strings. The original copies were preserved in the archive and the four canonical governance documents have been activated on the isolated branch. No summary replaces a mandatory checklist or gate. Do not retain two normative copies after cutover.
 
 | Original | Candidate | Original line count |
 | --- | --- | --- |
-| [implementation-rules.md](../implementation-rules.md) | [engineering/implementation-workflow.md](../engineering/implementation-workflow.md) | 198 |
-| [architecture-compliance-checklist.md](../architecture-compliance-checklist.md) | [engineering/architecture-compliance.md](../engineering/architecture-compliance.md) | 115 |
-| [naming-conventions.md](../naming-conventions.md) | [engineering/naming.md](../engineering/naming.md) | 400 |
-| [writing-principles.md](../writing-principles.md) | [design-system/writing-and-feedback.md](../design-system/writing-and-feedback.md) | 150 |
+| [implementation-rules.md](../archive/legacy/implementation-rules.md) | [engineering/implementation-workflow.md](../engineering/implementation-workflow.md) | 198 |
+| [architecture-compliance-checklist.md](../archive/legacy/architecture-compliance-checklist.md) | [engineering/architecture-compliance.md](../engineering/architecture-compliance.md) | 115 |
+| [naming-conventions.md](../archive/legacy/naming-conventions.md) | [engineering/naming.md](../engineering/naming.md) | 400 |
+| [writing-principles.md](../archive/legacy/writing-principles.md) | [design-system/writing-and-feedback.md](../design-system/writing-and-feedback.md) | 150 |
 
-The [root architecture rules](../../ARCHITECTURE_RULES.md) remain at their discovery path, preserving all 14 rules including exceptions, rationale, enforcement and regression signatures. Rule numbers remain stable. Their existing rulebook link must switch only when the new rulebook is authoritative. Original line positions:
+The [root architecture rules](../../ARCHITECTURE_RULES.md) remain at their discovery path, preserving all 14 rules including exceptions, rationale, enforcement and regression signatures. Rule numbers remain stable. The rulebook and checklist path references have switched to the canonical governance documents without changing any rule. Original line positions:
 
 | Rule | Original line |
 | --- | --- |
@@ -49,7 +49,7 @@ The original checklist's 66 unchecked review items remain in the candidate, incl
 | Testing Rules | 93–101 | 6 |
 | Migration Rules | 102–115 | 6 |
 
-## Remaining cutover prerequisites
+## Original cutover prerequisites and remaining checks
 
 - Replace only obsolete authority references after destination sections and anchors exist. Preserve historical provenance when a citation describes the old implementation. Rulebook §7, risk-based cadence, isolated testing exception, table/editor matrix, operational contract and approval rules must survive unchanged in substance.
 - Reconcile obsolete examples in naming and checklist (e.g. old PageApplicationService name, prior architecture-target diagrams) against pinned code without renaming runtime modules. Keep writing conventions, all state/surface rules and known deviations; revalidate dated implementation claims rather than marking unresolved UX done.
@@ -57,3 +57,7 @@ The original checklist's 66 unchecked review items remain in the candidate, incl
 - Exhaustively scan all tracked text and anchor references, including embedded code comments and source/test assertions; validate discovery, no cycles, no dangling active references, and exact runtime tree equivalence. Existing mandatory instructions cannot be dropped just because a new wiki index exists. The documentation-only gate permits reuse of actual verified runtime evidence only with exact runtime tree proof; any runtime change requires its own applicable checks.
 
 This step verifies full-text retention, not the final authority switch, code-comment migration or all normative claims against implementation. No original document moved, deleted or modified; no runtime tests executed.
+
+## Governance activation evidence
+
+Re-read all four originals and staged copies. Removing the draft banner and reversing the checklist's relocated Markdown links reproduced all four exact original texts. The four activated files differ from those originals only by relocated document links/path references; all 66 compliance checkboxes and all rulebook sections, including §7 and the Operational Contract, remain. Root AGENTS retains its exact non-negotiable workflow and the original permanent Claude sections, with the single rulebook path substitution. The root architecture rules change only the rulebook and compliance path references. Claude and Copilot are thin wrappers. No frozen architecture or editor decision authority is replaced in this step; their mandatory original paths remain live. No naming or writing policy change is inferred.

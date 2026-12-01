@@ -1,6 +1,6 @@
 # ADR-067: First-run welcome content is installed once into the Space Clutter creates at first run, through the Gate, never into an existing folder
 
-**Status: Proposed.** The decision of *when* to install (first Space per install, created folders only, the application-level record) is amended by [ADR-070](./070-welcome-content-is-provisioned-by-the-welcome-screen-entry-point.md). Direction approved: Route G (Gate-routed, after the Space opens) with Option B (per-Space ledger), three attempts in total. The specification amendment below is applied to `architecture-specification.md` (§6, §6a, §7, §11); `ARCHITECTURE_RULES.md` and `implementation-rules.md` are unchanged. The status stays Proposed until the implementation and its verification are complete, which includes the real-app acceptance list at the end (not yet done).
+**Status: Proposed.** The decision of *when* to install (first Space per install, created folders only, the application-level record) is amended by [ADR-070](./070-welcome-content-is-provisioned-by-the-welcome-screen-entry-point.md). Direction approved: Route G (Gate-routed, after the Space opens) with Option B (per-Space ledger), three attempts in total. The specification amendment below is applied to `architecture-specification.md` (§6, §6a, §7, §11); `ARCHITECTURE_RULES.md` and `docs/engineering/implementation-workflow.md` are unchanged. The status stays Proposed until the implementation and its verification are complete, which includes the real-app acceptance list at the end (not yet done).
 
 ## Context
 
@@ -95,7 +95,7 @@ Applied as written below; the specification text is the authority and says the s
 - **§7 `FolderOperations`, public API:** `createFromSource(source: ShippedFolderSource): Promise<CreateFromSourceOutcome>`, one Gate `create-folder` with the `.folder.md` unchanged, the same invariants, and a source that can only be minted after an exclusive directory create. `ensureReservedFolder('templates')` is unchanged and remains the only way `Templates/` is created.
 - **New §6a, `WelcomeContentService`:** responsibilities, `install()` and `resumeIfNeeded()`, collaborators, lifecycle, the invariants of the recovery contract, ownership and testing.
 - **§11:** `attachVault()` also constructs `WelcomeContentService`.
-- **Not amended:** `ARCHITECTURE_RULES.md` (rule 1's existing amendment already covers this) and `implementation-rules.md`. The Gate (§5) is unchanged: no new operation kind and no new flag.
+- **Not amended:** `ARCHITECTURE_RULES.md` (rule 1's existing amendment already covers this) and `docs/engineering/implementation-workflow.md`. The Gate (§5) is unchanged: no new operation kind and no new flag.
 
 ## Decision (proposed)
 
@@ -214,7 +214,7 @@ Other limits: a lost or corrupt ledger means no resume (nothing runs). A user fi
 
 This toast is for an install that stops **after** its Space is already shown: a Space opened outside the Welcome dialog that resumes an interrupted install in the background. A first-run Space is never shown while its install is unfinished, so its failures are shown in the Welcome dialog instead, as the gate messages above.
 
-Surface (`docs/writing-principles.md`, principle 11): a **toast**, the brief non-blocking outcome of an action. No decision and no unsaved content is involved. It is shown once per failure event, for one cause, and belongs to this Space. Existing toast conventions: sentence case, no ending period, typographic apostrophes, no urgency or blame, "space" lowercase mid-sentence. Neither string says or implies that existing files are damaged.
+Surface (`docs/design-system/writing-and-feedback.md`, principle 11): a **toast**, the brief non-blocking outcome of an action. No decision and no unsaved content is involved. It is shown once per failure event, for one cause, and belongs to this Space. Existing toast conventions: sentence case, no ending period, typographic apostrophes, no urgency or blame, "space" lowercase mid-sentence. Neither string says or implies that existing files are damaged.
 
 | When | Copy |
 |---|---|

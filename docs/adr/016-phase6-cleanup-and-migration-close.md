@@ -4,7 +4,7 @@
 
 ## Context
 
-Phase 6 shipped target-doc items 18-21. Items 18 and 19 were confirmed accurate and executed exactly as described. Items 20 and 21 needed correction and, for 21, a split disposition — recorded here per `implementation-rules.md`'s divergence process, the same pattern every phase in this migration has followed.
+Phase 6 shipped target-doc items 18-21. Items 18 and 19 were confirmed accurate and executed exactly as described. Items 20 and 21 needed correction and, for 21, a split disposition — recorded here per `docs/engineering/implementation-workflow.md`'s divergence process, the same pattern every phase in this migration has followed.
 
 ## Decisions
 
@@ -44,7 +44,7 @@ The sidebar-toggle button was found to violate the same "no fake wiring" standar
 
 ## Closing the Six-Phase Migration Plan
 
-Items 18-20 are fully closed. Item 21 resolved neither literally-named way ("wire" nor "delete") for `Controls` — it took a third disposition: kept, and made honestly `disabled` rather than either built out or removed. That fully closes the underlying architectural concern item 21 named for `References` and `Controls` specifically (`architecture-compliance-checklist.md`'s UI Rules: no control presenting as enabled while silently doing nothing).
+Items 18-20 are fully closed. Item 21 resolved neither literally-named way ("wire" nor "delete") for `Controls` — it took a third disposition: kept, and made honestly `disabled` rather than either built out or removed. That fully closes the underlying architectural concern item 21 named for `References` and `Controls` specifically (`docs/engineering/architecture-compliance.md`'s UI Rules: no control presenting as enabled while silently doing nothing).
 
 **It does not close that concern app-wide.** A broader sweep run while verifying this fix — searching every `.tsx` file for a `<Button>` with neither `onClick` nor `disabled` — found 9 more, none touched by any phase of this migration: the favorite/width-fill buttons in `ResourceTopBarActions.tsx` and `ReservedFolderTopBarActions.tsx`, the "more options" buttons in `Task.tsx`/`DailyNote.tsx`/`Tag.tsx`, both action buttons in `Folder.tsx` (add, more options), and the "Start your day..." button in `DailyNotesShortcuts.tsx`. These predate this migration entirely and were never in any phase's scope — not fixed here, listed in the backlog below rather than left for the next person to rediscover from scratch.
 
@@ -65,7 +65,7 @@ What's left is the backlog every prior phase's ADR has been accumulating — non
 
 ## Post-Migration Cleanup (Architecture v1.0 Audit)
 
-A dedicated final audit (not a phase — see `implementation-rules.md`'s process) verified this repository directly against every governance document and found 4 findings, resolved as follows.
+A dedicated final audit (not a phase — see `docs/engineering/implementation-workflow.md`'s process) verified this repository directly against every governance document and found 4 findings, resolved as follows.
 
 ### Finding A — `createTask`/`createTag` disabled, not implemented or deleted
 

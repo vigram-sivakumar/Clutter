@@ -61,7 +61,7 @@ This status supersedes older checkboxes where evidence has advanced. Builds on t
 - [ ] **3.4 Certificates.** Apple Distribution (or 3rd Party Mac Developer Application) and Mac Installer Distribution, installed in the keychain. Depends on 3.1. Effort: S
 - [ ] **3.5 Mac App Store provisioning profile** for the bundle identifier. Depends on 3.2, 3.4. Effort: S
 - [ ] **3.6 Set the encryption key** `ITSAppUsesNonExemptEncryption` per the decision. Config or code change; if the decision is native TLS, `tauri-plugin-http` changes and needs a test. Depends on 0. Effort: S to L
-- [ ] **3.7 Resolve `fstatfs`** per the decision. If the probe changes, it touches the atomic writer's safety check, so follow `docs/implementation-rules.md`. Depends on 0. Effort: S to L
+- [ ] **3.7 Resolve `fstatfs`** per the decision. If the probe changes, it touches the atomic writer's safety check, so follow `docs/engineering/implementation-workflow.md`. Depends on 0. Effort: S to L
 - [ ] **3.8 Architecture setup.** If universal: install `x86_64-apple-darwin` and build with `--target universal-apple-darwin`. Depends on 0. Effort: M
 - [ ] **3.9 Narrow permissions (recommended, not an Apple requirement).**
   - `http:default` allows `https://*` and `http://*` ([capabilities/default.json](../apps/app/src-tauri/capabilities/default.json)).

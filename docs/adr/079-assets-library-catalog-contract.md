@@ -17,7 +17,7 @@ The owner explicitly approved this collection membership policy on 26 November 2
 ## Alternatives considered
 
 - Restore PageHost to broad catalog membership and revise the existing library behaviour. This requires an explicit product decision and regression coverage for that change.
-- Treat the current implementation and green tests as approval of the amended specification. Rejected because implementation-rules.md §4 requires an accepted ADR before changing the frozen specification.
+- Treat the current implementation and green tests as approval of the amended specification. Rejected because docs/engineering/implementation-workflow.md §4 requires an accepted ADR before changing the frozen specification.
 
 ## Consequences
 

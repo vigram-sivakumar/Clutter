@@ -2,7 +2,7 @@ import { classifySaveFailure, classifyWriteRefusal } from '@core/application/pag
 
 /**
  * What the user is told about a failed save, in one place, so the same cause is never explained in two different words
- * by two different surfaces (see "Choose the surface" in docs/writing-principles.md).
+ * by two different surfaces (see "Choose the surface" in docs/design-system/writing-and-feedback.md).
  */
 
 /** This location cannot be saved to safely, and trying again will not change that (ADR-063: APFS only). */

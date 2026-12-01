@@ -4,7 +4,7 @@
 
 ## Context
 
-Phase 2 consolidated the fragmented application layer (`PageApplicationService`, `PageMutationService`, `PersistenceService`, `FolderApplicationService`) into two capability facades, `PageOperations` and `FolderOperations`, per `docs/architecture-specification.md` §6–7 and ADR-002. Re-reading the architecture documents fresh against the post-Phase-1 codebase (rather than reusing the original migration plan's assumptions) surfaced several places where the frozen specification's literal text doesn't match what this branch's code actually needed, mirroring the pattern ADR-011 already established for Phase 1. This ADR records each one, following `implementation-rules.md`'s divergence-reporting requirement.
+Phase 2 consolidated the fragmented application layer (`PageApplicationService`, `PageMutationService`, `PersistenceService`, `FolderApplicationService`) into two capability facades, `PageOperations` and `FolderOperations`, per `docs/architecture-specification.md` §6–7 and ADR-002. Re-reading the architecture documents fresh against the post-Phase-1 codebase (rather than reusing the original migration plan's assumptions) surfaced several places where the frozen specification's literal text doesn't match what this branch's code actually needed, mirroring the pattern ADR-011 already established for Phase 1. This ADR records each one, following `docs/engineering/implementation-workflow.md`'s divergence-reporting requirement.
 
 ## Decisions
 

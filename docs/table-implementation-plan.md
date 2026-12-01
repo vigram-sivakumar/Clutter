@@ -4,7 +4,7 @@
 
 This plan implements [ADR-034](./adr/034-table-architecture-html-projection-active-cell-editor.md) (real HTML `<table>` projection + one reusable active-cell CodeMirror 6 editor). It does not revisit or reopen ADR-034's decision — Architecture D vs E is settled. Where this plan proposes something ADR-034 didn't explicitly settle, that is flagged as a **new decision** with its own reasoning, not silently assumed.
 
-## Pre-implementation scoping (per `implementation-rules.md` §1)
+## Pre-implementation scoping (per `docs/engineering/implementation-workflow.md` §1)
 
 - **Migration phase:** post-migration feature work — this does not map to Phase 1–6 of `architecture-target.md` (those phases are complete/closed per ADR-016). It is a UI/Features-layer rewrite of one presentational subsystem.
 - **Subsystems affected:** UI/Features only — specifically `features/markdown/editor/codemirror/table/` and its wiring in `buildEditorExtensions.ts`/`createEditorView.ts`/`MarkdownEditor.tsx`, plus `codemirror/embed/` (note-embed rendering of tables). **Not affected:** `DocumentEditing`, `PageOperations`, `Vault`, the Persistence Gate, `Workspace`, the Composition Root. Table content is, and remains, ordinary Markdown text flowing through the exact same keystroke → `DocumentSession.commit()` → autosave path every other editor keystroke already uses today — this rewrite is invisible to that entire stack.
@@ -26,7 +26,7 @@ One `StateField` (`tableWidgetField`) per root `EditorView` produces a `Decorati
 
 | File | Disposition |
 |---|---|
-| `table/tableGeometry.ts` | **Retained**, extended (new `findAllTables()` — §7). Already Lezer-tree-based and rendering-mechanism-agnostic by explicit design (its own doc comments say so) — this is exactly the "already-approved abstraction" `implementation-rules.md` asks to extend rather than reinvent. |
+| `table/tableGeometry.ts` | **Retained**, extended (new `findAllTables()` — §7). Already Lezer-tree-based and rendering-mechanism-agnostic by explicit design (its own doc comments say so) — this is exactly the "already-approved abstraction" `docs/engineering/implementation-workflow.md` asks to extend rather than reinvent. |
 | `table/tableAlignment.ts` | **Retained**, unchanged. Pure function over the alignment row's raw text; independent of rendering mechanism. |
 | `table/tableAlignment.test.ts` | **Retained**, unchanged. |
 
@@ -37,7 +37,7 @@ One `StateField` (`tableWidgetField`) per root `EditorView` produces a `Decorati
 | `table/tableDecoration.ts` | The `ViewPlugin` producing `display:table-row`/`table-cell` decorations — this *is* the architecture ADR-034 rejects. |
 | `table/tableDeletionGuard.ts` | Protected hidden `\|` characters and row-boundary newlines living in a shared editable line. Under Architecture E the nested cell editor's own document contains no pipe characters at all — this entire problem class disappears (§7). |
 | `table/tableArrowKeymap.ts`, `table/tableTabKeymap.ts`, `table/tableEnterKeymap.ts`, `table/tableArrowDownKeymap.ts`, `table/tableVerticalKeymap.ts` | All five assume one shared root-editor caret moving through the table's raw Markdown text. Under Architecture E, the root caret never sits inside a table's source range while it's rendered (the range is a replaced block); navigation instead moves *which cell is active*, dispatched from the nested editor's own keymap. Replaced by `tableCellNavigation.ts` (below), which reuses these files' underlying logic (row-major ordering, ragged-row column preservation, header/last-row special cases) via `tableGeometry.ts`'s existing traversal functions — the *scenarios* these files' tests cover carry forward; the *dispatch mechanism* does not (see Migration Rules note in §14/§E).
-| Their seven `*.test.ts` files | Deleted alongside their implementation, in the same commit, only after each scenario they cover has an equivalent test against the new implementation (`implementation-rules.md` §1, §5 Failure Conditions — no test may simply disappear). |
+| Their seven `*.test.ts` files | Deleted alongside their implementation, in the same commit, only after each scenario they cover has an equivalent test against the new implementation (`docs/engineering/implementation-workflow.md` §1, §5 Failure Conditions — no test may simply disappear). |
 
 ### New
 
@@ -102,7 +102,7 @@ Root transaction  →  tableWidgetField.update() sees it, remaps anchor, rebuild
 
 ## E. Implementation sequence
 
-Each milestone: additive where possible, `tsc` clean, full relevant test suite green, commit only on green, one milestone per commit (per the project's standing git-commit-workflow instruction and `implementation-rules.md` §3–4).
+Each milestone: additive where possible, `tsc` clean, full relevant test suite green, commit only on green, one milestone per commit (per the project's standing git-commit-workflow instruction and `docs/engineering/implementation-workflow.md` §3–4).
 
 **M0 — `tableGeometry.ts` extension.** Add `findAllTables(state): TableInfo[]`. Pure addition, no existing call site changes. *Tests:* multi-table document, zero-table document, table adjacent to other block content. *Risk:* low — same tree-walk pattern as existing `findEnclosingTable`, just without the position filter.
 
@@ -116,7 +116,7 @@ Each milestone: additive where possible, `tsc` clean, full relevant test suite g
 
 **M5 — Read-only/note-embed gating.** Wire `tableWidgetField` into `buildEditorExtensions.ts`'s always-included `rendering` array; wire `tableCellNavigation`/controller activation into the `!readOnly` branch only. *Tests:* a table inside a note embed renders as a real `<table>` but clicking a cell does nothing (no activation); a table in the top-level editor activates normally. *Risk:* this is exactly the "one EditorView per cell" trap in miniature if done wrong — verify explicitly that no nested editor is ever constructed for a read-only embed's table (§Cross-check).
 
-**M6 — Cutover.** In one commit: delete `tableDecoration.ts` + five keymap files + their seven test files (after confirming M0–M5's tests cover every migrated scenario); switch `buildEditorExtensions.ts`/`MarkdownEditor.tsx` to the new wiring (including the unmount-cleanup controller-destroy call); delete `MarkdownEditor.css`'s old table block. Never a state with both systems wired simultaneously (`ARCHITECTURE_RULES.md` rule 12's spirit, `implementation-rules.md` §2 rule 8, Migration Rules checklist). *Tests:* full existing table-adjacent test suite green (WikiLink/Tag/Date/emphasis composition, Setext-vs-table precedence, nested/adjacent tables) — these are regression checks, not new tests. *Manual verification required before this milestone closes* (§F): IME/composition in the nested editor (never verified — tooling limitation in the ADR-034 prototype), physical `Ctrl+Z`/arrow-key keyboard shortcuts end-to-end in a real browser (same reason).
+**M6 — Cutover.** In one commit: delete `tableDecoration.ts` + five keymap files + their seven test files (after confirming M0–M5's tests cover every migrated scenario); switch `buildEditorExtensions.ts`/`MarkdownEditor.tsx` to the new wiring (including the unmount-cleanup controller-destroy call); delete `MarkdownEditor.css`'s old table block. Never a state with both systems wired simultaneously (`ARCHITECTURE_RULES.md` rule 12's spirit, `docs/engineering/implementation-workflow.md` §2 rule 8, Migration Rules checklist). *Tests:* full existing table-adjacent test suite green (WikiLink/Tag/Date/emphasis composition, Setext-vs-table precedence, nested/adjacent tables) — these are regression checks, not new tests. *Manual verification required before this milestone closes* (§F): IME/composition in the nested editor (never verified — tooling limitation in the ADR-034 prototype), physical `Ctrl+Z`/arrow-key keyboard shortcuts end-to-end in a real browser (same reason).
 
 ## F. Risks and required tests, by category
 

@@ -10,7 +10,7 @@ That reasoning holds only while the page is closed. If the page is open in the e
 
 This is not a `TaskOperations`-specific defect. The same shape — an app-initiated operation that computes new Markdown body content and must decide where that content goes when a `DocumentSession` may already be open for the target page — applies to every present and future body-mutating capability: task completion and reopening, formatting commands, template insertion, bulk transformations, and AI-assisted edits. A fix scoped to `TaskOperations` alone would leave every later feature to independently rediscover and re-solve the same problem.
 
-A preceding architectural review (recorded in this ADR rather than in a separate document, per `implementation-rules.md`) ruled out the tempting existing precedents as not actually applicable:
+A preceding architectural review (recorded in this ADR rather than in a separate document, per `docs/engineering/implementation-workflow.md`) ruled out the tempting existing precedents as not actually applicable:
 
 - **`PageOperations.delete()`** is not a body-mutation precedent — it is a destructive page-lifecycle operation (closes the session, then enqueues a disk delete) with no "what should the new content be" question to answer.
 - **`EffectivePageState`** ([ADR-020](./020-effective-page-state-projection.md)) is a read-time reconciliation projection over `Vault` and `DocumentEditing` for presentation purposes. It has no write authority and cannot be the mechanism that decides where a write goes.
@@ -80,7 +80,7 @@ Adopt **Model A**, stated as a standing rule, not a `TaskOperations`-specific fi
 
 - `docs/architecture-specification.md` §5 (Persistence Gate), §6 (`PageOperations`), and §9 (`DocumentEditing`) are amended in this same documentation pass to state this routing rule as part of their frozen contracts (see this ADR's companion doc edits).
 - `docs/durability-model.md` Stage 1 ("Committed") is amended in this same pass to state that an app-initiated mutation routed through `PageOperations.mutateBody()`'s session branch enters Committed exactly as a user keystroke does — same guarantee, same non-guarantees, no new stage.
-- `docs/architecture-compliance-checklist.md` gains one item (Application Layer Rules) checking that a PR adding or modifying an app-initiated body mutation routes through `PageOperations.mutateBody()` rather than reading `Vault`/`DocumentRegistry`/`DocumentSession` directly from a feature facade.
+- `docs/engineering/architecture-compliance.md` gains one item (Application Layer Rules) checking that a PR adding or modifying an app-initiated body mutation routes through `PageOperations.mutateBody()` rather than reading `Vault`/`DocumentRegistry`/`DocumentSession` directly from a feature facade.
 - **`TaskOperations.mutate()` is rewritten** to call `PageOperations.mutateBody()` instead of reading `Vault` and enqueueing the Gate directly (see Implementation Record below).
 - **Implementation Note (superseded — see Implementation Record):** this ADR was originally accepted design-only, with implementation withheld pending explicit approval. That approval was subsequently given; the Implementation Record below documents what was actually built.
 

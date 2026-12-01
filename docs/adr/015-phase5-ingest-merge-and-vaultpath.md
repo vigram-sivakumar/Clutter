@@ -4,7 +4,7 @@
 
 ## Context
 
-Phase 5 shipped target-doc items 16-17 (the Ingest folder merge, the `VaultPath` extraction) plus one item bundled in during planning (relocating the Persistence Gate and `MoveService` to their target-specified folder). As with every prior phase, re-grounding the plan in the current repository — rather than reusing the original migration plan's assumptions — surfaced real divergences, plus one genuine self-contradiction inside `architecture-target.md` itself, not just between the docs and the code. This ADR records all of it, following `implementation-rules.md`'s divergence process.
+Phase 5 shipped target-doc items 16-17 (the Ingest folder merge, the `VaultPath` extraction) plus one item bundled in during planning (relocating the Persistence Gate and `MoveService` to their target-specified folder). As with every prior phase, re-grounding the plan in the current repository — rather than reusing the original migration plan's assumptions — surfaced real divergences, plus one genuine self-contradiction inside `architecture-target.md` itself, not just between the docs and the code. This ADR records all of it, following `docs/engineering/implementation-workflow.md`'s divergence process.
 
 ## Decisions
 

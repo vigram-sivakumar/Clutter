@@ -129,7 +129,7 @@ Navigation history is in-memory only, exactly like the rest of `Workspace`'s sta
 - `NavigationRouter`'s constructor signature changes (`pageOperations` added); `Application.attachVault()` and every test fixture constructing `NavigationRouter` directly are updated to pass it.
 - `PageOperations.open()`/`FolderOperations.open()` gain an optional trailing parameter; every existing call site is source-compatible with no changes required (default preserves current behavior exactly).
 - `Controls.tsx` loses its `disabled` hardcoding and its now-inaccurate doc comment (`"History (back/forward) controls remain intentional placeholders — no backing state exists for navigation history yet (ADR-016)"`); replaced with real props and a comment pointing at this ADR instead.
-- New test coverage required (per implementation-rules.md §3/§4) before this is considered done: normal back/forward, multiple steps, branching after a mid-stack navigation, a stale (deleted) page/folder entry being skipped transparently, mixed page/folder/filtered-view sequences, and boot-time empty-history (`canNavigateBack`/`canNavigateForward` both `false` immediately after `Application.open()`).
+- New test coverage required (per docs/engineering/implementation-workflow.md §3/§4) before this is considered done: normal back/forward, multiple steps, branching after a mid-stack navigation, a stale (deleted) page/folder entry being skipped transparently, mixed page/folder/filtered-view sequences, and boot-time empty-history (`canNavigateBack`/`canNavigateForward` both `false` immediately after `Application.open()`).
 
 ### Amendment: history buttons relocated to `PageTopBar`
 

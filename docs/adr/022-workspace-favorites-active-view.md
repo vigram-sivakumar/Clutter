@@ -45,7 +45,7 @@ type FilteredViewKind = 'workspace' | 'favorites';
 
 - **A parallel `activeSystemView` field alongside the existing two.** Rejected: it would be a second navigation concept living beside the first rather than extending it, reintroducing the two-different-mechanisms fragmentation `ARCHITECTURE_RULES.md` rule 1 warns against.
 - **Sentinel folder ids.** Rejected above.
-- **A full `ActiveView` union with every eventually-planned variant (all-tasks, all-tags, etc.) built now.** Rejected: `implementation-rules.md` rule 13 ("never build unconsumed speculative machinery") — only `'workspace'`/`'favorites'` have a shipped consumer today. `FilteredViewKind` is written as an extensible union specifically so adding `'all-tasks'` later is a one-line addition, not a redesign, but it isn't added until it has a real caller.
+- **A full `ActiveView` union with every eventually-planned variant (all-tasks, all-tags, etc.) built now.** Rejected: `docs/engineering/implementation-workflow.md` rule 13 ("never build unconsumed speculative machinery") — only `'workspace'`/`'favorites'` have a shipped consumer today. `FilteredViewKind` is written as an extensible union specifically so adding `'all-tasks'` later is a one-line addition, not a redesign, but it isn't added until it has a real caller.
 
 ## Consequences
 

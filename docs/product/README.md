@@ -11,6 +11,6 @@
 - [Settings](settings.md): app, Space, session and OS ownership.
 - [Media and Assets](media.md): library/catalog and guarded ingress.
 - [Resource actions](actions.md): canonical action definitions and surface policy.
-- [Writing principles](../writing-principles.md): existing binding copy and feedback rules.
+- [Writing principles](../design-system/writing-and-feedback.md): existing binding copy and feedback rules.
 
 Detailed notes/folders and the full product decision/consumer/test crosswalk remain outstanding; search discrepancies are explicitly unresolved. Public support and bundled welcome content are evidence, not authorities for runtime behaviour; do not change them incidentally.

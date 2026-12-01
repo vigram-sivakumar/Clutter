@@ -24,7 +24,7 @@ Creates a copy of the file (provider copies the bytes) or an empty directory (pr
 
 For a directory, only the top-level entry's name is a provider decision; copying its *contents* is not delegated — recursively duplicating a folder's contents isn't a single primitive on any provider (Drive's copy API doesn't recurse into folders either), so that walk stays generic, provider-agnostic code using the existing `readDirectory`/`readFile`/`writeFile`/`createDirectory` primitives, exactly as before this ADR. Nested paths under a brand-new folder name can never collide with anything, so no naming decision is needed for them.
 
-**Optional**, not required: the many existing test-local `VaultFileSystem` fakes across the test suite (none of which exercise Duplicate) are unaffected — no unrelated test churn from this addition, per implementation-rules.md's "smallest correct change."
+**Optional**, not required: the many existing test-local `VaultFileSystem` fakes across the test suite (none of which exercise Duplicate) are unaffected — no unrelated test churn from this addition, per docs/engineering/implementation-workflow.md's "smallest correct change."
 
 ### 2. The local-disk provider owns its own fallback naming, once, in Platform
 
@@ -47,6 +47,6 @@ The raw-filesystem-copy-observed-by-the-watcher mechanism, the reuse of `VaultSy
 
 ## Consequences
 
-- `VaultFileSystem`'s public interface (frozen spec §1) gains one optional method — a genuine capability the interface previously couldn't express, not a composition of existing primitives, justified per implementation-rules.md rule 6.
+- `VaultFileSystem`'s public interface (frozen spec §1) gains one optional method — a genuine capability the interface previously couldn't express, not a composition of existing primitives, justified per docs/engineering/implementation-workflow.md rule 6.
 - A future non-local provider implements `duplicate()` however fits its own API (delegate to the remote service's own copy-with-naming call, or, if none exists, its own fallback mirroring `resolveLocalDuplicatePath`'s shape) — Application requires no changes either way.
 - `VaultEntryDuplicator`'s constructor-injected `fileSystem` must implement `duplicate` for Duplicate to function; since it's optional on the interface, this is a runtime check (clear error) rather than a compile-time one — the same tradeoff already accepted for the optional `duplicator` on `PageOperations`/`FolderOperations` (ADR-028).

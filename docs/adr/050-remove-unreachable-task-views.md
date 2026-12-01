@@ -20,7 +20,7 @@ Remove the four unreachable views. The remaining task views are `tasks-all` (lab
 
 ## Alternatives Considered
 
-- **Keep the identities for the unconnected tab strip.** ADR-046 suggested the "All Tasks / Today / Upcoming / Unplanned" strip could later map onto them. Rejected for now: carrying unreachable code for a future wiring is the speculative machinery ADR-004 and `implementation-rules.md` rule 13 caution against; the membership rules are one `git revert` away and the strip can reintroduce exactly the views it needs.
+- **Keep the identities for the unconnected tab strip.** ADR-046 suggested the "All Tasks / Today / Upcoming / Unplanned" strip could later map onto them. Rejected for now: carrying unreachable code for a future wiring is the speculative machinery ADR-004 and `docs/engineering/implementation-workflow.md` rule 13 caution against; the membership rules are one `git revert` away and the strip can reintroduce exactly the views it needs.
 - **Remove only the icon/label entries.** Rejected: leaves the unreachable navigation, membership and ordering code in place.
 
 ## Consequences

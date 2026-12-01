@@ -26,7 +26,7 @@ The root postinstall applies the guarded parser correction; an install with scri
 
 ## Required acceptance
 
-Follow [rulebook §7](../implementation-rules.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents). Record exact SHA, commands, outcomes, warnings, failures and missing checks. The native table/editor regression contract is mandatory for applicable runtime changes. Source review, DOM simulation and static policy cannot certify native caret, selection, focus, clipboard, IME, geometry or filesystem behaviour. Architecture/release gates are distinct from this app suite. [Asset drag/drop test evidence](asset-drag-drop.md) stays intact. Final verification of the documentation migration has not been executed.
+Follow [rulebook §7](../engineering/implementation-workflow.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents). Record exact SHA, commands, outcomes, warnings, failures and missing checks. The native table/editor regression contract is mandatory for applicable runtime changes. Source review, DOM simulation and static policy cannot certify native caret, selection, focus, clipboard, IME, geometry or filesystem behaviour. Architecture/release gates are distinct from this app suite. [Asset drag/drop test evidence](asset-drag-drop.md) stays intact. Final verification of the documentation migration has not been executed.
 
 
 ## Prior acceptance evidence — do not relabel as a new run

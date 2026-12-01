@@ -1,7 +1,7 @@
 import type { WelcomeInstallResult } from './WelcomeContentService';
 
 /**
- * The failure toast for a first-run install that did not finish (ADR-067, `docs/writing-principles.md` principle 11:
+ * The failure toast for a first-run install that did not finish (ADR-067, `docs/design-system/writing-and-feedback.md` principle 11:
  * a brief, non-blocking outcome, one cause, once). None of the three says or implies that the space or the user's
  * own files are damaged.
  *

@@ -45,7 +45,7 @@ export interface PageDisplayLabelInput {
  * Adapts a Vault Page to the minimal shape getPageDisplayLabel needs —
  * the one place that translates Page's nested metadata/source shape into
  * the flat input the label rule reads, so no call site duplicates this
- * extraction (implementation-rules.md rule 4).
+ * extraction (docs/engineering/implementation-workflow.md rule 4).
  */
 export function toPageDisplayLabelInput(page: Page): PageDisplayLabelInput {
   return {

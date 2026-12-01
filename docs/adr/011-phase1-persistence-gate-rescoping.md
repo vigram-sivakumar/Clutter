@@ -12,7 +12,7 @@ Concretely, on this branch before Phase 1: `PagePersistenceCoordinator.enqueue` 
 
 ## Decision
 
-Build `create` and `delete` fresh against current code rather than porting or merging `creation-flow`. This is the more conservative interpretation available: rather than assume a target state (a single-owning `PageOperations`/`FolderOperations` facade, per Phase 2) that isn't true yet, Phase 1 was re-scoped to exactly what `implementation-rules.md` §5 requires when "the migration phase this work depends on is unfinished" — extend the Persistence Gate's contract and internal dispatch to safely support `create`/`delete`, with **no new facade file and no UI wiring**, since the correct home for a UI-reachable capability (`PageOperations`) doesn't exist until Phase 2.
+Build `create` and `delete` fresh against current code rather than porting or merging `creation-flow`. This is the more conservative interpretation available: rather than assume a target state (a single-owning `PageOperations`/`FolderOperations` facade, per Phase 2) that isn't true yet, Phase 1 was re-scoped to exactly what `docs/engineering/implementation-workflow.md` §5 requires when "the migration phase this work depends on is unfinished" — extend the Persistence Gate's contract and internal dispatch to safely support `create`/`delete`, with **no new facade file and no UI wiring**, since the correct home for a UI-reachable capability (`PageOperations`) doesn't exist until Phase 2.
 
 Three specific shape decisions, each closing a real gap rather than working around it:
 

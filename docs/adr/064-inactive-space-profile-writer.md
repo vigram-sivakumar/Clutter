@@ -24,7 +24,7 @@ The danger the restriction was guarding against is real, and is the thing this A
 - **Pass the avatar handler for inactive Spaces to the Application of the open Space.** The open Application cannot write another folder: its file system is sealed to its root, and its store would write the wrong file. Rejected.
 - **Open the other Space (switch) behind the scenes, change it, switch back.** Closes and reopens the Application, flushes the open note, and is exactly the cost the user is trying to avoid. Rejected.
 - **Offer "switch to this Space to change its avatar".** Cheapest, and keeps the limitation. Kept as the fallback if this ADR is rejected.
-- **A generic "write any profile key of any Space" service.** Not needed by any current page; invites the second-owner problem for settings. Rejected (rule 6 in `docs/implementation-rules.md`).
+- **A generic "write any profile key of any Space" service.** Not needed by any current page; invites the second-owner problem for settings. Rejected (rule 6 in `docs/engineering/implementation-workflow.md`).
 - **Let the settings component write the file.** Rejected: persistence stays out of presentation.
 - **A new queue or per-Space lock.** `mergeAndWriteWorkspaceStateFile` already serializes writes of `.clutter/workspace.json` in-process and, with atomic saves, replaces only the content that was read; the guard removes the one race that remained (an open Application). A lock would be a second mechanism for the same thing.
 

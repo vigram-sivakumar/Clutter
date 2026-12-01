@@ -2,7 +2,7 @@
 
 **Status:** Decided (UX only). Not yet implemented. This document is the source of truth for the behaviors below; do not silently re-derive or reopen them during implementation — if a case isn't covered here, stop and ask rather than inventing behavior.
 
-**Relationship to other docs:** builds on [ADR-034](./adr/034-table-architecture-html-projection-active-cell-editor.md) (Architecture E) and the current shipped implementation audited in `table-architecture-audit.md` (delivered separately, not checked into this repo). Does not reopen either. Assumes `docs/implementation-rules.md`'s process applies once implementation starts (this table subsystem falls under UI/Features governance, not the Vault/Gate rules, per `table-implementation-plan.md`'s pre-implementation scoping).
+**Relationship to other docs:** builds on [ADR-034](./adr/034-table-architecture-html-projection-active-cell-editor.md) (Architecture E) and the current shipped implementation audited in `table-architecture-audit.md` (delivered separately, not checked into this repo). Does not reopen either. Assumes `docs/engineering/implementation-workflow.md`'s process applies once implementation starts (this table subsystem falls under UI/Features governance, not the Vault/Gate rules, per `table-implementation-plan.md`'s pre-implementation scoping).
 
 ---
 
