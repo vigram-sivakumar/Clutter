@@ -1,6 +1,6 @@
 # Reference autocomplete — shared discovery and grouped presentation
 
-**Decision:** Accepted by owner on 1 December 2026 for WikiLink and Embed autocomplete. Implementation is an isolated, unverified testing candidate; acceptance of the design is not evidence that the runtime or native checks passed.
+**Decision:** Accepted by owner on 1 December 2026 for WikiLink and Embed autocomplete. Corrected runtime candidate has passed the owner-reported local automated regression and manual acceptance; promotion to main is subject to the separate owner approval in implementation workflow §7.
 
 ## Context and scope
 
@@ -26,10 +26,31 @@ Post-migration UI/Features scope (frozen specification §12). Rules 5–8, 10, 1
 
 Regression coverage includes provider parity, alias discovery, attachment filtering/search, category/section parity, per-section expansion, duplicate names and thumbnail fallback. Previous tests asserting intentionally superseded empty/flat/media-first behavior are migrated, not used to justify changing insertion or interaction contracts.
 
-Verification gate: static source and diff review only in the remote session. Type checking, production build, architecture policy checks, targeted and full app regression, and actual native Tauri/WebKit interaction/layout are **not run**. The isolated `testing/unified-reference-autocomplete` candidate is not accepted, not merged and not released. Review exact revision and run all applicable checks before promotion under [implementation workflow §7](../engineering/implementation-workflow.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents).
+Initial candidate verification status (historical): static source and diff review only in the remote session. Type checking, production build, architecture policy checks, targeted and full app regression, and actual native Tauri/WebKit interaction/layout are **not run**. The isolated `testing/unified-reference-autocomplete` candidate is not accepted, not merged and not released. Review exact revision and run all applicable checks before promotion under [implementation workflow §7](../engineering/implementation-workflow.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents).
 
 ## Candidate regression correction — 1 December 2026
 
 Owner-supplied regression output for the preceding candidate `0a7405ab61b2d3e0a57f2cf6e4e95a30ad2c1e3c`: 18,410 passed / 18,412 total, 974 passed / 976 files, 226.86 seconds. The two failing tests were the qualified Embed path query (incorrectly admitted `My Project Notes` for `Projects/`) and the asset row breadcrumb assertion (expected `Assets` rather than the fixture's actual `Images` folder). Owner reports manual testing appears to have passed; this is tentative evidence for the earlier candidate only. The excerpt does not show build/policy output or the terminal revision/clean-tree check; no independent claim of those checks is made.
 
-Root cause: the shared discovery provider allowed the general fuzzy title/alias scorer to determine eligibility even for slash-qualified queries. Restore the pre-consolidation Embed literal relative-path substring admission rule in the shared owner, using the existing search fold for case/diacritic handling; rank only those admitted candidates, retain literal matches the ranker cannot score, and do not use aliases for qualified path matching. No change to ordinary name/alias matching, stored paths, folder resolution, editor serialization or insertion. The breadcrumb test now independently asserts `Assets` category and `Images` parent. Coverage exercises both providers, case variants, nested and partial paths, alias/fuzzy false positives and WikiLink Create fallback. No new facade, service, storage, write path, or concurrency surface. Existing editor and architecture contracts remain unchanged. The corrected runtime candidate requires a new build, architecture checks, full regression and applicable native smoke checks; none have been executed remotely. Promotion remains blocked.
+Root cause: the shared discovery provider allowed the general fuzzy title/alias scorer to determine eligibility even for slash-qualified queries. Restore the pre-consolidation Embed literal relative-path substring admission rule in the shared owner, using the existing search fold for case/diacritic handling; rank only those admitted candidates, retain literal matches the ranker cannot score, and do not use aliases for qualified path matching. No change to ordinary name/alias matching, stored paths, folder resolution, editor serialization or insertion. The breadcrumb test now independently asserts `Assets` category and `Images` parent. Coverage exercises both providers, case variants, nested and partial paths, alias/fuzzy false positives and WikiLink Create fallback. No new facade, service, storage, write path, or concurrency surface. Existing editor and architecture contracts remain unchanged. At this correction checkpoint the new build, architecture checks, full regression and applicable native smoke checks were outstanding; none were executed remotely. See the subsequent acceptance record below.
+
+## Corrected candidate acceptance — 1 December 2026
+
+Runtime revision: `ab98817ec24187b93db2405eb03ebaa6b042d343` on `testing/unified-reference-autocomplete`. The owner supplied the final local regression transcript showing **18,413 / 18,413 tests passing, 976 / 976 files passing, 243.20 seconds, zero test failures**, followed by the exact runtime SHA and a terminal prompt with no short-status entries. The shared qualified-path regression is included (26 tests passed in `wikiLinkSuggestions.nonPage.test.ts`). Both preceding failures are resolved. Logged stderr from intentional failure-path tests did not fail the suite.
+
+The verification command supplied to the owner was the following success-chained sequence:
+
+```bash
+git pull --ff-only &&
+npm run build --workspace=apps/app &&
+node apps/app/scripts/audit-architecture.mjs --check-core-ui --check-native-owners --check-cycles --check-source-owners > /tmp/clutter-architecture-audit.jsonl &&
+node --test apps/app/scripts/audit-architecture-policy.test.mjs apps/app/scripts/audit-architecture-resolution.test.mjs &&
+npm run test:run &&
+git diff --check &&
+git rev-parse HEAD &&
+git status --short
+```
+
+The supplied transcript is the tail of the run, not the full build or architecture audit output. The final SHA/clean status are consistent with successful completion of the supplied chained commands; build and architecture-policy success is inferred from that sequence, not independently observed or rerun remotely. The owner subsequently explicitly confirmed manual testing passed, in response to the requested final check of the corrected folder-qualified search in both popups. Manual acceptance is owner-reported, not a remote native execution; individual native test steps were not separately logged.
+
+The correction is ready for separate promotion approval under implementation workflow §7. No runtime changes are made by this acceptance record. Before promotion, verify that the acceptance commit differs from the tested revision only in documentation and that the main ref can be fast-forwarded. Do not publish a release.
