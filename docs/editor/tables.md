@@ -1,0 +1,52 @@
+# Production table engine
+
+> **Review draft — not authoritative.** Prepared against `3768345ac2af63ced653088d256f192f3f714501`. Existing approved decisions and governance remain binding until coordinated cutover. Source observations are not new decisions.
+
+## Authority and acceptance boundary
+
+[ADR-034](../adr/034-table-architecture-html-projection-active-cell-editor.md) selected real HTML table projection plus an active nested CM6 editor, with root CM6 owning the sole Markdown document, transaction stream and undo/redo history. The [production ledger](../table-rewrite-progress.md) records M1–M13 closure, legacy retirement, shared-editor parity, native IME/CSP verification and controlled release 0.0.17 on 28 November. Its historical staged/flagged, compatibility, manual column resize and pending-milestone text is not the current engine contract. [Final source audit](../table-final-source-audit.md) is dated evidence, not a new acceptance report.
+
+## Ownership and exact-source edits
+
+| Existing owner | Contract |
+| --- | --- |
+| [tableModel.ts](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableModel.ts) | Parse/snapshot, rectangular Markdown model, alignment validation, cell source bounds; null source for an absent ragged cell |
+| [tableCommands.ts](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableCommands.ts) | Pure structural/content commands; plan, serialize, reparse and validate expected model and range |
+| [tableCellTransaction.ts](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableCellTransaction.ts) | Map active-cell changes into exact root source, reject stale/read-only/out-of-range/structurally invalid changes |
+| [tableInteraction.ts](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableInteraction.ts) | Logical editing/cell/range/row/column/table/none state, bounds and focus |
+| [tableCellEditor.ts](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableCellEditor.ts) | Active view, root transaction and history routing, navigation, clipboard/event interaction |
+| [tableProjection.ts](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableProjection.ts) | Stable HTML cell hosts, scrollport, handle and selection visuals; no second source model |
+| [tableSavePolicy.ts](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableSavePolicy.ts) | Identity save policy: persist exact committed editor Markdown, no automatic formatting |
+
+A table model has a nonempty header, same-width body rows, one alignment per column, trimmed single-line raw Markdown cells. Reading source and displaying an absent cell do not materialise it. Editing materialises when needed through a root operation. A validated cell edit compares exact previous bytes and mapped bounds; applies minimal changes; rejects physical newlines; reparses and checks the expected model, table end and target cell. A structural command validates the serialized round trip and preserves surrounding Markdown. Explicit Format table is separate from ordinary compact serialization. At most one active nested view per editable root; inactive and read-only cells use static presentation. Read-only embeds must never mount an editable nested cell.
+
+## Navigation and selection
+
+The pinned [tableLiveWiring.test.ts](../../apps/app/src/features/markdown/editor/codemirror/table/tableLiveWiring.test.ts) and controller implement the following current behaviour, replacing the earlier prototype comparison in the [range/clipboard UX contract](../table-range-selection-clipboard-ux-contract.md).
+
+| Interaction | Current contract |
+| --- | --- |
+| Tab / Shift-Tab | Row-major next/previous cell, editing destination at end; transfer to surrounding root at boundary when available |
+| Enter while editing | Next row, same column, editing at end; at final row consume without appending, preserve active editor, source and caret |
+| Enter from full table selection | Edit first cell at start |
+| Shift-Enter while editing | Insert visual cell line break through root history; not a physical newline |
+| Shift-Enter on caret-free cell | Navigate upward, edit destination at start |
+| Escape from editing | Select cell without editing |
+| Range navigation | Anchor and head remain distinct; ordinary navigation collapses from head, shift extends |
+| Single selected-cell typing | Replace selected cell |
+| Range Delete/Cut | Clear selected cells without shifting neighbours; retain range |
+| Range grid paste | Start at geometric top-left, independent of drag direction |
+
+Arrows within the live text editor preserve ordinary caret movement, including visual multiline movement; crossing the supported cell boundary changes focus. Root document selection and cell/object/axis selection remain distinct. A whole-table or root document range must not be implemented as a parallel editable selection owner. Native text drag hands off to rectangle selection when crossing a cell, preserving reverse drag and horizontal auto-scroll. CSS/rendered outlines derive from logical selection and do not write source or create history. Keep the current automatic width/overflow gradients and stable scrollport; manual column resize was retired. See [boundary navigation tests](../../apps/app/src/features/markdown/editor/codemirror/table/tableBoundaryNavigation.test.ts).
+
+## Clipboard, transport and history
+
+[tableClipboard.ts](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableClipboard.ts) owns grid validation, internal MIME (application/x-clutter-table), TSV/HTML grid reading and external pipe escaping. It rejects malformed or oversized grids. Root paste classification runs once; an actual table projection intercepts its own cell/selection events. Do not invoke legacy writers or classify ordinary tab-indented prose as a grid. Compatible scalar rich HTML uses the shared inline conversion with a single-line restriction; incompatible content uses the documented fallback. Active-cell scalar paste inserts at caret or replaces selection; a scalar caret-free range changes its top-left cell, not every selected cell. Clipboard provenance is shared with prose; preserve internal Markdown, plain external text and exact source/history rules.
+
+[tableCellTransport.ts](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableCellTransport.ts) uses the shared grammar-backed source projection for WikiLink transport and visual cell breaks. Preserve syntax and alias pipes, conceal transport where required and decode logical clipboard text; do not introduce a second string/document. Shift-Enter cell break is source-backed and single-line, unlike prose hard-break insertion. For exact clipboard priorities and regression inventory use [current paste matrix](../../apps/app/src/features/markdown/editor/codemirror/table/PASTE_TEST_MATRIX.md). Undo/redo always uses root history; refused root edits cannot leave a different nested revision or trigger insertion-dependent side effects.
+
+## Verification
+
+The pinned test sources include [engine](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableEngine.test.ts), [cell transactions](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableCellTransaction.test.ts), [transport](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableCellTransport.test.ts), [clipboard](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableClipboard.test.ts), [interaction](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableInteraction.test.ts), [history/creation](../../apps/app/src/features/markdown/editor/codemirror/table-engine/tableHistoryAndCreation.test.ts) and live wiring. The [mandatory editor/table gate](../implementation-rules.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents) remains unchanged. Native WebKit geometry, pointer, caret, selection, IME and clipboard require actual native evidence.
+
+This draft reconciles current major owner boundaries and representative behaviour, not every table/clipboard/source edge or historical decision. No tests were executed in this documentation pass. Full detailed range/axis/object interactions, exact syntax/format restrictions, shared inline parity and native regression crosswalk must be retained before retiring older contracts.

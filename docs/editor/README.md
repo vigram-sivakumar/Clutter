@@ -4,6 +4,9 @@
 
 - [Parser and source ownership](parser.md)
 - [Presentation and contextual projections](presentation.md)
+- [Keyboard, indentation and folding](keyboard-and-folding.md)
+- [Production table engine](tables.md)
+- [Inline live preview](inline-preview.md)
 
 Existing authorities: [editor decisions](../editor-architecture-decisions.md), [DOM structure agreement](../markdown-dom-structure-agreement.md), [feature matrix](../editor-feature-matrix.md), [table rewrite ledger](../table-rewrite-progress.md) and [table selection/clipboard contract](../table-range-selection-clipboard-ux-contract.md). Earlier entries may be superseded by later decisions; preserve their evidence.
 
