@@ -84,3 +84,31 @@ Concurrency tests: fire two rapid events for the same path, assert they process 
 new VaultSyncService(vault, fileSystem, watcher, documentRegistry, frontmatterSerializer);
 ```
 
+
+## Observation, convergence and relocation evidence matrix
+
+[VaultSyncCoordinator](../../apps/app/src/core/vault/sync/VaultSyncCoordinator.ts) serializes per page-id, folder-id or fallback path key; rejection does not poison the next operation; settled entries are removed. The shared scope owner additionally excludes overlapping physical footprints. afterRelease is synchronous registration, not a callback to await. VaultSyncService re-resolves current identity path and affected scopes, including folder markers, before domain work. A known-path request propagates failure to its caller; watcher dispatch is observation, not a command to rename/delete. Already-admitted known ingress or recovery uses the actual held scope and no nested lane that waits on itself.
+
+| Observation | Required interpretation |
+| --- | --- |
+| created / changed / deleted | Re-read actual path/kind/content; add, refresh or remove through the existing interpreter. Coalesced directory changes must converge without relying on event naming. |
+| paired moved | Treat both paths as hints; verify identity/kind/ownership and actual endpoints; if refused reconcile both, not trust destination. |
+| vanished tracked page | Managed Task Inbox excluded from relocation discovery; other pages seek one eligible untracked persisted-id candidate with root scope; if no accepted move, remove only still-tracked vanished identity, and reconcile untracked refused destination. |
+| observed duplicate id | Original still present is not relocation; use existing duplicate/parent reconciliation policy; ambiguous/unreadable evidence cannot establish a confirmed rewrite receipt. |
+| observed folder relocation | Marker identity and actual descendant paths, not guessed translation. Markerless folders may converge in the model without proving reference rewrite identity. |
+| identical page observation | Same defined fingerprint and same creation/modification times: no replace/notification. Changed times may rebuild; changed bytes may converge clean session. |
+| clean vs dirty open editor | Clean session adopts installed body and fingerprint atomically through publishInstalled; dirty session keeps original content and base, no guessed merge. |
+| archive/template/tag metadata | Use existing metadata owners and conditional repair, not a new body writer; stale repair uses bounded reconciliation then watcher. |
+| known ingress / Gate partial recovery | Same disk interpreter; no external rewrite receipt merely because app requested reconciliation. |
+
+[confirmFileMissing](../../apps/app/src/core/vault/sync/confirmFileMissing.ts) proves absence only if parent exists and a successful listing lacks the NFC-normalized case-folded name. Missing/unreadable parent, false/uncertain existence answer or listing error is not proof. confirmPathOrAncestorMissing may prove a missing containing directory by ascending within known Space; existing endpoint or missing root is not positive absence. Admit actual ancestor listing footprint. These strict proof rules are used for destructive record cleanup and relocation receipts; do not incorrectly characterize every permissive model-observation branch as providing the same proof.
+
+### External reference receipt proof (ADR-084)
+
+The source has two different uniqueness boundaries: model relocation discovery indexes untracked candidate pages; strict receipt proof indexes all persisted public identities including tracked paths and distinguishes page from folder-marker identity. Complete actual root observation with lazy shared identity reads is required for the latter; a permissive parsed scan or root-loss result is not enough. Cache listing/identity reads only per observation, never persistent index.
+
+captureRelocationBaseline ignores equal and case-insensitive-equal endpoints, internal paths and paths outside the Space; case-only receipts are explicitly unsupported at this revision. Require root scope before model transition. Capture source/descendant old paths, unique expected actual destination and status only when positive old path/ancestor absence is established. Capture application source baseline before first proven transition. After the operation, finishRelocationObservation independently checks installed path equals expected path, status and archive membership unchanged, confirms old absence again, reads persisted destination page/marker id and rechecks installed model. Unverified descendants produce no fact; independently proven installed facts can survive later unrelated failure. Release admitted scope and coordinator operation before delivering facts; register follow-up synchronously before idle waiters. Disposed observers do not deliver. No known ingress/Gate recovery duplicate receipt.
+
+Resource identity remains path-derived without stable native identity proof. Matching bytes, timestamps, a paired event or a proven containing-folder marker cannot establish identity of arbitrary binary descendants. External asset WikiLinks, embeds, Markdown images, note/folder covers and avatar remain unchanged; no case-only, markerless/ambiguous, across-Space or closed-Space inferred rewrite. Preserve intentional asset-move policy separately. This is the recorded ADR-084 C limitation, not feature parity for every rename.
+
+Located evidence: [coordinator](../../apps/app/src/core/vault/sync/VaultSyncCoordinator.test.ts), [cross-instance move](../../apps/app/src/core/vault/sync/VaultSyncService.crossInstanceMove.test.ts), [folder moves](../../apps/app/src/core/vault/sync/VaultSyncService.folderMove.test.ts), [archive metadata](../../apps/app/src/core/vault/sync/VaultSyncService.folderArchiveMetadata.test.ts), [archive in flight](../../apps/app/src/core/vault/sync/VaultSyncService.archiveInFlight.test.ts), [stale repair](../../apps/app/src/core/vault/sync/VaultSyncService.staleRepair.test.ts), [tag metadata](../../apps/app/src/core/vault/sync/VaultSyncService.tagMetadata.test.ts), [template marker](../../apps/app/src/core/vault/sync/VaultSyncService.templateMarker.test.ts). These sources were located, not executed. Full scan/repair consumer and native event acceptance still required.
