@@ -6,9 +6,9 @@
 
 `DocumentEditing` (spec §9) is documented as owning "the live edit buffer, revision tracking, and save-lifecycle state" — nothing about domain identity. In practice, the shipped code couples it to `Page` at its edges:
 
-- [`DocumentRegistry.open(page: Page): DocumentSession`](apps/app/src/core/engine/DocumentRegistry.ts) — takes a full domain `Page`, not the `(pageId: string, initialContent: string)` spec §9 itself already specifies. The shipped signature is itself a pre-existing, unnoticed divergence from the frozen spec text.
-- [`DocumentSession`](apps/app/src/core/engine/DocumentSession.ts)'s constructor stores `this._page = page` and reads `page.source.markdown`; `.page` is exposed as a getter.
-- [`SaveCoordinator`](apps/app/src/core/engine/SaveCoordinator.ts) keys its `activeSaves` map by `session.page.id` in five places.
+- [`DocumentRegistry.open(page: Page): DocumentSession`](../../apps/app/src/core/engine/DocumentRegistry.ts) — takes a full domain `Page`, not the `(pageId: string, initialContent: string)` spec §9 itself already specifies. The shipped signature is itself a pre-existing, unnoticed divergence from the frozen spec text.
+- [`DocumentSession`](../../apps/app/src/core/engine/DocumentSession.ts)'s constructor stores `this._page = page` and reads `page.source.markdown`; `.page` is exposed as a getter.
+- [`SaveCoordinator`](../../apps/app/src/core/engine/SaveCoordinator.ts) keys its `activeSaves` map by `session.page.id` in five places.
 
 This surfaced as Finding 1 of ADR-017's implementation-readiness review: `PageOperations.openDraft()` cannot open a `DocumentSession` for a not-yet-persisted page, because no code path today creates a session without a real `Page`. But the fix is not specific to drafts. Every other value object `DocumentEditing` already owns — `DocumentTransaction`, `DocumentRevision` — is already a pure function of markdown strings, with no `Page` reference at all. `Page`'s own doc-comment is explicit that it is a Vault-domain concept ("durable runtime identity... part of the Vault's knowledge model... does not represent an open document or an editing session") — editing and domain identity are already declared, in this codebase's own words, to be different concerns. The coupling is a narrow, removable accident at three call sites, not a structural property of the engine.
 

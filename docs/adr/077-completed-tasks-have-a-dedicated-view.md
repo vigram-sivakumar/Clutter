@@ -1,6 +1,6 @@
 # ADR-077: Completed tasks are separated from active task views
 
-**Status:** Accepted (product decision, Vigram, 2026-11-20). Amends [ADR-046](./046-task-views-are-datasets-of-one-task-collection), [ADR-051](./051-tasks-page-tabs-select-the-dataset) and [ADR-068](./068-tasks-page-gets-an-overdue-tab). The tab structure is further amended by [ADR-078](./078-tasks-page-uses-four-action-oriented-tabs).
+**Status:** Accepted (product decision, Vigram, 2026-11-20). Amends [ADR-046](./046-task-views-are-datasets-of-one-task-collection.md), [ADR-051](./051-tasks-page-tabs-select-the-dataset.md) and [ADR-068](./068-tasks-page-gets-an-overdue-tab.md). The tab structure is further amended by [ADR-078](./078-tasks-page-uses-four-action-oriented-tabs.md).
 
 ## Context
 
