@@ -59,3 +59,7 @@ M4b measured entry-static JS 3,498,420 to 2,526,428 bytes (27.78% reduction), gz
 ## Native WebKit evidence
 
 [WebKit caret and geometry investigation](native-webkit.md) preserves the full empirical record, reproduction corpus, direction-dependent thresholds, trusted-input methodology and independent navigation checks. These are historical measured outcomes, not proof of the current exact candidate. Later accepted editor decisions supersede obsolete CSS/decoration recipes. Keep real native verification distinct from jsdom and Chromium.
+
+## Documentation restructuring regression evidence
+
+Owner-supplied Vitest output at 166c67ac6a2c973042db57855a1e93740aba3568: 18,413/18,413 tests across 976/976 files passed in 229.40 s. See [acceptance evidence](../engineering/documentation-acceptance.md#documentation-candidate-regression-evidence) for scope and limitations. No release or new native acceptance is implied; follow-up documentation-only commits may reuse this result only when the tested non-documentation tree remains unchanged.

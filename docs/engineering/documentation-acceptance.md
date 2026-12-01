@@ -174,13 +174,13 @@ The audit output contains exact locations for review; zero automatic archive err
 | --- | --- |
 | Frozen architecture, durability, editor decisions, list, table and DOM records | Relocated in full, with their original approval status and applicable later amendments. Do not replace them with unverified summaries. |
 | Topical architecture/product/editor crosswalks | Review evidence. An authority switch requires verified clause, consumer and test reconciliation; do not infer approval from moving the files. |
-| Search ADR-061 | Recovered owner decisions support short-query policy, word-edit thresholds and template/asset expansion. Exact tag-order and folder-scope approval still need explicit reconciliation; runtime unchanged. |
+| Search ADR-061 | Recovered owner decisions support short-query policy, word-edit thresholds and template/asset expansion. Exact tag-order and folder-scope approval provenance remains unresolved. Record both original decision and observed behavior; this does not block structural relocation or authorize changing runtime or silently amending ADR-061. |
 | Standalone folder creation | Accepted Phase 2 ledger and recovered owner context support open collection after creation; contextual Move picker does not navigate. Preserve existing behavior unless a later explicit decision supersedes it. |
 | Distribution and historical investigations | Preserve accepted guarantees, pending checklist states, archive identity and actual evidence; no publication authorised. |
 
 ## 4. Required promotion verification
 
-The final candidate's non-documentation blobs differ from main because of source-comment relocation. The exact 124-source-path diff was reviewed; that is not identical runtime tree proof. Do not reuse the previous regression as an exact-candidate pass. After the reference and decision review is complete, run from the exact candidate checkout:
+The final candidate's non-documentation blobs differ from main because of source-comment relocation. The exact 124-source-path diff was reviewed; that is not identical runtime tree proof. Do not reuse the previous regression as an exact-candidate pass. The owner has now supplied a passing full-suite result at the tested revision; see the evidence below. The following is the historical verification command sequence and remains applicable if a new runtime candidate needs verification. Do not repeat unrelated runtime tests for a follow-up documentation-only commit whose non-documentation tree is unchanged.
 
 ```bash
 set -euo pipefail
@@ -196,3 +196,9 @@ git status --short
 ```
 
 Record each result, full suite count and duration, diagnostics and exact SHA; do not suppress failures. Review applicable native verification under §7; no new executable/native behavior is intended, but the promotion gate remains mandatory. No change in packaged artifact, signing, distribution or publication is authorised. After all required evidence and owner approval, merge only the exact accepted candidate by fast-forward. If main advances, re-evaluate scope and verification before promotion.
+
+## Documentation candidate regression evidence
+
+Owner-supplied terminal output reports Vitest **18,413/18,413 passed across 976/976 files, 229.40 s**, starting 18:28:55 on 1 December 2026, and ends at 166c67ac6a2c973042db57855a1e93740aba3568 with no displayed dirty paths. Two expected warning messages arise from the workspace-state atomic tests exercising preservation of malformed settings; both tests passed. The supplied excerpt begins partway through Vitest and does not independently show the preceding install, production build, architecture audit, policy tests or repeat reference-collector summaries. Do not relabel those omitted outputs as independently observed. The prior local documentation collectors at 04f634c4 passed, with all 67 archive identities intact; the sole live-link candidate was classified as a false positive, and the raw report was reconciled in the tested candidate.
+
+Scope clarification following owner discussion: the documentation restructuring is not a Search redesign or a new product-approval exercise. Preserve the accepted original ADR, current observed implementation, and unresolved historical discrepancy together. Exact approval provenance for Search tag precedence and folder inclusion remains an open decision-record reconciliation, not a requirement to change runtime or a blocker to the structural relocation. No implicit amendment of ADR-061 or promotion of unverified topical summaries. Preserve all existing mandatory rules. Documentation-only follow-up commits may reuse the actual regression evidence only after checking that the tested non-documentation tree is unchanged; do not rerun unrelated runtime tests merely to record the result. Main integration requires separate owner approval, and no release is authorised.
