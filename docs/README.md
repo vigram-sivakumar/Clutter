@@ -17,4 +17,6 @@ Start with [AGENTS.md](../AGENTS.md), [the implementation rulebook](implementati
 - [File-level migration map](engineering/documentation-migration.md) and [agent governance crosswalk](engineering/agent-governance.md): proposed destinations, not cutover approval.
 - [Preparation ledger](documentation-restructure-review.md): scope, evidence, unresolved discrepancies and retirement gate.
 
+The [exact proposed physical disposition](engineering/documentation-migration.md#exact-proposed-physical-disposition--pinned-blob-manifest) records all 161 original blob identities, proposed archive destinations and the reference-audit procedure. The [candidate agent instructions](engineering/agent-governance.md#proposed-final-root-discovery-text-inactive-until-cutover) remain inactive pending approval and final cutover.
+
 Planned destination families are architecture, product, editor, design-system, engineering, testing, distribution, decisions and archive. Only existing paths are linked here. No existing entry point is retired or redirected during preparation.
