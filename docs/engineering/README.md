@@ -21,6 +21,15 @@ The first command fails on read/parse/config diagnostics and selected violations
 
 [Testing](../testing/README.md) defines execution evidence. [Distribution](../distribution/README.md) defines separate packaging and publication gates. Full governance relocation and enforcement-reference migration remain pending.
 
+## Staged full-fidelity governance candidates
+
+- [Implementation workflow](implementation-workflow.md): complete rulebook text, including §7 and operational contract.
+- [Architecture compliance](architecture-compliance.md): complete review checklist.
+- [Naming](naming.md): complete conventions and historical examples pending reconciliation.
+- [Governance preservation](governance-preservation.md): exact-text comparison and cutover prerequisites.
+
+Original paths remain binding; these staged copies are not independent authorities.
+
 ## Documentation cutover preparation
 
 - [File-level migration map](documentation-migration.md)

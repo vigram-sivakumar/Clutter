@@ -28,3 +28,7 @@ The current [implementation rulebook](../implementation-rules.md), [architecture
 | Copilot: no weaker gate | Same universal mandatory entry, including CSS, small changes and unverified candidate exception |
 
 This is a crosswalk, not replacement agent instructions. Before modifying root discovery files, compare every original clause with the complete replacement; include rulebook §7 verbatim or an equivalently binding complete contract, not a shortened checklist. Confirm actual tool discovery/links and relevant native acceptance criteria. Agent skill templates outside the repository are not part of this migration unless separately identified. No root discovery file, rulebook, source or tool configuration is modified in preparation.
+
+## Full-fidelity governance candidates
+
+The [governance preservation check](governance-preservation.md) records exact text preservation of the staged rulebook, checklist, naming and writing documents and retains all original rules. Root discovery remains unchanged until the final reference and authority cutover. No shortened rule summary is used as a replacement.
