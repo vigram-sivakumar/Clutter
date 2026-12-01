@@ -44,3 +44,7 @@ Representative existing [Application asset move cases](../../apps/app/src/core/a
 ### Original media-plan clause disposition
 
 The [25 November media plan](../media-ownership-and-reference-plan.md) distinguishes agreed direction and unimplemented proposals. Retain shared naming/collision retry groundwork and managed-avatar cleanup contract; preserve catalog/library distinction through ADR-079. Attachments storage and routing have later implementation evidence in MediaImports, but do not infer support for every proposed drop/icon path from that fact. Short-reference generation, full uniqueness-aware resolver migration, local Save to Assets promotion with stronger recovery guarantee, and manual unused-attachment deletion remain unapproved for treatment as shipped solely from this plan. No automatic migration of existing library assets or destructive cleanup. Existing exact-path references remain the current contract. The plan is historical evidence with individual active clauses, not a new implementation instruction.
+
+## Deferred title icon image research
+
+The [original title-icon image plan](../archive/legacy/page-title-icon-image-plan.md) was marked Deferred — not implemented at its recorded baseline. Keep the proposed shared picker, fallback and image ownership investigation available for any later separately approved task. This historical plan is not authorization for a new iconImage schema or runtime behavior and is not evidence of current support.

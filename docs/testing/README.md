@@ -22,7 +22,7 @@ npm run test:run
 npm exec --workspace=apps/app -- vitest run <affected-paths>
 ```
 
-The root postinstall applies the guarded parser correction; an install with scripts disabled requires explicit correction before build/test. Vitest uses forks with eight workers because timezone tests modify process.env.TZ; it retains the existing environment, setup and inclusion patterns. See [test tuning evidence](../test-performance-progress.md). Do not convert to threads, change timeouts, skip tests or assume count equality proves runtime equivalence.
+The root postinstall applies the guarded parser correction; an install with scripts disabled requires explicit correction before build/test. Vitest uses forks with eight workers because timezone tests modify process.env.TZ; it retains the existing environment, setup and inclusion patterns. See [test tuning evidence](../archive/legacy/test-performance-progress.md). Do not convert to threads, change timeouts, skip tests or assume count equality proves runtime equivalence.
 
 ## Required acceptance
 

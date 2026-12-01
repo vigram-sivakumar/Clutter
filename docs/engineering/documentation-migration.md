@@ -109,7 +109,7 @@ This is the **file-level proposed destination map**, not the complete clause/anc
 | [autosave-strategy-analysis.md](../autosave-strategy-analysis.md) | Archive after extraction | architecture/document-lifecycle.md; decisions/ | Preserve alternatives, evidence and accepted choices. |
 | [autosave-validation-review.md](../autosave-validation-review.md) | Archive after extraction | testing/; architecture/durability.md | Preserve validation evidence and unverified limitations. |
 | [building-and-distribution.md](../building-and-distribution.md) | Consolidate + historical evidence | distribution/release.md; distribution/security-and-privacy.md | Current release provenance and channel paths; keep historical sandbox evidence. |
-| [cm6-native-concealment-research.md](../cm6-native-concealment-research.md) | Archive after extraction | editor/inline-preview.md; editor/keyboard-and-folding.md | Empirical concealment and native geometry evidence; distinguish rejected mechanisms. |
+| [cm6-native-concealment-research.md](../archive/legacy/cm6-native-concealment-research.md) | Archive after extraction | editor/inline-preview.md; editor/keyboard-and-folding.md | Empirical concealment and native geometry evidence; distinguish rejected mechanisms. |
 | [compact-markdown-implementation-plan.md](../compact-markdown-implementation-plan.md) | Archive after extraction | editor/presentation.md; product/notes-and-references.md | Current string projections, read-only references and rich cards; preserve migration evidence. |
 | [durability-model.md](../durability-model.md) | Consolidate + historical evidence | architecture/durability.md | Committed/Durable/Reconciled guarantees, recovery and deletion amendments. |
 | [editor-architecture-decisions.md](../editor-architecture-decisions.md) | Consolidate + historical evidence | editor/; decisions/ | Every dated decision needs status, destination and later amendment; not a wholesale summary. |
@@ -135,14 +135,14 @@ This is the **file-level proposed destination map**, not the complete clause/anc
 | [implementation-rules.md](../implementation-rules.md) | Consolidate only with identical gate | engineering/implementation-workflow.md | Preserve §§1–7, mandatory cadence, exception, escalation and operational contract in full. |
 | [lezer-markdown-fragment-boundary.md](../lezer-markdown-fragment-boundary.md) | Retain evidence; extract active rule | editor/parser.md; testing/ | Exact guarded patch and upstream removal gate. |
 | [list-item-architecture-odr.md](../list-item-architecture-odr.md) | Consolidate + historical evidence | editor/keyboard-and-folding.md; decisions/ | Full list/keyboard contracts and evidence; retain exact numbering/caret decisions. |
-| [list-soft-break-progress.md](../list-soft-break-progress.md) | Archive after extraction | editor/keyboard-and-folding.md; testing/ | Preserve hard-break and fold retirement acceptance and structural helper recovery. |
+| [list-soft-break-progress.md](../archive/legacy/list-soft-break-progress.md) | Archive after extraction | editor/keyboard-and-folding.md; testing/ | Preserve hard-break and fold retirement acceptance and structural helper recovery. |
 | [mac-app-store-release-checklist.md](../mac-app-store-release-checklist.md) | Consolidate | distribution/app-store-checklist.md | Do not mark deferred signing, credentials, Intel or external validation as passed. |
 | [markdown-dom-structure-agreement.md](../markdown-dom-structure-agreement.md) | Consolidate | editor/inline-preview.md; editor/keyboard-and-folding.md | Core invariants, marker/content boundaries, approved exceptions and geometry evidence. |
 | [media-ownership-and-reference-plan.md](../media-ownership-and-reference-plan.md) | Consolidate | architecture/resource-lifecycle.md; product/media.md | Reconcile accepted current media owner and ingress admission. |
 | [naming-conventions.md](../naming-conventions.md) | Consolidate | engineering/naming.md | Retain conventions; reconcile stale architecture examples, no file renames in runtime. |
-| [native-settings-subscription-progress.md](../native-settings-subscription-progress.md) | Archive after extraction | architecture/ui-features.md; product/settings.md | Accepted ownership and subscription evidence. |
+| [native-settings-subscription-progress.md](../archive/legacy/native-settings-subscription-progress.md) | Archive after extraction | architecture/ui-features.md; product/settings.md | Accepted ownership and subscription evidence. |
 | [obsidian-vs-clutter-editor-audit.md](../obsidian-vs-clutter-editor-audit.md) | Archive after extraction | editor/; decisions/ | Competitor comparison is evidence, not product authority. |
-| [page-title-icon-image-plan.md](../page-title-icon-image-plan.md) | Consolidate + historical evidence | product/notes-and-references.md; product/media.md | Separate title/icon/cover choices, owner and exact behaviour. |
+| [page-title-icon-image-plan.md](../archive/legacy/page-title-icon-image-plan.md) | Consolidate + historical evidence | product/notes-and-references.md; product/media.md | Separate title/icon/cover choices, owner and exact behaviour. |
 | [privacy-and-app-store.md](../privacy-and-app-store.md) | Consolidate + historical evidence | distribution/security-and-privacy.md; distribution/app-store-checklist.md | Preserve privacy manifest, encryption and external review state. |
 | [privacy-audit-2026-11-06.md](../privacy-audit-2026-11-06.md) | Archive after extraction | distribution/security-and-privacy.md | Historical audit findings with exact scope and date. |
 | [privacy-policy.md](../privacy-policy.md) | Protected — retain exact path/content | privacy-policy.md | Published legal text; not rewritten by documentation restructure. |
@@ -152,10 +152,10 @@ This is the **file-level proposed destination map**, not the complete clause/anc
 | [public-site/privacy/index.html](../public-site/privacy/index.html) | Protected — retain exact path/content | public-site/privacy/index.html | Published legal HTML. |
 | [release-architecture-security-audit.md](../release-architecture-security-audit.md) | Archive after extraction | distribution/security-and-privacy.md; distribution/release.md; testing/ | Exact dated findings, remediations, deferred gates and independent evidence. |
 | [sidebar-final-integration-progress.md](../sidebar-final-integration-progress.md) | Archive after extraction | architecture/ui-features.md; product/collections.md | Accepted final shell scope and evidence. |
-| [sidebar-search-action-progress.md](../sidebar-search-action-progress.md) | Archive after extraction | product/search.md; architecture/ui-features.md | Search/Create placement, no historical tab revival. |
-| [sidebar-shell-integration-progress.md](../sidebar-shell-integration-progress.md) | Archive after extraction | architecture/ui-features.md | Shared shell state/ownership and acceptance. |
-| [sidebar-sort-invalidation-progress.md](../sidebar-sort-invalidation-progress.md) | Archive after extraction | product/collections.md; architecture/read-models.md | One sort invalidation owner and source evidence. |
-| [sidebar-startup-simplification-progress.md](../sidebar-startup-simplification-progress.md) | Archive after extraction | architecture/spaces-and-workspace.md; product/settings.md | Retired fixed startup preference and current session rules. |
+| [sidebar-search-action-progress.md](../archive/legacy/sidebar-search-action-progress.md) | Archive after extraction | product/search.md; architecture/ui-features.md | Search/Create placement, no historical tab revival. |
+| [sidebar-shell-integration-progress.md](../archive/legacy/sidebar-shell-integration-progress.md) | Archive after extraction | architecture/ui-features.md | Shared shell state/ownership and acceptance. |
+| [sidebar-sort-invalidation-progress.md](../archive/legacy/sidebar-sort-invalidation-progress.md) | Archive after extraction | product/collections.md; architecture/read-models.md | One sort invalidation owner and source evidence. |
+| [sidebar-startup-simplification-progress.md](../archive/legacy/sidebar-startup-simplification-progress.md) | Archive after extraction | architecture/spaces-and-workspace.md; product/settings.md | Retired fixed startup preference and current session rules. |
 | [sparkle-signing-key-recovery.md](../sparkle-signing-key-recovery.md) | Protected operational runbook — retain path | sparkle-signing-key-recovery.md | Signing recovery procedure and exact evidence; no key material or credential action. |
 | [sparkle-updater-and-beta-distribution-odr.md](../sparkle-updater-and-beta-distribution-odr.md) | Consolidate + historical decision evidence | distribution/release.md; distribution/security-and-privacy.md; decisions/ | Preserve channel choice, signing, rejected Tauri updater, prepare/publish and current direct permissions. |
 | [support.md](../support.md) | Protected — retain exact path/content | support.md | Public support copy; stale guidance recorded separately. |
@@ -164,9 +164,9 @@ This is the **file-level proposed destination map**, not the complete clause/anc
 | [table-range-selection-clipboard-ux-contract.md](../table-range-selection-clipboard-ux-contract.md) | Consolidate + historical evidence | editor/tables.md | Earlier anchor/typing/paste/Tab rules amended by validated implementation; preserve exact final interactions. |
 | [table-rewrite-progress.md](../table-rewrite-progress.md) | Archive after extraction | editor/tables.md; editor/inline-preview.md; testing/ | All acceptance and exact history; no old staged renderer or resize revived. |
 | [tag-architecture-research.md](../tag-architecture-research.md) | Consolidate + historical evidence | product/tags.md; architecture/read-models.md; editor/semantic-tokens.md | Separate syntax and catalogue/membership, owner-approved and investigated decisions. |
-| [tasks-tab-state-consolidation-progress.md](../tasks-tab-state-consolidation-progress.md) | Archive after extraction | product/tasks.md; architecture/spaces-and-workspace.md | Store-controlled selected tab, native and automated evidence. |
+| [tasks-tab-state-consolidation-progress.md](../archive/legacy/tasks-tab-state-consolidation-progress.md) | Archive after extraction | product/tasks.md; architecture/spaces-and-workspace.md | Store-controlled selected tab, native and automated evidence. |
 | [tauri-webkit-editor-issues.md](../tauri-webkit-editor-issues.md) | Archive after extraction | editor/; testing/ | Native empirical issues, workarounds and limits; do not generalise outdated defects. |
-| [test-performance-progress.md](../test-performance-progress.md) | Archive after extraction | testing/README.md | Forks/eight workers, timezone reason and exact evidence. |
+| [test-performance-progress.md](../archive/legacy/test-performance-progress.md) | Archive after extraction | testing/README.md | Forks/eight workers, timezone reason and exact evidence. |
 | [testing/asset-drag-drop.md](../testing/asset-drag-drop.md) | Retain pending consolidation | testing/asset-drag-drop.md | Preserve native and automated acceptance matrix. |
 | [third-party-dependency-inventory.json](../third-party-dependency-inventory.json) | Protected machine-readable input — retain exact path/content | third-party-dependency-inventory.json | Do not move or modify until build consumers independently audited. |
 | [third-party-dependency-licenses.md](../third-party-dependency-licenses.md) | Retain licence evidence; link | third-party-dependency-licenses.md; distribution/security-and-privacy.md | Exact package/asset licence rationale and refresh process. |
@@ -265,14 +265,14 @@ The invariant audit's original I01–I08 matrix and R01–R59 dispositions are r
 
 | Original smaller ledger | Proposed treatment and current authority destination |
 | --- | --- |
-| [sidebar-startup-simplification-progress.md](../sidebar-startup-simplification-progress.md) | Historical candidate/acceptance; workspace session and startup setting |
-| [tasks-tab-state-consolidation-progress.md](../tasks-tab-state-consolidation-progress.md) | Historical; Tasks store-controlled view |
-| [sidebar-search-action-progress.md](../sidebar-search-action-progress.md) | Historical icon alternatives and independent candidate; UI shell Search/Create |
-| [sidebar-shell-integration-progress.md](../sidebar-shell-integration-progress.md) | Historical combined acceptance; UI shell |
-| [sidebar-sort-invalidation-progress.md](../sidebar-sort-invalidation-progress.md) | Historical targeted regression correction; collections/shared sorting |
-| [native-settings-subscription-progress.md](../native-settings-subscription-progress.md) | Earlier pending candidate closed by combined acceptance; Settings |
+| [sidebar-startup-simplification-progress.md](../archive/legacy/sidebar-startup-simplification-progress.md) | Historical candidate/acceptance; workspace session and startup setting |
+| [tasks-tab-state-consolidation-progress.md](../archive/legacy/tasks-tab-state-consolidation-progress.md) | Historical; Tasks store-controlled view |
+| [sidebar-search-action-progress.md](../archive/legacy/sidebar-search-action-progress.md) | Historical icon alternatives and independent candidate; UI shell Search/Create |
+| [sidebar-shell-integration-progress.md](../archive/legacy/sidebar-shell-integration-progress.md) | Historical combined acceptance; UI shell |
+| [sidebar-sort-invalidation-progress.md](../archive/legacy/sidebar-sort-invalidation-progress.md) | Historical targeted regression correction; collections/shared sorting |
+| [native-settings-subscription-progress.md](../archive/legacy/native-settings-subscription-progress.md) | Earlier pending candidate closed by combined acceptance; Settings |
 | [sidebar-final-integration-progress.md](../sidebar-final-integration-progress.md) | Historical final combined gate; UI shell/testing |
-| [test-performance-progress.md](../test-performance-progress.md) | Historical experiment and approved eight-fork configuration; testing |
+| [test-performance-progress.md](../archive/legacy/test-performance-progress.md) | Historical experiment and approved eight-fork configuration; testing |
 | [compact-markdown-implementation-plan.md](../compact-markdown-implementation-plan.md) | Accepted M3 direction, pending wording superseded; editor presentation/read provenance |
 
 Preserve all original records and exact commit/evidence relationships until the individual binding clause and inbound reference migrations are complete.
@@ -576,3 +576,22 @@ Preserve all 67 historical snapshots under their mapped archive paths, but permi
 The three pointers are a proposed amendment to the earlier physical map, not approved or installed. Other source/test references still need an individual disposition: historical source comments may pin original evidence; active engineering instruction comments should identify the current owner; retain test names, protected bytes and actual runtime behavior. If changing source comments or test metadata is chosen, the final exact runtime blob comparison will not be identical; do not reuse prior test evidence without the applicable verification gate. Keep archive content and root authority unchanged until the coordinated map is approved and the remaining semantic/anchor/consumer dispositions are reviewed. No release, native execution or runtime modification authorized by this evidence.
 
 Remaining work is the actual reference migration and authority/archive switch, not another full-tree input scan. The final tree needs fresh link/anchor and scope checks after any relocation; the initial audit is pinned to its input commit, not a future tree.
+
+## Archive migration execution — approved scope, first physical relocation
+
+Owner approved proceeding with the 67 archive destinations and the three compatibility exceptions following the full input audit. The complete original blob manifest was checked against 530e0463c6af02b4f35a3f00ddb3e33a362e7307: 67/67 exact hashes, no destination collisions. All 67 historical snapshots have been installed byte-for-byte in docs/archive/legacy with an [archive catalogue](../archive/README.md) linking to immutable original source context. This deliberately preserves snapshot-internal spelling, not current wiki link semantics; the catalogue's original links remain the historical navigation fallback. The archive itself is not a source of new binding policy.
+
+The following 10 original paths are now retired (not pointer exceptions). The uploaded audit reported 31 matching lines for these ten targets, of which 27 were in the migration register and four were historical citations in the candidate wiki (ODR register, keyboard/folding, Tasks, testing). All actual relative citations in those five documents were changed to the archive location; original path strings in the pinned inventory remain evidence. No non-doc consumers were identified for these ten. The archived source headers and later acceptance/current-owner crosswalks were reviewed, and the deferred icon-image plan is explicitly retained as deferred research in the media candidate, not an implementation instruction.
+
+- [cm6-native-concealment-research.md](../archive/legacy/cm6-native-concealment-research.md)
+- [page-title-icon-image-plan.md](../archive/legacy/page-title-icon-image-plan.md)
+- [native-settings-subscription-progress.md](../archive/legacy/native-settings-subscription-progress.md)
+- [sidebar-search-action-progress.md](../archive/legacy/sidebar-search-action-progress.md)
+- [sidebar-shell-integration-progress.md](../archive/legacy/sidebar-shell-integration-progress.md)
+- [sidebar-sort-invalidation-progress.md](../archive/legacy/sidebar-sort-invalidation-progress.md)
+- [sidebar-startup-simplification-progress.md](../archive/legacy/sidebar-startup-simplification-progress.md)
+- [tasks-tab-state-consolidation-progress.md](../archive/legacy/tasks-tab-state-consolidation-progress.md)
+- [test-performance-progress.md](../archive/legacy/test-performance-progress.md)
+- [list-soft-break-progress.md](../archive/legacy/list-soft-break-progress.md)
+
+The other 57 snapshots are staged copies while their original paths remain in force according to existing approval status. Do not remove those originals or activate the proposed agent wrappers simply because the snapshots now exist: binding clause extraction, active/legacy reference disposition and archive link navigation are not yet complete. This is an isolated testing-branch archival migration batch, not the completed coordinated authority switch. The three approved pointer exceptions are not installed until their original paths are actually retired. Existing root instructions, runtime, stable ADRs and ten protected source documents remain untouched. No runtime tests or release/merge requested by this archival batch; exact non-doc tree comparison and final cutover checks remain required.

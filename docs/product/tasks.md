@@ -13,7 +13,7 @@ Tasks are occurrences in Markdown notes; due dates are explicit, not implied by 
 | Unplanned | Active, no valid explicit due date |
 | Completed | Completed, regardless of due date or source within the supplied eligible occurrence set |
 
-Unplanned persists as `unscheduled`; invalid or missing selection resolves to Today. The selected tab is controlled from the existing view configuration store, not a local mirror ([consolidation ledger](../tasks-tab-state-consolidation-progress.md)). Internal compatibility datasets do not imply additional exposed tabs. Sorting does not determine membership.
+Unplanned persists as `unscheduled`; invalid or missing selection resolves to Today. The selected tab is controlled from the existing view configuration store, not a local mirror ([consolidation ledger](../archive/legacy/tasks-tab-state-consolidation-progress.md)). Internal compatibility datasets do not imply additional exposed tabs. Sorting does not determine membership.
 
 ## Creation and managed Inbox
 
