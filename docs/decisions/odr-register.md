@@ -6,6 +6,7 @@ Decision records are not limited to files named ADR or ODR. The [editor decision
 
 | Record | Required treatment |
 | --- | --- |
+| [Reference autocomplete](reference-autocomplete.md) | Owner-approved 1 December 2026 decision; shared discovery and fixed grouping; isolated candidate verification pending |
 | [Canonical keyboard ODR v1](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-research/canonical-keyboard-odr-v1.md) | Superseded by v2; historical rationale retained |
 | [Canonical keyboard ODR v2](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-research/canonical-keyboard-odr-v2.md) | Partially superseded by later List Item ODR; original matrix retained, current indentation in [keyboard contract](../editor/keyboard-and-folding.md) |
 | [Inline live-preview region ODR](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/editor-research/inline-live-preview-region-odr-v1.md) | Accepted clauses retained; region-wide visibility superseded; [clause disposition](../editor/inline-preview.md#inline-region-odr--binding-clauses-and-supersession) |

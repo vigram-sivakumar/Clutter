@@ -1,4 +1,4 @@
-import type { CompletionResult, CompletionSection, CompletionSource } from '@codemirror/autocomplete';
+import type { CompletionResult, CompletionSource } from '@codemirror/autocomplete';
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
@@ -6,8 +6,7 @@ import { findEmbedAt } from './embedEngagement';
 import { embedPageRow, embedResourceRow, type EmbedCompletion } from './embedCompletionRow';
 import { serializeEmbed } from './embedSerialize';
 import { lastUnescapedSlashOffset, splitAtFirstUnescapedPipe } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
-import { mixedGroupSections } from '../completionPopup/mixedGroups';
-import { layoutFor, type CompletionListConfig, type CompletionListLayout } from '../completionPopup/completionRow';
+import { referencePathVisibility } from '../completionPopup/completionRow';
 import { headingCompletionResult, type GetHeadingSuggestions } from '../completionPopup/headingCompletion';
 import { DEFAULT_IMAGE_UI_STATE, setImageUiState } from '../image/imageUiState';
 import { insertedEmbedEffects } from './insertedEmbedEffects';
@@ -112,15 +111,12 @@ function applyEmbedInsert(insert: string, view: EditorView, from: number, to: nu
 function toCompletion(
   suggestion: EmbedTargetSuggestion,
   insertText: (path: string) => string,
-  layout: CompletionListLayout,
-  /** The group this row falls in when a mixed result is split in two (`mixedGroupSections`). */
-  group: CompletionSection | undefined
+  showPath: boolean
 ): EmbedCompletion {
   const completion: EmbedCompletion = {
-    label: suggestion.title,
+    label: suggestion.kind === 'page' && suggestion.alias ? `${suggestion.title} (${suggestion.alias})` : suggestion.title,
     suggestion,
-    ...(suggestion.kind === 'page' ? embedPageRow(suggestion, layout) : embedResourceRow(suggestion, layout)),
-    ...(group && { section: group, limitKey: undefined }),
+    ...(suggestion.kind === 'page' ? embedPageRow(suggestion, showPath) : embedResourceRow(suggestion, showPath)),
     apply(view, _completion, from, to) {
       applyEmbedInsert(insertText(suggestion.path), view, from, to, suggestion.kind === 'resource');
     },
@@ -167,25 +163,18 @@ function buildResult(
   to: number,
   query: string,
   suggestions: GetEmbedSuggestions,
-  insertText: (path: string) => string,
-  config: CompletionListConfig
+  insertText: (path: string) => string
 ): CompletionResult | null {
   const items = suggestions(query);
   if (items.length === 0) {
     return null;
   }
 
-  // A result holding both notes and files is split in two groups, exactly as `[[` does (`mixedGroups.ts`).
-  const groups =
-    config.grouped || config.splitMixed === false
-      ? items.map(() => undefined)
-      : mixedGroupSections(items.map((suggestion) => (suggestion.kind === 'resource' ? 'assets' : 'notes')));
-
+  const showPaths = referencePathVisibility(items, query);
   return {
     from,
     to,
-    // Paths only once something is typed, one continuous list unless the config groups (`layoutFor`).
-    options: items.map((suggestion, index) => toCompletion(suggestion, insertText, layoutFor(query, config), groups[index])),
+    options: items.map((suggestion, index) => toCompletion(suggestion, insertText, showPaths[index]!)),
     // Suggestions are already filtered by the app-layer suggester's own
     // substring match — same reasoning wikiLinkCompletionSource.ts's
     // buildResult already documents: CM6's own fuzzy re-filter/re-rank on
@@ -223,8 +212,6 @@ function buildResult(
 export function embedCompletionSource(
   getSuggestions: () => GetEmbedSuggestions | undefined,
   getHeadingSuggestions: () => GetHeadingSuggestions | undefined = () => undefined,
-  /** How the popup is laid out. Default: one continuous list, paths only once something is typed. */
-  config: CompletionListConfig = {}
 ): CompletionSource {
   return (context) => {
     const suggestions = getSuggestions();
@@ -262,7 +249,7 @@ export function embedCompletionSource(
       const visibleFrom = slashOffset === null ? zone.from : zone.from + slashOffset + 1;
       const query = splitAtFirstUnescapedPipe(context.state.sliceDoc(visibleFrom, zone.to)).reference;
 
-      return buildResult(zone.from, zone.to, query, suggestions, (path) => path, config);
+      return buildResult(zone.from, zone.to, query, suggestions, (path) => path);
     }
 
     // `embedReferenceZoneAt` returning `null` covers two cases the
@@ -291,6 +278,6 @@ export function embedCompletionSource(
       return headingResult;
     }
 
-    return buildResult(match.from, context.pos, query, suggestions, (path) => serializeEmbed(path), config);
+    return buildResult(match.from, context.pos, query, suggestions, (path) => serializeEmbed(path));
   };
 }

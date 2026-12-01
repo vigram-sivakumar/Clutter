@@ -51,7 +51,7 @@ export interface WikiLinkFolderSuggestion {
 }
 
 /**
- * An asset file, listed under Images or PDFs. Its `path` is the vault-relative path with the file's
+ * An asset file, listed under Assets. Its `path` is the vault-relative path with the file's
  * real extension (`Assets/hero.png`), exactly as an embed of it is written.
  */
 export interface WikiLinkAssetSuggestion {
@@ -61,7 +61,7 @@ export interface WikiLinkAssetSuggestion {
   readonly title: string;
   readonly breadcrumb: string | null;
   readonly assetKind: 'image' | 'pdf';
-  /** A loadable URL for the file, for the row's thumbnail (an image's picture, a PDF's first page) — as `![[` shows. */
+  /** A loadable URL for the file; image rows use it in the shared icon slot. */
   readonly previewUrl?: string;
 }
 

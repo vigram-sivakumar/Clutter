@@ -1,4 +1,5 @@
 import type { HeadingSuggestion } from '../completionPopup/headingCompletion';
+import type { WikiLinkAssetSuggestion, WikiLinkPageSuggestion } from '../wikilink/wikiLinkSuggestion';
 
 /**
  * The injected Embed autocomplete contract — the resource-scoped
@@ -17,45 +18,13 @@ import type { HeadingSuggestion } from '../completionPopup/headingCompletion';
  * option — and a heading can't be "created" ahead of typing it either, so
  * neither kind has a create variant.
  */
-export interface EmbedResourceSuggestion {
+export interface EmbedResourceSuggestion extends Omit<WikiLinkAssetSuggestion, 'kind' | 'assetKind'> {
   readonly kind: 'resource';
-  /** Vault-relative, extension included — exactly what gets inserted between `![[` and `]]`. */
-  readonly path: string;
-  /** Display name — the resource's filename, extension included. */
-  readonly title: string;
-  /** The resource's parent folder path for display (e.g. "Projects / A"), or null for a root-level resource. */
-  readonly breadcrumb: string | null;
-  /**
-   * The underlying VaultResource's own kind — carried through so the
-   * popup row can pick an icon without re-deriving it from `path`'s
-   * extension (VaultResourceKind classification lives in exactly one
-   * place, SupportedResourceKind.ts, at scan time; this is that already-
-   * classified value, not a second guess at render time).
-   */
-  readonly resourceKind: 'image' | 'pdf';
-  /**
-   * A loadable URL for the resource's own file, for the popup's thumbnail (an image's picture, a
-   * PDF's first page). Absent where the caller has no URL resolver; the row then shows its icon.
-   */
-  readonly previewUrl?: string;
+  readonly resourceKind: WikiLinkAssetSuggestion['assetKind'];
 }
 
-/**
- * A note (regular or Daily Note) offered as an embed target — `![[Page]]`. Same shape as a
- * WikiLink page suggestion (`wikilink/wikiLinkSuggestion.ts`) minus the alias, and rendered by the
- * same popup row. `path` is vault-relative with no extension, the page's canonical identity — the
- * title/date a row shows, and any date text a search matched, are presentation only.
- */
-export interface EmbedPageSuggestion {
-  readonly kind: 'page';
-  readonly path: string;
-  readonly title: string;
-  readonly breadcrumb: string | null;
-  /** True for a Daily Note: the popup lists it under Daily notes by its short date title, with no path. */
-  readonly dailyNote?: boolean;
-  /** The page's own emoji, shown in place of the note icon. */
-  readonly emoji?: string | null;
-}
+/** Identical note discovery and presentation; embed acceptance ignores matched alias text. */
+export type EmbedPageSuggestion = WikiLinkPageSuggestion;
 
 /** What `![[query` can offer as a target: a note or an asset. */
 export type EmbedTargetSuggestion = EmbedPageSuggestion | EmbedResourceSuggestion;

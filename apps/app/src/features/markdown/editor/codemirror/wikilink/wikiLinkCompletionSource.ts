@@ -1,13 +1,12 @@
-import type { CompletionResult, CompletionSection, CompletionSource } from '@codemirror/autocomplete';
+import type { CompletionResult, CompletionSource } from '@codemirror/autocomplete';
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
 import { headingCompletionResult, type GetHeadingSuggestions } from '../completionPopup/headingCompletion';
 import { trailingSpaceChange } from '../completionPopup/trailingSpace';
 import { findWikiLinkAt } from './wikiLinkEngagement';
-import { layoutFor, type CompletionListConfig, type CompletionListLayout } from '../completionPopup/completionRow';
-import { mixedGroupSections } from '../completionPopup/mixedGroups';
-import { wikiLinkFamily, wikiLinkRow, type WikiLinkCompletion } from './wikiLinkCompletionRow';
+import { referencePathVisibility } from '../completionPopup/completionRow';
+import { wikiLinkRow, type WikiLinkCompletion } from './wikiLinkCompletionRow';
 import { serializeWikiLink } from './wikiLinkSerialize';
 import { lastUnescapedSlashOffset, scanWikiLinkSource, splitAtFirstUnescapedPipe, type WikiLinkSourceContext } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
 import type { GetWikiLinkSuggestions, WikiLinkSuggestion } from './wikiLinkSuggestion';
@@ -73,9 +72,7 @@ function applyWikiLinkInsert(view: EditorView, insert: string, from: number, to:
 function toCompletion(
   suggestion: WikiLinkSuggestion,
   insertText: InsertText,
-  layout: CompletionListLayout,
-  /** The group this row falls in when a mixed result is split in two (`mixedGroupSections`). */
-  group: CompletionSection | undefined
+  showPath: boolean
 ): WikiLinkCompletion {
   const alias = suggestion.kind === 'page' ? (suggestion.alias ?? null) : null;
   const completion: WikiLinkCompletion = {
@@ -86,8 +83,7 @@ function toCompletion(
           ? `${suggestion.title} (${alias})`
           : suggestion.title,
     suggestion,
-    ...wikiLinkRow(suggestion, layout),
-    ...(group && { section: group, limitKey: undefined }),
+    ...wikiLinkRow(suggestion, showPath),
     apply(view, _completion, from, to) {
       const accepted = applyWikiLinkInsert(view, insertText(suggestion.path, alias), from, to);
 
@@ -144,24 +140,17 @@ function buildResult(
   to: number,
   query: string,
   suggestions: GetWikiLinkSuggestions,
-  insertText: InsertText,
-  config: CompletionListConfig
+  insertText: InsertText
 ): CompletionResult | null {
   const items = suggestions(query);
   if (items.length === 0) {
     return null;
   }
-  const groups =
-    config.grouped || config.splitMixed === false
-      ? items.map(() => undefined)
-      : mixedGroupSections(items.map(wikiLinkFamily));
-
+  const showPaths = referencePathVisibility(items, query);
   return {
     from,
     to,
-    // The location line helps tell similar targets apart once something is typed; the list a bare `[[`
-    // opens is just icons and titles (`layoutFor`).
-    options: items.map((suggestion, index) => toCompletion(suggestion, insertText, layoutFor(query, config), groups[index])),
+    options: items.map((suggestion, index) => toCompletion(suggestion, insertText, showPaths[index]!)),
     // Suggestions are already filtered by wikiLinkSuggestions.ts's own
     // substring match — CM6's own fuzzy re-filter/re-rank on top would
     // be a second, competing matching algorithm over the same list.
@@ -209,8 +198,6 @@ function buildResult(
 export function wikiLinkCompletionSource(
   getSuggestions: () => GetWikiLinkSuggestions | undefined,
   getHeadingSuggestions: () => GetHeadingSuggestions | undefined = () => undefined,
-  /** How the popup is laid out. Default: one continuous list, paths only once something is typed. */
-  config: CompletionListConfig = {},
   sourceContext: WikiLinkSourceContext = 'prose'
 ): CompletionSource {
   return (context) => {
@@ -285,8 +272,7 @@ export function wikiLinkCompletionSource(
       // Serialized through serializeWikiLink (minus its brackets) so the
       // path and alias are escaped exactly as a fresh link's are.
       return buildResult(zone.from, zone.to, query, suggestions, (path, alias) =>
-        alias !== null && !hasDisplayText ? serializeWikiLink(path, alias, sourceContext).slice(2, -2) : referenceInsert(path),
-      config);
+        alias !== null && !hasDisplayText ? serializeWikiLink(path, alias, sourceContext).slice(2, -2) : referenceInsert(path));
     }
 
     // `referenceZoneAt` returning `null` covers two different cases the
@@ -330,7 +316,6 @@ export function wikiLinkCompletionSource(
     }
 
     return buildResult(match.from, context.pos, query, suggestions, (path, alias) =>
-      serializeWikiLink(path, alias, sourceContext),
-    config);
+      serializeWikiLink(path, alias, sourceContext));
   };
 }

@@ -13,18 +13,19 @@ const resource = (overrides: Partial<EmbedResourceSuggestion> = {}): EmbedResour
 });
 
 describe('embedResourceRow', () => {
-  it('shows an image as its own picture, over its folder, in the Images section', () => {
+  it('shows an image as its own picture, over its folder, in the Assets section', () => {
     const { row, section } = embedResourceRow(resource({ previewUrl: 'app:///vault/Images/hero.png' }));
 
     expect(row).toMatchObject({ title: 'hero.png', path: 'Images', thumbnail: 'app:///vault/Images/hero.png' });
-    expect(section?.name).toBe('Images');
+    expect(section?.name).toBe('Assets');
   });
 
-  it('shows a PDF in the PDFs section, its first page pending (a promise, the icon meanwhile)', () => {
+  it('shows a PDF icon in the Assets section without generating a preview', () => {
     const { row, section } = embedResourceRow(resource({ resourceKind: 'pdf', title: 'plan.pdf', previewUrl: 'blob:none' }));
 
-    expect(row.thumbnail).toBeInstanceOf(Promise);
-    expect(section?.name).toBe('PDFs');
+    expect(row.thumbnail).toBeUndefined();
+    expect(row.iconSvg).toBeTruthy();
+    expect(section?.name).toBe('Assets');
   });
 
   it('has no thumbnail, only the icon, without a preview URL', () => {
@@ -51,18 +52,18 @@ describe('embedPageRow', () => {
     expect(section?.name).toBe('Daily notes');
   });
 
-  it('orders the sections Images, PDFs, Notes, Daily notes', () => {
+  it('orders the same sections as WikiLink, omitting Folders', () => {
     const rank = (s?: { rank?: number | string }) => Number(s?.rank);
     const sections = [
+      embedPageRow({ kind: 'page', path: 'N', title: 'N', breadcrumb: null }).section,
+      embedPageRow({ kind: 'page', path: '2020-08-24', title: '2020-08-24', breadcrumb: null, dailyNote: true }).section,
       embedResourceRow(resource()).section,
       embedResourceRow(resource({ resourceKind: 'pdf' })).section,
-      embedPageRow({ kind: 'page', path: 'N', title: 'N', breadcrumb: null }).section,
-      embedPageRow({ kind: 'page', path: 'D', title: 'D', breadcrumb: null, dailyNote: true }).section,
     ];
-
-    expect(sections.map((s) => s?.name)).toEqual(['Images', 'PDFs', 'Notes', 'Daily notes']);
+    expect(sections.map((s) => s?.name)).toEqual(['Notes', 'Daily notes', 'Assets', 'Assets']);
     expect(sections.map(rank)).toEqual([...sections.map(rank)].sort((a, b) => a - b));
-    expect(new Set(sections.map(rank)).size).toBe(4);
+    expect(new Set(sections.map(rank)).size).toBe(3);
+    expect(sections[2]).toBe(sections[3]);
   });
 });
 
@@ -73,7 +74,7 @@ describe('embed rows keep their grouped, path-showing layout', () => {
 
     expect(note.section?.name).toBe('Notes');
     expect(note.row.path).toBe('Projects');
-    expect(image.section?.name).toBe('Images');
-    expect(image.row.path).toBe('Images');
+    expect(image.section?.name).toBe('Assets');
+    expect(image.row.path).toBe('Assets');
   });
 });

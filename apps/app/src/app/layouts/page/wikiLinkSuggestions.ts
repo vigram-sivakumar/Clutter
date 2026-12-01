@@ -1,5 +1,5 @@
 import { resourceSuggestionBreadcrumb } from './resourceSuggestionBreadcrumb';
-import { isTaskInboxPath } from '@core/vault/initialize/ReservedResources';
+import { isManagedAttachmentPath, isTaskInboxPath } from '@core/vault/initialize/ReservedResources';
 import type { Vault } from '@core/vault/models/Vault';
 import type { Page } from '@core/vault/models/Page';
 import type { EffectivePageState } from '@core/application/page/EffectivePageState';
@@ -32,37 +32,7 @@ import type {
 import { rankByMatchQuality, sortByLastEdited, type RankEntry } from './suggestionRanking';
 import { canCreateReferencedPage, createReferencedPage } from './resolveWikiLink';
 
-/**
- * Composes `Vault` + `PageOperations`/`FolderOperations` into the editor's
- * injected `GetWikiLinkSuggestions` boundary — the autocomplete counterpart
- * to `createWikiLinkResolver` above, same file-placement reasoning: this is
- * presentation-layer glue, the editor itself never imports `Vault` or
- * either facade (docs/decisions/editor-decision-log.md, "Editor/persistence
- * boundary").
- *
- * Matching is deliberately the simplest thing that already has a precedent
- * in this codebase: plain case-insensitive substring match against a
- * page's title and its `analysis.aliases` (findPageMatches) — the exact algorithm
- * `PickerList.tsx` already uses for folder names
- * (`item.title.toLowerCase().includes(normalizedQuery)`), extended only to
- * also check aliases, since WikiLinks (unlike folder names) already
- * resolve through them (`resolveWikiLink.ts`'s `findPagesByAlias`). A
- * page found by an alias carries it, so accepting inserts
- * `[[full/path|Alias]]` — the canonical path stays the target, the alias
- * is only the display text. No
- * fuzzy matching, no ranking beyond a fixed deterministic order. This is
- * deliberately separate from the Search overlay's `SearchService`
- * (`core/application/search`, ADR-061), which ranks across titles, aliases,
- * tags and body text: autocomplete picks one page to link to, and stays the
- * simplest title/alias match.
- *
- * Folders and asset files are offered alongside the notes (their own popup sections) when a
- * `membershipSelector` is given — the same source of "what is visible" the pickers and the Assets
- * collection use, so an archived or hidden folder or file is never offered. A folder is matched by its
- * name, an asset by its file name (extension included); a query with a `/` in it is matched against the
- * whole path instead, so `Projects/` and `Assets/he` narrow by location. This is separate from the embed
- * suggester (`embedSuggestions.ts`), which is not touched.
- */
+/** WikiLink adds the existing Create action to the shared, read-only reference target discovery. */
 export function createWikiLinkSuggester(
   vault: Vault,
   pageOperations: PageOperations,
@@ -83,37 +53,13 @@ export function createWikiLinkSuggester(
   spaceName?: string,
   effectivePageState?: Pick<EffectivePageState, 'getPage'>
 ): GetWikiLinkSuggestions {
-  const livePages = () => Array.from(vault.pages()).filter((page) => !isArchived(page) && !isTaskInboxPath(vault.root, page.path));
-
   return (query) => {
     const trimmed = query.trim();
-
-    // Empty query: a freshly typed `[[` (closeBrackets already produces the closed, empty `[[]]` node before
-    // any character is typed) — show the notes, Daily Notes and templates (all pages) most recently edited
-    // first, rather than nothing, so autocomplete opens immediately. No folders or assets, and no Create option:
-    // an empty path has nothing to create yet.
-    if (!trimmed) {
-      const pages = sortByLastEdited(livePages(), lastEditedMs, (page) => page.name).map((page) =>
-        toPageSuggestion(vault, page, null, effectivePageState)
-      );
-
-      // Inbox, Templates, Archive and Assets are always on offer, after the notes, whether or not their directory exists.
-      return membershipSelector
-        ? [...pages, ...systemFolderSuggestions(vault, membershipSelector, spaceName)]
-        : pages;
-    }
-
-    const ranked = rankTargets(
-      vault,
-      trimmed,
-      livePages(),
-      membershipSelector,
-      resolveResourceUrl,
-      spaceName,
-      effectivePageState
+    const ranked = discoverReferenceTargets(
+      vault, trimmed, isArchived, membershipSelector, resolveResourceUrl, effectivePageState, true, spaceName
     );
 
-    if (ranked.length > 0) {
+    if (ranked.length > 0 || !trimmed) {
       return ranked;
     }
 
@@ -149,26 +95,33 @@ export function lastEditedMs(page: Page): number {
   return Date.parse(dates.updatedAt ?? dates.createdAt ?? '') || 0;
 }
 
+type ReferenceTarget = Exclude<WikiLinkSuggestion, { kind: 'create' }>;
+
 /**
- * Every target a typed query can name — notes, Daily Notes and templates (pages), folders (reserved ones
- * included) and asset files — as ONE list ordered by match quality, by the search overlay's own ranking
- * (`rankPages`, with `parseQuery` and its relevance rules). Titles and aliases are what is matched; there is no
- * body to look in. A query with a `/` in it is matched against the whole path as linked (`Projects/`,
- * `Assets/he`) instead of the name, so it narrows by location.
+ * The common discovery policy for [[ and ![[. Only link mode includes folders;
+ * Create belongs to the WikiLink caller. Empty queries show recent pages and
+ * resources, excluding managed attachments; typed queries search all eligible
+ * targets by the existing title/alias relevance or qualified path rule.
+ * No new index, filesystem reads or write path.
  */
-function rankTargets(
+export function discoverReferenceTargets(
   vault: Vault,
   rawQuery: string,
-  pages: readonly Page[],
+  isArchived: (page: Page) => boolean,
   membershipSelector: MembershipSelector | undefined,
   resolveResourceUrl: ((path: string) => string) | undefined,
-  spaceName: string | undefined,
-  effectivePageState: Pick<EffectivePageState, 'getPage'> | undefined
-): WikiLinkSuggestion[] {
-  const byPath = rawQuery.includes('/');
+  effectivePageState: Pick<EffectivePageState, 'getPage'> | undefined,
+  includeFolders: boolean,
+  spaceName?: string
+): ReferenceTarget[] {
+  const query = rawQuery.trim();
+  const empty = query === '';
+  const byPath = query.includes('/');
+  const eligiblePages = Array.from(vault.pages()).filter((page) => !isArchived(page) && !isTaskInboxPath(vault.root, page.path));
+  const pages = empty ? sortByLastEdited(eligiblePages, lastEditedMs, (page) => page.name) : eligiblePages;
   const pageByTarget = new Map<string, Page>();
-  const entries: RankEntry<WikiLinkSuggestion>[] = [];
-  const add = (suggestion: WikiLinkSuggestion, name: string, aliases: readonly string[], updatedMs: number): void => {
+  const entries: RankEntry<ReferenceTarget>[] = [];
+  const add = (suggestion: ReferenceTarget, name: string, aliases: readonly string[], updatedMs: number): void => {
     entries.push({
       key: `${suggestion.kind}:${suggestion.path}`,
       suggestion,
@@ -191,35 +144,40 @@ function rankTargets(
   }
 
   if (membershipSelector) {
-    for (const folder of vault.folders()) {
-      if (
+    if (includeFolders) {
+      // Reserved locations retain their existing order and read-only synthetic
+      // entries even before their directories materialise.
+      const system = systemFolderSuggestions(vault, membershipSelector, spaceName);
+      const systemPaths = new Set(system.map((suggestion) => suggestion.path));
+      for (const suggestion of system) {
+        add(suggestion, suggestion.title, [], 0);
+      }
+      const folders = Array.from(vault.folders()).filter((folder) =>
         membershipSelector.isVisibleFolder(folder) &&
         !membershipSelector.isEntityEffectivelyArchived(folder) &&
-        // The Daily Notes year / month folders have no page of their own to open (unless that is enabled).
         (isDailyNotesCollectionPagesEnabled() || DailyNotePath.folderLevel(vault.root, folder.path) === null)
-      ) {
-        add(toFolderSuggestion(vault, folder, membershipSelector, spaceName), folder.name, [], 0);
+      );
+      for (const folder of empty ? sortByLastEdited(folders, () => 0, (item) => item.path) : folders) {
+        const suggestion = toFolderSuggestion(vault, folder, membershipSelector, spaceName);
+        if (!systemPaths.has(suggestion.path)) add(suggestion, folder.name, [], 0);
       }
     }
 
-    // The four system locations are always offered: one that has no directory yet is added here, and one the
-    // loop above already offered is not added twice.
-    for (const suggestion of systemFolderSuggestions(vault, membershipSelector, spaceName)) {
-      if (!entries.some((entry) => entry.key === `folder:${suggestion.path}`)) {
-        add(suggestion, VaultPath.pageName(suggestion.path.slice(0, -1)), [], 0);
-      }
-    }
-
-    for (const resource of membershipSelector.getAllVisibleResources()) {
+    const resources = membershipSelector.getAllVisibleResources().filter(
+      (resource) => !empty || !isManagedAttachmentPath(vault.root, resource.path)
+    );
+    const modifiedMs = (resource: VaultResource) => Date.parse(resource.metadata?.modifiedAt ?? '') || 0;
+    for (const resource of empty ? sortByLastEdited(resources, modifiedMs, (item) => item.path) : resources) {
       const suggestion = toAssetSuggestion(vault, resource, resolveResourceUrl);
-      // The file name with its extension, so `hero.p` finds `hero.png`.
-      add(suggestion, VaultPath.filename(suggestion.path), [], Date.parse(resource.metadata?.modifiedAt ?? '') || 0);
+      add(suggestion, VaultPath.filename(suggestion.path), [], modifiedMs(resource));
     }
   }
 
-  const tokens = parseQuery(rawQuery)?.tokens ?? [];
+  if (empty) return entries.map(({ suggestion }) => suggestion);
 
-  return rankByMatchQuality(rawQuery, entries).map(({ suggestion, matchedBy }) => {
+  const tokens = parseQuery(query)?.tokens ?? [];
+
+  return rankByMatchQuality(query, entries).map(({ suggestion, matchedBy }) => {
     // A page found by an alias carries it, so accepting inserts `[[full/path|Alias]]`.
     if (matchedBy === 'alias' && suggestion.kind === 'page') {
       const page = pageByTarget.get(`page:${suggestion.path}`);

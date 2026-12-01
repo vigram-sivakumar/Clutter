@@ -268,8 +268,12 @@ describe('createEmbedSuggester — notes and Daily Notes alongside assets', () =
     createEmbedSuggester(makeVault(resources, pages), fakeMembershipSelector(resources), undefined, isArchived)(query);
   const paths = (query: string, isArchived?: (page: Page) => boolean) => suggest(query, isArchived).map((s) => s.path);
 
-  it('a freshly typed ![[ offers only images and PDFs — no notes, Daily Notes or folders', () => {
+  it('a freshly typed ![[ offers notes, Daily Notes and assets, but no folders', () => {
     expect(suggest('').map((s) => [s.kind, s.path])).toEqual([
+      ['page', '2026-07-02'],
+      ['page', '2026-08-24'],
+      ['page', 'My Project Notes'],
+      ['page', 'Projects/Roadmap'],
       ['resource', 'hero.png'],
       ['resource', 'Projects/plan.pdf'],
     ]);
@@ -330,7 +334,7 @@ describe('createEmbedSuggester — last-edited order of a bare ![[', () => {
     ];
     const suggest = createEmbedSuggester(makeVault(resources, [makePage('Note.md')]), fakeMembershipSelector(resources));
 
-    expect(suggest('').map((s) => s.path)).toEqual(['new.png', 'old.png', 'alpha.png', 'zeta.png']);
+    expect(suggest('').map((s) => s.path)).toEqual(['Note', 'new.png', 'old.png', 'alpha.png', 'zeta.png']);
   });
 });
 
@@ -357,6 +361,7 @@ describe('managed attachment suggestion presentation', () => {
     const asset = makeResource('b', `${ROOT}/Assets/Brand/logo.png`);
     const resources = [attachment, asset];
     const suggest = createEmbedSuggester(makeVault(resources), fakeMembershipSelector(resources));
+    expect(suggest('').map((s) => s.path)).toEqual(['Assets/Brand/logo.png']);
     expect(suggest('Attachments/shot')[0]).toMatchObject({ path: 'Attachments/shot.png', breadcrumb: null });
     expect(suggest('logo')[0]).toMatchObject({ breadcrumb: 'Assets/Brand' });
   });

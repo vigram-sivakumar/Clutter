@@ -4,7 +4,7 @@ import type { WikiLinkSourceContext } from '@core/vault/ingest/grammar/wikiLinkS
 
 import { completionSectionLimit, limitCompletionSections } from './completionPopup/completionSectionLimit';
 import { completionScrollFade } from './completionPopup/completionScrollFade';
-import { renderCompletionRow, type CompletionListConfig } from './completionPopup/completionRow';
+import { renderCompletionRow } from './completionPopup/completionRow';
 import { completionTooltipSpaceExtension } from './completionPopup/completionTooltipSpace';
 import { completionPopupTheme } from './completionPopup/completionPopupTheme';
 import { dateCompletionSource } from './date/dateCompletionSource';
@@ -50,10 +50,6 @@ export function semanticCompletion(
   getEmbedSuggestions: () => GetEmbedSuggestions | undefined = () => undefined,
   getHeadingSuggestions: () =>
     GetHeadingSuggestions | undefined = () => undefined,
-  /** How the `[[` popup is laid out. Default: one continuous list, paths only once something is typed. */
-  wikiLinkListConfig: CompletionListConfig = {},
-  /** How the `![[` popup is laid out — the same shape, the same defaults. */
-  embedListConfig: CompletionListConfig = {},
   wikiLinkContext: WikiLinkSourceContext = 'prose'
 ): Extension {
   return [
@@ -70,8 +66,8 @@ export function semanticCompletion(
         // through one shared completion (completionPopup/headingCompletion.ts).
         // The lists that can grow long (`[[` notes, `![[` assets, `#` tags) are capped with "Show N
         // more"; headings and dates have no sections and are short.
-        limitCompletionSections(embedCompletionSource(getEmbedSuggestions, getHeadingSuggestions, embedListConfig)),
-        limitCompletionSections(wikiLinkCompletionSource(getWikiLinkSuggestions, getHeadingSuggestions, wikiLinkListConfig, wikiLinkContext)),
+        limitCompletionSections(embedCompletionSource(getEmbedSuggestions, getHeadingSuggestions)),
+        limitCompletionSections(wikiLinkCompletionSource(getWikiLinkSuggestions, getHeadingSuggestions, wikiLinkContext)),
         dateCompletionSource(),
         limitCompletionSections(tagCompletionSource(getTagSuggestions)),
       ],
@@ -112,7 +108,7 @@ export function semanticCompletionExtensions(
       options.getTagSuggestions,
       context === 'prose' ? options.getEmbedSuggestions : undefined,
       options.getHeadingSuggestions,
-      {}, {}, context
+      context
     ),
   ];
 }

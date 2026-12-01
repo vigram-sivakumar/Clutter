@@ -6,7 +6,6 @@ import { EditorView } from '@codemirror/view';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { wikiLinkCompletionSource } from './wikiLinkCompletionSource';
-import type { CompletionListConfig } from '../completionPopup/completionRow';
 import type { GetWikiLinkSuggestions } from './wikiLinkSuggestion';
 
 function mountView(doc: string, canEdit?: () => boolean): EditorView {
@@ -536,57 +535,45 @@ describe('wikiLinkCompletionSource — folder and asset suggestions', () => {
   });
 });
 
-describe('wikiLinkCompletionSource — list layout', () => {
+describe('wikiLinkCompletionSource — permanently grouped reference layout', () => {
   const suggestions: GetWikiLinkSuggestions = () => [
     { kind: 'page', path: 'Projects/Alpha', title: 'Alpha', breadcrumb: 'Projects' },
     { kind: 'folder', path: 'Inbox/', title: 'Inbox', breadcrumb: 'My Space', icon: 'tray' },
     { kind: 'asset', path: 'Assets/a.png', title: 'a', breadcrumb: 'Assets', assetKind: 'image' },
   ];
-  const optionsFor = (doc: string, config: CompletionListConfig = {}) => {
+  const optionsFor = (doc: string, get: GetWikiLinkSuggestions = suggestions) => {
     const view = mountView(doc);
-    const source = wikiLinkCompletionSource(() => suggestions, () => undefined, config);
-
+    const source = wikiLinkCompletionSource(() => get);
     return (call(source, contextAt(view, doc.length))?.options ?? []) as unknown as {
-      section?: unknown;
+      section?: { name: string };
       row: { path?: string | null };
     }[];
   };
 
-  it('with full grouping off, a bare [[ list (notes only) has no section', () => {
+  it('groups the empty and typed results by the same categories', () => {
+    for (const doc of ['x [[', 'x [[Al']) {
+      expect(optionsFor(doc).map((option) => option.section?.name)).toEqual(['Notes', 'Folders', 'Assets']);
+    }
+  });
+
+  it('retains a category for a single-kind result and omits absent categories', () => {
     const onlyPages: GetWikiLinkSuggestions = () => [{ kind: 'page', path: 'A', title: 'A', breadcrumb: null }];
-    const view = mountView('x [[');
-
-    expect(call(wikiLinkCompletionSource(() => onlyPages), contextAt(view, 4))?.options[0]).not.toHaveProperty('section');
+    expect(optionsFor('x [[', onlyPages).map((option) => option.section?.name)).toEqual(['Notes']);
+    const onlyFiles: GetWikiLinkSuggestions = () => [{ kind: 'asset', path: 'a.pdf', title: 'a', breadcrumb: null, assetKind: 'pdf' }];
+    expect(optionsFor('x [[a', onlyFiles).map((option) => option.section?.name)).toEqual(['Assets']);
   });
 
-  it('lists the options under their sections when grouping is switched on', () => {
-    expect(optionsFor('x [[Al', { grouped: true }).every((option) => option.section !== undefined)).toBe(true);
-  });
-
-  it('can be kept as one continuous list even for a mixed result — no sections at all', () => {
-    expect(optionsFor('x [[Al', { splitMixed: false }).every((option) => option.section === undefined)).toBe(true);
-  });
-
-  it('splits an ungrouped result that holds both notes and files into two groups: Notes and folders, then Assets', () => {
-    const names = optionsFor('x [[Al').map((option) => (option.section as { name: string } | undefined)?.name);
-
-    expect(names).toEqual(['Notes and folders', 'Notes and folders', 'Assets']);
-  });
-
-  it('leaves a result of only notes (or only files) as one plain list', () => {
-    const onlyNotes: GetWikiLinkSuggestions = () => [
-      { kind: 'page', path: 'A', title: 'A', breadcrumb: null },
-      { kind: 'folder', path: 'F/', title: 'F', breadcrumb: null },
-    ];
-    const view = mountView('x [[A');
-    const options = call(wikiLinkCompletionSource(() => onlyNotes), contextAt(view, 5))?.options ?? [];
-
-    expect(options.map((option) => (option as { section?: unknown }).section)).toEqual([undefined, undefined]);
-  });
-
-  it('shows paths for a typed query and hides them for a bare [[', () => {
+  it('shows paths for a typed query and hides unique paths for a bare [[', () => {
     expect(optionsFor('x [[Al').map((option) => option.row.path)).toEqual(['Projects', 'My Space', 'Assets']);
     expect(optionsFor('x [[').map((option) => option.row.path)).toEqual([null, null, null]);
+  });
+
+  it('shows paths for duplicate titles even before a query is typed', () => {
+    const duplicates: GetWikiLinkSuggestions = () => [
+      { kind: 'page', path: 'Projects/Alpha', title: 'Alpha', breadcrumb: 'Projects' },
+      { kind: 'page', path: 'Archive-like/alpha', title: 'alpha', breadcrumb: 'Archive-like' },
+    ];
+    expect(optionsFor('x [[', duplicates).map((option) => option.row.path)).toEqual(['Projects', 'Archive-like']);
   });
 });
 
@@ -607,7 +594,7 @@ describe('WikiLink completion — raw table transport context', () => {
 
   it.each(['[[No', '[[No]]'])('accepts a matched alias in %s without duplicating closers or storing an unsafe pipe', text => {
     const view = mountView(text);
-    apply(view, 4, wikiLinkCompletionSource(() => suggest, undefined, {}, 'table'));
+    apply(view, 4, wikiLinkCompletionSource(() => suggest, undefined, 'table'));
     expect(view.state.doc.toString()).toBe(raw('[[Folder/Note|Display\\|Name]] '));
     expect(view.state.selection.main.head).toBe(view.state.doc.length);
     view.destroy();
@@ -616,7 +603,7 @@ describe('WikiLink completion — raw table transport context', () => {
   it('replaces just the raw reference, queries the filename and preserves the existing alias bytes', () => {
     const view = mountView(raw('[[Old/No|Custom\\|Alias]]'));
     const getSuggestions = vi.fn(suggest);
-    const source = wikiLinkCompletionSource(() => getSuggestions, undefined, {}, 'table');
+    const source = wikiLinkCompletionSource(() => getSuggestions, undefined, 'table');
     const zone = call(source, contextAt(view, 8))!;
     expect(getSuggestions).toHaveBeenCalledWith('No');
     expect(view.state.sliceDoc(zone.from, zone.to)).toBe('Old/No');
@@ -630,7 +617,7 @@ describe('WikiLink completion — raw table transport context', () => {
     const view = mountView(raw('[[No|Custom]]'));
     apply(view, 4, wikiLinkCompletionSource(() => () => [
       { kind: 'page', path: 'Folder/A|B', title: 'A|B', breadcrumb: 'Folder' },
-    ], undefined, {}, 'table'));
+    ], undefined, 'table'));
     expect(view.state.doc.toString()).toBe(raw('[[Folder/A\\|B|Custom]] '));
     view.destroy();
   });
@@ -639,7 +626,7 @@ describe('WikiLink completion — raw table transport context', () => {
     const view = mountView(raw('[[No|Custom]]'));
     apply(view, 4, wikiLinkCompletionSource(() => () => [
       { kind: 'page', path: 'Folder/A' + slash, title: 'A', breadcrumb: 'Folder' },
-    ], undefined, {}, 'table'));
+    ], undefined, 'table'));
     expect(view.state.doc.toString()).toBe(raw('[[Folder/A' + slash.repeat(2) + '|Custom]] '));
     view.destroy();
   });
@@ -647,7 +634,7 @@ describe('WikiLink completion — raw table transport context', () => {
   it('accepts a heading target while preserving an existing alias', () => {
     const view = mountView(raw('[[Folder/Note#Se|Custom]]'));
     const headings = vi.fn(() => [{ kind: 'heading' as const, heading: 'Setup | Notes', level: 2 }]);
-    apply(view, '[[Folder/Note#Se'.length, wikiLinkCompletionSource(() => suggest, () => headings, {}, 'table'));
+    apply(view, '[[Folder/Note#Se'.length, wikiLinkCompletionSource(() => suggest, () => headings, 'table'));
     expect(headings).toHaveBeenCalledWith('Folder/Note', 'Se');
     expect(view.state.doc.toString()).toBe(raw('[[Folder/Note#Setup \\| Notes|Custom]] '));
     view.destroy();

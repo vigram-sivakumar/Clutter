@@ -9,7 +9,6 @@ import { markdownLanguageExtension } from '../markdownLanguage';
 import { embedCompletionSource } from './embedCompletionSource';
 import { embedObjectSelectionField } from './embedObjectSelection';
 import { wikiLinkCompletionSource } from '../wikilink/wikiLinkCompletionSource';
-import type { CompletionListConfig } from '../completionPopup/completionRow';
 import type { GetEmbedSuggestions } from './embedSuggestion';
 import type { GetHeadingSuggestions } from '../completionPopup/headingCompletion';
 import type { GetWikiLinkSuggestions } from '../wikilink/wikiLinkSuggestion';
@@ -596,31 +595,40 @@ describe('embedCompletionSource — media selection and note line breaks', () =>
   });
 });
 
-describe('embedCompletionSource — list layout (the same one as `[[`)', () => {
+describe('embedCompletionSource — permanently grouped reference layout', () => {
   const suggestions: GetEmbedSuggestions = () => [
     { kind: 'page', path: 'Projects/Plan', title: 'Plan', breadcrumb: 'Projects' },
-    { kind: 'resource', path: 'Assets/plan.png', title: 'plan', breadcrumb: 'Assets', resourceKind: 'image', previewUrl: 'app:///plan.png' },
-    { kind: 'resource', path: 'Assets/plan.pdf', title: 'plan', breadcrumb: 'Assets', resourceKind: 'pdf' },
+    { kind: 'resource', path: 'Assets/image.png', title: 'image', breadcrumb: 'Assets', resourceKind: 'image', previewUrl: 'app:///image.png' },
+    { kind: 'resource', path: 'Assets/manual.pdf', title: 'manual', breadcrumb: 'Assets', resourceKind: 'pdf' },
   ];
-  const optionsFor = (doc: string, config?: CompletionListConfig) => {
+  const optionsFor = (doc: string, get: GetEmbedSuggestions = suggestions) => {
     const view = mountView(doc);
-    const result = call(embedCompletionSource(() => suggestions, () => undefined, config), contextAt(view, doc.length));
-
+    const result = call(embedCompletionSource(() => get), contextAt(view, doc.length));
     return (result?.options ?? []) as unknown as { section?: { name: string }; row: { path?: string | null; thumbnail?: unknown } }[];
   };
 
-  it('splits a result holding both notes and assets into the same two groups `[[` uses', () => {
-    expect(optionsFor('x ![[pl').map((option) => option.section?.name)).toEqual(['Notes and folders', 'Assets', 'Assets']);
+  it('uses Notes and Assets for both empty and typed queries', () => {
+    for (const doc of ['x ![[', 'x ![[pl']) {
+      expect(optionsFor(doc).map((option) => option.section?.name)).toEqual(['Notes', 'Assets', 'Assets']);
+    }
   });
 
-  it('is one plain list when it can be kept so, and when full grouping is on lists its own sections', () => {
-    expect(optionsFor('x ![[pl', { splitMixed: false }).every((option) => option.section === undefined)).toBe(true);
-    expect(optionsFor('x ![[pl', { grouped: true }).map((option) => option.section?.name)).toEqual(['Notes', 'Images', 'PDFs']);
+  it('retains Assets for a single-kind result', () => {
+    expect(optionsFor('x ![[im', () => suggestions('im').slice(1)).map((option) => option.section?.name)).toEqual(['Assets', 'Assets']);
   });
 
-  it('shows paths for a typed query and hides them for a bare ![[; media previews are kept', () => {
+  it('shows paths while searching; hides unique paths on empty input and preserves image previews', () => {
     expect(optionsFor('x ![[pl').map((option) => option.row.path)).toEqual(['Projects', 'Assets', 'Assets']);
     expect(optionsFor('x ![[').map((option) => option.row.path)).toEqual([null, null, null]);
-    expect(optionsFor('x ![[pl')[1]?.row.thumbnail).toBe('app:///plan.png');
+    expect(optionsFor('x ![[pl')[1]?.row.thumbnail).toBe('app:///image.png');
+    expect(optionsFor('x ![[pl')[2]?.row.thumbnail).toBeUndefined();
+  });
+
+  it('shows duplicate-title paths even on empty input', () => {
+    const duplicates: GetEmbedSuggestions = () => [
+      { kind: 'resource', path: 'First/plan.png', title: 'plan', breadcrumb: 'First', resourceKind: 'image' },
+      { kind: 'resource', path: 'Second/Plan.pdf', title: 'Plan', breadcrumb: 'Second', resourceKind: 'pdf' },
+    ];
+    expect(optionsFor('x ![[', duplicates).map((option) => option.row.path)).toEqual(['First', 'Second']);
   });
 });

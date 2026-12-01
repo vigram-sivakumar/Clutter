@@ -14,6 +14,7 @@ import type { PageOperations } from '@core/application/page/PageOperations';
 import type { FolderOperations } from '@core/application/folder/FolderOperations';
 
 import { createWikiLinkSuggester } from './wikiLinkSuggestions';
+import { createEmbedSuggester } from './embedSuggestions';
 
 /**
  * Folders and asset files in `[[` autocomplete: what is offered, how each is matched and spelled, and
@@ -116,7 +117,7 @@ function setup(pages: Page[], folders: Folder[], resources: VaultResource[], res
     'My Space'
   );
 
-  return { vault, suggest, writes: { pageCreate, folderCreate, ensureReservedFolder } };
+  return { vault, selector, suggest, writes: { pageCreate, folderCreate, ensureReservedFolder } };
 }
 
 const summarize = (suggestions: ReturnType<ReturnType<typeof setup>['suggest']>) =>
@@ -130,7 +131,7 @@ describe('createWikiLinkSuggester — folders and assets', () => {
       [resource('Assets/hero.png'), resource('Assets/plan.pdf', 'pdf'), resource('Archive/old.png')]
     );
 
-  it('an empty query lists the notes, then only the four system folders — no other folder, image or PDF', () => {
+  it('an empty query includes notes, system and ordinary folders and visible assets', () => {
     const { suggest } = fixture();
     const all = suggest('');
 
@@ -140,6 +141,9 @@ describe('createWikiLinkSuggester — folders and assets', () => {
       'Templates/',
       'Archive/',
       'Assets/',
+      'Projects/',
+      'Assets/hero.png',
+      'Assets/plan.pdf',
     ]);
   });
 
@@ -366,5 +370,26 @@ describe('createWikiLinkSuggester — the four system folders are always offered
     );
 
     expect(summarize(suggest(''))).toEqual(['page:Plan']);
+  });
+});
+
+describe('shared WikiLink and Embed target discovery', () => {
+  it('uses identical common targets, ordering and alias matches; attachments are search-only', () => {
+    const aliasPage = page('Projects/Research');
+    const aliased = { ...aliasPage, analysis: { ...aliasPage.analysis, aliases: [{ value: 'UX' }] } } as Page;
+    const { vault, selector, suggest } = setup(
+      [page('Projects/Plan'), aliased], [folder('Projects'), folder('Attachments')],
+      [resource('Assets/plan.pdf', 'pdf'), resource('Attachments/shot.png'), resource('Projects/logo.png')]
+    );
+    const embed = createEmbedSuggester(vault, selector);
+    for (const query of ['', 'plan', 'UX', 'Projects/', 'shot', 'Attachments/shot', '.pdf']) {
+      const common = suggest(query).filter((item) => item.kind === 'page' || item.kind === 'asset');
+      expect(embed(query).map((item) => item.path)).toEqual(common.map((item) => item.path));
+    }
+    expect(suggest('').some((item) => item.path === 'Attachments/shot.png')).toBe(false);
+    expect(embed('shot')).toEqual([expect.objectContaining({ path: 'Attachments/shot.png' })]);
+    expect(embed('UX')).toEqual([expect.objectContaining({ path: 'Projects/Research', alias: 'UX' })]);
+    expect(embed('missing')).toEqual([]);
+    expect(suggest('missing')).toEqual([expect.objectContaining({ kind: 'create' })]);
   });
 });

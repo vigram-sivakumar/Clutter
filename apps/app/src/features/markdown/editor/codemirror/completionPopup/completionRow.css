@@ -31,7 +31,8 @@
   aspect-ratio: 1;
   color: var(--sidebar-entry-icon-foreground);
 }
-.completion-row__icon svg {
+.completion-row__icon svg,
+.completion-row__icon img {
   width: 16px;
   height: 16px;
 }
@@ -105,46 +106,10 @@
   color: var(--foreground-tertiary);
 }
 
-/* Asset row: the asset's image replaces the icon and fills the row's height (a square, cropped to
-   cover) — `.picker-list__item--asset`'s rule: one fixed row height with or without a path line,
-   so every asset row, and its image, is the same size. */
-.completion-row--asset {
-  --completion-row-asset-height: 44px;
-  align-items: stretch;
-  /* The same inset on all four sides, so the highlight has equal spacing around the image. */
-  padding: var(--space-4);
-  height: var(--completion-row-asset-height);
-}
-.completion-row--asset .completion-row__content {
-  align-self: center;
-}
-.completion-row__thumbnail {
-  position: relative;
-  flex-shrink: 0;
-  width: calc(var(--completion-row-asset-height) - 2 * var(--space-4));
-  height: 100%;
-  border-radius: 4px;
-  overflow: hidden;
-  pointer-events: none;
-  /* Visible only while a thumbnail is still loading (or has none). */
-  background: var(--state-hover);
-}
-.completion-row__thumbnail--icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--sidebar-entry-icon-foreground);
-}
-.completion-row__thumbnail--icon svg {
-  width: 16px;
-  height: 16px;
-}
-.completion-row__thumbnail img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+.completion-row__icon img {
+  border-radius: 3px;
   object-fit: cover;
+  pointer-events: none;
 }
 
 /* The Show more / Show less toggle row — tertiary foreground for its text and icon. */

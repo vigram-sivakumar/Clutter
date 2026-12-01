@@ -38,10 +38,6 @@ interface Suggestions {
   embed?: EmbedTargetSuggestion[];
   tags?: string[];
   headings?: HeadingSuggestion[];
-  /** List `[[` rows under sections (off by default, as in the editor). */
-  grouped?: boolean;
-  /** List `![[` rows under sections. */
-  groupedEmbed?: boolean;
 }
 
 const views: EditorView[] = [];
@@ -66,9 +62,7 @@ function mount(doc: string, suggestions: Suggestions): EditorView {
           () => () => suggestions.wiki ?? [],
           () => () => suggestions.tags ?? [],
           () => () => suggestions.embed ?? [],
-          () => () => suggestions.headings ?? [],
-          suggestions.grouped ? { grouped: true } : {},
-          suggestions.groupedEmbed ? { grouped: true } : {}
+          () => () => suggestions.headings ?? []
         ),
       ],
     }),
@@ -150,20 +144,18 @@ describe('"Show N more" in the [[ popup', () => {
     expect(view.state.doc.toString()).toBe('See [[');
   });
 
-  it('caps an ungrouped mixed list as ONE list: five rows, then a single "Show N more" that expands on click', async () => {
-    const view = await open('See [[', { wiki: [...notes(12), ...dailyNotes(15)] });
-
-    expect(rows(view)).toHaveLength(COMPLETION_SECTION_LIMIT + 1);
-    expect(rows(view).filter(isToggle)).toEqual(['Show 22 more']);
-    expect(view.dom.querySelector('.completion-section__title')).toBeNull();
-
-    await click(view, 'Show 22 more');
-    expect(rows(view)).toHaveLength(27 + 1);
-    expect(rows(view).filter(isToggle)).toEqual(['Show less']);
+  it('caps each category independently even on a typed query', async () => {
+    const view = await open('See [[Note', { wiki: [...notes(12), ...dailyNotes(15)] });
+    expect(rows(view)).toHaveLength(2 * (COMPLETION_SECTION_LIMIT + 1));
+    expect(rows(view).filter(isToggle)).toEqual(['Show 7 more', 'Show 10 more']);
+    expect(Array.from(view.dom.querySelectorAll('.completion-section__title'), (node) => node.textContent)).toEqual(['Notes', 'Daily notes']);
+    await click(view, 'Show 7 more');
+    expect(rows(view)).toHaveLength(13 + COMPLETION_SECTION_LIMIT + 1);
+    expect(rows(view).filter(isToggle)).toEqual(['Show less', 'Show 10 more']);
   });
 
   it('caps each section on its own, each with its own toggle', async () => {
-    const view = await open('See [[', { wiki: [...notes(12), ...dailyNotes(15)], grouped: true });
+    const view = await open('See [[', { wiki: [...notes(12), ...dailyNotes(15)] });
 
     expect(rows(view).filter(isToggle)).toEqual(['Show 7 more', 'Show 10 more']);
 
@@ -211,7 +203,7 @@ describe('"Show N more" in the [[ popup', () => {
 });
 
 describe('"Show N more" in the ![[ popup', () => {
-  it('caps a long Images section the same way', async () => {
+  it('caps a long Assets section the same way', async () => {
     const view = await open('![[', { embed: images(13) });
 
     expect(rows(view)).toHaveLength(COMPLETION_SECTION_LIMIT + 1);
@@ -223,23 +215,20 @@ describe('"Show N more" in the ![[ popup', () => {
     expect(view.state.doc.toString()).toBe('![[');
   });
 
-  it('caps the Notes and folders and Assets groups each on their own, over the one combined result', async () => {
+  it('caps Notes, Daily notes and Assets independently, in fixed order', async () => {
     const view = await open('![[', { embed: [...images(9), ...dailyNotes(7), ...notes(8)] });
-
-    // A result holding both kinds is two groups: notes first, then assets, whatever order the source listed.
-    expect(rows(view).filter(isToggle)).toEqual(['Show 10 more', 'Show 4 more']);
-    expect(rows(view)).toHaveLength(2 * (COMPLETION_SECTION_LIMIT + 1));
-
-    // Expanding one group leaves the other capped.
-    await click(view, 'Show 10 more');
-    expect(rows(view).filter(isToggle)).toEqual(['Show less', 'Show 4 more']);
+    expect(rows(view).filter(isToggle)).toEqual(['Show 3 more', 'Show 2 more', 'Show 4 more']);
+    expect(rows(view)).toHaveLength(3 * (COMPLETION_SECTION_LIMIT + 1));
+    expect(Array.from(view.dom.querySelectorAll('.completion-section__title'), (node) => node.textContent)).toEqual(['Notes', 'Daily notes', 'Assets']);
+    await click(view, 'Show 3 more');
+    expect(rows(view).filter(isToggle)).toEqual(['Show less', 'Show 2 more', 'Show 4 more']);
   });
 
-  it('with full grouping on, caps notes, Daily notes and images each on their own', async () => {
-    const view = await open('![[', { embed: [...images(9), ...dailyNotes(7), ...notes(8)], groupedEmbed: true });
+  it('keeps the same category order and caps when searching', async () => {
+    const view = await open('![[note', { embed: [...images(9), ...dailyNotes(7), ...notes(8)] });
 
-    expect(rows(view).filter(isToggle)).toEqual(['Show 4 more', 'Show 3 more', 'Show 2 more']);
-    expect(rows(view).slice(0, COMPLETION_SECTION_LIMIT)).toEqual(images(5).map((n) => n.title));
+    expect(rows(view).filter(isToggle)).toEqual(['Show 3 more', 'Show 2 more', 'Show 4 more']);
+    expect(rows(view).slice(0, COMPLETION_SECTION_LIMIT)).toEqual(notes(5).map((n) => n.title));
   });
 });
 

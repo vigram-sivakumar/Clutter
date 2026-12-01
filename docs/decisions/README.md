@@ -4,6 +4,7 @@
 
 - [Complete ADR register](adr-register.md): all 83 numbered records, original status and review disposition.
 - [Editor and operational decision inventory](odr-register.md): ODRs, later amendments and historical disposition.
+- [Reference autocomplete decision](reference-autocomplete.md): accepted shared discovery, grouped layout and standard icon slot; verification pending.
 - [Binding editor decision log](editor-decision-log.md): full relocated record; accepted clauses govern subject to later amendments.
 - [Editor decision log section crosswalk](editor-log-crosswalk.md): migration routing, not a new decision.
 - [Historical archive](../archive/README.md): original snapshots and provenance.

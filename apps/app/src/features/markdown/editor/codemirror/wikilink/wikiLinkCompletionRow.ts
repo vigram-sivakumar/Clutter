@@ -4,14 +4,7 @@ import { systemIconSvg } from '@shared/icon';
 
 import { assetCompletionRow } from '../completionPopup/assetCompletionRow';
 import { COMPLETION_ICONS } from '../completionPopup/completionIcons';
-import {
-  GROUPED_LAYOUT,
-  applyListLayout,
-  type CompletionListLayout,
-  type CompletionRowSpec,
-  type RowCompletion,
-} from '../completionPopup/completionRow';
-import type { TargetFamily } from '../completionPopup/mixedGroups';
+import { withReferencePath, type CompletionRowSpec, type RowCompletion } from '../completionPopup/completionRow';
 import { COMPLETION_SECTIONS } from '../completionPopup/completionSections';
 import type { WikiLinkSuggestion } from './wikiLinkSuggestion';
 
@@ -29,18 +22,16 @@ export interface WikiLinkCompletion extends RowCompletion {
  * lives in; a Daily Note shows its short date title with the Daily Note icon and no path (the date
  * says where it belongs). A "create" suggestion shows `Create "name"` with the folder it would be
  * created in; its `path` is the literal typed text, so the display-only split on the last "/"
- * leaves `suggestion.path` itself — what gets inserted and created — untouched. A folder is listed
- * under Folders and an asset under Images or PDFs, each with its own icon, so a folder, a note and
- * a file that share a name are told apart by section as well as by icon.
+ * leaves `suggestion.path` itself — what gets inserted and created — untouched. Folders and assets use their respective shared sections and the standard icon slot.
  */
 export function wikiLinkRow(
   suggestion: WikiLinkSuggestion,
-  layout: CompletionListLayout = GROUPED_LAYOUT
-): Pick<WikiLinkCompletion, 'row' | 'section' | 'limitKey'> {
-  return applyListLayout(sectionedWikiLinkRow(suggestion), layout);
+  showPath = true
+): Pick<WikiLinkCompletion, 'row' | 'section'> {
+  return withReferencePath(sectionedWikiLinkRow(suggestion), showPath);
 }
 
-function sectionedWikiLinkRow(suggestion: WikiLinkSuggestion): Pick<WikiLinkCompletion, 'row' | 'section' | 'limitKey'> {
+function sectionedWikiLinkRow(suggestion: WikiLinkSuggestion): Pick<WikiLinkCompletion, 'row' | 'section'> {
 
   if (suggestion.kind === 'create') {
     const slash = suggestion.path.lastIndexOf('/');
@@ -61,16 +52,12 @@ function sectionedWikiLinkRow(suggestion: WikiLinkSuggestion): Pick<WikiLinkComp
         title: suggestion.title,
         path: suggestion.breadcrumb,
       },
-      section: COMPLETION_SECTIONS.linkFolders,
+      section: COMPLETION_SECTIONS.folders,
     };
   }
 
   if (suggestion.kind === 'asset') {
-    // The one asset row `![[` also uses (thumbnails included), under this popup's own sections.
-    return assetCompletionRow(suggestion, {
-      images: COMPLETION_SECTIONS.linkImages,
-      pdfs: COMPLETION_SECTIONS.linkPdfs,
-    });
+    return assetCompletionRow(suggestion);
   }
 
   if (suggestion.dailyNote) {
@@ -92,13 +79,4 @@ function sectionedWikiLinkRow(suggestion: WikiLinkSuggestion): Pick<WikiLinkComp
     path: suggestion.breadcrumb,
   };
   return { row, section: COMPLETION_SECTIONS.notes };
-}
-
-/** Which family a `[[` suggestion belongs to, for the two-group split of a mixed result (`mixedGroups.ts`). */
-export function wikiLinkFamily(suggestion: WikiLinkSuggestion): TargetFamily | undefined {
-  if (suggestion.kind === 'create') {
-    return undefined;
-  }
-
-  return suggestion.kind === 'asset' ? 'assets' : 'notes';
 }

@@ -57,36 +57,21 @@ describe('buildCompletionRow', () => {
     expect(row.querySelector('svg')).toBeNull();
   });
 
-  it('draws an image URL as the asset row\'s thumbnail, in place of the icon', () => {
-    const row = buildCompletionRow({ iconSvg: ICON, thumbnail: 'app://hero.png', title: 'hero.png' }, mountView());
-
-    expect(row.classList.contains('completion-row--asset')).toBe(true);
-    expect(row.querySelector('.completion-row__thumbnail img')?.getAttribute('src')).toBe('app://hero.png');
-    expect(row.querySelector('svg')).toBeNull();
+  it('uses the same row and icon slot for an image, with no asset-specific row sizing', () => {
+    const view = mountView();
+    const ordinary = buildCompletionRow({ iconSvg: ICON, title: 'note' }, view);
+    const image = buildCompletionRow({ iconSvg: ICON, thumbnail: 'app://hero.png', title: 'hero' }, view);
+    expect(image.className).toBe(ordinary.className);
+    expect(image.firstElementChild?.className).toBe(ordinary.firstElementChild?.className);
+    expect(image.querySelector('.completion-row__icon img')?.getAttribute('src')).toBe('app://hero.png');
+    expect(image.querySelector('svg')).toBeNull();
   });
 
-  it('waits for a thumbnail promise, then swaps in the image', async () => {
-    let resolve!: (src: string | null) => void;
-    const row = buildCompletionRow(
-      { iconSvg: ICON, thumbnail: new Promise<string | null>((r) => (resolve = r)), title: 'plan.pdf' },
-      mountView()
-    );
-    expect(row.querySelector('.completion-row__thumbnail img')).toBeNull();
-
-    resolve('data:image/png;base64,AAAA');
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(row.querySelector('.completion-row__thumbnail img')).not.toBeNull();
-  });
-
-  it('keeps the icon when the thumbnail promise yields nothing (an unreadable PDF)', async () => {
-    const row = buildCompletionRow({ iconSvg: ICON, thumbnail: Promise.resolve(null), title: 'plan.pdf' }, mountView());
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(row.querySelector('.completion-row__thumbnail img')).toBeNull();
-    expect(row.querySelector('.completion-row__thumbnail svg')).not.toBeNull();
+  it('falls back to the normal icon in the same slot when an image cannot load', () => {
+    const row = buildCompletionRow({ iconSvg: ICON, thumbnail: 'app://missing.png', title: 'missing' }, mountView());
+    row.querySelector('img')!.dispatchEvent(new Event('error'));
+    expect(row.querySelector('.completion-row__icon img')).toBeNull();
+    expect(row.querySelector('.completion-row__icon svg')).not.toBeNull();
   });
 });
 
