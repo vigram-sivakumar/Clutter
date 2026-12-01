@@ -27,3 +27,23 @@ The root postinstall applies the guarded parser correction; an install with scri
 ## Required acceptance
 
 Follow [rulebook §7](../implementation-rules.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents). Record exact SHA, commands, outcomes, warnings, failures and missing checks. The native table/editor regression contract is mandatory for applicable runtime changes. Source review, DOM simulation and static policy cannot certify native caret, selection, focus, clipboard, IME, geometry or filesystem behaviour. Architecture/release gates are distinct from this app suite. [Asset drag/drop test evidence](asset-drag-drop.md) stays intact. Final verification of the documentation migration has not been executed.
+
+
+## Prior acceptance evidence — do not relabel as a new run
+
+| Checkpoint | Recorded evidence and qualification |
+| --- | --- |
+| Phase 1 combined shell | 18,002/18,002, 967 files, 214.83 s; owner-confirmed build/native |
+| Phase 5 Tasks | 18,072/18,072, 967 files, 218.67 s; owner native acceptance |
+| M3 compact/references | 18,346/18,346, 971 files, 229.84 s; owner native acceptance |
+| M4a enforcement | 18,361/18,361, 972 files, 201.41 s; four static gates, native permissions |
+| M5.6 architecture | 18,371/18,371, 975 files, 201.94 s; owner verified exact 61f76a5c runtime, local packaged/native acceptance |
+| Subsequent Lezer correction | Owner reports 18,000+ passed, around 280 s; exact full count/duration/log and local SHA not independently captured; clean install and broader manual acceptance owner-confirmed; 89/89 targeted earlier at 0062109a; comparative parser benchmark recorded |
+
+The [architecture M5.6 record](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-simplification-progress.md#L1090-L1097) records default Rust 292 passed/3 ignored, permissions 8/8, HTTP integration 1/1, release provenance 9, bundle comparison 6, direct updater response 3 and Worker 10 tests. Intentional crash worker exit was accepted only by structured evidence: all 12 specs/18 tests, crash recovery/cleanup chain passed, expected kill and subsequent DELETE session ECONNREFUSED; not a generic ignored failure. Writer-present/absent matrix 1/1 each. Raw JSONL retained by owner, not independently retrieved. Eleven packaged manual checks owner-confirmed. No notarisation, App Store/Intel runtime, separate disposable-volume smoke/full or actual updater full/delta install claim. Ad-hoc local signature only. Preserve exact artifact and acceptance references in the original ledger.
+
+The [Lezer correction record](../lezer-markdown-fragment-boundary.md) is a separate later acceptance chain. Verified ancestor comparison from 61f76a5c to pinned main 3768345a shows 19 commits, no divergence, and changed runtime/test/package files. Do not cite the measured 18,371 as the exact test count of the current pinned main. These are historical results, no execution in the documentation pass. Before final promotion, follow programme-specific verification gate and distinguish exact runtime equality from later changed source. No release is authorized.
+
+## Historical performance observations
+
+M4b measured entry-static JS 3,498,420 to 2,526,428 bytes (27.78% reduction), gzip 944,747 to 754,865 bytes (20.10%); separate PDF runtime and emoji projection explain the measured static-entry change. Later reported emitted main and separate PDF sizes differ slightly. Search nearest-occurrence comparison recorded single-run warm partial phrase medians (1k/10k/50k): 15.3/132/642 ms before, 14.4/122.0/592.7 ms after. Longest cold slice was 67.7 vs 52.0 ms, cause unestablished; no statistical, universal or native startup latency claim. Preserve [M4b ledger](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-simplification-progress.md#L1001-L1050). The worker tuning selection of eight forks retained timezone isolation and machine headroom; twelve was faster in one run, threads failed; no retuning authorized.

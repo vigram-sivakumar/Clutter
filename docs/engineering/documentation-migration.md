@@ -240,3 +240,39 @@ The current contract sections have been expanded in platform, ingest, navigation
 | [title-autosave-engine-vs-policy-investigation.md](../title-autosave-engine-vs-policy-investigation.md) | Document lifecycle separate channel contract; retain ADR-018 rationale and no second writer |
 
 Current source verification for registry/session/coordinator, scalar field state, facade channel loops and journal/record shape is documented. Exact transitions, all original clause dispositions and test/native evidence still block retirement. No original document has been moved.
+
+
+## Architecture programme and earlier implementation ledgers
+
+The original progress ledger remains the exact dated implementation/approval evidence. All 12 top-level headings are routed below. This is group-level evidence routing, not review of every nested milestone or clause. Lines are pinned to the original file; later acceptance supersedes earlier candidate status only for its accepted scope.
+
+| Original top-level section | Original line range | Candidate owners |
+| --- | --- | --- |
+| Phase 1 — Shell and navigation (accepted) | [3–6](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-simplification-progress.md#L3-L6) | architecture/ui-features.md; product/settings.md; engineering/README.md |
+| Phase 2 — Notes and folders (merged and accepted) | [7–20](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-simplification-progress.md#L7-L20) | product/notes-and-references.md; architecture/application.md |
+| Phase 2 scope amendment — universal standalone folder creation (owner approved) | [21–34](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-simplification-progress.md#L21-L34) | product/notes-and-references.md; architecture/application.md |
+| Phase 3 — Markdown editor (2026-11-28) | [35–76](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-simplification-progress.md#L35-L76) | editor/; decisions/editor-log-crosswalk.md |
+| Phase 4 — Properties and collections (2026-11-28) | [77–166](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-simplification-progress.md#L77-L166) | product/properties.md; product/collections.md |
+| Phase 5 — Tasks (2026-11-29) | [167–198](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-simplification-progress.md#L167-L198) | product/tasks.md; architecture/read-models.md |
+| Phase 6 — Search and references (2026-11-29) | [199–228](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-simplification-progress.md#L199-L228) | product/search.md; editor/presentation.md |
+| Phase 7 — Settings simplification (2026-11-29) | [229–244](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-simplification-progress.md#L229-L244) | architecture/ui-features.md; product/settings.md; engineering/README.md |
+| Phase 8 — Core architecture, persistence and performance (2026-11-29) | [245–260](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-simplification-progress.md#L245-L260) | architecture/; testing/README.md; engineering/README.md |
+| Phase 9 — architecture debt audit (2026-11-29) | [261–264](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-simplification-progress.md#L261-L264) | architecture/ui-features.md; product/settings.md; engineering/README.md |
+| Phase 10 — redundancy elimination (2026-11-29) | [265–280](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-simplification-progress.md#L265-L280) | architecture/ui-features.md; product/settings.md; engineering/README.md |
+| Phase 11 — indexing, projections and query performance (2026-11-29) | [281–1097](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-simplification-progress.md#L281-L1097) | architecture/; testing/README.md; engineering/README.md |
+
+The invariant audit's original I01–I08 matrix and R01–R59 dispositions are retained by stable identifier. Primary groups from A7: positive R08/16/32/46/50/54; audit/tool/retirement R19–21/51–53/55–59; read/grammar R01–04/09/11–12/15/17–18/22–24/41–45; registry/lifecycle R05–06/10/14/25/36/39/49; write intent R13/26–29/31/35/38; structural/recovery R07/30/33–34/37/40; native bridge R47–48. These cover 59 findings once, as historical primary responsibility, not a claim of 59 defects or individually revalidated closure. Later acceptance: M1/M2 read/provenance, Gate/Sync admission and ADR-084; M3 projection ownership; M4 enforcement/performance; M5 native/composition/release provenance. Remaining justified exclusions and unknowns retain their exact qualifications. Do not start a new architecture implementation programme from old Stage A blockers.
+
+| Original smaller ledger | Proposed treatment and current authority destination |
+| --- | --- |
+| [sidebar-startup-simplification-progress.md](../sidebar-startup-simplification-progress.md) | Historical candidate/acceptance; workspace session and startup setting |
+| [tasks-tab-state-consolidation-progress.md](../tasks-tab-state-consolidation-progress.md) | Historical; Tasks store-controlled view |
+| [sidebar-search-action-progress.md](../sidebar-search-action-progress.md) | Historical icon alternatives and independent candidate; UI shell Search/Create |
+| [sidebar-shell-integration-progress.md](../sidebar-shell-integration-progress.md) | Historical combined acceptance; UI shell |
+| [sidebar-sort-invalidation-progress.md](../sidebar-sort-invalidation-progress.md) | Historical targeted regression correction; collections/shared sorting |
+| [native-settings-subscription-progress.md](../native-settings-subscription-progress.md) | Earlier pending candidate closed by combined acceptance; Settings |
+| [sidebar-final-integration-progress.md](../sidebar-final-integration-progress.md) | Historical final combined gate; UI shell/testing |
+| [test-performance-progress.md](../test-performance-progress.md) | Historical experiment and approved eight-fork configuration; testing |
+| [compact-markdown-implementation-plan.md](../compact-markdown-implementation-plan.md) | Accepted M3 direction, pending wording superseded; editor presentation/read provenance |
+
+Preserve all original records and exact commit/evidence relationships until the individual binding clause and inbound reference migrations are complete.

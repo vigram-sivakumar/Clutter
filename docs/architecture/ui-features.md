@@ -43,3 +43,12 @@ New features are new folders under `features/`, following the existing callback-
 ### Testing strategy
 Component tests with mock facades (`PageOperations`/`FolderOperations` test doubles implementing the same interface) — never a real `Application` instance in a UI unit test.
 
+
+
+## Accepted shell integration and presentation boundaries
+
+The [combined shell acceptance](../sidebar-final-integration-progress.md) supersedes individually pending sidebar-sort, native-menu and worker-tuning candidates. Preserve existing startup session ownership and remove the obsolete fixed sidebar startup preference. Tasks selected tab is store-controlled with no AppLayout mirror (see [Tasks](../product/tasks.md)); Search is an overlay launcher before Create, not a persisted sidebar tab. Global/native Create entrypoints share workflows, not duplicate services. Existing sort observation invalidates the relevant membership presentation without parallel local-version state. Native Settings menu subscribes once per mount, uses current availability/callback and cleans late registration (see [Settings](../product/settings.md)). Historical shell branches are evidence, not active work to restart.
+
+The accepted architecture simplification keeps a single capability owner and coherent read surface across UI. The earlier frozen UI test strategy's "never a real Application instance" wording needs qualification: real application integration tests and native/package checks are required where lifecycle/authority is the invariant; isolated component tests still use suitable doubles. Do not weaken integration coverage to match an old unit-test example.
+
+[PDF runtime](../../apps/app/src/features/pdf/pdfRuntime.ts) is loaded on demand through [pdfWorker.ts](../../apps/app/src/features/pdf/pdfWorker.ts). One shared module promise, not shared documents; configure worker before opening, cold cancellation prevents task creation, warm opens start synchronously, destroy cancels the actual task and rejected module load can retry. Preserve shared rendering and editor cache lifetime, not static PDF import on Markdown startup. See [M4b PDF acceptance evidence](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-simplification-progress.md#L1016-L1029); exact thumbnail/cache/renderer consumers still need their full source/test crosswalk.
