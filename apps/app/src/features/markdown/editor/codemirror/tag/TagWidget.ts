@@ -58,7 +58,7 @@ export class TagWidget extends WidgetType {
     span.classList.add('tok-tag', ...this.extraClasses);
     // A tag's activation filters/opens a tag-scoped view, closer to a
     // toggle/filter control than a hyperlink — "button", not "link"
-    // (docs/editor-research/clutter-editor-shared-token-interaction-contract.md's
+    // (docs/archive/legacy/editor-research/clutter-editor-shared-token-interaction-contract.md's
     // explicit recommendation for this construct's accessibility role).
 
     span.setAttribute('role', 'button');

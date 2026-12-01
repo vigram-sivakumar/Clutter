@@ -27,7 +27,7 @@ import { readEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference
  *   `MarkdownConfig` mechanism GFM itself uses — no second parser.
  * - `tagSyntax` registers the `Tag` node the same way — the first
  *   validation of the §11 stop-gate review's "two-kind proof, not one"
- *   plan (docs/editor-research/clutter-editor-semantic-tokens-audit.md):
+ *   plan (docs/archive/legacy/editor-research/clutter-editor-semantic-tokens-audit.md):
  *   a second concrete semantic-token kind, built entirely on the same
  *   generic `semanticToken/*` mechanism WikiLink already proved out, with
  *   zero changes to that mechanism itself.

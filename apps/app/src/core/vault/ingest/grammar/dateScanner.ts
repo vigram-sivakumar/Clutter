@@ -7,7 +7,7 @@
  * calendar correctness (`2026-13-45` still matches) — that's a separate,
  * later concern (`isValidCalendarDate`, `shared/helpers/time`), per the
  * parse-vs-validate distinction already established for `@due:`-style
- * property values (docs/editor-research/clutter-editor-shared-semantic-inline-model.md).
+ * property values (docs/archive/legacy/editor-research/clutter-editor-shared-semantic-inline-model.md).
  * Falling all the way through to plain text for a shape-valid-but-
  * calendar-invalid date would make "malformed" indistinguishable from
  * "not a date at all," losing real information.

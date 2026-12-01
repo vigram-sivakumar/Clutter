@@ -3,7 +3,7 @@ import type { ISODate } from '../types';
 /**
  * Whether `isoDate` is a real calendar date, not just shaped like one —
  * the parse-vs-validate distinction already established for `@due:`-style
- * property values (docs/editor-research/clutter-editor-shared-semantic-inline-model.md):
+ * property values (docs/archive/legacy/editor-research/clutter-editor-shared-semantic-inline-model.md):
  * a Date semantic token's *grammar* only checks shape (`YYYY-MM-DD`), so
  * `@2026-13-45` still parses as a `Date` node; this is the separate,
  * later check for whether it's a genuine date. Same rollover-rejection
