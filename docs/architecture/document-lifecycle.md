@@ -113,3 +113,13 @@ session.beginSave();
 session.markSaved(revision);
 ```
 
+
+## Structural edit protection
+
+The owner-approved [ADR-083 structural edit amendment](../adr/083-overlapping-path-operation-admission.md#structural-edit-protection-amendment--accepted-by-owner-2026-11-29) supersedes early session disposal in ADR-017/024/072. Gate structuralTargets returns exact pageIds/folderIds/resourceIds (root folder plus descendants for a folder). After final admitted resolution, withStructuralEditHold handles archive/archive-folder/delete/delete-folder only. A required-archive delete that was preceded by restore bypasses proof and abandons without blocking survivors. Otherwise compare complete expected/current sets; changed membership refuses before domain mutation. The optional assertReady is synchronous; archive supplies current committed channel cleanliness checks, delete normally supplies identity proof without a flush. Low-level fixtures may omit proof; do not treat that as permission for application bypass.
+
+The Gate adds actual affected ids to structuralEditHolds, notifies subscribers, performs physical mutation/install and removes holds in finally, notifying again. isStructuralEditBlocked and subscribeStructuralEdits are the existing observation boundary. Facade commit refusal and PageHost's existing read-only/editor transaction rejection must use a live check, not only delayed React rendering. No new modal or editor state. Normal Move/Rename are not edit holds. No waiting for an enqueued save while holding structural scope.
+
+Archive requires latest committed edits to be durable, not merely the revision sampled during preflush. A newer clean revision is allowed; dirty/Saving/SaveError refuses. Delete differs: it may discard remaining edits only after successful Trash/Vault removal; failed or abandoned operations preserve surviving sessions, timers, field state and tabs. Never-persisted draft deletion still goes through ordered Gate abandonment, then closes draft. External deletion retains existing Sync/recovery behavior. Do not claim native focus/selection behavior is newly verified; applicable packaged checks remain acceptance requirements.
+
+The source and decision crosswalk covers the protection owner, proof shape, admission ordering, and facade lifecycle, not exhaustive commit/reveal/IME consumer coverage. Current read-only presentation and editor-refusal suites must be checked in the final consumer audit.
