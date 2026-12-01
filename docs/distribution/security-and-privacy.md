@@ -84,3 +84,34 @@ Reason codes and API lists were read from Apple's documentation data on 2026-11-
 
 Checks, run by `npm run check:privacy` (structure only) and by `verify:bundle` on a built bundle (structure and a match with the executable's imports; an undeclared category or a declared-but-unused one fails): see `apps/app/scripts/check-privacy-manifest.py`. **Not done:** Apple's own validation, which needs an upload with an Apple account (Transporter or `altool`). Apple's validator remains the last word.
 
+
+## Current Cloudflare verification — 25 November 2026
+
+This section supersedes the historical settings and publication statements below. Read-only API checks used the account selected by the existing Wrangler login. No service configuration or policy was changed.
+
+| Surface | Verified deployed state |
+| --- | --- |
+| Updates Worker | Logpush false, observability null, no tail consumers. Only the release R2 bucket is bound. The deployed JavaScript matches the repository dry-run bundle byte-for-byte. |
+| Unsplash proxy Worker | Logpush false, observability null, no tail consumers. Bindings are the allowed origins, per-client rate limiter and the Unsplash secret. The deployed JavaScript matches the repository dry-run bundle byte-for-byte. |
+| Privacy Pages project | Web Analytics tag absent and analytics token unconfigured. No Analytics Engine datasets or service bindings are configured for production or preview. Production remains the approved 25 November deployment. |
+| Public website | Homepage, privacy and contact returned successfully through curl and contain no script tags or analytics markers. The privacy page matches the committed HTML byte-for-byte. |
+| Account-wide Logpush jobs | The API returned HTTP 403, code 10000. The existing login cannot enumerate account jobs. Both reviewed Workers independently report Logpush false. Dashboard confirmation completed below; API enumeration remains unverified. |
+
+The update Worker writes no application request logs. The Unsplash proxy emits event names and upstream status only, uses the client IP for rate limiting, and does not persist search history. The deployed script comparison confirms that the reviewed behavior is live.
+
+Cloudflare documents Workers Logs as an opt-in persistent log facility. Neither deployed Worker enables it. The absence of Workers Logs does not establish a zero-retention guarantee for Cloudflare's independent operational or security processing. Its privacy policy uses purpose-dependent retention, and the rate-limit binding documentation specifies its counting window without establishing a retention period for client keys. The published Clutter policy already explains provider receipt of IP/request information and processing and retention under provider policies. This review found no disclosure change needed.
+
+### Owner dashboard confirmation — 25 November 2026
+
+The owner signed in and supplied dashboard screenshots between 16:57 and 17:00 IST. Production Settings → Observability for both `updates` and `unsplash-proxy` show Logs, Traces and Issues disabled and no export destinations. The Unsplash dashboard separately reports Observability disabled and shows the encrypted API secret and rate-limiter binding. The account-level Observability → Export → Logpush page shows a subscription invitation, not a configured job list. Together with the earlier per-Worker API results (Logpush false and no tail consumers), this is accepted as sufficient dashboard evidence for the current release gate; the account-wide API enumeration still returned HTTP 403 and was not independently completed.
+
+The owner confirmed standard free self-service account registration. Cloudflare states that its standard DPA is incorporated by reference in the Self-Serve Subscription Agreement; the published DPA is version 6.4, effective 3 April 2026. Applicability is recorded on that basis, not as an independently verified historical acceptance record. See [Cloudflare Customer DPA](https://www.cloudflare.com/cloudflare-customer-dpa/) and [Cloudflare GDPR FAQ](https://www.cloudflare.com/en-in/trust-hub/gdpr/).
+
+**Disposition: Cloudflare account verification closed for the current release scope.** No configuration changes, subscription purchase or deployment were made or required by the check. Provider-side operational retention and rate-limit key retention remain without a verified fixed period. The conservative App Privacy answer sheet and published policy remain unchanged. Dashboard screenshots were reviewed in the conversation and are not committed to the public repository.
+
+[Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) · [Workers Logpush](https://developers.cloudflare.com/workers/observability/logs/logpush/) · [Rate limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) · [Cloudflare privacy and retention](https://www.cloudflare.com/privacypolicy/)
+
+
+## Remaining privacy and service operational gates
+
+The 6 November [original release record](https://github.com/vigram-sivakumar/Clutter/blob/4222dd3aa8090a774a557e30df8058a4faccf317/docs/privacy-release.md#unsplash-production-configuration) preserves the exact production-key check, quota/failure behaviour, referral registration, custom-domain migration dependencies and external approval instructions. These are conditional operational procedures, not authorisation to deploy, change a secret, or submit to Apple. The historical publication checklist is superseded by the 25 November deployed-page evidence; retain the current legal-link verifier and require matching published URLs for Store submission. The [original first privacy audit](https://github.com/vigram-sivakumar/Clutter/blob/4222dd3aa8090a774a557e30df8058a4faccf317/docs/privacy-and-app-store.md) records the unresolved bundled TLS classification, and the [second audit](https://github.com/vigram-sivakumar/Clutter/blob/4222dd3aa8090a774a557e30df8058a4faccf317/docs/privacy-audit-2026-11-06.md) records dated local-data and network inventories, attribution and saved-copy limitations. None is evidence of a new external check.
