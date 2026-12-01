@@ -9,7 +9,7 @@ import { encodeWikiLinkTableSource, type WikiLinkSourceContext } from '@core/vau
  * produce `[[A]]]`, which mis-parses), a boundary case invisible to a
  * scan of the data alone. Escaping every occurrence is both simpler
  * (context-free, per-character) and the only version that's actually
- * correct — see docs/editor-research/clutter-editor-wikilink-grammar-corrections.md.
+ * correct — see docs/archive/legacy/editor-research/clutter-editor-wikilink-grammar-corrections.md.
  */
 function escapeSegment(value: string): string {
   let out = '';

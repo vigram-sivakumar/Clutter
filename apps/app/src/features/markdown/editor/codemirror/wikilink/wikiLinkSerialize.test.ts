@@ -36,7 +36,7 @@ describe('round-trip invariants', () => {
   });
 
   it('parse(serialize(v)) === normalize(v), not v itself, when v has incidental whitespace', () => {
-    // Corrected invariant (docs/editor-research/clutter-editor-wikilink-grammar-corrections.md):
+    // Corrected invariant (docs/archive/legacy/editor-research/clutter-editor-wikilink-grammar-corrections.md):
     // the writer trims, so the round trip recovers the *normalized* value,
     // not necessarily the exact original string.
     const rawPath = '  Project A  ';

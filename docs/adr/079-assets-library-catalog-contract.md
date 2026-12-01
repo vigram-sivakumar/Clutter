@@ -4,7 +4,7 @@
 
 ## Context
 
-ADR-039 and architecture-specification.md §3c describe the Assets collection as the broad catalog exposed by MembershipSelector.getAllAssets(). Commit `71ba3c241` introduced getAssetLibrary(), a derived filter for local files in the Assets move zone. PageHost.assetsOfPage consumes that filter. Default note-media imports now go to Attachments/ and remain indexed for reference resolution. The stability checkpoint updates fixtures to exercise these existing paths and adds coverage proving an attachment stays indexed while excluded from the library view.
+ADR-039 and [frozen-specification.md](../architecture/frozen-specification.md) §3c describe the Assets collection as the broad catalog exposed by MembershipSelector.getAllAssets(). Commit `71ba3c241` introduced getAssetLibrary(), a derived filter for local files in the Assets move zone. PageHost.assetsOfPage consumes that filter. Default note-media imports now go to Attachments/ and remain indexed for reference resolution. The stability checkpoint updates fixtures to exercise these existing paths and adds coverage proving an attachment stays indexed while excluded from the library view.
 
 This is a pre-existing product-contract discrepancy. Passing regression tests establish implementation behaviour. They do not accept a specification amendment. The owner explicitly authorised escalation of this concern alongside publication of the verified development checkpoint.
 

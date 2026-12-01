@@ -113,7 +113,7 @@
      existing theme.css primitive; none is a new arbitrary color, and none
      changes any current visual appearance — this pass is a migration of
      *where* each value is named, not a restyle. See
-     editor-architecture-decisions.md's code-surface-tokens entry for the
+     docs/decisions/editor-decision-log.md's code-surface-tokens entry for the
      full audit this vocabulary was decided from. */
 
   /* Fenced code block's own card — background, and the border shared by

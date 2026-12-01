@@ -5,7 +5,7 @@ import { lastUnescapedSlashOffset, scanWikiLink, scanWikiLinkSource } from './wi
 /**
  * Pure scanner tests — no CM6/Lezer runtime involved. Every case is a
  * worked example from the WikiLink grammar research
- * (docs/editor-research/clutter-editor-wikilink-grammar.md and its
+ * (docs/archive/legacy/editor-research/clutter-editor-wikilink-grammar.md and its
  * corrections addendum), traced by hand against the algorithm before this
  * file was written, not reverse-engineered from the implementation.
  */

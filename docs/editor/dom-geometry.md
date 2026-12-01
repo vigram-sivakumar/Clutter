@@ -202,7 +202,7 @@ Bullet/ordered marker DOM already matches the naming contract: `<span class="cm-
 
 `.cm-list-line` **currently defines** `padding-left`/`text-indent` geometry in CSS ([`MarkdownEditor.css:169-175`](../../apps/app/src/features/markdown/editor/MarkdownEditor.css)) — but since the list decoration extensions that would apply `.cm-list-line` are unwired, **this geometry is defined in CSS but not active in the current editor.** Its runtime interaction behavior (including whether it reproduces the same cross-boundary selection bug blockquote's own padding-based gutter had) **has not been verified and must be treated as unverified** until list rendering is re-enabled and actually tested — not asserted as a live bug.
 
-Task markers (`- [ ] `) are `Decoration.replace({widget: TaskCheckboxWidget})` at rest. **Updated 2026-11-03:** while the selection touches the marker (`isTokenEngaged` over the marker + separator + `TaskMarker`, boundaries included) the replacement is dropped and the raw `- [ ]` shows, marker-tinted, with no atomic range; a caret elsewhere on the line does not reveal it (see `editor-architecture-decisions.md`). Per §2, this is the **semantic UI replacement** model, not marker conceal/reveal, and is correctly modeled as such today. This is not a conformance gap to fix; it's the intentional pattern §1.6/§2 describe.
+Task markers (`- [ ] `) are `Decoration.replace({widget: TaskCheckboxWidget})` at rest. **Updated 2026-11-03:** while the selection touches the marker (`isTokenEngaged` over the marker + separator + `TaskMarker`, boundaries included) the replacement is dropped and the raw `- [ ]` shows, marker-tinted, with no atomic range; a caret elsewhere on the line does not reveal it (see [editor decision log](../decisions/editor-decision-log.md)). Per §2, this is the **semantic UI replacement** model, not marker conceal/reveal, and is correctly modeled as such today. This is not a conformance gap to fix; it's the intentional pattern §1.6/§2 describe.
 
 **What remains genuinely open, not yet a violation:** if/when list is re-enabled, `.cm-list-line`'s padding/text-indent geometry needs the same verification blockquote already went through — confirm whether it actually produces a cross-boundary selection defect, rather than assuming 1.4 is already broken. Bullet/ordered markers do not currently have any conceal/reveal behavior at all (they always render); whether to add it is a product decision, independent of this migration.
 
@@ -254,7 +254,7 @@ Every claim sourced directly from current files. All seven constructs below curr
 6. Existing tests:            inlineLivePreviewRegion.test.ts (shared — covers all five kinds' node
                               shape, concealment, engagement, nesting); emphasisLivePreview.test.ts /
                               strikethroughLivePreview.test.ts are already retired (superseded by the
-                              file above, per docs/editor-architecture-decisions.md)
+                              file above, per docs/decisions/editor-decision-log.md)
 7. New tests needed:          DOM composition checks for <span class="cm-marker cm-{construct}-marker">
                               at rest and engaged; --concealed toggling verified against real mounted
                               EditorView (not decoration-shape assertions — see the "Shared DecorationSet
@@ -314,7 +314,7 @@ Every claim sourced directly from current files. All seven constructs below curr
                               day (2026-09-09): folder-prefix concealment while engaged, and a
                               Decoration.mark wrapper around the engaged text (a suspected WebKit caret
                               workaround, dropped once shown to have no remaining purpose) — see
-                              docs/editor-architecture-decisions.md
+                              docs/decisions/editor-decision-log.md
 2. Decoration mechanism:      standalone extension, wikilink/wikiLinkLivePreview.ts — NOT
                               inlineLivePreviewParticipants.ts/delimitedInlineRenderer; its own
                               ViewPlugin, own traversal, own engagement widening
@@ -337,7 +337,7 @@ Every claim sourced directly from current files. All seven constructs below curr
                               same day, WikiLink's engaged contract briefly diverged further — concealing
                               its folder-prefix even while engaged — before being reverted to match every
                               other construct's ordinary reveal-on-engage contract; see
-                              docs/editor-architecture-decisions.md.) Concretely: is a `cm-marker cm-wikilink-marker` span
+                              docs/decisions/editor-decision-log.md.) Concretely: is a `cm-marker cm-wikilink-marker` span
                               wanted only in the engaged state (the only state where `[[`/`]]` exist as
                               real, position-addressable text), with the at-rest widget staying exactly
                               as it is? That is a real product/architecture question to answer
