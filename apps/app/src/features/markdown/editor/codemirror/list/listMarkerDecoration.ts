@@ -21,7 +21,7 @@ import type { SyntaxNode } from '@lezer/common';
  * (`1.`, `1)`, ...) list markers. Task checklists and any editing-behavior
  * work beyond what this file and `markdownEnterKeymap.ts` already cover are
  * still out of scope; see docs/editor-architecture-decisions.md for that
- * boundary and docs/list-item-architecture-odr.md for the full record.
+ * boundary and docs/editor/list-item-contract.md for the full record.
  *
  * **Bullet and ordered markers share one `buildDecorations` pass and one
  * `seenLines` set (2026-08-29, ordered-list extension) — not two

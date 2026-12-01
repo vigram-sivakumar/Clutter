@@ -689,7 +689,7 @@ describe('markdownEnterCommand', () => {
   });
 
   describe('same-line marker collapse: Enter continues the first (outermost) marker, not the deepest', () => {
-    // Closes a documented gap (docs/list-item-architecture-odr.md §6/§12):
+    // Closes a documented gap (docs/editor/list-item-contract.md §6/§12):
     // continueFirstSameLineListLevel was previously live-verified only, no
     // automated coverage. Also the first automated coverage of the
     // 2026-08-29 ordered/mixed-kind extension of the same mechanism.

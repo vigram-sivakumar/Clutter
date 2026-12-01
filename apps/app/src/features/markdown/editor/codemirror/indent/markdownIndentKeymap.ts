@@ -41,7 +41,7 @@ import { INDENT_STEP_SPACES, resolveLineIndentContext } from './markdownIndentCo
  *
  * A separate, later step (`planOrderedListNormalization`,
  * `../list/orderedListTabNormalization.ts`, product decision 2026-08-30 —
- * docs/list-item-architecture-odr.md §16/§20) *does* reparse, strictly
+ * docs/editor/list-item-contract.md §16/§20) *does* reparse, strictly
  * after this computation is complete: it inspects the resulting
  * provisional tree purely to detect whether a touched line's own
  * `OrderedList` membership genuinely changed, and if so, renumbers the
@@ -204,7 +204,7 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
     const edits = direction === 1 ? dropEditsThatEndAListItem(state, changes) : changes;
 
     if (edits.length) {
-      // Phase C/D (docs/list-item-architecture-odr.md §16.8, §20):
+      // Phase C/D (docs/editor/list-item-contract.md §16.8, §20):
       // `planOrderedListNormalization` never influences the whitespace
       // change above — it only ever *reads* it (as opaque `{from,to,
       // insert}` data) to find which lines were touched, reparses a

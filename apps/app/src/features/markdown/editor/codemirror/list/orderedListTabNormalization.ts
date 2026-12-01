@@ -13,7 +13,7 @@ import {
 
 /**
  * Tab/Shift-Tab's own ordered-list numbering normalizer — the Phase C/D
- * half of the design docs/list-item-architecture-odr.md §16.8 already
+ * half of the design docs/editor/list-item-contract.md §16.8 already
  * proposed and this module implements: Phase A (the flat, per-physical-
  * line `±INDENT_STEP_SPACES` whitespace edit in `markdownIndentKeymap.ts`)
  * is computed and applied completely unchanged; this module only ever
@@ -44,7 +44,7 @@ import {
  *    construction, not by a separate guard checking "was this Tab."
  * 4. It never attempts to repair a list a touched line's own edit did
  *    *not* genuinely reparent — a line that is still not recognized as a
- *    `ListItem` after Phase A (docs/list-item-architecture-odr.md §16.2's
+ *    `ListItem` after Phase A (docs/editor/list-item-contract.md §16.2's
  *    two pre-existing Tab/Shift-Tab structural hazards: first-item-
  *    inclusive Tab, partial-group Shift-Tab) is skipped outright, and any
  *    *other*, untouched sibling collateral damage from those hazards is

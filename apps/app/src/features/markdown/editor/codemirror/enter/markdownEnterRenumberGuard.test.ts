@@ -9,7 +9,7 @@ import { markdownEnterCommand } from './markdownEnterKeymap';
  * Regression coverage for `continueMarkupPreservingStructure`
  * (`markdownEnterKeymap.ts`) — the guard against a confirmed
  * `@codemirror/lang-markdown`/`renumberList` structural-corruption
- * defect, recorded in full in docs/list-item-architecture-odr.md §15.
+ * defect, recorded in full in docs/editor/list-item-contract.md §15.
  *
  * `|` marks the cursor, same convention as `markdownEnterKeymap.test.ts`.
  */
@@ -154,7 +154,7 @@ describe('continueMarkupPreservingStructure: guards Enter-triggered renumbering 
       // independently safe and are kept exactly as upstream computed them,
       // not dropped merely for coming after a declined change in the same
       // transaction. This is the "not more aggressive than necessary"
-      // guarantee (docs/list-item-architecture-odr.md §15): the guard
+      // guarantee (docs/editor/list-item-contract.md §15): the guard
       // declines only the specific edits it must, never a whole tail.
       expect(after.doc.toString()).toBe('8. A\n9. \n9. B\n   1. Child\n11. C\n12. D');
     });
@@ -203,7 +203,7 @@ describe('continueMarkupPreservingStructure: guards Enter-triggered renumbering 
     // The exact boundary (magnitude <= 3 safe, magnitude >= 4 unsafe) was
     // confirmed by a programmatic sweep (content columns 4 through 9,
     // descendants placed at each item's own correct pre-edit column) —
-    // see docs/list-item-architecture-odr.md §15 for the full swept
+    // see docs/editor/list-item-contract.md §15 for the full swept
     // matrix; these are the representative boundary cases.
 
     it('plain numeric shrink 10 -> 9 (magnitude 1): safe, renumbers, child survives', () => {
@@ -281,7 +281,7 @@ describe('continueMarkupPreservingStructure: guards Enter-triggered renumbering 
     });
   });
 
-  // NOT COVERED HERE, recorded honestly (see docs/list-item-architecture-odr.md
+  // NOT COVERED HERE, recorded honestly (see docs/editor/list-item-contract.md
   // §15): the exact safe/unsafe boundary was confirmed via a *single*
   // representative family (deleting a "9."-shaped item, following item
   // shifting down through a "10."-shaped one) swept across padding widths

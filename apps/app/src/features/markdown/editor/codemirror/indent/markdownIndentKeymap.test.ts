@@ -742,7 +742,7 @@ describe('markdownIndentKeymap', () => {
    * provisional tree show a genuine `OrderedList` membership change for a
    * touched line, and if so, was numbering normalized correctly for both
    * the list it left (source) and the list it joined (destination)?
-   * docs/list-item-architecture-odr.md §16/§20 records the full design
+   * docs/editor/list-item-contract.md §16/§20 records the full design
    * and mechanism evidence this suite exercises end-to-end.
    */
   describe('ordered-list numbering normalization (2026-08-30, Tab/Shift-Tab triggered)', () => {
@@ -885,7 +885,7 @@ describe('markdownIndentKeymap', () => {
       /**
        * Known, accepted limitation (not a bug — matches this codebase's
        * existing posture toward the already-documented Rule #5 gap,
-       * docs/list-item-architecture-odr.md §14.9/§16.2): a *very* wide
+       * docs/editor/list-item-contract.md §14.9/§16.2): a *very* wide
        * marker's nesting window can sit far enough past the flat 2-space
        * step that an intermediate press lands in neither the sibling nor
        * the nesting zone, and the touched line is briefly not recognized
@@ -1035,7 +1035,7 @@ describe('markdownIndentKeymap', () => {
 
 /**
  * Product decision (2026-08-30, Option C migration —
- * docs/list-item-architecture-odr.md §22): `INDENT_STEP_SPACES` is now the
+ * docs/editor/list-item-contract.md §22): `INDENT_STEP_SPACES` is now the
  * single canonical indentation-unit value, and CM6's own `indentUnit`
  * facet is synchronized from it in `createEditorView.ts`. This describe
  * block is the permanent regression coverage for that synchronization —

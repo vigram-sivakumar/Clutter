@@ -31,7 +31,7 @@ export interface RenumberEdit {
  * constant, not a new one.
  *
  * Originally derived and shipped in `markdownEnterKeymap.ts`
- * (docs/list-item-architecture-odr.md §15); moved to this neutral module
+ * (docs/editor/list-item-contract.md §15); moved to this neutral module
  * so Tab/Shift-Tab's own numbering normalizer can reuse the identical
  * rule without making the Enter module the owner of functionality now
  * shared by Tab, Backspace, and Enter alike.

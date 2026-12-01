@@ -5,6 +5,7 @@
 - [Parser and source ownership](parser.md)
 - [Presentation and contextual projections](presentation.md)
 - [Keyboard, indentation and folding](keyboard-and-folding.md)
+- [Detailed list-item contract and decision history](list-item-contract.md)
 - [Production table engine](tables.md)
 - [Inline live preview](inline-preview.md)
 - [DOM structure and geometry](dom-geometry.md)

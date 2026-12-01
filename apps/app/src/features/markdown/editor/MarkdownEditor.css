@@ -1130,7 +1130,7 @@
  * `min-width` (not bullets' fixed `width`): per the carried-forward design
  * intent this session's own investigation confirmed and implemented (was
  * previously proposed-but-unverified, tracked in
- * docs/list-item-architecture-odr.md), `1.`/`2.`/... sit at the same
+ * docs/editor/list-item-contract.md), `1.`/`2.`/... sit at the same
  * `--md-marker-width` (20px) floor bullets use, while a wider marker
  * (`10.`/`100.`) simply grows the box past that floor — pure CSS, no JS
  * measurement, since `min-width` is a floor an inline-block's own natural

@@ -857,7 +857,7 @@ const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, dispatch 
  * explicit product decision this file should not be the owner of
  * functionality three different commands now share. Both are imported
  * above, unchanged in behavior — see that module for their full
- * documentation; docs/list-item-architecture-odr.md §15/§19/§20 still
+ * documentation; docs/editor/list-item-contract.md §15/§19/§20 still
  * record the original reasoning and evidence.
  */
 
@@ -865,7 +865,7 @@ const preserveTaskContentOnContentStartSplit: StateCommand = ({ state, dispatch 
  * Guards `continueMarkup`'s own upstream ordered-list renumbering
  * (`renumberList`, `@codemirror/lang-markdown`) against a confirmed
  * structural-corruption defect — recorded in full in
- * docs/list-item-architecture-odr.md §15, not re-derived here:
+ * docs/editor/list-item-contract.md §15, not re-derived here:
  * renumbering a sibling's digit run to keep a sequence consistent is a
  * pure text rewrite with zero awareness of that sibling's own descendant
  * content. When the rewrite changes the digit run's *width* — crossing
@@ -1388,7 +1388,7 @@ function listMarkAt(state: EditorState, markerFrom: number): SyntaxNode | null {
  *
  * Why ordered lists are no longer excluded (this was a deliberate,
  * explicitly-recorded not-yet-made decision — see
- * docs/list-item-architecture-odr.md §8): nothing about either shape's
+ * docs/editor/list-item-contract.md §8): nothing about either shape's
  * reasoning above is bullet-specific — `classifyMarkerText` (shared with
  * `listMarkerDecoration.ts`) accepts either kind, and the marker/parent
  * check below now accepts `OrderedList` alongside `BulletList`.
@@ -1414,7 +1414,7 @@ function listMarkAt(state: EditorState, markerFrom: number): SyntaxNode | null {
  * — the negative-shift instance of that shared function's general
  * "anchor plus signed shift" shape. See that module for the full
  * reasoning (irregular-sequence preservation, width-safety gating, zero-
- * padding loss); docs/list-item-architecture-odr.md §15/§19/§20 records
+ * padding loss); docs/editor/list-item-contract.md §15/§19/§20 records
  * the original evidence this call site's own behavior is unchanged from.
  */
 function renumberAfterEmptyItemDeletion(

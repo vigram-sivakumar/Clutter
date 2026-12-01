@@ -1,5 +1,7 @@
 # List Item Architecture — ODR (Bullet + Ordered Lists)
 
+> **Relocated decision record, with later amendments.** [Original context](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/list-item-architecture-odr.md) · [Exact archive](../archive/legacy/list-item-architecture-odr.md). The complete original clauses, examples, rejected alternatives and verification history are retained below. Read [keyboard and folding](keyboard-and-folding.md) first for later four-space indentation, parser-backed admission, standard indented code, list-fold retirement, task-list and hard-break amendments. Read [DOM geometry](dom-geometry.md) and [inline preview](inline-preview.md) for later presentation decisions. The accepted clauses remain binding to the extent not superseded by later approved decisions; old wiring, test counts, open issues, pre-implementation plans and dated status statements are not a current implementation inventory. This relocation does not independently settle unresolved product questions or certify the exact candidate. Update the current owning contract when changing an accepted rule; do not revive a historical experiment.
+
 **Status: living source-of-truth document.** This is not a snapshot of one
 session — it is the authoritative reference for bullet- and ordered-list-
 item behavior in Clutter's Markdown editor, and the required starting
@@ -37,7 +39,7 @@ conversation that produced them.
 ## 0. Current enabled/disabled state (read this first)
 
 Everything below is **currently wired and active** in
-[`MarkdownEditor.tsx`](../apps/app/src/features/markdown/editor/MarkdownEditor.tsx):
+[`MarkdownEditor.tsx`](../../apps/app/src/features/markdown/editor/MarkdownEditor.tsx):
 
 | Extension                | File                                        | Status                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -534,7 +536,7 @@ implementer would actually be signing up for before picking one.
 
 **`Decoration.mark`, real source text, no widget, no concealment.**
 Implemented in
-[`listMarkerDecoration.ts`](../apps/app/src/features/markdown/editor/codemirror/list/listMarkerDecoration.ts),
+[`listMarkerDecoration.ts`](../../apps/app/src/features/markdown/editor/codemirror/list/listMarkerDecoration.ts),
 wired via `listMarkerDecoration()` in `MarkdownEditor.tsx`.
 
 The marker span wraps the **real marker character + real separator

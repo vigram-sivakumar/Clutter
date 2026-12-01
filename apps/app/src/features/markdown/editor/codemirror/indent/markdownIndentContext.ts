@@ -7,7 +7,7 @@ import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 
 /**
  * **The single canonical indentation-unit value for the entire Markdown
- * editor** (2026-08-30, Option C migration — docs/list-item-architecture-odr.md
+ * editor** (2026-08-30, Option C migration — docs/editor/list-item-contract.md
  * §22 onward). One indentation level is `INDENT_STEP_SPACES` literal space
  * characters. Every other place in this codebase or in CM6 itself that
  * needs to know "how big is one indentation level" must derive from this
