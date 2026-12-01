@@ -176,3 +176,7 @@ Verified first audit byte identity and second audit identity after reversal of i
 ## Editor evidence relocation — first batch
 
 Retired three evidence-only research records (Backspace indentation investigation, legacy keyboard recovery, precedence validation), verified exact archive blob identity and preserved original-context links. Added evidence disposition and parser precedence boundary to candidate editor owners; amended known live research-index, keyboard ODR and matrix references without changing decisions. 35 of 67 originals retired; 32 staged originals remain. Default-branch search and known consumers checked; final exact tracked-tree audit remains pending. Existing editor ODR authority remains binding. No runtime or release changes.
+
+## Semantic research relocation — second batch
+
+Retired five original research records covering parser architecture, relative dates, resolution, WikiLink grammar and grammar corrections. Original blob hashes were checked against the archive catalogue, complete historical records remain pinned, and the candidate parser/semantic owners record the amendment boundaries and table transport limitation. Known research-index, decision-log and wiki links were rebased; full tracked-tree reference verification remains outstanding. 40 of 67 original full records retired; 27 staged originals remain. Existing approved editor decisions remain binding; no runtime change, test result, release or main merge inferred.
