@@ -12,7 +12,7 @@ The discriminated union and runtime dispatch in [PagePersistenceCoordinator.ts](
 | Folder | create-folder, delete-folder, move-folder, archive-folder, restore-folder, update-folder-metadata, ensure-reserved-folder |
 | Resource | rename-resource, archive-resource, restore-resource, move-resource, delete-resource |
 
-There are 19 distinct strings in the table (7 page + 7 folder + 5 resource); no rename-folder kind. The reserved-folder ensure has fixed path identity and no speculative marker file; dependencies are ensured before dependent admission. Resource create/duplicate/media ingress use their sanctioned provider/Sync paths, not invented Gate kinds.
+There is no rename-folder kind. The reserved-folder ensure has fixed path identity and no speculative marker file; dependencies are ensured before dependent admission. Resource create/duplicate/media ingress use their sanctioned provider/Sync paths, not invented Gate kinds.
 
 Save body input carries content, optional transform(current Markdown, actual PageSource), optional metadata patch, optional expectedDiskFingerprint and sessionContext/referenceGuard. Metadata-only input carries metadataTransform(current Page): Partial<PageMetadata> or null; content, body transform, captured metadata and fixed disk base are mutually forbidden. A null transform result is a no-op saved result. A session-owned base and a fixed fingerprint cannot coexist. SaveSessionContext.getBase supplies the current fingerprint or null refusal; acknowledge records the installed fingerprint and inspected base inside the existing execution boundary. A diverged metadata edit cannot overwrite a newer body.
 

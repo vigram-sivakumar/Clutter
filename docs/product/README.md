@@ -7,6 +7,10 @@
 - [Note properties](properties.md): key identity, typed values and mutation ownership.
 - [Tags](tags.md): membership, definitions and guarded batch actions.
 - [Collections](collections.md): capability definitions, shared sorting and layouts.
+- [Search](search.md): candidate scope, scoring, overlay and reveal provenance.
+- [Settings](settings.md): app, Space, session and OS ownership.
+- [Media and Assets](media.md): library/catalog and guarded ingress.
+- [Resource actions](actions.md): canonical action definitions and surface policy.
 - [Writing principles](../writing-principles.md): existing binding copy and feedback rules.
 
-Detailed notes/folders, search, settings, native resource actions and the full property/tag/collection source/test crosswalk remain outstanding. Public support and bundled welcome content are evidence, not authorities for runtime behaviour; do not change them incidentally.
+Detailed notes/folders and the full product decision/consumer/test crosswalk remain outstanding; search discrepancies are explicitly unresolved. Public support and bundled welcome content are evidence, not authorities for runtime behaviour; do not change them incidentally.
