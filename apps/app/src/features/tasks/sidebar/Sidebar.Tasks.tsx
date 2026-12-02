@@ -16,6 +16,9 @@ import { createWikiLinkResolver, openSystemFolderThrough } from '@app/layouts/pa
 import { createPageEmbedResolver } from '@app/layouts/page/resolvePageEmbed';
 import { useToast } from '@components/toast/ToastProvider';
 import { createTaskActions } from '../helpers/createTaskActions';
+import { useTaskDragToToday } from './useTaskDragToToday';
+import { DragGhost } from '@components/drag-ghost/DragGhost';
+import { DropFeedback } from '@components/drag-ghost/DropFeedback';
 import { useGroupTasksByDueDate } from '@shared/helpers/groupTasksByDueDatePreference';
 import { useTaskItemLimit } from '@shared/helpers/taskItemLimitPreference';
 import { renderTasksByDate } from '../helpers/renderTasksByDate';
@@ -65,6 +68,7 @@ export function Tasks({
 }: TasksPanelProps) {
   const inboxPageId = vault.getPageByPath(taskInboxPath(vault.root))?.id;
   const taskActions = createTaskActions(taskOperations, useToast());
+  const { drag, press, feedback } = useTaskDragToToday(taskActions.changeDueDate);
   const groupTasksByDueDate = useGroupTasksByDueDate();
   const itemLimit = useTaskItemLimit();
   const onShortcut = buildTasksShortcutHandler(navigation);
@@ -117,6 +121,7 @@ export function Tasks({
         onToggleComplete: taskActions.toggleComplete,
         onOpenTask,
         onChangeDueDate: taskActions.changeDueDate,
+        onStartDrag: press,
         onDuplicateTask: taskActions.duplicate,
         onDeleteTask: taskActions.remove,
         onEditTask,
@@ -130,6 +135,8 @@ export function Tasks({
         groupTasksByDueDate,
         itemLimit,
       })}
+      {drag && <DragGhost session={drag.session} />}
+      {drag && feedback && <DropFeedback shape={{ kind: 'inside', rect: feedback }} />}
     </View>
   );
 }

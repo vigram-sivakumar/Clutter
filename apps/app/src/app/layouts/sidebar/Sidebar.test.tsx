@@ -563,3 +563,189 @@ describe('Sidebar: shared New folder dialog', () => {
     expect(create).toHaveBeenCalledWith('Valid', null);
   });
 });
+
+
+describe('Sidebar task drag to Today (real Application and task mutation)', () => {
+  const rect = (left: number, top: number, width: number, height: number): DOMRect =>
+    ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top } as DOMRect);
+  const taskRows = (title: string) => Array.from(document.querySelectorAll<HTMLElement>('.view--content .task-title'))
+    .filter(element => element.textContent === title)
+    .map(element => element.closest<HTMLElement>('.entry')!);
+  const todaySection = () => document.querySelector('[data-section="today"]')!.closest<HTMLElement>('.section')!;
+  const feedback = () => document.querySelector('[data-drop-feedback="inside"]');
+  const ghost = () => document.querySelector('.drag-snapshot');
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 13, 12));
+    const realRect = Element.prototype.getBoundingClientRect;
+    // jsdom has no layout. Give Today and the source their measured boxes,
+    // inside the actual scroll container; exercise the real gesture/actions.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.matches('.view--content')) return rect(10, 40, 250, 500);
+      if (this.matches('.section') && this.querySelector('[data-section="today"]')) return rect(12, 130, 236, 80);
+      if (this.matches('.entry') && this.querySelector('.task-title')) return rect(12, 300, 236, 28);
+      return realRect.call(this);
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  async function setup(markdown: string, close = true) {
+    const application = makeApplication([]);
+    Reflect.set(application, 'rootPath', ROOT);
+    const id = await application.pageOperations.openDraft({ folderId: null, title: 'Drag source' });
+    await application.pageOperations.save(id, markdown);
+    if (close) application.pageOperations.close(id);
+    render(<AppLayout application={application} />);
+    fireEvent.click(screen.getByTestId('sidebar.tab.tasks'));
+    return { application, id };
+  }
+
+  function begin(row: HTMLElement, x = 60, y = 170) {
+    fireEvent.pointerDown(row.querySelector('.task-title')!, {
+      button: 0, pointerId: 1, isPrimary: true, clientX: 60, clientY: 314,
+    });
+    act(() => void fireEvent.pointerMove(document, { pointerId: 1, clientX: x, clientY: y }));
+  }
+
+  async function release(x = 60, y = 170, row?: HTMLElement) {
+    await act(async () => {
+      fireEvent.pointerUp(document, { pointerId: 1, clientX: x, clientY: y });
+      if (row) fireEvent.click(row);
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+  }
+
+  it.each([
+    ['- [ ] Plan work', '- [ ] Plan work @2026-11-13'],
+    ['- [ ] Plan work @2026-11-12', '- [ ] Plan work @2026-11-13'],
+    ['- [ ] Plan work @2026-11-14', '- [ ] Plan work @2026-11-13'],
+    ['- [ ] Plan work @due:2026-11-14', '- [ ] Plan work @due:2026-11-13'],
+    ['- [ ] Plan work @2026-11-14T09:30', '- [ ] Plan work @2026-11-13T09:30'],
+    ['- [ ] Plan work @2026-13-45', '- [ ] Plan work @2026-11-13'],
+  ])('reschedules %s in its original closed note', async (original, expected) => {
+    const before = 'Keep this paragraph\n' + original + '\n- [x] Done';
+    const { application, id } = await setup(before);
+    const page = application.vault.getPage(id)!;
+    const activeBefore = application.workspace.activePageId;
+    expect(todaySection()).toHaveTextContent('You’re all clear for today');
+    const row = taskRows('Plan work')[0]!;
+    expect(row).toBeDefined();
+    begin(row);
+    expect(ghost()).not.toBeNull();
+    expect(feedback()).not.toBeNull();
+    expect(row).toHaveAttribute('data-drag-source');
+    expect(application.vault.getPage(id)?.source.markdown).toBe(before);
+    await release(60, 170, row);
+    await waitFor(() => expect(application.vault.getPage(id)?.source.markdown).toBe('Keep this paragraph\n' + expected + '\n- [x] Done'));
+    expect(application.vault.getPage(id)?.path).toBe(page.path);
+    expect(application.workspace.activePageId).toBe(activeBefore);
+    expect(todaySection()).toContainElement(taskRows('Plan work')[0]!);
+    expect(taskRows('Done')).toHaveLength(0);
+    expect(screen.getByTestId('sidebar.tab.tasks').querySelector('.tab__indicator')).toBeInTheDocument();
+    expect(ghost()).toBeNull();
+    expect(feedback()).toBeNull();
+  });
+
+  it('uses the exact selected occurrence when two tasks have identical source text', async () => {
+    const before = '- [ ] Same task\n- [ ] Same task';
+    const { application, id } = await setup(before);
+    const rows = taskRows('Same task');
+    expect(rows).toHaveLength(2);
+    begin(rows[1]!);
+    await release();
+    await waitFor(() => expect(application.vault.getPage(id)?.source.markdown).toBe('- [ ] Same task\n- [ ] Same task @2026-11-13'));
+    expect(todaySection()).toContainElement(taskRows('Same task')[0]!);
+  });
+
+  it('composes onto the current dirty editor body without overwriting the saved source', async () => {
+    const original = '- [ ] Old text';
+    const { application, id } = await setup(original, false);
+    act(() => application.pageOperations.commitEdit(id, 'Unsaved paragraph\n- [ ] Current task'));
+    begin(taskRows('Current task')[0]!);
+    await release();
+    await waitFor(() => expect(application.pageOperations.getSession(id)?.currentRevision.markdown)
+      .toBe('Unsaved paragraph\n- [ ] Current task @2026-11-13'));
+    expect(todaySection()).toContainElement(taskRows('Current task')[0]!);
+    expect(application.vault.getPage(id)?.source.markdown).toBe(original);
+  });
+
+  it('never retargets a different occurrence when the captured source changes mid-drag', async () => {
+    const { application, id } = await setup('- [ ] Original task', false);
+    begin(taskRows('Original task')[0]!);
+    expect(feedback()).not.toBeNull();
+    act(() => application.pageOperations.commitEdit(id, '- [ ] Replacement task'));
+    await release();
+    expect(application.pageOperations.getSession(id)?.currentRevision.markdown).toBe('- [ ] Replacement task');
+    expect(todaySection()).toHaveTextContent('You’re all clear for today');
+    expect(ghost()).toBeNull();
+    expect(feedback()).toBeNull();
+  });
+
+  it.each(['outside', 'other section', 'escape', 'pointercancel', 'blur'] as const)('leaves the task unchanged on %s', async (ending) => {
+    const before = '- [ ] Unplanned work';
+    const { application, id } = await setup(before);
+    const row = taskRows('Unplanned work')[0]!;
+    const activeBefore = application.workspace.activePageId;
+    begin(row);
+    expect(feedback()).not.toBeNull();
+    if (ending === 'outside' || ending === 'other section') {
+      const x = ending === 'outside' ? 400 : 60;
+      const y = ending === 'outside' ? 170 : 350;
+      act(() => void fireEvent.pointerMove(document, { pointerId: 1, clientX: x, clientY: y }));
+      expect(feedback()).toBeNull();
+      await release(x, y, row);
+    } else if (ending === 'escape') {
+      fireEvent.keyDown(document, { key: 'Escape' });
+      await release(60, 170, row);
+    } else {
+      act(() => {
+        if (ending === 'pointercancel') fireEvent.pointerCancel(document, { pointerId: 1 });
+        else fireEvent.blur(window);
+        fireEvent.click(row);
+      });
+    }
+    expect(application.vault.getPage(id)?.source.markdown).toBe(before);
+    expect(application.workspace.activePageId).toBe(activeBefore);
+    expect(ghost()).toBeNull();
+    expect(feedback()).toBeNull();
+    expect(row).not.toHaveAttribute('data-drag-source');
+    expect(document.documentElement).not.toHaveAttribute('data-pointer-drag');
+    expect(todaySection()).toHaveTextContent('You’re all clear for today');
+  });
+
+  it('does not start a drag from Today or a checkbox; ordinary row click still opens its note', async () => {
+    const { application, id } = await setup('- [ ] Today work @2026-11-13\n- [ ] Unplanned work');
+    begin(taskRows('Today work')[0]!);
+    expect(ghost()).toBeNull();
+    await release();
+    const row = taskRows('Unplanned work')[0]!;
+    fireEvent.pointerDown(within(row).getByRole('checkbox'), {
+      button: 0, pointerId: 1, isPrimary: true, clientX: 60, clientY: 314,
+    });
+    act(() => void fireEvent.pointerMove(document, { pointerId: 1, clientX: 60, clientY: 170 }));
+    expect(ghost()).toBeNull();
+    await release();
+    fireEvent.click(row);
+    await waitFor(() => expect(application.workspace.activePageId).toBe(id));
+    expect(application.vault.getPage(id)?.source.markdown).toBe('- [ ] Today work @2026-11-13\n- [ ] Unplanned work');
+  });
+
+  it('cleans up an interrupted drag on tab switch without a write', async () => {
+    const before = '- [ ] Unplanned work';
+    const { application, id } = await setup(before);
+    begin(taskRows('Unplanned work')[0]!);
+    expect(ghost()).not.toBeNull();
+    fireEvent.click(screen.getByTestId('sidebar.tab.notes'));
+    expect(ghost()).toBeNull();
+    expect(feedback()).toBeNull();
+    expect(document.documentElement).not.toHaveAttribute('data-pointer-drag');
+    await release();
+    expect(application.vault.getPage(id)?.source.markdown).toBe(before);
+  });
+});

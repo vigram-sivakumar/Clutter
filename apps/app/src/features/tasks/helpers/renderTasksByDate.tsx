@@ -1,5 +1,5 @@
 import { projectSelectedText } from '@features/markdown/render/projectInlineText';
-import { Fragment } from 'react';
+import { Fragment, type PointerEvent } from 'react';
 import { groupByTaskDueDate } from './groupByTaskDueDate';
 import './renderTasksByDate.css';
 
@@ -47,6 +47,8 @@ interface TaskRowCallbacks<T extends TaskOccurrence> {
   readonly onDeleteTask: (task: T) => void;
   /** Opens the task in the Edit task modal (Edit in the row's menu); absent, the row has no Edit. */
   readonly onEditTask?: (task: T) => void;
+  /** Only the Tasks sidebar supplies a drag press; other task row consumers stay unchanged. */
+  readonly onStartDrag?: (event: PointerEvent<HTMLElement>, task: T) => void;
 }
 
 /** Same injected resolution boundary the page editor uses — see Note's own prop doc comment. */
@@ -83,6 +85,7 @@ export function renderTaskRow<T extends TaskOccurrence>(
     onDuplicateTask,
     onDeleteTask,
     onEditTask,
+    onStartDrag,
     resolveWikiLink,
     resolveTag,
     resolveEmbed,
@@ -116,6 +119,10 @@ export function renderTaskRow<T extends TaskOccurrence>(
       isChecked={task.completed}
       onCheckedChange={() => onToggleComplete(task)}
       onClick={() => onOpenTask(task)}
+      onPointerDown={!isDueToday && !task.completed && onStartDrag ? (event) => {
+        // Portaled controls can bubble through React without belonging to the row DOM.
+        if (event.currentTarget.contains(event.target as Node)) onStartDrag(event, task);
+      } : undefined}
       onChangeDueDate={(next) => onChangeDueDate(task, next)}
       onOpenInNote={task.sourcePageId === inboxPageId ? undefined : () => onOpenTask(task)}
       onDuplicate={() => onDuplicateTask(task)}
@@ -162,6 +169,7 @@ export function renderTasksByDate<T extends TaskOccurrence>({
   onDuplicateTask,
   onDeleteTask,
   onEditTask,
+  onStartDrag,
   resolveWikiLink,
   resolveTag,
   resolveEmbed,
@@ -204,6 +212,7 @@ export function renderTasksByDate<T extends TaskOccurrence>({
     onDuplicateTask,
     onDeleteTask,
     onEditTask,
+    onStartDrag,
     resolveWikiLink,
     resolveTag,
     resolveEmbed,
