@@ -148,8 +148,8 @@
   /* Typography */
 
   --font-sans:
-    'Inter', ui-sans-serif, -apple-system, 'system-ui', 'Segoe UI', Helvetica,
-    Arial, sans-serif;
+    ui-sans-serif, -apple-system, 'system-ui', 'Segoe UI', Helvetica, Arial,
+    sans-serif;
 
   /* Bundled (font.css) but not applied anywhere yet. */
   --font-hanken:
@@ -168,7 +168,7 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Font size */
-  --text-display: 32px;
+  --text-display: 36px;
 
   --text-heading-1: 28px;
   --text-heading-2: 24px;
@@ -181,7 +181,7 @@
   --text-body: 16px;
   --text-body-small: 14px;
 
-  --text-label: 13px;
+  --text-label: 14px;
   --text-label-small: 12px;
 
   --text-caption: 11px;

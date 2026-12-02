@@ -3,7 +3,7 @@ import { iconRegistry } from './iconRegistry';
 import type { SystemIcon } from './types';
 
 const DEFAULT_SIZE = 16;
-const DEFAULT_STROKE_WIDTH = 1.2;
+const DEFAULT_STROKE_WIDTH = 1.1;
 
 export interface AppIconProps {
   icon?: SystemIcon;
@@ -40,7 +40,11 @@ export function AppIcon({
       {emoji ? (
         <span className="emoji-icon">{emoji}</span>
       ) : Icon ? (
-        <Icon width={size} height={size} strokeWidth={strokeWidth ?? DEFAULT_STROKE_WIDTH} />
+        <Icon
+          width={size}
+          height={size}
+          strokeWidth={strokeWidth ?? DEFAULT_STROKE_WIDTH}
+        />
       ) : null}
     </span>
   );

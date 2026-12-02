@@ -1,5 +1,5 @@
 :root {
-  --sidebar-padding-inline: var(--space-12);
+  --sidebar-padding-inline: var(--space-8);
   --sidebar-entry-icon-foreground: var(--entry-icon-foreground);
 }
 
@@ -48,7 +48,8 @@
 .sidebar__update-alert {
   align-self: stretch;
   margin-inline: var(--sidebar-padding-inline);
-  animation: sidebar-update-alert-enter var(--duration-interaction) var(--easing-interaction) both;
+  animation: sidebar-update-alert-enter var(--duration-interaction)
+    var(--easing-interaction) both;
 }
 
 /* Match the toaster's slide-up and fade-in, without its fixed-position centering. */
