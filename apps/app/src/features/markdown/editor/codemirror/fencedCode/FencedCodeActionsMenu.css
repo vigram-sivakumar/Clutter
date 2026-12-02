@@ -45,5 +45,5 @@
 .fenced-code-language-picker__empty {
   padding: var(--space-8) var(--space-12);
   color: var(--foreground-tertiary);
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
 }

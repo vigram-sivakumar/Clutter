@@ -39,3 +39,9 @@
   width: auto;
   height: var(--height-sm);
 } */
+
+/* Clear is an Entry, but functions as a compact action. */
+.entry.date-picker__clear,
+.date-picker__actions .entry {
+  font-size: var(--text-ui-control);
+}

@@ -23,6 +23,6 @@
 }
 .shortcut-key__label {
   color: var(--foreground-secondary);
-  font-size: var(--text-label);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label);
 }

@@ -28,3 +28,7 @@
   border: 1px solid var(--danger-foreground-on-surface);
   box-shadow: none;
 }
+
+.archived-banner__message {
+  font-size: var(--text-ui-secondary);
+}

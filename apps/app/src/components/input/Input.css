@@ -9,7 +9,7 @@
   gap: var(--btn-gap-md);
   padding-inline: var(--space-6);
 
-  font-size: var(--text-label);
+  font-size: var(--text-ui-body);
   line-height: var(--lh-label);
 
   transition:

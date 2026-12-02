@@ -3,7 +3,7 @@
   padding: 0;
   cursor: pointer;
   color: var(--foreground-secondary);
-  font-size: var(--text-label);
+  font-size: var(--text-ui-control);
   white-space: nowrap;
 
   user-select: none;
@@ -201,4 +201,9 @@
 .button.button--link.button--outline-danger:not(:disabled):hover {
   color: var(--danger-foreground);
   filter: brightness(1.15);
+}
+
+/* Text size is independent of the inline emoji glyph. */
+.button .app-icon {
+  font-size: var(--icon-emoji-inline);
 }

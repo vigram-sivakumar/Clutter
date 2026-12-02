@@ -1,3 +1,10 @@
+.entry.menu__item {
+  font-size: var(--text-ui-control);
+}
+.entry.menu__item .entry__meta .pill {
+  font-size: var(--text-ui-secondary);
+}
+
 .menu__item {
   color: var(--foreground-primary);
 }

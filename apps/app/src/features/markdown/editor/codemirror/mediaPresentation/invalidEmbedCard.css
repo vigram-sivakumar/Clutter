@@ -204,7 +204,7 @@
 
 .cm-editor .cm-invalid-embed__title,
 .cm-editor .cm-note-embed__title {
-  font-size: var(--text-body-small);
+  font-size: var(--text-md-compact);
   line-height: var(--lh-body-small);
   color: var(--foreground-primary);
   white-space: nowrap;
@@ -212,7 +212,7 @@
 
 .cm-editor .cm-invalid-embed__source,
 .cm-editor .cm-note-embed__path {
-  font-size: var(--text-label);
+  font-size: var(--text-md-compact);
   line-height: var(--lh-body-small);
   color: var(--foreground-tertiary);
   white-space: nowrap;

@@ -39,7 +39,7 @@
   margin: 0;
   padding: var(--space-16) var(--space-8);
   text-align: center;
-  font-size: var(--text-label);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label);
   color: var(--foreground-tertiary);
 }
@@ -71,7 +71,7 @@
   justify-content: space-between;
   gap: var(--space-8);
   padding-inline: var(--space-8);
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label-small);
   color: var(--foreground-tertiary);
 }

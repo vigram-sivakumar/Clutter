@@ -15,7 +15,7 @@
    validation message. Typography otherwise matches .input__hint
    (ImagePicker.css) it replaces in the error state. */
 .image-picker-link__error {
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   font-weight: var(--fw-thin);
   line-height: var(--lh-label-small);
   color: #e5484d;

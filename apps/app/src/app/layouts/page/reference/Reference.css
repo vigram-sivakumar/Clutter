@@ -8,7 +8,7 @@
 }
 .reference .section-header {
   width: fit-content;
-  font-size: var(--text-body-small);
+  font-size: var(--text-ui-body);
   line-height: var(--lh-body-small);
   /* font-weight: var(--fw-medium); */
   padding-inline: 0;
@@ -53,7 +53,7 @@
 
 /* Reference Entry — one reference; the group heading is its own target with the same treatment */
 .reference__heading {
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label);
   color: var(--foreground-tertiary);
   padding-inline: 6px;
@@ -78,7 +78,7 @@
 }
 
 .reference-entry__body {
-  font-size: var(--text-body-small);
+  font-size: var(--text-ui-body);
   line-height: var(--lh-body-small);
   color: var(--foreground-primary);
 }
@@ -102,7 +102,7 @@
   background: var(--state-hover);
 }
 .wiki__emoji {
-  font-size: var(--text-label);
+  font-size: var(--text-ui-body);
 }
 
 /*

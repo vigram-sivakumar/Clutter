@@ -1,0 +1,93 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const src = join(__dirname, '..');
+const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+const read = (path: string) => strip(readFileSync(join(src, path), 'utf8'));
+
+function* sourceFiles(dir: string): Generator<string> {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) yield* sourceFiles(path);
+    else if (/\.(css|ts|tsx)$/.test(entry.name) && !/\.(test|spec)\.[^.]+$/.test(entry.name)) yield path;
+  }
+}
+
+function fontSizes(path: string, selector: string): string[] {
+  const result: string[] = [];
+  for (const [, selectors, declarations] of read(path).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!selectors.split(',').some((item) => item.trim() === selector)) continue;
+    for (const [, value] of declarations.matchAll(/(?:^|;)\s*font-size\s*:\s*([^;]+);/g)) {
+      result.push(value.trim());
+    }
+  }
+  return result;
+}
+
+describe('application typography usage contract', () => {
+  it('defines exactly four contextual UI sizes, with no retired shared size tokens', () => {
+    const tokens = read('design-system/tokens.css');
+    expect(Object.fromEntries([...tokens.matchAll(/--text-ui-([a-z-]+):\s*(\d+)px;/g)].map(([, name, size]) => [name, Number(size)]))).toEqual({
+      title: 20,
+      body: 14,
+      control: 13,
+      secondary: 12,
+    });
+    const retired = /--text-(?:label(?:-small)?|body-small|caption)(?![\w-])/;
+    expect(tokens).not.toMatch(retired);
+    const remaining: string[] = [];
+    for (const path of sourceFiles(src)) {
+      const content = strip(readFileSync(path, 'utf8'));
+      if (retired.test(content)) remaining.push(relative(src, path));
+    }
+    expect(remaining).toEqual([]);
+  });
+
+  it('keeps primary entries and input text distinct from compact controls', () => {
+    expect(fontSizes('components/entry/Entry.css', '.entry')).toEqual(['var(--text-ui-body)']);
+    expect(fontSizes('components/entry/Entry.css', '.entry__meta')).toEqual(['var(--text-ui-secondary)']);
+    expect(fontSizes('components/input/Input.css', '.input')).toEqual(['var(--text-ui-body)']);
+    expect(fontSizes('components/button/Button.css', '.button')).toEqual(['var(--text-ui-control)']);
+    expect(fontSizes('components/tabs/Tabs.css', '.tab')).toEqual(['var(--text-ui-control)']);
+    expect(fontSizes('components/menu/MenuItem.css', '.entry.menu__item')).toEqual(['var(--text-ui-control)']);
+    expect(fontSizes('components/picker-list/PickerList.css', '.entry.picker-list__item')).toEqual(['var(--text-ui-control)']);
+    expect(fontSizes('components/picker-list/PickerList.css', '.entry.picker-list__create-row')).toEqual(['var(--text-ui-control)']);
+    expect(fontSizes('features/markdown/editor/codemirror/completionPopup/completionRow.css', '.completion-row')).toEqual(['var(--text-ui-control)']);
+  });
+
+  it('retains pill size while editing and uses the secondary role for collection and search metadata', () => {
+    expect(fontSizes('components/property-list/Pill.css', '.pill')).toEqual(['var(--text-ui-control)']);
+    expect(fontSizes('components/property-list/Pill.css', '.pill.pill--editing')).toEqual(['var(--text-ui-control)']);
+    expect(fontSizes('features/collection/components/entry/CollectionEntryProperties.css', '.collection-entry-properties')).toEqual(['var(--text-ui-secondary)']);
+    expect(fontSizes('features/collection/components/entry/CollectionEntryProperties.css', '.collection-entry-properties .pill.pill--small')).toEqual(['var(--text-ui-secondary)']);
+    expect(fontSizes('components/entry/SearchEntry.css', '.search-entry__title-row .pill.pill--small')).toEqual(['var(--text-ui-secondary)']);
+  });
+
+  it('uses the same title, supporting text and action hierarchy in feedback surfaces', () => {
+    expect(fontSizes('components/confirmation/Confirmation.css', '.confirmation__header')).toEqual(['var(--text-ui-body)']);
+    expect(fontSizes('components/confirmation/Confirmation.css', '.confirmation__body')).toEqual(['var(--text-ui-secondary)']);
+    expect(fontSizes('components/missing-space-dialog/MissingSpaceDialog.css', '.confirmation__body')).toEqual([]);
+    expect(fontSizes('app/layouts/app-layout/status/RecoveryDialog.css', '.recovery-dialog__intro')).toEqual(['var(--text-ui-secondary)']);
+    expect(fontSizes('app/layouts/app-layout/status/RecoveryDialog.css', '.recovery-dialog__count')).toEqual(['var(--text-ui-secondary)']);
+    expect(fontSizes('app/layouts/page/topbar/SaveFailureNotice.css', '.save-failure-notice')).toEqual(['var(--text-ui-secondary)']);
+    expect(fontSizes('components/date-picker/DatePicker.css', '.entry.date-picker__clear')).toEqual(['var(--text-ui-control)']);
+    expect(fontSizes('features/collection/components/empty/CollectionEmptyState.css', '.collection-empty-state')).toEqual(['var(--text-ui-secondary)']);
+    expect(fontSizes('features/settings/settings-page/SettingsPage.css', '.settings-page__title')).toEqual(['var(--text-ui-title)']);
+  });
+
+  it('keeps document and graphical metrics independent of UI role changes', () => {
+    const tokens = read('design-system/tokens.css');
+    for (const [name, size] of Object.entries({
+      'text-display': 36, 'text-heading-1': 28, 'text-heading-2': 24,
+      'text-heading-3': 20, 'text-heading-4': 18, 'text-heading-5': 16,
+      'text-heading-6': 14, 'cm-content': 16, 'text-body': 16,
+      'text-md-compact': 14, 'text-md-annotation': 12, 'icon-emoji-inline': 14,
+    })) {
+      expect(tokens).toContain(`--${name}: ${size}px;`);
+    }
+    expect(read('app/layouts/page/header/Page.Title.css')).toContain('font-size: var(--text-display)');
+    expect(read('features/markdown/editor/MarkdownEditor.css')).toContain('font-size: var(--cm-content)');
+    expect(fontSizes('features/markdown/editor/codemirror/completionPopup/completionRow.css', '.completion-row__emoji')).toEqual(['var(--icon-emoji-inline)']);
+  });
+});

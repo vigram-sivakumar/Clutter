@@ -40,7 +40,7 @@
 
 /* Pills beside the title use the row's metadata text size. */
 .search-entry__title-row .pill.pill--small {
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label-small);
 }
 
@@ -52,7 +52,7 @@
 
 .search-entry__path,
 .search-entry__meta {
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label-small);
   color: var(--foreground-tertiary);
 }
@@ -70,7 +70,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   margin-top: var(--space-2);
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label-small);
   color: var(--foreground-secondary);
 }

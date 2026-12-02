@@ -1,6 +1,6 @@
 .image-picker-asset__state {
   color: var(--foreground-tertiary);
-  font-size: var(--text-label);
+  font-size: var(--text-ui-secondary);
   text-align: center;
   width: 100%;
   padding-inline: var(--space-12);

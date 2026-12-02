@@ -20,7 +20,7 @@
 }
 
 .new-tag__title {
-  font-size: var(--text-label);
+  font-size: var(--text-ui-body);
   font-weight: var(--fw-medium);
   color: var(--foreground-primary);
 }
@@ -37,7 +37,7 @@
 }
 
 .new-tag__label {
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-control);
   line-height: var(--lh-label-small);
   color: var(--foreground-secondary);
 }
@@ -45,7 +45,7 @@
 /* No error/danger color token exists yet in the design system — the same
    deliberate, scoped color NewTaskContent.css uses. */
 .new-tag__error {
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   font-weight: var(--fw-thin);
   line-height: var(--lh-label-small);
   color: #e5484d;

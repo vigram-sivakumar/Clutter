@@ -12,7 +12,7 @@
   max-width: 100%;
 
   color: var(--foreground-secondary);
-  font-size: var(--text-label);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label);
 }
 
@@ -69,4 +69,13 @@
 }
 .collection-entry-properties--action:focus-visible::before {
   box-shadow: var(--shadow-inset-focus);
+}
+
+/* Collection values use the secondary role, including embedded value pills. */
+.collection-entry-properties .pill,
+.collection-entry-properties .pill.pill--small {
+  font-size: var(--text-ui-secondary);
+}
+.collection-entry-properties__leading {
+  font-size: var(--icon-emoji-inline);
 }

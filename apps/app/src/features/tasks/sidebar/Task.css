@@ -2,7 +2,7 @@
   color: var(--foreground-tertiary);
 }
 .task__due-date {
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   min-width: 40px;
   text-align: right;
 }

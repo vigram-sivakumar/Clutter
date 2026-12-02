@@ -9,7 +9,7 @@
 
 .collection-table-cell--text {
   padding: var(--space-6);
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label-small);
   letter-spacing: var(--ls-label-small);
   color: var(--foreground-tertiary);

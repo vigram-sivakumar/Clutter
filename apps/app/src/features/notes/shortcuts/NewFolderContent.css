@@ -20,7 +20,7 @@
 }
 
 .new-folder__title {
-  font-size: var(--text-label);
+  font-size: var(--text-ui-body);
   font-weight: var(--fw-medium);
   color: var(--foreground-primary);
 }
@@ -38,7 +38,7 @@
 
 /* The same deliberate, scoped error color NewTagContent.css uses. */
 .new-folder__error {
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   font-weight: var(--fw-thin);
   line-height: var(--lh-label-small);
   color: #e5484d;

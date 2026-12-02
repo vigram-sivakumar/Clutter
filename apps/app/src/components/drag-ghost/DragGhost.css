@@ -113,7 +113,7 @@
   color: var(--foreground-brand);
   box-shadow: var(--shadow-md);
 
-  font-size: var(--text-caption);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-caption);
   font-weight: var(--fw-medium);
   font-variant-numeric: tabular-nums;

@@ -14,8 +14,8 @@
   flex-direction: column;
   gap: var(--space-6);
 }
-.confirmation__body {
-  font-size: var(--text-label-small);
+.confirmation.missing-space .confirmation__body {
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label-small);
   letter-spacing: var(--ls-label-small);
 }
@@ -38,7 +38,7 @@
 /* Why the folder the user just chose was refused: inline in the dialog, which stays open. */
 .missing-space__error {
   color: var(--danger-foreground-on-surface);
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label-small);
   letter-spacing: var(--ls-label-small);
 }

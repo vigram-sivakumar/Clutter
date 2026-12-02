@@ -39,7 +39,7 @@
   grid-template-columns: subgrid;
   align-items: center;
 
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   font-weight: var(--fw-medium);
   line-height: var(--lh-label-small);
   letter-spacing: var(--ls-label-small);

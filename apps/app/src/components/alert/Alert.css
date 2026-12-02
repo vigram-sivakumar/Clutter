@@ -25,7 +25,7 @@
 
 .alert__title {
   color: var(--foreground-primary);
-  font-size: var(--text-label);
+  font-size: var(--text-ui-body);
   line-height: var(--lh-label);
   text-align: center;
 }
@@ -33,7 +33,7 @@
 .alert__description {
   padding: 0 var(--space-12) var(--space-6);
   color: var(--foreground-tertiary);
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label);
   text-align: center;
 }

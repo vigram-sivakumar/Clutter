@@ -30,7 +30,7 @@
 
 .card-title-section__title {
   min-width: 0;
-  font-size: var(--text-body-small);
+  font-size: var(--text-ui-body);
   line-height: var(--lh-body-small);
   letter-spacing: var(--ls-body);
   font-weight: var(--fw-medium);
@@ -45,7 +45,7 @@
 .card-title-section__metadata {
   min-width: 0;
   padding-inline-start: var(--space-2);
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label-small);
   letter-spacing: var(--ls-label-small);
   color: var(--foreground-tertiary);

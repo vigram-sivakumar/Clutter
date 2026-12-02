@@ -61,14 +61,14 @@
 .settings-entry__title {
   max-width: 100%;
   color: var(--foreground-primary);
-  font-size: var(--text-label);
+  font-size: var(--text-ui-body);
   line-height: var(--lh-label);
   font-weight: var(--fw-medium);
 }
 .settings-entry__description {
   max-width: 100%;
   color: var(--foreground-secondary);
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label-small);
 }
 .settings-entry__footer {
@@ -110,7 +110,7 @@
   justify-content: flex-start;
   gap: var(--space-6);
   color: var(--danger-foreground);
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label);
   letter-spacing: var(--ls-label-small);
 }

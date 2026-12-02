@@ -11,7 +11,7 @@
 
 .shortcuts-dialog__group .settings-group__title {
   color: var(--foreground-secondary);
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label-small);
   letter-spacing: var(--ls-label-small);
 }
@@ -74,6 +74,6 @@
 .shortcuts-dialog__trigger {
   color: var(--foreground-secondary);
   font-family: var(--font-mono);
-  font-size: var(--text-label);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label);
 }

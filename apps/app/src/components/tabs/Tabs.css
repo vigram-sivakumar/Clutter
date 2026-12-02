@@ -31,7 +31,7 @@
   border-radius: var(--radius-md);
   border: 0px solid transparent;
 
-  font-size: var(--text-label);
+  font-size: var(--text-ui-control);
 
   cursor: pointer;
 
@@ -113,4 +113,9 @@
   bottom: -5px;
   border-radius: 4px;
   background: var(--foreground-primary);
+}
+
+/* Text size is independent of the inline emoji glyph. */
+.tab .app-icon {
+  font-size: var(--icon-emoji-inline);
 }

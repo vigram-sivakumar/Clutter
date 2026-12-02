@@ -11,14 +11,14 @@
 }
 
 .recovery-dialog__header {
-  font-size: var(--text-body-small);
+  font-size: var(--text-ui-body);
   font-weight: var(--fw-medium);
   color: var(--foreground-primary);
 }
 
 .recovery-dialog__intro,
 .recovery-dialog__meta {
-  font-size: var(--text-body-small);
+  font-size: var(--text-ui-secondary);
   color: var(--foreground-secondary);
 }
 
@@ -42,18 +42,18 @@
 }
 
 .recovery-dialog__title {
-  font-size: var(--text-body-small);
+  font-size: var(--text-ui-body);
   font-weight: var(--fw-medium);
   color: var(--foreground-primary);
 }
 
 .recovery-dialog__reason {
-  font-size: var(--text-body-small);
+  font-size: var(--text-ui-secondary);
   color: var(--foreground-secondary);
 }
 
 .recovery-dialog__error {
-  font-size: var(--text-body-small);
+  font-size: var(--text-ui-secondary);
   color: var(--danger-foreground);
 }
 
@@ -74,7 +74,7 @@
 .recovery-dialog__count {
   min-width: 3ch;
   text-align: center;
-  font: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   color: var(--foreground-secondary);
 }
 

@@ -15,13 +15,13 @@
   gap: var(--space-12);
 }
 .confirmation__header {
-  font-size: var(--text-body-small);
+  font-size: var(--text-ui-body);
   font-weight: var(--fw-medium);
   line-height: var(--lh-label);
   color: var(--foreground-primary);
 }
 .confirmation__body {
-  font-size: var(--text-body-small);
+  font-size: var(--text-ui-secondary);
   font-weight: var(--fw-regular);
   line-height: var(--lh-label);
   color: var(--foreground-secondary);

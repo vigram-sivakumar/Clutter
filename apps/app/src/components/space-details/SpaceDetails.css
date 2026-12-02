@@ -21,7 +21,7 @@
 .space-details__modal-title {
   flex: 1;
   margin: 0;
-  font-size: var(--text-label);
+  font-size: var(--text-ui-body);
   color: var(--foreground-secondary);
   font-weight: var(--fw-medium);
 }
@@ -66,7 +66,7 @@
 }
 .space-details__input {
   color: var(--foreground-primary);
-  font-size: var(--text-label);
+  font-size: var(--text-ui-body);
   font-weight: var(--fw-medium);
   line-height: var(--lh-label);
   letter-spacing: var(--ls-body);
@@ -78,7 +78,7 @@
   height: 32px;
   font-weight: var(--fw-medium);
   border-radius: var(--radius-md);
-  font-size: var(--text-body-small);
+  font-size: var(--text-ui-control);
 }
 /* Two classes to win over the Button's own icon-aware padding-inline. */
 .space-details .space-details__back {
@@ -129,7 +129,7 @@
 /* Why the last folder choice or Create was refused: inline, next to what it is about. */
 .space-details__error {
   color: var(--danger-foreground);
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label-small);
   letter-spacing: var(--ls-label-small);
 }

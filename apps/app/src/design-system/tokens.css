@@ -107,6 +107,8 @@
   --collection-width-max: 1280px;
 
   /* icon size */
+  /* Inline emoji retain their existing 14px glyph size in compact controls. */
+  --icon-emoji-inline: 14px;
   --icon-md: var(--space-16);
   --icon-sm: var(--space-12);
   /* Keep aligned with shared/icon/iconDefaults.ts (AppIcon.css.test.ts enforces parity). */
@@ -180,12 +182,15 @@
   --cm-content: 16px;
 
   --text-body: 16px;
-  --text-body-small: 14px;
+  /* Document-owned compact text and annotations: preserve existing metrics. */
+  --text-md-compact: 14px;
+  --text-md-annotation: 12px;
 
-  --text-label: 14px;
-  --text-label-small: 12px;
-
-  --text-caption: 11px;
+  /* Application typography — see docs/design-system/typography.md. */
+  --text-ui-title: 20px;
+  --text-ui-body: 14px;
+  --text-ui-control: 13px;
+  --text-ui-secondary: 12px;
 
   /* Line height */
   --lh-display: 40px;

@@ -20,7 +20,7 @@
 }
 .note-preview-card__empty {
   padding-inline: var(--space-4);
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label-small);
   color: var(--foreground-tertiary);
 }

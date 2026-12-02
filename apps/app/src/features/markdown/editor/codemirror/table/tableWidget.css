@@ -244,7 +244,7 @@
   border-right: var(--cm-table-border-thickness) solid
     var(--cm-table-border-color);
   padding: var(--space-6) var(--space-12);
-  font-size: var(--text-body-small);
+  font-size: var(--text-md-compact);
   line-height: var(--lh-body-small);
   text-align: left;
   vertical-align: top;
@@ -318,7 +318,7 @@
  * inactive rule's own tokens exactly here removes that size mismatch
  * (and the row-height jump it caused) without changing either value. */
 .cm-editor .cm-table-wrapper .cm-table-cell-wrapper .cm-editor .cm-content {
-  font-size: var(--text-body-small);
+  font-size: var(--text-md-compact);
   line-height: var(--lh-body-small);
 }
 

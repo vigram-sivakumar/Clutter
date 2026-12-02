@@ -20,7 +20,7 @@
   aspect-ratio: 1;
   background-color: var(--pill-surface);
   border-radius: var(--radius-sm);
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label-small);
   font-weight: var(--fw-bold);
   color: var(--foreground-secondary);

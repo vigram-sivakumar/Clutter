@@ -17,7 +17,7 @@ body {
 
 body {
   font-family: var(--font-sans);
-  font-size: var(--text-label);
+  font-size: var(--text-ui-body);
   line-height: var(--lh-body);
   letter-spacing: var(--ls-body);
   font-weight: var(--fw-regular);

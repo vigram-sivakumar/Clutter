@@ -89,7 +89,7 @@
 }
 
 .cm-note-embed__icon-wrap--emoji {
-  font-size: var(--text-label);
+  font-size: var(--text-md-compact);
   line-height: 1;
 }
 

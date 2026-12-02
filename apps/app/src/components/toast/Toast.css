@@ -17,7 +17,7 @@
   background: var(--surface-secondary);
   color: var(--foreground-secondary);
 
-  font-size: var(--text-label);
+  font-size: var(--text-ui-secondary);
   font-weight: var(--fw-medium);
   line-height: var(--lh-label);
 

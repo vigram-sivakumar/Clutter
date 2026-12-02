@@ -29,6 +29,6 @@
 }
 
 .date-label__date {
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   color: var(--foreground-tertiary);
 }

@@ -1,6 +1,6 @@
 .space-page__input {
   color: var(--foreground-primary);
-  font-size: var(--text-label);
+  font-size: var(--text-ui-body);
   font-weight: var(--fw-medium);
   line-height: var(--lh-label);
   letter-spacing: var(--ls-body);
@@ -9,7 +9,7 @@
 }
 .space-page__error {
   color: var(--danger-foreground);
-  font-size: var(--text-label-small);
+  font-size: var(--text-ui-secondary);
   line-height: var(--lh-label-small);
   letter-spacing: var(--ls-label-small);
 }
@@ -115,7 +115,7 @@
 .space-page__path {
   display: block;
   color: var(--foreground-primary);
-  font-size: var(--text-label);
+  font-size: var(--text-ui-body);
   font-weight: var(--fw-medium);
   line-height: var(--lh-label);
   letter-spacing: var(--ls-body);
