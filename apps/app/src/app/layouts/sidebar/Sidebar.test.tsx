@@ -600,7 +600,13 @@ describe('Sidebar task drag to Today (real Application and task mutation)', () =
     Reflect.set(application, 'rootPath', ROOT);
     const id = await application.pageOperations.openDraft({ folderId: null, title: 'Drag source' });
     await application.pageOperations.save(id, markdown);
-    if (close) application.pageOperations.close(id);
+    if (close) {
+      application.pageOperations.close(id);
+      // A real active view must remain: Application opens today's Daily Note
+      // on any Vault change if the workspace is empty. A closed source does
+      // not imply an empty workspace. Keep that fallback policy intact.
+      application.navigation.openWorkspace();
+    }
     render(<AppLayout application={application} />);
     fireEvent.click(screen.getByTestId('sidebar.tab.tasks'));
     return { application, id };
@@ -632,7 +638,10 @@ describe('Sidebar task drag to Today (real Application and task mutation)', () =
     const before = 'Keep this paragraph\n' + original + '\n- [x] Done';
     const { application, id } = await setup(before);
     const page = application.vault.getPage(id)!;
-    const activeBefore = application.workspace.activePageId;
+    const activeBefore = application.workspace.activeView;
+    expect(activeBefore).not.toBeNull();
+    expect(application.pageOperations.getSession(id)).toBeUndefined();
+    const open = vi.spyOn(application.pageOperations, 'open');
     expect(todaySection()).toHaveTextContent('You’re all clear for today');
     const row = taskRows('Plan work')[0]!;
     expect(row).toBeDefined();
@@ -644,7 +653,9 @@ describe('Sidebar task drag to Today (real Application and task mutation)', () =
     await release(60, 170, row);
     await waitFor(() => expect(application.vault.getPage(id)?.source.markdown).toBe('Keep this paragraph\n' + expected + '\n- [x] Done'));
     expect(application.vault.getPage(id)?.path).toBe(page.path);
-    expect(application.workspace.activePageId).toBe(activeBefore);
+    expect(application.workspace.activeView).toEqual(activeBefore);
+    expect(application.pageOperations.getSession(id)).toBeUndefined();
+    expect(open).not.toHaveBeenCalled();
     expect(todaySection()).toContainElement(taskRows('Plan work')[0]!);
     expect(taskRows('Done')).toHaveLength(0);
     expect(screen.getByTestId('sidebar.tab.tasks').querySelector('.tab__indicator')).toBeInTheDocument();
@@ -691,7 +702,8 @@ describe('Sidebar task drag to Today (real Application and task mutation)', () =
     const before = '- [ ] Unplanned work';
     const { application, id } = await setup(before);
     const row = taskRows('Unplanned work')[0]!;
-    const activeBefore = application.workspace.activePageId;
+    const activeBefore = application.workspace.activeView;
+    expect(activeBefore).not.toBeNull();
     begin(row);
     expect(feedback()).not.toBeNull();
     if (ending === 'outside' || ending === 'other section') {
@@ -711,7 +723,7 @@ describe('Sidebar task drag to Today (real Application and task mutation)', () =
       });
     }
     expect(application.vault.getPage(id)?.source.markdown).toBe(before);
-    expect(application.workspace.activePageId).toBe(activeBefore);
+    expect(application.workspace.activeView).toEqual(activeBefore);
     expect(ghost()).toBeNull();
     expect(feedback()).toBeNull();
     expect(row).not.toHaveAttribute('data-drag-source');
