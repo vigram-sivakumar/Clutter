@@ -77,7 +77,7 @@ function resolveTasksViewConfig(persisted: PersistedTasksViewConfig): TaskDispla
   return {
     showCompleted: persisted.showCompleted ?? DEFAULT_TASK_DISPLAY_CONFIG.showCompleted,
     autoSortCompleted: persisted.autoSortCompleted ?? DEFAULT_TASK_DISPLAY_CONFIG.autoSortCompleted,
-    // Unknown ids (a hand-edited or future file), and Today (never hideable), are dropped rather than trusted.
+    // Keep legacy Overdue/Upcoming overrides; ignore stale Today/Unplanned and unknown ids.
     hiddenGroups: (persisted.hiddenGroups ?? DEFAULT_TASK_DISPLAY_CONFIG.hiddenGroups ?? []).filter((id): id is TaskGroupId =>
       (HIDEABLE_TASK_GROUP_IDS as readonly string[]).includes(id)
     ),

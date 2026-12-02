@@ -416,6 +416,23 @@ describe('Sidebar Tasks tab due-task dot', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(102); });
     expect(tab().querySelector('.tab__indicator')).toBeInTheDocument();
   });
+  it.each([false, true])('shows Unplanned in the real sidebar with legacy hidden preference = %s', async (legacyHidden) => {
+    const application = makeApplication([]);
+    Reflect.set(application, 'rootPath', ROOT);
+    const id = await application.pageOperations.openDraft({ folderId: null, title: 'Unplanned visibility' });
+    await application.pageOperations.save(id, '- [ ] Undated active task\n- [x] Undated completed task');
+    application.pageOperations.close(id);
+    if (legacyHidden) {
+      application.tasksViewConfigStore.update({ hiddenGroups: ['unscheduled'] });
+    }
+    render(<AppLayout application={application} />);
+    const tab = screen.getByTestId('sidebar.tab.tasks');
+    fireEvent.click(tab);
+    expect(screen.getByText('Unplanned')).toBeInTheDocument();
+    expect(screen.getByText('Undated active task')).toBeInTheDocument();
+    expect(screen.queryByText('Undated completed task')).toBeNull();
+    expect(tab.querySelector('.tab__indicator')).toBeNull();
+  });
   it('counts closed notes independently of view filters and reacts to task actions', async () => {
     const application = makeApplication([]);
     Reflect.set(application, 'rootPath', ROOT);

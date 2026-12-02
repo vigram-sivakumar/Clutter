@@ -37,19 +37,18 @@ export type TaskGroupId = (typeof TASK_GROUP_IDS)[number];
  */
 export type TaskExpansionKey = TaskGroupId | `${TaskGroupId}:${string}`;
 /**
- * The groups the Tasks settings page lets the user switch off — every group but Today, which always stays
- * visible. Anything else (a stale persisted `today`, a hand-edited file) is ignored on load, so Today
- * can never end up hidden with no way to bring it back.
+ * Only Overdue and Upcoming retain their legacy saved visibility overrides.
+ * Today is always present; Unplanned is present whenever it has active tasks.
  */
-export const HIDEABLE_TASK_GROUP_IDS: readonly TaskGroupId[] = TASK_GROUP_IDS.filter((id) => id !== 'today');
+export const HIDEABLE_TASK_GROUP_IDS: readonly TaskGroupId[] = ['overdue', 'upcoming'];
 
 /**
- * Default presentation: all task groups except Unplanned are shown in the sidebar.
+ * Default presentation: all task groups are available in the sidebar.
  */
 export const DEFAULT_TASK_DISPLAY_CONFIG: TaskDisplayConfig = {
   showCompleted: true,
   autoSortCompleted: false,
-  hiddenGroups: ['unscheduled'],
+  hiddenGroups: [],
 };
 
 // Due-date interpretation is centralized in taskDueDate.ts; each active task

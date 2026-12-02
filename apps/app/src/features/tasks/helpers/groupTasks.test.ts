@@ -207,11 +207,11 @@ describe('groupTasks', () => {
     }
   });
 
-  it('DEFAULT_TASK_DISPLAY_CONFIG keeps Unplanned hidden by default', () => {
+  it('DEFAULT_TASK_DISPLAY_CONFIG shows every sidebar group by default', () => {
     expect(DEFAULT_TASK_DISPLAY_CONFIG).toEqual({
       showCompleted: true,
       autoSortCompleted: false,
-      hiddenGroups: ['unscheduled'],
+      hiddenGroups: [],
     });
   });
 

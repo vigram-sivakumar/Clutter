@@ -570,15 +570,16 @@ describe('renderTasksByDate', () => {
     });
   });
 
-  it('hides the sidebar groups listed in displayConfig.hiddenGroups', () => {
+  it('honours legacy Overdue/Upcoming visibility but never hides Unplanned', () => {
     const dueToday = task({ text: 'Submit proposal', dueDate: '2026-08-04' });
     const dueSoon = task({ text: 'Book flights', dueDate: '2026-08-05' });
+    const overdue = task({ text: 'Past deadline', dueDate: '2026-08-03' });
     const undated = task({ text: 'Someday idea' });
 
     render(
       <>
         {renderTasksByDate({
-          tasks: [dueToday, dueSoon, undated],
+          tasks: [dueToday, dueSoon, overdue, undated],
           workspace: new Workspace(),
           onToggleComplete: vi.fn(),
           onOpenTask: vi.fn(),
@@ -598,7 +599,7 @@ describe('renderTasksByDate', () => {
     const titles = Array.from(document.querySelectorAll('.section-header__title')).map(
       (el) => el.textContent
     );
-    expect(titles).toEqual(['Today', 'Upcoming']);
+    expect(titles).toEqual(['Today', 'Upcoming', 'Unplanned']);
   });
 
   it('always shows Today, even if a stale hiddenGroups still lists it', () => {

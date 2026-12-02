@@ -165,8 +165,7 @@ export function renderTasksByDate<T extends TaskOccurrence>({
   resolveWikiLink,
   resolveTag,
   resolveEmbed,
-  // Every group shown unless the caller says otherwise (the app's own default hides Unplanned — see AppLayout).
-  displayConfig = { ...DEFAULT_TASK_DISPLAY_CONFIG, hiddenGroups: [] },
+  displayConfig = DEFAULT_TASK_DISPLAY_CONFIG,
   expandedGroups = [],
   onToggleGroup,
   groupTasksByDueDate = false,
@@ -177,8 +176,8 @@ export function renderTasksByDate<T extends TaskOccurrence>({
   // Unplanned is the guaranteed tail of the legacy upcoming array, and has its
   // own section here. Slice once instead of scanning unscheduled for every row.
   const upcoming = groups.upcoming.slice(0, groups.upcoming.length - unscheduled.length);
-  // Today is not a hideable group (the Tasks settings page doesn't offer it and AppLayout drops a stale persisted
-  // one), so the Today section below always renders.
+  // Only Overdue and Upcoming honour legacy hidden-group overrides.
+  // Today is always present; Unplanned appears when it has active tasks.
   const hidden = displayConfig.hiddenGroups ?? [];
 
   // A list over the limit shows its first `itemLimit` tasks, then a "N more" row that expands it in full. A list is a
@@ -291,7 +290,7 @@ export function renderTasksByDate<T extends TaskOccurrence>({
           {sectionBody('upcoming', upcoming)}
         </Section>
       )}
-      {!hidden.includes('unscheduled') && unscheduled.length > 0 && (
+      {unscheduled.length > 0 && (
         <Section
           hasHeader
           title="Unplanned"
