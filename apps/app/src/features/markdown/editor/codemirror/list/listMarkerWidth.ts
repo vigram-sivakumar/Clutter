@@ -1,41 +1,12 @@
 import type { EditorView } from '@codemirror/view';
 
 /**
- * Pixel-width calculators for each list-marker kind, feeding
- * `listLineDecoration.ts`'s hanging-indent padding. Read-only geometry —
- * this file never renders anything and never touches
- * `listMarkerDecoration.ts`'s own (locked) marker rendering; it only
- * reproduces, as numbers, the footprint that rendering already produces.
- *
- * **A marker's real footprint is its own box width *plus* its own
- * trailing margin** — not the box alone. This used to be true uniformly
- * for every marker kind (bullet/ordered/task all carried a real trailing
- * CSS margin), but bullet and ordered markers' trailing margin was later
- * removed in favor of a wider base box instead (`--md-list-marker-width`,
- * 28px, vs. the task checkbox's/blockquote marker's own unchanged
- * `--md-marker-width`, 24px) — see `getFixedListMarkerWidthPx()`'s own
- * doc comment. The task checkbox is the one kind that still carries a
- * real trailing margin: `.cm-task-checkbox`'s
- * `margin-right: calc(var(--md-marker-text-gap) - 5px)` (**-1px**).
- * Missing either of these — the bullet/ordered box width or the task
- * margin — produced a confirmed, live, reproducible bug: a wrapped row
- * landing off from its own item's first-line text by exactly the missed
- * amount, traced by comparing the marker's own measured
- * `getBoundingClientRect()` against where the following real text
- * actually started.
- *
- * Rather than hand-copy these three different margin *formulas* into
- * this file (a second, driftable place they could disagree with the CSS
- * — exactly what `.cm-ordered-list-marker`'s `padding-left` token
- * promotion elsewhere in this file was written to avoid), each is read
- * once from a synthetic, detached probe element carrying the *exact*
- * class list the real marker/checkbox uses, via `getComputedStyle()` —
- * the same "one source of truth, read once, cache" contract this file's
- * other geometry already follows. `getComputedStyle()` resolves a
- * `calc()`/custom-property margin to a final px value without requiring
- * the probe to be part of any real layout, so this needs no viewport
- * attachment, no `.cm-content` context, and has no dependency on
- * `listMarkerDecoration.ts`'s own decoration/paint state.
+ * Shared list footprint calculations for hanging indentation. Source-backed
+ * marks reserve the marker slot plus block gap; ordered marks may grow with
+ * their measured source text. Task widgets reserve the visual slot, a CSS
+ * gap compensated for one real separator space, and the real remaining
+ * source whitespace. Preserve the scoped, uncached margin probes and their
+ * forced layout read (native WebKit regression evidence below).
  */
 
 let cachedFixedMarkerWidthPx: number | null = null;
@@ -48,52 +19,30 @@ function readPxCustomProperty(propertyName: string, fallback: number): number {
   return match ? parseFloat(match[1]!) : fallback;
 }
 
-/**
- * The fixed marker *box* width used by the task checkbox — `var(--md-marker-width)`,
- * read once and cached. **Not** used by bullet/ordered markers anymore —
- * see `getFixedListMarkerWidthPx()` below for their own, independent
- * token. Callers wanting the real, complete task footprint (box + trailing
- * margin) should use `getTaskMarkerFootprintPx()` instead — this is
- * exported for cases that specifically need the box alone.
- */
+/** Width of the shared visual marker slot. */
 export function getFixedMarkerWidthPx(): number {
   if (cachedFixedMarkerWidthPx === null) {
-    cachedFixedMarkerWidthPx = readPxCustomProperty('--md-marker-width', 24);
+    cachedFixedMarkerWidthPx = readPxCustomProperty('--md-marker-width', 20);
   }
   return cachedFixedMarkerWidthPx;
 }
 
 let cachedFixedListMarkerWidthPx: number | null = null;
 
-/**
- * The fixed marker *box* width shared by bullet and ordered markers —
- * `var(--md-list-marker-width)`, read once and cached. Deliberately its
- * own token/getter, not `getFixedMarkerWidthPx()`'s `--md-marker-width`:
- * bullet/ordered markers' base width was raised from 24px to 28px without
- * changing the task checkbox's or blockquote marker's own 24px box, so
- * this can move independently of theirs.
- */
+/** Layout footprint of a source-backed marker: the slot and its gap. */
 export function getFixedListMarkerWidthPx(): number {
   if (cachedFixedListMarkerWidthPx === null) {
-    cachedFixedListMarkerWidthPx = readPxCustomProperty('--md-list-marker-width', 28);
+    cachedFixedListMarkerWidthPx = getFixedMarkerWidthPx() + readPxCustomProperty('--md-marker-text-gap', 8);
   }
   return cachedFixedListMarkerWidthPx;
 }
 
 let cachedOrderedMarkerPaddingPx: number | null = null;
 
-/**
- * `.cm-ordered-list-marker`'s own `padding-left` — `var(--md-marker-text-gap)`
- * (see that rule's own doc comment in `MarkdownEditor.css` for why it was
- * promoted from a bare `4px` literal to this token specifically so this
- * file can read the identical value, not a hand-copied duplicate). This
- * is *inside* the marker's own border-box (part of `min-width`'s
- * resolution), distinct from `getOrderedMarkerTrailingGapPx()`'s margin,
- * which is outside it.
- */
+/** Existing inner padding of the source-backed ordered mark; distinct from the block gap. */
 function getOrderedMarkerPaddingPx(): number {
   if (cachedOrderedMarkerPaddingPx === null) {
-    cachedOrderedMarkerPaddingPx = readPxCustomProperty('--md-marker-text-gap', 4);
+    cachedOrderedMarkerPaddingPx = readPxCustomProperty('--space-4', 4);
   }
   return cachedOrderedMarkerPaddingPx;
 }
@@ -128,6 +77,7 @@ function readMarginPx(
   const probe = document.createElement(tagName);
   probe.className = className;
   probe.style.cssText = 'position:absolute; visibility:hidden; pointer-events:none;';
+  if (probe.classList.contains('cm-task-checkbox')) setTaskMarkerSeparatorMetric(view, probe);
   view.dom.appendChild(probe);
   probe.getBoundingClientRect(); // force layout before reading computed style — see doc comment above
   const raw = getComputedStyle(probe)[marginProperty];
@@ -183,11 +133,11 @@ function getOrderedMarkerTrailingGapPx(view: EditorView): number {
 
 /**
  * `.cm-task-checkbox`'s own `margin-right` — the one kind whose gap is
- * negative. Not cached — see `getBulletMarkerTrailingGapPx()`'s own doc
+ * compensated for one ordinary source space. Not cached — see `getBulletMarkerTrailingGapPx()`'s own doc
  * comment for why.
  */
 function getTaskMarkerTrailingGapPx(view: EditorView): number {
-  return readMarginPx(view, 'button', 'cm-task-checkbox', 'marginRight');
+  return readMarginPx(view, 'button', 'cm-list-marker cm-task-checkbox', 'marginRight');
 }
 
 /**
@@ -221,7 +171,7 @@ export function getEmojiMarkerFootprintPx(view: EditorView): number {
 
 /**
  * The task checkbox's complete real footprint — fixed box width plus its
- * own (negative) trailing margin. Uniform regardless of the concealed
+ * own separator-compensated trailing margin. Uniform regardless of the concealed
  * marker's bullet/ordered kind or digit count — see this module's own
  * doc comment and `taskCheckboxDecoration.ts`'s for why the whole
  * `marker + separator + [ ]` run collapses to just this one widget.
@@ -356,4 +306,11 @@ export function refreshListMarkerWidthCache(): void {
   cachedOrderedMarkerPaddingPx = null;
   cachedMarkerFont = null;
   cachedMeasureContext = undefined;
+}
+
+/** The widget and its margin probe compensate one ordinary source space.
+ * Additional typed spaces remain real source text and are still measured by
+ * listLineDecoration, rather than being concealed or folded into the gap. */
+export function setTaskMarkerSeparatorMetric(view: EditorView, element: HTMLElement): void {
+  element.style.setProperty('--task-marker-space-width', `${getTaskSeparatorWidthPx(view, ' ')}px`);
 }

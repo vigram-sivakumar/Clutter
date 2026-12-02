@@ -16,8 +16,8 @@ let cachedIndentLevelPx: number | null = null;
  * Reads the `--md-indent` CSS custom property from the root element and
  * parses it to a numeric pixel value. Caches the result for reuse.
  *
- * The property is expected to be a CSS length value (e.g., "24px").
- * If the property is missing or cannot be parsed, falls back to 24px
+ * The property is expected to be a literal CSS pixel length (e.g., "28px").
+ * If the property is missing or cannot be parsed, falls back to 28px
  * (the current design-system default).
  */
 function readMarkdownIndent(): number {

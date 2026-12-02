@@ -49,8 +49,8 @@ describe('listMarkerWidth', () => {
   });
 
   describe('getFixedMarkerWidthPx (task checkboxes, blockquote marker)', () => {
-    it('falls back to 24px when --md-marker-width is unset (jsdom has no stylesheet)', () => {
-      expect(getFixedMarkerWidthPx()).toBe(24);
+    it('falls back to 20px when --md-marker-width is unset (jsdom has no stylesheet)', () => {
+      expect(getFixedMarkerWidthPx()).toBe(20);
     });
 
     it('caches the value across calls until an explicit refresh', () => {
@@ -67,12 +67,22 @@ describe('listMarkerWidth', () => {
   });
 
   describe('getFixedListMarkerWidthPx (bullet/ordered markers only)', () => {
-    it('falls back to 28px when --md-list-marker-width is unset (jsdom has no stylesheet)', () => {
+    it('derives the 28px footprint from the visual slot and block gap (jsdom has no stylesheet)', () => {
       expect(getFixedListMarkerWidthPx()).toBe(28);
     });
 
-    it('is independent of getFixedMarkerWidthPx (task/blockquote stay at 24px)', () => {
-      expect(getFixedListMarkerWidthPx()).not.toBe(getFixedMarkerWidthPx());
+    it('tracks the same marker-width and gap tokens instead of an independent list width', () => {
+      const root = document.documentElement;
+      root.style.setProperty('--md-marker-width', '22px');
+      root.style.setProperty('--md-marker-text-gap', '7px');
+      try {
+        refreshListMarkerWidthCache();
+        expect(getFixedMarkerWidthPx()).toBe(22);
+        expect(getFixedListMarkerWidthPx()).toBe(29);
+      } finally {
+        root.style.removeProperty('--md-marker-width');
+        root.style.removeProperty('--md-marker-text-gap');
+      }
     });
   });
 

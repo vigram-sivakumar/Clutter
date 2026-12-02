@@ -200,3 +200,21 @@ describe('document line-height authority', () => {
     expect(remaining).toEqual([]);
   });
 });
+
+describe('shared Markdown marker geometry', () => {
+  it('keeps the visual slot and source-backed footprint distinct', () => {
+    const tokens = read('design-system/tokens.css');
+    expect(tokens).toContain('--md-indent: 28px;');
+    expect(tokens).toContain('--md-marker-width: 20px;');
+    expect(tokens).toContain('--md-marker-height: var(--lh-md-body);');
+    expect(tokens).toContain('--md-marker-text-gap: var(--space-8);');
+    expect(tokens).toContain('--md-inline-icon-gap: var(--space-4);');
+    expect(tokens).toContain('--md-list-marker-width: calc(var(--md-marker-width) + var(--md-marker-text-gap));');
+    expect(tokens).not.toContain('--md-base-space:');
+    const css = read('features/markdown/editor/MarkdownEditor.css');
+    expect(css).toContain('margin-right: calc(var(--md-marker-text-gap) - var(--task-marker-space-width, 0px));');
+    expect(css).toContain('margin-inline-end: var(--md-inline-icon-gap);');
+    expect(css).toContain('left: calc(-1 * var(--md-list-marker-width));');
+    expect(css).toContain('inset-inline-start: calc((var(--md-marker-width) - var(--space-4)) / 2);');
+  });
+});

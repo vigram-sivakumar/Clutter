@@ -160,7 +160,7 @@
   gap: var(--md-marker-text-gap);
 }
 
-/* 24x24 wrapper, 16x16 icon centered inside it — matches
+/* 20x20 wrapper, 16x16 icon centered inside it — matches
    `.cm-invalid-embed__control`'s own icon-button proportions (`--height-md`
    square button, 16x16 svg centered) for visual rhythm, even though this
    icon isn't itself a button. */
@@ -170,7 +170,7 @@
   justify-content: center;
   flex: none;
   width: var(--md-marker-width);
-  height: var(--md-marker-height);
+  height: var(--lh-ui-body);
 }
 
 .cm-editor .cm-invalid-embed__icon {

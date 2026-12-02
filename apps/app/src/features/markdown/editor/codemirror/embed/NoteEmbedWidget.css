@@ -85,7 +85,7 @@
   justify-content: center;
   flex: none;
   width: var(--md-marker-width);
-  height: var(--md-marker-height);
+  height: var(--lh-ui-body);
 }
 
 .cm-note-embed__icon-wrap--emoji {

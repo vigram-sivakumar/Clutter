@@ -95,6 +95,9 @@
   padding-inline: 0;
   font-size: inherit;
 }
+.property-list .entry.property-list__name {
+  gap: var(--md-marker-text-gap);
+}
 
 /* An editable value (text, date): Input's wrapper doubles as the value
    cell. Input's own (icon-less) inline padding is cancelled by an equal

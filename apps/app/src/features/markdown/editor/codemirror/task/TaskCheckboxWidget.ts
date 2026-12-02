@@ -1,4 +1,5 @@
-import { WidgetType } from '@codemirror/view';
+import { WidgetType, type EditorView } from '@codemirror/view';
+import { setTaskMarkerSeparatorMetric } from '../list/listMarkerWidth';
 
 /**
  * The at-rest rendered form of a `TaskMarker` — the visual checkbox
@@ -37,12 +38,13 @@ export class TaskCheckboxWidget extends WidgetType {
     return this.checked === other.checked;
   }
 
-  override toDOM(): HTMLElement {
+  override toDOM(view: EditorView): HTMLElement {
     const button = document.createElement('button');
     button.type = 'button';
     button.setAttribute('role', 'checkbox');
     button.setAttribute('aria-checked', String(this.checked));
     button.classList.add('cm-list-marker', 'cm-task-checkbox');
+    setTaskMarkerSeparatorMetric(view, button);
 
     if (this.checked) {
       // Checked state: filled circle with checkmark — matches

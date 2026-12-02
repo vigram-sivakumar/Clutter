@@ -11,8 +11,8 @@ Branch: `testing/ui-typography-standardisation`. Base: `82b192922d7bff99aa0d6e86
 | UI font sizes | Candidate implemented | 20/14/13/12 role migration; source assertions added; complete tracked consumer audit and execution outstanding. |
 | UI line height and tracking | Candidate implemented in reviewed consumers | Four role heights and zero tracking; final inherited/shorthand/legacy consumer inventory outstanding. |
 | Document typography | Candidate implemented | Body 16/24, compact 14/24, annotations 12/16, heading tracking, divider and caret-clearance migration. Review line-level heading metrics, table and inline layout in native view. |
-| Marker geometry | In progress | 20px visual slot + 8px block gap, 28px footprint; preserve existing source-backed markers, task separator and variable ordered width. Inline gap 4px. |
-| Page alignment and projections | Pending | Properties, references, valid/invalid embeds, code headers, rich preview, folding gutter; verify actual common origins and first-line alignment. |
+| Marker geometry | Candidate implemented; optical/native checks outstanding | 20px visual slot + 8px block gap; derive 28px source-mark footprint; compensate one measured task separator; quote bar and inline gap aligned. Variable ordered width and source anchor retained; right-alignment and exact optical parity still need native evidence. |
+| Page alignment and projections | Partially implemented | Properties, references, valid/invalid embeds, code headers, rich preview, folding gutter; verify actual common origins and first-line alignment. |
 | Decorative surfaces | Pending | Extend visual paint, not measured layout; preserve existing code/reveal/atomic object owners and selection layering. |
 | Retire superseded tokens | Pending | Exact tracked CSS/TS/TSX consumer inventory including formulas, computed reads and tests; remove unused aliases only after replacement. |
 | Acceptance and integration | Blocked by missing execution evidence | Build, architecture checks, affected/full tests and native WebKit/Tauri verification; exact commit and owner approval required. |
@@ -55,3 +55,7 @@ Implementation checkpoints are not verified milestones. Do not report a percenta
 | Main / release | Not performed |
 
 Use the repository's documented verification commands on the exact candidate after the coherent batch is complete. Record actual commands, counts, failures, native scenarios and tested commit here. Keep the behavioural impact matrix in [typography.md](typography.md) current; do not weaken existing interaction assertions. No unrelated features or release in this sprint.
+
+### Marker implementation checkpoint
+
+Base `c9d9bb83116f408b8e7786a6932e58dffeed8005`. The common width is 20px; the source-backed box derives its 28px footprint rather than carrying an independent number. The bullet glyph is centred in the visual slot without transforming the source box; preserve source text, marker choice and existing caret association. Task checkbox and margin probe share the measured ordinary-space compensation; extra typed separators remain measured independently. The existing measured ordered-mark inner padding stays at 4px and variable width is preserved, rather than right-aligning source text before native caret/selection evidence. Quote rule moves to slot centre, fold gutter uses the full footprint, inline WikiLink keeps its separate 4px gap, property-name and reference gaps and embed icon slots adopt the new geometry. Native alignment of page chrome, code/embeds, folded and nested content remains outstanding; decorative surface extension not yet implemented. Tests added or migrated for the approved token delta only; not executed.
