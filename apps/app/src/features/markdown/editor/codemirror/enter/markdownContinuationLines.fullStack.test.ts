@@ -7,6 +7,7 @@ vi.hoisted(() => {
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ensureSyntaxTree } from '@codemirror/language';
+import { redo, undo } from '@codemirror/commands';
 import { EditorSelection } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
@@ -442,5 +443,66 @@ describe('Repeated hard breaks preserve marker-line geometry', () => {
     assertMarkerGutter(view, 5);
     view.dispatch({ selection: EditorSelection.cursor(0) });
     assertMarkerGutter(view, 1);
+  });
+});
+
+
+describe('Enter at the text start of a populated hard-break continuation', () => {
+  it.each([
+    ['paragraph', 'first\\\n|second', 'first\n|second'],
+    ['bullet', '- first\\\n  |second', '- first\n- |second'],
+    ['star', '* first\\\n  |second', '* first\n* |second'],
+    ['plus', '+ first\\\n  |second', '+ first\n+ |second'],
+    ['emoji', '🍒 first\\\n   |second', '🍒 first\n🍒 |second'],
+    ['ordered with tail', '1. first\\\n   |second\n2. third', '1. first\n2. |second\n3. third'],
+    ['unchecked task', '- [ ] first\\\n  |second', '- [ ] first\n- [ ] |second'],
+    ['completed task', '- [x] first\\\n  |second', '- [x] first\n- [ ] |second'],
+    ['ordered task', '2. [x] first\\\n   |second', '2. [x] first\n3. [ ] |second'],
+    ['nested list', '- parent\n  - first\\\n    |second', '- parent\n  - first\n  - |second'],
+    ['quoted list', '> - first\\\n>   |second', '> - first\n> - |second'],
+    ['standard quote', '> first\\\n> |second', '> first\n> |second'],
+    ['native quote', '" first\\\n" |second', '" first\n" |second'],
+    ['nested quote', '>> first\\\n>> |second', '>> first\n>> |second'],
+    ['multiple breaks', '- [ ] first\\\n  second\\\n  |third', '- [ ] first\\\n  second\n- [ ] |third'],
+    ['suffix whitespace', '- first\\\n  | second', '- first\n- | second'],
+  ])('%s consumes only the obsolete boundary', (_name, before, after) => {
+    const view = mount(before);
+    press(view, 'Enter');
+    ensureSyntaxTree(view.state, view.state.doc.length, 5000);
+    expect(shown(view)).toBe(after);
+    expect(view.contentDOM.textContent).not.toContain('\\');
+    expect(undo(view)).toBe(true);
+    expect(shown(view)).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(shown(view)).toBe(after);
+  });
+
+  it('converts a freshly split task into two siblings, with no orphan marker or empty line', () => {
+    const view = mount('- [x] first|second');
+    press(view, 'Enter', true);
+    ensureSyntaxTree(view.state, view.state.doc.length, 5000);
+    expect(shown(view)).toBe('- [x] first\\\n  |second');
+    press(view, 'Enter');
+    ensureSyntaxTree(view.state, view.state.doc.length, 5000);
+    expect(shown(view)).toBe('- [x] first\n- [ ] |second');
+    expect(view.contentDOM.textContent).not.toContain('\\');
+    expect(view.contentDOM.querySelectorAll('.cm-line')).toHaveLength(2);
+  });
+
+  it('does not consume an escaped backslash or a backslash in code', () => {
+    const escaped = mount('first\\\\\n|second');
+    press(escaped, 'Enter');
+    expect(escaped.state.doc.toString()).toContain('first\\\\');
+    const code = mount('~~~\nfirst\\\n|second\n~~~');
+    press(code, 'Enter');
+    expect(code.state.doc.toString()).toContain('first\\');
+  });
+
+  it('keeps a preceding valid hard break when splitting after some continuation text', () => {
+    const view = mount('- [ ] first\\\n  sec|ond');
+    press(view, 'Enter');
+    ensureSyntaxTree(view.state, view.state.doc.length, 5000);
+    expect(shown(view)).toBe('- [ ] first\\\n  sec\n- [ ] |ond');
+    expect(view.contentDOM.textContent).not.toContain('\\');
   });
 });

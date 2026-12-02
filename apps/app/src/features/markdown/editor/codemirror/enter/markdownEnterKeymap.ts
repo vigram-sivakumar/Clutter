@@ -1198,13 +1198,11 @@ const continueEmojiListItem: StateCommand = ({ state, dispatch }) => {
  * `defaultKeymap`'s `insertNewlineAndIndent`.
  */
 /**
- * Explicit hard-break continuations are part of the list item's text, unlike
- * ordinary source-indented continuation paragraphs. Enter splits that item
- * using its existing marker and the same ordered-tail safety policy as the
- * marker-line commands. A still-empty pending break is replaced, not left as
- * a literal backslash on the preceding item.
+ * The single Enter boundary for backslash hard breaks. Use the existing
+ * parser-backed marker owner, not a literal trailing-backslash scan.
+ * Only a single collapsed caret on the following physical line qualifies.
  */
-const continueHardBreakListItem: StateCommand = ({ state, dispatch }) => {
+function hardBreakContinuationAt(state: EditorState) {
   const { selection, doc } = state;
   if (selection.ranges.length !== 1 || !selection.main.empty) {
     return false;
@@ -1220,6 +1218,26 @@ const continueHardBreakListItem: StateCommand = ({ state, dispatch }) => {
     return false;
   }
   const pending = isPendingBreak(state, previous.from, previous.to);
+  const offset = pos - line.from;
+  const quoteEnd = quotePrefixOf(line.text).end;
+  const atContentStart = offset >= quoteEnd &&
+    /^[ \t]*$/.test(line.text.slice(quoteEnd, offset));
+  return { pos, line, previous, hardBreak, pending, atContentStart };
+}
+
+type HardBreakContinuation = Exclude<ReturnType<typeof hardBreakContinuationAt>, false>;
+
+/**
+ * Explicit hard-break continuations are part of the list item's text, unlike
+ * ordinary source-indented continuation paragraphs. Split through the same
+ * marker and ordered-tail policy as before, replacing the old boundary if
+ * no continuation text belongs to the original item.
+ */
+function continueHardBreakListItem(
+  { state, dispatch }: Parameters<StateCommand>[0],
+  { pos, line, previous, hardBreak, pending, atContentStart }: HardBreakContinuation
+): boolean {
+  const { doc } = state;
 
   // A break within a quote/code child of a list belongs to that child,
   // not to the enclosing list. A list inside a quote still owns its text.
@@ -1269,7 +1287,11 @@ const continueHardBreakListItem: StateCommand = ({ state, dispatch }) => {
     : { insertMarkerText: markerText, tailShiftEdits: [] as RenumberEdit[] };
   const insert = state.lineBreak + indent + insertMarkerText
     + doc.sliceString(separator.from, separator.to) + (task ? '[ ] ' : '');
-  const from = pending ? hardBreak.from : pos;
+  // At the continuation's text start, the existing break is the split
+  // point. Consume it and its prefix, rather than leaving an empty line
+  // and a now-literal backslash behind. A mid/end split keeps the earlier
+  // hard break because its left-hand continuation still belongs to the item.
+  const from = pending || atContentStart ? hardBreak.from : pos;
   const to = pending ? line.to : pos;
   const changes = [{ from, to, insert }, ...tailShiftEdits].sort((a, b) => a.from - b.from);
   dispatch(state.update({
@@ -1279,10 +1301,33 @@ const continueHardBreakListItem: StateCommand = ({ state, dispatch }) => {
     userEvent: 'input',
   }));
   return true;
+}
+
+/**
+ * A populated prose/quote continuation at its start is the same split as
+ * ordinary Enter on the original, unsplit line. Its newline and prefix
+ * already exist: convert the boundary by consuming only the hard-break
+ * marker. Keep the existing empty-quote/list exit rules and ordinary
+ * mid-line Enter behavior.
+ */
+const continueHardBreak: StateCommand = (target) => {
+  const continuation = hardBreakContinuationAt(target.state);
+  if (!continuation) return false;
+  if (continueHardBreakListItem(target, continuation)) return true;
+  const { hardBreak, pending, atContentStart, pos, line } = continuation;
+  if (pending || !atContentStart || !/\S/.test(target.state.doc.sliceString(pos, line.to))) return false;
+
+  target.dispatch(target.state.update({
+    changes: { from: hardBreak.from, to: hardBreak.to },
+    selection: EditorSelection.cursor(pos - (hardBreak.to - hardBreak.from)),
+    scrollIntoView: true,
+    userEvent: 'input',
+  }));
+  return true;
 };
 
 export const markdownEnterCommand: StateCommand = (target) =>
-  continueHardBreakListItem(target) ||
+  continueHardBreak(target) ||
   exitEmptyBlockquoteContinuation(target) ||
   continueClutterQuote(target) ||
   continueEmojiListItem(target) ||
