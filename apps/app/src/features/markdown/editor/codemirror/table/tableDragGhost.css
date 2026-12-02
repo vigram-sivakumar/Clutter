@@ -70,7 +70,7 @@
   box-sizing: border-box;
   padding: var(--space-6) var(--space-12);
   font-size: var(--text-md-compact);
-  line-height: var(--lh-body-small);
+  line-height: var(--lh-md-body);
   border-bottom: var(--cm-table-border-thickness) solid
     var(--cm-table-border-color);
   border-right: var(--cm-table-border-thickness) solid

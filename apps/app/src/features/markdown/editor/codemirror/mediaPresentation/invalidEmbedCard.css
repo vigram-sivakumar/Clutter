@@ -204,16 +204,18 @@
 
 .cm-editor .cm-invalid-embed__title,
 .cm-editor .cm-note-embed__title {
-  font-size: var(--text-md-compact);
-  line-height: var(--lh-body-small);
+  font-size: var(--text-ui-body);
+  line-height: var(--lh-ui-body);
+  letter-spacing: var(--ls-ui);
   color: var(--foreground-primary);
   white-space: nowrap;
 }
 
 .cm-editor .cm-invalid-embed__source,
 .cm-editor .cm-note-embed__path {
-  font-size: var(--text-md-compact);
-  line-height: var(--lh-body-small);
+  font-size: var(--text-ui-secondary);
+  line-height: var(--lh-ui-secondary);
+  letter-spacing: var(--ls-ui);
   color: var(--foreground-tertiary);
   white-space: nowrap;
   overflow: hidden;

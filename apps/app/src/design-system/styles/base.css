@@ -119,8 +119,9 @@ a::after {
 }
 
 [data-node-id] {
-  font-size: var(--text-body);
-  line-height: var(--lh-body);
+  font-size: var(--text-md-body);
+  line-height: var(--lh-md-body);
+  letter-spacing: var(--ls-md-body);
   font-weight: var(--fw-regular);
 }
 

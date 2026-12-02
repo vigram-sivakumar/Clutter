@@ -9,7 +9,7 @@
 .reference .section-header {
   width: fit-content;
   font-size: var(--text-ui-body);
-  line-height: var(--lh-body-small);
+  line-height: var(--lh-ui-body);
   /* font-weight: var(--fw-medium); */
   padding-inline: 0;
   color: var(--foreground-secondary);
@@ -54,7 +54,7 @@
 /* Reference Entry — one reference; the group heading is its own target with the same treatment */
 .reference__heading {
   font-size: var(--text-ui-secondary);
-  line-height: var(--lh-label);
+  line-height: var(--lh-ui-secondary);
   color: var(--foreground-tertiary);
   padding-inline: 6px;
   width: fit-content;
@@ -72,14 +72,14 @@
 .reference__entry .app-icon,
 .reference__entry .checkbox {
   flex-shrink: 0;
-  height: var(--lh-body);
+  height: var(--lh-md-body);
   width: var(--md-marker-width);
   margin-top: 0;
 }
 
 .reference-entry__body {
-  font-size: var(--text-ui-body);
-  line-height: var(--lh-body-small);
+  font-size: var(--text-md-compact);
+  line-height: var(--lh-md-body);
   color: var(--foreground-primary);
 }
 .reference__divider {
@@ -117,7 +117,7 @@
   width: auto;
   max-width: none;
   /* A compact entry, not the whole block: clip at a line boundary (six editor lines). */
-  max-height: calc(var(--cm-content) * var(--lh-cm-content) * 6);
+  max-height: calc(var(--lh-md-body) * 6);
   overflow: hidden;
   /*
    * Inert. The entry around it is the one navigation target, so every pointer event must reach it — a wiki

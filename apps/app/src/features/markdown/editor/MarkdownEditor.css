@@ -66,8 +66,9 @@
    * so `inherit` here resolved to that forced monospace, not the app's
    * font. Setting the token directly bypasses the inherited value. */
   font-family: var(--font-sans);
-  font-size: var(--cm-content);
-  line-height: var(--lh-cm-content);
+  font-size: var(--text-md-body);
+  line-height: var(--lh-md-body);
+  letter-spacing: var(--ls-md-body);
 
   /* `.cm-content` is a flex item of `.cm-scroller` (`flex: 2 1 auto`, set
    * by CM6 itself). Flex items default to `min-width: auto`, which floors
@@ -137,9 +138,9 @@
  * (`color: transparent`, clipped by `overflow: hidden` + the fixed
  * `width`) non-breaking space gives the box the SAME font-metric-driven
  * natural height real text gets, automatically tracking whatever
- * `--cm-content`/`--lh-cm-content` (or a future font/size change) the
+ * `--text-md-body`/`--lh-md-body` (or a future font/size change) the
  * line actually uses — confirmed directly: with this content and
- * `line-height: normal` (not the line's inherited 1.5 multiplier, which
+ * `line-height: normal` (not the line's inherited 24px line height, which
  * overshoots to the full 24px line box), the resulting box height was
  * measured at exactly 19px, matching the real-text cursor's height to
  * the pixel. `vertical-align: text-top` (confirmed empirically to
@@ -177,31 +178,37 @@
 .cm-editor .tok-heading1 {
   font-size: var(--text-heading-1);
   line-height: var(--lh-heading-1);
+  letter-spacing: var(--ls-heading-1);
 }
 
 .cm-editor .tok-heading2 {
   font-size: var(--text-heading-2);
   line-height: var(--lh-heading-2);
+  letter-spacing: var(--ls-heading-2);
 }
 
 .cm-editor .tok-heading3 {
   font-size: var(--text-heading-3);
   line-height: var(--lh-heading-3);
+  letter-spacing: var(--ls-heading-3);
 }
 
 .cm-editor .tok-heading4 {
   font-size: var(--text-heading-4);
   line-height: var(--lh-heading-4);
+  letter-spacing: var(--ls-heading-4);
 }
 
 .cm-editor .tok-heading5 {
   font-size: var(--text-heading-5);
   line-height: var(--lh-heading-5);
+  letter-spacing: var(--ls-heading-5);
 }
 
 .cm-editor .tok-heading6 {
   font-size: var(--text-heading-6);
   line-height: var(--lh-heading-6);
+  letter-spacing: var(--ls-heading-6);
 }
 
 /*
@@ -712,7 +719,7 @@
     Roboto Mono,
     monospace;
   font-size: var(--text-md-compact);
-  line-height: 24px;
+  line-height: var(--lh-md-body);
   padding-inline: var(--space-12);
   /* Line-number gutter (2026-09-11) — reserves a column, sized to this
      block's own largest number (`--code-gutter-digits`, now set per-line —
@@ -961,7 +968,8 @@
 .cm-editor .cm-code-block-language {
   color: var(--syntax-code-label);
   font-size: var(--text-md-annotation);
-  letter-spacing: 0.02em;
+  line-height: var(--lh-md-annotation);
+  letter-spacing: var(--ls-md-body);
 }
 
 /*
@@ -1435,7 +1443,7 @@
   position: relative;
   font-size: 0;
   line-height: 0;
-  padding: 12px 0;
+  padding: calc(var(--lh-md-body) / 2) 0;
 }
 
 .cm-editor .cm-hr-line::after {
@@ -1472,7 +1480,7 @@
   position: relative;
   font-size: 0;
   line-height: 0;
-  padding: 12px 0;
+  padding: calc(var(--lh-md-body) / 2) 0;
 }
 
 .cm-editor .cm-hr-line-wavy::after {
@@ -1515,7 +1523,7 @@
   position: relative;
   font-size: 0;
   line-height: 0;
-  padding: 12px 0;
+  padding: calc(var(--lh-md-body) / 2) 0;
 }
 
 .cm-editor .cm-hr-line-double::after {
@@ -1550,7 +1558,7 @@
   position: relative;
   font-size: 0;
   line-height: 0;
-  padding: 12px 0;
+  padding: calc(var(--lh-md-body) / 2) 0;
 }
 
 .cm-editor .cm-hr-line-dotted::after {
@@ -1604,9 +1612,8 @@
  * despite `align-items: center` correctly centering the rule/text
  * children *relative to each other* inside that undersized box). Setting
  * `height` to the exact same line-height the line box itself uses
- * (`--cm-content` × `--lh-cm-content` — the same tokens `.cm-content`
- * itself computes its `line-height` from, so this tracks any future
- * font/line-height change automatically rather than hardcoding `24px`)
+ * (`--lh-md-body` — the same token used by `.cm-content`, so this tracks
+ * future line-height changes automatically rather than hardcoding `24px`)
  * makes the widget's own box exactly as tall as the line; `vertical-align:
  * top` then aligns that box's top edge to the line box's own top edge
  * (the correct anchor once the two heights are equal, since a `top`-
@@ -1655,7 +1662,7 @@
   align-items: center;
   gap: var(--space-12);
   width: 100%;
-  height: calc(var(--cm-content) * var(--lh-cm-content));
+  height: var(--lh-md-body);
   vertical-align: top;
   contain: inline-size;
 }
@@ -1689,8 +1696,8 @@
   white-space: nowrap;
   color: var(--foreground-tertiary);
   font-size: var(--text-md-annotation);
-  line-height: var(--lh-label-small);
-  letter-spacing: var(--ls-label-small);
+  line-height: var(--lh-md-annotation);
+  letter-spacing: var(--ls-md-body);
 }
 
 /*
@@ -1943,7 +1950,7 @@
   font-size: var(--text-md-compact);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-  line-height: var(--lh-body-small);
+  line-height: var(--lh-md-body);
 
   cursor: pointer;
 }
@@ -2119,7 +2126,7 @@
   margin-inline: var(--space-6);
   background: transparent;
   border: 0 solid transparent;
-  font-size: var(--text-body);
+  font-size: var(--text-md-body);
   font-weight: var(--fw-extrabold);
   line-height: 1;
   color: var(--foreground-placeholder);

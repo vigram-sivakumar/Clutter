@@ -57,12 +57,13 @@
   --note-page-canvas-space-sm: var(--space-12);
   --note-page-canvas-space-md: var(--space-20);
   --note-page-canvas-space-lg: var(--space-28);
-  /* Gap between list items (and lines within one) — 0: the 1.5 line height alone separates rows. Raise to open lists up. */
+  /* Gap between list items (and lines within one) — 0: the document line height alone separates rows. Raise to open lists up. */
   --note-page-canvas-list-item-gap: 0px;
 
   font-family: var(--font-sans);
-  font-size: var(--cm-content);
-  line-height: var(--lh-cm-content);
+  font-size: var(--text-md-body);
+  line-height: var(--lh-md-body);
+  letter-spacing: var(--ls-md-body);
   color: var(--foreground-primary);
 
   /*
@@ -148,26 +149,32 @@
 .note-page-canvas h1 {
   font-size: var(--text-heading-1);
   line-height: var(--lh-heading-1);
+  letter-spacing: var(--ls-heading-1);
 }
 .note-page-canvas h2 {
   font-size: var(--text-heading-2);
   line-height: var(--lh-heading-2);
+  letter-spacing: var(--ls-heading-2);
 }
 .note-page-canvas h3 {
   font-size: var(--text-heading-3);
   line-height: var(--lh-heading-3);
+  letter-spacing: var(--ls-heading-3);
 }
 .note-page-canvas h4 {
   font-size: var(--text-heading-4);
   line-height: var(--lh-heading-4);
+  letter-spacing: var(--ls-heading-4);
 }
 .note-page-canvas h5 {
   font-size: var(--text-heading-5);
   line-height: var(--lh-heading-5);
+  letter-spacing: var(--ls-heading-5);
 }
 .note-page-canvas h6 {
   font-size: var(--text-heading-6);
   line-height: var(--lh-heading-6);
+  letter-spacing: var(--ls-heading-6);
 }
 .note-page-canvas .markdown-blocks__list {
   /* list -> surrounding content: moderate gap. */
@@ -338,7 +345,8 @@
   background: var(--fenced-code-surface);
   border-radius: var(--radius-md);
   font-family: ui-monospace, monospace;
-  font-size: 0.9em;
+  font-size: var(--text-md-compact);
+  line-height: var(--lh-md-body);
   white-space: pre-wrap;
 }
 
@@ -350,6 +358,8 @@
 .note-page-canvas .markdown-blocks__table th,
 .note-page-canvas .markdown-blocks__table td {
   padding: var(--space-6) var(--space-10);
+  font-size: var(--text-md-compact);
+  line-height: var(--lh-md-body);
   border: 1px solid var(--border-strong);
   text-align: start;
 }
@@ -389,6 +399,8 @@
   border-top-style: dashed;
 }
 .note-page-canvas .markdown-blocks__rule-label {
+  font-size: var(--text-md-annotation);
+  line-height: var(--lh-md-annotation);
   color: var(--foreground-tertiary);
 }
 

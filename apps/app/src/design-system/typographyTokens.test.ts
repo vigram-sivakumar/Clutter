@@ -81,13 +81,13 @@ describe('application typography usage contract', () => {
     for (const [name, size] of Object.entries({
       'text-display': 36, 'text-heading-1': 28, 'text-heading-2': 24,
       'text-heading-3': 20, 'text-heading-4': 18, 'text-heading-5': 16,
-      'text-heading-6': 14, 'cm-content': 16, 'text-body': 16,
+      'text-heading-6': 14, 'text-md-body': 16, 'text-body': 16,
       'text-md-compact': 14, 'text-md-annotation': 12, 'icon-emoji-inline': 14,
     })) {
       expect(tokens).toContain(`--${name}: ${size}px;`);
     }
     expect(read('app/layouts/page/header/Page.Title.css')).toContain('font-size: var(--text-display)');
-    expect(read('features/markdown/editor/MarkdownEditor.css')).toContain('font-size: var(--cm-content)');
+    expect(read('features/markdown/editor/MarkdownEditor.css')).toContain('font-size: var(--text-md-body)');
     expect(fontSizes('features/markdown/editor/codemirror/completionPopup/completionRow.css', '.completion-row__emoji')).toEqual(['var(--icon-emoji-inline)']);
   });
 });
@@ -99,7 +99,7 @@ describe('application line-height roles', () => {
       title: 28, body: 20, control: 20, secondary: 16,
     });
     expect(tokens).toContain('--ls-ui: 0;');
-    expect(tokens).toContain('--lh-cm-content: 1.5;');
+    expect(tokens).toContain('--lh-md-body: 24px;');
   });
 
   it('assigns role line heights in shared entries and controls without resizing their boxes', () => {
@@ -161,7 +161,7 @@ describe('application line-height roles', () => {
         expect(declarations, path).toContain(`line-height: var(--lh-ui-${role});`);
       }
     }
-    expect(read('design-system/styles/base.css')).toContain('font-size: var(--text-body);');
+    expect(read('design-system/styles/base.css')).toContain('font-size: var(--text-md-body);');
   });
 
   it('uses paired UI roles in collection tables, search, PDF chrome and feature dialogs', () => {
@@ -174,5 +174,29 @@ describe('application line-height roles', () => {
     }
     expect(read('features/pdf/PdfViewer.css')).toContain('line-height: 0;');
     expect(read('features/pdf/PdfViewer.css')).toContain('line-height: 1;');
+  });
+});
+
+describe('document line-height authority', () => {
+  it('uses a single pixel line height for prose, compact code, table cells and reference clipping', () => {
+    const tokens = read('design-system/tokens.css');
+    expect(tokens).toContain('--text-md-body: 16px;');
+    expect(tokens).toContain('--lh-md-body: 24px;');
+    expect(tokens).toContain('--lh-md-annotation: 16px;');
+    expect(tokens).toContain('--ls-md-body: 0;');
+    const editor = read('features/markdown/editor/MarkdownEditor.css');
+    expect(editor).toContain('height: var(--lh-md-body);');
+    expect(editor).toContain('padding: calc(var(--lh-md-body) / 2) 0;');
+    expect(read('app/layouts/page/reference/Reference.css')).toContain('max-height: calc(var(--lh-md-body) * 6);');
+    const table = read('features/markdown/editor/codemirror/table/tableWidget.css');
+    expect(table).toContain('min-height: var(--lh-md-body);');
+    expect(table.match(/line-height: var\(--lh-md-body\);/g)).toHaveLength(2);
+    expect(read('features/markdown/editor/codemirror/table/tableDragGhost.css')).toContain('line-height: var(--lh-md-body);');
+    expect(read('features/collection/components/note/preview/NotePageCanvas.css')).toContain('line-height: var(--lh-md-body);');
+    const remaining: string[] = [];
+    for (const path of sourceFiles(src)) {
+      if (/--(?:lh-)?cm-content(?![\w-])/.test(strip(readFileSync(path, 'utf8')))) remaining.push(relative(src, path));
+    }
+    expect(remaining).toEqual([]);
   });
 });

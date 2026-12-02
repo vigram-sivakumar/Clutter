@@ -245,7 +245,7 @@
     var(--cm-table-border-color);
   padding: var(--space-6) var(--space-12);
   font-size: var(--text-md-compact);
-  line-height: var(--lh-body-small);
+  line-height: var(--lh-md-body);
   text-align: left;
   vertical-align: top;
 }
@@ -281,7 +281,7 @@
    * click handler is attached to `element`, not `wrapper`, for exactly
    * this reason) — this rule is purely cosmetic now.
    *
-   * `var(--lh-body-small)` (24px), not `1.2em` (16.8px at this table's
+   * `var(--lh-md-body)` (24px), not `1.2em` (16.8px at this table's
    * 14px font) — matching the `th`/`td` rule's own `line-height` exactly,
    * not an arbitrary smaller multiple of the font size. A cell with real
    * text already renders at the full 24px line-height regardless of this
@@ -295,7 +295,7 @@
    * that jump: an empty cell now occupies the same height activated or
    * not.
    */
-  min-height: var(--lh-body-small);
+  min-height: var(--lh-md-body);
 }
 
 .cm-editor .cm-table-wrapper .cm-table-cell-wrapper .cm-editor {
@@ -306,12 +306,12 @@
  * mounted via the same `createEditorView()` factory the root document
  * editor uses — `tableActiveCellController.ts`) inherits
  * `MarkdownEditor.css`'s `.markdown__editor .cm-content` rule
- * (`font-size: var(--cm-content)` / `line-height: var(--lh-cm-content)` —
- * 16px/1.5, the *root document's* own body text size), since that
+ * (`font-size: var(--text-md-body)` / `line-height: var(--lh-md-body)` —
+ * 16px/24px, the *root document's* own body text size), since that
  * selector matches any `.cm-content` in the DOM, nested ones included —
  * it has no way to know this particular `.cm-content` belongs to a table
  * cell. Every *inactive* cell (`th`/`td`'s own rule, above) renders at
- * this table's smaller `--text-body-small`/`--lh-body-small` instead, so
+ * this table's smaller `--text-md-compact`/`--lh-md-body` instead, so
  * without this override a row visibly grows while one of its cells is
  * active and shrinks back the instant it deactivates — confirmed
  * directly (32.8px inactive vs. 41px active, live-measured). Matching the
@@ -319,7 +319,7 @@
  * (and the row-height jump it caused) without changing either value. */
 .cm-editor .cm-table-wrapper .cm-table-cell-wrapper .cm-editor .cm-content {
   font-size: var(--text-md-compact);
-  line-height: var(--lh-body-small);
+  line-height: var(--lh-md-body);
 }
 
 .cm-editor .cm-table-widget-align-center {

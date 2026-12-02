@@ -179,7 +179,7 @@
   --text-heading-4: 18px;
   --text-heading-5: 16px;
   --text-heading-6: 14px;
-  --cm-content: 16px;
+  --text-md-body: 16px;
 
   --text-body: 16px;
   /* Document-owned compact text and annotations: preserve existing metrics. */
@@ -201,7 +201,8 @@
   --lh-heading-4: 24px;
   --lh-heading-5: 24px;
   --lh-heading-6: 24px;
-  --lh-cm-content: 1.5;
+  --lh-md-body: 24px;
+  --lh-md-annotation: 16px;
 
   /* Application text roles; independent of control and row dimensions. */
   --lh-ui-title: 28px;
@@ -227,6 +228,7 @@
   --ls-heading-5: 0;
   --ls-heading-6: 0;
 
+  --ls-md-body: 0;
   --ls-body: 0;
   --ls-ui: 0;
 
