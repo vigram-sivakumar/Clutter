@@ -854,6 +854,40 @@ describe('DailyNotesList — Earlier/Upcoming expansion (owned by DailyNotesSide
     expect(dailyNotesSidebarState.upcomingExpanded).toBe(false);
   });
 
+  it('suppresses stale hover after pointer activation until actual mouse movement over the action', () => {
+    const { vault, query, membershipSelector, workspace } = setupWithPastMonth();
+    const dailyNotesSidebarState = new DailyNotesSidebarState();
+    renderList({ vault, query, membershipSelector, workspace, dailyNotesSidebarState });
+
+    const action = screen.getByRole('button', { name: 'Show earlier' });
+    expect(action).not.toHaveAttribute('data-hover-suppressed');
+    action.focus();
+
+    fireEvent.click(action, { detail: 1, clientX: 80, clientY: 100 });
+    expect(action).toHaveAttribute('data-hover-suppressed', 'true');
+    expect(action).toHaveAttribute('aria-expanded', 'true');
+    expect(action).toHaveFocus();
+
+    // A layout-driven event at the original pointer coordinates is not movement.
+    fireEvent.mouseMove(action, { clientX: 80, clientY: 100 });
+    expect(action).toHaveAttribute('data-hover-suppressed', 'true');
+    fireEvent.mouseMove(action, { clientX: 81, clientY: 200 });
+    expect(action).not.toHaveAttribute('data-hover-suppressed');
+
+    fireEvent.click(action, { detail: 1, clientX: 81, clientY: 200 });
+    expect(action).toHaveAttribute('data-hover-suppressed', 'true');
+    expect(action).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.mouseMove(action, { clientX: 82, clientY: 100 });
+    expect(action).not.toHaveAttribute('data-hover-suppressed');
+
+    // Keyboard-generated click does not initiate mouse hover suppression.
+    fireEvent.click(action, { detail: 0 });
+    expect(action).toHaveAttribute('aria-expanded', 'true');
+    expect(action).not.toHaveAttribute('data-hover-suppressed');
+    expect(action).toHaveFocus();
+    expect(dailyNotesSidebarState.upcomingExpanded).toBe(false);
+  });
+
   it('stays expanded across a remount that reuses the same DailyNotesSidebarState (e.g. switching sidebar tabs and back)', () => {
     const { vault, query, membershipSelector, workspace, pastMonthIso } = setupWithPastMonth();
     const dailyNotesSidebarState = new DailyNotesSidebarState();

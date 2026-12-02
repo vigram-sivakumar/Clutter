@@ -4,6 +4,7 @@ import {
   useEffect,
   useImperativeHandle,
   useRef,
+  useState,
 } from 'react';
 import type { Folder } from '@core/vault/models';
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
@@ -291,6 +292,9 @@ export const DailyNotesList = forwardRef<
   const sidebarState = useDailyNotesSidebarState(dailyNotesSidebarState);
   const isUpcomingExpanded = sidebarState.upcomingExpanded;
   const isEarlierExpanded = sidebarState.earlierExpanded;
+  // WebKit can retain :hover after the disclosure moves during a click.
+  // Suppress only that visual state until the mouse actually moves over it.
+  const [earlierHoverResetAt, setEarlierHoverResetAt] = useState<{ x: number; y: number } | null>(null);
   // The Show emoji setting (off by default): whether a row shows its note's emoji.
   const showEmoji = useShowDailyNoteEmoji();
 
@@ -544,7 +548,19 @@ export const DailyNotesList = forwardRef<
               size="xs"
               leading={<AppIcon icon="arrowUp" />}
               aria-expanded={isEarlierExpanded}
-              onClick={() => sidebarState.setEarlierExpanded(!isEarlierExpanded)}
+              data-hover-suppressed={earlierHoverResetAt !== null || undefined}
+              onClick={(event) => {
+                if (event.detail > 0) {
+                  setEarlierHoverResetAt({ x: event.clientX, y: event.clientY });
+                }
+                sidebarState.setEarlierExpanded(!isEarlierExpanded);
+              }}
+              onMouseMove={(event) => {
+                if (earlierHoverResetAt &&
+                  (event.clientX !== earlierHoverResetAt.x || event.clientY !== earlierHoverResetAt.y)) {
+                  setEarlierHoverResetAt(null);
+                }
+              }}
             >
               {isEarlierExpanded ? 'Hide earlier' : 'Show earlier'}
             </Button>

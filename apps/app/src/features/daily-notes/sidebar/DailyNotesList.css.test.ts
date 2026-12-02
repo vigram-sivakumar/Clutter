@@ -17,6 +17,9 @@ it('changes the Earlier action colour only on hover, retaining keyboard focus in
   const secondary = rules.filter(rule => rule.declarations.includes('color: var(--foreground-secondary)'));
   expect(secondary.map(rule => rule.selector)).toEqual([action + ':not(:disabled):hover']);
   expect(secondary[0]?.declarations).toContain('background: transparent');
+  const suppressed = rules.find(rule => rule.selector === action + ':not(:disabled)[data-hover-suppressed]:hover');
+  expect(suppressed?.declarations).toContain('color: var(--foreground-tertiary)');
+  expect(suppressed?.declarations).not.toContain('transition');
   expect(rules.find(rule => rule.selector === '.daily-notes-earlier-disclosure__action:focus-visible')?.declarations)
     .toContain('outline: 2px solid var(--border-focus)');
 });
