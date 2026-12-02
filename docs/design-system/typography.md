@@ -34,3 +34,60 @@ Post-migration presentation refinement; frozen specification §12 and architectu
 | Document editor, previews, reference and table geometry | Preserve effective document metrics, CM6 ownership and all existing interactions; only UI overlay typography may change. | Existing Markdown italic, editor/table/embed and completion suites; static token parity assertions; native editor/reference/table typing, selection, keyboard, clipboard, read-only and geometry checks under §7. |
 
 A source audit is not proof of execution. No main merge or release until build, complete regression and native checks on the exact candidate pass and owner approves. Record actual results and candidate commit in the implementation record.
+
+
+## Follow-on review: line height, letter spacing and editor geometry (2026-12-02)
+
+Design target recorded from the owner/component review; **not implemented or verified** at this checkpoint. The font-size-only candidate at `89b18ea4d86280e7b578ce0bb735f418586aa5bb` remains unverified. This section extends the earlier font-size scope for a subsequent implementation batch only. Existing behavioural and architectural contracts remain binding, including [DOM geometry](../editor/dom-geometry.md), [list item contract](../editor/list-item-contract.md), [keyboard and folding](../editor/keyboard-and-folding.md), [tables](../editor/tables.md), [fenced code](../editor/fenced-code.md), [media](../editor/media-widgets.md) and the [original decision log](../decisions/editor-decision-log.md). Numeric design targets here are migration requirements, not another runtime authority.
+
+### Application typography
+
+| Role | Size | Line height | Letter spacing |
+| --- | ---: | ---: | ---: |
+| Title | 20px | 28px | 0 |
+| Body | 14px | 20px | 0 |
+| Control | 13px | 20px | 0 |
+| Secondary | 12px | 16px | 0 |
+
+Use the four established font-size roles, four corresponding semantic line-height roles (`--lh-ui-title`, `--lh-ui-body`, `--lh-ui-control`, `--lh-ui-secondary`) and one `--ls-ui` value. Preserve intentional row heights, gaps, padding, media dimensions and hit targets except for the approved shared page alignment change below. Secondary text has its own line box even when centred in a primary alignment slot. Match leading wrapper height to the first line for wrapping content; single-line controls centre their contents. Glyph size is independent from wrapper size. Scope UI typography within the editor to its UI controls and chrome, not document text. Migrate all shared and inherited consumers, including shorthand and geometry consumers, before retiring legacy tokens.
+
+### Document typography and page grid
+
+| Role | Size | Line height | Letter spacing target |
+| --- | ---: | ---: | ---: |
+| Page title | 36px | 40px | -0.02em |
+| H1 | 28px | 36px | -0.02em |
+| H2 | 24px | 32px | -0.01em |
+| H3 | 20px | 28px | -0.01em |
+| H4 | 18px | 24px | 0 |
+| H5 | 16px | 24px | 0 |
+| H6 | 14px | 24px | 0 |
+| Body | 16px | 24px | 0 |
+| Code and table content | 14px | 24px | 0 |
+| Document annotations | 12px | 16px | 0 |
+
+Keep the existing heading scale, compact document roles, relative inline code and italic scaling. A parent line owns its line box; inline formatting does not introduce extra height. Preserve font-metric caret sizing, nonzero-height/zero-width concealed markers, indentation widget natural glyph metrics, and distinct source-mark versus semantic-widget mechanisms. Investigate line-level heading typography without changing engagement, source mapping or fold ownership; list/paragraph folding stays retired. Migrate the unitless body multiplier to an authoritative length only after inventorying all dependent CSS and TS calculations. Retain the authoritative block separator owner. Ordinary `.cm-line` has zero base padding and natural wrapping; existing construct-owned hanging indentation and card padding are not removed.
+
+The agreed page grid is a 20px marker/wrapper width, 8px block gap, 28px ordinary content offset, 24px document body line height and 16px standard icon glyph. Body marker wrapper is 20 × 24px; UI wrappers follow their associated role. One indentation level remains 28px (one tab or four 7px leading spaces), with unchanged parser/keymap semantics. Align the property name/icon column, editor markers, block header icons and reference entries against the same page axes; verify their actual nested offsets rather than merely matching widths. Inline WikiLinks use a compact 4px gap, not the block gap. Wider ordered markers must grow without clipping and retain correct per-item hanging indentation; no new sibling-width or numbering behaviour is assumed. Keep existing continuous single quote rule through wrapped and consecutive quote lines and intervening separators; centre its existing 4px width in the marker slot. Existing marker rendering and source ownership stay unchanged. Bullet glyph size/optical offsets require native verification. Do not apply the marker width to dynamic code-number gutters or inline concealment widgets.
+
+`markdownIndent.ts` currently parses a literal pixel value, with 28px fallback; preserve 28px resolution and the four-space rule if token expressions change. Audit every consumer of `--md-base-space`, marker width/height, gap, list footprint, and indentation before removing aliases. CSS and JS must use one resolved geometry contract; avoid double-counting separator spaces, gaps or source indentation. Do not remove any existing caret association or selection workaround purely to reduce CSS.
+
+### Decorative surfaces and block projections
+
+Navigation highlight target: 6px horizontal extension, 2px vertical extension, 6px radius, no additional editable line padding. Extended block card surfaces: 6px horizontal visual extension, existing 8px card radius, common marker/text axes. Keep code/embedded content internal padding and dynamic code gutters as intentional containment. Embed chrome uses UI body/secondary typography (14/20 and 12/16); preserve note/invalid-card shared layout and nested flat presentation. Fenced code retains 14/24 content, 12/16 label centred in the body-height header slot. All divider variants use a 24px resting line box; labelled divider retains 12px gap and 12/16 label. Table static, active nested editor, empty-cell minimum and drag ghost all use 14/24 and existing 6px block/12px inline padding. Preserve existing selection overlay, widths, borders, one active cell and root history; do not reopen the table rewrite.
+
+Reuse the existing `fencedCodeBackgroundLayer` and geometry helpers and `editorRevealHighlight` lifecycle. Separate paint bounds from layout bounds, prefer existing CM6 layer mechanism behind selection for line/code surfaces, and use layout-neutral block decoration where suitable. Preserve embed-specific highlight ownership, avoid duplicate surfaces, clip safely in nested editors/table cells, and avoid seams/overpaint for consecutive reveals. No margin on any CM6-managed line or block; no extra widget, transform, selection change or negative layout offset merely to extend paint. Existing coordinate measurements remain authoritative. Precise surface implementation and layer ordering require measured validation, not assumed z-index values.
+
+### Follow-on implementation gate
+
+Presentation-only refinement under frozen specification §12; no domain APIs, parser grammar, Markdown writes, history, persistence, navigation, table engine or source/selection owner changes. Preserve all applicable positive and negative assertions under [workflow §7](../engineering/implementation-workflow.md). Before runtime changes complete the tracked-tree consumer inventory and clause-level review; resolve conflicts with binding records rather than silently superseding them.
+
+| Area / existing owner | Required regression evidence |
+| --- | --- |
+| Shared UI roles and wrappers | All component states, inherited/shorthand typography, unchanged control geometry, multiline first-line alignment, properties and reference page axes, light/dark and narrow widths. |
+| Marker and indentation rendering | Real source markers, tasks and emoji, variable ordered widths, nested mixed lists/quotes, soft wraps and Shift+Enter, Tab/Shift-Tab, engagement, Enter/Backspace, source unchanged and caret/selection round trips. |
+| Heading, inline and code geometry | All heading levels and wrapped headings; existing fold owners only; bold/italic/strike/code/tag/date/WikiLink combinations, conceal/reveal, code numbering, divider variants, read-only parity. |
+| Tables, embeds and references | Static/active/empty cell parity; root undo/redo and selection; embedded/nested/invalid media, atomic object selection, reference reveal provenance, no duplicated interactive preview ownership. |
+| Decorative surfaces | No change in caret/selection or source when showing/fading highlights; measured text/block bounds before/after; consecutive lines, folds, viewport/resize/scroll, nested clipping, pointer transparency, no overflow or selection occlusion. |
+
+Full build, affected tests, complete regression suite and actual native WebKit evidence required on the exact runtime candidate. No acceptance or main merge until checks and owner approval. This documentation checkpoint adds no runtime change and does not certify the earlier font-size candidate.
