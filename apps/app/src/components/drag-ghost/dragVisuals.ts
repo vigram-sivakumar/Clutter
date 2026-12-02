@@ -7,13 +7,13 @@
  *    moment the drag ends — dropped, cancelled, refused or interrupted. Nothing slides, fades or eases, ever;
  *  - every drag is a SNAPSHOT: one or more clones of the dragged item(s) at measured place and size, relative to
  *    one another exactly as on the page — as if lifted straight out of it; a multi-item drag also states how many
- *    items it carries (`.drag-snapshot__count`). The originals of every dragged item are hidden for the drag
- *    (`data-drag-source` + `visibility: hidden`, see DragGhost.css: kept in the DOM and in layout).
+ *    items it carries (`.drag-snapshot__count`). The originals of every dragged item are dimmed and inert for the drag
+ *    (`data-drag-source` + the shared opacity token, see DragGhost.css: kept in the DOM and in layout).
  *
  * Changing how dragging looks is a change to this file and `DRAG_VISUAL_POLICY`, and affects every drag.
  *
  * Lifecycle: `start` ends any drag before it and draws; `dispose` ends this one. Both end in one idempotent `finish`
- * (overlay removed, the hidden original restored, the pointer subscription dropped, every reference released).
+ * (overlay removed, the original's presentation and interaction restored, the pointer subscription dropped, every reference released).
  * There are no timers or animation frames to wait for.
  */
 import { findScrollContainer, type PointerDragSession } from '@shared/interaction';
@@ -32,13 +32,13 @@ export const DRAG_GHOST_FOLLOW_ATTRIBUTE = 'data-drag-ghost-follow';
 /** The compact ghost width, for a source that opts in with `data-drag-ghost-size="compact"`. */
 export const DRAG_GHOST_WIDTH_PX = 256;
 
-/** The attribute that marks an original as hidden for the length of a drag (the rule is in DragGhost.css). */
+/** The attribute that marks an original as dimmed for the length of a drag (the rule is in DragGhost.css). */
 export const DRAG_SOURCE_ATTRIBUTE = 'data-drag-source';
 
 /** Every tunable of how a drag looks, in one place. */
 export const DRAG_VISUAL_POLICY = {
-  /** While a drag is on, every source element in the drag is marked hidden (see `DRAG_SOURCE_ATTRIBUTE`). */
-  hideOriginals: 'dragged-items',
+  /** While a drag is on, every source element in the drag is dimmed and inert (see `DRAG_SOURCE_ATTRIBUTE`). */
+  dimOriginals: 'dragged-items',
 } as const;
 
 /** What a multi-item snapshot shows of the collection. */
@@ -249,14 +249,18 @@ export function createDragVisuals(): DragVisuals {
     }
     const initial = lead.getBoundingClientRect();
 
-    const hiddenSources =
-      DRAG_VISUAL_POLICY.hideOriginals === 'dragged-items'
+    const draggedSources =
+      DRAG_VISUAL_POLICY.dimOriginals === 'dragged-items'
         ? sources.filter((source) => source.isConnected).map((source) => ({
             element: source,
             had: source.getAttribute(DRAG_SOURCE_ATTRIBUTE),
+            hadInert: source.getAttribute('inert'),
           }))
         : [];
-    hiddenSources.forEach(({ element }) => element.setAttribute(DRAG_SOURCE_ATTRIBUTE, 'true'));
+    draggedSources.forEach(({ element }) => {
+      element.setAttribute(DRAG_SOURCE_ATTRIBUTE, 'true');
+      element.setAttribute('inert', '');
+    });
     overlay.append(ghost);
     document.body.append(overlay);
 
@@ -295,11 +299,16 @@ export function createDragVisuals(): DragVisuals {
       unsubscribe = null;
       window.removeEventListener('resize', place);
       overlay.remove(); // the ghost and every clone with it
-      for (const { element, had } of hiddenSources) {
+      for (const { element, had, hadInert } of draggedSources) {
         if (had === null) {
           element.removeAttribute(DRAG_SOURCE_ATTRIBUTE);
         } else {
           element.setAttribute(DRAG_SOURCE_ATTRIBUTE, had);
+        }
+        if (hadInert === null) {
+          element.removeAttribute('inert');
+        } else {
+          element.setAttribute('inert', hadInert);
         }
       }
       if (finishCurrent === finish) {

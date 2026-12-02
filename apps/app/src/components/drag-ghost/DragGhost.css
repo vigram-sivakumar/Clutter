@@ -13,11 +13,11 @@
   overflow: visible;
 }
 
-/* The originals of a drag are hidden for its length — kept in the DOM and in layout, with their borders, shadows,
-   outlines and pseudo-elements, which `visibility` removes with them (an `opacity` or a transform can leave a faint
-   edge behind). The marker is set and removed by the shared drag-visual system, never styled inline. */
+/* Keep the originals faintly visible in their existing layout boxes. The shared visual lifecycle
+   also makes them inert until the drag ends, so neither pointer nor keyboard can activate them. */
 [data-drag-source='true'] {
-  visibility: hidden;
+  opacity: var(--opacity-strong);
+  pointer-events: none;
 }
 
 /* A fixed, non-interactive layer above the app. Position and size are set from JS (DragGhost.tsx). */

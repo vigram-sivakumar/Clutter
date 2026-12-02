@@ -79,7 +79,7 @@ const B = { left: 100, top: 200, width: 300, height: 40 };
 const C = { left: 100, top: 300, width: 300, height: 40 };
 
 describe('a single item', () => {
-  it('draws one snapshot piece and hides the original, which stays in the DOM and keeps its inline style', () => {
+  it('draws one snapshot piece and dims the inert original without changing its DOM or inline style', () => {
     const a = item('a', A);
     const before = a.getAttribute('style');
 
@@ -91,6 +91,8 @@ describe('a single item', () => {
     expect(document.querySelectorAll('.drag-visuals')).toHaveLength(1);
     expect(a).toHaveAttribute(DRAG_SOURCE_ATTRIBUTE, 'true');
     expect(a.isConnected).toBe(true);
+    expect(a).toHaveAttribute('inert');
+    expect(a.getBoundingClientRect()).toMatchObject(A);
     expect(a.getAttribute('style')).toBe(before);
     expect(document.querySelector('.drag-snapshot__count')).toBeNull();
   });
@@ -118,7 +120,7 @@ describe('a single item', () => {
     expect(boxOf(snapshot()!)).toEqual({ x: 40 - (700 - A.left), y: 60 - (500 - A.top), width: 300, height: 40 });
   });
 
-  it('has no animation of any kind: no frame, no timer, no opacity, no transition', () => {
+  it('has no animation of any kind: no frame or timer', () => {
     const raf = vi.spyOn(window, 'requestAnimationFrame');
     const timers = vi.spyOn(window, 'setTimeout');
     const a = item('a', A);
@@ -135,12 +137,15 @@ describe('a single item', () => {
   it('restores exactly what the original held, and the ghost is gone at once', () => {
     const a = item('a', A);
     a.setAttribute(DRAG_SOURCE_ATTRIBUTE, 'previous');
+    a.setAttribute('inert', 'previous');
     visuals.start(makeSession(a).session);
+    expect(a).toHaveAttribute('inert', '');
 
     visuals.dispose();
 
     expect(overlay()).toBeNull();
     expect(a.getAttribute(DRAG_SOURCE_ATTRIBUTE)).toBe('previous');
+    expect(a.getAttribute('inert')).toBe('previous');
   });
 
   it('a column-pinned row (the sidebar) keeps its own column while the pointer is over its container', () => {
@@ -163,7 +168,7 @@ describe('a single item', () => {
 describe('several items — a snapshot of the collection as it is', () => {
   const at = (el: HTMLElement) => ({ left: parseFloat(el.style.left), top: parseFloat(el.style.top), width: parseFloat(el.style.width), height: parseFloat(el.style.height) });
 
-  it('draws ONE layer holding a clone of each selected item — at its own measured place and size — and hides every original', () => {
+  it('draws ONE layer holding a clone of each selected item — at its own measured place and size — and dims every original', () => {
     const [a, b, c] = [item('a', A), item('b', B), item('c', C)] as const;
     const beforeStyles = [a, b, c].map((el) => el.getAttribute('style'));
 
@@ -178,9 +183,11 @@ describe('several items — a snapshot of the collection as it is', () => {
       { left: 0, top: 200, width: 300, height: 40 },
     ]); // exactly the originals' own sizes and distances from one another
     expect([a, b, c].every((el) => el.hasAttribute(DRAG_SOURCE_ATTRIBUTE))).toBe(true);
+    expect([a, b, c].every((el) => el.hasAttribute('inert'))).toBe(true);
     expect([a, b, c].map((el) => el.getAttribute('style'))).toEqual(beforeStyles);
     visuals.dispose();
     expect([a, b, c].every((el) => !el.hasAttribute(DRAG_SOURCE_ATTRIBUTE))).toBe(true);
+    expect([a, b, c].every((el) => !el.hasAttribute('inert'))).toBe(true);
     expect([a, b, c].map((el) => el.getAttribute('style'))).toEqual(beforeStyles);
   });
 
@@ -402,6 +409,18 @@ describe('several items — a snapshot of the collection as it is', () => {
 });
 
 describe('ending a drag', () => {
+  it('keeps a non-dragged neighbour untouched while every dragged original is inert', () => {
+    const [a, b, c] = [item('a', A), item('b', B), item('c', C)] as const;
+    visuals.start(makeSession(a).session, [c]);
+    expect(a).toHaveAttribute('inert');
+    expect(c).toHaveAttribute('inert');
+    expect(b).not.toHaveAttribute('inert');
+    expect(b).not.toHaveAttribute(DRAG_SOURCE_ATTRIBUTE);
+    visuals.dispose();
+    expect(a).not.toHaveAttribute('inert');
+    expect(c).not.toHaveAttribute('inert');
+  });
+
   it('the ghost is gone at once and nothing is left: no overlay, no pointer subscription, no hiding', () => {
     const a = item('a', A);
     const { session, listening } = makeSession(a);
@@ -413,6 +432,7 @@ describe('ending a drag', () => {
     expect(overlay()).toBeNull();
     expect(listening()).toBe(0);
     expect(a.hasAttribute(DRAG_SOURCE_ATTRIBUTE)).toBe(false);
+    expect(a).not.toHaveAttribute('inert');
   });
 
   it('is idempotent', () => {
@@ -425,6 +445,7 @@ describe('ending a drag', () => {
 
     expect(overlay()).toBeNull();
     expect(a.hasAttribute(DRAG_SOURCE_ATTRIBUTE)).toBe(false);
+    expect(a).not.toHaveAttribute('inert');
   });
 
   it('a new drag ends the last one first: there is only ever one overlay, and the old original is back', () => {
@@ -435,7 +456,9 @@ describe('ending a drag', () => {
 
     expect(document.querySelectorAll('.drag-visuals')).toHaveLength(1);
     expect(a.hasAttribute(DRAG_SOURCE_ATTRIBUTE)).toBe(false);
+    expect(a).not.toHaveAttribute('inert');
     expect(b).toHaveAttribute(DRAG_SOURCE_ATTRIBUTE, 'true');
+    expect(b).toHaveAttribute('inert');
   });
 });
 
@@ -446,7 +469,10 @@ describe('the stylesheet', () => {
     expect(css).not.toMatch(/@keyframes/);
     expect(css).not.toMatch(/\banimation\s*:/);
     expect(css).not.toMatch(/\btransition\s*:/);
-    expect(css).not.toMatch(/(?<![-\w])opacity\s*:/);
+    // Only the source's explicitly approved static opacity is allowed; the
+    // ghost and every other rule still forbid whole-element opacity.
+    const withoutSource = css.replace(/\[data-drag-source='true'\]\s*\{[^}]*\}/, '');
+    expect(withoutSource).not.toMatch(/(?<![-\w])opacity\s*:/);
   });
 
   it('keeps the theme-aware fill: the surface colour mixed with the fill token', () => {
@@ -473,7 +499,10 @@ describe('the stylesheet', () => {
     );
   });
 
-  it('hides a dragged original with `visibility`, which takes its border, shadow and pseudo-elements with it', () => {
-    expect(css).toMatch(/\[data-drag-source='true'\]\s*\{\s*visibility:\s*hidden;/);
+  it('dims only the original with the shared theme token while preserving layout and pointer transparency', () => {
+    const rule = css.match(/\[data-drag-source='true'\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/opacity:\s*var\(--opacity-strong\)\s*;/);
+    expect(rule).toMatch(/pointer-events:\s*none\s*;/);
+    expect(rule).not.toMatch(/visibility\s*:|display\s*:|transform\s*:/);
   });
 });
