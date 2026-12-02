@@ -163,4 +163,16 @@ describe('application line-height roles', () => {
     }
     expect(read('design-system/styles/base.css')).toContain('font-size: var(--text-body);');
   });
+
+  it('uses paired UI roles in collection tables, search, PDF chrome and feature dialogs', () => {
+    for (const path of ["features/collection/components/table/CollectionTable.css","features/collection/components/table/cells/CollectionTableCell.css","features/daily-notes/sidebar/DailyNotesList.css","features/markdown/editor/codemirror/fencedCode/FencedCodeActionsMenu.css","features/notes/shortcuts/NewFolderContent.css","features/pdf/PdfViewer.css","features/search/SearchOverlay.css","features/settings/settings-group/SettingsGroup.css","features/settings/space-page/SpacePage.css","features/settings/support-page/SupportPage.css","features/tags/shortcuts/NewTagContent.css","features/tasks/shortcuts/NewTaskContent.css","features/tasks/sidebar/Task.css"]) {
+      for (const [, , declarations] of read(path).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const role = declarations.match(/font-size:\s*var\(--text-ui-(title|body|control|secondary)\);/)?.[1];
+        if (!role) continue;
+        expect(declarations, path).toContain(`line-height: var(--lh-ui-${role});`);
+      }
+    }
+    expect(read('features/pdf/PdfViewer.css')).toContain('line-height: 0;');
+    expect(read('features/pdf/PdfViewer.css')).toContain('line-height: 1;');
+  });
 });

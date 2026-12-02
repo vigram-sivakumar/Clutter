@@ -41,8 +41,8 @@
 
   font-size: var(--text-ui-secondary);
   font-weight: var(--fw-medium);
-  line-height: var(--lh-label-small);
-  letter-spacing: var(--ls-label-small);
+  line-height: var(--lh-ui-secondary);
+  letter-spacing: var(--ls-ui);
   color: var(--foreground-tertiary);
 }
 

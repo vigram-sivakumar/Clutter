@@ -10,8 +10,8 @@
 .collection-table-cell--text {
   padding: var(--space-6);
   font-size: var(--text-ui-secondary);
-  line-height: var(--lh-label-small);
-  letter-spacing: var(--ls-label-small);
+  line-height: var(--lh-ui-secondary);
+  letter-spacing: var(--ls-ui);
   color: var(--foreground-tertiary);
 
   overflow: hidden;

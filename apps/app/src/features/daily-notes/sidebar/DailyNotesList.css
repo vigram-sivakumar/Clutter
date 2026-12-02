@@ -1,6 +1,6 @@
 .daily-notes-earlier-disclosure .entry__meta {
   font-size: var(--text-ui-secondary);
-  line-height: var(--lh-label-small);
+  line-height: var(--lh-ui-secondary);
   white-space: nowrap;
 }
 
@@ -9,7 +9,7 @@
   padding: 0;
   color: var(--foreground-tertiary);
   font-size: var(--text-ui-control);
-  line-height: inherit;
+  line-height: var(--lh-ui-control);
 }
 
 .daily-notes-earlier-disclosure__action .button__content {

@@ -2,16 +2,16 @@
   color: var(--foreground-primary);
   font-size: var(--text-ui-body);
   font-weight: var(--fw-medium);
-  line-height: var(--lh-label);
-  letter-spacing: var(--ls-body);
+  line-height: var(--lh-ui-body);
+  letter-spacing: var(--ls-ui);
   min-height: 0;
   padding: 0;
 }
 .space-page__error {
   color: var(--danger-foreground);
   font-size: var(--text-ui-secondary);
-  line-height: var(--lh-label-small);
-  letter-spacing: var(--ls-label-small);
+  line-height: var(--lh-ui-secondary);
+  letter-spacing: var(--ls-ui);
 }
 
 /* The Space's avatar, above the groups: 40px square. SpaceAvatar draws itself at a fixed 20px whatever box it sits in, so
@@ -117,6 +117,6 @@
   color: var(--foreground-primary);
   font-size: var(--text-ui-body);
   font-weight: var(--fw-medium);
-  line-height: var(--lh-label);
-  letter-spacing: var(--ls-body);
+  line-height: var(--lh-ui-body);
+  letter-spacing: var(--ls-ui);
 }

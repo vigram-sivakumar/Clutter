@@ -21,6 +21,7 @@
 
 .new-folder__title {
   font-size: var(--text-ui-body);
+  line-height: var(--lh-ui-body);
   font-weight: var(--fw-medium);
   color: var(--foreground-primary);
 }
@@ -40,7 +41,7 @@
 .new-folder__error {
   font-size: var(--text-ui-secondary);
   font-weight: var(--fw-thin);
-  line-height: var(--lh-label-small);
+  line-height: var(--lh-ui-secondary);
   color: #e5484d;
 }
 

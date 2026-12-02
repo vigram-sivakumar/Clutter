@@ -40,7 +40,7 @@
   padding: var(--space-16) var(--space-8);
   text-align: center;
   font-size: var(--text-ui-secondary);
-  line-height: var(--lh-label);
+  line-height: var(--lh-ui-secondary);
   color: var(--foreground-tertiary);
 }
 
@@ -72,7 +72,7 @@
   gap: var(--space-8);
   padding-inline: var(--space-8);
   font-size: var(--text-ui-secondary);
-  line-height: var(--lh-label-small);
+  line-height: var(--lh-ui-secondary);
   color: var(--foreground-tertiary);
 }
 

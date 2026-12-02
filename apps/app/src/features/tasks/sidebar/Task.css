@@ -3,6 +3,7 @@
 }
 .task__due-date {
   font-size: var(--text-ui-secondary);
+  line-height: var(--lh-ui-secondary);
   min-width: 40px;
   text-align: right;
 }
