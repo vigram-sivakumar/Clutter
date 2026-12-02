@@ -1,4 +1,5 @@
 .menu__group-title {
   font-size: var(--text-ui-secondary);
+  line-height: var(--lh-ui-secondary);
   color: var(--foreground-tertiary);
 }

@@ -91,3 +91,36 @@ describe('application typography usage contract', () => {
     expect(fontSizes('features/markdown/editor/codemirror/completionPopup/completionRow.css', '.completion-row__emoji')).toEqual(['var(--icon-emoji-inline)']);
   });
 });
+
+describe('application line-height roles', () => {
+  it('defines four semantic UI line heights without changing document geometry', () => {
+    const tokens = read('design-system/tokens.css');
+    expect(Object.fromEntries([...tokens.matchAll(/--lh-ui-([a-z-]+):\s*(\d+)px;/g)].map(([, name, height]) => [name, Number(height)]))).toEqual({
+      title: 28, body: 20, control: 20, secondary: 16,
+    });
+    expect(tokens).toContain('--ls-ui: 0;');
+    expect(tokens).toContain('--lh-cm-content: 1.5;');
+  });
+
+  it('assigns role line heights in shared entries and controls without resizing their boxes', () => {
+    const rules = [
+      ['components/entry/Entry.css', '.entry', 'body'],
+      ['components/entry/Entry.css', '.entry__meta', 'secondary'],
+      ['components/entry/Entry.css', '.section-header', 'secondary'],
+      ['components/button/Button.css', '.button', 'control'],
+      ['components/input/Input.css', '.input', 'body'],
+      ['components/tabs/Tabs.css', '.tab', 'control'],
+      ['components/menu/MenuItem.css', '.entry.menu__item', 'control'],
+      ['components/menu/MenuGroupTitle.css', '.menu__group-title', 'secondary'],
+      ['components/entry/EmptyEntry.css', '.empty-entry', 'secondary'],
+      ['components/entry/SearchEntry.css', '.search-entry__excerpt', 'secondary'],
+    ];
+    for (const [path, selector, role] of rules) {
+      const matching = [...read(path).matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selectors]) => selectors.split(',').some((item) => item.trim() === selector));
+      expect(matching.some(([, , declarations]) => declarations.includes(`line-height: var(--lh-ui-${role});`)), path + ' ' + selector).toBe(true);
+    }
+    expect(read('components/entry/Entry.css')).toContain('height: var(--height-lg);');
+    expect(read('components/tabs/Tabs.css')).toContain('height: var(--height-lg);');
+    expect(read('components/input/Input.css')).toContain('min-height: var(--height-lg);');
+  });
+});

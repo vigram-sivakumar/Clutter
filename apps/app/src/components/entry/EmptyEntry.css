@@ -2,6 +2,7 @@
 .empty-entry {
   --entry-foreground: var(--foreground-tertiary);
   font-size: var(--text-ui-secondary);
+  line-height: var(--lh-ui-secondary);
 }
 
 /* An empty-state sentence is prose, not a title: it wraps onto as many lines as it needs instead

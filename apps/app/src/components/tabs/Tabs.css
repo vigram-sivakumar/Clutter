@@ -32,6 +32,8 @@
   border: 0px solid transparent;
 
   font-size: var(--text-ui-control);
+  line-height: var(--lh-ui-control);
+  letter-spacing: var(--ls-ui);
 
   cursor: pointer;
 

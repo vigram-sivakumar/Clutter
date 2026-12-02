@@ -10,7 +10,8 @@
   padding-inline: var(--space-6);
 
   font-size: var(--text-ui-body);
-  line-height: var(--lh-label);
+  line-height: var(--lh-ui-body);
+  letter-spacing: var(--ls-ui);
 
   transition:
     background-color 120ms ease,

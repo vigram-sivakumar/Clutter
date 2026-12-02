@@ -1,8 +1,10 @@
 .entry.menu__item {
   font-size: var(--text-ui-control);
+  line-height: var(--lh-ui-control);
 }
 .entry.menu__item .entry__meta .pill {
   font-size: var(--text-ui-secondary);
+  line-height: var(--lh-ui-secondary);
 }
 
 .menu__item {

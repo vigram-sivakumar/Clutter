@@ -22,7 +22,8 @@
   color: var(--entry-foreground);
 
   font-size: var(--text-ui-body);
-  line-height: var(--lh-label);
+  line-height: var(--lh-ui-body);
+  letter-spacing: var(--ls-ui);
 
   user-select: none;
   -webkit-user-select: none;
@@ -63,6 +64,7 @@
 .entry__meta {
   display: flex;
   font-size: var(--text-ui-secondary);
+  line-height: var(--lh-ui-secondary);
   align-items: center;
   color: var(--entry-muted-foreground);
 
@@ -169,7 +171,7 @@
 /* Object type specific classes */
 .section-header {
   font-size: var(--text-ui-secondary);
-  line-height: var(--lh-label-small);
+  line-height: var(--lh-ui-secondary);
   color: var(--entry-muted-foreground);
 }
 .section-header::first-letter {

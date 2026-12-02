@@ -91,3 +91,7 @@ Presentation-only refinement under frozen specification §12; no domain APIs, pa
 | Decorative surfaces | No change in caret/selection or source when showing/fading highlights; measured text/block bounds before/after; consecutive lines, folds, viewport/resize/scroll, nested clipping, pointer transparency, no overflow or selection occlusion. |
 
 Full build, affected tests, complete regression suite and actual native WebKit evidence required on the exact runtime candidate. No acceptance or main merge until checks and owner approval. This documentation checkpoint adds no runtime change and does not certify the earlier font-size candidate.
+
+### Internal checkpoint: core UI typography owners
+
+Base `08318b6741a8771441fc2dfba14050328a0edcec`. Four semantic UI line-height roles and shared tracking introduced; Entry, empty/search entry, MenuItem, MenuGroupTitle, Button, Input and Tabs consume them. Preserved structural dimensions, glyph sizes, events, keyboard, selection and state ownership. Static source contract assertions added. Remaining UI consumers, document geometry, alias retirement, build/full regression and native acceptance remain outstanding. Source review only; do not promote this candidate.
