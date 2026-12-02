@@ -56,6 +56,7 @@ export function PropertiesHarness({
   aliasSuggestions,
   onLines,
   onState,
+  deferPropertyCreation,
 }: {
   initial?: readonly string[];
   initialOrder?: readonly string[];
@@ -66,6 +67,8 @@ export function PropertiesHarness({
   aliasSuggestions?(query: string): readonly MultiSelectSuggestion[];
   onLines?(lines: readonly string[]): void;
   onState?(state: PropertyFrontmatter): void;
+  /** Tests may hold the write pending, then settle it successfully or refuse it. */
+  deferPropertyCreation?(settle: (created: boolean) => void): void;
 }) {
   // A file's entry order always exists (the parser records it); by default it is the preserved entries in their order.
   const [state, setState] = useState<PropertyFrontmatter>({
@@ -132,8 +135,13 @@ export function PropertiesHarness({
       items: drafts.drafts,
       onName: (id, name) => {
         const draft = drafts.drafts.find((candidate) => candidate.id === id)!;
-        write(addCustomPropertyLines(state, name, emptyCustomProperty(draft.type)));
-        drafts.remove(id);
+        drafts.name(id, name);
+        const settle = (created: boolean) => {
+          if (created) write(addCustomPropertyLines(state, name, emptyCustomProperty(draft.type)));
+          drafts.remove(id);
+        };
+        if (deferPropertyCreation) deferPropertyCreation(settle);
+        else settle(true);
       },
       onAbandon: drafts.remove,
     },

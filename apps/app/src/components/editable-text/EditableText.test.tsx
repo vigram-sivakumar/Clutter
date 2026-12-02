@@ -295,6 +295,64 @@ describe('EditableText onSubmit', () => {
   });
 });
 
+describe('EditableText opt-in forward Tab submit', () => {
+  it('commits through the existing submit lifecycle when opted in', () => {
+    const onCommit = vi.fn();
+    const onSubmit = vi.fn();
+    render(<EditableText value="" onCommit={onCommit} onSubmit={onSubmit} submitOnTab autoFocus />);
+    const field = getEditable();
+    typeText(field, 'Project');
+    expect(fireEvent.keyDown(field, { key: 'Tab' })).toBe(false);
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith('Project');
+    expect(onSubmit).toHaveBeenCalledOnce();
+  });
+
+  it('rejects an invalid Tab submit without advancing or ending the edit', () => {
+    const onCommit = vi.fn(() => false);
+    const onSubmit = vi.fn();
+    const onEditingEnd = vi.fn();
+    render(<EditableText value="" onCommit={onCommit} onSubmit={onSubmit} onEditingEnd={onEditingEnd} submitOnTab autoFocus />);
+    const field = getEditable();
+    typeText(field, 'Invalid');
+    fireEvent.keyDown(field, { key: 'Tab' });
+    expect(document.activeElement).toBe(field);
+    expect(field.dataset.shake).toBe('true');
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onEditingEnd).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['ordinary Tab without opt-in', false, {}],
+    ['Shift+Tab', true, { shiftKey: true }],
+    ['modified Tab', true, { ctrlKey: true }],
+  ] as const)('leaves %s to the browser', (_label, submitOnTab, modifiers) => {
+    const onCommit = vi.fn();
+    const onSubmit = vi.fn();
+    render(<EditableText value="" onCommit={onCommit} onSubmit={onSubmit} submitOnTab={submitOnTab} autoFocus />);
+    const field = getEditable();
+    typeText(field, 'Project');
+    expect(fireEvent.keyDown(field, { key: 'Tab', ...modifiers })).toBe(true);
+    expect(document.activeElement).toBe(field);
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('does not submit during IME composition', () => {
+    const onCommit = vi.fn();
+    const onSubmit = vi.fn();
+    render(<EditableText value="" onCommit={onCommit} onSubmit={onSubmit} submitOnTab autoFocus />);
+    const field = getEditable();
+    typeText(field, 'Project');
+    fireEvent.compositionStart(field);
+    fireEvent.keyDown(field, { key: 'Tab' });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    fireEvent.compositionEnd(field);
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(field);
+  });
+});
+
 describe('EditableText invalid commit (onCommit returning false)', () => {
   it('an invalid Enter submit does not commit — the field keeps the typed value, not the original', () => {
     const onCommit = vi.fn(() => false);

@@ -34,7 +34,7 @@ const parse = (yaml: string) => new FrontmatterParser().parse(`---\nid: a\n${yam
 /** Renders the harness for `yaml`, returning the latest written lines. */
 function setup(
   yaml = '',
-  options: { tags?: string[]; aliases?: string[]; status?: 'active' | 'archived'; initialOrder?: readonly string[] } = {}
+  options: { tags?: string[]; aliases?: string[]; status?: 'active' | 'archived'; initialOrder?: readonly string[]; deferPropertyCreation?(settle: (created: boolean) => void): void } = {}
 ) {
   const onLines = vi.fn();
   const onState = vi.fn();
@@ -55,6 +55,10 @@ const rows = () =>
 const propertyNames = () => rows().filter((name) => name !== 'Add a property');
 const hasSection = () => document.querySelector('.property-list') !== null;
 const hasAddRow = () => document.querySelector('.property-list__add-row') !== null;
+const valueControl = (name: string) =>
+  [...document.querySelectorAll('.property-list__row')]
+    .find((row) => row.querySelector('.property-list__name')?.textContent === name)
+    ?.querySelector<HTMLElement>('.property-list__value .input__field, .property-list__value [role="checkbox"]');
 const nameField = () => document.querySelector('.property-list__name .editable-text[data-placeholder]') as HTMLDivElement | null;
 const pills = () =>
   [...document.querySelectorAll('.pill')].map((pill) => pill.textContent).filter((text) => !text?.startsWith('#'));
@@ -264,9 +268,97 @@ describe('Properties — custom properties', () => {
     fireEvent.keyDown(typeName('Due date'), { key: 'Enter' });
 
     expect(propertyNames()).toEqual(['author', 'Due date']);
+    expect(document.activeElement).toBe(valueControl('Due date'));
+    expect(onLines).toHaveBeenCalledOnce();
     expect(readCustomProperties(latest()).at(-1)).toEqual({ key: 'Due date', type, value });
     // Nothing is listed for a custom property.
     expect(latest().join('\n')).not.toContain('properties');
+  });
+
+  it.each(['Text', 'Date', 'URL', 'Number', 'Boolean', 'Multi-select'])('Tab after naming a %s advances to its value without editing it', (label) => {
+    const { onLines, latest } = setup('author: Jane');
+    pick(label);
+    expect(fireEvent.keyDown(typeName('  Project: name  '), { key: 'Tab' })).toBe(false);
+    expect(propertyNames()).toEqual(['author', 'Project: name']);
+    expect(document.activeElement).toBe(valueControl('Project: name'));
+    expect(onLines).toHaveBeenCalledOnce();
+    if (label === 'Boolean') {
+      expect(valueControl('Project: name')?.getAttribute('aria-checked')).toBe('false');
+      expect(readCustomProperties(latest()).at(-1)?.value).toBe(false);
+    }
+  });
+
+  it('waits for the named draft to materialise before focusing the actual editable value', () => {
+    let settle!: (created: boolean) => void;
+    const { onLines, latest } = setup('author: Jane', { deferPropertyCreation: (complete) => { settle = complete; } });
+    pick('Text');
+    fireEvent.keyDown(typeName('Project'), { key: 'Enter' });
+    expect(propertyNames()).toEqual(['author', 'Project']);
+    expect(valueControl('Project')).toBeUndefined();
+    expect(onLines).not.toHaveBeenCalled();
+
+    act(() => settle(true));
+    const field = valueControl('Project') as HTMLTextAreaElement;
+    expect(document.activeElement).toBe(field);
+    fireEvent.change(field, { target: { value: 'Alpha' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(readCustomProperties(latest()).at(-1)).toEqual({ key: 'Project', type: 'text', value: 'Alpha' });
+    act(() => valueControl('author')!.focus());
+    expect(document.activeElement).toBe(valueControl('author'));
+  });
+
+  it.each(['focus elsewhere', 'pointer on a non-focusable surface', 'another key'])('does not steal focus after %s during a pending creation', (interaction) => {
+    let settle!: (created: boolean) => void;
+    const { onLines } = setup('author: Jane', { deferPropertyCreation: (complete) => { settle = complete; } });
+    pick('Text');
+    fireEvent.keyDown(typeName('Project'), { key: 'Tab' });
+    if (interaction === 'focus elsewhere') act(() => valueControl('author')!.focus());
+    if (interaction === 'pointer on a non-focusable surface') fireEvent.pointerDown(document.body);
+    if (interaction === 'another key') fireEvent.keyDown(document.body, { key: 'Escape' });
+    const active = document.activeElement;
+    act(() => settle(true));
+    expect(document.activeElement).toBe(active);
+    expect(document.activeElement).not.toBe(valueControl('Project'));
+    expect(onLines).toHaveBeenCalledOnce();
+  });
+
+  it('a refused creation cannot leave a focus request for a later property of the same name', () => {
+    let settle!: (created: boolean) => void;
+    const { onLines } = setup('author: Jane', { deferPropertyCreation: (complete) => { settle = complete; } });
+    pick('Text');
+    fireEvent.keyDown(typeName('Project'), { key: 'Enter' });
+    act(() => settle(false));
+    expect(propertyNames()).toEqual(['author']);
+    expect(onLines).not.toHaveBeenCalled();
+
+    pick('Text');
+    const name = typeName('Project');
+    act(() => name.blur());
+    act(() => settle(true));
+    expect(document.activeElement).not.toBe(valueControl('Project'));
+    expect(onLines).toHaveBeenCalledOnce();
+  });
+
+  it('rejects a duplicate name on forward Tab and leaves focus in the draft', () => {
+    const { onLines } = setup('author: Jane');
+    pick('Text');
+    const field = typeName('AUTHOR');
+    fireEvent.keyDown(field, { key: 'Tab' });
+    expect(document.activeElement).toBe(field);
+    expect(field.dataset.shake).toBe('true');
+    expect(onLines).not.toHaveBeenCalled();
+  });
+
+  it('an ordinary blur or backward Tab does not request value focus', () => {
+    const { onLines } = setup('author: Jane');
+    pick('Text');
+    const field = typeName('Project');
+    expect(fireEvent.keyDown(field, { key: 'Tab', shiftKey: true })).toBe(true);
+    expect(onLines).not.toHaveBeenCalled();
+    act(() => valueControl('author')!.focus());
+    expect(propertyNames()).toEqual(['author', 'Project']);
+    expect(document.activeElement).toBe(valueControl('author'));
+    expect(onLines).toHaveBeenCalledOnce();
   });
 
   it('the first custom property on a note with nothing shows the section, with no `properties:` block written', () => {
@@ -280,6 +372,7 @@ describe('Properties — custom properties', () => {
     fireEvent.keyDown(typeName('Notes'), { key: 'Enter' });
 
     expect(rows()).toEqual(['Notes', 'Add a property']);
+    expect(document.activeElement).toBe(valueControl('Notes'));
     expect(latest()).toEqual(['Notes:']);
   });
 
@@ -373,6 +466,7 @@ describe('Properties — custom properties', () => {
     fireEvent.keyDown(name, { key: 'Enter' });
 
     expect(latest()).toEqual(['importance: high', 'owner: Jane']);
+    expect(document.activeElement).not.toBe(valueControl('importance'));
   });
 });
 

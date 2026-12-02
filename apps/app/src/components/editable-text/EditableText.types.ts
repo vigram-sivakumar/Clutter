@@ -35,7 +35,7 @@ export interface EditableTextProps {
   /**
    * Called when the current draft is committed to a new value.
    *
-   * Only Enter or a blur with changed text trigger this — Escape never
+   * Only Enter, an opted-in forward Tab submit, or a blur with changed text trigger this — Escape never
    * does, regardless of what was typed (see onEditingEnd).
    *
    * Returning `false` explicitly rejects the value as invalid — the
@@ -123,7 +123,7 @@ export interface EditableTextProps {
   onEditingEnd?(): void;
 
   /**
-   * Called specifically when Enter ended the session — never for Escape,
+   * Called specifically when Enter (or an opted-in forward Tab) ended the session — never for Escape,
    * never for a plain blur. Distinct from onCommit (which only fires on a
    * changed value) and onEditingEnd (which fires for every outcome): a
    * consumer that wants to advance focus to the next field on Enter, but
@@ -132,6 +132,9 @@ export interface EditableTextProps {
    * have already run for this session.
    */
   onSubmit?(): void;
+
+  /** Opt in to treating an unmodified forward Tab as Enter. The caller owns the next focus destination. */
+  submitOnTab?: boolean;
 
   /**
    * Called when ArrowUp/ArrowDown is pressed with the caret already on the field's first/last

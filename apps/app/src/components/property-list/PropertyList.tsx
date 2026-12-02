@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { EditableText } from '@components/editable-text/EditableText';
@@ -33,7 +33,7 @@ interface PropertyListProps {
   footer?: ReactNode;
   /**
    * Persists a new order: the `orderKey`s of the reorderable rows (those that have one), in their new
-   * sequence, and the `orderKey` of the row that moved. Present: a row can be dragged by its handle, and its menu offers Move up / Move down — both
+   * sequence, and the `orderKey` of the row that moved. Present: a row can be dragged by its menu button, and its menu offers Move up / Move down — both
    * end here. Absent (a read-only list): rows don't move.
    */
   onReorder?(orderKeys: string[], movedKey: string): void;
@@ -47,6 +47,13 @@ interface InsertionTarget {
 
 const ROW_SELECTOR = '[data-property-orderable="true"]';
 const MENU_TRIGGER_SELECTOR = '.property__menu-button';
+const VALUE_FOCUS_SELECTOR = '.property-list__value .input__field:not([disabled]):not([readonly]), .property-list__value [role="checkbox"]:not([disabled])';
+
+interface CreationFocusRequest {
+  readonly draftId: string;
+  readonly name: string;
+  readonly type: PropertyListItem['type'];
+}
 
 export type { PropertyListItem };
 
@@ -57,6 +64,51 @@ export function PropertyList({
   onReorder,
 }: PropertyListProps) {
   const listRef = useRef<HTMLDivElement>(null);
+  const [creationFocus, setCreationFocus] = useState<CreationFocusRequest | null>(null);
+
+  // The host replaces the named, read-only draft with the editable property after its write.
+  // Only an explicit successful name submit requests focus. The list is keyed by page in PageHost.
+  useLayoutEffect(() => {
+    if (!creationFocus) return;
+
+    const cancel = () => setCreationFocus(null);
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement) {
+      cancel();
+      return;
+    }
+
+    const targetItem = items.find((item) => item.orderKey === creationFocus.name && item.type === creationFocus.type);
+    if (targetItem) {
+      // Consume before focusing: later edits/renders must never re-focus this property.
+      cancel();
+      if (targetItem.editable) {
+        const row = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-property-key]') ?? [])
+          .find((element) => element.dataset.propertyKey === creationFocus.name);
+        row?.querySelector<HTMLElement>(VALUE_FOCUS_SELECTOR)?.focus();
+      }
+      return;
+    }
+
+    // A refused write, removed draft or archived/hidden section must not leave a stale request.
+    if (!items.some((item) => item.id === creationFocus.draftId && item.name === creationFocus.name)) {
+      cancel();
+      return;
+    }
+
+    // The user may continue elsewhere while the save is in flight. Any subsequent interaction
+    // relinquishes the pending hand-off, including clicks on non-focusable surfaces.
+    document.addEventListener('pointerdown', cancel, true);
+    document.addEventListener('focusin', cancel, true);
+    document.addEventListener('keydown', cancel, true);
+    window.addEventListener('blur', cancel);
+    return () => {
+      document.removeEventListener('pointerdown', cancel, true);
+      document.removeEventListener('focusin', cancel, true);
+      document.removeEventListener('keydown', cancel, true);
+      window.removeEventListener('blur', cancel);
+    };
+  }, [creationFocus, items]);
   const [target, setTarget] = useState<InsertionTarget | null>(null);
   const targetRef = useRef<InsertionTarget | null>(null);
   const keys = items.flatMap((item) =>
@@ -194,6 +246,7 @@ export function PropertyList({
             ]
               .filter(Boolean)
               .join(' ')}
+            data-property-key={item.orderKey}
             data-property-orderable={
               orderKey !== undefined ? 'true' : undefined
             }
@@ -245,7 +298,7 @@ export function PropertyList({
                 </>
               }
             >
-              <PropertyName item={item} />
+              <PropertyName item={item} onCreateSubmit={setCreationFocus} />
             </Entry>
 
             {renderPropertyValue(item)}
@@ -265,8 +318,14 @@ export function PropertyList({
  * focused on mount and reports an editing session that ended without a
  * committed name, so its row can be removed.
  */
-function PropertyName({ item }: { item: PropertyListItem }) {
-  const hasCommittedRef = useRef(false);
+function PropertyName({
+  item,
+  onCreateSubmit,
+}: {
+  item: PropertyListItem;
+  onCreateSubmit(request: CreationFocusRequest): void;
+}) {
+  const committedNameRef = useRef<string | null>(null);
 
   if (!item.onRename) {
     return <span className="truncate">{item.name}</span>;
@@ -280,17 +339,24 @@ function PropertyName({ item }: { item: PropertyListItem }) {
       value={item.name}
       placeholder={isNew ? 'Property name' : undefined}
       autoFocus={isNew}
+      submitOnTab={isNew}
+      onSubmit={isNew ? () => {
+        const name = committedNameRef.current;
+        if (item.id !== undefined && name !== null) {
+          onCreateSubmit({ draftId: item.id, name, type: item.type });
+        }
+      } : undefined}
       onCommit={(name) => {
         const isAccepted = item.onRename!(name);
 
         if (isAccepted) {
-          hasCommittedRef.current = true;
+          committedNameRef.current = name.trim();
         }
 
         return isAccepted;
       }}
       onEditingEnd={() => {
-        if (isNew && !hasCommittedRef.current) {
+        if (isNew && committedNameRef.current === null) {
           item.onAbandon?.();
         }
       }}

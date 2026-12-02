@@ -202,6 +202,12 @@ The type icon and xs menu use the existing 20px icon slot/button token with a 16
 
 Verification: migrated reorder integration cases and added release-click suppression and subsequent menu activation; footer tests assert medium button classes. Native layout, keyboard/pointer behaviour, build and regression suite require execution on the isolated candidate before acceptance.
 
+## Amendment — keyboard-first custom property creation (2026-12-02)
+
+Owner approved advancing from the new property's name to its value with Enter or unmodified forward Tab. This qualifies the unnamed-draft UI clause only. An accepted name is committed through the existing creation path; when its real editable row replaces the named draft, focus its own input (text, number, URL, date, multi-select) or checkbox without toggling it. The existing date picker opens through its normal focus behaviour. Use the same explicit-submit validation for Tab as Enter; rejection retains the draft and shake, empty unchanged submission abandons it, Escape abandons it without a write. Ordinary blur, Shift+Tab, IME composition and existing property rename retain their previous semantics. No auto-focus on mouse-driven naming. The pending focus request is one-shot, scoped to the page's property list and the accepted draft/key/type; drop it on refusal, removal, user interaction or unmount. No new persistence owner, value write or draft lifecycle.
+
+Verification scope: EditableText submit opt-in/default/rejection/IME tests and Properties integration for every type, both keys, first property, delayed success/refusal, intervening focus/pointer/key input, validation, ordinary blur and existing rename. Build, full affected suites and native WebKit focus/keyboard acceptance pending on the isolated candidate.
+
 ## Amendment — quoted custom-property names
 
 A custom property's name may contain a `:`, quotes, a leading `#` or `-`, or other characters a plain YAML key cannot carry — only a line break is refused (`validateCustomPropertyName`). Such a name is **written as a quoted key** and **read back as the name it denotes**: `"Project: Name": Clutter` is the property `Project: Name` everywhere — the model, the Properties list, edits, renames, deletion and reordering (an entry is found and moved by the name it denotes, never by its quoted spelling). Quoting is only the spelling.

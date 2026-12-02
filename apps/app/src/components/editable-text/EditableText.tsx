@@ -270,6 +270,7 @@ export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(
       onCancel,
       onEditingEnd,
       onSubmit,
+      submitOnTab = false,
       onNavigate,
     },
     ref
@@ -395,7 +396,9 @@ export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(
         return;
       }
 
-      if (event.key !== 'Enter' && event.key !== 'Escape') {
+      const isForwardTabSubmit = submitOnTab && event.key === 'Tab' &&
+        !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey;
+      if (event.key !== 'Enter' && event.key !== 'Escape' && !isForwardTabSubmit) {
         return;
       }
 
