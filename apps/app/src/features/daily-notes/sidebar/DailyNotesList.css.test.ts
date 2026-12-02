@@ -1,0 +1,22 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, it } from 'vitest';
+
+// Source contract: native hover and focus timing still require WebKit acceptance.
+it('changes the Earlier action colour only on hover, retaining keyboard focus indication', () => {
+  const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'DailyNotesList.css'), 'utf8');
+  const action = '.daily-notes-earlier-disclosure .button.daily-notes-earlier-disclosure__action';
+  const rules = Array.from(css.matchAll(/([^{}]+)\{([^{}]+)\}/g), ([, selector, declarations]) => ({
+    selector: selector.trim(),
+    declarations,
+  }));
+  const resting = rules.find(rule => rule.selector === action)?.declarations;
+  expect(resting).toContain('color: var(--foreground-tertiary)');
+  expect(resting).toContain('transition: color 220ms ease');
+  const secondary = rules.filter(rule => rule.declarations.includes('color: var(--foreground-secondary)'));
+  expect(secondary.map(rule => rule.selector)).toEqual([action + ':not(:disabled):hover']);
+  expect(secondary[0]?.declarations).toContain('background: transparent');
+  expect(rules.find(rule => rule.selector === '.daily-notes-earlier-disclosure__action:focus-visible')?.declarations)
+    .toContain('outline: 2px solid var(--border-focus)');
+});

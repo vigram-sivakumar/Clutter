@@ -10,15 +10,14 @@
   color: var(--foreground-tertiary);
   font-size: inherit;
   line-height: inherit;
-  transition: color 160ms ease;
+  transition: color 220ms ease;
 }
 
 .daily-notes-earlier-disclosure__action .button__content {
   gap: var(--space-0);
 }
 
-.daily-notes-earlier-disclosure .button.daily-notes-earlier-disclosure__action:not(:disabled):hover,
-.daily-notes-earlier-disclosure .button.daily-notes-earlier-disclosure__action:focus-visible {
+.daily-notes-earlier-disclosure .button.daily-notes-earlier-disclosure__action:not(:disabled):hover {
   background: transparent;
   color: var(--foreground-secondary);
 }
