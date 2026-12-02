@@ -14,4 +14,5 @@
   color: var(--foreground-tertiary);
   text-align: center;
   font-size: var(--text-ui-secondary);
+  line-height: var(--lh-ui-secondary);
 }

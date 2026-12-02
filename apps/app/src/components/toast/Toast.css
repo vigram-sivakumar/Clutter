@@ -19,7 +19,7 @@
 
   font-size: var(--text-ui-secondary);
   font-weight: var(--fw-medium);
-  line-height: var(--lh-label);
+  line-height: var(--lh-ui-secondary);
 
   border-radius: var(--radius-md);
 

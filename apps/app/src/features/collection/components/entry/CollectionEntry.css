@@ -8,7 +8,7 @@
   padding-inline: var(--space-6);
   color: var(--foreground-secondary);
   font-size: var(--text-ui-body);
-  line-height: var(--lh-label);
+  line-height: var(--lh-ui-body);
 
   transition:
     background-color 120ms ease,
@@ -109,7 +109,7 @@ stays while it is checked. In selection mode (some item is checked) every entry 
 
 .collection-entry__description {
   font-size: var(--text-ui-secondary);
-  line-height: var(--lh-label-small);
+  line-height: var(--lh-ui-secondary);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

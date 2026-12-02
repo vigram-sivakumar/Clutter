@@ -152,4 +152,15 @@ describe('application line-height roles', () => {
       }
     }
   });
+
+  it('uses paired UI roles in base, collection and welcome surfaces', () => {
+    for (const path of ["components/shortcut-key/ShortcutKey.css","components/space-details/SpaceDetails.css","components/template-suggestions/TemplateSuggestions.css","components/toast/Toast.css","components/welcome-screen/WelcomeScreen.css","components/wiki/Wiki.css","design-system/styles/base.css","features/collection/components/card/CardTitleSection.css","features/collection/components/empty/CollectionEmptyState.css","features/collection/components/entry/CollectionEntry.css","features/collection/components/entry/CollectionEntryProperties.css","features/collection/components/note/preview/NotePreviewCard.css"]) {
+      for (const [, , declarations] of read(path).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const role = declarations.match(/font-size:\s*var\(--text-ui-(title|body|control|secondary)\);/)?.[1];
+        if (!role) continue;
+        expect(declarations, path).toContain(`line-height: var(--lh-ui-${role});`);
+      }
+    }
+    expect(read('design-system/styles/base.css')).toContain('font-size: var(--text-body);');
+  });
 });

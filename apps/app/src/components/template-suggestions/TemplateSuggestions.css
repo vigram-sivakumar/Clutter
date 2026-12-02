@@ -24,7 +24,7 @@
 .template-suggestions__title {
   color: var(--foreground-tertiary);
   font-size: var(--text-ui-secondary);
-  line-height: var(--lh-label-small);
+  line-height: var(--lh-ui-secondary);
   font-weight: var(--fw-medium);
 }
 .template-suggestions__list {
@@ -41,6 +41,7 @@
    so this beats Entry's `.entry { width: 100% }` whatever order the stylesheets load in. */
 .template-suggestions__list .template-suggestions__item {
   font-size: var(--text-ui-control);
+  line-height: var(--lh-ui-control);
   flex: 0 0 auto;
   width: fit-content;
   max-width: 180px;
