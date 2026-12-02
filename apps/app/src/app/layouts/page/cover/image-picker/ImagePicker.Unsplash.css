@@ -9,6 +9,7 @@
 .image-picker-unsplash__state {
   color: var(--foreground-tertiary);
   font-size: var(--text-ui-secondary);
+  line-height: var(--lh-ui-secondary);
   text-align: center;
   width: 100%;
   padding-inline: var(--space-12);
@@ -81,7 +82,7 @@
   min-height: var(--lh-caption);
   color: var(--foreground-secondary);
   font-size: var(--text-ui-secondary);
-  line-height: var(--lh-caption);
+  line-height: var(--lh-ui-secondary);
   font-weight: var(--fw-thin);
   text-align: left;
   white-space: nowrap;
@@ -94,7 +95,7 @@
   margin: 0;
   color: var(--foreground-tertiary);
   font-size: var(--text-ui-secondary);
-  line-height: var(--lh-label-small);
+  line-height: var(--lh-ui-secondary);
   font-weight: var(--fw-thin);
   text-align: center;
 }

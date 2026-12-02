@@ -24,8 +24,8 @@
   text-align: start;
 
   font-size: var(--text-ui-control);
-  line-height: var(--lh-label);
-  letter-spacing: var(--ls-label);
+  line-height: var(--lh-ui-control);
+  letter-spacing: var(--ls-ui);
 }
 
 .breadcrumb-item:not(.breadcrumb-item--current):hover {

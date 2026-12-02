@@ -31,4 +31,5 @@
 
 .archived-banner__message {
   font-size: var(--text-ui-secondary);
+  line-height: var(--lh-ui-secondary);
 }

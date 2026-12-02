@@ -17,7 +17,7 @@
 .image-picker-link__error {
   font-size: var(--text-ui-secondary);
   font-weight: var(--fw-thin);
-  line-height: var(--lh-label-small);
+  line-height: var(--lh-ui-secondary);
   color: #e5484d;
   text-align: center;
 }

@@ -4,6 +4,7 @@
   gap: var(--space-6);
   margin-right: var(--space-6);
   font-size: var(--text-ui-secondary);
+  line-height: var(--lh-ui-secondary);
   color: var(--danger-foreground);
   white-space: nowrap;
 }

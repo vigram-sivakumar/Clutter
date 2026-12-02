@@ -132,4 +132,14 @@ describe('application line-height roles', () => {
     expect(read('components/picker-list/PickerList.css')).toContain('--picker-list-asset-height: 44px;');
     expect(read('features/markdown/editor/codemirror/completionPopup/completionRow.css')).toContain('height: var(--lh-ui-control);');
   });
+
+  it('uses paired UI roles in shell, recovery, cover picker and shortcut surfaces', () => {
+    for (const path of ["app/StartupFrame.css","app/devLab/DevLab.css","app/layouts/app-layout/status/RecoveryDialog.css","app/layouts/page/ArchivedBanner.css","app/layouts/page/breadcrumb/Breadcrumb.css","app/layouts/page/cover/image-picker/ImagePicker.Asset.css","app/layouts/page/cover/image-picker/ImagePicker.Link.css","app/layouts/page/cover/image-picker/ImagePicker.Unsplash.css","app/layouts/page/cover/image-picker/ImagePicker.css","app/layouts/page/header/Page.Description.css","app/layouts/page/topbar/SaveFailureNotice.css","app/shortcuts/ShortcutsDialog.css"]) {
+      for (const [, , declarations] of read(path).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const role = declarations.match(/font-size:\s*var\(--text-ui-(title|body|control|secondary)\);/)?.[1];
+        if (!role) continue;
+        expect(declarations, path).toContain(`line-height: var(--lh-ui-${role});`);
+      }
+    }
+  });
 });
