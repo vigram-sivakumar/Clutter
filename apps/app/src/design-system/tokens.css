@@ -109,7 +109,8 @@
   /* icon size */
   --icon-md: var(--space-16);
   --icon-sm: var(--space-12);
-  --icon-stroke: 1.2px;
+  /* Keep aligned with shared/icon/iconDefaults.ts (AppIcon.css.test.ts enforces parity). */
+  --icon-stroke: 1.1px;
   --icon-wrapper-sm: var(--space-20);
   --icon-wrapper-md: var(--space-24);
 

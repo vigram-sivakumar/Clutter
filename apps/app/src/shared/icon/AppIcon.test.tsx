@@ -29,7 +29,7 @@ describe('AppIcon data-icon', () => {
 });
 
 describe('AppIcon stroke', () => {
-  it('draws a 1.2px line at every size: the default stroke width, with the fixed-stroke class that keeps it from scaling', () => {
+  it('draws a 1.1px line at every size: the default stroke width, with the fixed-stroke class that keeps it from scaling', () => {
     const { container } = render(
       <>
         <AppIcon icon="dismiss" />
@@ -40,7 +40,7 @@ describe('AppIcon stroke', () => {
 
     for (const icon of container.querySelectorAll('.app-icon')) {
       expect(icon).toHaveClass('app-icon--fixed-stroke');
-      expect(icon.querySelector('svg')).toHaveAttribute('stroke-width', '1.2');
+      expect(icon.querySelector('svg')).toHaveAttribute('stroke-width', '1.1');
     }
   });
 
@@ -68,7 +68,7 @@ describe('notePencil', () => {
     const { container } = render(<AppIcon icon="notePencil" />);
     const svg = container.querySelector('svg');
     expect(svg).toHaveAttribute('viewBox', '0 0 16 16');
-    expect(svg).toHaveAttribute('stroke-width', '1.2');
+    expect(svg).toHaveAttribute('stroke-width', '1.1');
     const paths = container.querySelectorAll('path');
     expect(paths).toHaveLength(2);
     expect(paths[0]).toHaveAttribute('d', 'M6.5 2H5C3.34315 2 2 3.34315 2 5L2 11C2 12.6569 3.34315 14 5 14L11 14C12.6569 14 14 12.6569 14 11V9');

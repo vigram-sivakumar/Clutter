@@ -4,8 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { iconRegistry } from './iconRegistry';
 import type { SystemIcon } from './types';
 
-const DEFAULT_SIZE = 16;
-const DEFAULT_STROKE_WIDTH = 1.2;
+import { DEFAULT_ICON_SIZE, DEFAULT_ICON_STROKE_WIDTH } from './iconDefaults';
 
 const markupByIcon = new Map<SystemIcon, string>();
 
@@ -22,7 +21,7 @@ export function systemIconSvg(icon: SystemIcon): string {
   if (markup === undefined) {
     const Icon = iconRegistry[icon];
     markup = renderToStaticMarkup(
-      createElement(Icon, { width: DEFAULT_SIZE, height: DEFAULT_SIZE, strokeWidth: DEFAULT_STROKE_WIDTH })
+      createElement(Icon, { width: DEFAULT_ICON_SIZE, height: DEFAULT_ICON_SIZE, strokeWidth: DEFAULT_ICON_STROKE_WIDTH })
     );
     markupByIcon.set(icon, markup);
   }

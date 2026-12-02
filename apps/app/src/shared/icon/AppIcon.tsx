@@ -2,8 +2,7 @@ import './AppIcon.css';
 import { iconRegistry } from './iconRegistry';
 import type { SystemIcon } from './types';
 
-const DEFAULT_SIZE = 16;
-const DEFAULT_STROKE_WIDTH = 1.1;
+import { DEFAULT_ICON_SIZE, DEFAULT_ICON_STROKE_WIDTH } from './iconDefaults';
 
 export interface AppIconProps {
   icon?: SystemIcon;
@@ -17,14 +16,14 @@ export interface AppIconProps {
 export function AppIcon({
   icon,
   emoji,
-  size = DEFAULT_SIZE,
+  size = DEFAULT_ICON_SIZE,
   slotSize = 20,
   strokeWidth,
   className,
 }: AppIconProps) {
   const Icon = icon ? iconRegistry[icon] : null;
   // Unless a caller asks for its own stroke width (a large illustration that relies on the scaling, say), the line is
-  // 1.2px at every size: drawn in screen pixels, not in the SVG's own units, which would scale it with the icon.
+  // the shared default at every size: drawn in screen pixels, not in the SVG's own units.
   const hasFixedStroke = strokeWidth === undefined;
   const style = {
     '--app-icon-size': `${slotSize}px`,
@@ -43,7 +42,7 @@ export function AppIcon({
         <Icon
           width={size}
           height={size}
-          strokeWidth={strokeWidth ?? DEFAULT_STROKE_WIDTH}
+          strokeWidth={strokeWidth ?? DEFAULT_ICON_STROKE_WIDTH}
         />
       ) : null}
     </span>
