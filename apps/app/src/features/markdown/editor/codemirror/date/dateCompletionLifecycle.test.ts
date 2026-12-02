@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { acceptCompletion, closeCompletion, completionStatus, currentCompletions, moveCompletionSelection } from '@codemirror/autocomplete';
@@ -9,7 +9,24 @@ import { semanticCompletion } from '../completion';
 import { pinDateFormat } from '@shared/testing/pinDateFormat';
 import { resolveDayOfMonth } from './dateExpressions';
 
+import * as dateSuggestions from './dateSuggestion';
+
 pinDateFormat('full');
+
+// Pin the reference passed to the real suggestion resolver, not the clock used
+// by CM6's debounce and acceptCompletion interaction delay. Calendar-sensitive
+// expectations must not depend on today's day, month or year.
+const getDateSuggestions = dateSuggestions.getDateSuggestions;
+let referenceDate: Date;
+beforeEach(() => {
+  referenceDate = new Date(2026, 9, 23, 12);
+  vi.spyOn(dateSuggestions, 'getDateSuggestions').mockImplementation(
+    (query, reference = referenceDate, weekStart) => getDateSuggestions(query, reference, weekStart)
+  );
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 /**
  * Integration-level regression coverage for the Date-autocomplete
@@ -265,8 +282,6 @@ describe('Date autocomplete — real CM6 accept/reopen lifecycle', () => {
   });
 
   describe('a bare number that reads as an hour and as a day of the month', () => {
-    const REAL_NOW = () => new Date();
-
     it('9. @2 offers the time first, then the day of the month; the time inserts @YYYY-MM-DDTHH:mm', async () => {
       const view = mount();
       await type(view, '@2');
@@ -283,12 +298,28 @@ describe('Date autocomplete — real CM6 accept/reopen lifecycle', () => {
     it('10. moving to the second suggestion and accepting inserts the date of that day of the month', async () => {
       const view = mount();
       await type(view, '@2');
+      expect(labels(view)).toHaveLength(2);
       await settle();
       moveCompletionSelection(true)(view);
       accept(view);
-      const day = resolveDayOfMonth(2, REAL_NOW())!;
+      const day = resolveDayOfMonth(2, referenceDate)!;
       expect(view.state.doc.toString()).toBe(`@${day.isoDate} `);
       view.destroy();
+    });
+
+    it('on the 2nd, @2 offers one date and accepts it without a time', async () => {
+      referenceDate = new Date(2026, 11, 2, 12);
+      const view = mount();
+      try {
+        await type(view, '@2');
+        expect(labels(view)).toEqual(['2 December']);
+        await settle();
+        accept(view);
+        expect(view.state.doc.toString()).toBe('@2026-12-02 ');
+        expect(completionStatus(view.state)).toBeNull();
+      } finally {
+        view.destroy();
+      }
     });
 
     it('11. @24 offers the date only', async () => {
@@ -297,7 +328,7 @@ describe('Date autocomplete — real CM6 accept/reopen lifecycle', () => {
       expect(labels(view)).toHaveLength(1);
       await settle();
       accept(view);
-      expect(view.state.doc.toString()).toBe(`@${resolveDayOfMonth(24, REAL_NOW())!.isoDate} `);
+      expect(view.state.doc.toString()).toBe(`@${resolveDayOfMonth(24, referenceDate)!.isoDate} `);
       view.destroy();
     });
 

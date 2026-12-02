@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CompletionContext, type CompletionResult, type CompletionSource } from '@codemirror/autocomplete';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -9,7 +9,24 @@ import { dateCompletionSource } from './dateCompletionSource';
 import type { DateCompletion } from './dateCompletionRow';
 import { pinDateFormat } from '@shared/testing/pinDateFormat';
 
+import * as dateSuggestions from './dateSuggestion';
+
 pinDateFormat('full');
+
+// Pin the reference passed to the real suggestion resolver, not the clock used
+// by CM6's debounce and acceptCompletion interaction delay. Calendar-sensitive
+// expectations must not depend on today's day, month or year.
+const getDateSuggestions = dateSuggestions.getDateSuggestions;
+let referenceDate: Date;
+beforeEach(() => {
+  referenceDate = new Date(2026, 9, 23, 12);
+  vi.spyOn(dateSuggestions, 'getDateSuggestions').mockImplementation(
+    (query, reference = referenceDate, weekStart) => getDateSuggestions(query, reference, weekStart)
+  );
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 function contextAt(doc: string, pos: number): CompletionContext {
   const state = EditorState.create({ doc, selection: { anchor: pos } });
@@ -139,8 +156,6 @@ describe('dateCompletionSource', () => {
   });
 
   describe('a number that is an hour and a day of the month', () => {
-    const NOW = new Date();
-
     it('offers two options, the time first and the date second, kept in that order by their boosts', () => {
       const result = call(dateCompletionSource(), contextAt('@2', 2));
       const options = result!.options as DateCompletion[];
@@ -173,7 +188,14 @@ describe('dateCompletionSource', () => {
       expect(apply(timeOption!)).toMatch(/^@\d{4}-\d{2}-\d{2}T02:00 $/);
       expect(apply(dateOption!)).toBe(`@${dateOption!.dateSuggestion.isoDate} `);
       expect(apply(dateOption!)).toMatch(/^@\d{4}-\d{2}-\d{2} $/);
-      expect(NOW).toBeInstanceOf(Date);
+    });
+
+    it('on the 2nd, @2 offers only the date, not a duplicate time reading', () => {
+      referenceDate = new Date(2026, 11, 2, 12);
+      const options = call(dateCompletionSource(), contextAt('@2', 2))!.options as DateCompletion[];
+      expect(options).toHaveLength(1);
+      expect(options[0]!.dateSuggestion).toMatchObject({ isoDate: '2026-12-02' });
+      expect(options[0]!.dateSuggestion.time).toBeUndefined();
     });
 
     it('offers one option for a number past 12, and none for one that is not a day', () => {

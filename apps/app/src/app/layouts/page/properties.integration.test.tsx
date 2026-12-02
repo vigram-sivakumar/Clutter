@@ -294,16 +294,20 @@ describe('Properties — custom properties', () => {
     pick('Text');
     fireEvent.keyDown(typeName('Project'), { key: 'Enter' });
     expect(propertyNames()).toEqual(['author', 'Project']);
-    expect(valueControl('Project')).toBeUndefined();
+    expect(valueControl('Project')).toBeNull();
     expect(onLines).not.toHaveBeenCalled();
 
     act(() => settle(true));
     const field = valueControl('Project') as HTMLTextAreaElement;
     expect(document.activeElement).toBe(field);
     fireEvent.change(field, { target: { value: 'Alpha' } });
+    // Text is multiline: Enter remains a native newline, not a value commit.
     fireEvent.keyDown(field, { key: 'Enter' });
-    expect(readCustomProperties(latest()).at(-1)).toEqual({ key: 'Project', type: 'text', value: 'Alpha' });
+    expect(onLines).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(field);
     act(() => valueControl('author')!.focus());
+    expect(readCustomProperties(latest()).at(-1)).toEqual({ key: 'Project', type: 'text', value: 'Alpha' });
+    expect(onLines).toHaveBeenCalledTimes(2);
     expect(document.activeElement).toBe(valueControl('author'));
   });
 
