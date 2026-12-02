@@ -2,7 +2,7 @@
 
 > **Review draft — not authoritative.** Prepared against `3768345ac2af63ced653088d256f192f3f714501`. Existing approved decisions and governance remain binding until coordinated cutover. Source observations are not new decisions.
 
-[Application typography](typography.md) records the owner-approved UI size roles, protected document metrics and migration checks.
+[Application typography](typography.md) records the owner-approved UI size roles, protected document metrics and migration checks. [Typography and geometry sprint progress](typography-geometry-progress.md) tracks the active candidate, remaining work and verification evidence.
 
 ## Foundations
 

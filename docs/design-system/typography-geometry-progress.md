@@ -1,0 +1,57 @@
+# Typography and geometry standardisation — sprint progress
+
+**Status:** in progress; isolated, unverified candidate. Started 2026-12-02. Updated 2026-12-03.
+
+Branch: `testing/ui-typography-standardisation`. Base: `82b192922d7bff99aa0d6e86964e5651048fcda1`. Runtime checkpoint when this ledger was created: `4c7356c793841542fb8b627e2bd7ad031e720f4e`. The agreed design and behavioural impact matrix live in [typography.md](typography.md); this ledger tracks delivery and evidence, not a competing specification. Follow [workflow §7](../engineering/implementation-workflow.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents), including the testing-branch exception. No main merge or release until exact-tree acceptance and explicit owner approval.
+
+## Scope and completion
+
+| Workstream | State | Evidence / remaining work |
+| --- | --- | --- |
+| UI font sizes | Candidate implemented | 20/14/13/12 role migration; source assertions added; complete tracked consumer audit and execution outstanding. |
+| UI line height and tracking | Candidate implemented in reviewed consumers | Four role heights and zero tracking; final inherited/shorthand/legacy consumer inventory outstanding. |
+| Document typography | Candidate implemented | Body 16/24, compact 14/24, annotations 12/16, heading tracking, divider and caret-clearance migration. Review line-level heading metrics, table and inline layout in native view. |
+| Marker geometry | In progress | 20px visual slot + 8px block gap, 28px footprint; preserve existing source-backed markers, task separator and variable ordered width. Inline gap 4px. |
+| Page alignment and projections | Pending | Properties, references, valid/invalid embeds, code headers, rich preview, folding gutter; verify actual common origins and first-line alignment. |
+| Decorative surfaces | Pending | Extend visual paint, not measured layout; preserve existing code/reveal/atomic object owners and selection layering. |
+| Retire superseded tokens | Pending | Exact tracked CSS/TS/TSX consumer inventory including formulas, computed reads and tests; remove unused aliases only after replacement. |
+| Acceptance and integration | Blocked by missing execution evidence | Build, architecture checks, affected/full tests and native WebKit/Tauri verification; exact commit and owner approval required. |
+
+Implementation checkpoints are not verified milestones. Do not report a percentage based on file count.
+
+## Checkpoint history
+
+| Commit | Internal checkpoint | Verification |
+| --- | --- | --- |
+| `89b18ea4` | Four UI font-size roles | Source review; not executed |
+| `08318b67` | Agreed typography and geometry design recorded | Documentation only |
+| `4d440545` | Shared UI line-height and tracking roles | Source review; not executed |
+| `d2e17107` | Picker/completion, property/pill and settings | Source review; not executed |
+| `5bf59f11` | Shell and page chrome | Source review; not executed |
+| `85b9f228` | Calendar and feedback | Source review; not executed |
+| `41aca1ad` | Base and collection typography | Source review; not executed |
+| `51a74a3d` | Remaining reviewed feature UI surfaces | Source review; not executed |
+| `4c7356c7` | Document typography and clearance | Source review; not executed |
+
+## Current findings and constraints
+
+- The existing indentation unit is 28px, four spaces at 7px. Do not alter parser or keymap indentation semantics.
+- The source-backed list marks' full layout box includes the separator and is intentionally distinct from the painted glyph. A 20px visual slot does not justify moving the real caret anchor or using a replacement widget.
+- Task checkboxes leave real source whitespace after the replaced prefix. The existing measured hanging-indent algorithm must still count every character. Compensate only the ordinary separator in the visual gap; preserve extra whitespace and the existing selection, reveal and atomic-range boundaries.
+- Ordered markers use real variable-width text; retain measured expansion and the caret/selection boundary. No digit-count approximation.
+- Existing quote joining, nonzero concealed marker rects, native caret/selection workarounds, table nested editor ownership and code background layers are protected. No margin on CM6-managed line/block paths.
+- Connector can read/write Git objects but cannot execute the local macOS app or its test suite. Search-index inventories are partial; the tracked-tree audit is required before retirement and acceptance.
+
+## Verification ledger
+
+| Gate | Result |
+| --- | --- |
+| Source/contract review | Partial; ongoing across affected owners |
+| Build / type checking | Not run |
+| Targeted and full app regression | Not run |
+| Architecture/consumer audit | Partial; tracked-tree audit pending |
+| Native WebKit/Tauri | Not run |
+| Exact candidate approval | Not obtained |
+| Main / release | Not performed |
+
+Use the repository's documented verification commands on the exact candidate after the coherent batch is complete. Record actual commands, counts, failures, native scenarios and tested commit here. Keep the behavioural impact matrix in [typography.md](typography.md) current; do not weaken existing interaction assertions. No unrelated features or release in this sprint.
