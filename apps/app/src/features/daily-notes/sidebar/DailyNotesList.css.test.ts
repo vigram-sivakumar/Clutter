@@ -7,13 +7,17 @@ import { expect, it } from 'vitest';
 it('changes the Earlier action colour only on hover, retaining keyboard focus indication', () => {
   const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'DailyNotesList.css'), 'utf8');
   const action = '.daily-notes-earlier-disclosure .button.daily-notes-earlier-disclosure__action';
-  const rules = Array.from(css.matchAll(/([^{}]+)\{([^{}]+)\}/g), ([, selector, declarations]) => ({
-    selector: selector.trim(),
-    declarations,
-  }));
+  const rules = Array.from(css.matchAll(/([^{}]+)\{([^{}]+)\}/g), ([, selector, declarations]) => {
+    if (selector === undefined || declarations === undefined) {
+      throw new Error('Incomplete CSS rule match');
+    }
+    return { selector: selector.trim(), declarations };
+  });
   const resting = rules.find(rule => rule.selector === action)?.declarations;
   expect(resting).toContain('color: var(--foreground-tertiary)');
-  expect(resting).toContain('transition: color 220ms ease');
+  expect(resting).not.toContain('transition');
+  const buttonCss = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../components/button/Button.css'), 'utf8');
+  expect(buttonCss.match(/\.button--subtle\s*\{([^{}]+)\}/)?.[1]).toContain('transition: color 160ms ease');
   const secondary = rules.filter(rule => rule.declarations.includes('color: var(--foreground-secondary)'));
   expect(secondary.map(rule => rule.selector)).toEqual([action + ':not(:disabled):hover']);
   expect(secondary[0]?.declarations).toContain('background: transparent');
