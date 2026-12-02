@@ -1629,7 +1629,7 @@ describe('shared completion inside the active cell', () => {
     expect(view.state.doc.toString()).toMatch(stored);
   });
 
-  it.each(['Enter', '|'])('accepts WikiLink completion via %s with exact root transport and one cell owner', async key => {
+  it.each(['Enter', '|', 'Tab'])('accepts WikiLink completion via %s with exact root transport and one cell owner', async key => {
     const source = TABLE.replace('Vik', 'Before');
     const view = mount(source, false, undefined, { getWikiLinkSuggestions: () => () => [
       { kind: 'page', path: 'Folder/Note', title: 'Note', breadcrumb: 'Folder', alias: 'Display' },
@@ -1644,12 +1644,15 @@ describe('shared completion inside the active cell', () => {
     expect(completionPopupDOM(nested)?.querySelector('.completion-row')).not.toBeNull();
     await settle();
     press(nested, key);
-    const accepted = key === '|' ? 'Before [[Folder/Note\\|]]' : 'Before [[Folder/Note\\|Display]] ';
+    const accepted = key === '|' ? 'Before [[Folder/Note\\|]]' : key === 'Tab' ? 'Before [[Folder/Note\\|Display]]' : 'Before [[Folder/Note\\|Display]] ';
     expect(controller.nested).toBe(nested);
     expect(nested.state.doc.toString()).toBe(accepted);
     expect(completionStatus(nested.state)).toBeNull();
     expect(view.state.doc.toString()).toBe(source.replace('Before', accepted));
     expect(view.dom.querySelector('[data-cell="1,1"]')?.textContent).toBe('Designer');
+    if (key === 'Tab') {
+      expect(nested.state.selection.main.head).toBe(accepted.indexOf('\\|'));
+    }
     if (key === '|') {
       expect(nested.state.selection.main.head).toBe(accepted.length - 2);
       type(nested, 'Custom');
@@ -1685,7 +1688,7 @@ describe('shared completion inside the active cell', () => {
     expect(view.dom.querySelector('[data-cell="1,1"]')?.textContent).toBe('Designer');
   });
 
-  it('does not create a page if the root refuses the WikiLink completion insertion', async () => {
+  it.each(['Enter', 'Tab'])('does not create a page if the root refuses WikiLink completion via %s', async key => {
     let allowed = true;
     const create = vi.fn();
     const view = mount(TABLE, false, undefined, { getWikiLinkSuggestions: () => () => [
@@ -1700,7 +1703,7 @@ describe('shared completion inside the active cell', () => {
     const before = view.state.doc.toString();
     const nestedBefore = nested.state.doc.toString();
     allowed = false;
-    press(nested, 'Enter');
+    press(nested, key);
     expect(create).not.toHaveBeenCalled();
     expect(view.state.doc.toString()).toBe(before);
     expect(nested.state.doc.toString()).toBe(nestedBefore);

@@ -1,7 +1,10 @@
-import { autocompletion } from '@codemirror/autocomplete';
+import { autocompletion, type CompletionSource } from '@codemirror/autocomplete';
 import type { Extension } from '@codemirror/state';
 import type { WikiLinkSourceContext } from '@core/vault/ingest/grammar/wikiLinkScanner';
 
+import { completionTabKeymap } from './completionPopup/completionAcceptance';
+import { findWikiLinkAt } from './wikilink/wikiLinkEngagement';
+import { findEmbedAt } from './embed/embedEngagement';
 import { completionSectionLimit, limitCompletionSections } from './completionPopup/completionSectionLimit';
 import { completionScrollFade } from './completionPopup/completionScrollFade';
 import { renderCompletionRow } from './completionPopup/completionRow';
@@ -19,6 +22,15 @@ import { embedAutocomplete } from './embed/embedAutocomplete';
 import { tagAutocomplete } from './tag/tagAutocomplete';
 import { dateAutocomplete } from './date/dateAutocomplete';
 import type { GetWikiLinkSuggestions } from './wikilink/wikiLinkSuggestion';
+
+// Tags and dates are independent tokens, never completion providers for
+// text within a parsed reference (including its free-text display name).
+function outsideReference(source: CompletionSource): CompletionSource {
+  return context => {
+    const node = findWikiLinkAt(context.state, context.pos) ?? findEmbedAt(context.state, context.pos);
+    return node && context.pos > node.from && context.pos < node.to ? null : source(context);
+  };
+}
 
 /**
  * The one shared `autocompletion()` call for the whole editor.
@@ -68,8 +80,8 @@ export function semanticCompletion(
         // more"; headings and dates have no sections and are short.
         limitCompletionSections(embedCompletionSource(getEmbedSuggestions, getHeadingSuggestions)),
         limitCompletionSections(wikiLinkCompletionSource(getWikiLinkSuggestions, getHeadingSuggestions, wikiLinkContext)),
-        dateCompletionSource(),
-        limitCompletionSections(tagCompletionSource(getTagSuggestions)),
+        outsideReference(dateCompletionSource()),
+        outsideReference(limitCompletionSections(tagCompletionSource(getTagSuggestions))),
       ],
       icons: false,
       defaultKeymap: true,
@@ -80,6 +92,7 @@ export function semanticCompletion(
     completionPopupTheme(),
     completionScrollFade(),
     completionSectionLimit(),
+    completionTabKeymap(),
   ];
 }
 

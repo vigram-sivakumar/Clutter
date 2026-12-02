@@ -1,7 +1,9 @@
 import { ensureSyntaxTree } from '@codemirror/language';
+import { invertedEffects } from '@codemirror/commands';
+import { findEmbedAt } from './embedEngagement';
 import type { EditorState, StateEffect } from '@codemirror/state';
-import { DEFAULT_IMAGE_UI_STATE, setImageUiState } from '../image/imageUiState';
-import { selectInsertedEmbeds, type EmbedObjectRange } from './embedObjectSelection';
+import { DEFAULT_IMAGE_UI_STATE, setImageUiState, getImageUiState, embedCompletionPresentation } from '../image/imageUiState';
+import { selectInsertedEmbeds, embedObjectSelectionField, type EmbedObjectRange } from './embedObjectSelection';
 import { isStandaloneEmbed } from './embedBlockBoundaries';
 
 /** One insertion policy for autocomplete and imported files. Only actual parsed embeds qualify;
@@ -30,3 +32,23 @@ export function insertedEmbedEffects(
     selectInsertedEmbeds(ranges),
   ];
 }
+
+/** Keep progressive completion's existing source-edit/selection presentation in
+ * the root CM6 history. Inversion reads the actual source and UI on the old
+ * side of each transaction; ordinary edits/paste/media presentation do not
+ * record this effect. No additional undo stack or document is maintained.
+ */
+export const embedCompletionHistory = invertedEffects.of(tr => {
+  const effect = tr.effects.find(e => e.is(embedCompletionPresentation));
+  if (!effect || !effect.is(embedCompletionPresentation)) return [];
+  const from = tr.changes.invertedDesc.mapPos(effect.value.from, -1);
+  const node = findEmbedAt(tr.startState, from);
+  if (!node || node.from !== from || !isStandaloneEmbed(tr.startState, node)) {
+    return [embedCompletionPresentation.of({ from, to: from, mode: 'none' })];
+  }
+  const ui = getImageUiState(tr.startState, node.from, node.to);
+  const selected = tr.startState.field(embedObjectSelectionField, false);
+  const mode = selected?.from === node.from && selected.to === node.to
+    ? 'selected' : ui.revealed ? 'revealed' : ui.pendingFirstLeave ? 'raw' : 'rest';
+  return [embedCompletionPresentation.of({ from: node.from, to: node.to, mode })];
+});

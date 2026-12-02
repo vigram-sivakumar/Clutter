@@ -1,4 +1,4 @@
-import type { CompletionResult, CompletionSource } from '@codemirror/autocomplete';
+import { closeCompletion, type CompletionResult, type CompletionSource } from '@codemirror/autocomplete';
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
@@ -9,6 +9,8 @@ import { serializeEmbed } from './embedSerialize';
 import { lastUnescapedSlashOffset, splitAtFirstUnescapedPipe } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
 import { referencePathVisibility } from '../completionPopup/completionRow';
 import { headingCompletionResult, type GetHeadingSuggestions } from '../completionPopup/headingCompletion';
+import { isTabCompletion } from '../completionPopup/completionAcceptance';
+import { getImageUiState, setImageUiState, embedCompletionPresentation } from '../image/imageUiState';
 import { insertedEmbedEffects } from './insertedEmbedEffects';
 import { syncEmbedObjectSelection } from './embedObjectSelection';
 import type { EmbedTargetSuggestion, GetEmbedSuggestions } from './embedSuggestion';
@@ -34,7 +36,7 @@ export const EMBED_TRIGGER_PATTERN = /!\[\[[^\]|\n]*$/;
  * same way, differing only in what `insert` text they compose (a
  * resource's own `path`, or `${pagePart}#${heading}` for a heading
  * suggestion — see `toCompletion`/`toHeadingCompletion`).
- * Every standalone embed is rendered and selected, independent of target kind.
+ * Final acceptance renders/selects every standalone embed. Tab instead keeps source editable.
  * A new editable line is created only by the existing navigation/Enter commands.
  */
 function applyEmbedInsert(insert: string, view: EditorView, from: number, to: number): void {
@@ -48,6 +50,27 @@ function applyEmbedInsert(insert: string, view: EditorView, from: number, to: nu
   const embedStart = normalized.boundaries.mapPos(original.mapPos(originalStart, -1), 1);
   const embedEnd = normalized.boundaries.mapPos(provisionalEnd, -1);
 
+  if (isTabCompletion(view)) {
+    // The same standalone boundary planner applies to progressive
+    // completion. Stay in the existing raw-first-leave lifecycle, not
+    // inside a replacement widget; keep occurrence presentation metadata.
+    const provisionalCaret = existing ? from + insert.length : provisionalEnd - 2;
+    const caret = normalized.boundaries.mapPos(provisionalCaret, -1);
+    const scratch = state.update({ changes, selection: { anchor: caret } }).state;
+    const node = findEmbedAt(scratch, embedStart);
+    const effects = node && isStandaloneEmbed(scratch, node)
+      ? [setImageUiState.of({
+          pos: node.from, to: node.to,
+          state: { ...getImageUiState(scratch, node.from, node.to), revealed: false, pendingFirstLeave: true },
+        }), embedCompletionPresentation.of({ from: node.from, to: node.to, mode: 'raw' })]
+      : [];
+    const expected = changes.apply(state.doc);
+    view.dispatch({ changes, selection: { anchor: caret }, effects, scrollIntoView: true });
+    if (view.state !== state && view.state.doc.eq(expected)) closeCompletion(view);
+    syncEmbedObjectSelection(view);
+    return;
+  }
+
   // The target is a real parsed node only in its allowed grammar context.
   // Mixed protected contexts stay raw and do not receive block selection.
   const scratch = state.update({ changes, selection: { anchor: embedEnd } });
@@ -58,6 +81,11 @@ function applyEmbedInsert(insert: string, view: EditorView, from: number, to: nu
   }
 
   const effects = insertedEmbedEffects(scratch.state, node.from, node.to);
+  // Finishing an explicitly editable occurrence must be reversible back
+  // to its real source caret, rather than restoring that caret in a card.
+  if (existing && getImageUiState(state, existing.from, existing.to).pendingFirstLeave) {
+    effects.push(embedCompletionPresentation.of({ from: node.from, to: node.to, mode: 'selected' }));
+  }
   view.dispatch({ changes, selection: { anchor: embedEnd }, effects, scrollIntoView: true, userEvent: 'input.complete' });
   syncEmbedObjectSelection(view);
 }

@@ -3,7 +3,7 @@ import { EditorSelection } from '@codemirror/state';
 import { WidgetType, type EditorView } from '@codemirror/view';
 
 import { setImageUiState, type ImageUiState } from '../image/imageUiState';
-import { removeEmbed } from './embedRemovalRange';
+import { removeEmbedAtWidget } from './embedRemovalRange';
 import { renderInvalidEmbedCard } from './invalidEmbedCard';
 import { selectEmbedObject } from '../embed/embedObjectSelection';
 
@@ -74,7 +74,7 @@ export class UnknownEmbedWidget extends WidgetType {
       source: this.path,
       removeLabel: 'Remove embed',
       onRemove: () => {
-        removeEmbed(view, this.pos);
+        removeEmbedAtWidget(view, container);
       },
       editLabel: this.ui.revealed ? 'Hide source' : 'Edit source',
       onEdit: () => {

@@ -1602,21 +1602,17 @@ describe('Broken image fallback', () => {
   });
 
   it('Remove removes the Markdown image via a real CM6 transaction, undo/redo both work', () => {
-    // Single-line doc: computeEmbedRemovalRange's own "embed is the
-    // document's only line" case deletes the whole line, "See: " prefix
-    // included — same behavior the existing (non-broken) Remove coverage
-    // in embedRemovalRange.test.ts already establishes; not special-cased
-    // for the broken state.
-    const view = mountView(`See: ${IMAGE_MD}`);
+    // Owner-approved safety amendment: Remove never consumes adjacent prose.
+    const view = mountView(`See: ${IMAGE_MD} after`);
     getImg(view)!.dispatchEvent(new Event('error'));
 
     getDeleteButton(view).dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-    expect(view.state.doc.toString()).toBe('');
+    expect(view.state.doc.toString()).toBe('See:  after');
     expect(view.dom.querySelector('.cm-invalid-embed__content')).toBeNull();
 
     undo(view);
-    expect(view.state.doc.toString()).toBe(`See: ${IMAGE_MD}`);
+    expect(view.state.doc.toString()).toBe(`See: ${IMAGE_MD} after`);
     // Re-inserting the image's own line is itself an edit that touches
     // that line, so imageUiState.ts's own `broken`-reset logic (by
     // design, not a bug here — see that file's doc comment) gives the
@@ -1628,7 +1624,7 @@ describe('Broken image fallback', () => {
     expect(view.dom.querySelector('.cm-image-container')).not.toBeNull();
 
     redo(view);
-    expect(view.state.doc.toString()).toBe('');
+    expect(view.state.doc.toString()).toBe('See:  after');
   });
 
   it('editing a broken image\'s own URL stays broken (our own UI, never a live <img>) until a background probe confirms the new URL actually loads', () => {

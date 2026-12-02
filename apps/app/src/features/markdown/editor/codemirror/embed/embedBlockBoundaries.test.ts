@@ -1,7 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
+import { TaskExtractor } from '@core/vault/ingest/extractors/TaskExtractor';
+import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
+import type { SyntaxNode } from '@lezer/common';
+import * as languageSupport from '@codemirror/language';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { embedBlockBoundaryNormalization, normalizeEmbedInsertion } from './embedBlockBoundaries';
+
+// ESM namespace properties are immutable. Preserve the real language
+// module and intercept only the budgeted query in the controlled test.
+vi.mock('@codemirror/language', async importOriginal => {
+  const actual = await importOriginal<typeof import('@codemirror/language')>();
+  return { ...actual, ensureSyntaxTree: vi.fn(actual.ensureSyntaxTree) };
+});
 
 function state(doc = '') {
   return EditorState.create({ doc, extensions: [markdownLanguageExtension(), embedBlockBoundaryNormalization()] });
@@ -12,6 +23,10 @@ describe('standalone embed boundaries', () => {
   [
     "[[text]] ![[Note]]",
     "[[text]]\n![[Note]]"
+  ],
+  [
+    "[[Backlog/Bugs#Heading 3]] ![[Backlog/Bugs#Heading 3]] This is here",
+    "[[Backlog/Bugs#Heading 3]]\n![[Backlog/Bugs#Heading 3]]\nThis is here"
   ],
   [
     "Review ![[Roadmap]] before Monday.",
@@ -49,9 +64,6 @@ describe('standalone embed boundaries', () => {
   });
 
   it.each([
-  "- Item ![[Note]]",
-  "> Quote ![[Note]]",
-  "# Heading ![[Note]]",
   "**Bold ![[Note]] text**",
   "`![[Note]]`",
   "```\n![[Note]]\n```",
@@ -59,6 +71,150 @@ describe('standalone embed boundaries', () => {
   "literal ![[]] text"
 ])('preserves protected or incomplete syntax: %s', input => {
     expect(state().update({ changes: { from: 0, insert: input }, userEvent: 'input.paste' }).newDoc.toString()).toBe(input);
+  });
+
+  it.each([
+    '- [x] Completed task',
+    '- [ ] Open task',
+    '- Bullet',
+    '12. Ordered item',
+    '- Outer\n  - Inner',
+    'Paragraph\n- [x] Previous task',
+  ])('normalizes flush-left lazy continuation after %s without adding blank lines', prefix => {
+    const wiki = '[[Backlog/Bugs#Heading 3]]';
+    for (const embed of ['![[Backlog/Bugs]]', '![[Backlog/Bugs#Heading 3]]', '![[photo.png]]', '![[file.pdf]]']) {
+      const source = prefix + '\n' + wiki + ' ' + embed + ' More text';
+      const expected = prefix + '\n' + wiki + '\n' + embed + '\nMore text';
+      for (const userEvent of ['input.type', 'input.paste']) {
+        expect(state().update({ changes: { from: 0, insert: source }, userEvent }).newDoc.toString()).toBe(expected);
+      }
+      // The reported native sequence also includes editing an already
+      // complete mixed reference by adding a trailing separator.
+      const at = source.indexOf(embed) + embed.length;
+      expect(state(source).update({ changes: { from: at, insert: ' ' }, userEvent: 'input.type' }).newDoc.toString()).toBe(expected);
+      expect(state(source).doc.toString()).toBe(source);
+      expect(state(source).update({ selection: { anchor: at } }).newDoc.toString()).toBe(source);
+    }
+  });
+
+  it.each([
+    '- Item\n [[Link]] ![[Note]] text',
+    '- [ ] Task\n**[[Link]] ![[Note]] text**',
+    '- [ ] Task\n`![[Note]]` text',
+  ])('preserves ambiguous indentation and protected inline context: %s', input => {
+    for (const userEvent of ['input.type', 'input.paste']) {
+      expect(state().update({ changes: { from: 0, insert: input }, userEvent }).newDoc.toString()).toBe(input);
+    }
+  });
+
+  it.each([
+    ['- [ ] Review ![[Note]] @2026-12-05', '- [ ] Review @2026-12-05\n![[Note]]'],
+    ['- [x] Review ![[Note]] @completed:2026-12-02', '- [x] Review @completed:2026-12-02\n![[Note]]'],
+    ['- [ ] ![[Note]]', '- [ ] Note\n![[Note]]'],
+    ['- [ ] ![[Assets/photo.png]]', '- [ ] Assets/photo.png\n![[Assets/photo.png]]'],
+    ['- Item ![[Note]] text', '- Item text\n![[Note]]'],
+    ['12. Item ![[Note]] text', '12. Item text\n![[Note]]'],
+    ['- Outer\n  - Inner ![[Note]] text', '- Outer\n  - Inner text\n  ![[Note]]'],
+    ['- [x] Task\n  [[Link]] ![[Note]] text', '- [x] Task\n  [[Link]] text\n![[Note]]'],
+    ['- [ ] Task\n    [[Link]] ![[Note]] text', '- [ ] Task\n    [[Link]] text\n![[Note]]'],
+    ['12. Item\n    [[Link]] ![[Note]] text', '12. Item\n    [[Link]] text\n![[Note]]'],
+    ['- Outer\n  - Inner\n  [[Link]] ![[Note]] text', '- Outer\n  - Inner\n  [[Link]] text\n![[Note]]'],
+    ['# Heading ![[Note]] text', '# Heading text\n![[Note]]'],
+    ['# ![[Note]] #', '# Note #\n![[Note]]'],
+    ['- [ ] Task\n# Heading ![[Note]]', '- [ ] Task\n# Heading\n![[Note]]'],
+    ['> Quote ![[Note]] text', '> Quote\n\n![[Note]]\n\n> text'],
+    ['" Quote ![[Note]] text', '" Quote\n![[Note]]\n" text'],
+    ['>> Quote ![[Note]] text', '>> Quote\n\n![[Note]]\n\n>> text'],
+    ['> Quote\nLazy ![[Note]] text', '> Quote\n> Lazy\n\n![[Note]]\n\n> text'],
+    ['> Quote ![[Note]]\nLazy', '> Quote\n\n![[Note]]\n\n> Lazy'],
+    ['> - [ ] Task\n[[Link]] ![[Note]] text', '> - [ ] Task\n> [[Link]]\n\n![[Note]]\n\n> text'],
+    ['- [ ] Review ![[One]] and ![[Two]] @2026-12-05', '- [ ] Review and @2026-12-05\n![[One]]\n![[Two]]'],
+    ['- [ ] ![[One]] ![[Two]]', '- [ ] One, Two\n![[One]]\n![[Two]]'],
+  ] as const)('normalises a structural line through the shared policy: %s', (input, expected) => {
+    for (const userEvent of ['input.type', 'input.paste', 'input.drop']) {
+      const tr = state().update({ changes: { from: 0, insert: input }, userEvent });
+      expect(tr.newDoc.toString()).toBe(expected);
+    }
+    const s = state();
+    const result = normalizeEmbedInsertion(s, s.changes({ from: 0, insert: input }));
+    expect(result.changes.apply(s.doc).toString()).toBe(expected);
+    const source = result.provisional.doc.toString();
+    for (const raw of source.matchAll(/!\[\[[^\n]*?\]\]/g)) {
+      const from = raw.index!;
+      const mappedFrom = result.boundaries.mapPos(from, 1);
+      const mappedTo = result.boundaries.mapPos(from + raw[0].length, -1);
+      expect(expected.slice(mappedFrom, mappedTo)).toBe(raw[0]);
+    }
+  });
+
+  it('uses the configured emoji list grammar and preserves its marker', () => {
+    const s = EditorState.create({ doc: '', extensions: [markdownLanguageExtension({ emojiLists: true }), embedBlockBoundaryNormalization()] });
+    expect(s.update({ changes: { from: 0, insert: '🍎 Item ![[Note]] text' }, userEvent: 'input.type' }).newDoc.toString())
+      .toBe('🍎 Item text\n![[Note]]');
+  });
+
+  it('retains indexed task completion metadata and due time', () => {
+    const source = '- [x] Review ![[Note]] @2026-12-05T14:30 @completed:2026-12-02';
+    const after = state().update({ changes: { from: 0, insert: source }, userEvent: 'input.paste' }).newDoc.toString();
+    expect(after).toBe('- [x] Review @2026-12-05T14:30 @completed:2026-12-02\n![[Note]]');
+    const tasks = new TaskExtractor().extract(after);
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]).toMatchObject({ completed: true, dueDate: '2026-12-05', dueTime: '14:30', completedAt: '2026-12-02' });
+    expect(new TaskExtractor().extract('- [ ] Note\n![[Note]]')[0]).toMatchObject({ text: 'Note', completed: false });
+  });
+
+  it('refuses to detach due metadata captured inside an embed reference', () => {
+    const input = '- [ ] Review ![[Meeting @2026-12-05]]';
+    expect(new TaskExtractor().extract(input)[0]?.dueDate).toBe('2026-12-05');
+    expect(state().update({ changes: { from: 0, insert: input }, userEvent: 'input.paste' }).newDoc.toString()).toBe(input);
+  });
+
+  it('places the standard quote embed outside its parser-owned quote and retains quoted prose', () => {
+    const tr = state().update({ changes: { from: 0, insert: '> Quote ![[Note]] text' }, userEvent: 'input.paste' });
+    const tree = languageSupport.ensureSyntaxTree(tr.state, tr.newDoc.length, 100)!;
+    for (const text of ['Quote', '![[Note]]', 'text']) {
+      const from = tr.newDoc.toString().indexOf(text);
+      let quoted = false;
+      for (let node: SyntaxNode | null = tree.resolveInner(from + 1, 1); node; node = node.parent) {
+        quoted ||= isQuoteNodeName(node.name);
+      }
+      expect(quoted).toBe(text !== '![[Note]]');
+    }
+  });
+
+  it('keeps a Setext heading underline and a compound quoted list with later descendants protected', () => {
+    for (const input of ['Heading ![[Note]]\n===', '> - Item ![[Note]]\n>   - Child', '- > Quote ![[Note]]\n  - Child']) {
+      expect(state().update({ changes: { from: 0, insert: input }, userEvent: 'input.paste' }).newDoc.toString()).toBe(input);
+    }
+  });
+
+  it('repairs a mixed heading embed when Space edits its trailing separator', () => {
+    const wiki = '[[Backlog/Bugs#Heading 3]]';
+    const embed = '![[Backlog/Bugs#Heading 3]]';
+    const source = wiki + ' ' + embed + ' This is here';
+    const at = wiki.length + 1 + embed.length;
+    const tr = state(source).update({ changes: { from: at, insert: ' ' }, selection: { anchor: at + 1 }, userEvent: 'input.type' });
+    expect(tr.newDoc.toString()).toBe(wiki + '\n' + embed + '\nThis is here');
+  });
+
+  it('does not abandon eligible boundaries when the incremental parser reaches its time budget', () => {
+    const wiki = '[[Backlog/Bugs#Heading 3]]';
+    const embed = '![[Backlog/Bugs#Heading 3]]';
+    const input = wiki + ' ' + embed + ' This is here';
+    const timeout = vi.mocked(languageSupport.ensureSyntaxTree);
+    timeout.mockClear();
+    timeout.mockReturnValue(null);
+    try {
+      expect(state().update({ changes: { from: 0, insert: input }, userEvent: 'input.type' }).newDoc.toString())
+        .toBe(wiki + '\n' + embed + '\nThis is here');
+      // Preserve full-document ancestry even on the fallback path.
+      for (const protectedInput of ['- Item\n ' + input, '```\n' + input + '\n```', '**' + input + '**']) {
+        expect(state().update({ changes: { from: 0, insert: protectedInput }, userEvent: 'input.paste' }).newDoc.toString()).toBe(protectedInput);
+      }
+      expect(timeout).toHaveBeenCalled();
+    } finally {
+      timeout.mockReset();
+    }
   });
 
   it('does not rewrite legacy documents on load, cursor movement or external updates', () => {

@@ -385,6 +385,29 @@ describe('A. table range selection — which handler takes the paste', () => {
 
 // ═══ B. clipboard format combinations at the root caret ════════════════════════════════════════════════
 
+describe('Global embed placement through the real paste entrypoint', () => {
+  it('keeps task text and due date on their own line during Markdown paste', async () => {
+    const markdown = '- [ ] Review @2026-12-05';
+    const at = markdown.indexOf('@');
+    const result = await paste({ markdown, caret: at }, { text: '![[Design]] ' });
+    expect(result.doc).toBe('- [ ] Review @2026-12-05\n![[Design]]');
+    expect(result.undoRestores).toBe(true);
+    expect(result.redoRestores).toBe(true);
+  });
+
+  it.each([
+    ['image', png(), '![[Assets/shot-1.png]]'],
+    ['PDF', pdf(), '![[Assets/doc-1.pdf]]'],
+  ] as const)('uses the same task-line policy for %s import', async (_kind, file, embed) => {
+    const markdown = '- [ ] Review ';
+    const result = await paste({ markdown }, { files: [file] });
+    expect(result.doc).toBe('- [ ] Review\n' + embed);
+    expect(result.stored).toHaveLength(1);
+    expect(result.undoRestores).toBe(true);
+    expect(result.redoRestores).toBe(true);
+  });
+});
+
 describe('B. clipboard format combinations — which representation wins', () => {
   it('[intentional] text only: the external-paste compaction runs (blank lines between blocks are dropped)', async () => {
     expect((await paste(PLAIN, { text: 'one\n\ntwo\n\n- a\n\n- b' })).doc).toBe('Startone\ntwo\n- a\n- b\n\nEnd');

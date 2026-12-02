@@ -1,4 +1,4 @@
-import { BARE_DATE_PATTERN } from '@core/vault/ingest/extractors/TaskExtractor';
+import { BARE_DATE_PATTERN } from '@core/vault/ingest/grammar/taskLineScanner';
 
 /**
  * Prepares a task's `text` for display as the Tasks sidebar row title's

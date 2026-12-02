@@ -1,7 +1,7 @@
 import type { Vault } from '@core/vault/models';
 import type { PageOperations } from '@core/application/page/PageOperations';
 import type { TaskOperations } from '@core/application/task/TaskOperations';
-import { splitDueDate } from '@core/vault/ingest/extractors/TaskExtractor';
+import { splitDueDate } from '@core/vault/ingest/grammar/taskLineScanner';
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
 import { taskInboxPath } from '@core/vault/initialize/ReservedResources';
 import { toDate } from '@shared/helpers/time/helpers/toDate';

@@ -3,7 +3,7 @@ import { EditorSelection, type EditorState } from '@codemirror/state';
 import { WidgetType, type EditorView } from '@codemirror/view';
 
 import './ImageWidget.css';
-import { removeEmbed } from '../mediaPresentation/embedRemovalRange';
+import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
 import { EDIT_ICON, renderInvalidEmbedCard } from '../mediaPresentation/invalidEmbedCard';
 import {
   findEnclosingImageNode,
@@ -718,7 +718,7 @@ export class ImageWidget extends WidgetType {
       source: this.copyUrl ?? this.url,
       removeLabel: 'Remove image',
       onRemove: () => {
-        removeEmbed(view, this.pos);
+        removeEmbedAtWidget(view, container);
       },
       editLabel: this.ui.revealed ? 'Hide source' : 'Edit source',
       onEdit: () => {

@@ -1,68 +1,46 @@
+import { ensureSyntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
-/**
- * Computes the exact `[from, to)` range to delete for "Remove" on an
- * embed occurrence (Image, PDF, or any future embed kind), given the
- * node's own `from` — a real document-text deletion, not a DOM/widget
- * removal (the widget disappears as an ordinary consequence of the
- * owning live-preview extension no longer finding a matching node there
- * on the next decoration rebuild, same as typing over any other
- * construct). This is the one mechanism behind every "Remove" action in
- * the editor — it only ever edits the current note's own Markdown text,
- * never the underlying resource; see `invalidEmbedCard.ts`'s own
- * `onDelete` doc comment and `resourceActionLabels.ts` for the
- * Remove-vs-Archive product rule this enforces.
- *
- * Deleting only the node's own raw text (`![alt](url)`) would leave its
- * now-empty line behind, e.g.
- *
- *   Some text
- *   <blank>
- *   ![Mountain view](https://example.com/mountain.jpg)
- *   <blank>
- *   More text
- *
- * → (naive) →
- *
- *   Some text
- *   <blank>
- *   <blank>
- *   More text
- *
- * — an extra blank line, not the single-blank-line paragraph gap plain
- * Markdown expects between two paragraphs. Three cases, in order:
- *
- * 1. **The embed is the document's only line** — delete everything.
- * 2. **The embed is the document's first or last line** — trim every
- *    consecutive blank line on the *interior* side (the only side that can
- *    have a real paragraph to reconnect to) down to nothing, plus the one
- *    separator newline joining that run to whatever real content precedes/
- *    follows it. Deleting the very first or very last paragraph of a
- *    document must never leave a dangling leading/trailing blank line —
- *    there is no "single blank-line gap between two paragraphs" to
- *    preserve at a document edge, since there is only one paragraph there,
- *    not two.
- * 3. **The embed sits between two other lines** — consume the embed's own
- *    line plus **one** adjacent blank line (preferring the line before,
- *    falling back to the line after): this is what collapses a
- *    blank-line-delimited paragraph pair back down to a single gap,
- *    reproducing the worked example's exact expected output. Neither
- *    neighbor blank (embed directly adjacent to real content on both
- *    sides) falls back to deleting just its own line.
- *
- * A pure function over `EditorState`/positions — no `EditorView`, no
- * dispatch — so it's directly testable and directly usable as a
- * `changes` spec by any caller (`ImageWidget.ts`'s and
- * `PdfEmbedWidget.ts`'s own "Remove" controls, plus every broken-embed
- * card's "Remove" button via `invalidEmbedCard.ts`). Takes only the
- * node's `from` (never `to`): the line-break guard already shared by
- * `imageLivePreview.ts`/`embedLivePreview.ts`/`wikiLinkLivePreview.ts`
- * guarantees an embed node never crosses a line, so `from` alone is
- * enough to identify its one and only line.
- */
-export function computeEmbedRemovalRange(state: EditorState, nodeFrom: number): { from: number; to: number } {
+export interface MediaSourceRange {
+  readonly from: number;
+  readonly to: number;
+}
+
+/** A destructive object command must prove its exact current source span.
+ * Refuse stale, partial, non-media, multiline or unparsed ranges; a position
+ * on a line alone never authorises deletion. Use the active grammar, not a
+ * second recognizer, and fail closed if its tree cannot reach the range. */
+export function isExactMediaSourceRange(state: EditorState, range: MediaSourceRange): boolean {
+  const { from, to } = range;
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from ||
+      to > state.doc.length || to > state.doc.lineAt(from).to) return false;
+  const tree = ensureSyntaxTree(state, to, 100);
+  if (!tree) return false;
+  let valid = false;
+  tree.iterate({
+    from, to,
+    enter(node) {
+      if ((node.name === 'Image' || node.name === 'Embed') &&
+          node.from === from && node.to === to) {
+        valid = true;
+        return false;
+      }
+    },
+  });
+  return valid;
+}
+
+/** Menu Remove preserves the approved standalone whitespace cleanup,
+ * but only if the validated occurrence owns its entire source line.
+ * Mixed lines lose exactly the syntax span, never neighbouring prose,
+ * list markers, links, other images, or formatting. */
+export function computeEmbedRemovalRange(state: EditorState, source: MediaSourceRange): MediaSourceRange | null {
+  if (state.readOnly || !isExactMediaSourceRange(state, source)) return null;
+  const nodeFrom = source.from;
   const embedLine = state.doc.lineAt(nodeFrom);
+  if (!/^[ \t]*$/.test(state.sliceDoc(embedLine.from, source.from)) ||
+      !/^[ \t]*$/.test(state.sliceDoc(source.to, embedLine.to))) return source;
   const isFirstLine = embedLine.number === 1;
   const isLastLine = embedLine.number === state.doc.lines;
 
@@ -127,7 +105,18 @@ function lineEndInclusive(state: EditorState, line: { number: number; to: number
 }
 
 /** The common Remove action: one document edit, never a source-file operation. */
-export function removeEmbed(view: EditorView, nodeFrom: number): void {
-  const { from, to } = computeEmbedRemovalRange(view.state, nodeFrom);
-  view.dispatch({ changes: { from, to, insert: '' } });
+export function removeEmbed(view: EditorView, source: MediaSourceRange): void {
+  const range = computeEmbedRemovalRange(view.state, source);
+  if (!range) return;
+  view.dispatch({ changes: { ...range, insert: '' } });
+}
+
+/** Every menu and invalid-card action is anchored to its actual widget.
+ * markBlockRange already keeps this source span current on DOM reuse.
+ * Never act on a detached anchor or a nested editor's widget; do not fall
+ * back to a captured offset that may now refer to another line. */
+export function removeEmbedAtWidget(view: EditorView, anchor: HTMLElement | null): void {
+  const widget = anchor?.closest<HTMLElement>('[data-block-range-from][data-block-range-to]');
+  if (!widget || !view.contentDOM.contains(widget) || widget.closest('.cm-editor') !== view.dom) return;
+  removeEmbed(view, { from: Number(widget.dataset.blockRangeFrom), to: Number(widget.dataset.blockRangeTo) });
 }

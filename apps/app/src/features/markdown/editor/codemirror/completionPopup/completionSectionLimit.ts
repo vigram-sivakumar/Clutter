@@ -82,15 +82,19 @@ const keepPlaceAfterRefresh = EditorView.updateListener.of((update) => {
 
 /**
  * Until the refreshed result arrives the popup is disabled, so CM6's Enter binding declines and a
- * quick second Enter would reach the editor as a newline. Swallow it for that moment only.
+ * quick second Enter would reach the editor as a newline, or Tab could
+ * indent/navigate. Swallow either for that moment only.
  */
-const holdEnterWhileRefreshing = Prec.highest(
-  keymap.of([{ key: 'Enter', run: (view) => refreshing.has(view) }])
+const holdAcceptanceWhileRefreshing = Prec.highest(
+  keymap.of([
+    { key: 'Enter', run: view => refreshing.has(view) },
+    { key: 'Tab', run: view => refreshing.has(view) },
+  ])
 );
 
 /** The state, selection and key handling "Show N more" needs. Add once per editor. */
 export function completionSectionLimit() {
-  return [expandedSections, keepPlaceAfterRefresh, holdEnterWhileRefreshing];
+  return [expandedSections, keepPlaceAfterRefresh, holdAcceptanceWhileRefreshing];
 }
 
 /** Only options belonging to a named section are capped. */

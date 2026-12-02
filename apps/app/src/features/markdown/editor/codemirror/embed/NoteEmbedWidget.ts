@@ -14,7 +14,7 @@ import {
   EDIT_ICON,
   renderInvalidEmbedCard,
 } from '../mediaPresentation/invalidEmbedCard';
-import { removeEmbed } from '../mediaPresentation/embedRemovalRange';
+import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
 import { PAGE_IDENTITY_ICON_BY_KIND } from '../mediaPresentation/pageIdentityIcons';
 import type { PageEmbedResolution } from '../../../render/blocks/pageEmbedResolution';
 
@@ -715,7 +715,7 @@ export class NoteEmbedWidget extends WidgetType {
       source: this.path,
       removeLabel: 'Remove embed',
       onRemove: () => {
-        removeEmbed(view, this.pos);
+        removeEmbedAtWidget(view, container);
       },
       editLabel: this.ui.revealed ? 'Hide source' : 'Edit source',
       onEdit: () => {

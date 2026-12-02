@@ -96,13 +96,16 @@ describe('Note embed "More actions" — Turn into WikiLink / Remove', () => {
     expect(onOpenPage).not.toHaveBeenCalled();
   });
 
-  it('Remove strips only the embed reference from the current note, and never opens/navigates to the source note', () => {
+  it.each([
+    ['Before\n\n![[Other Note]]\n\nAfter', 'Before\n\nAfter'],
+    ['- [x] Task\n[[Leading]]\n![[Other Note]]\nTrailing', '- [x] Task\n[[Leading]]\nTrailing'],
+  ])('Remove strips only the embed reference from the current note (%j), and never opens/navigates to the source note', (markdown, expected) => {
     const onEdit = vi.fn();
     const onOpenPage = vi.fn();
     render(
       <MarkdownEditor
         pageId="test-page"
-        markdown={`Before\n\n![[Other Note]]\n\nAfter`}
+        markdown={markdown}
         resolveEmbedImage={declineImage}
         resolveEmbedPdf={declinePdf}
         resolvePageEmbed={resolverFor({
@@ -116,7 +119,7 @@ describe('Note embed "More actions" — Turn into WikiLink / Remove', () => {
 
     fireEvent.click(findMenuItem('Remove')!);
 
-    expect(onEdit).toHaveBeenCalledWith('Before\n\nAfter');
+    expect(onEdit).toHaveBeenCalledWith(expected);
     expect(onOpenPage).not.toHaveBeenCalled();
   });
 

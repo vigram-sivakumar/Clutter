@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
-import { completionStatus, selectedCompletion, startCompletion } from '@codemirror/autocomplete';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { completionStatus, currentCompletions, selectedCompletion, setSelectedCompletion, startCompletion } from '@codemirror/autocomplete';
 import { defaultKeymap } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
@@ -103,6 +103,17 @@ async function click(view: EditorView, label: string): Promise<void> {
 }
 
 describe('"Show N more" in the [[ popup', () => {
+  it('Tab accepts the highlighted section action without editing the document', async () => {
+    const view = await open('See [[', { wiki: notes(24) });
+    const toggle = currentCompletions(view.state).findIndex(option => option.label === 'Show 19 more');
+    expect(toggle).toBeGreaterThanOrEqual(0);
+    view.dispatch({ effects: setSelectedCompletion(toggle) });
+    await wait(100);
+    press(view, 'Tab');
+    await vi.waitFor(() => expect(rows(view)).toContain('Show less'), { timeout: 2000 });
+    expect(view.state.doc.toString()).toBe('See [[');
+  });
+
   it('lists only the first rows of a long section, then "Show N more" with how many are hidden', async () => {
     const view = await open('See [[', { wiki: notes(24) });
 

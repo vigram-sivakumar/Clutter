@@ -12,7 +12,7 @@ import {
   METADATA_TOKEN_PATTERN,
   TASK_LINE_PATTERN,
   type RecognizedMetadataKey,
-} from '../../vault/ingest/extractors/TaskExtractor';
+} from '../../vault/ingest/grammar/taskLineScanner';
 
 /**
  * A patch over a task's recognized inline metadata: a string sets/replaces

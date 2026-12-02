@@ -23,6 +23,7 @@ import { resolveImagePresentation, resolvePdfPresentation } from '../mediaPresen
 import { getEmbedMarkerRanges, scanEmbed } from '../../../../../core/vault/ingest/grammar/embedScanner';
 import { findEmbedAt, isEngaged } from './embedEngagement';
 import { isStandaloneEmbed } from './embedBlockBoundaries';
+import { embedCompletionHistory } from './insertedEmbedEffects';
 import {
   embedObjectSelectionField,
   embedObjectSelectionKeymap,
@@ -714,5 +715,5 @@ export function embedLivePreview(options: EmbedLivePreviewOptions): Extension {
   //
   // Prec.high for the same reason imageLivePreview.ts/wikiLinkLivePreview.ts
   // document on themselves.
-  return Prec.high([imageUiStateField, embedObjectSelectionField, embedObjectSelectionKeymap(), plugin, atomic]);
+  return Prec.high([imageUiStateField, embedObjectSelectionField, embedCompletionHistory, embedObjectSelectionKeymap(), plugin, atomic]);
 }

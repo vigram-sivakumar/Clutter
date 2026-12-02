@@ -4,8 +4,10 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorState, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { history, undo } from '@codemirror/commands';
-import { CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
+import { history, undo, redo, isolateHistory } from '@codemirror/commands';
+import { CompletionContext, completionStatus, currentCompletions, startCompletion, type CompletionResult } from '@codemirror/autocomplete';
+import { semanticCompletionExtensions } from '../completion';
+import { embedBlockBoundaryNormalization } from './embedBlockBoundaries';
 import { embedCompletionSource } from './embedCompletionSource';
 import { foldable, foldEffect, foldState, forceParsing } from '@codemirror/language';
 
@@ -170,6 +172,121 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
     expect(view.state.doc.toString()).toBe('[[Text]]\n![[Other Note]]\n![[Existing]]');
     undo(view);
     expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it.each([
+    ['Tab', ''], ['Enter', ''],
+    ['Tab', '- [x] Task\n'], ['Enter', '- [ ] Task\n'],
+  ] as const)('separates a heading embed between a heading WikiLink and prose on %s acceptance (prefix %j)', async (key, prefix) => {
+    const wiki = '[[Backlog/Bugs#Heading 3]]';
+    const partial = '![[Backlog/Bugs#Head]]';
+    const embed = '![[Backlog/Bugs#Heading 3]]';
+    const source = prefix + wiki + ' ' + partial + ' This is here';
+    const view = mountView(source, resolverFor({
+      'Backlog/Bugs#Heading 3': { status: 'resolved', pageId: 'bugs', title: 'Bugs', markdown: '### Heading 3\nBody.', icon: 'note', emoji: null },
+    }), { extensions: [
+      embedBlockBoundaryNormalization(),
+      semanticCompletionExtensions({
+        getEmbedSuggestions: () => () => [],
+        getHeadingSuggestions: () => () => [{ kind: 'heading', heading: 'Heading 3', level: 3 }],
+      }),
+    ] });
+    view.dispatch({ selection: { anchor: prefix.length + wiki.length + 1 + partial.length - 2 } });
+    startCompletion(view);
+    await vi.waitFor(() => {
+      expect(completionStatus(view.state)).toBe('active');
+      expect(currentCompletions(view.state).map(c => c.label)).toEqual(['Heading 3']);
+    }, { timeout: 2000 });
+    await new Promise<void>(resolve => setTimeout(resolve, 100));
+    view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    expect(view.state.doc.toString()).toBe(prefix + wiki + '\n' + embed + '\nThis is here');
+    const from = prefix.length + wiki.length + 1;
+    const to = from + embed.length;
+    if (key === 'Tab') {
+      expect(view.state.selection.main.head).toBe(to - 2);
+      expect(view.dom.querySelector('[data-embed-from]')).toBeNull();
+      expect(view.state.field(embedObjectSelectionField)).toBeNull();
+      // Leaving the real source is still selection-only, and renders the
+      // standalone heading without an additional newline or source edit.
+      view.dispatch({ selection: { anchor: to + 1 } });
+      expect(view.dom.querySelector('[data-embed-from]')).not.toBeNull();
+      expect(view.state.doc.toString()).toBe(prefix + wiki + '\n' + embed + '\nThis is here');
+    } else {
+      expect(view.state.field(embedObjectSelectionField)).toEqual({ from, to });
+      expect(view.dom.querySelector('[data-embed-from]')?.classList.contains('cm-embed-object-selected')).toBe(true);
+      expect(view.dom.classList.contains('cm-embed-object-selection-active')).toBe(true);
+    }
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+  });
+
+  it('Tab keeps the completed note raw, then Enter on a heading renders and selects the actual card', async () => {
+    const view = mountView('![[Oth', resolverFor({
+      'Other Note': { status: 'resolved', pageId: 'other', title: 'Other Note', markdown: 'Body.', icon: 'note', emoji: null },
+      'Other Note#Setup': { status: 'resolved', pageId: 'other', title: 'Other Note', markdown: '## Setup\nBody.', icon: 'note', emoji: null },
+    }), { extensions: [semanticCompletionExtensions({
+      getEmbedSuggestions: () => () => [{ kind: 'page', path: 'Other Note', title: 'Other Note', breadcrumb: null }],
+      getHeadingSuggestions: () => () => [{ kind: 'heading', heading: 'Setup', level: 2 }],
+    })] });
+    const press = (key: string) => view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    async function ready(label: string) {
+      await vi.waitFor(() => {
+        expect(completionStatus(view.state)).toBe('active');
+        expect(currentCompletions(view.state).map(c => c.label)).toContain(label);
+      }, { timeout: 2000 });
+      await new Promise<void>(resolve => setTimeout(resolve, 100));
+    }
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    startCompletion(view);
+    await ready('Other Note');
+    press('Tab');
+    expect(view.state.doc.toString()).toBe('![[Other Note]]');
+    expect(view.state.selection.main.head).toBe(view.state.doc.length - 2);
+    expect(view.dom.querySelector('[data-embed-from]')).toBeNull();
+    expect(view.state.field(embedObjectSelectionField)).toBeNull();
+    view.dispatch({ ...view.state.replaceSelection('#'), userEvent: 'input.type', annotations: isolateHistory.of('full') });
+    await ready('Setup');
+    press('Enter');
+    expect(view.state.doc.toString()).toBe('![[Other Note#Setup]]');
+    expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 0, to: view.state.doc.length });
+    expect(view.dom.classList.contains('cm-embed-object-selection-active')).toBe(true);
+    expect(view.dom.querySelector('[data-embed-from]')?.classList.contains('cm-embed-object-selected')).toBe(true);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('![[Other Note#]]');
+    expect(view.state.selection.main.head).toBe(view.state.doc.length - 2);
+    expect(view.dom.querySelector('[data-embed-from]')).toBeNull();
+    expect(view.state.field(embedObjectSelectionField)).toBeNull();
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('![[Other Note#Setup]]');
+    expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 0, to: view.state.doc.length });
+    await vi.waitFor(() => {
+      expect(view.dom.classList.contains('cm-embed-object-selection-active')).toBe(true);
+      expect(view.dom.querySelector('[data-embed-from]')?.classList.contains('cm-embed-object-selected')).toBe(true);
+    });
+  });
+
+  it.each(['Backspace', 'Delete'])('%s deletes only the selected embed after a task, and undo/redo preserve both neighbours', key => {
+    const prefix = '- [x] Task\n[[Leading]]\n';
+    const embed = '![[Other Note]]';
+    const suffix = '\nTrailing text';
+    const doc = prefix + embed + suffix;
+    const view = mountView(doc, resolverFor({
+      'Other Note': { status: 'resolved', pageId: 'other', title: 'Other Note', markdown: 'Body.', icon: 'note', emoji: null },
+    }));
+    const from = prefix.length;
+    const to = from + embed.length;
+    view.dispatch({ selection: { anchor: key === 'Backspace' ? to + 1 : from - 1 } });
+    const press = () => view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    press();
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.field(embedObjectSelectionField)).toEqual({ from, to });
+    press();
+    expect(view.state.doc.toString()).toBe(prefix + suffix);
+    expect(view.dom.querySelector('[data-embed-from]')).toBeNull();
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(prefix + suffix);
   });
 
   it.each(['Backspace', 'Delete'])('%s removes only the intervening empty line and highlights the actual note widget', key => {

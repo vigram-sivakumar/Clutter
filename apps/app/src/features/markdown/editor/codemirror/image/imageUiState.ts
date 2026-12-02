@@ -295,6 +295,22 @@ export const setImageUiState = StateEffect.define<{
   state: ImageUiState;
 }>();
 
+/** Completion history carries the destination occurrence and its editing mode.
+ * Only explicit progressive completion (and its final acceptance) records this
+ * effect. It is not a new state owner and is never interpreted as navigation.
+ */
+export const embedCompletionPresentation = StateEffect.define<{
+  from: number;
+  to: number;
+  mode: 'raw' | 'revealed' | 'selected' | 'rest' | 'none';
+}>({
+  map(value, changes) {
+    const from = changes.mapPos(value.from, 1);
+    const to = value.from === value.to ? from : changes.mapPos(value.to, -1);
+    return to < from ? undefined : { ...value, from, to };
+  },
+});
+
 /**
  * Marks a transaction as a *presentation-only* edit — its `changes`
  * rewrite an Image/Embed node's own `|width,alignment,mode` pipe segment
@@ -354,6 +370,34 @@ export const imageUiStateField = StateField.define<RangeSet<ImageUiValue>>({
         next = next.update({
           filter: (from) => from !== pos,
           add: [new ImageUiValue(state).range(pos, to)],
+        });
+      }
+    }
+
+    // Restore the explicit completion presentation on history transitions.
+    // A mapped effect may outlive a source edit: require the exact parsed
+    // destination occurrence before changing its existing UI entry.
+    if (tr.isUserEvent('undo') || tr.isUserEvent('redo')) {
+      for (const effect of tr.effects) {
+        if (!effect.is(embedCompletionPresentation) || effect.value.mode === 'none') continue;
+        const { from, to, mode } = effect.value;
+        let valid = false;
+        syntaxTree(tr.state).iterate({ from, to, enter(node) {
+          if (node.name === 'Embed' && node.from === from && node.to === to) valid = true;
+        } });
+        if (!valid) continue;
+        let previous = DEFAULT_IMAGE_UI_STATE;
+        next.between(from, from, (f, _t, value) => {
+          if (f === from) { previous = value.state; return false; }
+        });
+        next = next.update({
+          filter: f => f !== from,
+          add: [new ImageUiValue({
+            ...previous,
+            displayMode: getImagePresentation(tr.state, to).mode,
+            pendingFirstLeave: mode === 'raw',
+            revealed: mode === 'revealed',
+          }).range(from, to)],
         });
       }
     }

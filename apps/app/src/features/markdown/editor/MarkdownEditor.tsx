@@ -33,7 +33,7 @@ import { attachTableOutsideClickHandling } from './codemirror/table/tableOutside
 import type { TableColumnAlignment } from './codemirror/table/tableAlignment';
 import { TableHandleMenu, type TableHandleMenuAnchor } from './codemirror/table/TableHandleMenu';
 import { resolveTableHandleMenuAnchor, type OnTableHandleMenuChange, type TableHandleMenuSelection } from './codemirror/table/tableHandleMenuSync';
-import { removeEmbed } from './codemirror/mediaPresentation/embedRemovalRange';
+import { removeEmbedAtWidget } from './codemirror/mediaPresentation/embedRemovalRange';
 import { setRevealHighlight } from './codemirror/highlight/editorRevealHighlight';
 import { ImageOptionsMenu } from './codemirror/image/ImageOptionsMenu';
 import type { OnImageClick, OnOpenImageMenu } from './codemirror/image/ImageWidget';
@@ -565,7 +565,7 @@ export const MarkdownEditor = forwardRef<
     if (!pdfMenu || !view) {
       return;
     }
-    removeEmbed(view, pdfMenu.pos);
+    removeEmbedAtWidget(view, pdfMenu.anchor.current);
   };
 
   const handleDownloadPdfResource = () => {
@@ -626,7 +626,7 @@ export const MarkdownEditor = forwardRef<
     if (!noteEmbedMenu || !view) {
       return;
     }
-    removeEmbed(view, noteEmbedMenu.pos);
+    removeEmbedAtWidget(view, noteEmbedMenu.anchor.current);
   };
 
   // A row/column handle's own floating menu (Clear contents / Insert /
@@ -1158,7 +1158,7 @@ export const MarkdownEditor = forwardRef<
     if (!imageMenu || !view) {
       return;
     }
-    removeEmbed(view, imageMenu.pos);
+    removeEmbedAtWidget(view, imageMenu.anchor.current);
   };
 
   // Same freshness pattern as resolveWikiLinkRef above, for Tag's decoration/mouse/keymap accessor.

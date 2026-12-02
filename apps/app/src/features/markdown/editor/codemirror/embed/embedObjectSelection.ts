@@ -1,5 +1,8 @@
 import { syntaxTree } from '@codemirror/language';
 import { isStandaloneEmbed } from './embedBlockBoundaries';
+import { isExactMediaSourceRange } from '../mediaPresentation/embedRemovalRange';
+import { embedCompletionPresentation } from '../image/imageUiState';
+import { findEmbedAt } from './embedEngagement';
 import { EditorSelection, Prec, StateEffect, StateField, type Extension } from '@codemirror/state';
 
 import { EditorView, keymap, ViewPlugin, type Command, type KeyBinding } from '@codemirror/view';
@@ -31,6 +34,17 @@ export const embedObjectSelectionField = StateField.define<EmbedObjectSelection 
     let next = transaction.docChanged || transaction.selection !== undefined ? null : selection;
     for (const effect of transaction.effects) {
       if (effect.is(embedObjectSelectionChanged)) next = effect.value;
+      if (effect.is(embedCompletionPresentation) &&
+          (transaction.isUserEvent('undo') || transaction.isUserEvent('redo'))) {
+        next = null;
+        if (effect.value.mode === 'selected') {
+          const { from, to } = effect.value;
+          const node = findEmbedAt(transaction.state, from);
+          if (node?.from === from && node.to === to && isStandaloneEmbed(transaction.state, node)) {
+            next = { from, to };
+          }
+        }
+      }
     }
     return next;
   },
@@ -187,6 +201,14 @@ export function embedObjectSelectionKeymap(): Extension {
   const removeSelectedEmbed: Command = (view) => {
     const selected = view.state.field(embedObjectSelectionField, false) ?? null;
     if (!selected || view.state.readOnly) return false;
+    const members = selected.members ?? [selected];
+    // The selected-object command must not fall through to ordinary text
+    // deletion if its source provenance is no longer valid. Keep the
+    // existing keyboard whitespace policy, distinct from menu cleanup.
+    if (!members.length || members[0]!.from !== selected.from ||
+        members[members.length - 1]!.to !== selected.to ||
+        members.some((member, index) => !isExactMediaSourceRange(view.state, member) ||
+          (index > 0 && members[index - 1]!.to > member.from))) return true;
     view.dispatch({
       changes: selected.members && selected.members.some((member, index, members) => index > 0 && /\S/.test(view.state.sliceDoc(members[index - 1]!.to, member.from)))
         ? selected.members.map(({ from, to }) => ({ from, to, insert: '' }))

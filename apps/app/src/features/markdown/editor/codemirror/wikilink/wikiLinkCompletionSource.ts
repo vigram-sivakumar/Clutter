@@ -1,8 +1,9 @@
-import type { CompletionResult, CompletionSource } from '@codemirror/autocomplete';
+import { closeCompletion, type CompletionResult, type CompletionSource } from '@codemirror/autocomplete';
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
 import { headingCompletionResult, type GetHeadingSuggestions } from '../completionPopup/headingCompletion';
+import { isTabCompletion } from '../completionPopup/completionAcceptance';
 import { trailingSpaceChange } from '../completionPopup/trailingSpace';
 import { findWikiLinkAt } from './wikiLinkEngagement';
 import { referencePathVisibility } from '../completionPopup/completionRow';
@@ -33,18 +34,16 @@ export const WIKILINK_TRIGGER_PATTERN = /\[\[[^\]|\n]*$/;
 type InsertText = (path: string, alias: string | null) => string;
 
 /**
- * Writes `insert` over `[from, to)` and puts the cursor after the whole construct — the one insert both a
+ * Writes `insert` over `[from, to)` and places the cursor according to the acceptance key — the one insert both a
  * note suggestion and a heading suggestion (`[[Page#Heading]]`, completionPopup/headingCompletion.ts) use.
  */
-function applyWikiLinkInsert(view: EditorView, insert: string, from: number, to: number): boolean {
+function applyWikiLinkInsert(view: EditorView, insert: string, from: number, to: number, sourceContext: WikiLinkSourceContext): boolean {
   // Reactivating completion inside an ALREADY-CLOSED reference (see
   // `referenceZoneAt`) replaces only the bare reference text —
   // whatever already follows it (a bare closing `]]`, or `|alias]]`)
   // is pre-existing, untouched document content, not part of
-  // `insert`. The product contract is that accepting ANY autocomplete
-  // suggestion — WikiLink, with or without an alias, Embed, Date —
-  // places the cursor after the complete construct, never mid-syntax;
-  // `|` is alias syntax, not a resting point. `existing` (looked up
+  // `insert`. Enter/click finish outside the complete construct; Tab
+  // deliberately keeps the reference zone editable. `existing` (looked up
   // in the PRE-change state, since `from`/`to` and any node found via
   // them are only meaningful against the document as it stood before
   // this transaction) is that already-closed node's own end; the
@@ -57,6 +56,20 @@ function applyWikiLinkInsert(view: EditorView, insert: string, from: number, to:
 
   // After the whole link, in the same transaction (one undo), unless a space already follows.
   const before = view.state;
+  if (isTabCompletion(view)) {
+    // Complete the reference using the same serializer/range as Enter,
+    // but leave the caret at the canonical reference boundary (before
+    // any alias, including table transport, or the closing brackets).
+    const start = existing?.from ?? from;
+    const changes = before.changes({ from, to, insert });
+    const expected = changes.apply(before.doc);
+    const match = scanWikiLinkSource(expected.sliceString(start, anchor), 0, sourceContext);
+    if (!match) return false;
+    view.dispatch({ changes, selection: { anchor: start + match.referenceTo } });
+    const accepted = view.state !== before && view.state.doc.eq(expected);
+    if (accepted) closeCompletion(view);
+    return accepted;
+  }
   const space = trailingSpaceChange(before, existing ? existing.to : to);
   const changes = before.changes([{ from, to, insert }, ...(space ? [space] : [])]);
   const expected = changes.apply(before.doc);
@@ -72,7 +85,8 @@ function applyWikiLinkInsert(view: EditorView, insert: string, from: number, to:
 function toCompletion(
   suggestion: WikiLinkSuggestion,
   insertText: InsertText,
-  showPath: boolean
+  showPath: boolean,
+  sourceContext: WikiLinkSourceContext
 ): WikiLinkCompletion {
   const alias = suggestion.kind === 'page' ? (suggestion.alias ?? null) : null;
   const completion: WikiLinkCompletion = {
@@ -85,7 +99,7 @@ function toCompletion(
     suggestion,
     ...wikiLinkRow(suggestion, showPath),
     apply(view, _completion, from, to) {
-      const accepted = applyWikiLinkInsert(view, insertText(suggestion.path, alias), from, to);
+      const accepted = applyWikiLinkInsert(view, insertText(suggestion.path, alias), from, to, sourceContext);
 
       if (accepted && suggestion.kind === 'create') {
         suggestion.create();
@@ -140,7 +154,8 @@ function buildResult(
   to: number,
   query: string,
   suggestions: GetWikiLinkSuggestions,
-  insertText: InsertText
+  insertText: InsertText,
+  sourceContext: WikiLinkSourceContext
 ): CompletionResult | null {
   const items = suggestions(query);
   if (items.length === 0) {
@@ -150,7 +165,7 @@ function buildResult(
   return {
     from,
     to,
-    options: items.map((suggestion, index) => toCompletion(suggestion, insertText, showPaths[index]!)),
+    options: items.map((suggestion, index) => toCompletion(suggestion, insertText, showPaths[index]!, sourceContext)),
     // Suggestions are already filtered by wikiLinkSuggestions.ts's own
     // substring match — CM6's own fuzzy re-filter/re-rank on top would
     // be a second, competing matching algorithm over the same list.
@@ -230,7 +245,7 @@ export function wikiLinkCompletionSource(
         zone.from,
         zone.to,
         getHeadingSuggestions(),
-        (view, target, from, to) => applyWikiLinkInsert(view, referenceInsert(target), from, to)
+        (view, target, from, to) => applyWikiLinkInsert(view, referenceInsert(target), from, to, sourceContext)
       );
       if (zoneHeadingResult !== undefined) {
         return zoneHeadingResult;
@@ -272,7 +287,7 @@ export function wikiLinkCompletionSource(
       // Serialized through serializeWikiLink (minus its brackets) so the
       // path and alias are escaped exactly as a fresh link's are.
       return buildResult(zone.from, zone.to, query, suggestions, (path, alias) =>
-        alias !== null && !hasDisplayText ? serializeWikiLink(path, alias, sourceContext).slice(2, -2) : referenceInsert(path));
+        alias !== null && !hasDisplayText ? serializeWikiLink(path, alias, sourceContext).slice(2, -2) : referenceInsert(path), sourceContext);
     }
 
     // `referenceZoneAt` returning `null` covers two different cases the
@@ -309,13 +324,13 @@ export function wikiLinkCompletionSource(
       match.from,
       context.pos,
       getHeadingSuggestions(),
-      (view, target, from, to) => applyWikiLinkInsert(view, serializeWikiLink(target, null, sourceContext), from, to)
+      (view, target, from, to) => applyWikiLinkInsert(view, serializeWikiLink(target, null, sourceContext), from, to, sourceContext)
     );
     if (headingResult !== undefined) {
       return headingResult;
     }
 
     return buildResult(match.from, context.pos, query, suggestions, (path, alias) =>
-      serializeWikiLink(path, alias, sourceContext));
+      serializeWikiLink(path, alias, sourceContext), sourceContext);
   };
 }

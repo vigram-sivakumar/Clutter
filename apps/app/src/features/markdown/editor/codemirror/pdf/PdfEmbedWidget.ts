@@ -20,7 +20,7 @@ import { renderPdfPage, type RenderPdfPageHandle } from '@features/pdf/pdfPageRe
 import { getAvailableViewerWidth } from '@features/pdf/pdfFitWidth';
 import { computeFitScale } from '@features/pdf/pdfZoom';
 
-import { removeEmbed } from '../mediaPresentation/embedRemovalRange';
+import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
 import { setImageUiState, type ImageUiState } from '../image/imageUiState';
 import { EDIT_ICON, renderInvalidEmbedCard } from '../mediaPresentation/invalidEmbedCard';
 import { EXPAND_ICON, MORE_ICON } from '../mediaPresentation/embedControlIcons';
@@ -278,7 +278,7 @@ export class PdfEmbedWidget extends WidgetType {
       source: this.path,
       removeLabel: 'Remove embed',
       onRemove: () => {
-        removeEmbed(view, this.pos);
+        removeEmbedAtWidget(view, container);
       },
       editLabel: this.ui.revealed ? 'Hide source' : 'Edit source',
       onEdit: () => {
