@@ -638,6 +638,7 @@ describe('CollectionViewMenu — Reset view', () => {
       resetView: { enabled: true, onReset },
     });
     expect(menuLabels().at(-1)).toBe('Reset view');
+    expect(getByText('Reset view').closest('[role="menuitem"]')?.querySelector('[data-icon="refresh"] svg')).not.toBeNull();
     fireEvent.click(getByText('Reset view'));
     expect(onReset).toHaveBeenCalledOnce();
     expect(onLayoutChange).not.toHaveBeenCalled();

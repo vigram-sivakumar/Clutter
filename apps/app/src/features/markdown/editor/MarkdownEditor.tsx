@@ -1403,12 +1403,6 @@ export const MarkdownEditor = forwardRef<
       getTagSuggestions: () => getTagSuggestionsRef.current,
       resolveDate: () => resolveDateRef.current,
       onTaskCheckboxToggled: () => onFlushRef.current?.(),
-      // Seeds this page's own id into the top-level ancestry so a note
-      // that embeds itself directly (`![[ThisPage]]`) is caught on
-      // first encounter, exactly like any other cycle — not just a
-      // cycle discovered one level of embedding deep. See
-      // `noteEmbedAncestry.ts`'s own doc comment.
-      ancestry: { ancestryPageIds: new Set([pageId]), depth: 0 },
       getFoldStateStore: () => foldStateStoreRef.current,
       hostPageId: pageId,
     };

@@ -62,7 +62,8 @@ export function semanticCompletion(
   getEmbedSuggestions: () => GetEmbedSuggestions | undefined = () => undefined,
   getHeadingSuggestions: () =>
     GetHeadingSuggestions | undefined = () => undefined,
-  wikiLinkContext: WikiLinkSourceContext = 'prose'
+  wikiLinkContext: WikiLinkSourceContext = 'prose',
+  canEmbedPage?: (path: string) => boolean
 ): Extension {
   return [
     autocompletion({
@@ -74,11 +75,11 @@ export function semanticCompletion(
         // for `![[` — wikiLinkCompletionSource.ts's own explicit
         // preceding-`!` guard is what does that (see its doc comment).
         // This ordering is cosmetic only.
-        // Both pass the SAME `getHeadingSuggestions`: `[[Page#` and `![[Page#` offer one set of headings
-        // through one shared completion (completionPopup/headingCompletion.ts).
+        // Both use the shared heading provider and heading completion. Embed alone
+        // applies the host-identity eligibility predicate to page and heading options.
         // The lists that can grow long (`[[` notes, `![[` assets, `#` tags) are capped with "Show N
         // more"; headings and dates have no sections and are short.
-        limitCompletionSections(embedCompletionSource(getEmbedSuggestions, getHeadingSuggestions)),
+        limitCompletionSections(embedCompletionSource(getEmbedSuggestions, getHeadingSuggestions, canEmbedPage)),
         limitCompletionSections(wikiLinkCompletionSource(getWikiLinkSuggestions, getHeadingSuggestions, wikiLinkContext)),
         outsideReference(dateCompletionSource()),
         outsideReference(limitCompletionSections(tagCompletionSource(getTagSuggestions))),
@@ -106,6 +107,7 @@ export function semanticCompletionExtensions(
     readonly getTagSuggestions?: () => GetTagSuggestions | undefined;
     readonly getEmbedSuggestions?: () => GetEmbedSuggestions | undefined;
     readonly getHeadingSuggestions?: () => GetHeadingSuggestions | undefined;
+    readonly canEmbedPage?: (path: string) => boolean;
   },
   context: WikiLinkSourceContext = 'prose',
   beforeCompletion: Extension = []
@@ -121,7 +123,8 @@ export function semanticCompletionExtensions(
       options.getTagSuggestions,
       context === 'prose' ? options.getEmbedSuggestions : undefined,
       options.getHeadingSuggestions,
-      context
+      context,
+      options.canEmbedPage
     ),
   ];
 }

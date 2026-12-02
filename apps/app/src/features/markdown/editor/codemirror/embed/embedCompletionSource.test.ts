@@ -656,3 +656,26 @@ describe('embedCompletionSource — permanently grouped reference layout', () =>
     expect(optionsFor('x ![[', duplicates).map((option) => option.row.path)).toEqual(['First', 'Second']);
   });
 });
+
+
+describe('Embed host exclusion in fresh and closed reference zones', () => {
+  it.each(['![[Ali', '![[Alias]]'])('excludes the host before row presentation: %s', doc => {
+    const state = EditorState.create({ doc, extensions: [markdownLanguageExtension()] });
+    const source = embedCompletionSource(() => () => [
+      { kind: 'page', path: 'Folder/Note', title: 'Note', breadcrumb: 'Folder', alias: 'Alias' },
+      { kind: 'page', path: 'Other/Note', title: 'Note', breadcrumb: 'Other' },
+      { kind: 'resource', path: 'image.png', title: 'image', breadcrumb: null, resourceKind: 'image' },
+    ], undefined, path => path !== 'Folder/Note');
+    const result = call(source, new CompletionContext(state, doc.endsWith(']]') ? doc.length - 2 : doc.length, false));
+    expect(result?.options.map(option => option.label)).toEqual(['Note', 'image']);
+  });
+
+  it.each(['![[Alias#Set', '![[Alias#Setup]]'])('does not offer headings in the host: %s', doc => {
+    const state = EditorState.create({ doc, extensions: [markdownLanguageExtension()] });
+    const headings = vi.fn(() => [{ kind: 'heading' as const, heading: 'Setup', level: 2 }]);
+    const source = embedCompletionSource(() => () => [], () => headings, path => path !== 'Alias');
+    const result = call(source, new CompletionContext(state, doc.endsWith(']]') ? doc.length - 2 : doc.length, false));
+    expect(result).toBeNull();
+    expect(headings).not.toHaveBeenCalled();
+  });
+});

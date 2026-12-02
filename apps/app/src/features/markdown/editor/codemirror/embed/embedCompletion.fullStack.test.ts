@@ -107,3 +107,45 @@ describe('embed completion through the production root editor', () => {
     expect(view.state.doc.toString()).toBe(source);
   });
 });
+
+
+describe('host identity exclusion through the production completion composition', () => {
+  it.each([
+    ['![[', ['Other', 'image']],
+    ['![[Al', ['Other', 'image']],
+    ['[[', ['Self (Alias)', 'Other']],
+    ['![[Alias#', []],
+    ['[[Alias#', ['Setup']],
+    ['![[Other#', ['Setup']],
+  ] as const)('filters %s only for self-embeds', async (doc, labels) => {
+    const self = { kind: 'page' as const, path: 'Folder/Self', title: 'Self', breadcrumb: 'Folder', alias: 'Alias' };
+    const other = { kind: 'page' as const, path: 'Other', title: 'Other', breadcrumb: null };
+    const asset = { kind: 'resource' as const, resourceKind: 'image' as const, path: 'image.png', title: 'image', breadcrumb: null };
+    const parent = document.createElement('div');
+    document.body.appendChild(parent);
+    const view = createEditorView({
+      doc, parent, onDocChange: vi.fn(),
+      extensions: buildSwitchableEditorExtensions({
+        hostPageId: 'self',
+        resolveWikiLink: () => undefined,
+        resolveEmbedImage: () => () => ({ status: 'unresolved', alt: '' }),
+        resolveEmbedPdf: () => () => ({ status: 'non-pdf' }),
+        resolvePageEmbed: () => path => ({ status: 'resolved', pageId: path === 'Folder/Self' || path === 'Alias' ? 'self' : 'other', title: path, markdown: '## Setup', icon: 'note', emoji: null }),
+        onImageClick: () => undefined, onOpenImageMenu: () => undefined,
+        onPdfEmbedClick: () => undefined, onOpenPdfMenu: () => undefined,
+        resolveImageSrc: () => undefined, resolveTag: () => undefined, resolveDate: () => undefined,
+        getEmbedSuggestions: () => () => [self, other, asset],
+        getWikiLinkSuggestions: () => () => [self, other],
+        getHeadingSuggestions: () => () => [{ kind: 'heading', heading: 'Setup', level: 2 }],
+      }, false),
+    });
+    views.push(view);
+    view.dispatch({ selection: { anchor: doc.length } });
+    startCompletion(view);
+    await vi.waitFor(() => {
+      expect(completionStatus(view.state)).toBe(labels.length ? 'active' : null);
+      expect(currentCompletions(view.state).map(option => option.label).sort()).toEqual([...labels].sort());
+    }, { timeout: 2000 });
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+});

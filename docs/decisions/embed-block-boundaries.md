@@ -165,3 +165,21 @@ Owner's terminal output for the candidate pulled to 72754963 reports successful 
 | Embed placement and safe refusal | Existing shared planner and all existing insertion producers | All 55 prior boundary assertions unchanged, new metadata-conflict negative case, full editor/paste/selection regression and native acceptance pending |
 
 Unverified isolated candidate only; full regression and architecture checks must pass before promotion. No release.
+
+
+## Circular embed handling — 2 December 2026
+
+Owner approved direct self-exclusion from Embed autocomplete, preserving WikiLink self-reference, and distinct graceful rendering of circular embeds. Baseline main: `ef2f6b27a3e8c594af8831e410f6e4444c1b049a` (18,569/18,569 app tests, 981 files, 218.77 s, 9/9 audit tests; owner-reported native acceptance). The host's resolved page id seeds root ancestry at the shared render owner; the existing recursive ancestry and depth check remains the sole recursion guard. Preserve the failure reason at the existing note widget, including widget equality. A repeated page id shows **Circular embed** at that occurrence; exhaustion without a repeated id shows **Embed depth limit reached**. Missing targets retain **Note not found**. Valid ancestors and independent sibling occurrences still render. Heading targets use their resolved page identity. Opening, rendering, imports and manually entered Markdown never silently rewrite or delete the reference. Existing source editing, removal, root object selection/history and read-only ownership remain unchanged.
+
+Use the existing invalid embed card; the owner supplied the geometry for the theme-aware `refresh.svg`, registered once and used via `systemIconSvg('refresh')` in the circular card and `AppIcon icon="refresh"` in Collection View Menu Reset view. Reset retains its existing handler, disabled state and persistence owner; no other restore icons change.
+
+Post-migration UI/Features (frozen specification §12); rules 5–8, 10, 13–14 and the mandatory behavioural gate apply. No public application facade, persistence operation, new parser, write path, concurrent mutation, new renderer, index or CSS change. Discovery, effective page resolution, source grammar, block boundaries, table transport, and root CM6 history are retained. No domain or filesystem mutation introduced.
+
+| Binding contract / owner | Preserve or approved delta | Regression evidence required |
+| --- | --- | --- |
+| Ancestry and nested read-only widget / noteEmbedAncestry, embedLivePreview | Seed host once, preserve reason; block only repeated ancestor or depth limit | Direct, alias, heading, indirect, independent repeated siblings, depth, missing target; no recursive view and no source mutation |
+| Reference completion / existing injected resolver and embedCompletionSource | Exclude only host note/heading in Embed; WikiLink and media unchanged | Production root popup positive/negative cases, closed/fresh query, existing Tab/Enter/click and history suite |
+| Atomic invalid card / NoteEmbedWidget, invalidEmbedCard, existing object selection | Same layout, commands and source, reason participates in equality | Existing note widget source-edit/removal, navigation, undo/redo, read-only and object-selection regression; native caret/selection check |
+| Shared icon / iconRegistry, systemIconSvg, CollectionViewMenu | One theme-aware geometry; reset icon only | Registry markup and actual menu icon assertion, existing reset handler/disabled tests, light/dark native appearance |
+
+Candidate is isolated on `testing/circular-embed-handling`. Source and test-diff review only; no local build, automated tests, architecture execution or native acceptance in this remote session. Required before promotion: production build, affected tests, complete regression, architecture policy/resolution checks and native acceptance on exact SHA. No release.

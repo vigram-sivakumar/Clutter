@@ -17,18 +17,10 @@ import {
 import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
 import { PAGE_IDENTITY_ICON_BY_KIND } from '../mediaPresentation/pageIdentityIcons';
 import type { PageEmbedResolution } from '../../../render/blocks/pageEmbedResolution';
+import { systemIconSvg } from '@shared/icon/systemIconSvg';
+import type { NoteEmbedAncestryCheck } from './noteEmbedAncestry';
 
-// Hand-copied from `shared/icon/svg/note.svg` — the broken/"Note not
-// found" card's own icon specifically (`renderBroken`, below). The
-// working header's own default identity icon (no emoji assigned) reuses
-// `PAGE_IDENTITY_ICON_BY_KIND` instead — see that module's own doc
-// comment for why it's centralized rather than a third hand-copy of the
-// same three glyphs. Hand-copied rather than imported for the same reason
-// `ImageWidget.ts`'s `IMAGE_ICON`/`PdfEmbedWidget.ts`'s `BROKEN_PDF_ICON`
-// are: the real icon system emits React components, which cannot mount
-// inside a `WidgetType`'s plain DOM.
-const NOTE_ICON =
-  '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2 4C2 2.34315 3.34315 1 5 1H11C12.6569 1 14 2.34315 14 4V12C14 13.6569 12.6569 15 11 15H5C3.34315 15 2 13.6569 2 12V4Z" stroke="currentColor" stroke-linecap="round"/><path d="M5 8H11M5 11H11" stroke="currentColor" stroke-linecap="round"/><path d="M5 5H9H5" stroke="currentColor" stroke-linecap="round"/></svg>';
+type NoteEmbedFailureReason = 'unresolved' | Extract<NoteEmbedAncestryCheck, { ok: false }>['reason'];
 
 /**
  * Strips leading and trailing empty/whitespace-only *lines* from `markdown`
@@ -348,7 +340,8 @@ export class NoteEmbedWidget extends WidgetType {
      * unrelated to whether the editor is editable: an embed at the top of a read-only page (an archived
      * note) is not nested and looks like any other top-level embed.
      */
-    readonly isNested: boolean = false
+    readonly isNested: boolean = false,
+    readonly failureReason: NoteEmbedFailureReason = 'unresolved'
   ) {
     super();
   }
@@ -388,6 +381,7 @@ export class NoteEmbedWidget extends WidgetType {
       this.pos !== other.pos ||
       this.to !== other.to ||
       this.isNested !== other.isNested ||
+      this.failureReason !== other.failureReason ||
       this.ui.revealed !== other.ui.revealed ||
       this.ui.broken !== other.ui.broken
     ) {
@@ -695,23 +689,26 @@ export class NoteEmbedWidget extends WidgetType {
   }
 
   /**
-   * The broken/unresolved-target state — `![[Page]]` names a page that no
-   * longer exists (deleted, renamed, or simply never existed), rendered via
+   * The non-renderable note state — missing target, repeated ancestor or
+   * nesting-depth exhaustion — rendered via
    * the exact shared `renderInvalidEmbedCard` component (`invalidEmbedCard.ts`)
    * `ImageWidget.ts`/`PdfEmbedWidget.ts`'s own `renderBroken` already use —
    * never a separate, duplicated invalid-card implementation. Only the icon
-   * (`NOTE_ICON`) and title (`"Note not found"`, overriding the
+   * (shared system icon) and reason-specific title (overriding the
    * shared default `"Unable to load"` — see `invalidEmbedCard.ts`'s own
    * `title` option doc comment) are note-specific; `source` is `this.path`,
-   * the raw, still-unresolved reference text itself (there is no resolved
-   * page to derive a title from). No More actions/size menu here at all —
+   * the original reference text itself. No More actions/size menu here at all —
    * matching Image/PDF's own broken-card requirement — only Remove and Edit
    * source.
    */
   private renderBroken(container: HTMLElement, view: EditorView): HTMLElement {
     renderInvalidEmbedCard(container, {
-      icon: NOTE_ICON,
-      title: 'Note not found',
+      icon: systemIconSvg(this.failureReason === 'cycle' ? 'refresh' : 'note'),
+      title: this.failureReason === 'cycle'
+        ? 'Circular embed'
+        : this.failureReason === 'depth-limit'
+          ? 'Embed depth limit reached'
+          : 'Note not found',
       source: this.path,
       removeLabel: 'Remove embed',
       onRemove: () => {

@@ -101,6 +101,7 @@ import PositionRight from './svg/position-right.svg?react';
 import PositionTop from './svg/position-top.svg?react';
 import Question from './svg/question.svg?react';
 import Portrait from './svg/portrait.svg?react';
+import Refresh from './svg/refresh.svg?react';
 import Restore from './svg/restore.svg?react';
 import RightSidebar from './svg/right-sidebar.svg?react';
 import Settings from './svg/settings.svg?react';
@@ -237,6 +238,7 @@ export const iconRegistry = {
   positionTop: PositionTop,
   question: Question,
   portrait: Portrait,
+  refresh: Refresh,
   restore: Restore,
   rightSidebar: RightSidebar,
   settings: Settings,

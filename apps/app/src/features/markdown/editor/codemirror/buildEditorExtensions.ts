@@ -55,7 +55,7 @@ import type { ResolveEmbedPdf } from './pdf/embedPdfResolution';
 import type { ResolvePageEmbed } from '../../render/blocks/pageEmbedResolution';
 import type { GetEmbedSuggestions } from './embed/embedSuggestion';
 import type { GetHeadingSuggestions } from './completionPopup/headingCompletion';
-import { ROOT_ANCESTRY, type NoteEmbedAncestry } from './embed/noteEmbedAncestry';
+import type { NoteEmbedAncestry } from './embed/noteEmbedAncestry';
 import type { OnOpenNoteEmbedMenu, FoldStatePersistence } from './embed/NoteEmbedWidget';
 import { tableBoundaryNavigation } from './table/tableBoundaryNavigation';
 import { tableDeletionSelectionField, tableWholeDeletionKeymap } from './table/tableDeletionSelection';
@@ -165,8 +165,8 @@ export interface BuildEditorExtensionsOptions {
   readonly readOnly: boolean;
   /**
    * Cycle/depth-protection state for recursive note embeds
-   * (`noteEmbedAncestry.ts`) — defaults to `ROOT_ANCESTRY` for the
-   * top-level editor. A note embed's own nested extensions (built inside
+   * (`noteEmbedAncestry.ts`) — the renderer seeds the host page id by
+   * default for the top-level editor. A note embed's own nested extensions (built inside
    * `NoteEmbedWidget.ts`) pass the already-extended ancestry
    * `checkNoteEmbedAncestry` returned when this embed itself was
    * constructed, so a cycle or depth-limit anywhere in the chain is
@@ -228,7 +228,7 @@ function buildRenderingExtensions(options: Omit<BuildEditorExtensionsOptions, 'r
     resolveImageSrc,
     resolveTag,
     resolveDate,
-    ancestry = ROOT_ANCESTRY,
+    ancestry,
     maxEmbedDepth,
     getFoldStateStore,
     hostPageId,
@@ -356,7 +356,15 @@ function buildModeExtensions(options: BuildEditorExtensionsOptions): EditorModeP
     urlPasteAnchorDecoration(() => onOpenUrlPasteMenu?.()),
     formatShortcutsKeymap(),
     taskCheckboxMouseHandlers(() => onTaskCheckboxToggled?.()),
-    semanticCompletionExtensions({ getWikiLinkSuggestions, getTagSuggestions, getEmbedSuggestions, getHeadingSuggestions }),
+    semanticCompletionExtensions({
+      getWikiLinkSuggestions, getTagSuggestions, getEmbedSuggestions, getHeadingSuggestions,
+      // Only Embed excludes its own host; WikiLink may link to the same page.
+      // Resolve the durable identity through the existing live resolver, not the display title.
+      canEmbedPage: (path) => {
+        const resolved = options.resolvePageEmbed?.()?.(path);
+        return !resolved || !('pageId' in resolved) || resolved.pageId !== options.hostPageId;
+      },
+    }),
   ];
 
   return { before, table, after };

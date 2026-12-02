@@ -194,12 +194,19 @@ function buildResult(
 export function embedCompletionSource(
   getSuggestions: () => GetEmbedSuggestions | undefined,
   getHeadingSuggestions: () => GetHeadingSuggestions | undefined = () => undefined,
+  canEmbedPage: (path: string) => boolean = () => true,
 ): CompletionSource {
   return (context) => {
     const suggestions = getSuggestions();
     if (!suggestions) {
       return null;
     }
+
+    const allowedSuggestions: GetEmbedSuggestions = (query) => suggestions(query).filter(
+      item => item.kind !== 'page' || canEmbedPage(item.path)
+    );
+    const allowedHeadingSuggestions: GetHeadingSuggestions = (path, query) =>
+      canEmbedPage(path) ? getHeadingSuggestions()?.(path, query) ?? [] : [];
 
     const zone = embedReferenceZoneAt(context.state, context.pos);
     if (zone) {
@@ -213,7 +220,7 @@ export function embedCompletionSource(
         zoneReference,
         zone.from,
         zone.to,
-        getHeadingSuggestions(),
+        allowedHeadingSuggestions,
         (view, target, from, to) => applyEmbedInsert(target, view, from, to)
       );
       if (headingResult !== undefined) {
@@ -231,7 +238,7 @@ export function embedCompletionSource(
       const visibleFrom = slashOffset === null ? zone.from : zone.from + slashOffset + 1;
       const query = splitAtFirstUnescapedPipe(context.state.sliceDoc(visibleFrom, zone.to)).reference;
 
-      return buildResult(zone.from, zone.to, query, suggestions, (path) => path);
+      return buildResult(zone.from, zone.to, query, allowedSuggestions, (path) => path);
     }
 
     // `embedReferenceZoneAt` returning `null` covers two cases the
@@ -253,13 +260,13 @@ export function embedCompletionSource(
       query,
       match.from,
       context.pos,
-      getHeadingSuggestions(),
+      allowedHeadingSuggestions,
       (view, target, from, to) => applyEmbedInsert(serializeEmbed(target), view, from, to)
     );
     if (headingResult !== undefined) {
       return headingResult;
     }
 
-    return buildResult(match.from, context.pos, query, suggestions, (path) => serializeEmbed(path));
+    return buildResult(match.from, context.pos, query, allowedSuggestions, (path) => serializeEmbed(path));
   };
 }

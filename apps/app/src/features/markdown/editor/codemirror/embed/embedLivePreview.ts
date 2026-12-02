@@ -40,7 +40,6 @@ import type { ResolvePageEmbed } from '../../../render/blocks/pageEmbedResolutio
 import {
   checkNoteEmbedAncestry,
   DEFAULT_MAX_EMBED_DEPTH,
-  ROOT_ANCESTRY,
   type NoteEmbedAncestry,
 } from './noteEmbedAncestry';
 import { buildEditorExtensions } from '../buildEditorExtensions';
@@ -263,7 +262,7 @@ function buildDecorations(
     resolveTag: getResolveTag,
     resolveDate: getResolveDate,
     resolveImageSrc: getResolveImageSrc,
-    ancestry = ROOT_ANCESTRY,
+    ancestry = { ancestryPageIds: new Set([options.hostPageId]), depth: 0 },
     maxEmbedDepth = DEFAULT_MAX_EMBED_DEPTH,
     getFoldStateStore,
     hostPageId,
@@ -464,9 +463,11 @@ function buildDecorations(
             const resolvePageEmbed = getResolvePageEmbed?.();
             const pageResolution = resolvePageEmbed?.(match.path);
 
-            if (pageResolution?.status === 'resolved') {
-              const ancestryCheck = checkNoteEmbedAncestry(ancestry, pageResolution.pageId, maxEmbedDepth);
+            const ancestryCheck = pageResolution?.status === 'resolved'
+              ? checkNoteEmbedAncestry(ancestry, pageResolution.pageId, maxEmbedDepth)
+              : null;
 
+            if (pageResolution?.status === 'resolved' && ancestryCheck) {
               if (ancestryCheck.ok) {
                 // ADR-033's second amendment: the outer "collapse this
                 // whole card" flag is seeded from the persisted store only
@@ -547,10 +548,8 @@ function buildDecorations(
                 }
                 return;
               }
-              // Cycle or depth-limit hit — rendered as a broken note embed
-              // below (`resolvePageEmbed` was supplied and named a real page,
-              // but recursing into it isn't safe) — never constructs the
-              // resolved widget, which is what actually stops the recursion.
+              // Preserve the rejection reason below. A resolved page that
+              // cannot recurse is distinct from a missing note.
             }
 
             if (resolvePageEmbed) {
@@ -570,7 +569,9 @@ function buildDecorations(
                 getOnOpenPage ?? (() => undefined),
                 getOnOpenNoteEmbedMenu ?? (() => undefined),
                 getFoldStateStore ?? (() => undefined),
-                hostPageId
+                hostPageId,
+                false,
+                ancestryCheck && !ancestryCheck.ok ? ancestryCheck.reason : 'unresolved'
               );
               if (baseUi.revealed) {
                 ranges.push(...markerRanges);

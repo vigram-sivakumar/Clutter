@@ -245,7 +245,7 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                 <>
                   <div className="menu__divider" role="separator" />
                   <MenuItem
-                    leading={<AppIcon icon="restore" />}
+                    leading={<AppIcon icon="refresh" />}
                     disabled={!resetView.enabled}
                     onClick={(event) => {
                       event.stopPropagation();

@@ -63,6 +63,7 @@ function mountView(
     onOpenPage?: (pageId: string, heading?: string) => void;
     onOpenNoteEmbedMenu?: OnOpenNoteEmbedMenu;
     ancestry?: NoteEmbedAncestry;
+    maxEmbedDepth?: number;
     getFoldStateStore?: () => FoldStatePersistence | undefined;
     hostPageId?: string;
     extensions?: Extension[];
@@ -88,6 +89,7 @@ function mountView(
         onOpenPage: () => options.onOpenPage,
         onOpenNoteEmbedMenu: () => options.onOpenNoteEmbedMenu,
         ancestry: options.ancestry,
+        maxEmbedDepth: options.maxEmbedDepth,
         getFoldStateStore: options.getFoldStateStore,
       }),
     ],
@@ -750,6 +752,8 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
     expect(view.dom.querySelector('.cm-note-embed')).toBeNull();
     expect(view.dom.querySelector('.cm-note-embed__header')).toBeNull();
     expect(view.dom.querySelector('.cm-invalid-embed')).not.toBeNull();
+    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Circular embed');
+    expect(view.state.doc.toString()).toBe('![[This Note]]');
   });
 
   it('never reveals raw Markdown syntax when the nested view\'s own selection lands inside a construct', () => {
@@ -826,6 +830,7 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
     expect(cycleCard?.classList.contains('cm-note-embed')).toBe(false);
     expect(cycleCard?.querySelector('.cm-note-embed__header')).toBeNull();
     expect(cycleCard?.querySelector('.cm-editor')).toBeNull();
+    expect(cycleCard?.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Circular embed');
   });
 });
 
@@ -1808,5 +1813,51 @@ describe('external note embed presentation refresh', () => {
     expect(parent.textContent).toContain('new content');
     expect(view.state.doc.toString()).toBe('before\n\n![[Parent]]');
     expect(view.state.selection.eq(selection)).toBe(true);
+  });
+});
+
+
+describe('note embed rejection reasons and host identity', () => {
+  it.each(['Alias', 'Folder/Note#Heading'])('rejects self by identity without explicit ancestry: %s', (target) => {
+    const doc = '![[' + target + ']]';
+    const view = mountView(doc, resolverFor({
+      [target]: { status: 'resolved', pageId: 'host', title: 'Note', markdown: 'Body.', icon: 'note', emoji: null },
+    }), { hostPageId: 'host' });
+    const card = view.dom.querySelector('.cm-invalid-embed');
+    expect(card?.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Circular embed');
+    expect(card?.querySelector('.cm-invalid-embed__source')?.textContent).toBe(target);
+    expect(card?.querySelector('.cm-invalid-embed__icon path')?.getAttribute('stroke')).toBe('currentColor');
+    expect(card?.querySelector('.cm-editor')).toBeNull();
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('preserves valid parent embeds and stops only the return to the host', () => {
+    const doc = '![[B]]';
+    const view = mountView(doc, resolverFor({
+      A: { status: 'resolved', pageId: 'a', title: 'A', markdown: doc, icon: 'note', emoji: null },
+      B: { status: 'resolved', pageId: 'b', title: 'B', markdown: '![[A]]', icon: 'note', emoji: null },
+    }), { hostPageId: 'a' });
+    expect(view.dom.querySelectorAll('.cm-note-embed')).toHaveLength(1);
+    expect(view.dom.querySelector('.cm-note-embed .cm-invalid-embed__title')?.textContent).toBe('Circular embed');
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('distinguishes depth exhaustion from a missing note or cycle', () => {
+    const view = mountView('![[B]]', resolverFor({
+      B: { status: 'resolved', pageId: 'b', title: 'B', markdown: '![[C]]', icon: 'note', emoji: null },
+      C: { status: 'resolved', pageId: 'c', title: 'C', markdown: 'Body.', icon: 'note', emoji: null },
+    }), { hostPageId: 'a', maxEmbedDepth: 1 });
+    expect(view.dom.querySelectorAll('.cm-note-embed')).toHaveLength(1);
+    expect(view.dom.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Embed depth limit reached');
+  });
+
+  it('does not treat independent sibling occurrences as recursion', () => {
+    const doc = '![[B]]\n\n![[B]]';
+    const view = mountView(doc, resolverFor({
+      B: { status: 'resolved', pageId: 'b', title: 'B', markdown: 'Body.', icon: 'note', emoji: null },
+    }), { hostPageId: 'a' });
+    expect(view.dom.querySelectorAll('.cm-note-embed')).toHaveLength(2);
+    expect(view.dom.querySelector('.cm-invalid-embed')).toBeNull();
+    expect(view.state.doc.toString()).toBe(doc);
   });
 });
