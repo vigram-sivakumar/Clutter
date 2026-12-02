@@ -32,6 +32,8 @@ Implementation checkpoints are not verified milestones. Do not report a percenta
 | `41aca1ad` | Base and collection typography | Source review; not executed |
 | `51a74a3d` | Remaining reviewed feature UI surfaces | Source review; not executed |
 | `4c7356c7` | Document typography and clearance | Source review; not executed |
+| `c9d9bb83` | Sprint progress ledger | Documentation only |
+| `99961d0a` | Shared marker geometry, first alignment consumers | Source review; not executed |
 
 ## Current findings and constraints
 
@@ -59,3 +61,5 @@ Use the repository's documented verification commands on the exact candidate aft
 ### Marker implementation checkpoint
 
 Base `c9d9bb83116f408b8e7786a6932e58dffeed8005`. The common width is 20px; the source-backed box derives its 28px footprint rather than carrying an independent number. The bullet glyph is centred in the visual slot without transforming the source box; preserve source text, marker choice and existing caret association. Task checkbox and margin probe share the measured ordinary-space compensation; extra typed separators remain measured independently. The existing measured ordered-mark inner padding stays at 4px and variable width is preserved, rather than right-aligning source text before native caret/selection evidence. Quote rule moves to slot centre, fold gutter uses the full footprint, inline WikiLink keeps its separate 4px gap, property-name and reference gaps and embed icon slots adopt the new geometry. Native alignment of page chrome, code/embeds, folded and nested content remains outstanding; decorative surface extension not yet implemented. Tests added or migrated for the approved token delta only; not executed.
+
+Marker verification follow-up: explicit task widget/probe metric parity regression, checked/unchecked semantics, single-space 28px footprint and preservation of extra whitespace. The fixture injects a resolved 3px margin because jsdom does not establish browser CSS layout; native exact-pixel alignment remains required. No runtime change in this follow-up.

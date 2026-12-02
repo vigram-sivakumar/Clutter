@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import { TaskCheckboxWidget } from '../task/TaskCheckboxWidget';
 
 import {
   getBulletMarkerFootprintPx,
@@ -188,6 +189,41 @@ describe('listMarkerWidth', () => {
   });
 
   describe('getTaskMarkerFootprintPx', () => {
+    it('shares the actual ordinary-space metric between the checkbox and its hanging-indent probe', () => {
+      const view = mountView();
+      const measureText = vi.fn((text: string) => ({ width: text.length * 5 }));
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+        font: '', measureText,
+      } as unknown as CanvasRenderingContext2D);
+      refreshListMarkerWidthCache();
+
+      const widget = new TaskCheckboxWidget(false).toDOM(view);
+      const checked = new TaskCheckboxWidget(true).toDOM(view);
+      expect(widget.style.getPropertyValue('--task-marker-space-width')).toBe('5px');
+      expect(checked.style.getPropertyValue('--task-marker-space-width')).toBe('5px');
+      expect(widget.getAttribute('aria-checked')).toBe('false');
+      expect(checked.getAttribute('aria-checked')).toBe('true');
+
+      const readStyle = window.getComputedStyle;
+      const probeMetrics: string[] = [];
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+        if (element instanceof HTMLElement && element.classList.contains('cm-task-checkbox')) {
+          probeMetrics.push(element.style.getPropertyValue('--task-marker-space-width'));
+        }
+        return readStyle(element, pseudo);
+      });
+      // jsdom cannot resolve the native custom-property calc. The 3px rule
+      // stands for 8px gap minus the measured 5px separator in this fixture.
+      withMarginRule('.cm-editor .cm-task-checkbox', 'margin-right: 3px;', () => {
+        const prefix = getTaskMarkerFootprintPx(view);
+        expect(prefix + getTaskSeparatorWidthPx(view, ' ')).toBe(28);
+        expect(prefix + getTaskSeparatorWidthPx(view, '   ')).toBe(38);
+      });
+      expect(probeMetrics).toEqual(['5px']);
+      expect(view.state.doc.toString()).toBe('');
+      view.destroy();
+    });
+
     it('is just the fixed box width when no trailing-margin rule is present (jsdom default)', () => {
       expect(getTaskMarkerFootprintPx(mountView())).toBe(getFixedMarkerWidthPx());
     });
