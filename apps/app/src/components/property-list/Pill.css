@@ -29,7 +29,7 @@
   border-radius: var(--md-badge-radius);
   padding-block: 0;
   padding-inline: 6px;
-  line-height: 1;
+  line-height: var(--lh-ui-control);
   white-space: nowrap;
   font-size: var(--text-ui-control);
 }
@@ -115,7 +115,7 @@
   width: auto;
   min-height: 0;
   font-size: var(--text-ui-control);
-  line-height: 1;
+  line-height: var(--lh-ui-control);
   color: var(--foreground-primary);
   background: none;
   box-shadow: none;

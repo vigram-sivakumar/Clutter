@@ -95,3 +95,5 @@ Full build, affected tests, complete regression suite and actual native WebKit e
 ### Internal checkpoint: core UI typography owners
 
 Base `08318b6741a8771441fc2dfba14050328a0edcec`. Four semantic UI line-height roles and shared tracking introduced; Entry, empty/search entry, MenuItem, MenuGroupTitle, Button, Input and Tabs consume them. Preserved structural dimensions, glyph sizes, events, keyboard, selection and state ownership. Static source contract assertions added. Remaining UI consumers, document geometry, alias retirement, build/full regression and native acceptance remain outstanding. Source review only; do not promote this candidate.
+
+Continuation: picker/completion, property list/pill and settings titles/entries use their role line heights. Preserve 44px asset row and 32px property row, native pill field height, and centre secondary metadata within the first-line slot without enlarging its text line box. Added source assertions; native validation pending for picker alignment, editable/resting pill parity and multiline property rows. No acceptance or promotion.

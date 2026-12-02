@@ -17,7 +17,8 @@
 
   font-family: var(--font-sans);
   font-size: var(--text-ui-control);
-  line-height: var(--lh-label);
+  line-height: var(--lh-ui-control);
+  letter-spacing: var(--ls-ui);
   color: var(--entry-foreground);
 }
 
@@ -27,7 +28,7 @@
   justify-content: center;
   flex-shrink: 0;
   /* One line of the title tall, so the icon centers on the title line even when a path sits below. */
-  height: var(--lh-label);
+  height: var(--lh-ui-control);
   aspect-ratio: 1;
   color: var(--sidebar-entry-icon-foreground);
 }
@@ -70,7 +71,7 @@
 .completion-row__path,
 .completion-row__trailing {
   font-size: var(--text-ui-secondary);
-  line-height: var(--lh-label-small);
+  line-height: var(--lh-ui-secondary);
   color: var(--foreground-tertiary);
 }
 .completion-row__path {
@@ -80,8 +81,8 @@
 }
 .completion-row__trailing {
   flex-shrink: 0;
-  /* The title's line height, so its line box is centered on the title's line. */
-  line-height: var(--lh-label);
+  /* Secondary line box centered in the title's first-line slot, matching PickerList. */
+  padding-block: calc((var(--lh-ui-control) - var(--lh-ui-secondary)) / 2);
 }
 
 /* A section: an optional divider (`.menu__divider`: 1px, 4px above and below, 8px in from each
@@ -103,6 +104,7 @@
   padding-inline: var(--space-6);
   font-family: var(--font-sans);
   font-size: var(--text-ui-secondary);
+  line-height: var(--lh-ui-secondary);
   color: var(--foreground-tertiary);
 }
 

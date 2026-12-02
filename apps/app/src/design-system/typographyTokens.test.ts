@@ -114,6 +114,11 @@ describe('application line-height roles', () => {
       ['components/menu/MenuGroupTitle.css', '.menu__group-title', 'secondary'],
       ['components/entry/EmptyEntry.css', '.empty-entry', 'secondary'],
       ['components/entry/SearchEntry.css', '.search-entry__excerpt', 'secondary'],
+      ['components/picker-list/PickerList.css', '.entry.picker-list__item', 'control'],
+      ['components/property-list/PropertyList.css', '.property-list', 'body'],
+      ['components/property-list/Pill.css', '.pill', 'control'],
+      ['features/markdown/editor/codemirror/completionPopup/completionRow.css', '.completion-row', 'control'],
+      ['features/settings/settings-page/SettingsPage.css', '.settings-page__title', 'title'],
     ];
     for (const [path, selector, role] of rules) {
       const matching = [...read(path).matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selectors]) => selectors.split(',').some((item) => item.trim() === selector));
@@ -122,5 +127,9 @@ describe('application line-height roles', () => {
     expect(read('components/entry/Entry.css')).toContain('height: var(--height-lg);');
     expect(read('components/tabs/Tabs.css')).toContain('height: var(--height-lg);');
     expect(read('components/input/Input.css')).toContain('min-height: var(--height-lg);');
+    expect(read('components/property-list/PropertyList.css')).toContain('--height-lg: 32px;');
+    expect(read('components/property-list/Pill.css')).toContain('line-height: var(--pill-height);');
+    expect(read('components/picker-list/PickerList.css')).toContain('--picker-list-asset-height: 44px;');
+    expect(read('features/markdown/editor/codemirror/completionPopup/completionRow.css')).toContain('height: var(--lh-ui-control);');
   });
 });

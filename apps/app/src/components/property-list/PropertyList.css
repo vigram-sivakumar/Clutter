@@ -7,7 +7,7 @@
   flex-direction: column;
   gap: var(--space-6);
   font-size: var(--text-ui-body);
-  line-height: var(--lh-body-small);
+  line-height: var(--lh-ui-body);
 
   /* No drag-selecting the list's labels and values. */
   user-select: none;
@@ -109,13 +109,11 @@
   line-height: inherit;
 }
 
-/* A native <textarea> caret spans the full line box on an empty line but
-   only the font's height on a line with text, so the 24px list
-   line-height (on 14px text) made the caret visibly tall and uneven.
-   20px keeps the two close. Input's multiline block padding centers that
-   first 20px line in a --height-lg row, exactly as the property name is. */
+/* Keep the multiline field on the same 20px body line as its resting value.
+   Input's block padding centers the first line in a --height-lg row; preserve
+   the native WebKit caret geometry established by the earlier 20px fix. */
 .property-list__text-input .input__field {
-  line-height: var(--lh-label);
+  line-height: var(--lh-ui-body);
 }
 
 /* Drops the native field's own UA inline padding (2px on <input>), so the

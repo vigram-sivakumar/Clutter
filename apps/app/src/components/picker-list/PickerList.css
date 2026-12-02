@@ -17,9 +17,11 @@
 .entry.picker-list__item,
 .entry.picker-list__create-row {
   font-size: var(--text-ui-control);
+  line-height: var(--lh-ui-control);
 }
 .entry.picker-list__item .entry__meta .pill {
   font-size: var(--text-ui-secondary);
+  line-height: var(--lh-ui-secondary);
 }
 
 .picker-list__item {
@@ -58,14 +60,13 @@
 .picker-list__secondary,
 .picker-list__path {
   font-size: var(--text-ui-secondary);
-  line-height: var(--lh-label-small);
+  line-height: var(--lh-ui-secondary);
   color: var(--foreground-tertiary);
 }
 .picker-list__secondary {
   flex-shrink: 0;
-  /* The title's line height, not the small-text one, so this trailing text's line box is the same
-     height as the title's and the two are centered on the same line. */
-  line-height: var(--lh-label);
+  /* Keep the secondary line box within the title's first-line alignment slot. */
+  padding-block: calc((var(--lh-ui-control) - var(--lh-ui-secondary)) / 2);
 }
 .picker-list__create {
   display: flex;
@@ -101,6 +102,10 @@
 /* Asset row: the asset's image replaces the icon and fills the row's height (a square, cropped to
    cover). Padding is trimmed so the image sits close to the row's edge, and the row is tall enough
    (a title plus a path line) for the image to be worth showing. */
+.picker-list__item:not(.picker-list__item--asset) .entry__leading {
+  height: var(--lh-ui-control);
+}
+
 .picker-list__item--asset {
   --picker-list-asset-height: 44px;
   align-items: stretch;
