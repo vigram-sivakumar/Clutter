@@ -16,8 +16,8 @@
 }
 .confirmation.missing-space .confirmation__body {
   font-size: var(--text-ui-secondary);
-  line-height: var(--lh-label-small);
-  letter-spacing: var(--ls-label-small);
+  line-height: var(--lh-ui-secondary);
+  letter-spacing: var(--ls-ui);
 }
 /* .missing-space__footer {
   padding-top: var(--space-12);
@@ -39,6 +39,6 @@
 .missing-space__error {
   color: var(--danger-foreground-on-surface);
   font-size: var(--text-ui-secondary);
-  line-height: var(--lh-label-small);
-  letter-spacing: var(--ls-label-small);
+  line-height: var(--lh-ui-secondary);
+  letter-spacing: var(--ls-ui);
 }

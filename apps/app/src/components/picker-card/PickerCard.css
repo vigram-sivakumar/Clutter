@@ -18,6 +18,7 @@
   align-items: center;
   justify-content: space-between;
   font-size: var(--text-ui-body);
+  line-height: var(--lh-ui-body);
   color: var(--foreground-secondary);
   padding-left: var(--space-6);
 }

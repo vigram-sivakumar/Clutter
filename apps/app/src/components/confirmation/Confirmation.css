@@ -17,13 +17,13 @@
 .confirmation__header {
   font-size: var(--text-ui-body);
   font-weight: var(--fw-medium);
-  line-height: var(--lh-label);
+  line-height: var(--lh-ui-body);
   color: var(--foreground-primary);
 }
 .confirmation__body {
   font-size: var(--text-ui-secondary);
   font-weight: var(--fw-regular);
-  line-height: var(--lh-label);
+  line-height: var(--lh-ui-secondary);
   color: var(--foreground-secondary);
   white-space: pre-line;
 }

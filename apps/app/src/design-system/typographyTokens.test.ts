@@ -142,4 +142,14 @@ describe('application line-height roles', () => {
       }
     }
   });
+
+  it('uses paired UI roles in calendar, feedback and supporting components', () => {
+    for (const path of ["components/alert/Alert.css","components/calendar/components/date/Date.css","components/calendar/components/header/Header.css","components/calendar/components/weekdays/Weekdays.css","components/confirmation/Confirmation.css","components/count-badge/CountBadge.css","components/cover-attribution/CoverAttribution.css","components/date-label/DateLabel.css","components/date-picker/DatePicker.css","components/drag-ghost/DragGhost.css","components/missing-space-dialog/MissingSpaceDialog.css","components/picker-card/PickerCard.css"]) {
+      for (const [, , declarations] of read(path).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const role = declarations.match(/font-size:\s*var\(--text-ui-(title|body|control|secondary)\);/)?.[1];
+        if (!role) continue;
+        expect(declarations, path).toContain(`line-height: var(--lh-ui-${role});`);
+      }
+    }
+  });
 });

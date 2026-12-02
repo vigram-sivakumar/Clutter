@@ -44,4 +44,5 @@
 .entry.date-picker__clear,
 .date-picker__actions .entry {
   font-size: var(--text-ui-control);
+  line-height: var(--lh-ui-control);
 }

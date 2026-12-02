@@ -10,7 +10,7 @@
   box-sizing: border-box;
   color: white;
   font-size: var(--text-ui-secondary);
-  line-height: var(--lh-caption);
+  line-height: var(--lh-ui-secondary);
   white-space: nowrap;
   pointer-events: auto;
 }

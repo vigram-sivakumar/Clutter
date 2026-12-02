@@ -15,6 +15,7 @@
 .calendar-year {
   color: var(--calendar-foreground);
   font-size: var(--text-ui-body);
+  line-height: var(--lh-ui-body);
   font-weight: var(--fw-medium);
 }
 
