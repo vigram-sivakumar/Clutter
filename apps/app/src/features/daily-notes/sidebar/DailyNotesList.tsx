@@ -36,6 +36,7 @@ import type {
 import type { ResolvePageEmbed } from '@features/markdown/render/blocks/pageEmbedResolution';
 import type { LocationPathFormat } from '@core/presentation/getLocationPathRepresentations';
 import { scrollRowIntoView } from '@shared/helpers/scrollRowIntoView';
+import './DailyNotesList.css';
 
 /**
  * Imperative handle exposed via ref so a Calendar-driven date open (see
@@ -532,11 +533,18 @@ export const DailyNotesList = forwardRef<
 
       {earlierSections.length > 0 && (
         <Entry
-          className="tertiary"
-          leading={<AppIcon icon="arrowUp" />}
+          className="daily-notes-earlier-disclosure"
+          hideTrailingOnHover={false}
+          aria-expanded={isEarlierExpanded}
+          trailing={
+            <>
+              <AppIcon icon={isEarlierExpanded ? 'arrowDown' : 'arrowUp'} />
+              {isEarlierExpanded ? 'Hide earlier' : 'Show earlier'}
+            </>
+          }
           onClick={() => sidebarState.setEarlierExpanded(!isEarlierExpanded)}
         >
-          {isEarlierExpanded ? 'Hide earlier' : 'Show earlier'}
+          <span className="daily-notes-earlier-disclosure__divider" aria-hidden="true" />
         </Entry>
       )}
 

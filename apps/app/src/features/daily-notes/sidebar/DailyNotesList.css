@@ -1,0 +1,12 @@
+.daily-notes-earlier-disclosure .entry__meta {
+  font-size: var(--text-label-small);
+  line-height: var(--lh-label-small);
+  white-space: nowrap;
+}
+
+.daily-notes-earlier-disclosure__divider {
+  flex: 1;
+  min-width: 0;
+  height: 1px;
+  background: var(--border-medium);
+}
