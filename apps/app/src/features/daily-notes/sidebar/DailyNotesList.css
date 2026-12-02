@@ -4,6 +4,30 @@
   white-space: nowrap;
 }
 
+.daily-notes-earlier-disclosure .button.daily-notes-earlier-disclosure__action {
+  height: auto;
+  padding: 0;
+  color: var(--foreground-tertiary);
+  font-size: inherit;
+  line-height: inherit;
+  transition: color 160ms ease;
+}
+
+.daily-notes-earlier-disclosure__action .button__content {
+  gap: var(--space-0);
+}
+
+.daily-notes-earlier-disclosure .button.daily-notes-earlier-disclosure__action:not(:disabled):hover,
+.daily-notes-earlier-disclosure .button.daily-notes-earlier-disclosure__action:focus-visible {
+  background: transparent;
+  color: var(--foreground-secondary);
+}
+
+.daily-notes-earlier-disclosure__action:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+
 .daily-notes-earlier-disclosure__divider {
   flex: 1;
   min-width: 0;

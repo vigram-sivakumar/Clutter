@@ -804,33 +804,51 @@ describe('DailyNotesList — Earlier/Upcoming expansion (owned by DailyNotesSide
     expect(dailyNotesSidebarState.earlierExpanded).toBe(true);
   });
 
-  it('uses the Entry content divider and trailing disclosure with direction and state reversed on collapse', () => {
+  it('keeps the upward timeline arrow and activates only the trailing disclosure button', () => {
     const { vault, query, membershipSelector, workspace, pastMonthIso } = setupWithPastMonth();
     const dailyNotesSidebarState = new DailyNotesSidebarState();
 
     const { container } = renderList({ vault, query, membershipSelector, workspace, dailyNotesSidebarState });
     const disclosure = screen.getByRole('button', { name: 'Show earlier' });
+    const row = disclosure.closest('.entry')!;
+    const divider = row.querySelector('.entry__content .daily-notes-earlier-disclosure__divider')!;
+    expect(disclosure.tagName).toBe('BUTTON');
+    expect(disclosure).toHaveAttribute('type', 'button');
     expect(disclosure).toHaveAttribute('aria-expanded', 'false');
-    expect(disclosure.querySelector('.entry__leading')).toBeNull();
-    expect(disclosure.querySelector('.entry__content .daily-notes-earlier-disclosure__divider')).toHaveAttribute('aria-hidden', 'true');
-    expect(disclosure.querySelector('.entry__meta [data-icon="arrowUp"]')).not.toBeNull();
-    expect(disclosure.querySelector('.entry__meta')?.textContent).toBe('Show earlier');
+    expect(row).not.toHaveClass('entry-interactive');
+    expect(row).not.toHaveAttribute('tabindex');
+    expect(row).not.toHaveAttribute('role', 'button');
+    expect(row.querySelector('.entry__leading')).toBeNull();
+    expect(divider).toHaveAttribute('aria-hidden', 'true');
+    expect(row.querySelector('.entry__meta button')).toBe(disclosure);
+    expect(disclosure.querySelector('[data-icon="arrowUp"]')).not.toBeNull();
     expect(container.querySelector('.section-header')).toBeNull();
 
+    fireEvent.click(divider);
+    fireEvent.click(row);
+    expect(dailyNotesSidebarState.earlierExpanded).toBe(false);
+    expect(screen.queryByText(monthNameOf(pastMonthIso), { exact: false })).toBeNull();
+
+    disclosure.focus();
+    expect(disclosure).toHaveFocus();
     fireEvent.click(disclosure);
     const hide = screen.getByRole('button', { name: 'Hide earlier' });
     expect(hide).toBe(disclosure);
+    expect(hide).toHaveFocus();
     expect(hide).toHaveAttribute('aria-expanded', 'true');
-    expect(hide.querySelector('.entry__meta [data-icon="arrowDown"]')).not.toBeNull();
+    expect(hide.querySelector('[data-icon="arrowUp"]')).not.toBeNull();
+    expect(hide.querySelector('[data-icon="arrowDown"]')).toBeNull();
     const earlierHeader = screen.getByText(monthNameOf(pastMonthIso), { exact: false }).closest('.section-header');
     expect(earlierHeader).not.toBeNull();
     expect(earlierHeader!.compareDocumentPosition(hide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(dailyNotesSidebarState.earlierExpanded).toBe(true);
     expect(dailyNotesSidebarState.upcomingExpanded).toBe(false);
 
-    fireEvent.keyDown(hide, { key: 'Enter' });
+    fireEvent.click(divider);
+    expect(dailyNotesSidebarState.earlierExpanded).toBe(true);
+    fireEvent.click(hide);
     expect(screen.getByRole('button', { name: 'Show earlier' })).toHaveAttribute('aria-expanded', 'false');
-    expect(disclosure.querySelector('.entry__meta [data-icon="arrowUp"]')).not.toBeNull();
+    expect(disclosure.querySelector('[data-icon="arrowUp"]')).not.toBeNull();
     expect(screen.queryByText(monthNameOf(pastMonthIso), { exact: false })).toBeNull();
     expect(dailyNotesSidebarState.earlierExpanded).toBe(false);
     expect(dailyNotesSidebarState.upcomingExpanded).toBe(false);

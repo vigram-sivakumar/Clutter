@@ -27,6 +27,7 @@ import { DailyNote } from './DailyNote';
 import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 import { buildPageSharedMenuHandlers } from '@features/notes/helpers/buildPageMenuHandlers';
 import { Entry } from '@components/entry/Entry';
+import { Button } from '@components/button/Button';
 import { AppIcon } from '@shared/icon';
 import { useShowDailyNoteEmoji } from '@shared/helpers/showDailyNoteEmojiPreference';
 import type {
@@ -535,14 +536,19 @@ export const DailyNotesList = forwardRef<
         <Entry
           className="daily-notes-earlier-disclosure"
           hideTrailingOnHover={false}
-          aria-expanded={isEarlierExpanded}
           trailing={
-            <>
-              <AppIcon icon={isEarlierExpanded ? 'arrowDown' : 'arrowUp'} />
+            <Button
+              className="daily-notes-earlier-disclosure__action"
+              variant="ghost"
+              interaction="subtle"
+              size="xs"
+              leading={<AppIcon icon="arrowUp" />}
+              aria-expanded={isEarlierExpanded}
+              onClick={() => sidebarState.setEarlierExpanded(!isEarlierExpanded)}
+            >
               {isEarlierExpanded ? 'Hide earlier' : 'Show earlier'}
-            </>
+            </Button>
           }
-          onClick={() => sidebarState.setEarlierExpanded(!isEarlierExpanded)}
         >
           <span className="daily-notes-earlier-disclosure__divider" aria-hidden="true" />
         </Entry>
