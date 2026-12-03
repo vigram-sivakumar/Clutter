@@ -15,11 +15,9 @@ interface SidebarToggleProps {
  * independently of both the sidepanel (covered and non-interactive while
  * collapsed) and the page (the layer that slides). Rendered once, as a
  * sibling of .app-layout__sidepanel/.app-layout__page in AppLayout.tsx —
- * not duplicated per state. SidebarToggle.css repositions this single
- * instance via [data-sidebar-collapsed]: expanded, absolute coordinates
- * matching where Controls used to render it inline in the sidebar's own
- * top-left corner; collapsed, a stationary overlay anchored to
- * .app-layout itself, unaffected by the page sliding underneath it.
+ * not duplicated per state. SidebarToggle.css anchors this single
+ * instance at the same origin in both states, unaffected by the page
+ * sliding underneath it.
  */
 export function SidebarToggle({ isSidebarVisible, onToggleSidebarVisible }: SidebarToggleProps) {
   const toggleRef = useRef<HTMLDivElement>(null);

@@ -1,4 +1,7 @@
 .app-layout {
+  /* One stationary toggle origin, shared by the collapsed topbar's clearance.
+     The sidebar's inline padding remains the configurable spacing authority. */
+  --sidebar-toggle-left: calc(var(--sidebar-padding-inline) + var(--space-4));
   /* The sidebar slide uses the shared --layout-transition-* tokens
      (design-system/tokens.css): spring easing on expand, the calmer
      no-overshoot curve on collapse. Applied to .app-layout__sidebar-slot's
@@ -11,6 +14,11 @@
 
   background: var(--surface-secondary);
   position: relative;
+}
+
+/* Native traffic-light clearance is independent of sidebar visibility. */
+:root[data-runtime='tauri'] .app-layout {
+  --sidebar-toggle-left: calc(72px + var(--sidebar-padding-inline));
 }
 
 /* Owns the layout allocation for the sidebar — expanded, it reserves
