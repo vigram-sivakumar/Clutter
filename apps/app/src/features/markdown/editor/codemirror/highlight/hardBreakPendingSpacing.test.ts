@@ -113,6 +113,24 @@ describe('Shift+Enter spacing is the same before and after the first typed chara
     view.destroy();
   });
 
+  it.each(['" ', '> " ', '" > ', '" " '])('shares pending and committed break spacing for %s', (prefix) => {
+    const view = mountView(prefix + 'quoted');
+    expect(insertSoftLineBreak(view)).toBe(true);
+    const pending = prefix + 'quoted\\\n' + prefix;
+    expect(view.state.doc.toString()).toBe(pending);
+    expect(separatorHeights(view)).toEqual([]);
+    view.dispatch({ selection: { anchor: 0 } });
+    expect(separatorHeights(view)).toEqual([SEPARATOR.tight]);
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    expect(separatorHeights(view)).toEqual([]);
+    type(view, 't');
+    expect(separatorHeights(view)).toEqual([]);
+    type(view, 'e');
+    expect(view.state.doc.toString()).toBe(pending + 'te');
+    expect(separatorHeights(view)).toEqual([]);
+    view.destroy();
+  });
+
   it('leaving the empty line shows the literal backslash and the real paragraph gap; returning restores the break', () => {
     const view = mountView('First line');
     insertSoftLineBreak(view);

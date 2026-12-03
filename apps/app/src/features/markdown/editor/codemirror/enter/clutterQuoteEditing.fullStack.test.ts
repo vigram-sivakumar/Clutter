@@ -600,12 +600,14 @@ describe('quote line spacing — ordinary Enter and explicit hard breaks', () =>
       const prefix = marker + ' first\\\n' + marker + ' ';
       expect(show(view)).toBe(prefix + '|');
       expect(separators(view)).toEqual([]);
+      expect(view.contentDOM.textContent).not.toContain('\\');
       type(view, 't');
       expect(show(view)).toBe(prefix + 't|');
       expect(separators(view)).toEqual([]);
       type(view, 'e');
       expect(show(view)).toBe(prefix + 'te|');
       expect(separators(view)).toEqual([]);
+      expect(view.contentDOM.textContent).not.toContain('\\');
       enter(view);
       expect(separators(view)).toEqual([6]);
       type(view, 'next');

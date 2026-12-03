@@ -48,3 +48,18 @@ Owner agreed on 2026-12-03 to stable ordinary Enter spacing (6px), explicit Shif
 | Quote bar | Keep continuous painted bridges, rounded ends, wrapping and quote joins; no CSS changes in this amendment. | Updated bridge sequence assertions; native rendering still pending on exact candidate. |
 
 Binding amendment appended to the editor decision log. Source review only; no dependency installation, type check, regression execution or native WKWebView available to agent. The prior 18,651-test result does not validate this runtime tree. Do not promote or release before the combined acceptance gate.
+
+## Shared hard-break quote-prefix integration (owner-approved 2026-12-03)
+
+Base `39a1e4d277cea98b1a20aec7abc236ea0a83497e`. User requires Shift+Enter to reuse the existing backslash hard-break architecture, otherwise use ordinary Enter. The existing command already emits both quote syntaxes, but the pending-break and join regexes recognised only standard `>`. The native parser's existing same-paragraph and nested-quote contracts remain unchanged.
+
+Use `quotePrefixOf` through one shared `quoteIndentPrefixEnd` helper for insertion, pending recognition and Backspace/Delete. Retain the existing list-marker/emoji suffix handling, IME guard and invalid-context Enter fallback. Pending marked lines must belong to the same parsed quote as the previous line: an unrelated quote must not conceal a literal trailing backslash. No new hard-break syntax, keymap, selection filter, separator mechanism, CSS, parser or persistence change.
+
+| Contract | Evidence / required checks |
+| --- | --- |
+| Existing hard-break insertion and fallback | Same command and list suffix widths; existing paragraph/list/task/emoji/code/table/multicaret/IME cases retained; add empty quote fallback parity. |
+| Pending and committed concealment / spacing | Both quote syntaxes and nested/mixed prefixes; source preserved, caret leave/return, first and second character; independent quote boundary and ordinary quotation negative cases. |
+| Deletion, source and history | Existing commands remove the complete prefix when joining; both directions, pending backward join and undo, no literal backslash deletion outside a break. |
+| Ordinary Enter and bar geometry | Prior 6px grouping and 0px valid hard-break priority unchanged; no paint or separator changes; full-stack quote typing and existing regression assertions retained. |
+
+Source and test-integrity review only; automated and native execution unavailable to agent. The exact candidate requires full app/editor regression, build, architecture checks and native verification before promotion. No release.

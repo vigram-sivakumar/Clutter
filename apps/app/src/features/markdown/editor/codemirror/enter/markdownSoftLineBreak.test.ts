@@ -144,6 +144,8 @@ describe('Shift+Enter where a hard break cannot live behaves exactly like Enter'
     ['inline code', 'a `co|de` b'],
     ['a table', '| a | b |\n| - | - |\n| 1 | 2|'],
     ['an empty list item', '- |'],
+    ['an empty standard quote', '> |'],
+    ['an empty native quote', '" |'],
   ])('%s', (_label, source) => {
     const soft = mount(source);
     const plain = mount(source);

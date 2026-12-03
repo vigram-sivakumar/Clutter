@@ -26,7 +26,7 @@ import {
 import { resolveLineIndentContext } from '../indent/markdownIndentContext';
 import { computeListItemDescendantRange } from '../list/listItemDescendantRange';
 import { emojiMarkerSize } from '../../../../../core/vault/ingest/grammar/emojiListSyntax';
-import { isQuoteNodeName, quotePrefixOf, type QuoteToken } from '../../../../../core/vault/ingest/grammar/quoteNodes';
+import { isQuoteNodeName, quotePrefixOf, quoteIndentPrefixEnd, type QuoteToken } from '../../../../../core/vault/ingest/grammar/quoteNodes';
 import { classifyMarkerNode, classifyMarkerText, firstSameLineListMark, listItemMarker, separatorRangeAfter } from '../list/listMarkerDecoration';
 import { insertOrderedListMarkerSeparator } from '../list/orderedListMarkerCreation';
 import {
@@ -1720,8 +1720,8 @@ export const deleteCompleteListItemSelection: StateCommand = ({ state, dispatch 
 /** Ancestors inside which a `\` + newline is not a hard break (or the position is not paragraph text). */
 const NO_SOFT_BREAK_ANCESTORS = new Set(['FencedCode', 'CodeBlock', 'Table', 'InlineCode', 'HTMLBlock']);
 
-/** A line's leading quote markers (`>` or `" `) and indentation, then an optional list marker (with its trailing spaces). */
-const CONTINUATION_PREFIX = /^((?:[ \t]*(?:>[ \t]?|" ))*[ \t]*)(?:([-*+]|\d{1,9}[.)])([ \t]+))?/;
+/** Optional list marker after the shared quote/indent prefix, with its trailing spaces. */
+const CONTINUATION_LIST_MARKER = /^([-*+]|\d{1,9}[.)])([ \t]+)/;
 
 /**
  * What a Shift+Enter inserts at `[from, to)`, or null when the position is not ordinary paragraph text
@@ -1777,13 +1777,14 @@ function softBreakInsert(state: EditorState): { from: number; to: number; insert
   const line = state.doc.lineAt(from);
   const before = line.text.slice(0, from - line.from);
   const trailingBackslashes = /\\*$/.exec(before)?.[0].length ?? 0;
-  const prefix = CONTINUATION_PREFIX.exec(line.text.slice(0, Math.max(0, from - line.from)));
-  const quoteAndIndent = prefix?.[1] ?? '';
+  const indentEnd = quoteIndentPrefixEnd(before);
+  const quoteAndIndent = before.slice(0, indentEnd);
+  const afterIndent = before.slice(indentEnd);
+  const marker = CONTINUATION_LIST_MARKER.exec(afterIndent);
   // Only a marker the cursor is past counts as this line's marker.
-  let markerWidth = prefix?.[2] ? prefix[2].length + (prefix[3]?.length ?? 0) : 0;
-  if (!prefix?.[2]) {
-    // An emoji marker (not a `CONTINUATION_PREFIX` alternative: its pattern lives with the grammar) counts the same way.
-    const afterIndent = line.text.slice(quoteAndIndent.length, Math.max(0, from - line.from));
+  let markerWidth = marker?.[0].length ?? 0;
+  if (!marker) {
+    // An emoji marker (its pattern lives with the grammar) counts the same way.
     const size = emojiMarkerSize(afterIndent);
     if (size > 0 && size < afterIndent.length) {
       markerWidth = size + /^[ \t]*/.exec(afterIndent.slice(size))![0].length;

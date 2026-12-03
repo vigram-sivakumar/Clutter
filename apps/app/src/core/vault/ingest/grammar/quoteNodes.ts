@@ -38,3 +38,9 @@ export function quotePrefixOf(text: string): { readonly tokens: readonly QuoteTo
     at += match[0].length;
   }
 }
+
+/** Leading quote tokens and following indentation, shared by hard-break insertion and joining. */
+export function quoteIndentPrefixEnd(text: string): number {
+  const { end } = quotePrefixOf(text);
+  return end + /^[ \t]*/.exec(text.slice(end))![0].length;
+}

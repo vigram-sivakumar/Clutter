@@ -17,6 +17,7 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from '@codemirror/view';
+import { isQuoteNodeName, quotePrefixOf, quoteIndentPrefixEnd } from '@core/vault/ingest/grammar/quoteNodes';
 
 /**
  * The backslash of a Markdown hard break (`text\` + newline — what Shift+Enter writes) is syntax, not
@@ -59,8 +60,13 @@ export function hardBreakBackslashEndingLine(
     : null;
 }
 
-/** Whatever Shift+Enter writes after the break: quote markers and indentation, nothing else. */
-const CONTINUATION_ONLY = /^(?:[ \t]*>[ \t]?)*[ \t]*$/;
+/** Quote owner at a physical line's end, including an empty marked continuation. */
+function quoteOwnerAtLineEnd(state: EditorState, lineTo: number): SyntaxNode | null {
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(lineTo, -1); node; node = node.parent) {
+    if (isQuoteNodeName(node.name)) return node;
+  }
+  return null;
+}
 
 /**
  * The moment right after Shift+Enter, before anything is typed: the new line is still empty, and a hard
@@ -77,8 +83,21 @@ export function isPendingBreak(state: EditorState, lineFrom: number, lineTo: num
   }
 
   const next = doc.line(line.number + 1);
-  if (selection.main.head < next.from || selection.main.head > next.to || !CONTINUATION_ONLY.test(next.text)) {
+  if (selection.main.head < next.from || selection.main.head > next.to ||
+      quoteIndentPrefixEnd(next.text) !== next.text.length) {
     return false;
+  }
+
+  // A marker-only line in a different quote is not this paragraph's pending
+  // continuation. Use the same parsed quote ownership for either syntax;
+  // do not conceal a literal backslash across a real block boundary.
+  if (quotePrefixOf(next.text).tokens.length > 0) {
+    const previousQuote = quoteOwnerAtLineEnd(state, lineTo);
+    const nextQuote = quoteOwnerAtLineEnd(state, next.to);
+    if (!previousQuote || !nextQuote || previousQuote.name !== nextQuote.name ||
+        previousQuote.from !== nextQuote.from || previousQuote.to !== nextQuote.to) {
+      return false;
+    }
   }
 
   // An odd run of backslashes ends the line (an even run is escaped, literal text), inside paragraph or task text.
@@ -148,9 +167,6 @@ function buildDecorations(view: EditorView): DecorationSet {
   return Decoration.set(ranges, true);
 }
 
-/** The leading quote markers and indentation of a continuation line — what Shift+Enter wrote after the break. */
-const CONTINUATION_INDENT = /^(?:[ \t]*>[ \t]?)*[ \t]*/;
-
 /**
  * Backspace around a hidden hard break. At the end of such a line the caret sits after the invisible
  * backslash, so it deletes the character before it (what the user sees); at the start of the next line's
@@ -176,8 +192,8 @@ export const deleteAroundHardBreakBackward: StateCommand = ({ state, dispatch })
   if (line.number > 1) {
     const prev = state.doc.line(line.number - 1);
     const hidden = hardBreakBackslashEndingLine(state, prev.from, prev.to);
-    const indent = CONTINUATION_INDENT.exec(line.text)?.[0] ?? '';
-    if (hidden && pos === line.from + indent.length) {
+    const indentEnd = quoteIndentPrefixEnd(line.text);
+    if (hidden && pos === line.from + indentEnd) {
       dispatch(state.update({ changes: { from: hidden.from, to: pos }, selection: { anchor: hidden.from }, scrollIntoView: true, userEvent: 'delete.backward' }));
       return true;
     }
@@ -200,8 +216,8 @@ export const deleteAroundHardBreakForward: StateCommand = ({ state, dispatch }) 
   }
 
   const next = state.doc.line(line.number + 1);
-  const indent = CONTINUATION_INDENT.exec(next.text)?.[0] ?? '';
-  dispatch(state.update({ changes: { from: hidden.from, to: next.from + indent.length }, selection: { anchor: hidden.from }, scrollIntoView: true, userEvent: 'delete.forward' }));
+  const indentEnd = quoteIndentPrefixEnd(next.text);
+  dispatch(state.update({ changes: { from: hidden.from, to: next.from + indentEnd }, selection: { anchor: hidden.from }, scrollIntoView: true, userEvent: 'delete.forward' }));
   return true;
 };
 

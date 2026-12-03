@@ -54,6 +54,43 @@ describe('the hard-break backslash is hidden but stays in the document', () => {
     expect(mount('> one\\\n> two|').contentDOM.textContent).not.toContain('\\');
   });
 
+  it.each(['> ', '" ', '> " ', '" > ', '" " '])('hides the pending and populated break for %s', (prefix) => {
+    const view = mount(prefix + 'one|');
+    expect(insertSoftLineBreak(view)).toBe(true);
+    const pending = prefix + 'one\\\n' + prefix;
+    expect(shown(view)).toBe(pending + '|');
+    expect(view.contentDOM.textContent).not.toContain('\\');
+
+    // Leaving the pending line exposes the literal again; returning restores it.
+    view.dispatch({ selection: { anchor: 0 } });
+    expect(view.contentDOM.textContent).toContain('\\');
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    expect(view.contentDOM.textContent).not.toContain('\\');
+
+    view.dispatch(view.state.replaceSelection('two'));
+    expect(shown(view)).toBe(pending + 'two|');
+    expect(view.contentDOM.textContent).not.toContain('\\');
+    view.destroy();
+  });
+
+  it.each(['> ', '" '])('does not hide a literal backslash before a separate empty quote %s', (prefix) => {
+    const view = mount('plain\\\n' + prefix + '|');
+    expect(view.contentDOM.textContent).toContain('\\');
+    view.destroy();
+  });
+
+  it('preserves ordinary quotation text after a real hard break or a separate paragraph', () => {
+    const joined = mount('plain\\\n"Hello"|');
+    expect(joined.contentDOM.textContent).not.toContain('\\');
+    expect(joined.contentDOM.textContent).toContain('"Hello"');
+    joined.destroy();
+
+    const separate = mount('plain\\\n\n"Hello"|');
+    expect(separate.contentDOM.textContent).toContain('\\');
+    expect(separate.contentDOM.textContent).toContain('"Hello"');
+    separate.destroy();
+  });
+
   it('keeps the backslash in the document text', () => {
     const view = mount('one\\\ntwo|');
 
@@ -114,6 +151,25 @@ describe('editing around the hidden marker', () => {
     const quote = mount('> one\\\n> |two');
     run(quote, deleteAroundHardBreakBackward);
     expect(shown(quote)).toBe('> one|two');
+  });
+
+  it.each(['> ', '" ', '> " ', '" > ', '" " '])('joins both directions through the complete quote prefix %s', (prefix) => {
+    const backward = mount(prefix + 'one\\\n' + prefix + '|two');
+    expect(run(backward, deleteAroundHardBreakBackward)).toBe(true);
+    expect(shown(backward)).toBe(prefix + 'one|two');
+    undo(backward);
+    expect(backward.state.doc.toString()).toBe(prefix + 'one\\\n' + prefix + 'two');
+    backward.destroy();
+
+    const forward = mount(prefix + 'one|\\\n' + prefix + 'two');
+    expect(run(forward, deleteAroundHardBreakForward)).toBe(true);
+    expect(shown(forward)).toBe(prefix + 'one|two');
+    forward.destroy();
+
+    const pending = mount(prefix + 'one\\\n' + prefix + '|');
+    expect(run(pending, deleteAroundHardBreakBackward)).toBe(true);
+    expect(shown(pending)).toBe(prefix + 'one|');
+    pending.destroy();
   });
 
   it('Delete at the end of the line removes the break and joins the next line', () => {
