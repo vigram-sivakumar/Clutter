@@ -40,19 +40,11 @@ import { sourceMarkerCaretAnchor, structuralMarkerPresentationChanged } from '..
  * dedup logic in two files (`ARCHITECTURE_RULES`-style "one rule, one
  * implementation" — this module's own version of that rule).
  *
- * Ordered markers are never glyph-substituted (no `*→•`-style pseudo-
- * element): a real digit sequence has no product-approved substitute glyph,
- * so `data-marker-glyph`/`::before` painting (§3 of the ODR) is bullet-only
- * machinery, not reused here. The marker span is real, visible text,
- * right-aligned within its own box (`text-align: right`/`min-width`, not
- * bullets' fixed `width`; see `MarkdownEditor.css`'s own doc comment for
- * the measured caveat — this does not unify content-start *across* items
- * of different digit counts, only flushes each item's own separator end
- * against its own box's right edge). Unlike bullets' `text-align: center`
- * starting point, there is no glyph-vs-box mismatch to fix for
- * `listMarkerCaretAssoc()`: the real, visible text's own right edge always
- * coincides with its own box's right edge by construction, so no §4/§5-
- * style caret or selection gap was ever introduced for this kind.
+ * Ordered markers are never glyph-substituted. Their real source-backed
+ * inline box is start-aligned, with a minimum footprint and natural growth
+ * measured by listMarkerWidth.ts. The existing caret-boundary and selection
+ * contracts still apply; changing the visible alignment is not permission
+ * to remove them or assume native geometry is correct.
  *
  * **Real, source-backed marker — a plain `Decoration.mark`, no widget, no
  * concealment, no visual transformation (2026-08-29).** Modeled directly
@@ -419,7 +411,7 @@ function bulletMarkerMark(raw: string): Decoration {
  * here). `cm-list-marker` is the shared tint class every list-marker kind
  * but bullets opts into (`MarkdownEditor.css`'s own comment on that class
  * already anticipated ordered numbers wanting it); `cm-ordered-list-marker`
- * carries the kind-specific box geometry (`min-width`/`text-align: right`).
+ * carries the kind-specific minimum width; shared CSS owns start alignment.
  * One shared instance, not one per digit-count: the box's own CSS handles
  * every width, so there is nothing per-instance to parameterize.
  */

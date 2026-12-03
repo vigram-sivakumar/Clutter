@@ -37,16 +37,6 @@ export function getFixedListMarkerWidthPx(): number {
   return cachedFixedListMarkerWidthPx;
 }
 
-let cachedOrderedMarkerPaddingPx: number | null = null;
-
-/** Existing inner padding of the source-backed ordered mark; distinct from the block gap. */
-function getOrderedMarkerPaddingPx(): number {
-  if (cachedOrderedMarkerPaddingPx === null) {
-    cachedOrderedMarkerPaddingPx = readPxCustomProperty('--space-4', 4);
-  }
-  return cachedOrderedMarkerPaddingPx;
-}
-
 /**
  * `.cm-bullet-list-marker--glyph`'s/`.cm-list-marker`'s/`.cm-task-checkbox`'s
  * own margin rules are all scoped `.cm-editor <selector>` (a descendant
@@ -217,7 +207,7 @@ function getMeasureContext(): CanvasRenderingContext2D | null {
  * separator (e.g. `"10. "`), the same range `listMarkerDecoration.ts`'s
  * own `Decoration.mark` wraps. Reproduces `.cm-ordered-list-marker`'s own
  * box model exactly: `min-width` floor, else natural content width
- * (measured) plus `padding-left`, `box-sizing: border-box`.
+ * (measured), without optical padding, `box-sizing: border-box`.
  *
  * ch-based/digit-count-based CSS formulas were tried and rejected —
  * confirmed live, not assumed: in the app's actual `--font-sans` stack,
@@ -242,7 +232,7 @@ function getOrderedMarkerBoxWidthPx(view: EditorView, markerText: string): numbe
 
   ctx.font = readMarkerFont(view);
   const textWidth = ctx.measureText(markerText).width;
-  return Math.max(floor, textWidth + getOrderedMarkerPaddingPx());
+  return Math.max(floor, textWidth);
 }
 
 /**
@@ -303,7 +293,6 @@ export function getTaskSeparatorWidthPx(view: EditorView, separatorText: string)
 export function refreshListMarkerWidthCache(): void {
   cachedFixedMarkerWidthPx = null;
   cachedFixedListMarkerWidthPx = null;
-  cachedOrderedMarkerPaddingPx = null;
   cachedMarkerFont = null;
   cachedMeasureContext = undefined;
 }

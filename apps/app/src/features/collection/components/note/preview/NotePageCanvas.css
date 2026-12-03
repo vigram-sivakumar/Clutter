@@ -201,7 +201,7 @@
   height: 5px;
   border-radius: 50%;
   background: currentColor;
-  inset-inline-start: calc(-1 * var(--md-list-marker-width) + var(--md-marker-width) / 2 - 2.5px);
+  inset-inline-start: calc(-1 * var(--md-list-marker-width));
   /* Vertically centered on the item's first line. */
   top: calc((1lh - 5px) / 2);
 }
@@ -227,14 +227,14 @@
   height: auto;
   border-radius: 0;
   background: none;
-  text-align: center;
+  text-align: start;
   top: 0;
   inset-inline-start: calc(-1 * var(--md-list-marker-width));
   color: var(--md-marker-foreground, currentColor);
 }
 /*
  * Emoji lists keep the shared list gutter (the list's own `padding-inline-start`); the item's emoji is its marker, drawn
- * centered in that gutter like a bullet's dot, and wrapped lines align with the text, not under the emoji.
+ * at the start of that gutter, and wrapped lines align with the text, not under the emoji.
  */
 .note-page-canvas .markdown-blocks__list--emoji {
   list-style: none;
@@ -247,7 +247,7 @@
   top: 0;
   inset-inline-start: calc(-1 * var(--md-list-marker-width));
   width: var(--md-marker-width);
-  text-align: center;
+  text-align: start;
 }
 /*
  * Adjacent lists (of any marker or kind — bullet, ordered, task) read as one: `-`, `*` and `+` (and task items,
@@ -274,9 +274,9 @@
 }
 
 .note-page-canvas .markdown-blocks__list-item--task {
-  /* The glyph begins at the same optical inset as the bullet slot. */
+  /* The glyph begins at the start of the shared marker slot. */
   list-style: none;
-  margin-inline-start: calc(-1 * var(--md-list-marker-width) + (var(--md-marker-width) - var(--icon-md)) / 2);
+  margin-inline-start: calc(-1 * var(--md-list-marker-width));
 }
 
 .note-page-canvas .markdown-blocks__task {
@@ -295,8 +295,8 @@
   height: 16px;
   /* Centered on the first line of text (a flex item no longer baseline-aligns). */
   margin-top: calc((1lh - 16px) / 2);
-  /* Clear gap between the circle and the text (the editor's `gap - 5px` offsets its wider button box, not a bare glyph — it computes negative here). */
-  margin-inline-end: calc(var(--md-marker-text-gap) + (var(--md-marker-width) - var(--icon-md)) / 2);
+  /* Reserve the rest of the marker slot plus the block gap. */
+  margin-inline-end: calc(var(--md-list-marker-width) - var(--icon-md));
   flex-shrink: 0;
   color: var(--foreground-tertiary);
 }
@@ -325,7 +325,7 @@
   content: '';
   position: absolute;
   inset-block: 0;
-  inset-inline-start: calc((var(--md-marker-width) - var(--space-4)) / 2);
+  inset-inline-start: 0;
   width: var(--space-4);
   background: var(--foreground-primary);
   border-radius: var(--radius-sm);

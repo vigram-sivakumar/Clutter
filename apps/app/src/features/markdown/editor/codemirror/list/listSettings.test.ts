@@ -183,6 +183,26 @@ describe('Preserve bullet style — the editor marker DOM and CSS', () => {
     expect(css).not.toMatch(/data-markdown-bullet-style='dot'\][^{]*cm-bullet-list-marker--dot/);
   });
 
+  it('keeps start-aligned source boxes without optical padding or horizontal flex centring', () => {
+    const shared = /\.cm-editor \.cm-list-marker,\s*\.cm-editor \.cm-bullet-list-marker \{([^}]+)\}/.exec(css)?.[1];
+    expect(shared).toContain('display: inline-block');
+    expect(shared).toContain('text-align: start');
+    expect(shared).toContain('text-indent: 0');
+    const ordered = /\.cm-editor \.cm-ordered-list-marker \{([^}]+)\}/.exec(css)?.[1];
+    const emoji = /\.cm-editor \.cm-emoji-list-marker \{([^}]+)\}/.exec(css)?.[1];
+    expect(ordered).toContain('min-width: var(--md-list-marker-width)');
+    expect(ordered).not.toMatch(/padding|justify-content/);
+    expect(emoji).toContain('white-space: pre');
+    expect(emoji).not.toMatch(/padding|justify-content/);
+    const glyph = /\.cm-editor \.cm-bullet-list-marker--glyph::before \{([^}]+)\}/.exec(css)?.[1];
+    expect(glyph).toContain('content: attr(data-marker-glyph)');
+    expect(glyph).toContain('inset-inline-start: 0');
+    expect(glyph).not.toMatch(/justify-content/);
+    const task = /\.cm-editor \.cm-task-checkbox \{([^}]+)\}/.exec(css)?.[1];
+    expect(task).toContain('align-items: center');
+    expect(task).not.toMatch(/justify-content/);
+  });
+
   it('does not reach ordered, task or emoji markers', () => {
     const dotRules = css.match(/:root\[data-markdown-bullet-style='dot'\][^{]*\{/g) ?? [];
 

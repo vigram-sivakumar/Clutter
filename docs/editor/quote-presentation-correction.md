@@ -63,3 +63,18 @@ Use `quotePrefixOf` through one shared `quoteIndentPrefixEnd` helper for inserti
 | Ordinary Enter and bar geometry | Prior 6px grouping and 0px valid hard-break priority unchanged; no paint or separator changes; full-stack quote typing and existing regression assertions retained. |
 
 Source and test-integrity review only; automated and native execution unavailable to agent. The exact candidate requires full app/editor regression, build, architecture checks and native verification before promotion. No release.
+
+## Marker alignment simplification
+
+Owner approved start alignment and removal of unnecessary centring mechanisms. Base `e4d8bfa99631f4f2280c9c8c22c4ca6fbfba8fc3`. Exact geometry review: bullet glyph flex-centred in its slot, ordered mark padded 4px (measured in TS), emoji padded 2px, task SVG flex-centred, quote paint centred at 8px. `cm-list-marker`'s inline-flex rule was overridden by the kind-specific inline-block declarations. Consolidate the common box CSS while retaining the class used by measurement/tests; remove the redundant ordered padding cache and use measured text without padding. No changes to source/mark ranges, caret association, structural indent, atomic ranges or parser.
+
+| Owner | Approved delta / preservation | Evidence |
+| --- | --- | --- |
+| List and task presentation | Start alignment, no optical padding; preserve width floor, dynamic number growth, visible substitution, task hit area, no new widgets | CSS contract and updated numeric width assertions; existing DOM/source/caret and setting tests |
+| Quote line/bridge | Start-edge paint; retain rounded caps, joins, 28px hanging indent. Revealed syntax stays end-aligned to avoid painting it over the bar | Updated paint assertions, native first-character/selection/wrap checks |
+| Preview | Start-align existing bullet, emoji, task and quote glyphs; retain native ordered numbering; independent quote and bullet pseudo-elements still serve painting, not centring | Existing renderer semantic/source assertions and added preview CSS contract |
+| Pseudo-element audit | Keep source-preserving bullet glyph, preview pill/dot, code, HR and reveal paint; no additional pseudo-elements | Source review only, no native proof |
+
+Only the approved alignment and consequent measured width changed. Preserve old accepted runtime contracts elsewhere; native and automated acceptance pending. No main promotion or release.
+
+Independent source checks: 13 alignment/width/paint assertions passed against the final candidate stylesheet and metric implementation. These are not a Vitest run or native geometry evidence.

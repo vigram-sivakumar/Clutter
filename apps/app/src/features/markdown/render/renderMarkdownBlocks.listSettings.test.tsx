@@ -88,6 +88,14 @@ describe('read-only rendering — Preserve bullet style', () => {
       'utf8'
     );
 
+    it('start-aligns the preview quote, emoji, bullet and task glyphs while reserving the gutter', () => {
+      expect(css).toMatch(/\.markdown-blocks__quote::before \{[^}]*inset-inline-start: 0;/);
+      expect(css).toMatch(/\.markdown-blocks__emoji-marker \{[^}]*text-align: start;/);
+      expect(css).toMatch(/\.markdown-blocks__list-item--task\)::before \{[^}]*inset-inline-start: calc\(-1 \* var\(--md-list-marker-width\)\);/);
+      expect(css).toMatch(/\.markdown-blocks__list-item--task \{[^}]*margin-inline-start: calc\(-1 \* var\(--md-list-marker-width\)\);/);
+      expect(css).toContain('margin-inline-end: calc(var(--md-list-marker-width) - var(--icon-md));');
+    });
+
     it('shows the source marker only while the root is not in dot mode, for - and + only, never tasks or emoji lists', () => {
       expect(css).toContain(":root:not([data-markdown-bullet-style='dot'])");
       expect(css).toContain("[data-bullet-marker='-']::before");

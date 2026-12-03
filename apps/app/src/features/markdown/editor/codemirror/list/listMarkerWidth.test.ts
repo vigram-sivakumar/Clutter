@@ -279,7 +279,7 @@ describe('listMarkerWidth', () => {
 
     /**
      * Reproduces `.cm-ordered-list-marker`'s own box model
-     * (`min-width` floor, else measured content width + `padding-left`,
+     * (`min-width` floor, else measured content width without optical padding,
      * `box-sizing: border-box`) against a controllable fake canvas
      * context — this is the actual formula under test, independent of
      * jsdom's lack of real text-layout support. The real-font,
@@ -288,7 +288,7 @@ describe('listMarkerWidth', () => {
      * distinctness that ruled out a ch-based formula) was done live in
      * the running app — see this module's own doc comment.
      */
-    it('uses max(floor, measured text width + padding) once a canvas context is available', () => {
+    it('uses max(floor, measured text width) without optical padding', () => {
       const measureText = vi.fn((text: string) => ({ width: text.length * 10 }));
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
         font: '',
@@ -298,10 +298,9 @@ describe('listMarkerWidth', () => {
 
       const view = mountView();
 
-      // "1. " -> 3 chars * 10 = 30, + 4px padding = 34, floor is 24 -> 34 wins.
-      expect(getOrderedMarkerFootprintPx(view, '1. ')).toBe(34);
-      // "100. " -> 5 chars * 10 = 50, + 4px padding = 54.
-      expect(getOrderedMarkerFootprintPx(view, '100. ')).toBe(54);
+      // The 28px floor is retained, but longer source marks grow without extra padding.
+      expect(getOrderedMarkerFootprintPx(view, '1. ')).toBe(30);
+      expect(getOrderedMarkerFootprintPx(view, '100. ')).toBe(50);
     });
 
     it('falls back to the floor when the measured text is narrower than the floor', () => {

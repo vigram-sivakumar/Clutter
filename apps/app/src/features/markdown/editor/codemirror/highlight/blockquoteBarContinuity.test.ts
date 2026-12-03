@@ -91,7 +91,9 @@ describe('quote bar: the CSS (MarkdownEditor.css)', () => {
     expect(start).toBeGreaterThanOrEqual(0);
     const rule = css.slice(start, css.indexOf('}', start));
     expect(rule).toContain('--quote-bar-width: var(--space-4);');
-    expect(rule).toContain('--quote-bar-offset: calc((var(--md-marker-width) - var(--quote-bar-width)) / 2);');
+    expect(rule).not.toContain('--quote-bar-offset:');
+    expect(rule).toContain('var(--quote-bar-side) 0px top 0px');
+    expect(rule).toContain('var(--quote-bar-side) 0px bottom 0px');
     expect(rule).toContain('--quote-bar-cap: min(var(--radius-sm), calc(var(--quote-bar-width) / 2));');
     expect(rule).toContain('background-image:');
     expect(rule.match(/radial-gradient\(/g)).toHaveLength(2);
