@@ -49,12 +49,20 @@
 }
 .cm-editor .cm-table-wrapper::before {
   left: var(--cm-table-fade-left, 0px);
-  background: linear-gradient(to right, var(--cm-table-fade-surface, var(--surface-primary)), transparent);
+  background: linear-gradient(
+    to right,
+    var(--cm-table-fade-surface, var(--surface-primary)),
+    transparent
+  );
 }
 .cm-editor .cm-table-wrapper::after {
   left: var(--cm-table-fade-right, 0px);
   transform: translateX(-100%);
-  background: linear-gradient(to left, var(--cm-table-fade-surface, var(--surface-primary)), transparent);
+  background: linear-gradient(
+    to left,
+    var(--cm-table-fade-surface, var(--surface-primary)),
+    transparent
+  );
 }
 @supports (color: color-mix(in srgb, black, transparent)) {
   .cm-editor .cm-table-wrapper::before {
@@ -263,7 +271,7 @@
   font-weight: var(--fw-regular);
   border-bottom: var(--cm-table-border-thickness) solid
     var(--cm-table-border-color);
-  color: var(--foreground-tertiary);
+  color: var(--foreground-secondary);
   background: var(--surface-layer-subtle);
 }
 
@@ -421,8 +429,12 @@
   --cm-table-add-row-space: 0px;
 }
 .cm-editor [data-table-engine-cells='true'] > .cm-table-wrapper--auto-widths {
-  --cm-table-add-column-space: calc(var(--cm-table-add-size) + var(--cm-table-add-gap));
-  --cm-table-add-row-space: calc(var(--cm-table-add-size) + var(--cm-table-add-gap));
+  --cm-table-add-column-space: calc(
+    var(--cm-table-add-size) + var(--cm-table-add-gap)
+  );
+  --cm-table-add-row-space: calc(
+    var(--cm-table-add-size) + var(--cm-table-add-gap)
+  );
 }
 .cm-editor .cm-table-wrapper--auto-widths .cm-table-scroll {
   /* One reservation for all controls. The border-box expansion offsets
@@ -454,10 +466,17 @@
   .cm-editor .cm-table-wrapper--auto-widths .cm-table-scroll {
     --cm-table-page-cap: max(
       var(--cm-table-scroll-width),
-      calc(100cqw - 2 * var(--cm-table-handle-gutter) - var(--cm-table-add-column-space))
+      calc(
+        100cqw - 2 * var(--cm-table-handle-gutter) -
+          var(--cm-table-add-column-space)
+      )
     );
     --cm-table-target-width: max(
-      100%, var(--cm-table-sized-width, calc(var(--cm-table-column-count) * var(--cm-table-column-min)))
+      100%,
+      var(
+        --cm-table-sized-width,
+        calc(var(--cm-table-column-count) * var(--cm-table-column-min))
+      )
     );
     --cm-table-visible-scroll-width: min(
       calc(var(--cm-table-target-width) + var(--cm-table-inline-clearance)),
@@ -468,21 +487,31 @@
     /* Centre only the visible table span. Overflowing cells can paint
      * into the trailing padding, up to the scrollport's clipping edge. */
     margin-inline-start: calc(
-      (100% - min(
-        var(--cm-table-target-width),
-        calc(var(--cm-table-visible-scroll-width) - var(--cm-table-handle-gutter))
-      )) / 2 - var(--cm-table-handle-gutter)
+      (
+          100% -
+            min(
+              var(--cm-table-target-width),
+              calc(
+                var(--cm-table-visible-scroll-width) -
+                  var(--cm-table-handle-gutter)
+              )
+            )
+        ) /
+        2 - var(--cm-table-handle-gutter)
     );
   }
 }
 .cm-editor .cm-table-wrapper--auto-widths .cm-table-layout {
   /* The projection supplies the bounded intrinsic/fill width once mounted.
    * Keep the original bounded fallback for detached/unmeasurable widgets. */
-  width: var(--cm-table-sized-width, clamp(
-    calc(var(--cm-table-column-count) * var(--cm-table-column-min)),
-    100%,
-    calc(var(--cm-table-column-count) * var(--cm-table-column-max))
-  ));
+  width: var(
+    --cm-table-sized-width,
+    clamp(
+      calc(var(--cm-table-column-count) * var(--cm-table-column-min)),
+      100%,
+      calc(var(--cm-table-column-count) * var(--cm-table-column-max))
+    )
+  );
 }
 .cm-editor .cm-table-wrapper--auto-widths table {
   table-layout: fixed;
@@ -523,7 +552,10 @@
   visibility: hidden;
   pointer-events: none;
 }
-.cm-editor .cm-table-wrapper--auto-widths .cm-table-sizing-probe > .cm-table-sizing-cell {
+.cm-editor
+  .cm-table-wrapper--auto-widths
+  .cm-table-sizing-probe
+  > .cm-table-sizing-cell {
   display: block;
   width: max-content;
   min-width: var(--cm-table-column-min);
