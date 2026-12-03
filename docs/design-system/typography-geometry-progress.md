@@ -1,6 +1,6 @@
 # Typography and geometry standardisation — sprint progress
 
-**Status:** final source audit and full automated verification passed on `53960451`; prior native acceptance remains recorded. Focused native menu check pending before promotion. Started 2026-12-02. Updated 2026-12-03.
+**Status:** all acceptance gates passed on runtime `53960451`; owner approved promotion. Fast-forward integration authorised. Started 2026-12-02. Updated 2026-12-03.
 
 Branch: `testing/ui-typography-standardisation`. Base: `82b192922d7bff99aa0d6e86964e5651048fcda1`. Runtime checkpoint when this ledger was created: `4c7356c793841542fb8b627e2bd7ad031e720f4e`. The agreed design and behavioural impact matrix live in [typography.md](typography.md); this ledger tracks delivery and evidence, not a competing specification. Follow [workflow §7](../engineering/implementation-workflow.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents), including the testing-branch exception. No main merge or release until exact-tree acceptance and explicit owner approval.
 
@@ -8,14 +8,14 @@ Branch: `testing/ui-typography-standardisation`. Base: `82b192922d7bff99aa0d6e86
 
 | Workstream | State | Evidence / remaining work |
 | --- | --- | --- |
-| UI font sizes | Verified except final menu recheck | 20/14/13/12 role migration; source assertions and tracked inventory passed; prior native acceptance recorded. |
-| UI line height and tracking | Verified except final menu recheck | Four role heights and zero tracking; final source review and regression passed. |
+| UI font sizes | Verified | 20/14/13/12 role migration; source assertions and tracked inventory passed; prior native acceptance recorded. |
+| UI line height and tracking | Verified | Four role heights and zero tracking; final source review and regression passed. |
 | Document typography | Verified | Body 16/24, compact 14/24, annotations 12/16, heading tracking, divider and caret-clearance migration; prior native acceptance recorded, unchanged by final correction. |
 | Marker geometry | Verified | 20px visual slot + 8px block gap; 28px source-mark footprint; measured task separator compensation; quote bar and inline gap aligned. Variable ordered width and source anchor retained; no additional ordered-marker refactor. Prior native acceptance recorded. |
 | Page alignment and projections | Verified | Properties, references, valid/invalid embeds, code headers, rich preview and folding gutter; prior native acceptance recorded. |
 | Decorative surfaces | Verified | Extend visual paint, not measured layout; preserve existing code/reveal/atomic object owners and selection layering. Prior native acceptance recorded. |
 | Retire superseded tokens | Verified on `53960451` | Whole-runtime-source guard passed; exact tracked-tree enumeration confirms all 1,257 runtime CSS/TS/TSX files fall in its scope. No alternative source extensions or special runtime file modes in app/src. Separate local git grep was not executed. |
-| Acceptance and integration | Focused native menu check pending | Build and full regression passed on `53960451`; native acceptance on unchanged areas retained from `a19e01b9`. |
+| Acceptance and integration | Accepted | Build and full regression passed on `53960451`; prior native acceptance retained and final menu check passed. Owner approved closure. |
 
 Implementation checkpoints are not verified milestones. Do not report a percentage based on file count.
 
@@ -44,7 +44,7 @@ Implementation checkpoints are not verified milestones. Do not report a percenta
 | `1a83ac1e9` | Owner spacing and welcome colour refinements | Included in verified descendant |
 | `a19e01b9` | Reconciled regression assertions and documentation | Full regression and owner native checks passed |
 | `bf924326` | Automated acceptance evidence | Documentation-only descendant; runtime tree identical |
-| `53960451` | Final menu metadata ownership correction | Build and full regression passed; focused native menu check pending |
+| `53960451` | Final menu metadata ownership correction | Build and full regression passed; focused native menu check passed |
 
 ## Current findings and constraints
 
@@ -63,9 +63,9 @@ Implementation checkpoints are not verified milestones. Do not report a percenta
 | Build / type checking | Passed on `53960451` as evidenced by completion of prescribed chained verification command; standalone build output not included in pasted excerpt. |
 | Targeted and full app regression | 18,647/18,647 tests, 983/983 files, 226.64s on `53960451`; no failures |
 | Architecture/consumer audit | Collection ownership guard 19/19 and full runtime-source guards passed on `53960451`, including expanded menu metadata assertion. Tracked inventory matched guard scope: 1,257 runtime files (162 CSS, 817 TS, 278 TSX). |
-| Native WebKit/Tauri | Owner confirmed all ten native checklist categories passed on the verified runtime (`a19e01b9`, documentation-only descendant `bf924326`). Menu-specific recheck pending after final CSS ownership correction. |
-| Exact candidate approval | Owner authorised sprint closure; final corrected runtime has passed automated verification, focused native menu check pending. |
-| Main / release | Not performed |
+| Native WebKit/Tauri | Owner confirmed all ten native checklist categories passed on `a19e01b9`; focused menu recheck passed on the final corrected runtime, per owner report. |
+| Exact candidate approval | Owner authorised closure after confirming native menu check and conditional pill sizing source review; condition satisfied. |
+| Main / release | Fast-forward authorised after exact-tree check; no release authorised. |
 
 Use the repository's documented verification commands on the exact candidate after the coherent batch is complete. Record actual commands, counts, failures, native scenarios and tested commit here. Keep the behavioural impact matrix in [typography.md](typography.md) current; do not weaken existing interaction assertions. No unrelated features or release in this sprint.
 
@@ -126,3 +126,7 @@ Owner confirmed all ten native checklist categories passed: settings/dialog/welc
 ### Final correction regression evidence — 2026-12-03
 
 Owner supplied the end of the prescribed build/full regression/HEAD/status command output for `539604517fad140e37335f3384b0023da96c491f`. Full suite: 983/983 files, 18,647/18,647 tests, duration 226.64s, start 10:51:47. Collection architecture guard 19/19. HEAD printed the expected SHA and status printed no modified paths. The chained command completion supports successful build/type checking; standalone build output was not included. Reported stderr from negative-path test cases is not a failed suite. The final source inventory and expanded metadata ownership assertions are covered by this full pass. This record is documentation only. The only remaining acceptance evidence is the focused native menu metadata check (12px/16px appearance, truncation and keyboard/pointer activation unchanged), followed by exact-tree comparison and fast-forward integration. Do not re-run unchanged native areas or publish a release. No main merge or branch deletion performed at this checkpoint.
+
+### Final native acceptance and closure authorisation — 2026-12-03
+
+Owner reported the final native menu check was all good and authorised proceeding provided tag and multi-select property pills share sizing. Reviewed `TagPropertyValue.tsx`, `MultiSelectPropertyValue.tsx`, `Pill.tsx`, `Pill.css`, `PillListEditor.tsx`, `PillListEditor.css` and `PropertyList.css` on `ef0c6851`: both resting editable and read-only property value paths render the same small Pill variant, with 13px control text, 20px line-height, 20px height, 6px inline padding and shared badge radius. Tag prefixes (including emoji) are separately styled, not a different pill box. This is source-derived equivalence, not a new native computed-style measurement. No runtime change necessary. Owner confirmed continuation. Final source audit and automated verification complete on `53960451` (18,647/18,647 tests, 983/983 files, 226.64s); original native acceptance remains applicable to unchanged editor and UI areas, with final menu-specific check owner-reported passed. Documentation-only descendants may be promoted after confirming identical tested source and test tree and a fast-forward from main. No release authorised. Testing ref cleanup only after confirmed promotion; if remote deletion is unavailable to the connector, use local Git after confirming ancestry.
