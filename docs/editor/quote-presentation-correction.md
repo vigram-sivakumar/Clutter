@@ -78,3 +78,9 @@ Owner approved start alignment and removal of unnecessary centring mechanisms. B
 Only the approved alignment and consequent measured width changed. Preserve old accepted runtime contracts elsewhere; native and automated acceptance pending. No main promotion or release.
 
 Independent source checks: 13 alignment/width/paint assertions passed against the final candidate stylesheet and metric implementation. These are not a Vitest run or native geometry evidence.
+
+## Continuous quote-bar paint correction (2026-12-03)
+
+Owner screenshot and report on base `dc26ce405a02b6b7cb7826d55e341e31b08845f6`: bar looked cropped/broken into pieces after the start-alignment refinement. The current three independently sized background layers meet at cap/body boundaries; the screenshot confirms a visual defect, but not the exact WebKit rasterisation cause. Replace the sliced paint with three layers sharing a single full-height 4px background geometry: a solid middle with hard stops and two circular caps overlapping it. Existing join attributes extend the middle to the appropriate edge; the spacer bridge remains full-height and square. No generated child, new widget, transform, line border, source, spacing, selection or indentation changes. Start alignment, theme foreground and radius token retained. Existing independent preview bar is unchanged.
+
+Preservation: retain the DOM sequence and join tests; replace sliced-paint assertions with same-area/overlap assertions and retain the explicit ban on generated quote children. Native acceptance must confirm a straight continuous rounded standalone bar, joined/spacer/wrapped bars and no first-letter displacement. Source review is not native evidence. No promotion or release.

@@ -92,13 +92,15 @@ describe('quote bar: the CSS (MarkdownEditor.css)', () => {
     const rule = css.slice(start, css.indexOf('}', start));
     expect(rule).toContain('--quote-bar-width: var(--space-4);');
     expect(rule).not.toContain('--quote-bar-offset:');
-    expect(rule).toContain('var(--quote-bar-side) 0px top 0px');
-    expect(rule).toContain('var(--quote-bar-side) 0px bottom 0px');
+    expect(rule).toContain('background-position: var(--quote-bar-side) top;');
+    expect(rule).toContain('background-size: var(--quote-bar-width) 100%;');
     expect(rule).toContain('--quote-bar-cap: min(var(--radius-sm), calc(var(--quote-bar-width) / 2));');
     expect(rule).toContain('background-image:');
     expect(rule.match(/radial-gradient\(/g)).toHaveLength(2);
-    expect(rule).toContain('linear-gradient(var(--foreground-primary), var(--foreground-primary))');
-    expect(rule).toContain('calc(100% - var(--quote-bar-top-cap) - var(--quote-bar-bottom-cap))');
+    expect(rule).toContain('linear-gradient(to bottom,');
+    expect(rule).toContain('var(--foreground-primary) var(--quote-bar-top-cap) calc(100% - var(--quote-bar-bottom-cap))');
+    expect(rule).toContain('circle calc(var(--quote-bar-width) / 2) at 50% var(--quote-bar-top-cap)');
+    expect(rule).toContain('circle calc(var(--quote-bar-width) / 2) at 50% calc(100% - var(--quote-bar-bottom-cap))');
     expect(rule).toContain('background-repeat: no-repeat');
     expect(rule).not.toMatch(/^\s*(?:position|padding|margin|content):/m);
     // Native first-letter regression: the quote line must not generate an

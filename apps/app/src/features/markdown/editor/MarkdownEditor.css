@@ -484,18 +484,20 @@
   --quote-bar-top-cap: var(--quote-bar-cap);
   --quote-bar-bottom-cap: var(--quote-bar-cap);
   --quote-bar-side: left;
+  /* All three layers share the same full-height paint area. The circular
+     caps overlap the straight body, avoiding seams at separately sized
+     background boundaries. Joined ends extend the body to the edge. */
   background-image:
-    radial-gradient(ellipse 50% 100% at 50% 100%, var(--foreground-primary) 99%, transparent 100%),
-    linear-gradient(var(--foreground-primary), var(--foreground-primary)),
-    radial-gradient(ellipse 50% 100% at 50% 0%, var(--foreground-primary) 99%, transparent 100%);
-  background-size:
-    var(--quote-bar-width) var(--quote-bar-top-cap),
-    var(--quote-bar-width) calc(100% - var(--quote-bar-top-cap) - var(--quote-bar-bottom-cap)),
-    var(--quote-bar-width) var(--quote-bar-bottom-cap);
-  background-position:
-    var(--quote-bar-side) 0px top 0px,
-    var(--quote-bar-side) 0px top var(--quote-bar-top-cap),
-    var(--quote-bar-side) 0px bottom 0px;
+    linear-gradient(to bottom,
+      transparent var(--quote-bar-top-cap),
+      var(--foreground-primary) var(--quote-bar-top-cap) calc(100% - var(--quote-bar-bottom-cap)),
+      transparent calc(100% - var(--quote-bar-bottom-cap))),
+    radial-gradient(circle calc(var(--quote-bar-width) / 2) at 50% var(--quote-bar-top-cap),
+      var(--foreground-primary) 90%, transparent 100%),
+    radial-gradient(circle calc(var(--quote-bar-width) / 2) at 50% calc(100% - var(--quote-bar-bottom-cap)),
+      var(--foreground-primary) 90%, transparent 100%);
+  background-size: var(--quote-bar-width) 100%;
+  background-position: var(--quote-bar-side) top;
   background-repeat: no-repeat;
   background-origin: padding-box;
 }
