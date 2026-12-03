@@ -2,4 +2,5 @@
   font-size: var(--text-ui-secondary);
   line-height: var(--lh-ui-secondary);
   color: var(--foreground-tertiary);
+  font-weight: var(--fw-medium);
 }

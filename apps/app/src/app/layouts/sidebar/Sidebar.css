@@ -1,5 +1,5 @@
 :root {
-  --sidebar-padding-inline: var(--space-8);
+  --sidebar-padding-inline: var(--space-12);
   --sidebar-entry-icon-foreground: var(--entry-icon-foreground);
 }
 
@@ -11,7 +11,7 @@
   height: 100%;
 
   padding-top: var(--space-16);
-  padding-bottom: var(--space-12);
+  padding-bottom: var(--sidebar-padding-inline);
 }
 .sidebar--tabs {
   padding-inline: var(--sidebar-padding-inline);
