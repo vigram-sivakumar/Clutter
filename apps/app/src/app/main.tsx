@@ -14,6 +14,7 @@ import { App } from './App';
 import { installResizeDiagnostics } from './devResizeDiagnostics';
 import { installNativeContextMenuPolicy } from './suppressNativeContextMenu';
 import { installMarkdownItalicFontSync } from '@shared/helpers/markdownItalicFontPreference';
+import { installTableHeaderSync } from '@shared/helpers/tableHeaderPreference';
 import { installPreserveBulletStyleSync } from '@shared/helpers/preserveBulletStylePreference';
 
 import '../design-system/tokens.css';
@@ -52,6 +53,7 @@ if (isTauri() && !hasInitializedLaunchAtLogin()) {
 
 // Reflects the Markdown italic font setting on the root element, now and on every change (tokens.css reads it).
 installMarkdownItalicFontSync();
+installTableHeaderSync();
 
 // Reflects the Preserve bullet style setting on the root element, now and on every change (the list CSS reads it).
 installPreserveBulletStyleSync();
