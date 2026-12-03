@@ -18,7 +18,7 @@ type PillClickAction =
 type PillProps = {
   /** The pill's content (a tag's `#` prefix and label, or a plain value). */
   children: ReactNode;
-  /** `small` is the compact variant (20px, label-small text) for pills beside page chrome, e.g. the Template pill; default is the 24px property-list pill. */
+  /** Default: 24px box, control typography (13/20). Small: 20px box, secondary typography (12/16). */
   size?: 'default' | 'small';
   /** Accessible name of the pill-as-button; used only when it is clickable. */
   label?: string;

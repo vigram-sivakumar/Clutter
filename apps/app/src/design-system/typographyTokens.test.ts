@@ -66,29 +66,39 @@ describe('application typography usage contract', () => {
     expect(fontSizes('features/markdown/editor/codemirror/completionPopup/completionRow.css', '.completion-row')).toEqual(['var(--text-ui-control)']);
   });
 
-  it('retains pill size while editing and uses the secondary role for collection, search, picker and menu metadata', () => {
-    expect(fontSizes('components/property-list/Pill.css', '.pill')).toEqual(['var(--pill-text-size, var(--text-ui-control))']);
-    expect(fontSizes('components/property-list/Pill.css', '.pill.pill--small')).toEqual(['var(--pill-text-size, var(--text-ui-control))']);
-    expect(fontSizes('components/property-list/Pill.css', '.pill.pill--editing')).toEqual(['var(--text-ui-control)']);
+  it('owns both pill typography and height in exactly two variants, including during editing', () => {
+    const path = 'components/property-list/Pill.css';
+    expect(fontSizes(path, '.pill')).toEqual(['var(--text-ui-control)']);
+    expect(fontSizes(path, '.pill.pill--small')).toEqual(['var(--text-ui-secondary)']);
+    expect(fontSizes(path, '.pill.pill--editing')).toEqual([]);
+    const rules = [...cssRules(path)];
+    const declarations = (selector: string) => rules.find((rule) => rule.selectors.trim() === selector)?.declarations;
+    expect(declarations('.pill')).toContain('--pill-height: 24px;');
+    expect(declarations('.pill')).toContain('height: var(--pill-height);');
+    expect(declarations('.pill')).toContain('line-height: var(--lh-ui-control);');
+    expect(declarations('.pill')).toContain('padding-inline: 6px;');
+    expect(declarations('.pill.pill--small')).toContain('--pill-height: 20px;');
+    expect(declarations('.pill.pill--small')).toContain('line-height: var(--lh-ui-secondary);');
+    expect(declarations('.pill.pill--editing')).not.toMatch(/(?:^|;)\s*(?:font-size|line-height|height|--pill-height):/);
+    expect(declarations('.pill--editing .input__field')).toContain('font: inherit;');
+    expect(declarations('.pill--editing .input__field')).toContain('line-height: var(--pill-height);');
+    expect(read('components/property-list/PillValueEditor.tsx')).toContain('pill pill--small pill--editing');
     expect(fontSizes('features/collection/components/entry/CollectionEntryProperties.css', '.collection-entry-properties')).toEqual(['var(--text-ui-secondary)']);
-    const owner = [...cssRules('components/property-list/Pill.css')].find(({ selectors }) => selectors.trim() === '.pill');
-    expect(owner?.declarations).toContain('line-height: var(--pill-text-line-height, var(--lh-ui-control));');
-    const hosts = [
-      ['features/collection/components/entry/CollectionEntryProperties.css', '.collection-entry-properties'],
-      ['components/entry/SearchEntry.css', '.search-entry__title-row'],
-      ['components/picker-list/PickerList.css', '.entry.picker-list__item .entry__meta'],
-      ['components/menu/MenuItem.css', '.entry.menu__item .entry__meta'],
-    ] as const;
-    for (const [path, selector] of hosts) {
-      const declarations = [...cssRules(path)]
-        .filter((rule) => rule.selectors.trim() === selector)
-        .map((rule) => rule.declarations).join('\n');
-      expect(declarations, path).toContain('--pill-text-size: var(--text-ui-secondary);');
-      expect(declarations, path).toContain('--pill-text-line-height: var(--lh-ui-secondary);');
-      for (const rule of cssRules(path)) {
-        expect(rule.selectors, path).not.toMatch(/\.pill(?:[\s.,:#\[>+~]|--|$)/);
+    for (const host of [
+      'features/collection/components/entry/CollectionEntryProperties.css',
+      'components/entry/SearchEntry.css',
+      'components/picker-list/PickerList.css',
+      'components/menu/MenuItem.css',
+    ]) {
+      for (const rule of cssRules(host)) {
+        expect(rule.selectors, host).not.toMatch(/\.pill(?:[\s.,:#\[>+~]|--|$)/);
       }
     }
+    const remaining: string[] = [];
+    for (const file of sourceFiles(src)) {
+      if (/--pill-text-(?:size|line-height)\b/.test(strip(readFileSync(file, 'utf8')))) remaining.push(relative(src, file));
+    }
+    expect(remaining).toEqual([]);
   });
 
   it('uses the same title, supporting text and action hierarchy in feedback surfaces', () => {
@@ -156,7 +166,7 @@ describe('application line-height roles', () => {
     expect(read('components/tabs/Tabs.css')).toContain('height: var(--height-lg);');
     expect(read('components/input/Input.css')).toContain('min-height: var(--height-lg);');
     expect(read('components/property-list/PropertyList.css')).toContain('--height-lg: 32px;');
-    expect(read('components/property-list/Pill.css')).toContain('line-height: var(--pill-text-line-height, var(--lh-ui-control));');
+    expect(read('components/property-list/Pill.css')).toContain('line-height: var(--lh-ui-control);');
     expect(read('components/property-list/Pill.css')).toContain('line-height: var(--pill-height);');
     expect(read('components/picker-list/PickerList.css')).toContain('--picker-list-asset-height: 44px;');
     expect(read('features/markdown/editor/codemirror/completionPopup/completionRow.css')).toContain('height: var(--lh-ui-control);');

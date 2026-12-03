@@ -1,9 +1,6 @@
 .collection-entry-properties {
   --collection-media-width: var(--space-32);
   --collection-media-height: var(--space-20);
-  /* Pill's public contextual typography hooks; never style its classes here. */
-  --pill-text-size: var(--text-ui-secondary);
-  --pill-text-line-height: var(--lh-ui-secondary);
 
   display: flex;
   align-items: center;

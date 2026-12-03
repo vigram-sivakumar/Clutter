@@ -19,10 +19,6 @@
   font-size: var(--text-ui-control);
   line-height: var(--lh-ui-control);
 }
-.entry.picker-list__item .entry__meta {
-  --pill-text-size: var(--text-ui-secondary);
-  --pill-text-line-height: var(--lh-ui-secondary);
-}
 
 .picker-list__item {
   padding-block: var(--space-6);

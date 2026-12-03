@@ -112,3 +112,9 @@ The 14px tag used the full 24px document line-height both before and after typog
 | Prior correction | No other CSS, token, grammar, keymap, DOM or selection changes; full editor/app regression, build and native gate still required |
 
 Source review only; no runtime execution available. No promotion or release.
+
+## Pill size consolidation (owner-approved)
+
+Base `7b78454789b8c3e14150a6d8a0bfcb87006792aa`. Owner explicitly approved two variants: default 13/20 text in a 24px box; small 12/16 text in a 20px box. Four host typography override sites and both retired Pill typography hooks removed. Existing small property and editing call sites remain small; change editing font to inherit size rather than jump to 13px, retaining the native input's box-height line-height. Existing emoji-specific clearance and button geometry unchanged. No change to click, focus, commit/cancel, removal, navigation, source/history, wrapping or Markdown TagWidget.
+
+Verification contract: static assertions for the two role pairs, box heights, absence of host hooks and editor font inheritance; existing Pill/PropertyList, collection/search/picker/menu interaction tests; native read/edit transitions (including emoji), truncation, dismissal and keyboard focus; exact candidate full build and regression. Native and executable tests unavailable to the remote connector. No promotion or release. Sidebar toggle position is a separate identified issue, not changed in this candidate.
