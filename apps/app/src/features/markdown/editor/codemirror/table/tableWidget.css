@@ -1,7 +1,7 @@
 :root {
   --cm-table-border-radius: 0px;
   --cm-table-border-color: var(--border-strong);
-  --cm-table-border-thickness: 0.5px;
+  --cm-table-border-thickness: 1px;
 }
 
 /* Table projection layout. The widget and outer wrapper never clip the
@@ -276,8 +276,12 @@
 /* Header appearance is independent of Markdown's structural header row.
  * Both preferences default off; neither changes cell geometry. */
 :root[data-table-header-row] .cm-editor .cm-table-wrapper thead th,
-:root[data-table-header-column] .cm-editor .cm-table-wrapper tr > :is(th, td):first-child {
-  color: var(--foreground-secondary);
+:root[data-table-header-column]
+  .cm-editor
+  .cm-table-wrapper
+  tr
+  > :is(th, td):first-child {
+  color: var(--foreground-primary);
   background: var(--surface-layer-subtle);
 }
 
@@ -363,10 +367,27 @@
 
 /* Preserve the existing selected-header paint only for visually enabled
  * headers. Ordinary selected cells keep the shared structural outline. */
-:root[data-table-header-row] .cm-editor .cm-table-wrapper thead th.cm-table-column-selected,
-:root[data-table-header-row] .cm-editor .cm-table-wrapper thead tr.cm-table-row-selected > th,
-:root[data-table-header-column] .cm-editor .cm-table-wrapper tr > :is(th, td):first-child.cm-table-column-selected,
-:root[data-table-header-column] .cm-editor .cm-table-wrapper tr.cm-table-row-selected > :is(th, td):first-child {
+:root[data-table-header-row]
+  .cm-editor
+  .cm-table-wrapper
+  thead
+  th.cm-table-column-selected,
+:root[data-table-header-row]
+  .cm-editor
+  .cm-table-wrapper
+  thead
+  tr.cm-table-row-selected
+  > th,
+:root[data-table-header-column]
+  .cm-editor
+  .cm-table-wrapper
+  tr
+  > :is(th, td):first-child.cm-table-column-selected,
+:root[data-table-header-column]
+  .cm-editor
+  .cm-table-wrapper
+  tr.cm-table-row-selected
+  > :is(th, td):first-child {
   background: var(--surface-secondary);
 }
 

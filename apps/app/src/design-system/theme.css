@@ -59,7 +59,7 @@ Neutrals    charcoal / gray
   /* Border */
   --border-light: rgba(255, 255, 255, 0.04);
   --border-medium: rgba(255, 255, 255, 0.06);
-  --border-strong: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.12);
   --border-active: var(--surface-brand);
   --border-focus: var(--md-link-foreground);
 
@@ -220,7 +220,7 @@ Neutrals    charcoal / gray
   --overlay-scrim-strong: rgba(80, 80, 80, 0.6);
 
   /* Text & icons */
-  --foreground-primary: #333333;
+  --foreground-primary: #2b2b2c;
   --foreground-secondary: #5e5e5e;
   --foreground-tertiary: #8c8c8c;
   --foreground-placeholder: #cccccc;
@@ -234,7 +234,7 @@ Neutrals    charcoal / gray
   /* Border */
   --border-light: rgba(0, 0, 0, 0.04);
   --border-medium: rgba(0, 0, 0, 0.08);
-  --border-strong: rgba(0, 0, 0, 0.12);
+  --border-strong: rgba(0, 0, 0, 0.14);
   --border-active: var(--surface-brand);
   --border-focus: var(--md-link-foreground);
 

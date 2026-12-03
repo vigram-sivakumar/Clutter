@@ -85,7 +85,9 @@
   --md-inline-icon-gap: var(--space-4);
   /* Source-backed list marks include their separator in the layout box.
      The visual slot occupies only the first marker-width of that box. */
-  --md-list-marker-width: calc(var(--md-marker-width) + var(--md-marker-text-gap));
+  --md-list-marker-width: calc(
+    var(--md-marker-width) + var(--md-marker-text-gap)
+  );
   --md-underline-offset: 20%;
   --md-underline-thickness: 0.05em;
 
@@ -177,7 +179,7 @@
   --text-heading-4: 18px;
   --text-heading-5: 16px;
   --text-heading-6: 14px;
-  --text-md-body: 16px;
+  --text-md-body: 15px;
 
   /* Document-owned compact text and annotations: preserve existing metrics. */
   --text-md-compact: 14px;
