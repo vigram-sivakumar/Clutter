@@ -240,3 +240,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Invalid cards own their reveal cue, not an additional line rectangle. */
+.cm-editor .cm-reveal-line > .cm-invalid-embed::before {
+  transition: background-color 400ms ease;
+}
+.cm-editor .cm-reveal-line--visible > .cm-invalid-embed::before {
+  background-color: var(--md-reveal-highlight-surface);
+  border-radius: var(--radius-sm);
+}

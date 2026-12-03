@@ -3,10 +3,12 @@ import {
   Decoration,
   type DecorationSet,
   EditorView,
+  layer,
   type PluginValue,
   ViewPlugin,
   type ViewUpdate,
 } from '@codemirror/view';
+import { revealSurfaceMarkers } from './revealSurfaceGeometry';
 
 /**
  * The generic "you've landed here" cue behind every navigate-to-content-
@@ -14,7 +16,7 @@ import {
  * "Open note" today, the intended mechanism for any future search/
  * backlink/mention navigation too (see this module's own doc comment
  * further down, and `MarkdownEditor.tsx`'s `applyEditorReveal`/
- * `revealRange`/`revealRanges`). One or more `Decoration.line` backgrounds
+ * `revealRange`/`revealRanges`). One or more `Decoration.line` ownership marks and paint-only layer backgrounds
  * on the target line(s), auto-cleared after `REVEAL_HIGHLIGHT_MS` or
  * immediately on the next editor interaction, in both cases via a smooth
  * fade rather than disappearing abruptly (see `RevealState`'s own doc
@@ -145,7 +147,14 @@ const revealStateField = StateField.define<RevealState | null>({
     }
     return next;
   },
-  provide: (field) => EditorView.decorations.from(field, decorationsFor),
+  provide: (field) => [
+    EditorView.decorations.from(field, decorationsFor),
+    // Project the existing lifecycle onto the editor root. Stable rectangle
+    // classes allow the CSS fade to finish without replacing the paint nodes.
+    EditorView.editorAttributes.from(field, (state) => ({
+      'data-reveal-highlight': state?.visible ? 'visible' : state ? 'fading' : 'none',
+    })),
+  ],
 });
 
 /**
@@ -234,5 +243,15 @@ const revealClearOnInteraction = EditorView.domEventHandlers({
 });
 
 export function editorRevealHighlight(): Extension {
-  return [revealStateField, ViewPlugin.fromClass(RevealHighlightLifecycle), revealClearOnInteraction];
+  // Installed before the fenced-code background and after drawSelection:
+  // the surface is above card paint but below CM6 selection and text.
+  const surfaces = layer({
+    above: false,
+    class: 'cm-reveal-bg-layer',
+    markers: revealSurfaceMarkers,
+    update: (update) =>
+      update.startState.field(revealStateField, false) !== update.state.field(revealStateField, false) ||
+      update.docChanged || update.viewportChanged,
+  });
+  return [revealStateField, surfaces, ViewPlugin.fromClass(RevealHighlightLifecycle), revealClearOnInteraction];
 }

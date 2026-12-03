@@ -4,6 +4,7 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
 import { clearRevealHighlight, editorRevealHighlight, setRevealHighlight } from './editorRevealHighlight';
+import { mergeRevealSurfaceBounds } from './revealSurfaceGeometry';
 
 function mountView(doc: string): EditorView {
   const parent = document.createElement('div');
@@ -230,5 +231,36 @@ describe('editorRevealHighlight', () => {
     vi.advanceTimersByTime(5000);
 
     expect(hasRevealLine(view, 0)).toBe(false);
+  });
+});
+
+describe('paint-only reveal geometry', () => {
+  const line = (top: number, bottom: number) => ({ left: 10, right: 310, top, bottom });
+
+  it('merges touching lines and tiny separator gaps before expanding paint', () => {
+    expect(mergeRevealSurfaceBounds([line(0, 24), line(24, 48), line(50, 74)], 2)).toEqual([line(0, 74)]);
+  });
+
+  it('never bridges unrelated lines, large gaps or distinct content widths', () => {
+    const narrow = { ...line(90, 114), right: 200 };
+    expect(mergeRevealSurfaceBounds([line(0, 24), null, line(26, 50), line(60, 84), narrow], 2))
+      .toEqual([line(0, 24), line(26, 50), line(60, 84), narrow]);
+  });
+
+  it('projects the original lifecycle onto the layer without changing document or selection', () => {
+    vi.useFakeTimers();
+    const view = mountView('first\nsecond');
+    const initial = view.state.selection;
+    expect(view.dom.getAttribute('data-reveal-highlight')).toBe('none');
+    view.dispatch({ effects: setRevealHighlight.of([{ from: 6, to: 12 }]) });
+    expect(view.dom.getAttribute('data-reveal-highlight')).toBe('visible');
+    expect(view.dom.querySelector('.cm-reveal-bg-layer')).not.toBeNull();
+    vi.advanceTimersByTime(2500);
+    expect(view.dom.getAttribute('data-reveal-highlight')).toBe('fading');
+    vi.advanceTimersByTime(400);
+    expect(view.dom.getAttribute('data-reveal-highlight')).toBe('none');
+    expect(view.state.selection.eq(initial)).toBe(true);
+    expect(view.state.doc.toString()).toBe('first\nsecond');
+    view.destroy();
   });
 });

@@ -2136,42 +2136,48 @@
   cursor: pointer;
 }
 
-/*
- * Temporary editor-reveal line flash — the one shared visual treatment
- * behind every "navigate to content in the editor" flow (Tasks sidebar
- * "Show in note", Tag collection "Open note", any future search/backlink/
- * mention navigation — see `codemirror/highlight/editorRevealHighlight.ts`'s
- * own doc comment). `background-color` only — never `margin` on this
- * `Decoration.line` class, per this file's own permanent CM6 margin rule
- * (CLAUDE.md): a `.cm-line`-level `margin` has twice been confirmed, via
- * direct interactive testing, to corrupt CM6's own cursor/navigation
- * bookkeeping, while `background-color` (like every other line decoration
- * here — `.cm-quote-line`, list hanging indent, fenced-code background)
- * never touches layout at all.
- *
- * Split into a base class (always present while the highlight exists —
- * `transparent`, carrying the `transition`) and a `--visible` modifier
- * (the actual highlighted color), rather than one class with both the
- * color and the transition together, specifically so BOTH directions
- * animate: `editorRevealHighlight.ts` adds `--visible` alongside the base
- * class to fade *in* (transitions from this base rule's own `transparent`
- * to the highlighted color), then later removes only `--visible` — base
- * class (and its `transition`) still present — to fade back *out*, and
- * only discards the decoration entirely once that fade has had time to
- * finish (`REVEAL_FADE_MS`, same file). `Decoration.line` toggles these
- * classes on the line's existing DOM node rather than replacing it, which
- * is what lets a plain class toggle animate at all — removing the
- * decoration outright (no DOM node left carrying the transition) cannot.
- * Applied independently to every target line when more than one
- * occurrence is being revealed at once (e.g. several tag occurrences in
- * the same note) — each line gets its own instance of these same two
- * classes, so multiple lines fade in/out together, identically.
- */
+/* Navigation highlights are paint-only. The existing reveal line classes
+ * remain the ownership/fade contract for media and the measurement layer.
+ * CM6's layer ordering keeps these rectangles behind drawSelection. */
 .cm-editor .cm-reveal-line {
   background-color: transparent;
   transition: background-color 400ms ease;
 }
 
-.cm-editor .cm-reveal-line--visible {
+/* Existing image/PDF/table line cue: do not expand or obscure their object
+ * selection surfaces. Note/invalid cards own their highlight separately. */
+.cm-editor .cm-reveal-line--visible:has(> .cm-media-block:not(.cm-note-embed, .cm-invalid-embed)),
+.cm-editor .cm-reveal-line--visible:has(> .cm-table-wrapper) {
   background-color: var(--md-reveal-highlight-surface);
+}
+
+.cm-reveal-bg-layer,
+.cm-reveal-bg-layer .cm-reveal-bg {
+  pointer-events: none;
+}
+
+.cm-reveal-bg-layer .cm-reveal-bg {
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+
+.cm-editor[data-reveal-highlight='visible'] > .cm-scroller > .cm-reveal-bg-layer .cm-reveal-bg {
+  opacity: 1;
+}
+
+.cm-reveal-bg::before {
+  content: '';
+  position: absolute;
+  inset-block: calc(-1 * var(--space-2));
+  inset-inline: calc(-1 * var(--space-6));
+  background: var(--md-reveal-highlight-surface);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+
+/* The only editable nested projections with restricted containment. */
+.cm-table-cell-wrapper .cm-reveal-bg::before,
+.cm-note-embed__content .cm-reveal-bg::before,
+.reference-preview .cm-reveal-bg::before {
+  inset: 0;
 }
