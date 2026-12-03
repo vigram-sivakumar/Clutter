@@ -1,6 +1,6 @@
 # Typography and geometry standardisation — sprint progress
 
-**Status:** automated and owner-reported native verification passed on `a19e01b9`; final audit identified one remaining CSS ownership correction. Promotion blocked pending verification of the correction candidate. Started 2026-12-02. Updated 2026-12-03.
+**Status:** final source audit and full automated verification passed on `53960451`; prior native acceptance remains recorded. Focused native menu check pending before promotion. Started 2026-12-02. Updated 2026-12-03.
 
 Branch: `testing/ui-typography-standardisation`. Base: `82b192922d7bff99aa0d6e86964e5651048fcda1`. Runtime checkpoint when this ledger was created: `4c7356c793841542fb8b627e2bd7ad031e720f4e`. The agreed design and behavioural impact matrix live in [typography.md](typography.md); this ledger tracks delivery and evidence, not a competing specification. Follow [workflow §7](../engineering/implementation-workflow.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents), including the testing-branch exception. No main merge or release until exact-tree acceptance and explicit owner approval.
 
@@ -8,14 +8,14 @@ Branch: `testing/ui-typography-standardisation`. Base: `82b192922d7bff99aa0d6e86
 
 | Workstream | State | Evidence / remaining work |
 | --- | --- | --- |
-| UI font sizes | Automated regression passed | 20/14/13/12 role migration; source assertions passed; final inventory and native checks pending. |
-| UI line height and tracking | Candidate implemented in reviewed consumers | Four role heights and zero tracking; final inherited/shorthand/legacy consumer inventory outstanding. |
-| Document typography | Candidate implemented | Body 16/24, compact 14/24, annotations 12/16, heading tracking, divider and caret-clearance migration. Review line-level heading metrics, table and inline layout in native view. |
-| Marker geometry | Candidate implemented; optical/native checks outstanding | 20px visual slot + 8px block gap; derive 28px source-mark footprint; compensate one measured task separator; quote bar and inline gap aligned. Variable ordered width and source anchor retained; right-alignment and exact optical parity still need native evidence. |
-| Page alignment and projections | Candidate implemented; native checks outstanding | Properties, references, valid/invalid embeds, code headers, rich preview, folding gutter; verify actual common origins and first-line alignment. |
-| Decorative surfaces | Candidate implemented; native checks outstanding | Extend visual paint, not measured layout; preserve existing code/reveal/atomic object owners and selection layering. |
-| Retire superseded tokens | Verified on `a19e01b9` | Whole-runtime-source guard passed; exact tracked-tree enumeration confirms all 1,257 runtime CSS/TS/TSX files fall in its scope. No alternative source extensions or special runtime file modes in app/src. Separate local git grep was not executed. |
-| Acceptance and integration | Final audit correction awaiting exact-tree gate | Build, full regression and owner-reported native verification passed on `a19e01b9`; menu ownership correction requires new build/regression and a focused native menu check. |
+| UI font sizes | Verified except final menu recheck | 20/14/13/12 role migration; source assertions and tracked inventory passed; prior native acceptance recorded. |
+| UI line height and tracking | Verified except final menu recheck | Four role heights and zero tracking; final source review and regression passed. |
+| Document typography | Verified | Body 16/24, compact 14/24, annotations 12/16, heading tracking, divider and caret-clearance migration; prior native acceptance recorded, unchanged by final correction. |
+| Marker geometry | Verified | 20px visual slot + 8px block gap; 28px source-mark footprint; measured task separator compensation; quote bar and inline gap aligned. Variable ordered width and source anchor retained; no additional ordered-marker refactor. Prior native acceptance recorded. |
+| Page alignment and projections | Verified | Properties, references, valid/invalid embeds, code headers, rich preview and folding gutter; prior native acceptance recorded. |
+| Decorative surfaces | Verified | Extend visual paint, not measured layout; preserve existing code/reveal/atomic object owners and selection layering. Prior native acceptance recorded. |
+| Retire superseded tokens | Verified on `53960451` | Whole-runtime-source guard passed; exact tracked-tree enumeration confirms all 1,257 runtime CSS/TS/TSX files fall in its scope. No alternative source extensions or special runtime file modes in app/src. Separate local git grep was not executed. |
+| Acceptance and integration | Focused native menu check pending | Build and full regression passed on `53960451`; native acceptance on unchanged areas retained from `a19e01b9`. |
 
 Implementation checkpoints are not verified milestones. Do not report a percentage based on file count.
 
@@ -44,6 +44,7 @@ Implementation checkpoints are not verified milestones. Do not report a percenta
 | `1a83ac1e9` | Owner spacing and welcome colour refinements | Included in verified descendant |
 | `a19e01b9` | Reconciled regression assertions and documentation | Full regression and owner native checks passed |
 | `bf924326` | Automated acceptance evidence | Documentation-only descendant; runtime tree identical |
+| `53960451` | Final menu metadata ownership correction | Build and full regression passed; focused native menu check pending |
 
 ## Current findings and constraints
 
@@ -58,12 +59,12 @@ Implementation checkpoints are not verified milestones. Do not report a percenta
 
 | Gate | Result |
 | --- | --- |
-| Source/contract review | Complete final changed-file diff and tracked-source inventory review; one remaining metadata ownership correction applied in candidate, pending execution. |
-| Build / type checking | Passed on `a19e01b9`, as evidenced by completion of the chained verification command; standalone build output not included in pasted excerpt |
-| Targeted and full app regression | 18,647/18,647 tests, 983/983 files, 232.48s on `a19e01b9`; no failures |
-| Architecture/consumer audit | Collection ownership guard 19/19 and full runtime-source guards passed on `a19e01b9`. Tracked inventory matched guard scope: 1,257 runtime files (162 CSS, 817 TS, 278 TSX). One remaining menu metadata selector found in diff review; correction and expanded assertion pending execution. |
+| Source/contract review | Complete changed-file diff and tracked-source inventory review; final menu ownership correction regression passed. |
+| Build / type checking | Passed on `53960451` as evidenced by completion of prescribed chained verification command; standalone build output not included in pasted excerpt. |
+| Targeted and full app regression | 18,647/18,647 tests, 983/983 files, 226.64s on `53960451`; no failures |
+| Architecture/consumer audit | Collection ownership guard 19/19 and full runtime-source guards passed on `53960451`, including expanded menu metadata assertion. Tracked inventory matched guard scope: 1,257 runtime files (162 CSS, 817 TS, 278 TSX). |
 | Native WebKit/Tauri | Owner confirmed all ten native checklist categories passed on the verified runtime (`a19e01b9`, documentation-only descendant `bf924326`). Menu-specific recheck pending after final CSS ownership correction. |
-| Exact candidate approval | Owner accepted the previously verified candidate and authorised sprint closure; the final audit correction requires exact-tree verification before promotion. |
+| Exact candidate approval | Owner authorised sprint closure; final corrected runtime has passed automated verification, focused native menu check pending. |
 | Main / release | Not performed |
 
 Use the repository's documented verification commands on the exact candidate after the coherent batch is complete. Record actual commands, counts, failures, native scenarios and tested commit here. Keep the behavioural impact matrix in [typography.md](typography.md) current; do not weaken existing interaction assertions. No unrelated features or release in this sprint.
@@ -121,3 +122,7 @@ Owner supplied terminal output from the chained build/targeted/full verification
 Owner confirmed all ten native checklist categories passed: settings/dialog/welcome typography, Daily Notes disclosure, property/reference/editor alignment, nested lists/tasks/quotes/ordered markers, heading/folding, caret/selection/soft breaks, code/embed paint, navigation reveal/fade, table cell/row parity and light/dark. This is owner-reported native evidence, not agent-executed measurement. Owner authorised closure. Compared actual Git trees at main `82b192922d7bff99aa0d6e86964e5651048fcda1`, verified `a19e01b997cd73de579138d8c886bc466a6b61f8`, and head `bf9243263981b36b3d5ac9468aec05699f61fc25`: all recursive tree responses complete, 21 commits ahead / zero behind, only progress Markdown differs from tested tree, 90 changed files (80 runtime, seven tests, three docs). Reviewed the full 90-file compare patch, including all 74 changed CSS files, six runtime TypeScript files and seven test files; no domain, persistence, parser, navigation or history owner change, and no added line/block margins in the CM6 fenced-code path. Only existing inline task margin compensation and inert preview margins change. The tracked source inventory is 162 CSS + 817 TS + 278 TSX = 1,257 runtime files under app/src, all regular files, no alternate runtime source extensions; the passing recursive source guard covers exactly these tracked source types and excludes tests, with block comments stripped. No independent local git grep was executed; the inventory plus executed source guard is the retired-reference evidence. Existing variable-width ordered markers and span-owned heading typography remain intentionally unchanged rather than adding further layout mechanisms.
 
 **Audit finding:** MenuItem.css introduced one remaining direct `.pill` typography override in menu trailing metadata. This violates the shared Pill typography ownership established for collection/search/picker; the collection-specific architecture test did not cover menus. The fix uses the same public inherited hooks on the existing menu metadata context, keeping 12px/16px and all menu activation, focus, hover/keyboard, truncation, glyph and height behaviour unchanged; Pill still owns defaults and editing. Extend the existing host regression table to include menu, testing both the hook values and absence of private Pill selectors in all four migrated hosts. No other runtime modifications. The earlier candidate passed, but this CSS/test correction changes its runtime/test tree; do not transfer the full-suite pass to it. Required next evidence: production build, full app suite (includes amended typography test and menu/collection interaction guards), focused native menu metadata check, final exact-tree comparison and fast-forward-only integration. No main merge, branch deletion or release until verified. Prior full native acceptance remains recorded for unchanged areas; no repeated broad manual checklist requested.
+
+### Final correction regression evidence — 2026-12-03
+
+Owner supplied the end of the prescribed build/full regression/HEAD/status command output for `539604517fad140e37335f3384b0023da96c491f`. Full suite: 983/983 files, 18,647/18,647 tests, duration 226.64s, start 10:51:47. Collection architecture guard 19/19. HEAD printed the expected SHA and status printed no modified paths. The chained command completion supports successful build/type checking; standalone build output was not included. Reported stderr from negative-path test cases is not a failed suite. The final source inventory and expanded metadata ownership assertions are covered by this full pass. This record is documentation only. The only remaining acceptance evidence is the focused native menu metadata check (12px/16px appearance, truncation and keyboard/pointer activation unchanged), followed by exact-tree comparison and fast-forward integration. Do not re-run unchanged native areas or publish a release. No main merge or branch deletion performed at this checkpoint.
