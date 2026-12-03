@@ -88,5 +88,5 @@
 :root[data-table-header-row] .cm-table-drag-ghost-cell--header,
 :root[data-table-header-column] .cm-table-drag-ghost-cell--first-column {
   background: var(--surface-layer-subtle);
-  color: var(--foreground-secondary);
+  color: var(--foreground-primary);
 }
