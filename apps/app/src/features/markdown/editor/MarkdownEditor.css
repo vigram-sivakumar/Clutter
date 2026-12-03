@@ -1101,6 +1101,8 @@
 .cm-editor .cm-task-checkbox {
   display: inline-flex;
   align-items: center;
+  /* Override the base button's horizontal centring, not the marker footprint. */
+  justify-content: flex-start;
   width: var(--md-marker-width);
   height: var(--md-marker-height);
   padding: 0;
