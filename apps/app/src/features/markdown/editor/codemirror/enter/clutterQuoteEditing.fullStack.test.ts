@@ -94,6 +94,56 @@ function blocks(view: EditorView): string[] {
 
 const quoteLineCount = (view: EditorView) => view.contentDOM.querySelectorAll('.cm-quote-line').length;
 
+describe('quote typing — marker activation and source-backed caret boundary', () => {
+  for (const marker of ['>', '"']) {
+    it(`keeps ${marker} plain until space, then keeps one marker box through each edit`, () => {
+      const view = mount('|');
+      const markerSpans = () => [...view.contentDOM.querySelectorAll('.cm-quote-marker')].map(el => el.textContent);
+      const contentSpans = () => [...view.contentDOM.querySelectorAll('.cm-quote')].map(el => el.textContent);
+      const anchors = () => view.contentDOM.querySelectorAll('[data-source-marker-caret-anchor]');
+      type(view, marker);
+      expect(show(view)).toBe(marker + '|');
+      expect(quoteLineCount(view)).toBe(0);
+      expect(markerSpans()).toEqual([]);
+      expect(anchors()).toHaveLength(0);
+
+      type(view, ' ');
+      expect(show(view)).toBe(marker + ' |');
+      expect(quoteLineCount(view)).toBe(1);
+      expect(markerSpans()).toEqual([marker + ' ']);
+      expect(contentSpans()).toEqual([]);
+      expect(anchors()).toHaveLength(1);
+
+      type(view, 'A');
+      expect(show(view)).toBe(marker + ' A|');
+      expect(markerSpans()).toEqual([marker + ' ']);
+      expect(contentSpans()).toEqual(['A']);
+      expect(quoteLineCount(view)).toBe(1);
+      expect(anchors()).toHaveLength(0);
+
+      type(view, 'b');
+      expect(show(view)).toBe(marker + ' Ab|');
+      expect(markerSpans()).toEqual([marker + ' ']);
+      expect(contentSpans()).toEqual(['Ab']);
+      expect(quoteLineCount(view)).toBe(1);
+      expect(anchors()).toHaveLength(0);
+
+      backspace(view);
+      backspace(view);
+      expect(show(view)).toBe(marker + ' |');
+      expect(markerSpans()).toEqual([marker + ' ']);
+      expect(anchors()).toHaveLength(1);
+
+      // Removing the separator as source also reverses visual activation.
+      view.dispatch({ changes: { from: 1, to: 2 }, selection: { anchor: 1 } });
+      expect(show(view)).toBe(marker + '|');
+      expect(quoteLineCount(view)).toBe(0);
+      expect(markerSpans()).toEqual([]);
+      expect(anchors()).toHaveLength(0);
+    });
+  }
+});
+
 describe('typing a native quote', () => {
   it('a `"` and a space make a quote; the user types the text right after, with no extra space', () => {
     const view = mount('|');

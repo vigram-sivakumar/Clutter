@@ -1,6 +1,6 @@
 import { syntaxTree } from '@codemirror/language';
 import {
-  RangeSetBuilder,
+  type Range,
   type EditorState,
   type Extension,
 } from '@codemirror/state';
@@ -17,6 +17,8 @@ import type { SyntaxNode } from '@lezer/common';
 import type { TokenNodeRange } from '../semanticToken/tokenEngagement';
 import { isPhysicalLineEngaged } from './liveMarkEngagement';
 import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
+import { isPresentedQuoteNode, presentedQuoteAt } from './quotePresentation';
+import { sourceMarkerCaretAnchor, structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
 
 /**
  * `>` marker rendering — deliberately NOT built on the shared
@@ -57,8 +59,6 @@ import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
  * continuation; see that function's own callers elsewhere for the full
  * trace). Reused here, not re-derived.
  */
-const isBlockquoteNode = isQuoteNodeName;
-
 function markerRanges(node: SyntaxNode, state: EditorState): TokenNodeRange[] {
   const ranges: TokenNodeRange[] = [];
 
@@ -119,14 +119,8 @@ const MARKER_MARK_CONCEALED = Decoration.mark({
 });
 const CONTENT_MARK = Decoration.mark({ class: 'cm-quote' });
 
-interface PendingMark {
-  from: number;
-  to: number;
-  decoration: ReturnType<typeof Decoration.mark>;
-}
-
 function buildDecorations(view: EditorView): DecorationSet {
-  const pending: PendingMark[] = [];
+  const pending: Range<Decoration>[] = [];
   // Per physical line (keyed by line.from): the furthest `.to` reached by
   // any of that line's own marker ranges — content on that line starts
   // there, or at the line's own start if it carries no marker at all
@@ -138,17 +132,13 @@ function buildDecorations(view: EditorView): DecorationSet {
       from,
       to,
       enter: (node) => {
-        if (!isBlockquoteNode(node.name)) {
+        if (!isPresentedQuoteNode(view.state, node.node)) {
           return;
         }
 
         for (const range of markerRanges(node.node, view.state)) {
           const engaged = isPhysicalLineEngaged(view.state, [range]);
-          pending.push({
-            from: range.from,
-            to: range.to,
-            decoration: engaged ? MARKER_MARK : MARKER_MARK_CONCEALED,
-          });
+          pending.push((engaged ? MARKER_MARK : MARKER_MARK_CONCEALED).range(range.from, range.to));
 
           const lineFrom = view.state.doc.lineAt(range.from).from;
           const current = markerEndByLine.get(lineFrom) ?? -1;
@@ -174,29 +164,16 @@ function buildDecorations(view: EditorView): DecorationSet {
       const leading = line.text.length - line.text.trimStart().length;
       const probePos = line.from + leading;
 
-      let owned = false;
-      for (
-        let node: SyntaxNode | null = syntaxTree(view.state).resolveInner(
-          probePos,
-          1
-        );
-        node;
-        node = node.parent
-      ) {
-        if (isQuoteNodeName(node.name)) {
-          owned = true;
-          break;
-        }
-      }
-
-      if (owned) {
-        const contentFrom = markerEndByLine.get(line.from) ?? line.from;
+      if (presentedQuoteAt(view.state, probePos)) {
+        const markerEnd = markerEndByLine.get(line.from);
+        const contentFrom = markerEnd ?? line.from;
         if (contentFrom < line.to) {
-          pending.push({
-            from: contentFrom,
-            to: line.to,
-            decoration: CONTENT_MARK,
-          });
+          pending.push(CONTENT_MARK.range(contentFrom, line.to));
+        } else if (markerEnd === line.to) {
+          // A real empty boundary, shared with lists; no marker replacement
+          // or additional indentation. Once text arrives its own node
+          // supplies the boundary and this anchor disappears.
+          pending.push(sourceMarkerCaretAnchor(line.to));
         }
       }
 
@@ -204,13 +181,7 @@ function buildDecorations(view: EditorView): DecorationSet {
     }
   }
 
-  const builder = new RangeSetBuilder<Decoration>();
-  for (const { from, to, decoration } of pending.sort(
-    (a, b) => a.from - b.from || a.to - b.to
-  )) {
-    builder.add(from, to, decoration);
-  }
-  return builder.finish();
+  return Decoration.set(pending, true);
 }
 
 interface BlockquoteMarkerPlugin extends PluginValue {
@@ -228,8 +199,7 @@ export function blockquoteMarkerDecoration(): Extension {
 
       update(update: ViewUpdate) {
         if (
-          update.docChanged ||
-          update.viewportChanged ||
+          structuralMarkerPresentationChanged(update) ||
           update.selectionSet
         ) {
           this.decorations = buildDecorations(update.view);

@@ -594,8 +594,8 @@ describe('listMarkerDecoration', () => {
  * Regression coverage for a real, reported bug: a brand-new *empty* list
  * item's caret rendered visibly too close to the marker (correcting
  * itself only once the first real character was typed) — see
- * `ListMarkerCaretAnchorWidget`'s own doc comment in
- * `listMarkerDecoration.ts` for the full root-cause account (CM6's
+ * the shared source-marker caret anchor in
+ * `sourceMarkerPresentation.ts` for the full root-cause account (CM6's
  * `coordsAtPos` resolves a `Decoration.mark`'s own trailing boundary via
  * the real, wrapped — here invisible — text, never the mark's CSS
  * `width`; a non-empty item's content-start is already correct only
@@ -608,7 +608,7 @@ describe('listMarkerDecoration', () => {
  * established convention for CSS-geometry bugs (e.g. the fenced-code
  * caret-jump fix's own test file).
  */
-describe('ListMarkerCaretAnchorWidget — a real, empty DOM boundary for an empty item\'s content-start', () => {
+describe('Source marker caret anchor — a real, empty DOM boundary for an empty item\'s content-start', () => {
   function anchorAfter(view: EditorView, markerClass = '.cm-bullet-list-marker'): Element | null {
     const marker = view.dom.querySelector(markerClass);
     return marker?.nextElementSibling ?? null;

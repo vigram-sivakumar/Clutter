@@ -6,6 +6,7 @@ import type { SyntaxNode } from '@lezer/common';
 import { findTableStartingAt } from '../table/tableGeometry';
 import { isBlockSpacingParticipant } from './blockSpacingParticipants';
 import { pendingBreakLineNumber } from './hardBreakMarkerDecoration';
+import { publishedSyntaxTreeChanged } from '../sourceMarkerPresentation';
 import { lineProbePos, resolveBoundaryHeight, SEPARATOR, type SeparatorHeight } from './separatorScope';
 
 /**
@@ -292,7 +293,7 @@ const blockSeparatorField = StateField.define<DecorationSet>({
   },
   update(value, tr) {
     // The spacing after a pending hard break (right after Shift+Enter) follows the caret, not just the text.
-    if (tr.docChanged || tr.startState.readOnly !== tr.state.readOnly || (tr.selection && pendingBreakLineNumber(tr.startState) !== pendingBreakLineNumber(tr.state))) {
+    if (tr.docChanged || publishedSyntaxTreeChanged(tr.startState, tr.state) || tr.startState.readOnly !== tr.state.readOnly || (tr.selection && pendingBreakLineNumber(tr.startState) !== pendingBreakLineNumber(tr.state))) {
       return Decoration.set(buildSeparators(tr.state), true);
     }
     return value;

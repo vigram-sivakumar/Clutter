@@ -10,6 +10,7 @@ import {
 } from '../indent/markdownIndentContext';
 import { taskMarkerOfListItem } from '../task/taskEngagement';
 import { isPendingBreak } from './hardBreakMarkerDecoration';
+import { isPresentedQuoteNode } from './quotePresentation';
 
 /**
  * The one source of truth for every separator height (px) — the vertical gap between two blocks.
@@ -112,7 +113,8 @@ function scopeChain(state: EditorState, pos: number): SyntaxNode[] {
   let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1);
   for (; node; node = node.parent) {
     if (
-      GROUPING_NODE_NAMES.has(node.name) ||
+      (GROUPING_NODE_NAMES.has(node.name) &&
+        (!isQuoteNodeName(node.name) || isPresentedQuoteNode(state, node))) ||
       ATOMIC_NODE_NAMES.has(node.name)
     ) {
       chain.push(node);

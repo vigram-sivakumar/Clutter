@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { Extension } from '@codemirror/state';
-import { EditorState } from '@codemirror/state';
+import { Compartment, EditorState } from '@codemirror/state';
+import { forceParsing, syntaxTree } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
@@ -174,5 +175,53 @@ describe('blockquoteLineDecoration', () => {
       view.dispatch({ selection: { anchor: 5 } });
       expect(view.state.doc.toString()).toBe(text);
     });
+  });
+});
+
+
+describe('quote line and marker projections share activation and parse lifetime', () => {
+  it('preserves a bare separator in a multi-line quote and valid compact CommonMark', () => {
+    for (const doc of ['> one\n>\n> two', '>text', '>> nested']) {
+      const view = mountView(doc, [blockquoteMarkerDecoration()]);
+      try {
+        expect(lines(view).every(hasQuoteLine)).toBe(true);
+        expect(view.dom.querySelectorAll('.cm-quote-marker').length).toBeGreaterThan(0);
+        expect(view.state.doc.toString()).toBe(doc);
+      } finally {
+        view.destroy();
+      }
+    }
+  });
+
+  it('reconciles both quote projections after a parser-only update, in both directions', () => {
+    const doc = '> first\n\n" second';
+    const language = new Compartment();
+    const parent = document.createElement('div');
+    document.body.appendChild(parent);
+    const view = new EditorView({
+      parent,
+      state: EditorState.create({
+        doc,
+        extensions: [language.of([]), blockquoteLineDecoration(), blockquoteMarkerDecoration()],
+      }),
+    });
+    try {
+      const initialTree = syntaxTree(view.state);
+      expect(lines(view).map(hasQuoteLine)).toEqual([false, false, false]);
+      expect(view.dom.querySelectorAll('.cm-quote-marker')).toHaveLength(0);
+      view.dispatch({ effects: language.reconfigure(markdownLanguageExtension()) });
+      forceParsing(view);
+      expect(syntaxTree(view.state)).not.toBe(initialTree);
+      expect(lines(view).map(hasQuoteLine)).toEqual([true, false, true]);
+      expect(Array.from(view.dom.querySelectorAll('.cm-quote-marker')).map(el => el.textContent)).toEqual(['> ', '" ']);
+      view.dispatch({ effects: language.reconfigure([]) });
+      expect(lines(view).map(hasQuoteLine)).toEqual([false, false, false]);
+      expect(view.dom.querySelectorAll('.cm-quote-marker')).toHaveLength(0);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.main.head).toBe(0);
+    } finally {
+      view.destroy();
+      parent.remove();
+    }
   });
 });

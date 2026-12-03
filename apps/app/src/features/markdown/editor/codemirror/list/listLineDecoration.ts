@@ -1,4 +1,5 @@
 import { syntaxTree } from '@codemirror/language';
+import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
 import { RangeSetBuilder, type EditorState, type Extension, type Line } from '@codemirror/state';
 import {
   Decoration,
@@ -301,10 +302,7 @@ export function listLineDecoration(): Extension {
           update.selectionSet && pendingBreakLineNumber(update.startState) !== pendingBreakLineNumber(update.state);
         // The parser can publish a newer tree without a document edit (for example,
         // after background parsing). The gutter is derived from that tree too.
-        if (
-          update.docChanged || update.viewportChanged || pendingChanged ||
-          syntaxTree(update.startState) !== syntaxTree(update.state)
-        ) {
+        if (structuralMarkerPresentationChanged(update) || pendingChanged) {
           this.decorations = buildListLineDecorations(update.view);
         }
       }

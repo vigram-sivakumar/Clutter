@@ -1,4 +1,3 @@
-import { syntaxTree } from '@codemirror/language';
 import {
   RangeSetBuilder,
   type EditorState,
@@ -13,7 +12,8 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
-import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
+import { isPresentedQuoteNode, presentedQuoteAt } from './quotePresentation';
+import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
 
 /**
  * Visual left-border rule marking every physical line that belongs to a
@@ -107,20 +107,7 @@ function firstNonWhitespaceOffset(text: string): number {
 
 /** Whether a physical line belongs to a quote (the same probe the decoration itself uses). */
 function isQuoteLine(state: EditorState, line: { from: number; text: string }): boolean {
-  return nearestBlockquote(state, line.from + firstNonWhitespaceOffset(line.text)) !== null;
-}
-
-function nearestBlockquote(
-  state: EditorState,
-  probePos: number
-): SyntaxNode | null {
-  let node: SyntaxNode | null = syntaxTree(state).resolveInner(probePos, 1);
-  for (; node; node = node.parent) {
-    if (isQuoteNodeName(node.name)) {
-      return node;
-    }
-  }
-  return null;
+  return presentedQuoteAt(state, line.from + firstNonWhitespaceOffset(line.text)) !== null;
 }
 
 /**
@@ -131,7 +118,7 @@ function nearestBlockquote(
  * (`--quote-depth * var(--md-marker-width)`) must reserve space for.
  *
  * Deliberately walks **down** from `outerNode` (the shallowest enclosing
- * `Blockquote`, already found by `nearestBlockquote`'s upward walk from a
+ * `Blockquote`, already found by `presentedQuoteAt`'s upward walk from a
  * line-start probe), through successive `Blockquote` children whose own
  * range begins on the same physical line — not a plain upward
  * parent-count from wherever the probe happened to resolve. Necessary,
@@ -153,6 +140,7 @@ function nearestBlockquote(
  * must not be counted for line 1's own depth.
  */
 function quoteDepth(
+  state: EditorState,
   outerNode: SyntaxNode,
   lineFrom: number,
   lineTo: number
@@ -160,7 +148,7 @@ function quoteDepth(
   let depth = 0;
   let node: SyntaxNode | null = outerNode;
 
-  while (node && isQuoteNodeName(node.name)) {
+  while (node && isPresentedQuoteNode(state, node)) {
     depth++;
 
     let next: SyntaxNode | null = null;
@@ -170,7 +158,7 @@ function quoteDepth(
       child = child.nextSibling
     ) {
       if (
-        isQuoteNodeName(child.name) &&
+        isPresentedQuoteNode(state, child) &&
         child.from >= lineFrom &&
         child.from < lineTo
       ) {
@@ -196,13 +184,13 @@ function buildBlockquoteLineDecorations(view: EditorView): DecorationSet {
         seenLines.add(line.from);
 
         const probePos = line.from + firstNonWhitespaceOffset(line.text);
-        const blockquote = nearestBlockquote(view.state, probePos);
+        const blockquote = presentedQuoteAt(view.state, probePos);
         if (blockquote) {
           builder.add(
             line.from,
             line.from,
             quoteLineMark(
-              quoteDepth(blockquote, line.from, line.to),
+              quoteDepth(view.state, blockquote, line.from, line.to),
               line.number > 1 && isQuoteLine(view.state, view.state.doc.line(line.number - 1)),
               line.number < view.state.doc.lines && isQuoteLine(view.state, view.state.doc.line(line.number + 1))
             )
@@ -231,7 +219,7 @@ export function blockquoteLineDecoration(): Extension {
       }
 
       update(update: ViewUpdate) {
-        if (update.docChanged || update.viewportChanged) {
+        if (structuralMarkerPresentationChanged(update)) {
           this.decorations = buildBlockquoteLineDecorations(update.view);
         }
       }
