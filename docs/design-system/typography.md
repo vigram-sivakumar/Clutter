@@ -62,7 +62,7 @@ Use the four established font-size roles, four corresponding semantic line-heigh
 | H4 | 18px | 24px | 0 |
 | H5 | 16px | 24px | 0 |
 | H6 | 14px | 24px | 0 |
-| Body | 16px | 24px | 0 |
+| Body | 15px | 24px | 0 |
 | Code and table content | 14px | 24px | 0 |
 | Document annotations | 12px | 16px | 0 |
 
@@ -126,3 +126,8 @@ Restore the previously owner-approved contained-surface correction from the para
 ### Owner-approved Pill size consolidation — 2026-12-03
 
 Exactly two variants, no contextual font overrides: default (13px/20px text, 24px box), small (12px/16px text, 20px box). Existing callers keep their variant; property tags and aliases already use small, so their resting and in-place editing font becomes 12px. The input still fills the 20px pill and uses its established box-height line-height for native WebKit vertical centering. Preserve 6px inline padding, radius, wrapping, emoji clearance, dismiss control and interaction contracts. Menu/picker/search/collection metadata remains 12px/16px without host hooks. No new tokens, tiers or changes to Markdown TagWidget.
+
+
+### Owner typography refinement — 2026-12-03
+
+The owner changed the shared `--text-md-body` token from 16px to 15px on `ce6df18f`. This supersedes the earlier body-size value, not the 24px body line height, marker/indent dimensions, heading scale, 14px compact role or annotation/UI metrics. The token's existing consumers include the editor, base stylesheet and rendered note previews; no editor-only override or new token. The same owner change strengthens the shared border token (dark white alpha .12, light black alpha .14), sets light primary foreground to `#2b2b2c`, and changes Markdown table borders to 1px. Owner reports manual acceptance. The candidate's build/full regression are pending; earlier verified typography records remain historical evidence.
