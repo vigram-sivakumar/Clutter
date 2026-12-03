@@ -1,3 +1,7 @@
+import {
+  DEFAULT_TABLE_HEADER_ROW, DEFAULT_TABLE_HEADER_COLUMN,
+  writeTableHeaderRow, writeTableHeaderColumn,
+} from '@shared/helpers/tableHeaderPreference';
 import { DEFAULT_TASK_LOCATION, writeDefaultTaskLocation } from '@shared/helpers/defaultTaskLocationPreference';
 import { resetThemePreference } from '@design-system/useTheme';
 import { resetWeekStart } from '@shared/helpers/time/weekStart';
@@ -69,6 +73,8 @@ export function resetAppPreferences(): void {
   writePreserveBulletStyle(DEFAULT_PRESERVE_BULLET_STYLE);
   writeEnableEmojiLists(DEFAULT_ENABLE_EMOJI_LISTS);
   writePreferClutterQuoteSyntax(DEFAULT_PREFER_CLUTTER_QUOTE_SYNTAX);
+  writeTableHeaderRow(DEFAULT_TABLE_HEADER_ROW);
+  writeTableHeaderColumn(DEFAULT_TABLE_HEADER_COLUMN);
   // The old app-wide settings, including retired sidebar startup preferences.
   clearLegacyAppSettings();
 }
