@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { history, undo, redo, undoDepth, redoDepth, historyKeymap, isolateHistory } from '@codemirror/commands';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
+import { installTableHeaderSync, writeTableHeaderRow, writeTableHeaderColumn } from '@shared/helpers/tableHeaderPreference';
 import { buildTableShortcutMarkdown, insertTableOnShortcutSpace } from '../enter/tableCreateSpaceShortcut';
 import { resolveTableHandleMenuAnchor, type OnTableHandleMenuChange } from './tableHandleMenuSync';
 import type { TableCommand } from '../table-engine/tableCommands';
@@ -1306,6 +1307,39 @@ describe('engine staged structural commands (M8 candidate)', () => {
     expect(select(view)).toEqual(['0,0','0,1']);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(doc);
+  });
+});
+
+describe('table header appearance preferences', () => {
+  it('changes presentation without rebuilding editable or read-only table hosts or changing Markdown/history', () => {
+    writeTableHeaderRow(false);
+    writeTableHeaderColumn(false);
+    const stop = installTableHeaderSync();
+    try {
+      const editable = mount(TABLE, false);
+      const readOnly = mount(TABLE, true);
+      editable.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+      const hosts = [editable, readOnly].map(view => view.dom.querySelector('table'));
+      expect(hosts.every(Boolean)).toBe(true);
+      const firstCells = hosts.map(table => table!.querySelector('thead th'));
+      expect(firstCells.every(Boolean)).toBe(true);
+      for (const [row, column] of [[true, false], [false, true], [true, true], [false, false]] as const) {
+        writeTableHeaderRow(row);
+        writeTableHeaderColumn(column);
+        expect(document.documentElement.hasAttribute('data-table-header-row')).toBe(row);
+        expect(document.documentElement.hasAttribute('data-table-header-column')).toBe(column);
+        [editable, readOnly].forEach((view, i) => {
+          expect(view.dom.querySelector('table')).toBe(hosts[i]);
+          expect(view.dom.querySelector('thead th')).toBe(firstCells[i]);
+          expect(view.state.doc.toString()).toBe(TABLE);
+        });
+        expect(undoDepth(editable.state)).toBe(0);
+      }
+    } finally {
+      writeTableHeaderRow(false);
+      writeTableHeaderColumn(false);
+      stop();
+    }
   });
 });
 
