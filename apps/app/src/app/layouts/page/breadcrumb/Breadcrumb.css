@@ -28,7 +28,8 @@
   letter-spacing: var(--ls-ui);
 }
 
-.breadcrumb-item:not(.breadcrumb-item--current):hover {
+.breadcrumb-item:not(.breadcrumb-item--current):hover,
+.breadcrumb-item[aria-expanded='true'] {
   background: var(--state-hover);
   color: var(--foreground-primary);
 }
@@ -37,8 +38,3 @@
   cursor: default;
 }
 
-.breadcrumb-item--icon {
-  justify-content: center;
-  aspect-ratio: 1;
-  padding-right: var(--space-4);
-}
