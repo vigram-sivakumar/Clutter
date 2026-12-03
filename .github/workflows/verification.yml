@@ -1,0 +1,113 @@
+name: Clutter verification
+
+# Only standard public-repository runners. No release, deployment, secrets,
+# uploaded artifacts or shared dependency caches.
+on:
+  push:
+    branches:
+      - main
+      - 'testing/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable:
+    name: Portable regression (Linux)
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix workers/unsplash-proxy ci --no-audit --no-fund
+          npm --prefix workers/updates ci --no-audit --no-fund
+      - name: Verify portable suite
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: npm run verify:portable
+      - name: Report architecture gate evidence
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          python3 -I - <<'PY'
+          import json, os, pathlib
+          root = pathlib.Path(os.environ["RUNNER_TEMP"])
+          for file in root.glob("clutter-architecture-*/audit.jsonl"):
+              for line in file.open():
+                  try:
+                      record = json.loads(line)
+                  except ValueError:
+                      continue
+                  kind = record.get("kind", "")
+                  if kind == "summary":
+                      print(json.dumps({"revision": record.get("revision"), "counts": record.get("counts")}))
+                  elif "violation" in kind.lower() or kind in ("configDiagnostic", "readError", "parseDiagnostic"):
+                      print(json.dumps(record))
+          PY
+
+  native:
+    name: Native regression (${{ matrix.runner }})
+    if: ${{ github.event.repository.private == false }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked app dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Prepare frontend assets
+        run: npm run build --workspace=apps/app
+      - name: Verify native toolchain and locked Rust tests
+        run: |
+          uname -m
+          xcodebuild -version
+          rustc --version
+          cargo --version
+          npm run verify:native
+
+  security:
+    name: npm dependency advisories
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Audit all npm lockfiles
+        shell: bash
+        run: |
+          status=0
+          for dir in . workers/unsplash-proxy workers/updates; do
+            echo "::group::npm audit: $dir"
+            (cd "$dir" && npm audit --package-lock-only --audit-level=high) || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
