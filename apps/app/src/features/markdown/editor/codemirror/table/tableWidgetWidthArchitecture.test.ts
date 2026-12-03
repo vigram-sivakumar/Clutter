@@ -74,12 +74,13 @@ describe('automatic table sizing stylesheet', () => {
     expect(editable).toContain('--cm-table-add-row-space: calc(var(--cm-table-add-size) + var(--cm-table-add-gap))');
   });
 
-  it('fills the available width with equally distributed bounded columns', () => {
+  it('fills available width with content-sized bounded columns', () => {
     const wrapper = rule('.cm-editor .cm-table-wrapper--auto-widths');
     expect(wrapper).toContain('--cm-table-column-min: 110px');
     expect(wrapper).toContain('--cm-table-column-max: 420px');
     const layout = rule('.cm-editor .cm-table-wrapper--auto-widths .cm-table-layout');
-    expect(layout).toContain('width: clamp(calc(var(--cm-table-column-count) * var(--cm-table-column-min)), 100%, calc(var(--cm-table-column-count) * var(--cm-table-column-max)))');
+    expect(layout).toContain('width: var(--cm-table-sized-width, clamp(calc(var(--cm-table-column-count) * var(--cm-table-column-min)), 100%, calc(var(--cm-table-column-count) * var(--cm-table-column-max))))');
+    expect(rule('.cm-editor .cm-table-wrapper--auto-widths col')).toContain('width: var(--cm-table-column-width, auto)');
     const table = rule('.cm-editor .cm-table-wrapper--auto-widths table');
     expect(table).toContain('table-layout: fixed');
     expect(table).toContain('width: 100%');
@@ -90,7 +91,7 @@ describe('automatic table sizing stylesheet', () => {
     expect(query).toBeGreaterThanOrEqual(0);
     const responsiveRule = css.slice(query, css.indexOf('}', query));
     expect(responsiveRule).toContain('--cm-table-page-cap: max(var(--cm-table-scroll-width), calc(100cqw - 2 * var(--cm-table-handle-gutter) - var(--cm-table-add-column-space)))');
-    expect(responsiveRule).toContain('--cm-table-target-width: max(100%, var(--cm-table-column-count) * var(--cm-table-column-min))');
+    expect(responsiveRule).toContain('--cm-table-target-width: max(100%, var(--cm-table-sized-width, calc(var(--cm-table-column-count) * var(--cm-table-column-min))))');
     expect(responsiveRule).toContain('--cm-table-visible-scroll-width: min(calc(var(--cm-table-target-width) + var(--cm-table-inline-clearance)), var(--cm-table-page-cap))');
     expect(responsiveRule).toContain('width: var(--cm-table-visible-scroll-width)');
     expect(responsiveRule).toContain('max-width: var(--cm-table-page-cap)');
@@ -135,6 +136,18 @@ describe('automatic table sizing stylesheet', () => {
     expect(overlay).toMatch(/\.cm-table-selection-overlay\s*\{[^}]*border: 2px solid var\(--border-focus\);/);
     expect(overlay).toMatch(/\.cm-table-selection-overlay\s*\{[^}]*pointer-events: none;/);
     expect(css).not.toContain(':has(> .cm-table-cell-wrapper > .cm-editor)');
+  });
+
+  it('measures bounded intrinsic content without adding a visible layout or hit target', () => {
+    const probe = rule('.cm-editor .cm-table-sizing-probe');
+    for (const constraint of ['position: absolute', 'width: 0', 'height: 0', 'overflow: hidden', 'visibility: hidden', 'pointer-events: none']) {
+      expect(probe).toContain(constraint);
+    }
+    const cell = rule('.cm-editor .cm-table-wrapper--auto-widths .cm-table-sizing-probe > .cm-table-sizing-cell');
+    expect(cell).toContain('width: max-content');
+    expect(cell).toContain('min-width: var(--cm-table-column-min)');
+    expect(cell).toContain('max-width: var(--cm-table-column-max)');
+    expect(cell).toContain('padding: var(--space-6) var(--space-12)');
   });
 
   it('retains bounded cell widths and wrapping', () => {
