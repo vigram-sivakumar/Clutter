@@ -3,6 +3,11 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE/.."
+MODE="${1:-}"
+if [ "$#" -gt 1 ] || { [ -n "$MODE" ] && [ "$MODE" != "--portable" ]; }; then
+  echo 'Usage: check-release.sh [--portable]' >&2
+  exit 2
+fi
 for FILE in "$HERE"/*.sh; do bash -n "$FILE"; done
 python3 -I - "$HERE" <<'PY'
 import ast, pathlib, sys
@@ -26,7 +31,13 @@ python3 -I "$HERE/test-compare-bundles.py"
 python3 -I "$HERE/test-release-provenance.py"
 npm run check:version
 VITE_CLUTTER_SPARKLE_UPDATES=1 npm run build
-cargo test --manifest-path src-tauri/Cargo.toml --test command_permissions
-cargo test --manifest-path src-tauri/Cargo.toml --lib sparkle_update::tests
+if [ "$MODE" != "--portable" ]; then
+  cargo test --manifest-path src-tauri/Cargo.toml --test command_permissions
+  cargo test --manifest-path src-tauri/Cargo.toml --lib sparkle_update::tests
+fi
 (cd "$HERE/../../../workers/updates" && npm run typecheck && npm test)
-echo 'Release structural and focused checks passed; native universal and delta installation require the separate runtime tests.'
+if [ "$MODE" = "--portable" ]; then
+  echo 'Portable release checks passed; native focused checks and runtime/packaged checks remain separate.'
+else
+  echo 'Release structural and focused checks passed; native universal and delta installation require the separate runtime tests.'
+fi

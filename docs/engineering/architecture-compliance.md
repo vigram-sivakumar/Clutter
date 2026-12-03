@@ -95,6 +95,9 @@ For batching and editor/table work use the verification cadence and full regress
 
 ## Testing Rules
 
+- [ ] **(must be YES)** Have new/changed tests been classified under the [portable-first test authoring contract](implementation-workflow.md#portable-first-test-authoring-and-execution), with portable real-owner coverage by default and an explicit rationale for every new native-only test?
+- [ ] **(must be YES)** Are all existing assertions, test discovery and applicable native acceptance gates preserved, without host-OS skips or mocks replacing the invariant being tested?
+
 - [ ] **(must be YES)** If this PR adds or changes a `PersistenceOperation` kind, does it include a concurrency test proving two operations on the same page id serialize correctly?
 - [ ] **(must be YES)** If this PR adds a new capability method on `PageOperations`/`FolderOperations`, does it have a test covering both the success path and at least one validation-failure path?
 - [ ] **(must be YES)** If this PR adds a new `Vault` mutation path, does it include a test asserting `pagesById`/`pagesByPath` (or folder equivalents) remain consistent afterward?

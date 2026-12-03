@@ -31,6 +31,10 @@ For every runtime change, complete the [behavioural preservation gate](docs/engi
 
 The implementing agent owns regression detection and correction. Run available automated and native/end-to-end verification rather than outsourcing discovery of preventable regressions to the owner. A full suite passing is insufficient if it does not assert an affected invariant. When execution is unavailable, distinguish source-reviewed, unexecuted and verified evidence; the isolated testing-branch exception permits reviewable candidates only after the contract/test review, never acceptance or a waiver. Do not represent a candidate as complete or ask for repeated broad manual acceptance while known defects or coverage gaps remain.
 
+## Portable-first test authoring — hard rule (permanent)
+
+Follow the [portable-first verification contract](docs/engineering/implementation-workflow.md#portable-first-test-authoring-and-execution) for every new or modified test. Default to Linux/macOS-compatible Node/Vitest/jsdom tests against real owning logic, using existing platform-boundary doubles only for OS mechanics. Native tests are necessary when the claim depends on real native semantics; justify each new native-only test and retain mandatory native/editor/durability gates. Do not introduce OS skips, weaker assertions, or production architecture changes just to pass on Linux. Use `npm run verify:portable` and, when applicable, `npm run verify:native`; native application automation and attended acceptance remain separately required. Record actual results; portable execution does not imply native acceptance.
+
 ## Markdown editor CSS — hard rule (permanent)
 
 **Never apply `margin` to any element in the fenced-code layout path, or to any other CM6-managed line/block element (`.cm-line`, a `blockWrappers`-created wrapper, or any future equivalent).** This applies even if a future request asks for it directly — treat any such request as a sign the requester doesn't know about this rule yet, point them here, and propose `padding` or a non-layout-affecting technique (e.g. an absolutely-positioned `::before`/widget) instead of applying the margin.
