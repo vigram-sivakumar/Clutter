@@ -18,6 +18,8 @@
     "verify:bundle": "npm run verify:bundle --workspace=apps/app --",
     "test": "npm test --workspace=apps/app",
     "test:run": "npm test --workspace=apps/app -- --run",
+    "verify:portable": "node scripts/verify.mjs portable",
+    "verify:native": "node scripts/verify.mjs native",
     "automation:build": "npm run build:app --workspace=packages/automation",
     "automation:poc": "npm run poc --workspace=packages/automation",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",

@@ -24,6 +24,31 @@ npm exec --workspace=apps/app -- vitest run <affected-paths>
 
 The root postinstall applies the guarded parser correction; an install with scripts disabled requires explicit correction before build/test. Vitest uses forks with eight workers because timezone tests modify process.env.TZ; it retains the existing environment, setup and inclusion patterns. See [test tuning evidence](../archive/legacy/test-performance-progress.md). Do not convert to threads, change timeouts, skip tests or assume count equality proves runtime equivalence.
 
+## Portable and native verification
+
+The binding authoring policy lives in the [implementation rulebook §7](../engineering/implementation-workflow.md#portable-first-test-authoring-and-execution). The following commands are orchestration entry points; they do not change the existing test inventory or acceptance criteria.
+
+From a clean, committed checkout on Linux or macOS, install locked dependencies using the repository's supported Node version, npm, Git, Bash and Python 3:
+
+```bash
+npm ci
+npm --prefix workers/unsplash-proxy ci
+npm --prefix workers/updates ci
+npm run verify:portable
+```
+
+The portable command runs all Vitest tests, the existing atomic-write/version/privacy/legal checks, Node architecture and automation-evidence tests, all four static architecture gates (with JSONL evidence in a temporary directory), the portable subset of release checks (shell/Python syntax, bundle comparison, provenance, direct frontend build and updates Worker), Unsplash Worker typecheck/tests, and the ordinary production frontend build. No native executable, Apple tools, CI service, publishing or account secrets are required. Dependency installation may need registry access; installed-dependency verification is local. Current architecture audit requires a clean tracked checkout. New runner unit tests are included. The final ordinary frontend build avoids leaving direct-updater frontend configuration active. The existing eight-fork Vitest configuration remains unchanged.
+
+On macOS with the repository's Rust/Xcode prerequisites installed, separately run:
+
+```bash
+npm run verify:native
+```
+
+This runs the entire default locked Cargo test suite, including its focused permission/IPC and updater response regressions. It refuses non-macOS hosts instead of silently skipping. Real-app automation remains an explicit additional gate: see [atomic filesystem and writer matrix harness](../../packages/automation/atomic-test/README.md) and [automation workspace](../../packages/automation/AUTOMATION.md), including required disposable fixtures, attended sandbox scenarios, and native editor smoke checks. Packaged, updater-installation, manual UX and release-specific checks remain governed by [release](../distribution/release.md) and the rulebook. Neither command publishes or certifies a release. The existing `npm run test:run` and default `npm run check:release` remain available unchanged in coverage; the latter also accepts an explicit portable-only mode at the app workspace.
+
+Dependency vulnerability checks that need an advisory database/network are separate from deterministic regression tests; record those release/security results separately. The portable candidate inventory was source-reviewed, not executed on Linux at the time of introducing these commands. Record actual per-platform results before claiming equivalence.
+
 ## Native automation and development tooling
 
 End-to-end/UI automation against the real Tauri application lives in [packages/automation](../../packages/automation/AUTOMATION.md), a separate workspace that consumes the compiled binary over WebDriver. The app package deliberately has neither WebdriverIO nor Playwright as a dependency; plain browser tests are not a substitute for the actual native webview and filesystem. Follow the automation workspace's own execution guide.
