@@ -53,7 +53,7 @@
 }
 
 .new-tag__emoji {
-  font-size: var(--text-body);
+  font-size: var(--icon-md);
   line-height: 1;
 }
 

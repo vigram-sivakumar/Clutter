@@ -46,7 +46,7 @@
 
 /* Keep the muted match count aligned with the title line. */
 .search-entry > .entry__trailing {
-  height: var(--lh-label);
+  height: var(--lh-ui-body);
   align-self: flex-start;
 }
 

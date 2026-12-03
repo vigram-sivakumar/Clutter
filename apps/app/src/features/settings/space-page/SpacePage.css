@@ -75,7 +75,7 @@
    text in the danger colour. */
 .space-page__missing .pill.pill--small {
   /* No taller than the description's line, so the badge never makes the Location entry grow. */
-  --pill-height: var(--lh-label-small);
+  --pill-height: var(--lh-ui-secondary);
   background: none;
   color: var(--danger-foreground);
   padding: 0;
@@ -84,7 +84,7 @@
 .space-page__missing {
   display: flex;
   align-items: center;
-  height: var(--lh-label-small);
+  height: var(--lh-ui-secondary);
 }
 .space-page__missing .pill__label {
   display: flex;

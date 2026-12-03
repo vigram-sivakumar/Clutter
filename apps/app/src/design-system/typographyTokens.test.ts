@@ -81,7 +81,7 @@ describe('application typography usage contract', () => {
     for (const [name, size] of Object.entries({
       'text-display': 36, 'text-heading-1': 28, 'text-heading-2': 24,
       'text-heading-3': 20, 'text-heading-4': 18, 'text-heading-5': 16,
-      'text-heading-6': 14, 'text-md-body': 16, 'text-body': 16,
+      'text-heading-6': 14, 'text-md-body': 16,
       'text-md-compact': 14, 'text-md-annotation': 12, 'icon-emoji-inline': 14,
     })) {
       expect(tokens).toContain(`--${name}: ${size}px;`);
@@ -216,5 +216,19 @@ describe('shared Markdown marker geometry', () => {
     expect(css).toContain('margin-inline-end: var(--md-inline-icon-gap);');
     expect(css).toContain('left: calc(-1 * var(--md-list-marker-width));');
     expect(css).toContain('inset-inline-start: calc((var(--md-marker-width) - var(--space-4)) / 2);');
+  });
+});
+
+describe('retired typography and geometry tokens', () => {
+  it('has no remaining runtime declarations, aliases or references to superseded tokens', () => {
+    const retired = /--(?:text-body(?:-small)?|text-label(?:-small)?|text-caption|(?:lh|ls)-(?:body(?:-small)?|label(?:-small)?|caption)|(?:lh-)?cm-content|md-base-space)(?![\w-])/;
+    const remaining: string[] = [];
+    for (const path of sourceFiles(src)) {
+      const content = strip(readFileSync(path, 'utf8'));
+      for (const [index, line] of content.split('\n').entries()) {
+        if (retired.test(line)) remaining.push(`${relative(src, path)}:${index + 1}: ${line.trim()}`);
+      }
+    }
+    expect(remaining).toEqual([]);
   });
 });

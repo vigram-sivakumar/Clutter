@@ -179,7 +179,6 @@
   --text-heading-6: 14px;
   --text-md-body: 16px;
 
-  --text-body: 16px;
   /* Document-owned compact text and annotations: preserve existing metrics. */
   --text-md-compact: 14px;
   --text-md-annotation: 12px;
@@ -208,14 +207,6 @@
   --lh-ui-control: 20px;
   --lh-ui-secondary: 16px;
 
-  --lh-body: 24px;
-  --lh-body-small: 24px;
-
-  --lh-label: 20px;
-  --lh-label-small: 16px;
-
-  --lh-caption: 16px;
-
   /* Letter spacing */
   --ls-display: -0.02em;
 
@@ -227,13 +218,7 @@
   --ls-heading-6: 0;
 
   --ls-md-body: 0;
-  --ls-body: 0;
   --ls-ui: 0;
-
-  --ls-label: 0;
-  --ls-label-small: 0;
-
-  --ls-caption: 0.01em;
 
   /* Font weight */
   --fw-thin: 300;

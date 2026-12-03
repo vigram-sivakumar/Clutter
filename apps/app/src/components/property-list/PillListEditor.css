@@ -16,9 +16,9 @@
   flex: 1;
   min-width: 0;
   /* The focused surface is as tall as a text property's (Input's block
-     padding around one --lh-label line), so both read as the same
+     padding around one --lh-ui-body line), so both read as the same
      control: the 24px pills sit in --space-4 of padding, and the inline
-     input below stays one --lh-label line — the editor's padding-block
+     input below stays one --lh-ui-body line — the editor's padding-block
      is surface only and never makes the input taller. */
   min-height: 40px;
   box-sizing: border-box;
@@ -48,7 +48,7 @@
   min-height: 0;
   padding-inline: 0;
   font-size: inherit;
-  line-height: var(--lh-label);
+  line-height: var(--lh-ui-body);
 }
 /* Unfocused with pills, the input has nothing to show, so it takes no
    room (the negative margin cancels the flex gap before it): it never

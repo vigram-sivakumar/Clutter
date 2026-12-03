@@ -14,7 +14,7 @@ Branch: `testing/ui-typography-standardisation`. Base: `82b192922d7bff99aa0d6e86
 | Marker geometry | Candidate implemented; optical/native checks outstanding | 20px visual slot + 8px block gap; derive 28px source-mark footprint; compensate one measured task separator; quote bar and inline gap aligned. Variable ordered width and source anchor retained; right-alignment and exact optical parity still need native evidence. |
 | Page alignment and projections | Candidate implemented; native checks outstanding | Properties, references, valid/invalid embeds, code headers, rich preview, folding gutter; verify actual common origins and first-line alignment. |
 | Decorative surfaces | Candidate implemented; native checks outstanding | Extend visual paint, not measured layout; preserve existing code/reveal/atomic object owners and selection layering. |
-| Retire superseded tokens | Pending | Exact tracked CSS/TS/TSX consumer inventory including formulas, computed reads and tests; remove unused aliases only after replacement. |
+| Retire superseded tokens | Candidate implemented; audit gate pending | Remaining identified consumers migrated, old declarations removed on the testing branch, whole-runtime-source regression guard added. Exact tracked-tree execution must confirm no missed references. |
 | Acceptance and integration | Blocked by missing execution evidence | Build, architecture checks, affected/full tests and native WebKit/Tauri verification; exact commit and owner approval required. |
 
 Implementation checkpoints are not verified milestones. Do not report a percentage based on file count.
@@ -34,6 +34,9 @@ Implementation checkpoints are not verified milestones. Do not report a percenta
 | `4c7356c7` | Document typography and clearance | Source review; not executed |
 | `c9d9bb83` | Sprint progress ledger | Documentation only |
 | `99961d0a` | Shared marker geometry, first alignment consumers | Source review; not executed |
+| `98241fcd` | Task marker separator regression | Source review; not executed |
+| `3fbc1b75` | Card header alignment and decorative surfaces | Source review; not executed |
+| `d305dead` | Extended navigation reveal layer | Source review; not executed |
 
 ## Current findings and constraints
 
@@ -71,3 +74,17 @@ Base `98241fcd5fef69d57d13fccde53d859b37516432`. Align code-header icon and text
 ### Navigation reveal surface checkpoint
 
 Base `3fbc1b75089caee8b7b0beb6b4fe9267ddb3996c`. Reuse the existing reveal state, line marks, timers and interaction handler. A CM6 layer measures only owned rendered line rectangles, merges adjacent paint before extension, and uses the existing root lifecycle projection for opacity fade. Ordinary reveal paint extends 6px inline / 2px block, radius 6px. Card-specific highlight stays on the card pseudo-surface; image/PDF/table keep their existing line cue without additional rectangle; nested containment is protected. Layer ordering follows existing drawSelection/reveal/code order. No layout padding, source edit, focus, selection or history changes. Added pure merge and lifecycle assertions; native paint order, actual viewport/scroll/overflow, wrapped lines, folds, adjacent highlights and selection/caret round-trips not yet verified. No acceptance claimed.
+
+### Token retirement checkpoint
+
+Base `d305deadcae0843ed26cf3629911f93da2a46481`. Reconciled known consumers from default-branch index and candidate-source reads, including remaining pill-list/Space/avatar/input, search, attribution, card metadata and support height formulas. Graphical folder/tag emoji use the standard icon size, not document text. Retire the remaining generic body/label/caption font-size, line-height and tracking aliases in this isolated candidate. The source-wide regression guard rejects declarations and references across runtime CSS/TS/TSX. Connector call limits prevented a complete remote tracked-tree scan; retirement remains provisional until local guard and tracked-source audit pass. No acceptance or main merge.
+
+Targeted initial gate (from repository root):
+
+```bash
+git grep -nE -- '--(text-body(-small)?|text-label(-small)?|text-caption|(lh|ls)-(body(-small)?|label(-small)?|caption)|(lh-)?cm-content|md-base-space)([^[:alnum:]_-]|$)' -- 'apps/app/src/*.css' 'apps/app/src/*.ts' 'apps/app/src/*.tsx' ':!**/*.test.ts' ':!**/*.test.tsx' ':!**/*.spec.ts' ':!**/*.spec.tsx' || test "$?" -eq 1
+npm run build --workspace=apps/app
+npm exec --workspace=apps/app -- vitest run src/design-system/typographyTokens.test.ts src/features/markdown/editor/codemirror/highlight/editorRevealHighlight.test.ts src/features/markdown/editor/codemirror/list/listMarkerWidth.test.ts
+```
+
+The grep is a conservative inventory (comments may match and require inspection), not proof of runtime correctness. Follow with the full suite and architecture/native gates; do not publish. All results pending.
