@@ -50,6 +50,7 @@ import { MarkdownItalicFontSetting } from './markdown-setting/MarkdownItalicFont
 import { PreserveBulletStyleSetting } from './markdown-setting/PreserveBulletStyleSetting';
 import { EnableEmojiListsSetting } from './markdown-setting/EnableEmojiListsSetting';
 import { PreferClutterQuoteSyntaxSetting } from './markdown-setting/PreferClutterQuoteSyntaxSetting';
+import { TableHeaderSettings } from './markdown-setting/TableHeaderSettings';
 import { ResetSettings } from './reset-settings/ResetSettings';
 import { SupportPage } from './support-page/SupportPage';
 import { GetSupportPage } from './get-support-page/GetSupportPage';
@@ -226,12 +227,17 @@ export function Settings({ templates, noteLocation, spaceSettings, space, onClos
           </>
         )}
         {pageId === 'markdown' && (
-          <SettingsGroup title="Markdown">
-            <MarkdownItalicFontSetting />
-            <PreserveBulletStyleSetting />
-            <EnableEmojiListsSetting />
-            <PreferClutterQuoteSyntaxSetting />
-          </SettingsGroup>
+          <>
+            <SettingsGroup title="Markdown">
+              <MarkdownItalicFontSetting />
+              <PreserveBulletStyleSetting />
+              <EnableEmojiListsSetting />
+              <PreferClutterQuoteSyntaxSetting />
+            </SettingsGroup>
+            <SettingsGroup title="Table">
+              <TableHeaderSettings />
+            </SettingsGroup>
+          </>
         )}
         {pageId === 'support' && <SupportPage />}
         {pageId === 'get-support' && <GetSupportPage />}
