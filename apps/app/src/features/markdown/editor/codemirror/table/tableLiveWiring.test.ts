@@ -1323,6 +1323,50 @@ describe('engine automatic column sizing (M11 simplification)', () => {
     expect(view.state.doc.toString()).toBe(TABLE);
     expect(undoDepth(view.state)).toBe(0);
   });
+  it('measures rendered labels and grows the active column from committed cell content without a second editor or width metadata', async () => {
+    // jsdom has no intrinsic layout. Stub only the two sizing geometry
+    // reads; the real projection, inline renderer and root history run.
+    const originalRect = HTMLElement.prototype.getBoundingClientRect;
+    const geometry = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains('cm-table-sizing-cell')) {
+        return new DOMRect(0, 0, Math.min(420, Math.max(110, (this.textContent ?? '').length * 10 + 24)), 24);
+      }
+      if (this.classList.contains('cm-table-wrapper')) return new DOMRect(0, 0, 720, 100);
+      return originalRect.call(this);
+    });
+    try {
+      const source = '| A | B | C | D | E | F |\n| --- | --- | --- | --- | --- | --- |\n| short | | | | | |';
+      const view = mountHistory(source);
+      const wrapper = view.dom.querySelector<HTMLElement>('.cm-table-wrapper')!;
+      wrapper.style.setProperty('--cm-table-column-min', '110px');
+      wrapper.style.setProperty('--cm-table-column-max', '420px');
+      const scroll = wrapper.querySelector('.cm-table-scroll');
+      const widths = () => Array.from(wrapper.querySelectorAll('col'), col => parseFloat(col.style.getPropertyValue('--cm-table-column-width')));
+      await Promise.resolve();
+      expect(widths().every(width => width >= 110 && width < 130)).toBe(true);
+      expect(wrapper.querySelector('.cm-table-sizing-probe')).toBeNull();
+      expect(undoDepth(view.state)).toBe(0);
+
+      clickCell(findCell(view, 'short'));
+      const nested = view.plugin(tableCellEditor)!.nested!;
+      const insert = ' text'.repeat(20);
+      nested.dispatch({ changes: { from: 5, insert }, userEvent: 'input.type' });
+      await Promise.resolve();
+      expect(widths()).toEqual([420, 110, 110, 110, 110, 110]);
+      expect(wrapper.querySelector('.cm-table-scroll')).toBe(scroll);
+      expect(wrapper.querySelector('.cm-table-sizing-probe')).toBeNull();
+      expect(view.dom.querySelectorAll('.cm-table-cell-wrapper .cm-editor')).toHaveLength(1);
+      expect(view.state.doc.toString()).toBe(source.replace('short', 'short' + insert));
+      expect(undoDepth(view.state)).toBe(1);
+
+      expect(undo(view)).toBe(true);
+      await Promise.resolve();
+      expect(widths().every(width => width >= 110 && width < 130)).toBe(true);
+      expect(view.state.doc.toString()).toBe(source);
+    } finally {
+      geometry.mockRestore();
+    }
+  });
   it('edits automatically sized columns with exact reversible source', () => {
     const source = TABLE;
     const view = mountHistory(source);
