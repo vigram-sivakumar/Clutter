@@ -189,7 +189,8 @@ describe('Preserve bullet style — the editor marker DOM and CSS', () => {
     expect(shared).toContain('text-align: start');
     expect(shared).toContain('text-indent: 0');
     const ordered = /\.cm-editor \.cm-ordered-list-marker \{([^}]+)\}/.exec(css)?.[1];
-    const emoji = /\.cm-editor \.cm-emoji-list-marker \{([^}]+)\}/.exec(css)?.[1];
+    const emoji = [...css.matchAll(/\.cm-editor \.cm-emoji-list-marker \{([^}]+)\}/g)]
+      .map((match) => match[1]).join('\n');
     expect(ordered).toContain('min-width: var(--md-list-marker-width)');
     expect(ordered).not.toMatch(/padding|justify-content/);
     expect(emoji).toContain('white-space: pre');
