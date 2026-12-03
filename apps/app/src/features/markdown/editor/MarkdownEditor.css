@@ -450,17 +450,16 @@
  * mid-decoration-build, per the list-block research), a blockquote
  * marker's own box is CSS-forced to exactly `var(--md-marker-width)`
  * regardless of its text (`.cm-quote-marker`'s own `display: inline-block;
- * width: var(--md-marker-width)` below) — so the total marker footprint at
- * depth N really is N copies of that same fixed box, with zero gap
- * between them (no margin on `.cm-quote-marker`), confirmed by direct
- * inspection of the rendered DOM, not assumed. No JS pixel measurement,
+ * width: calc(var(--md-marker-width) + var(--md-marker-text-gap))` below) —
+ * depth N reserves N copies of the same full footprint, including its
+ * internal gap. No JS pixel measurement,
  * no `coordsAtPos`, no per-frame recomputation — a plain depth count times
  * one CSS token.
  *
  * `position: relative` (unchanged) still scopes the absolutely positioned
  * `::before` bar below to this line's own box — the bar's own position is
  * independent of this padding, deliberately: it stays flush at the line's
- * true left edge (`inset-inline-start: 0`), outside the text gutter, the
+ * marker slot, outside the text area, the
  * same as before this change.
  */
 .cm-editor .cm-quote-line {
@@ -560,8 +559,12 @@
  */
 .cm-editor .cm-quote-marker {
   display: inline-block;
-  width: var(--md-marker-width);
-  margin-right: var(--md-marker-text-gap);
+  /* Same source-backed footprint as a list marker, with the gap inside
+     the box rather than an external margin. The raw syntax is confined to
+     the 20px content area; the separator is still real source text. */
+  box-sizing: border-box;
+  width: calc(var(--md-marker-width) + var(--md-marker-text-gap));
+  padding-inline-end: var(--md-marker-text-gap);
   text-align: end;
   text-indent: 0;
 }

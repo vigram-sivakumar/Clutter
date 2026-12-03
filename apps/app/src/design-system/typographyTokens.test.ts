@@ -330,3 +330,20 @@ describe('contained block surfaces and independent selection feedback', () => {
     expect(reveal).toContain('border-radius: var(--radius-sm);');
   });
 });
+
+
+describe('quote marker geometry', () => {
+  it('keeps raw source in the visual slot and includes the gap in the fixed source box', () => {
+    const css = 'features/markdown/editor/MarkdownEditor.css';
+    const rules = [...cssRules(css)];
+    const mark = rules.find((rule) => rule.selectors.trim() === '.cm-editor .cm-quote-marker');
+    expect(mark?.declarations).toContain('box-sizing: border-box;');
+    expect(mark?.declarations).toContain('width: calc(var(--md-marker-width) + var(--md-marker-text-gap));');
+    expect(mark?.declarations).toContain('padding-inline-end: var(--md-marker-text-gap);');
+    expect(mark?.declarations).toContain('text-indent: 0;');
+    expect(mark?.declarations).not.toMatch(/(?:^|;)\s*margin(?:-[\w-]+)?:/);
+    const line = rules.find((rule) => rule.selectors.trim() === '.cm-editor .cm-quote-line');
+    expect(line?.declarations).toMatch(/padding-left:\s*calc\(\s*var\(--quote-depth, 0\) \* \(var\(--md-marker-width\) \+ var\(--md-marker-text-gap\)\)/);
+    expect(line?.declarations).toMatch(/text-indent:\s*calc\(\s*-1 \* var\(--quote-depth, 0\)/);
+  });
+});

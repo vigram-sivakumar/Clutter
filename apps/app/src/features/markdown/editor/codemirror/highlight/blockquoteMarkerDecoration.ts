@@ -1,6 +1,5 @@
 import { syntaxTree } from '@codemirror/language';
 import {
-  RangeSetBuilder,
   type EditorState,
   type Extension,
 } from '@codemirror/state';
@@ -16,6 +15,7 @@ import type { SyntaxNode } from '@lezer/common';
 
 import type { TokenNodeRange } from '../semanticToken/tokenEngagement';
 import { isPhysicalLineEngaged } from './liveMarkEngagement';
+import { MARKER_CONTENT_CARET_ANCHOR } from '../markerContentCaretAnchor';
 import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 
 /**
@@ -204,13 +204,18 @@ function buildDecorations(view: EditorView): DecorationSet {
     }
   }
 
-  const builder = new RangeSetBuilder<Decoration>();
-  for (const { from, to, decoration } of pending.sort(
-    (a, b) => a.from - b.from || a.to - b.to
-  )) {
-    builder.add(from, to, decoration);
+  const marks = pending.map(({ from, to, decoration }) => decoration.range(from, to));
+  // Exactly one boundary at the end of the complete marker chain, and only
+  // when no following content supplies a real boundary of its own.
+  for (const [lineFrom, markerEnd] of markerEndByLine) {
+    if (markerEnd === view.state.doc.lineAt(lineFrom).to) {
+      marks.push(Decoration.widget({
+        widget: MARKER_CONTENT_CARET_ANCHOR,
+        side: 1,
+      }).range(markerEnd));
+    }
   }
-  return builder.finish();
+  return Decoration.set(marks, true);
 }
 
 interface BlockquoteMarkerPlugin extends PluginValue {
@@ -230,7 +235,8 @@ export function blockquoteMarkerDecoration(): Extension {
         if (
           update.docChanged ||
           update.viewportChanged ||
-          update.selectionSet
+          update.selectionSet ||
+          syntaxTree(update.startState) !== syntaxTree(update.state)
         ) {
           this.decorations = buildDecorations(update.view);
         }

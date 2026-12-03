@@ -231,7 +231,9 @@ export function blockquoteLineDecoration(): Extension {
       }
 
       update(update: ViewUpdate) {
-        if (update.docChanged || update.viewportChanged) {
+        // Match marker rendering and list geometry on parser-only updates.
+        if (update.docChanged || update.viewportChanged ||
+            syntaxTree(update.startState) !== syntaxTree(update.state)) {
           this.decorations = buildBlockquoteLineDecorations(update.view);
         }
       }

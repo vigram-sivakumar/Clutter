@@ -176,3 +176,70 @@ describe('quote bar ends are driven by each line\'s own attribute (data-quote-jo
     expect(joins(view)).toEqual(['next', 'prev']);
   });
 });
+
+
+describe('incremental quote marker geometry — shared empty content boundary', () => {
+  it.each(['>', '"'])('keeps one marker footprint while typing and deleting a %s quote', (marker) => {
+    const view = mount('before\n\n');
+    const start = view.state.doc.length;
+    view.dispatch({ selection: { anchor: start } });
+    const append = (insert: string) => {
+      const at = view.state.doc.length;
+      view.dispatch({ changes: { from: at, insert }, selection: { anchor: at + insert.length } });
+    };
+    const removeLast = () => {
+      const end = view.state.doc.length;
+      view.dispatch({ changes: { from: end - 1, to: end }, selection: { anchor: end - 1 } });
+    };
+    const check = (content: string) => {
+      const line = quoteLines(view).at(-1);
+      expect(line).toBeDefined();
+      expect(line && depthOf(line)).toBe('1');
+      const marks = line?.querySelectorAll('.cm-quote-marker');
+      expect(marks).toHaveLength(1);
+      expect(marks?.[0]?.textContent).toBe(marker + ' ');
+      expect(marks?.[0]?.classList.contains('cm-quote-marker--concealed')).toBe(false);
+      const anchor = marks?.[0]?.nextElementSibling;
+      if (content === '') {
+        expect(anchor?.tagName).toBe('SPAN');
+        expect(anchor?.getAttribute('aria-hidden')).toBe('true');
+        expect(anchor?.textContent).toBe('');
+      } else {
+        expect(anchor?.classList.contains('cm-quote')).toBe(true);
+        expect(anchor?.textContent).toBe(content);
+      }
+      expect(view.state.doc.toString()).toBe('before\n\n' + marker + ' ' + content);
+      expect(view.state.selection.main.head).toBe(view.state.doc.length);
+    };
+    append(marker);
+    append(' ');
+    check('');
+    append('t');
+    check('t');
+    append('t');
+    check('tt');
+    removeLast();
+    check('t');
+    removeLast();
+    check('');
+    // Removing the whole prefix must leave no quote decoration or anchor.
+    view.dispatch({ changes: { from: start, to: view.state.doc.length }, selection: { anchor: start } });
+    expect(quoteLines(view)).toHaveLength(0);
+    expect(view.contentDOM.querySelector('.cm-quote-marker')).toBeNull();
+    expect(view.state.doc.toString()).toBe('before\n\n');
+  });
+
+  it.each(['> > ', '" " '])('adds only one empty boundary after the complete nested chain %s', (prefix) => {
+    const view = mount(prefix);
+    view.dispatch({ selection: { anchor: prefix.length } });
+    const line = quoteLines(view)[0];
+    expect(line && depthOf(line)).toBe('2');
+    const markers = line?.querySelectorAll('.cm-quote-marker');
+    expect(markers).toHaveLength(2);
+    const end = markers?.[1]?.nextElementSibling;
+    expect(end?.tagName).toBe('SPAN');
+    expect(end?.getAttribute('aria-hidden')).toBe('true');
+    expect(markers?.[0]?.nextElementSibling).toBe(markers?.[1]);
+    expect(view.state.doc.toString()).toBe(prefix);
+  });
+});
