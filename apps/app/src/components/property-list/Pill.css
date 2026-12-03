@@ -8,7 +8,9 @@
 /* One pill: neutral surface and text, badge radius; a tag's `#` prefix
    is dimmed (`.pill__prefix`).
    `--pill-height` is the one size knob: the pill is exactly that tall
-   (text vertically centered, so only inline padding). */
+   (text vertically centered, so only inline padding). A host may supply
+   --pill-text-size and --pill-text-line-height for its metadata context;
+   the pill owns their consumption and defaults. Editing retains the control role. */
 .pill {
   --pill-height: 24px;
   position: relative;
@@ -29,15 +31,15 @@
   border-radius: var(--md-badge-radius);
   padding-block: 0;
   padding-inline: 6px;
-  line-height: var(--lh-ui-control);
+  line-height: var(--pill-text-line-height, var(--lh-ui-control));
   white-space: nowrap;
-  font-size: var(--text-ui-control);
+  font-size: var(--pill-text-size, var(--text-ui-control));
 }
 /* Compact variant (Pill's size="small"): beside page chrome rather than in a
    property value. */
 .pill.pill--small {
   --pill-height: 20px;
-  font-size: var(--text-ui-control);
+  font-size: var(--pill-text-size, var(--text-ui-control));
 }
 /* The pill's text. Block-level, so `text-overflow` applies (a bare text node in the pill's flex box never
    gets an ellipsis); `min-width: 0` lets it shrink below its text. */

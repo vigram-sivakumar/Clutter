@@ -67,18 +67,36 @@ describe('application typography usage contract', () => {
   });
 
   it('retains pill size while editing and uses the secondary role for collection and search metadata', () => {
-    expect(fontSizes('components/property-list/Pill.css', '.pill')).toEqual(['var(--text-ui-control)']);
+    expect(fontSizes('components/property-list/Pill.css', '.pill')).toEqual(['var(--pill-text-size, var(--text-ui-control))']);
+    expect(fontSizes('components/property-list/Pill.css', '.pill.pill--small')).toEqual(['var(--pill-text-size, var(--text-ui-control))']);
     expect(fontSizes('components/property-list/Pill.css', '.pill.pill--editing')).toEqual(['var(--text-ui-control)']);
     expect(fontSizes('features/collection/components/entry/CollectionEntryProperties.css', '.collection-entry-properties')).toEqual(['var(--text-ui-secondary)']);
-    expect(fontSizes('features/collection/components/entry/CollectionEntryProperties.css', '.collection-entry-properties .pill.pill--small')).toEqual(['var(--text-ui-secondary)']);
-    expect(fontSizes('components/entry/SearchEntry.css', '.search-entry__title-row .pill.pill--small')).toEqual(['var(--text-ui-secondary)']);
+    const owner = [...cssRules('components/property-list/Pill.css')].find(({ selectors }) => selectors.trim() === '.pill');
+    expect(owner?.declarations).toContain('line-height: var(--pill-text-line-height, var(--lh-ui-control));');
+    const hosts = [
+      ['features/collection/components/entry/CollectionEntryProperties.css', '.collection-entry-properties'],
+      ['components/entry/SearchEntry.css', '.search-entry__title-row'],
+      ['components/picker-list/PickerList.css', '.entry.picker-list__item .entry__meta'],
+    ] as const;
+    for (const [path, selector] of hosts) {
+      const declarations = [...cssRules(path)]
+        .filter((rule) => rule.selectors.trim() === selector)
+        .map((rule) => rule.declarations).join('\n');
+      expect(declarations, path).toContain('--pill-text-size: var(--text-ui-secondary);');
+      expect(declarations, path).toContain('--pill-text-line-height: var(--lh-ui-secondary);');
+      for (const rule of cssRules(path)) {
+        expect(rule.selectors, path).not.toMatch(/\.pill(?:[\s.,:#\[>+~]|--|$)/);
+      }
+    }
   });
 
   it('uses the same title, supporting text and action hierarchy in feedback surfaces', () => {
     expect(fontSizes('components/confirmation/Confirmation.css', '.confirmation__header')).toEqual(['var(--text-ui-body)']);
-    expect(fontSizes('components/confirmation/Confirmation.css', '.confirmation__body')).toEqual(['var(--text-ui-secondary)']);
+    expect(fontSizes('components/confirmation/Confirmation.css', '.confirmation__body')).toEqual(['var(--text-ui-control)']);
     expect(fontSizes('components/missing-space-dialog/MissingSpaceDialog.css', '.confirmation__body')).toEqual([]);
-    expect(fontSizes('app/layouts/app-layout/status/RecoveryDialog.css', '.recovery-dialog__intro')).toEqual(['var(--text-ui-secondary)']);
+    expect(fontSizes('components/missing-space-dialog/MissingSpaceDialog.css', '.confirmation.missing-space .confirmation__body')).toEqual([]);
+    expect(fontSizes('components/missing-space-dialog/MissingSpaceDialog.css', '.missing-space__error')).toEqual(['var(--text-ui-control)']);
+    expect(fontSizes('app/layouts/app-layout/status/RecoveryDialog.css', '.recovery-dialog__intro')).toEqual(['var(--text-ui-control)']);
     expect(fontSizes('app/layouts/app-layout/status/RecoveryDialog.css', '.recovery-dialog__count')).toEqual(['var(--text-ui-secondary)']);
     expect(fontSizes('app/layouts/page/topbar/SaveFailureNotice.css', '.save-failure-notice')).toEqual(['var(--text-ui-secondary)']);
     expect(fontSizes('components/date-picker/DatePicker.css', '.entry.date-picker__clear')).toEqual(['var(--text-ui-control)']);
@@ -126,7 +144,6 @@ describe('application line-height roles', () => {
       ['components/entry/SearchEntry.css', '.search-entry__excerpt', 'secondary'],
       ['components/picker-list/PickerList.css', '.entry.picker-list__item', 'control'],
       ['components/property-list/PropertyList.css', '.property-list', 'body'],
-      ['components/property-list/Pill.css', '.pill', 'control'],
       ['features/markdown/editor/codemirror/completionPopup/completionRow.css', '.completion-row', 'control'],
       ['features/settings/settings-page/SettingsPage.css', '.settings-page__title', 'title'],
     ];
@@ -138,6 +155,7 @@ describe('application line-height roles', () => {
     expect(read('components/tabs/Tabs.css')).toContain('height: var(--height-lg);');
     expect(read('components/input/Input.css')).toContain('min-height: var(--height-lg);');
     expect(read('components/property-list/PropertyList.css')).toContain('--height-lg: 32px;');
+    expect(read('components/property-list/Pill.css')).toContain('line-height: var(--pill-text-line-height, var(--lh-ui-control));');
     expect(read('components/property-list/Pill.css')).toContain('line-height: var(--pill-height);');
     expect(read('components/picker-list/PickerList.css')).toContain('--picker-list-asset-height: 44px;');
     expect(read('features/markdown/editor/codemirror/completionPopup/completionRow.css')).toContain('height: var(--lh-ui-control);');

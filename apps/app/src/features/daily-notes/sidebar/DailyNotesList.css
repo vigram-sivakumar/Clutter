@@ -8,8 +8,8 @@
   height: auto;
   padding: 0;
   color: var(--foreground-tertiary);
-  font-size: var(--text-ui-control);
-  line-height: var(--lh-ui-control);
+  font-size: var(--text-ui-secondary);
+  line-height: var(--lh-ui-secondary);
 }
 
 .daily-notes-earlier-disclosure__action .button__content {

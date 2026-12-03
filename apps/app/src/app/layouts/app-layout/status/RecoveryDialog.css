@@ -17,7 +17,12 @@
   color: var(--foreground-primary);
 }
 
-.recovery-dialog__intro,
+.recovery-dialog__intro {
+  font-size: var(--text-ui-control);
+  line-height: var(--lh-ui-control);
+  color: var(--foreground-secondary);
+}
+
 .recovery-dialog__meta {
   font-size: var(--text-ui-secondary);
   line-height: var(--lh-ui-secondary);

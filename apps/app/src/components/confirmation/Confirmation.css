@@ -21,9 +21,9 @@
   color: var(--foreground-primary);
 }
 .confirmation__body {
-  font-size: var(--text-ui-secondary);
+  font-size: var(--text-ui-control);
   font-weight: var(--fw-regular);
-  line-height: var(--lh-ui-secondary);
+  line-height: var(--lh-ui-control);
   color: var(--foreground-secondary);
   white-space: pre-line;
 }

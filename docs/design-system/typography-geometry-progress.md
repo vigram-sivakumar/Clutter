@@ -53,8 +53,8 @@ Implementation checkpoints are not verified milestones. Do not report a percenta
 | Gate | Result |
 | --- | --- |
 | Source/contract review | Partial; ongoing across affected owners |
-| Build / type checking | Failed on `2c82dbb` (11 TypeScript errors in two files); correction candidate pending rerun |
-| Targeted and full app regression | Not run |
+| Build / type checking | Passed on reported `6ec8893f` run (full suite reached); correction pending rebuild |
+| Targeted and full app regression | 18,644 passed / 1 failed (18,645); 982 passed / 1 failed files (983); 234.62s on reported `6ec8893f` run; correction pending rerun |
 | Architecture/consumer audit | Partial; tracked-tree audit pending |
 | Native WebKit/Tauri | Not run |
 | Exact candidate approval | Not obtained |
@@ -93,3 +93,7 @@ The grep is a conservative inventory (comments may match and require inspection)
 ### Build blocker correction — 2026-12-03
 
 Owner executed the full verification command on the testing branch at `2c82dbb8ab60a7bcb55ae2920cc9449fbd666acc`. `npm run build --workspace=apps/app` stopped in `tsc` with ten TS18048/TS2345 diagnostics in `typographyTokens.test.ts` and one TS2698 in `revealSurfaceGeometry.ts`; Vite and `npm run test:run` were not reached. Root causes: untyped indexed regex captures/array tuples under strict checking, and the loop-carried nullable rectangle accumulator's narrowing. Correct the existing test owner with checked capture extraction and a typed rule tuple; use the active result index in the existing surface merge helper, resetting it on null boundaries. No new runtime ownership, imports across subsystems, public API changes, geometry values, selection, Markdown writes, history, timing or acceptance expectations. Existing source guard and merge tests remain unchanged in intent and coverage. Source diff reviewed; actual compile, affected tests, full regression and native gate pending. This is a correction within the same blocked batch, not new feature work or acceptance. No main merge or release.
+
+### CSS ownership blocker and owner typography refinements — 2026-12-03
+
+Local verification after `6ec8893f4bc0ca24dbbdea1f722bb2fb60997bfa`: build reached the full suite. Vitest reported 982/983 files, 18,644/18,645 tests passed, duration 234.62s. The only failure was `collectionArchitecture.test.ts` generic stylesheet ownership, reporting `.pill` twice and `.pill--small` in CollectionEntryProperties.css. Final HEAD/status were not printed because the command chain stopped on failure; revision inferred from preceding pull. The architecture assertion is correct and unchanged. Pill owns contextual font-size and line-height through component-local inherited custom properties with control-role fallbacks; collection, search and picker metadata supply secondary values through their own context. Retain default/editing geometry and native input line-height, all existing interactions and styling outside this context. Typography contract tests now verify the owner and inherited hooks and reject private pill selectors in these hosts. Owner additionally requested control typography for overlay messages and secondary typography for Daily Notes Show earlier. Shared Confirmation body, missing-Space error and recovery intro adopt 13/20; missing-Space body inherits shared role; disclosure label adopts 12/16, retaining hover/focus behaviour. See typography.md for precise amendment. No parser, source, focus handlers, domain, persistence, selection or navigation changes; presentation scope under frozen spec §12 and workflow §7. Existing architecture guard not modified. Native layout, targeted tests, full regression and final exact-tree acceptance pending. No main merge or release.
