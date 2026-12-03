@@ -1719,7 +1719,7 @@ describe('embed highlight CSS: only the outer wrapper is ever highlighted', () =
 
   it('moves the reveal flash from the revealed line onto the embed wrapper, with the reveal colour token', () => {
     const lineRule = css.match(/\.cm-reveal-line--visible:has\(>\s*\.cm-note-embed\)\s*\{([^}]*)\}/)?.[1] ?? '';
-    const wrapperRule = css.match(/\.cm-reveal-line--visible\s*>\s*\.cm-note-embed\s*\{([^}]*)\}/)?.[1] ?? '';
+    const wrapperRule = css.match(/\.cm-reveal-line--visible\s*>\s*\.cm-note-embed::before\s*\{([^}]*)\}/)?.[1] ?? '';
 
     expect(lineRule).toMatch(/background-color\s*:\s*transparent/);
     expect(wrapperRule).toMatch(/background-color\s*:\s*var\(--md-reveal-highlight-surface\)/);

@@ -20,11 +20,20 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-  /* padding: var(--space-6); */
-  background: var(--md-embed-surface);
   border-radius: var(--md-embed-radius);
-  box-shadow: var(--md-card-inset-border), var(--shadow-md);
   isolation: isolate;
+}
+
+.cm-media-block.cm-note-embed::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(-1 * var(--space-6));
+  border-radius: inherit;
+  background: var(--md-embed-surface);
+  box-shadow: var(--md-card-inset-border), var(--shadow-md);
+  pointer-events: none;
+  z-index: -1;
 }
 
 /* The whole card opens the source note (NoteEmbedWidget.ts), so it shows the pointer, including over the
@@ -48,13 +57,13 @@
   background-color: transparent;
 }
 
-.cm-editor .cm-reveal-line > .cm-note-embed {
+.cm-editor .cm-reveal-line > .cm-note-embed::before {
   border-radius: var(--radius-sm);
   background-color: transparent;
   transition: background-color 400ms ease;
 }
 
-.cm-editor .cm-reveal-line--visible > .cm-note-embed {
+.cm-editor .cm-reveal-line--visible > .cm-note-embed::before {
   background-color: var(--md-reveal-highlight-surface);
 }
 
@@ -65,13 +74,23 @@
   box-shadow: none;
 }
 
+.cm-note-embed.cm-note-embed--nested::before,
+.cm-table-cell-wrapper .cm-note-embed::before,
+.reference-preview .cm-note-embed::before {
+  inset-inline: 0;
+}
+.cm-note-embed.cm-note-embed--nested::before {
+  box-shadow: none;
+}
+
 /* Header padding is the same expanded and collapsed, so collapsing never makes the row jump. */
 .cm-note-embed__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--md-marker-text-gap);
-  padding: var(--space-6);
+  padding-block: var(--space-6);
+  padding-inline: 0;
 }
 
 .cm-note-embed--nested > .cm-note-embed__header {
@@ -169,11 +188,17 @@
 /* Collapsed card: the same surface as the broken-embed card (`--md-embed-surface`). */
 .cm-note-embed--collapsed {
   border-radius: var(--md-embed-radius);
-  background: var(--md-embed-surface);
+}
+.cm-note-embed--collapsed::before {
   box-shadow: var(--shadow-inset-thin-medium), var(--shadow-sm);
 }
 
 .cm-note-embed--nested.cm-note-embed--collapsed {
+  background: none;
+  box-shadow: none;
+}
+
+.cm-note-embed--nested.cm-note-embed--collapsed::before {
   background: none;
   box-shadow: none;
 }

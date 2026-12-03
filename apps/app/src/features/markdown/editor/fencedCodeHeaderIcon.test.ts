@@ -184,7 +184,7 @@ describe('the icon rule in MarkdownEditor.css', () => {
 
     expect(rule).toMatch(/width:\s*var\(--md-marker-width\)/);
     expect(rule).toMatch(/height:\s*var\(--md-marker-height\)/);
-    expect(rule).toMatch(/left:\s*var\(--space-6\)/);
+    expect(rule).toMatch(/left:\s*0;/);
     expect(rule).toMatch(/background-color:\s*var\(--foreground-tertiary\)/);
     // The glyph is `--icon-md`, centred in the box, like an embed icon in its wrap.
     expect(rule).toMatch(/center\s*\/\s*var\(--icon-md\)\s+var\(--icon-md\)\s+no-repeat/);
@@ -205,7 +205,7 @@ describe('the icon rule in MarkdownEditor.css', () => {
     const rule = ruleFor('.cm-editor .cm-code-block-line--first');
 
     expect(rule).toMatch(
-      /padding-inline-start:\s*calc\(\s*var\(--space-6\)\s*\+\s*var\(--md-marker-width\)\s*\+\s*var\(--md-marker-text-gap\)\s*\)/
+      /padding-inline-start:\s*calc\(\s*var\(--md-marker-width\)\s*\+\s*var\(--md-marker-text-gap\)\s*\)/
     );
   });
 

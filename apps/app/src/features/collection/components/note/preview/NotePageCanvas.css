@@ -179,13 +179,12 @@
 .note-page-canvas .markdown-blocks__list {
   /* list -> surrounding content: moderate gap. */
   margin-block: var(--note-page-canvas-space-md);
-  padding-inline-start: var(--space-24);
+  padding-inline-start: var(--md-list-marker-width);
 }
 /*
  * Unordered lists draw their own dot (the native marker can be neither
  * measured nor positioned) so it shares one gutter column with the task
- * checkbox: both are centered at half the list's 24px padding, i.e. 12px
- * left of the item's content edge. Ordered lists keep their native numbers.
+ * checkbox: both use the shared visual marker slot. Ordered lists keep their native numbers.
  */
 .note-page-canvas
   ul.markdown-blocks__list:not(.markdown-blocks__list--emoji)
@@ -202,7 +201,7 @@
   height: 5px;
   border-radius: 50%;
   background: currentColor;
-  inset-inline-start: calc(-1 * var(--space-12) - 2.5px);
+  inset-inline-start: calc(-1 * var(--md-list-marker-width) + var(--md-marker-width) / 2 - 2.5px);
   /* Vertically centered on the item's first line. */
   top: calc((1lh - 5px) / 2);
 }
@@ -224,13 +223,13 @@
     .markdown-blocks__list-item--task
   )[data-bullet-marker='+']::before {
   content: attr(data-bullet-marker);
-  width: calc(var(--space-12) * 2);
+  width: var(--md-marker-width);
   height: auto;
   border-radius: 0;
   background: none;
   text-align: center;
   top: 0;
-  inset-inline-start: calc(-2 * var(--space-12));
+  inset-inline-start: calc(-1 * var(--md-list-marker-width));
   color: var(--md-marker-foreground, currentColor);
 }
 /*
@@ -246,8 +245,8 @@
 .note-page-canvas .markdown-blocks__emoji-marker {
   position: absolute;
   top: 0;
-  inset-inline-start: calc(-1 * var(--space-24));
-  width: var(--space-24);
+  inset-inline-start: calc(-1 * var(--md-list-marker-width));
+  width: var(--md-marker-width);
   text-align: center;
 }
 /*
@@ -275,13 +274,9 @@
 }
 
 .note-page-canvas .markdown-blocks__list-item--task {
-  /*
-   * The checkbox is the marker: no bullet dot, and the 16px box is centered
-   * on the same gutter column the dot uses (24px padding - 20px = box left at
-   * 4px, so its center is at 12px, matching the dot's).
-   */
+  /* The glyph begins at the same optical inset as the bullet slot. */
   list-style: none;
-  margin-inline-start: calc(-1 * var(--space-20));
+  margin-inline-start: calc(-1 * var(--md-list-marker-width) + (var(--md-marker-width) - var(--icon-md)) / 2);
 }
 
 .note-page-canvas .markdown-blocks__task {
@@ -301,7 +296,7 @@
   /* Centered on the first line of text (a flex item no longer baseline-aligns). */
   margin-top: calc((1lh - 16px) / 2);
   /* Clear gap between the circle and the text (the editor's `gap - 5px` offsets its wider button box, not a bare glyph — it computes negative here). */
-  margin-inline-end: var(--space-8);
+  margin-inline-end: calc(var(--md-marker-text-gap) + (var(--md-marker-width) - var(--icon-md)) / 2);
   flex-shrink: 0;
   color: var(--foreground-tertiary);
 }
@@ -321,7 +316,7 @@
   margin-inline: 0;
   position: relative;
   /* The bar lives inside the quote's own box (starting at the body's left edge, not hanging out into the gutter); this padding clears it. */
-  padding-inline-start: var(--space-16);
+  padding-inline-start: var(--md-list-marker-width);
   /* Text keeps its normal color — the editor's `.cm-quote` is `color: inherit`. */
   color: inherit;
 }
@@ -330,8 +325,8 @@
   content: '';
   position: absolute;
   inset-block: 0;
-  inset-inline-start: 0;
-  width: 4px;
+  inset-inline-start: calc((var(--md-marker-width) - var(--space-4)) / 2);
+  width: var(--space-4);
   background: var(--foreground-primary);
   border-radius: var(--radius-sm);
 }
