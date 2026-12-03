@@ -98,3 +98,17 @@ Preservation review: inspected MarkdownEditor.css, editorTheme.ts (ordinary acti
 Owner reported circular-embed row padding inconsistent inside and outside note embeds. The current quote branch descended from `ac9f9d24`, omitting the parallel `testing/contained-block-surfaces` containment change (owner accepted its visual card design, quote issues remained). Source comparison at `cb8acb966c6ea1f89dab244f25bddf62aa617614` confirms the shared invalid row had zero inline padding while only top-level paint extended 6px, making its apparent inset differ from nested cards. Port the contained-card changes only: note/invalid CSS and code surface/header rules, related CSS contract tests, and authoritative typography amendment. Do not merge older quote parser/marker experiments. Keep current quote bar/spacing, list alignment, base-line radius ownership, code layout/fold bounds, nested flat valid note headers, invalid width reserve, hover/focus controls, source/selection/history, and blue object selection/reveal behavior unchanged. The prior containment branch's source guard is restored, including a nested invalid row padding override guard. Migrate the stale quote centring assertion to the already-approved start-edge background contract.
 
 Native screenshot establishes the inconsistency; exact integrated candidate requires local type/build/full regression and native confirmation for nested/standalone invalid, resolved note, code, selection/reveal and quote rendering. No promotion or release.
+
+## Stable invalid-card actions and compact tag line metrics
+
+Owner approved CSS-only correction on `db4bfd630f0b86206fe61f40bc0ac4d822937671`. Invalid controls previously collapsed their flex basis at rest and changed overflow on hover; a 20px title/icon can then be smaller than the 24px square controls. Preserve the resolved note header pattern: reserve intrinsic controls space even at rest, reveal via opacity and pointer interaction only, maintain keyboard focus and existing read-only removal. This intentionally trades the full-width resting title for stable truncation and row geometry. No explicit new height. Shared button chrome, 6px padding, 1px width reserve, selection, handlers and all invalid media types retained.
+
+The 14px tag used the full 24px document line-height both before and after typography migration, so its baseline metrics can enlarge the 16px prose line box. Use font-native `line-height: normal` for the compact inline span rather than another full-height box or a new token. Keep badge padding, background, radius, wrapping, source/widget DOM, emoji, semantic atomicity and selection unchanged. Date and WikiLink have independent inline geometry (date inherits text metrics; WikiLink uses top-aligned icon); no unrelated changes. Exact native font/emoji metrics remain unmeasured.
+
+| Owner | Required evidence |
+| --- | --- |
+| Shared invalid card | Existing image/PDF/note DOM and interaction tests; static visibility-only guard detects prior flex toggle; native rest/hover/leave/focus heights, narrow long title, read-only suppression |
+| Tag | Static compact line-height and existing paint guard detects prior full-body line-height; existing tag, emoji, wrapping, formatting, atomicity tests; native ordinary text vs tag in the same line, reveal/conceal and emoji variants |
+| Prior correction | No other CSS, token, grammar, keymap, DOM or selection changes; full editor/app regression, build and native gate still required |
+
+Source review only; no runtime execution available. No promotion or release.

@@ -336,3 +336,38 @@ describe('contained block surfaces and independent selection feedback', () => {
     expect(reveal).toContain('border-radius: var(--radius-sm);');
   });
 });
+
+describe('stable editor header and inline badge geometry', () => {
+  const editor = 'features/markdown/editor/MarkdownEditor.css';
+  const invalid = 'features/markdown/editor/codemirror/mediaPresentation/invalidEmbedCard.css';
+  const layout = 'features/markdown/editor/codemirror/mediaPresentation/embedLayout.css';
+
+  it('reserves invalid action space and changes only visibility on hover or focus', () => {
+    const rules = [...cssRules(invalid)];
+    const rest = rules.find(({ selectors }) => selectors.trim() === '.cm-invalid-embed__controls');
+    expect(rest?.declarations).toContain('flex: 0 0 auto;');
+    expect(rest?.declarations).toContain('opacity: 0;');
+    expect(rest?.declarations).toContain('pointer-events: none;');
+    const reveal = rules.find(({ selectors }) =>
+      selectors.includes('.cm-invalid-embed:hover .cm-invalid-embed__controls') &&
+      selectors.includes('.cm-invalid-embed:focus-within .cm-invalid-embed__controls'));
+    expect(reveal?.declarations).toContain('opacity: 1;');
+    expect(reveal?.declarations).toContain('pointer-events: auto;');
+    expect(reveal?.declarations).not.toMatch(/(?:^|;)\s*(?:flex(?:-[\w-]+)?|display|width|height|padding(?:-[\w-]+)?|overflow|margin(?:-[\w-]+)?):/);
+    const readOnly = [...cssRules(layout)].find(({ selectors }) =>
+      selectors.includes(".cm-content[contenteditable='false'] .cm-invalid-embed__controls"));
+    expect(readOnly?.declarations).toContain('display: none;');
+  });
+
+  it('keeps the compact tag inline with font-native line metrics and its existing badge paint', () => {
+    const tag = [...cssRules(editor)].find(({ selectors }) => selectors.trim() === '.cm-editor .tok-tag');
+    expect(tag?.declarations).toContain('font-size: var(--text-md-compact);');
+    expect(tag?.declarations).toContain('line-height: normal;');
+    expect(tag?.declarations).not.toContain('line-height: var(--lh-md-body);');
+    expect(tag?.declarations).toContain('padding: var(--md-badge-padding);');
+    expect(tag?.declarations).toContain('box-decoration-break: clone;');
+    expect(tag?.declarations).toContain('-webkit-box-decoration-break: clone;');
+    expect(tag?.declarations).toContain('background-color: var(--md-tag-surface);');
+    expect(tag?.declarations).not.toMatch(/(?:^|;)\s*(?:display|height|position):/);
+  });
+});

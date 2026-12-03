@@ -1751,7 +1751,9 @@
   font-size: var(--text-md-compact);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-  line-height: var(--lh-md-body);
+  /* A compact inline badge must not establish a second full-height
+     baseline box alongside the larger document text. */
+  line-height: normal;
 
   cursor: pointer;
 }

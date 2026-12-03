@@ -115,39 +115,23 @@
   );
 }
 
-/* At rest, occupies zero width in the row — not merely invisible via
-   `opacity: 0` (which alone still reserves the padded pill's real layout
-   width, `MediaFloatingControls.css`'s own `padding`/`background` on this
-   same class included). Same `flex-basis` collapse `PdfEmbedWidget.css`'s
-   own `.cm-pdf-controls` already uses for its identical "don't reserve
-   space until hovered" requirement — `.cm-media-controls` (`embedLayout.css`)
-   doesn't need this because it's `position: absolute`, entirely removed
-   from flex flow already; this class is a real flex child of
-   `.cm-invalid-embed__row` instead, so it needs the same explicit
-   flex-basis toggle PDF's own row-participating controls do.
-
-   Reveal is keyed off `.cm-invalid-embed:hover`/`:focus-within` — this
-   component's own root, never `.cm-image-container` (that class no longer
-   appears on a broken embed's container at all; see `invalidEmbedCard.ts`'s
-   own doc comment). This component owns its entire reveal mechanism itself
-   — no dependency on any type-specific container class, and no split with
-   `embedLayout.css`'s own separate `.cm-media-controls` reveal rule, which
-   is Image-working-state-only and keyed off `.cm-image-container` on
-   purpose (that class genuinely still applies there). */
+/* Like a resolved note header, reserve the actions' intrinsic space in
+   every state. Hover/focus changes visibility, never row geometry. Keep
+   keyboard focus available, but prevent invisible pointer targets. The
+   existing read-only rule in embedLayout.css still removes these controls. */
 .cm-invalid-embed__controls {
-  flex: 0 0 0;
-  overflow: hidden;
+  flex: 0 0 auto;
+  align-items: center;
   opacity: 0;
-  transition: none;
+  pointer-events: none;
+  transition: opacity 150ms ease;
   color: var(--foreground-secondary);
 }
 
 .cm-editor .cm-invalid-embed:hover .cm-invalid-embed__controls,
 .cm-editor .cm-invalid-embed:focus-within .cm-invalid-embed__controls {
-  flex: 0 0 auto;
-  overflow: visible;
   opacity: 1;
-  transition: opacity 150ms ease;
+  pointer-events: auto;
 }
 
 .cm-editor .cm-invalid-embed__content {
