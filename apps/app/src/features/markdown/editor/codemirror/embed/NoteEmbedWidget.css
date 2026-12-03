@@ -27,8 +27,7 @@
 .cm-media-block.cm-note-embed::before {
   content: '';
   position: absolute;
-  inset-block: 0;
-  inset-inline: calc(-1 * var(--space-6));
+  inset: 0;
   border-radius: inherit;
   background: var(--md-embed-surface);
   box-shadow: var(--md-card-inset-border), var(--shadow-md);
@@ -74,11 +73,6 @@
   box-shadow: none;
 }
 
-.cm-note-embed.cm-note-embed--nested::before,
-.cm-table-cell-wrapper .cm-note-embed::before,
-.reference-preview .cm-note-embed::before {
-  inset-inline: 0;
-}
 .cm-note-embed.cm-note-embed--nested::before {
   box-shadow: none;
 }
@@ -89,8 +83,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--md-marker-text-gap);
-  padding-block: var(--space-6);
-  padding-inline: 0;
+  padding: var(--space-6);
 }
 
 .cm-note-embed--nested > .cm-note-embed__header {
