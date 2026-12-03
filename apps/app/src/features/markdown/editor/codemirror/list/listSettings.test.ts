@@ -201,7 +201,9 @@ describe('Preserve bullet style — the editor marker DOM and CSS', () => {
     expect(glyph).not.toMatch(/justify-content/);
     const task = /\.cm-editor \.cm-task-checkbox \{([^}]+)\}/.exec(css)?.[1];
     expect(task).toContain('align-items: center');
-    expect(task).not.toMatch(/justify-content/);
+    expect(task).toContain('justify-content: flex-start');
+    expect(task).toContain('width: var(--md-marker-width)');
+    expect(task).toContain('height: var(--md-marker-height)');
   });
 
   it('does not reach ordered, task or emoji markers', () => {
