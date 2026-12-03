@@ -152,7 +152,7 @@ describe('undo, redo, selection and IME', () => {
 
   it('does nothing while an IME composition is active', () => {
     const view = mount('Hello|');
-    Object.defineProperty(view, 'composing', { value: true });
+    Object.defineProperty(view, 'composing', { value: true, configurable: true });
 
     shiftEnter(view);
     expect(view.state.doc.toString()).toBe('Hello');
