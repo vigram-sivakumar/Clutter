@@ -359,7 +359,12 @@
   text-align: start;
 }
 .note-page-canvas .markdown-blocks__table th {
-  font-weight: var(--fw-bold);
+  font-weight: var(--fw-regular);
+}
+:root[data-table-header-row] .note-page-canvas .markdown-blocks__table thead th,
+:root[data-table-header-column] .note-page-canvas .markdown-blocks__table tr > :is(th, td):first-child {
+  background: var(--surface-layer-subtle);
+  color: var(--foreground-secondary);
 }
 
 .note-page-canvas .markdown-blocks__rule {
