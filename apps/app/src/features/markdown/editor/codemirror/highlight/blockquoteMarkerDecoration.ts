@@ -17,6 +17,7 @@ import type { TokenNodeRange } from '../semanticToken/tokenEngagement';
 import { isPhysicalLineEngaged } from './liveMarkEngagement';
 import { MARKER_CONTENT_CARET_ANCHOR } from '../markerContentCaretAnchor';
 import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
+import { isPendingStandaloneQuoteMarker } from './quotePresentation';
 
 /**
  * `>` marker rendering — deliberately NOT built on the shared
@@ -138,7 +139,7 @@ function buildDecorations(view: EditorView): DecorationSet {
       from,
       to,
       enter: (node) => {
-        if (!isBlockquoteNode(node.name)) {
+        if (!isBlockquoteNode(node.name) || isPendingStandaloneQuoteMarker(view.state, node.node)) {
           return;
         }
 
@@ -184,7 +185,7 @@ function buildDecorations(view: EditorView): DecorationSet {
         node = node.parent
       ) {
         if (isQuoteNodeName(node.name)) {
-          owned = true;
+          owned = !isPendingStandaloneQuoteMarker(view.state, node);
           break;
         }
       }

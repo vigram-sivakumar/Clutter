@@ -14,6 +14,7 @@ import {
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
+import { isPendingStandaloneQuoteMarker } from './quotePresentation';
 
 /**
  * Visual left-border rule marking every physical line that belongs to a
@@ -117,7 +118,7 @@ function nearestBlockquote(
   let node: SyntaxNode | null = syntaxTree(state).resolveInner(probePos, 1);
   for (; node; node = node.parent) {
     if (isQuoteNodeName(node.name)) {
-      return node;
+      return isPendingStandaloneQuoteMarker(state, node) ? null : node;
     }
   }
   return null;

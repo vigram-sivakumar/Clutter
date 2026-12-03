@@ -368,3 +368,54 @@ describe('quotation-mark autocomplete is unchanged', () => {
     });
   }
 });
+
+
+describe('quote creation waits for a separator space in the editor', () => {
+  it.each([false, true])('standard marker with prefer-native=%s', (prefer) => {
+    writePreferClutterQuoteSyntax(prefer);
+    const view = mount('|');
+    type(view, '>');
+    expect(show(view)).toBe('>|');
+    expect(blocks(view)).toEqual(['Blockquote']); // CommonMark semantics stay intact.
+    expect(view.contentDOM.querySelector('.cm-quote-line')).toBeNull();
+    expect(view.contentDOM.querySelector('.cm-quote-marker')).toBeNull();
+    type(view, ' ');
+    expect(show(view)).toBe(prefer ? '" |' : '> |');
+    expect(view.contentDOM.querySelectorAll('.cm-quote-line')).toHaveLength(1);
+    expect(view.contentDOM.querySelectorAll('.cm-quote-marker')).toHaveLength(1);
+    type(view, 'y');
+    expect(show(view)).toBe(prefer ? '" y|' : '> y|');
+    expect(view.contentDOM.querySelectorAll('.cm-quote-marker')).toHaveLength(1);
+    expect(view.contentDOM.querySelector('.cm-quote')?.textContent).toBe('y');
+  });
+
+  it('native quotation mark remains ordinary text until the space', () => {
+    const view = mount('|');
+    type(view, '"');
+    expect(show(view)).toBe('"|');
+    expect(view.contentDOM.querySelector('.cm-quote-line')).toBeNull();
+    expect(view.contentDOM.querySelector('.cm-quote-marker')).toBeNull();
+    type(view, ' ');
+    expect(show(view)).toBe('" |');
+    expect(view.contentDOM.querySelectorAll('.cm-quote-line')).toHaveLength(1);
+    expect(view.contentDOM.querySelectorAll('.cm-quote-marker')).toHaveLength(1);
+  });
+
+  it('preserves an existing bare continuation and compact CommonMark quote syntax', () => {
+    const continued = mount('> one\n>\n> two|');
+    expect(continued.contentDOM.querySelectorAll('.cm-quote-line')).toHaveLength(3);
+    const compact = mount('>text|');
+    expect(compact.contentDOM.querySelectorAll('.cm-quote-line')).toHaveLength(1);
+    expect(compact.contentDOM.querySelector('.cm-quote-marker')?.textContent).toBe('>');
+  });
+
+  it('removing the separator of a standalone marker reverses its presentation', () => {
+    const view = mount('> |');
+    view.dispatch({ changes: { from: 1, to: 2 }, selection: { anchor: 1 } });
+    expect(show(view)).toBe('>|');
+    expect(view.contentDOM.querySelector('.cm-quote-line')).toBeNull();
+    expect(view.contentDOM.querySelector('.cm-quote-marker')).toBeNull();
+    type(view, ' ');
+    expect(view.contentDOM.querySelectorAll('.cm-quote-line')).toHaveLength(1);
+  });
+});
