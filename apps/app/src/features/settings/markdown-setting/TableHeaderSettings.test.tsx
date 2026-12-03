@@ -110,8 +110,12 @@ describe('table header preferences', () => {
       for (const path of paths) {
         const css = readFileSync(join(__dirname, '../../', path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
         const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
-        const rule = rules.find(([, selectors, declarations]) => selectors.includes('data-table-header-row') &&
-          selectors.includes('data-table-header-column') && declarations.includes('background: var(--surface-layer-subtle);'));
+        const rule = rules.find(([, selectors, declarations]) =>
+          selectors !== undefined && declarations !== undefined &&
+          selectors.includes('data-table-header-row') &&
+          selectors.includes('data-table-header-column') &&
+          declarations.includes('background: var(--surface-layer-subtle);')
+        );
         expect(rule, path).toBeDefined();
         expect(rule![2]).toContain('color: var(--foreground-primary);');
         for (const [row, column, expected] of [[false, false, []], [true, false, ['A', 'B']], [false, true, ['A', 'C']], [true, true, ['A', 'B', 'C']]] as const) {
