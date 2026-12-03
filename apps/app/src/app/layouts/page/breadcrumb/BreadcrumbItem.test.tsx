@@ -4,6 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, render, fireEvent, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Breadcrumbs, type Breadcrumb } from './Breadcrumbs';
 import { BreadcrumbItem } from './BreadcrumbItem';
 
@@ -156,7 +157,7 @@ describe('Breadcrumbs — title-anchored location menu', () => {
   });
 
   it('keeps the same hover paint while expanded and retains the 160px maximum', () => {
-    const css = readFileSync(new URL('./Breadcrumb.css', import.meta.url), 'utf8');
+    const css = readFileSync(join(__dirname, 'Breadcrumb.css'), 'utf8');
     expect(css).toMatch(/max-width:\s*160px;/);
     expect(css).toMatch(/\.breadcrumb-item:not\(\.breadcrumb-item--current\):hover,\s*\.breadcrumb-item\[aria-expanded='true'\]\s*\{\s*background:\s*var\(--state-hover\);\s*color:\s*var\(--foreground-primary\);/);
     expect(css).not.toContain('.breadcrumb-item--icon');
