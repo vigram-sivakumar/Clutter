@@ -260,3 +260,15 @@ describe('retired typography and geometry tokens', () => {
     expect(remaining).toEqual([]);
   });
 });
+
+
+describe('shared settings entry spacing', () => {
+  it('uses the same six-pixel vertical gap for text pairs and label/footer values', () => {
+    expect(read('design-system/tokens.css')).toContain('--space-6: 6px;');
+    const rules = [...cssRules('components/settings-entry/SettingsEntry.css')];
+    for (const selector of ['.settings-entry__main', '.settings-entry__content']) {
+      const rule = rules.find((entry) => entry.selectors.trim() === selector);
+      expect(rule?.declarations, selector).toMatch(/(?:^|;)\s*gap:\s*var\(--space-6\);/);
+    }
+  });
+});
