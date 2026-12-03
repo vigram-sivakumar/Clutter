@@ -14,6 +14,7 @@ import {
 import type { SyntaxNode } from '@lezer/common';
 import { isPresentedQuoteNode, presentedQuoteAt } from './quotePresentation';
 import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
+import { getFixedListMarkerWidthPx } from '../list/listMarkerWidth';
 
 /**
  * Visual left-border rule marking every physical line that belongs to a
@@ -88,10 +89,15 @@ import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation
  */
 function quoteLineMark(depth: number, joinsPrevious: boolean, joinsNext: boolean): Decoration {
   const join = [joinsPrevious ? 'prev' : '', joinsNext ? 'next' : ''].filter(Boolean).join(' ');
+  // Dev-only A/B probe: resolve the same fixed slot + gap through the
+  // existing list token reader; keep the depth and all other attributes.
+  const pixelProbe = import.meta.env.DEV && import.meta.env.VITE_QUOTE_PIXEL_PROBE === '1';
+  const style = `--quote-depth: ${depth}` +
+    (pixelProbe ? `; --quote-indent-px: ${depth * getFixedListMarkerWidthPx()}px` : '');
   return Decoration.line({
     attributes: {
       class: 'cm-quote-line',
-      style: `--quote-depth: ${depth}`,
+      style,
       // Which neighbours the bar runs into (`prev`, `next`, or both). The CSS squares those ends from this attribute
       // on the line itself, never from a sibling selector: when a neighbour stops being a quote line (Enter on an
       // empty quote line), this line's own DOM is what changes, so the bar re-rounds at once. A `:has(+ …)` rule

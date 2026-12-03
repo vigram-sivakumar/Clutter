@@ -474,6 +474,13 @@
   );
 }
 
+/* Temporary dev A/B probe: only the line decoration can emit this attribute's
+ * custom property. The normal quote rule above remains unchanged. */
+.cm-editor .cm-quote-line[style*='--quote-indent-px:'] {
+  padding-left: var(--quote-indent-px);
+  text-indent: calc(-1 * var(--quote-indent-px));
+}
+
 /*
  * List hanging indent (`list/listLineDecoration.ts`, 2026-09-28) — the
  * list-side equivalent of `.cm-quote-line` immediately above, same

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Extension } from '@codemirror/state';
 import { Compartment, EditorState } from '@codemirror/state';
 import { forceParsing, syntaxTree } from '@codemirror/language';
@@ -8,6 +8,7 @@ import { EditorView } from '@codemirror/view';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { blockquoteLineDecoration } from './blockquoteLineDecoration';
 import { blockquoteMarkerDecoration } from './blockquoteMarkerDecoration';
+import { getFixedListMarkerWidthPx } from '../list/listMarkerWidth';
 
 function mountView(doc: string, extraExtensions: Extension[] = []): EditorView {
   const parent = document.createElement('div');
@@ -36,6 +37,38 @@ function hasQuoteLine(line: HTMLElement): boolean {
 }
 
 describe('blockquoteLineDecoration', () => {
+  it('development-only pixel probe changes the indent expression, not quote depth, source or marker/content DOM', () => {
+    for (const enabled of ['0', '1']) {
+      vi.stubEnv('DEV', true);
+      vi.stubEnv('VITE_QUOTE_PIXEL_PROBE', enabled);
+      const view = mountView('> ', [blockquoteMarkerDecoration()]);
+      try {
+        const line = () => nthLine(view, 0);
+        const check = () => {
+          expect(line().style.getPropertyValue('--quote-depth').trim()).toBe('1');
+          expect(line().style.getPropertyValue('--quote-indent-px').trim()).toBe(
+            enabled === '1' ? `${getFixedListMarkerWidthPx()}px` : ''
+          );
+          expect(line().querySelector('.cm-quote-marker')?.textContent).toBe('> ');
+        };
+        check();
+        view.dispatch({ changes: { from: 2, insert: 't' }, selection: { anchor: 3 } });
+        check();
+        expect(view.state.doc.toString()).toBe('> t');
+        expect(line().querySelector('.cm-quote')?.textContent).toBe('t');
+        view.dispatch({ changes: { from: 3, insert: 'e' }, selection: { anchor: 4 } });
+        check();
+        expect(line().querySelector('.cm-quote')?.textContent).toBe('te');
+        view.dispatch({ changes: { from: 2, to: 4 }, selection: { anchor: 2 } });
+        check();
+        expect(line().querySelector('.cm-quote')).toBeNull();
+        expect(view.state.doc.toString()).toBe('> ');
+      } finally {
+        view.destroy();
+        vi.unstubAllEnvs();
+      }
+    }
+  });
   it('a single-line quote gets cm-quote-line', () => {
     const view = mountView('> quoted text');
 
