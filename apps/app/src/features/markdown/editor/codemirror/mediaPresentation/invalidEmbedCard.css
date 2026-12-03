@@ -76,17 +76,11 @@
 .cm-editor .cm-invalid-embed::before {
   content: '';
   position: absolute;
-  inset-block: 0;
-  inset-inline: calc(-1 * var(--space-6));
+  inset: 0;
   border-radius: var(--md-embed-radius);
   background: var(--md-embed-surface);
   pointer-events: none;
   z-index: -1;
-}
-
-.cm-table-cell-wrapper .cm-invalid-embed::before,
-.reference-preview .cm-invalid-embed::before {
-  inset-inline: 0;
 }
 
 /* The one row `renderInvalidEmbedCard` builds — content (icon + title/
@@ -99,9 +93,9 @@
    (below) is what actually keeps a long title/source from pushing
    `.cm-invalid-embed__controls` out of the row or past its own right
    edge — it shrinks and truncates via its existing ellipsis handling
-   instead. Card padding/background/radius live here, not on
-   `.cm-invalid-embed__content`, since this row is now the outer visual
-   card the whole thing renders as. */
+   instead. Card padding and radius live here, not on
+   `.cm-invalid-embed__content`; the permanent background is painted by
+   the root's contained pseudo-element above. */
 .cm-editor .cm-invalid-embed__row {
   display: flex;
   overflow: hidden;
@@ -109,13 +103,11 @@
   justify-content: space-between;
   width: 100%;
   gap: var(--space-6);
-  padding-block: var(--space-6);
-  padding-inline: 0;
+  padding: var(--space-6);
   border-radius: var(--md-embed-radius);
 }
 
 .cm-note-embed__content .cm-invalid-embed::before {
-  inset-inline: 0;
   background: color-mix(
     in srgb,
     var(--md-embed-surface) 98%,

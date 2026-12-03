@@ -244,7 +244,8 @@ describe('shared Markdown marker geometry', () => {
     expect(css).toContain('margin-right: calc(var(--md-marker-text-gap) - var(--task-marker-space-width, 0px));');
     expect(css).toContain('margin-inline-end: var(--md-inline-icon-gap);');
     expect(css).toContain('left: calc(-1 * var(--md-list-marker-width));');
-    expect(css).toContain('inset-inline-start: calc((var(--md-marker-width) - var(--space-4)) / 2);');
+    expect(css).toContain('background-position: var(--quote-bar-side) top;');
+    expect(css).toContain('background-size: var(--quote-bar-width) 100%;');
   });
 });
 
@@ -280,5 +281,58 @@ describe('welcome screen supporting copy', () => {
     expect(rule?.declarations).toContain('color: var(--foreground-secondary);');
     expect(rule?.declarations).toContain('font-size: var(--text-ui-secondary);');
     expect(rule?.declarations).toContain('line-height: var(--lh-ui-secondary);');
+  });
+});
+
+describe('contained block surfaces and independent selection feedback', () => {
+  const editor = 'features/markdown/editor/MarkdownEditor.css';
+  const note = 'features/markdown/editor/codemirror/embed/NoteEmbedWidget.css';
+  const invalid = 'features/markdown/editor/codemirror/mediaPresentation/invalidEmbedCard.css';
+  const media = 'features/markdown/editor/codemirror/mediaPresentation/embedLayout.css';
+
+  function declarationsFor(path: string, selector: string): string {
+    const rules = [...cssRules(path)].filter((rule) =>
+      rule.selectors.split(',').some((item) => item.trim() === selector),
+    );
+    expect(rules.length, selector).toBeGreaterThan(0);
+    return rules.map((rule) => rule.declarations).join('\n');
+  }
+
+  it('keeps permanent code, note and invalid-card paint within their owning boxes', () => {
+    const surfaces = [
+      [editor, '.cm-editor .cm-fenced-code-bg::before'],
+      [note, '.cm-media-block.cm-note-embed::before'],
+      [invalid, '.cm-editor .cm-invalid-embed::before'],
+    ] as const;
+    for (const [path, selector] of surfaces) {
+      const rule = declarationsFor(path, selector);
+      expect(rule).toMatch(/(?:^|;)\s*inset:\s*0;/);
+      expect(rule).not.toMatch(/(?:^|;)\s*inset-(?:inline|block)(?:-start|-end)?:/);
+      expect(rule).toContain('pointer-events: none;');
+      expect(rule).not.toMatch(/(?:^|;)\s*margin(?:-[\w-]+)?:/);
+    }
+    expect(declarationsFor(note, '.cm-note-embed__header')).toContain('padding: var(--space-6);');
+    expect(declarationsFor(invalid, '.cm-editor .cm-invalid-embed__row')).toContain('padding: var(--space-6);');
+    expect(declarationsFor(note, '.cm-note-embed--nested > .cm-note-embed__header')).toContain('padding: 0;');
+    expect(declarationsFor(invalid, '.cm-editor .cm-invalid-embed')).toContain('width: calc(100% - 1px);');
+    // A nested invalid card is still a card, not a flat resolved note header.
+    for (const { selectors, declarations } of cssRules(invalid)) {
+      if (selectors.includes('.cm-invalid-embed__row') && selectors.includes('.cm-note-embed')) {
+        expect(declarations).not.toMatch(/(?:^|;)\s*padding(?:-[\w-]+)?:/);
+      }
+    }
+  });
+
+  it('retains the blue object selection and ordinary-line navigation highlight as separate paint', () => {
+    const selection = declarationsFor(media, '.cm-editor .cm-embed-object-selected::after');
+    expect(selection).toContain('inset: -4px;');
+    expect(selection).toContain('background: var(--surface-brand);');
+    expect(selection).toContain('opacity: 0.12;');
+    expect(selection).toContain('border-radius: var(--radius-lg);');
+    expect(selection).toContain('pointer-events: none;');
+    const reveal = declarationsFor(editor, '.cm-reveal-bg::before');
+    expect(reveal).toContain('inset-inline: calc(-1 * var(--space-6));');
+    expect(reveal).toContain('inset-block: calc(-1 * var(--space-2));');
+    expect(reveal).toContain('border-radius: var(--radius-sm);');
   });
 });
