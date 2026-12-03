@@ -385,7 +385,8 @@ describe('emoji list — editor DOM', () => {
 
 describe('emoji list — marker CSS contract', () => {
   const css = readFileSync(resolve(__dirname, '../../MarkdownEditor.css'), 'utf8');
-  const rule = /\.cm-editor \.cm-emoji-list-marker \{([^}]*)\}/.exec(css)?.[1] ?? '';
+  const rule = [...css.matchAll(/\.cm-editor \.cm-emoji-list-marker \{([^}]*)\}/g)]
+    .map((match) => match[1]).join('\n');
 
   it('uses the shared fixed marker width token, like the bullet marker', () => {
     expect(rule).toMatch(/\bwidth:\s*var\(--md-list-marker-width\)/);

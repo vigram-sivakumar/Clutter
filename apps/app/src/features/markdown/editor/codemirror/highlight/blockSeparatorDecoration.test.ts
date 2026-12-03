@@ -657,7 +657,7 @@ describe('blockSeparatorDecoration — horizontal rules', () => {
     destroyView(heading);
 
     const quote = mountView('> a\n> b\n\n---');
-    expect(separatorHeights(quote)).toEqual([SEPARATOR.normal, rule]); // the 0px quote-internal boundary emits no element
+    expect(separatorHeights(quote)).toEqual([SEPARATOR.tight, SEPARATOR.normal, rule]); // Quote grouping stays 6px; the rule edge stays 24px.
     destroyView(quote);
   });
 
