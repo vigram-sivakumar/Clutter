@@ -15,7 +15,7 @@ import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../bui
 import { createEditorView } from '../createEditorView';
 
 /**
- * The quote's vertical bar is drawn per line (`.cm-quote-line::before`). Between two paragraphs of one quote
+ * The quote's vertical bar is painted in the line background (no generated layout box). Between two paragraphs of one quote
  * `blockSeparatorDecoration.ts` puts a block widget (`.cm-block-separator`) between the two `.cm-line` elements, so
  * the bar has to continue through it — and must not through anything else. CSS cannot be laid out in jsdom, so these
  * pin the two things the fix rests on: the DOM sequence the real editor produces, and the rules that read it. (The
@@ -86,28 +86,38 @@ describe('quote bar: the CSS (MarkdownEditor.css)', () => {
   const css = readFileSync(resolve(__dirname, '../../MarkdownEditor.css'), 'utf8');
   const SPACER = '.cm-editor .cm-quote-line + .cm-block-separator:has(+ .cm-quote-line)';
 
-  it('draws the bar on a separator only when a quote line is directly before and after it', () => {
-    expect(css).toContain(`${SPACER} {\n  position: relative;\n}`);
-    // It shares the line bar's own rule, so the geometry is declared once.
-    expect(css).toMatch(
-      new RegExp(`\\.cm-editor \\.cm-quote-line::before,\\s*${SPACER.replace(/[.+()*]/g, '\\$&')}::before \\{[^}]*content: ''`)
-    );
-    expect(css).not.toMatch(/\.cm-block-separator::before/);
+  it('paints quote lines and only quote-owned separators without a generated child box', () => {
+    const start = css.indexOf(`.cm-editor .cm-quote-line,\n${SPACER} {`);
+    expect(start).toBeGreaterThanOrEqual(0);
+    const rule = css.slice(start, css.indexOf('}', start));
+    expect(rule).toContain('--quote-bar-width: var(--space-4);');
+    expect(rule).toContain('--quote-bar-offset: calc((var(--md-marker-width) - var(--quote-bar-width)) / 2);');
+    expect(rule).toContain('--quote-bar-cap: min(var(--radius-sm), calc(var(--quote-bar-width) / 2));');
+    expect(rule).toContain('background-image:');
+    expect(rule.match(/radial-gradient\(/g)).toHaveLength(2);
+    expect(rule).toContain('linear-gradient(var(--foreground-primary), var(--foreground-primary))');
+    expect(rule).toContain('calc(100% - var(--quote-bar-top-cap) - var(--quote-bar-bottom-cap))');
+    expect(rule).toContain('background-repeat: no-repeat');
+    expect(rule).not.toMatch(/^\s*(?:position|padding|margin|content):/m);
+    // Native first-letter regression: the quote line must not generate an
+    // absolutely positioned child, even for joined or nested quote lines.
+    expect(css).not.toMatch(/\.cm-quote-line(?:\[[^\]]*\])?::(?:before|after)/);
+    expect(css).not.toMatch(/\.cm-block-separator(?:[^\n,{]*)::(?:before|after)/);
   });
 
   it('squares the joined ends so the bar reads as one straight piece', () => {
-    expect(css).toContain(`${SPACER}::before {\n  border-radius: 0;\n}`);
+    expect(css).toContain(`${SPACER} {\n  --quote-bar-top-cap: 0px;\n  --quote-bar-bottom-cap: 0px;\n}`);
     expect(css).toContain(
-      ".cm-editor .cm-quote-line[data-quote-join~='prev']::before {\n  border-start-start-radius: 0;\n  border-start-end-radius: 0;\n}"
+      ".cm-editor .cm-quote-line[data-quote-join~='prev'] {\n  --quote-bar-top-cap: 0px;\n}"
     );
     expect(css).toContain(
-      ".cm-editor .cm-quote-line[data-quote-join~='next']::before {\n  border-end-start-radius: 0;\n  border-end-end-radius: 0;\n}"
+      ".cm-editor .cm-quote-line[data-quote-join~='next'] {\n  --quote-bar-bottom-cap: 0px;\n}"
     );
   });
 
   it('squares a line\'s own ends from its own attribute, never from a sibling selector (WebKit restyles a line only when it changes itself)', () => {
     expect(css).not.toContain('.cm-quote-line:has(+');
-    expect(css).not.toMatch(/\.cm-quote-line \+ \.cm-quote-line::before/);
-    expect(css).not.toMatch(/\.cm-quote-line \+ \.cm-block-separator \+ \.cm-quote-line::before/);
+    expect(css).not.toMatch(/\.cm-quote-line \+ \.cm-quote-line\s*\{/);
+    expect(css).not.toMatch(/\.cm-quote-line \+ \.cm-block-separator \+ \.cm-quote-line\s*\{/);
   });
 });

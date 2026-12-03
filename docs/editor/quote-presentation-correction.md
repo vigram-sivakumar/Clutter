@@ -21,3 +21,18 @@ Owner report: a quote must not visually activate on a lone `>` or `"` before the
 | Other owners | No persistence, table engine, fenced-code, embed, task, completion, theme or CSS changes | Full app and architecture checks, relevant native regression |
 
 Source reviewed against AGENTS.md and the editor decision/DOM contracts. Candidate is not verified: no local repository/Node dependency installation or native Tauri/WebKit session available to the agent. No red/green execution, type check, full suite or pixel measurement performed. The exact reported first-letter jump and its original regression commit remain unconfirmed; the shared lifecycle and caret-boundary discrepancies are source-supported, not yet native-proven causes. Follow workflow §7 before promotion. Native reproduction at the reported revision and the exact candidate must assert all four keystroke stages and both directions, not merely the final text.
+
+## Native trigger isolated; paint-only candidate
+
+Owner verified the parent suite (18,651 tests, 983 files), then demonstrated native failure. Content-span probe `c6a0420b` and explicit pixel probe `607a4fda` did not resolve it. Both branches are excluded from this candidate. The latter flag was verified active by the inspector. Native identity trace on system WebKit 21624.5.1.11.3: quote line ID 1 and marker ID 3 unchanged across Space/t/e; marker x=0/28/0, computed padding=28px and text-indent=-28px throughout. Bullet line ID 8/marker ID 10 retained, x=0/0/0. A live style disabling only `.cm-quote-line::before` on the same pixel-probe runtime produced x=0/0/0, marker ID 17 retained, content span still present. Owner confirmed the jump disappeared. This isolates the generated bar as a trigger in that environment, not proof of the exact upstream WebKit internals.
+
+The quote bar and its spacer bridge now share three background layers (two rounded caps and a straight middle), at the same token-derived offset and 4px width, primary foreground, radius clamped to half the width. Existing data-quote-join ownership suppresses caps; bridges suppress both. No generated child on editable quote lines or bridges, no layout reads, new editor layer, widget, margin, source mutation, geometry or parser/selection changes. Static note preview uses independent noneditable DOM; only its outdated cross-reference changes. Other generated elements have no demonstrated defect in this owner and are outside scope.
+
+| Contract | Evidence / pending gate |
+| --- | --- |
+| No first-letter marker movement | Native counterexample and bar-off trace above; rerun Space/t/e and reverse with visible replacement bar on exact candidate, both syntaxes and list comparator. |
+| Existing marker/content/indent and source semantics | Candidate inherits original quote presentation branch; no experimental flags. Existing full-stack quote and list tests untouched. |
+| Rounded ends, continuous paragraphs/spacer, nesting, wrapping, quote exit | Existing DOM sequence and join tests retained; paint-specific assertions replace old pseudo-element implementation assertions, including forbidden generated children. Native light/dark, wrap, joins, split/exit/re-entry, selection and caret verification required. |
+| No unrelated layout changes | Only quote background owner, its CSS contract test, explanatory source/preview comments and this ledger changed. Verify type/build/full suite and native editor gate before promotion. |
+
+Candidate is unverified; source diff reviewed, execution unavailable. Do not promote or release until the exact revision satisfies workflow §7.

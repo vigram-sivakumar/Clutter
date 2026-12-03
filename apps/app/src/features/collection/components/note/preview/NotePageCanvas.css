@@ -320,7 +320,7 @@
   /* Text keeps its normal color — the editor's `.cm-quote` is `color: inherit`. */
   color: inherit;
 }
-/* The editor's quote bar (`.cm-quote-line::before`): 4px, primary foreground, small radius. */
+/* Match the editor's quote bar: 4px, primary foreground, rounded ends. The static preview has no editable hanging-indent line. */
 .note-page-canvas .markdown-blocks__quote::before {
   content: '';
   position: absolute;

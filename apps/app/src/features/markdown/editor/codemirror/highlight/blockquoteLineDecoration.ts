@@ -92,7 +92,7 @@ function quoteLineMark(depth: number, joinsPrevious: boolean, joinsNext: boolean
     attributes: {
       class: 'cm-quote-line',
       style: `--quote-depth: ${depth}`,
-      // Which neighbours the bar runs into (`prev`, `next`, or both). The CSS squares those ends from this attribute
+      // Which neighbours the bar runs into (`prev`, `next`, or both). The background paint suppresses the corresponding cap from this attribute
       // on the line itself, never from a sibling selector: when a neighbour stops being a quote line (Enter on an
       // empty quote line), this line's own DOM is what changes, so the bar re-rounds at once. A `:has(+ …)` rule
       // would need the browser to restyle this line because a *sibling* changed, which WebKit does not do reliably.
