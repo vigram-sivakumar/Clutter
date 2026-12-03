@@ -82,14 +82,17 @@ describe('renderMarkdownBlocks — block mapping', () => {
     expect(root.querySelector('.markdown-blocks__task-text strong')).not.toBeNull();
   });
 
-  it('draws the task box as the editor\'s circle checkbox glyphs: outline when open, filled with a tick when done', () => {
+  it('draws the task box as the editor\'s rounded-square checkbox glyphs: outline when open, filled with a tick when done', () => {
     const root = renderBlocks('- [ ] todo\n- [x] done');
 
     const [open, done] = [...root.querySelectorAll('.markdown-blocks__task-box')];
     expect(open!.tagName.toLowerCase()).toBe('svg');
-    expect(open!.querySelector('circle')?.getAttribute('r')).toBe('7.5');
+    expect(open!.querySelector('rect')).toHaveAttribute('rx', '5.4');
+    expect(open!.querySelector('rect')).toHaveAttribute('stroke-width', '1.2');
+    expect(open!.querySelector('rect')).toHaveAttribute('width', '14.8');
     expect(open!.querySelector('path')).toBeNull();
-    expect(done!.querySelector('circle')?.getAttribute('r')).toBe('8');
+    expect(done!.querySelector('rect')).toHaveAttribute('rx', '6');
+    expect(done!.querySelector('rect')).toHaveAttribute('width', '16');
     expect(done!.querySelector('path')?.getAttribute('d')).toBe('M5 8.42857L6.8 11L11 5');
   });
 
