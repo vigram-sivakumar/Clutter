@@ -17,7 +17,10 @@ import {
   type NoteRowActions,
 } from '@features/notes/sidebar/FolderTree';
 import type { Workspace } from '@core/workspace/Workspace';
-import type { EffectivePageState, BodySnapshot } from '@core/application/page/EffectivePageState';
+import type {
+  EffectivePageState,
+  BodySnapshot,
+} from '@core/application/page/EffectivePageState';
 import type { TagExpansionStore } from '@core/application/tags/TagExpansionStore';
 import type { SourceRange } from '@core/presentation/getTagOccurrenceRanges';
 import type {
@@ -65,7 +68,11 @@ interface RenderTagsOptions {
    * Mirrors Tag collection's own "Open note" entry point (PageHost's
    * openNoteFromCollection), just per-line rather than whole-note.
    */
-  onOpenContextEntry(pageId: string, ranges: readonly SourceRange[], snapshot: BodySnapshot): void;
+  onOpenContextEntry(
+    pageId: string,
+    ranges: readonly SourceRange[],
+    snapshot: BodySnapshot
+  ): void;
   /**
    * Single owner of "is this tag expanded in the sidebar," persisted
    * across reloads (see `TagExpansionStore`'s own doc comment for why
@@ -229,67 +236,77 @@ function renderTagRow(
         }
       />
       {isExpanded &&
-        children.map(({ note, snapshot, hasFrontmatterMembership, lineContexts }) => (
-          <Fragment key={note.id}>
-            {/* Ordering within one note: frontmatter note-level entry
+        children.map(
+          ({ note, snapshot, hasFrontmatterMembership, lineContexts }) => (
+            <Fragment key={note.id}>
+              {/* Ordering within one note: frontmatter note-level entry
                 first, then its inline occurrences in document order —
                 per the module's own stated ordering rule. */}
-            {hasFrontmatterMembership && (
-              <PageEntry
-                entry={note}
-                level={1}
-                workspace={workspace}
-                // Highlight only when this entry itself was clicked to
-                // open the note, not when a sibling context entry did.
-                // See PageEntry's own highlightActive doc comment.
-                highlightActive={directlyOpenedNoteId === note.id}
-                onPageClick={onOpenNoteEntry}
-                // A draft appears here only via getPagesByTag's
-                // open-draft append; it has no Vault page, so it gets the
-                // draft re-select handler and no note actions.
-                onDraftPageClick={(id) => onOpenDraftEntry?.(id)}
-                rowActions={note.isDraft ? undefined : noteRowActions}
-                resolveWikiLink={resolveWikiLink}
-                resolveTag={resolveTag}
-                resolveEmbed={resolveEmbed}
-                extraMenuItems={
-                  onRevealInNotesSidebar && !note.isDraft
-                    ? [
-                        {
-                          id: REVEAL_IN_NOTES_SIDEBAR_ITEM_ID,
-                          label: 'Reveal in Clutter',
-                          icon: 'folder',
-                        },
-                      ]
-                    : undefined
-                }
-                onExtraMenuSelect={
-                  onRevealInNotesSidebar && !note.isDraft
-                    ? (id) => {
-                        if (id === REVEAL_IN_NOTES_SIDEBAR_ITEM_ID) {
-                          onRevealInNotesSidebar(note.id);
+              {hasFrontmatterMembership && (
+                <PageEntry
+                  entry={note}
+                  level={1}
+                  workspace={workspace}
+                  // Highlight only when this entry itself was clicked to
+                  // open the note, not when a sibling context entry did.
+                  // See PageEntry's own highlightActive doc comment.
+                  highlightActive={directlyOpenedNoteId === note.id}
+                  onPageClick={onOpenNoteEntry}
+                  // A draft appears here only via getPagesByTag's
+                  // open-draft append; it has no Vault page, so it gets the
+                  // draft re-select handler and no note actions.
+                  onDraftPageClick={(id) => onOpenDraftEntry?.(id)}
+                  rowActions={note.isDraft ? undefined : noteRowActions}
+                  resolveWikiLink={resolveWikiLink}
+                  resolveTag={resolveTag}
+                  resolveEmbed={resolveEmbed}
+                  extraMenuItems={
+                    onRevealInNotesSidebar && !note.isDraft
+                      ? [
+                          {
+                            id: REVEAL_IN_NOTES_SIDEBAR_ITEM_ID,
+                            label: 'Reveal in Clutter',
+                            icon: 'folder',
+                          },
+                        ]
+                      : undefined
+                  }
+                  onExtraMenuSelect={
+                    onRevealInNotesSidebar && !note.isDraft
+                      ? (id) => {
+                          if (id === REVEAL_IN_NOTES_SIDEBAR_ITEM_ID) {
+                            onRevealInNotesSidebar(note.id);
+                          }
                         }
-                      }
-                    : undefined
-                }
-              />
-            )}
-            {lineContexts.map((context, index) => (
-              <TagContextEntry
-                // Index-keyed, not offset-keyed: stable enough for one
-                // render pass, and offsets can legitimately shift between
-                // renders as the note is edited elsewhere — this list is
-                // only ever (re)computed fresh per render, never diffed
-                // against a previous one.
-                key={`${note.id}-context-${index}`}
-                level={1}
-                lineText={projectTagContext(context, snapshot.markdown, { resolveWikiLink, resolveTag, resolveEmbed })}
-                onClick={() => onOpenContextEntry(note.id, context.ranges, snapshot)}
-                onShowInNote={() => onOpenContextEntry(note.id, context.ranges, snapshot)}
-              />
-            ))}
-          </Fragment>
-        ))}
+                      : undefined
+                  }
+                />
+              )}
+              {lineContexts.map((context, index) => (
+                <TagContextEntry
+                  // Index-keyed, not offset-keyed: stable enough for one
+                  // render pass, and offsets can legitimately shift between
+                  // renders as the note is edited elsewhere — this list is
+                  // only ever (re)computed fresh per render, never diffed
+                  // against a previous one.
+                  key={`${note.id}-context-${index}`}
+                  level={1}
+                  lineText={projectTagContext(context, snapshot.markdown, {
+                    resolveWikiLink,
+                    resolveTag,
+                    resolveEmbed,
+                  })}
+                  onClick={() =>
+                    onOpenContextEntry(note.id, context.ranges, snapshot)
+                  }
+                  onShowInNote={() =>
+                    onOpenContextEntry(note.id, context.ranges, snapshot)
+                  }
+                />
+              ))}
+            </Fragment>
+          )
+        )}
     </Fragment>
   );
 }
@@ -313,6 +330,14 @@ export function renderTags(
   // pinned; with no header, a collapsed state stored earlier must never hide
   // the whole list.
   const othersHaveHeader = favorites.length > 0;
+
+  if (tags.length === 0) {
+    return (
+      <Section hasHeader title="No tags yet">
+        <EmptyEntry>Type # followed by a tag name in any note.</EmptyEntry>
+      </Section>
+    );
+  }
 
   return (
     <>
@@ -342,9 +367,8 @@ export function renderTags(
           workspace.setSectionExpanded(TAGS_OTHERS_SECTION_ID, expanded)
         }
       >
-        {others.map((tag) => renderTagRow(tag, false, options))}
         {tags.length === 0 && (
-          <EmptyEntry>Add tags to keep your notes organized</EmptyEntry>
+          <EmptyEntry>Type # followed by a tag name in any note.</EmptyEntry>
         )}
       </Section>
     </>

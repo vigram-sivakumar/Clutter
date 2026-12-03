@@ -5,21 +5,30 @@ import type { NavigationRouter } from '@core/application/navigation/NavigationRo
 import type { TagOperations } from '@core/application/tags/TagOperations';
 import type { PageOperations } from '@core/application/page/PageOperations';
 import type { FolderOperations } from '@core/application/folder/FolderOperations';
-import type { EffectivePageState, BodySnapshot } from '@core/application/page/EffectivePageState';
+import type {
+  EffectivePageState,
+  BodySnapshot,
+} from '@core/application/page/EffectivePageState';
 import type { MembershipSelector } from '@core/application/membership/MembershipSelector';
 import type { Workspace } from '@core/workspace/Workspace';
 import type { PendingEditorReveal } from '@app/layouts/page/PendingEditorReveal';
 import { createNoteForTag } from '@features/tags/helpers/createNoteForTag';
 import type { SourceRange } from '@core/presentation/getTagOccurrenceRanges';
 import { createTagResolver } from '@app/layouts/page/resolveTag';
-import { createWikiLinkResolver, openSystemFolderThrough } from '@app/layouts/page/resolveWikiLink';
+import {
+  createWikiLinkResolver,
+  openSystemFolderThrough,
+} from '@app/layouts/page/resolveWikiLink';
 import { createPageEmbedResolver } from '@app/layouts/page/resolvePageEmbed';
 import { useRequestCreateTemplate } from '@app/layouts/createTemplate/CreateTemplateProvider';
 import { buildNoteRowActions } from '@features/notes/helpers/buildNoteRowActions';
 import { serializeTagName } from '@core/vault/models/Tag';
 import { TagsShortcuts } from '@features/tags/shortcuts/TagsShortcuts';
 import { renderTags } from '../helpers/renderTags';
-import { applyPendingTagRenames, type PendingTagRename } from '../helpers/pendingTagRename';
+import {
+  applyPendingTagRenames,
+  type PendingTagRename,
+} from '../helpers/pendingTagRename';
 import type { Vault } from '@core/vault/models';
 import type { TagExpansionStore } from '@core/application/tags/TagExpansionStore';
 import { useTagExpansionStore } from '@app/hooks/useTagExpansionStore';
@@ -88,8 +97,13 @@ export function Tags({
   useTagExpansionStore(tagExpansionStore);
   // Renames confirmed but not finished: the list is drawn with them applied (see applyPendingTagRenames), so the row shows
   // its new name — and stays pinned, with its emoji — from the moment Enter is pressed until the Vault catches up.
-  const [pendingRenames, setPendingRenames] = useState<readonly PendingTagRename[]>([]);
-  const tags = applyPendingTagRenames([...effectivePageState.tags()], pendingRenames);
+  const [pendingRenames, setPendingRenames] = useState<
+    readonly PendingTagRename[]
+  >([]);
+  const tags = applyPendingTagRenames(
+    [...effectivePageState.tags()],
+    pendingRenames
+  );
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   // Single owner of "which row's rename session is active" — same
   // editingId/onStartRename/onRenameEnd shape Sidebar.Notes.tsx already
@@ -120,7 +134,9 @@ export function Tags({
   const [noteEditingId, setNoteEditingId] = useState<string | null>(null);
   // Which note entry was opened by clicking it directly (vs. via a context
   // line) — only that entry highlights. See renderTags's directlyOpenedNoteId.
-  const [directlyOpenedNoteId, setDirectlyOpenedNoteId] = useState<string | null>(null);
+  const [directlyOpenedNoteId, setDirectlyOpenedNoteId] = useState<
+    string | null
+  >(null);
 
   // The exact same Note-row action handlers (menu, rename, archive,
   // favorite, move, reveal/copy-path) Sidebar.Notes.tsx's own notes
@@ -155,7 +171,11 @@ export function Tags({
   // pipeline — but per-line: `ranges` already comes from
   // getTagLineContexts (one context entry's own exact occurrence
   // offsets), never recomputed by a second filter over analysis.tags.
-  const onOpenContextEntry = (pageId: string, ranges: readonly SourceRange[], snapshot: BodySnapshot): void => {
+  const onOpenContextEntry = (
+    pageId: string,
+    ranges: readonly SourceRange[],
+    snapshot: BodySnapshot
+  ): void => {
     setDirectlyOpenedNoteId(null);
     pageOperations.open(pageId);
 
@@ -168,13 +188,18 @@ export function Tags({
     <View
       navigation={
         <TagsShortcuts
+          hasTags={tags.length > 0}
           onRequestNewTag={onRequestNewTag}
           unusedTagCount={tagOperations.countUnusedTags()}
           onTidyUp={async () => {
             await tagOperations.deleteUnusedTags();
           }}
           onRestyle={async (style) => {
-            reportTagBatch(toast, await tagOperations.restyle(style), 'restyle');
+            reportTagBatch(
+              toast,
+              await tagOperations.restyle(style),
+              'restyle'
+            );
           }}
         />
       }
@@ -218,11 +243,19 @@ export function Tags({
               confirmLabel: 'Delete',
               onConfirm: () =>
                 void createTagCollectionDeleteHandler(
-                  { tagOperations, navigation, workspace, collectionViewConfigStore, tagExpansionStore },
+                  {
+                    tagOperations,
+                    navigation,
+                    workspace,
+                    collectionViewConfigStore,
+                    tagExpansionStore,
+                  },
                   name
                 )()
                   .then((result) => reportTagBatch(toast, result, 'delete'))
-                  .catch((error: unknown) => toast.fail('Couldn’t delete the tag', error)),
+                  .catch((error: unknown) =>
+                    toast.fail('Couldn’t delete the tag', error)
+                  ),
             }),
 
           editingId,
@@ -270,12 +303,22 @@ export function Tags({
             void tagOperations
               .rename(oldName, newName)
               .then((result) => reportTagBatch(toast, result, 'rename'))
-              .catch((error: unknown) => toast.fail('Couldn’t rename the tag', error))
-              .finally(() => setPendingRenames((current) => current.filter((entry) => entry !== pending)));
+              .catch((error: unknown) =>
+                toast.fail('Couldn’t rename the tag', error)
+              )
+              .finally(() =>
+                setPendingRenames((current) =>
+                  current.filter((entry) => entry !== pending)
+                )
+              );
           },
         },
       })}
-      <Dialog open={confirmation.pending !== null} onClose={confirmation.cancel} size="medium">
+      <Dialog
+        open={confirmation.pending !== null}
+        onClose={confirmation.cancel}
+        size="medium"
+      >
         {confirmation.pending && (
           <Confirmation
             title={confirmation.pending.title}

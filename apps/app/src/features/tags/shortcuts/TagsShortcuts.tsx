@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppIcon } from '@shared/icon';
 import { Section } from '@app/layouts/sidebar/section/Section';
 import { Navigation } from '@app/layouts/sidebar/navigation/Navigation';
@@ -10,11 +10,13 @@ import { MenuItem } from '@components/menu/MenuItem';
 import { MenuGroupTitle } from '@components/menu/MenuGroupTitle';
 import { useConfirmationSurface } from '@components/confirmation/useConfirmationSurface';
 import { useToast } from '@components/toast/ToastProvider';
+
 import type { TagStyle } from '@core/vault/models/Tag';
 
 import { tagsShortcuts, type TagsShortcutId } from './tagsShortcuts.config';
 
 interface TagsShortcutsProps {
+  hasTags: boolean;
   /**
    * Asks the sidebar to open the New tag dialog. The dialog is hosted by
    * Sidebar (not here) so the sidebar top controls' New tag can open the
@@ -38,6 +40,7 @@ const TAG_STYLE_OPTIONS: readonly { style: TagStyle; label: string }[] = [
 ];
 
 export function TagsShortcuts({
+  hasTags,
   onRequestNewTag,
   unusedTagCount,
   onTidyUp,
@@ -51,6 +54,12 @@ export function TagsShortcuts({
   const [isStyleMenuOpen, setIsStyleMenuOpen] = useState(false);
   const tidyUpRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    if (!hasTags) {
+      setIsStyleMenuOpen(false);
+    }
+  }, [hasTags]);
+
   const requestRestyle = (style: TagStyle, label: string) => {
     confirmation.request({
       title: `Restyle tags to ${label}?`,
@@ -58,7 +67,9 @@ export function TagsShortcuts({
       confirmLabel: 'Restyle',
       confirmVariant: 'primary',
       onConfirm: () => {
-        void onRestyle(style).catch((error: unknown) => toast.fail('Couldn’t restyle the tags', error));
+        void onRestyle(style).catch((error: unknown) =>
+          toast.fail('Couldn’t restyle the tags', error)
+        );
       },
     });
   };
@@ -76,7 +87,9 @@ export function TagsShortcuts({
       }`,
       confirmLabel: 'Remove',
       onConfirm: () => {
-        void onTidyUp().catch((error: unknown) => toast.fail('Couldn’t remove the unused tags', error));
+        void onTidyUp().catch((error: unknown) =>
+          toast.fail('Couldn’t remove the unused tags', error)
+        );
       },
     });
   };
@@ -91,23 +104,29 @@ export function TagsShortcuts({
 
   return (
     <Section>
-      {tagsShortcuts.map((shortcut) => (
-        <Navigation
-          key={shortcut.id}
-          title={shortcut.title}
-          leading={<AppIcon icon={shortcut.icon} />}
-          disabled={shortcut.disabled}
-          // Same open-menu state as a row's three-dot menu (Note/Folder/Task): the hover look, not `selected`.
-          forceHover={shortcut.id === 'tidy-up' && isStyleMenuOpen}
-          onClick={() => onClickShortcut(shortcut.id)}
-          {...(shortcut.id === 'tidy-up'
-            ? { ref: tidyUpRef, 'aria-haspopup': 'menu' as const, 'aria-expanded': isStyleMenuOpen }
-            : {})}
-        />
-      ))}
+      {tagsShortcuts
+        .filter((shortcut) => hasTags || shortcut.id !== 'tidy-up')
+        .map((shortcut) => (
+          <Navigation
+            key={shortcut.id}
+            title={shortcut.title}
+            leading={<AppIcon icon={shortcut.icon} />}
+            disabled={shortcut.disabled}
+            // Same open-menu state as a row's three-dot menu (Note/Folder/Task): the hover look, not `selected`.
+            forceHover={shortcut.id === 'tidy-up' && isStyleMenuOpen}
+            onClick={() => onClickShortcut(shortcut.id)}
+            {...(shortcut.id === 'tidy-up'
+              ? {
+                  ref: tidyUpRef,
+                  'aria-haspopup': 'menu' as const,
+                  'aria-expanded': isStyleMenuOpen,
+                }
+              : {})}
+          />
+        ))}
 
       <Overlay
-        open={isStyleMenuOpen}
+        open={hasTags && isStyleMenuOpen}
         onClose={() => setIsStyleMenuOpen(false)}
         anchorRef={tidyUpRef}
         side="right"
@@ -142,7 +161,11 @@ export function TagsShortcuts({
         </Menu>
       </Overlay>
 
-      <Dialog open={confirmation.pending !== null} onClose={confirmation.cancel} size="medium">
+      <Dialog
+        open={confirmation.pending !== null}
+        onClose={confirmation.cancel}
+        size="medium"
+      >
         {confirmation.pending && (
           <Confirmation
             title={confirmation.pending.title}

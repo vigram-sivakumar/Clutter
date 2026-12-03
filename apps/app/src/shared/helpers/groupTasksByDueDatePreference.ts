@@ -10,7 +10,7 @@ import { createBooleanPreference } from './storedPreference';
  * Presentation only: which tasks are in a section and their order come from `groupTasks` either way, and the collection
  * pages are never affected. Nothing is written to a task or a note.
  */
-export const DEFAULT_GROUP_TASKS_BY_DUE_DATE = true;
+export const DEFAULT_GROUP_TASKS_BY_DUE_DATE = false;
 
 const STORAGE_KEY = 'clutter-group-tasks-by-due-date';
 
@@ -22,5 +22,8 @@ export const {
 
 /** The current choice, re-read (and the component re-rendered) whenever Settings changes it. */
 export function useGroupTasksByDueDate(): boolean {
-  return useSyncExternalStore(subscribeGroupTasksByDueDate, readGroupTasksByDueDate);
+  return useSyncExternalStore(
+    subscribeGroupTasksByDueDate,
+    readGroupTasksByDueDate
+  );
 }

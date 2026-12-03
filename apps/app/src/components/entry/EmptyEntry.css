@@ -9,11 +9,11 @@
    of ellipsizing, and the row grows with it (never shorter than a normal row). */
 .empty-entry {
   height: auto;
-  min-height: var(--height-lg);
+  min-height: 1lh;
 }
 .empty-entry .entry__content {
   height: auto;
-  padding-block: var(--space-6);
+  /* padding-block: var(--space-6); */
   overflow: visible;
   white-space: normal;
   text-overflow: clip;
