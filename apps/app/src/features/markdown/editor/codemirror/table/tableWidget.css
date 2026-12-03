@@ -271,6 +271,12 @@
   font-weight: var(--fw-regular);
   border-bottom: var(--cm-table-border-thickness) solid
     var(--cm-table-border-color);
+}
+
+/* Header appearance is independent of Markdown's structural header row.
+ * Both preferences default off; neither changes cell geometry. */
+:root[data-table-header-row] .cm-editor .cm-table-wrapper thead th,
+:root[data-table-header-column] .cm-editor .cm-table-wrapper tr > :is(th, td):first-child {
   color: var(--foreground-secondary);
   background: var(--surface-layer-subtle);
 }
@@ -355,18 +361,12 @@
   background: transparent;
 }
 
-/* A selected header cell (a column selection spanning the header, or —
- * now that the header is a selectable row like any other,
- * `tableSelection.ts`'s own `row` kind doc comment — a selected header
- * row) must keep its own `thead th` background (`--surface-secondary`,
- * above) rather than the plain `transparent` the general selected-cell
- * rule above sets: that rule predates header cells ever being selectable
- * this way and never accounted for `thead th` already carrying a
- * background of its own, unlike an ordinary `td`, which has none to lose.
- * More specific than the rule above (adds `thead`), so it wins without
- * `!important`. */
-.cm-editor .cm-table-wrapper thead th.cm-table-column-selected,
-.cm-editor .cm-table-wrapper thead tr.cm-table-row-selected > th {
+/* Preserve the existing selected-header paint only for visually enabled
+ * headers. Ordinary selected cells keep the shared structural outline. */
+:root[data-table-header-row] .cm-editor .cm-table-wrapper thead th.cm-table-column-selected,
+:root[data-table-header-row] .cm-editor .cm-table-wrapper thead tr.cm-table-row-selected > th,
+:root[data-table-header-column] .cm-editor .cm-table-wrapper tr > :is(th, td):first-child.cm-table-column-selected,
+:root[data-table-header-column] .cm-editor .cm-table-wrapper tr.cm-table-row-selected > :is(th, td):first-child {
   background: var(--surface-secondary);
 }
 
