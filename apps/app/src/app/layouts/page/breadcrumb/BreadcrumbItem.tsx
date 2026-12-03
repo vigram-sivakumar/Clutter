@@ -12,16 +12,10 @@ export interface BreadcrumbItemProps {
   /** This crumb is the Space root — shown with the active Space's avatar instead of `icon`. */
   isSpaceRoot?: boolean;
 
-  isIconOnly?: boolean;
-  /**
-   * The trailing crumb — whatever the user is already looking at. Renders
-   * as a plain label rather than a button, since there is nowhere for it
-   * to navigate (buildBreadcrumbs deliberately gives this crumb no
-   * onClick). aria-current="page" is the standard breadcrumb equivalent —
-   * keeps the crumb readable to assistive tech while dropping the
-   * interactive semantics (no hover, no cursor, no button role).
-   */
+  /** The active page is a static label unless it opens an ancestor menu. */
   isCurrentPage?: boolean;
+  /** Defined only for a current-page menu trigger; shares the overlay's open state. */
+  menuOpen?: boolean;
   onClick?: () => void;
 }
 
@@ -29,14 +23,15 @@ export const BreadcrumbItem = forwardRef<
   HTMLButtonElement,
   BreadcrumbItemProps
 >(function BreadcrumbItem(
-  { id, title, icon, emoji, isSpaceRoot, isIconOnly, isCurrentPage, onClick },
+  { id, title, icon, emoji, isSpaceRoot, isCurrentPage, menuOpen, onClick },
   ref
 ) {
   const spaceAvatar = useActiveSpaceAvatar();
+  const isMenuTrigger = menuOpen !== undefined;
+  const isStaticCurrent = isCurrentPage && !isMenuTrigger;
   const className = [
     'breadcrumb-item',
-    isIconOnly && 'breadcrumb-item--icon',
-    isCurrentPage && 'breadcrumb-item--current',
+    isStaticCurrent && 'breadcrumb-item--current',
   ]
     .filter(Boolean)
     .join(' ');
@@ -49,11 +44,12 @@ export const BreadcrumbItem = forwardRef<
         icon && <AppIcon icon={icon} emoji={emoji} />
       )}
 
-      {!isIconOnly && <span className="breadcrumb-item--title">{title}</span>}
+      <span className="breadcrumb-item--title">{title}</span>
+      {isMenuTrigger && <AppIcon icon="caretDown" size={12} />}
     </>
   );
 
-  if (isCurrentPage) {
+  if (isStaticCurrent) {
     return (
       <span className={className} id={id} aria-current="page">
         {content}
@@ -62,7 +58,16 @@ export const BreadcrumbItem = forwardRef<
   }
 
   return (
-    <button ref={ref} className={className} id={id} onClick={onClick}>
+    <button
+      type="button"
+      ref={ref}
+      className={className}
+      id={id}
+      onClick={onClick}
+      aria-current={isCurrentPage ? 'page' : undefined}
+      aria-haspopup={isMenuTrigger ? 'menu' : undefined}
+      aria-expanded={menuOpen}
+    >
       {content}
     </button>
   );
