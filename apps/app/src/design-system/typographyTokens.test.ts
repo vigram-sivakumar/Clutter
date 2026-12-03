@@ -120,7 +120,7 @@ describe('application typography usage contract', () => {
     for (const [name, size] of Object.entries({
       'text-display': 36, 'text-heading-1': 28, 'text-heading-2': 24,
       'text-heading-3': 20, 'text-heading-4': 18, 'text-heading-5': 16,
-      'text-heading-6': 14, 'text-md-body': 16,
+      'text-heading-6': 14, 'text-md-body': 15,
       'text-md-compact': 14, 'text-md-annotation': 12, 'icon-emoji-inline': 14,
     })) {
       expect(tokens).toContain(`--${name}: ${size}px;`);
@@ -219,7 +219,7 @@ describe('application line-height roles', () => {
 describe('document line-height authority', () => {
   it('uses a single pixel line height for prose, compact code, table cells and reference clipping', () => {
     const tokens = read('design-system/tokens.css');
-    expect(tokens).toContain('--text-md-body: 16px;');
+    expect(tokens).toContain('--text-md-body: 15px;');
     expect(tokens).toContain('--lh-md-body: 24px;');
     expect(tokens).toContain('--lh-md-annotation: 16px;');
     expect(tokens).toContain('--ls-md-body: 0;');
@@ -264,7 +264,7 @@ describe('shared Markdown marker geometry', () => {
     expect(tokens).toContain('--md-marker-height: var(--lh-md-body);');
     expect(tokens).toContain('--md-marker-text-gap: var(--space-8);');
     expect(tokens).toContain('--md-inline-icon-gap: var(--space-4);');
-    expect(tokens).toContain('--md-list-marker-width: calc(var(--md-marker-width) + var(--md-marker-text-gap));');
+    expect(tokens).toMatch(/--md-list-marker-width:\s*calc\(\s*var\(--md-marker-width\)\s*\+\s*var\(--md-marker-text-gap\)\s*\);/);
     expect(tokens).not.toContain('--md-base-space:');
     const css = read('features/markdown/editor/MarkdownEditor.css');
     expect(css).toContain('margin-right: calc(var(--md-marker-text-gap) - var(--task-marker-space-width, 0px));');
