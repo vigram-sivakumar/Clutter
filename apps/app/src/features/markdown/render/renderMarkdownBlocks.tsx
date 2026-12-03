@@ -66,7 +66,7 @@ const LIST_NODE_NAMES: ReadonlySet<string> = new Set(['BulletList', 'OrderedList
 type CellAlignment = 'left' | 'center' | 'right' | undefined;
 
 /**
- * The task checkbox, drawn exactly as the editor draws it — same circle
+ * The task checkbox, drawn exactly as the editor draws it — same rounded-square
  * glyphs as `shared/icon/svg/checkbox-checked.svg`/`checkbox-unchecked.svg`
  * (the editor's `TaskCheckboxWidget` inlines the same markup, since neither
  * a widget nor this renderer can use the `.svg?react` asset's component for
@@ -85,7 +85,7 @@ function TaskCheckboxIcon({ checked }: { checked: boolean }): ReactNode {
     >
       {checked ? (
         <>
-          <circle cx="8" cy="8" r="8" fill="currentColor" />
+          <rect x="0" y="0" width="16" height="16" rx="6" fill="currentColor" />
           <path
             d="M5 8.42857L6.8 11L11 5"
             stroke="var(--icon-on-accent, #FFF)"
@@ -95,7 +95,7 @@ function TaskCheckboxIcon({ checked }: { checked: boolean }): ReactNode {
           />
         </>
       ) : (
-        <circle cx="8" cy="8" r="7.5" stroke="currentColor" />
+        <rect x="0.6" y="0.6" width="14.8" height="14.8" rx="5.4" stroke="currentColor" strokeWidth="1.2" />
       )}
     </svg>
   );
