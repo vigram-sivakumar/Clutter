@@ -88,3 +88,22 @@ M4b measured entry-static JS 3,498,420 to 2,526,428 bytes (27.78% reduction), gz
 ## Documentation restructuring regression evidence
 
 Owner-supplied Vitest output at 166c67ac6a2c973042db57855a1e93740aba3568: 18,413/18,413 tests across 976/976 files passed in 229.40 s. See [acceptance evidence](../engineering/documentation-acceptance.md#documentation-candidate-regression-evidence) for scope and limitations. No release or new native acceptance is implied; follow-up documentation-only commits may reuse this result only when the tested non-documentation tree remains unchanged.
+
+
+## Portable verification candidate — 4 December 2026
+
+Candidate source: `13c76d888a88e388e3b3272e6b0f5fbf293e9dce`, based on main `d40f09d79ade234161b8ca8c1aa6a53354d7ba80`. Linux, Node 22.16.0, Python 3.13.5. Standalone files were copied from GitHub into an isolated temporary directory and their Git blob hashes verified against the candidate. No full checkout or installed application dependencies were available.
+
+| Executed check | Observed outcome |
+| --- | --- |
+| `node --test scripts/verify.test.mjs` | 3 passed, 0 failed |
+| `python3 -I apps/app/scripts/test-compare-bundles.py` | 6 passed, 0 failed |
+| `python3 -I apps/app/scripts/test-release-provenance.py` | 9 passed, 0 failed |
+| `node --test packages/automation/atomic-test/evidence.test.mjs` | 3 passed, 0 failed; filename-only fixture mirrors the tracked native spec inventory, not native execution |
+| `node scripts/verify.mjs native` on Linux | Expected refusal, exit 1 |
+| `bash -n apps/app/scripts/check-release.sh` | Passed for this script |
+| `bash apps/app/scripts/check-release.sh --invalid` | Expected usage refusal, exit 2 |
+
+Total: 21 standalone regression cases passed. The runner tests validate the plan and fail-closed routing using an injected executor, not execution of all downstream commands. Bundle comparison and provenance tests use temporary fixtures; no production package was verified. No release is approved.
+
+**Blocked:** Git clone/remote access failed in the execution container (GitHub DNS unavailable), npm dependencies are not cached, and the GitHub connector provides source/log access rather than a terminal. The full Vitest inventory, TypeScript builds, architecture gate, Worker tests, native Cargo, native UI/atomic harnesses, security advisory checks, and packaged/update verification remain unexecuted for this candidate. Public appcast/privacy/support URLs could not be independently retrieved in this session. Do not interpret this partial result as a full portable or native pass. No paid/cloud runner, production signing credentials, notarisation, or publication was requested or configured. The owner-directed distribution choice is ad-hoc direct distribution, subject to existing release integrity gates and a verified first-launch experience on another Mac.
