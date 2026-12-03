@@ -409,9 +409,9 @@
   pointer-events: none;
 }
 
-/* Tables fill the prose column within the column bounds. When minimum
- * column widths exceed it, the scrollport can extend symmetrically within
- * the actual page pane, without widening the editor or other blocks. */
+/* Columns hug rendered content within the bounds and share spare prose
+ * width. The existing scrollport can extend symmetrically within the page
+ * pane without widening the editor or other blocks. */
 .cm-editor .cm-table-wrapper--auto-widths {
   --cm-table-column-min: 110px;
   --cm-table-column-max: 420px;
@@ -457,7 +457,7 @@
       calc(100cqw - 2 * var(--cm-table-handle-gutter) - var(--cm-table-add-column-space))
     );
     --cm-table-target-width: max(
-      100%, var(--cm-table-column-count) * var(--cm-table-column-min)
+      100%, var(--cm-table-sized-width, calc(var(--cm-table-column-count) * var(--cm-table-column-min)))
     );
     --cm-table-visible-scroll-width: min(
       calc(var(--cm-table-target-width) + var(--cm-table-inline-clearance)),
@@ -476,18 +476,21 @@
   }
 }
 .cm-editor .cm-table-wrapper--auto-widths .cm-table-layout {
-  /* The expanded scrollport content box now shows more of the minimum
-   * width table before native horizontal overflow is needed. */
-  width: clamp(
+  /* The projection supplies the bounded intrinsic/fill width once mounted.
+   * Keep the original bounded fallback for detached/unmeasurable widgets. */
+  width: var(--cm-table-sized-width, clamp(
     calc(var(--cm-table-column-count) * var(--cm-table-column-min)),
     100%,
     calc(var(--cm-table-column-count) * var(--cm-table-column-max))
-  );
+  ));
 }
 .cm-editor .cm-table-wrapper--auto-widths table {
   table-layout: fixed;
   width: 100%;
   box-sizing: border-box;
+}
+.cm-editor .cm-table-wrapper--auto-widths col {
+  width: var(--cm-table-column-width, auto);
 }
 .cm-editor .cm-table-wrapper--auto-widths th,
 .cm-editor .cm-table-wrapper--auto-widths td {
@@ -506,4 +509,28 @@
 }
 .cm-editor .cm-table-wrapper--auto-widths .cm-table-cell-wrapper .cm-editor {
   max-width: 100%;
+}
+
+/* Temporary intrinsic-size measurement of the same static inline markup.
+ * The zero-area inert container does not participate in scroll or layout;
+ * each probe cell uses the real cell's typography, padding and width bounds. */
+.cm-editor .cm-table-sizing-probe {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.cm-editor .cm-table-wrapper--auto-widths .cm-table-sizing-probe > .cm-table-sizing-cell {
+  display: block;
+  width: max-content;
+  min-width: var(--cm-table-column-min);
+  max-width: var(--cm-table-column-max);
+  padding: var(--space-6) var(--space-12);
+  border-inline-end: var(--cm-table-border-thickness) solid transparent;
+  font-size: var(--text-md-compact);
+  line-height: var(--lh-md-body);
+  font-weight: var(--fw-regular);
 }
