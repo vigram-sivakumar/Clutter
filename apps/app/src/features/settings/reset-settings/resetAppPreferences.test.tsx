@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
 
+import {
+  DEFAULT_TABLE_HEADER_ROW, DEFAULT_TABLE_HEADER_COLUMN,
+  readTableHeaderRow, readTableHeaderColumn,
+  writeTableHeaderRow, writeTableHeaderColumn,
+} from '@shared/helpers/tableHeaderPreference';
+
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -134,6 +140,8 @@ function customizeEveryPreference() {
   writePreserveBulletStyle(false);
   writeEnableEmojiLists(false);
   writePreferClutterQuoteSyntax(true);
+  writeTableHeaderRow(true);
+  writeTableHeaderColumn(true);
 }
 
 /** What is NOT a setting — interface layout and remembered picks — and must survive a settings reset. */
@@ -176,6 +184,8 @@ describe('resetAppPreferences', () => {
     expect(readPreserveBulletStyle()).toBe(DEFAULT_PRESERVE_BULLET_STYLE);
     expect(readEnableEmojiLists()).toBe(DEFAULT_ENABLE_EMOJI_LISTS);
     expect(readPreferClutterQuoteSyntax()).toBe(DEFAULT_PREFER_CLUTTER_QUOTE_SYNTAX);
+    expect(readTableHeaderRow()).toBe(DEFAULT_TABLE_HEADER_ROW);
+    expect(readTableHeaderColumn()).toBe(DEFAULT_TABLE_HEADER_COLUMN);
   });
 
   it('removes the saved values rather than writing the defaults — a missing value is the default', () => {
