@@ -22,11 +22,9 @@ import {
   separatorRangeAfter,
 } from './listMarkerDecoration';
 import {
-  getBulletMarkerFootprintPx,
-  getEmojiMarkerFootprintPx,
+  getFixedListMarkerWidthPx,
   getOrderedMarkerFootprintPx,
   getTaskMarkerFootprintPx,
-  getTaskSeparatorWidthPx,
 } from './listMarkerWidth';
 
 /**
@@ -151,16 +149,9 @@ function taskSeparatorRangeAfter(
  * `[ ]` run (own doc comment: "`1. [ ] Task` -> `☐ Task`, number included
  * in the concealed range") and replaces it with one fixed-width checkbox
  * widget — so a task item's *own* footprint is always
- * `getTaskMarkerFootprintPx()`, regardless of bullet/ordered kind or
- * digit count, never the measured ordered-marker width. That concealment
- * stops exactly at the `TaskMarker` node's own end, though — the real
- * separator character(s) between `]` and the item's actual content are
- * deliberately left as ordinary, visible source text (confirmed by
- * reading `taskCheckboxDecoration.ts` directly), so this function adds
- * one further term for task items specifically: that separator's own
- * measured width (`getTaskSeparatorWidthPx()`), the same "real rendered
- * text, not a token" measurement approach `getOrderedMarkerFootprintPx()`
- * already uses for the ordered marker's own digits.
+ * `getTaskMarkerFootprintPx()`, regardless of the hidden marker kind.
+ * The shared geometry owner accounts for the retained source separator and
+ * its compensated CSS gap without measuring DOM margins.
  */
 function ownListItemIndentPx(
   view: EditorView,
@@ -197,20 +188,14 @@ function ownListItemIndentPx(
     const separatorText = taskSeparator
       ? state.sliceDoc(taskSeparator.from, taskSeparator.to)
       : '';
-    return (
-      leadingPx +
-      getTaskMarkerFootprintPx(view) +
-      getTaskSeparatorWidthPx(view, separatorText)
-    );
+    return leadingPx + getTaskMarkerFootprintPx(view, separatorText);
   }
 
   const markerText = state.sliceDoc(marker.from, separator.to);
   const markerFootprintPx =
     kind === 'ordered'
       ? getOrderedMarkerFootprintPx(view, markerText)
-      : kind === 'emoji'
-        ? getEmojiMarkerFootprintPx(view)
-        : getBulletMarkerFootprintPx(view);
+      : getFixedListMarkerWidthPx();
 
   return leadingPx + markerFootprintPx;
 }

@@ -267,7 +267,7 @@ describe('shared Markdown marker geometry', () => {
     expect(tokens).toMatch(/--md-list-marker-width:\s*calc\(\s*var\(--md-marker-width\)\s*\+\s*var\(--md-marker-text-gap\)\s*\);/);
     expect(tokens).not.toContain('--md-base-space:');
     const css = read('features/markdown/editor/MarkdownEditor.css');
-    expect(css).toContain('margin-right: calc(var(--md-marker-text-gap) - var(--task-marker-space-width, 0px));');
+    expect(css).toMatch(/margin-right:\s*calc\(\s*var\(--md-marker-text-gap\)\s*-\s*var\(--task-marker-space-width,\s*0px\)\s*\);/);
     expect(css).toContain('margin-inline-end: var(--md-inline-icon-gap);');
     expect(css).toContain('left: calc(-1 * var(--md-list-marker-width));');
     expect(css).toContain('background-position: var(--quote-bar-side) top;');

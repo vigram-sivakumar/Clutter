@@ -10,9 +10,11 @@ import { markdownLanguageExtension } from '../markdownLanguage';
 import { getLeadingWhitespaceWidthPx } from '../../../../../design-system/markdownIndent';
 import { listLineDecoration } from './listLineDecoration';
 import { listMarkerDecoration } from './listMarkerDecoration';
+import { taskCheckboxDecoration } from '../task/taskCheckboxDecoration';
+import { getTaskCheckboxActivation } from '../task/taskCheckboxActivation';
+import { findTaskMarkerAt } from '../task/taskEngagement';
 import {
   getFixedListMarkerWidthPx,
-  getFixedMarkerWidthPx,
   refreshListMarkerWidthCache,
 } from './listMarkerWidth';
 
@@ -93,16 +95,7 @@ describe('listLineDecoration', () => {
   });
 
   it('a task item gets cm-list-line with the same indent regardless of its own concealed ordered/bullet kind or digit count', () => {
-    // Task items get their own dedicated fixed footprint
-    // (`getTaskMarkerFootprintPx()`) since taskCheckboxDecoration.ts
-    // conceals the *entire* marker+separator+"[ ]" run — the concealed
-    // kind/digit-count must never leak into the reserved indent. This
-    // does not assert equality with a *plain* bullet/ordered item's own
-    // indent: those use a different footprint function
-    // (`getBulletMarkerFootprintPx()`/`getOrderedMarkerFootprintPx()`),
-    // which in the real app resolves to a different real pixel value
-    // (each marker kind carries its own trailing-margin rule) — see
-    // `listMarkerWidth.ts`'s own doc comment.
+    // The concealed marker kind/digit count must not affect the task footprint.
     const bulletTask = mountView('- [ ] task item');
     const orderedTask = mountView('100. [ ] task item');
 
@@ -134,7 +127,7 @@ describe('listLineDecoration', () => {
      * `listMarkerWidth.ts`'s own doc comment for the 4.1875px measured
      * in the app's actual font).
      */
-    it('adds the real separator-space width on top of the checkbox footprint', () => {
+    it('reserves the full slot plus gap on the first render including the retained source space', () => {
       const measureText = vi.fn((text: string) => ({ width: text.length * 5 }));
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
         font: '',
@@ -143,10 +136,7 @@ describe('listLineDecoration', () => {
       refreshListMarkerWidthCache();
 
       const view = mountView('- [ ] task item');
-      const expectedFootprint = getFixedMarkerWidthPx(); // box + margin (0 in jsdom, no stylesheet)
-      const expectedSeparator = 5; // one space char, mocked at 5px/char
-
-      expect(indentPx(nthLine(view, 0))).toBe(expectedFootprint + expectedSeparator);
+      expect(indentPx(nthLine(view, 0))).toBe(getFixedListMarkerWidthPx());
     });
 
     it('is uniform regardless of the concealed marker being bullet or ordered, or its digit count', () => {
@@ -188,10 +178,39 @@ describe('listLineDecoration', () => {
       refreshListMarkerWidthCache();
 
       const view = mountView('- [ ]   task item'); // 3 spaces after "]"
-      const expectedFootprint = getFixedMarkerWidthPx();
-
-      expect(indentPx(nthLine(view, 0))).toBe(expectedFootprint + 3 * 5);
+      // One space is compensated in the gap; two additional spaces remain.
+      expect(indentPx(nthLine(view, 0))).toBe(getFixedListMarkerWidthPx() + 2 * 5);
     });
+  });
+
+  it('keeps the task indent correct on opening and reopening, before any checkbox transaction', () => {
+    const doc = '- [ ] another task\n- [ ] ' + 'A long task that wraps in the editor. '.repeat(10);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      font: '', measureText: (text: string) => ({ width: text.length * 3.787109375 }),
+    } as unknown as CanvasRenderingContext2D);
+    refreshListMarkerWidthCache();
+    try {
+      for (let i = 0; i < 3; i++) {
+        const view = mountView(doc, [taskCheckboxDecoration()]);
+        try {
+          const expected = getFixedListMarkerWidthPx();
+          expect(indentPx(nthLine(view, 1))).toBe(expected);
+          expect(view.state.doc.toString()).toBe(doc);
+          expect(view.dom.querySelectorAll('.cm-task-checkbox').length).toBeGreaterThan(0);
+          const marker = findTaskMarkerAt(view.state, 3);
+          expect(marker).not.toBeNull();
+          const toggle = getTaskCheckboxActivation(view, marker!);
+          expect(toggle).not.toBeNull();
+          toggle!();
+          expect(view.state.doc.toString()).toBe(doc.replace('[ ]', '[x]'));
+          expect(indentPx(nthLine(view, 1))).toBe(expected);
+        } finally {
+          view.destroy();
+        }
+      }
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('an empty item (marker + separator, no content yet) still gets cm-list-line', () => {

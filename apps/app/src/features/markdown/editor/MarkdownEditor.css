@@ -1048,7 +1048,7 @@
  * inherited hanging indent. Fixed markers reserve slot + gap; ordered
  * numbers can grow to fit their source text. listMarkerWidth.ts owns the
  * matching width calculation. No inner optical padding or flex centring.
- * The class cm-list-marker remains a shared measurement hook for ordered
+ * The class cm-list-marker is a shared presentation hook for ordered
  * and emoji marks; bullet glyph painting uses its own hook below.
  */
 .cm-editor .cm-list-marker,
