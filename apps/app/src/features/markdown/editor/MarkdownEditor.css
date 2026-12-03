@@ -101,10 +101,12 @@
  * no collision, unlike an earlier per-line-padding-class version of this
  * system.
  */
+/* Ordinary text lines own layout, not a rounded paint surface.
+   Rounding here clips any background at the page's start edge (quote bar).
+   Actual painted surfaces own their own radius below. */
 .markdown__editor .cm-line {
   padding-block: 0;
   padding-inline: 0;
-  border-radius: var(--radius-md);
 }
 
 /*
@@ -705,6 +707,7 @@
 
 .cm-editor .cm-code-block-line {
   position: relative;
+  border-radius: var(--radius-md);
   font-family:
     Roboto Mono,
     monospace;
@@ -1947,6 +1950,12 @@
 .cm-editor .cm-reveal-line {
   background-color: transparent;
   transition: background-color 400ms ease;
+}
+
+/* The in-line media/table reveal surface retains its prior corners during
+   the fade. A quote's start-edge background must not be clipped by them. */
+.cm-editor .cm-reveal-line:not(.cm-quote-line) {
+  border-radius: var(--radius-md);
 }
 
 /* Existing image/PDF/table line cue: do not expand or obscure their object

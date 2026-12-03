@@ -109,6 +109,18 @@ describe('quote bar: the CSS (MarkdownEditor.css)', () => {
     expect(css).not.toMatch(/\.cm-block-separator(?:[^\n,{]*)::(?:before|after)/);
   });
 
+  it('keeps the base line unrounded so its start-edge bar is not clipped on every physical row', () => {
+    const line = /\.markdown__editor \.cm-line \{([^}]+)\}/.exec(css)?.[1];
+    expect(line).toBeDefined();
+    expect(line).toContain('padding-block: 0');
+    expect(line).toContain('padding-inline: 0');
+    expect(line).not.toMatch(/border-radius|border-(?:start|end|top|bottom)-[a-z-]*radius/);
+    const code = /\.cm-editor \.cm-code-block-line \{([^}]+)\}/.exec(css)?.[1];
+    expect(code).toContain('border-radius: var(--radius-md)');
+    const reveal = /\.cm-editor \.cm-reveal-line:not\(\.cm-quote-line\) \{([^}]+)\}/.exec(css)?.[1];
+    expect(reveal).toContain('border-radius: var(--radius-md)');
+  });
+
   it('squares the joined ends so the bar reads as one straight piece', () => {
     expect(css).toContain(`${SPACER} {\n  --quote-bar-top-cap: 0px;\n  --quote-bar-bottom-cap: 0px;\n}`);
     expect(css).toContain(
