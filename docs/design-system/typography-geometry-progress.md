@@ -1,6 +1,6 @@
 # Typography and geometry standardisation — sprint progress
 
-**Status:** in progress; isolated, unverified candidate. Started 2026-12-02. Updated 2026-12-03.
+**Status:** automated verification passed on `a19e01b9`; native acceptance and final source audit pending. Started 2026-12-02. Updated 2026-12-03.
 
 Branch: `testing/ui-typography-standardisation`. Base: `82b192922d7bff99aa0d6e86964e5651048fcda1`. Runtime checkpoint when this ledger was created: `4c7356c793841542fb8b627e2bd7ad031e720f4e`. The agreed design and behavioural impact matrix live in [typography.md](typography.md); this ledger tracks delivery and evidence, not a competing specification. Follow [workflow §7](../engineering/implementation-workflow.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents), including the testing-branch exception. No main merge or release until exact-tree acceptance and explicit owner approval.
 
@@ -8,14 +8,14 @@ Branch: `testing/ui-typography-standardisation`. Base: `82b192922d7bff99aa0d6e86
 
 | Workstream | State | Evidence / remaining work |
 | --- | --- | --- |
-| UI font sizes | Candidate implemented | 20/14/13/12 role migration; source assertions added; complete tracked consumer audit and execution outstanding. |
+| UI font sizes | Automated regression passed | 20/14/13/12 role migration; source assertions passed; final inventory and native checks pending. |
 | UI line height and tracking | Candidate implemented in reviewed consumers | Four role heights and zero tracking; final inherited/shorthand/legacy consumer inventory outstanding. |
 | Document typography | Candidate implemented | Body 16/24, compact 14/24, annotations 12/16, heading tracking, divider and caret-clearance migration. Review line-level heading metrics, table and inline layout in native view. |
 | Marker geometry | Candidate implemented; optical/native checks outstanding | 20px visual slot + 8px block gap; derive 28px source-mark footprint; compensate one measured task separator; quote bar and inline gap aligned. Variable ordered width and source anchor retained; right-alignment and exact optical parity still need native evidence. |
 | Page alignment and projections | Candidate implemented; native checks outstanding | Properties, references, valid/invalid embeds, code headers, rich preview, folding gutter; verify actual common origins and first-line alignment. |
 | Decorative surfaces | Candidate implemented; native checks outstanding | Extend visual paint, not measured layout; preserve existing code/reveal/atomic object owners and selection layering. |
 | Retire superseded tokens | Candidate implemented; audit gate pending | Remaining identified consumers migrated, old declarations removed on the testing branch, whole-runtime-source regression guard added. Exact tracked-tree execution must confirm no missed references. |
-| Acceptance and integration | Blocked by missing execution evidence | Build, architecture checks, affected/full tests and native WebKit/Tauri verification; exact commit and owner approval required. |
+| Acceptance and integration | Automated gate passed; native gate pending | Build and full regression passed on `a19e01b9`; final source audit, native WebKit/Tauri verification and owner approval required. |
 
 Implementation checkpoints are not verified milestones. Do not report a percentage based on file count.
 
@@ -38,6 +38,11 @@ Implementation checkpoints are not verified milestones. Do not report a percenta
 | `3fbc1b75` | Card header alignment and decorative surfaces | Source review; not executed |
 | `d305dead` | Extended navigation reveal layer | Source review; not executed |
 | `2c82dbb` | Token retirement candidate | Local build failed at TypeScript; tests not reached |
+| `6ec8893f` | TypeScript correction | Build passed; one architecture assertion failed |
+| `b5b0e570` | Pill ownership and typography refinements | Included in verified descendant |
+| `c989f920` | Shared spacing refinement | Superseded by owner CSS refinement |
+| `1a83ac1e9` | Owner spacing and welcome colour refinements | Included in verified descendant |
+| `a19e01b9` | Reconciled regression assertions and documentation | Full regression passed; native gate pending |
 
 ## Current findings and constraints
 
@@ -53,9 +58,9 @@ Implementation checkpoints are not verified milestones. Do not report a percenta
 | Gate | Result |
 | --- | --- |
 | Source/contract review | Partial; ongoing across affected owners |
-| Build / type checking | Passed on reported `6ec8893f` run (full suite reached); correction pending rebuild |
-| Targeted and full app regression | 18,644 passed / 1 failed (18,645); 982 passed / 1 failed files (983); 234.62s on reported `6ec8893f` run; correction pending rerun |
-| Architecture/consumer audit | Partial; tracked-tree audit pending |
+| Build / type checking | Passed on `a19e01b9`, as evidenced by completion of the chained verification command; standalone build output not included in pasted excerpt |
+| Targeted and full app regression | 18,647/18,647 tests, 983/983 files, 232.48s on `a19e01b9`; no failures |
+| Architecture/consumer audit | Collection ownership guard 19/19 and full runtime-source regression guards passed; separate tracked-tree inventory pending |
 | Native WebKit/Tauri | Not run |
 | Exact candidate approval | Not obtained |
 | Main / release | Not performed |
@@ -105,3 +110,7 @@ Owner approved 6px as the standard title/description gap, matching the existing 
 ### Owner refinements and verification preparation — 2026-12-03
 
 Owner pushed `1a83ac1e9ae845cbdbe54e222bf40e122ea8126f` (two CSS files, three replacements). Reviewed the exact source against `c989f920`: both shared SettingsEntry vertical gaps now use `--space-4`, superseding the earlier six-pixel target while preserving consistent spacing. Welcome description foreground changes from tertiary to secondary; size, line-height and tracking are unchanged. Updated the approved typography contract, migrated the explicit spacing assertion to the new owner-selected value and added a welcome-copy source assertion. No runtime changes in this follow-up. Source inspection confirms the collection, search and picker CSS no longer target private `.pill` classes and retain their secondary typography hooks; the collection architecture guard itself is unchanged. The previous full-suite result remains 18,644 passed / one failed on the earlier candidate, not acceptance of the current tree. Run the build, typography and collection architecture tests, then the full app suite and native WebKit verification on this candidate. Remaining source audit and native geometry checks still gate promotion. No main merge or release.
+
+### Automated acceptance evidence — 2026-12-03
+
+Owner supplied terminal output from the chained build/targeted/full verification. Final revision: `a19e01b997cd73de579138d8c886bc466a6b61f8`; final status printed no changed paths. Full Vitest suite: 983/983 files, 18,647/18,647 tests, 232.48s (start 09:47:32). Collection architecture guard: 19/19. The test cases intentionally exercising refused moves, conflicts, recovery and unconfigured integrations emitted stderr but their suites passed. The final SHA and clean status imply successful preceding commands in the `&&` chain; standalone build/targeted summaries are not present in the excerpt. Automated gate passed on this exact revision, including typography source guards. This follow-up is documentation only, with no change to tested source or tests. Native WebKit visual/interaction acceptance, the separate tracked-source inventory, explicit approval and fast-forward promotion remain pending. Verify actual marker alignment, wrapped and nested lines, caret/selection boundaries, highlight clipping and fade, table cell parity, code/embeds, UI refinements, and light/dark mode before integration. No main merge or release.
