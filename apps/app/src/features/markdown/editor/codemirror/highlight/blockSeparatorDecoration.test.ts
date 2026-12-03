@@ -301,25 +301,35 @@ describe('blockSeparatorDecoration — unordered-list marker family', () => {
 });
 
 describe('blockSeparatorDecoration — blockquotes', () => {
-  it('gives no separator at all (0px — no widget) between physical lines of the same contiguous quoted paragraph, keeping the vertical quote bar visually unbroken; still 12px before/after the whole quote', () => {
+  it('keeps 6px between physical lines of one quoted paragraph and 12px at block boundaries', () => {
     const view = mountView('Above\n> Quote line 1\n> Quote line 2\n> Quote line 3\n\nBelow');
-    // Only 3 elements, not 5 — the two contiguous-paragraph boundaries
-    // between the quote lines emit no `.cm-block-separator` at all (0px
-    // means no widget, same as the Table/FencedCode atomic case), so
-    // they simply don't appear here rather than showing up as `0`.
-    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.normal, SEPARATOR.normal]);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.normal, SEPARATOR.normal]);
     destroyView(view);
   });
 
-  it('keeps a genuine break inside a quote (a blank quoted line starting a new paragraph) at 6px — only genuinely contiguous lines get no separator at all', () => {
+  it('keeps 6px both within one quoted paragraph and at a blank quoted line', () => {
     const view = mountView('> Quote line one\n> Quote line two\n>\n> Quote line three');
-    // Line 1 -> line 2 is the contiguous case (no element, see the test
-    // above); the other two boundaries are real breaks and keep 6px.
-    expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight]);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.tight]);
     destroyView(view);
   });
 
-  it('keeps a nested blockquote at 6px throughout — every boundary here crosses a real break (a blank quoted line or a nested-quote transition), never two lines of one contiguous paragraph', () => {
+  it('keeps ordinary quote spacing when text is added and removed, for both syntaxes', () => {
+    for (const marker of ['>', '"']) {
+      const doc = marker + ' first\n' + marker + ' ';
+      const view = mountView(doc);
+      expect(separatorHeights(view)).toEqual([SEPARATOR.tight]);
+      for (const ch of ['t', 'e']) {
+        view.dispatch({ changes: { from: view.state.doc.length, insert: ch } });
+        expect(separatorHeights(view)).toEqual([SEPARATOR.tight]);
+      }
+      view.dispatch({ changes: { from: doc.length, to: view.state.doc.length } });
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(separatorHeights(view)).toEqual([SEPARATOR.tight]);
+      destroyView(view);
+    }
+  });
+
+  it('keeps a nested blockquote at 6px throughout', () => {
     const view = mountView('> Quote\n>\n> > Nested quote\n> >\n> > More nested\n>\n> Back to outer');
     expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.tight]);
     destroyView(view);

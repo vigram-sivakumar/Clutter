@@ -558,3 +558,58 @@ describe('copy and paste', () => {
     expect(blocks(view)).toEqual(['Blockquote']);
   });
 });
+
+describe('quote line spacing — ordinary Enter and explicit hard breaks', () => {
+  const separators = (view: EditorView) =>
+    Array.from(view.contentDOM.querySelectorAll<HTMLElement>('.cm-block-separator'))
+      .map(el => parseInt(el.style.height, 10));
+
+  for (const marker of ['>', '"']) {
+    it('retains the ordinary 6px separator throughout typing, deletion and re-entry for ' + marker, () => {
+      const view = mount(marker + ' first|');
+      const prefix = marker + ' first\n' + marker + ' ';
+      enter(view);
+      expect(show(view)).toBe(prefix + '|');
+      expect(separators(view)).toEqual([6]);
+
+      type(view, 't');
+      expect(show(view)).toBe(prefix + 't|');
+      expect(separators(view)).toEqual([6]);
+      type(view, 'e');
+      expect(show(view)).toBe(prefix + 'te|');
+      expect(separators(view)).toEqual([6]);
+
+      backspace(view);
+      expect(show(view)).toBe(prefix + 't|');
+      expect(separators(view)).toEqual([6]);
+      backspace(view);
+      expect(show(view)).toBe(prefix + '|');
+      expect(separators(view)).toEqual([6]);
+
+      type(view, 'again');
+      expect(show(view)).toBe(prefix + 'again|');
+      expect(separators(view)).toEqual([6]);
+      enter(view);
+      expect(separators(view)).toEqual([6, 6]);
+      expect(quoteLineCount(view)).toBe(3);
+    });
+
+    it('keeps Shift+Enter gapless before and after typing for ' + marker, () => {
+      const view = mount(marker + ' first|');
+      key(view, 'Enter', 13, true);
+      const prefix = marker + ' first\\\n' + marker + ' ';
+      expect(show(view)).toBe(prefix + '|');
+      expect(separators(view)).toEqual([]);
+      type(view, 't');
+      expect(show(view)).toBe(prefix + 't|');
+      expect(separators(view)).toEqual([]);
+      type(view, 'e');
+      expect(show(view)).toBe(prefix + 'te|');
+      expect(separators(view)).toEqual([]);
+      enter(view);
+      expect(separators(view)).toEqual([6]);
+      type(view, 'next');
+      expect(separators(view)).toEqual([6]);
+    });
+  }
+});

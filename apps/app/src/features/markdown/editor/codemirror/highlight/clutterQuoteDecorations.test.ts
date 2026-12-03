@@ -66,8 +66,8 @@ describe('Clutter native quotes — the same look as a `>` quote', () => {
 
     expect(quoteLines(native)).toHaveLength(2);
     expect(quoteLines(native).map(depthOf)).toEqual(['1', '1']);
-    expect(sequence(native).startsWith('QQ')).toBe(true);
-    expect(sequence(native).slice(0, 2)).toBe(sequence(standard).slice(0, 2));
+    expect(sequence(native).startsWith('QSQ')).toBe(true);
+    expect(sequence(native).slice(0, 3)).toBe(sequence(standard).slice(0, 3));
   });
 
   it('conceals the marker and its space at rest, as a separate marker element', () => {
@@ -106,10 +106,10 @@ describe('Clutter native quotes — the same look as a `>` quote', () => {
 });
 
 describe('Clutter native quotes — spacing', () => {
-  it('adds no gap between lines of one quoted paragraph, and the normal 12px after the quote', () => {
+  it('keeps 6px between ordinary quoted lines, and the normal 12px after the quote', () => {
     const view = mount('" one\n" two\nplain');
-    expect(sequence(view)).toBe('QQSL');
-    expect(separators(view)).toEqual([12]);
+    expect(sequence(view)).toBe('QSQSL');
+    expect(separators(view)).toEqual([6, 12]);
   });
 
   it('matches a `>` quote followed by a blank line and a paragraph', () => {

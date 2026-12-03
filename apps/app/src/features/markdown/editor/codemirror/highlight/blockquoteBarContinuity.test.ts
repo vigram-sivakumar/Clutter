@@ -59,17 +59,17 @@ function sequence(doc: string): string {
 }
 
 describe('quote bar: the DOM sequence the rules read', () => {
-  it('lines of one paragraph are adjacent quote lines', () => {
-    expect(sequence('> This is here\n> This is another line')).toBe('QQ');
+  it('lines of one paragraph have a bridge separator, just like empty quote lines', () => {
+    expect(sequence('> This is here\n> This is another line')).toBe('QSQ');
   });
 
   it('a new empty quoted line after text sits behind a separator, between two quote lines', () => {
-    expect(sequence('> This is here\n> This is another line\n> ')).toBe('QQSQ');
+    expect(sequence('> This is here\n> This is another line\n> ')).toBe('QSQSQ');
   });
 
   it('paragraphs of one quote, nested quotes and quoted lists all keep quote lines on both sides of a separator', () => {
     expect(sequence('> a\n>\n> b')).toBe('QSQSQ');
-    expect(sequence('>> a\n>> b\n>> ')).toBe('QQSQ');
+    expect(sequence('>> a\n>> b\n>> ')).toBe('QSQSQ');
     expect(sequence('> a\n> - x\n> ')).toBe('QSQSQ');
   });
 

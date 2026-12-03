@@ -36,3 +36,15 @@ The quote bar and its spacer bridge now share three background layers (two round
 | No unrelated layout changes | Only quote background owner, its CSS contract test, explanatory source/preview comments and this ledger changed. Verify type/build/full suite and native editor gate before promotion. |
 
 Candidate is unverified; source diff reviewed, execution unavailable. Do not promote or release until the exact revision satisfies workflow §7.
+
+## Approved quote spacing amendment
+
+Owner agreed on 2026-12-03 to stable ordinary Enter spacing (6px), explicit Shift+Enter spacing (0px) and existing separate-block boundaries (12px). Baseline `540df894be336bb0b66f0fb8b219f069c9ebcea1` contains the historical `isContiguousBlockquoteParagraph` exception; the same rule existed before quote-bar correction, and it removes the spacer once the parser groups the newly populated line into the previous paragraph. The 2026-11-03 spacer bridge made this exception redundant for bar continuity.
+
+| Scope | Preservation / approved change | Verification |
+| --- | --- | --- |
+| Shared separator owner | Delete obsolete quote-only paragraph exception; use genuine shared grouping at 6px. Preserve hard-break priority, normal boundaries, heading/task/list/atomic spacing. | Existing block separator tests, updated explicit superseded expectations and reversible quote typing cases. |
+| Native/standard quotes | Enter stays 6px through first/subsequent characters and deletion; Shift+Enter stays 0px. No source, grammar, history or keymap changes. | Full-stack real keydown and input-handler tests for both marker syntaxes; existing hard-break tests retained. |
+| Quote bar | Keep continuous painted bridges, rounded ends, wrapping and quote joins; no CSS changes in this amendment. | Updated bridge sequence assertions; native rendering still pending on exact candidate. |
+
+Binding amendment appended to the editor decision log. Source review only; no dependency installation, type check, regression execution or native WKWebView available to agent. The prior 18,651-test result does not validate this runtime tree. Do not promote or release before the combined acceptance gate.

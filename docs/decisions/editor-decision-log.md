@@ -1311,3 +1311,11 @@ Post-migration UI/Features; frozen editor architecture, rules 7/8/12 and the man
 | Shared editor / root history and read-only ownership | One transaction; no new keymap, mutation owner, syntax or CSS | Existing full editor/table regression, native keyboard/layout verification |
 
 Candidate source/test review only; build, affected/full tests, architecture audit and native verification require execution on the exact testing revision before promotion. No release.
+
+## Quote Enter spacing follows the shared physical-line rule (2026-12-03)
+
+**Owner-approved amendment.** Ordinary Enter inside either standard or Clutter-native quotes creates a 6px separator that remains at 6px as text is entered or removed. Explicit Shift+Enter hard-break continuations remain gapless (0px) under the existing hard-break and pending-break rules; separate quote blocks keep normal 12px boundary spacing. The prior zero-gap exception for physical lines in one quoted paragraph is superseded: it originally protected the continuous bar, but the 2026-11-03 separator-bridge decision removed that dependency. Ordinary blank quote lines and nested quote/list grouping retain their existing spacing; browser-soft-wrapped rows are not physical-line boundaries and receive no separator.
+
+**Implementation owner.** Remove the same-paragraph exception and its private helpers from `separatorScope.ts`. Use the existing shared grouping path and retain the first-priority hard-break check. No new widget, padding, state, keymap, source or parser rule. The existing continuous quote-bar and separator-paint contract remains binding. Preserve other spacing precedence and genuine-grouping rules. This is a presentation amendment only, not a grammar or Markdown serialization change.
+
+**Evidence.** The owner reported the 6px spacer disappearing on typing. Source inspection identified the same-paragraph zero-gap exception on both previous main and the candidate. Existing tests expecting zero spacing solely for same-paragraph quotes are migrated to the approved 6px behaviour. Add reversible typing and actual Enter/Shift+Enter full-stack cases for both syntaxes; keep existing boundary, nesting, hard-break and bar-join assertions. Candidate not runtime-verified; native and full regression gates remain mandatory.
