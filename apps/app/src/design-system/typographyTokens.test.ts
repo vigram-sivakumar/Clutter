@@ -14,11 +14,21 @@ function* sourceFiles(dir: string): Generator<string> {
   }
 }
 
+function* cssRules(path: string): Generator<{ selectors: string; declarations: string }> {
+  for (const [, selectors, declarations] of read(path).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (selectors === undefined || declarations === undefined) {
+      throw new Error('Missing CSS rule capture in ' + path);
+    }
+    yield { selectors, declarations };
+  }
+}
+
 function fontSizes(path: string, selector: string): string[] {
   const result: string[] = [];
-  for (const [, selectors, declarations] of read(path).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  for (const { selectors, declarations } of cssRules(path)) {
     if (!selectors.split(',').some((item) => item.trim() === selector)) continue;
     for (const [, value] of declarations.matchAll(/(?:^|;)\s*font-size\s*:\s*([^;]+);/g)) {
+      if (value === undefined) throw new Error('Missing font-size capture in ' + path);
       result.push(value.trim());
     }
   }
@@ -103,7 +113,7 @@ describe('application line-height roles', () => {
   });
 
   it('assigns role line heights in shared entries and controls without resizing their boxes', () => {
-    const rules = [
+    const rules: readonly (readonly [path: string, selector: string, role: string])[] = [
       ['components/entry/Entry.css', '.entry', 'body'],
       ['components/entry/Entry.css', '.entry__meta', 'secondary'],
       ['components/entry/Entry.css', '.section-header', 'secondary'],
@@ -121,8 +131,8 @@ describe('application line-height roles', () => {
       ['features/settings/settings-page/SettingsPage.css', '.settings-page__title', 'title'],
     ];
     for (const [path, selector, role] of rules) {
-      const matching = [...read(path).matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selectors]) => selectors.split(',').some((item) => item.trim() === selector));
-      expect(matching.some(([, , declarations]) => declarations.includes(`line-height: var(--lh-ui-${role});`)), path + ' ' + selector).toBe(true);
+      const matching = [...cssRules(path)].filter(({ selectors }) => selectors.split(',').some((item) => item.trim() === selector));
+      expect(matching.some(({ declarations }) => declarations.includes(`line-height: var(--lh-ui-${role});`)), path + ' ' + selector).toBe(true);
     }
     expect(read('components/entry/Entry.css')).toContain('height: var(--height-lg);');
     expect(read('components/tabs/Tabs.css')).toContain('height: var(--height-lg);');
@@ -135,7 +145,7 @@ describe('application line-height roles', () => {
 
   it('uses paired UI roles in shell, recovery, cover picker and shortcut surfaces', () => {
     for (const path of ["app/StartupFrame.css","app/devLab/DevLab.css","app/layouts/app-layout/status/RecoveryDialog.css","app/layouts/page/ArchivedBanner.css","app/layouts/page/breadcrumb/Breadcrumb.css","app/layouts/page/cover/image-picker/ImagePicker.Asset.css","app/layouts/page/cover/image-picker/ImagePicker.Link.css","app/layouts/page/cover/image-picker/ImagePicker.Unsplash.css","app/layouts/page/cover/image-picker/ImagePicker.css","app/layouts/page/header/Page.Description.css","app/layouts/page/topbar/SaveFailureNotice.css","app/shortcuts/ShortcutsDialog.css"]) {
-      for (const [, , declarations] of read(path).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      for (const { declarations } of cssRules(path)) {
         const role = declarations.match(/font-size:\s*var\(--text-ui-(title|body|control|secondary)\);/)?.[1];
         if (!role) continue;
         expect(declarations, path).toContain(`line-height: var(--lh-ui-${role});`);
@@ -145,7 +155,7 @@ describe('application line-height roles', () => {
 
   it('uses paired UI roles in calendar, feedback and supporting components', () => {
     for (const path of ["components/alert/Alert.css","components/calendar/components/date/Date.css","components/calendar/components/header/Header.css","components/calendar/components/weekdays/Weekdays.css","components/confirmation/Confirmation.css","components/count-badge/CountBadge.css","components/cover-attribution/CoverAttribution.css","components/date-label/DateLabel.css","components/date-picker/DatePicker.css","components/drag-ghost/DragGhost.css","components/missing-space-dialog/MissingSpaceDialog.css","components/picker-card/PickerCard.css"]) {
-      for (const [, , declarations] of read(path).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      for (const { declarations } of cssRules(path)) {
         const role = declarations.match(/font-size:\s*var\(--text-ui-(title|body|control|secondary)\);/)?.[1];
         if (!role) continue;
         expect(declarations, path).toContain(`line-height: var(--lh-ui-${role});`);
@@ -155,7 +165,7 @@ describe('application line-height roles', () => {
 
   it('uses paired UI roles in base, collection and welcome surfaces', () => {
     for (const path of ["components/shortcut-key/ShortcutKey.css","components/space-details/SpaceDetails.css","components/template-suggestions/TemplateSuggestions.css","components/toast/Toast.css","components/welcome-screen/WelcomeScreen.css","components/wiki/Wiki.css","design-system/styles/base.css","features/collection/components/card/CardTitleSection.css","features/collection/components/empty/CollectionEmptyState.css","features/collection/components/entry/CollectionEntry.css","features/collection/components/entry/CollectionEntryProperties.css","features/collection/components/note/preview/NotePreviewCard.css"]) {
-      for (const [, , declarations] of read(path).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      for (const { declarations } of cssRules(path)) {
         const role = declarations.match(/font-size:\s*var\(--text-ui-(title|body|control|secondary)\);/)?.[1];
         if (!role) continue;
         expect(declarations, path).toContain(`line-height: var(--lh-ui-${role});`);
@@ -166,7 +176,7 @@ describe('application line-height roles', () => {
 
   it('uses paired UI roles in collection tables, search, PDF chrome and feature dialogs', () => {
     for (const path of ["features/collection/components/table/CollectionTable.css","features/collection/components/table/cells/CollectionTableCell.css","features/daily-notes/sidebar/DailyNotesList.css","features/markdown/editor/codemirror/fencedCode/FencedCodeActionsMenu.css","features/notes/shortcuts/NewFolderContent.css","features/pdf/PdfViewer.css","features/search/SearchOverlay.css","features/settings/settings-group/SettingsGroup.css","features/settings/space-page/SpacePage.css","features/settings/support-page/SupportPage.css","features/tags/shortcuts/NewTagContent.css","features/tasks/shortcuts/NewTaskContent.css","features/tasks/sidebar/Task.css"]) {
-      for (const [, , declarations] of read(path).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      for (const { declarations } of cssRules(path)) {
         const role = declarations.match(/font-size:\s*var\(--text-ui-(title|body|control|secondary)\);/)?.[1];
         if (!role) continue;
         expect(declarations, path).toContain(`line-height: var(--lh-ui-${role});`);

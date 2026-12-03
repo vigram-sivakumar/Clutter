@@ -37,6 +37,7 @@ Implementation checkpoints are not verified milestones. Do not report a percenta
 | `98241fcd` | Task marker separator regression | Source review; not executed |
 | `3fbc1b75` | Card header alignment and decorative surfaces | Source review; not executed |
 | `d305dead` | Extended navigation reveal layer | Source review; not executed |
+| `2c82dbb` | Token retirement candidate | Local build failed at TypeScript; tests not reached |
 
 ## Current findings and constraints
 
@@ -52,7 +53,7 @@ Implementation checkpoints are not verified milestones. Do not report a percenta
 | Gate | Result |
 | --- | --- |
 | Source/contract review | Partial; ongoing across affected owners |
-| Build / type checking | Not run |
+| Build / type checking | Failed on `2c82dbb` (11 TypeScript errors in two files); correction candidate pending rerun |
 | Targeted and full app regression | Not run |
 | Architecture/consumer audit | Partial; tracked-tree audit pending |
 | Native WebKit/Tauri | Not run |
@@ -88,3 +89,7 @@ npm exec --workspace=apps/app -- vitest run src/design-system/typographyTokens.t
 ```
 
 The grep is a conservative inventory (comments may match and require inspection), not proof of runtime correctness. Follow with the full suite and architecture/native gates; do not publish. All results pending.
+
+### Build blocker correction — 2026-12-03
+
+Owner executed the full verification command on the testing branch at `2c82dbb8ab60a7bcb55ae2920cc9449fbd666acc`. `npm run build --workspace=apps/app` stopped in `tsc` with ten TS18048/TS2345 diagnostics in `typographyTokens.test.ts` and one TS2698 in `revealSurfaceGeometry.ts`; Vite and `npm run test:run` were not reached. Root causes: untyped indexed regex captures/array tuples under strict checking, and the loop-carried nullable rectangle accumulator's narrowing. Correct the existing test owner with checked capture extraction and a typed rule tuple; use the active result index in the existing surface merge helper, resetting it on null boundaries. No new runtime ownership, imports across subsystems, public API changes, geometry values, selection, Markdown writes, history, timing or acceptance expectations. Existing source guard and merge tests remain unchanged in intent and coverage. Source diff reviewed; actual compile, affected tests, full regression and native gate pending. This is a correction within the same blocked batch, not new feature work or acceptance. No main merge or release.

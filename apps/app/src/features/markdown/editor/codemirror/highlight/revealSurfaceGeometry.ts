@@ -15,19 +15,19 @@ export function mergeRevealSurfaceBounds(
   verticalExtension: number,
 ): SurfaceBounds[] {
   const result: SurfaceBounds[] = [];
-  let current: SurfaceBounds | null = null;
+  let currentIndex = -1;
   for (const next of bounds) {
     if (!next) {
-      current = null;
+      currentIndex = -1;
       continue;
     }
+    const current = result[currentIndex];
     if (current && current.left === next.left && current.right === next.right &&
         next.top <= current.bottom + verticalExtension * 2 && next.top >= current.top) {
-      current = { ...current, bottom: Math.max(current.bottom, next.bottom) };
-      result[result.length - 1] = current;
+      result[currentIndex] = { ...current, bottom: Math.max(current.bottom, next.bottom) };
     } else {
-      current = next;
-      result.push(current);
+      result.push(next);
+      currentIndex = result.length - 1;
     }
   }
   return result;
