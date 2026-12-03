@@ -227,9 +227,25 @@ describe('document line-height authority', () => {
     expect(editor).toContain('height: var(--lh-md-body);');
     expect(editor).toContain('padding: calc(var(--lh-md-body) / 2) 0;');
     expect(read('app/layouts/page/reference/Reference.css')).toContain('max-height: calc(var(--lh-md-body) * 6);');
-    const table = read('features/markdown/editor/codemirror/table/tableWidget.css');
+    const tablePath = 'features/markdown/editor/codemirror/table/tableWidget.css';
+    const table = read(tablePath);
     expect(table).toContain('min-height: var(--lh-md-body);');
-    expect(table.match(/line-height: var\(--lh-md-body\);/g)).toHaveLength(2);
+    // Check each typography owner, including the inert intrinsic-size probe,
+    // rather than counting repeated declarations of the shared token.
+    const tableRules = [...cssRules(tablePath)];
+    for (const selector of [
+      '.cm-editor .cm-table-wrapper th',
+      '.cm-editor .cm-table-wrapper td',
+      '.cm-editor .cm-table-wrapper .cm-table-cell-wrapper .cm-editor .cm-content',
+      '.cm-editor .cm-table-wrapper--auto-widths .cm-table-sizing-probe > .cm-table-sizing-cell',
+    ]) {
+      const matching = tableRules.filter(({ selectors }) =>
+        selectors.split(',').some(item => item.trim().replace(/\s+/g, ' ') === selector));
+      expect(matching.length, selector).toBeGreaterThan(0);
+      expect(matching.flatMap(({ declarations }) =>
+        [...declarations.matchAll(/(?:^|;)\s*line-height\s*:\s*([^;]+);/g)].map(([, value]) => value?.trim())),
+        selector).toEqual(['var(--lh-md-body)']);
+    }
     expect(read('features/markdown/editor/codemirror/table/tableDragGhost.css')).toContain('line-height: var(--lh-md-body);');
     expect(read('features/collection/components/note/preview/NotePageCanvas.css')).toContain('line-height: var(--lh-md-body);');
     const remaining: string[] = [];
