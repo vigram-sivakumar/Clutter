@@ -66,7 +66,7 @@ describe('application typography usage contract', () => {
     expect(fontSizes('features/markdown/editor/codemirror/completionPopup/completionRow.css', '.completion-row')).toEqual(['var(--text-ui-control)']);
   });
 
-  it('retains pill size while editing and uses the secondary role for collection and search metadata', () => {
+  it('retains pill size while editing and uses the secondary role for collection, search, picker and menu metadata', () => {
     expect(fontSizes('components/property-list/Pill.css', '.pill')).toEqual(['var(--pill-text-size, var(--text-ui-control))']);
     expect(fontSizes('components/property-list/Pill.css', '.pill.pill--small')).toEqual(['var(--pill-text-size, var(--text-ui-control))']);
     expect(fontSizes('components/property-list/Pill.css', '.pill.pill--editing')).toEqual(['var(--text-ui-control)']);
@@ -77,6 +77,7 @@ describe('application typography usage contract', () => {
       ['features/collection/components/entry/CollectionEntryProperties.css', '.collection-entry-properties'],
       ['components/entry/SearchEntry.css', '.search-entry__title-row'],
       ['components/picker-list/PickerList.css', '.entry.picker-list__item .entry__meta'],
+      ['components/menu/MenuItem.css', '.entry.menu__item .entry__meta'],
     ] as const;
     for (const [path, selector] of hosts) {
       const declarations = [...cssRules(path)]
