@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
@@ -229,6 +229,32 @@ describe('blockquoteMarkerDecoration', () => {
       expect(markerSpans(view)).toHaveLength(1);
       expect(markerSpans(view)[0]?.textContent).toBe('> ');
     });
+  });
+
+  it('development-only content probe isolates the content mark, preserving the source and empty marker anchor', () => {
+    const run = (enabled: '0' | '1') => {
+      vi.stubEnv('DEV', true);
+      vi.stubEnv('VITE_QUOTE_CONTENT_PROBE', enabled);
+      const view = mountView('> ', 2);
+      try {
+        expect(markerSpans(view).map(s => s.textContent)).toEqual(['> ']);
+        expect(view.dom.querySelectorAll('[data-source-marker-caret-anchor]')).toHaveLength(1);
+        view.dispatch({ changes: { from: 2, insert: 't' }, selection: { anchor: 3 } });
+        expect(view.state.doc.toString()).toBe('> t');
+        expect(view.state.selection.main.head).toBe(3);
+        expect(markerSpans(view).map(s => s.textContent)).toEqual(['> ']);
+        expect(view.dom.querySelectorAll('[data-source-marker-caret-anchor]')).toHaveLength(0);
+        expect(view.dom.querySelectorAll('.cm-quote')).toHaveLength(enabled === '1' ? 0 : 1);
+        expect(view.dom.querySelector('.cm-line')?.textContent).toBe('> t');
+        view.dispatch({ changes: { from: 2, to: 3 }, selection: { anchor: 2 } });
+        expect(view.dom.querySelectorAll('[data-source-marker-caret-anchor]')).toHaveLength(1);
+      } finally {
+        view.destroy();
+        vi.unstubAllEnvs();
+      }
+    };
+    run('0');
+    run('1');
   });
 
   describe('node shape', () => {

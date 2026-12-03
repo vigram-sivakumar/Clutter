@@ -168,7 +168,12 @@ function buildDecorations(view: EditorView): DecorationSet {
         const markerEnd = markerEndByLine.get(line.from);
         const contentFrom = markerEnd ?? line.from;
         if (contentFrom < line.to) {
-          pending.push(CONTENT_MARK.range(contentFrom, line.to));
+          // Temporary native A/B probe only. The accepted two-span DOM remains
+          // the default and all production builds retain it. Keep the empty
+          // anchor, marker range and line geometry unchanged in both arms.
+          if (!(import.meta.env.DEV && import.meta.env.VITE_QUOTE_CONTENT_PROBE === '1')) {
+            pending.push(CONTENT_MARK.range(contentFrom, line.to));
+          }
         } else if (markerEnd === line.to) {
           // A real empty boundary, shared with lists; no marker replacement
           // or additional indentation. Once text arrives its own node
