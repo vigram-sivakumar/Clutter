@@ -117,9 +117,10 @@ export interface DragGhost {
   readonly destroy: () => void;
 }
 
-function buildGhostCell(sourceCell: Element | undefined, isHeaderCell: boolean): HTMLElement {
+function buildGhostCell(sourceCell: Element | undefined, isHeaderCell: boolean, isFirstColumn: boolean): HTMLElement {
   const ghostCell = document.createElement('div');
   ghostCell.className = isHeaderCell ? 'cm-table-drag-ghost-cell cm-table-drag-ghost-cell--header' : 'cm-table-drag-ghost-cell';
+  ghostCell.classList.toggle('cm-table-drag-ghost-cell--first-column', isFirstColumn);
   const sourceWrapper = sourceCell?.querySelector(':scope > .cm-table-cell-wrapper');
   if (sourceWrapper) {
     ghostCell.innerHTML = sourceWrapper.innerHTML;
@@ -183,7 +184,7 @@ export function createColumnDragGhost(wrapper: HTMLElement, table: HTMLTableElem
     const row = table.rows[r]!;
     const cell = row.children[columnIndex] as HTMLElement | undefined;
     const rowRect = row.getBoundingClientRect();
-    const ghostCell = buildGhostCell(cell, r === 0);
+    const ghostCell = buildGhostCell(cell, r === 0, columnIndex === 0);
     // Each ghost row's own real rendered height, not an equal division —
     // rows are content-driven (`tableHandleOverlay.css`'s own reasoning
     // for the row handle applies identically here).
@@ -241,7 +242,7 @@ export function createRowDragGhost(wrapper: HTMLElement, table: HTMLTableElement
   for (let c = 0; c < cellCount; c++) {
     const cell = row!.children[c] as HTMLElement;
     const cellRect = cell.getBoundingClientRect();
-    const ghostCell = buildGhostCell(cell, rowIndex === 0);
+    const ghostCell = buildGhostCell(cell, rowIndex === 0, c === 0);
     // Each ghost cell's own real rendered width, not an equal division —
     // explicit column widths are a real, supported case.
     ghostCell.style.flexBasis = `${cellRect.width}px`;
