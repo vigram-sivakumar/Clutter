@@ -334,7 +334,7 @@ export function renderTags(
   if (tags.length === 0) {
     return (
       <Section hasHeader title="No tags yet">
-        <EmptyEntry>Type # followed by a tag name in any note.</EmptyEntry>
+        <EmptyEntry>Type # followed by a tag name in any note</EmptyEntry>
       </Section>
     );
   }
@@ -367,9 +367,7 @@ export function renderTags(
           workspace.setSectionExpanded(TAGS_OTHERS_SECTION_ID, expanded)
         }
       >
-        {tags.length === 0 && (
-          <EmptyEntry>Type # followed by a tag name in any note.</EmptyEntry>
-        )}
+        {others.map((tag) => renderTagRow(tag, false, options))}
       </Section>
     </>
   );

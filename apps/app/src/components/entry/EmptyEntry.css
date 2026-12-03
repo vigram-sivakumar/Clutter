@@ -6,14 +6,13 @@
 }
 
 /* An empty-state sentence is prose, not a title: it wraps onto as many lines as it needs instead
-   of ellipsizing, and the row grows with it (never shorter than a normal row). */
+   of ellipsizing, and the row grows with it (at least one line of text). */
 .empty-entry {
   height: auto;
   min-height: 1lh;
 }
 .empty-entry .entry__content {
   height: auto;
-  /* padding-block: var(--space-6); */
   overflow: visible;
   white-space: normal;
   text-overflow: clip;

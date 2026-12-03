@@ -3,7 +3,7 @@ import { createBooleanPreference } from './storedPreference';
 
 /**
  * Whether the Tasks sidebar splits the tasks of each of its sections (Today, Overdue, Upcoming) into one group per due
- * date, oldest first, instead of one flat list. On by default. App-wide, not per-Space, like the Show emoji and Date
+ * date, oldest first, instead of one flat list. Off by default. App-wide, not per-Space, like the Show emoji and Date
  * format choices: raw per-value localStorage with a change notification so the sidebar follows a change made in Settings
  * without a restart.
  *

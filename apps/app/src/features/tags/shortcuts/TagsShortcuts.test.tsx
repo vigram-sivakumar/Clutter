@@ -108,6 +108,7 @@ function setup(seed: Record<string, TagMetadataEntry> = {}) {
 
   render(
     <SidebarHost
+      hasTags={true}
       validateTagName={(input) => tagOperations.checkNewTagName(input)}
       onCreateTag={(name, icon) => tagOperations.declare(name, { icon })}
       unusedTagCount={tagOperations.countUnusedTags()}
@@ -475,6 +476,7 @@ describe('Tags sidebar — Tidy up → Style (restyle existing tags)', () => {
 
     render(
       <TagsShortcuts
+        hasTags={true}
         onRequestNewTag={() => {}}
         unusedTagCount={0}
         onTidyUp={async () => {}}

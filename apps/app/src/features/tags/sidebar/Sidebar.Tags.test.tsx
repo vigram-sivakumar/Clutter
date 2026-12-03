@@ -166,6 +166,46 @@ function startRenaming() {
   return screen.getByRole('textbox');
 }
 
+describe('Sidebar Tags — empty catalogue', () => {
+  it('shows a titled hint and New only, restores ordinary tag rows when populated, and closes Tidy up when empty again', () => {
+    const props = {
+      navigation: fakeNavigation(),
+      tagOperations: fakeTagOperations(() => Promise.resolve()),
+      ...extraPanelProps(),
+    };
+    const empty = makeVault([]);
+    const populated = makeVault([makePage('p1', ['design'])]);
+    const { rerender } = render(<Tags {...props} vault={empty} />);
+
+    expect(screen.getByText('No tags yet')).toBeInTheDocument();
+    expect(screen.getByText('Type # followed by a tag name in any note').closest('[role="status"]')).not.toBeNull();
+    expect(screen.queryByText('Pinned')).toBeNull();
+    expect(screen.queryByText('Others')).toBeNull();
+    expect(screen.queryByText('Tidy up')).toBeNull();
+    fireEvent.click(screen.getByText('New'));
+    expect(props.onRequestNewTag).toHaveBeenCalledTimes(1);
+
+    rerender(<Tags {...props} vault={populated} />);
+    expect(screen.getByText('design')).toBeInTheDocument();
+    expect(screen.queryByText('No tags yet')).toBeNull();
+    expect(screen.queryByText('Type # followed by a tag name in any note')).toBeNull();
+    fireEvent.click(screen.getByText('Tidy up'));
+    expect(screen.getByText('Remove unused')).toBeInTheDocument();
+    expect(screen.getByText('Remove unused').closest('.entry')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('Sentence case').closest('.entry')).not.toHaveAttribute('aria-disabled', 'true');
+
+    rerender(<Tags {...props} vault={empty} />);
+    expect(screen.getByText('No tags yet')).toBeInTheDocument();
+    expect(screen.queryByText('Tidy up')).toBeNull();
+    expect(screen.queryByText('Remove unused')).toBeNull();
+
+    rerender(<Tags {...props} vault={populated} />);
+    expect(screen.getByText('design')).toBeInTheDocument();
+    expect(screen.getByText('Tidy up')).toBeInTheDocument();
+    expect(screen.queryByText('Remove unused')).toBeNull();
+  });
+});
+
 describe('Sidebar Tags — overflow → Rename focus transition', () => {
   it('clicking Rename leaves the EditableText mounted and focused, with the caret at the end — the overlay closing must not steal focus back', () => {
     const rename = vi.fn(() => Promise.resolve());
