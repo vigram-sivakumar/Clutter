@@ -1,0 +1,55 @@
+name: Release dependency patch probe
+on:
+  push:
+    branches: [testing/release-security-locks]
+permissions:
+  contents: read
+jobs:
+  lockfile-patch:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Generate targeted lockfile patch in disposable checkout
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const edit = (path, changes) => {
+            const pkg = JSON.parse(fs.readFileSync(path, 'utf8'));
+            changes(pkg.overrides ??= {});
+            fs.writeFileSync(path, JSON.stringify(pkg, null, 2) + '\n');
+          };
+          edit('package.json', o => {
+            o['cross-spawn'] = '7.1.0';
+            o['@wdio/config'].glob = '14.0.6';
+            o['readdir-glob@^3'].minimatch = '11.0.9';
+          });
+          for (const worker of ['unsplash-proxy', 'updates']) {
+            edit('workers/' + worker + '/package.json', o => {
+              o.miniflare = { ws: '8.23.0' };
+            });
+          }
+          JS
+          for dir in . workers/unsplash-proxy workers/updates; do
+            (cd "$dir" && npm install --package-lock-only --ignore-scripts --no-audit --no-fund)
+          done
+          git diff --stat
+          git diff -- package.json package-lock.json workers/unsplash-proxy/package.json workers/unsplash-proxy/package-lock.json workers/updates/package.json workers/updates/package-lock.json
+      - name: Audit proposed lockfiles
+        shell: bash
+        run: |
+          status=0
+          for dir in . workers/unsplash-proxy workers/updates; do
+            echo "::group::npm audit: $dir"
+            (cd "$dir" && npm audit --package-lock-only --audit-level=high) || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
