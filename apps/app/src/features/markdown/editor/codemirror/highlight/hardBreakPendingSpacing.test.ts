@@ -4,14 +4,14 @@ import { history, insertNewlineAndIndent, redo, undo } from '@codemirror/command
 import { EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
-import { insertSoftLineBreak, markdownEnterCommand } from '../enter/markdownEnterKeymap';
+import { markdownEnterCommand } from '../enter/markdownEnterKeymap';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { blockSeparatorDecoration } from './blockSeparatorDecoration';
 import { hardBreakMarkerDecoration } from './hardBreakMarkerDecoration';
 import { SEPARATOR } from './separatorScope';
 
 /**
- * Shift+Enter writes `text\` + newline. Right after it the new line is empty, so the parser ends the paragraph
+ * An explicit Markdown backslash followed by an empty line is a pending break. The parser ends the paragraph
  * at the backslash (no `HardBreak` node yet) — the first typed character is what makes it one. The spacing
  * above the new line must be the same before and after that character: the reported bug was a paragraph gap
  * (12px) that collapsed to a soft-break gap the moment the user typed.
@@ -44,10 +44,10 @@ function type(view: EditorView, text: string): void {
   }
 }
 
-describe('Shift+Enter spacing is the same before and after the first typed character', () => {
-  it('at the end of a paragraph: no gap right after Shift+Enter, and the document is not rewritten by typing', () => {
+describe('Existing Markdown hard-break spacing is the same before and after the first typed character', () => {
+  it('at the end of a paragraph: no gap on an explicit pending break, and the document is not rewritten by typing', () => {
     const view = mountView('First line');
-    insertSoftLineBreak(view);
+    view.dispatch(view.state.replaceSelection('\\\n'));
 
     expect(view.state.doc.toString()).toBe('First line\\\n');
     expect(separatorHeights(view)).toEqual([]);
@@ -60,7 +60,7 @@ describe('Shift+Enter spacing is the same before and after the first typed chara
 
   it('typing a whole word keeps the representation and the spacing', () => {
     const view = mountView('First line');
-    insertSoftLineBreak(view);
+    view.dispatch(view.state.replaceSelection('\\\n'));
     type(view, 'Second');
 
     expect(view.state.doc.toString()).toBe('First line\\\nSecond');
@@ -70,7 +70,7 @@ describe('Shift+Enter spacing is the same before and after the first typed chara
 
   it('in the middle of a paragraph: the break splits the text and keeps one paragraph', () => {
     const view = mountView('First line more', 'First line'.length);
-    insertSoftLineBreak(view);
+    view.dispatch(view.state.replaceSelection('\\\n'));
     expect(view.state.doc.toString()).toBe('First line\\\n more');
     expect(separatorHeights(view)).toEqual([]);
 
@@ -92,7 +92,7 @@ describe('Shift+Enter spacing is the same before and after the first typed chara
 
   it('inside a list item: no list or paragraph gap before the continuation line', () => {
     const view = mountView('- item');
-    insertSoftLineBreak(view);
+    view.dispatch(view.state.replaceSelection('\\\n  '));
     expect(view.state.doc.toString()).toBe('- item\\\n  ');
     expect(separatorHeights(view)).toEqual([]);
 
@@ -104,7 +104,7 @@ describe('Shift+Enter spacing is the same before and after the first typed chara
 
   it('inside a blockquote: the continuation line stays contiguous', () => {
     const view = mountView('> quoted');
-    insertSoftLineBreak(view);
+    view.dispatch(view.state.replaceSelection('\\\n> '));
     expect(view.state.doc.toString()).toBe('> quoted\\\n> ');
     expect(separatorHeights(view)).toEqual([]);
 
@@ -115,7 +115,7 @@ describe('Shift+Enter spacing is the same before and after the first typed chara
 
   it.each(['" ', '> " ', '" > ', '" " '])('shares pending and committed break spacing for %s', (prefix) => {
     const view = mountView(prefix + 'quoted');
-    expect(insertSoftLineBreak(view)).toBe(true);
+    view.dispatch(view.state.replaceSelection('\\\n' + prefix));
     const pending = prefix + 'quoted\\\n' + prefix;
     expect(view.state.doc.toString()).toBe(pending);
     expect(separatorHeights(view)).toEqual([]);
@@ -133,7 +133,7 @@ describe('Shift+Enter spacing is the same before and after the first typed chara
 
   it('leaving the empty line shows the literal backslash and the real paragraph gap; returning restores the break', () => {
     const view = mountView('First line');
-    insertSoftLineBreak(view);
+    view.dispatch(view.state.replaceSelection('\\\n'));
     expect(separatorHeights(view)).toEqual([]);
 
     view.dispatch({ selection: { anchor: 0 } });
@@ -146,7 +146,7 @@ describe('Shift+Enter spacing is the same before and after the first typed chara
 
   it('undo and redo keep the spacing consistent with the document', () => {
     const view = mountView('First line');
-    insertSoftLineBreak(view);
+    view.dispatch(view.state.replaceSelection('\\\n'));
     type(view, 'S');
     expect(separatorHeights(view)).toEqual([]);
 

@@ -5,7 +5,7 @@ import { EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { markdownEnterCommand, insertSoftLineBreak } from '../enter/markdownEnterKeymap';
+import { markdownEnterCommand } from '../enter/markdownEnterKeymap';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import {
   deleteAroundHardBreakBackward,
@@ -55,9 +55,8 @@ describe('the hard-break backslash is hidden but stays in the document', () => {
   });
 
   it.each(['> ', '" ', '> " ', '" > ', '" " '])('hides the pending and populated break for %s', (prefix) => {
-    const view = mount(prefix + 'one|');
-    expect(insertSoftLineBreak(view)).toBe(true);
     const pending = prefix + 'one\\\n' + prefix;
+    const view = mount(pending + '|');
     expect(shown(view)).toBe(pending + '|');
     expect(view.contentDOM.textContent).not.toContain('\\');
 
@@ -97,17 +96,15 @@ describe('the hard-break backslash is hidden but stays in the document', () => {
     expect(view.state.doc.toString()).toBe('one\\\ntwo');
   });
 
-  it('Shift+Enter leaves no visible backslash', () => {
-    const view = mount('Hello|');
-    insertSoftLineBreak(view);
+  it('an existing pending break leaves no visible backslash', () => {
+    const view = mount('Hello\\\n|');
 
     expect(view.state.doc.toString()).toBe('Hello\\\n');
     expect(view.contentDOM.textContent).toBe('Hello');
   });
 
-  it('right after Shift+Enter the backslash is already hidden, and returns if the new line is left empty', () => {
-    const view = mount('Hello|');
-    insertSoftLineBreak(view);
+  it('on an existing empty continuation the backslash is already hidden, and returns if the new line is left empty', () => {
+    const view = mount('Hello\\\n|');
     expect(view.contentDOM.textContent).toBe('Hello');
 
     view.dispatch({ selection: { anchor: 0 } });
@@ -206,9 +203,8 @@ describe('editing around the hidden marker', () => {
     expect(view.state.doc.toString()).toBe('one\\\ntwo');
   });
 
-  it('typing after Shift+Enter still works and Enter stays unaffected', () => {
-    const view = mount('Hello|');
-    insertSoftLineBreak(view);
+  it('typing into an existing hard-break continuation still works and Enter stays unaffected', () => {
+    const view = mount('Hello\\\n|');
     view.dispatch({ changes: { from: view.state.doc.length, insert: 'World' } });
     expect(view.state.doc.toString()).toBe('Hello\\\nWorld');
     expect(visibleLines(view)).toEqual(['Hello', 'World']);

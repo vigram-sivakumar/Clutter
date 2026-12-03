@@ -2,31 +2,33 @@
 import { history, insertNewlineAndIndent, redo, undo } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorSelection, EditorState } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorView, keymap } from '@codemirror/view';
+import { editorDefaultKeymap } from '../editorDefaultKeymap';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { blockSeparatorDecoration } from '../highlight/blockSeparatorDecoration';
 import { SEPARATOR } from '../highlight/separatorScope';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { insertSoftLineBreak, markdownEnterCommand } from './markdownEnterKeymap';
+import { markdownEnterKeymap, markdownEnterCommand } from './markdownEnterKeymap';
 
-/** `|` marks the cursor (or `[`…`]` a selection), as in markdownEnterKeymap.test.ts. */
+/** `|` marks the cursor, `¦` marks the cursor in literal pipe-delimited source,
+ * and `[`…`]` marks a selection only when no cursor marker is present. */
 function mount(source: string): EditorView {
+  const cursorMarker = source.includes('¦') ? '¦' : '|';
+  const cursor = source.indexOf(cursorMarker);
   const open = source.indexOf('[');
   const close = source.indexOf(']');
-  const text =
-    open >= 0 ? source.replace('[', '').replace(']', '') : source.replace('|', '');
-  const selection =
-    open >= 0
-      ? EditorSelection.range(open, close - 1)
-      : EditorSelection.cursor(source.indexOf('|'));
+  const text = cursor >= 0 ? source.replace(cursorMarker, '') : source.replace('[', '').replace(']', '');
+  const selection = cursor >= 0
+    ? EditorSelection.cursor(cursor)
+    : EditorSelection.range(open, close - 1);
   const parent = document.createElement('div');
   document.body.appendChild(parent);
   const view = new EditorView({
     state: EditorState.create({
       doc: text,
       selection,
-      extensions: [markdownLanguageExtension(), blockSeparatorDecoration(), history(), EditorState.allowMultipleSelections.of(true)],
+      extensions: [markdownLanguageExtension(), blockSeparatorDecoration(), history(), EditorState.allowMultipleSelections.of(true), markdownEnterKeymap(), keymap.of(editorDefaultKeymap)],
     }),
     parent,
   });
@@ -40,11 +42,13 @@ const shown = (view: EditorView) => {
   return text.slice(0, pos) + '|' + text.slice(pos);
 };
 const shiftEnter = (view: EditorView) => {
-  insertSoftLineBreak(view);
+  const event = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, shiftKey: true, bubbles: true, cancelable: true });
+  view.contentDOM.dispatchEvent(event);
   ensureSyntaxTree(view.state, view.state.doc.length, 5000);
 };
 const enter = (view: EditorView) => {
   markdownEnterCommand(view) || insertNewlineAndIndent(view);
+  ensureSyntaxTree(view.state, view.state.doc.length, 5000);
 };
 // A zero-height separator is not rendered at all, so "no gap" is an empty list.
 const heights = (view: EditorView) =>
@@ -56,84 +60,31 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('Shift+Enter inserts a backslash hard break inside the block', () => {
-  it('at the end of a line: break, cursor on the next line', () => {
-    const view = mount('Hello|');
+describe('Shift+Enter uses ordinary Enter, never inserts a hard-break marker', () => {
+  it.each([
+    ['end', 'Hello|', 'Hello\n|'],
+    ['middle', 'Hel|lo', 'Hel\n|lo'],
+    ['start', '|Hello', '\n|Hello'],
+    ['selection', 'Hel[lo wor]ld', 'Hel\n|ld'],
+    ['existing literal backslash', 'Hello\\|', 'Hello\\\n|'],
+    ['existing committed hard break', 'One\\\ntwo|', 'One\\\ntwo\n|'],
+    ['bullet', '- item|', '- item\n- |'],
+    ['ordered', '10. item|', '10. item\n11. |'],
+    ['nested', '- a\n  - b|', '- a\n  - b\n  - |'],
+    ['task', '- [x] item|', '- [x] item\n- [ ] |'],
+    ['emoji', '🍒 item|', '🍒 item\n🍒 |'],
+    ['standard quote', '> quote|', '> quote\n> |'],
+    ['native quote', '" quote|', '" quote\n" |'],
+    ['nested quote', '>> quote|', '>> quote\n>> |'],
+    ['list in quote', '> - item|', '> - item\n> - |'],
+  ])('%s', (_name, source, expected) => {
+    const view = mount(source);
+    const plain = mount(source);
     shiftEnter(view);
-    expect(shown(view)).toBe('Hello\\\n|');
-  });
-
-  it('in the middle: the rest of the line moves down, still one paragraph', () => {
-    const view = mount('Hel|lo');
-    shiftEnter(view);
-    expect(shown(view)).toBe('Hel\\\n|lo');
-    expect(heights(view)).toEqual([]);
-  });
-
-  it('at the beginning of a line', () => {
-    const view = mount('|Hello');
-    shiftEnter(view);
-    expect(shown(view)).toBe('\\\n|Hello');
-  });
-
-  it('replaces a selection', () => {
-    const view = mount('Hel[lo wor]ld');
-    shiftEnter(view);
-    expect(shown(view)).toBe('Hel\\\n|ld');
-  });
-
-  it('does not stack a backslash onto an unescaped one already before the cursor', () => {
-    const view = mount('Hello\\|');
-    shiftEnter(view);
-    expect(shown(view)).toBe('Hello\\\n|');
-  });
-
-  it('continues later lines of the same paragraph', () => {
-    const view = mount('One\\\ntwo|');
-    shiftEnter(view);
-    expect(shown(view)).toBe('One\\\ntwo\\\n|');
-  });
-});
-
-describe('Shift+Enter keeps the structure it is in', () => {
-  it('a bullet item: the new line is indented under the item text, not a new item', () => {
-    const view = mount('- item|');
-    shiftEnter(view);
-    expect(shown(view)).toBe('- item\\\n  |');
-    view.dispatch({ changes: { from: view.state.doc.length, insert: 'more' } });
-    ensureSyntaxTree(view.state, view.state.doc.length, 5000);
-    expect(view.state.doc.toString()).toBe('- item\\\n  more');
-    expect(heights(view)).toEqual([]);
-  });
-
-  it('an ordered item aligns with its marker width', () => {
-    const view = mount('10. item|');
-    shiftEnter(view);
-    expect(shown(view)).toBe('10. item\\\n    |');
-  });
-
-  it('a nested item keeps its own indentation', () => {
-    const view = mount('- a\n  - b|');
-    shiftEnter(view);
-    expect(shown(view)).toBe('- a\n  - b\\\n    |');
-  });
-
-  it('a blockquote repeats its marker', () => {
-    const view = mount('> quote|');
-    shiftEnter(view);
-    expect(shown(view)).toBe('> quote\\\n> |');
-  });
-
-  it('a nested blockquote repeats all of its markers', () => {
-    const view = mount('>> quote|');
-    shiftEnter(view);
-    expect(shown(view)).toBe('>> quote\\\n>> |');
-  });
-
-  it('a list item inside a quote', () => {
-    const view = mount('> - item|');
-    shiftEnter(view);
-    expect(shown(view)).toBe('> - item\\\n>   |');
+    enter(plain);
+    expect(shown(view)).toBe(expected);
+    expect(shown(view)).toBe(shown(plain));
+    expect(heights(view)).toEqual(heights(plain));
   });
 });
 
@@ -142,7 +93,7 @@ describe('Shift+Enter where a hard break cannot live behaves exactly like Enter'
     ['a heading', '# Title|'],
     ['fenced code', '```\ncode|\n```'],
     ['inline code', 'a `co|de` b'],
-    ['a table', '| a | b |\n| - | - |\n| 1 | 2|'],
+    ['raw table source', '| a | b |\n| - | - |\n| 1 | 2¦|'],
     ['an empty list item', '- |'],
     ['an empty standard quote', '> |'],
     ['an empty native quote', '" |'],
@@ -155,6 +106,7 @@ describe('Shift+Enter where a hard break cannot live behaves exactly like Enter'
 
     expect(soft.state.doc.toString()).toBe(plain.state.doc.toString());
     expect(soft.state.selection.main.head).toBe(plain.state.selection.main.head);
+    expect(soft.state.doc.toString()).not.toContain('\\');
   });
 });
 
@@ -195,14 +147,14 @@ describe('undo, redo, selection and IME', () => {
     undo(view);
     expect(view.state.doc.toString()).toBe('Hello');
     redo(view);
-    expect(view.state.doc.toString()).toBe('Hel\\\nlo');
+    expect(view.state.doc.toString()).toBe('Hel\nlo');
   });
 
   it('does nothing while an IME composition is active', () => {
     const view = mount('Hello|');
     Object.defineProperty(view, 'composing', { value: true });
 
-    expect(insertSoftLineBreak(view)).toBe(false);
+    shiftEnter(view);
     expect(view.state.doc.toString()).toBe('Hello');
   });
 

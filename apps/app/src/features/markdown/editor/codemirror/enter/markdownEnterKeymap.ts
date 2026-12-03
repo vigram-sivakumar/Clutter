@@ -25,8 +25,7 @@ import {
 } from '../highlight/hardBreakMarkerDecoration';
 import { resolveLineIndentContext } from '../indent/markdownIndentContext';
 import { computeListItemDescendantRange } from '../list/listItemDescendantRange';
-import { emojiMarkerSize } from '../../../../../core/vault/ingest/grammar/emojiListSyntax';
-import { isQuoteNodeName, quotePrefixOf, quoteIndentPrefixEnd, type QuoteToken } from '../../../../../core/vault/ingest/grammar/quoteNodes';
+import { isQuoteNodeName, quotePrefixOf, type QuoteToken } from '../../../../../core/vault/ingest/grammar/quoteNodes';
 import { classifyMarkerNode, classifyMarkerText, firstSameLineListMark, listItemMarker, separatorRangeAfter } from '../list/listMarkerDecoration';
 import { insertOrderedListMarkerSeparator } from '../list/orderedListMarkerCreation';
 import {
@@ -1243,7 +1242,7 @@ function continueHardBreakListItem(
   // not to the enclosing list. A list inside a quote still owns its text.
   const itemAt = (at: number, side: -1 | 1): SyntaxNode | null => {
     for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(at, side); node; node = node.parent) {
-      if (isQuoteNodeName(node.name) || NO_SOFT_BREAK_ANCESTORS.has(node.name)) {
+      if (isQuoteNodeName(node.name) || NON_HARD_BREAK_ANCESTORS.has(node.name)) {
         return null;
       }
       if (node.name === 'ListItem') {
@@ -1718,110 +1717,7 @@ export const deleteCompleteListItemSelection: StateCommand = ({ state, dispatch 
 };
 
 /** Ancestors inside which a `\` + newline is not a hard break (or the position is not paragraph text). */
-const NO_SOFT_BREAK_ANCESTORS = new Set(['FencedCode', 'CodeBlock', 'Table', 'InlineCode', 'HTMLBlock']);
-
-/** Optional list marker after the shared quote/indent prefix, with its trailing spaces. */
-const CONTINUATION_LIST_MARKER = /^([-*+]|\d{1,9}[.)])([ \t]+)/;
-
-/**
- * What a Shift+Enter inserts at `[from, to)`, or null when the position is not ordinary paragraph text
- * (a heading, fenced code, a table, a code span, several cursors …), which the caller hands to Enter.
- *
- * `\` + newline is the CommonMark backslash hard break: one Paragraph, two lines. Then the structure the
- * line sits in is continued without starting anything new: a quote line repeats its `>` markers, a list
- * item's first line becomes indentation as wide as its marker (so the text stays in the item, not a new
- * item), and later lines of a paragraph repeat their own indentation. A backslash already right before
- * the cursor is reused when it is an unescaped one — adding another would turn the pair into a literal.
- */
-function softBreakInsert(state: EditorState): { from: number; to: number; insert: string } | null {
-  const { selection } = state;
-  if (selection.ranges.length !== 1) {
-    return null;
-  }
-
-  let { from, to } = selection.main;
-  // Both caret positions around a concealed existing hard-break marker mean
-  // the same visual end of line. Split before it so it remains on the moved
-  // continuation, rather than reusing it and producing a normal blank line.
-  if (from === to) {
-    const line = state.doc.lineAt(from);
-    const existing = hardBreakBackslashEndingLine(state, line.from, line.to);
-    if (existing && from === existing.to) {
-      from = to = existing.from;
-    }
-  }
-  // The text on either side of the cursor: at the start of a line only the following side is paragraph text.
-  const sides = [-1, 1] as const;
-  const inParagraph = sides.some((side) => {
-    let paragraph = false;
-    for (
-      let node: SyntaxNode | null = syntaxTree(state).resolveInner(from, side);
-      node;
-      node = node.parent
-    ) {
-      if (NO_SOFT_BREAK_ANCESTORS.has(node.name)) {
-        return false;
-      }
-      if (node.name === 'Task') {
-        const marker = node.getChild('TaskMarker');
-        paragraph ||= marker !== null && from >= taskContentBoundaryAfter(state, marker);
-      }
-      paragraph ||= node.name === 'Paragraph';
-    }
-    return paragraph;
-  });
-  if (!inParagraph) {
-    return null;
-  }
-
-  const line = state.doc.lineAt(from);
-  const before = line.text.slice(0, from - line.from);
-  const trailingBackslashes = /\\*$/.exec(before)?.[0].length ?? 0;
-  const indentEnd = quoteIndentPrefixEnd(before);
-  const quoteAndIndent = before.slice(0, indentEnd);
-  const afterIndent = before.slice(indentEnd);
-  const marker = CONTINUATION_LIST_MARKER.exec(afterIndent);
-  // Only a marker the cursor is past counts as this line's marker.
-  let markerWidth = marker?.[0].length ?? 0;
-  if (!marker) {
-    // An emoji marker (its pattern lives with the grammar) counts the same way.
-    const size = emojiMarkerSize(afterIndent);
-    if (size > 0 && size < afterIndent.length) {
-      markerWidth = size + /^[ \t]*/.exec(afterIndent.slice(size))![0].length;
-    }
-  }
-
-  return {
-    from,
-    to,
-    insert: `${trailingBackslashes % 2 === 1 ? '' : '\\'}\n${quoteAndIndent}${' '.repeat(markerWidth)}`,
-  };
-}
-
-/**
- * Shift+Enter: a line break inside the current block — no new paragraph, list item or quote. Anywhere a
- * hard break cannot live it behaves exactly like Enter, so the key is never dead. Never touches an
- * IME composition (the composition owns Enter/Shift+Enter until it commits).
- */
-export const insertSoftLineBreak: Command = (view) => {
-  if (view.composing) {
-    return false;
-  }
-
-  const change = softBreakInsert(view.state);
-  if (!change) {
-    // Enter's own chain: Clutter's Markdown Enter, then — as `defaultKeymap` does — the generic newline.
-    return markdownEnterCommand(view) || insertNewlineAndIndent(view);
-  }
-
-  view.dispatch({
-    changes: change,
-    selection: EditorSelection.cursor(change.from + change.insert.length),
-    scrollIntoView: true,
-    userEvent: 'input',
-  });
-  return true;
-};
+const NON_HARD_BREAK_ANCESTORS = new Set(['FencedCode', 'CodeBlock', 'Table', 'InlineCode', 'HTMLBlock']);
 
 /**
  * Whether `pos` is past the start of a task item's own checkbox on its marker line (`- [ ] |Text`, `- [|x] Text`,
@@ -1915,7 +1811,12 @@ export function markdownEnterKeymap(): Extension {
     Prec.high(
     keymap.of([
       { key: 'Enter', run: markdownEnterCommand },
-      { key: 'Shift-Enter', run: insertSoftLineBreak },
+      // Shift+Enter is ordinary Enter, including the default newline fallback.
+      // Existing imported hard breaks remain editable; this key never creates one.
+      {
+        key: 'Shift-Enter',
+        run: (view) => !view.composing && (markdownEnterCommand(view) || insertNewlineAndIndent(view)),
+      },
       {
         key: 'Backspace',
         run: (target) =>

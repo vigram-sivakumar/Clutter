@@ -594,9 +594,9 @@ describe('quote line spacing — ordinary Enter and explicit hard breaks', () =>
       expect(quoteLineCount(view)).toBe(3);
     });
 
-    it('keeps Shift+Enter gapless before and after typing for ' + marker, () => {
+    it('keeps existing explicit hard breaks gapless before and after typing for ' + marker, () => {
       const view = mount(marker + ' first|');
-      key(view, 'Enter', 13, true);
+      view.dispatch(view.state.replaceSelection('\\\n' + marker + ' '));
       const prefix = marker + ' first\\\n' + marker + ' ';
       expect(show(view)).toBe(prefix + '|');
       expect(separators(view)).toEqual([]);
@@ -614,4 +614,24 @@ describe('quote line spacing — ordinary Enter and explicit hard breaks', () =>
       expect(separators(view)).toEqual([6]);
     });
   }
+});
+
+describe('Shift+Enter follows Enter through quote exit', () => {
+  it.each(['>', '"'])('does not leave a backslash after Shift+Enter, Enter, Enter (%s)', (marker) => {
+    const shifted = mount(marker + ' This is here|');
+    const plain = mount(marker + ' This is here|');
+    key(shifted, 'Enter', 13, true);
+    enter(plain);
+    expect(show(shifted)).toBe(show(plain));
+    expect(show(shifted)).toBe(marker + ' This is here\n' + marker + ' |');
+    for (let i = 0; i < 2; i++) {
+      enter(shifted);
+      enter(plain);
+      expect(show(shifted)).toBe(show(plain));
+      expect(shifted.state.doc.toString()).not.toContain('\\');
+    }
+    expect(quoteLineCount(shifted)).toBe(1);
+    type(shifted, 'outside');
+    expect(blocks(shifted)).toEqual([marker === '>' ? 'Blockquote' : 'ClutterQuote', 'Paragraph']);
+  });
 });

@@ -276,9 +276,8 @@ describe('emoji list — nesting and mixed lists', () => {
   });
 });
 
-describe('emoji list — Shift+Enter continuation', () => {
-  it('indents the continuation line to the item\'s content column', async () => {
-    const { insertSoftLineBreak } = await import('../enter/markdownEnterKeymap');
+describe('emoji list — existing hard-break continuation', () => {
+  it('preserves explicit continuation indentation in the source', () => {
     const parent = document.createElement('div');
     document.body.appendChild(parent);
     const state = EditorState.create({
@@ -288,7 +287,7 @@ describe('emoji list — Shift+Enter continuation', () => {
     });
     const view = new EditorView({ state, parent });
     ensureSyntaxTree(view.state, view.state.doc.length, 5000);
-    insertSoftLineBreak(view);
+    view.dispatch(view.state.replaceSelection('\\\n   '));
     // The emoji is two UTF-16 units and the separator one, the parser's own content column.
     expect(view.state.doc.toString()).toBe('🍒 Item\\\n   ');
     view.destroy();

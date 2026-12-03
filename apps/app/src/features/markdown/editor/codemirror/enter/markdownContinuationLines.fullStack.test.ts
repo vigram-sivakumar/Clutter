@@ -328,21 +328,28 @@ describe('A task line holding inline tokens: Enter and Backspace at the text sta
 });
 
 
-// New requirements: explicit hard-break continuations are not ordinary indented paragraphs.
+// Existing explicit hard-break continuations are not ordinary indented paragraphs.
+// Simulate explicit Markdown source edits for legacy compatibility; the keyboard no longer inserts these.
+const insertExplicitBreak = (view: EditorView, prefix: string) => {
+  view.dispatch(view.state.replaceSelection('\\\n' + prefix));
+  ensureSyntaxTree(view.state, view.state.doc.length, 5000);
+};
 describe('List hard-break keyboard contract (diagnostic regression cases)', () => {
   it('splits CSS-like text on the first line of an already multiline ordered item', () => {
     const view = mount('2. .cm-editor .cm-task-completed,| .cm-editor span{color: var(--foreground-placeholder);\\\n   text-decoration-color: var(--foreground-placeholder);\\\n   } Change this decoration color to lighter shade');
-    press(view, 'Enter', true);
+    insertExplicitBreak(view, '   ');
     expect(shown(view)).toBe('2. .cm-editor .cm-task-completed,\\\n   | .cm-editor span{color: var(--foreground-placeholder);\\\n   text-decoration-color: var(--foreground-placeholder);\\\n   } Change this decoration color to lighter shade');
   });
 
   it.each([
     ['before existing break', '- first|\\\n  second'],
     ['after existing break', '- first\\|\n  second'],
-  ])('inserts another hard break at the visual end (%s)', (_name, source) => {
+  ])('preserves ordinary Enter semantics at an existing visual end (%s)', (_name, source) => {
     const view = mount(source);
+    const plain = mount(source);
     press(view, 'Enter', true);
-    expect(shown(view)).toBe('- first\\\n  |\\\n  second');
+    press(plain, 'Enter');
+    expect(shown(view)).toBe(shown(plain));
   });
 
   it.each([
@@ -359,9 +366,9 @@ describe('List hard-break keyboard contract (diagnostic regression cases)', () =
     expect(enter(source)).toBe(expected);
   });
 
-  it('Enter immediately after Shift+Enter replaces the pending break with a sibling', () => {
+  it('Enter on an existing pending break replaces it with a sibling', () => {
     const view = mount('- first|');
-    press(view, 'Enter', true);
+    insertExplicitBreak(view, '  ');
     ensureSyntaxTree(view.state, view.state.doc.length, 5000);
     expect(shown(view)).toBe('- first\\\n  |');
     press(view, 'Enter');
@@ -375,9 +382,9 @@ describe('List hard-break candidate edge cases', () => {
     ['unchecked task', '- [ ] first|', '- [ ] first\\\n  |', '- [ ] first\n- [ ] |'],
     ['checked task', '- [x] first|', '- [x] first\\\n  |', '- [x] first\n- [ ] |'],
     ['ordered task', '1. [ ] first|', '1. [ ] first\\\n   |', '1. [ ] first\n2. [ ] |'],
-  ])('Shift+Enter stays in %s text, then Enter starts an unchecked sibling', (_name, source, soft, next) => {
+  ])('Enter on a pending %s hard break starts an unchecked sibling', (_name, source, soft, next) => {
     const view = mount(source);
-    press(view, 'Enter', true);
+    insertExplicitBreak(view, soft.slice(soft.lastIndexOf('\n') + 1, -1));
     ensureSyntaxTree(view.state, view.state.doc.length, 5000);
     expect(shown(view)).toBe(soft);
     press(view, 'Enter');
@@ -426,17 +433,17 @@ describe('Repeated hard breaks preserve marker-line geometry', () => {
 
   it('keeps marker geometry after repeated splits in the first and continuation lines without remounting', () => {
     const view = mount('1. First item\n2. .cm|-editor .cm-task-completed\n3. Next item');
-    press(view, 'Enter', true);
+    insertExplicitBreak(view, '   ');
     ensureSyntaxTree(view.state, view.state.doc.length, 5000);
     expect(shown(view)).toBe('1. First item\n2. .cm\\\n   |-editor .cm-task-completed\n3. Next item');
     assertMarkerGutter(view, 1);
     view.dispatch({ selection: EditorSelection.cursor(view.state.selection.main.head + '-edito'.length) });
-    press(view, 'Enter', true);
+    insertExplicitBreak(view, '   ');
     ensureSyntaxTree(view.state, view.state.doc.length, 5000);
     expect(shown(view)).toBe('1. First item\n2. .cm\\\n   -edito\\\n   |r .cm-task-completed\n3. Next item');
     assertMarkerGutter(view, 1);
     view.dispatch({ selection: EditorSelection.cursor(view.state.selection.main.head + 'r .cm-ta'.length) });
-    press(view, 'Enter', true);
+    insertExplicitBreak(view, '   ');
     ensureSyntaxTree(view.state, view.state.doc.length, 5000);
     expect(shown(view)).toBe('1. First item\n2. .cm\\\n   -edito\\\n   r .cm-ta\\\n   |sk-completed\n3. Next item');
     assertMarkerGutter(view, 1);
@@ -479,7 +486,7 @@ describe('Enter at the text start of a populated hard-break continuation', () =>
 
   it('converts a freshly split task into two siblings, with no orphan marker or empty line', () => {
     const view = mount('- [x] first|second');
-    press(view, 'Enter', true);
+    insertExplicitBreak(view, '  ');
     ensureSyntaxTree(view.state, view.state.doc.length, 5000);
     expect(shown(view)).toBe('- [x] first\\\n  |second');
     press(view, 'Enter');
