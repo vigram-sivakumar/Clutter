@@ -131,3 +131,6 @@ Exactly two variants, no contextual font overrides: default (13px/20px text, 24p
 ### Owner typography refinement — 2026-12-03
 
 The owner changed the shared `--text-md-body` token from 16px to 15px on `ce6df18f`. This supersedes the earlier body-size value, not the 24px body line height, marker/indent dimensions, heading scale, 14px compact role or annotation/UI metrics. The token's existing consumers include the editor, base stylesheet and rendered note previews; no editor-only override or new token. The same owner change strengthens the shared border token (dark white alpha .12, light black alpha .14), sets light primary foreground to `#2b2b2c`, and changes Markdown table borders to 1px. Owner reports manual acceptance. The candidate's build/full regression are pending; earlier verified typography records remain historical evidence.
+
+
+The editor task checkbox explicitly overrides the shared button's horizontal centring with `justify-content: flex-start`, so its 16px glyph starts at the same origin as the other list markers. This completes the earlier start-alignment decision without changing the 20px × 24px button, 28px source-backed footprint, separator measurement or vertical alignment. The static preview already starts its checkbox glyph at the gutter origin; shared UI checkboxes remain centred. Native verification pending.
