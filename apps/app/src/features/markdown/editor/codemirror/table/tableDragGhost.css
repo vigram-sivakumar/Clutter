@@ -85,7 +85,8 @@
 .cm-table-drag-ghost--row .cm-table-drag-ghost-cell {
   height: 100%;
 }
-.cm-table-drag-ghost-cell--header {
+:root[data-table-header-row] .cm-table-drag-ghost-cell--header,
+:root[data-table-header-column] .cm-table-drag-ghost-cell--first-column {
   background: var(--surface-layer-subtle);
-  color: var(--foreground-tertiary);
+  color: var(--foreground-secondary);
 }
