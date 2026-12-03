@@ -263,12 +263,21 @@ describe('retired typography and geometry tokens', () => {
 
 
 describe('shared settings entry spacing', () => {
-  it('uses the same six-pixel vertical gap for text pairs and label/footer values', () => {
-    expect(read('design-system/tokens.css')).toContain('--space-6: 6px;');
+  it('uses the same four-pixel vertical gap for text pairs and label/footer values', () => {
+    expect(read('design-system/tokens.css')).toContain('--space-4: 4px;');
     const rules = [...cssRules('components/settings-entry/SettingsEntry.css')];
     for (const selector of ['.settings-entry__main', '.settings-entry__content']) {
       const rule = rules.find((entry) => entry.selectors.trim() === selector);
-      expect(rule?.declarations, selector).toMatch(/(?:^|;)\s*gap:\s*var\(--space-6\);/);
+      expect(rule?.declarations, selector).toMatch(/(?:^|;)\s*gap:\s*var\(--space-4\);/);
     }
+  });
+});
+
+describe('welcome screen supporting copy', () => {
+  it('uses secondary foreground and the secondary typography role', () => {
+    const rule = [...cssRules('components/welcome-screen/WelcomeScreen.css')].find(({ selectors }) => selectors.trim() === '.welcome__description');
+    expect(rule?.declarations).toContain('color: var(--foreground-secondary);');
+    expect(rule?.declarations).toContain('font-size: var(--text-ui-secondary);');
+    expect(rule?.declarations).toContain('line-height: var(--lh-ui-secondary);');
   });
 });
