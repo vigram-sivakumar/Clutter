@@ -490,14 +490,24 @@
      caps overlap the straight body, avoiding seams at separately sized
      background boundaries. Joined ends extend the body to the edge. */
   background-image:
-    linear-gradient(to bottom,
+    linear-gradient(
+      to bottom,
       transparent var(--quote-bar-top-cap),
-      var(--foreground-primary) var(--quote-bar-top-cap) calc(100% - var(--quote-bar-bottom-cap)),
-      transparent calc(100% - var(--quote-bar-bottom-cap))),
-    radial-gradient(circle calc(var(--quote-bar-width) / 2) at 50% var(--quote-bar-top-cap),
-      var(--foreground-primary) 90%, transparent 100%),
-    radial-gradient(circle calc(var(--quote-bar-width) / 2) at 50% calc(100% - var(--quote-bar-bottom-cap)),
-      var(--foreground-primary) 90%, transparent 100%);
+      var(--foreground-primary) var(--quote-bar-top-cap)
+        calc(100% - var(--quote-bar-bottom-cap)),
+      transparent calc(100% - var(--quote-bar-bottom-cap))
+    ),
+    radial-gradient(
+      circle calc(var(--quote-bar-width) / 2) at 50% var(--quote-bar-top-cap),
+      var(--foreground-primary) 90%,
+      transparent 100%
+    ),
+    radial-gradient(
+      circle calc(var(--quote-bar-width) / 2) at 50%
+        calc(100% - var(--quote-bar-bottom-cap)),
+      var(--foreground-primary) 90%,
+      transparent 100%
+    );
   background-size: var(--quote-bar-width) 100%;
   background-position: var(--quote-bar-side) top;
   background-repeat: no-repeat;
@@ -1108,13 +1118,15 @@
   padding: 0;
   margin: 0;
   /* The ordinary source separator remains editable and contributes its own width. */
-  margin-right: calc(var(--md-marker-text-gap) - var(--task-marker-space-width, 0px));
+  margin-right: calc(
+    var(--md-marker-text-gap) - var(--task-marker-space-width, 0px)
+  );
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
   flex-shrink: 0;
   cursor: pointer;
-  color: var(--foreground-secondary);
+  color: var(--foreground-tertiary);
   user-select: none;
   vertical-align: bottom;
   transition:
@@ -1155,8 +1167,8 @@
  * touching either color. */
 .cm-editor .cm-task-completed,
 .cm-editor .cm-task-completed span {
-  color: var(--foreground-placeholder);
-  text-decoration-color: var(--foreground-placeholder);
+  color: var(--foreground-tertiary);
+  text-decoration-color: var(--foreground-tertiary);
 }
 
 /* use the below if you want code block accent color */
@@ -1956,7 +1968,10 @@
 
 /* Existing image/PDF/table line cue: do not expand or obscure their object
  * selection surfaces. Note/invalid cards own their highlight separately. */
-.cm-editor .cm-reveal-line--visible:has(> .cm-media-block:not(.cm-note-embed, .cm-invalid-embed)),
+.cm-editor
+  .cm-reveal-line--visible:has(
+    > .cm-media-block:not(.cm-note-embed, .cm-invalid-embed)
+  ),
 .cm-editor .cm-reveal-line--visible:has(> .cm-table-wrapper) {
   background-color: var(--md-reveal-highlight-surface);
 }
@@ -1971,7 +1986,10 @@
   transition: opacity 400ms ease;
 }
 
-.cm-editor[data-reveal-highlight='visible'] > .cm-scroller > .cm-reveal-bg-layer .cm-reveal-bg {
+.cm-editor[data-reveal-highlight='visible']
+  > .cm-scroller
+  > .cm-reveal-bg-layer
+  .cm-reveal-bg {
   opacity: 1;
 }
 

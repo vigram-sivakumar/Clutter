@@ -45,7 +45,7 @@ Neutrals    charcoal / gray
   --overlay-scrim-strong: rgba(20, 20, 20, 0.8);
 
   /* Text & icons */
-  --foreground-primary: #eeeeee;
+  --foreground-primary: #dcdcdc;
   --foreground-secondary: #afafaf;
   --foreground-tertiary: #737373;
   --foreground-placeholder: #575757;
@@ -80,7 +80,7 @@ Neutrals    charcoal / gray
   --link-underline: rgba(255, 255, 255, 0.15);
 
   /* Markdown */
-  --md-marker-foreground: var(--foreground-placeholder);
+  --md-marker-foreground: var(--foreground-secondary);
 
   --md-highlight-surface: rgba(255, 210, 0, 0.26);
   --md-compact-highlight-surface: rgba(255, 255, 255, 0.06);
