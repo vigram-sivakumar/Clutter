@@ -38,7 +38,6 @@ export const MARKDOWN_SHORTCUT_GROUPS: readonly ShortcutRowGroup[] = [
       { id: 'outdent', label: 'Outdent', keys: [shift, key('Tab')] },
       { id: 'continue', label: 'Continue list or quote', keys: [key('Enter')] },
       { id: 'exit', label: 'Exit list or quote', description: 'On an empty item', keys: [key('Enter')] },
-      { id: 'line-break', label: 'Insert line break', keys: [shift, key('Enter')] },
       { id: 'remove-marker', label: 'Remove list marker', description: 'At the start of an item', keys: [key('Delete')] },
     ],
   },

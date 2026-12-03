@@ -315,10 +315,10 @@ describe('Enter in a native quote', () => {
     expect(show(view)).toBe('> " in\n> |');
   });
 
-  it('Shift+Enter inside a native quote stays in the paragraph, with the marker repeated', () => {
+  it('Shift+Enter inside a native quote continues the quote exactly like Enter', () => {
     const view = mount('" abc|');
     key(view, 'Enter', 13, true);
-    expect(show(view)).toBe('" abc\\\n" |');
+    expect(show(view)).toBe('" abc\n" |');
     expect(blocks(view)).toEqual(['ClutterQuote']);
   });
 

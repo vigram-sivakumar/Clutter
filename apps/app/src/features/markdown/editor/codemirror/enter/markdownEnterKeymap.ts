@@ -1815,7 +1815,10 @@ export function markdownEnterKeymap(): Extension {
       // Existing imported hard breaks remain editable; this key never creates one.
       {
         key: 'Shift-Enter',
-        run: (view) => !view.composing && (markdownEnterCommand(view) || insertNewlineAndIndent(view)),
+        // CM6 normally filters composition keydowns before running keymaps.
+        // If one reaches this binding, do not fall through to its lower
+        // priority default Shift-Enter command, which would insert a newline.
+        run: (view) => view.composing || markdownEnterCommand(view) || insertNewlineAndIndent(view),
       },
       {
         key: 'Backspace',

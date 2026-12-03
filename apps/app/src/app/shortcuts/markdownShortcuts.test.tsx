@@ -88,7 +88,6 @@ const PRESSES: Record<string, Press> = {
   outdent: { key: 'Tab', code: 'Tab', keyCode: 9, shift: true },
   continue: { key: 'Enter', code: 'Enter', keyCode: 13 },
   exit: { key: 'Enter', code: 'Enter', keyCode: 13 },
-  'line-break': { key: 'Enter', code: 'Enter', keyCode: 13, shift: true },
   'remove-marker': { key: 'Backspace', code: 'Backspace', keyCode: 8 },
   'move-line-up': { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38, alt: true },
   'move-line-down': { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40, alt: true },
@@ -168,11 +167,6 @@ const BEHAVIOR: Record<string, () => void> = {
     press(quote, PRESSES.exit!);
     // The quote ends in the source: a blank line separates it from what follows.
     expect(quote.state.doc.toString()).toBe('> q\n\n');
-  },
-  'line-break': () => {
-    const view = mount('abc');
-    press(view, PRESSES['line-break']!);
-    expect(view.state.doc.toString()).toBe('abc\\\n');
   },
   'remove-marker': () => {
     // At the start of a non-empty item: the list is undone. An empty item loses its marker. A task's text start is

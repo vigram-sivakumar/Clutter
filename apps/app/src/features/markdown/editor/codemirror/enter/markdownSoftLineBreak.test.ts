@@ -156,6 +156,10 @@ describe('undo, redo, selection and IME', () => {
 
     shiftEnter(view);
     expect(view.state.doc.toString()).toBe('Hello');
+    expect(view.state.selection.main.head).toBe(5);
+    Object.defineProperty(view, 'composing', { value: false });
+    shiftEnter(view);
+    expect(shown(view)).toBe('Hello\n|');
   });
 
   it('several cursors fall back to Enter rather than breaking only one', () => {
