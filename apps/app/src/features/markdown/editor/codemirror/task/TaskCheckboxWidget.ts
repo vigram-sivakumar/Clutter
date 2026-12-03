@@ -47,17 +47,12 @@ export class TaskCheckboxWidget extends WidgetType {
     setTaskMarkerSeparatorMetric(view, button);
 
     if (this.checked) {
-      // Checked state: filled circle with checkmark — matches
-      // shared/icon/svg/checkbox-checked.svg exactly (that file's own
-      // square/rounded-rect path is commented out there, superseded by
-      // this circle; this widget's inline SVG must track that same
-      // change since it can't `import` the `.svg?react` asset directly).
-      button.innerHTML = '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M5 8.42857L6.8 11L11 5" stroke="var(--icon-on-accent, #FFF)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      // Filled rounded square and tick; match checkbox-checked.svg.
+      button.innerHTML = '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="16" height="16" rx="6" fill="currentColor"/><path d="M5 8.42857L6.8 11L11 5" stroke="var(--icon-on-accent, #FFF)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     } else {
-      // Unchecked state: circle outline — matches
-      // shared/icon/svg/checkbox-unchecked.svg exactly (same
-      // square-to-circle supersession as the checked state above).
-      button.innerHTML = '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="7.5" stroke="currentColor"/></svg>';
+      // Inset stroke gives the same 16px outer bounds and 6px outer radius.
+      // Match checkbox-unchecked.svg; no per-instance SVG mask IDs.
+      button.innerHTML = '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="0.6" y="0.6" width="14.8" height="14.8" rx="5.4" stroke="currentColor" stroke-width="1.2"/></svg>';
     }
 
     return button;
