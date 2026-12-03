@@ -97,6 +97,28 @@ describe('hideColumnSourceContent / hideRowSourceContent', () => {
   });
 });
 
+describe('header appearance axes on drag ghosts', () => {
+  it('marks every cell of the first column ghost and no cells of a later column ghost', () => {
+    const { wrapper, table } = buildTable(3, 2);
+    const first = createColumnDragGhost(wrapper, table, 0, 50, 50);
+    const second = createColumnDragGhost(wrapper, table, 1, 150, 150);
+    expect(first.element.querySelectorAll('.cm-table-drag-ghost-cell--first-column')).toHaveLength(3);
+    expect(second.element.querySelectorAll('.cm-table-drag-ghost-cell--first-column')).toHaveLength(0);
+    first.destroy();
+    second.destroy();
+  });
+  it('marks only the first cell of each row ghost, independently of its header row', () => {
+    const { wrapper, table } = buildTable(2, 3);
+    for (const row of [0, 1]) {
+      const ghost = createRowDragGhost(wrapper, table, row, 50, 50);
+      const cells = Array.from(ghost.element.querySelectorAll('.cm-table-drag-ghost-cell'));
+      expect(cells.map(cell => cell.classList.contains('cm-table-drag-ghost-cell--first-column'))).toEqual([true, false, false]);
+      expect(cells.map(cell => cell.classList.contains('cm-table-drag-ghost-cell--header'))).toEqual([row === 0, row === 0, row === 0]);
+      ghost.destroy();
+    }
+  });
+});
+
 describe('createColumnDragGhost', () => {
   it('uses the header cell\'s own real rendered width and the table\'s own real rendered height — never an equal division', () => {
     const { wrapper, table } = buildTable(3, 2, 137, 42); // deliberately uneven, non-round dimensions
