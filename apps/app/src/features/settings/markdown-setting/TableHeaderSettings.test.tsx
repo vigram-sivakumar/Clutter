@@ -121,7 +121,14 @@ describe('table header preferences', () => {
         for (const [row, column, expected] of [[false, false, []], [true, false, ['A', 'B']], [false, true, ['A', 'C']], [true, true, ['A', 'B', 'C']]] as const) {
           writeTableHeaderRow(row);
           writeTableHeaderColumn(column);
-          expect(Array.from(fixture.querySelectorAll(rule![1]!.trim()), el => el.textContent), path).toEqual(expected);
+          expect(root.hasAttribute('data-table-header-row')).toBe(row);
+          expect(root.hasAttribute('data-table-header-column')).toBe(column);
+          // These are document-root selectors. Evaluate against the document,
+          // then restrict the results to our fixture, not a subtree query
+          // whose selector-engine scope may exclude :root.
+          const matches = Array.from(document.querySelectorAll(rule![1]!.trim()))
+            .filter(el => fixture.contains(el));
+          expect(matches.map(el => el.textContent), path).toEqual(expected);
         }
       }
     } finally {

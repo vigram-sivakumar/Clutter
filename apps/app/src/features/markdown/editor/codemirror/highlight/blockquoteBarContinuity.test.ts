@@ -97,10 +97,11 @@ describe('quote bar: the CSS (MarkdownEditor.css)', () => {
     expect(rule).toContain('--quote-bar-cap: min(var(--radius-sm), calc(var(--quote-bar-width) / 2));');
     expect(rule).toContain('background-image:');
     expect(rule.match(/radial-gradient\(/g)).toHaveLength(2);
-    expect(rule).toContain('linear-gradient(to bottom,');
-    expect(rule).toContain('var(--foreground-primary) var(--quote-bar-top-cap) calc(100% - var(--quote-bar-bottom-cap))');
-    expect(rule).toContain('circle calc(var(--quote-bar-width) / 2) at 50% var(--quote-bar-top-cap)');
-    expect(rule).toContain('circle calc(var(--quote-bar-width) / 2) at 50% calc(100% - var(--quote-bar-bottom-cap))');
+    // Preserve the paint contract regardless of formatter line breaks inside gradients.
+    expect(rule).toMatch(/linear-gradient\(\s*to bottom,/);
+    expect(rule).toMatch(/var\(--foreground-primary\)\s+var\(--quote-bar-top-cap\)\s+calc\(100% - var\(--quote-bar-bottom-cap\)\)/);
+    expect(rule).toMatch(/circle calc\(var\(--quote-bar-width\) \/ 2\) at 50%\s+var\(--quote-bar-top-cap\)/);
+    expect(rule).toMatch(/circle calc\(var\(--quote-bar-width\) \/ 2\) at 50%\s+calc\(100% - var\(--quote-bar-bottom-cap\)\)/);
     expect(rule).toContain('background-repeat: no-repeat');
     expect(rule).not.toMatch(/^\s*(?:position|padding|margin|content):/m);
     // Native first-letter regression: the quote line must not generate an

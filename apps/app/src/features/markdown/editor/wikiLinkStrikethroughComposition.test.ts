@@ -34,7 +34,9 @@ describe('MarkdownEditor.css — WikiLink text-decoration composition', () => {
   it('declares a plain, unqualified .cm-task-completed rule — no :has() or construct-specific ancestor selector', () => {
     const match = cssWithoutComments.match(/(?<![\w.-])\.cm-task-completed\s*(?:,[^{]*)?\{([^}]*)\}/);
     expect(match, '.cm-task-completed rule not found').not.toBeNull();
-    expect(match![1]).toMatch(/color\s*:\s*var\(--foreground-placeholder\)\s*;/);
+    // Owner's visual refinement in 49bc4f3: keep the generic rule and dim using tertiary.
+    expect(match![1]).toMatch(/(?:^|;)\s*color\s*:\s*var\(--foreground-tertiary\)\s*;/);
+    expect(match![1]).toMatch(/(?:^|;)\s*text-decoration-color\s*:\s*var\(--foreground-tertiary\)\s*;/);
   });
 
   it('dims completed task content by color only — no strikethrough (deliberately removed 2026-09-13)', () => {
