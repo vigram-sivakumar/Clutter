@@ -16,6 +16,15 @@
   height: var(--height-md);
   max-width: 160px;
 }
+.breadcrumb-item[aria-haspopup='menu'] {
+  gap: var(--space-4);
+  padding-right: var(--space-4);
+}
+
+.breadcrumb-item > [data-icon='caretDown'] {
+  width: var(--space-12);
+}
+
 .breadcrumb-item--title {
   min-width: 0;
   overflow: hidden;
