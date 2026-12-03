@@ -8,7 +8,7 @@
 
 | Owner | Examples |
 | --- | --- |
-| App-wide device preferences | Theme, startup content, week start/date format, default task location, sidebar item limits, assets-in-folders visibility, task grouping, tag/daily-note emoji, template application, header separator, automatic References/suggestions, Markdown italic/bullet/emoji/quote settings |
+| App-wide device preferences | Theme, startup content, week start/date format, default task location, sidebar item limits, assets-in-folders visibility, task grouping, tag/daily-note emoji, template application, header separator, automatic References/suggestions, Markdown italic/bullet/emoji/quote settings, table header row/column appearance |
 | Active Space profile / stores | Default cover position, automatic archive/unused-tag cleanup, allow-moving-assets, default note folder, preferred templates/default Daily Note template |
 | Presentation/session state (not reset settings) | Collection layout/properties/sort, sidebar geometry/expansion, open view, remembered emoji/cover/gradient choices |
 | Native OS registration | Launch at login; query actual system status, not an invented boolean preference |
@@ -31,3 +31,10 @@ Per-Space name/avatar/location/removal actions are routed to active or inactive 
 ## Phase 7 preference consolidation
 
 The [accepted Phase 7 record](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/architecture-simplification-progress.md#L229-L243) retains separate named preference modules and their key/default/parser ownership while sharing scalar read/write/reset/subscribe mechanics. Unknown-value fallback, default removal, independent notifications, existing CSS synchronization and raw storage representations are retained. Startup follows the observable persisted value, including failed storage writes, not a shadow local choice. Explicit default can still be stored on selection; reset removes key. Simple setting choices share SettingsChoice and existing Button/Menu/Overlay structure; specialized note-folder/template pickers remain separate. No new cross-window event or multi-window coordination contract. These are accepted ledger decisions; exact helper and consumer verification remains pending.
+
+
+## Table appearance — owner-approved 2026-12-03
+
+Settings → Editor → Markdown → Table has independent Header row and Header column switches, both default Off (including existing installs and Reset Settings). App-wide stored scalar preferences use the existing localStorage helper and root CSS attribute sync before first paint and on change. They affect live/editable and read-only projections, reorder ghosts and note-card previews. Enabled axes use existing secondary foreground and subtle surface tokens; the intersection is painted once. Preserve structural Markdown header row, rendered HTML semantics, table geometry, source, interaction/selection/history and content-responsive sizing. Enabled selected headers retain the previous selection-specific surface; disabled headers behave as ordinary cells. No per-table metadata, no new persistence/interaction owner. Existing window preference scope unchanged.
+
+Candidate verification: independent defaults, persistence and reset classification; settings UI and root sync; real projection identity/source/history; stylesheet scope and ghost coordinate markers. Native four-state, light/dark, selection/reorder, embedded/read-only and full app regression pending. Base `19ec67a7`; isolated branch only, no release or promotion until acceptance.
