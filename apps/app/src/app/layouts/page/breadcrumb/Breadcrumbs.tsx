@@ -1,4 +1,3 @@
-import './Breadcrumbs.css';
 import { BreadcrumbItem } from './BreadcrumbItem';
 import { AppIcon } from '@shared/icon';
 import { Menu } from '@components/menu/Menu';
@@ -21,78 +20,59 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
     return null;
   }
 
-  // Current page only — no ancestors to collapse.
-  if (items.length === 1) {
-    const current = items[0]!;
+  const current = items.at(-1)!;
+  const hasAncestors = items.length > 1;
 
-    return (
+  return (
+    <>
       <BreadcrumbItem
         id={current.id}
         title={current.title}
         icon={current.icon}
         emoji={current.emoji}
         isSpaceRoot={current.isSpaceRoot}
-        onClick={current.onClick}
         isCurrentPage
+        menuOpen={hasAncestors ? overflow.open : undefined}
+        ref={overflow.anchorRef}
+        onClick={hasAncestors ? overflow.toggle : undefined}
       />
-    );
-  }
 
-  // 2+ items: every ancestor goes into the overflow menu, only the
-  // current page renders inline.
-  const current = items.at(-1)!;
-  const collapsed = items.slice(0, -1);
-
-  return (
-    <>
-      <div className="breadcrumb">
-        <BreadcrumbItem
-          isIconOnly
-          icon={'moreHorizontal'}
-          ref={overflow.anchorRef}
-          onClick={overflow.toggle}
-        />
-        <span className="breadcrumb__slash">
-          <AppIcon icon="slash" />
-        </span>
-
-        <BreadcrumbItem
-          id={current.id}
-          icon={current.icon}
-          emoji={current.emoji}
-          isSpaceRoot={current.isSpaceRoot}
-          title={current.title}
-          onClick={current.onClick}
-          isCurrentPage
-        />
-      </div>
-
-      <Overlay
-        open={overflow.open}
-        onClose={overflow.hide}
-        anchorRef={overflow.anchorRef}
-        side="bottom"
-        alignment="start"
-      >
-        <Menu size="medium">
-          {collapsed.map((item) => (
+      {hasAncestors && (
+        <Overlay
+          open={overflow.open}
+          onClose={overflow.hide}
+          anchorRef={overflow.anchorRef}
+          side="bottom"
+          alignment="start"
+        >
+          <Menu size="medium">
+            {items.slice(0, -1).map((item) => (
+              <MenuItem
+                key={item.id}
+                onClick={() => {
+                  item.onClick?.();
+                  overflow.hide();
+                }}
+                leading={
+                  item.icon ? (
+                    <AppIcon icon={item.icon} emoji={item.emoji} />
+                  ) : undefined
+                }
+              >
+                {item.title}
+              </MenuItem>
+            ))}
             <MenuItem
-              key={item.id}
-              onClick={() => {
-                item.onClick?.();
-                overflow.hide();
-              }}
-              leading={
-                item.icon ? (
-                  <AppIcon icon={item.icon} emoji={item.emoji} />
-                ) : undefined
-              }
+              disabled
+              aria-current="page"
+              leading={current.icon ? <AppIcon icon={current.icon} emoji={current.emoji} /> : undefined}
+              trailing={<AppIcon icon="tick" />}
             >
-              {item.title}
+              {current.title}
             </MenuItem>
-          ))}
-        </Menu>
-      </Overlay>
+          </Menu>
+        </Overlay>
+      )}
     </>
   );
 }
