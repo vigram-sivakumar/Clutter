@@ -5,6 +5,7 @@ import { tableCellEditor, tableEngineIntegration } from './tableCellEditor';
 import { WidgetType, type EditorView } from '@codemirror/view';
 import { handleProjectedTokenPress, paintInlineMarkdown } from '../table/renderInlineMarkdown';
 import type { TableSnapshot } from './tableModel';
+import { attachTableColumnSizing } from './tableColumnSizing';
 import { attachTableHandleOverlay } from '../table/tableHandleOverlay';
 import { createTableSelectionOverlay, positionRangeSelectionOverlay, VISIBLE_CLASS } from '../table/tableSelectionOverlay';
 import type { selectionBounds } from './tableInteraction';
@@ -14,7 +15,8 @@ import type { OnTableHandleMenuChange } from '../table/tableHandleMenuSync';
 const dragDisposers = new WeakMap<HTMLElement, () => void>();
 const structuralDisposers = new WeakMap<HTMLElement, () => void>();
 const handleDisposers = new WeakMap<HTMLElement, () => void>();
-const selectionDisposers = new WeakMap<HTMLElement, () => void>();
+const selectionOutlines = new WeakMap<HTMLElement, ReturnType<typeof attachSelectionOutline>>();
+const columnSizing = new WeakMap<HTMLElement, ReturnType<typeof attachTableColumnSizing>>();
 const overflowDisposers = new WeakMap<HTMLElement, () => void>();
 
 function container(parent: HTMLElement, className: string): HTMLDivElement {
@@ -69,7 +71,7 @@ function attachStructuralControls(root: HTMLElement, view: EditorView, table: HT
 /** Reuse the existing scroll-content-coordinate selection outline. The
  * controller publishes derived bounds; this helper has no selection state
  * other than the last paint instruction, and never edits Markdown. */
-function attachSelectionOutline(wrapper: HTMLElement, scroll: HTMLElement, table: HTMLTableElement): () => void {
+function attachSelectionOutline(wrapper: HTMLElement, scroll: HTMLElement, table: HTMLTableElement) {
   const overlay = createTableSelectionOverlay();
   scroll.append(overlay);
   let bounds: ReturnType<typeof selectionBounds> = null;
@@ -87,11 +89,14 @@ function attachSelectionOutline(wrapper: HTMLElement, scroll: HTMLElement, table
   const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
   observer?.observe(table);
   queueMicrotask(measure);
-  return () => {
-    disposed = true;
-    observer?.disconnect();
-    wrapper.removeEventListener('table-engine-selection', update);
-    overlay.remove();
+  return {
+    measure,
+    dispose() {
+      disposed = true;
+      observer?.disconnect();
+      wrapper.removeEventListener('table-engine-selection', update);
+      overlay.remove();
+    },
   };
 }
 
@@ -99,7 +104,7 @@ function attachSelectionOutline(wrapper: HTMLElement, scroll: HTMLElement, table
  * The wrapper's decorative pseudo-elements stay at the viewport edges.
  * No editor transactions, new scroll container, or interaction state.
  */
-function attachOverflowFades(wrapper: HTMLElement, scroll: HTMLElement, table: HTMLTableElement): () => void {
+function attachOverflowFades(wrapper: HTMLElement, scroll: HTMLElement, table: HTMLTableElement, resizeColumns: () => void): () => void {
   let disposed = false;
   const measure = () => {
     if (disposed || !wrapper.isConnected) return;
@@ -121,7 +126,10 @@ function attachOverflowFades(wrapper: HTMLElement, scroll: HTMLElement, table: H
     wrapper.classList.toggle('cm-table-overflow-right', visible && tableRect.right > right + 1);
   };
   scroll.addEventListener('scroll', measure, { passive: true });
-  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+    resizeColumns();
+    measure();
+  });
   observer?.observe(wrapper);
   observer?.observe(scroll);
   observer?.observe(table);
@@ -190,10 +198,12 @@ export class TableProjection extends WidgetType {
     table.appendChild(document.createElement('colgroup'));
     table.createTHead();
     table.createTBody();
+    const sizing = attachTableColumnSizing(wrapper, table, () => selectionOutlines.get(root)?.measure());
+    columnSizing.set(root, sizing);
     this.paint(root, view);
-    overflowDisposers.set(root, attachOverflowFades(wrapper, scroll, table));
+    overflowDisposers.set(root, attachOverflowFades(wrapper, scroll, table, sizing.resize));
     if (this.cellEditing) {
-      selectionDisposers.set(root, attachSelectionOutline(wrapper, scroll, table));
+      selectionOutlines.set(root, attachSelectionOutline(wrapper, scroll, table));
       view.plugin(tableCellEditor)?.paintWidget(root);
       structuralDisposers.set(root, attachStructuralControls(root, view, table, inner));
       this.attachHandles(root, view);
@@ -297,7 +307,48 @@ export class TableProjection extends WidgetType {
         cell.className = alignment === 'none' ? '' : 'cm-table-widget-align-' + alignment;
       });
     });
+    columnSizing.get(root)?.refresh(() => this.measurePreferredWidths(wrapper, table, view));
     if (this.cellEditing) view.plugin(tableCellEditor)?.paintWidget(root);
+  }
+
+  /** Measure the rendered inline content, not the raw Markdown syntax or
+   * the already-wrapped live cell. The temporary inert probe is never a
+   * table/cell host and is removed in the same synchronous measurement.
+   * Inactive markup is reused; only the active cell needs static rendering. */
+  private measurePreferredWidths(wrapper: HTMLElement, table: HTMLTableElement, view: EditorView): number[] {
+    const { model } = this.snapshot;
+    const widths = model.header.map(() => 0);
+    const probe = wrapper.ownerDocument.createElement('div');
+    probe.className = 'cm-table-sizing-probe';
+    probe.setAttribute('aria-hidden', 'true');
+    probe.inert = true;
+    const cells: { column: number; element: HTMLElement }[] = [];
+    const controller = view.plugin(tableCellEditor);
+    const resolvers = view.state.facet(tableEngineIntegration)[0]?.resolvers;
+    try {
+      [model.header, ...model.rows].forEach((row, rowIndex) => {
+        row.forEach((markdown, column) => {
+          if (!markdown) return;
+          const host = table.rows[rowIndex]?.cells[column]?.firstElementChild as HTMLElement | null | undefined;
+          if (!host) return;
+          const element = container(probe, 'cm-table-cell-wrapper cm-table-sizing-cell');
+          if (controller?.owns(host)) {
+            paintInlineMarkdown(element, markdown, view, resolvers);
+          } else {
+            element.append(...Array.from(host.childNodes, node => node.cloneNode(true)));
+          }
+          cells.push({ column, element });
+        });
+      });
+      wrapper.appendChild(probe);
+      // Batch all layout reads before touching the visible column widths.
+      for (const { column, element } of cells) {
+        widths[column] = Math.max(widths[column]!, element.getBoundingClientRect().width);
+      }
+      return widths;
+    } finally {
+      probe.remove();
+    }
   }
 
   // Match the isolated prototype: the editable widget owns every event
@@ -310,8 +361,10 @@ export class TableProjection extends WidgetType {
   override destroy(root: HTMLElement): void {
     overflowDisposers.get(root)?.();
     overflowDisposers.delete(root);
-    selectionDisposers.get(root)?.();
-    selectionDisposers.delete(root);
+    columnSizing.get(root)?.dispose();
+    columnSizing.delete(root);
+    selectionOutlines.get(root)?.dispose();
+    selectionOutlines.delete(root);
     handleDisposers.get(root)?.();
     handleDisposers.delete(root);
 
