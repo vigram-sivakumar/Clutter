@@ -206,7 +206,6 @@ describe('Daily Notes collection pages (flag on)', () => {
   it('a Daily Note shows no breadcrumbs at all, even with the collection pages on', async () => {
     await renderDailyNote('2026-10-04');
 
-    expect(document.querySelector('.breadcrumb')).toBeNull();
     expect(document.querySelector('.breadcrumb-item')).toBeNull();
     // The rest of the top bar is untouched: history controls stay, and nothing but them leads it.
     expect(document.querySelectorAll('.topbar--leading .history-controls button')).toHaveLength(2);
@@ -218,7 +217,7 @@ describe('Daily Notes collection pages (flag on)', () => {
     render(<AppLayout application={application} />);
     await flush();
 
-    expect(document.querySelector('.breadcrumb')).not.toBeNull();
+    expect(document.querySelector('.topbar--leading button.breadcrumb-item[aria-haspopup="menu"][aria-current="page"]')).toHaveTextContent('Plan');
   });
 });
 
@@ -272,7 +271,6 @@ describe('Daily Notes collection pages (flag off)', () => {
     await renderDailyNote('2026-10-04');
 
     expect(document.querySelector('.breadcrumb-item')).toBeNull();
-    expect(document.querySelector('.breadcrumb')).toBeNull();
     expect(document.querySelectorAll('.topbar--leading .history-controls button')).toHaveLength(2);
     // The title and the date navigation are unaffected.
     expect(document.querySelector('.page__header')).not.toBeNull();
@@ -283,13 +281,12 @@ describe('Daily Notes collection pages (flag off)', () => {
     await application.pageOperations.open('plan');
     render(<AppLayout application={application} />);
     await flush();
-    expect(document.querySelector('.breadcrumb')).not.toBeNull();
+    expect(document.querySelector('.topbar--leading button.breadcrumb-item[aria-haspopup="menu"][aria-current="page"]')).toHaveTextContent('Plan');
 
     await act(async () => {
       await application.pageOperations.open(dailyNote('2026-10-04').id);
     });
     await flush();
-    expect(document.querySelector('.breadcrumb')).toBeNull();
     expect(document.querySelector('.breadcrumb-item')).toBeNull();
 
     await act(async () => {
@@ -302,7 +299,7 @@ describe('Daily Notes collection pages (flag off)', () => {
       await application.pageOperations.open('plan');
     });
     await flush();
-    expect(document.querySelector('.breadcrumb')).not.toBeNull();
+    expect(document.querySelector('.topbar--leading button.breadcrumb-item[aria-haspopup="menu"][aria-current="page"]')).toHaveTextContent('Plan');
   });
 
   it('an ordinary note keeps its breadcrumb', async () => {
@@ -311,7 +308,7 @@ describe('Daily Notes collection pages (flag off)', () => {
     render(<AppLayout application={application} />);
     await flush();
 
-    expect(document.querySelector('.breadcrumb')).not.toBeNull();
+    expect(document.querySelector('.topbar--leading button.breadcrumb-item[aria-haspopup="menu"][aria-current="page"]')).toHaveTextContent('Plan');
   });
 
   it('a Daily Notes folder card opens nothing: the page stays where it is', async () => {
