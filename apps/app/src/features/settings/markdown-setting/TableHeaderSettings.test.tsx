@@ -113,7 +113,7 @@ describe('table header preferences', () => {
         const rule = rules.find(([, selectors, declarations]) => selectors.includes('data-table-header-row') &&
           selectors.includes('data-table-header-column') && declarations.includes('background: var(--surface-layer-subtle);'));
         expect(rule, path).toBeDefined();
-        expect(rule![2]).toContain('color: var(--foreground-secondary);');
+        expect(rule![2]).toContain('color: var(--foreground-primary);');
         for (const [row, column, expected] of [[false, false, []], [true, false, ['A', 'B']], [false, true, ['A', 'C']], [true, true, ['A', 'B', 'C']]] as const) {
           writeTableHeaderRow(row);
           writeTableHeaderColumn(column);
