@@ -95,9 +95,14 @@ describe('Settings → Clutter → About Clutter', () => {
     const noticesField = await within(noticesDialog).findByRole('textbox', { name: 'Third-party Licences text' });
     const { default: exactNotices } = await import('../../../src-tauri/THIRD-PARTY-NOTICES.txt?raw');
     expect(noticesField).toHaveAttribute('readonly');
-    expect(noticesField).toHaveValue(__SPARKLE_LICENSE__
+    const expectedNotices = __SPARKLE_LICENSE__
       ? exactNotices + '\n\nSparkle\n\n' + __SPARKLE_LICENSE__
-      : exactNotices);
+      : exactNotices;
+    // The imported notice text retains upstream line endings. The HTML textarea
+    // value API normalises CRLF and bare CR to LF, without changing any other text.
+    const { default: bundledNotices } = await import('./about-page/thirdPartyNotices');
+    expect(bundledNotices).toBe(expectedNotices);
+    expect(noticesField).toHaveValue(expectedNotices.replace(/\r\n?/g, '\n'));
     fireEvent.click(within(noticesDialog).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('heading', { name: 'About Clutter' })).toBeInTheDocument();

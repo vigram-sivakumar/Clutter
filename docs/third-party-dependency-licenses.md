@@ -30,3 +30,5 @@ Baseline `e42a369528905b256c6bc9c2e3bea8e557dea24c`. Add Settings â†’ Clutter â†
 | Existing legalLinks and Help | Keep existing public privacy URL and external opening behaviour; no policy text change | Existing Footer tests and About privacy action smoke check |
 
 Candidate is source-reviewed, not runtime accepted. Run targeted Settings/overlay suites, production build, full portable regression and relevant native WebKit/packaged checks before promotion. Prepared v0.0.18 artefacts are immutable and do not include this feature; do not attribute earlier package acceptance to this candidate.
+
+Local targeted run on `74acdb2911c95b2334cec3567b70bdccec665948`: 426/428 tests passed (39/41 files). Two assertions failed: the existing full sidebar-order expectation omitted the approved About Clutter entry; the notice viewer compared its HTML textarea value against raw source containing 81 CRLF sequences. The follow-up adjusts only the approved sidebar-order delta and the textarea-specific line-ending expectation, retaining a separate exact raw module assertion. No licence bytes or runtime implementation change. Rerun required; no acceptance inferred.

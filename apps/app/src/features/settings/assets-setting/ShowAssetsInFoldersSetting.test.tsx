@@ -78,7 +78,7 @@ describe('Settings — Assets page', () => {
       (el) => el.querySelector('.entry__content')?.textContent ?? el.textContent
     );
     // Preserve the navigation order, including the Clutter support section.
-    expect(order).toEqual(['General', 'Preferences', 'Features', 'Notes', 'Daily notes', 'Tags', 'Tasks', 'Assets', 'Templates', 'Editor', 'Layout', 'Markdown', 'Clutter', 'Support Clutter', 'Contact Us']);
+    expect(order).toEqual(['General', 'Preferences', 'Features', 'Notes', 'Daily notes', 'Tags', 'Tasks', 'Assets', 'Templates', 'Editor', 'Layout', 'Markdown', 'Clutter', 'Support Clutter', 'Contact Us', 'About Clutter']);
     const row = screen.getByText('Assets').closest('.entry')!;
     expect(row.querySelector('.entry__leading svg')).not.toBeNull();
   });
