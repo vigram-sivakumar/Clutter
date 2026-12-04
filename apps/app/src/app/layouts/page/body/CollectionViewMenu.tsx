@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Button } from '@components/button/Button';
+import './CollectionHeaderAction.css';
 import { Overlay } from '@components/overlay/Overlay';
 import { Menu } from '@components/menu/Menu';
 import { MenuItem } from '@components/menu/MenuItem';
@@ -104,19 +105,20 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
 
   return (
     <>
-      <Button
-        className="page-title__button-outline-fill"
-        ref={anchorRef}
-        size="large"
-        variant="outline-fill"
-        isIconOnly
-        aria-label="View options"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <AppIcon icon="settings" />
-      </Button>
+      <div className="collection-header-actions__group">
+        <Button
+          ref={anchorRef}
+          size="medium"
+          variant="ghost"
+          isIconOnly
+          aria-label="View options"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <AppIcon icon="settings" />
+        </Button>
+      </div>
       <Overlay
         open={open}
         onClose={() => setOpen(false)}

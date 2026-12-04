@@ -412,7 +412,7 @@ describe('CURRENT BEHAVIOR — saved Configure state, resolved through the real 
 
   it('Configure shows Name ticked and locked, and the same properties in every layout', async () => {
     await renderFolder(PROJECTS);
-    fireEvent.click(document.querySelector('button.page-title__button-outline-fill[aria-haspopup="menu"]')!);
+    fireEvent.click(document.querySelector('button[aria-label="View options"][aria-haspopup="menu"]')!);
     fireEvent.click([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === 'Properties')!);
 
     const rows = [...document.querySelectorAll('[role="menuitem"]')];

@@ -227,14 +227,16 @@ describe('PageHost: the Assets collection plugs into the standard collection arc
 
     expect(settingsButton()).not.toBeNull();
     expect(document.querySelector('button[aria-label="Upload"]')).not.toBeNull();
-    // Same two controls, same order, as every other collection: Settings, then the primary Add.
+    // Same two controls, same order, as every other collection: Settings, then Add.
     const addGroup = document.querySelector('button[aria-label="Upload"]')!.closest('.collection-header-actions__add-button')!;
     const actions = addGroup.parentElement!;
-    expect([...actions.children].map((el) => (el === addGroup ? 'add' : el.getAttribute('aria-haspopup')))).toEqual([
+    expect([...actions.children].map((el) => (el === addGroup ? 'add' : el.querySelector('button')?.getAttribute('aria-haspopup')))).toEqual([
       'menu',
       'add',
     ]);
     expect(addGroup.querySelector('button')).toHaveAttribute('aria-label', 'Upload');
+    expect(settingsButton()?.parentElement).toHaveClass('collection-header-actions__group');
+    expect(addGroup).toHaveClass('collection-header-actions__group');
   });
 
   it('shows only library assets while keeping managed attachments indexed for references', async () => {

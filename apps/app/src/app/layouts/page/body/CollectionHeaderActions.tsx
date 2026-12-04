@@ -82,7 +82,7 @@ export interface CollectionHeaderActionsProps {
 
 /**
  * The one collection header-actions block: the Configure (Settings / view
- * mode) control followed by the outline-filled Add button. Every collection type —
+ * mode) control followed by the Add button, each in a shared elevated group. Every collection type —
  * folders, Workspace/Favorites/Tags, Assets — renders this same component into
  * the page's `titleActions` slot, so the controls, their order and their look
  * are defined exactly once. A collection customizes what the controls *do*
@@ -127,7 +127,7 @@ export function CollectionHeaderActions({
     <>
       <CollectionViewMenu {...menu} />
       {onAdd && (
-        <div className="collection-header-actions__add-button button--outline-fill">
+        <div className="collection-header-actions__group collection-header-actions__add-button">
           {/* The plus is the page's default creation (a new note, task, template...), straight away — it never opens the menu. */}
           <Button
             isIconOnly

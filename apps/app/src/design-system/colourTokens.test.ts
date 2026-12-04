@@ -41,7 +41,8 @@ describe('shared foreground colour contract', () => {
     expect(read('design-system/styles/utilities.css')).toMatch(/\.icon-badge\s*\{[^}]*background-color:\s*var\(--foreground-primary\);[^}]*color:\s*var\(--surface-primary\);/);
     expect(read('components/button/Button.css')).toMatch(/\.button--primary\s*\{[^}]*background:\s*var\(--surface-brand\);[^}]*color:\s*var\(--foreground-on-brand\);/);
     const collection = read('app/layouts/page/body/CollectionHeaderAction.css');
-    expect(collection).not.toMatch(/--surface-brand|--foreground-on-brand/);
+    expect(collection).not.toMatch(/--surface-brand|--foreground-on-brand|--shadow-inset/);
+    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-sm\)/);
     expect(collection).toMatch(/\.collection-header-actions__add-button-divider\s*\{[^}]*background:\s*var\(--border-strong\)/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inset-thin\)/);
     expect(read('components/button/Button.css')).toContain('.button.button--outline-fill:not(:disabled):hover');

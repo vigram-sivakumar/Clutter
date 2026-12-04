@@ -1,21 +1,22 @@
-.collection-header-actions__add-menu-caret {
-  width: var(--space-16);
-}
-.collection-header-actions__add-button {
+.collection-header-actions__group {
   display: flex;
   align-items: center;
-  height: var(--height-lg);
+  flex-shrink: 0;
+  height: var(--height-xl);
   gap: var(--space-2);
   border-radius: var(--radius-lg);
   padding: var(--space-2);
+  background: var(--surface-layer);
+  box-shadow: var(--shadow-sm);
 }
+
+.collection-header-actions__add-menu-caret {
+  width: var(--space-16);
+}
+
 .collection-header-actions__add-button-divider {
   width: 1px;
   height: 16px;
   border-radius: var(--space-2);
   background: var(--border-strong);
 }
-.collection-header-actions__add-button .button {
-  height: 100%;
-}
-
