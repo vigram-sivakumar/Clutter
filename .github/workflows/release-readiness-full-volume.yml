@@ -1,0 +1,113 @@
+name: Clutter full-volume fixture and Rust lock probe
+on:
+  push:
+    branches: [testing/release-readiness-full-volume]
+permissions:
+  contents: read
+concurrency:
+  group: full-volume-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native-volume:
+    name: Disposable APFS writer checks (${{ matrix.runner }})
+    if: ${{ github.event.repository.private == false }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Confirm verified source
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Prepare test binary
+        run: |
+          npm run build --workspace=apps/app
+          cargo test --locked --manifest-path apps/app/src-tauri/Cargo.toml --lib --no-run
+      - name: Run existing volume smoke and full-volume tests safely
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d "$RUNNER_TEMP/clutter-apfs.XXXXXX")"
+          image="$work/test.dmg"
+          mountpoint="$work/mount"
+          mkdir "$mountpoint"
+          attached=0
+          cleanup() {
+            if [ "$attached" = 1 ]; then
+              hdiutil detach "$mountpoint" || hdiutil detach -force "$mountpoint" || return 1
+            fi
+            rm -rf -- "$work"
+          }
+          trap cleanup EXIT
+          hdiutil create -size 64m -fs APFS -volname ClutterDisposable "$image"
+          hdiutil attach "$image" -nobrowse -noautoopen -mountpoint "$mountpoint"
+          attached=1
+          diskutil info -plist "$mountpoint" > "$work/volume.plist"
+          python3 -I - "$work" "$mountpoint" <<'PY'
+          import os, plistlib, sys
+          parent, mount = sys.argv[1:]
+          with open(os.path.join(parent, 'volume.plist'), 'rb') as f:
+              info = plistlib.load(f)
+          assert os.path.realpath(info['MountPoint']) == os.path.realpath(mount)
+          assert info['FilesystemType'].lower() == 'apfs'
+          assert os.stat(mount).st_dev != os.stat(parent).st_dev
+          stat = os.statvfs(mount)
+          capacity = stat.f_blocks * stat.f_frsize
+          assert 0 < capacity <= 128 * 1024 * 1024, capacity
+          print('Verified isolated APFS mount and bounded capacity:', capacity)
+          PY
+          export CLUTTER_ATOMIC_TEST_DIR="$mountpoint"
+          cargo test --locked --manifest-path apps/app/src-tauri/Cargo.toml --lib volume_smoke -- --ignored --nocapture --test-threads=1
+          cargo test --locked --manifest-path apps/app/src-tauri/Cargo.toml --lib volume_full_leaves_the_old_note_complete -- --ignored --nocapture --test-threads=1
+  rust-lock-probe:
+    name: Targeted yanked-crate remediation probe
+    if: ${{ github.event.repository.private == false }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 'd21b6c75a6e4e44156190f695eb4e09f8741499a'
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Resolve targeted compatible updates
+        working-directory: apps/app/src-tauri
+        shell: bash
+        run: |
+          cargo update -p pin-project-lite@0.2.17 -p async-executor@1.14.0 -p yoke-derive@0.8.3
+          git diff --exit-code -- Cargo.toml
+          git diff -- Cargo.lock
+          python3 -I - <<'PY'
+          import tomllib
+          with open('Cargo.lock', 'rb') as f:
+              packages = tomllib.load(f)['package']
+          rejected = {('pin-project-lite', '0.2.17'), ('async-executor', '1.14.0'), ('yoke-derive', '0.8.3')}
+          remaining = rejected & {(p['name'], p['version']) for p in packages}
+          if remaining:
+              raise SystemExit(f'Yanked versions remain: {remaining}')
+          PY
+      - name: Audit proposed graph
+        run: |
+          cargo install cargo-audit --locked --version 0.23.0
+          LOCK="$GITHUB_WORKSPACE/apps/app/src-tauri/Cargo.lock"
+          cd "$RUNNER_TEMP"
+          cargo audit --file "$LOCK"
+      - name: Validate patched native graph
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build --workspace=apps/app
+          cargo test --locked --manifest-path apps/app/src-tauri/Cargo.toml
+          cargo check --locked --manifest-path apps/app/src-tauri/Cargo.toml --target aarch64-apple-darwin

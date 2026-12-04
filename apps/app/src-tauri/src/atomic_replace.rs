@@ -3934,20 +3934,39 @@ mod tests {
         let note = dir.join("full.md");
         let old = "COMPLETE OLD NOTE ".repeat(2000);
         put(&note, old.as_bytes());
+        // The first failed large allocation does not prove that a smaller
+        // replacement cannot fit. Keep partially allocated filler files,
+        // flush successful writes, require a real space error, and make
+        // the replacement larger than the allocation granularity.
+        // Bound the fixture even if a manual caller supplies a large disk.
+        use std::io::Write;
         let mut filler = Vec::new();
-        for index in 0.. {
+        let chunk = vec![b'x'; 256 * 1024];
+        let mut exhausted = false;
+        for index in 0..1024 {
             let path = dir.join(format!("filler-{index}.bin"));
-            match fs::write(&path, vec![b'x'; 256 * 1024]) {
-                Ok(()) => filler.push(path),
-                Err(_) => {
-                    let _ = fs::remove_file(&path);
-                    break;
-                }
+            let result = (|| -> io::Result<()> {
+                let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&path)?;
+                filler.push(path);
+                file.write_all(&chunk)?;
+                file.sync_all()
+            })();
+            if let Err(error) = result {
+                assert!(
+                    matches!(errno_of(&error), Some(ENOSPC) | Some(EDQUOT)),
+                    "unexpected filler failure: {error}"
+                );
+                eprintln!("filler reached space limit after {index} complete allocations: {error}");
+                exhausted = true;
+                break;
             }
         }
+        assert!(exhausted, "fixture requires a small disposable volume that reaches ENOSPC");
+        let new = "COMPLETE NEW NOTE ".repeat(131072);
+        eprintln!("replacement size: {} bytes", new.len());
         let outcome = replace(&ReplaceRequest {
             supported_filesystems: policy,
-            ..ReplaceRequest::new(&note, "COMPLETE NEW NOTE ".repeat(8000).as_bytes())
+            ..ReplaceRequest::new(&note, new.as_bytes())
         });
         let content_after = fs::read_to_string(&note).unwrap();
         let leftovers = temps(&dir);

@@ -9,6 +9,7 @@ on:
       - 'testing/**'
       - '!testing/release-readiness-extended'
       - '!testing/release-readiness-volume-retry'
+      - '!testing/release-readiness-full-volume'
   workflow_dispatch:
     inputs:
       linux_diagnostic:
