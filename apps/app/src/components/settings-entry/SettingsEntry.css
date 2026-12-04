@@ -39,6 +39,13 @@
   :is(a, button, input, select, textarea, [role='button']) {
   cursor: auto;
 }
+.settings-entry__leading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .settings-entry__main {
   display: flex;
   flex-direction: column;

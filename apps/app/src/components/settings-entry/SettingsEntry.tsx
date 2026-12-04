@@ -20,6 +20,8 @@ export interface SettingsEntryProps extends HTMLAttributes<HTMLDivElement> {
   labelFor?: string;
   /** Shown inline right after the description text (e.g. a status badge beside "Location"). Absent: the markup is unchanged. */
   descriptionAdornment?: ReactNode;
+  /** Optional visual or control before the title/description column. */
+  leading?: ReactNode;
   trailing?: ReactNode;
   footer?: ReactNode;
   /**
@@ -66,6 +68,7 @@ export function SettingsEntry({
   descriptionClassName,
   labelFor,
   descriptionAdornment,
+  leading,
   trailing,
   footer,
   error,
@@ -103,6 +106,7 @@ export function SettingsEntry({
         .join(' ')}
       onClick={onClick ? handleClick : undefined}
     >
+      {leading && <div className="settings-entry__leading">{leading}</div>}
       <div className="settings-entry__main">
         {(title || description) && (
           <div className="settings-entry__content">

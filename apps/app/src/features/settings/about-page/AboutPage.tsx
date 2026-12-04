@@ -6,7 +6,7 @@ import { openExternalUrl } from '@shared/helpers/openExternalUrl';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
 import { GetSupportPage } from '../get-support-page/GetSupportPage';
 import { version } from '../../../../package.json';
-import appIcon from '../../../../src-tauri/icons/128x128.png';
+import ClutterLogo from '../../../../src-tauri/icons/Clutter.icon/Assets/White fill.svg?react';
 import './AboutPage.css';
 
 const legalDocuments = [
@@ -34,16 +34,18 @@ export function AboutPage({ onCheckForUpdates }: AboutPageProps) {
   return (
     <>
       <SettingsGroup className="settings-group--bare">
-        <div className="about-page__identity">
-          <img className="about-page__icon" src={appIcon} alt="" />
-          <SettingsEntry
-            title="Clutter"
-            description={`Version ${version}`}
-            trailing={onCheckForUpdates && (
-              <Button variant="outline-fill" size="medium" onClick={onCheckForUpdates}>Check for updates</Button>
-            )}
-          />
-        </div>
+        <SettingsEntry
+          leading={
+            <span className="about-page__icon" aria-hidden="true">
+              <ClutterLogo viewBox="102 256 820 448" focusable="false" />
+            </span>
+          }
+          title="Clutter"
+          description={`Version ${version}`}
+          trailing={onCheckForUpdates && (
+            <Button variant="outline-fill" size="medium" onClick={onCheckForUpdates}>Check for updates</Button>
+          )}
+        />
       </SettingsGroup>
       <SettingsGroup title="Legal" className="settings-group--bare">
         <div className="about-page__links">
@@ -61,8 +63,8 @@ export function AboutPage({ onCheckForUpdates }: AboutPageProps) {
           ))}
         </div>
       </SettingsGroup>
+      <hr className="about-page__divider" />
       <GetSupportPage />
-      <p className="about-page__copyright">© 2026 Vigram Sivakumar</p>
     </>
   );
 }
