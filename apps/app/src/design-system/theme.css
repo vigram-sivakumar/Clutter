@@ -208,16 +208,16 @@ Neutrals    charcoal / gray
   --surface-brand: #2e71e7;
 
   /* Translucent surface */
-  --surface-layer: rgba(0, 0, 0, 0.04);
+  --surface-layer: rgba(41, 40, 38, 0.04);
 
   /* Overlay scrim */
   --overlay-scrim: rgba(80, 80, 80, 0.25);
   --overlay-scrim-strong: rgba(80, 80, 80, 0.6);
 
   /* Text & icons */
-  --foreground-primary: #2b2b2c;
-  --foreground-secondary: #5e5e5e;
-  --foreground-tertiary: #8c8c8c;
+  --foreground-primary: #292826;
+  --foreground-secondary: #585651;
+  --foreground-tertiary: #6e6b66;
   --foreground-inverse: #d4d4d4;
   --foreground-brand: white;
 

@@ -32,7 +32,7 @@ describe('shared foreground colour contract', () => {
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual(theme === 'dark'
           ? { primary: '#f4f4f4', secondary: '#b8b8b8', tertiary: '#909090' }
-          : { primary: '#2b2b2c', secondary: '#5e5e5e', tertiary: '#8c8c8c' });
+          : { primary: '#292826', secondary: '#585651', tertiary: '#6e6b66' });
       }
     }
   });
@@ -58,13 +58,32 @@ describe('shared surface colour contract', () => {
         secondary: ['var(--neutral-50)', 'var(--neutral-800)'],
         tertiary: ['var(--neutral-200)', 'var(--neutral-700)'],
         brand: ['#187cf6', '#2e71e7'],
-        layer: ['rgba(0, 0, 0, 0.04)', 'rgba(255, 255, 255, 0.035)'],
+        layer: ['rgba(255, 255, 255, 0.035)', 'rgba(41, 40, 38, 0.04)'],
       };
       const declarations = [...css.matchAll(/--surface-([\w-]+):\s*([^;]+);/g)];
       expect([...new Set(declarations.map((match) => match[1]))].sort()).toEqual(Object.keys(expected).sort());
       for (const [name, values] of Object.entries(expected)) {
         expect(declarations.filter((match) => match[1] === name)
           .map((match) => match[2]?.trim()).sort()).toEqual(values);
+      }
+    }
+  });
+
+  it('keeps the approved neutral surface primitives in app and public-site CSS', () => {
+    const appTokens = readFileSync(join(src, 'design-system/tokens.css'), 'utf8');
+    const siteTokens = readFileSync(join(site, 'tokens.css'), 'utf8');
+    const expected = {
+      '0': '#ffffff',
+      '50': '#f9f8f7',
+      '200': '#efedea',
+      '900': '#1a1a1a',
+      '800': '#1f1f1f',
+      '700': '#292929',
+    };
+    for (const css of [appTokens, siteTokens]) {
+      for (const [name, value] of Object.entries(expected)) {
+        const matches = [...css.matchAll(new RegExp(`--neutral-${name}:\\s*([^;]+);`, 'g'))];
+        expect(matches.map((match) => match[1]?.trim())).toEqual([value]);
       }
     }
   });
