@@ -297,3 +297,21 @@ describe('shared underline colour contract', () => {
     expect(readFileSync(join(site, 'site.css'), 'utf8')).toContain('text-decoration-color: var(--underline-accent);');
   });
 });
+
+
+describe('shared Markdown marker colour contract', () => {
+  it('retires the dedicated marker colour token throughout app and public-site sources', () => {
+    const retiredMarker = /--md-marker-foreground\b/;
+    const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => retiredMarker.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(src, path));
+    expect(remaining).toEqual([]);
+  });
+
+  it('preserves the shared marker styling hook and uses tertiary for editor and card markers', () => {
+    const editor = readFileSync(join(src, 'features/markdown/editor/MarkdownEditor.css'), 'utf8');
+    const preview = readFileSync(join(src, 'features/collection/components/note/preview/NotePageCanvas.css'), 'utf8');
+    expect(editor).toMatch(/\.cm-editor \.cm-marker\s*\{[^}]*color:\s*var\(--foreground-tertiary\)/);
+    expect(preview).toContain('color: var(--foreground-tertiary, currentColor);');
+  });
+});

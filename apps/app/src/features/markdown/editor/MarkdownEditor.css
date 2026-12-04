@@ -348,13 +348,13 @@
  *
  * Engaged (no `--concealed` modifier, and no widget at all — a fully
  * different code path, `revealedMarkerRanges`): the marker renders as its
- * own real, source-backed text, at normal size, in `--md-marker-foreground`
+ * own real, source-backed text, at normal size, in `--foreground-tertiary`
  * via the `cm-marker` rule below — see `revealedMarkerRanges` in
  * `inlineLivePreviewParticipants.ts` for why engaged is the one state an
  * inline marker's real text is present in the DOM at all for this family.
  */
 .cm-editor .cm-marker {
-  color: var(--md-marker-foreground);
+  color: var(--foreground-tertiary);
 }
 
 .cm-editor .cm-marker--concealed {
@@ -1213,7 +1213,7 @@
   align-items: center;
   font-size: 1.2em;
   pointer-events: none;
-  color: var(--md-marker-foreground);
+  color: var(--foreground-tertiary);
 }
 
 .cm-editor .cm-bullet-list-marker--dot::before {

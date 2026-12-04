@@ -136,7 +136,7 @@ interface LiveMarkPlugin extends PluginValue {
  * marker range (one `getMarkRanges` returns but `isMarkEngaged` says is
  * currently revealed, not collapsed) is painted `Decoration.mark({class:
  * 'cm-marker <markerClass>'})` instead of receiving no decoration at all —
- * the same `cm-marker` → `--md-marker-foreground` contract every inline
+ * the same `cm-marker` → `--foreground-tertiary` contract every inline
  * marker-hiding participant already uses
  * (`inlineLivePreviewParticipants.ts`'s `revealedMarkerRanges`), just
  * reached from this file's own block/line-scoped mechanism instead. Omitted

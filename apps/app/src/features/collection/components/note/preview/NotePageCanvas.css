@@ -230,7 +230,7 @@
   text-align: start;
   top: 0;
   inset-inline-start: calc(-1 * var(--md-list-marker-width));
-  color: var(--md-marker-foreground, currentColor);
+  color: var(--foreground-tertiary, currentColor);
 }
 /*
  * Emoji lists keep the shared list gutter (the list's own `padding-inline-start`); the item's emoji is its marker, drawn

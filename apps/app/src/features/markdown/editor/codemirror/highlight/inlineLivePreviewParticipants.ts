@@ -773,7 +773,7 @@ const MARKER_CONSTRUCTS: ReadonlyMap<
  * Reveals one engaged marker-contract construct's own direct marker
  * children as `cm-marker cm-{construct}-marker` spans, with no
  * `--concealed` modifier — engaged is the one state an inline marker is
- * actually visible in, so it's the one state `--md-marker-foreground`
+ * actually visible in, so it's the one state `--foreground-tertiary`
  * needs to reach. A no-op (returns `[]`) for any node whose name isn't a
  * key in `MARKER_CONSTRUCTS` (the widget-replace family — Tag/Date — and
  * bare `URL`, none of which have markers of their own to reveal).

@@ -108,7 +108,7 @@ function markerRanges(node: SyntaxNode, state: EditorState): TokenNodeRange[] {
 
 // `cm-marker` (marker-color unification): the same universal color hook
 // every other marker in the editor carries, composed here rather than a
-// second, duplicated `color: var(--md-marker-foreground)` declaration on
+// second, duplicated `color: var(--foreground-tertiary)` declaration on
 // `.cm-quote-marker` itself (MarkdownEditor.css). The concealed variant
 // carries it too — harmless, since `.cm-quote-marker--concealed`'s own
 // `color: transparent` rule is declared later in the stylesheet and wins
