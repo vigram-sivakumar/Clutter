@@ -1573,9 +1573,9 @@
   font-weight: var(--fw-medium);
   padding: var(--md-badge-padding);
   border-radius: var(--md-badge-radius);
-  color: var(--md-inline-code-foreground);
-  background: var(--md-inline-code-surface);
-  box-shadow: var(--md-inline-code-inset), var(--shadow-sm);
+  color: var(--foreground-code);
+  background: var(--surface-layer);
+  box-shadow: var(--shadow-inset-light), var(--shadow-sm);
 
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;

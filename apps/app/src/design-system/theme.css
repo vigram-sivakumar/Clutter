@@ -50,6 +50,7 @@ Neutrals    charcoal / gray
   --foreground-secondary: #b8b8b8;
   --foreground-tertiary: #909090;
   --foreground-on-brand: var(--surface-primary);
+  --foreground-code: #d95662;
 
   /* Border */
   --border-light: rgba(255, 255, 255, 0.04);
@@ -73,13 +74,6 @@ Neutrals    charcoal / gray
   );
 
   /* Markdown */
-  --md-inline-code-surface: rgba(255, 255, 255, 0.04);
-  --md-inline-code-foreground: #d95662;
-  --md-inline-code-foreground-1: var(
-    --foreground-secondary
-  ); /* #e65d5c other option */
-  --md-inline-code-inset: var(--shadow-inset-medium);
-
   --md-img-resize-handle: rgba(244, 244, 244, 0.7);
   --md-pdf-resize-handle: rgba(244, 244, 244, 0.7);
 
@@ -91,8 +85,7 @@ Neutrals    charcoal / gray
      `--shadow-inset-thin` — note embed, PDF embed, and fenced code
      all draw their own outline from this one token instead of each
      referencing `--shadow-inset-thin` directly, so a future change
-     to how a card is outlined (a different width/opacity, or a per-theme
-     split like `--md-inline-code-inset` already has) is one edit here,
+     to how a card is outlined (a different width or opacity) is one edit here,
      not three. */
   --md-card-inset-border: var(--shadow-inset-thin);
 
@@ -186,6 +179,7 @@ Neutrals    charcoal / gray
   --foreground-secondary: #55534f;
   --foreground-tertiary: #9c9994;
   --foreground-on-brand: white;
+  --foreground-code: #b63f4e;
 
   /* Border */
   --border-light: rgba(0, 0, 0, 0.04);
@@ -211,13 +205,6 @@ Neutrals    charcoal / gray
   );
 
   /* Markdown */
-  --md-inline-code-surface: rgba(0, 0, 0, 0.04);
-  --md-inline-code-foreground: #b63f4e;
-  --md-inline-code-foreground-1: var(
-    --foreground-secondary
-  ); /* #c01a16 other option */
-  --md-inline-code-inset: var(--shadow-inset-thin);
-
   --md-img-resize-handle: rgba(244, 244, 244, 0.7);
   --md-pdf-resize-handle: rgba(52, 52, 51, 0.7);
 

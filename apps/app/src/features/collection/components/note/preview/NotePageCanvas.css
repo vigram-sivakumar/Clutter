@@ -441,8 +441,8 @@
 }
 .note-page-canvas .rich-markdown-code {
   padding: 0.1em 0.35em;
-  background: var(--md-inline-code-surface);
-  color: var(--md-inline-code-foreground);
+  background: var(--surface-layer);
+  color: var(--foreground-code);
   border-radius: var(--radius-sm);
   font-family: ui-monospace, monospace;
   font-size: 0.9em;

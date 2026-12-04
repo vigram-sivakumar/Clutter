@@ -22,7 +22,7 @@ describe('shared foreground colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('keeps exactly four approved solid foreground roles in each theme', () => {
+  it('keeps exactly five approved solid foreground roles in each theme', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const themes = [...css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)];
@@ -31,8 +31,8 @@ describe('shared foreground colour contract', () => {
         const values = Object.fromEntries([...body!.matchAll(/--foreground-([\w-]+):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual(theme === 'dark'
-          ? { primary: '#f4f4f4', secondary: '#b8b8b8', tertiary: '#909090', 'on-brand': 'var(--surface-primary)' }
-          : { primary: '#292826', secondary: '#55534f', tertiary: '#9c9994', 'on-brand': 'white' });
+          ? { primary: '#f4f4f4', secondary: '#b8b8b8', tertiary: '#909090', 'on-brand': 'var(--surface-primary)', code: '#d95662' }
+          : { primary: '#292826', secondary: '#55534f', tertiary: '#9c9994', 'on-brand': 'white', code: '#b63f4e' });
       }
     }
   });
@@ -123,13 +123,13 @@ describe('shared border colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('shares the brand and border accent while preserving inline-code colours', () => {
+  it('shares the brand and border accent with approved border colours', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const themes = [...css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)];
       expect(themes.map((match) => match[1]).sort()).toEqual(['dark', 'light']);
       for (const [, theme, body] of themes) {
-        const values = Object.fromEntries([...body!.matchAll(/--(accent|border-[\w-]+|md-inline-code-surface|surface-brand|shadow-inset-accent|foreground-on-brand):\s*([^;]+);/g)]
+        const values = Object.fromEntries([...body!.matchAll(/--(accent|border-[\w-]+|surface-brand|shadow-inset-accent|foreground-on-brand):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual({
           'border-light': theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.04)',
@@ -140,7 +140,6 @@ describe('shared border colour contract', () => {
           'shadow-inset-accent': 'inset 0 0 0 1px var(--border-accent)',
           'surface-brand': 'var(--accent)',
           'foreground-on-brand': theme === 'dark' ? 'var(--surface-primary)' : 'white',
-          'md-inline-code-surface': theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.04)',
         });
       }
     }
@@ -407,5 +406,23 @@ describe('shared tag and date colour contract', () => {
     expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-date\s*\{[^}]*color:\s*var\(--foreground-tertiary\)/);
     expect(read('components/property-list/Pill.css')).toContain('color: var(--foreground-tertiary);\n  background-color: var(--pill-surface);');
     expect(read('components/property-list/PropertyList.css')).toMatch(/\.property-list__tag-suggestion\s*\{[^}]*color:\s*var\(--foreground-tertiary\)/);
+  });
+});
+
+
+describe('shared inline code colour contract', () => {
+  it('retires feature-specific inline code colour and inset tokens throughout app and public-site sources', () => {
+    const retiredCode = /--md-inline-code-(?:surface|foreground(?:-1)?|inset)\b/;
+    const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => retiredCode.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(src, path));
+    expect(remaining).toEqual([]);
+  });
+
+  it('uses the shared code foreground, layer and light inset without changing preview ownership', () => {
+    const editor = readFileSync(join(src, 'features/markdown/editor/MarkdownEditor.css'), 'utf8');
+    const preview = readFileSync(join(src, 'features/collection/components/note/preview/NotePageCanvas.css'), 'utf8');
+    expect(editor).toMatch(/\.cm-editor \.tok-code\s*\{[^}]*color:\s*var\(--foreground-code\);[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inset-light\),\s*var\(--shadow-sm\)/);
+    expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-code\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*color:\s*var\(--foreground-code\)/);
   });
 });
