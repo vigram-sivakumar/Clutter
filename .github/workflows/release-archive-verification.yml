@@ -82,22 +82,25 @@ jobs:
           assert info["SUVerifyUpdateBeforeExtraction"] is True
           print("Appcast and bundle metadata match")
           PY
-          swift - "$APP/Contents/Info.plist" "$ZIP" "$FEED" <<'SWIFT'
+          # Parse the public metadata using Python's standard library, then pass
+          # only the public key and signature to macOS CryptoKit.
+          PUBLIC_KEY="$(python3 -I -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["SUPublicEDKey"])' "$APP/Contents/Info.plist")"
+          SIGNATURE="$(python3 -I -c 'import sys,xml.etree.ElementTree as E; print(E.parse(sys.argv[1]).getroot().find("channel/item/enclosure").attrib["{http://www.andymatuschak.org/xml-namespaces/sparkle}edSignature"])' "$FEED")"
+          swift - "$ZIP" "$SIGNATURE" "$PUBLIC_KEY" <<'SWIFT'
           import Foundation
           import CryptoKit
-          import FoundationXML
           let args = CommandLine.arguments
-          let plist = try PropertyListSerialization.propertyList(from: Data(contentsOf: URL(fileURLWithPath: args[1])), format: nil) as! [String: Any]
-          let pub = Data(base64Encoded: plist["SUPublicEDKey"] as! String)!
-          let xml = try XMLDocument(contentsOf: URL(fileURLWithPath: args[3]))
-          let attr = try xml.nodes(forXPath: "//*[local-name()='enclosure']/@*[local-name()='edSignature']").first!
-          let sig = Data(base64Encoded: attr.stringValue!)!
-          let key = try Curve25519.Signing.PublicKey(rawRepresentation: pub)
-          let bytes = try Data(contentsOf: URL(fileURLWithPath: args[2]))
-          guard key.isValidSignature(sig, for: bytes) else { fatalError("Archive signature invalid") }
+          guard args.count == 4,
+                let signature = Data(base64Encoded: args[2]), signature.count == 64,
+                let publicBytes = Data(base64Encoded: args[3]), publicBytes.count == 32 else {
+              fatalError("Invalid public verification inputs")
+          }
+          let key = try Curve25519.Signing.PublicKey(rawRepresentation: publicBytes)
+          let bytes = try Data(contentsOf: URL(fileURLWithPath: args[1]))
+          guard key.isValidSignature(signature, for: bytes) else { fatalError("Archive signature invalid") }
           var modified = bytes
           modified.append(0)
-          guard !key.isValidSignature(sig, for: modified) else { fatalError("Modified archive accepted") }
+          guard !key.isValidSignature(signature, for: modified) else { fatalError("Modified archive accepted") }
           print("Independent Ed25519 verification passed; tampered archive rejected")
           SWIFT
           EXTRACT="$(mktemp -d "$RUNNER_TEMP/clutter-zip.XXXXXX")"
