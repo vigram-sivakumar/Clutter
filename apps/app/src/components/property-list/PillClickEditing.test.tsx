@@ -69,11 +69,16 @@ describe.each(EDITORS)('$label: clicking an existing item', (editor) => {
   it('while the field is being edited, edits that item in place, focused, and does not navigate', () => {
     onOpenTag.mockClear();
     render(<editor.Component initial={[...editor.initial]} />);
+    expect(pill(editor.first)).toHaveClass('pill');
+    expect(pill(editor.first)).not.toHaveClass('pill--small');
     startEditingField();
 
     click(pill(editor.first));
 
     expect(editorOf(editor.first)).toBeInTheDocument();
+    const editingPill = editorOf(editor.first).closest('.pill');
+    expect(editingPill).toHaveClass('pill--editing');
+    expect(editingPill).not.toHaveClass('pill--small');
     expect(document.activeElement).toBe(editorOf(editor.first));
     expect(editorOf(editor.first).value).toBe(editor.first);
     expect(onOpenTag).not.toHaveBeenCalled();
@@ -89,6 +94,8 @@ describe.each(EDITORS)('$label: clicking an existing item', (editor) => {
 
     expect(stored()).toEqual(editor.editedValue);
     expect(screen.queryByRole('textbox', { name: `Edit ${editor.first}` })).toBeNull();
+    expect(pill(editor.edited)).toHaveClass('pill');
+    expect(pill(editor.edited)).not.toHaveClass('pill--small');
   });
 
   it('Escape cancels the edit and restores the original', () => {
@@ -101,6 +108,8 @@ describe.each(EDITORS)('$label: clicking an existing item', (editor) => {
 
     expect(stored()).toEqual(editor.initial);
     expect(screen.queryByRole('textbox', { name: `Edit ${editor.first}` })).toBeNull();
+    expect(pill(editor.first)).toHaveClass('pill');
+    expect(pill(editor.first)).not.toHaveClass('pill--small');
   });
 
   it('an edit that repeats another item is rejected, keeping the edit open', () => {

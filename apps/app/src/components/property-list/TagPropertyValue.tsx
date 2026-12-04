@@ -68,7 +68,6 @@ export function TagPropertyValue(props: TagPropertyValueProps) {
         <span className="pill-list">
           {props.value.map((tag, index) => (
             <Pill
-              size="small"
               key={tag}
               onNavigate={props.onOpenTag && (() => props.onOpenTag!(tag))}
               label={`Open tag ${tag}`}
@@ -290,7 +289,6 @@ function TagPropertyEditor({
           />
         ) : (
           <Pill
-            size="small"
             key={`${index}-${tag}`}
             // While the field is being edited a click edits the tag, as an alias does; otherwise it
             // opens the tag's collection (and, with no way to open one, edits).

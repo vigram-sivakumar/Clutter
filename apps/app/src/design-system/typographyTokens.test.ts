@@ -68,21 +68,21 @@ describe('application typography usage contract', () => {
 
   it('owns both pill typography and height in exactly two variants, including during editing', () => {
     const path = 'components/property-list/Pill.css';
-    expect(fontSizes(path, '.pill')).toEqual(['var(--text-ui-control)']);
+    expect(fontSizes(path, '.pill')).toEqual(['var(--text-ui-body)']);
     expect(fontSizes(path, '.pill.pill--small')).toEqual(['var(--text-ui-secondary)']);
     expect(fontSizes(path, '.pill.pill--editing')).toEqual([]);
     const rules = [...cssRules(path)];
     const declarations = (selector: string) => rules.find((rule) => rule.selectors.trim() === selector)?.declarations;
     expect(declarations('.pill')).toContain('--pill-height: 24px;');
     expect(declarations('.pill')).toContain('height: var(--pill-height);');
-    expect(declarations('.pill')).toContain('line-height: var(--lh-ui-control);');
+    expect(declarations('.pill')).toContain('line-height: var(--lh-ui-body);');
     expect(declarations('.pill')).toContain('padding-inline: 6px;');
     expect(declarations('.pill.pill--small')).toContain('--pill-height: 20px;');
     expect(declarations('.pill.pill--small')).toContain('line-height: var(--lh-ui-secondary);');
     expect(declarations('.pill.pill--editing')).not.toMatch(/(?:^|;)\s*(?:font-size|line-height|height|--pill-height):/);
     expect(declarations('.pill--editing .input__field')).toContain('font: inherit;');
     expect(declarations('.pill--editing .input__field')).toContain('line-height: var(--pill-height);');
-    expect(read('components/property-list/PillValueEditor.tsx')).toContain('pill pill--small pill--editing');
+    expect(read('components/property-list/PillValueEditor.tsx')).toContain('pill pill--editing');
     expect(fontSizes('features/collection/components/entry/CollectionEntryProperties.css', '.collection-entry-properties')).toEqual(['var(--text-ui-secondary)']);
     for (const host of [
       'features/collection/components/entry/CollectionEntryProperties.css',
@@ -166,7 +166,7 @@ describe('application line-height roles', () => {
     expect(read('components/tabs/Tabs.css')).toContain('height: var(--height-lg);');
     expect(read('components/input/Input.css')).toContain('min-height: var(--height-lg);');
     expect(read('components/property-list/PropertyList.css')).toContain('--height-lg: 32px;');
-    expect(read('components/property-list/Pill.css')).toContain('line-height: var(--lh-ui-control);');
+    expect(read('components/property-list/Pill.css')).toContain('line-height: var(--lh-ui-body);');
     expect(read('components/property-list/Pill.css')).toContain('line-height: var(--pill-height);');
     expect(read('components/picker-list/PickerList.css')).toContain('--picker-list-asset-height: 44px;');
     expect(read('features/markdown/editor/codemirror/completionPopup/completionRow.css')).toContain('height: var(--lh-ui-control);');

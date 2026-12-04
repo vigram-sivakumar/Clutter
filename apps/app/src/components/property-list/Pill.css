@@ -30,11 +30,11 @@
   border-radius: var(--md-badge-radius);
   padding-block: 0;
   padding-inline: 6px;
-  line-height: var(--lh-ui-control);
+  line-height: var(--lh-ui-body);
   white-space: nowrap;
-  font-size: var(--text-ui-control);
+  font-size: var(--text-ui-body);
 }
-/* Compact variant: property values, metadata and page chrome. */
+/* Compact variant: metadata and page chrome. */
 .pill.pill--small {
   --pill-height: 20px;
   font-size: var(--text-ui-secondary);

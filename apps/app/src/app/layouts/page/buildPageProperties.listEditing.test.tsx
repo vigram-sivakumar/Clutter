@@ -75,8 +75,12 @@ describe('custom list property editing through buildPageProperties', () => {
   it('editing a value commits the complete list, in order', () => {
     const onCommitListValue = renderPeople('active');
 
+    expect(pills()).toEqual(['Ana', 'Bo']);
+    expect(document.querySelector('.pill--small')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Edit Ana' }));
     const edit = screen.getByRole('textbox', { name: 'Edit Ana' });
+    expect(edit.closest('.pill--editing')).not.toBeNull();
+    expect(document.querySelector('.pill--small')).toBeNull();
     fireEvent.change(edit, { target: { value: 'Anna' } });
     fireEvent.keyDown(edit, { key: 'Enter' });
 
@@ -121,6 +125,7 @@ describe('custom list property editing through buildPageProperties', () => {
     const onCommitListValue = renderPeople('archived');
 
     expect(pills()).toEqual(['Ana', 'Bo']);
+    expect(document.querySelector('.pill--small')).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'people' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit Ana' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Remove Ana' })).toBeNull();

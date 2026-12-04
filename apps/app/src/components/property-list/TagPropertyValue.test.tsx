@@ -589,6 +589,7 @@ describe('PropertyList tag Property', () => {
     );
 
     expect(pillLabels()).toEqual(['#design']);
+    expect(document.querySelector('.pill--small')).toBeNull();
   });
 });
 

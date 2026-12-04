@@ -60,6 +60,7 @@ describe('MultiSelectPropertyValue — read-only', () => {
     render(<MultiSelectPropertyValue name="Aliases" value={['UX', 'User experience']} editable={false} />);
 
     expect(pills()).toEqual(['UX', 'User experience']);
+    expect(document.querySelector('.pill--small')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
   });
@@ -308,5 +309,6 @@ describe('PropertyList multi-select value', () => {
 
     expect(field()).toBeTruthy();
     expect(pills()).toEqual(['UX']);
+    expect(document.querySelector('.pill--small')).toBeNull();
   });
 });
