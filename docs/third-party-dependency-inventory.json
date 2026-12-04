@@ -6008,7 +6008,7 @@
     }
   ],
   "lockfileSha256": {
-    "package-lock.json": "7113a477b9c1f83e932d140f3946497cee1afc9e44cfa70c662f5926d33b92ae",
-    "apps/app/src-tauri/Cargo.lock": "253e0217370f934075d609575b7a29517346b7f24a0ea7b586cdbfcc67bb71e9"
+    "package-lock.json": "54df55ee3806adab84c82537f0d27215495c87dec6b0dfda526e8033192e2e05",
+    "apps/app/src-tauri/Cargo.lock": "dd158f73f7bfa0ef712ed8a7c9f3875c6acf48af4238bb7a9beac96b53c98f3d"
   }
 }

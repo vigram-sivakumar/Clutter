@@ -14,12 +14,12 @@ Evidence-only draft; no approval, licence decision, release version selection or
 ## Remaining automated evidence
 
 - [Production notices](../third-party-dependency-licenses.md) refreshed from [successful licence evidence](https://github.com/vigram-sivakumar/Clutter/actions/runs/47289268338): 284 Rust, 55 npm and three fonts. Rebuild and compare packaged notices on resulting candidate.
-- [Public endpoint evidence](https://github.com/vigram-sivakumar/Clutter/actions/runs/47287731284): privacy, contact and appcast HTTP 200; published version 0.0.17 build 18. Proposed 0.0.18 build 19 requires explicit owner approval; never replace an existing version with different bytes.
+- [Public endpoint evidence](https://github.com/vigram-sivakumar/Clutter/actions/runs/47287731284): privacy, contact and appcast HTTP 200; published version 0.0.17 build 18. Prepare 0.0.18 build 19 as the next candidate following the owner's instruction to proceed; never replace an existing version with different bytes. Publication remains separately gated.
 - Verify exact final source after any notice/version changes. Do not repeat unrelated diagnostic infrastructure work.
 
 ## Owner / attended Mac gates (direct ad-hoc channel only)
 
-1. Confirm final version, distribution licence/terms and acceptance of upstream maintenance risks. Public source visibility does not itself grant an open-source licence.
+1. Confirm distribution licence/terms and acceptance of upstream maintenance risks, and review the prepared 0.0.18 candidate. Public source visibility does not itself grant an open-source licence.
 2. Use a clean exact authorised source on the release Mac. Retain existing production Keychain identity and pinned public key, with backup available. Do not transfer the private key to CI. Check version and live feed before preparing. From repository root, set CLUTTER_RELEASE_SOURCE to the exact clean HEAD and run the existing `npm run release:direct -- X.Y.Z --prepare` command, with the approved committed version replacing X.Y.Z. No publication command here.
 3. Confirm styled Finder installer DMG (requires interactive Finder access), image integrity, exact signed application bytes, universal direct bundle verification, ZIP/appcast signature and checksum, eligible delta/fallback and provenance. Keep prepared artefacts immutable.
 4. On disposable Space/profile, verify launch, install/update/relaunch, both architecture runtime where available, core editor/notes/tasks/search interactions, atomic save and recovery, external edit reconciliation, actual UI behaviour and any still-outstanding binding manual acceptance cases. Verify full/delta update and corrupted/interrupted download rejection/fallback using the established test procedure; do not simulate with live user notes.
@@ -28,3 +28,7 @@ Evidence-only draft; no approval, licence decision, release version selection or
 7. Complete all five provenance gate references (full app, production build, native, packaged, channel-specific), owner acceptance JSON external to repository per release contract, and explicit publication approval. No merge or release is inferred by completing this checklist.
 
 The production release process remains fail-closed. The interactive Finder step and production signing are not supplied by a successful hosted integration build.
+
+## Terminal installation continuity
+
+The installer source (`workers/updates/src/installer.ts`) is unchanged from main. It selects the single current release dynamically from the existing HTTPS appcast, validates the pinned public-key field, canonical ZIP URL, length, SHA-256, bundle identity/version/build, embedded updater pin and code-signature mode before staging a fresh installation. It does not independently verify the archive's Ed25519 signature; HTTPS is its documented trust boundary. Sparkle separately verifies Ed25519 on updates. Preserve the existing `/install.sh` route and production feed; no Worker deployment or installer changes are required solely to advance the version. Existing installations must use Check for Updates; Terminal refuses an occupied installation path. Confirm the exact published installer response, final feed fields, fresh installation and occupied-path refusal on a disposable Mac/profile. Do not execute the live installer as a hosted smoke test on a real user installation. Do not claim the new release is available until publication is authorised and complete.
