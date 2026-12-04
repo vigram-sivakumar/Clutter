@@ -76,7 +76,7 @@ end = "<!-- END GENERATED SOFTWARE LICENSE -->"
 # The source wraps prose at a fixed character width for text-file readability.
 # Preserve paragraphs and legal wording, but let the browser wrap each paragraph.
 license_links = {
-    "docs/third-party-dependency-licenses.md": "https://github.com/vigram-sivakumar/Clutter/blob/main/docs/third-party-dependency-licenses.md",
+    "https://clutter-privacy.pages.dev/third-party-licenses/": "https://clutter-privacy.pages.dev/third-party-licenses/",
     "support.clutter@gmail.com": "mailto:support.clutter@gmail.com",
 }
 paragraphs = re.split(r"\r?\n[ \t]*\r?\n", read("LICENSE").strip())
