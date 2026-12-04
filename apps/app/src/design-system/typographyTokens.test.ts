@@ -275,7 +275,9 @@ describe('document line-height authority', () => {
       const matching = tableRules.filter(({ selectors }) =>
         selectors.split(',').some(item => item.trim().replace(/\s+/g, ' ') === selector));
       expect(matching.length, selector).toBeGreaterThan(0);
-      expect(fontSizes(tablePath, selector)).toEqual(['var(--text-md-body)']);
+      expect(matching.flatMap(({ declarations }) =>
+        [...declarations.matchAll(/(?:^|;)\s*font-size\s*:\s*([^;]+);/g)].map(([, value]) => value?.trim())),
+        selector).toEqual(['var(--text-md-body)']);
       expect(matching.flatMap(({ declarations }) =>
         [...declarations.matchAll(/(?:^|;)\s*line-height\s*:\s*([^;]+);/g)].map(([, value]) => value?.trim())),
         selector).toEqual(['var(--lh-md-body)']);
@@ -325,9 +327,9 @@ describe('canonical document typography consumers', () => {
       for (const [path, selector] of [
         [editor, `.cm-editor .tok-heading${level}`],
         [preview, `.note-page-canvas h${level}`],
-      ]) {
-        expect(fontSizes(path!, selector!)).toEqual([`var(--text-md-heading-${level})`]);
-        const rule = [...cssRules(path!)].find(({ selectors }) => selectors.trim() === selector);
+      ] as const) {
+        expect(fontSizes(path, selector)).toEqual([`var(--text-md-heading-${level})`]);
+        const rule = [...cssRules(path)].find(({ selectors }) => selectors.trim() === selector);
         expect(rule?.declarations).toContain(`line-height: var(--lh-md-heading-${level});`);
         expect(rule?.declarations).toContain(`letter-spacing: var(--ls-md-heading-${level});`);
       }
