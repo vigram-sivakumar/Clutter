@@ -1,0 +1,174 @@
+name: Clutter extended release evidence
+# Isolated diagnostic branch: all jobs check out the exact green runtime tree.
+# No signing secrets, production feed, release uploads, or paid runners.
+on:
+  push:
+    branches: [testing/release-readiness-extended]
+permissions:
+  contents: read
+concurrency:
+  group: extended-release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  rust-advisories:
+    name: RustSec locked dependency audit
+    if: ${{ github.event.repository.private == false }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 'd21b6c75a6e4e44156190f695eb4e09f8741499a'
+          persist-credentials: false
+      - name: Confirm verified source
+        run: test "$(git rev-parse HEAD)" = 'd21b6c75a6e4e44156190f695eb4e09f8741499a'
+      - name: Install version-pinned RustSec scanner
+        run: |
+          rustc --version
+          cargo install cargo-audit --locked --version 0.23.0
+          cargo audit --version
+      - name: Audit exact Cargo lockfile
+        shell: bash
+        run: |
+          LOCK="$GITHUB_WORKSPACE/apps/app/src-tauri/Cargo.lock"
+          test -f "$LOCK"
+          shasum -a 256 "$LOCK"
+          cd "$RUNNER_TEMP"
+          cargo audit --file "$LOCK"
+  native-volume:
+    name: Disposable APFS writer checks (${{ matrix.runner }})
+    if: ${{ github.event.repository.private == false }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 'd21b6c75a6e4e44156190f695eb4e09f8741499a'
+          persist-credentials: false
+      - name: Confirm verified source
+        run: test "$(git rev-parse HEAD)" = 'd21b6c75a6e4e44156190f695eb4e09f8741499a'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Prepare test binary
+        run: |
+          npm run build --workspace=apps/app
+          cargo test --locked --manifest-path apps/app/src-tauri/Cargo.toml --lib --no-run
+      - name: Run existing volume smoke and full-volume tests safely
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d "$RUNNER_TEMP/clutter-apfs.XXXXXX")"
+          image="$work/test.dmg"
+          mountpoint="$work/mount"
+          mkdir "$mountpoint"
+          attached=0
+          cleanup() {
+            if [ "$attached" = 1 ]; then
+              hdiutil detach "$mountpoint" || hdiutil detach -force "$mountpoint" || return 1
+            fi
+            rm -rf -- "$work"
+          }
+          trap cleanup EXIT
+          hdiutil create -size 64m -fs APFS -volname ClutterDisposable -format UDRW "$image"
+          hdiutil attach "$image" -nobrowse -noautoopen -mountpoint "$mountpoint"
+          attached=1
+          diskutil info -plist "$mountpoint" > "$work/volume.plist"
+          python3 -I - "$work" "$mountpoint" <<'PY'
+          import os, plistlib, sys
+          parent, mount = sys.argv[1:]
+          with open(os.path.join(parent, 'volume.plist'), 'rb') as f:
+              info = plistlib.load(f)
+          assert os.path.realpath(info['MountPoint']) == os.path.realpath(mount)
+          assert info['FilesystemType'].lower() == 'apfs'
+          assert os.stat(mount).st_dev != os.stat(parent).st_dev
+          stat = os.statvfs(mount)
+          capacity = stat.f_blocks * stat.f_frsize
+          assert 0 < capacity <= 128 * 1024 * 1024, capacity
+          print('Verified isolated APFS mount and bounded capacity:', capacity)
+          PY
+          export CLUTTER_ATOMIC_TEST_DIR="$mountpoint"
+          cargo test --locked --manifest-path apps/app/src-tauri/Cargo.toml --lib volume_smoke -- --ignored --nocapture --test-threads=1
+          cargo test --locked --manifest-path apps/app/src-tauri/Cargo.toml --lib volume_full_leaves_the_old_note_complete -- --ignored --nocapture --test-threads=1
+  performance:
+    name: Synthetic performance (${{ matrix.workload }})
+    if: ${{ github.event.repository.private == false }}
+    strategy:
+      fail-fast: false
+      matrix:
+        workload: [core, search, persistence]
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 'd21b6c75a6e4e44156190f695eb4e09f8741499a'
+          persist-credentials: false
+      - name: Confirm verified source
+        run: test "$(git rev-parse HEAD)" = 'd21b6c75a6e4e44156190f695eb4e09f8741499a'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Record runner environment and measure existing benchmark
+        working-directory: apps/app
+        shell: bash
+        env:
+          WORKLOAD: ${{ matrix.workload }}
+        run: |
+          uname -m
+          sw_vers
+          node -e 'console.log(JSON.stringify({node: process.version, cpus: require("node:os").availableParallelism(), memory: require("node:os").totalmem()}))'
+          case "$WORKLOAD" in
+            core) node --expose-gc --max-old-space-size=4096 --import tsx scripts/benchmark-core.ts 1000 10000 50000 ;;
+            search) node --expose-gc --max-old-space-size=4096 --import tsx scripts/benchmark-search.ts 1000 10000 50000 ;;
+            persistence) node --expose-gc --max-old-space-size=4096 --import tsx scripts/benchmark-core.ts --persistence 1000 10000 ;;
+            *) exit 2 ;;
+          esac
+  packaging:
+    name: Universal Sparkle integration package (ad-hoc)
+    if: ${{ github.event.repository.private == false }}
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 'd21b6c75a6e4e44156190f695eb4e09f8741499a'
+          persist-credentials: false
+      - name: Confirm verified source
+        run: test "$(git rev-parse HEAD)" = 'd21b6c75a6e4e44156190f695eb4e09f8741499a'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Check packaging toolchain
+        run: |
+          uname -m
+          xcodebuild -version
+          xcrun --find actool
+          rustc --version
+          df -h .
+      - name: Build isolated loopback integration bundle
+        shell: bash
+        run: |
+          # Integration mode uses a separate key account and localhost feed.
+          # Do not invoke beta/direct or the publishing scripts.
+          bash apps/app/scripts/build-sparkle-integration.sh integration
+          VERSION="$(node -p "require('./apps/app/package.json').version")"
+          ROOT="apps/app/src-tauri/target/sparkle-integration"
+          APP="$ROOT/builds/$VERSION/Clutter.app"
+          bash apps/app/scripts/verify-bundle.sh "$APP" --sparkle-integration
+          test -f "$ROOT/feed/Clutter_${VERSION}_universal.zip"
+          test -f "$ROOT/feed/appcast.xml"
+          shasum -a 256 "$ROOT/feed/Clutter_${VERSION}_universal.zip" "$ROOT/feed/appcast.xml"
