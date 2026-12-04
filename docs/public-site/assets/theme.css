@@ -76,8 +76,8 @@
     transparent
   );
 
-  --md-tag-surface: var(--surface-tertiary);
-  --md-tag-foreground: var(--foreground-secondary);
+  --md-tag-surface: transparent;
+  --md-tag-foreground: #999999;
 
   --md-date-surface: var(--surface-tertiary);
   --md-date-foreground: #999999;
@@ -245,8 +245,8 @@
       transparent
     );
 
-    --md-tag-surface: var(--surface-tertiary);
-    --md-tag-foreground: var(--foreground-secondary);
+    --md-tag-surface: transparent;
+    --md-tag-foreground: #999999;
 
     --md-date-surface: var(--surface-tertiary);
     --md-date-foreground: #999999;
