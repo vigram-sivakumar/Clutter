@@ -70,9 +70,11 @@ export function Overlay(props: OverlayProps) {
       return;
     }
     const dismiss = (event: Event) => {
-      // A text field inside the overlay keeps its native menu (copy, paste…).
+      // A text field inside an overlay keeps its native menu (copy, paste…).
+      // Nested overlays are portalled siblings; an ancestor's document listener
+      // must not dismiss the parent while a child overlay's field is right-clicked.
       const target = event.target as HTMLElement | null;
-      if (surfaceRef.current?.contains(target) && target?.closest('input, textarea, [contenteditable="true"]')) {
+      if (target?.closest('.overlay__surface') && target.closest('input, textarea, [contenteditable="true"]')) {
         return;
       }
       event.preventDefault();

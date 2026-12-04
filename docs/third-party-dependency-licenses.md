@@ -17,3 +17,16 @@ This review found missing redistribution notices and supplied them without chang
 ## 4 December 2026 notice refresh
 
 [Verified licence evidence](https://github.com/vigram-sivakumar/Clutter/actions/runs/47289268338): both macOS normal Cargo graphs exactly match the existing inventory with two version changes. `pin-project-lite` 0.2.19 and `yoke-derive` 0.8.4 retain the same declared licences and byte-identical notice digests. The npm production closure adds the resolved `emojibase` 17.0.0 peer of `emojibase-data`; include it conservatively, with the verified MIT licence text already shared by digest. Only PDF.js's optional Node-only `canvas` and `path2d` edges are excluded under the existing browser scope. Exact archive integrity and current lockfile SHA-256 values were checked. The inventory and bundled acknowledgements are updated together; no dependency, runtime, policy or Clutter licence changes. Packaged-resource comparison on the resulting candidate remains required.
+
+## In-app licence reader (owner-approved 4 December 2026)
+
+Baseline `e42a369528905b256c6bc9c2e3bea8e557dea24c`. Add Settings → Clutter → About Clutter, using the existing Settings navigation, SettingsEntry, Button and Dialog owners. The root proprietary licence and consolidated notices are the single checked-in text sources; load them on demand as local build assets. Sparkle integration/direct builds embed the notice from the same verified SDK extraction used by the existing bundle-copy step. The existing native licence files remain packaged. No filesystem capability, IPC, persistence, network policy, dependency, updater protocol, privacy page or website change. The existing Help privacy link remains unchanged; About additionally uses its validated URL.
+
+| Contract / owner | Approved delta and preserved behaviour | Assertions / verification |
+| --- | --- | --- |
+| SettingsDialogState, SettingsSidebar, SettingsPage | Add About to the Clutter section; preserve all existing page ids, navigation and Space lifecycle | Settings layout/Sidebar suites; actual navigation and reopen |
+| Dialog / Overlay / useEscape | Read-only nested reader, close only reader on Escape; retain existing overlay owner and focus return. Apply the established native text-field context-menu exception to nested portalled surfaces as well, without changing dismissal outside text fields. | Settings.layout, SettingsDialog and Overlay tests; nested Settings dialog keyboard/pointer checks in native WebKit |
+| Root LICENSE, consolidated notices, pinned SDK | Exact local text, no duplicate maintained source; Sparkle text from the verified SDK only when bundled; no arbitrary file read or network request for notices | Exact-text assertion for both readers; production build and packaged direct notice comparison |
+| Existing legalLinks and Help | Keep existing public privacy URL and external opening behaviour; no policy text change | Existing Footer tests and About privacy action smoke check |
+
+Candidate is source-reviewed, not runtime accepted. Run targeted Settings/overlay suites, production build, full portable regression and relevant native WebKit/packaged checks before promotion. Prepared v0.0.18 artefacts are immutable and do not include this feature; do not attribute earlier package acceptance to this candidate.

@@ -387,3 +387,32 @@ describe('Settings dialog: renaming from a Space page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save the space settings');
   });
 });
+
+describe('Settings dialog: offline licence reader', () => {
+  it('keeps Settings open during licence selection and native text context menus, and dismisses only the reader on Escape', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false, addEventListener: () => {}, removeEventListener: () => {},
+    }));
+    renderHarness();
+    fireEvent.click(document.querySelector('.space-selector') as HTMLElement);
+    fireEvent.click(screen.getByText('Settings'));
+    fireEvent.click(screen.getByText('About Clutter'));
+    const settings = document.querySelector('.settings');
+    fireEvent.keyDown(document, { key: 'Enter' });
+    const trigger = screen.getByRole('button', { name: 'View software licence' });
+    fireEvent.click(trigger);
+    const reader = screen.getByRole('dialog', { name: 'Software Licence' });
+    const field = await within(reader).findByRole('textbox', { name: 'Software Licence text' });
+    const contextMenu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    fireEvent(field, contextMenu);
+    expect(contextMenu.defaultPrevented).toBe(false);
+    expect(document.querySelector('.settings')).toBe(settings);
+    expect(reader).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(reader).not.toBeInTheDocument();
+    expect(document.querySelector('.settings')).toBe(settings);
+    expect(screen.getByRole('heading', { name: 'About Clutter' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(document.querySelector('.settings')).toBeNull();
+  });
+});

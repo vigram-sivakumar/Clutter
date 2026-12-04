@@ -862,6 +862,31 @@ describe('Overlay — a right-click while open dismisses it', () => {
     expect(screen.getByText('content')).toBeInTheDocument();
   });
 
+  it('preserves the native text-field menu inside a nested portalled overlay', () => {
+    const closeParent = vi.fn();
+    const closeChild = vi.fn();
+    function Nested() {
+      const [childOpen, setChildOpen] = useState(false);
+      return (
+        <Overlay position="centered" open onClose={closeParent}>
+          <button onClick={() => setChildOpen(true)}>Open child</button>
+          <Overlay position="centered" open={childOpen} onClose={closeChild}>
+            <textarea aria-label="Nested text" readOnly value="Licence" />
+          </Overlay>
+        </Overlay>
+      );
+    }
+    render(<Nested />);
+    fireEvent.click(screen.getByText('Open child'));
+    expect(rightClick(screen.getByLabelText('Nested text')).defaultPrevented).toBe(false);
+    expect(closeParent).not.toHaveBeenCalled();
+    expect(closeChild).not.toHaveBeenCalled();
+
+    // The exception applies only to a text field inside an overlay.
+    expect(rightClick(document.body).defaultPrevented).toBe(true);
+    expect(closeParent).toHaveBeenCalled();
+  });
+
   it('adds no listener while nothing is open', () => {
     render(<Harness initiallyOpen={false} />);
     expect(rightClick(document.body).defaultPrevented).toBe(false);

@@ -4,6 +4,9 @@
 /** Resolved versions of the parse-relevant dependencies, injected at build time (vite.config.ts). */
 declare const __PARSE_DEPENDENCY_VERSIONS__: Record<string, string>;
 
+/** Exact notice from the pinned Sparkle SDK when the native updater is bundled. */
+declare const __SPARKLE_LICENSE__: string;
+
 interface ImportMetaEnv {
   /** Set to 'true' to expose window.__clutter_devtools in dev (see devtools/index.ts). */
   readonly VITE_DEVTOOLS?: string;

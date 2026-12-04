@@ -10,7 +10,7 @@ import { Entry } from '@components/entry/Entry';
 import { AppIcon, type SystemIcon } from '@shared/icon';
 import './SettingsSidebar.css';
 
-export type FixedSettingsPageId = 'preferences' | 'notes' | 'daily-notes' | 'tasks' | 'tags' | 'assets' | 'templates' | 'layout' | 'markdown' | 'support' | 'get-support';
+export type FixedSettingsPageId = 'preferences' | 'notes' | 'daily-notes' | 'tasks' | 'tags' | 'assets' | 'templates' | 'layout' | 'markdown' | 'support' | 'get-support' | 'about';
 /** A Space's own page, identified by its path. */
 export type SpaceSettingsPageId = `space:${string}`;
 export type SettingsPageId = FixedSettingsPageId | SpaceSettingsPageId;
@@ -57,6 +57,7 @@ const SECTIONS: { title: string; entries: SettingsSidebarEntry[] }[] = [
     entries: [
       { id: 'support', title: 'Support Clutter', icon: 'heart' },
       { id: 'get-support', title: 'Contact Us', icon: 'chat' },
+      { id: 'about', title: 'About Clutter', icon: 'info' },
     ],
   },
 ];

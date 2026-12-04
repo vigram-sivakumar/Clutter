@@ -54,6 +54,7 @@ import { TableHeaderSettings } from './markdown-setting/TableHeaderSettings';
 import { ResetSettings } from './reset-settings/ResetSettings';
 import { SupportPage } from './support-page/SupportPage';
 import { GetSupportPage } from './get-support-page/GetSupportPage';
+import { AboutPage } from './about-page/AboutPage';
 import type { ResetSettingsOutcome } from './reset-settings/resetSettingsToDefaults';
 
 const PAGE_TITLES: Record<FixedSettingsPageId, string> = {
@@ -68,6 +69,7 @@ const PAGE_TITLES: Record<FixedSettingsPageId, string> = {
   markdown: 'Markdown',
   support: 'Support Clutter',
   'get-support': 'Contact Us',
+  about: 'About Clutter',
 };
 
 interface SettingsProps {
@@ -241,6 +243,7 @@ export function Settings({ templates, noteLocation, spaceSettings, space, onClos
         )}
         {pageId === 'support' && <SupportPage />}
         {pageId === 'get-support' && <GetSupportPage />}
+        {pageId === 'about' && <AboutPage />}
         {pageId === 'daily-notes' && (
           <>
             <SettingsGroup title="Sidebar appearance">

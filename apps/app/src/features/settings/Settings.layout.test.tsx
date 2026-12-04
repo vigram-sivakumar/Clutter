@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Settings } from './Settings';
@@ -68,5 +68,38 @@ describe('Settings → Clutter → Support Clutter', () => {
     expect(screen.getByRole('button', { name: 'Set an amount' })).toBeDisabled();
     expect(screen.getByText('Free for everyone, always.')).toBeInTheDocument();
     expect(document.querySelectorAll('.support-page a')).toHaveLength(0);
+  });
+});
+
+describe('Settings → Clutter → About Clutter', () => {
+  it('opens the exact local software licence, closes it, then opens the third-party notices without leaving Settings', async () => {
+    render(<Settings />);
+    fireEvent.click(screen.getByText('About Clutter'));
+    expect(screen.getByRole('heading', { name: 'About Clutter' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View policy' })).toBeInTheDocument();
+
+    const software = screen.getByRole('button', { name: 'View software licence' });
+    fireEvent.click(software);
+    const dialog = screen.getByRole('dialog', { name: 'Software Licence' });
+    const field = await within(dialog).findByRole('textbox', { name: 'Software Licence text' });
+    expect(field).toHaveAttribute('readonly');
+    const { default: exactLicence } = await import('../../../../../LICENSE?raw');
+    expect(field).toHaveValue(exactLicence);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'About Clutter' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'View third-party licences' }));
+    const noticesDialog = screen.getByRole('dialog', { name: 'Third-party Licences' });
+    const noticesField = await within(noticesDialog).findByRole('textbox', { name: 'Third-party Licences text' });
+    const { default: exactNotices } = await import('../../../src-tauri/THIRD-PARTY-NOTICES.txt?raw');
+    expect(noticesField).toHaveAttribute('readonly');
+    expect(noticesField).toHaveValue(__SPARKLE_LICENSE__
+      ? exactNotices + '\n\nSparkle\n\n' + __SPARKLE_LICENSE__
+      : exactNotices);
+    fireEvent.click(within(noticesDialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'About Clutter' })).toBeInTheDocument();
   });
 });
