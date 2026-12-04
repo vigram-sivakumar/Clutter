@@ -1,6 +1,6 @@
 :root {
   --sidebar-padding-inline: var(--space-12);
-  --sidebar-entry-icon-foreground: var(--entry-icon-foreground);
+  --sidebar-entry-icon-foreground: var(--foreground-secondary);
 }
 
 .sidebar {

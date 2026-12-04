@@ -35,10 +35,6 @@
   --shadow-inset-thin: inset 0 0 0 0.5px var(--border-strong);
   --shadow-inset-accent: inset 0 0 0 1px var(--border-accent);
 
-  /* Entry component */
-  --entry-text-foreground: var(--foreground-secondary);
-  --entry-icon-foreground: var(--foreground-secondary);
-
   /* Global decoration */
   --link-underline: rgb(
     from var(--foreground-tertiary) r g b / var(--opacity-strong)
@@ -191,10 +187,6 @@
     --shadow-inset-strong: inset 0 0 0 1px var(--border-strong);
     --shadow-inset-thin: inset 0 0 0 0.5px var(--border-strong);
     --shadow-inset-accent: inset 0 0 0 1px var(--border-accent);
-
-    /* Entry component */
-    --entry-text-foreground: var(--foreground-secondary);
-    --entry-icon-foreground: var(--foreground-secondary);
 
     /* Global decoration */
     --link-underline: rgba(255, 255, 255, 0.15);

@@ -225,3 +225,25 @@ describe('shared inset border recipes', () => {
     }
   });
 });
+
+
+describe('shared entry colour contract', () => {
+  it('removes redundant global entry foreground aliases from app and public-site sources', () => {
+    const retiredEntry = /--entry-(?:text|icon)-foreground\b/;
+    const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => retiredEntry.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(src, path));
+    expect(remaining).toEqual([]);
+  });
+
+  it('preserves local entry roles and resolves default text and icons to secondary foreground', () => {
+    const entry = readFileSync(join(src, 'components/entry/Entry.css'), 'utf8');
+    const sidebar = readFileSync(join(src, 'app/layouts/sidebar/Sidebar.css'), 'utf8');
+    expect(entry).toContain('--entry-foreground: var(--foreground-secondary);');
+    expect(entry).toContain('--entry-muted-foreground: var(--foreground-tertiary);');
+    expect(entry).toContain('--entry-selected-foreground: var(--foreground-primary);');
+    expect(entry).toContain('--entry-hover-surface: var(--state-hover);');
+    expect(entry).toContain('--entry-selected-surface: var(--state-selected);');
+    expect(sidebar).toContain('--sidebar-entry-icon-foreground: var(--foreground-secondary);');
+  });
+});
