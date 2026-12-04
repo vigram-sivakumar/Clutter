@@ -31,11 +31,11 @@
 
 /* Wiki-link variant (the note a task lives in): identity icon/emoji + underlined title, like the editor's .tok-wikilink. */
 .collection-entry-properties--wiki {
-  color: var(--md-wiki-foreground);
+  color: var(--foreground-primary);
   cursor: pointer;
 }
 .collection-entry-properties--wiki .collection-entry-properties__leading {
-  color: var(--md-wiki-icon-foreground);
+  color: var(--foreground-tertiary);
 }
 .collection-entry-properties--wiki .collection-entry-properties__text {
   text-decoration: underline;

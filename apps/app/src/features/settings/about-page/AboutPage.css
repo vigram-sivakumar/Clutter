@@ -32,7 +32,7 @@
 /* Match the Markdown editor's hyperlink color and underline tokens.
    The link's normal anchor semantics remain available outside CodeMirror. */
 .about-page__links a {
-  color: var(--md-link-foreground);
+  color: var(--accent);
   text-decoration: underline;
   text-decoration-thickness: var(--md-underline-thickness);
   text-decoration-color: var(--underline-accent);

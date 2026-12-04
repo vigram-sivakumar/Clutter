@@ -178,7 +178,7 @@
   text-underline-offset: var(--md-underline-offset);
 }
 .button.button--link.button--primary {
-  color: var(--md-link-foreground);
+  color: var(--accent);
   text-decoration-color: var(--underline-accent);
 }
 .button.button--link.button--danger,
@@ -196,7 +196,7 @@
   color: var(--foreground-primary);
 }
 .button.button--link.button--primary:not(:disabled):hover {
-  color: var(--md-link-foreground);
+  color: var(--accent);
   filter: brightness(1.15);
 }
 .button.button--link.button--danger:not(:disabled):hover,

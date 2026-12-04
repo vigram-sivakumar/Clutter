@@ -68,16 +68,11 @@ Neutrals    charcoal / gray
   --underline-neutral: rgba(255, 255, 255, 0.15);
   --underline-accent: color-mix(
     in srgb,
-    var(--md-link-foreground) 50%,
+    var(--accent) 50%,
     transparent
   );
 
   /* Markdown */
-  --md-wiki-foreground: var(--foreground-primary);
-  --md-wiki-icon-foreground: var(--foreground-tertiary);
-
-  --md-link-foreground: #4f91ff;
-
   --md-tag-surface: var(--surface-tertiary);
   --md-tag-foreground: #999999;
 
@@ -217,16 +212,11 @@ Neutrals    charcoal / gray
   );
   --underline-accent: color-mix(
     in srgb,
-    var(--md-link-foreground) 50%,
+    var(--accent) 50%,
     transparent
   );
 
   /* Markdown */
-  --md-wiki-foreground: var(--foreground-primary);
-  --md-wiki-icon-foreground: var(--foreground-tertiary);
-
-  --md-link-foreground: #2d72de;
-
   --md-tag-surface: var(--surface-tertiary);
   --md-tag-foreground: #999999;
 

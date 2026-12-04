@@ -129,7 +129,7 @@
    as the editor's `.tok-link`/`.tok-link-title` split (MarkdownEditor.css):
    color on the link, underline on its own inner title element. */
 .property-list__link {
-  color: var(--md-link-foreground);
+  color: var(--accent);
   text-decoration: none;
   cursor: pointer;
 }
@@ -146,7 +146,7 @@
 /* An editable URL at rest reads as a link too; while focused it's plain
    text to edit. */
 .property-list__url-input--link .input__field {
-  color: var(--md-link-foreground);
+  color: var(--accent);
   text-decoration: underline;
   text-decoration-thickness: var(--md-underline-thickness);
   text-decoration-color: var(--underline-accent);

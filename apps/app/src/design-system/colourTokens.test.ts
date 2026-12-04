@@ -123,13 +123,13 @@ describe('shared border colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('shares the brand and border accent while preserving link and inline-code colours', () => {
+  it('shares the brand and border accent while preserving inline-code colours', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const themes = [...css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)];
       expect(themes.map((match) => match[1]).sort()).toEqual(['dark', 'light']);
       for (const [, theme, body] of themes) {
-        const values = Object.fromEntries([...body!.matchAll(/--(accent|border-[\w-]+|md-inline-code-surface|surface-brand|md-link-foreground|shadow-inset-accent|foreground-on-brand):\s*([^;]+);/g)]
+        const values = Object.fromEntries([...body!.matchAll(/--(accent|border-[\w-]+|md-inline-code-surface|surface-brand|shadow-inset-accent|foreground-on-brand):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual({
           'border-light': theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.04)',
@@ -140,7 +140,6 @@ describe('shared border colour contract', () => {
           'shadow-inset-accent': 'inset 0 0 0 1px var(--border-accent)',
           'surface-brand': 'var(--accent)',
           'foreground-on-brand': theme === 'dark' ? 'var(--surface-primary)' : 'white',
-          'md-link-foreground': theme === 'dark' ? '#4f91ff' : '#2d72de',
           'md-inline-code-surface': theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.04)',
         });
       }
@@ -269,7 +268,7 @@ describe('shared underline colour contract', () => {
           .map(([, role, value]) => [role, value?.replace(/\s+/g, ' ').trim()]));
         expect(values).toEqual({
           neutral: theme === 'dark' ? 'rgba(255, 255, 255, 0.15)' : 'rgb( from var(--foreground-tertiary) r g b / var(--opacity-strong) )',
-          accent: 'color-mix( in srgb, var(--md-link-foreground) 50%, transparent )',
+          accent: 'color-mix( in srgb, var(--accent) 50%, transparent )',
         });
       }
     }
@@ -350,5 +349,38 @@ describe('shared highlight colour contract', () => {
     ]) {
       expect(readFileSync(join(src, path), 'utf8')).toContain('background-color: var(--state-selected-accent);');
     }
+  });
+});
+
+
+describe('shared link foreground contract', () => {
+  it('retires feature-specific link foreground tokens throughout app and public-site sources', () => {
+    const retiredLink = /--md-(?:wiki-foreground|wiki-icon-foreground|link-foreground)\b/;
+    const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => retiredLink.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(src, path));
+    expect(remaining).toEqual([]);
+  });
+
+  it('preserves neutral internal link roles and shares the global accent across blue text consumers', () => {
+    const read = (path: string) => readFileSync(join(src, path), 'utf8');
+    const editor = read('features/markdown/editor/MarkdownEditor.css');
+    const properties = read('features/collection/components/entry/CollectionEntryProperties.css');
+    const preview = read('features/collection/components/note/preview/NotePageCanvas.css');
+    expect(editor).toMatch(/\.cm-editor \.tok-wikilink\s*\{[^}]*color:\s*var\(--foreground-primary\)/);
+    expect(properties).toMatch(/\.collection-entry-properties--wiki\s*\{[^}]*color:\s*var\(--foreground-primary\)/);
+    expect(properties).toMatch(/\.collection-entry-properties--wiki \.collection-entry-properties__leading\s*\{[^}]*color:\s*var\(--foreground-tertiary\)/);
+    expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-wikilink\s*\{[^}]*color:\s*var\(--foreground-primary\)/);
+    expect(editor).toMatch(/\.cm-editor \.tok-link\s*\{[^}]*color:\s*var\(--accent\)/);
+    for (const path of [
+      'components/entry/SearchEntry.css',
+      'components/button/Button.css',
+      'components/property-list/PropertyList.css',
+      'features/settings/about-page/AboutPage.css',
+      'features/collection/components/note/preview/NotePageCanvas.css',
+    ]) {
+      expect(read(path)).toContain('color: var(--accent);');
+    }
+    expect(readFileSync(join(site, 'site.css'), 'utf8')).toContain('a { color: var(--accent);');
   });
 });

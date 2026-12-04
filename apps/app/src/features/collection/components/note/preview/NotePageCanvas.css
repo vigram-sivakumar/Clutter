@@ -448,14 +448,14 @@
   font-size: 0.9em;
 }
 .note-page-canvas .rich-markdown-link {
-  color: var(--md-link-foreground);
+  color: var(--accent);
 }
 .note-page-canvas .rich-markdown-link-title {
   text-decoration: underline;
   text-decoration-color: var(--underline-accent);
 }
 .note-page-canvas .rich-markdown-wikilink {
-  color: var(--md-wiki-foreground);
+  color: var(--foreground-primary);
 }
 .note-page-canvas .rich-markdown-wikilink-title {
   text-decoration: underline;

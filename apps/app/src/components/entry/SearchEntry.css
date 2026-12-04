@@ -73,7 +73,7 @@
    outside the box: no padding, so the text does not move and neighbouring words keep their spacing. */
 .search-entry__match {
   background: transparent;
-  color: var(--md-link-foreground);
+  color: var(--accent);
   font-weight: var(--fw-medium);
   /* text-decoration: underline;
   text-underline-offset: var(--md-underline-offset);

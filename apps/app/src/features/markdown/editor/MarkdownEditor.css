@@ -1582,7 +1582,7 @@
 }
 
 .cm-editor .tok-wikilink {
-  color: var(--md-wiki-foreground);
+  color: var(--foreground-primary);
   cursor: pointer;
   text-indent: 0;
   padding-inline: var(--space-3);
@@ -1697,7 +1697,7 @@
   width: var(--icon-md);
   height: var(--icon-md);
   stroke-width: var(--icon-stroke);
-  color: var(--md-wiki-icon-foreground);
+  color: var(--foreground-tertiary);
 }
 
 .tok-wikilink__thumbnail {
@@ -1727,13 +1727,13 @@
  * text-decoration-line to be otherwise unclaimed so its own
  * `line-through` applies with no shorthand conflict. */
 .cm-editor .tok-link {
-  color: var(--md-link-foreground);
+  color: var(--accent);
   cursor: pointer;
 }
 
 /* Same shape as `.tok-wikilink__title` (thickness, offset) — the link's
  * own `--underline-accent` token (a 50%-transparent mix of
- * `--md-link-foreground`) in place of wiki's `--underline-neutral`. Owns
+ * `--accent`) in place of wiki's `--underline-neutral`. Owns
  * the underline exclusively so `.tok-link`'s own composed `tok-strike`
  * (above) never has to share a `text-decoration-line` with it. */
 .cm-editor .tok-link-title {
