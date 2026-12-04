@@ -95,7 +95,7 @@ export function LaunchAtLoginSetting() {
       trailing={
         <>
           {requiresApproval && (
-            <Button variant="outline" onClick={openLoginItems}>
+            <Button variant="outline" size="large" onClick={openLoginItems}>
               Open Login Items
             </Button>
           )}

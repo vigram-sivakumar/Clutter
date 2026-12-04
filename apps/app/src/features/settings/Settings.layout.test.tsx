@@ -57,6 +57,12 @@ describe('Settings → About → Contact', () => {
     expect(entries.getByText('Email us')).toBeInTheDocument();
     expect(entries.getByText('For private questions, bug reports or help with installation')).toBeInTheDocument();
     expect(group.querySelectorAll('.settings-group__divider')).toHaveLength(1);
+    for (const name of ['Join Discord', 'Send email']) {
+      const button = entries.getByRole('button', { name });
+      expect(button).toHaveClass('button--outline', 'button--large');
+      expect(button).not.toHaveAttribute('style');
+    }
+    expect(entries.getByRole('button', { name: 'Join Discord' }).querySelector('[data-icon="discord"]')).not.toBeNull();
     fireEvent.click(entries.getByRole('button', { name: 'Join Discord' }));
     expect(openExternalUrl).toHaveBeenCalledWith('https://discord.gg/kbPgnmAet5');
     fireEvent.click(entries.getByRole('button', { name: 'Send email' }));
@@ -82,6 +88,8 @@ describe('Settings → Support Clutter', () => {
     
     
     expect(screen.getByRole('button', { name: 'Set an amount' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Set an amount' })).toHaveClass('button--outline', 'button--large');
+    expect(screen.getAllByRole('button', { name: 'Support' }).every(button => button.classList.contains('button--large'))).toBe(true);
     expect(screen.getByText('Free for everyone, always.')).toBeInTheDocument();
     expect(document.querySelectorAll('.support-page a')).toHaveLength(0);
   });
@@ -123,6 +131,7 @@ describe('Settings → About', () => {
     const view = render(<Settings onCheckForUpdates={check} />);
     fireEvent.click(screen.getByText('About'));
     expect(check).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Check for updates' })).toHaveClass('button--outline', 'button--large');
     fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
     expect(check).toHaveBeenCalledOnce();
     view.rerender(<Settings />);

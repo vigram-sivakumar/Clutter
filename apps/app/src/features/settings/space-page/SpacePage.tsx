@@ -298,7 +298,7 @@ export function SpacePage({
         trailing={
           missing &&
           onChangeLocation && (
-            <Button variant="primary" size="small" disabled={busy} onClick={onChangeLocation}>
+            <Button variant="primary" size="large" disabled={busy} onClick={onChangeLocation}>
               {CHANGE_LOCATION_LABEL}
             </Button>
           )
@@ -314,8 +314,8 @@ export function SpacePage({
           description="Removes this Space from Clutter. Its files and folders will remain on your device"
           footer={
             <Button
-              variant="danger"
-              size="small"
+              variant="outline-danger"
+              size="large"
               disabled={busy}
               onClick={() => setConfirmingRemoval(true)}
             >

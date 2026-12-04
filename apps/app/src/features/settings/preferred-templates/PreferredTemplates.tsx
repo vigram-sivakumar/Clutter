@@ -128,7 +128,7 @@ export function PreferredTemplates({
                   <>
                     <Button
                       ref={defaultTriggerRef}
-                      size="small"
+                      size="large"
                       variant="outline"
                       // Stays in its hover state while the picker is open.
                       isActive={defaultPickerOpen}
@@ -184,6 +184,7 @@ export function PreferredTemplates({
                   <Button
                     ref={triggerRef}
                     variant="outline"
+                    size="large"
                     // Stays in its hover state while the picker is open.
                     isActive={pickerOpen}
                     aria-haspopup="dialog"

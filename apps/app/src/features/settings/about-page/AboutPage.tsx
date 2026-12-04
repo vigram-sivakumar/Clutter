@@ -43,7 +43,7 @@ export function AboutPage({ onCheckForUpdates }: AboutPageProps) {
           title="Clutter"
           description={`Version ${version}`}
           trailing={onCheckForUpdates && (
-            <Button variant="outline-fill" size="medium" onClick={onCheckForUpdates}>Check for updates</Button>
+            <Button variant="outline" size="large" onClick={onCheckForUpdates}>Check for updates</Button>
           )}
         />
       </SettingsGroup>

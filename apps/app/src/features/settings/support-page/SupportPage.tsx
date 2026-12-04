@@ -60,7 +60,7 @@ export function SupportPage() {
             <h3>Something else in mind?</h3>
             <p>Choose a contribution that feels right to you.</p>
           </div>
-          <Button variant="outline-fill" size="medium" disabled>
+          <Button variant="outline" size="large" disabled>
             Set an amount
           </Button>
         </div>

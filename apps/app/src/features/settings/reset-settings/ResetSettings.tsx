@@ -67,7 +67,7 @@ export function ResetSettings({ onReset = resetAppPreferencesOnly, busy = false 
           title={RESET_TITLE}
           description={RESET_DESCRIPTION}
           trailing={
-            <Button variant="outline-danger" size="small" disabled={busy || resetting} onClick={() => setConfirming(true)}>
+            <Button variant="outline-danger" size="large" disabled={busy || resetting} onClick={() => setConfirming(true)}>
               Reset…
             </Button>
           }

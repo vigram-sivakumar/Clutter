@@ -81,7 +81,7 @@ export function DirectUpdatesSetting({
       trailing={
         <Button
           variant="outline"
-          size="small"
+          size="large"
           disabled={busy}
           onClick={action}
         >

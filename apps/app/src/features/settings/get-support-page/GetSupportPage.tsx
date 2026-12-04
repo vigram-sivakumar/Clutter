@@ -45,9 +45,8 @@ export function GetSupportPage() {
         description="Join the Clutter community to ask questions, share feedback and follow announcements"
         trailing={
           <Button
-            variant="outline-fill"
-            size="medium"
-            style={{ backgroundColor: '#5865F2', color: 'var(--foreground-white)' }}
+            variant="outline"
+            size="large"
             leading={<AppIcon icon="discord" />}
             onClick={() => void open(DISCORD_URL)}
           >
@@ -59,7 +58,7 @@ export function GetSupportPage() {
         title="Email us"
         description="For private questions, bug reports or help with installation"
         trailing={
-          <Button variant="outline-fill" size="medium" onClick={() => void openSupportEmail()}>
+          <Button variant="outline" size="large" onClick={() => void openSupportEmail()}>
             Send email
           </Button>
         }

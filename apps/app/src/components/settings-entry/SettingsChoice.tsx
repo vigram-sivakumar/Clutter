@@ -36,6 +36,7 @@ export function SettingsChoice<T extends string | number>({
         <Button
           ref={triggerRef}
           variant="outline"
+          size="large"
           trailing={<AppIcon icon="caretDown" size={12} />}
           isActive={menuOpen}
           aria-haspopup="menu"
