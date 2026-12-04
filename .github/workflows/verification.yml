@@ -8,6 +8,12 @@ on:
       - main
       - 'testing/**'
   workflow_dispatch:
+    inputs:
+      linux_diagnostic:
+        description: 'Also run the portable suite on Linux (optional diagnostic)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -18,9 +24,13 @@ concurrency:
 
 jobs:
   portable:
-    name: Portable regression (Linux)
+    name: Portable regression (${{ matrix.runner }})
     if: ${{ github.event.repository.private == false }}
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.linux_diagnostic && '["macos-15","ubuntu-24.04"]' || '["macos-15"]') }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -89,9 +99,9 @@ jobs:
           npm run verify:native
 
   security:
-    name: npm dependency advisories
+    name: npm dependency advisories (Apple Silicon)
     if: ${{ github.event.repository.private == false }}
-    runs-on: ubuntu-24.04
+    runs-on: macos-15
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

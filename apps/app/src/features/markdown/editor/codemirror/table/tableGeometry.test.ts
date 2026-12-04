@@ -1,19 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { EditorState } from '@codemirror/state';
+import { ensureSyntaxTree } from '@codemirror/language';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { findAllTables, padCellContent } from './tableGeometry';
 
-function makeState(doc: string): EditorState {
-  return EditorState.create({ doc, extensions: [markdownLanguageExtension()] });
+function makeState(doc: string) {
+  const state = EditorState.create({ doc, extensions: [markdownLanguageExtension()] });
+  // These geometry tests assert queries over a complete tree, not CM6's
+  // time-budgeted initial parse. Fail if the real parser cannot finish.
+  const tree = ensureSyntaxTree(state, state.doc.length, 1000);
+  expect(tree).not.toBeNull();
+  return { state, tree: tree! };
 }
 
 describe('findAllTables', () => {
   it('finds every table in a multi-table document, in document order', () => {
     const text = '| a |\n| - |\n| 1 |\n\nParagraph\n\n| x | y |\n| - | - |\n| 9 | 8 |';
-    const state = makeState(text);
+    const { state, tree } = makeState(text);
 
-    const tables = findAllTables(state);
+    const tables = findAllTables(state, tree);
 
     expect(tables).toHaveLength(2);
     expect(tables[0]?.from).toBe(0);
@@ -22,16 +28,16 @@ describe('findAllTables', () => {
   });
 
   it('returns an empty array for a document with no tables', () => {
-    const state = makeState('Just a paragraph.\n\nAnother one.');
+    const { state, tree } = makeState('Just a paragraph.\n\nAnother one.');
 
-    expect(findAllTables(state)).toEqual([]);
+    expect(findAllTables(state, tree)).toEqual([]);
   });
 
   it('a table adjacent to other block content is still found correctly', () => {
     const text = '# Heading\n\n| a |\n| - |\n| 1 |\n\n- list item';
-    const state = makeState(text);
+    const { state, tree } = makeState(text);
 
-    const tables = findAllTables(state);
+    const tables = findAllTables(state, tree);
 
     expect(tables).toHaveLength(1);
     expect(text.slice(tables[0]!.from, tables[0]!.to)).toBe('| a |\n| - |\n| 1 |');

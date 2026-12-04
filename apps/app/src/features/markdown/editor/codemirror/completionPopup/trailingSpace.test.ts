@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { acceptCompletion, completionStatus, startCompletion } from '@codemirror/autocomplete';
 import { history, undo } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
@@ -8,8 +8,6 @@ import { EditorView } from '@codemirror/view';
 import { semanticCompletion } from '../completion';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { formatDateForTest } from './trailingSpace.testHelpers';
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const views: EditorView[] = [];
 afterEach(() => {
@@ -40,9 +38,14 @@ async function acceptAt(doc: string): Promise<EditorView> {
   });
   views.push(view);
   startCompletion(view);
-  await wait(250);
-  expect(completionStatus(view.state)).toBe('active');
-  expect(acceptCompletion(view)).toBe(true);
+  // Active status alone does not imply CM6's interaction-delay gate has
+  // opened. Under CPU contention the popup can become active late.
+  // Exercise the actual acceptance command until it succeeds; keep the
+  // existing Vitest deadline and all document/selection/undo assertions.
+  await vi.waitFor(() => {
+    expect(completionStatus(view.state)).toBe('active');
+    expect(acceptCompletion(view)).toBe(true);
+  });
   return view;
 }
 
