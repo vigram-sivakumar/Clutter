@@ -38,9 +38,36 @@ jobs:
             });
           }
           JS
+          # First probe kept the old locked root versions despite changed overrides.
+          # Invalidate only the affected lock entries and let npm reconstruct them.
+          npm view cross-spawn@7.1.0 version
+          npm view glob@14.0.6 version
+          npm view minimatch@11.0.9 version
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const path = 'package-lock.json';
+          const lock = JSON.parse(fs.readFileSync(path, 'utf8'));
+          const targets = ['node_modules/cross-spawn', 'node_modules/glob', 'node_modules/readdir-glob/node_modules/minimatch'];
+          for (const target of targets) {
+            if (!lock.packages[target]) throw new Error('Expected lock entry absent: ' + target);
+            delete lock.packages[target];
+          }
+          fs.writeFileSync(path, JSON.stringify(lock, null, 2) + '\n');
+          JS
           for dir in . workers/unsplash-proxy workers/updates; do
             (cd "$dir" && npm install --package-lock-only --ignore-scripts --no-audit --no-fund)
           done
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          for (const dir of ['.', 'workers/unsplash-proxy', 'workers/updates']) {
+            const lock = JSON.parse(fs.readFileSync(dir + '/package-lock.json', 'utf8'));
+            for (const [key, value] of Object.entries(lock.packages)) {
+              if (['cross-spawn', 'glob', 'minimatch', 'ws'].includes(key.split('/').at(-1))) {
+                console.log(dir, key, value.version);
+              }
+            }
+          }
+          JS
           git diff --stat
           git diff -- package.json package-lock.json workers/unsplash-proxy/package.json workers/unsplash-proxy/package-lock.json workers/updates/package.json workers/updates/package-lock.json
       - name: Audit proposed lockfiles
@@ -53,3 +80,9 @@ jobs:
             echo "::endgroup::"
           done
           exit "$status"
+      - name: Validate clean installation and Worker compatibility
+        run: |
+          npm ci --no-audit --no-fund
+          for dir in workers/unsplash-proxy workers/updates; do
+            (cd "$dir" && npm ci --no-audit --no-fund && npm run typecheck && npm test && npm run build:check)
+          done
