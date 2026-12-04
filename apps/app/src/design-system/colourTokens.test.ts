@@ -129,7 +129,7 @@ describe('shared border colour contract', () => {
         expect(values).toEqual({
           'border-medium': theme === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.08)',
           'border-strong': theme === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.14)',
-          accent: theme === 'dark' ? '#6aa7f5' : '#3472db',
+          accent: theme === 'dark' ? '#73a5f6' : '#3472db',
           'border-accent': 'var(--accent)',
           'shadow-inset-accent': 'inset 0 0 0 1px var(--border-accent)',
           'surface-brand': 'var(--accent)',
@@ -192,7 +192,7 @@ describe('shared accent foreground contract', () => {
       });
       return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
     };
-    for (const [background, foreground] of [['3472db', 'ffffff'], ['6aa7f5', '1a1a1a']]) {
+    for (const [background, foreground] of [['3472db', 'ffffff'], ['73a5f6', '1a1a1a']]) {
       const a = luminance(background!);
       const b = luminance(foreground!);
       expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toBeGreaterThanOrEqual(4.5);
