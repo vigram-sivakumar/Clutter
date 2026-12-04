@@ -52,7 +52,7 @@ describe('shared surface colour contract', () => {
         secondary: ['var(--neutral-50)', 'var(--neutral-800)'],
         tertiary: ['var(--neutral-200)', 'var(--neutral-700)'],
         brand: ['#187cf6', '#2e71e7'],
-        layer: ['rgba(0, 0, 0, 0.04)', 'rgba(255, 255, 255, 0.025)'],
+        layer: ['rgba(0, 0, 0, 0.04)', 'rgba(255, 255, 255, 0.035)'],
       };
       const declarations = [...css.matchAll(/--surface-([\w-]+):\s*([^;]+);/g)];
       expect([...new Set(declarations.map((match) => match[1]))].sort()).toEqual(Object.keys(expected).sort());

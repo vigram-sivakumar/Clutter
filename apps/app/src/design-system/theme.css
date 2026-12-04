@@ -36,7 +36,7 @@ Neutrals    charcoal / gray
   --surface-brand: #187cf6;
 
   /* Translucent surface */
-  --surface-layer: rgba(255, 255, 255, 0.025);
+  --surface-layer: rgba(255, 255, 255, 0.035);
 
   /* Overlay scrim */
   --overlay-scrim: rgba(20, 20, 20, 0.55);
