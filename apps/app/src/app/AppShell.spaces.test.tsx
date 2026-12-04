@@ -56,6 +56,19 @@ vi.mock('@tauri-apps/api/core', () => ({
         ? tauri.checkFilesystem((args[1] as { path: string }).path)
         : tauri.invoke(...args),
 }));
+// Stand in only for the native update menu delivery; preserve all other event behavior.
+const updateMenu = vi.hoisted(() => ({ fire: undefined as (() => void) | undefined }));
+vi.mock('@tauri-apps/api/event', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@tauri-apps/api/event')>();
+  return {
+    ...actual,
+    listen: <T,>(event: string, handler: import('@tauri-apps/api/event').EventCallback<T>, options?: Parameters<typeof actual.listen>[2]) => {
+      if (event !== 'menu:check-for-updates') return actual.listen(event, handler, options);
+      updateMenu.fire = () => handler({ event, id: 1, payload: undefined as T });
+      return Promise.resolve(() => { updateMenu.fire = undefined; });
+    },
+  };
+});
 vi.mock('@tauri-apps/api/path', () => ({
   documentDir: async () => '/Users/me/Documents/',
   homeDir: async () => '/Users/me',
@@ -4224,17 +4237,18 @@ describe('AppShell: Sparkle restart', () => {
     };
   }
 
-  it('checks through the existing shell-owned Sparkle action only when requested in About', async () => {
+  it('keeps About free of update controls in direct distribution while the native menu still checks for updates', async () => {
     const { app, commits } = await openWithUpdater();
     fireEvent.click(screen.getByText('open-about'));
-    const check = await screen.findByRole('button', { name: 'Check for updates' });
+    expect(await screen.findByRole('heading', { name: 'About' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check for updates' })).toBeNull();
     const actions = () => tauri.invoke.mock.calls.filter(([command]) => command === 'sparkle_update').map(([, args]) => args.action);
     expect(actions()).not.toContain('check');
+    await waitFor(() => expect(updateMenu.fire).toBeTypeOf('function'));
     const before = actions().length;
-    await act(async () => check.click());
+    await act(async () => updateMenu.fire!());
     await waitFor(() => expect(actions().filter(action => action === 'check')).toHaveLength(1));
-    const requested = actions().slice(before).filter(action => action === 'start' || action === 'check');
-    expect(requested).toEqual(['start', 'check']);
+    expect(actions().slice(before).filter(action => action === 'start' || action === 'check')).toEqual(['start', 'check']);
     expect(commits()).toHaveLength(0);
     expect(app.close).not.toHaveBeenCalled();
     expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument();

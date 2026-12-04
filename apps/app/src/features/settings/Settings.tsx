@@ -86,10 +86,9 @@ interface SettingsProps {
    * resets the app-wide preferences only.
    */
   onResetSettings?: () => Promise<ResetSettingsOutcome>;
-  onCheckForUpdates?: () => void;
 }
 
-export function Settings({ templates, noteLocation, spaceSettings, space, onClose, onResetSettings, onCheckForUpdates }: SettingsProps = {}) {
+export function Settings({ templates, noteLocation, spaceSettings, space, onClose, onResetSettings }: SettingsProps = {}) {
   const shared = useSharedSettingsDialogState();
   const [localPageId, setLocalPageId] = useState<SettingsPageId>(DEFAULT_SETTINGS_PAGE);
   const pageId = shared?.pageId ?? localPageId;
@@ -241,7 +240,7 @@ export function Settings({ templates, noteLocation, spaceSettings, space, onClos
           </>
         )}
         {pageId === 'support' && <SupportPage />}
-        {pageId === 'about' && <AboutPage onCheckForUpdates={onCheckForUpdates} />}
+        {pageId === 'about' && <AboutPage />}
         {pageId === 'daily-notes' && (
           <>
             <SettingsGroup title="Sidebar appearance">

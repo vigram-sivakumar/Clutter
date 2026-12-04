@@ -124,18 +124,7 @@ describe('Settings → About', () => {
     expect(screen.queryByRole('dialog', { name: 'Software license' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Check for updates' })).toBeNull();
-  });
-
-  it('offers the existing update callback only when the shell supplies it', () => {
-    const check = vi.fn();
-    const view = render(<Settings onCheckForUpdates={check} />);
-    fireEvent.click(screen.getByText('About'));
-    expect(check).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Check for updates' })).toHaveClass('button--outline', 'button--large');
-    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
-    expect(check).toHaveBeenCalledOnce();
-    view.rerender(<Settings />);
-    expect(screen.queryByRole('button', { name: 'Check for updates' })).toBeNull();
+    expect(identity.querySelector('.settings-entry__trailing')).toBeNull();
   });
 
   it('reports an external-link failure without leaving About', async () => {

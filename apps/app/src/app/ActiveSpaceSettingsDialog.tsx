@@ -15,7 +15,6 @@ interface ActiveSpaceSettingsDialogProps {
   application: Application | null;
   /** The Space is changing under the dialog (a rename is running): its own controls are disabled. */
   busy?: boolean;
-  onCheckForUpdates?: () => void;
 }
 
 /**
@@ -27,7 +26,7 @@ interface ActiveSpaceSettingsDialogProps {
  * while there is none, nothing is read: the dialog never reaches into a closed Application. The Space's own controls
  * are disabled for that time (`busy`), and it reconnects to the next Application as soon as one is open.
  */
-export function ActiveSpaceSettingsDialog({ application, busy = false, onCheckForUpdates }: ActiveSpaceSettingsDialogProps) {
+export function ActiveSpaceSettingsDialog({ application, busy = false }: ActiveSpaceSettingsDialogProps) {
   const spaces = useSpaces();
   const sources = useSettingsSources(application);
   const activePath = spaces?.activePath ?? '';
@@ -84,7 +83,6 @@ export function ActiveSpaceSettingsDialog({ application, busy = false, onCheckFo
         spaces?.resolveAvatarImageUrl ?? (application ? (src) => application.resolveCoverImageForDisplay(src) : undefined)
       }
       onResetSettings={onResetSettings}
-      onCheckForUpdates={onCheckForUpdates}
       {...sources}
     />
   );

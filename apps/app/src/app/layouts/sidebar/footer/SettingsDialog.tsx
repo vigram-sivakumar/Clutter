@@ -29,7 +29,6 @@ interface SettingsDialogProps {
   spaceSettings?: SpaceSettingsSource;
   /** "Reset settings to defaults", for every Space; without it the Reset section resets the app-wide preferences only. */
   onResetSettings?: () => Promise<ResetSettingsOutcome>;
-  onCheckForUpdates?: () => void;
 }
 
 /**
@@ -56,7 +55,6 @@ export function SettingsDialog({
   noteLocation,
   spaceSettings,
   onResetSettings,
-  onCheckForUpdates,
 }: SettingsDialogProps) {
   const state = useSharedSettingsDialogState();
   const title = spaceName || vaultFolderName;
@@ -78,7 +76,6 @@ export function SettingsDialog({
         noteLocation={noteLocation}
         spaceSettings={spaceSettings}
         onResetSettings={onResetSettings}
-        onCheckForUpdates={onCheckForUpdates}
         space={{
           onRemoveSpace,
           onChangeMissingSpaceLocation,

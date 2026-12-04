@@ -1,4 +1,3 @@
-import { Button } from '@components/button/Button';
 import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import { useToast } from '@components/toast/ToastProvider';
 import { LEGAL_LINKS, isPublicHttpsUrl } from '@core/legalLinks';
@@ -15,12 +14,7 @@ const legalDocuments = [
   { title: 'Third-party licenses', url: LEGAL_LINKS.thirdPartyLicenses },
 ] as const;
 
-interface AboutPageProps {
-  /** The shell's existing Sparkle check action; absent outside direct-distribution builds. */
-  onCheckForUpdates?: () => void;
-}
-
-export function AboutPage({ onCheckForUpdates }: AboutPageProps) {
+export function AboutPage() {
   const toast = useToast();
 
   async function open(url: string) {
@@ -42,9 +36,6 @@ export function AboutPage({ onCheckForUpdates }: AboutPageProps) {
           }
           title="Clutter"
           description={`Version ${version}`}
-          trailing={onCheckForUpdates && (
-            <Button variant="outline" size="large" onClick={onCheckForUpdates}>Check for updates</Button>
-          )}
         />
       </SettingsGroup>
       <SettingsGroup title="Legal" className="settings-group--bare">
