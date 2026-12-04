@@ -1,0 +1,6 @@
+.page-description {
+  color: var(--foreground-secondary);
+  font-size: var(--text-ui-body);
+  line-height: var(--lh-ui-body);
+  max-width: 720px;
+}

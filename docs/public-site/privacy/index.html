@@ -3,43 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Clutter Privacy Policy for the macOS app.">
-<title>Privacy Policy · Clutter</title>
-<style>
-:root { color-scheme: light; --ink:#292a27; --muted:#777a72; --line:#e8e9e3; --paper:#fff; --canvas:#f7f8f5; --accent:#526b58; }
-* { box-sizing:border-box; }
-body { margin:0; padding:48px 20px; background:var(--canvas); color:var(--ink); font:16px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; -webkit-font-smoothing:antialiased; }
-main { max-width:720px; margin:0 auto; padding:36px 44px 44px; background:var(--paper); border:1px solid var(--line); border-radius:16px; }
-header { display:flex; align-items:center; justify-content:space-between; gap:20px; padding-bottom:28px; margin-bottom:38px; border-bottom:1px solid var(--line); }
-.brand { color:var(--ink); font-weight:650; letter-spacing:-.3px; text-decoration:none; }
-nav { display:flex; flex-wrap:wrap; gap:8px 22px; }
-nav a { color:var(--muted); font-size:14px; text-decoration:none; }
-nav a:hover, nav a[aria-current="page"] { color:var(--ink); }
-h1 { margin:0 0 8px; font-size:36px; line-height:1.2; letter-spacing:-1.4px; }
-h2 { margin:34px 0 10px; font-size:20px; letter-spacing:-.4px; }
-h3 { margin:24px 0 8px; font-size:16px; }
-p { margin:12px 0; }
-.lead { margin:0 0 28px; color:var(--muted); }
-.meta { color:var(--muted); font-size:14px; margin:0 0 28px; }
-a { color:var(--accent); text-underline-offset:3px; }
-footer { margin-top:36px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:13px; }
-.card { padding:22px 24px; margin-top:16px; border:1px solid var(--line); border-radius:12px; }
-.card h2 { margin:0 0 6px; font-size:18px; }
-.card p { color:var(--muted); margin:0 0 10px; }
-@media (max-width:600px) { body { padding:14px 10px; } main { padding:26px 22px 30px; } header { align-items:flex-start; flex-direction:column; gap:14px; margin-bottom:30px; } nav { gap:8px 18px; } h1 { font-size:31px; } }
-</style>
+<meta name="description" content="How Clutter handles your information">
+<title>Privacy policy · Clutter</title>
+<link rel="icon" href="/assets/logo-light.svg" type="image/svg+xml" media="(prefers-color-scheme: light)">
+<link rel="icon" href="/assets/logo-dark.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/assets/page-title.css">
+<link rel="stylesheet" href="/assets/page-description.css">
+<link rel="stylesheet" href="/assets/page-title-section.css">
+<link rel="stylesheet" href="/assets/page-divider.css">
+<link rel="stylesheet" href="/assets/page-body.css">
+<link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
-<main>
-<header>
-<a class="brand" href="/">Clutter</a>
+<header class="site-header">
+<a class="brand" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/assets/logo-dark.svg"><img src="/assets/logo-light.svg" width="36" height="36" alt=""></picture><span>Clutter</span></a>
 <nav aria-label="Main navigation">
 <a href="/privacy/" aria-current="page">Privacy</a>
 <a href="/contact/">Contact</a>
+<a href="/software-license/">Software license</a>
 <a href="/third-party-licenses/">Third-party licenses</a>
 </nav>
 </header>
-<h1>Privacy Policy</h1>
+<main class="page__document">
+<div class="page-title-section">
+<div class="page-emoji" aria-hidden="true">🔒</div>
+<div class="page-title-section__content">
+<h1 class="page-title">Privacy policy</h1>
+<p class="page-description">How Clutter handles your information</p>
+</div>
+</div>
+<hr class="page-divider">
+<article class="page-content markdown-body">
 <p class="meta">Effective date: 25 November 2026</p>
 
 <p>Clutter is a notes app for macOS developed by Vigram Sivakumar. Your notes, attachments and settings stay on your Mac. You choose where to store your files. Clutter does not require an account, host your files or sync them. If you choose a folder managed by a service like iCloud Drive or Dropbox, that provider may sync or copy your files under its own terms.</p>
@@ -99,8 +95,8 @@ footer { margin-top:36px; padding-top:20px; border-top:1px solid var(--line); co
 <h2>Contact</h2>
 
 <p>For privacy questions or requests, email <a href="mailto:support.clutter@gmail.com?subject=Clutter%20Privacy%20Request">support.clutter@gmail.com</a>.</p>
-
-<footer><a href="/contact/">Contact Us</a></footer>
+<footer><a href="/">Clutter</a> · <a href="/contact/">Contact</a></footer>
+</article>
 </main>
 </body>
 </html>
