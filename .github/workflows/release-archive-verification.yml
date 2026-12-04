@@ -1,0 +1,108 @@
+name: Clutter archive signature verification
+on:
+  push:
+    branches: [testing/release-archive-verification]
+permissions:
+  contents: read
+concurrency:
+  group: archive-verification-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  archive:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: '83159340152326a8584868ff01790d72406935a4'
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Confirm exact baseline and install
+        run: |
+          test "$(git rev-parse HEAD)" = '83159340152326a8584868ff01790d72406935a4'
+          npm ci --no-audit --no-fund
+      - name: Build loopback package using disposable file-based key
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          export CLUTTER_TEST_KEY_DIR="$(mktemp -d "$RUNNER_TEMP/clutter-test-key.XXXXXX")"
+          trap 'rm -rf -- "$CLUTTER_TEST_KEY_DIR"' EXIT
+          # Generate only a fresh test seed. Never access a production keychain.
+          swift - "$CLUTTER_TEST_KEY_DIR" <<'SWIFT'
+          import Foundation
+          import CryptoKit
+          let dir = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+          let key = Curve25519.Signing.PrivateKey()
+          try key.rawRepresentation.base64EncodedString().write(to: dir.appendingPathComponent("seed"), atomically: true, encoding: .utf8)
+          try key.publicKey.rawRepresentation.base64EncodedString().write(to: dir.appendingPathComponent("public"), atomically: true, encoding: .utf8)
+          SWIFT
+          chmod 600 "$CLUTTER_TEST_KEY_DIR/seed"
+          # Modify only the disposable integration script. Never commit the change
+          # to the release builder, or enter its beta/direct mode.
+          python3 -I - <<'PY'
+          from pathlib import Path
+          p = Path("apps/app/scripts/build-sparkle-integration.sh")
+          s = p.read_text()
+          key_block = "  \"$KEY_TOOL\" --account \"$ACCOUNT\"\n  PUBLIC_KEY=$(\"$KEY_TOOL\" --account \"$ACCOUNT\" -p | tr -d '\\r\\n')\nfi\n[[ \"$PUBLIC_KEY\""
+          sign_block = "SIG=$(\"$SIGN_TOOL\" --account \"$ACCOUNT\" -p \"$ZIP\" | tr -d '\\r\\n')"
+          assert s.count(key_block) == 1 and s.count(sign_block) == 1
+          s = s.replace(key_block, '  PUBLIC_KEY=$(cat "$CLUTTER_TEST_KEY_DIR/public")\nfi\n[[ "$PUBLIC_KEY"', 1)
+          s = s.replace(sign_block, '''if [ "$MODE" != integration ]; then exit 1; fi
+          SIG=$("$SIGN_TOOL" -f "$CLUTTER_TEST_KEY_DIR/seed" -p "$ZIP" | tr -d '\\r\\n')''', 1)
+          s = s.replace('  open "$DEST"\n', '', 1)
+          p.write_text(s)
+          PY
+          bash -n apps/app/scripts/build-sparkle-integration.sh
+          bash apps/app/scripts/build-sparkle-integration.sh integration
+          VERSION="$(node -p "require('./apps/app/package.json').version")"
+          ROOT="apps/app/src-tauri/target/sparkle-integration"
+          APP="$ROOT/builds/$VERSION/Clutter.app"
+          ZIP="$ROOT/feed/Clutter_${VERSION}_universal.zip"
+          FEED="$ROOT/feed/appcast.xml"
+          # Independent check against the public key embedded in the signed app.
+          python3 -I - "$APP" "$ZIP" "$FEED" <<'PY'
+          import base64, pathlib, plistlib, sys, xml.etree.ElementTree as ET
+          app, archive, feed = map(pathlib.Path, sys.argv[1:])
+          with (app / "Contents/Info.plist").open("rb") as f: info = plistlib.load(f)
+          ns = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
+          item = ET.parse(feed).getroot().find("channel/item")
+          enclosure = item.find("enclosure")
+          assert enclosure.attrib["url"] == "http://localhost:18766/" + archive.name
+          assert int(enclosure.attrib["length"]) == archive.stat().st_size
+          assert item.findtext(ns+"version") == str(info["CFBundleVersion"])
+          assert item.findtext(ns+"shortVersionString") == info["CFBundleShortVersionString"]
+          assert len(base64.b64decode(enclosure.attrib[ns+"edSignature"], validate=True)) == 64
+          assert len(base64.b64decode(info["SUPublicEDKey"], validate=True)) == 32
+          assert info["SUFeedURL"] == "http://localhost:18766/appcast.xml"
+          assert info["SUVerifyUpdateBeforeExtraction"] is True
+          print("Appcast and bundle metadata match")
+          PY
+          swift - "$APP/Contents/Info.plist" "$ZIP" "$FEED" <<'SWIFT'
+          import Foundation
+          import CryptoKit
+          import FoundationXML
+          let args = CommandLine.arguments
+          let plist = try PropertyListSerialization.propertyList(from: Data(contentsOf: URL(fileURLWithPath: args[1])), format: nil) as! [String: Any]
+          let pub = Data(base64Encoded: plist["SUPublicEDKey"] as! String)!
+          let xml = try XMLDocument(contentsOf: URL(fileURLWithPath: args[3]))
+          let attr = try xml.nodes(forXPath: "//*[local-name()='enclosure']/@*[local-name()='edSignature']").first!
+          let sig = Data(base64Encoded: attr.stringValue!)!
+          let key = try Curve25519.Signing.PublicKey(rawRepresentation: pub)
+          let bytes = try Data(contentsOf: URL(fileURLWithPath: args[2]))
+          guard key.isValidSignature(sig, for: bytes) else { fatalError("Archive signature invalid") }
+          var modified = bytes
+          modified.append(0)
+          guard !key.isValidSignature(sig, for: modified) else { fatalError("Modified archive accepted") }
+          print("Independent Ed25519 verification passed; tampered archive rejected")
+          SWIFT
+          EXTRACT="$(mktemp -d "$RUNNER_TEMP/clutter-zip.XXXXXX")"
+          ditto -x -k "$ZIP" "$EXTRACT"
+          bash apps/app/scripts/verify-bundle.sh "$EXTRACT/Clutter.app" --sparkle-integration
+          python3 -I apps/app/scripts/compare-bundles.py "$APP" "$EXTRACT/Clutter.app"
+          shasum -a 256 "$ZIP" "$FEED"
+          echo "Verified loopback archive only. No production signing, installation or publication."
