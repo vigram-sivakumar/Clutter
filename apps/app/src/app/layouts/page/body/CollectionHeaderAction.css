@@ -8,33 +8,14 @@
   gap: var(--space-2);
   border-radius: var(--radius-lg);
   padding: var(--space-2);
-  box-shadow: var(--shadow-inset-thin-medium);
 }
 .collection-header-actions__add-button-divider {
   width: 1px;
   height: 16px;
   border-radius: var(--space-2);
-  opacity: var(--opacity-strong);
+  background: var(--border-strong);
 }
 .collection-header-actions__add-button .button {
   height: 100%;
 }
 
-/* Secondary variant */
-.collection-header-actions__add-button {
-  background: var(--surface-secondary);
-}
-.collection-header-actions__add-button-gap {
-  background: var(--foreground-tertiary);
-}
-
-/* Primary variant */
-.collection-header-actions__add-button {
-  background: var(--surface-brand);
-}
-.collection-header-actions__add-button-divider {
-  background: var(--foreground-on-brand);
-}
-.collection-header-actions__add-button .button {
-  color: var(--foreground-on-brand);
-}

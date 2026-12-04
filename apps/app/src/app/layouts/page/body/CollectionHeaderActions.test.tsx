@@ -44,7 +44,8 @@ describe('CollectionHeaderActions', () => {
     const [first, second] = [...container.children];
     expect(first).toHaveAttribute('aria-haspopup', 'menu');
     // The Add action is the button group after it: here just the plus.
-    expect(second).toHaveClass('collection-header-actions__add-button');
+    expect(second).toHaveClass('collection-header-actions__add-button', 'button--outline-fill');
+    expect(second!.querySelector('button')).toHaveClass('button--ghost');
     expect(second!.querySelector('button')).toHaveAttribute('aria-label', 'New');
   });
 
@@ -111,6 +112,11 @@ describe('CollectionHeaderActions', () => {
     const { container } = renderActions({ onAdd: vi.fn(), onAddFolder: vi.fn() });
 
     const group = container.querySelector('.collection-header-actions__add-button')!;
+    expect(group).toHaveClass('button--outline-fill');
+    for (const button of group.querySelectorAll('button')) {
+      expect(button).toHaveClass('button--ghost');
+      expect(button).not.toHaveClass('button--primary');
+    }
     expect([...group.children].map((el) => el.tagName === 'SPAN' ? 'divider' : el.getAttribute('aria-label'))).toEqual([
       'New',
       'divider',

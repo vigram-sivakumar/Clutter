@@ -127,7 +127,7 @@
     rgb(var(--state-base)) var(--state-hover-strength-strong)
   );
 }
-.button--outline-fill:not(:disabled):hover {
+.button.button--outline-fill:not(:disabled):hover {
   background: color-mix(
     in srgb,
     var(--button--outline-fill-surface),
