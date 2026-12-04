@@ -12,7 +12,7 @@ body { margin:0; padding:48px 20px; background:var(--canvas); color:var(--ink); 
 main { max-width:720px; margin:0 auto; padding:36px 44px 44px; background:var(--paper); border:1px solid var(--line); border-radius:16px; }
 header { display:flex; align-items:center; justify-content:space-between; gap:20px; padding-bottom:28px; margin-bottom:38px; border-bottom:1px solid var(--line); }
 .brand { color:var(--ink); font-weight:650; letter-spacing:-.3px; text-decoration:none; }
-nav { display:flex; gap:22px; }
+nav { display:flex; flex-wrap:wrap; gap:8px 22px; }
 nav a { color:var(--muted); font-size:14px; text-decoration:none; }
 nav a:hover, nav a[aria-current="page"] { color:var(--ink); }
 h1 { margin:0 0 8px; font-size:36px; line-height:1.2; letter-spacing:-1.4px; }
@@ -26,7 +26,7 @@ footer { margin-top:36px; padding-top:20px; border-top:1px solid var(--line); co
 .card { padding:22px 24px; margin-top:16px; border:1px solid var(--line); border-radius:12px; }
 .card h2 { margin:0 0 6px; font-size:18px; }
 .card p { color:var(--muted); margin:0 0 10px; }
-@media (max-width:600px) { body { padding:14px 10px; } main { padding:26px 22px 30px; } header { align-items:flex-start; flex-direction:column; gap:14px; margin-bottom:30px; } nav { gap:18px; } h1 { font-size:31px; } }
+@media (max-width:600px) { body { padding:14px 10px; } main { padding:26px 22px 30px; } header { align-items:flex-start; flex-direction:column; gap:14px; margin-bottom:30px; } nav { gap:8px 18px; } h1 { font-size:31px; } }
 </style>
 </head>
 <body>
@@ -36,6 +36,7 @@ footer { margin-top:36px; padding-top:20px; border-top:1px solid var(--line); co
 <nav aria-label="Main navigation">
 <a href="/privacy/">Privacy</a>
 <a href="/contact/">Contact</a>
+<a href="/third-party-licenses/">Third-party licenses</a>
 </nav>
 </header>
 <h1>Clutter</h1>
@@ -49,6 +50,11 @@ footer { margin-top:36px; padding-top:20px; border-top:1px solid var(--line); co
 <h2>Contact Us</h2>
 <p>Questions, feedback or need help with Clutter? Get in touch.</p>
 <a href="/contact/">Contact Clutter</a>
+</section>
+<section class="card">
+<h2>Third-party licenses</h2>
+<p>Licenses and acknowledgements for the software Clutter includes</p>
+<a href="/third-party-licenses/">Read the third-party licenses</a>
 </section>
 <footer>Clutter for macOS</footer>
 </main>
