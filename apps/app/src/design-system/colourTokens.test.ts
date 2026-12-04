@@ -107,3 +107,44 @@ describe('shared surface colour contract', () => {
     );
   });
 });
+
+
+describe('shared border colour contract', () => {
+  it('retires the light border and its unused inset recipe throughout app and public-site sources', () => {
+    const retiredBorder = /--(?:border-light|shadow-inset-light)\b/;
+    const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => retiredBorder.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(src, path));
+    expect(remaining).toEqual([]);
+  });
+
+  it('preserves remaining border values and inline-code surface colours in both themes', () => {
+    for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
+      const css = readFileSync(path, 'utf8');
+      const themes = [...css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)];
+      expect(themes.map((match) => match[1]).sort()).toEqual(['dark', 'light']);
+      for (const [, theme, body] of themes) {
+        const values = Object.fromEntries([...body!.matchAll(/--(border-[\w-]+|md-inline-code-surface):\s*([^;]+);/g)]
+          .map(([, role, value]) => [role, value?.trim()]));
+        expect(values).toEqual({
+          'border-medium': theme === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.08)',
+          'border-strong': theme === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.14)',
+          'border-active': 'var(--surface-brand)',
+          'border-focus': 'var(--md-link-foreground)',
+          'md-inline-code-surface': theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.04)',
+        });
+      }
+    }
+  });
+
+  it('shares the normal border for empty cards without changing their transparent surface', () => {
+    const cards = readFileSync(join(src, 'features/collection/components/card/CollectionCard.css'), 'utf8');
+    const entry = readFileSync(join(src, 'features/collection/components/entry/CollectionEntry.css'), 'utf8');
+    const empty = cards.match(/\.collection-card--empty\s*\{([^}]+)\}/)?.[1];
+    expect(empty).toContain('background: transparent;');
+    expect(empty).not.toMatch(/border(?:-color)?:/);
+    expect(cards).toMatch(/\.collection-card\s*\{[^}]*border:\s*1px solid var\(--border-medium\)/);
+    expect(entry).toMatch(/\.collection-entry--folder-card-new\s*\{[^}]*background:\s*transparent;[^}]*border:\s*1px solid var\(--border-medium\)/);
+    expect(readFileSync(join(site, 'site.css'), 'utf8')).toMatch(/\.components li\s*\{[^}]*border-top:\s*1px solid var\(--border-medium\)/);
+  });
+});

@@ -177,7 +177,7 @@ stays while it is checked. In selection mode (some item is checked) every entry 
 .collection-entry--folder-card-new {
   color: var(--foreground-tertiary);
   background: transparent;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-medium);
   border-radius: var(--radius-lg);
 }
 .collection-entry--folder-card-new .collection-entry__main {

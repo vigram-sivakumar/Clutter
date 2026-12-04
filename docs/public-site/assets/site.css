@@ -28,7 +28,7 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--border-focus);
 .component-group summary { cursor: pointer; font-weight: var(--fw-medium); }
 .component-group .count { margin-left: var(--space-8); }
 .component-group .components { list-style: none; padding: 0; margin: var(--space-12) 0 0; }
-.components li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-16); padding: var(--space-8) 0; border-top: 1px solid var(--border-light); }
+.components li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-16); padding: var(--space-8) 0; border-top: 1px solid var(--border-medium); }
 .components li > div { min-width: 0; }
 .components .license { display: block; }
 .components li > a { flex-shrink: 0; font-size: var(--text-ui-control); }

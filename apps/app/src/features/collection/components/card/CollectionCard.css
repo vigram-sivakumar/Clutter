@@ -106,7 +106,6 @@
 /* ---- empty: the quiet "add something" card, its content centred ---- */
 .collection-card--empty {
   background: transparent;
-  border-color: var(--border-light);
   transition: background-color 220ms ease;
 }
 .collection-card--empty:hover {

@@ -22,14 +22,12 @@
   --foreground-on-brand: white;
 
   /* Border */
-  --border-light: rgba(0, 0, 0, 0.04);
   --border-medium: rgba(0, 0, 0, 0.08);
   --border-strong: rgba(0, 0, 0, 0.14);
   --border-active: var(--surface-brand);
   --border-focus: var(--md-link-foreground);
 
   /* Inset borders */
-  --shadow-inset-light: inset 0 0 0 1px var(--border-light);
   --shadow-inset-medium: inset 0 0 0 1px var(--border-medium);
   --shadow-inset-strong: inset 0 0 0 1px var(--border-strong);
   --shadow-inset-thin-medium: inset 0 0 0 0.5px var(--border-strong);
@@ -74,7 +72,7 @@
   --md-date-surface: var(--surface-tertiary);
   --md-date-foreground: #999999;
 
-  --md-inline-code-surface: var(--border-light);
+  --md-inline-code-surface: rgba(0, 0, 0, 0.04);
   --md-inline-code-foreground: #b63f4e;
   --md-inline-code-foreground-1: var(
     --foreground-secondary
@@ -180,14 +178,12 @@
     --foreground-on-brand: white;
 
     /* Border */
-    --border-light: rgba(255, 255, 255, 0.04);
     --border-medium: rgba(255, 255, 255, 0.06);
     --border-strong: rgba(255, 255, 255, 0.12);
     --border-active: var(--surface-brand);
     --border-focus: var(--md-link-foreground);
 
     /* Inset borders */
-    --shadow-inset-light: inset 0 0 0 1px var(--border-light);
     --shadow-inset-medium: inset 0 0 0 1px var(--border-medium);
     --shadow-inset-strong: inset 0 0 0 1px var(--border-strong);
     --shadow-inset-thin-medium: inset 0 0 0 0.5px var(--border-strong);
@@ -235,7 +231,7 @@
     --md-date-surface: var(--surface-tertiary);
     --md-date-foreground: #999999;
 
-    --md-inline-code-surface: var(--border-light);
+    --md-inline-code-surface: rgba(255, 255, 255, 0.04);
     --md-inline-code-foreground: #d95662;
     --md-inline-code-foreground-1: var(
       --foreground-secondary

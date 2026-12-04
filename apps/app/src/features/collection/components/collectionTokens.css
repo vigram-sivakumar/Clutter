@@ -4,7 +4,7 @@
 :root {
   /* The selected-item tint. */
   --surface-selected: rgba(35, 131, 226, 0.15);
-  /* A quiet "empty / create" surface: half the card surface (its border is --border-light). */
+  /* A quiet "empty / create" surface: half the card surface (its border is --border-medium). */
   --surface-action: color-mix(
     in srgb,
     var(--surface-layer) 50%,
