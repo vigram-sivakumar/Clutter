@@ -252,7 +252,7 @@ closes (see TaskTitleActions). */
   background: var(--surface-primary);
   padding: var(--space-2);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-inset-thin-medium), var(--shadow-md);
+  box-shadow: var(--shadow-inset-thin), var(--shadow-md);
   margin-block: -4px;
 }
 .collection-entry:hover .collection-entry__actions,

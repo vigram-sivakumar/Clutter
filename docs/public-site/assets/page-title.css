@@ -12,7 +12,7 @@
   flex: 1 1 auto;
 }
 .page-title__button-outline-fill {
-  box-shadow: var(--shadow-inset-thin-strong), var(--shadow-md);
+  box-shadow: var(--shadow-inset-thin), var(--shadow-md);
 }
 
 .page-title__placeholder {

@@ -11,7 +11,7 @@
   background: var(--surface-secondary);
   border-radius: var(--radius-lg);
   overflow: hidden;
-  box-shadow: var(--shadow-inset-thin-strong);
+  box-shadow: var(--shadow-inset-thin);
 }
 
 /* Stable while the document scrolls — flex-shrink: 0 keeps this row fixed

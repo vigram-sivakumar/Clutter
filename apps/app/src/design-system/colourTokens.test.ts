@@ -43,7 +43,7 @@ describe('shared foreground colour contract', () => {
     const collection = read('app/layouts/page/body/CollectionHeaderAction.css');
     expect(collection).not.toMatch(/--surface-brand|--foreground-on-brand/);
     expect(collection).toMatch(/\.collection-header-actions__add-button-divider\s*\{[^}]*background:\s*var\(--border-strong\)/);
-    expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inset-thin-medium\)/);
+    expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inset-thin\)/);
     expect(read('components/button/Button.css')).toContain('.button.button--outline-fill:not(:disabled):hover');
     expect(read('components/drag-ghost/DragGhost.css')).toMatch(/background:\s*var\(--surface-brand\);\s*color:\s*var\(--foreground-on-brand\);/);
   });
@@ -113,7 +113,7 @@ describe('shared surface colour contract', () => {
 
 describe('shared border colour contract', () => {
   it('retires obsolete border colours and inset recipes throughout app and public-site sources', () => {
-    const retiredBorder = /--(?:border-(?:light|active|focus)|shadow-inset-(?:light|active|focus))\b/;
+    const retiredBorder = /--(?:border-(?:light|active|focus)|shadow-inset-(?:light|active|focus|thin-medium|thin-strong))\b/;
     const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
       .filter((path) => retiredBorder.test(readFileSync(path, 'utf8')))
       .map((path) => relative(src, path));
@@ -198,6 +198,26 @@ describe('shared accent foreground contract', () => {
       const a = luminance(background!);
       const b = luminance(foreground!);
       expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+
+describe('shared inset border recipes', () => {
+  it('uses the existing border colours at the approved inset thicknesses in both themes', () => {
+    for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
+      const css = readFileSync(path, 'utf8');
+      const themes = [...css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)];
+      expect(themes.map((match) => match[1]).sort()).toEqual(['dark', 'light']);
+      for (const [, , body] of themes) {
+        expect(Object.fromEntries([...body!.matchAll(/--shadow-inset-([\w-]+):\s*([^;]+);/g)]
+          .map(([, role, value]) => [role, value?.trim()]))).toEqual({
+          medium: 'inset 0 0 0 1px var(--border-medium)',
+          strong: 'inset 0 0 0 1px var(--border-strong)',
+          thin: 'inset 0 0 0 0.5px var(--border-strong)',
+          accent: 'inset 0 0 0 1px var(--border-accent)',
+        });
+      }
     }
   });
 });

@@ -30,8 +30,7 @@
   /* Inset borders */
   --shadow-inset-medium: inset 0 0 0 1px var(--border-medium);
   --shadow-inset-strong: inset 0 0 0 1px var(--border-strong);
-  --shadow-inset-thin-medium: inset 0 0 0 0.5px var(--border-strong);
-  --shadow-inset-thin-strong: inset 0 0 0 0.5px rgba(0, 0, 0, 0.16);
+  --shadow-inset-thin: inset 0 0 0 0.5px var(--border-strong);
   --shadow-inset-accent: inset 0 0 0 1px var(--border-accent);
 
   /* Entry component */
@@ -76,7 +75,7 @@
   --md-inline-code-foreground-1: var(
     --foreground-secondary
   ); /* #c01a16 other option */
-  --md-inline-code-inset: var(--shadow-inset-thin-strong);
+  --md-inline-code-inset: var(--shadow-inset-thin);
 
   --md-img-resize-handle: rgba(244, 244, 244, 0.7);
   --md-pdf-resize-handle: rgba(52, 52, 51, 0.7);
@@ -85,7 +84,7 @@
 
   --md-embed-surface: var(--neutral-50);
   --fenced-code-surface: var(--neutral-50);
-  --md-card-inset-border: var(--shadow-inset-thin-medium);
+  --md-card-inset-border: var(--shadow-inset-thin);
 
   --pill-surface: color-mix(
     in srgb,
@@ -186,8 +185,7 @@
     /* Inset borders */
     --shadow-inset-medium: inset 0 0 0 1px var(--border-medium);
     --shadow-inset-strong: inset 0 0 0 1px var(--border-strong);
-    --shadow-inset-thin-medium: inset 0 0 0 0.5px var(--border-strong);
-    --shadow-inset-thin-strong: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14);
+    --shadow-inset-thin: inset 0 0 0 0.5px var(--border-strong);
     --shadow-inset-accent: inset 0 0 0 1px var(--border-accent);
 
     /* Entry component */
@@ -245,13 +243,13 @@
     --md-embed-surface: var(--neutral-850);
     --fenced-code-surface: var(--neutral-850);
     /* The shared inset border for every "card" surface built on
-     `--shadow-inset-thin-strong` — note embed, PDF embed, and fenced code
+     `--shadow-inset-thin` — note embed, PDF embed, and fenced code
      all draw their own outline from this one token instead of each
-     hardcoding `--shadow-inset-thin-strong` directly, so a future change
+     hardcoding `--shadow-inset-thin` directly, so a future change
      to how a card is outlined (a different width/opacity, or a per-theme
      split like `--md-inline-code-inset` already has) is one edit here,
      not three. */
-    --md-card-inset-border: var(--shadow-inset-thin-medium);
+    --md-card-inset-border: var(--shadow-inset-thin);
 
     --pill-surface: color-mix(
       in srgb,

@@ -65,7 +65,7 @@
   background: var(--surface-secondary);
   /* `--md-card-inset-border` (design-system/theme.css) — the same shared
      inset-outline token `.cm-note-embed` and `.cm-code-block` now draw
-     from, rather than each hardcoding `--shadow-inset-thin-strong`
+     from, rather than each hardcoding `--shadow-inset-thin`
      directly. */
   box-shadow: var(--md-card-inset-border), var(--shadow-md);
 }
