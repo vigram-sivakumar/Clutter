@@ -45,8 +45,8 @@
 .card-title-section__metadata {
   min-width: 0;
   padding-inline-start: var(--space-2);
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
   letter-spacing: var(--ls-ui);
   color: var(--foreground-tertiary);
 
@@ -60,7 +60,7 @@
   gap: var(--space-6);
   /* Room for --card-title-section-min-lines lines (a line plus its 2px gap each). */
   min-height: calc(
-    var(--card-title-section-min-lines, 0) * (var(--lh-ui-secondary) + var(--space-2))
+    var(--card-title-section-min-lines, 0) * (var(--lh-ui-caption) + var(--space-2))
   );
 }
 .card-title-section__metadata--horizontal {

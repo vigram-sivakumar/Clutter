@@ -55,14 +55,14 @@
  */
 .picker-list__secondary,
 .picker-list__path {
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
   color: var(--foreground-tertiary);
 }
 .picker-list__secondary {
   flex-shrink: 0;
   /* Keep the secondary line box within the title's first-line alignment slot. */
-  padding-block: calc((var(--lh-ui-control) - var(--lh-ui-secondary)) / 2);
+  padding-block: calc((var(--lh-ui-control) - var(--lh-ui-caption)) / 2);
 }
 .picker-list__create {
   display: flex;

@@ -3,5 +3,5 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: var(--lh-display);
+  height: var(--lh-md-title);
 }

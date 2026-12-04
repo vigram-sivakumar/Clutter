@@ -46,9 +46,9 @@
 /* No error/danger color token exists yet in the design system — the same
    deliberate, scoped color NewTaskContent.css uses. */
 .new-tag__error {
-  font-size: var(--text-ui-secondary);
+  font-size: var(--text-ui-caption);
   font-weight: var(--fw-thin);
-  line-height: var(--lh-ui-secondary);
+  line-height: var(--lh-ui-caption);
   color: #e5484d;
 }
 

@@ -39,8 +39,8 @@
 
 .settings-page__description {
   color: var(--foreground-secondary);
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
   letter-spacing: var(--ls-ui);
 }
 .settings-page__divider {

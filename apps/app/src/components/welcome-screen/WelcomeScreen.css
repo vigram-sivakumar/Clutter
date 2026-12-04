@@ -37,8 +37,8 @@
 .welcome__description {
   width: 100%;
   color: var(--foreground-secondary);
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
   letter-spacing: var(--ls-ui);
 }
 .space-option {
@@ -74,7 +74,7 @@
 /* Why the last choice was refused: inline under the two actions, until the user tries again. */
 .welcome-screen__error {
   color: var(--danger-foreground-on-surface);
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
   letter-spacing: var(--ls-ui);
 }

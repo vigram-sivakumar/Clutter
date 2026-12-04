@@ -29,7 +29,7 @@
 }
 
 .date-label__date {
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
   color: var(--foreground-tertiary);
 }

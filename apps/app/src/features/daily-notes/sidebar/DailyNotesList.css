@@ -1,6 +1,6 @@
 .daily-notes-earlier-disclosure .entry__meta {
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
   white-space: nowrap;
 }
 
@@ -8,8 +8,8 @@
   height: auto;
   padding: 0;
   color: var(--foreground-tertiary);
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
 }
 
 .daily-notes-earlier-disclosure__action .button__content {

@@ -39,7 +39,8 @@
   height: 40px;
   aspect-ratio: 1;
   border-radius: var(--radius-lg);
-  font-size: var(--text-heading-4);
+  /* Avatar initial glyph size is independent of text roles. */
+  font-size: 18px;
   font-weight: var(--fw-bold);
   color: var(--foreground-tertiary);
   background: var(--surface-layer-subtle);
@@ -131,7 +132,7 @@
 /* Why the last folder choice or Create was refused: inline, next to what it is about. */
 .space-details__error {
   color: var(--danger-foreground);
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
   letter-spacing: var(--ls-ui);
 }

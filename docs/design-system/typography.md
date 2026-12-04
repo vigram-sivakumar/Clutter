@@ -1,5 +1,16 @@
 # Application typography
 
+## Current typography contract — 2026-12-04
+
+This section supersedes earlier numeric targets and temporary migration checkpoints below. The shared CSS defines exactly 12 font-size roles and corresponding line heights, with no compatibility aliases. Markdown title 36/40; headings 1–6 28/36, 24/32, 20/28, 18/24, 16/24, 14/24; body 15/24. UI title 20/28, body 13/20, control 13/20, caption 12/16. Tracking remains unchanged. All regular Markdown content, including fenced code, tables, editor inline tags and reference excerpts, uses Markdown body; language labels and labelled dividers use UI caption. UI primary and control remain semantically independent despite equal metrics; former secondary text uses caption. Glyph geometry is independent: embedded note emoji 14px; existing 28px/36px initial and 36px emoji in Space settings and 18px onboarding initial preserve their previous sizes as graphical metrics, not document roles.
+
+Owner's exact CSS refinements at `a66859bcf888b491c1e1fff27651bcfcb80ebea9` preserved: SettingsEntry 10px padding, 4px main and 2px content gap, regular inherited title weight and tertiary description; group header and About legal padding-inline 10px; sidebar section header styling moved to its own stylesheet. Standalone SettingsEntry backgrounds/radii remain. This supersedes the earlier identical 4px gap and secondary description targets only for the specified SettingsEntry rules. No additional layout/interaction redesign. Current UI role assignments otherwise unchanged from the approved hierarchy; no component-specific text tier. Public-site shared snapshots and local static CSS migrate with the tokens. No deployment.
+
+Verification contract: post-migration presentation-only work, frozen specification §12, architecture rules 5–7 and 14, workflow §7. Source review of exact owner changes and all indexed legacy token consumers, including moved section header and public-site assets; update token-contract tests to assert canonical roles, absence of aliases and approved owner styles. Preserve existing UI control box sizes, source/selection/history/focus, persistence and navigation. Full portable and native verification, static site parity check and actual WebKit appearance remain required on exact candidate; superseded partial CI results are not acceptance. No merge/release authorised.
+
+---
+
+
 Owner-approved UI typography decisions, 2026-12-02. Source baseline: `82b192922d7bff99aa0d6e86964e5651048fcda1`. Implementation and verification are separate: the baseline audit used GitHub source inspection and code search; a tracked-tree audit, full build/regression and native acceptance are required before promotion.
 
 ## Font-size roles

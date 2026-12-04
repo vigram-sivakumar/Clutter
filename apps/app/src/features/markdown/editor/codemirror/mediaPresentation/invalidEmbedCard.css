@@ -208,8 +208,8 @@
 
 .cm-editor .cm-invalid-embed__source,
 .cm-editor .cm-note-embed__path {
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
   letter-spacing: var(--ls-ui);
   color: var(--foreground-tertiary);
   white-space: nowrap;

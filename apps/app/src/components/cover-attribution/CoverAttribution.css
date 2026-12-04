@@ -9,8 +9,8 @@
   margin: 0;
   box-sizing: border-box;
   color: white;
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
   white-space: nowrap;
   pointer-events: auto;
 }

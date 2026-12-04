@@ -30,6 +30,6 @@
 }
 
 .archived-banner__message {
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
 }

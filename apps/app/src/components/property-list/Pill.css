@@ -37,8 +37,8 @@
 /* Compact variant: metadata and page chrome. */
 .pill.pill--small {
   --pill-height: 20px;
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
 }
 /* The pill's text. Block-level, so `text-overflow` applies (a bare text node in the pill's flex box never
    gets an ellipsis); `min-width: 0` lets it shrink below its text. */
@@ -64,7 +64,7 @@
 .pill__prefix--emoji {
   opacity: 1;
   line-height: 20px;
-  font-size: var(--text-ui-secondary);
+  font-size: var(--text-ui-caption);
 }
 
 /* A clickable pill (Pill sets role="button" only then) is a button, not

@@ -63,8 +63,8 @@
 
 .entry__meta {
   display: flex;
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
   align-items: center;
   color: var(--entry-muted-foreground);
 

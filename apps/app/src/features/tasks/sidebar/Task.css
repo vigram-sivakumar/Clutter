@@ -2,8 +2,8 @@
   color: var(--foreground-tertiary);
 }
 .task__due-date {
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
   min-width: 40px;
   text-align: right;
 }

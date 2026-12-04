@@ -16,8 +16,8 @@
 
 .startup-frame__message {
   max-width: 420px;
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
   text-align: center;
   color: var(--foreground-tertiary);
 }

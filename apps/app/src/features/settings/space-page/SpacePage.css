@@ -9,8 +9,8 @@
 }
 .space-page__error {
   color: var(--danger-foreground);
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
   letter-spacing: var(--ls-ui);
 }
 
@@ -48,8 +48,9 @@
   transition: opacity 220ms ease;
 }
 .space-page__avatar .space__initial {
-  font-size: var(--text-heading-1);
-  line-height: var(--lh-heading-1);
+  /* Avatar glyph metrics are independent of document typography. */
+  font-size: 28px;
+  line-height: 36px;
   border-radius: var(--radius-md);
   color: var(--foreground-tertiary);
   border-radius: var(--radius-md);
@@ -58,7 +59,7 @@
   transition: opacity 220ms ease;
 }
 .space-page__avatar .emoji-icon {
-  font-size: var(--text-display);
+  font-size: 36px;
   opacity: 1;
   transition: opacity 220ms ease;
 }
@@ -75,7 +76,7 @@
    text in the danger colour. */
 .space-page__missing .pill.pill--small {
   /* No taller than the description's line, so the badge never makes the Location entry grow. */
-  --pill-height: var(--lh-ui-secondary);
+  --pill-height: var(--lh-ui-caption);
   background: none;
   color: var(--danger-foreground);
   padding: 0;
@@ -84,7 +85,7 @@
 .space-page__missing {
   display: flex;
   align-items: center;
-  height: var(--lh-ui-secondary);
+  height: var(--lh-ui-caption);
 }
 .space-page__missing .pill__label {
   display: flex;

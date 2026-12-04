@@ -15,8 +15,8 @@ it('changes the Earlier action colour only on hover, retaining keyboard focus in
   });
   const resting = rules.find(rule => rule.selector === action)?.declarations;
   expect(resting).toContain('color: var(--foreground-tertiary)');
-  expect(resting).toContain('font-size: var(--text-ui-secondary)');
-  expect(resting).toContain('line-height: var(--lh-ui-secondary)');
+  expect(resting).toContain('font-size: var(--text-ui-caption)');
+  expect(resting).toContain('line-height: var(--lh-ui-caption)');
   expect(resting).not.toContain('transition');
   const buttonCss = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../components/button/Button.css'), 'utf8');
   expect(buttonCss.match(/\.button--subtle\s*\{([^{}]+)\}/)?.[1]).toContain('transition: color 160ms ease');
