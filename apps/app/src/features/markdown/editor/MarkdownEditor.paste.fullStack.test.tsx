@@ -10,7 +10,7 @@ import { EditorView } from '@codemirror/view';
 import { MarkdownEditor } from './MarkdownEditor';
 import { classifyPaste, type PasteStrategy } from './codemirror/paste/pasteClassification';
 import { markdownLanguageExtension } from './codemirror/markdownLanguage';
-import { __clearAllCachedEditorHistoryForTests } from './codemirror/editorHistoryCache';
+import { __clearAllCachedEditorHistoryForTests, clearCachedEditorSession } from './codemirror/editorHistoryCache';
 import type { PasteAssets } from './codemirror/paste/assetPaste';
 import { findAllTables } from './codemirror/table/tableGeometry';
 import { tableCellEditor } from './codemirror/table-engine/tableCellEditor';
@@ -198,69 +198,81 @@ interface Observation {
 /** Pastes `payload` into the real editor (`on` the root, or the active cell's nested editor), then undoes and redoes it. */
 async function paste(setup: Setup, payload: Payload, on: 'root' | 'cell' = 'root'): Promise<Observation> {
   const fake = fakeAssets(setup.assets);
-  const { container } = render(<MarkdownEditor pageId="page" markdown={setup.markdown} pasteAssets={fake.assets} />);
-  const root = rootOf(container);
+  const { container, unmount } = render(<MarkdownEditor pageId="page" markdown={setup.markdown} pasteAssets={fake.assets} />);
+  try {
+    const root = rootOf(container);
 
-  act(() =>
-    root.dispatch({ selection: setup.selection ? { anchor: setup.selection[0], head: setup.selection[1] } : { anchor: setup.caret ?? root.state.doc.length } })
-  );
-  const selectedHost = setup.range ? selectRange(root, setup.range[0], setup.range[1]) : null;
-  let target = root;
-  if (setup.cell) {
-    activateCell(root, setup.cell);
-    const nested = nestedOf(container)!;
-    act(() => nested.dispatch({ selection: { anchor: setup.selectCellText ? 0 : nested.state.doc.length, head: nested.state.doc.length } }));
-    if (on === 'cell') {
-      target = nested;
+    act(() =>
+      root.dispatch({ selection: setup.selection ? { anchor: setup.selection[0], head: setup.selection[1] } : { anchor: setup.caret ?? root.state.doc.length } })
+    );
+    const selectedHost = setup.range ? selectRange(root, setup.range[0], setup.range[1]) : null;
+    let target = root;
+    if (setup.cell) {
+      activateCell(root, setup.cell);
+      const nested = nestedOf(container)!;
+      act(() => nested.dispatch({ selection: { anchor: setup.selectCellText ? 0 : nested.state.doc.length, head: nested.state.doc.length } }));
+      if (on === 'cell') {
+        target = nested;
+      }
+    }
+
+    const userEvents: (string | null)[] = [];
+    root.dispatch({
+      effects: StateEffect.appendConfig.of(
+        EditorView.updateListener.of((update) => {
+          for (const tr of update.transactions) {
+            if (tr.docChanged) {
+              userEvents.push(tr.annotation(Transaction.userEvent) ?? null);
+            }
+          }
+        })
+      ),
+    });
+
+    const before = root.state.doc.toString();
+    const depthBefore = undoDepth(root.state);
+    const event = pasteEvent(payload);
+    act(() => {
+      (selectedHost ?? target.contentDOM).dispatchEvent(event);
+    });
+    await sleep();
+
+    const doc = root.state.doc.toString();
+    const caret = root.state.selection.main.head;
+    const undoSteps = undoDepth(root.state) - depthBefore;
+    const events = [...userEvents];
+    act(() => {
+      undo(root);
+    });
+    const undone = root.state.doc.toString();
+    act(() => {
+      redo(root);
+    });
+    return {
+      prevented: event.defaultPrevented,
+      before,
+      doc,
+      caret,
+      userEvents: events,
+      undoSteps,
+      undoRestores: undone === before,
+      redoRestores: root.state.doc.toString() === doc,
+      stored: fake.stored,
+      failed: fake.failed,
+      notInserted: fake.notInserted,
+      skipped: fake.skipped,
+    };
+  } finally {
+    // A helper invocation is a fresh editor observation, not a page switch.
+    // Dispose immediately rather than leave several active CM6 views and
+    // their measurement/observer work alive until the surrounding test ends.
+    // The dedicated history/remount tests retain their own lifecycle.
+    try {
+      unmount();
+    } finally {
+      clearCachedEditorSession('page');
     }
   }
-
-  const userEvents: (string | null)[] = [];
-  root.dispatch({
-    effects: StateEffect.appendConfig.of(
-      EditorView.updateListener.of((update) => {
-        for (const tr of update.transactions) {
-          if (tr.docChanged) {
-            userEvents.push(tr.annotation(Transaction.userEvent) ?? null);
-          }
-        }
-      })
-    ),
-  });
-
-  const before = root.state.doc.toString();
-  const depthBefore = undoDepth(root.state);
-  const event = pasteEvent(payload);
-  act(() => {
-    (selectedHost ?? target.contentDOM).dispatchEvent(event);
-  });
-  await sleep();
-
-  const doc = root.state.doc.toString();
-  const caret = root.state.selection.main.head;
-  const undoSteps = undoDepth(root.state) - depthBefore;
-  const events = [...userEvents];
-  act(() => {
-    undo(root);
-  });
-  const undone = root.state.doc.toString();
-  act(() => {
-    redo(root);
-  });
-  return {
-    prevented: event.defaultPrevented,
-    before,
-    doc,
-    caret,
-    userEvents: events,
-    undoSteps,
-    undoRestores: undone === before,
-    redoRestores: root.state.doc.toString() === doc,
-    stored: fake.stored,
-    failed: fake.failed,
-    notInserted: fake.notInserted,
-    skipped: fake.skipped,
-  };
 }
 
 const PLAIN: Setup = { markdown: 'Start\n\nEnd', caret: 5 };

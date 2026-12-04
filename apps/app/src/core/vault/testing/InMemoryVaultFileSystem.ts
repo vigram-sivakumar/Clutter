@@ -181,7 +181,7 @@ export class InMemoryVaultFileSystem implements VaultFileSystem {
   }
 
   /**
-   * Writes bytes as a (latin1-decoded) file, so a test can read back that it exists and what was written. Mirrors
+   * Writes bytes as exact byte-valued code units, so a test can read back the original bytes. Mirrors
    * `LocalVaultProvider.writeBinaryFile`: it never replaces, so something already at the path throws
    * `DestinationExistsError` and keeps its contents.
    */
@@ -190,7 +190,15 @@ export class InMemoryVaultFileSystem implements VaultFileSystem {
       throw new DestinationExistsError(path);
     }
 
-    await this.writeFile(path, new TextDecoder('latin1').decode(bytes));
+    // TextDecoder('latin1') follows the WHATWG windows-1252 alias on
+    // conforming hosts, so bytes 0x80–0x9F can become unrelated code points.
+    // Store a reversible byte string, independent of the host ICU build.
+    // Use bounded chunks to avoid a spread-argument limit on large assets.
+    let contents = '';
+    for (let offset = 0; offset < bytes.length; offset += 8192) {
+      contents += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
+    }
+    await this.writeFile(path, contents);
   }
 
   /** Reads back what `writeBinaryFile` stored. */
