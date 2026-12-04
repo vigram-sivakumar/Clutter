@@ -87,7 +87,7 @@
 }
 .button--primary {
   background: var(--surface-brand);
-  color: var(--foreground-brand);
+  color: var(--foreground-on-brand);
   /* font-weight: var(--fw-medium); */
 }
 .button--danger {

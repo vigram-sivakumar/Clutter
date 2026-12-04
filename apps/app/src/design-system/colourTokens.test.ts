@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 const src = join(__dirname, '..');
 const site = join(src, '../../../docs/public-site/assets');
-const retired = /--foreground-placeholder\b/;
+const retired = /--foreground-(?:placeholder|inverse|brand|white|black)\b/;
 
 function* sourceFiles(dir: string): Generator<string> {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -15,26 +15,35 @@ function* sourceFiles(dir: string): Generator<string> {
 }
 
 describe('shared foreground colour contract', () => {
-  it('retires the placeholder token in application and public-site sources', () => {
+  it('retires obsolete foreground roles in application and public-site sources', () => {
     const remaining = [...sourceFiles(src), ...sourceFiles(site)]
       .filter((path) => retired.test(readFileSync(path, 'utf8')))
       .map((path) => relative(src, path));
     expect(remaining).toEqual([]);
   });
 
-  it('uses the approved solid foreground hierarchy in each theme', () => {
+  it('keeps exactly four approved solid foreground roles in each theme', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const themes = [...css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)];
       expect(themes.map((match) => match[1]).sort()).toEqual(['dark', 'light']);
       for (const [, theme, body] of themes) {
-        const values = Object.fromEntries([...body!.matchAll(/--foreground-(primary|secondary|tertiary):\s*([^;]+);/g)]
+        const values = Object.fromEntries([...body!.matchAll(/--foreground-([\w-]+):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual(theme === 'dark'
-          ? { primary: '#f4f4f4', secondary: '#b8b8b8', tertiary: '#909090' }
-          : { primary: '#292826', secondary: '#585651', tertiary: '#6e6b66' });
+          ? { primary: '#f4f4f4', secondary: '#b8b8b8', tertiary: '#909090', 'on-brand': 'white' }
+          : { primary: '#292826', secondary: '#55534f', tertiary: '#9c9994', 'on-brand': 'white' });
       }
     }
+  });
+  it('keeps inverse icon badges and branded foregrounds on their shared semantic colours', () => {
+    const read = (path: string) => readFileSync(join(src, path), 'utf8');
+    expect(read('design-system/styles/utilities.css')).toMatch(/\.icon-badge\s*\{[^}]*background-color:\s*var\(--foreground-primary\);[^}]*color:\s*var\(--surface-primary\);/);
+    expect(read('components/button/Button.css')).toMatch(/\.button--primary\s*\{[^}]*background:\s*var\(--surface-brand\);[^}]*color:\s*var\(--foreground-on-brand\);/);
+    const collection = read('app/layouts/page/body/CollectionHeaderAction.css');
+    expect(collection).toMatch(/\.collection-header-actions__add-button-divider\s*\{[^}]*background:\s*var\(--foreground-on-brand\);/);
+    expect(collection).toMatch(/\.collection-header-actions__add-button \.button\s*\{[^}]*color:\s*var\(--foreground-on-brand\);/);
+    expect(read('components/drag-ghost/DragGhost.css')).toMatch(/background:\s*var\(--surface-brand\);\s*color:\s*var\(--foreground-on-brand\);/);
   });
 });
 

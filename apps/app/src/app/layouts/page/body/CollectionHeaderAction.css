@@ -33,8 +33,8 @@
   background: var(--surface-brand);
 }
 .collection-header-actions__add-button-divider {
-  background: var(--foreground-brand);
+  background: var(--foreground-on-brand);
 }
 .collection-header-actions__add-button .button {
-  color: var(--foreground-brand);
+  color: var(--foreground-on-brand);
 }

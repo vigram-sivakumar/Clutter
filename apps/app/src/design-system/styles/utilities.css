@@ -43,7 +43,7 @@
   aspect-ratio: 1;
   border-radius: 50%;
   background-color: var(--foreground-primary);
-  color: var(--foreground-inverse);
+  color: var(--surface-primary);
   scale: 0.85;
 
   transition: scale 250ms ease;
