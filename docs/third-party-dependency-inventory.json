@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "applicationRevision": "65d8add6",
+  "applicationRevision": "83159340152326a8584868ff01790d72406935a4",
   "components": [
     {
       "ecosystem": "Rust",
@@ -2786,18 +2786,18 @@
     {
       "ecosystem": "Rust",
       "name": "pin-project-lite",
-      "version": "0.2.17",
+      "version": "0.2.19",
       "license": "Apache-2.0 OR MIT",
-      "source": "https://crates.io/api/v1/crates/pin-project-lite/0.2.17/download",
+      "source": "https://crates.io/api/v1/crates/pin-project-lite/0.2.19/download",
       "notices": [
         {
           "file": "LICENSE-APACHE",
-          "source": "https://crates.io/api/v1/crates/pin-project-lite/0.2.17/download",
+          "source": "https://crates.io/api/v1/crates/pin-project-lite/0.2.19/download",
           "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
         },
         {
           "file": "LICENSE-MIT",
-          "source": "https://crates.io/api/v1/crates/pin-project-lite/0.2.17/download",
+          "source": "https://crates.io/api/v1/crates/pin-project-lite/0.2.19/download",
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
         }
       ]
@@ -5040,13 +5040,13 @@
     {
       "ecosystem": "Rust",
       "name": "yoke-derive",
-      "version": "0.8.3",
+      "version": "0.8.4",
       "license": "Unicode-3.0",
-      "source": "https://crates.io/api/v1/crates/yoke-derive/0.8.3/download",
+      "source": "https://crates.io/api/v1/crates/yoke-derive/0.8.4/download",
       "notices": [
         {
           "file": "LICENSE",
-          "source": "https://crates.io/api/v1/crates/yoke-derive/0.8.3/download",
+          "source": "https://crates.io/api/v1/crates/yoke-derive/0.8.4/download",
           "sha256": "f367c1b8e1aa262435251e442901da4607b4650e0e63a026f5044473ecfb90f2"
         }
       ]
@@ -5797,6 +5797,20 @@
     },
     {
       "ecosystem": "npm",
+      "name": "emojibase",
+      "version": "17.0.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/emojibase/-/emojibase-17.0.0.tgz",
+      "notices": [
+        {
+          "file": "LICENSE",
+          "source": "https://registry.npmjs.org/emojibase/-/emojibase-17.0.0.tgz",
+          "sha256": "5c4e1582dcae9429a5d00ec0a64185c3a711f9757b2308fdf275d90b120f6149"
+        }
+      ]
+    },
+    {
+      "ecosystem": "npm",
       "name": "emojibase-data",
       "version": "17.0.0",
       "license": "MIT",
@@ -5994,7 +6008,7 @@
     }
   ],
   "lockfileSha256": {
-    "package-lock.json": "9b74f8544bc073888caad0fac0fc97fd081756b77ac26768005e2e8c0139d9ed",
-    "apps/app/src-tauri/Cargo.lock": "3fecc330d95e10147d9a10fffed3201a21157aaebc1123aac6e7e26cc90969d4"
+    "package-lock.json": "7113a477b9c1f83e932d140f3946497cee1afc9e44cfa70c662f5926d33b92ae",
+    "apps/app/src-tauri/Cargo.lock": "253e0217370f934075d609575b7a29517346b7f24a0ea7b586cdbfcc67bb71e9"
   }
 }
