@@ -16,12 +16,11 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--border-focus);
 .page-title, .page-description { margin: 0; }
 .page-divider { border: 0; margin: var(--space-24) 0; }
 .page-content { height: auto; display: block; overflow-wrap: anywhere; }
-.markdown-body p, .markdown-body ul, .legal-text { margin: 0 0 var(--space-16); }
+.markdown-body p, .markdown-body ul { margin: 0 0 var(--space-16); }
 .markdown-body h2 { font-size: var(--text-heading-2); line-height: var(--lh-heading-2); letter-spacing: var(--ls-heading-2); font-weight: var(--fw-bold); margin: var(--space-32) 0 var(--space-12); }
 .markdown-body h3 { font-size: var(--text-heading-3); line-height: var(--lh-heading-3); letter-spacing: var(--ls-heading-3); margin: var(--space-24) 0 var(--space-8); }
 .markdown-body > :first-child { margin-top: 0; }
 .meta, .version, .license, .count { color: var(--foreground-secondary); font-size: var(--text-ui-secondary); line-height: var(--lh-ui-secondary); }
-.legal-text { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 .markdown-body ul { padding-left: var(--space-24); }
 .card { margin-bottom: var(--space-24); }
 .component-group { border-bottom: 1px solid var(--border-medium); padding-block: var(--space-12); }

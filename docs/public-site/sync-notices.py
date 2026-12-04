@@ -73,6 +73,19 @@ rows.append(end)
 block("third-party-licenses/index.html", start, end, "\n".join(rows))
 start = "<!-- BEGIN GENERATED SOFTWARE LICENSE -->"
 end = "<!-- END GENERATED SOFTWARE LICENSE -->"
+# The source wraps prose at a fixed character width for text-file readability.
+# Preserve paragraphs and legal wording, but let the browser wrap each paragraph.
+license_links = {
+    "docs/third-party-dependency-licenses.md": "https://github.com/vigram-sivakumar/Clutter/blob/main/docs/third-party-dependency-licenses.md",
+    "support.clutter@gmail.com": "mailto:support.clutter@gmail.com",
+}
+paragraphs = re.split(r"\r?\n[ \t]*\r?\n", read("LICENSE").strip())
+rendered = []
+for paragraph in paragraphs:
+    text = html.escape(" ".join(paragraph.split()), quote=False)
+    for label, href in license_links.items():
+        text = text.replace(label, f'<a href="{href}">{label}</a>')
+    rendered.append(f"<p>{text}</p>")
 block("software-license/index.html", start, end,
-      start + '\n<pre class="legal-text">' + html.escape(read("LICENSE"), quote=False) + "</pre>\n" + end)
+      start + "\n" + "\n".join(rendered) + "\n" + end)
 print("Public legal assets match app sources" if args.check else "Public legal assets synchronized")
