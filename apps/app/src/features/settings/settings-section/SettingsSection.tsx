@@ -13,10 +13,22 @@ export interface SettingsSectionProps extends HTMLAttributes<HTMLElement> {
  * the section only adds the title and the gap between the cards. A page's groups are 24px apart; the groups of
  * one section are 12px apart, so they read as one set.
  */
-export function SettingsSection({ title, children, className, ...props }: SettingsSectionProps) {
+export function SettingsSection({
+  title,
+  children,
+  className,
+  ...props
+}: SettingsSectionProps) {
   return (
-    <section {...props} className={['settings-section', className].filter(Boolean).join(' ')}>
-      {title && <span className="settings-group__title">{title}</span>}
+    <section
+      {...props}
+      className={['settings-section', className].filter(Boolean).join(' ')}
+    >
+      {title && (
+        <header className="settings-group__header">
+          <span className="settings-group__title">{title}</span>
+        </header>
+      )}
       <div className="settings-section__groups">{children}</div>
     </section>
   );

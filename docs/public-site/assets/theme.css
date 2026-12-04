@@ -165,176 +165,176 @@
     0 8px 16px -8px rgba(25, 25, 25, 0.05);
 }
 @media (prefers-color-scheme: dark) {
-:root {
-  color-scheme: dark;
+  :root {
+    color-scheme: dark;
 
-  /* Surface */
-  --surface-root: var(--neutral-800);
-  --surface-primary: var(--neutral-900);
-  --surface-secondary: var(--neutral-800);
-  --surface-tertiary: var(--neutral-700);
-  --surface-brand: #187cf6;
+    /* Surface */
+    --surface-root: var(--neutral-800);
+    --surface-primary: var(--neutral-900);
+    --surface-secondary: var(--neutral-800);
+    --surface-tertiary: var(--neutral-700);
+    --surface-brand: #187cf6;
 
-  /* Surface layers */
-  --surface-layer-subtle: rgba(255, 255, 255, 0.025);
-  --surface-layer-strong: rgba(255, 255, 255, 0.05);
+    /* Surface layers */
+    --surface-layer-subtle: rgba(255, 255, 255, 0.025);
+    --surface-layer-strong: rgba(255, 255, 255, 0.05);
 
-  /* Overlay scrim */
-  --overlay-scrim: rgba(20, 20, 20, 0.55);
-  --overlay-scrim-strong: rgba(20, 20, 20, 0.8);
+    /* Overlay scrim */
+    --overlay-scrim: rgba(20, 20, 20, 0.55);
+    --overlay-scrim-strong: rgba(20, 20, 20, 0.8);
 
-  /* Text & icons */
-  --foreground-primary: #dcdcdc;
-  --foreground-secondary: #afafaf;
-  --foreground-tertiary: #737373;
-  --foreground-placeholder: #575757;
-  --foreground-inverse: var(--neutral-700);
-  --foreground-brand: white;
+    /* Text & icons */
+    --foreground-primary: #ffffff;
+    --foreground-secondary: #afafaf;
+    --foreground-tertiary: #737373;
+    --foreground-placeholder: #575757;
+    --foreground-inverse: var(--neutral-700);
+    --foreground-brand: white;
 
-  /* Foreground neutral */
-  --foreground-white: white;
-  --foreground-black: black;
+    /* Foreground neutral */
+    --foreground-white: white;
+    --foreground-black: black;
 
-  /* Border */
-  --border-light: rgba(255, 255, 255, 0.04);
-  --border-medium: rgba(255, 255, 255, 0.06);
-  --border-strong: rgba(255, 255, 255, 0.12);
-  --border-active: var(--surface-brand);
-  --border-focus: var(--md-link-foreground);
+    /* Border */
+    --border-light: rgba(255, 255, 255, 0.04);
+    --border-medium: rgba(255, 255, 255, 0.06);
+    --border-strong: rgba(255, 255, 255, 0.12);
+    --border-active: var(--surface-brand);
+    --border-focus: var(--md-link-foreground);
 
-  /* Inset borders */
-  --shadow-inset-light: inset 0 0 0 1px var(--border-light);
-  --shadow-inset-medium: inset 0 0 0 1px var(--border-medium);
-  --shadow-inset-strong: inset 0 0 0 1px var(--border-strong);
-  --shadow-inset-thin-medium: inset 0 0 0 0.5px var(--border-strong);
-  --shadow-inset-thin-strong: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14);
-  --shadow-inset-active: var(--surface-brand);
-  --shadow-inset-focus: inset 0 0 0 1px var(--border-focus);
+    /* Inset borders */
+    --shadow-inset-light: inset 0 0 0 1px var(--border-light);
+    --shadow-inset-medium: inset 0 0 0 1px var(--border-medium);
+    --shadow-inset-strong: inset 0 0 0 1px var(--border-strong);
+    --shadow-inset-thin-medium: inset 0 0 0 0.5px var(--border-strong);
+    --shadow-inset-thin-strong: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14);
+    --shadow-inset-active: var(--surface-brand);
+    --shadow-inset-focus: inset 0 0 0 1px var(--border-focus);
 
-  /* Entry component */
-  --entry-text-foreground: var(--foreground-secondary);
-  --entry-icon-foreground: var(--foreground-secondary);
+    /* Entry component */
+    --entry-text-foreground: var(--foreground-secondary);
+    --entry-icon-foreground: var(--foreground-secondary);
 
-  /* Global decoration */
-  --link-underline: rgba(255, 255, 255, 0.15);
+    /* Global decoration */
+    --link-underline: rgba(255, 255, 255, 0.15);
 
-  /* Markdown */
-  --md-marker-foreground: var(--foreground-secondary);
+    /* Markdown */
+    --md-marker-foreground: var(--foreground-secondary);
 
-  --md-highlight-surface: rgba(255, 210, 0, 0.26);
-  --md-compact-highlight-surface: rgba(255, 255, 255, 0.06);
-  --md-highlight-shadow-inline:
-    var(--md-highlight-surface) -2px 0 0, var(--md-highlight-surface) 2px 0 0;
+    --md-highlight-surface: rgba(255, 210, 0, 0.26);
+    --md-compact-highlight-surface: rgba(255, 255, 255, 0.06);
+    --md-highlight-shadow-inline:
+      var(--md-highlight-surface) -2px 0 0, var(--md-highlight-surface) 2px 0 0;
 
-  /* Temporary editor-reveal line flash (Tasks sidebar "Show in note", Tag
+    /* Temporary editor-reveal line flash (Tasks sidebar "Show in note", Tag
      collection "Open note", any future navigate-to-content consumer) —
      independent of --md-highlight-surface above (that's the permanent
      ==inline highlight== rendering, this is a transient navigation cue
      that fades away on its own), so the two can never be confused with
      each other visually. */
-  --md-reveal-highlight-surface: var(--state-selected-accent);
+    --md-reveal-highlight-surface: var(--state-selected-accent);
 
-  --md-wiki-foreground: var(--foreground-primary);
-  --md-wiki-icon-foreground: var(--foreground-tertiary);
-  --md-wiki-underline: var(--link-underline);
+    --md-wiki-foreground: var(--foreground-primary);
+    --md-wiki-icon-foreground: var(--foreground-tertiary);
+    --md-wiki-underline: var(--link-underline);
 
-  --md-link-foreground: #4f91ff;
-  --md-link-underline: color-mix(
-    in srgb,
-    var(--md-link-foreground) 50%,
-    transparent
-  );
+    --md-link-foreground: #4f91ff;
+    --md-link-underline: color-mix(
+      in srgb,
+      var(--md-link-foreground) 50%,
+      transparent
+    );
 
-  --md-tag-surface: var(--surface-tertiary);
-  --md-tag-foreground: var(--foreground-secondary);
+    --md-tag-surface: var(--surface-tertiary);
+    --md-tag-foreground: var(--foreground-secondary);
 
-  --md-date-surface: var(--surface-tertiary);
-  --md-date-foreground: #999999;
+    --md-date-surface: var(--surface-tertiary);
+    --md-date-foreground: #999999;
 
-  --md-inline-code-surface: var(--border-light);
-  --md-inline-code-foreground: #d95662;
-  --md-inline-code-foreground-1: var(
-    --foreground-secondary
-  ); /* #e65d5c other option */
-  --md-inline-code-inset: var(--shadow-inset-medium);
+    --md-inline-code-surface: var(--border-light);
+    --md-inline-code-foreground: #d95662;
+    --md-inline-code-foreground-1: var(
+      --foreground-secondary
+    ); /* #e65d5c other option */
+    --md-inline-code-inset: var(--shadow-inset-medium);
 
-  --md-img-resize-handle: rgba(244, 244, 244, 0.7);
-  --md-pdf-resize-handle: rgba(244, 244, 244, 0.7);
+    --md-img-resize-handle: rgba(244, 244, 244, 0.7);
+    --md-pdf-resize-handle: rgba(244, 244, 244, 0.7);
 
-  --md-hr-line: var(--border-strong);
+    --md-hr-line: var(--border-strong);
 
-  --md-embed-surface: var(--neutral-850);
-  --fenced-code-surface: var(--neutral-850);
-  /* The shared inset border for every "card" surface built on
+    --md-embed-surface: var(--neutral-850);
+    --fenced-code-surface: var(--neutral-850);
+    /* The shared inset border for every "card" surface built on
      `--shadow-inset-thin-strong` — note embed, PDF embed, and fenced code
      all draw their own outline from this one token instead of each
      hardcoding `--shadow-inset-thin-strong` directly, so a future change
      to how a card is outlined (a different width/opacity, or a per-theme
      split like `--md-inline-code-inset` already has) is one edit here,
      not three. */
-  --md-card-inset-border: var(--shadow-inset-thin-medium);
+    --md-card-inset-border: var(--shadow-inset-thin-medium);
 
-  --pill-surface: color-mix(
-    in srgb,
-    var(--surface-secondary) 96%,
-    rgb(var(--state-base)) 4%
-  );
+    --pill-surface: color-mix(
+      in srgb,
+      var(--surface-secondary) 96%,
+      rgb(var(--state-base)) 4%
+    );
 
-  /* Interactive states */
-  --state-base: 255 255 255;
-  --state-hover-strength-medium: 3.5%;
-  --state-hover-strength-strong: 7%;
-  --state-selected-strength: 7%;
+    /* Interactive states */
+    --state-base: 255 255 255;
+    --state-hover-strength-medium: 3.5%;
+    --state-hover-strength-strong: 7%;
+    --state-selected-strength: 7%;
 
-  --state-hover: rgb(var(--state-base) / var(--state-hover-strength-medium));
-  --state-hover-strong: rgb(
-    var(--state-base) / var(--state-hover-strength-strong)
-  );
-  --state-selected: rgb(var(--state-base) / var(--state-selected-strength));
-  --state-selected-accent: color-mix(
-    in srgb,
-    var(--surface-brand) 12%,
-    transparent
-  );
-  --opacity-disabled: var(--opacity-strong);
+    --state-hover: rgb(var(--state-base) / var(--state-hover-strength-medium));
+    --state-hover-strong: rgb(
+      var(--state-base) / var(--state-hover-strength-strong)
+    );
+    --state-selected: rgb(var(--state-base) / var(--state-selected-strength));
+    --state-selected-accent: color-mix(
+      in srgb,
+      var(--surface-brand) 12%,
+      transparent
+    );
+    --opacity-disabled: var(--opacity-strong);
 
-  /* Danger */
-  --danger-surface: #d73a49;
-  --danger-foreground-on-surface: white;
-  --danger-foreground: #ec4c5a;
+    /* Danger */
+    --danger-surface: #d73a49;
+    --danger-foreground-on-surface: white;
+    --danger-foreground: #ec4c5a;
 
-  /* Selected tab */
-  --tab-selected-surface: var(--state-selected);
+    /* Selected tab */
+    --tab-selected-surface: var(--state-selected);
 
-  /* Calendar */
-  --calendar-accent: #f32035;
-  --calendar-on-accent-foreground: white;
+    /* Calendar */
+    --calendar-accent: #f32035;
+    --calendar-on-accent-foreground: white;
 
-  /* Checkbox */
-  --checkbox-accent: var(--surface-brand);
+    /* Checkbox */
+    --checkbox-accent: var(--surface-brand);
 
-  /* Editor */
-  --editor-caret-color: var(--foreground-primary);
+    /* Editor */
+    --editor-caret-color: var(--foreground-primary);
 
-  /* Selection */
-  --selection-surface: color-mix(
-    in srgb,
-    var(--surface-brand) 22%,
-    transparent
-  );
+    /* Selection */
+    --selection-surface: color-mix(
+      in srgb,
+      var(--surface-brand) 22%,
+      transparent
+    );
 
-  /* Opacity */
-  --opacity-strong: 35%;
-  --opacity-medium: 55%;
-  --opacity-subtle: 75%;
+    /* Opacity */
+    --opacity-strong: 35%;
+    --opacity-medium: 55%;
+    --opacity-subtle: 75%;
 
-  /* Shadows */
-  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.06);
-  --shadow-md:
-    0 8px 16px -4px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
-  --shadow-lg:
-    0 16px 32px -8px rgba(0, 0, 0, 0.16), 0 4px 8px -4px rgba(0, 0, 0, 0.08);
-  --shadow-xl:
-    0 24px 48px -12px rgba(0, 0, 0, 0.22), 0 8px 16px -8px rgba(0, 0, 0, 0.12);
-}
+    /* Shadows */
+    --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.06);
+    --shadow-md:
+      0 8px 16px -4px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+    --shadow-lg:
+      0 16px 32px -8px rgba(0, 0, 0, 0.16), 0 4px 8px -4px rgba(0, 0, 0, 0.08);
+    --shadow-xl:
+      0 24px 48px -12px rgba(0, 0, 0, 0.22), 0 8px 16px -8px rgba(0, 0, 0, 0.12);
+  }
 }

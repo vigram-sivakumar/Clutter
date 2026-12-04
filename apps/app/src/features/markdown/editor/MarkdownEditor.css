@@ -1762,7 +1762,7 @@
   background-color: var(--md-tag-surface);
   border-radius: var(--md-badge-radius);
   padding: var(--md-badge-padding);
-  font-size: var(--text-md-body);
+  font-size: 0.9em;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
   /* The inline badge uses document body text but must not establish a

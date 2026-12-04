@@ -11,7 +11,7 @@
   background: transparent;
   flex-shrink: 0;
   cursor: pointer;
-  color: var(--foreground-secondary);
+  color: var(--foreground-tertiary);
   vertical-align: top;
 
   transition:
