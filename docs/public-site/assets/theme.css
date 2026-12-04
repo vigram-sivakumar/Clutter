@@ -24,16 +24,14 @@
   /* Border */
   --border-medium: rgba(0, 0, 0, 0.08);
   --border-strong: rgba(0, 0, 0, 0.14);
-  --border-active: var(--surface-brand);
-  --border-focus: var(--md-link-foreground);
+  --border-accent: #3675df;
 
   /* Inset borders */
   --shadow-inset-medium: inset 0 0 0 1px var(--border-medium);
   --shadow-inset-strong: inset 0 0 0 1px var(--border-strong);
   --shadow-inset-thin-medium: inset 0 0 0 0.5px var(--border-strong);
   --shadow-inset-thin-strong: inset 0 0 0 0.5px rgba(0, 0, 0, 0.16);
-  --shadow-inset-active: var(--border-active);
-  --shadow-inset-focus: inset 0 0 0 1px var(--border-focus);
+  --shadow-inset-accent: inset 0 0 0 1px var(--border-accent);
 
   /* Entry component */
   --entry-text-foreground: var(--foreground-secondary);
@@ -180,16 +178,14 @@
     /* Border */
     --border-medium: rgba(255, 255, 255, 0.06);
     --border-strong: rgba(255, 255, 255, 0.12);
-    --border-active: var(--surface-brand);
-    --border-focus: var(--md-link-foreground);
+    --border-accent: #6aa7f5;
 
     /* Inset borders */
     --shadow-inset-medium: inset 0 0 0 1px var(--border-medium);
     --shadow-inset-strong: inset 0 0 0 1px var(--border-strong);
     --shadow-inset-thin-medium: inset 0 0 0 0.5px var(--border-strong);
     --shadow-inset-thin-strong: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14);
-    --shadow-inset-active: var(--surface-brand);
-    --shadow-inset-focus: inset 0 0 0 1px var(--border-focus);
+    --shadow-inset-accent: inset 0 0 0 1px var(--border-accent);
 
     /* Entry component */
     --entry-text-foreground: var(--foreground-secondary);

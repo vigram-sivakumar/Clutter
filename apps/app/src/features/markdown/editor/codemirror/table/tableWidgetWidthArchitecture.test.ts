@@ -133,7 +133,7 @@ describe('automatic table sizing stylesheet', () => {
     const overlay = readFileSync(join(__dirname, 'tableSelectionOverlay.css'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '');
     expect(overlay).toMatch(/\.cm-table-selection-overlay\s*\{[^}]*position: absolute;/);
-    expect(overlay).toMatch(/\.cm-table-selection-overlay\s*\{[^}]*border: 2px solid var\(--border-focus\);/);
+    expect(overlay).toMatch(/\.cm-table-selection-overlay\s*\{[^}]*border: 2px solid var\(--border-accent\);/);
     expect(overlay).toMatch(/\.cm-table-selection-overlay\s*\{[^}]*pointer-events: none;/);
     expect(css).not.toContain(':has(> .cm-table-cell-wrapper > .cm-editor)');
   });

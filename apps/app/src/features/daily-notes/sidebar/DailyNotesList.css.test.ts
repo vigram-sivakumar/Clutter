@@ -27,5 +27,5 @@ it('changes the Earlier action colour only on hover, retaining keyboard focus in
   expect(suppressed?.declarations).toContain('color: var(--foreground-tertiary)');
   expect(suppressed?.declarations).not.toContain('transition');
   expect(rules.find(rule => rule.selector === '.daily-notes-earlier-disclosure__action:focus-visible')?.declarations)
-    .toContain('outline: 2px solid var(--border-focus)');
+    .toContain('outline: 2px solid var(--border-accent)');
 });

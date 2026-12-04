@@ -34,14 +34,14 @@
  * than behind it the way real text-selection highlighting is — so instead
  * of tinting the selection, an opaque fill fully hid the selected column's/
  * row's own content. Reverted back to a border-only outline
- * (`--border-focus`, the accent/focus-ring token) so the table's content
+ * (`--border-accent`, the accent/focus-ring token) so the table's content
  * stays fully visible under a selection.
  */
 .cm-table-selection-overlay {
   position: absolute;
   box-sizing: border-box;
   border-radius: var(--cm-table-border-radius);
-  border: 2px solid var(--border-focus);
+  border: 2px solid var(--border-accent);
   pointer-events: none;
   visibility: hidden;
 }

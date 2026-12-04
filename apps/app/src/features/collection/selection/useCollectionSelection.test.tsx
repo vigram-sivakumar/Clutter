@@ -318,8 +318,8 @@ describe('selected styling', () => {
 
     expect(entry).toMatch(/\.collection-entry--folder-card\s*\{[^}]*border: 1px solid var\(--border-medium\)/);
     expect(entry).toMatch(/\.collection-entry--folder-card-new\s*\{[^}]*border: 1px solid var\(--border-medium\)/);
-    expect(entry).toMatch(/\.collection-entry--folder-card\.collection-entry--checked,[^{]*\{[^}]*border-color: var\(--border-active\);\s*outline: 2px solid var\(--border-active\);\s*outline-offset: -2px;/);
-    expect(card).toMatch(/\.collection-card--checked,[^{]*\{[^}]*outline: 2px solid var\(--border-active\);\s*outline-offset: -2px;/);
+    expect(entry).toMatch(/\.collection-entry--folder-card\.collection-entry--checked,[^{]*\{[^}]*border-color: var\(--border-accent\);\s*outline: 2px solid var\(--border-accent\);\s*outline-offset: -2px;/);
+    expect(card).toMatch(/\.collection-card--checked,[^{]*\{[^}]*outline: 2px solid var\(--border-accent\);\s*outline-offset: -2px;/);
   });
 
   it('draws the card checkbox out of flow in the top-right, on hover or focus, and while checked (CSS contract)', () => {

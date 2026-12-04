@@ -8,7 +8,7 @@
 
 /* "Into this folder": the whole row. */
 .drop-feedback--inside {
-  border: 1.5px solid var(--border-focus);
+  border: 1.5px solid var(--border-accent);
   border-radius: var(--radius-lg);
   background: var(--state-selected-accent);
 }
@@ -18,7 +18,7 @@
   height: 2px;
   transform: translateY(-1px);
   border-radius: 1px;
-  background: var(--border-focus);
+  background: var(--border-accent);
 }
 
 /* "Between cards" of a grid: the same line, turned — same thickness, radius and colour — centred on the gap. */

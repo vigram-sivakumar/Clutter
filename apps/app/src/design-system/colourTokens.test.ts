@@ -110,27 +110,29 @@ describe('shared surface colour contract', () => {
 
 
 describe('shared border colour contract', () => {
-  it('retires the light border and its unused inset recipe throughout app and public-site sources', () => {
-    const retiredBorder = /--(?:border-light|shadow-inset-light)\b/;
+  it('retires obsolete border colours and inset recipes throughout app and public-site sources', () => {
+    const retiredBorder = /--(?:border-(?:light|active|focus)|shadow-inset-(?:light|active|focus))\b/;
     const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
       .filter((path) => retiredBorder.test(readFileSync(path, 'utf8')))
       .map((path) => relative(src, path));
     expect(remaining).toEqual([]);
   });
 
-  it('preserves remaining border values and inline-code surface colours in both themes', () => {
+  it('keeps three border colours and preserves independent brand, link and inline-code colours', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const themes = [...css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)];
       expect(themes.map((match) => match[1]).sort()).toEqual(['dark', 'light']);
       for (const [, theme, body] of themes) {
-        const values = Object.fromEntries([...body!.matchAll(/--(border-[\w-]+|md-inline-code-surface):\s*([^;]+);/g)]
+        const values = Object.fromEntries([...body!.matchAll(/--(border-[\w-]+|md-inline-code-surface|surface-brand|md-link-foreground|shadow-inset-accent):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual({
           'border-medium': theme === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.08)',
           'border-strong': theme === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.14)',
-          'border-active': 'var(--surface-brand)',
-          'border-focus': 'var(--md-link-foreground)',
+          'border-accent': theme === 'dark' ? '#6aa7f5' : '#3675df',
+          'shadow-inset-accent': 'inset 0 0 0 1px var(--border-accent)',
+          'surface-brand': theme === 'dark' ? '#187cf6' : '#2e71e7',
+          'md-link-foreground': theme === 'dark' ? '#4f91ff' : '#2d72de',
           'md-inline-code-surface': theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.04)',
         });
       }
@@ -146,5 +148,16 @@ describe('shared border colour contract', () => {
     expect(cards).toMatch(/\.collection-card\s*\{[^}]*border:\s*1px solid var\(--border-medium\)/);
     expect(entry).toMatch(/\.collection-entry--folder-card-new\s*\{[^}]*background:\s*transparent;[^}]*border:\s*1px solid var\(--border-medium\)/);
     expect(readFileSync(join(site, 'site.css'), 'utf8')).toMatch(/\.components li\s*\{[^}]*border-top:\s*1px solid var\(--border-medium\)/);
+  });
+
+  it('shares accent colour without changing focus, selection or drop geometry', () => {
+    const read = (path: string) => readFileSync(join(src, path), 'utf8');
+    expect(read('design-system/styles/base.css')).toMatch(/button:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--border-accent\)/);
+    expect(read('components/drag-ghost/DropFeedback.css')).toMatch(/\.drop-feedback--inside\s*\{[^}]*border:\s*1\.5px solid var\(--border-accent\)/);
+    expect(read('components/drag-ghost/DropFeedback.css')).toMatch(/\.drop-feedback--insert\s*\{[^}]*height:\s*2px;[^}]*background:\s*var\(--border-accent\)/);
+    expect(read('features/collection/selection/marquee.css')).toContain('border: 1px solid var(--border-accent)');
+    expect(read('features/markdown/editor/codemirror/table/tableSelectionOverlay.css')).toContain('border: 2px solid var(--border-accent)');
+    expect(read('features/collection/components/media/CollectionMedia.css')).toContain('var(--shadow-inset-accent)');
+    expect(read('features/collection/components/entry/CollectionEntryProperties.css')).toContain('var(--shadow-inset-accent)');
   });
 });

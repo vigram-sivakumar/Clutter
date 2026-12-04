@@ -5,7 +5,7 @@
  * `-visible` classes verbatim (`tableDragGhost.ts`'s own doc comment),
  * which already supplies `position: absolute`, `box-sizing: border-box`,
  * `border-radius`, `pointer-events: none`, and the `border: 2px solid
- * var(--border-focus)` look — reused, not duplicated. Everything below is
+ * var(--border-accent)` look — reused, not duplicated. Everything below is
  * only what's genuinely unique to being a *ghost* specifically: elevated
  * (shadow + slight transparency, so it still reads as "a thing floating
  * above the table" even though it now shares its border with an ordinary

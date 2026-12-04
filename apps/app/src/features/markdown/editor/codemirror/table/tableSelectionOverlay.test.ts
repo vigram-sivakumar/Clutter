@@ -450,7 +450,7 @@ describe('attachTableSelectionOverlayResize', () => {
  * — jsdom can't compute real paint, so this asserts against the
  * stylesheet's own declarations directly, the same pattern
  * `wikiLinkStrikethroughComposition.test.ts` already uses for a CSS-only
- * regression. Verifies the overlay outlines selection with `--border-focus`
+ * regression. Verifies the overlay outlines selection with `--border-accent`
  * and never paints an opaque fill over the selected cells' own content.
  */
 describe('tableSelectionOverlay.css — selection visual language', () => {
@@ -462,8 +462,8 @@ describe('tableSelectionOverlay.css — selection visual language', () => {
     expect(overlayRule, '.cm-table-selection-overlay rule not found').not.toBeNull();
   });
 
-  it('outlines with --border-focus, the existing selection/focus accent token', () => {
-    expect(overlayRule![1]).toMatch(/border\s*:\s*2px\s+solid\s+var\(--border-focus\)\s*;/);
+  it('outlines with --border-accent, the existing selection/focus accent token', () => {
+    expect(overlayRule![1]).toMatch(/border\s*:\s*2px\s+solid\s+var\(--border-accent\)\s*;/);
   });
 
   it('never paints a background fill over the selected cells', () => {

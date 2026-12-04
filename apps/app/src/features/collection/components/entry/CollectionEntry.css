@@ -202,8 +202,8 @@ stays while it is checked. In selection mode (some item is checked) every entry 
     :hover,
     [data-context-menu-open='true']
   ) {
-  border-color: var(--border-active);
-  outline: 2px solid var(--border-active);
+  border-color: var(--border-accent);
+  outline: 2px solid var(--border-accent);
   outline-offset: -2px;
 }
 

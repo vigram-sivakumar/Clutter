@@ -68,7 +68,7 @@
   outline: none;
 }
 .collection-entry-properties--action:focus-visible::before {
-  box-shadow: var(--shadow-inset-focus);
+  box-shadow: var(--shadow-inset-accent);
 }
 
 .collection-entry-properties__leading {

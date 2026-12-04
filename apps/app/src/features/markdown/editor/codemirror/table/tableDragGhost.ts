@@ -1,7 +1,7 @@
 import './tableDragGhost.css';
 // Side-effect import, not a new stylesheet of our own for this part — the
 // ghost's own border reuses `.cm-table-selection-overlay`'s exact rule
-// (`border: 2px solid var(--border-focus)`, border-only/no-fill per that
+// (`border: 2px solid var(--border-accent)`, border-only/no-fill per that
 // file's own 2026-09-29 revert) verbatim, per this module's own doc
 // comment below on why. Importing here guarantees the class exists
 // regardless of module load order, even though `tableWidget.ts`'s own
@@ -19,7 +19,7 @@ import './tableSelectionOverlay.css';
  * **Three independent visual concepts, never merged** (see this module's
  * own callers): the selection overlay (what's selected —
  * `tableSelectionOverlay.ts`, untouched here, still border-only per
- * `var(--border-focus)`), the drag ghost (what's being moved — this
+ * `var(--border-accent)`), the drag ghost (what's being moved — this
  * module), and the drop indicator (where it will land —
  * `tableHandleOverlay.ts`'s own `updateColumnDropIndicator`/
  * `updateRowDropIndicator`, untouched). Each is a separate DOM element with
@@ -56,7 +56,7 @@ import './tableSelectionOverlay.css';
  * **The ghost visually represents "the selected region being moved," not
  * just its content** — it carries the *exact same* selection-border classes
  * `tableSelectionOverlay.css`'s own `.cm-table-selection-overlay` already
- * defines (`border: 2px solid var(--border-focus)`, border-only, no fill,
+ * defines (`border: 2px solid var(--border-accent)`, border-only, no fill,
  * per that file's own 2026-09-29 revert), reused verbatim rather than a
  * second, parallel "selected" visual invented here — and one cloned handle
  * bar (`.cm-table-column-handle`/`.cm-table-row-handle`, the exact same

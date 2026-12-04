@@ -109,7 +109,7 @@
 /* Keyboard focus: the app's own focus ring (the one Collection cards and rows use), not WebKit's native one. Drawn
    inside the row so the sidebar's edges never clip it. */
 .entry:focus-visible {
-  outline: 2px solid var(--border-focus);
+  outline: 2px solid var(--border-accent);
   outline-offset: -2px;
 }
 
