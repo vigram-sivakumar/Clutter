@@ -252,7 +252,7 @@
   border-right: var(--cm-table-border-thickness) solid
     var(--cm-table-border-color);
   padding: var(--space-6) var(--space-12);
-  font-size: var(--text-md-compact);
+  font-size: var(--text-md-body);
   line-height: var(--lh-md-body);
   text-align: left;
   vertical-align: top;
@@ -320,23 +320,11 @@
   outline: none;
 }
 
-/* The active cell's own nested `EditorView` (`TableActiveCellController`,
- * mounted via the same `createEditorView()` factory the root document
- * editor uses — `tableActiveCellController.ts`) inherits
- * `MarkdownEditor.css`'s `.markdown__editor .cm-content` rule
- * (`font-size: var(--text-md-body)` / `line-height: var(--lh-md-body)` —
- * 16px/24px, the *root document's* own body text size), since that
- * selector matches any `.cm-content` in the DOM, nested ones included —
- * it has no way to know this particular `.cm-content` belongs to a table
- * cell. Every *inactive* cell (`th`/`td`'s own rule, above) renders at
- * this table's smaller `--text-md-compact`/`--lh-md-body` instead, so
- * without this override a row visibly grows while one of its cells is
- * active and shrinks back the instant it deactivates — confirmed
- * directly (32.8px inactive vs. 41px active, live-measured). Matching the
- * inactive rule's own tokens exactly here removes that size mismatch
- * (and the row-height jump it caused) without changing either value. */
+/* Active, inactive, intrinsic sizing and drag projections share the same
+ * document body metrics. Keep the nested editor rule explicit so a cell
+ * never changes its text line box on activation or deactivation. */
 .cm-editor .cm-table-wrapper .cm-table-cell-wrapper .cm-editor .cm-content {
-  font-size: var(--text-md-compact);
+  font-size: var(--text-md-body);
   line-height: var(--lh-md-body);
 }
 
@@ -583,7 +571,7 @@
   max-width: var(--cm-table-column-max);
   padding: var(--space-6) var(--space-12);
   border-inline-end: var(--cm-table-border-thickness) solid transparent;
-  font-size: var(--text-md-compact);
+  font-size: var(--text-md-body);
   line-height: var(--lh-md-body);
   font-weight: var(--fw-regular);
 }

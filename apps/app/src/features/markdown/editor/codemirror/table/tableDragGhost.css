@@ -69,7 +69,7 @@
   flex: 0 0 auto;
   box-sizing: border-box;
   padding: var(--space-6) var(--space-12);
-  font-size: var(--text-md-compact);
+  font-size: var(--text-md-body);
   line-height: var(--lh-md-body);
   border-bottom: var(--cm-table-border-thickness) solid
     var(--cm-table-border-color);

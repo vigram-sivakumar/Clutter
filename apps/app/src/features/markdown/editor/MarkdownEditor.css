@@ -178,39 +178,39 @@
 }
 
 .cm-editor .tok-heading1 {
-  font-size: var(--text-heading-1);
-  line-height: var(--lh-heading-1);
-  letter-spacing: var(--ls-heading-1);
+  font-size: var(--text-md-heading-1);
+  line-height: var(--lh-md-heading-1);
+  letter-spacing: var(--ls-md-heading-1);
 }
 
 .cm-editor .tok-heading2 {
-  font-size: var(--text-heading-2);
-  line-height: var(--lh-heading-2);
-  letter-spacing: var(--ls-heading-2);
+  font-size: var(--text-md-heading-2);
+  line-height: var(--lh-md-heading-2);
+  letter-spacing: var(--ls-md-heading-2);
 }
 
 .cm-editor .tok-heading3 {
-  font-size: var(--text-heading-3);
-  line-height: var(--lh-heading-3);
-  letter-spacing: var(--ls-heading-3);
+  font-size: var(--text-md-heading-3);
+  line-height: var(--lh-md-heading-3);
+  letter-spacing: var(--ls-md-heading-3);
 }
 
 .cm-editor .tok-heading4 {
-  font-size: var(--text-heading-4);
-  line-height: var(--lh-heading-4);
-  letter-spacing: var(--ls-heading-4);
+  font-size: var(--text-md-heading-4);
+  line-height: var(--lh-md-heading-4);
+  letter-spacing: var(--ls-md-heading-4);
 }
 
 .cm-editor .tok-heading5 {
-  font-size: var(--text-heading-5);
-  line-height: var(--lh-heading-5);
-  letter-spacing: var(--ls-heading-5);
+  font-size: var(--text-md-heading-5);
+  line-height: var(--lh-md-heading-5);
+  letter-spacing: var(--ls-md-heading-5);
 }
 
 .cm-editor .tok-heading6 {
-  font-size: var(--text-heading-6);
-  line-height: var(--lh-heading-6);
-  letter-spacing: var(--ls-heading-6);
+  font-size: var(--text-md-heading-6);
+  line-height: var(--lh-md-heading-6);
+  letter-spacing: var(--ls-md-heading-6);
 }
 
 /*
@@ -713,7 +713,7 @@
   font-family:
     Roboto Mono,
     monospace;
-  font-size: var(--text-md-compact);
+  font-size: var(--text-md-body);
   line-height: var(--lh-md-body);
   padding-inline: var(--space-12);
   /* Line-number gutter (2026-09-11) — reserves a column, sized to this
@@ -962,8 +962,8 @@
  */
 .cm-editor .cm-code-block-language {
   color: var(--syntax-code-label);
-  font-size: var(--text-md-annotation);
-  line-height: var(--lh-md-annotation);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
   letter-spacing: var(--ls-md-body);
 }
 
@@ -1510,8 +1510,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--foreground-tertiary);
-  font-size: var(--text-md-annotation);
-  line-height: var(--lh-md-annotation);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
   letter-spacing: var(--ls-md-body);
 }
 
@@ -1762,11 +1762,11 @@
   background-color: var(--md-tag-surface);
   border-radius: var(--md-badge-radius);
   padding: var(--md-badge-padding);
-  font-size: var(--text-md-compact);
+  font-size: var(--text-md-body);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-  /* A compact inline badge must not establish a second full-height
-     baseline box alongside the larger document text. */
+  /* The inline badge uses document body text but must not establish a
+     second full-height baseline box alongside its surrounding text. */
   line-height: normal;
 
   cursor: pointer;
@@ -1851,7 +1851,7 @@
  * Heading-specific fold toggle typography (`FoldToggleWidget.ts`'s
  * `headingFoldClass`, `foldToggleDecoration.ts`'s
  * `HEADING_FOLD_CLASS_BY_NODE_NAME`) — `line-height` only, reusing the
- * exact same `--lh-heading-1`..`-6` variables `.tok-heading1`-
+ * exact same `--lh-md-heading-1`..`-6` variables `.tok-heading1`-
  * `.tok-heading6` already reference above (no duplicate values, no new
  * tokens). `.cm-fold-toggle` is `position: absolute`, so it never
  * inherits a heading's line-height from its real DOM ancestors the way
@@ -1863,22 +1863,22 @@
  * is unaffected.
  */
 .cm-fold-toggle.cm-fold-heading-1 {
-  line-height: var(--lh-heading-1);
+  line-height: var(--lh-md-heading-1);
 }
 .cm-fold-toggle.cm-fold-heading-2 {
-  line-height: var(--lh-heading-2);
+  line-height: var(--lh-md-heading-2);
 }
 .cm-fold-toggle.cm-fold-heading-3 {
-  line-height: var(--lh-heading-3);
+  line-height: var(--lh-md-heading-3);
 }
 .cm-fold-toggle.cm-fold-heading-4 {
-  line-height: var(--lh-heading-4);
+  line-height: var(--lh-md-heading-4);
 }
 .cm-fold-toggle.cm-fold-heading-5 {
-  line-height: var(--lh-heading-5);
+  line-height: var(--lh-md-heading-5);
 }
 .cm-fold-toggle.cm-fold-heading-6 {
-  line-height: var(--lh-heading-6);
+  line-height: var(--lh-md-heading-6);
 }
 .cm-line:hover .cm-fold-toggle,
 .cm-fold-toggle:focus-visible {

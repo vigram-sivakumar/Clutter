@@ -101,7 +101,7 @@
 }
 
 .cm-note-embed__icon-wrap--emoji {
-  font-size: var(--text-md-compact);
+  font-size: var(--icon-emoji-inline);
   line-height: 1;
 }
 

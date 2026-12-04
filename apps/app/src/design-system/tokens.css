@@ -212,12 +212,8 @@
   --ls-md-body: 0;
   --ls-ui: 0;
 
-  /* Temporary compatibility names for the staged consumer migration.
-   * Compact content retains 14px until all of its uses are reviewed.
-   * Remove this block once the existing consumers have been migrated. */
-  --text-md-compact: 14px;
-  --text-md-annotation: var(--text-ui-caption);
-  --lh-md-annotation: var(--lh-ui-caption);
+  /* Temporary compatibility names for the remaining UI consumer migration.
+   * Remove this block once those consumers have been migrated. */
   --text-ui-secondary: var(--text-ui-caption);
   --lh-ui-secondary: var(--lh-ui-caption);
 

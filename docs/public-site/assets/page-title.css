@@ -1,8 +1,8 @@
 .page-title {
-  font-size: var(--text-display);
+  font-size: var(--text-md-title);
   font-weight: var(--fw-extrabold);
-  line-height: var(--lh-display);
-  letter-spacing: var(--ls-display);
+  line-height: var(--lh-md-title);
+  letter-spacing: var(--ls-md-title);
 
   /* Allows this to shrink/wrap within .page-title-section__row instead of
      forcing the row wider than its container (and pushing a trailing

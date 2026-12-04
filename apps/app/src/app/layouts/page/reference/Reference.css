@@ -78,7 +78,7 @@
 }
 
 .reference-entry__body {
-  font-size: var(--text-md-compact);
+  font-size: var(--text-md-body);
   line-height: var(--lh-md-body);
   color: var(--foreground-primary);
 }

@@ -121,11 +121,11 @@ describe('application typography usage contract', () => {
       'text-md-title': 36, 'text-md-heading-1': 28, 'text-md-heading-2': 24,
       'text-md-heading-3': 20, 'text-md-heading-4': 18, 'text-md-heading-5': 16,
       'text-md-heading-6': 14, 'text-md-body': 15,
-      'text-md-compact': 14, 'icon-emoji-inline': 14,
+      'icon-emoji-inline': 14,
     })) {
       expect(tokens).toContain(`--${name}: ${size}px;`);
     }
-    expect(read('app/layouts/page/header/Page.Title.css')).toContain('font-size: var(--text-display)');
+    expect(read('app/layouts/page/header/Page.Title.css')).toContain('font-size: var(--text-md-title)');
     expect(read('features/markdown/editor/MarkdownEditor.css')).toContain('font-size: var(--text-md-body)');
     expect(fontSizes('features/markdown/editor/codemirror/completionPopup/completionRow.css', '.completion-row__emoji')).toEqual(['var(--icon-emoji-inline)']);
   });
@@ -138,8 +138,6 @@ describe('staged typography token compatibility', () => {
     const expected: Record<string, string> = {
       '--text-ui-secondary': '--text-ui-caption',
       '--lh-ui-secondary': '--lh-ui-caption',
-      '--text-md-annotation': '--text-ui-caption',
-      '--lh-md-annotation': '--lh-ui-caption',
     };
     for (const kind of ['text', 'lh', 'ls']) {
       expected[`--${kind}-display`] = `--${kind}-md-title`;
@@ -151,7 +149,9 @@ describe('staged typography token compatibility', () => {
       expect(values[legacy], legacy).toBe(`var(${canonical})`);
       expect(values[canonical], canonical).toBeDefined();
     }
-    expect(values['--text-md-compact']).toBe('14px');
+    expect(values['--text-md-compact']).toBeUndefined();
+    expect(values['--text-md-annotation']).toBeUndefined();
+    expect(values['--lh-md-annotation']).toBeUndefined();
     expect(Object.fromEntries([...tokens.matchAll(/--lh-md-(title|heading-[1-6]|body):\s*(\d+)px;/g)].map(([, name, value]) => [name, Number(value)]))).toEqual({
       title: 40, 'heading-1': 36, 'heading-2': 32, 'heading-3': 28,
       'heading-4': 24, 'heading-5': 24, 'heading-6': 24, body: 24,
@@ -250,12 +250,11 @@ describe('application line-height roles', () => {
 });
 
 describe('document line-height authority', () => {
-  it('uses a single pixel line height for prose, compact code, table cells and reference clipping', () => {
+  it('uses a single body size and line height for prose, code, table cells and reference clipping', () => {
     const tokens = read('design-system/tokens.css');
     expect(tokens).toContain('--text-md-body: 15px;');
     expect(tokens).toContain('--lh-md-body: 24px;');
     expect(tokens).toContain('--lh-ui-caption: 16px;');
-    expect(tokens).toContain('--lh-md-annotation: var(--lh-ui-caption);');
     expect(tokens).toContain('--ls-md-body: 0;');
     const editor = read('features/markdown/editor/MarkdownEditor.css');
     expect(editor).toContain('height: var(--lh-md-body);');
@@ -276,6 +275,7 @@ describe('document line-height authority', () => {
       const matching = tableRules.filter(({ selectors }) =>
         selectors.split(',').some(item => item.trim().replace(/\s+/g, ' ') === selector));
       expect(matching.length, selector).toBeGreaterThan(0);
+      expect(fontSizes(tablePath, selector)).toEqual(['var(--text-md-body)']);
       expect(matching.flatMap(({ declarations }) =>
         [...declarations.matchAll(/(?:^|;)\s*line-height\s*:\s*([^;]+);/g)].map(([, value]) => value?.trim())),
         selector).toEqual(['var(--lh-md-body)']);
@@ -285,6 +285,62 @@ describe('document line-height authority', () => {
     const remaining: string[] = [];
     for (const path of sourceFiles(src)) {
       if (/--(?:lh-)?cm-content(?![\w-])/.test(strip(readFileSync(path, 'utf8')))) remaining.push(relative(src, path));
+    }
+    expect(remaining).toEqual([]);
+  });
+});
+
+describe('canonical document typography consumers', () => {
+  const editor = 'features/markdown/editor/MarkdownEditor.css';
+  const preview = 'features/collection/components/note/preview/NotePageCanvas.css';
+
+  it('uses body text in all document content projections and caption for supporting labels', () => {
+    const bodyRules = [
+      [editor, '.cm-editor .cm-code-block-line'],
+      ['features/markdown/editor/codemirror/table/tableDragGhost.css', '.cm-table-drag-ghost-cell'],
+      [preview, '.note-page-canvas .markdown-blocks__code'],
+      [preview, '.note-page-canvas .markdown-blocks__table th'],
+      [preview, '.note-page-canvas .markdown-blocks__table td'],
+      ['app/layouts/page/reference/Reference.css', '.reference-entry__body'],
+    ] as const;
+    for (const [path, selector] of bodyRules) {
+      expect(fontSizes(path, selector), path + ' ' + selector).toEqual(['var(--text-md-body)']);
+      const rule = [...cssRules(path)].find(({ selectors }) => selectors.split(',').some(item => item.trim() === selector));
+      expect(rule?.declarations).toContain('line-height: var(--lh-md-body);');
+    }
+    for (const [path, selector] of [
+      [editor, '.cm-editor .cm-code-block-language'],
+      [editor, '.cm-editor .cm-hr-labeled__text'],
+      [preview, '.note-page-canvas .markdown-blocks__rule-label'],
+    ] as const) {
+      expect(fontSizes(path, selector)).toEqual(['var(--text-ui-caption)']);
+      const rule = [...cssRules(path)].find(({ selectors }) => selectors.split(',').some(item => item.trim() === selector));
+      expect(rule?.declarations).toContain('line-height: var(--lh-ui-caption);');
+    }
+    expect(fontSizes('features/markdown/editor/codemirror/embed/NoteEmbedWidget.css', '.cm-note-embed__icon-wrap--emoji')).toEqual(['var(--icon-emoji-inline)']);
+  });
+
+  it('keeps heading and fold-toggle metrics on the corresponding canonical document roles', () => {
+    for (let level = 1; level <= 6; level++) {
+      for (const [path, selector] of [
+        [editor, `.cm-editor .tok-heading${level}`],
+        [preview, `.note-page-canvas h${level}`],
+      ]) {
+        expect(fontSizes(path!, selector!)).toEqual([`var(--text-md-heading-${level})`]);
+        const rule = [...cssRules(path!)].find(({ selectors }) => selectors.trim() === selector);
+        expect(rule?.declarations).toContain(`line-height: var(--lh-md-heading-${level});`);
+        expect(rule?.declarations).toContain(`letter-spacing: var(--ls-md-heading-${level});`);
+      }
+      const fold = [...cssRules(editor)].find(({ selectors }) => selectors.trim() === `.cm-fold-toggle.cm-fold-heading-${level}`);
+      expect(fold?.declarations).toContain(`line-height: var(--lh-md-heading-${level});`);
+    }
+  });
+
+  it('retires compact and annotation tokens throughout app source', () => {
+    const retired = /--(?:text-md-(?:compact|annotation)|lh-md-annotation)(?![\w-])/;
+    const remaining: string[] = [];
+    for (const path of sourceFiles(src)) {
+      if (retired.test(strip(readFileSync(path, 'utf8')))) remaining.push(relative(src, path));
     }
     expect(remaining).toEqual([]);
   });
@@ -419,9 +475,9 @@ describe('stable editor header and inline badge geometry', () => {
     expect(readOnly?.declarations).toContain('display: none;');
   });
 
-  it('keeps the compact tag inline with font-native line metrics and its existing badge paint', () => {
+  it('keeps the body-sized tag inline with font-native line metrics and its existing badge paint', () => {
     const tag = [...cssRules(editor)].find(({ selectors }) => selectors.trim() === '.cm-editor .tok-tag');
-    expect(tag?.declarations).toContain('font-size: var(--text-md-compact);');
+    expect(tag?.declarations).toContain('font-size: var(--text-md-body);');
     expect(tag?.declarations).toContain('line-height: normal;');
     expect(tag?.declarations).not.toContain('line-height: var(--lh-md-body);');
     expect(tag?.declarations).toContain('padding: var(--md-badge-padding);');
