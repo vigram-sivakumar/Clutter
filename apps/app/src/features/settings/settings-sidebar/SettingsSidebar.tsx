@@ -29,7 +29,7 @@ interface SettingsSidebarEntry {
   icon?: SystemIcon;
 }
 
-const SECTIONS: { title?: string; entries: SettingsSidebarEntry[] }[] = [
+const SECTIONS: { title: string; entries: SettingsSidebarEntry[] }[] = [
   {
     title: 'General',
     entries: [{ id: 'preferences', title: 'Preferences', icon: 'settings' }],
@@ -53,6 +53,7 @@ const SECTIONS: { title?: string; entries: SettingsSidebarEntry[] }[] = [
     ],
   },
   {
+    title: 'Application',
     entries: [
       { id: 'support', title: 'Support Clutter', icon: 'heart' },
       { id: 'about', title: 'About', icon: 'info' },
@@ -145,7 +146,7 @@ export function SettingsSidebar({
         </Section>
       )}
       {SECTIONS.map((section) => (
-        <Section key={section.title ?? 'application'} hasHeader={section.title !== undefined} title={section.title}>
+        <Section key={section.title} hasHeader title={section.title}>
           {section.entries.map((entry) => (
             <Navigation
               key={entry.id}

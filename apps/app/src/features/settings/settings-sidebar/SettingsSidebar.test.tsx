@@ -66,10 +66,14 @@ describe('SettingsSidebar', () => {
     expect(onSelect).toHaveBeenCalledWith('notes');
   });
 
-  it('keeps Support Clutter standalone without a Clutter group heading', () => {
+  it('keeps Support Clutter and About under the Application section', () => {
     const onSelect = vi.fn();
     render(<SettingsSidebar selectedId="preferences" onSelect={onSelect} />);
     expect(screen.queryByText('Clutter', { exact: true })).toBeNull();
+    const group = row('Application').closest('.section');
+    expect(group).not.toBeNull();
+    expect(row('Support Clutter').closest('.section')).toBe(group);
+    expect(row('About').closest('.section')).toBe(group);
     expect(row('Support Clutter').querySelector('[data-icon="heart"]')).not.toBeNull();
     fireEvent.click(screen.getByText('Support Clutter'));
     expect(onSelect).toHaveBeenCalledWith('support');
