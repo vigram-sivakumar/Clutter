@@ -471,15 +471,18 @@ describe('stable editor header and inline badge geometry', () => {
     expect(readOnly?.declarations).toContain('display: none;');
   });
 
-  it('keeps the body-sized tag inline with font-native line metrics and its existing badge paint', () => {
+  it('keeps the proportional tag inline with font-native line metrics and its existing badge paint', () => {
     const tag = [...cssRules(editor)].find(({ selectors }) => selectors.trim() === '.cm-editor .tok-tag');
-    expect(tag?.declarations).toContain('font-size: var(--text-md-body);');
+    expect(tag?.declarations).toContain('font-size: 0.9em;');
     expect(tag?.declarations).toContain('line-height: normal;');
     expect(tag?.declarations).not.toContain('line-height: var(--lh-md-body);');
     expect(tag?.declarations).toContain('padding: var(--md-badge-padding);');
     expect(tag?.declarations).toContain('box-decoration-break: clone;');
     expect(tag?.declarations).toContain('-webkit-box-decoration-break: clone;');
-    expect(tag?.declarations).toContain('background-color: var(--md-tag-surface);');
+    expect(tag?.declarations).toContain('background: var(--md-tag-surface);');
     expect(tag?.declarations).not.toMatch(/(?:^|;)\s*(?:display|height|position):/);
+    const previewTag = [...cssRules('features/collection/components/note/preview/NotePageCanvas.css')].find(({ selectors }) => selectors.trim() === '.note-page-canvas .rich-markdown-tag');
+    expect(previewTag?.declarations).toContain('font-size: 0.9em;');
+    expect(previewTag?.declarations).toContain('background: var(--md-tag-surface);');
   });
 });
