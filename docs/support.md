@@ -1,12 +1,10 @@
 # Clutter support
 
-This is the source of Clutter's published support page. Publish it unchanged (the address goes in `apps/app/src/core/legalLinks.ts` and in App Store Connect as the Support URL; see [privacy-release.md](./privacy-release.md)).
-
-**Before publishing:** replace `[support contact email, to be added before publishing]` below with a real address. No support address has been chosen yet.
+Support guidance for Clutter for macOS. The published contact page is [Contact Clutter](https://clutter-privacy.pages.dev/contact/); see [privacy-release.md](./privacy-release.md).
 
 ## Get help
 
-Write to [support contact email, to be added before publishing]. Include:
+Write to [support.clutter@gmail.com](mailto:support.clutter@gmail.com). Include:
 
 - what you were doing and what you expected;
 - what happened instead, and any message Clutter showed;
@@ -21,11 +19,11 @@ Please don't send your notes unless asked. If a problem involves a note, describ
 
 **Clutter says it can't open a Space.** The folder may have moved, been deleted or been disconnected (for example an external drive), or macOS may no longer allow Clutter to open it. Open Settings, choose the Space, and choose its new location, or add the folder again.
 
-**Clutter says it can't save safely to a location.** Clutter saves notes safely only on volumes formatted as APFS (the default for a Mac's internal disk). A folder on another kind of volume (some external drives and network shares) can be opened but not saved to. Move the Space to an APFS volume.
+**Clutter says it can't save safely to a location.** Clutter saves notes safely only on volumes formatted as APFS (the default for a Mac's internal disk). Clutter refuses to open a Space on an unsupported volume, including some external drives and network shares. Move the Space to an APFS volume.
 
-**I lost unsaved text after a crash.** Clutter keeps recovery copies of unsaved text and offers them the next time it opens. If a note was saved, nothing is lost.
+**I lost unsaved text after a crash.** Clutter keeps recovery copies of unsaved text and offers them the next time it opens. If recovery is offered, review it before discarding it. Keep independent backups of your Space.
 
-**I deleted a note by mistake.** Open Archive: archived notes can be restored. A note you deleted permanently is gone; restore it from a Time Machine or other backup of its folder.
+**I deleted a note by mistake.** Open Archive: archived notes can be restored. Choosing Delete Permanently moves the item to the macOS Trash. Check the Trash in Finder before emptying it; if it is no longer there, check Time Machine or another backup.
 
 **Cover photos don't load.** The Unsplash picker needs an internet connection and can pause when many photos have been requested in a short time; try again in a moment. A cover that points to a web address needs that website to be reachable.
 
