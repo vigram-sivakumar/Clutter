@@ -45,6 +45,9 @@ jobs:
           npm ci --no-audit --no-fund
           npm --prefix workers/unsplash-proxy ci --no-audit --no-fund
           npm --prefix workers/updates ci --no-audit --no-fund
+      - name: Record hosted regression resources
+        run: |
+          node --input-type=module -e 'import { availableParallelism, totalmem } from "node:os"; console.log(JSON.stringify({ platform: process.platform, arch: process.arch, availableParallelism: availableParallelism(), totalMemoryBytes: totalmem(), ci: process.env.CI, vitestMaxWorkers: Math.max(1, Math.min(2, availableParallelism())) }))'
       - name: Verify portable suite
         env:
           TMPDIR: ${{ runner.temp }}

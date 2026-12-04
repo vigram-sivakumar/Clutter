@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import svgr from 'vite-plugin-svgr';
 import path from 'node:path';
 import fs from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { createRequire } from 'node:module';
 import { gzipSync } from 'node:zlib';
 import type { Plugin } from 'vite';
@@ -170,7 +171,10 @@ export default defineConfig({
   test: {
     // Timezone tests change process.env.TZ; use processes rather than worker threads.
     pool: 'forks',
-    maxWorkers: 8,
+    // Hosted runners have far less CPU/RAM than the development Mac.
+    // Preserve process isolation and local tuning; cap hosted CI concurrency
+    // without changing test deadlines, discovery or assertions.
+    maxWorkers: process.env.CI === 'true' ? Math.max(1, Math.min(2, availableParallelism())) : 8,
     environment: 'node',
     include: ['src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     setupFiles: ['./vitest.setup.ts'],
