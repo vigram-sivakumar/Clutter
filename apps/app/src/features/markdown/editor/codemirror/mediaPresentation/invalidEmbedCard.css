@@ -222,6 +222,6 @@
   transition: background-color 400ms ease;
 }
 .cm-editor .cm-reveal-line--visible > .cm-invalid-embed::before {
-  background-color: var(--md-reveal-highlight-surface);
+  background-color: var(--state-selected-accent);
   border-radius: var(--radius-sm);
 }

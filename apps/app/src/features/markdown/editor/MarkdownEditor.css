@@ -268,8 +268,10 @@
 }
 
 .cm-editor .tok-highlight {
-  background: var(--md-highlight-surface);
-  box-shadow: var(--md-highlight-shadow-inline);
+  background: var(--surface-highlight);
+  box-shadow:
+    var(--surface-highlight) -2px 0 0,
+    var(--surface-highlight) 2px 0 0;
 }
 
 /*
@@ -1973,7 +1975,7 @@
     > .cm-media-block:not(.cm-note-embed, .cm-invalid-embed)
   ),
 .cm-editor .cm-reveal-line--visible:has(> .cm-table-wrapper) {
-  background-color: var(--md-reveal-highlight-surface);
+  background-color: var(--state-selected-accent);
 }
 
 .cm-reveal-bg-layer,
@@ -1998,7 +2000,7 @@
   position: absolute;
   inset-block: calc(-1 * var(--space-2));
   inset-inline: calc(-1 * var(--space-6));
-  background: var(--md-reveal-highlight-surface);
+  background: var(--state-selected-accent);
   border-radius: var(--radius-sm);
   pointer-events: none;
 }

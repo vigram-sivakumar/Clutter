@@ -11,6 +11,7 @@
 
   /* Translucent surface */
   --surface-layer: rgba(41, 40, 38, 0.04);
+  --surface-highlight: rgba(255, 230, 0, 0.42);
 
   /* Overlay scrim */
   --overlay-scrim: rgba(80, 80, 80, 0.25);
@@ -46,14 +47,6 @@
   );
 
   /* Markdown */
-  --md-highlight-surface: rgba(255, 230, 0, 0.42);
-  --md-compact-highlight-surface: rgba(0, 0, 0, 0.06);
-  --md-highlight-shadow-inline:
-    var(--md-highlight-surface) -2px 0 0, var(--md-highlight-surface) 2px 0 0;
-
-  /* See the dark-mode block's own doc comment on this token. */
-  --md-reveal-highlight-surface: var(--state-selected-accent);
-
   --md-wiki-foreground: var(--foreground-primary);
   --md-wiki-icon-foreground: var(--foreground-tertiary);
 
@@ -98,6 +91,7 @@
     var(--state-base) / var(--state-hover-strength-strong)
   );
   --state-selected: rgb(var(--state-base) / var(--state-selected-strength));
+  /* Shared blue selection and transient reveal; distinct from the permanent yellow highlight. */
   --state-selected-accent: color-mix(
     in srgb,
     var(--surface-brand) 20%,
@@ -161,6 +155,7 @@
 
     /* Translucent surface */
     --surface-layer: rgba(255, 255, 255, 0.035);
+    --surface-highlight: rgba(255, 210, 0, 0.26);
 
     /* Overlay scrim */
     --overlay-scrim: rgba(20, 20, 20, 0.55);
@@ -194,19 +189,6 @@
     );
 
     /* Markdown */
-    --md-highlight-surface: rgba(255, 210, 0, 0.26);
-    --md-compact-highlight-surface: rgba(255, 255, 255, 0.06);
-    --md-highlight-shadow-inline:
-      var(--md-highlight-surface) -2px 0 0, var(--md-highlight-surface) 2px 0 0;
-
-    /* Temporary editor-reveal line flash (Tasks sidebar "Show in note", Tag
-     collection "Open note", any future navigate-to-content consumer) —
-     independent of --md-highlight-surface above (that's the permanent
-     ==inline highlight== rendering, this is a transient navigation cue
-     that fades away on its own), so the two can never be confused with
-     each other visually. */
-    --md-reveal-highlight-surface: var(--state-selected-accent);
-
     --md-wiki-foreground: var(--foreground-primary);
     --md-wiki-icon-foreground: var(--foreground-tertiary);
 
@@ -258,6 +240,7 @@
       var(--state-base) / var(--state-hover-strength-strong)
     );
     --state-selected: rgb(var(--state-base) / var(--state-selected-strength));
+    /* Shared blue selection and transient reveal; distinct from the permanent yellow highlight. */
     --state-selected-accent: color-mix(
       in srgb,
       var(--surface-brand) 12%,

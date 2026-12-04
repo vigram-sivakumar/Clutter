@@ -165,7 +165,7 @@
 }
 
 .entry-reveal-highlight.entry-reveal-highlight--visible {
-  background-color: var(--md-reveal-highlight-surface);
+  background-color: var(--state-selected-accent);
 }
 
 /* The original row of an in-progress drag: invisible but still laid out (never visibility/display), so no

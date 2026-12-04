@@ -436,7 +436,7 @@
   text-decoration: line-through;
 }
 .note-page-canvas .rich-markdown-highlight {
-  background: var(--md-highlight-surface);
+  background: var(--surface-highlight);
   color: inherit;
 }
 .note-page-canvas .rich-markdown-code {

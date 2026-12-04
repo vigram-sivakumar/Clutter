@@ -63,7 +63,7 @@ describe('shared surface colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('keeps exactly five foundational surface roles and preserves their theme values', () => {
+  it('keeps exactly six shared surface roles and preserves their theme values', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const expected = {
@@ -72,6 +72,7 @@ describe('shared surface colour contract', () => {
         tertiary: ['var(--neutral-200)', 'var(--neutral-700)'],
         brand: ['var(--accent)', 'var(--accent)'],
         layer: ['rgba(255, 255, 255, 0.035)', 'rgba(41, 40, 38, 0.04)'],
+        highlight: ['rgba(255, 210, 0, 0.26)', 'rgba(255, 230, 0, 0.42)'],
       };
       const declarations = [...css.matchAll(/--surface-([\w-]+):\s*([^;]+);/g)];
       expect([...new Set(declarations.map((match) => match[1]))].sort()).toEqual(Object.keys(expected).sort());
@@ -313,5 +314,41 @@ describe('shared Markdown marker colour contract', () => {
     const preview = readFileSync(join(src, 'features/collection/components/note/preview/NotePageCanvas.css'), 'utf8');
     expect(editor).toMatch(/\.cm-editor \.cm-marker\s*\{[^}]*color:\s*var\(--foreground-tertiary\)/);
     expect(preview).toContain('color: var(--foreground-tertiary, currentColor);');
+  });
+});
+
+
+describe('shared highlight colour contract', () => {
+  it('retires the four former Markdown highlight tokens throughout app and public-site sources', () => {
+    const retiredHighlight = /--md-(?:highlight-surface|compact-highlight-surface|highlight-shadow-inline|reveal-highlight-surface)\b/;
+    const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => retiredHighlight.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(src, path));
+    expect(remaining).toEqual([]);
+  });
+
+  it('preserves the permanent highlight surface and editor-local inline extension', () => {
+    const editor = readFileSync(join(src, 'features/markdown/editor/MarkdownEditor.css'), 'utf8');
+    const preview = readFileSync(join(src, 'features/collection/components/note/preview/NotePageCanvas.css'), 'utf8');
+    expect(editor).toMatch(/\.cm-editor \.tok-highlight\s*\{[^}]*background:\s*var\(--surface-highlight\);[^}]*box-shadow:\s*var\(--surface-highlight\) -2px 0 0,\s*var\(--surface-highlight\) 2px 0 0;/);
+    expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-highlight\s*\{[^}]*background:\s*var\(--surface-highlight\)/);
+  });
+
+  it('preserves the separate transient accent reveal recipes and consumer references', () => {
+    for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
+      const css = readFileSync(path, 'utf8');
+      for (const [, theme, body] of css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)) {
+        const value = body!.match(/--state-selected-accent:\s*([^;]+);/)?.[1]?.replace(/\s+/g, ' ').trim();
+        expect(value).toBe('color-mix( in srgb, var(--surface-brand) ' + (theme === 'dark' ? '12%' : '20%') + ', transparent )');
+      }
+    }
+    for (const path of [
+      'components/entry/Entry.css',
+      'features/markdown/editor/MarkdownEditor.css',
+      'features/markdown/editor/codemirror/embed/NoteEmbedWidget.css',
+      'features/markdown/editor/codemirror/mediaPresentation/invalidEmbedCard.css',
+    ]) {
+      expect(readFileSync(join(src, path), 'utf8')).toContain('background-color: var(--state-selected-accent);');
+    }
   });
 });
