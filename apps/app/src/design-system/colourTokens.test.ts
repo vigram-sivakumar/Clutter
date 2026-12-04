@@ -426,3 +426,29 @@ describe('shared inline code colour contract', () => {
     expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-code\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*color:\s*var\(--foreground-code\)/);
   });
 });
+
+
+describe('shared media resize handle colour contract', () => {
+  it('retires feature-specific handle colour tokens throughout app and public-site sources', () => {
+    const retiredHandle = /--md-(?:img|pdf)-resize-handle\b/;
+    const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => retiredHandle.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(src, path));
+    expect(remaining).toEqual([]);
+  });
+
+  it('shares the secondary foreground for both media corners without changing handle geometry', () => {
+    const shared = readFileSync(join(src, 'features/markdown/editor/codemirror/mediaPresentation/embedLayout.css'), 'utf8');
+    const image = readFileSync(join(src, 'features/markdown/editor/codemirror/image/ImageWidget.css'), 'utf8');
+    for (const [corner, side] of [['right', 'end'], ['left', 'start']]) {
+      const rule = shared.match(new RegExp('\\.cm-editor \\.cm-media-resize-handle--corner-' + corner + '\\s*\\{([^}]+)\\}'))?.[1];
+      expect(rule).toContain(corner + ': var(--space-2);');
+      expect(rule).toContain('bottom: var(--space-2);');
+      expect(rule).toContain('width: 12px;');
+      expect(rule).toContain('height: 12px;');
+      expect(rule).toContain('border-inline-' + side + ': 2px solid var(--foreground-secondary);');
+      expect(rule).toContain('border-block-end: 2px solid var(--foreground-secondary);');
+      expect(image).not.toMatch(new RegExp('\\.cm-image-container \\.cm-media-resize-handle--corner-' + corner + '\\s*\\{[^}]*border-'));
+    }
+  });
+});

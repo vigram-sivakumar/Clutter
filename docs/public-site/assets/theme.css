@@ -48,9 +48,6 @@
   );
 
   /* Markdown */
-  --md-img-resize-handle: rgba(244, 244, 244, 0.7);
-  --md-pdf-resize-handle: rgba(52, 52, 51, 0.7);
-
   --md-hr-line: var(--border-strong);
 
   --md-embed-surface: var(--neutral-50);
@@ -173,9 +170,6 @@
     );
 
     /* Markdown */
-    --md-img-resize-handle: rgba(244, 244, 244, 0.7);
-    --md-pdf-resize-handle: rgba(244, 244, 244, 0.7);
-
     --md-hr-line: var(--border-strong);
 
     --md-embed-surface: var(--neutral-850);
