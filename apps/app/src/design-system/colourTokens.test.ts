@@ -452,3 +452,41 @@ describe('shared media resize handle colour contract', () => {
     }
   });
 });
+
+
+describe('shared horizontal rule and embed surface contract', () => {
+  it('retires the four former rule and card aliases throughout app and public-site sources', () => {
+    const retiredCard = /--(?:md-hr-line|md-embed-surface|fenced-code-surface|md-card-inset-border)\b/;
+    const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => retiredCard.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(src, path));
+    expect(remaining).toEqual([]);
+  });
+
+  it('shares the strong border across horizontal rules and the secondary surface across resolved cards', () => {
+    const read = (path: string) => readFileSync(join(src, path), 'utf8');
+    const editor = read('features/markdown/editor/MarkdownEditor.css');
+    const preview = read('features/collection/components/note/preview/NotePageCanvas.css');
+    const note = read('features/markdown/editor/codemirror/embed/NoteEmbedWidget.css');
+    const pdf = read('features/markdown/editor/codemirror/pdf/PdfEmbedWidget.css');
+    const table = read('features/markdown/editor/codemirror/table/tableWidget.css');
+    expect(editor).toMatch(/\.cm-editor \.cm-fenced-code-bg::before\s*\{[^}]*background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--shadow-inset-thin\),\s*var\(--shadow-md\)/);
+    expect(note).toMatch(/\.cm-media-block\.cm-note-embed::before\s*\{[^}]*background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--shadow-inset-thin\),\s*var\(--shadow-md\)/);
+    expect(pdf).toMatch(/background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--shadow-inset-thin\),\s*var\(--shadow-md\)/);
+    expect(editor).toMatch(/\.cm-editor \.cm-hr-labeled__rule\s*\{[^}]*background:\s*var\(--border-strong\)/);
+    expect(preview).toContain('border-top: 1px solid var(--border-strong);');
+    expect(table).toContain('--cm-table-fade-surface: var(--surface-secondary);');
+  });
+
+  it('keeps nested resolved notes flat and uses one translucent invalid placeholder at every depth', () => {
+    const note = readFileSync(join(src, 'features/markdown/editor/codemirror/embed/NoteEmbedWidget.css'), 'utf8');
+    const invalid = readFileSync(join(src, 'features/markdown/editor/codemirror/mediaPresentation/invalidEmbedCard.css'), 'utf8');
+    expect(note).toMatch(/\.cm-note-embed\.cm-note-embed--nested::before\s*\{[^}]*background-color:\s*transparent;[^}]*box-shadow:\s*none/);
+    expect(note).toMatch(/\.cm-note-embed--nested\.cm-note-embed--collapsed::before\s*\{[^}]*background:\s*none;[^}]*box-shadow:\s*none/);
+    const invalidRule = invalid.match(/\.cm-editor \.cm-invalid-embed::before\s*\{([^}]+)\}/)?.[1];
+    expect(invalidRule).toContain('background: var(--surface-layer);');
+    expect(invalidRule).not.toMatch(/(?:^|;)\s*(?:box-shadow|border(?:-width)?)\s*:/);
+    expect(invalid).not.toMatch(/\.cm-note-embed__content \.cm-invalid-embed::before\s*\{/);
+    expect(invalid).toMatch(/\.cm-editor \.cm-reveal-line--visible > \.cm-invalid-embed::before\s*\{[^}]*background-color:\s*var\(--state-selected-accent\)/);
+  });
+});

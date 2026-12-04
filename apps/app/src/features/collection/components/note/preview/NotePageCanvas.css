@@ -337,7 +337,7 @@
   padding: var(--space-12) var(--space-16);
   overflow: hidden;
 
-  background: var(--fenced-code-surface);
+  background: var(--surface-secondary);
   border-radius: var(--radius-md);
   font-family: ui-monospace, monospace;
   font-size: var(--text-md-body);
@@ -378,7 +378,7 @@
 .note-page-canvas .markdown-blocks__rule::after {
   content: '';
   flex: 1;
-  border-top: 1px solid var(--md-hr-line);
+  border-top: 1px solid var(--border-strong);
 }
 .note-page-canvas
   .markdown-blocks__rule:not(:has(.markdown-blocks__rule-label))::after {

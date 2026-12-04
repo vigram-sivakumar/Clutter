@@ -47,13 +47,6 @@
     transparent
   );
 
-  /* Markdown */
-  --md-hr-line: var(--border-strong);
-
-  --md-embed-surface: var(--neutral-50);
-  --fenced-code-surface: var(--neutral-50);
-  --md-card-inset-border: var(--shadow-inset-thin);
-
   --pill-surface: color-mix(
     in srgb,
     var(--surface-secondary) 96%,
@@ -168,19 +161,6 @@
       var(--accent) 50%,
       transparent
     );
-
-    /* Markdown */
-    --md-hr-line: var(--border-strong);
-
-    --md-embed-surface: var(--neutral-850);
-    --fenced-code-surface: var(--neutral-850);
-    /* The shared inset border for every "card" surface built on
-     `--shadow-inset-thin` — note embed, PDF embed, and fenced code
-     all draw their own outline from this one token instead of each
-     hardcoding `--shadow-inset-thin` directly, so a future change
-     to how a card is outlined (a different width or opacity) is one edit here,
-     not three. */
-    --md-card-inset-border: var(--shadow-inset-thin);
 
     --pill-surface: color-mix(
       in srgb,

@@ -16,7 +16,7 @@
    load failure flips `imageUiState.ts`'s `broken` (never for merely-
    incomplete Markdown, e.g. `![Text]` with no destination — that never
    reaches ImageWidget at all, see imageLivePreview.ts's own scanImage-based
-   guard). Visual reference: a rounded, bordered bar — type-specific icon,
+   guard). Visual treatment: a rounded, translucent bar — type-specific icon,
    bold title text, a lighter source/path hint — deliberately not a dimmed
    copy of the normal media box, which is the whole point of this
    representation existing.
@@ -78,7 +78,7 @@
   position: absolute;
   inset: 0;
   border-radius: var(--md-embed-radius);
-  background: var(--md-embed-surface);
+  background: var(--surface-layer);
   pointer-events: none;
   z-index: -1;
 }
@@ -105,14 +105,6 @@
   gap: var(--space-6);
   padding: var(--space-6);
   border-radius: var(--md-embed-radius);
-}
-
-.cm-note-embed__content .cm-invalid-embed::before {
-  background: color-mix(
-    in srgb,
-    var(--md-embed-surface) 98%,
-    rgb(var(--state-base)) 2%
-  );
 }
 
 /* Like a resolved note header, reserve the actions' intrinsic space in

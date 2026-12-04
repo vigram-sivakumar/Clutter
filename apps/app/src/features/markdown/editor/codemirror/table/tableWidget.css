@@ -73,7 +73,7 @@
   }
 }
 .cm-editor .cm-note-embed .cm-table-wrapper {
-  --cm-table-fade-surface: var(--md-embed-surface);
+  --cm-table-fade-surface: var(--surface-secondary);
 }
 .cm-editor .cm-table-wrapper.cm-table-overflow-left::before,
 .cm-editor .cm-table-wrapper.cm-table-overflow-right::after {

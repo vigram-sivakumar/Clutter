@@ -628,7 +628,7 @@
  * else the card needs — inset border, outer drop-shadow, radius, gutter/
  * counter scope — stays here, on `Decoration.line`, unchanged.
  *
- * **Inset border via real `border` properties, not `--md-card-inset-border`'s
+ * **Inset border via real `border` properties, not `--shadow-inset-thin`'s
  * own box-shadow token.** That token is `inset 0 0 0 0.5px <color>` — a
  * uniform *spread*, deliberately not directional — which is exactly right
  * for a single element but cannot be split into "only this side" the way a
@@ -687,7 +687,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: var(--fenced-code-surface);
+  background: var(--surface-secondary);
   border-radius: var(--md-embed-radius);
   pointer-events: none;
   box-shadow: var(--shadow-inset-thin), var(--shadow-md);
@@ -1270,7 +1270,7 @@
   right: 0;
   top: 50%;
   height: 1px;
-  background: var(--md-hr-line);
+  background: var(--border-strong);
   transform: translateY(-50%);
 }
 
@@ -1308,7 +1308,7 @@
   top: 50%;
   height: 6px;
   transform: translateY(-50%);
-  background: var(--md-hr-line);
+  background: var(--border-strong);
   -webkit-mask-image: var(--hr-wavy-mask);
   mask-image: var(--hr-wavy-mask);
   -webkit-mask-repeat: repeat-x;
@@ -1351,8 +1351,8 @@
   right: 0;
   top: 50%;
   height: 6px;
-  border-top: 1px solid var(--md-hr-line);
-  border-bottom: 1px solid var(--md-hr-line);
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
   transform: translateY(-50%);
 }
 
@@ -1386,7 +1386,7 @@
   top: 50%;
   height: 2px;
   transform: translateY(-50%);
-  background-color: var(--md-hr-line);
+  background-color: var(--border-strong);
   -webkit-mask-image: var(--hr-dotted-mask);
   mask-image: var(--hr-dotted-mask);
   -webkit-mask-repeat: repeat-x;
@@ -1525,14 +1525,14 @@
 .cm-editor .cm-hr-labeled__rule {
   flex: 1 1 auto;
   height: 1px;
-  background: var(--md-hr-line);
+  background: var(--border-strong);
 }
 
 /* Wavy kind's rule segment — identical mask technique to `.cm-hr-line-wavy::after` above, applied to the real flex child instead of a pseudo-element. */
 .cm-editor .cm-hr-labeled--wavy .cm-hr-labeled__rule {
   height: 6px;
   background: none;
-  background-color: var(--md-hr-line);
+  background-color: var(--border-strong);
   -webkit-mask-image: var(--hr-wavy-mask);
   mask-image: var(--hr-wavy-mask);
   -webkit-mask-repeat: repeat-x;
@@ -1556,7 +1556,7 @@
 .cm-editor .cm-hr-labeled--dotted .cm-hr-labeled__rule {
   height: 2px;
   background: none;
-  background-color: var(--md-hr-line);
+  background-color: var(--border-strong);
   -webkit-mask-image: var(--hr-dotted-mask);
   mask-image: var(--hr-dotted-mask);
   -webkit-mask-repeat: repeat-x;
