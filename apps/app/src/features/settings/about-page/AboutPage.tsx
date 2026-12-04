@@ -1,72 +1,47 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@components/button/Button';
+import { RoundIconButton } from '@components/button/RoundIconButton';
 import { Dialog } from '@components/dialog/Dialog';
 import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import { useToast } from '@components/toast/ToastProvider';
 import { LEGAL_LINKS, isPublicHttpsUrl } from '@core/legalLinks';
+import { AppIcon } from '@shared/icon';
 import { openExternalUrl } from '@shared/helpers/openExternalUrl';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
+import softwareLicense from '../../../../../../LICENSE?raw';
+import '@components/confirmation/Confirmation.css';
 import './AboutPage.css';
 
-const LICENCES = {
-  software: {
-    title: 'Software Licence',
-    load: () => import('../../../../../../LICENSE?raw'),
-  },
-  thirdParty: {
-    title: 'Third-party Licences',
-    load: () => import('./thirdPartyNotices'),
-  },
-} as const;
-
-type LicenceKind = keyof typeof LICENCES;
-
-function LicenceReader({ kind, onClose }: { kind: LicenceKind; onClose: () => void }) {
-  const { title, load } = LICENCES[kind];
+function LicenseReader({ onClose }: { onClose: () => void }) {
   const headingId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
-  const [text, setText] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     closeRef.current?.focus();
-    let active = true;
-    void load().then(({ default: content }) => {
-      if (active) setText(content);
-    }).catch(() => {
-      if (active) setFailed(true);
-    });
-    return () => { active = false; };
-  }, [load]);
+  }, []);
 
   return (
-    <section className="licence-reader" role="dialog" aria-labelledby={headingId} aria-modal="true">
-      <h2 id={headingId} className="licence-reader__title">{title}</h2>
-      {failed ? (
-        <p role="alert">Couldn’t load the licence. Close this dialog and try again.</p>
-      ) : text === null ? (
-        <p role="status">Loading licence…</p>
-      ) : (
-        <textarea
-          className="licence-reader__text"
-          aria-label={title + ' text'}
-          readOnly
-          spellCheck={false}
-          value={text}
-        />
-      )}
-      <div className="licence-reader__actions">
-        <Button ref={closeRef} variant="outline-fill" size="medium" onClick={onClose}>Close</Button>
+    <section className="confirmation license-reader" role="dialog" aria-labelledby={headingId} aria-modal="true">
+      <div className="license-reader__header">
+        <div id={headingId} className="confirmation__header">Software license</div>
+        <RoundIconButton ref={closeRef} icon="dismiss" aria-label="Close" onClick={onClose} />
       </div>
+      <textarea
+        className="confirmation__body license-reader__text"
+        aria-label="Software license text"
+        readOnly
+        spellCheck={false}
+        value={softwareLicense}
+      />
     </section>
   );
 }
 
 export function AboutPage() {
   const toast = useToast();
-  const [selected, setSelected] = useState<LicenceKind | null>(null);
+  const [licenseOpen, setLicenseOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const close = () => setSelected(null);
+  const close = () => setLicenseOpen(false);
 
   async function openPrivacyPolicy() {
     if (!isPublicHttpsUrl(LEGAL_LINKS.privacyPolicy)) return;
@@ -82,35 +57,28 @@ export function AboutPage() {
       <SettingsGroup>
         {isPublicHttpsUrl(LEGAL_LINKS.privacyPolicy) && (
           <SettingsEntry
-            title="Privacy Policy"
-            description="How Clutter handles your information."
-            trailing={<Button variant="outline-fill" size="medium" onClick={() => void openPrivacyPolicy()}>View policy</Button>}
+            title="Privacy policy"
+            description="How Clutter handles your information"
+            trailing={
+              <Button variant="ghost" size="medium" isIconOnly aria-label="View privacy policy" onClick={() => void openPrivacyPolicy()}>
+                <AppIcon icon="arrowUpRight" />
+              </Button>
+            }
           />
         )}
         <SettingsEntry
-          title="Software Licence"
-          description="Clutter is free to use and proprietary."
+          title="Software license"
+          description="Free for personal and business use"
           trailing={
-            <Button variant="outline-fill" size="medium" aria-label="View software licence" onClick={(event) => {
-              triggerRef.current = event.currentTarget;
-              setSelected('software');
-            }}>View</Button>
-          }
-        />
-        <SettingsEntry
-          title="Third-party Licences"
-          description="Licences and acknowledgements for the components Clutter uses."
-          trailing={
-            <Button variant="outline-fill" size="medium" aria-label="View third-party licences" onClick={(event) => {
-              triggerRef.current = event.currentTarget;
-              setSelected('thirdParty');
-            }}>View</Button>
+            <Button ref={triggerRef} variant="ghost" size="medium" isIconOnly aria-label="View software license" onClick={() => setLicenseOpen(true)}>
+              <AppIcon icon="chevronRight" />
+            </Button>
           }
         />
       </SettingsGroup>
       <p className="about-page__copyright">© 2026 Vigram Sivakumar</p>
-      <Dialog open={selected !== null} onClose={close} returnFocusRef={triggerRef} size="large" className="licence-dialog">
-        {selected && <LicenceReader key={selected} kind={selected} onClose={close} />}
+      <Dialog open={licenseOpen} onClose={close} returnFocusRef={triggerRef} size="large" className="license-dialog">
+        {licenseOpen && <LicenseReader onClose={close} />}
       </Dialog>
     </>
   );

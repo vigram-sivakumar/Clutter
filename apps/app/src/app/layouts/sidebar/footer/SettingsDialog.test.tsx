@@ -399,10 +399,10 @@ describe('Settings dialog: offline licence reader', () => {
     fireEvent.click(screen.getByText('About Clutter'));
     const settings = document.querySelector('.settings');
     fireEvent.keyDown(document, { key: 'Enter' });
-    const trigger = screen.getByRole('button', { name: 'View software licence' });
+    const trigger = screen.getByRole('button', { name: 'View software license' });
     fireEvent.click(trigger);
-    const reader = screen.getByRole('dialog', { name: 'Software Licence' });
-    const field = await within(reader).findByRole('textbox', { name: 'Software Licence text' });
+    const reader = screen.getByRole('dialog', { name: 'Software license' });
+    const field = await within(reader).findByRole('textbox', { name: 'Software license text' });
     const contextMenu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
     fireEvent(field, contextMenu);
     expect(contextMenu.defaultPrevented).toBe(false);

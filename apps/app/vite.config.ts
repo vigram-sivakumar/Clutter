@@ -135,19 +135,11 @@ function emojiCatalogueProjection(): Plugin {
   };
 }
 
-// The Sparkle builder supplies the framework from the verified SDK extraction.
-// Read its notice at build time, from the same source copied into the app bundle.
-const sparkleFramework = process.env.CLUTTER_SPARKLE_FRAMEWORK;
-const sparkleLicence = process.env.VITE_CLUTTER_SPARKLE_UPDATES === '1' && sparkleFramework
-  ? fs.readFileSync(path.join(path.dirname(sparkleFramework), 'LICENSE'), 'utf8')
-  : '';
-
 export default defineConfig({
   plugins: [emojiCatalogueProjection(), react(), svgr(), ...(process.env.CLUTTER_BUNDLE_REPORT === '1' ? [bundleReport()] : [])],
 
   define: {
     __PARSE_DEPENDENCY_VERSIONS__: JSON.stringify(parseDependencyVersions),
-    __SPARKLE_LICENSE__: JSON.stringify(sparkleLicence),
   },
 
   resolve: {

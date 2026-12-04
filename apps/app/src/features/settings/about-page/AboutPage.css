@@ -5,50 +5,32 @@
   line-height: var(--lh-ui-secondary);
 }
 
-.dialog.licence-dialog {
+.dialog.license-dialog {
   width: min(var(--dialog-width-lg), calc(100vw - 48px));
 }
 
-.licence-reader {
+/* Use the shared confirmation surface and typography. Only the scrollable
+   document area and header flow are specific to this read-only dialog. */
+.license-reader__header {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-16);
-  height: min(70vh, 560px);
-  padding: var(--space-24);
-  border-radius: var(--radius-lg);
-  background: var(--surface-primary);
-  box-shadow: var(--shadow-inset-thin-medium);
-  box-sizing: border-box;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
 }
 
-.licence-reader__title {
-  margin: 0;
-  font-size: var(--text-ui-title);
-  line-height: var(--lh-ui-title);
-  font-weight: var(--fw-semibold);
-}
-
-.licence-reader__text {
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
+.license-reader__text {
   width: 100%;
+  height: min(50vh, 360px);
+  min-width: 0;
   box-sizing: border-box;
   resize: none;
-  padding: var(--space-12);
-  border: 1px solid var(--border-medium);
-  border-radius: var(--radius-md);
-  background: var(--surface-primary);
-  color: var(--foreground-primary);
-  font-family: var(--font-sans);
-  font-size: var(--text-ui-body);
-  line-height: var(--lh-ui-body);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-family: inherit;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
+  overscroll-behavior: contain;
   user-select: text;
-}
-
-.licence-reader__actions {
-  margin-top: auto;
-  display: flex;
-  justify-content: flex-end;
+  -webkit-user-select: text;
 }

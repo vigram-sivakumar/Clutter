@@ -72,38 +72,34 @@ describe('Settings → Clutter → Support Clutter', () => {
 });
 
 describe('Settings → Clutter → About Clutter', () => {
-  it('opens the exact local software licence, closes it, then opens the third-party notices without leaving Settings', async () => {
+  it('shows only the approved legal entries with sentence-case copy and opens the exact local software license', async () => {
     render(<Settings />);
     fireEvent.click(screen.getByText('About Clutter'));
     expect(screen.getByRole('heading', { name: 'About Clutter' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'View policy' })).toBeInTheDocument();
+    const titles = Array.from(document.querySelectorAll('.settings-entry__title')).map((el) => el.textContent);
+    expect(titles).toEqual(['Privacy policy', 'Software license']);
+    expect(screen.getByText('How Clutter handles your information')).toBeInTheDocument();
+    expect(screen.getByText('Free for personal and business use')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View privacy policy' })).toBeInTheDocument();
 
-    const software = screen.getByRole('button', { name: 'View software licence' });
+    const software = screen.getByRole('button', { name: 'View software license' });
     fireEvent.click(software);
-    const dialog = screen.getByRole('dialog', { name: 'Software Licence' });
-    const field = await within(dialog).findByRole('textbox', { name: 'Software Licence text' });
+    const dialog = screen.getByRole('dialog', { name: 'Software license' });
+    expect(dialog).toHaveClass('confirmation');
+    const field = within(dialog).getByRole('textbox', { name: 'Software license text' });
     expect(field).toHaveAttribute('readonly');
-    const { default: exactLicence } = await import('../../../../../LICENSE?raw');
-    expect(field).toHaveValue(exactLicence);
+    const { default: exactLicense } = await import('../../../../../LICENSE?raw');
+    expect(field).toHaveValue(exactLicense.replace(/\r\n?/g, '\n'));
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    expect(close).toHaveClass('round-icon-button');
+    expect(close.closest('.license-reader__header')).not.toBeNull();
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('heading', { name: 'About Clutter' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'View third-party licences' }));
-    const noticesDialog = screen.getByRole('dialog', { name: 'Third-party Licences' });
-    const noticesField = await within(noticesDialog).findByRole('textbox', { name: 'Third-party Licences text' });
-    const { default: exactNotices } = await import('../../../src-tauri/THIRD-PARTY-NOTICES.txt?raw');
-    expect(noticesField).toHaveAttribute('readonly');
-    const expectedNotices = __SPARKLE_LICENSE__
-      ? exactNotices + '\n\nSparkle\n\n' + __SPARKLE_LICENSE__
-      : exactNotices;
-    // The imported notice text retains upstream line endings. The HTML textarea
-    // value API normalises CRLF and bare CR to LF, without changing any other text.
-    const { default: bundledNotices } = await import('./about-page/thirdPartyNotices');
-    expect(bundledNotices).toBe(expectedNotices);
-    expect(noticesField).toHaveValue(expectedNotices.replace(/\r\n?/g, '\n'));
-    fireEvent.click(within(noticesDialog).getByRole('button', { name: 'Close' }));
+    fireEvent.click(software);
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Software license' })).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('heading', { name: 'About Clutter' })).toBeInTheDocument();
   });
