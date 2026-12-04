@@ -21,7 +21,6 @@
   --foreground-primary: #2b2b2c;
   --foreground-secondary: #5e5e5e;
   --foreground-tertiary: #8c8c8c;
-  --foreground-placeholder: #cccccc;
   --foreground-inverse: #d4d4d4;
   --foreground-brand: white;
 
@@ -187,7 +186,6 @@
     --foreground-primary: #ffffff;
     --foreground-secondary: #afafaf;
     --foreground-tertiary: #737373;
-    --foreground-placeholder: #575757;
     --foreground-inverse: var(--neutral-700);
     --foreground-brand: white;
 

@@ -83,7 +83,7 @@
 }
 
 .input__field::placeholder {
-  color: var(--foreground-placeholder);
+  color: var(--foreground-tertiary);
 }
 
 .input__field:disabled {

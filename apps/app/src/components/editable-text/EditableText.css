@@ -74,7 +74,7 @@
   inset: 0;
 
   content: attr(data-placeholder);
-  color: var(--foreground-placeholder);
+  color: var(--foreground-tertiary);
 
   opacity: var(--opacity-medium);
 

@@ -336,9 +336,9 @@ const insertExplicitBreak = (view: EditorView, prefix: string) => {
 };
 describe('List hard-break keyboard contract (diagnostic regression cases)', () => {
   it('splits CSS-like text on the first line of an already multiline ordered item', () => {
-    const view = mount('2. .cm-editor .cm-task-completed,| .cm-editor span{color: var(--foreground-placeholder);\\\n   text-decoration-color: var(--foreground-placeholder);\\\n   } Change this decoration color to lighter shade');
+    const view = mount('2. .cm-editor .cm-task-completed,| .cm-editor span{color: var(--foreground-tertiary);\\\n   text-decoration-color: var(--foreground-tertiary);\\\n   } Change this decoration color to lighter shade');
     insertExplicitBreak(view, '   ');
-    expect(shown(view)).toBe('2. .cm-editor .cm-task-completed,\\\n   | .cm-editor span{color: var(--foreground-placeholder);\\\n   text-decoration-color: var(--foreground-placeholder);\\\n   } Change this decoration color to lighter shade');
+    expect(shown(view)).toBe('2. .cm-editor .cm-task-completed,\\\n   | .cm-editor span{color: var(--foreground-tertiary);\\\n   text-decoration-color: var(--foreground-tertiary);\\\n   } Change this decoration color to lighter shade');
   });
 
   it.each([
@@ -420,7 +420,7 @@ describe('Repeated hard breaks preserve marker-line geometry', () => {
   }
 
   it('opens the supplied ordered-item source with an unindented marker and consistent continuation gutters', () => {
-    const view = mount('1. .cm\\\n   -edito\\\n   r .cm-ta\\\n   sk-completed, .cm-editor .cm-task-completed \\\n   span{color: var(--foreground-placeholder);\\\n   text-decoration-color: var(--foreground-placeholder);\\\n   } Change this decoration color to lighter shade|\n+ Fix the font family');
+    const view = mount('1. .cm\\\n   -edito\\\n   r .cm-ta\\\n   sk-completed, .cm-editor .cm-task-completed \\\n   span{color: var(--foreground-tertiary);\\\n   text-decoration-color: var(--foreground-tertiary);\\\n   } Change this decoration color to lighter shade|\n+ Fix the font family');
     assertMarkerGutter(view, 0);
     const rows = Array.from(view.dom.querySelectorAll<HTMLElement>('.cm-line'));
     const gutter = rows[0]!.style.getPropertyValue('--list-indent-px');

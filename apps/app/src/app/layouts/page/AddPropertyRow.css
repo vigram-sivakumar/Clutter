@@ -16,7 +16,7 @@
    icon and name label are coloured as placeholders; its value field is empty. */
 .property-list__new-row .property__icon,
 .property-list__new-row .property-list__placeholder {
-  color: var(--foreground-placeholder);
+  color: var(--foreground-tertiary);
 }
 
 /* Tertiary at rest, so the button sits quietly under the rows; the button's own (secondary) colour

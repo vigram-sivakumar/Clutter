@@ -1837,7 +1837,7 @@
   height: 1lh;
   border: none;
   background: transparent;
-  color: var(--foreground-placeholder);
+  color: var(--foreground-tertiary);
   vertical-align: -2px;
   cursor: pointer;
   opacity: 0;
@@ -1946,7 +1946,7 @@
   font-size: var(--text-md-body);
   font-weight: var(--fw-extrabold);
   line-height: 1;
-  color: var(--foreground-placeholder);
+  color: var(--foreground-tertiary);
   -webkit-user-select: none;
   user-select: none;
   cursor: pointer;

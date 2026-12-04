@@ -3,6 +3,6 @@
 }
 
 .folder__title--placeholder {
-  color: var(--foreground-placeholder);
+  color: var(--foreground-tertiary);
 }
 

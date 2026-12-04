@@ -16,6 +16,6 @@
 }
 
 .page-title__placeholder {
-  color: var(--foreground-placeholder);
+  color: var(--foreground-tertiary);
   opacity: var(--opacity-medium);
 }
