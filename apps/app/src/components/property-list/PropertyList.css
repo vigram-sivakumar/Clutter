@@ -139,7 +139,7 @@
   overflow-wrap: anywhere;
   text-decoration: underline;
   text-decoration-thickness: var(--md-underline-thickness);
-  text-decoration-color: var(--md-link-underline);
+  text-decoration-color: var(--underline-accent);
   text-underline-offset: var(--md-underline-offset);
 }
 
@@ -149,7 +149,7 @@
   color: var(--md-link-foreground);
   text-decoration: underline;
   text-decoration-thickness: var(--md-underline-thickness);
-  text-decoration-color: var(--md-link-underline);
+  text-decoration-color: var(--underline-accent);
   text-underline-offset: var(--md-underline-offset);
 }
 

@@ -247,3 +247,53 @@ describe('shared entry colour contract', () => {
     expect(sidebar).toContain('--sidebar-entry-icon-foreground: var(--foreground-secondary);');
   });
 });
+
+
+describe('shared underline colour contract', () => {
+  it('retires the three former underline tokens throughout app and public-site sources', () => {
+    const retiredUnderline = /--(?:link-underline|md-wiki-underline|md-link-underline)\b/;
+    const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => retiredUnderline.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(src, path));
+    expect(remaining).toEqual([]);
+  });
+
+  it('keeps two shared underline roles with unchanged theme-specific colour recipes', () => {
+    for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
+      const css = readFileSync(path, 'utf8');
+      const themes = [...css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)];
+      expect(themes.map((match) => match[1]).sort()).toEqual(['dark', 'light']);
+      for (const [, theme, body] of themes) {
+        const values = Object.fromEntries([...body!.matchAll(/--underline-([\w-]+):\s*([^;]+);/g)]
+          .map(([, role, value]) => [role, value?.replace(/\s+/g, ' ').trim()]));
+        expect(values).toEqual({
+          neutral: theme === 'dark' ? 'rgba(255, 255, 255, 0.15)' : 'rgb( from var(--foreground-tertiary) r g b / var(--opacity-strong) )',
+          accent: 'color-mix( in srgb, var(--md-link-foreground) 50%, transparent )',
+        });
+      }
+    }
+  });
+
+  it('shares underline colours across the editor, wiki component, collection and link controls', () => {
+    const read = (path: string) => readFileSync(join(src, path), 'utf8');
+    for (const path of [
+      'components/wiki/Wiki.css',
+      'app/layouts/page/reference/Reference.css',
+      'features/collection/components/entry/CollectionEntryProperties.css',
+      'features/collection/components/note/preview/NotePageCanvas.css',
+      'features/markdown/editor/MarkdownEditor.css',
+    ]) {
+      expect(read(path)).toContain('text-decoration-color: var(--underline-neutral);');
+    }
+    for (const path of [
+      'components/button/Button.css',
+      'components/property-list/PropertyList.css',
+      'features/settings/about-page/AboutPage.css',
+      'features/collection/components/note/preview/NotePageCanvas.css',
+      'features/markdown/editor/MarkdownEditor.css',
+    ]) {
+      expect(read(path)).toContain('text-decoration-color: var(--underline-accent);');
+    }
+    expect(readFileSync(join(site, 'site.css'), 'utf8')).toContain('text-decoration-color: var(--underline-accent);');
+  });
+});

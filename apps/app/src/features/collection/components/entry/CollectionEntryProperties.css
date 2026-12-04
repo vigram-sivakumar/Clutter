@@ -40,7 +40,7 @@
 .collection-entry-properties--wiki .collection-entry-properties__text {
   text-decoration: underline;
   text-decoration-thickness: var(--md-underline-thickness);
-  text-decoration-color: var(--md-wiki-underline);
+  text-decoration-color: var(--underline-neutral);
   text-underline-offset: var(--md-underline-offset);
 }
 

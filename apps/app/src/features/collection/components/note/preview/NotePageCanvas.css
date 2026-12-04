@@ -452,14 +452,14 @@
 }
 .note-page-canvas .rich-markdown-link-title {
   text-decoration: underline;
-  text-decoration-color: var(--md-link-underline);
+  text-decoration-color: var(--underline-accent);
 }
 .note-page-canvas .rich-markdown-wikilink {
   color: var(--md-wiki-foreground);
 }
 .note-page-canvas .rich-markdown-wikilink-title {
   text-decoration: underline;
-  text-decoration-color: var(--link-underline);
+  text-decoration-color: var(--underline-neutral);
 }
 .note-page-canvas .rich-markdown-tag {
   padding-inline: 0.3em;

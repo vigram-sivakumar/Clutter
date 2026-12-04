@@ -96,7 +96,7 @@
 .reference__heading:hover {
   text-decoration: underline;
   text-underline-offset: var(--md-underline-offset);
-  text-decoration-color: var(--md-wiki-underline);
+  text-decoration-color: var(--underline-neutral);
 }
 .reference__entry:hover {
   background: var(--state-hover);

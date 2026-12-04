@@ -1710,7 +1710,7 @@
   min-width: 0;
   text-decoration: underline;
   text-decoration-thickness: var(--md-underline-thickness);
-  text-decoration-color: var(--md-wiki-underline);
+  text-decoration-color: var(--underline-neutral);
   text-underline-offset: var(--md-underline-offset);
   padding-right: var(--space-4);
 }
@@ -1730,14 +1730,14 @@
 }
 
 /* Same shape as `.tok-wikilink__title` (thickness, offset) — the link's
- * own `--md-link-underline` token (a 50%-transparent mix of
- * `--md-link-foreground`) in place of wiki's `--md-wiki-underline`. Owns
+ * own `--underline-accent` token (a 50%-transparent mix of
+ * `--md-link-foreground`) in place of wiki's `--underline-neutral`. Owns
  * the underline exclusively so `.tok-link`'s own composed `tok-strike`
  * (above) never has to share a `text-decoration-line` with it. */
 .cm-editor .tok-link-title {
   text-decoration: underline;
   text-decoration-thickness: var(--md-underline-thickness);
-  text-decoration-color: var(--md-link-underline);
+  text-decoration-color: var(--underline-accent);
   text-underline-offset: var(--md-underline-offset);
 }
 

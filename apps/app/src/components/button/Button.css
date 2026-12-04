@@ -179,7 +179,7 @@
 }
 .button.button--link.button--primary {
   color: var(--md-link-foreground);
-  text-decoration-color: var(--md-link-underline);
+  text-decoration-color: var(--underline-accent);
 }
 .button.button--link.button--danger,
 .button.button--link.button--outline-danger {

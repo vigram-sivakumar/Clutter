@@ -10,7 +10,7 @@
   line-height: var(--lh-ui-body);
   text-decoration: underline;
   text-underline-offset: var(--md-underline-offset);
-  text-decoration-color: var(--md-wiki-underline);
+  text-decoration-color: var(--underline-neutral);
 }
 .wiki__icon-slot {
   display: flex;

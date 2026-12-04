@@ -36,8 +36,13 @@
   --shadow-inset-accent: inset 0 0 0 1px var(--border-accent);
 
   /* Global decoration */
-  --link-underline: rgb(
+  --underline-neutral: rgb(
     from var(--foreground-tertiary) r g b / var(--opacity-strong)
+  );
+  --underline-accent: color-mix(
+    in srgb,
+    var(--md-link-foreground) 50%,
+    transparent
   );
 
   /* Markdown */
@@ -53,14 +58,8 @@
 
   --md-wiki-foreground: var(--foreground-primary);
   --md-wiki-icon-foreground: var(--foreground-tertiary);
-  --md-wiki-underline: var(--link-underline);
 
   --md-link-foreground: #2d72de;
-  --md-link-underline: color-mix(
-    in srgb,
-    var(--md-link-foreground) 50%,
-    transparent
-  );
 
   --md-tag-surface: var(--surface-tertiary);
   --md-tag-foreground: #999999;
@@ -189,7 +188,12 @@
     --shadow-inset-accent: inset 0 0 0 1px var(--border-accent);
 
     /* Global decoration */
-    --link-underline: rgba(255, 255, 255, 0.15);
+    --underline-neutral: rgba(255, 255, 255, 0.15);
+    --underline-accent: color-mix(
+      in srgb,
+      var(--md-link-foreground) 50%,
+      transparent
+    );
 
     /* Markdown */
     --md-marker-foreground: var(--foreground-secondary);
@@ -209,14 +213,8 @@
 
     --md-wiki-foreground: var(--foreground-primary);
     --md-wiki-icon-foreground: var(--foreground-tertiary);
-    --md-wiki-underline: var(--link-underline);
 
     --md-link-foreground: #4f91ff;
-    --md-link-underline: color-mix(
-      in srgb,
-      var(--md-link-foreground) 50%,
-      transparent
-    );
 
     --md-tag-surface: var(--surface-tertiary);
     --md-tag-foreground: #999999;

@@ -679,7 +679,7 @@ export function collectActiveStrikeClass(node: SyntaxNodeRef, state?: EditorStat
  * `tok-strike` when `strikeClasses` is non-empty; `tok-link-title` (inner,
  * second mark) owns the underline exclusively (`MarkdownEditor.css`: same
  * shape as `.tok-wikilink__title` — thickness, offset — with the link's
- * own `--md-link-underline` color token instead of wiki's).
+ * own `--underline-accent` color token instead of wiki's).
  *
  * This alone would still be wrong without `strikethroughRenderer`'s own
  * fix (below): composing `tok-strike` onto the link's own root only avoids

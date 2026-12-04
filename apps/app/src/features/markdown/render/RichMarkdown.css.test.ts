@@ -7,7 +7,7 @@ describe('rich preview style ownership', () => {
   it('keeps inline styles scoped to the card canvas and preserves shared tokens', () => {
     for (const [selector, token] of [
       ['rich-markdown-link', '--md-link-foreground'],
-      ['rich-markdown-link-title', '--md-link-underline'],
+      ['rich-markdown-link-title', '--underline-accent'],
       ['rich-markdown-wikilink', '--md-wiki-foreground'],
       ['rich-markdown-tag', '--md-tag-surface'],
       ['rich-markdown-code', '--md-inline-code-surface'],
