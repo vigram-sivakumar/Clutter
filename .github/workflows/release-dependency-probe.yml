@@ -7,8 +7,8 @@ permissions:
 jobs:
   lockfile-patch:
     if: ${{ github.event.repository.private == false }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    runs-on: macos-15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -38,23 +38,13 @@ jobs:
             });
           }
           JS
-          # First probe kept the old locked root versions despite changed overrides.
-          # Invalidate only the affected lock entries and let npm reconstruct them.
+          # Keep the complete original lock graph and request targeted resolution.
+          # Never delete required package entries to obtain an empty audit report.
           npm view cross-spawn@7.1.0 version
           npm view glob@14.0.6 version
           npm view minimatch@11.0.9 version
-          node --input-type=module <<'JS'
-          import fs from 'node:fs';
-          const path = 'package-lock.json';
-          const lock = JSON.parse(fs.readFileSync(path, 'utf8'));
-          const targets = ['node_modules/cross-spawn', 'node_modules/glob', 'node_modules/readdir-glob/node_modules/minimatch'];
-          for (const target of targets) {
-            if (!lock.packages[target]) throw new Error('Expected lock entry absent: ' + target);
-            delete lock.packages[target];
-          }
-          fs.writeFileSync(path, JSON.stringify(lock, null, 2) + '\n');
-          JS
-          for dir in . workers/unsplash-proxy workers/updates; do
+          npm update cross-spawn glob minimatch --package-lock-only --ignore-scripts --no-audit --no-fund
+          for dir in workers/unsplash-proxy workers/updates; do
             (cd "$dir" && npm install --package-lock-only --ignore-scripts --no-audit --no-fund)
           done
           node --input-type=module <<'JS'
@@ -80,9 +70,55 @@ jobs:
             echo "::endgroup::"
           done
           exit "$status"
-      - name: Validate clean installation and Worker compatibility
+      - name: Validate clean installation and actual dependency edges
         run: |
           npm ci --no-audit --no-fund
           for dir in workers/unsplash-proxy workers/updates; do
-            (cd "$dir" && npm ci --no-audit --no-fund && npm run typecheck && npm test && npm run build:check)
+            (cd "$dir" && npm ci --no-audit --no-fund)
+          done
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import { createRequire } from 'node:module';
+          const edges = [
+            ['.', 'create-wdio', 'cross-spawn', '7.1.0'],
+            ['.', 'execa', 'cross-spawn', '7.1.0'],
+            ['.', '@wdio/config', 'glob', '14.0.6'],
+            ['.', 'readdir-glob', 'minimatch', '11.0.9'],
+            ['workers/unsplash-proxy', 'miniflare', 'ws', '8.23.0'],
+            ['workers/updates', 'miniflare', 'ws', '8.23.0'],
+          ];
+          for (const [root, owner, name, expected] of edges) {
+            const base = path.resolve(root);
+            const ownerFile = path.join(base, 'node_modules', owner, 'package.json');
+            if (!fs.existsSync(ownerFile)) throw new Error('Missing dependency owner: ' + ownerFile);
+            const req = createRequire(ownerFile);
+            let dir = path.dirname(req.resolve(name));
+            for (;;) {
+              const file = path.join(dir, 'package.json');
+              if (fs.existsSync(file)) {
+                const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
+                if (pkg.name === name) {
+                  const key = path.relative(base, dir).split(path.sep).join('/');
+                  const lock = JSON.parse(fs.readFileSync(path.join(base, 'package-lock.json'), 'utf8'));
+                  if (pkg.version !== expected || lock.packages[key]?.version !== expected) {
+                    throw new Error(owner + ' -> ' + name + ': expected ' + expected + ', installed ' + pkg.version + ', locked ' + lock.packages[key]?.version);
+                  }
+                  console.log('Verified installed and locked edge:', root, owner, name, pkg.version, key);
+                  break;
+                }
+              }
+              const parent = path.dirname(dir);
+              if (parent === dir) throw new Error('Missing package manifest: ' + name);
+              dir = parent;
+            }
+          }
+          JS
+          npm ls cross-spawn glob minimatch --all
+          npm --prefix workers/unsplash-proxy ls ws --all
+          npm --prefix workers/updates ls ws --all
+      - name: Worker compatibility
+        run: |
+          for dir in workers/unsplash-proxy workers/updates; do
+            (cd "$dir" && npm run typecheck && npm test && npm run build:check)
           done
