@@ -168,17 +168,6 @@
   background-color: var(--md-reveal-highlight-surface);
 }
 
-/* Object type specific classes */
-.section-header {
-  font-size: var(--text-ui-secondary);
-  line-height: var(--lh-ui-secondary);
-  font-weight: var(--fw-medium);
-  color: var(--entry-muted-foreground);
-}
-.section-header::first-letter {
-  text-transform: capitalize;
-}
-
 /* The original row of an in-progress drag: invisible but still laid out (never visibility/display), so no
    row moves; its ghost, a separate element in <body>, carries the visible copy. */
 .entry--drag-source {

@@ -11,6 +11,7 @@
   flex-direction: column;
   gap: 0;
   width: 100%;
+  padding-inline: var(--space-10);
 }
 .settings-group__title {
   font-size: var(--text-ui-body);

@@ -1,3 +1,14 @@
+/* Object type specific classes */
+.section-header {
+  font-size: var(--text-ui-secondary);
+  line-height: var(--lh-ui-secondary);
+  font-weight: var(--fw-medium);
+  color: var(--entry-muted-foreground);
+}
+.section-header::first-letter {
+  text-transform: capitalize;
+}
+
 .section-header .entry__content {
   gap: 0;
 }

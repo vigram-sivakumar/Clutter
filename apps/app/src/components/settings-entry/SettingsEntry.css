@@ -3,7 +3,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-12);
-  padding: var(--space-12);
+  padding: var(--space-10);
   background: var(--surface-secondary);
   border-radius: var(--radius-md);
 }
@@ -60,7 +60,7 @@
   display: flex;
   flex-direction: column;
   align-items: start;
-  gap: var(--space-4);
+  gap: var(--space-2);
   max-width: 100%;
   /* Keeps the truncation chain intact: main -> text -> title/description. */
   min-width: 0;
@@ -70,11 +70,10 @@
   color: var(--foreground-primary);
   font-size: var(--text-ui-body);
   line-height: var(--lh-ui-body);
-  font-weight: var(--fw-medium);
 }
 .settings-entry__description {
   max-width: 100%;
-  color: var(--foreground-secondary);
+  color: var(--foreground-tertiary);
   font-size: var(--text-ui-secondary);
   line-height: var(--lh-ui-secondary);
 }
