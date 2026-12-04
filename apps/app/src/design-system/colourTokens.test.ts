@@ -41,10 +41,11 @@ describe('shared foreground colour contract', () => {
     expect(read('design-system/styles/utilities.css')).toMatch(/\.icon-badge\s*\{[^}]*background-color:\s*var\(--foreground-primary\);[^}]*color:\s*var\(--surface-primary\);/);
     expect(read('components/button/Button.css')).toMatch(/\.button--primary\s*\{[^}]*background:\s*var\(--surface-brand\);[^}]*color:\s*var\(--foreground-on-brand\);/);
     const collection = read('app/layouts/page/body/CollectionHeaderAction.css');
-    expect(collection).not.toMatch(/--surface-brand|--foreground-on-brand|--shadow-inset/);
-    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-sm\)/);
+    expect(collection).not.toMatch(/--surface-brand|--foreground-on-brand/);
+    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inset-light\),\s*var\(--shadow-sm\)/);
     expect(collection).toMatch(/\.collection-header-actions__add-button-divider\s*\{[^}]*background:\s*var\(--border-strong\)/);
-    expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inset-thin\)/);
+    expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inset-light\)/);
+    expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--shadow-inset-light\)/);
     expect(read('components/button/Button.css')).toContain('.button.button--outline-fill:not(:disabled):hover');
     expect(read('components/drag-ghost/DragGhost.css')).toMatch(/background:\s*var\(--surface-brand\);\s*color:\s*var\(--foreground-on-brand\);/);
   });
@@ -114,7 +115,7 @@ describe('shared surface colour contract', () => {
 
 describe('shared border colour contract', () => {
   it('retires obsolete border colours and inset recipes throughout app and public-site sources', () => {
-    const retiredBorder = /--(?:border-(?:light|active|focus)|shadow-inset-(?:light|active|focus|thin-medium|thin-strong))\b/;
+    const retiredBorder = /--(?:border-(?:active|focus)|shadow-inset-(?:active|focus|thin-medium|thin-strong))\b/;
     const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
       .filter((path) => retiredBorder.test(readFileSync(path, 'utf8')))
       .map((path) => relative(src, path));
@@ -130,6 +131,7 @@ describe('shared border colour contract', () => {
         const values = Object.fromEntries([...body!.matchAll(/--(accent|border-[\w-]+|md-inline-code-surface|surface-brand|md-link-foreground|shadow-inset-accent|foreground-on-brand):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual({
+          'border-light': theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.04)',
           'border-medium': theme === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.08)',
           'border-strong': theme === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.14)',
           accent: theme === 'dark' ? '#73a5f6' : '#3472db',
@@ -213,6 +215,7 @@ describe('shared inset border recipes', () => {
       for (const [, , body] of themes) {
         expect(Object.fromEntries([...body!.matchAll(/--shadow-inset-([\w-]+):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]))).toEqual({
+          light: 'inset 0 0 0 1px var(--border-light)',
           medium: 'inset 0 0 0 1px var(--border-medium)',
           strong: 'inset 0 0 0 1px var(--border-strong)',
           thin: 'inset 0 0 0 0.5px var(--border-strong)',
