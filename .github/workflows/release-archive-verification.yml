@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: '3000b23254c4f236e1988ea67963353cabd3595c'
+          ref: 'aa1806c4b1215c9493ec073f92e50dacff57f82b'
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
@@ -23,8 +23,29 @@ jobs:
           package-manager-cache: false
       - name: Confirm exact baseline and install
         run: |
-          test "$(git rev-parse HEAD)" = '3000b23254c4f236e1988ea67963353cabd3595c'
+          test "$(git rev-parse HEAD)" = 'aa1806c4b1215c9493ec073f92e50dacff57f82b'
           npm ci --no-audit --no-fund
+          # Inspect the published installer without executing it or installing an app.
+          LIVE_INSTALLER="$(mktemp "$RUNNER_TEMP/clutter-live-installer.XXXXXX")"
+          curl -q --fail --silent --show-error --proto '=https' --tlsv1.2 --max-time 30 https://updates.clutterapp.workers.dev/install.sh -o "$LIVE_INSTALLER"
+          python3 -I - "$LIVE_INSTALLER" <<'PY'
+          import pathlib, sys
+          source = pathlib.Path("workers/updates/src/installer.ts").read_text()
+          marker = "export const INSTALLER_SCRIPT = String.raw`"
+          assert source.count(marker) == 1
+          script = source.split(marker, 1)[1].rsplit("`;", 1)[0]
+          assert pathlib.Path(sys.argv[1]).read_bytes() == script.encode(), "Published installer differs from reviewed source"
+          print("Published installer matches reviewed source byte-for-byte")
+          PY
+          bash -n "$LIVE_INSTALLER"
+          rm -f -- "$LIVE_INSTALLER"
+          python3 -I - <<'PY'
+          import hashlib, json, pathlib
+          inv = json.loads(pathlib.Path("docs/third-party-dependency-inventory.json").read_text())
+          for name, digest in inv["lockfileSha256"].items():
+              assert hashlib.sha256(pathlib.Path(name).read_bytes()).hexdigest() == digest, name
+          print("Current lockfile digests match notice inventory")
+          PY
       - name: Build loopback package using disposable file-based key
         shell: bash
         run: |
