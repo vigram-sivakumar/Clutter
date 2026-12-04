@@ -22,12 +22,18 @@ describe('shared foreground colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('preserves the existing tertiary foreground in both themes', () => {
+  it('uses the approved solid foreground hierarchy in each theme', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
-      const values = [...css.matchAll(/--foreground-tertiary:\s*([^;]+);/g)]
-        .map((match) => match[1]?.trim()).sort();
-      expect(values).toEqual(['#737373', '#8c8c8c']);
+      const themes = [...css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)];
+      expect(themes.map((match) => match[1]).sort()).toEqual(['dark', 'light']);
+      for (const [, theme, body] of themes) {
+        const values = Object.fromEntries([...body!.matchAll(/--foreground-(primary|secondary|tertiary):\s*([^;]+);/g)]
+          .map(([, role, value]) => [role, value?.trim()]));
+        expect(values).toEqual(theme === 'dark'
+          ? { primary: '#f4f4f4', secondary: '#b8b8b8', tertiary: '#909090' }
+          : { primary: '#2b2b2c', secondary: '#5e5e5e', tertiary: '#8c8c8c' });
+      }
     }
   });
 });

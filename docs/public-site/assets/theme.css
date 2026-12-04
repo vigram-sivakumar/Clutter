@@ -179,9 +179,9 @@
     --overlay-scrim-strong: rgba(20, 20, 20, 0.8);
 
     /* Text & icons */
-    --foreground-primary: #ffffff;
-    --foreground-secondary: #afafaf;
-    --foreground-tertiary: #737373;
+    --foreground-primary: #f4f4f4;
+    --foreground-secondary: #b8b8b8;
+    --foreground-tertiary: #909090;
     --foreground-inverse: var(--neutral-700);
     --foreground-brand: white;
 
