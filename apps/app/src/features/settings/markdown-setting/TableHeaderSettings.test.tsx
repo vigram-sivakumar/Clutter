@@ -114,7 +114,7 @@ describe('table header preferences', () => {
           selectors !== undefined && declarations !== undefined &&
           selectors.includes('data-table-header-row') &&
           selectors.includes('data-table-header-column') &&
-          declarations.includes('background: var(--surface-layer-subtle);')
+          declarations.includes('background: var(--surface-layer);')
         );
         expect(rule, path).toBeDefined();
         expect(rule![2]).toContain('color: var(--foreground-primary);');

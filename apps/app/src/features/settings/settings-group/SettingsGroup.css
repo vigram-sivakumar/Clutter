@@ -28,7 +28,7 @@
 .settings-group__entries {
   display: flex;
   flex-direction: column;
-  background: var(--surface-layer-subtle);
+  background: var(--surface-layer);
   border-radius: var(--radius-md);
   flex: 1;
   min-width: 0;

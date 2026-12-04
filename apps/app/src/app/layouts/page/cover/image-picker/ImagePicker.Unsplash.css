@@ -68,7 +68,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: var(--surface-layer-subtle);
+  background: var(--surface-layer);
   color: var(--foreground-secondary);
 }
 
@@ -111,6 +111,6 @@
   justify-content: center;
   width: 100%;
   height: 100%;
-  background: var(--surface-layer-subtle);
+  background: var(--surface-layer);
   color: var(--foreground-tertiary);
 }

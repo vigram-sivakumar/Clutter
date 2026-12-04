@@ -9,7 +9,7 @@
   min-width: var(--height-xs);
   padding-inline: var(--space-6);
   border-radius: var(--space-4);
-  background: var(--surface-layer-strong);
+  background: var(--surface-layer);
 }
 /* Only an icon: a square, as tall as it is wide. */
 .shortcut-key--square {

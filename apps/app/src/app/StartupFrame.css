@@ -11,7 +11,7 @@
   /* Clear the native titlebar / traffic-light strip so the message stays
      centered in the usable area, like the workspace it is standing in for. */
   padding: 48px var(--space-24) var(--space-24);
-  background: var(--surface-root);
+  background: var(--surface-secondary);
 }
 
 .startup-frame__message {

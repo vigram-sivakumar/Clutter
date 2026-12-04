@@ -36,7 +36,7 @@
 
 .support-page__amount--featured {
   border-color: var(--border-strong);
-  background: var(--surface-layer-subtle);
+  background: var(--surface-layer);
 }
 
 .support-page__recommendation {
@@ -91,7 +91,7 @@
   padding: var(--space-12) var(--space-16);
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-lg);
-  background: var(--surface-layer-subtle);
+  background: var(--surface-layer);
 }
 
 .support-page__custom p {

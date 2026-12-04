@@ -35,7 +35,7 @@
    in place). A pill that only opens its tag takes focus when pressed but is not editing, so it no longer lights the
    field up. */
 .pill-list-editor:has(:is(input, textarea):focus) {
-  background: var(--surface-layer-subtle);
+  background: var(--surface-layer);
   box-shadow: var(--shadow-inset-medium);
 }
 

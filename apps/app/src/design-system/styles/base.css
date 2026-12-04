@@ -22,7 +22,7 @@ body {
   letter-spacing: var(--ls-ui);
   font-weight: var(--fw-regular);
   color: var(--foreground-primary);
-  background: var(--surface-root);
+  background: var(--surface-secondary);
 
   /* -webkit-font-smoothing: antialiased; */
   font-optical-sizing: auto;
@@ -115,7 +115,7 @@ a::after {
 
 #root {
   height: 100%;
-  background: var(--surface-root);
+  background: var(--surface-secondary);
 }
 
 [data-node-id] {

@@ -162,7 +162,7 @@
   border: 0;
   border-radius: var(--radius-md, 6px);
   color: var(--foreground-tertiary);
-  background: var(--surface-layer-subtle);
+  background: var(--surface-layer);
   opacity: 0;
   cursor: pointer;
   transition:
@@ -173,7 +173,7 @@
 .cm-editor .cm-table-quick-add:hover,
 .cm-editor .cm-table-quick-add:focus-visible {
   color: var(--foreground-secondary);
-  background: var(--surface-layer-strong);
+  background: var(--state-hover-strong);
   opacity: 1;
 }
 /* The track owns the 6px gap as transparent padding. It is hoverable
@@ -282,7 +282,7 @@
   tr
   > :is(th, td):first-child {
   color: var(--foreground-primary);
-  background: var(--surface-layer-subtle);
+  background: var(--surface-layer);
 }
 
 .cm-editor .cm-table-wrapper .cm-table-cell-wrapper {

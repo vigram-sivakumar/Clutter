@@ -7,7 +7,7 @@
   /* A quiet "empty / create" surface: half the card surface (its border is --border-light). */
   --surface-action: color-mix(
     in srgb,
-    var(--surface-layer-subtle) 50%,
+    var(--surface-layer) 50%,
     transparent
   );
 }

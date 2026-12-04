@@ -31,7 +31,7 @@
 }
 
 .input--background {
-  background: var(--surface-layer-subtle);
+  background: var(--surface-layer);
 }
 .input--border {
   box-shadow: var(--shadow-inset-medium);

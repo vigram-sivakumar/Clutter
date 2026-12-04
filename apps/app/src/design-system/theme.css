@@ -30,15 +30,13 @@ Neutrals    charcoal / gray
   color-scheme: dark;
 
   /* Surface */
-  --surface-root: var(--neutral-800);
   --surface-primary: var(--neutral-900);
   --surface-secondary: var(--neutral-800);
   --surface-tertiary: var(--neutral-700);
   --surface-brand: #187cf6;
 
-  /* Surface layers */
-  --surface-layer-subtle: rgba(255, 255, 255, 0.025);
-  --surface-layer-strong: rgba(255, 255, 255, 0.05);
+  /* Translucent surface */
+  --surface-layer: rgba(255, 255, 255, 0.025);
 
   /* Overlay scrim */
   --overlay-scrim: rgba(20, 20, 20, 0.55);
@@ -204,15 +202,13 @@ Neutrals    charcoal / gray
   color-scheme: light;
 
   /* Surface */
-  --surface-root: var(--neutral-50);
   --surface-primary: var(--neutral-0);
   --surface-secondary: var(--neutral-50);
   --surface-tertiary: var(--neutral-200);
   --surface-brand: #2e71e7;
 
-  /* Surface layers */
-  --surface-layer-subtle: rgba(0, 0, 0, 0.04);
-  --surface-layer-strong: rgba(0, 0, 0, 0.08);
+  /* Translucent surface */
+  --surface-layer: rgba(0, 0, 0, 0.04);
 
   /* Overlay scrim */
   --overlay-scrim: rgba(80, 80, 80, 0.25);

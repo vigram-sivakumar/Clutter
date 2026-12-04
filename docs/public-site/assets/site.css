@@ -1,7 +1,7 @@
 /* Static read-only note layout using the app's shared CSS and tokens. */
 * { box-sizing: border-box; }
 html { scrollbar-gutter: stable; }
-body { margin: 0; background: var(--surface-root); color: var(--foreground-primary); font: var(--fw-regular) var(--text-md-body)/var(--lh-md-body) var(--font-sans); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--surface-secondary); color: var(--foreground-primary); font: var(--fw-regular) var(--text-md-body)/var(--lh-md-body) var(--font-sans); -webkit-font-smoothing: antialiased; }
 .site-header { max-width: 1040px; margin: 0 auto; padding: var(--space-12) var(--space-24); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-12); }
 .brand { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--foreground-primary); font-weight: var(--fw-semibold); text-decoration: none; }
 .brand picture, .brand img { display: block; }

@@ -170,7 +170,7 @@ stays while it is checked. In selection mode (some item is checked) every entry 
   gap: var(--space-6);
 }
 .collection-entry--folder-card {
-  background: var(--surface-layer-subtle);
+  background: var(--surface-layer);
   border: 1px solid var(--border-medium);
   border-radius: var(--radius-lg);
 }
@@ -217,7 +217,7 @@ stays while it is checked. In selection mode (some item is checked) every entry 
 .collection-entry--folder-card:is(:hover, [data-context-menu-open='true']) {
   background: color-mix(
     in srgb,
-    var(--surface-layer-subtle) 99%,
+    var(--surface-layer) 99%,
     rgb(var(--state-base)) 1%
   );
 }

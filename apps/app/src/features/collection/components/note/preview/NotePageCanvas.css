@@ -363,7 +363,7 @@
 }
 :root[data-table-header-row] .note-page-canvas .markdown-blocks__table thead th,
 :root[data-table-header-column] .note-page-canvas .markdown-blocks__table tr > :is(th, td):first-child {
-  background: var(--surface-layer-subtle);
+  background: var(--surface-layer);
   color: var(--foreground-primary);
 }
 

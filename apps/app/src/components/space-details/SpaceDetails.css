@@ -43,7 +43,7 @@
   font-size: 18px;
   font-weight: var(--fw-bold);
   color: var(--foreground-tertiary);
-  background: var(--surface-layer-subtle);
+  background: var(--surface-layer);
 
   user-select: none;
   -webkit-user-select: none;
