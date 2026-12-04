@@ -50,8 +50,8 @@
 }
 
 .switch--checked .switch__thumb {
-  /* The thumb contrasts with the theme's brand-coloured track. */
-  background: var(--foreground-on-brand);
+  /* A checked switch keeps its white thumb in both themes. */
+  background: var(--neutral-0);
   transform: translateX(
     calc(
       var(--switch-width) - var(--switch-thumb-width) - var(--switch-inset) * 2
