@@ -1,4 +1,4 @@
-import { HTMLAttributes, ReactNode } from 'react';
+import { Children, isValidElement, type HTMLAttributes, type ReactNode } from 'react';
 import './SettingsGroup.css';
 
 export interface SettingsGroupProps extends HTMLAttributes<HTMLDivElement> {
@@ -14,7 +14,8 @@ export function SettingsGroup({
   className,
   ...props
 }: SettingsGroupProps) {
-  const entries = Array.isArray(children) ? children : [children];
+  // Conditional children that render nothing must not own an entry or divider.
+  const entries = Children.toArray(children);
   return (
     <div
       {...props}
@@ -30,7 +31,7 @@ export function SettingsGroup({
       )}
       <div className="settings-group__entries">
         {entries.map((entry, index) => (
-          <div key={index}>
+          <div key={isValidElement(entry) ? entry.key ?? index : index}>
             {index > 0 && <div className="settings-group__divider" />}
             {entry}
           </div>

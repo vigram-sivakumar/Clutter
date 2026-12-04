@@ -77,8 +77,8 @@ describe('Settings — Assets page', () => {
     const order = Array.from(document.querySelectorAll('.entry')).map(
       (el) => el.querySelector('.entry__content')?.textContent ?? el.textContent
     );
-    // Preserve the navigation order, including the Clutter support section.
-    expect(order).toEqual(['General', 'Preferences', 'Features', 'Notes', 'Daily notes', 'Tags', 'Tasks', 'Assets', 'Templates', 'Editor', 'Layout', 'Markdown', 'Clutter', 'Support Clutter', 'Contact Us', 'About Clutter']);
+    // Preserve the navigation order, including standalone Support Clutter and About.
+    expect(order).toEqual(['General', 'Preferences', 'Features', 'Notes', 'Daily notes', 'Tags', 'Tasks', 'Assets', 'Templates', 'Editor', 'Layout', 'Markdown', 'Support Clutter', 'About']);
     const row = screen.getByText('Assets').closest('.entry')!;
     expect(row.querySelector('.entry__leading svg')).not.toBeNull();
   });
@@ -91,6 +91,8 @@ describe('Settings — Assets page', () => {
     expect(document.querySelectorAll('.settings-group')).toHaveLength(1);
     expect(document.querySelector('.settings-group__title')).toBeNull();
     expect(document.querySelector('.settings-group__header')).toBeNull();
+    expect(document.querySelectorAll('.settings-group__divider')).toHaveLength(0);
+    expect(document.querySelector('.settings-group__entries')?.children).toHaveLength(1);
     expect(toggle()).toBeInTheDocument();
   });
 

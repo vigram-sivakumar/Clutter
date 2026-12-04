@@ -386,6 +386,7 @@ function AppShellContent() {
   // Sparkle is enabled only for direct-distribution builds, never for App Store or ordinary dev.
   const sparkleEnabled = import.meta.env.VITE_CLUTTER_SPARKLE_UPDATES === '1' && isTauri();
   const [sparkleUpdateVersion, setSparkleUpdateVersion] = useState<string>();
+  const [checkForUpdates, setCheckForUpdates] = useState<() => void>();
   const [sparkleRestartPhase, setSparkleRestartPhase] = useState<'installing' | 'restart_retry'>();
   const sparkleRestartBusyRef = useRef(false);
   const sparkleClosedRef = useRef(false);
@@ -471,11 +472,15 @@ function AppShellContent() {
     void started.then(() => {
       if (!disposed) void poll();
     }).catch((error) => console.error('Sparkle could not start:', error));
-    listen('menu:check-for-updates', () => {
+    // The native menu and About share this one action and the existing poll/recovery lifecycle.
+    const check = () => {
+      if (disposed) return;
       void sparkleAction('start').then(() => sparkleAction('check'))
         .then(() => { if (!disposed && !timer) void poll(); })
         .catch(reportSparkleFailure);
-    }).then((fn) => {
+    };
+    setCheckForUpdates(() => check);
+    listen('menu:check-for-updates', check).then((fn) => {
       if (disposed) fn();
       else unlisten = fn;
     }).catch((error) => console.error('Could not listen for Check for Updates:', error));
@@ -1692,7 +1697,7 @@ function AppShellContent() {
         onAnswer={answerUnsavedClose}
       />
       {settingsAvailable && (
-        <ActiveSpaceSettingsDialog application={application} busy={application === null || renameInFlight} />
+        <ActiveSpaceSettingsDialog application={application} busy={application === null || renameInFlight} onCheckForUpdates={sparkleEnabled ? checkForUpdates : undefined} />
       )}
     </SpacesContext.Provider>
   );

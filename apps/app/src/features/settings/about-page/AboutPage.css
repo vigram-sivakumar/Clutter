@@ -1,36 +1,41 @@
+.about-page__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.about-page__icon {
+  width: var(--space-64);
+  height: var(--space-64);
+  flex-shrink: 0;
+}
+
+.about-page__identity .settings-entry {
+  flex: 1;
+  min-width: 0;
+}
+
+.about-page__links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+
+/* Match the Markdown editor's hyperlink color and underline tokens.
+   The link's normal anchor semantics remain available outside CodeMirror. */
+.about-page__links a {
+  color: var(--md-link-foreground);
+  text-decoration: underline;
+  text-decoration-thickness: var(--md-underline-thickness);
+  text-decoration-color: var(--md-link-underline);
+  text-underline-offset: var(--md-underline-offset);
+  cursor: pointer;
+}
+
 .about-page__copyright {
   margin: 0;
   color: var(--foreground-secondary);
   font-size: var(--text-ui-secondary);
   line-height: var(--lh-ui-secondary);
-}
-
-.dialog.license-dialog {
-  width: min(var(--dialog-width-lg), calc(100vw - 48px));
-}
-
-/* Use the shared confirmation surface and typography. Only the scrollable
-   document area and header flow are specific to this read-only dialog. */
-.license-reader__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-12);
-}
-
-.license-reader__text {
-  width: 100%;
-  height: min(50vh, 360px);
-  min-width: 0;
-  box-sizing: border-box;
-  resize: none;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  font-family: inherit;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  overscroll-behavior: contain;
-  user-select: text;
-  -webkit-user-select: text;
 }

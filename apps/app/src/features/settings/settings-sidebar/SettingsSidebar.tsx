@@ -10,7 +10,7 @@ import { Entry } from '@components/entry/Entry';
 import { AppIcon, type SystemIcon } from '@shared/icon';
 import './SettingsSidebar.css';
 
-export type FixedSettingsPageId = 'preferences' | 'notes' | 'daily-notes' | 'tasks' | 'tags' | 'assets' | 'templates' | 'layout' | 'markdown' | 'support' | 'get-support' | 'about';
+export type FixedSettingsPageId = 'preferences' | 'notes' | 'daily-notes' | 'tasks' | 'tags' | 'assets' | 'templates' | 'layout' | 'markdown' | 'support' | 'about';
 /** A Space's own page, identified by its path. */
 export type SpaceSettingsPageId = `space:${string}`;
 export type SettingsPageId = FixedSettingsPageId | SpaceSettingsPageId;
@@ -29,7 +29,7 @@ interface SettingsSidebarEntry {
   icon?: SystemIcon;
 }
 
-const SECTIONS: { title: string; entries: SettingsSidebarEntry[] }[] = [
+const SECTIONS: { title?: string; entries: SettingsSidebarEntry[] }[] = [
   {
     title: 'General',
     entries: [{ id: 'preferences', title: 'Preferences', icon: 'settings' }],
@@ -53,11 +53,9 @@ const SECTIONS: { title: string; entries: SettingsSidebarEntry[] }[] = [
     ],
   },
   {
-    title: 'Clutter',
     entries: [
       { id: 'support', title: 'Support Clutter', icon: 'heart' },
-      { id: 'get-support', title: 'Contact Us', icon: 'chat' },
-      { id: 'about', title: 'About Clutter', icon: 'info' },
+      { id: 'about', title: 'About', icon: 'info' },
     ],
   },
 ];
@@ -147,7 +145,7 @@ export function SettingsSidebar({
         </Section>
       )}
       {SECTIONS.map((section) => (
-        <Section key={section.title} hasHeader title={section.title}>
+        <Section key={section.title ?? 'application'} hasHeader={section.title !== undefined} title={section.title}>
           {section.entries.map((entry) => (
             <Navigation
               key={entry.id}

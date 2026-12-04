@@ -126,7 +126,7 @@ describe('Footer space selector: title, caret, archive', () => {
     expect(await screen.findAllByText('Markdown guide', { selector: '.settings-sidebar *' })).toHaveLength(1);
   });
 
-  it('opens Settings on Contact Us from the Help menu', () => {
+  it('opens Settings on About from the Help menu’s Contact Us action', () => {
     render(
       <SettingsDialogStateProvider>
         <Footer vaultFolderName="v" onOpenArchive={vi.fn()} />
@@ -135,7 +135,7 @@ describe('Footer space selector: title, caret, archive', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Help' }));
     fireEvent.click(within(screen.getByRole('menu')).getByText('Contact Us'));
-    expect(screen.getByRole('heading', { name: 'Contact Us' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument();
     expect(screen.getByText('Discord community')).toBeInTheDocument();
   });
 

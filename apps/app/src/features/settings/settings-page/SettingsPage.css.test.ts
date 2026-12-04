@@ -35,3 +35,7 @@ describe('SettingsPage scrolling', () => {
     expect(rule('.settings-page')).toContain('overscroll-behavior: contain');
   });
 });
+
+it('keeps the existing Settings page title divider hidden', () => {
+  expect(rule('.settings-page__divider')).toContain('display: none');
+});

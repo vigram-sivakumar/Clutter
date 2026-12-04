@@ -1,52 +1,31 @@
-import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@components/button/Button';
-import { RoundIconButton } from '@components/button/RoundIconButton';
-import { Dialog } from '@components/dialog/Dialog';
 import { SettingsEntry } from '@components/settings-entry/SettingsEntry';
 import { useToast } from '@components/toast/ToastProvider';
 import { LEGAL_LINKS, isPublicHttpsUrl } from '@core/legalLinks';
-import { AppIcon } from '@shared/icon';
 import { openExternalUrl } from '@shared/helpers/openExternalUrl';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
-import softwareLicense from '../../../../../../LICENSE?raw';
-import '@components/confirmation/Confirmation.css';
+import { GetSupportPage } from '../get-support-page/GetSupportPage';
+import { version } from '../../../../package.json';
+import appIcon from '../../../../src-tauri/icons/128x128.png';
 import './AboutPage.css';
 
-function LicenseReader({ onClose }: { onClose: () => void }) {
-  const headingId = useId();
-  const closeRef = useRef<HTMLButtonElement>(null);
+const legalDocuments = [
+  { title: 'Software license', url: LEGAL_LINKS.softwareLicense },
+  { title: 'Privacy policy', url: LEGAL_LINKS.privacyPolicy },
+  { title: 'Third-party licenses', url: LEGAL_LINKS.thirdPartyLicenses },
+] as const;
 
-  useEffect(() => {
-    closeRef.current?.focus();
-  }, []);
-
-  return (
-    <section className="confirmation license-reader" role="dialog" aria-labelledby={headingId} aria-modal="true">
-      <div className="license-reader__header">
-        <div id={headingId} className="confirmation__header">Software license</div>
-        <RoundIconButton ref={closeRef} icon="dismiss" aria-label="Close" onClick={onClose} />
-      </div>
-      <textarea
-        className="confirmation__body license-reader__text"
-        aria-label="Software license text"
-        readOnly
-        spellCheck={false}
-        value={softwareLicense}
-      />
-    </section>
-  );
+interface AboutPageProps {
+  /** The shell's existing Sparkle check action; absent outside direct-distribution builds. */
+  onCheckForUpdates?: () => void;
 }
 
-export function AboutPage() {
+export function AboutPage({ onCheckForUpdates }: AboutPageProps) {
   const toast = useToast();
-  const [licenseOpen, setLicenseOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const close = () => setLicenseOpen(false);
 
-  async function openPrivacyPolicy() {
-    if (!isPublicHttpsUrl(LEGAL_LINKS.privacyPolicy)) return;
+  async function open(url: string) {
     try {
-      await openExternalUrl(LEGAL_LINKS.privacyPolicy);
+      await openExternalUrl(url);
     } catch (error) {
       toast.fail('Couldn’t open the link', error);
     }
@@ -54,32 +33,36 @@ export function AboutPage() {
 
   return (
     <>
-      <SettingsGroup>
-        {isPublicHttpsUrl(LEGAL_LINKS.privacyPolicy) && (
+      <SettingsGroup className="settings-group--bare">
+        <div className="about-page__identity">
+          <img className="about-page__icon" src={appIcon} alt="" />
           <SettingsEntry
-            title="Privacy policy"
-            description="How Clutter handles your information"
-            trailing={
-              <Button variant="ghost" size="medium" isIconOnly aria-label="View privacy policy" onClick={() => void openPrivacyPolicy()}>
-                <AppIcon icon="arrowUpRight" />
-              </Button>
-            }
+            title="Clutter"
+            description={`Version ${version}`}
+            trailing={onCheckForUpdates && (
+              <Button variant="outline-fill" size="medium" onClick={onCheckForUpdates}>Check for updates</Button>
+            )}
           />
-        )}
-        <SettingsEntry
-          title="Software license"
-          description="Free for personal and business use"
-          trailing={
-            <Button ref={triggerRef} variant="ghost" size="medium" isIconOnly aria-label="View software license" onClick={() => setLicenseOpen(true)}>
-              <AppIcon icon="chevronRight" />
-            </Button>
-          }
-        />
+        </div>
       </SettingsGroup>
+      <SettingsGroup title="Legal" className="settings-group--bare">
+        <div className="about-page__links">
+          {legalDocuments.map(({ title, url }) => isPublicHttpsUrl(url) && (
+            <a
+              key={title}
+              href={url}
+              onClick={(event) => {
+                event.preventDefault();
+                void open(url);
+              }}
+            >
+              {title}
+            </a>
+          ))}
+        </div>
+      </SettingsGroup>
+      <GetSupportPage />
       <p className="about-page__copyright">© 2026 Vigram Sivakumar</p>
-      <Dialog open={licenseOpen} onClose={close} returnFocusRef={triggerRef} size="large" className="license-dialog">
-        {licenseOpen && <LicenseReader onClose={close} />}
-      </Dialog>
     </>
   );
 }

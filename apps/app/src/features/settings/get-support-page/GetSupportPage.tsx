@@ -39,10 +39,10 @@ export function GetSupportPage() {
   }
 
   return (
-    <SettingsGroup>
+    <SettingsGroup title="Contact">
       <SettingsEntry
         title="Discord community"
-        description="Join the Clutter community to ask questions, share feedback and follow announcements."
+        description="Join the Clutter community to ask questions, share feedback and follow announcements"
         trailing={
           <Button
             variant="outline-fill"
@@ -57,7 +57,7 @@ export function GetSupportPage() {
       />
       <SettingsEntry
         title="Email us"
-        description="For private questions, bug reports or help with installation."
+        description="For private questions, bug reports or help with installation"
         trailing={
           <Button variant="outline-fill" size="medium" onClick={() => void openSupportEmail()}>
             Send email

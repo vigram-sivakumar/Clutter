@@ -92,6 +92,7 @@ vi.mock('./scheduleAfterFirstPaint', () => ({
 }));
 vi.mock('./layouts/app-layout/AppLayout', async () => {
   const { useSpaces } = await import('./spaces/SpacesContext');
+  const { useSharedSettingsDialogState } = await import('../features/settings/SettingsDialogState');
   return {
     AppLayout: ({
       application,
@@ -103,9 +104,11 @@ vi.mock('./layouts/app-layout/AppLayout', async () => {
       onNarrowSidebarOverrideChange?: (override: boolean | null) => void;
     }) => {
       const spaces = useSpaces();
+      const settings = useSharedSettingsDialogState();
       return (
         <div>
           <div data-testid="open-root">{application.vault.root}</div>
+          <button onClick={() => { settings?.setPageId('about'); settings?.setOpen(true); }}>open-about</button>
           <div data-testid="narrow-override">
             {String(narrowSidebarOverride)}
           </div>
@@ -4220,6 +4223,33 @@ describe('AppShell: Sparkle restart', () => {
       ),
     };
   }
+
+  it('checks through the existing shell-owned Sparkle action only when requested in About', async () => {
+    const { app, commits } = await openWithUpdater();
+    fireEvent.click(screen.getByText('open-about'));
+    const check = await screen.findByRole('button', { name: 'Check for updates' });
+    const actions = () => tauri.invoke.mock.calls.filter(([command]) => command === 'sparkle_update').map(([, args]) => args.action);
+    expect(actions()).not.toContain('check');
+    const before = actions().length;
+    await act(async () => check.click());
+    await waitFor(() => expect(actions().filter(action => action === 'check')).toHaveLength(1));
+    const requested = actions().slice(before).filter(action => action === 'start' || action === 'check');
+    expect(requested).toEqual(['start', 'check']);
+    expect(commits()).toHaveLength(0);
+    expect(app.close).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument();
+  });
+
+  it('does not offer a Sparkle check in an ordinary web build', async () => {
+    vi.stubEnv('VITE_CLUTTER_SPARKLE_UPDATES', '0');
+    seed(['/web-dev-vault'], '/web-dev-vault');
+    render(<ToastProvider><AppShell /></ToastProvider>);
+    await screen.findByTestId('open-root');
+    fireEvent.click(screen.getByText('open-about'));
+    expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check for updates' })).toBeNull();
+    expect(tauri.invoke.mock.calls.filter(([command]) => command === 'sparkle_update')).toHaveLength(0);
+  });
 
   it('offers an explicit retry after closing the Space once', async () => {
     const { app, setPhase, commits } = await openWithUpdater();

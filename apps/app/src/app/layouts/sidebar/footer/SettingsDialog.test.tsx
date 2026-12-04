@@ -6,6 +6,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { Footer } from './Footer';
 import { SettingsDialog } from './SettingsDialog';
+import { LEGAL_LINKS } from '@core/legalLinks';
+
+const openExternalUrl = vi.hoisted(() => vi.fn<(url: string) => Promise<void>>());
+vi.mock('@shared/helpers/openExternalUrl', () => ({ openExternalUrl: (url: string) => openExternalUrl(url) }));
 import { SettingsDialogStateProvider } from '@features/settings/SettingsDialogState';
 import type { SpaceAvatarValue } from '@components/space-avatar/SpaceAvatar';
 import type { CollectionEntryModel } from '@features/collection/page/CollectionEntryModel';
@@ -388,31 +392,30 @@ describe('Settings dialog: renaming from a Space page', () => {
   });
 });
 
-describe('Settings dialog: offline licence reader', () => {
-  it('keeps Settings open during licence selection and native text context menus, and dismisses only the reader on Escape', async () => {
+describe('Settings dialog: About legal links and contact', () => {
+  it('opens About from Help, keeps Settings mounted while launching all legal documents and closes Settings on Escape', () => {
     vi.stubGlobal('matchMedia', () => ({
       matches: false, addEventListener: () => {}, removeEventListener: () => {},
     }));
+    openExternalUrl.mockReset().mockResolvedValue(undefined);
     renderHarness();
-    fireEvent.click(document.querySelector('.space-selector') as HTMLElement);
-    fireEvent.click(screen.getByText('Settings'));
-    fireEvent.click(screen.getByText('About Clutter'));
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }));
+    fireEvent.click(within(screen.getByRole('menu')).getByText('Contact Us'));
     const settings = document.querySelector('.settings');
-    fireEvent.keyDown(document, { key: 'Enter' });
-    const trigger = screen.getByRole('button', { name: 'View software license' });
-    fireEvent.click(trigger);
-    const reader = screen.getByRole('dialog', { name: 'Software license' });
-    const field = await within(reader).findByRole('textbox', { name: 'Software license text' });
-    const contextMenu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
-    fireEvent(field, contextMenu);
-    expect(contextMenu.defaultPrevented).toBe(false);
-    expect(document.querySelector('.settings')).toBe(settings);
-    expect(reader).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(reader).not.toBeInTheDocument();
-    expect(document.querySelector('.settings')).toBe(settings);
-    expect(screen.getByRole('heading', { name: 'About Clutter' })).toBeInTheDocument();
+    expect(settings).not.toBeNull();
+    expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Join Discord' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send email' })).toBeInTheDocument();
+    for (const name of ['Software license', 'Privacy policy', 'Third-party licenses']) {
+      fireEvent.click(screen.getByRole('link', { name }));
+      expect(document.querySelector('.settings')).toBe(settings);
+    }
+    expect(openExternalUrl.mock.calls).toEqual([[LEGAL_LINKS.softwareLicense], [LEGAL_LINKS.privacyPolicy], [LEGAL_LINKS.thirdPartyLicenses]]);
+    expect(screen.queryByRole('dialog', { name: 'Software license' })).toBeNull();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(document.querySelector('.settings')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }));
+    fireEvent.click(within(screen.getByRole('menu')).getByText('Contact Us'));
+    expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument();
   });
 });

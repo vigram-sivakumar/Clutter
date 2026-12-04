@@ -5,9 +5,16 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Settings } from './Settings';
+import { LEGAL_LINKS } from '@core/legalLinks';
+import { version } from '../../../package.json';
+import { ToastProvider } from '@components/toast/ToastProvider';
+
+const openExternalUrl = vi.hoisted(() => vi.fn<(url: string) => Promise<void>>());
+vi.mock('@shared/helpers/openExternalUrl', () => ({ openExternalUrl: (url: string) => openExternalUrl(url) }));
 
 beforeEach(() => {
   localStorage.clear();
+  openExternalUrl.mockReset().mockResolvedValue(undefined);
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
 });
@@ -37,19 +44,28 @@ describe('Settings → Editor → Layout', () => {
 });
 
 
-describe('Settings → Clutter → Contact Us', () => {
-  it('shows Discord and email support actions', () => {
+describe('Settings → About → Contact', () => {
+  it('reuses the existing contact entries, descriptions and actions', () => {
     render(<Settings />);
-    fireEvent.click(screen.getByText('Contact Us'));
-    expect(screen.getByRole('heading', { name: 'Contact Us' })).toBeInTheDocument();
-    expect(screen.getByText('Discord community')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Join Discord' })).toBeInTheDocument();
-    expect(screen.getByText('Email us')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Send email' })).toBeInTheDocument();
+    expect(screen.queryByText('Contact Us')).toBeNull();
+    fireEvent.click(screen.getByText('About'));
+    expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument();
+    const group = screen.getByText('Contact', { selector: '.settings-group__title' }).closest('.settings-group')!;
+    const entries = within(group as HTMLElement);
+    expect(entries.getByText('Discord community')).toBeInTheDocument();
+    expect(entries.getByText('Join the Clutter community to ask questions, share feedback and follow announcements')).toBeInTheDocument();
+    expect(entries.getByText('Email us')).toBeInTheDocument();
+    expect(entries.getByText('For private questions, bug reports or help with installation')).toBeInTheDocument();
+    expect(group.querySelectorAll('.settings-group__divider')).toHaveLength(1);
+    fireEvent.click(entries.getByRole('button', { name: 'Join Discord' }));
+    expect(openExternalUrl).toHaveBeenCalledWith('https://discord.gg/kbPgnmAet5');
+    fireEvent.click(entries.getByRole('button', { name: 'Send email' }));
+    expect(openExternalUrl).toHaveBeenCalledWith('https://mail.google.com/mail/?view=cm&fs=1&to=support.clutter%40gmail.com&su=Clutter%20Support');
+    expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument();
   });
 });
 
-describe('Settings → Clutter → Support Clutter', () => {
+describe('Settings → Support Clutter', () => {
   it('shows the support page from the settings sidebar without opening payment services', () => {
     render(<Settings />);
     expect(screen.queryByRole('heading', { name: 'Support Clutter' })).toBeNull();
@@ -71,36 +87,42 @@ describe('Settings → Clutter → Support Clutter', () => {
   });
 });
 
-describe('Settings → Clutter → About Clutter', () => {
-  it('shows only the approved legal entries with sentence-case copy and opens the exact local software license', async () => {
+describe('Settings → About', () => {
+  it('shows the manifest version and all three public legal documents as hyperlinks', () => {
     render(<Settings />);
-    fireEvent.click(screen.getByText('About Clutter'));
-    expect(screen.getByRole('heading', { name: 'About Clutter' })).toBeInTheDocument();
-    const titles = Array.from(document.querySelectorAll('.settings-entry__title')).map((el) => el.textContent);
-    expect(titles).toEqual(['Privacy policy', 'Software license']);
-    expect(screen.getByText('How Clutter handles your information')).toBeInTheDocument();
-    expect(screen.getByText('Free for personal and business use')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'View privacy policy' })).toBeInTheDocument();
+    fireEvent.click(screen.getByText('About'));
+    expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument();
+    expect(screen.getByText(`Version ${version}`)).toBeInTheDocument();
+    expect(document.querySelector('.about-page__icon')).toHaveAttribute('src');
+    const group = screen.getByText('Legal', { selector: '.settings-group__title' }).closest('.settings-group')!;
+    const links = within(group as HTMLElement).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual(['Software license', 'Privacy policy', 'Third-party licenses']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([LEGAL_LINKS.softwareLicense, LEGAL_LINKS.privacyPolicy, LEGAL_LINKS.thirdPartyLicenses]);
+    expect(openExternalUrl).not.toHaveBeenCalled();
+    links.forEach((link) => fireEvent.click(link));
+    expect(openExternalUrl.mock.calls).toEqual([[LEGAL_LINKS.softwareLicense], [LEGAL_LINKS.privacyPolicy], [LEGAL_LINKS.thirdPartyLicenses]]);
+    expect(screen.queryByRole('dialog', { name: 'Software license' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check for updates' })).toBeNull();
+  });
 
-    const software = screen.getByRole('button', { name: 'View software license' });
-    fireEvent.click(software);
-    const dialog = screen.getByRole('dialog', { name: 'Software license' });
-    expect(dialog).toHaveClass('confirmation');
-    const field = within(dialog).getByRole('textbox', { name: 'Software license text' });
-    expect(field).toHaveAttribute('readonly');
-    const { default: exactLicense } = await import('../../../../../LICENSE?raw');
-    expect(field).toHaveValue(exactLicense.replace(/\r\n?/g, '\n'));
-    const close = within(dialog).getByRole('button', { name: 'Close' });
-    expect(close).toHaveClass('round-icon-button');
-    expect(close.closest('.license-reader__header')).not.toBeNull();
+  it('offers the existing update callback only when the shell supplies it', () => {
+    const check = vi.fn();
+    const view = render(<Settings onCheckForUpdates={check} />);
+    fireEvent.click(screen.getByText('About'));
+    expect(check).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
+    expect(check).toHaveBeenCalledOnce();
+    view.rerender(<Settings />);
+    expect(screen.queryByRole('button', { name: 'Check for updates' })).toBeNull();
+  });
 
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'About Clutter' })).toBeInTheDocument();
-
-    fireEvent.click(software);
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Software license' })).getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'About Clutter' })).toBeInTheDocument();
+  it('reports an external-link failure without leaving About', async () => {
+    openExternalUrl.mockRejectedValueOnce(new Error('Could not open browser'));
+    render(<ToastProvider><Settings /></ToastProvider>);
+    fireEvent.click(screen.getByText('About'));
+    fireEvent.click(screen.getByRole('link', { name: 'Software license' }));
+    expect(await screen.findByText('Couldn’t open the link')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument();
   });
 });

@@ -53,7 +53,6 @@ import { PreferClutterQuoteSyntaxSetting } from './markdown-setting/PreferClutte
 import { TableHeaderSettings } from './markdown-setting/TableHeaderSettings';
 import { ResetSettings } from './reset-settings/ResetSettings';
 import { SupportPage } from './support-page/SupportPage';
-import { GetSupportPage } from './get-support-page/GetSupportPage';
 import { AboutPage } from './about-page/AboutPage';
 import type { ResetSettingsOutcome } from './reset-settings/resetSettingsToDefaults';
 
@@ -68,8 +67,7 @@ const PAGE_TITLES: Record<FixedSettingsPageId, string> = {
   layout: 'Layout',
   markdown: 'Markdown',
   support: 'Support Clutter',
-  'get-support': 'Contact Us',
-  about: 'About Clutter',
+  about: 'About',
 };
 
 interface SettingsProps {
@@ -88,9 +86,10 @@ interface SettingsProps {
    * resets the app-wide preferences only.
    */
   onResetSettings?: () => Promise<ResetSettingsOutcome>;
+  onCheckForUpdates?: () => void;
 }
 
-export function Settings({ templates, noteLocation, spaceSettings, space, onClose, onResetSettings }: SettingsProps = {}) {
+export function Settings({ templates, noteLocation, spaceSettings, space, onClose, onResetSettings, onCheckForUpdates }: SettingsProps = {}) {
   const shared = useSharedSettingsDialogState();
   const [localPageId, setLocalPageId] = useState<SettingsPageId>(DEFAULT_SETTINGS_PAGE);
   const pageId = shared?.pageId ?? localPageId;
@@ -242,8 +241,7 @@ export function Settings({ templates, noteLocation, spaceSettings, space, onClos
           </>
         )}
         {pageId === 'support' && <SupportPage />}
-        {pageId === 'get-support' && <GetSupportPage />}
-        {pageId === 'about' && <AboutPage />}
+        {pageId === 'about' && <AboutPage onCheckForUpdates={onCheckForUpdates} />}
         {pageId === 'daily-notes' && (
           <>
             <SettingsGroup title="Sidebar appearance">

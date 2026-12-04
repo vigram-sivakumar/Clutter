@@ -66,22 +66,24 @@ describe('SettingsSidebar', () => {
     expect(onSelect).toHaveBeenCalledWith('notes');
   });
 
-  it('lists Support Clutter in its own Clutter section and reports its page id', () => {
+  it('keeps Support Clutter standalone without a Clutter group heading', () => {
     const onSelect = vi.fn();
     render(<SettingsSidebar selectedId="preferences" onSelect={onSelect} />);
-
-    expect(screen.getByText('Clutter')).toBeInTheDocument();
+    expect(screen.queryByText('Clutter', { exact: true })).toBeNull();
     expect(row('Support Clutter').querySelector('[data-icon="heart"]')).not.toBeNull();
     fireEvent.click(screen.getByText('Support Clutter'));
     expect(onSelect).toHaveBeenCalledWith('support');
   });
 
-  it('lists Contact Us directly below Support Clutter and reports its page id', () => {
+  it('lists About directly below Support Clutter, with no standalone Contact page', () => {
     const onSelect = vi.fn();
-    render(<SettingsSidebar selectedId="preferences" onSelect={onSelect} />);
-    expect(row('Support Clutter').compareDocumentPosition(row('Contact Us')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(screen.getByText('Contact Us'));
-    expect(onSelect).toHaveBeenCalledWith('get-support');
+    render(<SettingsSidebar selectedId="about" onSelect={onSelect} />);
+    expect(row('Support Clutter').compareDocumentPosition(row('About')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(row('About')).toHaveClass('entry-selected');
+    expect(row('About').querySelector('[data-icon="info"]')).not.toBeNull();
+    expect(screen.queryByText('Contact Us')).toBeNull();
+    fireEvent.click(screen.getByText('About'));
+    expect(onSelect).toHaveBeenCalledWith('about');
   });
 
   it('draws the settings icon for Preferences', () => {

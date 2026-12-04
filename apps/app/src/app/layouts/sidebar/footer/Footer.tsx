@@ -176,7 +176,7 @@ export function Footer({
               onClick={() => {
                 helpMenu.hide();
                 if (settingsDialog) {
-                  settingsDialog.setPageId('get-support');
+                  settingsDialog.setPageId('about');
                   settingsDialog.setOpen(true);
                 }
               }}
