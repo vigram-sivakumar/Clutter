@@ -463,14 +463,14 @@
 }
 .note-page-canvas .rich-markdown-tag {
   padding-inline: 0.3em;
-  background: var(--md-tag-surface);
-  color: var(--md-tag-foreground);
+  background: var(--surface-tertiary);
+  color: var(--foreground-tertiary);
   border-radius: var(--md-badge-radius);
   font-size: 0.9em;
   font-weight: var(--fw-medium);
 }
 .note-page-canvas .rich-markdown-date {
-  color: var(--md-date-foreground);
+  color: var(--foreground-tertiary);
 }
 
 /* Images: constrained to the document column, never overflowing the viewport. */

@@ -9,9 +9,9 @@ describe('rich preview style ownership', () => {
       ['rich-markdown-link', '--accent'],
       ['rich-markdown-link-title', '--underline-accent'],
       ['rich-markdown-wikilink', '--foreground-primary'],
-      ['rich-markdown-tag', '--md-tag-surface'],
+      ['rich-markdown-tag', '--surface-tertiary'],
       ['rich-markdown-code', '--md-inline-code-surface'],
-      ['rich-markdown-date', '--md-date-foreground'],
+      ['rich-markdown-date', '--foreground-tertiary'],
     ]) {
       const rule = css.match(new RegExp('\\.note-page-canvas \\.' + selector + '\\s*\\{([^}]+)\\}'));
       expect(rule?.[1]).toContain(token);

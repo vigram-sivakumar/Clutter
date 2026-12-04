@@ -218,11 +218,8 @@ describe('renderRichSelection', () => {
       const span = container.querySelector('.rich-markdown-date');
       expect(span).not.toBeNull();
       expect(span).toHaveTextContent('@15 January 2020');
-      // The color itself lives in CompactMarkdown.css (jsdom does not load
-      // stylesheets), so this asserts the DOM contract the CSS rule keys
-      // off — the actual `--md-date-foreground` value is asserted by
-      // reading CompactMarkdown.css directly (see the co-located CSS test
-      // below), the same split every other construct's styling test uses.
+      // jsdom does not load stylesheets: assert the DOM contract here.
+      // RichMarkdown.css.test.ts checks the preview's shared tertiary foreground.
     });
   });
 

@@ -384,3 +384,28 @@ describe('shared link foreground contract', () => {
     expect(readFileSync(join(site, 'site.css'), 'utf8')).toContain('a { color: var(--accent);');
   });
 });
+
+
+describe('shared tag and date colour contract', () => {
+  it('retires feature-specific tag and date colour tokens throughout app and public-site sources', () => {
+    const retiredBadge = /--md-(?:tag|date)-(?:surface|foreground)\b/;
+    const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => retiredBadge.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(src, path));
+    expect(remaining).toEqual([]);
+  });
+
+  it('shares tertiary colours across tags, dates and property pills without changing date surfaces', () => {
+    const read = (path: string) => readFileSync(join(src, path), 'utf8');
+    const editor = read('features/markdown/editor/MarkdownEditor.css');
+    const preview = read('features/collection/components/note/preview/NotePageCanvas.css');
+    expect(editor).toMatch(/\.cm-editor \.tok-tag\s*\{[^}]*color:\s*var\(--foreground-tertiary\);[^}]*background:\s*var\(--surface-tertiary\)/);
+    expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-tag\s*\{[^}]*background:\s*var\(--surface-tertiary\);[^}]*color:\s*var\(--foreground-tertiary\)/);
+    const dateRule = editor.match(/\.cm-editor \.tok-date\s*\{([^}]+)\}/)?.[1]?.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(dateRule).toContain('color: var(--foreground-tertiary);');
+    expect(dateRule).not.toMatch(/(?:^|;)\s*background(?:-color)?\s*:/);
+    expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-date\s*\{[^}]*color:\s*var\(--foreground-tertiary\)/);
+    expect(read('components/property-list/Pill.css')).toContain('color: var(--foreground-tertiary);\n  background-color: var(--pill-surface);');
+    expect(read('components/property-list/PropertyList.css')).toMatch(/\.property-list__tag-suggestion\s*\{[^}]*color:\s*var\(--foreground-tertiary\)/);
+  });
+});

@@ -1760,8 +1760,8 @@
 }
 
 .cm-editor .tok-tag {
-  color: var(--md-tag-foreground);
-  background: var(--md-tag-surface);
+  color: var(--foreground-tertiary);
+  background: var(--surface-tertiary);
   border-radius: var(--md-badge-radius);
   padding: var(--md-badge-padding);
   font-size: 0.9em;
@@ -1787,8 +1787,8 @@
 
 .cm-editor .tok-date {
   font-weight: inherit;
-  color: var(--md-date-foreground);
-  /* background-color: var(--md-date-surface); */
+  color: var(--foreground-tertiary);
+  /* background-color: var(--surface-tertiary); */
   border-radius: var(--radius-sm);
   padding-block: 0.15em;
   cursor: pointer;
@@ -1802,10 +1802,10 @@
   cursor: default;
 }
 /* .cm-editor .tok-date:hover {
-  background: var(--md-date-surface);
+  background: var(--surface-tertiary);
   box-shadow:
-    var(--md-date-surface) -2px 0 0,
-    var(--md-date-surface) 2px 0 0;
+    var(--surface-tertiary) -2px 0 0,
+    var(--surface-tertiary) 2px 0 0;
 } */
 
 /*

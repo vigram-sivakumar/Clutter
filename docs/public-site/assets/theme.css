@@ -47,12 +47,6 @@
   );
 
   /* Markdown */
-  --md-tag-surface: var(--surface-tertiary);
-  --md-tag-foreground: #999999;
-
-  --md-date-surface: var(--surface-tertiary);
-  --md-date-foreground: #999999;
-
   --md-inline-code-surface: rgba(0, 0, 0, 0.04);
   --md-inline-code-foreground: #b63f4e;
   --md-inline-code-foreground-1: var(
@@ -184,12 +178,6 @@
     );
 
     /* Markdown */
-    --md-tag-surface: var(--surface-tertiary);
-    --md-tag-foreground: #999999;
-
-    --md-date-surface: var(--surface-tertiary);
-    --md-date-foreground: #999999;
-
     --md-inline-code-surface: rgba(255, 255, 255, 0.04);
     --md-inline-code-foreground: #d95662;
     --md-inline-code-foreground-1: var(

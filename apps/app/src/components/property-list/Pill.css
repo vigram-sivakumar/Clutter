@@ -25,7 +25,7 @@
   box-sizing: border-box;
   height: var(--pill-height);
 
-  color: var(--md-tag-foreground);
+  color: var(--foreground-tertiary);
   background-color: var(--pill-surface);
   border-radius: var(--md-badge-radius);
   padding-block: 0;

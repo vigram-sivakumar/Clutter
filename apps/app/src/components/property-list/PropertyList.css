@@ -233,7 +233,7 @@
 
 /* A tag suggestion row: the tag label with the pills' dimmed `#`. */
 .property-list__tag-suggestion {
-  color: var(--md-tag-foreground);
+  color: var(--foreground-tertiary);
 }
 .entry__content .property-list__tag-suggestion .pill__prefix {
   overflow: visible;

@@ -16,11 +16,8 @@
  *      (they don't come from VS Code's theme, and don't vary by tag), but
  *      they're just as clearly "code," not generic app UI — grouped here per
  *      `docs/decisions/editor-decision-log.md`'s code-surface-tokens entry,
- *      following the same construct-scoped-alias convention theme.css
- *      already uses for Tag/Date/Link/blockquote-marker
- *      (--md-tag-foreground/--md-tag-foreground etc.). Every one of these is
- *      currently just an alias onto an existing theme.css primitive — this
- *      file is a semantic layer over those values, not a new palette.
+ *      These code-surface roles are aliases onto existing theme.css values;
+ *      this file is a semantic layer over those values, not a new palette.
  *
  * Two structural layers, same shape as tokens.css → theme.css:
  *   1. Static Dark+/Light+ palette constants (both defined unconditionally
