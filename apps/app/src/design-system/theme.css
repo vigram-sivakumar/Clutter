@@ -33,7 +33,8 @@ Neutrals    charcoal / gray
   --surface-primary: var(--neutral-900);
   --surface-secondary: var(--neutral-800);
   --surface-tertiary: var(--neutral-700);
-  --surface-brand: #187cf6;
+  --accent: #6aa7f5;
+  --surface-brand: var(--accent);
 
   /* Translucent surface */
   --surface-layer: rgba(255, 255, 255, 0.035);
@@ -46,12 +47,12 @@ Neutrals    charcoal / gray
   --foreground-primary: #f4f4f4;
   --foreground-secondary: #b8b8b8;
   --foreground-tertiary: #909090;
-  --foreground-on-brand: white;
+  --foreground-on-brand: var(--surface-primary);
 
   /* Border */
   --border-medium: rgba(255, 255, 255, 0.06);
   --border-strong: rgba(255, 255, 255, 0.12);
-  --border-accent: #6aa7f5;
+  --border-accent: var(--accent);
 
   /* Inset borders */
   --shadow-inset-medium: inset 0 0 0 1px var(--border-medium);
@@ -196,7 +197,8 @@ Neutrals    charcoal / gray
   --surface-primary: var(--neutral-0);
   --surface-secondary: var(--neutral-50);
   --surface-tertiary: var(--neutral-200);
-  --surface-brand: #2e71e7;
+  --accent: #3472db;
+  --surface-brand: var(--accent);
 
   /* Translucent surface */
   --surface-layer: rgba(41, 40, 38, 0.04);
@@ -214,7 +216,7 @@ Neutrals    charcoal / gray
   /* Border */
   --border-medium: rgba(0, 0, 0, 0.08);
   --border-strong: rgba(0, 0, 0, 0.14);
-  --border-accent: #3675df;
+  --border-accent: var(--accent);
 
   /* Inset borders */
   --shadow-inset-medium: inset 0 0 0 1px var(--border-medium);

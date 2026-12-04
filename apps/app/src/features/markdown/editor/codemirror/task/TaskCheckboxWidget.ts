@@ -48,7 +48,7 @@ export class TaskCheckboxWidget extends WidgetType {
 
     if (this.checked) {
       // Filled rounded square and tick; match checkbox-checked.svg.
-      button.innerHTML = '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="16" height="16" rx="6" fill="currentColor"/><path d="M5 8.42857L6.8 11L11 5" stroke="var(--icon-on-accent, #FFF)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      button.innerHTML = '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="16" height="16" rx="6" fill="currentColor"/><path d="M5 8.42857L6.8 11L11 5" stroke="var(--foreground-on-brand, #FFF)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     } else {
       // Inset stroke gives the same 16px outer bounds and 6px outer radius.
       // Match checkbox-unchecked.svg; no per-instance SVG mask IDs.

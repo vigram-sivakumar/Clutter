@@ -50,8 +50,8 @@
 }
 
 .switch--checked .switch__thumb {
-  /* On the brand-colored track the thumb is white, as `--danger-foreground-on-surface` is on a danger surface. */
-  background: white;
+  /* The thumb contrasts with the theme's brand-coloured track. */
+  background: var(--foreground-on-brand);
   transform: translateX(
     calc(
       var(--switch-width) - var(--switch-thumb-width) - var(--switch-inset) * 2

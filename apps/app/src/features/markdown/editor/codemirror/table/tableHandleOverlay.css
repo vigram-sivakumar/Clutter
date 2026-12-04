@@ -160,7 +160,7 @@
   height: 12px;
   visibility: hidden;
   border-radius: var(--space-4);
-  color: white;
+  color: var(--foreground-on-brand);
   background: var(--border-accent);
   box-shadow: 0 0 0 3px var(--surface-primary);
   transform: scale(0);
@@ -232,7 +232,7 @@
   height: 12px;
   visibility: hidden;
   border-radius: var(--space-4);
-  color: white;
+  color: var(--foreground-on-brand);
   background: var(--border-accent);
   box-shadow: 0 0 0 3px var(--surface-primary);
   /* `rotate()` for orientation, `scale()` for the show/hide transition —

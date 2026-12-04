@@ -31,7 +31,7 @@ describe('shared foreground colour contract', () => {
         const values = Object.fromEntries([...body!.matchAll(/--foreground-([\w-]+):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual(theme === 'dark'
-          ? { primary: '#f4f4f4', secondary: '#b8b8b8', tertiary: '#909090', 'on-brand': 'white' }
+          ? { primary: '#f4f4f4', secondary: '#b8b8b8', tertiary: '#909090', 'on-brand': 'var(--surface-primary)' }
           : { primary: '#292826', secondary: '#55534f', tertiary: '#9c9994', 'on-brand': 'white' });
       }
     }
@@ -66,7 +66,7 @@ describe('shared surface colour contract', () => {
         primary: ['var(--neutral-0)', 'var(--neutral-900)'],
         secondary: ['var(--neutral-50)', 'var(--neutral-800)'],
         tertiary: ['var(--neutral-200)', 'var(--neutral-700)'],
-        brand: ['#187cf6', '#2e71e7'],
+        brand: ['var(--accent)', 'var(--accent)'],
         layer: ['rgba(255, 255, 255, 0.035)', 'rgba(41, 40, 38, 0.04)'],
       };
       const declarations = [...css.matchAll(/--surface-([\w-]+):\s*([^;]+);/g)];
@@ -118,20 +118,22 @@ describe('shared border colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('keeps three border colours and preserves independent brand, link and inline-code colours', () => {
+  it('shares the brand and border accent while preserving link and inline-code colours', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const themes = [...css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)];
       expect(themes.map((match) => match[1]).sort()).toEqual(['dark', 'light']);
       for (const [, theme, body] of themes) {
-        const values = Object.fromEntries([...body!.matchAll(/--(border-[\w-]+|md-inline-code-surface|surface-brand|md-link-foreground|shadow-inset-accent):\s*([^;]+);/g)]
+        const values = Object.fromEntries([...body!.matchAll(/--(accent|border-[\w-]+|md-inline-code-surface|surface-brand|md-link-foreground|shadow-inset-accent|foreground-on-brand):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual({
           'border-medium': theme === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.08)',
           'border-strong': theme === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.14)',
-          'border-accent': theme === 'dark' ? '#6aa7f5' : '#3675df',
+          accent: theme === 'dark' ? '#6aa7f5' : '#3472db',
+          'border-accent': 'var(--accent)',
           'shadow-inset-accent': 'inset 0 0 0 1px var(--border-accent)',
-          'surface-brand': theme === 'dark' ? '#187cf6' : '#2e71e7',
+          'surface-brand': 'var(--accent)',
+          'foreground-on-brand': theme === 'dark' ? 'var(--surface-primary)' : 'white',
           'md-link-foreground': theme === 'dark' ? '#4f91ff' : '#2d72de',
           'md-inline-code-surface': theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.04)',
         });
@@ -159,5 +161,41 @@ describe('shared border colour contract', () => {
     expect(read('features/markdown/editor/codemirror/table/tableSelectionOverlay.css')).toContain('border: 2px solid var(--border-accent)');
     expect(read('features/collection/components/media/CollectionMedia.css')).toContain('var(--shadow-inset-accent)');
     expect(read('features/collection/components/entry/CollectionEntryProperties.css')).toContain('var(--shadow-inset-accent)');
+  });
+});
+
+
+describe('shared accent foreground contract', () => {
+  it('uses the same on-brand foreground for switches, table handles and every checkbox rendering path', () => {
+    const read = (path: string) => readFileSync(join(src, path), 'utf8');
+    expect(read('components/switch/Switch.css')).toMatch(/\.switch--checked \.switch__thumb\s*\{[^}]*background:\s*var\(--foreground-on-brand\)/);
+    const handles = read('features/markdown/editor/codemirror/table/tableHandleOverlay.css');
+    for (const axis of ['column', 'row']) {
+      expect(handles).toMatch(new RegExp('\\.cm-table-' + axis + '-handle-icon\\s*\\{[^}]*color:\\s*var\\(--foreground-on-brand\\);\\s*background:\\s*var\\(--border-accent\\)'));
+    }
+    for (const path of [
+      'shared/icon/svg/checkbox-checked.svg',
+      'shared/icon/svg/checkbox-indeterminate.svg',
+      'features/markdown/editor/codemirror/task/TaskCheckboxWidget.ts',
+      'features/markdown/render/renderMarkdownBlocks.tsx',
+    ]) {
+      expect(read(path)).toContain('stroke="var(--foreground-on-brand, #FFF)"');
+      expect(read(path)).not.toContain('--icon-on-accent');
+    }
+  });
+
+  it('meets 4.5:1 contrast for the approved filled button colour pairs', () => {
+    const luminance = (hex: string) => {
+      const channels = hex.match(/[\da-f]{2}/gi)!.map((part) => {
+        const v = parseInt(part, 16) / 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
+    };
+    for (const [background, foreground] of [['3472db', 'ffffff'], ['6aa7f5', '1a1a1a']]) {
+      const a = luminance(background!);
+      const b = luminance(foreground!);
+      expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

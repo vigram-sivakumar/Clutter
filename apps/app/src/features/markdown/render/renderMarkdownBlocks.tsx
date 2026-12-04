@@ -88,7 +88,7 @@ function TaskCheckboxIcon({ checked }: { checked: boolean }): ReactNode {
           <rect x="0" y="0" width="16" height="16" rx="6" fill="currentColor" />
           <path
             d="M5 8.42857L6.8 11L11 5"
-            stroke="var(--icon-on-accent, #FFF)"
+            stroke="var(--foreground-on-brand, #FFF)"
             strokeWidth="1.5"
             strokeLinecap="round"
             strokeLinejoin="round"
