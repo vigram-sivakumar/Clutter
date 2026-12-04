@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: '83159340152326a8584868ff01790d72406935a4'
+          ref: '3000b23254c4f236e1988ea67963353cabd3595c'
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
@@ -23,7 +23,7 @@ jobs:
           package-manager-cache: false
       - name: Confirm exact baseline and install
         run: |
-          test "$(git rev-parse HEAD)" = '83159340152326a8584868ff01790d72406935a4'
+          test "$(git rev-parse HEAD)" = '3000b23254c4f236e1988ea67963353cabd3595c'
           npm ci --no-audit --no-fund
       - name: Build loopback package using disposable file-based key
         shell: bash
@@ -106,6 +106,12 @@ jobs:
           EXTRACT="$(mktemp -d "$RUNNER_TEMP/clutter-zip.XXXXXX")"
           ditto -x -k "$ZIP" "$EXTRACT"
           bash apps/app/scripts/verify-bundle.sh "$EXTRACT/Clutter.app" --sparkle-integration
+          # The refreshed source notice file must reach both signed bundles unchanged.
+          NOTICE="apps/app/src-tauri/THIRD-PARTY-NOTICES.txt"
+          cmp "$NOTICE" "$APP/Contents/Resources/Licenses/THIRD-PARTY-NOTICES.txt"
+          cmp "$NOTICE" "$EXTRACT/Clutter.app/Contents/Resources/Licenses/THIRD-PARTY-NOTICES.txt"
+          shasum -a 256 "$NOTICE" "$APP/Contents/Resources/Licenses/THIRD-PARTY-NOTICES.txt" "$EXTRACT/Clutter.app/Contents/Resources/Licenses/THIRD-PARTY-NOTICES.txt"
+          echo "Packaged third-party notices match checked-in source byte-for-byte"
           python3 -I apps/app/scripts/compare-bundles.py "$APP" "$EXTRACT/Clutter.app"
           shasum -a 256 "$ZIP" "$FEED"
           echo "Verified loopback archive only. No production signing, installation or publication."
