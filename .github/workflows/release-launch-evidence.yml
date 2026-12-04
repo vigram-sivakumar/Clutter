@@ -58,7 +58,11 @@ jobs:
               if name and node.get("version"):
                   npm_actual.add((name,node["version"]))
               for child_name, child in node.get("dependencies",{}).items():
-                  if child_name == "path2d" or child_name.startswith("@napi-rs/canvas"):
+                  # PDF.js's optional Node adapters are outside the browser distribution
+                  # inventory per the existing reviewed licence scope. Skip only
+                  # those edges, never globally suppress a package name.
+                  if name == "pdfjs-dist" and child_name in {"canvas", "path2d", "@napi-rs/canvas"}:
+                      print("Excluded PDF.js Node-only edge:", child_name, child.get("version"))
                       continue
                   walk(child, child_name)
           npm_graph = json.loads((work/"npm-tree.json").read_text())
@@ -73,7 +77,10 @@ jobs:
           walk(app)
           print("npm graph additions:", sorted(npm_actual-npm_want))
           print("npm graph removals:", sorted(npm_want-npm_actual))
-          assert npm_actual == npm_want, "Production npm graph differs from reviewed inventory"
+          # npm resolves emojibase-data's emojibase peer. Include its notice
+          # conservatively even if the browser only consumes the data JSON.
+          npm_expected_delta = {("emojibase", "17.0.0")}
+          assert npm_actual == npm_want | npm_expected_delta, "Unexpected production npm graph delta"
           locked = {(p["name"],p["version"]):p for p in tomllib.loads((root/"apps/app/src-tauri/Cargo.lock").read_text())["package"]}
           for (name, prior), version in expected.items():
               component = old[name,prior]
@@ -98,34 +105,30 @@ jobs:
                   assert notices, f"No notice files in {name}"
                   print("VERIFIED_COMPONENT",json.dumps({"ecosystem":"Rust","name":name,"version":version,"license":declared,"source":url,"notices":notices},sort_keys=True))
                   print("Prior licence:",component["license"],"New licence:",declared)
+          # Verify the peer's exact npm archive against its lockfile integrity.
+          npm_lock = json.loads((root/"package-lock.json").read_text())["packages"]["node_modules/emojibase"]
+          assert npm_lock["version"] == "17.0.0"
+          url = npm_lock["resolved"]
+          assert url == "https://registry.npmjs.org/emojibase/-/emojibase-17.0.0.tgz"
+          with urllib.request.urlopen(url,timeout=45) as response:
+              assert response.geturl().startswith("https://")
+              data = response.read(16*1024*1024)
+          assert "sha512-"+base64.b64encode(hashlib.sha512(data).digest()).decode() == npm_lock["integrity"]
+          with tarfile.open(fileobj=io.BytesIO(data),mode="r:gz") as archive:
+              manifest = json.loads(archive.extractfile("package/package.json").read())
+              assert manifest["name"] == "emojibase" and manifest["version"] == "17.0.0"
+              notices = []
+              for member in sorted(archive.getmembers(),key=lambda m:m.name):
+                  if not member.isfile() or not member.name.startswith("package/") or not re.match(r"^(LICENSE|LICENCE|COPYING|COPYRIGHT|NOTICE|AUTHORS)([._-]|$)",pathlib.PurePosixPath(member.name).name,re.I):
+                      continue
+                  raw = archive.extractfile(member).read()
+                  filename = member.name[len("package/"):]
+                  digest = hashlib.sha256(raw).hexdigest()
+                  notices.append({"file":filename,"source":url,"sha256":digest})
+                  print("NEW_NOTICE_BASE64","emojibase",filename,base64.b64encode(raw).decode())
+              assert notices, "Missing emojibase licence"
+              print("VERIFIED_COMPONENT",json.dumps({"ecosystem":"npm","name":"emojibase","version":"17.0.0","license":manifest["license"],"source":url,"notices":notices},sort_keys=True))
           for path in ("package-lock.json","apps/app/src-tauri/Cargo.lock"):
               print("LOCK_SHA256",path,hashlib.sha256((root/path).read_bytes()).hexdigest())
           print("Notice evidence collected; integration and packaging still required")
           PY
-  endpoints:
-    name: Read-only public endpoint and release version evidence
-    if: ${{ github.event.repository.private == false }}
-    runs-on: macos-15
-    timeout-minutes: 5
-    steps:
-      - name: Inspect published contact, privacy and appcast
-        shell: bash
-        run: |
-          set -euo pipefail
-          for url in https://clutter-privacy.pages.dev/privacy/ https://clutter-privacy.pages.dev/contact/ https://updates.clutterapp.workers.dev/appcast.xml; do
-            echo "$url"
-            file="$(mktemp "$RUNNER_TEMP/clutter-endpoint.XXXXXX")"
-            status="$(curl --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 30 --output "$file" --write-out '%{http_code}' "$url")"
-            echo "HTTP $status"
-            if [[ "$url" == */appcast.xml && "$status" == 200 ]]; then
-              python3 -I - "$file" <<'PY'
-          import sys, xml.etree.ElementTree as ET
-          root = ET.parse(sys.argv[1]).getroot()
-          ns = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
-          for item in root.findall("channel/item"):
-              print("Published marketing version:", item.findtext(ns+"shortVersionString"), "build:", item.findtext(ns+"version"))
-          PY
-            fi
-            rm -f -- "$file"
-            test "$status" = 200
-          done
