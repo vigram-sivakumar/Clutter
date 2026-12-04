@@ -895,9 +895,9 @@ Licence MIT
 Source https://crates.io/api/v1/crates/phf_shared/0.13.1/download
 Notice LICENSE | SHA-256 0ab4d106b6faac07fb6a051815fd1b4d862d730895e2d7d7358c2f13565e7a38
 
-Rust pin-project-lite 0.2.17
+Rust pin-project-lite 0.2.19
 Licence Apache-2.0 OR MIT
-Source https://crates.io/api/v1/crates/pin-project-lite/0.2.17/download
+Source https://crates.io/api/v1/crates/pin-project-lite/0.2.19/download
 Notice LICENSE-APACHE | SHA-256 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594
 Notice LICENSE-MIT | SHA-256 23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3
 
@@ -1614,9 +1614,9 @@ Licence Unicode-3.0
 Source https://crates.io/api/v1/crates/yoke/0.8.3/download
 Notice LICENSE | SHA-256 f367c1b8e1aa262435251e442901da4607b4650e0e63a026f5044473ecfb90f2
 
-Rust yoke-derive 0.8.3
+Rust yoke-derive 0.8.4
 Licence Unicode-3.0
-Source https://crates.io/api/v1/crates/yoke-derive/0.8.3/download
+Source https://crates.io/api/v1/crates/yoke-derive/0.8.4/download
 Notice LICENSE | SHA-256 f367c1b8e1aa262435251e442901da4607b4650e0e63a026f5044473ecfb90f2
 
 Rust zerofrom 0.1.8
@@ -1879,6 +1879,11 @@ npm crelt 1.0.7
 Licence MIT
 Source https://registry.npmjs.org/crelt/-/crelt-1.0.7.tgz
 Notice LICENSE | SHA-256 23852ebf6aef7fadffc92514b3c5df163a8651f2c3ed0dbb494cb49d93bd5de5
+
+npm emojibase 17.0.0
+Licence MIT
+Source https://registry.npmjs.org/emojibase/-/emojibase-17.0.0.tgz
+Notice LICENSE | SHA-256 5c4e1582dcae9429a5d00ec0a64185c3a711f9757b2308fdf275d90b120f6149
 
 npm emojibase-data 17.0.0
 Licence MIT
