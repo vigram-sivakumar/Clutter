@@ -45,7 +45,7 @@ describe('shared foreground colour contract', () => {
     expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inset-light\),\s*var\(--shadow-sm\)/);
     expect(collection).toMatch(/\.collection-header-actions__add-button-divider\s*\{[^}]*background:\s*var\(--border-strong\)/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inset-light\)/);
-    expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--shadow-inset-light\)/);
+    expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--shadow-inset-medium\)/);
     expect(read('components/button/Button.css')).toContain('.button.button--outline-fill:not(:disabled):hover');
     expect(read('components/drag-ghost/DragGhost.css')).toMatch(/background:\s*var\(--surface-brand\);\s*color:\s*var\(--foreground-on-brand\);/);
   });
