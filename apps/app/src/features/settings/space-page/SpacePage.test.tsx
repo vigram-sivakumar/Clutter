@@ -45,12 +45,12 @@ describe('SpacePage', () => {
     render(<SpacePage name="Beta" path="/Users/me/Beta" onRemove={onRemove} />);
   const dialog = () => screen.queryByText('Remove space?');
 
-  it('shows Remove space as a danger button with its description, and asks first instead of removing', () => {
+  it('shows Remove space as an outline-danger button with its description, and asks first instead of removing', () => {
     const onRemove = vi.fn();
     beta(onRemove);
 
     const button = screen.getByRole('button', { name: 'Remove space' });
-    expect(button).toHaveClass('button--danger');
+    expect(button).toHaveClass('button--outline-danger', 'button--large');
     expect(screen.getByText(/Its files and folders will remain on your device/)).toBeInTheDocument();
     expect(dialog()).toBeNull();
 
@@ -304,7 +304,7 @@ describe('SpacePage: renaming the open Space', () => {
   it('leaves the Remove space entry as it was', () => {
     render(<SpacePage name="Alpha" path="/Users/me/Alpha" onRename={vi.fn(async () => ({}))} onRemove={vi.fn()} />);
 
-    expect(screen.getByRole('button', { name: 'Remove space' })).toHaveClass('button--danger');
+    expect(screen.getByRole('button', { name: 'Remove space' })).toHaveClass('button--outline-danger', 'button--large');
   });
 
   describe('without the confirmation (the default)', () => {

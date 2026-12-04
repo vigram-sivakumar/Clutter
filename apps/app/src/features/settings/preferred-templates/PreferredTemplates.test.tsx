@@ -588,14 +588,14 @@ describe('PreferredTemplates — the default daily note template', () => {
     return { fileSystem, store, source, view };
   }
 
-  it("is None by default: a small \"Select template\" button under its own \"Today's template\" entry, above Preferred templates", async () => {
+  it("is None by default: a large \"Select template\" button under its own \"Today's template\" entry, above Preferred templates", async () => {
     await act(async () => void (await mountDaily()));
     const entries = Array.from(document.querySelectorAll('.settings-entry__title')).map((el) => el.textContent);
     expect(entries).toEqual(["Today's template", 'Preferred templates']);
     expect(
       screen.getByText("Choose which template to apply when creating today's daily note")
     ).toBeInTheDocument();
-    expect(selectButton()).toHaveClass('button--small', 'button--outline');
+    expect(selectButton()).toHaveClass('button--large', 'button--outline');
     expect(selectButton().querySelector('.app-icon')).toBeNull();
     expect(defaultRow()).toBeNull();
   });
