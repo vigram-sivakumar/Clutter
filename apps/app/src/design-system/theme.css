@@ -107,7 +107,7 @@ Neutrals    charcoal / gray
   );
 
   --md-tag-surface: var(--surface-tertiary);
-  --md-tag-foreground: var(--foreground-secondary);
+  --md-tag-foreground: #999999;
 
   --md-date-surface: var(--surface-tertiary);
   --md-date-foreground: #999999;
@@ -279,7 +279,7 @@ Neutrals    charcoal / gray
   );
 
   --md-tag-surface: var(--surface-tertiary);
-  --md-tag-foreground: var(--foreground-secondary);
+  --md-tag-foreground: #999999;
 
   --md-date-surface: var(--surface-tertiary);
   --md-date-foreground: #999999;
