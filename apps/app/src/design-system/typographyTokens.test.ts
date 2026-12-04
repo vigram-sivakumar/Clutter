@@ -40,9 +40,9 @@ describe('application typography usage contract', () => {
     const tokens = read('design-system/tokens.css');
     expect(Object.fromEntries([...tokens.matchAll(/--text-ui-([a-z-]+):\s*(\d+)px;/g)].map(([, name, size]) => [name, Number(size)]))).toEqual({
       title: 20,
-      body: 14,
+      body: 13,
       control: 13,
-      secondary: 12,
+      caption: 12,
     });
     const retired = /--text-(?:label(?:-small)?|body-small|caption)(?![\w-])/;
     expect(tokens).not.toMatch(retired);
@@ -115,13 +115,13 @@ describe('application typography usage contract', () => {
     expect(fontSizes('features/settings/settings-page/SettingsPage.css', '.settings-page__title')).toEqual(['var(--text-ui-title)']);
   });
 
-  it('keeps document and graphical metrics independent of UI role changes', () => {
+  it('keeps canonical document and graphical metrics independent of UI body changes', () => {
     const tokens = read('design-system/tokens.css');
     for (const [name, size] of Object.entries({
-      'text-display': 36, 'text-heading-1': 28, 'text-heading-2': 24,
-      'text-heading-3': 20, 'text-heading-4': 18, 'text-heading-5': 16,
-      'text-heading-6': 14, 'text-md-body': 15,
-      'text-md-compact': 14, 'text-md-annotation': 12, 'icon-emoji-inline': 14,
+      'text-md-title': 36, 'text-md-heading-1': 28, 'text-md-heading-2': 24,
+      'text-md-heading-3': 20, 'text-md-heading-4': 18, 'text-md-heading-5': 16,
+      'text-md-heading-6': 14, 'text-md-body': 15,
+      'text-md-compact': 14, 'icon-emoji-inline': 14,
     })) {
       expect(tokens).toContain(`--${name}: ${size}px;`);
     }
@@ -131,11 +131,44 @@ describe('application typography usage contract', () => {
   });
 });
 
+describe('staged typography token compatibility', () => {
+  it('resolves old names to the single canonical role without changing consumer assignments', () => {
+    const tokens = read('design-system/tokens.css');
+    const values = Object.fromEntries([...tokens.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value?.trim()]));
+    const expected: Record<string, string> = {
+      '--text-ui-secondary': '--text-ui-caption',
+      '--lh-ui-secondary': '--lh-ui-caption',
+      '--text-md-annotation': '--text-ui-caption',
+      '--lh-md-annotation': '--lh-ui-caption',
+    };
+    for (const kind of ['text', 'lh', 'ls']) {
+      expected[`--${kind}-display`] = `--${kind}-md-title`;
+      for (let level = 1; level <= 6; level++) {
+        expected[`--${kind}-heading-${level}`] = `--${kind}-md-heading-${level}`;
+      }
+    }
+    for (const [legacy, canonical] of Object.entries(expected)) {
+      expect(values[legacy], legacy).toBe(`var(${canonical})`);
+      expect(values[canonical], canonical).toBeDefined();
+    }
+    expect(values['--text-md-compact']).toBe('14px');
+    expect(Object.fromEntries([...tokens.matchAll(/--lh-md-(title|heading-[1-6]|body):\s*(\d+)px;/g)].map(([, name, value]) => [name, Number(value)]))).toEqual({
+      title: 40, 'heading-1': 36, 'heading-2': 32, 'heading-3': 28,
+      'heading-4': 24, 'heading-5': 24, 'heading-6': 24, body: 24,
+    });
+    expect(Object.fromEntries([...tokens.matchAll(/--ls-md-(title|heading-[1-6]|body):\s*([^;]+);/g)].map(([, name, value]) => [name, value?.trim()]))).toEqual({
+      title: '-0.02em', 'heading-1': '-0.02em', 'heading-2': '-0.01em',
+      'heading-3': '-0.01em', 'heading-4': '0', 'heading-5': '0',
+      'heading-6': '0', body: '0',
+    });
+  });
+});
+
 describe('application line-height roles', () => {
   it('defines four semantic UI line heights without changing document geometry', () => {
     const tokens = read('design-system/tokens.css');
     expect(Object.fromEntries([...tokens.matchAll(/--lh-ui-([a-z-]+):\s*(\d+)px;/g)].map(([, name, height]) => [name, Number(height)]))).toEqual({
-      title: 28, body: 20, control: 20, secondary: 16,
+      title: 28, body: 20, control: 20, caption: 16,
     });
     expect(tokens).toContain('--ls-ui: 0;');
     expect(tokens).toContain('--lh-md-body: 24px;');
@@ -221,7 +254,8 @@ describe('document line-height authority', () => {
     const tokens = read('design-system/tokens.css');
     expect(tokens).toContain('--text-md-body: 15px;');
     expect(tokens).toContain('--lh-md-body: 24px;');
-    expect(tokens).toContain('--lh-md-annotation: 16px;');
+    expect(tokens).toContain('--lh-ui-caption: 16px;');
+    expect(tokens).toContain('--lh-md-annotation: var(--lh-ui-caption);');
     expect(tokens).toContain('--ls-md-body: 0;');
     const editor = read('features/markdown/editor/MarkdownEditor.css');
     expect(editor).toContain('height: var(--lh-md-body);');
