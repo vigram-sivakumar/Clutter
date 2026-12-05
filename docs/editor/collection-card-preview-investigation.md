@@ -264,3 +264,28 @@ These values exactly reproduce §13. Both reports still show document.visibility
 Visible-reference median capture/encode/write/diagnostic milliseconds by actual width: 720px 66.87, 960px 71.57, 1440px 78.54. File size ranges identical to §13. 720px remains leading collection-card output candidate, not final hover/large display policy.
 
 **Next diagnostic:** establish a genuinely visible document control (assert visibilityState visible and report focus state) using the actual app editor or an explicitly opted-in foreground synthetic reference only. Production capture must never activate a window. Compare initial and subsequent CM6 height-map, in-view/viewport state and layer lifecycle with the hidden instance, including geometry after fonts and table-widget sizing. Inspect shared fencedCodeVisualBounds and CM6 measurement readiness; do not add preview CSS, synthetic decoration or source changes as workaround. If actual editor differs, isolate hidden readiness; if actual editor exhibits the same defect, fix at the shared owner only after reproduction and contract review. Keep media corpus, Tauri integration and cache milestones pending. No production change or additional regression execution in this evidence-only checkpoint.
+
+
+## 15. Targeted measurement diagnostic v3 (2026-12-05)
+
+Candidate `46438cf8ca7eea3cbac13a957ea7bb25f318c3db` modifies only the standalone probe. Earlier comparisons showed a missing existing CM6 background marker before rasterisation and no pixel difference between two documents whose WebKit visibility was hidden. No production root cause is proven yet.
+
+CodeMirror's [system guide](https://codemirror.net/docs/guide/) describes its animation-frame measurement phase; the [reference](https://codemirror.net/docs/ref/) exposes requestMeasure read/write callbacks and public geometry queries. The next experiment tests scheduling and geometry rather than using a private measure() method, arbitrary CSS changes or a replacement background painter. Exact pinned implementation internals were not independently retrieved from the public source in this step.
+
+- `--diagnose-hidden`: preserves the invisible, nonactivating window and unchanged foreground-app requirement.
+- `--foreground-reference`: explicitly opted-in synthetic diagnostic only; uses a regular, titled/key test window, activates the standalone application, and requires both native foreground/key state and document.visibilityState=visible. Checks visibility again at capture. On exit attempts to restore the former foreground application if the probe is still active. Never use foreground activation in production capture.
+- Both modes capture just six images: short/trailing/long fixture × light/dark, 720 actual output pixels, 720 CSS px height cap. Same canonical width, editor factory and CSS. No repeated density sweep.
+- Reports first observation, stable pre-extra-measure state, post-extra-measure state and post-capture state; includes CM6 inView, visible ranges, viewport, contentDOM height, contentHeight before/after geometry read, measurement request/read/write counts, independent requestAnimationFrame callback count, document origin/padding, shared fencedCodeVisualBounds and existing marker/line geometry. The extra diagnostic uses public requestMeasure and lineBlockAt; one bounded observation interval is for diagnosis, not a production readiness guarantee. Matching marker-to-line extent is required in diagnostic modes, in addition to earlier nonblank/width/aspect/source/window checks. These checks still cannot substitute for visual review or a normal Tauri editor comparison.
+- No production or CSS edits, no dependency/cache changes, no full regression manually triggered. Source-reviewed only; native compile and execution not established here. Foreground control may fail on a particular macOS environment; report that failure rather than interpreting it as a successful visible comparison.
+
+Run from the existing testing-branch checkout:
+
+```sh
+git pull --ff-only
+bash apps/app/devtools/collection-preview-snapshot.sh --diagnose-hidden
+bash apps/app/devtools/collection-preview-snapshot.sh --foreground-reference
+```
+
+Keep the foreground synthetic window active while it runs. Retain both output directories even if an assertion fails. Compare request/read/write and frame progress, inView and exact marker bounds across the same fixtures. If foreground geometry resolves and hidden does not, narrow the cause to the hidden layout/measurement lifecycle and find a supported nonactivating mechanism. If both remain wrong, reproduce in the actual normal editor before altering the shared owner. If both resolve after a measured phase, prove the minimal deterministic readiness contract before adopting it. A missing frame callback alone is not proof of root cause.
+
+**Resume at §15** with both reports; no cache or production migration until the parity issue is resolved. Existing owner's single-source CSS and visual fidelity requirement in §12 remains binding.
