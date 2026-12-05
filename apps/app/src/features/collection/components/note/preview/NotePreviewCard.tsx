@@ -1,11 +1,13 @@
 import type { SystemIcon } from '@shared/icon';
 import { CardTitleSection } from '@features/collection/components/card/CardTitleSection';
-import { NotePageCanvas } from './NotePageCanvas';
+import { SnapshotNoteBody } from './SnapshotNoteBody';
 import { resolveNoteCoverUrl, type NotePreviewResolvers } from '../notePreviewResolvers';
 import '../../collectionTokens.css';
 import './NotePreviewCard.css';
 
 export interface NotePreviewCardProps {
+  /** Resolved source-note identity; null is an unresolved link. Never use the display label as a cache key. */
+  pageId: string | null;
   title: string;
   emoji?: string;
   icon?: SystemIcon;
@@ -21,14 +23,14 @@ export interface NotePreviewCardProps {
 }
 
 /**
- * A note as a read-only card for a floating preview (the WikiLink hover): the
- * note's page canvas (cover + body, scaled as one — NotePageCanvas),
- * optionally under the shared card title section, on the floating surface of a
- * menu (opaque, with a shadow — unlike a collection card's translucent tint),
- * inert — no role, no focus, no click target — at a fixed size of its own. With
- * nothing to render it shows "Empty note" instead of an empty canvas.
+ * Floating note preview surface. Its body borrows the same Space service as
+ * collection cards when the snapshot candidate is enabled. Cover and title
+ * stay separate from raster identity; the disabled path retains the existing
+ * canvas. This component does not own hover activation or editor interaction.
+ * Empty/unresolved targets retain the existing "Empty note" presentation.
  */
 export function NotePreviewCard({
+  pageId,
   title,
   emoji,
   icon = 'note',
@@ -39,16 +41,18 @@ export function NotePreviewCard({
   showHeader = false,
   resolvers,
 }: NotePreviewCardProps) {
-  const isEmpty = markdown.trim().length === 0;
+  const isEmpty = pageId === null || markdown.trim().length === 0;
 
   return (
     <div className="note-preview-card">
       {showHeader && <CardTitleSection title={title} icon={icon} emoji={emoji} />}
 
-      {isEmpty ? (
+      {isEmpty || pageId === null ? (
         <div className="note-preview-card__empty">Empty note</div>
       ) : (
-        <NotePageCanvas
+        <SnapshotNoteBody
+          pageId={pageId}
+          inset="var(--space-4)"
           className={showHeader ? undefined : 'note-page-canvas--headless'}
           markdown={markdown}
           coverUrl={resolveNoteCoverUrl(cover ?? undefined, coverHidden, resolvers)}

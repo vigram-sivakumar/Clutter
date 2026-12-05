@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SnapshotConsumerContext, type SnapshotConsumer } from '../../../snapshots/SnapshotConsumerContext';
 import type { SnapshotState } from '../../../snapshots/SnapshotService';
 import { SnapshotNoteBody } from './SnapshotNoteBody';
+import { NotePreviewCard } from './NotePreviewCard';
 import { CollectionCard } from '../../card/CollectionCard';
 import { toNoteCardProps } from '../toNoteCardProps';
 import { noteEntry } from '../../../testing/collectionEntry';
@@ -61,6 +62,7 @@ describe('snapshot note body', () => {
     );
     expect(f.request).not.toHaveBeenCalled();
     expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
+    expect(container.querySelectorAll('.snapshot-note-body__skeleton > span')).toHaveLength(4);
     f.visible(true);
     expect(f.request).toHaveBeenCalledWith('a', 'visible');
     expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
@@ -163,5 +165,57 @@ describe('snapshot note body', () => {
     fireEvent.keyDown(raster, { key: 'Enter' });
     fireEvent.keyDown(raster, { key: ' ' });
     expect(onClick).not.toHaveBeenCalled();
+  });
+});
+
+describe('floating note preview snapshot consumer', () => {
+  it('borrows the existing service by source id, keeps header and cover separate and releases on close', () => {
+    const f = fixture();
+    const { container, unmount } = render(<SnapshotConsumerContext.Provider value={f.service}>
+      <NotePreviewCard pageId="source-note" title="Alias" markdown="Body"
+        showHeader cover="cover.png" coverPositionAbove={25}
+        resolvers={{ resolveCoverImage: () => 'asset://localhost/cover.png' }} />
+    </SnapshotConsumerContext.Provider>);
+    f.visible(true);
+    expect(f.request).toHaveBeenCalledWith('source-note', 'visible');
+    expect(f.retainVisible).toHaveBeenCalledWith('source-note');
+    expect(container.querySelector('.note-preview-card')).toHaveTextContent('Alias');
+    expect(container.querySelector('.snapshot-note-body__cover img')).toHaveAttribute('src', 'asset://localhost/cover.png');
+    expect(container.querySelector<HTMLElement>('.snapshot-note-body__cover img')?.style.objectPosition).toBe('50% 25%');
+    expect(container.querySelectorAll('.snapshot-note-body__skeleton > span')).toHaveLength(4);
+    f.publish({ status: 'failed' });
+    expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
+    expect(container.querySelector('.note-preview-card__empty')).toBeNull();
+    f.publish(ready());
+    const raster = container.querySelector('img.snapshot-note-body__image')!;
+    fireEvent.load(raster);
+    expect(container.querySelector('.snapshot-note-body__skeleton')).toBeNull();
+    expect(container.querySelector('.note-page-canvas__page, .cm-editor, [tabindex], button, a')).toBeNull();
+    unmount();
+    expect(f.release).toHaveBeenCalledOnce();
+    expect(f.revoke).toHaveBeenCalledOnce();
+  });
+
+  it('retains empty/unresolved behaviour and never requests an unresolved target', () => {
+    const f = fixture();
+    const { container, rerender } = render(<SnapshotConsumerContext.Provider value={f.service}>
+      <NotePreviewCard pageId={null} title="Missing" />
+    </SnapshotConsumerContext.Provider>);
+    expect(container).toHaveTextContent('Empty note');
+    expect(container.querySelector('.snapshot-note-body')).toBeNull();
+    rerender(<SnapshotConsumerContext.Provider value={f.service}>
+      <NotePreviewCard pageId="empty" title="Empty" markdown=" " />
+    </SnapshotConsumerContext.Provider>);
+    expect(container).toHaveTextContent('Empty note');
+    expect(f.request).not.toHaveBeenCalled();
+    expect(f.retainVisible).not.toHaveBeenCalled();
+  });
+
+  it('retains the disabled path, headless inset and cover visibility', () => {
+    const { container } = render(<NotePreviewCard pageId="a" title="A" markdown="Body"
+      cover="cover.png" coverHidden resolvers={{ resolveCoverImage: () => 'asset://localhost/cover.png' }} />);
+    expect(container.querySelector('.note-page-canvas--headless')).not.toBeNull();
+    expect(container.querySelector('.note-page-canvas__body')).toHaveTextContent('Body');
+    expect(container.querySelector('img, .snapshot-note-body')).toBeNull();
   });
 });

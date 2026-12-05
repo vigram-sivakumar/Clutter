@@ -837,3 +837,19 @@ Verify integrated focused gate and repeat width-change/reload observation:
 git pull --ff-only
 VITE_CLUTTER_SNAPSHOT_CARDS=1 bash apps/app/devtools/verify-collection-snapshot.sh --run-app
 ```
+
+## 56. M4d / M5a — approved skeleton geometry and shared floating-preview surface
+
+Base `1268b0b707b99a43dd9f91e17ad54e062cb37a93`. Owner observed the previous skeleton in the running app, rejected its short uneven bars, chose four equal full-width bars, 20px height, 8px gap and 8px radius, retaining the synchronised pulse. The approved visual example uses a 1.6s group pulse from .04 to .11 of the foreground colour, returning to .04; use existing spacing/radius/foreground tokens, 104px total natural height before existing viewport clipping, no additional skeleton padding. Static .07 opacity for reduced motion and offscreen/startup placeholders. No stagger, shimmer or distinct loading widget. Existing §55 retry/state/decode rules remain in force; owner visual inspection does not establish the complete previous gate.
+
+Owner also directed proceeding to the next milestone. M5a migrates the existing exported floating NotePreviewCard surface to the same SnapshotNoteBody and current Space context as collection cards. It requires the resolved source page id (null for unresolved) and cannot use alias/title as identity. Existing empty/unresolved "Empty note" presentation is retained; a failed non-empty resolved body shows the shared skeleton, never a failure message. Existing disabled path, optional header, 240px/4:5 floating shell, 6px outer and 4px canvas inset, headless spacing, cover visibility/focal point and fade remain. In raster mode the cover is separately rendered with the legacy 600:154 proportion, 20/600 gap and 6px approximate rounded corner; body uses the identical cached image without cover in its key. No new editor, renderer, cache, retry timer, permission or source owner; no domain/write/history/selection/navigation or source resolution change.
+
+| Contract | Owner/delta | Required verification |
+| --- | --- | --- |
+| §55 no blank or message for nonempty loading | SnapshotNoteBody + stylesheet, four existing spans, token heights and group pulse | Existing visibility/decode/retry assertions retained; add exact count check; real WebKit visual motion and clipping pending. |
+| §§31/35/52 shared body, independent shell | NotePreviewCard -> SnapshotNoteBody, existing context, resolved identity, optional cover and inset | Three new portable tests for exact demand id, cover, failed/decoded state, inertness and release; empty/unresolved; disabled path. No existing assertions removed. |
+| Rules 4/7/8/11/13/14, frozen spec §12, workflow §7 | Feature presentation only, one service and existing runtime gate | No new native permissions, source/persistence or editor interaction. Actual native hover acceptance not reached. |
+
+**M5 integration blocker:** current tree contains an exported NotePreviewCard but no active runtime mount for it. WikiLinkWidget and wikiLinkMouseHandlers handle existing link display and click/edit activation; no hover handler exists to migrate. The component-level seam is now prepared, not a shipped hover feature. Adding hover triggering/anchoring/dismissal is a separate interaction change, not inferred from this component's existence. Keep dormant rather than introduce speculative interaction or pretend the app has an active hover consumer. M5 overall remains incomplete until the real integration is established and verified; M6 retirement remains gated. Media/freshness and full native/packaged gates also remain open.
+
+Source-reviewed candidate only. No execution environment for repo toolchain or macOS here. Verify in the isolated testing branch using the integrated gate (same flags as §55), including the newly added floating component tests. No main merge or release.

@@ -15,23 +15,22 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
-  padding-block: var(--space-4);
-  animation: snapshot-note-body-pulse 1.4s ease-in-out infinite alternate;
+  opacity: .07;
+  animation: snapshot-note-body-pulse 1.6s ease-in-out infinite;
 }
 
 .snapshot-note-body__skeleton > span {
-  height: var(--space-8);
-  border-radius: var(--radius-sm);
-  background: var(--border-medium);
+  display: block;
+  width: 100%;
+  height: var(--space-20);
+  flex: none;
+  border-radius: var(--radius-md);
+  background: var(--foreground-primary);
 }
 
-.snapshot-note-body__skeleton > span:nth-child(2) { width: 86%; }
-.snapshot-note-body__skeleton > span:nth-child(3) { width: 95%; }
-.snapshot-note-body__skeleton > span:nth-child(4) { width: 58%; }
-
 @keyframes snapshot-note-body-pulse {
-  from { opacity: .45; }
-  to { opacity: .9; }
+  0%, 100% { opacity: .04; }
+  50% { opacity: .11; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -47,5 +46,15 @@
 
 /* Initial/offscreen placeholders are static and do not trigger capture. */
 .snapshot-note-body[data-snapshot-visible='false'] .snapshot-note-body__skeleton {
-  animation-play-state: paused;
+  animation: none;
+}
+
+/* The floating preview keeps its own cover outside the cached body pixels.
+ * Preserve the legacy cover's 154:600 proportion and approximately 6px radius. */
+.snapshot-note-body__cover {
+  width: 100%;
+  aspect-ratio: 600 / 154;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  margin-block-end: 3.333333%;
 }

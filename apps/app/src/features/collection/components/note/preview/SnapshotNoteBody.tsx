@@ -1,11 +1,14 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { SnapshotConsumerContext, type SnapshotConsumer } from '../../../snapshots/SnapshotConsumerContext';
 import type { SnapshotImage } from '../../../snapshots/SnapshotScheduler';
-import { NotePageCanvas } from './NotePageCanvas';
+import { NotePageCanvas, type NotePageCanvasProps } from './NotePageCanvas';
+import { CollectionImage } from '../../media/CollectionImage';
 import type { NotePreviewResolvers } from '../notePreviewResolvers';
 import './SnapshotNoteBody.css';
 
-interface Props {
+type Presentation = Pick<NotePageCanvasProps, 'coverUrl' | 'coverPositionAbove' | 'className' | 'inset'>;
+
+interface Props extends Presentation {
   pageId: string;
   markdown?: string;
   resolvers?: NotePreviewResolvers;
@@ -13,19 +16,20 @@ interface Props {
 
 /** The disabled migration path is explicit; a failed/stale snapshot never
  * falls back to the old painter within the enabled preview mode. */
-export function SnapshotNoteBody({ pageId, markdown, resolvers }: Props) {
+export function SnapshotNoteBody({ pageId, markdown, resolvers, inset = '0px', ...presentation }: Props) {
   const service = useContext(SnapshotConsumerContext);
   return service === undefined
-    ? <NotePageCanvas markdown={markdown} resolvers={resolvers} inset="0px" />
-    : <SnapshotBody key={pageId} pageId={pageId} hasBody={!!markdown?.trim()} service={service} />;
+    ? <NotePageCanvas markdown={markdown} resolvers={resolvers} inset={inset} {...presentation} />
+    : <SnapshotBody key={pageId} pageId={pageId} hasBody={!!markdown?.trim()} service={service}
+        inset={inset} {...presentation} />;
 }
 
 const unsubscribeNoop = () => {};
 const noVersion = () => 0;
 
-function SnapshotBody({ pageId, hasBody, service }: {
+function SnapshotBody({ pageId, hasBody, service, coverUrl, coverPositionAbove, className, inset }: {
   pageId: string; hasBody: boolean; service: SnapshotConsumer | null;
-}) {
+} & Presentation) {
   const viewport = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -65,9 +69,12 @@ function SnapshotBody({ pageId, hasBody, service }: {
   }, [visible, service, hasBody, pageId, state.status, version]);
 
   return (
-    <div ref={viewport} className="note-page-canvas snapshot-note-body"
-      style={{ paddingInline: 0 }} aria-hidden="true" data-snapshot-state={state.status}
+    <div ref={viewport} className={['note-page-canvas', 'snapshot-note-body', className].filter(Boolean).join(' ')}
+      style={{ paddingInline: inset }} aria-hidden="true" data-snapshot-state={state.status}
       data-snapshot-visible={visible}>
+      {coverUrl && <div className="snapshot-note-body__cover">
+        <CollectionImage src={coverUrl} positionY={coverPositionAbove ?? 50} />
+      </div>}
       {state.status === 'ready' && <SnapshotRaster image={state.image} onFailure={reportFailure} />}
       {waiting && <SnapshotSkeleton />}
     </div>
