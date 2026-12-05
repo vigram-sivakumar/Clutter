@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Clutter internal renderer</title>
+    <!-- Tauri stamps this style with the same CSP nonce read by CodeMirror. -->
+    <style>
+      #snapshot-root { width: 100%; display: flex; justify-content: center; align-items: flex-start; }
+      body { background: var(--collection-card-surface); }
+    </style>
+  </head>
+  <body>
+    <main id="snapshot-root" inert aria-hidden="true"></main>
+    <script type="module" src="src/features/collection/snapshots/snapshotRendererEntry.ts"></script>
+  </body>
+</html>

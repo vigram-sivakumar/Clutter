@@ -138,6 +138,15 @@ function emojiCatalogueProjection(): Plugin {
 export default defineConfig({
   plugins: [emojiCatalogueProjection(), react(), svgr(), ...(process.env.CLUTTER_BUNDLE_REPORT === '1' ? [bundleReport()] : [])],
 
+  build: {
+    rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        snapshotRenderer: path.resolve(__dirname, 'snapshot-renderer.html'),
+      },
+    },
+  },
+
   define: {
     __PARSE_DEPENDENCY_VERSIONS__: JSON.stringify(parseDependencyVersions),
   },

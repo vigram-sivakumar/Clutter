@@ -64,6 +64,8 @@ export function renderPdfPage({
   let renderTask: RenderTask | null = null;
   let textLayerBuilder: TextLayerBuilder | null = null;
   let cancelled = false;
+  // Raster consumers must not mistake a sized, still-unpainted canvas for a ready page.
+  delete canvas.dataset.pdfPainted;
 
   void (async () => {
     const viewport = page.getViewport({ scale });
@@ -115,7 +117,9 @@ export function renderPdfPage({
       transform: outputScale.scaled ? [outputScale.sx, 0, 0, outputScale.sy, 0, 0] : undefined,
     });
 
-    renderTask.promise.catch(() => {
+    renderTask.promise.then(() => {
+      if (!cancelled) canvas.dataset.pdfPainted = 'true';
+    }).catch(() => {
       // A cancelled in-flight render (superseded by a newer scale/page
       // request) rejects by design — nothing to surface as an error here;
       // callers own their own document-level error state.
@@ -149,6 +153,7 @@ export function renderPdfPage({
   return {
     cancel() {
       cancelled = true;
+      delete canvas.dataset.pdfPainted;
       renderTask?.cancel();
       textLayerBuilder?.cancel();
     },

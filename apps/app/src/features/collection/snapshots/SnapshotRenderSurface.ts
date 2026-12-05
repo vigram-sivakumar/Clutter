@@ -1,4 +1,5 @@
-import type { EditorView } from '@codemirror/view';
+import { EditorView } from '@codemirror/view';
+import { forceParsing } from '@codemirror/language';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '@features/markdown/editor/codemirror/buildEditorExtensions';
 import { createEditorView } from '@features/markdown/editor/codemirror/createEditorView';
 import '@features/markdown/editor/editorSurfaceStyles';
@@ -68,6 +69,20 @@ export class SnapshotRenderSurface {
         onOpenPdfMenu: noop,
       }),
     });
+  }
+
+  /** Drive the existing parser/measurement for the root and mounted embeds.
+   * A budget miss remains pending, never a successful partial raster. */
+  prepareLayout(): boolean {
+    if (!this.view) return false;
+    for (const dom of this.host.querySelectorAll<HTMLElement>('.cm-editor')) {
+      if (dom.closest('[hidden]')) continue;
+      const view = EditorView.findFromDOM(dom);
+      if (!view || !forceParsing(view, view.state.doc.length, 100)) return false;
+      view.requestMeasure();
+      view.elementAtHeight(0);
+    }
+    return true;
   }
 
   /** A geometry read, not a readiness claim. The native probe established
