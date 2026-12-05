@@ -217,6 +217,6 @@ Neutrals    charcoal / gray
     0 6px 6px -3px rgba(0, 0, 0, 0.06),
     0 12px 12px -6px rgba(0, 0, 0, 0.04),
     0 24px 24px -12px rgba(0, 0, 0, 0.03);
-  --shadow-ring: 0 0 0 1px rgba(0, 0, 0, 0.03);
+  --shadow-ring: 0 0 0 1px rgba(0, 0, 0, 0.06);
   --shadow-inner: inset 0 0 0 0.5px rgba(255, 255, 255, 0.88);
 }

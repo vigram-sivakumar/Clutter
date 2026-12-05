@@ -815,14 +815,17 @@ describe('raised surface elevation and finish', () => {
     }
     expect(get(app, 'inner')).toEqual(['inset 0 0 0 0.5px rgba(255, 255, 255, 0.04)', 'inset 0 0 0 0.5px rgba(255, 255, 255, 0.88)']);
     expect(get(web, 'inner')).toEqual([...get(app, 'inner')].reverse());
-    expect(get(app, 'ring')).toEqual(['0 0 0 1px rgba(0, 0, 0, 0.12)', '0 0 0 1px rgba(0, 0, 0, 0.03)']);
+    expect(get(app, 'ring')).toEqual(['0 0 0 1px rgba(0, 0, 0, 0.12)', '0 0 0 1px rgba(0, 0, 0, 0.06)']);
     expect(get(web, 'ring')).toEqual([...get(app, 'ring')].reverse());
   });
 
   it('keeps page clipping and scrolling intact while elevating the shell', () => {
     const css = readFileSync(join(src, 'app/layouts/page/Page.css'), 'utf8');
-    expect(css).toMatch(/\.page\s*\{[^}]*overflow:\s*hidden;[^}]*box-shadow:\s*var\(--shadow-ring\), var\(--shadow-doc\)/);
-    expect(css).toMatch(/\.page__document\s*\{[^}]*box-shadow:\s*var\(--shadow-inner\), var\(--shadow-ring\)/);
+    expect(css).toMatch(/\.page\s*\{[^}]*overflow:\s*hidden;[^}]*box-shadow:\s*var\(--shadow-doc\);/);
+    expect(css).toMatch(/\.page__document\s*\{[^}]*box-shadow:\s*var\(--shadow-inset-medium\);/);
+    expect(css).not.toMatch(/var\(--shadow-(?:inner|ring)\)/);
+    const publicPage = readFileSync(join(site, 'site.css'), 'utf8');
+    expect(publicPage).toMatch(/\.page__document\s*\{[^}]*box-shadow:\s*var\(--shadow-inset-medium\), var\(--shadow-doc\);/);
     expect(css).toMatch(/\.page__content\s*\{[^}]*overflow-y:\s*auto;[^}]*overflow-x:\s*hidden/);
   });
 
