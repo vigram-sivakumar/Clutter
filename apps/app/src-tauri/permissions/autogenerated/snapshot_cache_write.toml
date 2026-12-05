@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-snapshot-cache-write"
+description = "Enables the snapshot_cache_write command without any pre-configured scope."
+commands.allow = ["snapshot_cache_write"]
+
+[[permission]]
+identifier = "deny-snapshot-cache-write"
+description = "Denies the snapshot_cache_write command without any pre-configured scope."
+commands.deny = ["snapshot_cache_write"]

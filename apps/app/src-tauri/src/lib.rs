@@ -25,6 +25,7 @@ mod move_no_clobber;
 mod new_file_no_clobber;
 mod parse_cache;
 mod snapshot_capture;
+mod snapshot_cache;
 mod recovery_store;
 mod space_access;
 mod space_folder;
@@ -261,6 +262,9 @@ pub fn run() {
             parse_cache::parse_cache_remove,
             snapshot_capture::snapshot_capture,
             snapshot_capture::snapshot_reset,
+            snapshot_cache::snapshot_cache_read,
+            snapshot_cache::snapshot_cache_write,
+            snapshot_cache::snapshot_cache_remove,
             recovery_store::recovery_write,
             recovery_store::recovery_remove,
             vault_entries::create_directory,
