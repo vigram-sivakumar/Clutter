@@ -128,6 +128,42 @@ describe('WikiLink hover — shared passive preview', () => {
     expect(resolution.activate).not.toHaveBeenCalled();
   });
 
+  it.each([true, false])('keeps editor and hover sibling identities separate (enabled=%s)', enabled => {
+    const first = note('first-target');
+    const second = note('second-target');
+    const third = note('third-target');
+    const compose = (id: string, resolution: WikiLinkResolution) => (
+      <SnapshotConsumerContext.Provider value={enabled ? service : undefined}>
+        <MarkdownBody previewPageId={id} resolveWikiLinkPreview={resolvePreview}>
+          <Widget key={id} resolution={resolution} />
+        </MarkdownBody>
+      </SnapshotConsumerContext.Provider>
+    );
+    const errors = vi.spyOn(console, 'error');
+    try {
+      const { container, rerender } = render(compose('a', first));
+      const initial = container.querySelector<HTMLElement>('.tok-wikilink')!;
+      fireEvent.mouseOver(initial);
+      advance();
+      if (enabled) expect(popup()).not.toBeNull();
+      else expect(popup()).toBeNull();
+      rerender(compose('b', second));
+      expect(popup()).toBeNull();
+      expect(initial.isConnected).toBe(false);
+      expect(container.querySelectorAll('.tok-wikilink')).toHaveLength(1);
+      const next = container.querySelector<HTMLElement>('.tok-wikilink')!;
+      fireEvent.mouseOver(next);
+      rerender(compose('c', third));
+      advance();
+      expect(popup()).toBeNull();
+      expect(next.isConnected).toBe(false);
+      expect(container.querySelectorAll('.tok-wikilink')).toHaveLength(1);
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
   it('keeps the production path unchanged while the snapshot gate is off', () => {
     const { link } = mount(note('note-id'), false);
     fireEvent.mouseOver(link);

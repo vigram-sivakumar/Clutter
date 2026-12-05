@@ -13,7 +13,9 @@ export function MarkdownBody({ children, resolveWikiLinkPreview, previewPageId }
   return (
     <PageBody ref={bodyRef} className="markdown__editor">
       {children}
-      {resolveWikiLinkPreview && <WikiLinkHoverPreview key={previewPageId} bodyRef={bodyRef} resolvePreview={resolveWikiLinkPreview} />}
+      {/* The editor sibling already uses the raw page id as its key. Give
+          this independent lifetime its own namespace, even when gated off. */}
+      {resolveWikiLinkPreview && <WikiLinkHoverPreview key={`wikilink-hover:${previewPageId ?? ''}`} bodyRef={bodyRef} resolvePreview={resolveWikiLinkPreview} />}
     </PageBody>
   );
 }
