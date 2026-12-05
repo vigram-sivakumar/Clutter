@@ -76,6 +76,15 @@ export class SnapshotService {
         this.notify();
       },
       onCapacity: () => this.refill(),
+      onSettled: request => {
+        const record = this.records.get(request.pageId);
+        if (record?.request === request && record.state.status === 'pending') {
+          record.queued = false;
+          if (!this.current(request)) this.reconcile();
+          else { record.state = FAILED; this.notify(); }
+        }
+        this.refill();
+      },
     });
     this.unsubscribe = options.source.subscribe(() => this.reconcile());
   }

@@ -43,6 +43,8 @@ interface SnapshotSchedulerOptions {
   onError: (request: SnapshotRequest, error: unknown) => void;
   /** Lets the producer refill a bounded queue, without polling or retry loops. */
   onCapacity?: () => void;
+  /** Every admitted job settles, including a superseded proof. */
+  onSettled?: (request: SnapshotRequest) => void;
 }
 
 /**
@@ -152,6 +154,7 @@ export class SnapshotScheduler {
       if (current()) this.options.onReady(request, image);
     } finally {
       this.active = undefined;
+      if (!this.closed) this.options.onSettled?.(request);
       this.arm();
     }
   }
