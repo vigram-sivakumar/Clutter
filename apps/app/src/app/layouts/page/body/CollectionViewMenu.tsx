@@ -135,8 +135,9 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                   {VIEW_ITEMS.filter(({ mode }) => view.layouts.includes(mode)).map(({ mode, label, icon }) => (
                     <MenuItem
                       key={mode}
-                      selected={mode === view.layout}
+                      aria-current={mode === view.layout || undefined}
                       leading={<AppIcon icon={icon} />}
+                      trailing={mode === view.layout ? <AppIcon icon="tick" /> : undefined}
                       onClick={(event) => {
                         event.stopPropagation();
                         onLayoutChange(mode);

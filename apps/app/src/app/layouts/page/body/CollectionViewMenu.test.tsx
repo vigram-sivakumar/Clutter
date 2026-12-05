@@ -192,10 +192,22 @@ describe('CollectionViewMenu — root view', () => {
     }
   });
 
-  it('lists the layouts the view offers, in menu order, with the current one selected', () => {
-    renderMenu({ layout: 'table' });
+  it.each(['list', 'table', 'card'] as const)('lists layouts in menu order and marks only the current %s layout with a trailing tick', (layout) => {
+    const { getByText } = renderMenu({ layout });
 
     expect(menuLabels().slice(0, 3)).toEqual(['List', 'Table', 'Card']);
+    for (const [mode, label] of [['list', 'List'], ['table', 'Table'], ['card', 'Card']] as const) {
+      const row = getByText(label).closest('.entry')!;
+      expect(row).not.toHaveClass('entry-selected');
+      expect(row.querySelector('.entry__leading svg')).toBeInTheDocument();
+      if (mode === layout) {
+        expect(row.querySelector('.entry__trailing [data-icon="tick"]')).toBeInTheDocument();
+        expect(row).toHaveAttribute('aria-current', 'true');
+      } else {
+        expect(row.querySelector('[data-icon="tick"]')).toBeNull();
+        expect(row).not.toHaveAttribute('aria-current');
+      }
+    }
   });
 
   it('selecting Card calls onLayoutChange with "card" and closes the whole menu', () => {
