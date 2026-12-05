@@ -1754,7 +1754,7 @@
 }
 
 .cm-editor .tok-tag {
-  color: var(--foreground-tertiary);
+  color: var(--foreground-secondary);
   background: var(--surface-tertiary);
   border-radius: var(--md-badge-radius);
   padding: var(--md-badge-padding);

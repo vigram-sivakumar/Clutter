@@ -44,7 +44,7 @@ Neutrals    charcoal / gray
   /* Text & icons */
   --foreground-primary: #f4f4f4;
   --foreground-secondary: #b8b8b8;
-  --foreground-tertiary: #909090;
+  --foreground-tertiary: #787878;
   --foreground-on-brand: var(--surface-primary);
   --foreground-code: #d95662;
 
@@ -63,18 +63,14 @@ Neutrals    charcoal / gray
 
   /* Global decoration */
   --underline-neutral: rgba(255, 255, 255, 0.15);
-  --underline-accent: color-mix(
-    in srgb,
-    var(--accent) 50%,
-    transparent
-  );
+  --underline-accent: color-mix(in srgb, var(--accent) 50%, transparent);
 
   /* Interactive states */
   --state-base: 255 255 255;
-  --state-hover-strength: 5%;
+  --state-hover-strength: 4%;
 
   --surface-hover: rgb(var(--state-base) / var(--state-hover-strength));
-  --surface-selected: rgb(var(--state-base) / 10%);
+  --surface-selected: rgb(var(--state-base) / 6%);
   /* Shared blue selection and transient reveal; distinct from the permanent yellow highlight. */
   --surface-selected-accent: color-mix(
     in srgb,
@@ -99,24 +95,16 @@ Neutrals    charcoal / gray
   );
 
   /* Elevation and surface finish (boundary remains independent). */
-  --shadow-sm:
-    0 1px 1.5px rgba(0, 0, 0, 0.14),
-    0 2.5px 4px rgba(0, 0, 0, 0.16);
+  --shadow-sm: 0 1px 1.5px rgba(0, 0, 0, 0.14), 0 2.5px 4px rgba(0, 0, 0, 0.16);
   --shadow-md:
-    0 2px 4px rgba(0, 0, 0, 0.1),
-    0 8px 8px rgba(0, 0, 0, 0.09),
-    0 18px 11px rgba(0, 0, 0, 0.05),
-    0 32px 13px rgba(0, 0, 0, 0.01);
+    0 2px 4px rgba(0, 0, 0, 0.1), 0 8px 8px rgba(0, 0, 0, 0.09),
+    0 18px 11px rgba(0, 0, 0, 0.05), 0 32px 13px rgba(0, 0, 0, 0.01);
   --shadow-lg:
-    0 4px 9px rgba(0, 0, 0, 0.12),
-    0 16px 16px rgba(0, 0, 0, 0.1),
-    0 36px 22px rgba(0, 0, 0, 0.06),
-    0 65px 26px rgba(0, 0, 0, 0.02);
+    0 4px 9px rgba(0, 0, 0, 0.12), 0 16px 16px rgba(0, 0, 0, 0.1),
+    0 36px 22px rgba(0, 0, 0, 0.06), 0 65px 26px rgba(0, 0, 0, 0.02);
   --shadow-doc:
-    0 1px 1px -0.5px rgba(0, 0, 0, 0.1),
-    0 3px 3px -1.5px rgba(0, 0, 0, 0.1),
-    0 6px 6px -3px rgba(0, 0, 0, 0.1),
-    0 12px 12px -6px rgba(0, 0, 0, 0.08),
+    0 1px 1px -0.5px rgba(0, 0, 0, 0.1), 0 3px 3px -1.5px rgba(0, 0, 0, 0.1),
+    0 6px 6px -3px rgba(0, 0, 0, 0.1), 0 12px 12px -6px rgba(0, 0, 0, 0.08),
     0 24px 24px -12px rgba(0, 0, 0, 0.08);
 }
 
@@ -160,18 +148,14 @@ Neutrals    charcoal / gray
   --underline-neutral: rgb(
     from var(--foreground-tertiary) r g b / var(--opacity-low)
   );
-  --underline-accent: color-mix(
-    in srgb,
-    var(--accent) 50%,
-    transparent
-  );
+  --underline-accent: color-mix(in srgb, var(--accent) 50%, transparent);
 
   /* Interactive states */
   --state-base: 0 0 0;
-  --state-hover-strength: 5%;
+  --state-hover-strength: 4%;
 
   --surface-hover: rgb(var(--state-base) / var(--state-hover-strength));
-  --surface-selected: rgb(var(--state-base) / 10%);
+  --surface-selected: rgb(var(--state-base) / 6%);
   /* Shared blue selection and transient reveal; distinct from the permanent yellow highlight. */
   --surface-selected-accent: color-mix(
     in srgb,
@@ -196,15 +180,8 @@ Neutrals    charcoal / gray
   );
 
   /* Elevation and surface finish (boundary remains independent). */
-  --shadow-sm:
-    0 1px 2px rgba(0, 0, 0, 0.03);
-  --shadow-md:
-    0 2px 6px rgba(0, 0, 0, 0.025),
-    0 8px 16px rgba(0, 0, 0, 0.04);
-  --shadow-lg:
-    0 4px 8px rgba(0, 0, 0, 0.03),
-    0 16px 32px rgba(0, 0, 0, 0.05);
-  --shadow-doc:
-    0 2px 4px rgba(0, 0, 0, 0.02),
-    0 8px 24px rgba(0, 0, 0, 0.03);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.03);
+  --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.025), 0 8px 16px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.03), 0 16px 32px rgba(0, 0, 0, 0.05);
+  --shadow-doc: 0 2px 4px rgba(0, 0, 0, 0.02), 0 8px 24px rgba(0, 0, 0, 0.03);
 }

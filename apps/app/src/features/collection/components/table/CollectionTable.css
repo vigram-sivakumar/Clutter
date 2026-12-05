@@ -40,7 +40,6 @@
   align-items: center;
 
   font-size: var(--text-ui-caption);
-  font-weight: var(--fw-medium);
   line-height: var(--lh-ui-caption);
   letter-spacing: var(--ls-ui);
   color: var(--foreground-tertiary);
