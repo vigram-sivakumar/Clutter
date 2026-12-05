@@ -44,7 +44,7 @@
   --state-hover-strength: 4%;
 
   --surface-hover: rgb(var(--state-base) / var(--state-hover-strength));
-  --surface-selected: rgb(var(--state-base) / 8%);
+  --surface-selected: rgb(var(--state-base) / 6%);
   /* Shared blue selection and transient reveal; distinct from the permanent yellow highlight. */
   --surface-selected-accent: color-mix(
     in srgb,
@@ -93,7 +93,7 @@
     /* Text & icons */
     --foreground-primary: #f4f4f4;
     --foreground-secondary: #b8b8b8;
-    --foreground-tertiary: #909090;
+    --foreground-tertiary: #787878;
     --foreground-on-brand: var(--surface-primary);
     --foreground-code: #d95662;
 
@@ -116,10 +116,10 @@
 
     /* Interactive states */
     --state-base: 255 255 255;
-    --state-hover-strength: 5%;
+    --state-hover-strength: 4%;
 
     --surface-hover: rgb(var(--state-base) / var(--state-hover-strength));
-    --surface-selected: rgb(var(--state-base) / 10%);
+    --surface-selected: rgb(var(--state-base) / 6%);
     /* Shared blue selection and transient reveal; distinct from the permanent yellow highlight. */
     --surface-selected-accent: color-mix(
       in srgb,

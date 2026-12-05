@@ -31,7 +31,7 @@ describe('shared foreground colour contract', () => {
         const values = Object.fromEntries([...body!.matchAll(/--foreground-([\w-]+):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual(theme === 'dark'
-          ? { primary: '#f4f4f4', secondary: '#b8b8b8', tertiary: '#909090', 'on-brand': 'var(--surface-primary)', code: '#d95662', danger: '#ec4c5a', 'on-danger': 'white', 'on-calendar': 'white' }
+          ? { primary: '#f4f4f4', secondary: '#b8b8b8', tertiary: '#787878', 'on-brand': 'var(--surface-primary)', code: '#d95662', danger: '#ec4c5a', 'on-danger': 'white', 'on-calendar': 'white' }
           : { primary: '#292826', secondary: '#55534f', tertiary: '#9c9994', 'on-brand': 'white', code: '#b63f4e', danger: '#c93648', 'on-danger': 'white', 'on-calendar': 'white' });
       }
     }
@@ -45,7 +45,7 @@ describe('shared foreground colour contract', () => {
     expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inset-light\),\s*var\(--shadow-sm\)/);
     expect(collection).toMatch(/\.collection-header-actions__add-button-divider\s*\{[^}]*background:\s*var\(--border-strong\)/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inset-light\)/);
-    expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--shadow-inset-medium\)/);
+    expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--shadow-inset-strong\)/);
     expect(read('components/button/Button.css')).toContain('.button.button--outline-fill:not(:disabled):hover');
     expect(read('components/drag-ghost/DragGhost.css')).toMatch(/background:\s*var\(--surface-brand\);\s*color:\s*var\(--foreground-on-brand\);/);
   });
@@ -75,7 +75,7 @@ describe('shared surface colour contract', () => {
         layer: ['rgba(255, 255, 255, 0.035)', 'rgba(41, 40, 38, 0.04)'],
         highlight: ['rgba(255, 210, 0, 0.26)', 'rgba(255, 230, 0, 0.42)'],
         hover: ['rgb(var(--state-base) / var(--state-hover-strength))', 'rgb(var(--state-base) / var(--state-hover-strength))'],
-        selected: ['rgb(var(--state-base) / 10%)', 'rgb(var(--state-base) / 10%)'],
+        selected: ['rgb(var(--state-base) / 6%)', 'rgb(var(--state-base) / 6%)'],
         'selected-accent': ['color-mix( in srgb, var(--surface-brand) 12%, transparent )', 'color-mix( in srgb, var(--surface-brand) 12%, transparent )'],
         selection: ['color-mix( in srgb, var(--surface-brand) 22%, transparent )', 'color-mix( in srgb, var(--surface-brand) 22%, transparent )'],
       };
@@ -272,7 +272,7 @@ describe('shared underline colour contract', () => {
           .map(([, role, value]) => [role, value?.replace(/\s+/g, ' ').trim()]));
         expect(values).toEqual({
           neutral: theme === 'dark' ? 'rgba(255, 255, 255, 0.15)' : 'rgb( from var(--foreground-tertiary) r g b / var(--opacity-low) )',
-          accent: 'color-mix( in srgb, var(--accent) 50%, transparent )',
+          accent: 'color-mix(in srgb, var(--accent) 50%, transparent)',
         });
       }
     }
@@ -399,17 +399,17 @@ describe('shared tag and date colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('shares tertiary colours across tags, dates and property pills without changing date surfaces', () => {
+  it('uses secondary for editor tags and pills, preserving tertiary preview and date colours', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     const editor = read('features/markdown/editor/MarkdownEditor.css');
     const preview = read('features/collection/components/note/preview/NotePageCanvas.css');
-    expect(editor).toMatch(/\.cm-editor \.tok-tag\s*\{[^}]*color:\s*var\(--foreground-tertiary\);[^}]*background:\s*var\(--surface-tertiary\)/);
+    expect(editor).toMatch(/\.cm-editor \.tok-tag\s*\{[^}]*color:\s*var\(--foreground-secondary\);[^}]*background:\s*var\(--surface-tertiary\)/);
     expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-tag\s*\{[^}]*background:\s*var\(--surface-tertiary\);[^}]*color:\s*var\(--foreground-tertiary\)/);
     const dateRule = editor.match(/\.cm-editor \.tok-date\s*\{([^}]+)\}/)?.[1]?.replace(/\/\*[\s\S]*?\*\//g, '');
     expect(dateRule).toContain('color: var(--foreground-tertiary);');
     expect(dateRule).not.toMatch(/(?:^|;)\s*background(?:-color)?\s*:/);
     expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-date\s*\{[^}]*color:\s*var\(--foreground-tertiary\)/);
-    expect(read('components/property-list/Pill.css')).toContain('color: var(--foreground-tertiary);\n  background-color: var(--pill-surface);');
+    expect(read('components/property-list/Pill.css')).toContain('color: var(--foreground-secondary);\n  background-color: var(--pill-surface);');
     expect(read('components/property-list/PropertyList.css')).toMatch(/\.property-list__tag-suggestion\s*\{[^}]*color:\s*var\(--foreground-tertiary\)/);
   });
 });
@@ -529,13 +529,13 @@ describe('shared interaction surface contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('uses one 5% hover strength and 10% neutral selection in both themes', () => {
+  it('uses one 4% hover strength and 6% neutral selection in both themes', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       for (const [, theme, body] of css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)) {
-        expect(body).toContain('--state-hover-strength: 5%;');
+        expect(body).toContain('--state-hover-strength: 4%;');
         expect(body).toContain('--surface-hover: rgb(var(--state-base) / var(--state-hover-strength));');
-        expect(body).toContain('--surface-selected: rgb(var(--state-base) / 10%);');
+        expect(body).toContain('--surface-selected: rgb(var(--state-base) / 6%);');
         expect(body).toContain('--state-base: ' + (theme === 'dark' ? '255 255 255;' : '0 0 0;'));
       }
     }
