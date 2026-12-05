@@ -758,3 +758,28 @@ describe('shared theme-independent opacity contract', () => {
     }
   });
 });
+
+
+describe('component-local overlay scrim contract', () => {
+  it('keeps both scrim roles exclusively in the shared Overlay stylesheet', () => {
+    const owner = join(src, 'components/overlay/Overlay.css');
+    const consumers = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => /--overlay-scrim(?:-strong)?\b/.test(readFileSync(path, 'utf8')));
+    expect(consumers).toEqual([owner]);
+  });
+
+  it('preserves both theme palettes, transparent backdrops and strong tinted overrides', () => {
+    const css = readFileSync(join(src, 'components/overlay/Overlay.css'), 'utf8');
+    expect(css).toMatch(/\.overlay\s*\{[^}]*--overlay-scrim:\s*rgba\(80, 80, 80, 0\.25\);[^}]*--overlay-scrim-strong:\s*rgba\(80, 80, 80, 0\.6\);/);
+    expect(css).toMatch(/\[data-theme='dark'\] \.overlay\s*\{[^}]*--overlay-scrim:\s*rgba\(20, 20, 20, 0\.55\);[^}]*--overlay-scrim-strong:\s*rgba\(20, 20, 20, 0\.8\);/);
+    expect(css).toMatch(/\.overlay__backdrop--transparent\s*\{\s*background:\s*transparent;\s*\}/);
+    expect(css).toMatch(/\.overlay__backdrop--tinted\s*\{\s*background:\s*var\(--overlay-scrim\);\s*\}/);
+    expect(css).toMatch(/\.overlay__backdrop--tinted\.overlay__backdrop--scrim-strong\s*\{\s*background:\s*var\(--overlay-scrim-strong\);\s*\}/);
+  });
+
+  it('keeps the theme ancestor above body-portalled overlays, including startup', () => {
+    expect(readFileSync(join(src, 'design-system/useTheme.ts'), 'utf8')).toMatch(/const root = document\.documentElement;[\s\S]*?root\.setAttribute\('data-theme', theme\)/);
+    expect(readFileSync(join(src, '../index.html'), 'utf8')).toContain("document.documentElement.setAttribute('data-theme', theme)");
+    expect(readFileSync(join(src, 'components/overlay/Overlay.tsx'), 'utf8')).toMatch(/createPortal\([\s\S]*document\.body\s*\)/);
+  });
+});

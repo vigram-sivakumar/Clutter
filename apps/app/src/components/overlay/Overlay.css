@@ -1,9 +1,17 @@
 .overlay {
+  --overlay-scrim: rgba(80, 80, 80, 0.25);
+  --overlay-scrim-strong: rgba(80, 80, 80, 0.6);
+
   position: fixed;
   inset: 0;
   z-index: var(--z-overlay, 1000);
 
   pointer-events: none;
+}
+
+[data-theme='dark'] .overlay {
+  --overlay-scrim: rgba(20, 20, 20, 0.55);
+  --overlay-scrim-strong: rgba(20, 20, 20, 0.8);
 }
 
 .overlay__backdrop {
