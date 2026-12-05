@@ -247,3 +247,20 @@ Both themes show identical values below for the three fixture families, with the
 The native snapshot is not losing an already-present marker: the marker is absent in the short/trailing DOM before capture. The layer container exists in all cases. The short/trailing measured internal height differs from DOM height by 198/208px; the long fixture agrees. The parsed node and visible ranges include the fence. A trailing newline does not fix it. This is evidence of a CM6 measurement/layer readiness discrepancy in the hidden harness, not proof of the ultimate root cause or of a production editor defect. Diagnostic top/bottom are raw lineBlockAt values and may include adjacent widgets; use the shared fencedCodeVisualBounds owner for exact text-block geometry before changing code.
 
 **Next:** obtain the matching `--visible-reference` archive, inspect identical fixtures at identical density, and determine whether stale height-map/measurement and missing layer marks also occur in the visible reference. Do not adjust production CSS or implement caching yet. If hidden-only, investigate the shared renderer's readiness/lifecycle (including CM6 measurement scheduling and viewport visibility); if visible too, investigate the existing shared owner and reproduce in the real editor. Keep the same source and no visual workaround. No new runtime commit or regression run for this evidence checkpoint.
+
+
+## 14. Probe v2 visible-reference run — exact image comparison (2026-12-05)
+
+Owner supplied `clutter-preview-probe.RWm7o1.zip`, SHA-256 `a39e13beaf0c806814ce75c0f7c2b6893b7b1a4fa1c88d9e1d1a1d7a833fcf80`. Same v2 harness and synthetic fixtures as §13. Report mode visible-reference; native window visible, not key, foreground PID unchanged (29056 before/after). 36 captures, 24 failed surface assertions (short/trailing), 12 long captures passed. All 36 exact requested pixel widths/aspects and source checks passed. Compared the corresponding 36 PNGs against the §13 archive: **36/36 byte-identical files and zero differing RGBA pixels**. This establishes equality of the two sampled raster outputs, not correctness against the active editor.
+
+| Fixture | DOM height | CM6 contentHeight | Fence top/bottom | Marker |
+| --- | ---: | ---: | --- | --- |
+| Short | 524 | 326 | 272 / 326 | Missing |
+| Trailing newline | 560 | 352 | 272 / 326 | Missing |
+| Long | 6284 | 6284 | 416 / 524 | Present |
+
+These values exactly reproduce §13. Both reports still show document.visibilityState = hidden and document.hasFocus() = false, including the native visible-reference window. The nonactivating visible window therefore did NOT establish a genuinely visible/active WebKit document control. Do not conclude this is an existing normal-editor defect, or that visibility/throttling is excluded. Rasterisation itself did not introduce a difference between these samples. Missing marker and stale height map precede capture.
+
+Visible-reference median capture/encode/write/diagnostic milliseconds by actual width: 720px 66.87, 960px 71.57, 1440px 78.54. File size ranges identical to §13. 720px remains leading collection-card output candidate, not final hover/large display policy.
+
+**Next diagnostic:** establish a genuinely visible document control (assert visibilityState visible and report focus state) using the actual app editor or an explicitly opted-in foreground synthetic reference only. Production capture must never activate a window. Compare initial and subsequent CM6 height-map, in-view/viewport state and layer lifecycle with the hidden instance, including geometry after fonts and table-widget sizing. Inspect shared fencedCodeVisualBounds and CM6 measurement readiness; do not add preview CSS, synthetic decoration or source changes as workaround. If actual editor differs, isolate hidden readiness; if actual editor exhibits the same defect, fix at the shared owner only after reproduction and contract review. Keep media corpus, Tauri integration and cache milestones pending. No production change or additional regression execution in this evidence-only checkpoint.
