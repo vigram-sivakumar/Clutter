@@ -1,0 +1,147 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SnapshotService } from './SnapshotService';
+import type { SnapshotSource, SnapshotRoot, PreparedSnapshot } from './SnapshotSource';
+import type { SnapshotImage } from './SnapshotScheduler';
+import type { SnapshotRenderJob } from './SnapshotRenderJob';
+
+const image: SnapshotImage = { png: new Uint8Array([1]), width: 720, height: 48 };
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(r => { resolve = r; });
+  return { promise, resolve };
+}
+
+function fixture() {
+  let root: SnapshotRoot | undefined = { pageId: 'a', source: {}, markdown: 'saved' };
+  let dependency = 0;
+  let durable = true;
+  const listeners = new Set<() => void>();
+  const emit = () => listeners.forEach(fn => fn());
+  const source: SnapshotSource = {
+    getRoot: id => root?.pageId === id ? root : undefined,
+    isRootCurrent: previous => previous.source === root?.source && previous.markdown === root?.markdown,
+    subscribe: fn => { listeners.add(fn); return () => { listeners.delete(fn); }; },
+    async prepare(previous): Promise<PreparedSnapshot> {
+      const observed = dependency;
+      return {
+        job: { pageId: previous.pageId, markdown: previous.markdown, theme: 'dark' } as SnapshotRenderJob,
+        fingerprint: 'a'.repeat(64),
+        validate: () => ({
+          current: source.isRootCurrent(previous) && dependency === observed,
+          durable,
+        }),
+      };
+    },
+  };
+  const cache = { read: vi.fn(async () => undefined as SnapshotImage | undefined), write: vi.fn(async () => {}), remove: vi.fn(async () => {}) };
+  const capture = vi.fn(async () => image);
+  const resetRenderer = vi.fn(async () => {});
+  const service = new SnapshotService({ source, cache, capture, resetRenderer });
+  return {
+    service, cache, capture, resetRenderer,
+    setBody(markdown: string, saved = false) { root = { pageId: 'a', source: {}, markdown }; durable = saved; emit(); },
+    setDependency(saved: boolean) { dependency++; durable = saved; emit(); },
+    delete() { root = undefined; emit(); },
+  };
+}
+
+describe('SnapshotService — derived state and persistence admission', () => {
+  let f: ReturnType<typeof fixture>;
+  beforeEach(() => { vi.useFakeTimers(); f = fixture(); });
+  afterEach(async () => { await f.service.close(); vi.useRealTimers(); });
+
+  it('uses a current durable cache hit without capturing', async () => {
+    f.cache.read.mockResolvedValue(image);
+    f.service.request('a', 'visible');
+    expect(f.service.getState('a').status).toBe('pending');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f.service.getState('a')).toEqual({ status: 'ready', image });
+    expect(f.capture).not.toHaveBeenCalled();
+  });
+
+  it('captures a durable miss once, then stores and shares it', async () => {
+    f.service.request('a', 'visible');
+    f.service.request('a', 'visible');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f.capture).toHaveBeenCalledTimes(1);
+    expect(f.cache.write).toHaveBeenCalledTimes(1);
+    expect(f.service.getState('a')).toEqual({ status: 'ready', image });
+  });
+
+  it('an unsaved edit invalidates immediately and never reads or writes disk', async () => {
+    f.service.request('a', 'visible');
+    await vi.advanceTimersByTimeAsync(1);
+    f.cache.read.mockClear(); f.cache.write.mockClear(); f.capture.mockClear();
+    f.setBody('unsaved');
+    expect(f.service.getState('a').status).toBe('pending');
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(f.capture).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2);
+    expect(f.service.getState('a')).toEqual({ status: 'ready', image });
+    expect(f.cache.read).not.toHaveBeenCalled();
+    expect(f.cache.write).not.toHaveBeenCalled();
+  });
+
+  it('an unsaved embedded dependency makes a saved root memory-only', async () => {
+    f.service.request('a', 'visible');
+    await vi.advanceTimersByTimeAsync(1);
+    f.cache.write.mockClear(); f.cache.read.mockClear();
+    f.setDependency(false);
+    expect(f.service.getState('a').status).toBe('pending');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f.service.getState('a').status).toBe('ready');
+    expect(f.cache.read).not.toHaveBeenCalled();
+    expect(f.cache.write).not.toHaveBeenCalled();
+  });
+
+  it('discards a result that arrives after its source changes', async () => {
+    const late = deferred<SnapshotImage>();
+    f.capture.mockReturnValueOnce(late.promise);
+    f.service.request('a', 'visible');
+    await vi.advanceTimersByTimeAsync(1);
+    f.setBody('new');
+    late.resolve(image);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f.service.getState('a').status).toBe('pending');
+    expect(f.cache.write).not.toHaveBeenCalled();
+  });
+
+  it('empty and deleted notes have no loader; deletion removes only the derived entry', async () => {
+    f.setBody(' ');
+    expect(f.service.getState('a').status).toBe('empty');
+    f.service.request('a', 'visible');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f.capture).not.toHaveBeenCalled();
+    f.delete();
+    await f.service.remove('a');
+    expect(f.cache.remove).toHaveBeenCalledWith('a');
+  });
+
+  it('failure is stable and explicit retry starts new work', async () => {
+    f.capture.mockRejectedValueOnce(new Error('failed'));
+    f.service.request('a', 'visible');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f.service.getState('a').status).toBe('failed');
+    f.service.request('a', 'visible');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(f.capture).toHaveBeenCalledTimes(1);
+    f.service.retry('a');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f.service.getState('a').status).toBe('ready');
+  });
+
+  it('Space close refuses new requests and waits for the old capture before reset', async () => {
+    const late = deferred<SnapshotImage>();
+    f.capture.mockReturnValueOnce(late.promise);
+    f.service.request('a', 'visible');
+    await vi.advanceTimersByTimeAsync(1);
+    const close = f.service.close();
+    expect(f.service.request('a', 'visible')).toBe(false);
+    expect(f.resetRenderer).not.toHaveBeenCalled();
+    late.resolve(image);
+    await close;
+    expect(f.resetRenderer).toHaveBeenCalledTimes(1);
+    expect(f.cache.write).not.toHaveBeenCalled();
+    expect(f.service.getState('a').status).toBe('empty');
+  });
+});
