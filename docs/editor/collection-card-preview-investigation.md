@@ -189,3 +189,34 @@ The established background owner is `fencedCodeBackgroundLayer.ts` (CM6 layer/Re
 Owner requested batching exploratory verification and full regression before main promotion. Use targeted applicable verification during the isolated probe; do not treat this native feasibility result as accepted production behaviour. No test weakening, no production changes, no force push, no merge/release. Previous automated CI workflow is separate from this experiment. This documentation-only checkpoint does not require a redundant runtime regression run; the exact eventual runtime candidate must pass all applicable mandatory gates before promotion.
 
 **Resume from §11 rather than the historical pre-capture status in §§5/7/10.** Read the ledger and governing repository contracts, check current head and verification evidence, and proceed with the targeted visual parity/height/output pixel investigation. Keep actual results and hypotheses separate.
+
+
+## 12. Owner acceptance requirement — visual parity and one CSS source (2026-12-05)
+
+The owner explicitly requires **no intentional visual differences from the canonical-width real editor body**, except a demonstrated, significant technical constraint that is presented with evidence for separate approval. Performance/size optimisation is welcome only while the displayed image remains crisp. This is approval of the investigation criterion, not approval to migrate production or silently change existing editor behaviour.
+
+- Source/rendering parity comes before capture optimisation: same Markdown, source identity/resolvers, width token, editor extensions, DOM geometry, typography, spacing, colour, tables, lists, code and media. Read-only capture excludes interaction-only caret/selection/hover/menus and page chrome. Compare to the matching idle/read-mode editor, then review against the actual normal editor outside active-token states. Raster scaling/antialiasing need not yield identical raw pixels at different densities; all visible discrepancies must be investigated, not dismissed by a broad pixel threshold. No knowingly incorrect image publication.
+- **One CSS source, not a preview stylesheet.** The experiment imports the existing production CSS files, not a copied set of rules. The final rendering path should reuse the actual shared editor presentation entrypoint and styles, not maintain a second list of style rules or a second Markdown painter. Inventory runtime CSS dependencies and share the existing entrypoint if needed, with a reviewed contract amendment before production integration. Snapshot host dimensions/position/clipping are capture mechanics, not a second body styling system. Do not introduce snapshot-only fixes for the fenced code surface or other editor elements.
+- CSS changes must flow into newly rendered images automatically. Existing stored images also need invalidation: include a renderer/build presentation fingerprint that changes when editor/theme/token/font/widget/CSS resources change, plus live preference and body/dependency revisions. Never rely on developers remembering to edit a parallel stylesheet or manually bump an unrelated preview-specific version. Verify invalidation with changed CSS and appearance/preferences before accepting a persistent cache. This mechanism is a requirement for the future cache, not implemented yet.
+
+### Targeted probe v2
+
+Candidate `dbd8bb824571f99d0169e49578965272ae5406d2` modifies only the existing standalone devtools harness. No production files, CSS rules, dependencies or cache changed. It adds:
+
+- Actual pixel-width targets 720, 960 and 1440 (720 CSS px layout remains untouched). On the previous Retina run, WebKit multiplied the configured width by DPR, so v2 requests targetPixels / DPR and explicitly checks encoded width; this is an experiment, not an assumed universal API guarantee. For a 240px displayed body, these targets give 3×, 4× and 6× image sampling. Prefer the smallest crisp target measured at real card sizes; assess the hover consumer independently.
+- Candidate height caps 720 and 960 CSS px, with short bodies cropped to actual height. No final height or image format change accepted.
+- Three fixtures: original short EOF fence, same content with terminal newline, and existing long fixture with following paragraphs. Both themes, two caps, three widths, 36 records per run.
+- Diagnostic geometry for the existing fenced-code marker, layer, line classes, parse node ranges, visible ranges and viewport. Wait for stable geometry and request CM6 measurement after font readiness. Require a nonzero existing surface marker and actual pixel width; preserve existing nonblank/aspect/source/window/focus checks. A passing marker assertion is not proof of correct paint or parity.
+- Optional explicitly visible, nonactivating reference run using the same standalone renderer. The production strategy must remain hidden. Compare matching PNGs at equal actual resolution and inspect geometry and pixel differences. This is an initial native control, not an actual Tauri/normal-editor reference yet.
+
+Run from the local macOS checkout after fetching the branch:
+
+```sh
+git pull --ff-only
+bash apps/app/devtools/collection-preview-snapshot.sh
+bash apps/app/devtools/collection-preview-snapshot.sh --visible-reference
+```
+
+The second command deliberately shows a separate synthetic test window for comparison, without activating it. Each run writes its own evidence directory; retain both reports and PNGs even if assertions fail. Zip/share those directories, not generated artefacts in Git. The remote candidate is source-reviewed, not compiled or run on macOS in this step; hidden/visible parity, correct target pixel widths, latency and the code surface defect remain to be established. Do not claim the defect fixed solely because the probe now records it. The probe still uses the standalone WKWebView, not actual Tauri runtime or the full supported media/semantic corpus.
+
+**Resume at §12:** review the two probe results, isolate the first divergent rendering state (syntax/geometry/paint), correct only at the established shared owner if necessary, then extend the fixture set and test actual Tauri integration. No extra CSS, no premature production migration, and no full regression run merely for a documentation/probe iteration; retain all required checks for the coherent runtime batch and before main promotion. The owner's request to batch exploratory testing does not waive test integrity or acceptance gates.
