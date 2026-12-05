@@ -142,6 +142,71 @@ describe('SnapshotService — derived state and persistence admission', () => {
     expect(f.service.getState('a').status).toBe('ready');
   });
 
+  it('retries visible failures with shared backoff and stops when the last lease releases', async () => {
+    f.capture.mockRejectedValue(new Error('transient'));
+    const releaseA = f.service.retainVisible('a');
+    const releaseB = f.service.retainVisible('a');
+    f.service.request('a', 'visible');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f.service.getState('a').status).toBe('failed');
+    releaseA();
+    await vi.advanceTimersByTimeAsync(998);
+    expect(f.capture).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(3);
+    expect(f.capture).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1995);
+    expect(f.capture).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(f.capture).toHaveBeenCalledTimes(3);
+    releaseB();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(f.capture).toHaveBeenCalledTimes(3);
+    f.capture.mockResolvedValue(image);
+    const releaseAgain = f.service.retainVisible('a');
+    await vi.advanceTimersByTimeAsync(5);
+    expect(f.capture).toHaveBeenCalledTimes(4);
+    expect(f.service.getState('a').status).toBe('ready');
+    releaseAgain();
+  });
+
+  it('does not retry background failures, removed sources or a closed Space', async () => {
+    f.capture.mockRejectedValue(new Error('transient'));
+    f.service.request('a', 'background');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(f.capture).toHaveBeenCalledTimes(1);
+    const release = f.service.retainVisible('a');
+    f.delete();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(f.capture).toHaveBeenCalledTimes(1);
+    f.setBody('new', true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f.capture).toHaveBeenCalledTimes(2);
+    await f.service.close();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(f.capture).toHaveBeenCalledTimes(2);
+    release();
+  });
+
+  it('rejects only the current undecodable raster and bypasses its cache on retry', async () => {
+    const bad = { ...image, png: new Uint8Array([2]) };
+    f.cache.read.mockResolvedValue(bad);
+    const release = f.service.retainVisible('a');
+    f.service.request('a', 'visible');
+    await vi.advanceTimersByTimeAsync(1);
+    f.service.reportImageFailure('a', image);
+    expect(f.service.getState('a')).toEqual({ status: 'ready', image: bad });
+    f.service.reportImageFailure('a', bad);
+    f.service.reportImageFailure('a', bad);
+    expect(f.service.getState('a').status).toBe('failed');
+    await vi.advanceTimersByTimeAsync(1005);
+    expect(f.cache.read).toHaveBeenCalledTimes(1);
+    expect(f.capture).toHaveBeenCalledTimes(1);
+    expect(f.service.getState('a')).toEqual({ status: 'ready', image });
+    f.service.reportImageFailure('a', bad);
+    expect(f.service.getState('a')).toEqual({ status: 'ready', image });
+    release();
+  });
+
   it('Space close refuses new requests and waits for the old capture before reset', async () => {
     const late = deferred<SnapshotImage>();
     f.capture.mockReturnValueOnce(late.promise);

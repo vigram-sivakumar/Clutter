@@ -17,6 +17,9 @@ function fixture() {
   let callback: IntersectionObserverCallback | undefined;
   const listeners = new Set<() => void>();
   const request = vi.fn(() => true);
+  const release = vi.fn();
+  const retainVisible = vi.fn(() => release);
+  const reportImageFailure = vi.fn();
   const create = vi.fn(() => 'blob:local-preview');
   const revoke = vi.fn();
   vi.stubGlobal('URL', class extends URL {
@@ -29,13 +32,13 @@ function fixture() {
     disconnect() {}
   });
   const service: SnapshotConsumer = {
-    request,
+    request, retainVisible, reportImageFailure,
     getState: () => state,
     getSnapshot: () => version,
     subscribe: fn => { listeners.add(fn); return () => { listeners.delete(fn); }; },
   };
   return {
-    service, request, create, revoke,
+    service, request, create, revoke, retainVisible, release, reportImageFailure,
     visible(value: boolean) {
       act(() => callback?.([{ isIntersecting: value } as IntersectionObserverEntry], {} as IntersectionObserver));
     },
@@ -57,6 +60,7 @@ describe('snapshot note body', () => {
       </SnapshotConsumerContext.Provider>
     );
     expect(f.request).not.toHaveBeenCalled();
+    expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
     f.visible(true);
     expect(f.request).toHaveBeenCalledWith('a', 'visible');
     expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
@@ -64,6 +68,10 @@ describe('snapshot note body', () => {
     expect(container.querySelector('img')).toHaveAttribute('src', 'blob:local-preview');
     expect(container.querySelector('img')).toHaveAttribute('width', '720');
     expect(container.querySelector('img')).toHaveAttribute('height', '300');
+    expect(container.querySelector('img')).toHaveClass('snapshot-note-body__image--loading');
+    expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
+    fireEvent.load(container.querySelector('img')!);
+    expect(container.querySelector('img')).not.toHaveClass('snapshot-note-body__image--loading');
     expect(container.querySelector('.snapshot-note-body__skeleton')).toBeNull();
     f.publish({ status: 'pending' });
     expect(container.querySelector('img')).toBeNull();
@@ -72,10 +80,12 @@ describe('snapshot note body', () => {
     f.visible(false);
     expect(container.querySelector('img')).toBeNull();
     expect(f.revoke).toHaveBeenCalledTimes(2);
+    expect(f.retainVisible).toHaveBeenCalledWith('a');
+    expect(f.release).toHaveBeenCalledOnce();
     unmount();
   });
 
-  it('shows neither loader nor legacy body for empty and failed snapshots', () => {
+  it('leaves empty bodies blank but keeps the skeleton for failed or temporarily missing non-empty notes', () => {
     const f = fixture();
     const { container, rerender } = render(
       <SnapshotConsumerContext.Provider value={f.service}>
@@ -85,12 +95,43 @@ describe('snapshot note body', () => {
     f.visible(true);
     expect(f.request).not.toHaveBeenCalled();
     expect(container.querySelector('[data-snapshot-state="empty"]')).not.toBeNull();
+    expect(container.querySelector('.snapshot-note-body__skeleton')).toBeNull();
     rerender(<SnapshotConsumerContext.Provider value={f.service}>
       <SnapshotNoteBody pageId="a" markdown="Body" />
     </SnapshotConsumerContext.Provider>);
     f.publish({ status: 'failed' });
     expect(container.querySelector('[data-snapshot-state="failed"]')).not.toBeNull();
-    expect(container.querySelector('img, .snapshot-note-body__skeleton, .note-page-canvas__page')).toBeNull();
+    expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
+    expect(container.querySelector('img, .note-page-canvas__page')).toBeNull();
+    expect(container.textContent).toBe('');
+    f.publish({ status: 'empty' });
+    expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
+  });
+
+  it('keeps the skeleton on decode failure and reports the exact image to the owner', () => {
+    const f = fixture();
+    const { container } = render(<SnapshotConsumerContext.Provider value={f.service}>
+      <SnapshotNoteBody pageId="a" markdown="Body" />
+    </SnapshotConsumerContext.Provider>);
+    f.visible(true);
+    const first = ready();
+    f.publish(first);
+    fireEvent.error(container.querySelector('img')!);
+    expect(f.reportImageFailure).toHaveBeenCalledWith('a', first.status === 'ready' ? first.image : undefined);
+    expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
+    f.publish({ status: 'failed' });
+    expect(container.querySelector('img')).toBeNull();
+    f.publish(ready());
+    fireEvent.load(container.querySelector('img')!);
+    expect(container.querySelector('.snapshot-note-body__skeleton')).toBeNull();
+  });
+
+  it('keeps loading before the service is attached', () => {
+    const { container } = render(<SnapshotConsumerContext.Provider value={null}>
+      <SnapshotNoteBody pageId="a" markdown="Body" />
+    </SnapshotConsumerContext.Provider>);
+    expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
+    expect(container.querySelector('img')).toBeNull();
   });
 
   it('uses the source-note id for matching entries and preserves card shell and activation', () => {

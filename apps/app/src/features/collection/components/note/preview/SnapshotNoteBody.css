@@ -37,3 +37,15 @@
 @media (prefers-reduced-motion: reduce) {
   .snapshot-note-body__skeleton { animation: none; }
 }
+
+/* Decode without pushing the loader outside the clipped card body. */
+.snapshot-note-body__image--loading {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+/* Initial/offscreen placeholders are static and do not trigger capture. */
+.snapshot-note-body[data-snapshot-visible='false'] .snapshot-note-body__skeleton {
+  animation-play-state: paused;
+}

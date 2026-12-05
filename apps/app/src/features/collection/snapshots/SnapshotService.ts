@@ -14,6 +14,8 @@ const PENDING: SnapshotState = { status: 'pending' };
 const FAILED: SnapshotState = { status: 'failed' };
 const MEMORY_LIMIT = 32 * 1024 * 1024;
 const TRACK_LIMIT = 256;
+const RETRY_BASE_MS = 1_000;
+const RETRY_MAX_MS = 30_000;
 
 interface Record {
   root: SnapshotRoot;
@@ -23,6 +25,9 @@ interface Record {
   state: SnapshotState;
   queued: boolean;
   used: number;
+  failureCount: number;
+  retryAt?: number;
+  skipCacheRead?: boolean;
 }
 
 interface Options {
@@ -46,6 +51,8 @@ export class SnapshotService {
   private clock = 0;
   private active: Promise<SnapshotImage> | undefined;
   private closePromise: Promise<void> | undefined;
+  private readonly visible = new Map<string, number>();
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly options: Options) {
     this.scheduler = new SnapshotScheduler({
@@ -64,16 +71,16 @@ export class SnapshotService {
         if (!record || record.request !== request) return;
         record.queued = false;
         record.state = { status: 'ready', image };
+        record.retryAt = undefined;
         record.used = ++this.clock;
         this.trimMemory();
+        this.armRetry();
         this.notify();
       },
       onError: request => {
         const record = this.records.get(request.pageId);
         if (!record || record.request !== request) return;
-        record.queued = false;
-        record.state = FAILED;
-        this.notify();
+        this.markFailed(record);
       },
       onCapacity: () => this.refill(),
       onSettled: request => {
@@ -81,7 +88,7 @@ export class SnapshotService {
         if (record?.request === request && record.state.status === 'pending') {
           record.queued = false;
           if (!this.current(request)) this.reconcile();
-          else { record.state = FAILED; this.notify(); }
+          else this.markFailed(record);
         }
         this.refill();
       },
@@ -122,7 +129,7 @@ export class SnapshotService {
       if (priority === 'visible' || (priority === 'edited' && previous.priority === 'background')) {
         previous.priority = priority;
       }
-      // A failed result is stable until explicit retry or source change.
+      // Failed work is retried only by the shared visible-demand backoff or an explicit retry.
       if (previous.state.status !== 'pending') return true;
       if (previous.queued) {
         return this.scheduler.enqueue(previous.request, previous.priority);
@@ -133,7 +140,7 @@ export class SnapshotService {
     if (!this.makeRoom(priority)) return false;
     const record: Record = {
       root, request: { pageId, fingerprint: String(++this.serial) },
-      priority, state: PENDING, queued: false, used: ++this.clock,
+      priority, state: PENDING, queued: false, used: ++this.clock, failureCount: 0,
     };
     this.records.set(pageId, record);
     const admitted = this.admit(record);
@@ -141,10 +148,92 @@ export class SnapshotService {
     return admitted;
   }
 
+  /** Reference-count visible consumers. Multiple cards share one retry
+   * budget and one wake timer. The last release stops automatic retries. */
+  retainVisible(pageId: string): () => void {
+    if (this.closed) return () => {};
+    this.visible.set(pageId, (this.visible.get(pageId) ?? 0) + 1);
+    this.armRetry();
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const count = this.visible.get(pageId) ?? 0;
+      if (count <= 1) this.visible.delete(pageId);
+      else this.visible.set(pageId, count - 1);
+      this.armRetry();
+    };
+  }
+
+  /** A valid PNG header does not prove the display decoder accepted the
+   * image. Reject only the exact current image and bypass its cache on retry. */
+  reportImageFailure(pageId: string, image: SnapshotImage): void {
+    const record = this.records.get(pageId);
+    if (!record || record.state.status !== 'ready' || record.state.image !== image ||
+        !this.current(record.request)) return;
+    record.skipCacheRead = true;
+    this.markFailed(record);
+  }
+
   retry(pageId: string): boolean {
     const record = this.records.get(pageId);
-    if (record?.state.status === 'failed') this.drop(pageId);
+    if (record?.state.status === 'failed' && this.current(record.request)) {
+      const admitted = this.restartFailed(record);
+      this.armRetry();
+      return admitted;
+    }
     return this.request(pageId, 'visible');
+  }
+
+  private markFailed(record: Record): void {
+    record.queued = false;
+    record.state = FAILED;
+    record.failureCount = Math.min(record.failureCount + 1, 6);
+    record.retryAt = Date.now() + Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** (record.failureCount - 1));
+    this.armRetry();
+    this.notify();
+  }
+
+  private restartFailed(record: Record): boolean {
+    record.request = { pageId: record.root.pageId, fingerprint: String(++this.serial) };
+    record.prepared = undefined;
+    record.state = PENDING;
+    record.queued = false;
+    record.priority = 'visible';
+    record.retryAt = undefined;
+    record.used = ++this.clock;
+    const admitted = this.admit(record);
+    this.notify();
+    return admitted;
+  }
+
+  private clearRetryTimer(): void {
+    if (this.retryTimer !== undefined) clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
+  }
+
+  private armRetry(): void {
+    this.clearRetryTimer();
+    if (this.closed || !this.visible.size) return;
+    let earliest = Infinity;
+    for (const [id] of this.visible) {
+      const record = this.records.get(id);
+      if (record?.state.status === 'failed' && record.retryAt !== undefined &&
+          this.current(record.request)) earliest = Math.min(earliest, record.retryAt);
+    }
+    if (!Number.isFinite(earliest)) return;
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = undefined;
+      const now = Date.now();
+      for (const [id] of [...this.visible]) {
+        const record = this.records.get(id);
+        if (record?.state.status === 'failed' && record.retryAt !== undefined &&
+            record.retryAt <= now && this.current(record.request) && this.visible.has(id)) {
+          this.restartFailed(record);
+        }
+      }
+      this.armRetry();
+    }, Math.max(0, earliest - Date.now()));
   }
 
   /** Called by permanent deletion/accepted external deletion ownership.
@@ -164,6 +253,8 @@ export class SnapshotService {
   close(): Promise<void> {
     if (this.closePromise) return this.closePromise;
     this.closed = true;
+    this.clearRetryTimer();
+    this.visible.clear();
     this.unsubscribe();
     this.scheduler.dispose();
     this.records.clear();
@@ -204,7 +295,7 @@ export class SnapshotService {
     };
     // Even reads require durable evidence: an unsaved dependency must not
     // acquire a misleading disk-cache hit from a previous revision.
-    if (prepared.validate().durable && this.options.cache) {
+    if (!record.skipCacheRead && prepared.validate().durable && this.options.cache) {
       const hit = await this.options.cache.read(key).catch(() => undefined);
       assertCurrent();
       if (hit && prepared.validate().durable) {
@@ -254,12 +345,21 @@ export class SnapshotService {
         this.request(pageId, typing ? 'edited' : record.priority === 'visible' ? 'visible' : 'background');
       }
     }
+    // A visible entry can predate its effective root during startup.
+    // Wake demand on the existing source notification, without polling.
+    for (const [id] of this.visible) {
+      if (!this.records.has(id) && this.options.source.getRoot(id)?.markdown.trim()) {
+        this.request(id, 'visible');
+      }
+    }
+    this.armRetry();
     if (stale.length) this.notify();
   }
 
   private drop(pageId: string): void {
     this.records.delete(pageId);
     this.scheduler.invalidate(pageId);
+    this.armRetry();
   }
 
   private makeRoom(priority: SnapshotPriority): boolean {

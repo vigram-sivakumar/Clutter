@@ -13,7 +13,7 @@ describe('Space snapshot lifecycle', () => {
     const a = {}, b = {};
     const old = deferred();
     const service = { request: vi.fn(() => true), getState: () => ({ status: 'empty' as const }),
-      getSnapshot: () => 0, subscribe: () => () => {} };
+      getSnapshot: () => 0, subscribe: () => () => {}, retainVisible: () => () => {}, reportImageFailure: () => {} };
     const seen: unknown[] = [];
     const unsubscribe = owner.subscribe(() => seen.push(owner.getService(a)));
     await owner.start(a, '/a', () => true, () => ({ service, close: () => old.promise }));
