@@ -796,14 +796,22 @@ describe('raised surface elevation and finish', () => {
   it('keeps theme geometry consistent and the highlight separate', () => {
     const app = readFileSync(join(src, 'design-system/theme.css'), 'utf8');
     const web = readFileSync(join(site, 'theme.css'), 'utf8');
-    const get = (css: string, name: string) => [...css.matchAll(new RegExp('--shadow-' + name + ':\\s*([^;]+);', 'g'))].map(m => m[1].replace(/\s+/g, ' ').trim());
+    const get = (css: string, name: string) => [...css.matchAll(new RegExp('--shadow-' + name + ':\\s*([^;]+);', 'g'))].map(m => {
+      const value = m[1];
+      if (value === undefined) throw new Error('Missing shadow token value: ' + name);
+      return value.replace(/\s+/g, ' ').trim();
+    });
     for (const [name, count] of [['sm', 2], ['md', 4], ['lg', 4], ['doc', 5]] as const) {
       const values = get(app, name);
       expect(values).toHaveLength(2);
       expect(get(web, name)).toEqual([...values].reverse());
-      expect(values[0].match(/rgba\(/g)).toHaveLength(count);
-      expect(values[1].match(/rgba\(/g)).toHaveLength(count);
-      expect(values[0].replace(/rgba\([^)]*\)/g, '')).toEqual(values[1].replace(/rgba\([^)]*\)/g, ''));
+      const [dark, light] = values;
+      if (dark === undefined || light === undefined) {
+        throw new Error('Missing theme recipe for shadow-' + name);
+      }
+      expect(dark.match(/rgba\(/g)).toHaveLength(count);
+      expect(light.match(/rgba\(/g)).toHaveLength(count);
+      expect(dark.replace(/rgba\([^)]*\)/g, '')).toEqual(light.replace(/rgba\([^)]*\)/g, ''));
     }
     expect(get(app, 'inner')).toEqual(['inset 0 0 0 1px rgba(255, 255, 255, 0.04)', 'inset 0 0 0 1px rgba(255, 255, 255, 0.88)']);
     expect(get(web, 'inner')).toEqual([...get(app, 'inner')].reverse());
