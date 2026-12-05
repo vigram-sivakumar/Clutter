@@ -632,3 +632,16 @@ Base `201b9184e6ad`. Post-migration UI/Features + composition seam; rules 2/4/8/
 | Cleanup and lifecycle | awaitable service close invalidates all work, waits for capture and reset; explicit remove waits for admitted work before cache deletion | Wire actual Space open/close/switch and permanent/accepted external delete, saved registry removal in composition. Native reset/Space close races require actual running app evidence. |
 
 Source type and fingerprint helper retain renderer job + build + dependency identity, not ephemeral revision numbers. Actual observation collection is **not** implemented here; injected proof is mandatory. Do not enable production cache writes by using a fake proof. Memory limits provisional. Added eight portable orchestration tests (unexecuted), no native/build execution. Full CI deferred per owner. Next M3b.2 actual resolver/dependency collection and fingerprint (shared editor grammar, no new parser), source notifications/appearance and composition, including external immediate queue and forget cleanup. Existing legacy renderer remains production. No main merge/release.
+
+
+## 40. M3b.2a — accepted external edits and Space removal cleanup
+
+Base `70f241273695`. Owner reconfirmed deletion of all snapshot files when a Space is removed from Clutter; ordinary switching and quit retain them; re-adding regenerates; no original note or asset changes. Post-migration feature/composition work under §§30–39 and ADR-053/081; rules 2/4/8/11/13–14, no domain, Gate, Sync or durability guarantee changes. Existing EffectivePageState body identity and Vault installed body are the only classification inputs. Existing saved-registry removal wrapper is the single cleanup commit boundary, no new watcher or lifecycle owner.
+
+| Contract | Delta | Evidence |
+| --- | --- | --- |
+| §33 external reconciliation | isRootDurable on source boundary, root text change queues immediately when installed durable body matches, otherwise existing idle debounce; dependency-only invalidation keeps visible priority | One added service case; existing unsaved and dependency cases retained |
+| §30 forget cleanup | AppShell passes native snapshot cache removal to existing saved-registry wrapper; independently attempts bookmark and cache cleanup only after registry persistence | Three added tests for removal vs switch/rename, failed registry save, bookmark failure |
+| Privacy and Space teardown | No production generation yet, remove only native hashed cache namespace; existing registry and access semantics preserved | When service becomes active, ensure close and all admitted cache writes settle before forget cleanup; race/lock contention handling and actual native checks outstanding |
+
+Removal is best-effort on storage errors (existing cleanup logging policy); native contention or inaccessible old canonical-root identities can leave disposable data until eviction. Must verify/strengthen ordered cleanup when actual Space service is composed; no claim of guaranteed deletion under failure. Source reviewed only; four tests added, unexecuted; no build/native test or main merge/release. Next M3b.2b: actual semantic observations and full proof; renderer build/media identity and lifecycle composition remain outstanding. 

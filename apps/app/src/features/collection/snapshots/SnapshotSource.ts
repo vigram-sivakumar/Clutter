@@ -26,6 +26,8 @@ export interface PreparedSnapshot {
 export interface SnapshotSource {
   getRoot(pageId: string): SnapshotRoot | undefined;
   isRootCurrent(root: SnapshotRoot): boolean;
+  /** Installed durable body matches the effective source; external reconciliation is ready now. */
+  isRootDurable(root: SnapshotRoot): boolean;
   prepare(root: SnapshotRoot, signal: AbortSignal): Promise<PreparedSnapshot>;
   subscribe(listener: () => void): () => void;
 }

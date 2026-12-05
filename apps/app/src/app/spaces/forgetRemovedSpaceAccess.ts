@@ -15,7 +15,7 @@ function readPaths(text: string | null): { paths: string[]; renaming: string[] }
 
 /**
  * Wraps the Space registry's storage so that a Space dropped from the saved registry also has its saved folder access
- * dropped (App Sandbox bookmarks, `space_access.rs`). The saved registry is the one commit point every removal path goes
+ * dropped (App Sandbox bookmarks, `space_access.rs`), along with its disposable snapshot cache if configured. The saved registry is the one commit point every removal path goes
  * through, so this sees a removal only once it has really been kept, never during a switch that may still be undone.
  *
  * A path that is one end of a pending rename is never forgotten here: the rename moves the access itself, and a failed
@@ -24,7 +24,8 @@ function readPaths(text: string | null): { paths: string[]; renaming: string[] }
  */
 export function forgetRemovedSpaceAccess(
   inner: SpaceRegistryStorage | null,
-  forget: (path: string) => Promise<void>
+  forget: (path: string) => Promise<void>,
+  removeSnapshotCache?: (path: string) => Promise<void>
 ): SpaceRegistryStorage | null {
   if (!inner) return null;
 
@@ -43,6 +44,8 @@ export function forgetRemovedSpaceAccess(
       known = next.paths;
       for (const path of removed) {
         forget(path).catch((error: unknown) => console.warn('Dropping the saved access of a removed space failed:', error));
+        // Same saved-registry commit boundary, independent of bookmark success.
+        removeSnapshotCache?.(path).catch((error: unknown) => console.warn('Removing the snapshot cache of a removed space failed:', error));
       }
     },
   };

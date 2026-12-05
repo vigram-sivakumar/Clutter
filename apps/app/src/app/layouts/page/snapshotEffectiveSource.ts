@@ -14,6 +14,7 @@ export function createEffectiveSnapshotSource(
   return {
     getRoot: id => effective.getBodySnapshot(id),
     isRootCurrent: root => effective.isBodySnapshotCurrent(root as BodySnapshot),
+    isRootDurable: root => effective.isBodySnapshotCurrent(root as BodySnapshot) && vault.getPage(root.pageId)?.source.markdown === root.markdown,
     subscribe: listener => effective.subscribe(listener),
     async prepare(root, signal) {
       const prepared = await prepare(root as BodySnapshot, signal);

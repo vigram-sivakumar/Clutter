@@ -20,6 +20,7 @@ function fixture() {
   const source: SnapshotSource = {
     getRoot: id => root?.pageId === id ? root : undefined,
     isRootCurrent: previous => previous.source === root?.source && previous.markdown === root?.markdown,
+    isRootDurable: previous => source.isRootCurrent(previous) && durable,
     subscribe: fn => { listeners.add(fn); return () => { listeners.delete(fn); }; },
     async prepare(previous): Promise<PreparedSnapshot> {
       const observed = dependency;
@@ -80,6 +81,17 @@ describe('SnapshotService — derived state and persistence admission', () => {
     expect(f.service.getState('a')).toEqual({ status: 'ready', image });
     expect(f.cache.read).not.toHaveBeenCalled();
     expect(f.cache.write).not.toHaveBeenCalled();
+  });
+
+  it('queues accepted external changes immediately, without a typing delay', async () => {
+    f.service.request('a', 'visible');
+    await vi.advanceTimersByTimeAsync(1);
+    f.capture.mockClear();
+    f.setBody('external save', true);
+    expect(f.service.getState('a').status).toBe('pending');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f.capture).toHaveBeenCalledTimes(1);
+    expect(f.service.getState('a').status).toBe('ready');
   });
 
   it('an unsaved embedded dependency makes a saved root memory-only', async () => {

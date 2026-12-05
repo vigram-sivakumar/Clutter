@@ -72,6 +72,7 @@ import {
   spaceName,
 } from './spaces/spaceRegistry';
 import { forgetRemovedSpaceAccess } from './spaces/forgetRemovedSpaceAccess';
+import { TauriSnapshotCache } from '@features/collection/snapshots/TauriSnapshotCache';
 import { openVaultFileSystem } from '../core/vault/providers/openVaultFileSystem';
 import { migrateRenamedRootState } from '../core/application/space/migrateRenamedRootState';
 import { readSpaceIdFrom } from './spaces/readSpaceId';
@@ -236,7 +237,8 @@ function AppShellContent() {
   // described at the effect below; there is exactly one open Application at a time.
   // A removed Space also has its saved folder access dropped (App Sandbox bookmark); the web runtime has none.
   const registryStorage = useMemo(
-    () => (isTauri() ? forgetRemovedSpaceAccess(defaultSpaceStorage(), forgetSpaceAccess) : undefined),
+    () => (isTauri() ? forgetRemovedSpaceAccess(defaultSpaceStorage(), forgetSpaceAccess,
+      path => new TauriSnapshotCache(path).remove()) : undefined),
     []
   );
   const spaces = useSpaceRegistry({

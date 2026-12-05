@@ -231,10 +231,10 @@ export class SnapshotService {
       const next = this.options.source.getRoot(pageId);
       this.drop(pageId);
       if (next?.markdown.trim()) {
-        // Root editing classification comes from the source owner's
-        // current durability. Until that adapter is composed, conservatively
-        // debounce changed root text; dependency-only changes queue promptly.
-        this.request(pageId, next.markdown === record.root.markdown ? 'background' : 'edited');
+        // Accepted external bytes already match installed durable source.
+        // Only a changed, not-yet-durable root needs the typing debounce.
+        const typing = next.markdown !== record.root.markdown && !this.options.source.isRootDurable(next);
+        this.request(pageId, typing ? 'edited' : record.priority === 'visible' ? 'visible' : 'background');
       }
     }
     if (stale.length) this.notify();
