@@ -341,3 +341,31 @@ Next integration batch, in order:
 4. Review bounded cache/invalidation and integrate the consumer with the approved card inset, without duplicate editor CSS or additive padding. Validate real card and hover against normal editor and retire old painter only after auditing all consumers. Full applicable portable/native/regression and explicit approval before main.
 
 No new production files or full regression run at this checkpoint. The owner approved the snapshot card inset, not a global card styling change, cache implementation, or waiver of the real-runtime parity gate.
+
+
+## 19. Isolated Tauri runtime probe and proposed presentation contract (2026-12-05)
+
+**Evidence checkpoint:** owner supplied `clutter-preview-probe.Vr41L5.zip`; the earlier analysis reported six successful hidden synthetic captures after `elementAtHeight(0)`, short/trailing internal height corrected from 326/352 to 524/560 CSS px, three completed measurement writes in the short case, and pixel-identical corresponding prefixes. The subsequent welcome archive `clutter-preview-probe.v6hd5g.zip` was reported to contain 22 images, all with correct geometry/width/source and hidden-window checks; 11 foreground PID equality checks failed. Earlier analysis reported median native capture/encode/write/diagnostic time 74.9ms, total PNG storage 2.02 MB. These are prior reviewed results, not fresh independently reproduced results in this step. Foreground changes must not be attributed to the user as a fact; cause was not proven. Actual normal-editor and resolved-media parity remain open.
+
+### Narrow presentation amendment — proposed, not yet accepted
+
+The existing M3 rich-card contract (summarised in docs/editor/presentation.md) approves a separate rich painter. Proposed replacement: rich note-body cards display a disposable raster of the existing shared read-only CM6 presentation at the canonical editor width; use the same effective body, semantic resolvers, preferences, CSS and widget owners. Keep compact strings, References' embed-as-WikiLink policy, editor/table editing/history, note data, card cover/title/metadata, selection and accessibility contracts unchanged. No permanent per-card editor or second parser/painter/CSS. Image creation is derived presentation, not a note persistence operation. Cache and production IPC/lifecycle require their own reviewed design and permission boundaries before integration. Adopt the approved snapshot-only inset from §18. This proposal does not alter the accepted M3 rule until the owner approves the explicit amendment and corresponding acceptance evidence.
+
+### Test-only candidate
+
+Commit `5d58df2bbb509f4f1560e7531d2fdf2cb2d5622a` adds `--tauri-welcome` to the existing harness. Rather than inventing another painter or another capture implementation, the same Swift capture/readiness/report routine is now shared by the standalone path and a test-only C ABI invoked via Tauri's native `with_webview` callback. [Tauri native WebView API](https://docs.rs/tauri/latest/tauri/webview/struct.WebviewWindow.html#method.with_webview) documents the macOS WKWebView pointer and UI-thread callback; exact pinned native API/ABI compatibility remains to be compiled against this checkout.
+
+- Generates a temporary Cargo example in the existing app crate, refuses to overwrite an existing file, cleans it on script exit; compiles with existing lockfile. Compiles the shared Swift harness into a temporary dylib and links only the example, no Cargo dependency, feature or lockfile edits.
+- Uses the app crate's Tauri context with an in-memory diagnostic identifier and no configured main window. Creates one disposable, hidden, unfocused, nonfocusable incognito Tauri window with a unique label, then passes its borrowed native WKWebView to the same harness. Does not run Clutter startup, menu, Space or persistence services or register production commands/plugins/capability grants. The original production config and main-window permissions are unchanged.
+- Loads only the same local Vite welcome fixture, 11 original notes × two appearances, 720 actual pixel width, 720 CSS px height cap, same existing CSS imports. This deliberately isolates the Tauri-owned native window boundary; it is **not** the full running Clutter UI, packaged asset/CSP or real Space resolver/media integration. Tauri's normal event-loop interaction with the existing Swift nested RunLoop diagnostic is an explicit experimental risk; do not ship this synchronous bridge or its loop in production.
+- Shared native assertions remain intact: source, actual dimensions, surface/geometry, window hidden, foreground PID unchanged. Native build logs, compiler JSON diagnostics, report and PNGs stay in the temporary evidence directory. Watchdog bounds a stuck native test process. Temporary source is removed on exit; cargo compiled example artifacts may remain in the normal build target directory. No user note writes or persistent image cache.
+- Source-reviewed only; neither the new native example nor refactored standalone harness has been compiled or run on macOS in this step. Tauri API/Swift linker, generated context, native window attachment and nested event loop are open feasibility checks. Do not claim full runtime acceptance.
+
+Run on the current testing branch:
+```sh
+git pull --ff-only
+bash apps/app/devtools/collection-preview-snapshot.sh --tauri-welcome
+```
+Expected 22 images if all stages succeed. Open the printed evidence directory and retain build diagnostics even if compilation fails. Compare matching output pixels and geometry to §17 before attempting real in-app source/resolver/media wiring. Do not modify production capabilities, CSP, startup, editor CSS or card renderer to make the probe pass. No full regression manually triggered; all applicable acceptance/promotion gates remain mandatory.
+
+**Resume at §19** with the Tauri probe evidence; the proposed rich-card amendment is still pending acceptance. After boundary proof, design actual asynchronous production integration with effective source, resolver parity and strict per-Space revision lifecycle, then bounded cache and consumer migration.
