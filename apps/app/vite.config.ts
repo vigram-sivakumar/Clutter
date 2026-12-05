@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { createRequire } from 'node:module';
 import { gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import type { Plugin } from 'vite';
 
 // The packages whose grammar the page analyzer depends on. Their resolved
@@ -135,8 +136,49 @@ function emojiCatalogueProjection(): Plugin {
   };
 }
 
+// Hash actual packaged output rather than a manually incremented renderer
+// version. Include the whole frontend conservatively: shared chunks, CSS,
+// fonts, public assets and workers may all affect the raster.
+function snapshotBuildIdentity(): Plugin {
+  return {
+    name: 'clutter-snapshot-build-identity',
+    apply: 'build',
+    enforce: 'post',
+    writeBundle: {
+      order: 'post',
+      sequential: true,
+      handler(options) {
+        if (!options.dir) throw new Error('Snapshot build requires an output directory');
+        const output = path.resolve(options.dir);
+        const manifest = 'snapshot-build-id.json';
+        const hash = createHash('sha256');
+        function add(name: string, bytes: Buffer) {
+          hash.update(JSON.stringify([name, bytes.length]));
+          hash.update(bytes);
+        }
+        function visit(dir: string) {
+          for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) {
+            const absolute = path.join(dir, entry.name);
+            const relative = path.relative(output, absolute).split(path.sep).join('/');
+            if (relative === manifest) continue;
+            if (entry.isDirectory()) visit(absolute);
+            else if (entry.isFile()) add(relative, fs.readFileSync(absolute));
+            else throw new Error('Unexpected entry in packaged snapshot identity: ' + relative);
+          }
+        }
+        visit(output);
+        for (const file of ['src-tauri/src/snapshot_capture.m', 'src-tauri/src/snapshot_capture.rs',
+          'src-tauri/build.rs', 'src-tauri/Cargo.lock', 'src-tauri/tauri.conf.json']) {
+          add(file, fs.readFileSync(path.resolve(__dirname, file)));
+        }
+        fs.writeFileSync(path.join(output, manifest), JSON.stringify({ sha256: hash.digest('hex') }) + '\n');
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [emojiCatalogueProjection(), react(), svgr(), ...(process.env.CLUTTER_BUNDLE_REPORT === '1' ? [bundleReport()] : [])],
+  plugins: [emojiCatalogueProjection(), react(), svgr(), snapshotBuildIdentity(), ...(process.env.CLUTTER_BUNDLE_REPORT === '1' ? [bundleReport()] : [])],
 
   build: {
     rollupOptions: {

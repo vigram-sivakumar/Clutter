@@ -52,9 +52,11 @@ import { resolvePageIdentityIcon } from './resolvePageIdentityIcon';
  * `extractHeadingOccurrences` — no new Vault Ingest export, no second
  * heading parser.
  */
-export function createPageEmbedResolver(vault: Vault, effectivePageState: EffectivePageState): ResolvePageEmbed {
+export function createPageEmbedResolver(vault: Vault, effectivePageState?: Pick<EffectivePageState, 'getPage'>): ResolvePageEmbed {
   function resolvedTo(page: Page, headingQuery: string | null): PageEmbedResolution {
-    const effective = effectivePageState.getPage(page.id);
+    // Without an effective reader, resolve the same target against the installed durable page.
+    // Snapshot admission compares this result with the effective one; normal editors always inject the reader.
+    const effective = effectivePageState?.getPage(page.id);
     const markdown = effective?.markdown ?? page.source.markdown;
     const pageTitle = getReferencePageName(page, effective, VaultPath.pageName(page.path));
     // The single shared source of truth for a resolved page's own
