@@ -11,6 +11,7 @@
    centered, with inline padding only. Hosts choose a variant rather than
    overriding its typography; editing retains the chosen size. */
 .pill {
+  --pill-surface: var(--surface-tertiary);
   --pill-height: 24px;
   position: relative;
   display: inline-flex;

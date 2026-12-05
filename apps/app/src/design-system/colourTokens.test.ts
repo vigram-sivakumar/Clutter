@@ -490,3 +490,24 @@ describe('shared horizontal rule and embed surface contract', () => {
     expect(invalid).toMatch(/\.cm-editor \.cm-reveal-line--visible > \.cm-invalid-embed::before\s*\{[^}]*background-color:\s*var\(--state-selected-accent\)/);
   });
 });
+
+
+describe('shared pill surface contract', () => {
+  it('removes the global pill surface alias and keeps the remaining state variable local to Pill.css', () => {
+    const pillPath = join(src, 'components/property-list/Pill.css');
+    const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => /--pill-surface\b/.test(readFileSync(path, 'utf8')));
+    expect(remaining).toEqual([pillPath]);
+  });
+
+  it('shares the tertiary base with Markdown tags and preserves the composable local hover treatments', () => {
+    const pill = readFileSync(join(src, 'components/property-list/Pill.css'), 'utf8');
+    const avatar = readFileSync(join(src, 'components/space-avatar/SpaceAvatar.css'), 'utf8');
+    expect(pill).toMatch(/\.pill\s*\{[^}]*--pill-surface:\s*var\(--surface-tertiary\);[^}]*background-color:\s*var\(--pill-surface\)/);
+    expect(pill).toMatch(/\.pill\[role='button'\]:hover\s*\{[^}]*--pill-surface:\s*color-mix\(\s*in srgb,\s*var\(--surface-tertiary\) 97%,\s*rgb\(var\(--state-base\)\) 3%\s*\)/);
+    expect(pill).toMatch(/\.entry-force-hover:not\(\.entry-disabled\) \.pill\s*\{[^}]*background:\s*color-mix\(\s*in srgb,\s*var\(--pill-surface\),\s*rgb\(var\(--state-base\)\) 6%\s*\)/);
+    expect(pill).toMatch(/\.pill\.pill--editing\s*\{[^}]*background:\s*none;/);
+    expect(avatar).toMatch(/\.space__initial\s*\{[^}]*background-color:\s*var\(--surface-tertiary\);[^}]*background-color:\s*color-mix\(\s*in srgb,\s*var\(--surface-tertiary\),\s*rgb\(var\(--state-base\)\) 4%\s*\)/);
+    expect(avatar).toMatch(/\.entry-force-hover:not\(\.entry-disabled\) \.space__initial\s*\{[^}]*background:\s*color-mix\(\s*in srgb,\s*var\(--surface-tertiary\),\s*rgb\(var\(--state-base\)\) 8%\s*\)/);
+  });
+});

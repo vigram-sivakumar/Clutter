@@ -47,12 +47,6 @@
     transparent
   );
 
-  --pill-surface: color-mix(
-    in srgb,
-    var(--surface-secondary) 96%,
-    rgb(var(--state-base)) 4%
-  );
-
   /* Interactive states */
   --state-base: 0 0 0;
   --state-hover-strength-medium: 3.5%;
@@ -160,12 +154,6 @@
       in srgb,
       var(--accent) 50%,
       transparent
-    );
-
-    --pill-surface: color-mix(
-      in srgb,
-      var(--surface-secondary) 96%,
-      rgb(var(--state-base)) 4%
     );
 
     /* Interactive states */
