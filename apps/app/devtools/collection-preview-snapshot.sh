@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Isolated feasibility probe only. No app entrypoint, production command, cache, or dependency changes.
 # Run on macOS with existing npm dependencies: bash apps/app/devtools/collection-preview-snapshot.sh
-# Optional --welcome (shipped guide notes), --visible-reference (nonactivating),
+# Optional --welcome (shipped guide notes), --tauri-welcome (disposable Tauri runtime),
+# --visible-reference (nonactivating),
 # --diagnose-hidden or --foreground-reference (focused diagnostic).
 # Only --foreground-reference intentionally activates a synthetic test window. Never use that mode in production.
 # No production styles are reimplemented. Only fixture host geometry/background is set here.
@@ -12,14 +13,16 @@ case "${1:-}" in
   --visible-reference) mode=visible-reference; shift ;;
   --diagnose-hidden) mode=diagnose-hidden; shift ;;
   --welcome) mode=welcome; shift ;;
+  --tauri-welcome) mode=tauri-welcome; shift ;;
   --foreground-reference) mode=foreground-reference; shift ;;
 esac
-if [[ $# != 0 ]]; then echo 'Usage: collection-preview-snapshot.sh [--welcome|--visible-reference|--diagnose-hidden|--foreground-reference]' >&2; exit 2; fi
+if [[ $# != 0 ]]; then echo 'Usage: collection-preview-snapshot.sh [--welcome|--tauri-welcome|--visible-reference|--diagnose-hidden|--foreground-reference]' >&2; exit 2; fi
 app=$(cd "$(dirname "$0")/.." && pwd)
 fixture=$(mktemp -d "$app/devtools/collection-preview-probe.XXXXXX")
 out=$(mktemp -d "${TMPDIR:-/tmp}/clutter-preview-probe.XXXXXX")
 server_pid=''
-cleanup() { if [[ -n "$server_pid" ]]; then kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true; fi; rm -rf "$fixture"; }
+example=''
+cleanup() { if [[ -n "$server_pid" ]]; then kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true; fi; if [[ -n "$example" ]]; then rm -f "$example"; fi; rm -rf "$fixture"; }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -60,7 +63,7 @@ const short = '# Project checklist\n\n- [ ] Review [**design specification**](' 
 const long = short + '\n\n' + Array.from({ length: 80 }, (_, i) => 'Paragraph ' + (i + 1) + ': The canonical editor width controls wrapping and layout.').join('\n\n');
 const trailing = short + '\n';
 const noop = () => undefined;
-const welcomeMode = new URLSearchParams(location.search).get('mode') === 'welcome';
+const welcomeMode = ['welcome', 'tauri-welcome'].includes(new URLSearchParams(location.search).get('mode') ?? '');
 const welcomeNotes = new Map<string, { title: string; path: string; body: string; id: string; emoji: string | null }>();
 const welcomeResolver: ResolveWikiLink = (path, alias) => {
   // Test-only exact shipped identities, not an independent production path resolver.
@@ -209,30 +212,14 @@ import WebKit
 // Native-only assertion: JS DOM tests cannot prove hidden WebKit rasterisation or window focus.
 // This standalone harness uses Apple's public API; Tauri IPC/asset permissions remain a later gate.
 enum ProbeError: Error { case failure(String) }
-let application = NSApplication.shared
-let mode = CommandLine.arguments[3]
+// Shared capture logic: standalone and Tauri use the same readiness, PNG encoding and geometry assertions.
+func runProbe(application: NSApplication, window: NSWindow, webview: WKWebView, mode: String,
+              output: URL, urlString: String, frontBefore: pid_t?, previousApp: NSRunningApplication?,
+              ownsWindow: Bool) -> Int32 {
 let foregroundReference = mode == "foreground-reference"
-let welcomeMode = mode == "welcome"
+let welcomeMode = mode == "welcome" || mode == "tauri-welcome"
 let diagnostic = foregroundReference || mode == "diagnose-hidden" || welcomeMode
 let visibleReference = mode == "visible-reference"
-let previousApp = NSWorkspace.shared.frontmostApplication
-let frontBefore = previousApp?.processIdentifier
-_ = application.setActivationPolicy(foregroundReference ? .regular : .accessory)
-let output = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
-let configuration = WKWebViewConfiguration()
-configuration.websiteDataStore = .nonPersistent()
-let frame = CGRect(x: 0, y: 0, width: 1000, height: 1600)
-let window = NSWindow(contentRect: frame, styleMask: foregroundReference ? [.titled, .closable] : [.borderless], backing: .buffered, defer: false)
-window.title = "Clutter — synthetic snapshot diagnostic"
-window.isReleasedWhenClosed = false
-let webview = WKWebView(frame: frame, configuration: configuration)
-window.contentView = webview
-// Only the explicit foreground diagnostic may activate the app. Production must remain hidden.
-if foregroundReference {
-    window.center()
-    window.makeKeyAndOrderFront(nil)
-    application.activate(ignoringOtherApps: true)
-} else if visibleReference { window.orderFrontRegardless() } else { window.orderOut(nil) }
 func awaitCallback<T>(_ seconds: TimeInterval, _ start: (@escaping (Result<T, Error>) -> Void) -> Void) throws -> T {
     var result: Result<T, Error>?
     start { result = $0 }
@@ -278,7 +265,7 @@ func writeReport() {
     }
 }
 do {
-    guard let url = URL(string: CommandLine.arguments[1]), url.scheme == "http", url.host == "127.0.0.1" else { throw ProbeError.failure("Expected loopback fixture URL") }
+    guard let url = URL(string: urlString), url.scheme == "http", url.host == "127.0.0.1" else { throw ProbeError.failure("Expected loopback fixture URL") }
     webview.load(URLRequest(url: url))
     try waitFor {
         if let error = try js("window.snapshotProbeError") as? String { throw ProbeError.failure(error) }
@@ -401,11 +388,58 @@ do {
     }
 } catch { failures.append(String(describing: error)) }
 writeReport()
-window.close()
+if ownsWindow { window.close() }
 if foregroundReference && application.isActive { _ = previousApp?.activate(options: []) }
 print("\(results.count) capture records; \(failures.count) failures. Evidence: \(output.path)")
 for failure in failures { print("FAIL: \(failure)") }
-exit(failures.isEmpty && results.count == (welcomeMode ? 22 : diagnostic ? 6 : 36) ? 0 : 1)
+return failures.isEmpty && results.count == (welcomeMode ? 22 : diagnostic ? 6 : 36) ? 0 : 1
+}
+
+#if TAURI_PREVIEW_PROBE
+// A test-only C ABI. Called synchronously on Tauri's actual main-thread WebView callback.
+// The WKWebView and its window are borrowed; Rust/Tauri owns their lifetime.
+@_cdecl("clutter_preview_frontmost")
+public func clutterPreviewFrontmost() -> Int32 {
+    NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1
+}
+@_cdecl("clutter_preview_run")
+public func clutterPreviewRun(_ pointer: UnsafeMutableRawPointer, _ url: UnsafePointer<CChar>,
+                              _ directory: UnsafePointer<CChar>, _ initialPID: Int32) -> Int32 {
+    guard Thread.isMainThread else { print("Expected main-thread Tauri callback"); return 1 }
+    let webview = Unmanaged<WKWebView>.fromOpaque(pointer).takeUnretainedValue()
+    guard let window = webview.window else { print("Tauri WKWebView has no attached NSWindow"); return 1 }
+    return runProbe(application: NSApplication.shared, window: window, webview: webview,
+                    mode: "tauri-welcome", output: URL(fileURLWithPath: String(cString: directory), isDirectory: true),
+                    urlString: String(cString: url), frontBefore: initialPID == -1 ? nil : initialPID,
+                    previousApp: nil, ownsWindow: false)
+}
+#else
+let application = NSApplication.shared
+let mode = CommandLine.arguments[3]
+let foregroundReference = mode == "foreground-reference"
+let visibleReference = mode == "visible-reference"
+let previousApp = NSWorkspace.shared.frontmostApplication
+let frontBefore = previousApp?.processIdentifier
+_ = application.setActivationPolicy(foregroundReference ? .regular : .accessory)
+let output = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+let configuration = WKWebViewConfiguration()
+configuration.websiteDataStore = .nonPersistent()
+let frame = CGRect(x: 0, y: 0, width: 1000, height: 1600)
+let window = NSWindow(contentRect: frame, styleMask: foregroundReference ? [.titled, .closable] : [.borderless], backing: .buffered, defer: false)
+window.title = "Clutter — synthetic snapshot diagnostic"
+window.isReleasedWhenClosed = false
+let webview = WKWebView(frame: frame, configuration: configuration)
+window.contentView = webview
+// Only the explicit foreground diagnostic may activate the app. Production must remain hidden.
+if foregroundReference {
+    window.center()
+    window.makeKeyAndOrderFront(nil)
+    application.activate(ignoringOtherApps: true)
+} else if visibleReference { window.orderFrontRegardless() } else { window.orderOut(nil) }
+exit(runProbe(application: application, window: window, webview: webview, mode: mode,
+              output: output, urlString: CommandLine.arguments[1], frontBefore: frontBefore,
+              previousApp: previousApp, ownsWindow: true))
+#endif
 SWIFT
 cd "$app"
 uname -m > "$out/architecture.txt"
@@ -420,5 +454,82 @@ for _ in $(seq 1 60); do
   sleep 0.25
 done
 if [[ "$ready" != 1 ]]; then echo 'Fixture server did not become ready.' >&2; exit 1; fi
-xcrun swift -swift-version 5 "$out/probe.swift" "$url" "$out" "$mode" 2>&1 | tee "$out/native.log"
+if [[ "$mode" == tauri-welcome ]]; then
+  # Temporary Cargo example in the existing app crate: same locked Tauri runtime, no new deps,
+  # commands, capabilities, profile migration, plugins or app startup code. Never runs in ordinary builds.
+  native="$app/src-tauri"
+  mkdir -p "$native/examples"
+  candidate="$native/examples/clutter_preview_probe.rs"
+  if [[ -e "$candidate" ]]; then echo "Refusing to overwrite $candidate" >&2; exit 1; fi
+  (set -o noclobber; : > "$candidate")
+  example="$candidate"
+  cat > "$example" <<'RUST'
+#[cfg(target_os = "macos")]
+fn main() {
+    use std::{ffi::{c_char, c_void, CString}, time::Duration};
+    use tauri::{ActivationPolicy, WebviewUrl, WebviewWindowBuilder};
+    extern "C" {
+        fn clutter_preview_frontmost() -> i32;
+        fn clutter_preview_run(view: *mut c_void, url: *const c_char, directory: *const c_char, front: i32) -> i32;
+    }
+    let args: Vec<String> = std::env::args().collect();
+    let url: tauri::Url = args[1].parse().expect("fixture URL");
+    assert_eq!(url.scheme(), "http");
+    assert_eq!(url.host_str(), Some("127.0.0.1"));
+    let url = CString::new(url.as_str()).expect("URL without NUL");
+    let output = CString::new(args[2].as_str()).expect("output without NUL");
+    let front = unsafe { clutter_preview_frontmost() };
+    let mut context = tauri::generate_context!();
+    context.config_mut().identifier = "com.vigram.clutter.previewprobe".into();
+    context.config_mut().app.windows.clear();
+    tauri::Builder::default()
+        .setup(move |app| {
+            let _ = app.set_activation_policy(ActivationPolicy::Accessory);
+            let window = WebviewWindowBuilder::new(app, "collection-preview-probe", WebviewUrl::External("about:blank".parse().unwrap()))
+                .visible(false)
+                .focused(false)
+                .focusable(false)
+                .decorations(false)
+                .inner_size(1000.0, 1600.0)
+                .incognito(true)
+                .build()?;
+            let handle = app.handle().clone();
+            // A watchdog bounds native test process lifetime, including a stalled bridge.
+            let watchdog = handle.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_secs(600));
+                eprintln!("Tauri snapshot probe watchdog expired");
+                watchdog.exit(1);
+            });
+            window.with_webview(move |platform| {
+                // SAFETY: Tauri dispatches with_webview to the UI thread and owns the view for
+                // this callback. Swift checks the thread and borrows the view, never frees it.
+                let code = unsafe { clutter_preview_run(platform.inner(), url.as_ptr(), output.as_ptr(), front) };
+                handle.exit(code);
+            })?;
+            Ok(())
+        })
+        .run(context)
+        .expect("run isolated Tauri snapshot probe");
+}
+#[cfg(not(target_os = "macos"))]
+fn main() { eprintln!("Native WebKit probe requires macOS"); std::process::exit(1); }
+RUST
+  xcrun swiftc -swift-version 5 -D TAURI_PREVIEW_PROBE -emit-library -module-name ClutterPreviewProbe \
+    "$out/probe.swift" -o "$out/libClutterPreviewProbe.dylib" 2>&1 | tee "$out/swift-build.log"
+  # cargo rustc forwards linker flags to the example only, retaining the existing lockfile.
+  # Cargo's JSON compiler-artifact supplies the actual executable path (custom target-dir safe).
+  cd "$native"
+  cargo rustc --locked --example clutter_preview_probe --message-format=json-render-diagnostics -- \
+    -L "native=$out" -l dylib=ClutterPreviewProbe -C "link-arg=-Wl,-rpath,$out" \
+    > "$out/cargo-build.jsonl" 2> "$out/cargo-build.log" || {
+      tail -50 "$out/cargo-build.log" >&2
+      echo "Compile diagnostics: $out/cargo-build.jsonl" >&2
+      exit 1
+    }
+  executable=$(node -e 'const fs=require("node:fs");const rows=fs.readFileSync(process.argv[1],"utf8").trim().split("\\n").map(l=>{try{return JSON.parse(l)}catch{return null}});const row=rows.find(r=>r?.reason==="compiler-artifact"&&r.target?.name==="clutter_preview_probe"&&r.executable);if(!row)process.exit(1);process.stdout.write(row.executable)' "$out/cargo-build.jsonl")
+  "$executable" "$url" "$out" 2>&1 | tee "$out/native.log"
+else
+  xcrun swift -swift-version 5 "$out/probe.swift" "$url" "$out" "$mode" 2>&1 | tee "$out/native.log"
+fi
 echo "Inspect report.json and PNG files in $out. This is feasibility evidence, not production acceptance."
