@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-snapshot-reset"
+description = "Enables the snapshot_reset command without any pre-configured scope."
+commands.allow = ["snapshot_reset"]
+
+[[permission]]
+identifier = "deny-snapshot-reset"
+description = "Denies the snapshot_reset command without any pre-configured scope."
+commands.deny = ["snapshot_reset"]

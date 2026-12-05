@@ -14,6 +14,11 @@ import { readPreserveBulletStyle, writePreserveBulletStyle, installPreserveBulle
 import { readEnableEmojiLists, writeEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
 import { readDateFormatChoice, writeDateFormatChoice, DATE_FORMAT_CHOICES } from '@shared/helpers/time/dateFormatPreference';
 
+// The marker is installed by the dedicated native builder, not by normal
+// app bootstrap. The native bridge independently checks the data store.
+if (!(window as Window & { __CLUTTER_SNAPSHOT_RENDERER__?: boolean }).__CLUTTER_SNAPSHOT_RENDERER__) {
+  throw new Error('Snapshot entry requires its isolated native host');
+}
 const root = document.getElementById('snapshot-root');
 if (!root) throw new Error('Missing snapshot renderer host');
 const parent = root;
@@ -27,8 +32,20 @@ let incomplete = false;
 let fontReady = false;
 let generation = 0;
 let revision = 0;
-const observer = new MutationObserver(() => { revision++; });
-observer.observe(parent, { subtree: true, childList: true, attributes: true, characterData: true });
+function observeChanges(records: MutationRecord[]): void {
+  // A measurement can set an existing attribute to the same value. Such
+  // no-op writes are not a change to the painted job.
+  if (records.some(record => {
+    if (record.type === 'attributes') {
+      return (record.target as Element).getAttribute(record.attributeName!) !== record.oldValue;
+    }
+    if (record.type === 'characterData') return record.target.textContent !== record.oldValue;
+    return true;
+  })) revision++;
+}
+const observer = new MutationObserver(observeChanges);
+observer.observe(parent, { subtree: true, childList: true, attributes: true,
+  attributeOldValue: true, characterData: true, characterDataOldValue: true });
 
 function applyAppearance(job: SnapshotRenderJob): void {
   if (job.theme !== 'light' && job.theme !== 'dark') throw new Error('Invalid snapshot theme');
@@ -96,7 +113,7 @@ function state() {
   if (!Number.isFinite(canonicalWidth) || Math.abs(rect.width - canonicalWidth) > 0.5 || rect.height <= 0) return null;
   // Provisional useful body cap based on the approved portrait shape.
   const height = Math.min(Math.ceil(rect.height), Math.ceil(rect.width * 1.25));
-  if (observer.takeRecords().length) revision++;
+  observeChanges(observer.takeRecords());
   return {
     generation, revision, x: rect.x, y: rect.y, width: rect.width, height,
     viewportWidth: innerWidth, viewportHeight: innerHeight, dpr: devicePixelRatio,

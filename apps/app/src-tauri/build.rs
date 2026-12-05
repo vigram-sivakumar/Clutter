@@ -26,6 +26,8 @@ const APP_COMMANDS: &[&str] = &[
     "parse_cache_read",
     "parse_cache_write",
     "parse_cache_remove",
+    "snapshot_capture",
+    "snapshot_reset",
     "recovery_write",
     "recovery_remove",
     "create_directory",
@@ -130,8 +132,37 @@ fn build_sparkle_bridge() {
     println!("cargo:rustc-link-arg=-Wl,-rpath,@executable_path/../Frameworks");
 }
 
+/// Compile the narrow native WKWebView raster bridge on macOS only.
+fn build_snapshot_bridge() {
+    println!("cargo:rerun-if-changed=src/snapshot_capture.m");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
+        return;
+    }
+    let arch = match std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
+        Ok("aarch64") => "arm64",
+        Ok("x86_64") => "x86_64",
+        other => panic!("Unsupported snapshot target: {other:?}"),
+    };
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR"));
+    let object = out.join("snapshot_capture.o");
+    let archive = out.join("libclutter_snapshot_capture.a");
+    let status = std::process::Command::new("xcrun")
+        .args(["--sdk", "macosx", "clang", "-arch", arch, "-mmacosx-version-min=13.3",
+               "-fobjc-arc", "-fblocks", "-c", "src/snapshot_capture.m"])
+        .arg("-o").arg(&object).status().expect("run clang");
+    assert!(status.success(), "Snapshot Objective-C bridge failed to compile");
+    let status = std::process::Command::new("xcrun").args(["ar", "crs"])
+        .arg(&archive).arg(&object).status().expect("run ar");
+    assert!(status.success(), "archive snapshot bridge");
+    println!("cargo:rustc-link-search=native={}", out.display());
+    println!("cargo:rustc-link-lib=static=clutter_snapshot_capture");
+    println!("cargo:rustc-link-lib=framework=Cocoa");
+    println!("cargo:rustc-link-lib=framework=WebKit");
+}
+
 fn main() {
     require_what_every_packaged_build_needs();
+    build_snapshot_bridge();
     build_sparkle_bridge();
     let attributes = tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(APP_COMMANDS));
     tauri_build::try_build(attributes).expect("failed to run the Tauri build script");

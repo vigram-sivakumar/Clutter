@@ -36,6 +36,8 @@
     "allow-parse-cache-read",
     "allow-parse-cache-write",
     "allow-parse-cache-remove",
+    "allow-snapshot-capture",
+    "allow-snapshot-reset",
     "allow-recovery-write",
     "allow-recovery-remove",
     "allow-create-directory",

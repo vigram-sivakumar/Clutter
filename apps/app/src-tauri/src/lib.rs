@@ -24,6 +24,7 @@ mod macos_trash;
 mod move_no_clobber;
 mod new_file_no_clobber;
 mod parse_cache;
+mod snapshot_capture;
 mod recovery_store;
 mod space_access;
 mod space_folder;
@@ -219,6 +220,11 @@ pub fn run() {
                 }
             }
         })
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                snapshot_capture::shutdown(window.app_handle());
+            }
+        })
         .on_menu_event(app_menu::handle_event)
         .manage(vault_watcher::VaultWatcherState::default())
         .manage(app_menu::ZoomState::default())
@@ -253,6 +259,8 @@ pub fn run() {
             parse_cache::parse_cache_read,
             parse_cache::parse_cache_write,
             parse_cache::parse_cache_remove,
+            snapshot_capture::snapshot_capture,
+            snapshot_capture::snapshot_reset,
             recovery_store::recovery_write,
             recovery_store::recovery_remove,
             vault_entries::create_directory,
@@ -316,10 +324,11 @@ pub fn run() {
         })
         .build(context)
         .expect("error while building tauri application")
-        .run(|_app, event| {
+        .run(|app, event| {
             // An alert owned by the system outlives the app unless cancelled.
             if matches!(event, RunEvent::ExitRequested { .. } | RunEvent::Exit) {
                 startup_notice::cancel_active();
+                snapshot_capture::shutdown(app);
             }
         });
 }
