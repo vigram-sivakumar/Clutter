@@ -220,3 +220,30 @@ bash apps/app/devtools/collection-preview-snapshot.sh --visible-reference
 The second command deliberately shows a separate synthetic test window for comparison, without activating it. Each run writes its own evidence directory; retain both reports and PNGs even if assertions fail. Zip/share those directories, not generated artefacts in Git. The remote candidate is source-reviewed, not compiled or run on macOS in this step; hidden/visible parity, correct target pixel widths, latency and the code surface defect remain to be established. Do not claim the defect fixed solely because the probe now records it. The probe still uses the standalone WKWebView, not actual Tauri runtime or the full supported media/semantic corpus.
 
 **Resume at §12:** review the two probe results, isolate the first divergent rendering state (syntax/geometry/paint), correct only at the established shared owner if necessary, then extend the fixture set and test actual Tauri integration. No extra CSS, no premature production migration, and no full regression run merely for a documentation/probe iteration; retain all required checks for the coherent runtime batch and before main promotion. The owner's request to batch exploratory testing does not waive test integrity or acceptance gates.
+
+
+## 13. Probe v2 hidden run — measured evidence (2026-12-05)
+
+Archive supplied by owner: `clutter-preview-probe.8TEBK1.zip`, SHA-256 `44e34b0f409ba8eecd2fa722676dd8598bc90b5c0a4f26522287c9bd48505f4b`. Report mode is **hidden**; no visible-reference archive was supplied at this checkpoint. All 36 PNG file lengths and dimensions independently match report.json. Native log: 36 capture records, 24 failures. All 36 passed aspect, hidden-window, unchanged foreground process, source-validity and exact pixel-width assertions. Only the 24 short/trailing fixture records failed the code-surface assertion; all 12 long fixture records passed. Environment arm64 macOS 26.6.2 (25G83), DPR 2.
+
+| Actual output width | Samples | Minimum / median / maximum ms | PNG bytes, minimum–maximum |
+| --- | --- | --- | --- |
+| 720 | 12 | 63.28 / 66.76 / 75.37 | 39,442–90,282 |
+| 960 | 12 | 65.18 / 70.99 / 76.73 | 55,734–122,338 |
+| 1440 | 12 | 71.96 / 77.85 / 87.82 | 95,958–206,840 |
+
+720px layout is preserved; 720 actual output pixels are the leading collection-card candidate. At a 240 CSS px displayed width the image has 3 physical pixels per CSS pixel; this is not a guarantee at all zooms/hover sizes. Reviewed synthetic long light/dark images downsampled to 360 physical pixels across all three output targets; all appeared comparable at this sampled size. Final density/height remains open until actual card/hover sizing and media corpus are tested. Timings are native capture/encoding/write/diagnostic times, excluding initial renderer readiness, and not an end-to-end production benchmark.
+
+### Localised discrepancy
+
+Both themes show identical values below for the three fixture families, with the same rendered code line top positions 428, 464, 488 CSS px, heights 36, 24, 36, widths 720. The parsed fence range is [364,393) in every case.
+
+| Fixture | DOM body height | CM6 contentHeight | Reported lineBlockAt fence top/bottom | Existing layer marker |
+| --- | ---: | ---: | --- | --- |
+| Short | 524 | 326 | 272 / 326 | Absent |
+| Trailing newline | 560 | 352 | 272 / 326 | Absent |
+| Long | 6284 | 6284 | 416 / 524 | Present; x=0, y=428, w=720, h=96 |
+
+The native snapshot is not losing an already-present marker: the marker is absent in the short/trailing DOM before capture. The layer container exists in all cases. The short/trailing measured internal height differs from DOM height by 198/208px; the long fixture agrees. The parsed node and visible ranges include the fence. A trailing newline does not fix it. This is evidence of a CM6 measurement/layer readiness discrepancy in the hidden harness, not proof of the ultimate root cause or of a production editor defect. Diagnostic top/bottom are raw lineBlockAt values and may include adjacent widgets; use the shared fencedCodeVisualBounds owner for exact text-block geometry before changing code.
+
+**Next:** obtain the matching `--visible-reference` archive, inspect identical fixtures at identical density, and determine whether stale height-map/measurement and missing layer marks also occur in the visible reference. Do not adjust production CSS or implement caching yet. If hidden-only, investigate the shared renderer's readiness/lifecycle (including CM6 measurement scheduling and viewport visibility); if visible too, investigate the existing shared owner and reproduce in the real editor. Keep the same source and no visual workaround. No new runtime commit or regression run for this evidence checkpoint.
