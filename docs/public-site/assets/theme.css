@@ -66,9 +66,6 @@
   --foreground-on-danger: white;
   --foreground-danger: #c93648;
 
-  /* Selected tab */
-  --tab-selected-surface: var(--surface-primary);
-
   /* Calendar */
   --calendar-accent: #f32035;
   --calendar-on-accent-foreground: white;
@@ -169,9 +166,6 @@
     --surface-danger: #cf3544;
     --foreground-on-danger: white;
     --foreground-danger: #ec4c5a;
-
-    /* Selected tab */
-    --tab-selected-surface: var(--surface-selected);
 
     /* Calendar */
     --calendar-accent: #f32035;

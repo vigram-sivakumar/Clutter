@@ -92,9 +92,6 @@ Neutrals    charcoal / gray
   --foreground-on-danger: white;
   --foreground-danger: #ec4c5a;
 
-  /* Selected tab */
-  --tab-selected-surface: var(--surface-selected);
-
   /* Calendar */
   --calendar-accent: #f32035;
   --calendar-on-accent-foreground: white;
@@ -195,9 +192,6 @@ Neutrals    charcoal / gray
   --surface-danger: #d43b4d;
   --foreground-on-danger: white;
   --foreground-danger: #c93648;
-
-  /* Selected tab */
-  --tab-selected-surface: var(--surface-primary);
 
   /* Calendar */
   --calendar-accent: #f32035;

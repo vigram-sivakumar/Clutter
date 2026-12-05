@@ -4,10 +4,14 @@
   height: fit-content;
 }
 .tabs--filled {
+  --tab-selected-surface: var(--surface-selected);
   border-radius: var(--radius-lg);
   border: 0;
   background: var(--surface-layer);
   padding: var(--space-2);
+}
+[data-theme='light'] .tabs--filled {
+  --tab-selected-surface: var(--surface-primary);
 }
 .tabs--ghost {
   background: transparent;
@@ -88,8 +92,10 @@
   background: var(--surface-hover);
 }
 
-.tab--active {
+.tabs--filled .tab--active {
   background: var(--tab-selected-surface);
+}
+.tab--active {
   color: var(--foreground-primary);
   box-shadow: var(--shadow-inset-thin), var(--shadow-md);
 }

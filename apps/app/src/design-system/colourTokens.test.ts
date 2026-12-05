@@ -593,3 +593,24 @@ describe('shared danger colour contract', () => {
     }
   });
 });
+
+
+describe('component-local selected tab surface contract', () => {
+  it('keeps the selected tab alias exclusively in Tabs.css', () => {
+    const tabPath = join(src, 'components/tabs/Tabs.css');
+    const consumers = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => /--tab-selected-surface\b/.test(readFileSync(path, 'utf8')));
+    expect(consumers).toEqual([tabPath]);
+  });
+
+  it('preserves the filled, ghost and flat selected tab treatments', () => {
+    const css = readFileSync(join(src, 'components/tabs/Tabs.css'), 'utf8');
+    expect(css).toMatch(/\.tabs--filled\s*\{[^}]*--tab-selected-surface:\s*var\(--surface-selected\)/);
+    expect(css).toMatch(/\[data-theme='light'\] \.tabs--filled\s*\{[^}]*--tab-selected-surface:\s*var\(--surface-primary\)/);
+    expect(css).toMatch(/\.tabs--filled \.tab--active\s*\{[^}]*background:\s*var\(--tab-selected-surface\)/);
+    expect(css).toMatch(/\.tabs--ghost \.tab--active\s*\{[^}]*background:\s*var\(--surface-selected\);[^}]*box-shadow:\s*none/);
+    expect(css).toMatch(/\.tabs--flat \.tab--active\s*\{[^}]*background:\s*transparent/);
+    expect(css).toMatch(/\.tabs--flat \.tab--active::before\s*\{[^}]*background:\s*var\(--foreground-primary\)/);
+    expect(css).toMatch(/(?:^|\n)\.tab--active\s*\{[^}]*color:\s*var\(--foreground-primary\);[^}]*box-shadow:\s*var\(--shadow-inset-thin\),\s*var\(--shadow-md\)/);
+  });
+});
