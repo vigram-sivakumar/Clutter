@@ -13,7 +13,7 @@
 
   background: var(--surface-secondary);
   border-radius: var(--radius-xxl);
-  box-shadow: var(--shadow-inner), var(--shadow-ring), var(--shadow-lg);
+  box-shadow: var(--shadow-inset-medium), var(--shadow-lg);
 
   padding: var(--space-12);
 }

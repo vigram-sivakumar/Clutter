@@ -94,7 +94,7 @@
 
 .tabs--filled .tab--active {
   background: var(--tab-selected-surface);
-  box-shadow: var(--shadow-inner), var(--shadow-ring), var(--shadow-sm);
+  box-shadow: var(--shadow-inset-thin), var(--shadow-sm);
 }
 .tab--active {
   color: var(--foreground-primary);

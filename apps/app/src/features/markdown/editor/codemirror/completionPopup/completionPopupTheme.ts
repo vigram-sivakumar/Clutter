@@ -17,7 +17,7 @@ export function completionPopupTheme(): Extension {
       borderRadius: 'var(--radius-xxl)',
       // CM6 puts the popup flush against the text line; this is the gap.
       marginTop: 'var(--space-6)',
-      boxShadow: 'var(--shadow-inner), var(--shadow-ring), var(--shadow-md)',
+      boxShadow: 'var(--shadow-inset-medium), var(--shadow-md)',
     },
     // `<ul>` is CM6's scroll container: padding here (not on the outer box) keeps the scrollbar at
     // the popup's real edge.
