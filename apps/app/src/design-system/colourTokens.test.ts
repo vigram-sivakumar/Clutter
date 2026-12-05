@@ -793,7 +793,7 @@ describe('raised surface elevation and finish', () => {
     expect(consumers).toEqual([]);
   });
 
-  it('keeps theme geometry consistent and the highlight separate', () => {
+  it('keeps approved per-theme elevation recipes and the highlight separate', () => {
     const app = readFileSync(join(src, 'design-system/theme.css'), 'utf8');
     const web = readFileSync(join(site, 'theme.css'), 'utf8');
     const get = (css: string, name: string) => [...css.matchAll(new RegExp('--shadow-' + name + ':\\s*([^;]+);', 'g'))].map(m => {
@@ -801,17 +801,15 @@ describe('raised surface elevation and finish', () => {
       if (value === undefined) throw new Error('Missing shadow token value: ' + name);
       return value.replace(/\s+/g, ' ').trim();
     });
-    for (const [name, count] of [['sm', 2], ['md', 4], ['lg', 4], ['doc', 5]] as const) {
-      const values = get(app, name);
-      expect(values).toHaveLength(2);
-      expect(get(web, name)).toEqual([...values].reverse());
-      const [dark, light] = values;
-      if (dark === undefined || light === undefined) {
-        throw new Error('Missing theme recipe for shadow-' + name);
-      }
-      expect(dark.match(/rgba\(/g)).toHaveLength(count);
-      expect(light.match(/rgba\(/g)).toHaveLength(count);
-      expect(dark.replace(/rgba\([^)]*\)/g, '')).toEqual(light.replace(/rgba\([^)]*\)/g, ''));
+    // Light elevation was deliberately softened; dark recipes remain exact.
+    for (const [name, dark, light] of [
+      ['sm', '0 1px 1.5px rgba(0, 0, 0, 0.14), 0 2.5px 4px rgba(0, 0, 0, 0.16)', '0 1px 2px rgba(0, 0, 0, 0.03)'],
+      ['md', '0 2px 4px rgba(0, 0, 0, 0.1), 0 8px 8px rgba(0, 0, 0, 0.09), 0 18px 11px rgba(0, 0, 0, 0.05), 0 32px 13px rgba(0, 0, 0, 0.01)', '0 2px 6px rgba(0, 0, 0, 0.025), 0 8px 16px rgba(0, 0, 0, 0.04)'],
+      ['lg', '0 4px 9px rgba(0, 0, 0, 0.12), 0 16px 16px rgba(0, 0, 0, 0.1), 0 36px 22px rgba(0, 0, 0, 0.06), 0 65px 26px rgba(0, 0, 0, 0.02)', '0 4px 8px rgba(0, 0, 0, 0.03), 0 16px 32px rgba(0, 0, 0, 0.05)'],
+      ['doc', '0 1px 1px -0.5px rgba(0, 0, 0, 0.1), 0 3px 3px -1.5px rgba(0, 0, 0, 0.1), 0 6px 6px -3px rgba(0, 0, 0, 0.1), 0 12px 12px -6px rgba(0, 0, 0, 0.08), 0 24px 24px -12px rgba(0, 0, 0, 0.08)', '0 2px 4px rgba(0, 0, 0, 0.02), 0 8px 24px rgba(0, 0, 0, 0.03)'],
+    ] as const) {
+      expect(get(app, name)).toEqual([dark, light]);
+      expect(get(web, name)).toEqual([light, dark]);
     }
     expect(get(app, 'inner')).toEqual(['inset 0 0 0 0.5px rgba(255, 255, 255, 0.04)', 'inset 0 0 0 0.5px rgba(255, 255, 255, 0.88)']);
     expect(get(web, 'inner')).toEqual([...get(app, 'inner')].reverse());
