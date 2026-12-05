@@ -103,9 +103,17 @@ const probe = {
   measure() {
     if (!view) return false;
     requestDiagnosticMeasure(view);
-    // Public layout query, not private CM6 measure(), and no source or decoration changes.
-    view.lineBlockAt(0);
-    return true;
+    // Public layout query that flushes pending measurement in the upstream CM6 implementation.
+    // Unlike lineBlockAt(pos), elementAtHeight(height) calls readMeasured(). Verify the actual
+    // installed version below and compare immediate pre/post states; no private API or visual changes.
+    const before = { contentHeight: view.contentHeight, measureReads, measureWrites, frameCallbacks };
+    const block = view.elementAtHeight(0);
+    const after = { contentHeight: view.contentHeight, measureReads, measureWrites, frameCallbacks };
+    return { before, after, block: { from: block.from, to: block.to, top: block.top, height: block.height } };
+  },
+  implementation() {
+    if (!view) return null;
+    return { lineBlockAt: view.lineBlockAt.toString(), elementAtHeight: view.elementAtHeight.toString(), requestMeasure: view.requestMeasure.toString() };
   },
   state() {
     if (!view) return { ready: false };
@@ -218,13 +226,15 @@ func number(_ state: [String: Any], _ key: String) throws -> CGFloat {
 }
 var results: [[String: Any]] = []
 var failures: [String] = []
+var foregroundGate: [String: Any] = [:]
+var implementation: [String: Any] = [:]
 func writeReport() {
     let report: [String: Any] = ["mode": mode, "os": ProcessInfo.processInfo.operatingSystemVersionString,
         "architecture": ProcessInfo.processInfo.environment["HOSTTYPE"] ?? "see architecture.txt",
         "windowVisible": window.isVisible, "windowKey": window.isKeyWindow,
         "frontmostBefore": frontBefore as Any? ?? NSNull(),
         "frontmostAfter": NSWorkspace.shared.frontmostApplication?.processIdentifier as Any? ?? NSNull(),
-        "results": results, "failures": failures]
+        "results": results, "failures": failures, "foregroundGate": foregroundGate, "implementation": implementation]
     if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
         try? data.write(to: output.appendingPathComponent("report.json"), options: .atomic)
     }
@@ -237,6 +247,7 @@ do {
         print("Foreground reference: keep this synthetic window active until the diagnostic finishes.")
         try waitFor {
             let visibility = try js("document.visibilityState") as? String
+            foregroundGate = ["documentVisibility": visibility ?? "unknown", "applicationActive": application.isActive, "windowKey": window.isKeyWindow, "windowVisible": window.isVisible]
             return visibility == "visible" && application.isActive && window.isKeyWindow
         }
     }
@@ -248,6 +259,7 @@ do {
             var stable = 0
             var initialState: [String: Any] = [:]
             var beforeExtraMeasure: [String: Any] = [:]
+            var measurementFlush: [String: Any] = [:]
             do {
                 try waitFor {
                     state = try js("window.snapshotProbe.state()") as? [String: Any] ?? [:]
@@ -261,7 +273,8 @@ do {
                 }
                 beforeExtraMeasure = state
                 if diagnostic {
-                    _ = try js("window.snapshotProbe.measure()")
+                    if implementation.isEmpty { implementation = try js("window.snapshotProbe.implementation()") as? [String: Any] ?? [:] }
+                    measurementFlush = try js("window.snapshotProbe.measure()") as? [String: Any] ?? [:]
                     // Bounded second observation window. The goal is to measure whether scheduling progresses,
                     // not wait indefinitely for a missing marker or treat elapsed time as correctness.
                     let until = Date().addingTimeInterval(1)
@@ -334,7 +347,7 @@ do {
                             "sampleColours": colours.count, "aspectMatches": aspectMatches, "hidden": hidden,
                             "modeMatches": modeMatches, "geometryMatches": geometryMatches, "focusMatches": focusMatches,
                             "frontUnchanged": frontUnchanged, "sourceUnchanged": sourceUnchanged,
-                            "initialState": initialState, "beforeExtraMeasure": beforeExtraMeasure, "afterCapture": afterCapture])
+                            "initialState": initialState, "beforeExtraMeasure": beforeExtraMeasure, "measurementFlush": measurementFlush, "afterCapture": afterCapture])
                         if !pass { failures.append("\(stem): nonblank/aspect/window/focus/source/pixel-width/code-surface assertion failed") }
                     } catch { failures.append("\(stem): \(error)"); results.append(["file": stem, "error": String(describing: error)]) }
                 }
@@ -353,6 +366,7 @@ exit(failures.isEmpty && results.count == (diagnostic ? 6 : 36) ? 0 : 1)
 SWIFT
 cd "$app"
 uname -m > "$out/architecture.txt"
+node -p 'JSON.parse(require("node:fs").readFileSync(require.resolve("@codemirror/view/package.json"), "utf8")).version' > "$out/codemirror-view-version.txt" 2>/dev/null || npm ls @codemirror/view --depth=0 > "$out/codemirror-view-version.txt" 2>&1 || true
 node ../../node_modules/vite/bin/vite.js --host 127.0.0.1 --port "$port" --strictPort > "$out/vite.log" 2>&1 &
 server_pid=$!
 url="http://127.0.0.1:$port/devtools/$(basename "$fixture")/index.html"
