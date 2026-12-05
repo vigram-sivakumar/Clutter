@@ -32,7 +32,7 @@ if (!/^[a-f0-9]{64}$/.test(id.sha256) || !fs.existsSync(root + "snapshot-rendere
 console.log("Snapshot bundle identity:", id.sha256);
 '
 echo "== Focused portable cases =="
-npm run test:run -- src/features/collection/snapshots src/features/collection/components src/app/spaces src/features/pdf
+npm run test:run -- src/features/collection/snapshots src/features/collection/components src/app/spaces src/features/pdf src/app/layouts/page/body/WikiLinkHoverPreview.test.tsx src/features/markdown/editor/codemirror/wikilink src/app/layouts/page/PageHost.editorSync.test.tsx
 echo "== Architecture ownership gates =="
 node apps/app/scripts/audit-architecture.mjs --check-core-ui --check-native-owners --check-cycles --check-source-owners
 echo "== Native snapshot cache / capture and command permissions =="

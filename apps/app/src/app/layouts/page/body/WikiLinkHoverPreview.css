@@ -1,0 +1,10 @@
+.wikilink-hover-preview {
+  position: fixed;
+  z-index: var(--z-overlay, 1000);
+  pointer-events: none;
+}
+
+/* Even if a descendant has a pointer-event rule, this is a passive preview. */
+.wikilink-hover-preview * {
+  pointer-events: none;
+}

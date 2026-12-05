@@ -160,6 +160,7 @@ import { useRequestCreateTemplate } from '@app/layouts/createTemplate/CreateTemp
 import { buildResourceActionMenu } from '@core/presentation/resourceActions/buildResourceActionMenu';
 import { ResourceTopBarActions } from '@app/layouts/page/topbar/ResourceTopBarActions';
 import { MarkdownBody } from '@app/layouts/page/body/MarkdownBody';
+import type { ResolveWikiLinkPreview } from '@app/layouts/page/body/WikiLinkHoverPreview';
 import { PageReferences } from '@app/layouts/page/reference/PageReferences';
 import { getPageReferences } from '@app/layouts/page/reference/getPageReferences';
 import {
@@ -854,6 +855,26 @@ export function PageHost({
     resolveCoverImage: (cover) =>
       application.resolveCoverImageForDisplay(cover),
   };
+  // The hover trigger carries an opaque widget identity; the app owns
+  // current resolution and effective note projection, never the editor.
+  const resolveWikiLinkPreview: ResolveWikiLinkPreview = (target) => {
+    const resolution = resolveWikiLink(target.path, target.alias);
+    if (resolution.status !== 'resolved' || resolution.pageId !== target.pageId) return undefined;
+    const effective = application.effectivePageState.getPage(target.pageId);
+    if (!effective) return undefined;
+    return {
+      pageId: effective.id,
+      title: getPageDisplayLabel(effective).text,
+      icon: resolution.icon,
+      emoji: resolution.emoji ?? undefined,
+      markdown: effective.markdown,
+      cover: effective.cover,
+      coverHidden: effective.coverHidden,
+      coverPositionAbove: effective.coverPositionAbove,
+      resolvers: notePreviewResolvers,
+    };
+  };
+
   // The Daily Note calendar control (in the title section's controls row) reuses
   // this exact same resolveDate/openAtPath flow — the same one the
   // editor's inline date links and Sidebar's calendar already open
@@ -3248,7 +3269,7 @@ export function PageHost({
         })}
         body={
           <>
-            <MarkdownBody>
+            <MarkdownBody key={activePageId} resolveWikiLinkPreview={resolveWikiLinkPreview}>
               <MarkdownEditor
                 key={activePageId}
                 pageId={activePageId}
@@ -3582,7 +3603,7 @@ export function PageHost({
         })}
         body={
           <>
-            <MarkdownBody>
+            <MarkdownBody key={activePageId} resolveWikiLinkPreview={resolveWikiLinkPreview}>
               <MarkdownEditor
                 // Keyed by the page only: archiving or restoring an open page re-configures this editor in
                 // place (its `readOnly` prop), it does not rebuild it.

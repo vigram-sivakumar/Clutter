@@ -6,6 +6,21 @@ import { PAGE_IDENTITY_ICON_BY_KIND, type PageIdentityIconKind } from '../mediaP
 
 import type { WikiLinkResolution } from './wikiLinkResolution';
 
+/** At-rest widget identity for a host-owned, passive preview. Weak ownership
+ * does not retain detached editor DOM, expose source in attributes, or alter
+ * CodeMirror's event/selection behaviour. */
+export interface WikiLinkHoverTarget {
+  readonly pageId: string;
+  readonly path: string;
+  readonly alias: string | null;
+}
+
+const hoverTargets = new WeakMap<Element, WikiLinkHoverTarget>();
+
+export function getWikiLinkHoverTarget(element: Element): WikiLinkHoverTarget | undefined {
+  return hoverTargets.get(element);
+}
+
 /** What a resolved link points at, for comparing two resolutions: a note's id, or a folder's / asset's own. */
 function resolvedTargetId(resolution: Extract<WikiLinkResolution, { status: 'resolved' }>): string {
   return resolution.pageId ?? `${resolution.targetKind}:${resolution.targetId}`;
@@ -81,6 +96,9 @@ export class WikiLinkWidget extends WidgetType {
     span.setAttribute('role', 'link');
     span.setAttribute('aria-label', `${this.resolution.status}: ${this.resolution.displayLabel}`);
     span.dataset.wikilinkStatus = this.resolution.status;
+    if (this.resolution.status === 'resolved' && this.resolution.pageId !== undefined) {
+      hoverTargets.set(span, { pageId: this.resolution.pageId, path: this.path, alias: this.alias });
+    }
 
     // Every status renders the identical icon+title structure — a
     // resolved WikiLink's own identity icon (its target's assigned emoji,
