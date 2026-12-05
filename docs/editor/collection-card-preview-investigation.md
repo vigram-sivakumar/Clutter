@@ -645,3 +645,17 @@ Base `70f241273695`. Owner reconfirmed deletion of all snapshot files when a Spa
 | Privacy and Space teardown | No production generation yet, remove only native hashed cache namespace; existing registry and access semantics preserved | When service becomes active, ensure close and all admitted cache writes settle before forget cleanup; race/lock contention handling and actual native checks outstanding |
 
 Removal is best-effort on storage errors (existing cleanup logging policy); native contention or inaccessible old canonical-root identities can leave disposable data until eviction. Must verify/strengthen ordered cleanup when actual Space service is composed; no claim of guaranteed deletion under failure. Source reviewed only; four tests added, unexecuted; no build/native test or main merge/release. Next M3b.2b: actual semantic observations and full proof; renderer build/media identity and lifecycle composition remain outstanding. 
+
+
+## 41. M3b.2b — semantic dependency observation collector
+
+Base `f66dd6753bc8`. Post-migration feature/presentation candidate under §§31/33/35/39–40, ADR-081 and rules 4/8/11. Reuses the shared Markdown presentation parser, existing scanners, existing static table model/cell text, actual resolver functions and the editor's existing note-embed ancestry guard. No new parser, source store, lookup policy, watcher or visual painter. No editor or table runtime changes. Collect exact arguments and frozen JSON semantic values, including unresolved and ambiguous targets, excluding action functions; repeated calls deduplicated. Follow resolved embedded sections to the same cycle/depth boundary; table cells use existing projected cell source and do not render note/image embeds as independent widgets. Recheck all captured resolver results; hidden transport already fails closed if an actual render requests an unobserved input. Conservative traversal is not proof of exhaustive parity: table/complex inline variants and actual capture need regression evidence.
+
+| Contract | Change | Evidence |
+| --- | --- | --- |
+| Existing grammar/actual resolution | collectSnapshotObservations produces frozen existing resolver outputs, not a second lookup | Seven added portable cases for exact args, dedup, labels/missing targets, nested dependency/cycles, table/code, media routing, traversal bounds |
+| §33 currentness | Re-evaluate the observations with the same resolver functions; source/body proof remains the effective source adapter's responsibility | Actual source and dependency invalidation integration still pending |
+| §30 durable-only cache | No cache eligibility inferred from semantic results alone; media URLs do not prove bytes, and effective tag/title values may be unsaved | Actual durable dependency/asset proof, appearance and automatically derived renderer identity still required before cache activation |
+| Bounded work | 512k traversed source chars, 2,048 observations, 128 parsed bodies/cells provisional limits; exceed => fail, never silent partial result | Validate realistic table/long-note coverage and latency; tune budgets if necessary |
+
+Source-reviewed isolated candidate, tests unexecuted. No new production consumer or cache admission. No main merge/release. Next: integrate collector into actual prepared-source producer and complete proof of media, metadata, appearance and renderer build identity, then Space lifetime/warmup wiring. Preserve the remaining native verification gates; no claim of complete dependency tracking yet.
