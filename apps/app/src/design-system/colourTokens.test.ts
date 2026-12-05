@@ -63,7 +63,7 @@ describe('shared surface colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('keeps exactly six shared surface roles and preserves their theme values', () => {
+  it('keeps exactly nine shared surface roles and preserves their theme values', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const expected = {
@@ -73,12 +73,15 @@ describe('shared surface colour contract', () => {
         brand: ['var(--accent)', 'var(--accent)'],
         layer: ['rgba(255, 255, 255, 0.035)', 'rgba(41, 40, 38, 0.04)'],
         highlight: ['rgba(255, 210, 0, 0.26)', 'rgba(255, 230, 0, 0.42)'],
+        hover: ['rgb(var(--state-base) / var(--state-hover-strength))', 'rgb(var(--state-base) / var(--state-hover-strength))'],
+        selected: ['rgb(var(--state-base) / 10%)', 'rgb(var(--state-base) / 10%)'],
+        'selected-accent': ['color-mix( in srgb, var(--surface-brand) 12%, transparent )', 'color-mix( in srgb, var(--surface-brand) 20%, transparent )'],
       };
       const declarations = [...css.matchAll(/--surface-([\w-]+):\s*([^;]+);/g)];
       expect([...new Set(declarations.map((match) => match[1]))].sort()).toEqual(Object.keys(expected).sort());
       for (const [name, values] of Object.entries(expected)) {
         expect(declarations.filter((match) => match[1] === name)
-          .map((match) => match[2]?.trim()).sort()).toEqual(values);
+          .map((match) => match[2]?.replace(/\s+/g, ' ').trim()).sort()).toEqual(values);
       }
     }
   });
@@ -108,7 +111,7 @@ describe('shared surface colour contract', () => {
     expect(read('components/alert/Alert.css')).toContain('background: var(--surface-layer);');
     expect(read('components/shortcut-key/ShortcutKey.css')).toContain('background: var(--surface-layer);');
     expect(read('features/markdown/editor/codemirror/table/tableWidget.css')).toMatch(
-      /\.cm-table-quick-add:hover,\s*\.cm-editor \.cm-table-quick-add:focus-visible\s*\{[^}]*background:\s*var\(--state-hover-strong\)/,
+      /\.cm-table-quick-add:hover,\s*\.cm-editor \.cm-table-quick-add:focus-visible\s*\{[^}]*background:\s*var\(--surface-hover\)/,
     );
   });
 });
@@ -241,8 +244,8 @@ describe('shared entry colour contract', () => {
     expect(entry).toContain('--entry-foreground: var(--foreground-secondary);');
     expect(entry).toContain('--entry-muted-foreground: var(--foreground-tertiary);');
     expect(entry).toContain('--entry-selected-foreground: var(--foreground-primary);');
-    expect(entry).toContain('--entry-hover-surface: var(--state-hover);');
-    expect(entry).toContain('--entry-selected-surface: var(--state-selected);');
+    expect(entry).toContain('--entry-hover-surface: var(--surface-hover);');
+    expect(entry).toContain('--entry-selected-surface: var(--surface-selected);');
     expect(sidebar).toContain('--sidebar-entry-icon-foreground: var(--foreground-secondary);');
   });
 });
@@ -336,7 +339,7 @@ describe('shared highlight colour contract', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       for (const [, theme, body] of css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)) {
-        const value = body!.match(/--state-selected-accent:\s*([^;]+);/)?.[1]?.replace(/\s+/g, ' ').trim();
+        const value = body!.match(/--surface-selected-accent:\s*([^;]+);/)?.[1]?.replace(/\s+/g, ' ').trim();
         expect(value).toBe('color-mix( in srgb, var(--surface-brand) ' + (theme === 'dark' ? '12%' : '20%') + ', transparent )');
       }
     }
@@ -346,7 +349,7 @@ describe('shared highlight colour contract', () => {
       'features/markdown/editor/codemirror/embed/NoteEmbedWidget.css',
       'features/markdown/editor/codemirror/mediaPresentation/invalidEmbedCard.css',
     ]) {
-      expect(readFileSync(join(src, path), 'utf8')).toContain('background-color: var(--state-selected-accent);');
+      expect(readFileSync(join(src, path), 'utf8')).toContain('background-color: var(--surface-selected-accent);');
     }
   });
 });
@@ -487,7 +490,7 @@ describe('shared horizontal rule and embed surface contract', () => {
     expect(invalidRule).toContain('background: var(--surface-layer);');
     expect(invalidRule).not.toMatch(/(?:^|;)\s*(?:box-shadow|border(?:-width)?)\s*:/);
     expect(invalid).not.toMatch(/\.cm-note-embed__content \.cm-invalid-embed::before\s*\{/);
-    expect(invalid).toMatch(/\.cm-editor \.cm-reveal-line--visible > \.cm-invalid-embed::before\s*\{[^}]*background-color:\s*var\(--state-selected-accent\)/);
+    expect(invalid).toMatch(/\.cm-editor \.cm-reveal-line--visible > \.cm-invalid-embed::before\s*\{[^}]*background-color:\s*var\(--surface-selected-accent\)/);
   });
 });
 
@@ -509,5 +512,42 @@ describe('shared pill surface contract', () => {
     expect(pill).toMatch(/\.pill\.pill--editing\s*\{[^}]*background:\s*none;/);
     expect(avatar).toMatch(/\.space__initial\s*\{[^}]*background-color:\s*var\(--surface-tertiary\);[^}]*background-color:\s*color-mix\(\s*in srgb,\s*var\(--surface-tertiary\),\s*rgb\(var\(--state-base\)\) 4%\s*\)/);
     expect(avatar).toMatch(/\.entry-force-hover:not\(\.entry-disabled\) \.space__initial\s*\{[^}]*background:\s*color-mix\(\s*in srgb,\s*var\(--surface-tertiary\),\s*rgb\(var\(--state-base\)\) 8%\s*\)/);
+  });
+});
+
+
+describe('shared interaction surface contract', () => {
+  it('retires obsolete state colours and duplicate strengths across sources', () => {
+    const obsolete = /--state-(?:hover-strength-(?:medium|strong)|selected-strength|hover(?!-strength\b)(?:-strong)?|selected(?:-accent)?)\b/;
+    const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => obsolete.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(src, path));
+    expect(remaining).toEqual([]);
+  });
+
+  it('uses one 5% hover strength and 10% neutral selection in both themes', () => {
+    for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
+      const css = readFileSync(path, 'utf8');
+      for (const [, theme, body] of css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)) {
+        expect(body).toContain('--state-hover-strength: 5%;');
+        expect(body).toContain('--surface-hover: rgb(var(--state-base) / var(--state-hover-strength));');
+        expect(body).toContain('--surface-selected: rgb(var(--state-base) / 10%);');
+        expect(body).toContain('--state-base: ' + (theme === 'dark' ? '255 255 255;' : '0 0 0;'));
+      }
+    }
+  });
+
+  it('keeps neutral selection stable and preserves the distinct collection selection tint', () => {
+    const read = (path: string) => readFileSync(join(src, path), 'utf8');
+    const tabs = read('components/tabs/Tabs.css');
+    const entry = read('components/entry/Entry.css');
+    const buttons = read('components/button/Button.css');
+    expect(tabs).toMatch(/\.tabs--ghost \.tab--active\s*\{[^}]*background:\s*var\(--surface-selected\)/);
+    expect(tabs).not.toMatch(/\.tabs--ghost \.tab--active:hover\s*\{/);
+    expect(entry).toContain('.entry-interactive:not(.entry-disabled):not(.entry-selected):hover');
+    expect(buttons).toMatch(/\.button:not\(:disabled\):hover\s*\{[^}]*background:\s*var\(--surface-hover\)/);
+    expect(buttons).toMatch(/\.button\.button--active:not\(:disabled\):hover\s*\{[^}]*background:\s*var\(--surface-selected\)/);
+    expect(read('components/switch/Switch.css')).toMatch(/\.switch\s*\{[^}]*background:\s*var\(--surface-tertiary\)/);
+    expect(read('features/collection/components/collectionTokens.css')).toContain('--collection-selected-surface: rgba(35, 131, 226, 0.15);');
   });
 });

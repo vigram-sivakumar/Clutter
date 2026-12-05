@@ -19,7 +19,7 @@
   border: none;
   border-radius: calc(var(--switch-height) / 2);
 
-  background: var(--state-hover-strong);
+  background: var(--surface-tertiary);
   box-shadow: var(--shadow-inset-thin);
   cursor: pointer;
 

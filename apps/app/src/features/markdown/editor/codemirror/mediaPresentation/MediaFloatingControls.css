@@ -80,7 +80,7 @@
 }
 .cm-media-control:hover,
 .cm-invalid-embed__control:hover {
-  background: var(--state-hover-strong);
+  background: var(--surface-hover);
 }
 
 /* `.cm-media-control--active` carries no background of its own (2026-09-11

@@ -63,7 +63,7 @@
 }
 
 .cm-editor .cm-reveal-line--visible > .cm-note-embed::before {
-  background-color: var(--state-selected-accent);
+  background-color: var(--surface-selected-accent);
 }
 
 /* Nested embeds are flat. */

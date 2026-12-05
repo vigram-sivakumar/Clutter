@@ -131,7 +131,7 @@
      the code area and the gutter area (no separate gutter background
      token) so the highlight reads as one continuous strip, matching the
      reference screenshots. */
-  --syntax-active-line: var(--state-selected);
+  --syntax-active-line: var(--surface-selected);
   /* Active line's own number — brighter, matching conventional editor
      behavior (VS Code, this feature's reference screenshots) where the
      current line's number is emphasized relative to its dimmed neighbors. */
@@ -177,7 +177,7 @@
   --syntax-code-background: #ffffff;
   --syntax-code-label: var(--foreground-tertiary);
   --syntax-gutter-number: var(--foreground-tertiary);
-  --syntax-active-line: var(--state-selected);
+  --syntax-active-line: var(--surface-selected);
   --syntax-active-line-number: var(--foreground-primary);
   --syntax-inline-code-background: var(--surface-layer);
   --syntax-inline-code-foreground: var(--foreground-secondary);

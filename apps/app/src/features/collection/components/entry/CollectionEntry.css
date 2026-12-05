@@ -212,7 +212,7 @@ stays while it is checked. In selection mode (some item is checked) every entry 
 /* Hover belongs to the list layout; a cell sits inside a table row, which owns its hover. */
 .collection-entry--layout-list:is(:hover, [data-context-menu-open='true']),
 .collection-entry--folder-card-new:is(:hover, [data-context-menu-open='true']) {
-  background: var(--state-hover);
+  background: var(--surface-hover);
 }
 .collection-entry--folder-card:is(:hover, [data-context-menu-open='true']) {
   background: color-mix(
@@ -227,7 +227,7 @@ stays while it is checked. In selection mode (some item is checked) every entry 
     :hover,
     [data-context-menu-open='true']
   ) {
-  background: var(--surface-selected);
+  background: var(--collection-selected-surface);
 }
 /* Actions */
 /* Only an entry with an onClick gets a role (see buildActivationProps). */

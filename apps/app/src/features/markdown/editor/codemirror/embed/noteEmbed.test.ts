@@ -1713,7 +1713,7 @@ describe('embed highlight CSS: only the outer wrapper is ever highlighted', () =
 
   it('paints nothing on the embedded content on hover', () => {
     expect(css).not.toMatch(/:hover\s*>\s*\.cm-note-embed__content/);
-    expect(css).not.toMatch(/\.cm-note-embed__content\s*\{[^}]*--state-selected-accent/);
+    expect(css).not.toMatch(/\.cm-note-embed__content\s*\{[^}]*--surface-selected-accent/);
     expect(css).not.toMatch(/\.cm-note-embed__content[^{]*:hover[^{]*\{[^}]*background/);
   });
 
@@ -1722,7 +1722,7 @@ describe('embed highlight CSS: only the outer wrapper is ever highlighted', () =
     const wrapperRule = css.match(/\.cm-reveal-line--visible\s*>\s*\.cm-note-embed::before\s*\{([^}]*)\}/)?.[1] ?? '';
 
     expect(lineRule).toMatch(/background-color\s*:\s*transparent/);
-    expect(wrapperRule).toMatch(/background-color\s*:\s*var\(--state-selected-accent\)/);
+    expect(wrapperRule).toMatch(/background-color\s*:\s*var\(--surface-selected-accent\)/);
   });
 });
 

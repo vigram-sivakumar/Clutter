@@ -159,7 +159,7 @@ describe('Breadcrumbs — title-anchored location menu', () => {
   it('keeps the same hover paint while expanded and retains the 160px maximum', () => {
     const css = readFileSync(join(__dirname, 'Breadcrumb.css'), 'utf8');
     expect(css).toMatch(/max-width:\s*160px;/);
-    expect(css).toMatch(/\.breadcrumb-item:not\(\.breadcrumb-item--current\):hover,\s*\.breadcrumb-item\[aria-expanded='true'\]\s*\{\s*background:\s*var\(--state-hover\);\s*color:\s*var\(--foreground-primary\);/);
+    expect(css).toMatch(/\.breadcrumb-item:not\(\.breadcrumb-item--current\):hover,\s*\.breadcrumb-item\[aria-expanded='true'\]\s*\{\s*background:\s*var\(--surface-hover\);\s*color:\s*var\(--foreground-primary\);/);
     expect(css).not.toContain('.breadcrumb-item--icon');
   });
 });

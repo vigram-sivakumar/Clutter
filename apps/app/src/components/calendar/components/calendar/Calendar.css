@@ -5,8 +5,8 @@
   --calendar-today-foreground: var(--calendar-accent);
   --calendar-weekday-foreground: var(--foreground-tertiary);
 
-  --calendar-hover-surface: var(--state-hover);
-  --calendar-selected-surface: var(--state-selected);
+  --calendar-hover-surface: var(--surface-hover);
+  --calendar-selected-surface: var(--surface-selected);
   --calendar-selected-foreground: var(--foreground-primary);
   --calendar-today-selected-surface: var(--calendar-accent);
   --calendar-today-selected-foreground: var(--calendar-on-accent-foreground);

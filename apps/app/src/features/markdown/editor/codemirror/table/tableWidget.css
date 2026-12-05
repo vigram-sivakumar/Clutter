@@ -173,7 +173,7 @@
 .cm-editor .cm-table-quick-add:hover,
 .cm-editor .cm-table-quick-add:focus-visible {
   color: var(--foreground-secondary);
-  background: var(--state-hover-strong);
+  background: var(--surface-hover);
   opacity: 1;
 }
 /* The track owns the 6px gap as transparent padding. It is hoverable

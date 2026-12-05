@@ -8,6 +8,6 @@
   z-index: calc(var(--z-overlay) - 1);
   box-sizing: border-box;
   border: 1px solid var(--border-accent);
-  background: var(--state-selected-accent);
+  background: var(--surface-selected-accent);
   pointer-events: none;
 }

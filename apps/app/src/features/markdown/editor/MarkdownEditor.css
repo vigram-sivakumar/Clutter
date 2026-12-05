@@ -1975,7 +1975,7 @@
     > .cm-media-block:not(.cm-note-embed, .cm-invalid-embed)
   ),
 .cm-editor .cm-reveal-line--visible:has(> .cm-table-wrapper) {
-  background-color: var(--state-selected-accent);
+  background-color: var(--surface-selected-accent);
 }
 
 .cm-reveal-bg-layer,
@@ -2000,7 +2000,7 @@
   position: absolute;
   inset-block: calc(-1 * var(--space-2));
   inset-inline: calc(-1 * var(--space-6));
-  background: var(--state-selected-accent);
+  background: var(--surface-selected-accent);
   border-radius: var(--radius-sm);
   pointer-events: none;
 }

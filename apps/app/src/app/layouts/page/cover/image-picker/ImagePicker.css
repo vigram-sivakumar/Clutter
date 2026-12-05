@@ -44,15 +44,11 @@
   background-color: color-mix(
     in srgb,
     var(--surface-layer),
-    rgb(var(--state-base)) var(--state-hover-strength-medium)
+    rgb(var(--state-base)) var(--state-hover-strength)
   );
 }
 .image-picker__button--selected {
-  background: color-mix(
-    in srgb,
-    var(--surface-layer),
-    rgb(var(--state-base)) 7%
-  );
+  background: var(--surface-selected);
   color: var(--foreground-primary);
 }
 

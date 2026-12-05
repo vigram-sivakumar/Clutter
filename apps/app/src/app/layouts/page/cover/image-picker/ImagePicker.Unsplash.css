@@ -73,7 +73,7 @@
 }
 
 .image-picker-unsplash__item--shuffle:hover {
-  background: var(--state-selected);
+  background: var(--surface-selected);
   color: var(--foreground-primary);
 }
 

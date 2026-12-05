@@ -189,11 +189,11 @@
 }
 
 .cm-pdf-control:hover {
-  background: var(--state-hover);
+  background: var(--surface-hover);
 }
 
 .cm-pdf-control--active {
-  background: var(--state-hover);
+  background: var(--surface-hover);
 }
 
 .cm-pdf-control--disabled {

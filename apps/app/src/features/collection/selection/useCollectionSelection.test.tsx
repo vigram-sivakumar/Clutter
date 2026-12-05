@@ -279,10 +279,10 @@ describe('selected styling', () => {
     const rules = css('entry/CollectionEntry.css');
 
     expect(rules).toMatch(
-      /\.collection-entry--layout-list\.collection-entry--checked,\s*\.collection-entry--layout-list\.collection-entry--checked:is\(\s*:hover,\s*\[data-context-menu-open='true'\]\s*\)\s*\{\s*background: var\(--surface-selected\);/
+      /\.collection-entry--layout-list\.collection-entry--checked,\s*\.collection-entry--layout-list\.collection-entry--checked:is\(\s*:hover,\s*\[data-context-menu-open='true'\]\s*\)\s*\{\s*background: var\(--collection-selected-surface\);/
     );
     // The same token a checked table row uses.
-    expect(css('table/CollectionTableRow.css')).toMatch(/collection-table-row--selected[^{]*\{\s*background: var\(--surface-selected\);/);
+    expect(css('table/CollectionTableRow.css')).toMatch(/collection-table-row--selected[^{]*\{\s*background: var\(--collection-selected-surface\);/);
   });
 
   it('highlights a checked list or table row whole, with the existing selected row background', () => {

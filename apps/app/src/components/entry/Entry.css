@@ -2,8 +2,8 @@
   --entry-foreground: var(--foreground-secondary);
   --entry-muted-foreground: var(--foreground-tertiary);
 
-  --entry-hover-surface: var(--state-hover);
-  --entry-selected-surface: var(--state-selected);
+  --entry-hover-surface: var(--surface-hover);
+  --entry-selected-surface: var(--surface-selected);
   --entry-selected-foreground: var(--foreground-primary);
 }
 
@@ -165,7 +165,7 @@
 }
 
 .entry-reveal-highlight.entry-reveal-highlight--visible {
-  background-color: var(--state-selected-accent);
+  background-color: var(--surface-selected-accent);
 }
 
 /* The original row of an in-progress drag: invisible but still laid out (never visibility/display), so no

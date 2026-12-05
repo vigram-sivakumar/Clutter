@@ -37,7 +37,7 @@
 }
 .collection-card--selected,
 .collection-card--selected:is(:hover, [data-context-menu-open='true']) {
-  background: var(--surface-selected);
+  background: var(--collection-selected-surface);
 }
 
 /* ---- media: flush with the card's top and sides (the card's radius clips it) ---- */

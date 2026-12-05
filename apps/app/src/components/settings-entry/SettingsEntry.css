@@ -27,13 +27,13 @@
   background: color-mix(
     in srgb,
     var(--surface-secondary),
-    rgb(var(--state-base)) var(--state-hover-strength-medium)
+    rgb(var(--state-base)) var(--state-hover-strength)
   );
 }
 .settings-entry--ghost.settings-entry-interactive:hover:not(
     :has(:is(a, button, input, select, textarea, [role='button']):hover)
   ) {
-  background: rgb(var(--state-base) / var(--state-hover-strength-medium));
+  background: var(--surface-hover);
 }
 .settings-entry-interactive
   :is(a, button, input, select, textarea, [role='button']) {

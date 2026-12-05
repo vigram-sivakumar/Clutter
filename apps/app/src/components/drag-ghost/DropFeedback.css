@@ -10,7 +10,7 @@
 .drop-feedback--inside {
   border: 1.5px solid var(--border-accent);
   border-radius: var(--radius-lg);
-  background: var(--state-selected-accent);
+  background: var(--surface-selected-accent);
 }
 
 /* "Between rows": a line centred on the boundary. */

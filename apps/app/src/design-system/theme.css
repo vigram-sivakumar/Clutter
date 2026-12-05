@@ -75,17 +75,12 @@ Neutrals    charcoal / gray
 
   /* Interactive states */
   --state-base: 255 255 255;
-  --state-hover-strength-medium: 3.5%;
-  --state-hover-strength-strong: 7%;
-  --state-selected-strength: 7%;
+  --state-hover-strength: 5%;
 
-  --state-hover: rgb(var(--state-base) / var(--state-hover-strength-medium));
-  --state-hover-strong: rgb(
-    var(--state-base) / var(--state-hover-strength-strong)
-  );
-  --state-selected: rgb(var(--state-base) / var(--state-selected-strength));
+  --surface-hover: rgb(var(--state-base) / var(--state-hover-strength));
+  --surface-selected: rgb(var(--state-base) / 10%);
   /* Shared blue selection and transient reveal; distinct from the permanent yellow highlight. */
-  --state-selected-accent: color-mix(
+  --surface-selected-accent: color-mix(
     in srgb,
     var(--surface-brand) 12%,
     transparent
@@ -98,7 +93,7 @@ Neutrals    charcoal / gray
   --danger-foreground: #ec4c5a;
 
   /* Selected tab */
-  --tab-selected-surface: var(--state-selected);
+  --tab-selected-surface: var(--surface-selected);
 
   /* Calendar */
   --calendar-accent: #f32035;
@@ -184,17 +179,12 @@ Neutrals    charcoal / gray
 
   /* Interactive states */
   --state-base: 0 0 0;
-  --state-hover-strength-medium: 3.5%;
-  --state-hover-strength-strong: 7%;
-  --state-selected-strength: 7%;
+  --state-hover-strength: 5%;
 
-  --state-hover: rgb(var(--state-base) / var(--state-hover-strength-medium));
-  --state-hover-strong: rgb(
-    var(--state-base) / var(--state-hover-strength-strong)
-  );
-  --state-selected: rgb(var(--state-base) / var(--state-selected-strength));
+  --surface-hover: rgb(var(--state-base) / var(--state-hover-strength));
+  --surface-selected: rgb(var(--state-base) / 10%);
   /* Shared blue selection and transient reveal; distinct from the permanent yellow highlight. */
-  --state-selected-accent: color-mix(
+  --surface-selected-accent: color-mix(
     in srgb,
     var(--surface-brand) 20%,
     transparent

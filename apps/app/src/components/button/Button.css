@@ -72,7 +72,6 @@
   background: transparent;
 }
 .button--outline-fill {
-  --button--outline-fill-surface: var(--surface-secondary);
   background: var(--surface-layer);
 
   box-shadow: var(--shadow-inset-light);
@@ -107,35 +106,32 @@
 
 /* State */
 .button:not(:disabled):hover {
-  background: color-mix(
-    in srgb,
-    var(--surface-layer),
-    rgb(var(--state-base)) var(--state-hover-strength-medium)
-  );
+  background: var(--surface-hover);
 }
 .button--primary:not(:disabled):hover {
   background: color-mix(
     in srgb,
     var(--surface-brand),
-    rgb(var(--state-base)) var(--state-hover-strength-strong)
+    rgb(var(--state-base)) var(--state-hover-strength)
   );
 }
 .button--filled:not(:disabled):hover {
   background: color-mix(
     in srgb,
     var(--surface-layer),
-    rgb(var(--state-base)) var(--state-hover-strength-strong)
+    rgb(var(--state-base)) var(--state-hover-strength)
   );
 }
 .button.button--outline-fill:not(:disabled):hover {
   background: color-mix(
     in srgb,
-    var(--button--outline-fill-surface),
-    rgb(var(--state-base)) var(--state-hover-strength-medium)
+    var(--surface-layer),
+    rgb(var(--state-base)) var(--state-hover-strength)
   );
 }
-.button--active {
-  background: var(--state-selected);
+.button--active,
+.button.button--active:not(:disabled):hover {
+  background: var(--surface-selected);
 }
 .button:disabled {
   opacity: var(--opacity-disabled);
@@ -154,7 +150,7 @@
   background: color-mix(
     in srgb,
     var(--danger-surface),
-    rgb(var(--state-base)) var(--state-hover-strength-strong)
+    rgb(var(--state-base)) var(--state-hover-strength)
   );
 }
 .button--outline-danger:not(:disabled):hover {

@@ -43,7 +43,7 @@
 
 .breadcrumb-item:not(.breadcrumb-item--current):hover,
 .breadcrumb-item[aria-expanded='true'] {
-  background: var(--state-hover);
+  background: var(--surface-hover);
   color: var(--foreground-primary);
 }
 
