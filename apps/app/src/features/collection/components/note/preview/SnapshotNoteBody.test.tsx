@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SnapshotConsumerContext, type SnapshotConsumer } from '../../../snapshots/SnapshotConsumerContext';
 import type { SnapshotState } from '../../../snapshots/SnapshotService';
@@ -108,8 +108,19 @@ describe('snapshot note body', () => {
     expect(card.style.aspectRatio).toBe('4 / 5');
     expect(card.querySelector('.collection-card__divider')).not.toBeNull();
     f.publish(ready());
-    expect(card.querySelectorAll('[tabindex]')).toHaveLength(1);
-    act(() => card.click());
-    expect(onClick).toHaveBeenCalledOnce();
+    expect(card).toHaveAttribute('role', 'button');
+    expect(card).toHaveAttribute('tabindex', '0');
+    expect([...container.querySelectorAll('[tabindex]')]).toEqual([card]);
+    expect(card.querySelector('a, button, input, select, textarea, [role="button"], [tabindex], [contenteditable="true"]')).toBeNull();
+    const raster = card.querySelector('img.snapshot-note-body__image')!;
+    expect(raster).toBeInTheDocument();
+    fireEvent.click(card);
+    fireEvent.keyDown(card, { key: 'Enter' });
+    fireEvent.keyDown(card, { key: ' ' });
+    expect(onClick).toHaveBeenCalledTimes(3);
+    onClick.mockClear();
+    fireEvent.keyDown(raster, { key: 'Enter' });
+    fireEvent.keyDown(raster, { key: ' ' });
+    expect(onClick).not.toHaveBeenCalled();
   });
 });
