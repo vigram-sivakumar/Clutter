@@ -8,6 +8,26 @@ function deferred() {
 }
 
 describe('Space snapshot lifecycle', () => {
+  it('publishes only the current Application service and detaches before awaiting teardown', async () => {
+    const owner = new SpaceSnapshotLifecycle<object>();
+    const a = {}, b = {};
+    const old = deferred();
+    const service = { request: vi.fn(() => true), getState: () => ({ status: 'empty' as const }),
+      getSnapshot: () => 0, subscribe: () => () => {} };
+    const seen: unknown[] = [];
+    const unsubscribe = owner.subscribe(() => seen.push(owner.getService(a)));
+    await owner.start(a, '/a', () => true, () => ({ service, close: () => old.promise }));
+    expect(owner.getService(a)).toBe(service);
+    expect(owner.getService(b)).toBeUndefined();
+    const closing = owner.stop(a);
+    await Promise.resolve();
+    expect(owner.getService(a)).toBeUndefined();
+    expect(seen).toEqual([service, undefined]);
+    old.resolve();
+    await closing;
+    unsubscribe();
+  });
+
   it('settles the old session before opening another', async () => {
     const owner = new SpaceSnapshotLifecycle<object>();
     const a = {}, b = {};

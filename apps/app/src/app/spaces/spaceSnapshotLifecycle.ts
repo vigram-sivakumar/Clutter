@@ -1,6 +1,7 @@
 import type { Application } from '@core/application/Application';
 import type { BodySnapshot } from '@core/application/page/EffectivePageState';
 import { SnapshotService } from '@features/collection/snapshots/SnapshotService';
+import type { SnapshotConsumer } from '@features/collection/snapshots/SnapshotConsumerContext';
 import { startSnapshotWarmup } from '@features/collection/snapshots/snapshotWarmup';
 import { TauriSnapshotCache } from '@features/collection/snapshots/TauriSnapshotCache';
 import { captureNativeSnapshot, resetNativeSnapshotRenderer } from '@features/collection/snapshots/nativeSnapshotCapture';
@@ -8,7 +9,7 @@ import { createSpaceSnapshotSource } from '../layouts/page/createSpaceSnapshotSo
 import { normalizeSpacePath } from './spaceRegistry';
 import { attachSnapshotInspection } from './snapshotInspection';
 
-interface Session { close(): Promise<void>; service?: SnapshotService }
+interface Session { close(): Promise<void>; service?: SnapshotConsumer }
 
 /** AppShell owns Space transitions. Serialize only disposable snapshot
  * activation, teardown and cache removal; never own note lifecycle. */
@@ -24,7 +25,7 @@ export class SpaceSnapshotLifecycle<A extends object> {
     return () => { this.listeners.delete(listener); };
   };
 
-  getService(application: A): SnapshotService | undefined {
+  getService(application: A): SnapshotConsumer | undefined {
     return this.active?.application === application ? this.active.session.service : undefined;
   }
 
@@ -146,7 +147,7 @@ function openSession(application: Application): Session {
 const lifecycle = new SpaceSnapshotLifecycle<Application>();
 
 export const subscribeSpaceSnapshots = lifecycle.subscribe;
-export function getSpaceSnapshotService(application: Application): SnapshotService | undefined {
+export function getSpaceSnapshotService(application: Application): SnapshotConsumer | undefined {
   return lifecycle.getService(application);
 }
 

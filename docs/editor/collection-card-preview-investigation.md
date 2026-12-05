@@ -808,3 +808,5 @@ VITE_CLUTTER_SNAPSHOT_CARDS=1 bash apps/app/devtools/verify-collection-snapshot.
 ```
 
 The diagnostic overlay is not enabled in this run; use actual Collection card layout in the disposable Welcome Space. Verify layout and states, cover/header/property toggles, selection/context/activation, cold/warm scrolling and appearance changes; no claim that all required media or cache behavior is ready. The card consumer is an isolated evaluation seam, not a production cutover. M5/legacy retirement/full activation remain gated. No main merge or release.
+
+Follow-up source review of `50ac97b43143963f345bf74a6ac50fc07436c403`: narrow the lifecycle's exposed service type to the consumer read/demand interface and add a portable lifecycle regression proving Application identity isolation and publication/detachment before async teardown. Four new tests total; execution pending.
