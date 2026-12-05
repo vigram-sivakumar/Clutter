@@ -723,8 +723,9 @@ describe('PageHost — Reset view', () => {
     fireEvent.click(menuRow('Properties'));
     expect(menuRow('Description').querySelector('[data-icon="tick"]')).toBeInTheDocument();
     fireEvent.click(document.querySelector('button[aria-label="Back to configure"]')!);
-    const manualRow = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-      .find(row => row.querySelector('.menu__item-label')?.textContent === 'Manual')!;
+    fireEvent.click(menuRow('Sort by'));
+    const manualRow = menuRow('Manual');
+    expect(manualRow).toBeInTheDocument();
     fireEvent.click(manualRow);
     await flush();
     expect(store.get(key)).toEqual({ sidebarSort: { key: 'manual', direction: 'down' }, sidebarOrder: order });
