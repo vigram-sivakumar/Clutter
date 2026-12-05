@@ -74,7 +74,7 @@
 .button--outline-fill {
   background: var(--surface-layer);
 
-  box-shadow: var(--shadow-inset-light);
+  box-shadow: var(--shadow-inset-thin);
 }
 .button--subtle {
   background: transparent;

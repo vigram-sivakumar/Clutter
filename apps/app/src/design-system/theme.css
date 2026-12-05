@@ -49,13 +49,11 @@ Neutrals    charcoal / gray
   --foreground-code: #d95662;
 
   /* Border */
-  --border-light: rgba(255, 255, 255, 0.04);
   --border-medium: rgba(255, 255, 255, 0.06);
   --border-strong: rgba(255, 255, 255, 0.12);
   --border-accent: var(--accent);
 
   /* Inset borders */
-  --shadow-inset-light: inset 0 0 0 1px var(--border-light);
   --shadow-inset-medium: inset 0 0 0 1px var(--border-medium);
   --shadow-inset-strong: inset 0 0 0 1px var(--border-strong);
   --shadow-inset-thin: inset 0 0 0 0.5px var(--border-strong);
@@ -132,13 +130,11 @@ Neutrals    charcoal / gray
   --foreground-code: #b63f4e;
 
   /* Border */
-  --border-light: rgba(0, 0, 0, 0.04);
   --border-medium: rgba(0, 0, 0, 0.08);
   --border-strong: rgba(0, 0, 0, 0.14);
   --border-accent: var(--accent);
 
   /* Inset borders */
-  --shadow-inset-light: inset 0 0 0 1px var(--border-light);
   --shadow-inset-medium: inset 0 0 0 1px var(--border-medium);
   --shadow-inset-strong: inset 0 0 0 1px var(--border-strong);
   --shadow-inset-thin: inset 0 0 0 0.5px var(--border-strong);
