@@ -119,6 +119,8 @@ mod macos {
     type CaptureResult = Result<Vec<u8>, String>;
 
     extern "C" {
+        fn clutter_snapshot_trace_begin();
+        fn clutter_snapshot_trace_end();
         fn clutter_snapshot_capture(
             webview: *mut c_void, payload: *const u8, length: usize,
             context: *mut c_void,
@@ -138,12 +140,32 @@ mod macos {
         let _ = sender.send(result);
     }
 
+    // Diagnostic sampling is opt-in in debug builds only. Bracket the
+    // actual creation/reuse/capture/discard path on the AppKit thread.
+    fn trace(app: &AppHandle, begin: bool) {
+        if !cfg!(debug_assertions) ||
+            std::env::var("CLUTTER_SNAPSHOT_TRACE").as_deref() != Ok("1") {
+            return;
+        }
+        let (tx, rx) = mpsc::channel();
+        if app.run_on_main_thread(move || {
+            unsafe {
+                if begin { clutter_snapshot_trace_begin(); }
+                else { clutter_snapshot_trace_end(); }
+            }
+            let _ = tx.send(());
+        }).is_err() || rx.recv_timeout(Duration::from_secs(2)).is_err() {
+            eprintln!("SNAPSHOT_TRACE boundary_unavailable");
+        }
+    }
+
     pub(super) fn capture(app: &AppHandle, payload: Vec<u8>) -> CaptureResult {
         let _slot = Slot::take().ok_or("Snapshot renderer is busy")?;
         let epoch = EPOCH.load(SeqCst);
         if STOPPED.load(SeqCst) || DISABLED.load(SeqCst) || app.get_webview_window("main").is_none() {
             return Err("Snapshot renderer unavailable".into());
         }
+        trace(app, true);
         let result = (|| {
             let window = renderer(app)?;
             if epoch != EPOCH.load(SeqCst) || STOPPED.load(SeqCst) {
@@ -172,8 +194,10 @@ mod macos {
         })();
         if result.is_err() || epoch != EPOCH.load(SeqCst) || STOPPED.load(SeqCst) {
             if discard(app).is_err() { DISABLED.store(true, SeqCst); }
+            trace(app, false);
             return result.and(Err("Snapshot cancelled".into()));
         }
+        trace(app, false);
         result
     }
 

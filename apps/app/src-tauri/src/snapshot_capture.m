@@ -4,6 +4,61 @@
 #import <WebKit/WebKit.h>
 #include <math.h>
 #include <stdint.h>
+#include <stdio.h>
+
+// Diagnostic-only observations; installed by the debug Rust caller on
+// AppKit's thread BEFORE a renderer is created. Never log source, URLs,
+// titles, image bytes, paths, or JavaScript exception text.
+static BOOL traceActive = NO;
+static CFAbsoluteTime traceStart;
+static pid_t traceFront;
+static NSInteger traceKey, traceMain;
+static NSUInteger traceActivation, traceKeyChanges, traceMainChanges;
+static id traceWorkspaceObserver, traceKeyObserver, traceMainObserver, traceAppObserver;
+
+static pid_t frontPid(void) {
+    return NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+}
+
+void clutter_snapshot_trace_end(void) {
+    if (!traceActive) return;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    if (traceWorkspaceObserver) [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:traceWorkspaceObserver];
+    if (traceKeyObserver) [center removeObserver:traceKeyObserver];
+    if (traceMainObserver) [center removeObserver:traceMainObserver];
+    if (traceAppObserver) [center removeObserver:traceAppObserver];
+    fprintf(stderr, "SNAPSHOT_TRACE end elapsed_ms=%.2f front_before=%d front_after=%d key_same=%d main_same=%d activations=%lu key_events=%lu main_events=%lu\n",
+            (CFAbsoluteTimeGetCurrent() - traceStart) * 1000, (int)traceFront, (int)frontPid(),
+            traceKey == NSApp.keyWindow.windowNumber, traceMain == NSApp.mainWindow.windowNumber,
+            (unsigned long)traceActivation, (unsigned long)traceKeyChanges, (unsigned long)traceMainChanges);
+    traceWorkspaceObserver = nil; traceKeyObserver = nil; traceMainObserver = nil; traceAppObserver = nil;
+    traceActive = NO;
+}
+
+void clutter_snapshot_trace_begin(void) {
+    if (traceActive) clutter_snapshot_trace_end();
+    traceActive = YES;
+    traceStart = CFAbsoluteTimeGetCurrent();
+    traceFront = frontPid();
+    traceKey = NSApp.keyWindow.windowNumber;
+    traceMain = NSApp.mainWindow.windowNumber;
+    traceActivation = 0; traceKeyChanges = 0; traceMainChanges = 0;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    traceWorkspaceObserver = [NSWorkspace.sharedWorkspace.notificationCenter
+        addObserverForName:NSWorkspaceDidActivateApplicationNotification object:nil queue:NSOperationQueue.mainQueue
+        usingBlock:^(NSNotification *note) {
+            (void)note;
+            traceActivation++;
+        }];
+    traceAppObserver = [center addObserverForName:NSApplicationDidBecomeActiveNotification object:NSApp
+        queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { (void)note; traceActivation++; }];
+    traceKeyObserver = [center addObserverForName:NSWindowDidBecomeKeyNotification object:nil
+        queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { (void)note; traceKeyChanges++; }];
+    traceMainObserver = [center addObserverForName:NSWindowDidBecomeMainNotification object:nil
+        queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { (void)note; traceMainChanges++; }];
+    fprintf(stderr, "SNAPSHOT_TRACE begin front=%d process=%d\n", (int)traceFront, (int)NSProcessInfo.processInfo.processIdentifier);
+}
+
 
 typedef void (*SnapshotCompletion)(void *, const uint8_t *, size_t);
 
@@ -19,6 +74,7 @@ static double number(NSDictionary *state, NSString *key) {
 @property(nonatomic, assign) SnapshotCompletion completion;
 @property(nonatomic, assign) BOOL finished;
 @property(nonatomic, copy) NSDictionary *previous;
+@property(nonatomic, copy) NSString *stage;
 - (void)start;
 - (void)mount;
 - (void)poll;
@@ -38,6 +94,13 @@ static double number(NSDictionary *state, NSString *key) {
         // Fail closed if a platform regression violates the hidden contract.
         [self.view.window orderOut:nil];
         png = nil;
+    }
+    if (traceActive) {
+        NSWindow *window = self.view.window;
+        fprintf(stderr, "SNAPSHOT_TRACE capture ok=%d stage=%s bytes=%lu visible=%d key=%d main=%d persistent=%d window_present=%d\n",
+            png != nil, self.stage.UTF8String ?: "unknown", (unsigned long)png.length,
+            window.isVisible, window.isKeyWindow, window.isMainWindow,
+            self.view.configuration.websiteDataStore.isPersistent, window != nil);
     }
     self.payload = nil;
     self.previous = nil;
@@ -64,6 +127,7 @@ static double number(NSDictionary *state, NSString *key) {
 }
 
 - (void)start {
+    self.stage = @"isolation";
     if (![NSThread isMainThread] || !self.payload || ![self hidden] ||
         [self.view.configuration.websiteDataStore isPersistent]) {
         [self finish:nil]; return;
@@ -74,6 +138,7 @@ static double number(NSDictionary *state, NSString *key) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         [self finish:nil];
     });
+    self.stage = @"mount";
     [self mount];
 }
 
@@ -82,6 +147,7 @@ static double number(NSDictionary *state, NSString *key) {
       arguments:@{@"payload": self.payload ?: @""} result:^(id value) {
         if ([value isEqual:@YES]) {
             self.payload = nil;
+            self.stage = @"readiness";
             [self poll];
         } else if ([value isEqual:@NO]) {
             [self later:^{ [self mount]; }];
@@ -110,6 +176,7 @@ static double number(NSDictionary *state, NSString *key) {
 }
 
 - (void)capture:(NSDictionary *)state {
+    self.stage = @"geometry";
     WKWebView *view = self.view;
     double x = number(state, @"x"), y = number(state, @"y");
     double w = number(state, @"width"), h = number(state, @"height");
@@ -130,6 +197,7 @@ static double number(NSDictionary *state, NSString *key) {
     config.rect = rect;
     config.snapshotWidth = @(720.0 / dpr);
     config.afterScreenUpdates = YES;
+    self.stage = @"raster";
     [view takeSnapshotWithConfiguration:config completionHandler:^(NSImage *image, NSError *error) {
         if (self.finished) return;
         if (error || !image || ![self hidden]) { [self finish:nil]; return; }
@@ -139,17 +207,22 @@ static double number(NSDictionary *state, NSString *key) {
             || fabs((double)bitmap.pixelsHigh - 720.0 * h / w) > 2.0) {
             [self finish:nil]; return;
         }
+        if (traceActive) fprintf(stderr, "SNAPSHOT_TRACE raster width=%ld height=%ld dpr=%.2f\n", (long)bitmap.pixelsWide, (long)bitmap.pixelsHigh, dpr);
+        self.stage = @"encode";
         NSData *png = [bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
         if (!png || png.length > 8 * 1024 * 1024) { [self finish:nil]; return; }
         // Reject changes occurring between readiness and the native capture.
+        self.stage = @"recheck";
         [self call:@"return window.clutterSnapshot.state();" arguments:@{} result:^(id after) {
             if (![state isEqual:after]) {
                 self.previous = nil;
+                self.stage = @"readiness";
                 [self later:^{ [self poll]; }];
                 return;
             }
             // Only deliver the PNG once the shared editor and job data have
             // been cleared, making the next serial capture safe to start.
+            self.stage = @"clear";
             [self call:@"return window.clutterSnapshot.clear();" arguments:@{} result:^(id cleared) {
                 [self finish:[cleared isEqual:@YES] ? png : nil];
             }];
