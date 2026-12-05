@@ -54,6 +54,7 @@ function ExperimentBody({ markdown, pageId, context = emptyContext, revision }: 
 
   useEffect(() => {
     if (!host.current) return;
+    host.current.setAttribute('inert', '');
     const editor = createEditorView({
       doc: current.current.markdown,
       parent: host.current,
@@ -66,8 +67,8 @@ function ExperimentBody({ markdown, pageId, context = emptyContext, revision }: 
           hostPageId: pageId,
           resolveWikiLink: () => current.current.context.resolveWikiLink,
           resolvePageEmbed: () => current.current.context.resolvePageEmbed,
-          resolveEmbedImage: noop,
-          resolveEmbedPdf: noop,
+          resolveEmbedImage: () => () => ({ status: 'unresolved', alt: '' }),
+          resolveEmbedPdf: () => () => ({ status: 'non-pdf' }),
           resolveImageSrc: noop,
           resolveDate: noop,
           resolveTag: noop,
@@ -93,7 +94,7 @@ function ExperimentBody({ markdown, pageId, context = emptyContext, revision }: 
     if (view.current) refreshEditorPresentation(view.current);
   }, [revision]);
 
-  return <div ref={host} inert className="markdown__editor" style={{ width: '100%', maxWidth: 'none' }} />;
+  return <div ref={host} className="markdown__editor" style={{ width: '100%', maxWidth: 'none' }} />;
 }
 
 function ExperimentCard(props: Parameters<typeof ExperimentBody>[0]) {
