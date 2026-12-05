@@ -7,7 +7,7 @@
 
   height: var(--height-md);
   background: transparent;
-  color: var(--calendar-foreground);
+  color: var(--foreground-secondary);
 
   border: 0;
   border-radius: var(--radius-lg);
@@ -25,29 +25,29 @@
 }
 .calendar-cell--today,
 .calendar-cell--today.calendar-cell--outside-month {
-  color: var(--calendar-today-foreground);
+  color: var(--calendar-accent);
   font-weight: var(--fw-semibold);
 }
 .calendar-cell--outside-month {
-  color: var(--calendar-muted-foreground);
+  color: var(--foreground-tertiary);
 }
 .calendar-cell--selected {
-  background: var(--calendar-selected-surface);
-  color: var(--calendar-selected-foreground);
+  background: var(--surface-selected);
+  color: var(--foreground-primary);
   font-weight: var(--fw-medium);
 }
 
 .calendar-cell--today.calendar-cell--selected {
-  background: var(--calendar-today-selected-surface);
-  color: var(--calendar-today-selected-foreground);
+  background: var(--calendar-accent);
+  color: var(--foreground-on-calendar);
 }
 
 .calendar-cell:hover:not(:disabled):not(.calendar-cell--selected) {
-  background: var(--calendar-hover-surface);
+  background: var(--surface-hover);
 }
 
-.calendar-cell:active:not(:disabled) {
-  background: var(--calendar-selected-surface);
+.calendar-cell:active:not(:disabled):not(.calendar-cell--selected) {
+  background: var(--surface-selected);
 }
 
 .calendar-cell__indicator {
@@ -58,16 +58,13 @@
 }
 
 .calendar-cell--today.calendar-cell--selected .calendar-cell__dot {
-  background: var(--calendar-today-selected-foreground);
+  background: var(--foreground-on-calendar);
   opacity: var(--opacity-medium);
 }
 .calendar-cell__dot {
   display: block;
-  width: 16px;
+  width: 4px;
   height: 4px;
-  background: var(--border-medium);
-  border-radius: 4px;
+  background: var(--foreground-tertiary);
+  border-radius: 50%;
 }
-/* .calendar-cell--selected .calendar-cell__dot {
-  opacity: 10%;
-} */

@@ -7,10 +7,6 @@
   min-width: 40px;
   text-align: right;
 }
-/* .is-overdue {
-  color: var(--calendar-accent);
-  opacity: var(--opacity-subtle);
-} */
 
 /* All Tasks page row: the title, ellipsizing. */
 .task-row-title {

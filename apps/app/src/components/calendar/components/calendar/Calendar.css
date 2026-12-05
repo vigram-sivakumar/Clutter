@@ -1,17 +1,3 @@
-:root {
-  --calendar-surface: var(--surface-layer);
-  --calendar-foreground: var(--entry-foreground);
-  --calendar-muted-foreground: var(--calendar-on-accent-foreground);
-  --calendar-today-foreground: var(--calendar-accent);
-  --calendar-weekday-foreground: var(--foreground-tertiary);
-
-  --calendar-hover-surface: var(--surface-hover);
-  --calendar-selected-surface: var(--surface-selected);
-  --calendar-selected-foreground: var(--foreground-primary);
-  --calendar-today-selected-surface: var(--calendar-accent);
-  --calendar-today-selected-foreground: var(--calendar-on-accent-foreground);
-}
-
 .calendar {
   display: flex;
   flex-direction: column;

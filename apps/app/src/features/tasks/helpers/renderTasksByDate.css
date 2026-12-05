@@ -7,7 +7,7 @@
   padding-inline: 4px;
   border-radius: 4px;
   background: var(--surface-brand);
-  color: var(--calendar-on-accent-foreground);
+  color: var(--foreground-on-brand);
 
   font-weight: var(--fw-medium);
   font-size: var(--text-ui-caption);

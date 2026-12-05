@@ -94,7 +94,7 @@ Neutrals    charcoal / gray
 
   /* Calendar */
   --calendar-accent: #f32035;
-  --calendar-on-accent-foreground: white;
+  --foreground-on-calendar: white;
 
   /* Checkbox */
   --checkbox-accent: var(--surface-brand);
@@ -195,7 +195,7 @@ Neutrals    charcoal / gray
 
   /* Calendar */
   --calendar-accent: #f32035;
-  --calendar-on-accent-foreground: white;
+  --foreground-on-calendar: white;
 
   /* Checkbox */
   --checkbox-accent: var(--surface-brand);
