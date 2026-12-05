@@ -5,6 +5,7 @@ import {
   type PropertyId,
   type PropertyValues,
 } from '@core/properties/collectionProperties';
+import { sortDirectionLabel, type CollectionSort } from '@core/properties/collectionSort';
 import type { CollectionTableColumn } from '@features/collection/components/table/collectionTableColumns';
 import type { CollectionTableTextCellValue } from '@features/collection/components/table/cells/CollectionTableCell';
 
@@ -23,6 +24,8 @@ import { formatPropertyValue, valueProperties } from './formatProperty';
 export interface PropertyTableColumnOptions {
   /** Whether the Cover image column can be drawn at all — only when the host can change a cover. */
   readonly cover?: boolean;
+  /** Effective order, absent for manual or externally ordered collections. */
+  readonly sort?: CollectionSort;
   /**
    * A column header that deliberately reads differently from the property's label. Only the
    * assets table uses it: its File size column has always been headed "Size".
@@ -44,7 +47,7 @@ export function valueColumnWidth(id: PropertyId): string {
 
 export function buildPropertyTableColumns(
   visible: readonly PropertyId[],
-  { cover = false, headers = {} }: PropertyTableColumnOptions = {}
+  { cover = false, headers = {}, sort }: PropertyTableColumnOptions = {}
 ): CollectionTableColumn[] {
   const columns: CollectionTableColumn[] = [
     {
@@ -77,7 +80,9 @@ export function buildPropertyTableColumns(
     }
   }
 
-  return columns;
+  return columns.map((column) => sort && sort.property === column.id
+    ? { ...column, sortIndicator: { direction: sort.direction, label: sortDirectionLabel(sort.property, sort.direction) } }
+    : column);
 }
 
 /**

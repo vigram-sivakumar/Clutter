@@ -21,6 +21,7 @@ import { CollectionEmptyState } from '@features/collection/components/empty/Coll
 import { CoverPickerOverlay } from '@app/layouts/page/cover/CoverPickerOverlay';
 import type { PropertyId } from '@core/properties/collectionProperties';
 import { NOTE_SORT_OPTIONS, sortEntries, type CollectionSort } from '@core/properties/collectionSort';
+import type { SidebarSort } from '@core/properties/sidebarSort';
 import type { CollectionLayout } from '@core/properties/collectionViewConfig';
 import { FOLDER_COLLECTION } from '@core/presentation/collection/collectionDefinitions';
 import { resolveCollectionView } from '@core/presentation/collection/resolveCollectionView';
@@ -118,6 +119,8 @@ export interface CollectionBodyProps {
    * notes sidebar. Entries it does not name follow, in the order given. Each kind keeps its relative order from it.
    */
   entryOrder?: readonly string[];
+  /** The same folder-level sort that produced entryOrder; manual has no indicator. */
+  levelSort?: SidebarSort;
   /**
    * Resolution for Card mode's read-only NotePageCanvas (WikiLink/Tag/
    * embed/image/cover) — composed in PageHost from the editor's own
@@ -195,6 +198,7 @@ function renderNoteList(
 }
 
 interface RenderNoteTableOptions {
+  sort?: CollectionSort;
   /** Each note row's selection checkbox (see `useCollectionSelection`). */
   selectionFor?: (entry: CollectionEntryModel) => CollectionItemSelection;
   /** Extra attributes per note row — the drag handlers and markers (see `useCollectionMoveDrag`) and the context menu. */
@@ -219,11 +223,11 @@ interface RenderNoteTableOptions {
 function renderNoteTable(
   entries: readonly CollectionEntryModel[],
   visible: readonly PropertyId[] = DEFAULT_VIEW.visible,
-  { coverFor, onCreate, createLabel = 'New note', dragProps, selectionFor }: RenderNoteTableOptions = {}
+  { coverFor, onCreate, createLabel = 'New note', dragProps, selectionFor, sort }: RenderNoteTableOptions = {}
 ) {
   return (
     <CollectionDataTable
-      columns={buildPropertyTableColumns(visible, { cover: coverFor !== undefined })}
+      columns={buildPropertyTableColumns(visible, { cover: coverFor !== undefined, sort })}
       rows={entries.map((entry) => {
         const row = toNoteTableRow(entry, {
           visible,
@@ -259,6 +263,7 @@ export function CollectionBody({
   showNotes = true,
   foldersInGivenOrder = false,
   entryOrder,
+  levelSort,
   previewResolvers,
   noteCover,
   moveDrag,
@@ -324,8 +329,16 @@ export function CollectionBody({
   // all gets the empty state and its call to action instead).
   const createInNotes = sortedNotes.length > 0 ? onCreate : undefined;
 
+  // Do not advertise the collection's sort when a supplied order bypasses it.
+  const tableSort: CollectionSort | undefined = entryOrder
+    ? levelSort && levelSort.key !== 'manual'
+      ? { property: levelSort.key === 'kind' ? 'name' : levelSort.key, direction: levelSort.direction }
+      : undefined
+    : sort;
+
   const noteSection =
     viewMode === 'table' ? renderNoteTable(sortedNotes, visible, {
+      sort: tableSort,
       // Only when something can be created here: a Create row that does nothing is a dead control.
       onCreate: createInNotes,
       createLabel: emptyCreateLabel ?? 'New note',

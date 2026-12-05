@@ -3,6 +3,7 @@ import {
   buildCollectionTableGridTemplateColumns,
   type CollectionTableColumn,
 } from './collectionTableColumns';
+import { AppIcon } from '@shared/icon';
 import './CollectionTable.css';
 
 export interface CollectionTableProps extends HTMLAttributes<HTMLDivElement> {
@@ -37,9 +38,14 @@ export function CollectionTable({ columns, children, footer, className, style, .
         {columns.map((column) => (
           <div
             key={column.id}
-            className={['collection-table__header-cell', column.className].filter(Boolean).join(' ')}
+            className={['collection-table__header-cell', column.sortIndicator && 'collection-table__header-cell--sorted', column.className].filter(Boolean).join(' ')}
           >
             {column.label}
+            {column.sortIndicator && (
+              <span role="img" aria-label={column.sortIndicator.label} title={column.sortIndicator.label}>
+                <AppIcon icon={column.sortIndicator.direction === 'down' ? 'arrowDown' : 'arrowUp'} size={12} slotSize={12} />
+              </span>
+            )}
           </div>
         ))}
       </div>

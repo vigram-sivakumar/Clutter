@@ -71,14 +71,17 @@ describe('CollectionHeaderActions', () => {
     const notes = renderActions({ menu: { view: resolveCollectionView(FOLDER_COLLECTION) } as never });
     fireEvent.click(notes.container.querySelector('button[aria-haspopup="menu"]')!);
     const noteLabels = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent);
-    expect(noteLabels).toEqual(expect.arrayContaining(['List', 'Table', 'Card', 'Properties']));
+    expect(noteLabels).toEqual(expect.arrayContaining(['List', 'Table', 'Card', 'Properties', 'Sort by']));
+    fireEvent.click(notes.getByText('Sort by'));
+    expect([...document.querySelectorAll('[role="menuitem"]')].map((i) => i.querySelector('.menu__item-label')?.textContent)).toEqual(['Name', 'Description', 'Cover image', 'Created', 'Last edited']);
     cleanup();
 
     const assets = renderActions({ menu: { view: resolveCollectionView(ASSETS_COLLECTION) } as never });
     fireEvent.click(assets.container.querySelector('button[aria-haspopup="menu"]')!);
+    fireEvent.click(assets.getByText('Sort by'));
     const assetLabels = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.querySelector('.menu__item-label')?.textContent);
     // Same three layouts notes have, Properties (the file facts, in every layout), and Sort by (Name, then the same file facts).
-    expect(assetLabels).toEqual(['List', 'Table', 'Card', 'Properties', 'Name', 'File size', 'Created', 'Last edited']);
+    expect(assetLabels).toEqual(['Name', 'File size', 'Created', 'Last edited']);
   });
 
   it('the Add menu offers From template — and neither New note nor New folder — when no folder can be created', () => {

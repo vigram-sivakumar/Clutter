@@ -201,7 +201,7 @@ export function AssetsCollectionBody({
     layout = (
       <CollectionDataTable
         // The File size column has always been headed "Size" here (a known wording drift, kept as it was).
-        columns={buildPropertyTableColumns(visible, { headers: { size: 'Size' } })}
+        columns={buildPropertyTableColumns(visible, { headers: { size: 'Size' }, sort })}
         rows={assets.map((asset) =>
           withMenuProps(
             {

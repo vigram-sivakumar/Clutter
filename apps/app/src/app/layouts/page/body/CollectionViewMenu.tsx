@@ -44,13 +44,13 @@ const VIEW_ITEMS: ReadonlyArray<{
   { mode: 'card', label: 'Card', icon: 'card' },
 ];
 
-type ConfigureMenuView = 'root' | 'properties';
+type ConfigureMenuView = 'root' | 'properties' | 'sort';
 
 /**
  * The collection List/Table/Properties/Sort-by control — lives beside the
  * page title (PageTitleSection's `actions` slot), not the top bar.
  *
- * Properties is a replacement view, not a second floating menu —
+ * Properties and Sort by are replacement views, not second floating menus —
  * one shared `<Menu>`, its children swapped by `panel` state, exactly the
  * pattern FencedCodeActionsMenu.tsx's Change Language view established
  * (see that file's own, extensively documented comment for the full
@@ -66,7 +66,7 @@ type ConfigureMenuView = 'root' | 'properties';
  *    button — clicking it returns to the root view, it does NOT close
  *    the menu. Escape and the backdrop are unaffected: both still go
  *    straight to `Overlay`'s own `onClose` and close the whole menu from
- *    either view.
+ *    any view.
  *  - `MenuGroupTitle`'s `trailing` slot holds that back control, the
  *    same slot and the same dismiss icon FencedCodeActionsMenu's own
  *    "Back to actions" button already uses — not a new affordance.
@@ -75,7 +75,7 @@ type ConfigureMenuView = 'root' | 'properties';
  * none of that file's focus-juggling (`autoFocus={view === 'actions'}`,
  * a `Search` ref, `aria-activedescendant` mirrored onto it) applies —
  * `Menu`'s own default focus/keyboard handling already covers a plain
- * list of `MenuItem`s in both views unchanged.
+ * list of `MenuItem`s in all views unchanged.
  *
  * The rows themselves are never decided here. The root view's Layout rows are
  * `view.layouts`, Properties is `view.available` (with the layout's required ones locked)
@@ -182,67 +182,17 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
               {(levelSort || view.sortable.length > 0) && (
                 <>
                   <div className="menu__divider" role="separator" />
-                  <MenuGroupTitle>Sort by</MenuGroupTitle>
-                </>
-              )}
-              {levelSort &&
-                SIDEBAR_SORT_OPTIONS.map(({ key, label }) => {
-                  const isActive = levelSort.sort.key === key;
-
-                  return (
-                    <MenuItem
-                      key={key}
-                      leading={isActive ? <AppIcon icon="tick" /> : <span className="app-icon" />}
-                      trailing={
-                        isActive && key !== 'manual' && key !== 'kind'
-                          ? sortDirectionLabel(key, levelSort.sort.direction)
-                          : undefined
-                      }
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        levelSort.onChange(pickSidebarSort(levelSort.sort, key));
-                      }}
-                    >
-                      {label}
-                    </MenuItem>
-                  );
-                })}
-              {!levelSort && view.sortable.map((key) => {
-                const isActive = sort.property === key;
-
-                return (
                   <MenuItem
-                    key={key}
-                    leading={
-                      isActive ? (
-                        <AppIcon icon="tick" />
-                      ) : (
-                        <span className="app-icon" />
-                      )
-                    }
-                    // Only the active sort shows its current direction.
-                    trailing={isActive ? sortDirectionLabel(key, sort.direction) : undefined}
+                    trailing={<AppIcon icon="chevronRight" />}
                     onClick={(event) => {
                       event.stopPropagation();
-                      // Re-clicking the already-active option flips its
-                      // direction; picking a different option activates it
-                      // at its own default ('down' — A→Z for Name, newest-
-                      // first for the three date keys, per
-                      // `sortEntries`' own doc comment).
-                      onSortChange(
-                        isActive
-                          ? {
-                              property: key,
-                              direction: sort.direction === 'down' ? 'up' : 'down',
-                            }
-                          : { property: key, direction: 'down' }
-                      );
+                      setPanel('sort');
                     }}
                   >
-                    {propertyLabel(key)}
+                    Sort by
                   </MenuItem>
-                );
-              })}
+                </>
+              )}
               {resetView && (
                 <>
                   <div className="menu__divider" role="separator" />
@@ -277,9 +227,72 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                   </Button>
                 }
               >
-                Properties
+                {panel === 'sort' ? 'Sort by' : 'Properties'}
               </MenuGroupTitle>
               <div className="menu__divider" role="separator" />
+              {panel === 'sort' ? (
+                <>
+                  {levelSort &&
+                    SIDEBAR_SORT_OPTIONS.map(({ key, label }) => {
+                      const isActive = levelSort.sort.key === key;
+
+                      return (
+                        <MenuItem
+                          key={key}
+                          leading={isActive ? <AppIcon icon="tick" /> : <span className="app-icon" />}
+                          trailing={
+                            isActive && key !== 'manual' && key !== 'kind'
+                              ? sortDirectionLabel(key, levelSort.sort.direction)
+                              : undefined
+                          }
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            levelSort.onChange(pickSidebarSort(levelSort.sort, key));
+                          }}
+                        >
+                          {label}
+                        </MenuItem>
+                      );
+                    })}
+                  {!levelSort && view.sortable.map((key) => {
+                    const isActive = sort.property === key;
+
+                    return (
+                      <MenuItem
+                        key={key}
+                        leading={
+                          isActive ? (
+                            <AppIcon icon="tick" />
+                          ) : (
+                            <span className="app-icon" />
+                          )
+                        }
+                        // Only the active sort shows its current direction.
+                        trailing={isActive ? sortDirectionLabel(key, sort.direction) : undefined}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          // Re-clicking the already-active option flips its
+                          // direction; picking a different option activates it
+                          // at its own default ('down' — A→Z for Name, newest-
+                          // first for the three date keys, per
+                          // `sortEntries`' own doc comment).
+                          onSortChange(
+                            isActive
+                              ? {
+                                  property: key,
+                                  direction: sort.direction === 'down' ? 'up' : 'down',
+                                }
+                              : { property: key, direction: 'down' }
+                          );
+                        }}
+                      >
+                        {propertyLabel(key)}
+                      </MenuItem>
+                    );
+                  })}
+                </>
+              ) : (
+                <>
               {view.available.map((id) => {
                 const checked = view.visible.includes(id);
                 // Required properties stay checked; temporarily unavailable ones (grouped Due date)
@@ -317,6 +330,8 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                   </MenuItem>
                 );
               })}
+                </>
+              )}
 
             </>
           )}

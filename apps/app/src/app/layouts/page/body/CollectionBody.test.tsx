@@ -615,3 +615,36 @@ describe('CollectionBody — no create actions when none are given', () => {
   });
 });
 
+
+
+describe('CollectionBody — effective read-only table sort', () => {
+  it('follows the real row ordering, including a shared folder sort, hidden columns and Manual', () => {
+    const notes = [
+      noteEntry({ id: 'a', title: 'Alpha', updated: CREATED_AT }),
+      noteEntry({ id: 'b', title: 'Bravo', updated: UPDATED_AT }),
+    ];
+    const sort: CollectionSort = { property: 'updated', direction: 'down' };
+    const props = { notes, viewMode: 'table' as const, visible: WITH_CREATED, sort };
+    const { container, rerender } = render(<CollectionBody {...props} />);
+    const active = () => container.querySelector('.collection-table__header-cell--sorted');
+    const order = () => [...container.querySelectorAll('.collection-table-cell--header .collection-entry__title')].map((row) => row.textContent);
+    expect(order()).toEqual(['Bravo', 'Alpha']);
+    expect(active()?.textContent).toBe('Last edited');
+    expect(active()?.querySelector('[data-icon="arrowDown"]')).toBeInTheDocument();
+    rerender(<CollectionBody {...props} sort={{ property: 'updated', direction: 'up' }} />);
+    expect(order()).toEqual(['Alpha', 'Bravo']);
+    expect(active()?.querySelector('[data-icon="arrowUp"]')).toBeInTheDocument();
+    rerender(<CollectionBody {...props} visible={['name', 'created']} />);
+    expect(order()).toEqual(['Bravo', 'Alpha']);
+    expect(active()).toBeNull();
+    rerender(<CollectionBody {...props} entryOrder={['a', 'b']} levelSort={{ key: 'updated', direction: 'up' }} />);
+    expect(order()).toEqual(['Alpha', 'Bravo']);
+    expect(active()?.textContent).toBe('Last edited');
+    expect(active()?.querySelector('[data-icon="arrowUp"]')).toBeInTheDocument();
+    rerender(<CollectionBody {...props} entryOrder={['b', 'a']} levelSort={{ key: 'manual', direction: 'down' }} />);
+    expect(order()).toEqual(['Bravo', 'Alpha']);
+    expect(active()).toBeNull();
+    rerender(<CollectionBody {...props} entryOrder={['a', 'b']} />);
+    expect(active()).toBeNull();
+  });
+});

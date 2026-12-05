@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { CollectionTable } from './CollectionTable';
@@ -85,5 +85,28 @@ describe('CollectionTable — horizontal scrolling only when the columns overflo
     const { readFileSync } = await import('node:fs');
     const css = readFileSync(`${__dirname}/CollectionTable.css`, 'utf8');
     expect(css).toMatch(/\.collection-table--scrolls\s*{[^}]*overflow-x:\s*auto;[^}]*padding-block-end:/);
+  });
+});
+
+
+describe('CollectionTable — read-only sort indicator', () => {
+  it('shows only the supplied sort, updates direction, and clears it without making headers interactive', () => {
+    const sorted = (direction: 'up' | 'down') => columns.map((column) => column.id === 'name'
+      ? { ...column, sortIndicator: { direction, label: direction === 'down' ? 'A–Z' : 'Z–A' } }
+      : column);
+    const { container, rerender } = render(<CollectionTable columns={sorted('down')} />);
+    const header = () => container.querySelector('.collection-table__header-cell--sorted');
+    expect(header()?.textContent).toBe('Name');
+    expect(header()?.querySelector('[data-icon="arrowDown"]')).toBeInTheDocument();
+    expect(header()?.querySelector('[aria-label="A–Z"]')).toBeInTheDocument();
+    expect(header()?.querySelector('button, [tabindex], [role="button"]')).toBeNull();
+    expect(header()).not.toHaveAttribute('tabindex');
+    fireEvent.click(header()!);
+    expect(header()?.querySelector('[data-icon="arrowDown"]')).toBeInTheDocument();
+    rerender(<CollectionTable columns={sorted('up')} />);
+    expect(header()?.querySelector('[data-icon="arrowUp"]')).toBeInTheDocument();
+    rerender(<CollectionTable columns={columns} />);
+    expect(header()).toBeNull();
+    expect(container.querySelector('[data-icon="arrowUp"], [data-icon="arrowDown"]')).toBeNull();
   });
 });

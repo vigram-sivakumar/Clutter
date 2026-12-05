@@ -84,12 +84,18 @@ function openPropertiesSubmenu(getByText: (text: string) => HTMLElement) {
 
 const menuLabels = () => [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.querySelector('.menu__item-label')?.textContent?.trim() ?? '');
 
-/** The Sort by options on the root view: every menu item after the Properties row. */
+/** Navigate through the same replacement menu as Properties. */
+function openSortSubmenu(getByText: (text: string) => HTMLElement) {
+  fireEvent.click(getByText('Sort by'));
+}
+
 const sortLabels = () => {
-  const items = menuLabels();
-  const title = [...document.querySelectorAll('*')].find((node) => node.classList.contains('menu__group-title') && node.textContent === 'Sort by');
-  if (!title) return items.slice(items.indexOf('Properties') + 1);
-  return [...document.querySelectorAll('[role="menuitem"]')].filter((item) => Boolean(title.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING)).map((item) => item.querySelector('.menu__item-label')?.textContent?.trim() ?? '');
+  const row = [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.querySelector('.menu__item-label')?.textContent?.trim() === 'Sort by');
+  if (!row) return [];
+  fireEvent.click(row);
+  const labels = menuLabels();
+  fireEvent.click(document.querySelector('button[aria-label="Back to configure"]')!);
+  return labels;
 };
 
 describe('CollectionViewMenu — root view', () => {
@@ -159,7 +165,7 @@ describe('CollectionViewMenu — root view', () => {
   });
 
   it('shows Layout, a Properties trigger row (not its options), and Sort by', () => {
-    const { getByText, getAllByText } = renderMenu();
+    const { getByText, queryAllByText, queryByText } = renderMenu();
 
     expect(getByText('Layout')).toBeInTheDocument();
     expect(getByText('List')).toBeInTheDocument();
@@ -167,10 +173,9 @@ describe('CollectionViewMenu — root view', () => {
     expect(getByText('Card')).toBeInTheDocument();
     expect(getByText('Properties')).toBeInTheDocument();
     expect(getByText('Sort by')).toBeInTheDocument();
-    expect(getByText('Name')).toBeInTheDocument();
-
-    // Properties' toggles are not in the root view: Description appears once, as a Sort by option.
-    expect(getAllByText('Description')).toHaveLength(1);
+    expect(queryByText('Name')).not.toBeInTheDocument();
+    expect(queryAllByText('Description')).toHaveLength(0);
+    expect(getByText('Sort by').closest('.entry')!.querySelector('.entry__trailing svg')).toBeInTheDocument();
   });
 
   it('the Properties row has a trailing chevron, matching the fenced-code "Change language" trigger', () => {
@@ -213,6 +218,7 @@ describe('CollectionViewMenu — root view', () => {
 
   it('Name is selected by default, with A–Z, and only the active sort has a direction label', () => {
     const { getByText } = renderMenu();
+    openSortSubmenu(getByText);
     const nameRow = getByText('Name').closest('.entry')!;
     expect(nameRow.querySelector('.entry__leading svg')).toBeInTheDocument();
     expect(nameRow.querySelector('.entry__meta')).toHaveTextContent('A–Z');
@@ -226,12 +232,14 @@ describe('CollectionViewMenu — root view', () => {
     ['size', 'File size', 'down', 'Largest first'],
   ] as const)('the active %s row explains its direction', (property, label, direction, expected) => {
     const { getByText } = renderMenu({ definition: ASSETS_COLLECTION, sort: { property, direction } });
+    openSortSubmenu(getByText);
     expect(getByText(label).closest('.entry')!.querySelector('.entry__meta')).toHaveTextContent(expected);
   });
 
   it('selecting a different sort option activates it with the default (down) direction, and does not close the menu', () => {
     const { getByText, onSortChange } = renderMenu();
 
+    openSortSubmenu(getByText);
     fireEvent.click(getByText('Last edited'));
 
     expect(onSortChange).toHaveBeenCalledWith({ property: 'updated', direction: 'down' });
@@ -241,6 +249,7 @@ describe('CollectionViewMenu — root view', () => {
   it('clicking the already-active sort option flips its direction: down to up', () => {
     const { getByText, onSortChange } = renderMenu({ sort: { property: 'created', direction: 'down' } });
 
+    openSortSubmenu(getByText);
     fireEvent.click(getByText('Created'));
 
     expect(onSortChange).toHaveBeenCalledWith({ property: 'created', direction: 'up' });
@@ -249,6 +258,7 @@ describe('CollectionViewMenu — root view', () => {
   it('clicking the already-active option a second time flips back: up to down', () => {
     const { getByText, onSortChange } = renderMenu({ sort: { property: 'name', direction: 'up' } });
 
+    openSortSubmenu(getByText);
     fireEvent.click(getByText('Name'));
 
     expect(onSortChange).toHaveBeenCalledWith({ property: 'name', direction: 'down' });
@@ -315,8 +325,8 @@ describe('CollectionViewMenu — Properties submenu', () => {
 
     expect(getByText('Layout')).toBeInTheDocument();
     expect(getByText('Sort by')).toBeInTheDocument();
-    // Back on the root view the toggles are gone again; Description is only the Sort by option.
-    expect(queryAllByText('Description')).toHaveLength(1);
+    // Both submenus' rows are hidden on the root view.
+    expect(queryAllByText('Description')).toHaveLength(0);
   });
 
   it('reopening the menu after leaving it on the submenu resets to the root view', () => {
@@ -329,7 +339,7 @@ describe('CollectionViewMenu — Properties submenu', () => {
     fireEvent.click(trigger); // reopens
 
     expect(getByText('Layout')).toBeInTheDocument();
-    expect(queryAllByText('Description')).toHaveLength(1);
+    expect(queryAllByText('Description')).toHaveLength(0);
     expect(queryByText('Properties')).toBeInTheDocument();
   });
 });
@@ -397,7 +407,7 @@ describe('CollectionViewMenu — the archive date, labelled "Archived date" (Arc
   it('offers no Archived property or sort option for an ordinary collection', () => {
     const { getByText, queryByText } = renderMenu();
 
-    expect(queryByText('Archived date')).not.toBeInTheDocument();
+    expect(sortLabels()).not.toContain('Archived date');
     openPropertiesSubmenu(getByText);
     expect(queryByText('Archived date')).not.toBeInTheDocument();
   });
@@ -405,6 +415,7 @@ describe('CollectionViewMenu — the archive date, labelled "Archived date" (Arc
   it('the Archive offers an Archived sort option', () => {
     const { getByText, onSortChange } = renderMenu({ definition: ARCHIVE_COLLECTION });
 
+    openSortSubmenu(getByText);
     fireEvent.click(getByText('Archived date'));
 
     expect(onSortChange).toHaveBeenCalledWith({ property: 'archived', direction: 'down' });
@@ -551,6 +562,7 @@ describe('CollectionViewMenu — Sort by follows the collection', () => {
     const { getByText, onSortChange } = renderMenu({ definition: ASSETS_COLLECTION, layout: 'card' });
 
     expect(sortLabels()).toEqual(['Name', 'File size', 'Created', 'Last edited']);
+    openSortSubmenu(getByText);
     // Nothing note-specific is offered.
     for (const absent of ['Description', 'Cover image', 'Archived date']) {
       expect(menuLabels()).not.toContain(absent);
@@ -561,6 +573,7 @@ describe('CollectionViewMenu — Sort by follows the collection', () => {
     cleanup();
 
     const active = renderMenu({ definition: ASSETS_COLLECTION, layout: 'card', sort: { property: 'size', direction: 'down' } });
+    openSortSubmenu(active.getByText);
     fireEvent.click(active.getByText('File size'));
     expect(active.onSortChange).toHaveBeenLastCalledWith({ property: 'size', direction: 'up' });
   });
@@ -568,6 +581,7 @@ describe('CollectionViewMenu — Sort by follows the collection', () => {
   it('a persisted sort the collection cannot offer is replaced by its default, so the active row is always one that exists', () => {
     const { getByText } = renderMenu({ definition: ASSETS_COLLECTION, sort: { property: 'description', direction: 'up' } });
 
+    openSortSubmenu(getByText);
     expect(getByText('Name').closest('.entry')!.querySelector('.entry__meta')).toHaveTextContent('A–Z');
   });
 });
@@ -623,7 +637,7 @@ describe('CollectionViewMenu — Last opened is gone', () => {
     for (const layout of ['list', 'table', 'card'] as const) {
       const { getByText, queryByText } = renderMenu({ layout });
 
-      expect(queryByText('Last opened')).not.toBeInTheDocument();
+      expect(sortLabels()).not.toContain('Last opened');
       openPropertiesSubmenu(getByText);
       expect(queryByText('Last opened')).not.toBeInTheDocument();
       cleanup();
@@ -655,5 +669,26 @@ describe('CollectionViewMenu — Reset view', () => {
     fireEvent.click(reset);
     expect(onReset).not.toHaveBeenCalled();
     expect(getByRole('menu')).toBeInTheDocument();
+  });
+});
+
+
+describe('CollectionViewMenu — Sort by submenu navigation', () => {
+  it('replaces the root, returns with the same back control, and reopens at root', () => {
+    const { getByText, queryByText, getByRole, container, onSortChange } = renderMenu();
+    openSortSubmenu(getByText);
+    expect(queryByText('Layout')).not.toBeInTheDocument();
+    expect(queryByText('Properties')).not.toBeInTheDocument();
+    expect(getByText('Last edited')).toBeInTheDocument();
+    fireEvent.click(getByRole('button', { name: 'Back to configure' }));
+    expect(getByText('Properties')).toBeInTheDocument();
+    expect(queryByText('Last edited')).not.toBeInTheDocument();
+    openSortSubmenu(getByText);
+    const trigger = container.querySelector('[aria-haspopup="menu"]')!;
+    fireEvent.click(trigger);
+    fireEvent.click(trigger);
+    expect(getByText('Sort by')).toBeInTheDocument();
+    expect(queryByText('Last edited')).not.toBeInTheDocument();
+    expect(onSortChange).not.toHaveBeenCalled();
   });
 });

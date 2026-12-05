@@ -116,11 +116,14 @@ function readRootMenu() {
   const labels = menuLabels();
   const propertiesAt = labels.indexOf('Properties');
 
-  return {
-    layouts: labels.slice(0, propertiesAt),
-    hasPropertiesRow: propertiesAt !== -1,
-    sort: propertiesAt === -1 ? labels : labels.slice(propertiesAt + 1),
-  };
+  const sortRow = [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.querySelector('.menu__item-label')?.textContent?.trim() === 'Sort by');
+  let sort: string[] = [];
+  if (sortRow) {
+    fireEvent.click(sortRow);
+    sort = menuLabels();
+    fireEvent.click(document.querySelector('button[aria-label="Back to configure"]')!);
+  }
+  return { layouts: labels.slice(0, propertiesAt), hasPropertiesRow: propertiesAt !== -1, sort };
 }
 
 /** The Properties submenu's rows. Must be called with the root view open. */

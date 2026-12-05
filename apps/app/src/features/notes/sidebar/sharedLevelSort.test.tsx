@@ -232,6 +232,7 @@ describe('the collection page menu offers the sidebar sort for a folder', () => 
     );
     fireEvent.click(container.querySelector('[aria-haspopup="menu"]')!);
 
+    fireEvent.click([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === 'Sort by')!);
     const labels = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.querySelector('.menu__item-label')?.textContent?.trim());
     expect(labels).toEqual(expect.arrayContaining(['Name', 'Created', 'Last edited', 'Manual']));
     expect(labels).not.toContain('Description');

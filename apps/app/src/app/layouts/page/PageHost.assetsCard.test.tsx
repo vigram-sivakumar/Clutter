@@ -287,8 +287,9 @@ describe('PageHost: the Assets collection plugs into the standard collection arc
     await flush();
     await openMenu();
 
-    expect(menuLabels()).toEqual(['List', 'Table', 'Card', 'Properties', 'Name', 'File size', 'Created', 'Last edited', 'Reset view']);
-    expect(document.body.textContent).toMatch(/Sort by/);
+    expect(menuLabels()).toEqual(['List', 'Table', 'Card', 'Properties', 'Sort by', 'Reset view']);
+    fireEvent.click([...document.querySelectorAll('[role="menuitem"]')].find((i) => i.textContent === 'Sort by')!);
+    expect(menuLabels()).toEqual(['Name', 'File size', 'Created', 'Last edited']);
   });
 
   it('Table renders the generic table with Name and Size — the file-fact Properties add Created and Last edited (the preview leads the name)', async () => {
@@ -404,6 +405,7 @@ describe('PageHost: the Assets collection plugs into the standard collection arc
     expect(order()).toEqual(['pdf-a', 'img-b']); // Name A→Z by default
 
     await openMenu();
+    fireEvent.click([...document.querySelectorAll('[role="menuitem"]')].find((i) => i.textContent === 'Sort by')!);
     fireEvent.click([...document.querySelectorAll('[role="menuitem"]')].find((i) => i.textContent === 'File size')!);
     await flush();
 

@@ -151,7 +151,7 @@ export function ArchiveCollectionBody({
         <CollectionEmptyState message={emptyMessage} />
       ) : viewMode === 'table' ? (
         <CollectionDataTable
-          columns={buildPropertyTableColumns(visible)}
+          columns={buildPropertyTableColumns(visible, { sort })}
           rows={sorted.map((row) => ({ ...row.renderTableRow(), selection: selectionOf(row) }))}
         />
       ) : (

@@ -2381,6 +2381,7 @@ export function PageHost({
                 }
                 foldersInGivenOrder={foldersOrder !== undefined}
                 entryOrder={levelEntryIds}
+                levelSort={levelSort}
                 showNotes={showsNotes(collectionDefinition.behavior)}
                 notes={model.notes}
                 viewMode={collectionView.layout}
