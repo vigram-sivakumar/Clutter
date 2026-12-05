@@ -30,6 +30,7 @@ export function createSpaceSnapshotSource(application: Application): SnapshotSou
       ...shared,
       resolveWikiLink: () => createWikiLinkResolver(vault, application.pageOperations,
         application.folderOperations, live ? effective : undefined, {
+          activation: 'none',
           createMissing: false,
           membershipSelector: application.membershipSelector,
           resolveResourceUrl: resourceUrl,

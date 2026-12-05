@@ -5,14 +5,15 @@ import { WikiLinkHoverPreview, type ResolveWikiLinkPreview } from './WikiLinkHov
 export interface MarkdownBodyProps {
   children: ReactNode;
   resolveWikiLinkPreview?: ResolveWikiLinkPreview;
+  previewPageId?: string;
 }
 
-export function MarkdownBody({ children, resolveWikiLinkPreview }: MarkdownBodyProps) {
+export function MarkdownBody({ children, resolveWikiLinkPreview, previewPageId }: MarkdownBodyProps) {
   const bodyRef = useRef<HTMLDivElement>(null);
   return (
     <PageBody ref={bodyRef} className="markdown__editor">
       {children}
-      {resolveWikiLinkPreview && <WikiLinkHoverPreview bodyRef={bodyRef} resolvePreview={resolveWikiLinkPreview} />}
+      {resolveWikiLinkPreview && <WikiLinkHoverPreview key={previewPageId} bodyRef={bodyRef} resolvePreview={resolveWikiLinkPreview} />}
     </PageBody>
   );
 }

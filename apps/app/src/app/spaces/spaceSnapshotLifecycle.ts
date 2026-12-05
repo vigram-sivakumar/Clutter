@@ -15,6 +15,7 @@ interface Session { close(): Promise<void>; service?: SnapshotConsumer }
  * activation, teardown and cache removal; never own note lifecycle. */
 export class SpaceSnapshotLifecycle<A extends object> {
   private readonly closing = new WeakSet<A>();
+  private readonly attached = new WeakSet<A>();
   private active: { application: A; path: string; session: Session } | undefined;
   private tail = Promise.resolve();
   private disabled = false;
@@ -58,12 +59,18 @@ export class SpaceSnapshotLifecycle<A extends object> {
       await this.stopActive();
       if (this.disabled || this.closing.has(application) || !isCurrent()) return;
       this.active = { application, path: normalizeSpacePath(path), session: create() };
+      this.attached.add(application);
       this.notify();
     });
   }
 
-  stop(application: A): Promise<void> {
+  stop(application: A): Promise<void> | undefined {
     this.closing.add(application);
+    // An application that never owned a snapshot session has no teardown
+    // to await. A queued start is already sealed by the closing guard.
+    // Previously attached sessions still serialize, including ones whose
+    // active pointer was cleared while their close is in flight.
+    if (!this.attached.has(application)) return undefined;
     return this.serialize(async () => {
       if (this.active?.application === application) await this.stopActive();
     });
@@ -157,7 +164,8 @@ export function startSpaceSnapshots(application: Application, isCurrent: () => b
 }
 
 export async function closeSnapshotApplication(application: Application): Promise<void> {
-  await lifecycle.stop(application);
+  const stopping = lifecycle.stop(application);
+  if (stopping) await stopping;
   await application.close();
 }
 

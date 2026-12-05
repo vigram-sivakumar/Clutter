@@ -298,6 +298,23 @@ describe('wiki links to folders', () => {
       expect(pageCreate).not.toHaveBeenCalled();
     });
 
+    it('passive resolution preserves facts but no target can open or create anything', async () => {
+      const openSystemFolder = vi.fn(), openResource = vi.fn();
+      const { resolve, openPage, folderOpen, folderCreate, pageCreate, ensureReservedFolder } =
+        setup([makePage('Plan')], [makeFolder('Projects')], [makeResource('hero.png')],
+          { activation: 'none', openSystemFolder, openResource });
+      expect(resolve('Plan', null)).toMatchObject({ status: 'resolved', pageId: 'page:Plan' });
+      expect(resolve('Projects/', null)).toMatchObject({ status: 'resolved', targetKind: 'folder' });
+      expect(resolve('hero.png', null)).toMatchObject({ status: 'resolved', targetKind: 'image' });
+      for (const target of ['Plan', 'Plan#Missing', 'Projects/', 'hero.png', 'Missing', ...NAMES]) {
+        resolve(target, null).activate();
+      }
+      await flush();
+      for (const action of [openSystemFolder, openResource, openPage, folderOpen, folderCreate, pageCreate, ensureReservedFolder]) {
+        expect(action).not.toHaveBeenCalled();
+      }
+    });
+
     it('openSystemFolderThrough sends Assets only to openAssets and the others to their own lazy open method', () => {
       const navigation = {
         openAssets: vi.fn(),
@@ -335,7 +352,7 @@ describe('wiki links to folders', () => {
       expect(folderOpen).not.toHaveBeenCalled();
     });
 
-    it('every resolver instance in the app is wired with openSystemFolder (editor, archived editor, and the Notes, Tags, Daily Notes and Tasks sidebars)', () => {
+    it('every interactive resolver is wired with openSystemFolder and the passive snapshot resolver cannot activate', () => {
       const root = resolvePath(__dirname, '../../..');
       const files = [
         'app/layouts/page/PageHost.tsx',
@@ -362,7 +379,12 @@ describe('wiki links to folders', () => {
         .filter((path) => path && !/\.test\./.test(path) && !path.endsWith('resolveWikiLink.ts'))
         .map((path) => path.slice(root.length + 1))
         .sort();
-      expect(others).toEqual([...files].sort());
+      const passive = 'app/layouts/page/createSpaceSnapshotSource.ts';
+      const passiveSource = readFileSync(resolvePath(root, passive), 'utf8');
+      const calls = [...passiveSource.matchAll(/createWikiLinkResolver\(/g)];
+      expect(calls).toHaveLength(1);
+      expect(passiveSource.slice(calls[0]!.index, calls[0]!.index! + 900)).toContain("activation: 'none'");
+      expect(others).toEqual([...files, passive].sort());
     }, 30_000);
   });
 });

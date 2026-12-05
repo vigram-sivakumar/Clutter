@@ -63,6 +63,34 @@ describe('Space snapshot lifecycle', () => {
     expect(create).toHaveBeenCalledOnce();
   });
 
+  it('seals an unattached application synchronously without delaying its source close', async () => {
+    const owner = new SpaceSnapshotLifecycle<object>();
+    const a = {};
+    const create = vi.fn(() => ({ close: async () => {} }));
+    const starting = owner.start(a, '/a', () => true, create);
+    expect(owner.stop(a)).toBeUndefined();
+    await starting;
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('awaits a previously attached session even while its active pointer is detached', async () => {
+    const owner = new SpaceSnapshotLifecycle<object>();
+    const a = {}, b = {};
+    const held = deferred();
+    await owner.start(a, '/a', () => true, () => ({ close: () => held.promise }));
+    const replacement = owner.start(b, '/b', () => true, () => ({ close: async () => {} }));
+    await Promise.resolve();
+    const stopping = owner.stop(a);
+    expect(stopping).toBeInstanceOf(Promise);
+    const done = vi.fn();
+    void stopping?.then(done);
+    await Promise.resolve();
+    expect(done).not.toHaveBeenCalled();
+    held.resolve();
+    await Promise.all([replacement, stopping]);
+    expect(done).toHaveBeenCalledOnce();
+  });
+
   it('rejects stale after-paint activation of a closing application', async () => {
     const owner = new SpaceSnapshotLifecycle<object>();
     const a = {};

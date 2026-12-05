@@ -3269,7 +3269,7 @@ export function PageHost({
         })}
         body={
           <>
-            <MarkdownBody key={activePageId} resolveWikiLinkPreview={resolveWikiLinkPreview}>
+            <MarkdownBody previewPageId={activePageId} resolveWikiLinkPreview={resolveWikiLinkPreview}>
               <MarkdownEditor
                 key={activePageId}
                 pageId={activePageId}
@@ -3603,7 +3603,7 @@ export function PageHost({
         })}
         body={
           <>
-            <MarkdownBody key={activePageId} resolveWikiLinkPreview={resolveWikiLinkPreview}>
+            <MarkdownBody previewPageId={activePageId} resolveWikiLinkPreview={resolveWikiLinkPreview}>
               <MarkdownEditor
                 // Keyed by the page only: archiving or restoring an open page re-configures this editor in
                 // place (its `readOnly` prop), it does not rebuild it.

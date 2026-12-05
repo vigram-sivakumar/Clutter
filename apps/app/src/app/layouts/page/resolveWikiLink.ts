@@ -79,6 +79,7 @@ export function createWikiLinkResolver(
    */
   {
     createMissing = true,
+    activation = 'interactive',
     openPage,
     openFolder,
     openSystemFolder,
@@ -88,6 +89,8 @@ export function createWikiLinkResolver(
     onCreateFailed,
   }: {
     readonly createMissing?: boolean;
+    /** Passive derived presentation resolves identical facts but cannot activate any target. */
+    readonly activation?: 'interactive' | 'none';
     /**
      * Opens a resolved link's note, at its `#heading` when it has one (scroll + highlight). Default: just
      * `pageOperations.open`. Never called with a heading that is not in the note.
@@ -242,7 +245,7 @@ export function createWikiLinkResolver(
     return findFirstHeadingOccurrence(extractHeadingOccurrences(markdown), text) !== undefined;
   }
 
-  return (path, localAlias) => {
+  const resolve: ResolveWikiLink = (path, localAlias) => {
     // `Note#Heading` / `Note#^block-id`: the note is looked up by its note part alone — the fragment is
     // never part of a file path (the same split a heading embed makes).
     const { pagePart, fragment } = splitTargetFragment(path);
@@ -358,6 +361,9 @@ export function createWikiLinkResolver(
         : () => {},
     };
   };
+  return activation === 'none'
+    ? (path, alias) => ({ ...resolve(path, alias), activate: () => {} })
+    : resolve;
 }
 
 /** What an archived item named by a reference is, or `ambiguous` when more than one archived item claims the path. */
