@@ -341,16 +341,52 @@ pub async fn snapshot_cache_remove(window: WebviewWindow, root_path: String, pag
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static SCRATCH_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
     struct Scratch(PathBuf);
     impl Scratch {
         fn new() -> Self {
-            let path = std::env::temp_dir().join(format!("clutter-snapshot-cache-{}-{}", std::process::id(),
-                SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_nanos()));
-            fs::create_dir(&path).unwrap();
-            Self(path)
+            Self::new_at(SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_nanos())
+        }
+
+        fn new_at(nanos: u128) -> Self {
+            // Parallel tests can observe the same wall-clock tick. A process-wide
+            // sequence disambiguates them; exclusive creation also protects
+            // against leftovers from an earlier process with a reused PID.
+            for _ in 0..128 {
+                let sequence = SCRATCH_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+                let path = std::env::temp_dir().join(format!(
+                    "clutter-snapshot-cache-{}-{nanos}-{sequence}", std::process::id()));
+                match fs::create_dir(&path) {
+                    Ok(()) => return Self(path),
+                    Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+                    Err(e) => panic!("Unable to create snapshot cache test directory: {e}"),
+                }
+            }
+            panic!("Unable to allocate unique snapshot cache test directory");
         }
     }
     impl Drop for Scratch { fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); } }
+
+    #[test]
+    fn scratch_directories_are_isolated_at_the_same_clock_tick() {
+        // Fix the timestamp so the previous PID/time-only naming scheme would
+        // collide even on hosts with a high-resolution clock.
+        let first = Scratch::new_at(0);
+        let second = std::thread::spawn(|| Scratch::new_at(0)).join().unwrap();
+        assert_ne!(first.0, second.0);
+        let first_path = first.0.clone();
+        let second_path = second.0.clone();
+        fs::write(first_path.join("marker"), b"first").unwrap();
+        fs::write(second_path.join("marker"), b"second").unwrap();
+        drop(first);
+        assert!(!first_path.exists());
+        assert_eq!(fs::read(second_path.join("marker")).unwrap(), b"second");
+        drop(second);
+        assert!(!second_path.exists());
+    }
 
     // Header-shaped fixture for cache transport/integrity tests, not proof
     // of image decoding or a substitute for real native capture evidence.
