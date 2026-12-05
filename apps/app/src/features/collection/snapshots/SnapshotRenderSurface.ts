@@ -2,6 +2,7 @@ import type { EditorView } from '@codemirror/view';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '@features/markdown/editor/codemirror/buildEditorExtensions';
 import { createEditorView } from '@features/markdown/editor/codemirror/createEditorView';
 import '@features/markdown/editor/editorSurfaceStyles';
+import '../components/collectionTokens.css';
 
 /** The actual editor's semantic inputs, supplied by the future Space adapter.
  * No lookup, source mutation, or action callbacks belong to this surface.
@@ -36,6 +37,7 @@ export class SnapshotRenderSurface {
     // Same canonical width token as the normal editor. This selects the
     // editor's maximum layout width, not a separate snapshot stylesheet.
     this.host.style.width = 'var(--editor-width-max)';
+    this.host.style.backgroundColor = 'var(--collection-card-surface)';
     parent.appendChild(this.host);
   }
 

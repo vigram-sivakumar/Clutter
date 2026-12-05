@@ -38,7 +38,8 @@ describe('toNoteCardProps', () => {
     const card = container.firstElementChild as HTMLElement;
 
     expect(card).toHaveClass('collection-card');
-    expect(card.style.aspectRatio).toBe(NOTE_CARD_ASPECT_RATIO);
+    expect(NOTE_CARD_ASPECT_RATIO).toBe('4 / 5');
+    expect(card.style.aspectRatio).toBe('4 / 5');
     // No cover, so no media: the card is just its main section, holding the header and then the page.
     expect([...card.children].map((c) => c.className.split(' ')[0])).toEqual(['collection-card__main']);
     expect([...card.firstElementChild!.children].map((c) => c.className)).toEqual([

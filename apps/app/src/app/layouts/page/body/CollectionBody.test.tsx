@@ -310,6 +310,7 @@ describe('CollectionBody — Card mode (viewMode="card")', () => {
     const newCard = getByLabelText('New note');
     expect(newCard).toBeInTheDocument();
     expect(newCard).toHaveClass('collection-card--empty');
+    expect((newCard as HTMLElement).style.aspectRatio).toBe('4 / 5');
     // Same shell and shape as every other card, but empty: just a centred "+" — no header, no canvas.
     expect(newCard.querySelector('.collection-card__header')).not.toBeInTheDocument();
     expect(newCard.querySelector('.note-page-canvas')).not.toBeInTheDocument();

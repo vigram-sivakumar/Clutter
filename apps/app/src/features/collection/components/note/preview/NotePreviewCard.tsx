@@ -2,6 +2,7 @@ import type { SystemIcon } from '@shared/icon';
 import { CardTitleSection } from '@features/collection/components/card/CardTitleSection';
 import { NotePageCanvas } from './NotePageCanvas';
 import { resolveNoteCoverUrl, type NotePreviewResolvers } from '../notePreviewResolvers';
+import '../../collectionTokens.css';
 import './NotePreviewCard.css';
 
 export interface NotePreviewCardProps {

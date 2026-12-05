@@ -14,7 +14,7 @@
   width: 100%;
   min-width: 0;
   overflow: hidden;
-  background: var(--surface-layer);
+  background: var(--collection-card-surface);
   border: 1px solid var(--border-medium);
   border-radius: var(--radius-lg);
   transition: background-color 120ms ease;
@@ -27,7 +27,7 @@
 .collection-card:is(:hover, [data-context-menu-open='true']) {
   background: color-mix(
     in srgb,
-    var(--surface-layer) 99%,
+    var(--collection-card-surface) 99%,
     rgb(var(--state-base)) 1%
   );
 }
@@ -117,7 +117,7 @@
   transition: background-color 220ms ease;
 }
 .collection-card--empty:hover {
-  background: var(--surface-layer);
+  background: var(--collection-card-surface);
 }
 .collection-card--empty > .collection-card__main {
   flex: 1 1 0;

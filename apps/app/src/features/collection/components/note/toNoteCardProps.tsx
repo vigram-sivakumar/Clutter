@@ -13,7 +13,7 @@ import { NotePageCanvas } from './preview/NotePageCanvas';
 export const NOTE_GRID: CollectionGridColumns = { min: 200, max: 5 };
 
 /** A note card's fixed shape (width / height) — the page canvas fills what the cover and header leave. */
-export const NOTE_CARD_ASPECT_RATIO = '3 / 4';
+export const NOTE_CARD_ASPECT_RATIO = '4 / 5';
 
 export interface NoteCardOptions {
   /**

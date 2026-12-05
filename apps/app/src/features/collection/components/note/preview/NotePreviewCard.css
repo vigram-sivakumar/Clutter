@@ -6,15 +6,15 @@
 .note-preview-card {
   display: flex;
   flex-direction: column;
-  /* A collection card's shape: 3:4 at the middle of its 200–280px column range, and its section gap. */
+  /* A collection card's shape: 4:5 at the middle of its 200–280px column range, and its section gap. */
   gap: var(--space-8);
   width: 240px;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 4 / 5;
   overflow: hidden;
 
   padding: var(--space-6);
-  /* Opaque like a menu (it floats over text), not the grid card's translucent tint. */
-  background: var(--surface-secondary);
+  /* Same resting surface as the collection card and its cached body. */
+  background: var(--collection-card-surface);
   border-radius: var(--radius-xxl);
   box-shadow: var(--shadow-inset-medium), var(--shadow-md);
 }

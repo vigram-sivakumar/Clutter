@@ -218,6 +218,13 @@ describe('CollectionCard — interaction', () => {
 describe('CollectionCard.css', () => {
   const css = readFileSync(join(__dirname, 'CollectionCard.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
+  it('uses the shared opaque card surface in both themes', () => {
+    const tokens = readFileSync(join(__dirname, '../collectionTokens.css'), 'utf8');
+    expect(tokens).toMatch(/:root\s*\{[^}]*--collection-card-surface:\s*#fbfbfb;/i);
+    expect(tokens).toMatch(/:root\[data-theme='dark'\]\s*\{[^}]*--collection-card-surface:\s*#1d1d1d;/i);
+    expect(css).toMatch(/\.collection-card\s*\{[^}]*background:\s*var\(--collection-card-surface\)/);
+  });
+
   it('never uses margin (CLAUDE.md)', () => {
     expect(css).not.toMatch(/\bmargin/);
   });
