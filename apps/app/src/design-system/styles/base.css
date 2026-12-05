@@ -126,7 +126,7 @@ a::after {
 }
 
 ::selection {
-  background: var(--selection-surface);
+  background: var(--surface-selection);
 }
 
 /* Opt-in hover / pressed / focus ring for buttons (see sidebar controls). */

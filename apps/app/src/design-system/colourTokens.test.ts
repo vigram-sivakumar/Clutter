@@ -63,7 +63,7 @@ describe('shared surface colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('keeps exactly ten shared surface roles and preserves their theme values', () => {
+  it('keeps exactly eleven shared surface roles and preserves their theme values', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const expected = {
@@ -76,7 +76,8 @@ describe('shared surface colour contract', () => {
         highlight: ['rgba(255, 210, 0, 0.26)', 'rgba(255, 230, 0, 0.42)'],
         hover: ['rgb(var(--state-base) / var(--state-hover-strength))', 'rgb(var(--state-base) / var(--state-hover-strength))'],
         selected: ['rgb(var(--state-base) / 10%)', 'rgb(var(--state-base) / 10%)'],
-        'selected-accent': ['color-mix( in srgb, var(--surface-brand) 12%, transparent )', 'color-mix( in srgb, var(--surface-brand) 20%, transparent )'],
+        'selected-accent': ['color-mix( in srgb, var(--surface-brand) 12%, transparent )', 'color-mix( in srgb, var(--surface-brand) 12%, transparent )'],
+        selection: ['color-mix( in srgb, var(--surface-brand) 22%, transparent )', 'color-mix( in srgb, var(--surface-brand) 22%, transparent )'],
       };
       const declarations = [...css.matchAll(/--surface-([\w-]+):\s*([^;]+);/g)];
       expect([...new Set(declarations.map((match) => match[1]))].sort()).toEqual(Object.keys(expected).sort());
@@ -339,9 +340,9 @@ describe('shared highlight colour contract', () => {
   it('preserves the separate transient accent reveal recipes and consumer references', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
-      for (const [, theme, body] of css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)) {
+      for (const [, , body] of css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)) {
         const value = body!.match(/--surface-selected-accent:\s*([^;]+);/)?.[1]?.replace(/\s+/g, ' ').trim();
-        expect(value).toBe('color-mix( in srgb, var(--surface-brand) ' + (theme === 'dark' ? '12%' : '20%') + ', transparent )');
+        expect(value).toBe('color-mix( in srgb, var(--surface-brand) 12%, transparent )');
       }
     }
     for (const path of [
@@ -685,5 +686,25 @@ describe('editor caret colour contract', () => {
     expect(remaining).toEqual([]);
     const editor = readFileSync(join(src, 'features/markdown/editor/MarkdownEditor.css'), 'utf8');
     expect(editor).toMatch(/\.cm-editor\.cm-focused \.cm-cursor\s*\{\s*border-left-color:\s*var\(--foreground-primary\);/);
+  });
+});
+
+
+describe('document-range selection surface contract', () => {
+  it('retires the old selection surface name throughout app and public-site sources', () => {
+    const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => /--selection-surface\b/.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(src, path));
+    expect(remaining).toEqual([]);
+  });
+
+  it('uses the shared 22% selection surface for native text, drawn editor ranges and selected media', () => {
+    const read = (path: string) => readFileSync(join(src, path), 'utf8');
+    expect(read('design-system/styles/base.css')).toMatch(/::selection\s*\{\s*background:\s*var\(--surface-selection\)/);
+    const editorTheme = read('features/markdown/editor/codemirror/editorTheme.ts');
+    expect(editorTheme).toMatch(/'\.cm-selectionBackground':\s*\{\s*background:\s*'var\(--surface-selection\)'/);
+    expect(editorTheme).toMatch(/'&\.cm-focused > \.cm-scroller > \.cm-selectionLayer \.cm-selectionBackground':\s*\{\s*background:\s*'var\(--surface-selection\)'/);
+    expect(read('features/markdown/editor/codemirror/blockRangeSelection.css')).toMatch(/background:\s*var\(--surface-selection\);\s*opacity:\s*1;/);
+    expect(read('features/collection/components/collectionTokens.css')).toContain('--collection-selected-surface: rgba(35, 131, 226, 0.15);');
   });
 });

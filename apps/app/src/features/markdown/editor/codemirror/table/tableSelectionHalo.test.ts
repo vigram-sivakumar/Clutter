@@ -510,7 +510,7 @@ describe('shared document range paint for rendered tables', () => {
       css.indexOf('/* One tint')), css.indexOf('content:', css.indexOf('/* One tint')));
     expect(tint).toContain(".cm-editor .cm-table-widget[data-table-root-selected='true']");
     expect(tint).toContain('.cm-editor .cm-table-widget.cm-block-range-selected');
-    expect(css).toMatch(/background: var\(--selection-surface\);/);
+    expect(css).toMatch(/background: var\(--surface-selection\);/);
   });
 });
 

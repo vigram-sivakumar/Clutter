@@ -389,7 +389,7 @@
 /* Active cells use the shared CM6 drawSelection() and editorTheme().
  * Native Web Inspector measurements (2026-11-27) showed the nested
  * .cm-line::selection still painted rgba(63, 99, 139, 0.8), whereas prose
- * was transparent and both drawn layers used --selection-surface.
+ * was transparent and both drawn layers used --surface-selection.
  * The explicit line/descendant selectors below restored transparent
  * native selection in the live diagnostic. Keep this scoped to the table:
  * do not change the selection token, actual selection, or drawn layer. */

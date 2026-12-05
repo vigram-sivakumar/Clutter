@@ -31,7 +31,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: var(--selection-surface);
+  background: var(--surface-selection);
   opacity: 1;
   pointer-events: none;
   border-radius: inherit;

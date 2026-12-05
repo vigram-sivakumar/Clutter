@@ -97,7 +97,7 @@ Neutrals    charcoal / gray
   --foreground-on-calendar: white;
 
   /* Selection */
-  --selection-surface: color-mix(
+  --surface-selection: color-mix(
     in srgb,
     var(--surface-brand) 22%,
     transparent
@@ -177,7 +177,7 @@ Neutrals    charcoal / gray
   /* Shared blue selection and transient reveal; distinct from the permanent yellow highlight. */
   --surface-selected-accent: color-mix(
     in srgb,
-    var(--surface-brand) 20%,
+    var(--surface-brand) 12%,
     transparent
   );
   --opacity-disabled: var(--opacity-medium);
@@ -192,9 +192,9 @@ Neutrals    charcoal / gray
   --foreground-on-calendar: white;
 
   /* Selection */
-  --selection-surface: color-mix(
+  --surface-selection: color-mix(
     in srgb,
-    var(--surface-brand) 16%,
+    var(--surface-brand) 22%,
     transparent
   );
 

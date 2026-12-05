@@ -42,7 +42,7 @@ import { EditorView } from '@codemirror/view';
  * same documented reason: its default color is a `baseTheme()`
  * `&light`/`&dark`/focused-state style module a static CSS rule can't
  * reliably beat. One unqualified selector — no `&light`/`&dark` of our
- * own — so Clutter's own `[data-theme]`-driven `--selection-surface`
+ * own — so Clutter's own `[data-theme]`-driven `--surface-selection`
  * token (`design-system/theme.css`) is the only thing controlling the
  * color in either theme, not CM6's. `drawSelection()` also suppresses
  * native `::selection` entirely (see the caret-color note above), so
@@ -75,10 +75,10 @@ export function editorTheme(): Extension {
       backgroundColor: 'transparent',
     },
     '.cm-selectionBackground': {
-      background: 'var(--selection-surface)',
+      background: 'var(--surface-selection)',
     },
     '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
-      background: 'var(--selection-surface)',
+      background: 'var(--surface-selection)',
     },
   }));
 }

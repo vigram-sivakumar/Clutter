@@ -26,7 +26,7 @@
  * geometry.
  *
  * **Border only, no fill (reverted 2026-09-29).** A 2026-09-27 change
- * briefly gave this overlay a `background: var(--selection-surface)` fill
+ * briefly gave this overlay a `background: var(--surface-selection)` fill
  * to unify it visually with CM6's own `.cm-selectionBackground`. In
  * practice that fill sits on a separate, absolutely-positioned sibling
  * element painted *in front of* the actual cell content (this overlay is
