@@ -369,3 +369,10 @@ bash apps/app/devtools/collection-preview-snapshot.sh --tauri-welcome
 Expected 22 images if all stages succeed. Open the printed evidence directory and retain build diagnostics even if compilation fails. Compare matching output pixels and geometry to §17 before attempting real in-app source/resolver/media wiring. Do not modify production capabilities, CSP, startup, editor CSS or card renderer to make the probe pass. No full regression manually triggered; all applicable acceptance/promotion gates remain mandatory.
 
 **Resume at §19** with the Tauri probe evidence; the proposed rich-card amendment is still pending acceptance. After boundary proof, design actual asynchronous production integration with effective source, resolver parity and strict per-Space revision lifecycle, then bounded cache and consumer migration.
+
+
+## 20. Tauri probe Swift build correction (2026-12-05)
+
+Owner archive `clutter-preview-probe.G9e2aQ.zip` inspected directly. Contains Swift source/build log, Vite log and architecture/version metadata; no Cargo build log, native report or PNG. Swift compilation failed with eight diagnostics ("expressions are not allowed at the top level" / "statements are not allowed at the top level") in the standalone entrypoint at lines 216–234, even though the library build selects TAURI_PREVIEW_PROBE. No Tauri runtime or rendering result was obtained.
+
+Candidate `32a4e3437371e0f42b0b44a6827982113cc24019` moves the standalone executable statements into a conditional @main struct, builds standalone with swiftc -parse-as-library and explicitly compiles the dylib with -parse-as-library. Both retain the shared runProbe routine; no change to fixture, renderer, CSS, snapshot assertions, dependencies or permissions. Source-reviewed; macOS compile/run not yet verified. Repeat only the `--tauri-welcome` command from §19, retaining the next evidence directory including any build failure. No full regression triggered; presentation amendment remains pending.
