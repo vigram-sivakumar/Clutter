@@ -1,0 +1,254 @@
+#!/usr/bin/env bash
+# Isolated feasibility probe only. No app entrypoint, production command, cache, or dependency changes.
+# Run on macOS from a checkout with npm ci already complete: bash apps/app/devtools/collection-preview-snapshot.sh
+set -euo pipefail
+if [[ $(uname -s) != Darwin ]]; then echo 'Requires real macOS WebKit/AppKit.' >&2; exit 1; fi
+app=$(cd "$(dirname "$0")/.." && pwd)
+fixture=$(mktemp -d "$app/devtools/collection-preview-probe.XXXXXX")
+out=$(mktemp -d "${TMPDIR:-/tmp}/clutter-preview-probe.XXXXXX")
+server_pid=''
+cleanup() { if [[ -n "$server_pid" ]]; then kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true; fi; rm -rf "$fixture"; }
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+echo "Evidence directory: $out"
+port=17421
+if ! command -v xcrun >/dev/null; then echo 'Xcode command-line tools are required.' >&2; exit 1; fi
+cat > "$fixture/index.html" <<'HTML'
+<!doctype html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Isolated body snapshot probe</title></head>
+<body><main id="capture" class="markdown__editor" inert></main><script type="module" src="./fixture.ts"></script></body></html>
+HTML
+cat > "$fixture/fixture.ts" <<'TS'
+import '@design-system/tokens.css';
+import '@design-system/theme.css';
+import '@design-system/syntax-tokens.css';
+import '@styles/base.css';
+import '@styles/font.css';
+import '@styles/utilities.css';
+import '@features/markdown/editor/MarkdownEditor.css';
+import '@features/markdown/editor/codemirror/mediaPresentation/embedLayout.css';
+import '@features/markdown/editor/codemirror/mediaPresentation/invalidEmbedCard.css';
+import '@features/markdown/editor/codemirror/mediaPresentation/MediaFloatingControls.css';
+import { forceParsing } from '@codemirror/language';
+import { historyField } from '@codemirror/commands';
+import { buildEditorExtensions } from '@features/markdown/editor/codemirror/buildEditorExtensions';
+import { createEditorView } from '@features/markdown/editor/codemirror/createEditorView';
+
+// Only synthetic content. No application session, Space, IPC or user files.
+const host = document.querySelector<HTMLElement>('#capture')!;
+host.style.marginInline = 'auto'; // Outside CM6-managed lines/blocks.
+document.body.style.background = 'var(--surface-primary)';
+const destination = 'https://example.invalid/specification?revision=123456789';
+const short = '# Project checklist\n\n- [ ] Review [**design specification**](' + destination + ')\n- [x] Initial review\n\n| Task | Reference | Status |\n| :--- | :--- | ---: |\n| **Design** | [Specification](' + destination + ') | Pending |\n| Development | `buildEditor` | Done |\n\n> Review outstanding items.\n\n```ts\nconst ready = true;\n```';
+const long = short + '\n\n' + Array.from({ length: 80 }, (_, i) => 'Paragraph ' + (i + 1) + ': The canonical editor width controls wrapping and layout.').join('\n\n');
+const noop = () => undefined;
+let view: ReturnType<typeof createEditorView> | undefined;
+let generation = 0;
+let fontsReady = false;
+let fixtureName = '';
+let source = '';
+const probe = {
+  mount(name: string, theme: string) {
+    const current = ++generation;
+    view?.destroy();
+    document.documentElement.dataset.theme = theme;
+    fixtureName = name;
+    source = name === 'long' ? long : short;
+    fontsReady = false;
+    view = createEditorView({ doc: source, parent: host, readOnly: true, enableHistory: false, enableFolding: false,
+      extensions: buildEditorExtensions({ readOnly: true, hostPageId: 'synthetic-preview-probe',
+        resolveWikiLink: noop, resolvePageEmbed: noop,
+        resolveEmbedImage: () => () => ({ status: 'unresolved', alt: '' }),
+        resolveEmbedPdf: () => () => ({ status: 'non-pdf' }),
+        resolveImageSrc: noop, resolveDate: noop, resolveTag: noop,
+        onImageClick: noop, onOpenImageMenu: noop, onPdfEmbedClick: noop, onOpenPdfMenu: noop,
+      }),
+    });
+    forceParsing(view, view.state.doc.length, 100);
+    view.requestMeasure();
+    void document.fonts.ready.then(() => { if (generation === current) fontsReady = true; });
+    return current;
+  },
+  state() {
+    if (!view) return { ready: false };
+    const rect = host.getBoundingClientRect();
+    const widthToken = parseFloat(getComputedStyle(host).getPropertyValue('--editor-width-max'));
+    const table = host.querySelector('.cm-table-widget table');
+    const label = Array.from(host.querySelectorAll('.tok-strong')).some(node => node.textContent === 'design specification');
+    const valid = view.state.readOnly && view.state.doc.toString() === source && !view.state.field(historyField, false)
+      && view.contentDOM.getAttribute('contenteditable') === 'false' && host.hasAttribute('inert')
+      && host.querySelectorAll('.cm-editor').length === 1 && !!table && label && !host.textContent?.includes(destination);
+    return { ready: fontsReady && valid && Number.isFinite(widthToken) && Math.abs(rect.width - widthToken) < 0.5 && rect.height > 0,
+      generation, fixtureName, theme: document.documentElement.dataset.theme, fontsReady, valid, label,
+      rows: table?.querySelectorAll('tr').length ?? 0, widthToken, x: rect.x, y: rect.y, width: rect.width, height: rect.height,
+      viewportWidth: innerWidth, viewportHeight: innerHeight, dpr: devicePixelRatio, sourceLength: source.length,
+      visible: document.visibilityState, focused: document.hasFocus() };
+  },
+  dispose() { view?.destroy(); view = undefined; return host.querySelectorAll('.cm-editor').length; },
+};
+Object.assign(window, { snapshotProbe: probe });
+TS
+cat > "$out/probe.swift" <<'SWIFT'
+import AppKit
+import Foundation
+import WebKit
+
+// Native-only assertion: JS DOM tests cannot prove hidden WebKit rasterisation or window focus.
+// This standalone harness uses Apple's public API; Tauri IPC/asset permissions remain a later gate.
+enum ProbeError: Error { case failure(String) }
+let application = NSApplication.shared
+_ = application.setActivationPolicy(.accessory)
+let frontBefore = NSWorkspace.shared.frontmostApplication?.processIdentifier
+let output = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+let configuration = WKWebViewConfiguration()
+configuration.websiteDataStore = .nonPersistent()
+let frame = CGRect(x: 0, y: 0, width: 1000, height: 1600)
+let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+window.isReleasedWhenClosed = false
+let webview = WKWebView(frame: frame, configuration: configuration)
+window.contentView = webview
+// Never order the window front or activate the app. Hidden capture is the subject of the experiment.
+window.orderOut(nil)
+func awaitCallback<T>(_ seconds: TimeInterval, _ start: (@escaping (Result<T, Error>) -> Void) -> Void) throws -> T {
+    var result: Result<T, Error>?
+    start { result = $0 }
+    let deadline = Date().addingTimeInterval(seconds)
+    while result == nil && Date() < deadline {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.025))
+    }
+    guard let result = result else { throw ProbeError.failure("Callback timed out") }
+    return try result.get()
+}
+func js(_ expression: String) throws -> Any {
+    try awaitCallback(10) { done in
+        webview.evaluateJavaScript(expression) { value, error in
+            if let error = error { done(.failure(error)) } else { done(.success(value ?? NSNull())) }
+        }
+    }
+}
+func waitFor(_ predicate: () throws -> Bool) throws {
+    let deadline = Date().addingTimeInterval(30)
+    while Date() < deadline {
+        if try predicate() { return }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+    }
+    throw ProbeError.failure("Readiness deadline exceeded; hidden renderer may be throttled")
+}
+func number(_ state: [String: Any], _ key: String) throws -> CGFloat {
+    guard let n = state[key] as? NSNumber, n.doubleValue.isFinite else { throw ProbeError.failure("Invalid geometry: \(key)") }
+    return CGFloat(n.doubleValue)
+}
+var results: [[String: Any]] = []
+var failures: [String] = []
+func writeReport() {
+    let report: [String: Any] = ["os": ProcessInfo.processInfo.operatingSystemVersionString,
+        "architecture": ProcessInfo.processInfo.environment["HOSTTYPE"] ?? "see architecture.txt",
+        "windowVisible": window.isVisible, "windowKey": window.isKeyWindow,
+        "frontmostBefore": frontBefore as Any? ?? NSNull(),
+        "frontmostAfter": NSWorkspace.shared.frontmostApplication?.processIdentifier as Any? ?? NSNull(),
+        "results": results, "failures": failures]
+    if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
+        try? data.write(to: output.appendingPathComponent("report.json"), options: .atomic)
+    }
+}
+do {
+    guard let url = URL(string: CommandLine.arguments[1]), url.scheme == "http", url.host == "127.0.0.1" else { throw ProbeError.failure("Expected loopback fixture URL") }
+    webview.load(URLRequest(url: url))
+    try waitFor { (try? js("typeof window.snapshotProbe === 'object'")) as? Bool == true }
+    for theme in ["light", "dark"] {
+        for name in ["short", "long"] {
+            _ = try js("window.snapshotProbe.mount('\(name)', '\(theme)')")
+            var state: [String: Any] = [:]
+            var previous = ""
+            var stable = 0
+            do {
+                try waitFor {
+                    state = try js("window.snapshotProbe.state()") as? [String: Any] ?? [:]
+                    guard state["ready"] as? Bool == true, state["rows"] as? Int == 3 else { stable = 0; previous = ""; return false }
+                    let key = "\(state["x"] ?? 0)/\(state["y"] ?? 0)/\(state["width"] ?? 0)/\(state["height"] ?? 0)"
+                    stable = key == previous ? stable + 1 : 0
+                    previous = key
+                    return stable >= 2
+                }
+            } catch {
+                results.append(["theme": theme, "fixture": name, "readiness": state, "error": String(describing: error)])
+                failures.append("\(theme)/\(name): \(error)")
+                continue
+            }
+            let x = try number(state, "x"), y = try number(state, "y")
+            let width = try number(state, "width"), bodyHeight = try number(state, "height")
+            for cap in [720, 1080, 1440] {
+                let height = min(bodyHeight, CGFloat(cap))
+                // WKSnapshotConfiguration takes a rect in the WebView coordinate system.
+                // Map top-origin CSS geometry using the actual viewport/view sizes; verify scale rather than assume Retina pixels.
+                let viewportWidth = try number(state, "viewportWidth"), viewportHeight = try number(state, "viewportHeight")
+                let sx = webview.bounds.width / viewportWidth, sy = webview.bounds.height / viewportHeight
+                let rect = CGRect(x: x * sx, y: webview.isFlipped ? y * sy : webview.bounds.height - (y + height) * sy, width: width * sx, height: height * sy)
+                guard webview.bounds.contains(rect), height > 0 else { failures.append("Capture rectangle outside WebView: \(rect)"); continue }
+                for density in [1, 2] {
+                    let config = WKSnapshotConfiguration()
+                    config.rect = rect
+                    config.snapshotWidth = NSNumber(value: Double(rect.width) * Double(density))
+                    config.afterScreenUpdates = true
+                    let stem = "\(theme)-\(name)-cap\(cap)-requested\(density)x"
+                    let start = Date()
+                    do {
+                        let image: NSImage = try awaitCallback(15) { done in
+                            webview.takeSnapshot(with: config) { image, error in
+                                if let error = error { done(.failure(error)) }
+                                else if let image = image { done(.success(image)) }
+                                else { done(.failure(ProbeError.failure("No image returned"))) }
+                            }
+                        }
+                        guard let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
+                              let png = bitmap.representation(using: .png, properties: [:]) else { throw ProbeError.failure("PNG encoding failed") }
+                        try png.write(to: output.appendingPathComponent(stem + ".png"), options: .atomic)
+                        // Sample across the image: a flat/transparent image fails. This is not a pixel-parity assertion.
+                        var colours = Set<String>()
+                        for row in 0..<48 { for column in 0..<48 {
+                            let px = min(bitmap.pixelsWide - 1, column * bitmap.pixelsWide / 48)
+                            let py = min(bitmap.pixelsHigh - 1, row * bitmap.pixelsHigh / 48)
+                            if let c = bitmap.colorAt(x: px, y: py)?.usingColorSpace(.deviceRGB), c.alphaComponent > 0.1 {
+                                colours.insert("\(Int(c.redComponent * 255)),\(Int(c.greenComponent * 255)),\(Int(c.blueComponent * 255))")
+                            }
+                        } }
+                        let aspectMatches = abs(Double(bitmap.pixelsWide) / Double(bitmap.pixelsHigh) - Double(width / height)) < 0.02
+                        let hidden = !window.isVisible && !window.isKeyWindow && !application.isActive
+                        let frontUnchanged = frontBefore == NSWorkspace.shared.frontmostApplication?.processIdentifier
+                        let sourceUnchanged = (try js("window.snapshotProbe.state().valid")) as? Bool == true
+                        let pass = colours.count > 1 && aspectMatches && hidden && frontUnchanged && sourceUnchanged
+                        results.append(["file": stem + ".png", "pass": pass, "body": state, "captureHeightCSS": height,
+                            "requestedDensity": density, "pixelWidth": bitmap.pixelsWide, "pixelHeight": bitmap.pixelsHigh,
+                            "pngBytes": png.count, "elapsedMs": Date().timeIntervalSince(start) * 1000,
+                            "sampleColours": colours.count, "aspectMatches": aspectMatches, "hidden": hidden,
+                            "frontUnchanged": frontUnchanged, "sourceUnchanged": sourceUnchanged])
+                        if !pass { failures.append("\(stem): nonblank/aspect/hidden/focus/source assertion failed") }
+                    } catch { failures.append("\(stem): \(error)"); results.append(["file": stem, "error": String(describing: error)]) }
+                }
+            }
+            let remaining = try js("window.snapshotProbe.dispose()") as? Int
+            if remaining != 0 { failures.append("CM6 teardown failed for \(theme)/\(name)") }
+        }
+    }
+} catch { failures.append(String(describing: error)) }
+writeReport()
+window.close()
+print("\(results.count) capture records; \(failures.count) failures. Evidence: \(output.path)")
+for failure in failures { print("FAIL: \(failure)") }
+exit(failures.isEmpty && results.count == 24 ? 0 : 1)
+SWIFT
+cd "$app"
+uname -m > "$out/architecture.txt"
+node ../../node_modules/vite/bin/vite.js --host 127.0.0.1 --port "$port" --strictPort > "$out/vite.log" 2>&1 &
+server_pid=$!
+url="http://127.0.0.1:$port/devtools/$(basename "$fixture")/index.html"
+ready=0
+for _ in $(seq 1 60); do
+  if ! kill -0 "$server_pid" 2>/dev/null; then cat "$out/vite.log" >&2; exit 1; fi
+  if curl --silent --fail --max-time 1 "$url" | grep -q 'Isolated body snapshot probe'; then ready=1; break; fi
+  sleep 0.25
+done
+if [[ "$ready" != 1 ]]; then echo 'Fixture server did not become ready.' >&2; exit 1; fi
+xcrun swift -swift-version 5 "$out/probe.swift" "$url" "$out" 2>&1 | tee "$out/native.log"
+echo "Inspect report.json and PNG files in $out. This is feasibility evidence, not production acceptance."
