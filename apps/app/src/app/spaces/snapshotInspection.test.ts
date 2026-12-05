@@ -45,12 +45,14 @@ describe('local snapshot inspection', () => {
     const first = ready();
     f.setState('a', first);
     expect(f.img.hidden).toBe(false);
+    expect(f.img.style.display).toBe('block');
     expect(f.img.getAttribute('src')).toBe('blob:local-snapshot');
     f.setState('a', first, true);
     expect(f.create).toHaveBeenCalledTimes(1);
     f.setState('a', { status: 'pending' }, true);
     expect(f.img.hasAttribute('src')).toBe(false);
     expect(f.img.hidden).toBe(true);
+    expect(f.img.style.display).toBe('none');
     expect(f.revoke).toHaveBeenCalledOnce();
     f.setState('a', ready());
     expect(f.create).toHaveBeenCalledTimes(2);

@@ -26,7 +26,7 @@ export function attachSnapshotInspection(
   image.alt = 'Current note snapshot — diagnostic';
   image.draggable = false;
   Object.assign(image.style, {
-    display: 'block', width: '100%', maxHeight: 'calc(100vh - 160px)',
+    width: '100%', maxHeight: 'calc(100vh - 160px)',
     objectFit: 'contain', objectPosition: 'top left',
   });
   panel.append(status, previousStatus, image);
@@ -42,6 +42,7 @@ export function attachSnapshotInspection(
   function clearImage(): void {
     image.removeAttribute('src');
     image.hidden = true;
+    image.style.display = 'none';
     if (url) URL.revokeObjectURL(url);
     url = undefined;
   }
@@ -78,6 +79,7 @@ export function attachSnapshotInspection(
           url = URL.createObjectURL(new Blob([Uint8Array.from(state.image.png)], { type: 'image/png' }));
           image.src = url;
           image.hidden = false;
+          image.style.display = 'block';
         }
         status.textContent = 'Snapshot diagnostic · active: ' + describe(state);
         console.info('SNAPSHOT_INSPECT active status=' + describe(state));
