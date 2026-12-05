@@ -735,3 +735,25 @@ Owner supplied the real macOS dev launch with both `VITE_CLUTTER_SNAPSHOT_WARMUP
 - Dev build intentionally disables persistent cache admission. No disk reuse, exact visual comparison, media identity/readiness, stale-result handling, theme switching, Space removal or shutdown proof follows from these traces.
 
 Actual-app successful-capture isolation checkpoint passed for the observed cases. M2/M3 complete acceptance remains pending: test accepted external edit and active edit/leave transitions in a disposable Space, capture/reset on Space switch and quit, and obtain actual pixel parity evidence using an explicit local diagnostic display of resulting images or controlled synthetic fixtures (never reveal the hidden WebView or export private user-note pixels). Media completeness/freshness limitations from §§42–43 remain blockers before consumer cutover; do not infer correctness from PNG byte count. No production changes, test rerun, main integration or release at this documentation-only checkpoint.
+
+
+## 50. M3b.4e — local visual/currentness inspection candidate
+
+Base `2eee04a04ccb661eb913de6b152ae1f1a7fd713b`. Verification-only candidate on the existing testing branch. §12 requires actual editor visual parity, §31 M2/M3 requires currentness proof and §33 forbids revealing the renderer under any circumstances. The prior trace demonstrated transport and sampled native isolation, not actual image content. This diagnostic observes the **existing** Space service's public read/subscription seam; it never mounts an editor, makes a capture request, invokes native commands, exports files or writes source/cache. It is gated by Vite DEV **and** explicit VITE_CLUTTER_SNAPSHOT_INSPECT=1, within the existing opt-in warm-up session. The visible panel is an ordinary local diagnostic image element in the main app, not the renderer WebView. Use synthetic/disposable notes only. No production visual or lifecycle contract change; existing card and hover consumers remain untouched.
+
+| Contract/source | Owner / delta | Positive and negative assertions / evidence |
+| --- | --- | --- |
+| §§12/31/33 shared actual render, no hidden-window reveal | Space snapshot composition attaches read-only inspection to existing service | Actual ready bytes as local blob URL, no capture requests, no duplicate owner, no image export; native visual comparison pending |
+| §§39/45 currentness and cleanup | Diagnostic refresh on existing service/source notifications, active/previous page status | Immediately remove old image and revoke URL on pending/empty/failed/navigation; previous note status only, no previous pixels; unsubscribe/revoke/remove on close; three portable jsdom tests added, unexecuted |
+| Frozen spec §§11/12, rules 4/8/11, workflow §7 | No runtime change outside explicit dev inspection, no additional persistence/native permission/source watcher | No domain/source/history, editor styles, scheduler, cache, navigation, media or permission changes; ordinary dev and packaged builds don't activate diagnostic. Build/tree-shaking and actual runtime evidence outstanding. |
+
+Run from the existing branch after stopping the dev instance and pulling fast-forward only. Run focused inspection test, then opt-in dev launch:
+
+```sh
+npm run test:run -- src/app/spaces/snapshotInspection.test.ts
+VITE_CLUTTER_SNAPSHOT_WARMUP=1 VITE_CLUTTER_SNAPSHOT_INSPECT=1 CLUTTER_SNAPSHOT_TRACE=1 npm run desktop
+```
+
+Use a disposable synthetic note containing headings, paragraphs, links, lists/tasks, table and fenced code, then separate local image/PDF/embedded-note cases. Widen the app window to compare canonical editor content against active image in the top-right diagnostic; repeat light/dark. A deliberate card-owned background difference is approved in §35. Edit an active note, check the old image disappears then a current image appears after idle; edit again and immediately switch to another note, inspect the previous-note status and return to compare content. Change a closed synthetic Markdown note externally, reopen and check latest image; switch Spaces and verify old diagnostic is gone. Frontend SNAPSHOT_INSPECT messages are in the WebKit inspector console, not necessarily terminal; native SNAPSHOT_TRACE remains terminal. Do not share private-note screenshots or export private image bytes. The diagnostic is intentionally passive: initial status can be pending until existing warm-up/edited demand processes the note. It does not measure exact last-keystroke scheduling latency or force generation. A successful visible comparison is not a complete media/freshness or packaged-cache gate.
+
+Source-reviewed isolated candidate only, no build/test execution here; local execution declined/unavailable. The panel occupies overlay space intentionally only in opt-in development mode, not a new product UI. Need actual portable tests, production build and Mac diagnostic verification before M4; outstanding §43 media size/remote/same-metadata freshness and actual lifecycle/full acceptance still apply. No main merge or release.

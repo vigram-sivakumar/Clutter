@@ -6,6 +6,7 @@ import { TauriSnapshotCache } from '@features/collection/snapshots/TauriSnapshot
 import { captureNativeSnapshot, resetNativeSnapshotRenderer } from '@features/collection/snapshots/nativeSnapshotCapture';
 import { createSpaceSnapshotSource } from '../layouts/page/createSpaceSnapshotSource';
 import { normalizeSpacePath } from './spaceRegistry';
+import { attachSnapshotInspection } from './snapshotInspection';
 
 interface Session { close(): Promise<void> }
 
@@ -110,8 +111,12 @@ function openSession(application: Application): Session {
     }
   }
   const stopWarmup = startSnapshotWarmup(service, eligiblePages());
+  const stopInspection = import.meta.env.DEV && import.meta.env.VITE_CLUTTER_SNAPSHOT_INSPECT === '1'
+    ? attachSnapshotInspection(service, () => workspace.activePageId, effective.subscribe)
+    : undefined;
   return {
     async close() {
+      stopInspection?.();
       stopWarmup();
       stopVault();
       stopEffective();
