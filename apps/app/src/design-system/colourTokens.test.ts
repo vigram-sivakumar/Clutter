@@ -675,3 +675,15 @@ describe('shared checkbox and switch accent contract', () => {
     expect(switchCss).toMatch(/\.switch--checked \.switch__thumb\s*\{[^}]*background:\s*var\(--neutral-0\)/);
   });
 });
+
+
+describe('editor caret colour contract', () => {
+  it('retires the unused native caret token and preserves the drawn caret foreground', () => {
+    const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => /--editor-caret-color\b/.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(src, path));
+    expect(remaining).toEqual([]);
+    const editor = readFileSync(join(src, 'features/markdown/editor/MarkdownEditor.css'), 'utf8');
+    expect(editor).toMatch(/\.cm-editor\.cm-focused \.cm-cursor\s*\{\s*border-left-color:\s*var\(--foreground-primary\);/);
+  });
+});

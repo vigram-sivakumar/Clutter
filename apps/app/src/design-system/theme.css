@@ -96,9 +96,6 @@ Neutrals    charcoal / gray
   --calendar-accent: #f32035;
   --foreground-on-calendar: white;
 
-  /* Editor */
-  --editor-caret-color: var(--foreground-primary);
-
   /* Selection */
   --selection-surface: color-mix(
     in srgb,
@@ -193,9 +190,6 @@ Neutrals    charcoal / gray
   /* Calendar */
   --calendar-accent: #f32035;
   --foreground-on-calendar: white;
-
-  /* Editor */
-  --editor-caret-color: var(--foreground-primary);
 
   /* Selection */
   --selection-surface: color-mix(
