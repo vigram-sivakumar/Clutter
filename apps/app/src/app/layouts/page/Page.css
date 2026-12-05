@@ -12,6 +12,8 @@
 
   border-radius: var(--border-radius);
   overflow: hidden;
+  /* Elevation on the outer page shell so its own clipping cannot hide it. */
+  box-shadow: 0 0 0 1px var(--border-medium), var(--shadow-doc);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -28,7 +30,7 @@
 
   background: var(--surface-primary);
   border-radius: var(--border-radius);
-  box-shadow: var(--shadow-inset-medium);
+  box-shadow: var(--shadow-inner), 0 0 0 1px var(--border-medium);
   padding-bottom: 1px;
 }
 

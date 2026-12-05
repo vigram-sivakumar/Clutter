@@ -168,7 +168,7 @@
   transition: opacity 160ms ease;
   background: var(--surface-primary);
   border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-inner), var(--shadow-sm);
 }
 .page__cover:hover .page__cover__actions,
 /* Keeps the actions visible while the kebab's own menu is open — without

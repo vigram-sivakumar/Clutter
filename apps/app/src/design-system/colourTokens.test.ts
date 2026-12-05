@@ -42,7 +42,7 @@ describe('shared foreground colour contract', () => {
     expect(read('components/button/Button.css')).toMatch(/\.button--primary\s*\{[^}]*background:\s*var\(--surface-brand\);[^}]*color:\s*var\(--foreground-on-brand\);/);
     const collection = read('app/layouts/page/body/CollectionHeaderAction.css');
     expect(collection).not.toMatch(/--surface-brand|--foreground-on-brand/);
-    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inset-light\),\s*var\(--shadow-sm\)/);
+    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inner\),\s*0 0 0 1px var\(--border-light\),\s*var\(--shadow-sm\)/);
     expect(collection).toMatch(/\.collection-header-actions__add-button-divider\s*\{[^}]*background:\s*var\(--border-strong\)/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inset-light\)/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--shadow-inset-medium\)/);
@@ -427,7 +427,7 @@ describe('shared inline code colour contract', () => {
   it('uses the shared code foreground, layer and light inset without changing preview ownership', () => {
     const editor = readFileSync(join(src, 'features/markdown/editor/MarkdownEditor.css'), 'utf8');
     const preview = readFileSync(join(src, 'features/collection/components/note/preview/NotePageCanvas.css'), 'utf8');
-    expect(editor).toMatch(/\.cm-editor \.tok-code\s*\{[^}]*color:\s*var\(--foreground-code\);[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inset-light\),\s*var\(--shadow-sm\)/);
+    expect(editor).toMatch(/\.cm-editor \.tok-code\s*\{[^}]*color:\s*var\(--foreground-code\);[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inset-light\);/);
     expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-code\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*color:\s*var\(--foreground-code\)/);
   });
 });
@@ -475,9 +475,9 @@ describe('shared horizontal rule and embed surface contract', () => {
     const note = read('features/markdown/editor/codemirror/embed/NoteEmbedWidget.css');
     const pdf = read('features/markdown/editor/codemirror/pdf/PdfEmbedWidget.css');
     const table = read('features/markdown/editor/codemirror/table/tableWidget.css');
-    expect(editor).toMatch(/\.cm-editor \.cm-fenced-code-bg::before\s*\{[^}]*background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--shadow-inset-thin\),\s*var\(--shadow-md\)/);
-    expect(note).toMatch(/\.cm-media-block\.cm-note-embed::before\s*\{[^}]*background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--shadow-inset-thin\),\s*var\(--shadow-md\)/);
-    expect(pdf).toMatch(/background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--shadow-inset-thin\),\s*var\(--shadow-md\)/);
+    expect(editor).toMatch(/\.cm-editor \.cm-fenced-code-bg::before\s*\{[^}]*background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--shadow-inset-thin\);/);
+    expect(note).toMatch(/\.cm-media-block\.cm-note-embed::before\s*\{[^}]*background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--shadow-inset-thin\);/);
+    expect(pdf).toMatch(/background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--shadow-inset-thin\);/);
     expect(editor).toMatch(/\.cm-editor \.cm-hr-labeled__rule\s*\{[^}]*background:\s*var\(--border-strong\)/);
     expect(preview).toContain('border-top: 1px solid var(--border-strong);');
     expect(table).toContain('--cm-table-fade-surface: var(--surface-secondary);');
@@ -612,7 +612,8 @@ describe('component-local selected tab surface contract', () => {
     expect(css).toMatch(/\.tabs--ghost \.tab--active\s*\{[^}]*background:\s*var\(--surface-selected\);[^}]*box-shadow:\s*none/);
     expect(css).toMatch(/\.tabs--flat \.tab--active\s*\{[^}]*background:\s*transparent/);
     expect(css).toMatch(/\.tabs--flat \.tab--active::before\s*\{[^}]*background:\s*var\(--foreground-primary\)/);
-    expect(css).toMatch(/(?:^|\n)\.tab--active\s*\{[^}]*color:\s*var\(--foreground-primary\);[^}]*box-shadow:\s*var\(--shadow-inset-thin\),\s*var\(--shadow-md\)/);
+    expect(css).toMatch(/(?:^|\n)\.tab--active\s*\{[^}]*color:\s*var\(--foreground-primary\);/);
+    expect(css).toMatch(/\.tabs--filled \.tab--active\s*\{[^}]*background:\s*var\(--tab-selected-surface\);[^}]*box-shadow:\s*var\(--shadow-inner\),\s*0 0 0 0\.5px var\(--border-strong\),\s*var\(--shadow-sm\)/);
   });
 });
 
@@ -781,5 +782,49 @@ describe('component-local overlay scrim contract', () => {
     expect(readFileSync(join(src, 'design-system/useTheme.ts'), 'utf8')).toMatch(/const root = document\.documentElement;[\s\S]*?root\.setAttribute\('data-theme', theme\)/);
     expect(readFileSync(join(src, '../index.html'), 'utf8')).toContain("document.documentElement.setAttribute('data-theme', theme)");
     expect(readFileSync(join(src, 'components/overlay/Overlay.tsx'), 'utf8')).toMatch(/createPortal\([\s\S]*document\.body\s*\)/);
+  });
+});
+
+
+describe('raised surface elevation and finish', () => {
+  it('retires extra-large elevation in app and public-site sources', () => {
+    const consumers = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter(path => /--shadow-xl\b/.test(readFileSync(path, 'utf8')));
+    expect(consumers).toEqual([]);
+  });
+
+  it('keeps theme geometry consistent and the highlight separate', () => {
+    const app = readFileSync(join(src, 'design-system/theme.css'), 'utf8');
+    const web = readFileSync(join(site, 'theme.css'), 'utf8');
+    const get = (css: string, name: string) => [...css.matchAll(new RegExp('--shadow-' + name + ':\\s*([^;]+);', 'g'))].map(m => m[1].replace(/\s+/g, ' ').trim());
+    for (const [name, count] of [['sm', 2], ['md', 4], ['lg', 4], ['doc', 5]] as const) {
+      const values = get(app, name);
+      expect(values).toHaveLength(2);
+      expect(get(web, name)).toEqual([...values].reverse());
+      expect(values[0].match(/rgba\(/g)).toHaveLength(count);
+      expect(values[1].match(/rgba\(/g)).toHaveLength(count);
+      expect(values[0].replace(/rgba\([^)]*\)/g, '')).toEqual(values[1].replace(/rgba\([^)]*\)/g, ''));
+    }
+    expect(get(app, 'inner')).toEqual(['inset 0 0 0 1px rgba(255, 255, 255, 0.04)', 'inset 0 0 0 1px rgba(255, 255, 255, 0.88)']);
+    expect(get(web, 'inner')).toEqual([...get(app, 'inner')].reverse());
+  });
+
+  it('keeps page clipping and scrolling intact while elevating the shell', () => {
+    const css = readFileSync(join(src, 'app/layouts/page/Page.css'), 'utf8');
+    expect(css).toMatch(/\.page\s*\{[^}]*overflow:\s*hidden;[^}]*box-shadow:\s*0 0 0 1px var\(--border-medium\), var\(--shadow-doc\)/);
+    expect(css).toMatch(/\.page__document\s*\{[^}]*box-shadow:\s*var\(--shadow-inner\), 0 0 0 1px var\(--border-medium\)/);
+    expect(css).toMatch(/\.page__content\s*\{[^}]*overflow-y:\s*auto;[^}]*overflow-x:\s*hidden/);
+  });
+
+  it('applies the highlight to the shared alert and keeps drag ghosts unhighlighted', () => {
+    const alert = readFileSync(join(src, 'components/alert/Alert.css'), 'utf8');
+    expect(alert).toMatch(/\.alert\s*\{[^}]*box-shadow:\s*var\(--shadow-inner\), 0 0 0 0\.5px var\(--border-strong\), var\(--shadow-sm\)/);
+    const sidebar = readFileSync(join(src, 'app/layouts/sidebar/Sidebar.tsx'), 'utf8');
+    expect(sidebar).toMatch(/<Alert[\s\S]*?title="New update available"/);
+    for (const path of ['components/drag-ghost/DragGhost.css', 'features/markdown/editor/codemirror/table/tableDragGhost.css']) {
+      const css = readFileSync(join(src, path), 'utf8');
+      expect(css).toContain('var(--shadow-lg)');
+      expect(css).not.toContain('var(--shadow-inner)');
+    }
   });
 });

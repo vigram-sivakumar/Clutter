@@ -23,7 +23,8 @@ describe('DragGhost.css — no borders on the picture', () => {
 
   it('leaves the ghost\'s own elevation on `.drag-ghost` itself', () => {
     const own = css.match(/\.drag-ghost \{([^}]*)\}/)?.[1] ?? '';
-    expect(own).toMatch(/box-shadow:\s*var\(--shadow-md\)/);
+    expect(own).toMatch(/box-shadow:\s*var\(--shadow-lg\)/);
+    expect(own).not.toContain('var(--shadow-inner)');
   });
 
   it('hides a table row\'s divider (a pseudo-element background the border rule cannot reach)', () => {
