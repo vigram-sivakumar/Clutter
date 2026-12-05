@@ -49,6 +49,11 @@ This runs the entire default locked Cargo test suite, including its focused perm
 
 Dependency vulnerability checks that need an advisory database/network are separate from deterministic regression tests; record those release/security results separately. The portable candidate inventory was source-reviewed, not executed on Linux at the time of introducing these commands. Record actual per-platform results before claiming equivalence.
 
+### Hosted verification routing
+
+See the binding [hosted CI scheduling policy](../engineering/implementation-workflow.md#hosted-ci-scheduling-owner-approved-2026-12-06). Ordinary frontend/documentation testing pushes can omit the two Cargo jobs, while the complete portable suite/build and audit still run. All main/PR/manual verification runs retain both Mac architectures. Before a fast-forward merge, use the Actions workflow's **Run workflow** on the candidate branch and verify the exact candidate SHA; the existing optional Linux diagnostic input remains unchanged. Native-skipped means not executed, not passed. Local verification and native interaction/packaged acceptance remain unchanged.
+
+
 ## Native automation and development tooling
 
 End-to-end/UI automation against the real Tauri application lives in [packages/automation](../../packages/automation/AUTOMATION.md), a separate workspace that consumes the compiled binary over WebDriver. The app package deliberately has neither WebdriverIO nor Playwright as a dependency; plain browser tests are not a substitute for the actual native webview and filesystem. Follow the automation workspace's own execution guide.

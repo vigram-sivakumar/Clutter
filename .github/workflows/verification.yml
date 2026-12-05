@@ -7,6 +7,8 @@ on:
     branches:
       - main
       - 'testing/**'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       linux_diagnostic:
@@ -23,6 +25,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: Determine verification scope
+    if: ${{ github.event.repository.private == false && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/testing/') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      native: ${{ steps.scope.outputs.native }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify scope policy
+        run: node --test scripts/ci-verification-scope.test.mjs
+      - name: Classify complete pushed diff
+        id: scope
+        env:
+          VERIFICATION_BEFORE: ${{ github.event.before }}
+        run: node scripts/ci-verification-scope.mjs
+
   portable:
     name: Portable regression (${{ matrix.runner }})
     if: ${{ github.event.repository.private == false }}
@@ -74,7 +100,9 @@ jobs:
 
   native:
     name: Native regression (${{ matrix.runner }})
-    if: ${{ github.event.repository.private == false }}
+    needs: scope
+    # A skipped or failed scope job, or absent output, requires full native verification.
+    if: ${{ !cancelled() && github.event.repository.private == false && (needs.scope.result != 'success' || needs.scope.outputs.native != 'false') }}
     strategy:
       fail-fast: false
       matrix:
