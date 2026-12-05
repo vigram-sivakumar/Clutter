@@ -3,6 +3,7 @@ import type { SnapshotResolvers } from '@features/collection/snapshots/SnapshotR
 import type { SnapshotSource } from '@features/collection/snapshots/SnapshotSource';
 import { prepareSnapshot } from '@features/collection/snapshots/prepareSnapshot';
 import { readLocalSnapshotMedia } from '@features/collection/snapshots/snapshotMedia';
+import { stageNativeSnapshotPdfs } from '@features/collection/snapshots/nativeSnapshotPdfMedia';
 import { readSnapshotBuildIdentity, readSnapshotEnvironment, subscribeSnapshotEnvironment } from '@features/collection/snapshots/snapshotEnvironment';
 import { createEffectiveSnapshotSource } from './snapshotEffectiveSource';
 import { createWikiLinkResolver } from './resolveWikiLink';
@@ -53,6 +54,7 @@ export function createSpaceSnapshotSource(application: Application): SnapshotSou
     },
     resourceVersion: () => resourceVersion,
     readMedia: readLocalSnapshotMedia,
+    stagePdfs: stageNativeSnapshotPdfs,
   }));
   return {
     ...source,

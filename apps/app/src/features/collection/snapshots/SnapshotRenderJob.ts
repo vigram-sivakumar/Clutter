@@ -13,7 +13,9 @@ export interface FrozenSnapshotMedia {
   readonly url: string;
   readonly mime: string;
   readonly sha256: string;
-  readonly base64: string;
+  readonly base64?: string;
+  /** Only the native PDF staging protocol, never an original URL. */
+  readonly transportUrl?: string;
 }
 
 /** Frozen semantic observations from existing Space resolvers, not a second
@@ -69,6 +71,12 @@ export function createSnapshotResolvers(job: SnapshotRenderJob, onMissing: () =>
   const frozenUrl = (url: string) => {
     const item = media.get(url);
     if (!item) return missing();
+    if (item.transportUrl !== undefined) {
+      if (item.mime !== 'application/pdf' || item.base64 !== undefined ||
+          !/^clutter-snapshot-media:\/\/localhost\/\d+\/\d+\/[1-9]\d*$/.test(item.transportUrl)) return missing();
+      return item.transportUrl;
+    }
+    if (item.base64 === undefined) return missing();
     return 'data:' + item.mime + ';base64,' + item.base64;
   };
   return {

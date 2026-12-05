@@ -123,6 +123,9 @@ const protectedOwners = {
   export_pick_destination: [exportOwner],
   export_copy_file: [exportOwner],
   export_write_file: [exportOwner],
+  snapshot_pdf_stage: ['features/collection/snapshots/nativeSnapshotPdfMedia.ts'],
+  snapshot_pdf_verify: ['features/collection/snapshots/nativeSnapshotPdfMedia.ts'],
+  snapshot_pdf_release: ['features/collection/snapshots/nativeSnapshotPdfMedia.ts'],
 };
 
 export function guardedNativeCommandReference(path, command) {

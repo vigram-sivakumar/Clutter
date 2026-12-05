@@ -10,6 +10,15 @@ interface MediaRequest { readonly url: string; readonly kind: MediaKind }
 interface MediaBytes { readonly bytes: Uint8Array; readonly mime: string }
 export type ReadSnapshotMedia = (url: string, limit: number, signal: AbortSignal) => Promise<MediaBytes>;
 
+export interface StagedSnapshotPdfs {
+  readonly id: string;
+  readonly entries: readonly { url: string; sha256: string; size: number; transportUrl: string }[];
+}
+export type StageSnapshotPdfs = (urls: readonly string[], signal: AbortSignal) => Promise<StagedSnapshotPdfs & {
+  verify(signal: AbortSignal): Promise<void>;
+  release(): Promise<void>;
+}>;
+
 function localAssetUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
@@ -120,11 +129,14 @@ function verifier(evidence: readonly MediaEvidence[], read: ReadSnapshotMedia) {
  * resources before publishing. The verifier retains only digest/size/MIME
  * evidence, not the base64 payload. Remote/unresolved/over-budget media
  * fail closed; no proactive remote network traffic is added. */
-export async function freezeSnapshotMedia(job: SnapshotRenderJob, read: ReadSnapshotMedia, signal: AbortSignal) {
+export async function freezeSnapshotMedia(job: SnapshotRenderJob, read: ReadSnapshotMedia, signal: AbortSignal, stagePdfs?: StageSnapshotPdfs) {
   const evidence: MediaEvidence[] = [];
   const entries: FrozenSnapshotMedia[] = [];
   let remaining = SNAPSHOT_MEDIA_LIMIT;
-  for (const request of requests(job)) {
+  const all = requests(job);
+  const pdfs = stagePdfs ? all.filter(request => request.kind === 'pdf') : [];
+  for (const request of all) {
+    if (stagePdfs && request.kind === 'pdf') continue;
     if (signal.aborted) throw new Error('Snapshot media cancelled');
     const input = await read(request.url, remaining, signal);
     validateMedia(input, request.kind, remaining);
@@ -134,9 +146,35 @@ export async function freezeSnapshotMedia(job: SnapshotRenderJob, read: ReadSnap
     evidence.push({ ...request, mime: input.mime, size: input.bytes.length, sha256: digest });
     entries.push({ url: request.url, mime: input.mime, sha256: digest, base64: base64(input.bytes) });
   }
-  return {
-    entries,
-    identity: evidence.map(item => JSON.stringify(item)),
-    verify: verifier(evidence, read),
-  };
+  const staged = pdfs.length ? await stagePdfs!(pdfs.map(item => item.url), signal) : undefined;
+  try {
+    const pdfIdentity: string[] = [];
+    if (staged) {
+      if (signal.aborted || !/^\d+$/.test(staged.id) || staged.entries.length !== pdfs.length) {
+        throw new Error('Invalid staged PDF manifest');
+      }
+      for (const [index, item] of staged.entries.entries()) {
+        const expected = pdfs[index];
+        if (item.url !== expected?.url || !/^[0-9a-f]{64}$/.test(item.sha256) ||
+            !Number.isSafeInteger(item.size) || item.size <= 0 ||
+            item.transportUrl !== 'clutter-snapshot-media://localhost/' + staged.id + '/' + index + '/' + item.size) {
+          throw new Error('Invalid staged PDF entry');
+        }
+        entries.push({ url: item.url, mime: 'application/pdf', sha256: item.sha256, transportUrl: item.transportUrl });
+        pdfIdentity.push(JSON.stringify({ url: item.url, kind: 'pdf', mime: 'application/pdf', sha256: item.sha256, size: item.size }));
+      }
+    }
+    return {
+      entries,
+      identity: [...evidence.map(item => JSON.stringify(item)), ...pdfIdentity],
+      async verify(current: AbortSignal) {
+        await verifier(evidence, read)(current);
+        await staged?.verify(current);
+      },
+      release: staged ? () => staged.release() : undefined,
+    };
+  } catch (error) {
+    await staged?.release();
+    throw error;
+  }
 }

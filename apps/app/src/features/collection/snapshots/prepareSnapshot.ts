@@ -2,7 +2,7 @@ import { collectSnapshotObservations } from './collectSnapshotObservations';
 import { fingerprintSnapshot, type PreparedSnapshot, type SnapshotRoot } from './SnapshotSource';
 import type { SnapshotResolvers } from './SnapshotRenderSurface';
 import type { SnapshotRenderJob } from './SnapshotRenderJob';
-import { freezeSnapshotMedia, type ReadSnapshotMedia } from './snapshotMedia';
+import { freezeSnapshotMedia, type ReadSnapshotMedia, type StageSnapshotPdfs } from './snapshotMedia';
 import type { SnapshotEnvironment, SnapshotBuildIdentity } from './snapshotEnvironment';
 
 interface Options {
@@ -13,6 +13,7 @@ interface Options {
   readonly isPageDurable: (pageId: string) => boolean;
   readonly resourceVersion: () => number;
   readonly readMedia: ReadSnapshotMedia;
+  readonly stagePdfs?: StageSnapshotPdfs;
 }
 
 /** Any image/PDF input still requires the native media acceptance gate
@@ -57,7 +58,8 @@ export async function prepareSnapshot(
   // makes the image memory-only even if the root body itself was saved.
   const durable = collectSnapshotObservations(root.pageId, root.markdown, options.durable);
   const equalDurable = JSON.stringify(durable.observations) === JSON.stringify(effective.observations);
-  const frozen = await freezeSnapshotMedia(job, options.readMedia, signal);
+  const frozen = await freezeSnapshotMedia(job, options.readMedia, signal, options.stagePdfs);
+  try {
   assertLive();
   const build = await options.readBuild();
   assertLive();
@@ -72,6 +74,7 @@ export async function prepareSnapshot(
   return {
     job: { ...job, frozenMedia: frozen.entries }, fingerprint,
     verifyMedia: frozen.verify,
+    releaseMedia: frozen.release,
     validate() {
       const current = JSON.stringify(options.readEnvironment()) === environmentKey &&
         (!media || resources === options.resourceVersion()) &&
@@ -83,4 +86,8 @@ export async function prepareSnapshot(
       };
     },
   };
+  } catch (error) {
+    await frozen.release?.();
+    throw error;
+  }
 }

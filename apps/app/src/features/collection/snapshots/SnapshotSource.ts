@@ -25,6 +25,8 @@ export interface PreparedSnapshot {
   /** Re-read exact local media bytes before returning a captured image.
    * Never use an unverified mutable URL as evidence of current pixels. */
   verifyMedia?(signal: AbortSignal): Promise<void>;
+  /** Dispose job-scoped native byte staging, even on stale or failed work. */
+  releaseMedia?(): Promise<void>;
 }
 
 export interface SnapshotSource {

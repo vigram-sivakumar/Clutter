@@ -52,6 +52,46 @@ describe('snapshot media byte identity', () => {
     expect(resolver.resolveEmbedPdf()?.('report.pdf', null)).toMatchObject({ url: 'data:application/pdf;base64,JVBERg==' });
   });
 
+  it('uses a job-scoped range manifest for a 50 MiB PDF without allocating its bytes in the snapshot job', async () => {
+    const pdfUrl = 'asset://localhost/report.pdf';
+    const input: SnapshotRenderJob = {
+      ...job(), images: [], embedImages: [],
+      embedPdfs: [[['report.pdf', null], { status: 'pdf', url: pdfUrl,
+        resourceId: 'pdf', path: 'report.pdf', title: 'Report' }]],
+    };
+    const read = vi.fn<ReadSnapshotMedia>();
+    const verify = vi.fn(async () => {});
+    const release = vi.fn(async () => {});
+    const size = 50 * 1024 * 1024;
+    const transportUrl = 'clutter-snapshot-media://localhost/5/0/' + size;
+    const stage = vi.fn(async () => ({
+      id: '5', entries: [{ url: pdfUrl, size, sha256: 'a'.repeat(64), transportUrl }], verify, release,
+    }));
+    const frozen = await freezeSnapshotMedia(input, read, signal(), stage);
+    expect(read).not.toHaveBeenCalled();
+    expect(stage).toHaveBeenCalledWith([pdfUrl], expect.any(AbortSignal));
+    expect(JSON.stringify(frozen.entries).length).toBeLessThan(1024);
+    expect(createSnapshotResolvers({ ...input, frozenMedia: frozen.entries }, vi.fn()).resolveEmbedPdf()?.('report.pdf', null)).toMatchObject({ url: transportUrl });
+    await frozen.verify(signal());
+    await frozen.release?.();
+    expect(verify).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  it('releases invalid stage metadata and never treats a raw URL as frozen PDF bytes', async () => {
+    const input: SnapshotRenderJob = {
+      ...job(), images: [], embedImages: [],
+      embedPdfs: [[['report.pdf', null], { status: 'pdf', url: 'asset://localhost/report.pdf',
+        resourceId: 'pdf', path: 'report.pdf', title: 'Report' }]],
+    };
+    const release = vi.fn(async () => {});
+    await expect(freezeSnapshotMedia(input, vi.fn(), signal(), async () => ({
+      id: '5', entries: [{ url: 'asset://localhost/report.pdf', size: 10, sha256: 'a'.repeat(64),
+        transportUrl: 'https://example.com/report.pdf' }], verify: async () => {}, release,
+    }))).rejects.toThrow('Invalid staged PDF entry');
+    expect(release).toHaveBeenCalledOnce();
+  });
+
   it('never fetches unverified external or unresolved sources', async () => {
     const read = vi.fn<ReadSnapshotMedia>();
     const input: SnapshotRenderJob = { ...job(), embedImages: [],

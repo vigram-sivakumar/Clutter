@@ -284,6 +284,7 @@ export class SnapshotService {
     };
     assertCurrent();
     const prepared = await this.options.source.prepare(record.root, signal);
+    try {
     if (prepared.job.pageId !== record.root.pageId || prepared.job.markdown !== record.root.markdown ||
         !/^[0-9a-f]{64}$/.test(prepared.fingerprint)) throw new Error('Invalid prepared snapshot identity');
     // Keep only the proof after this serial operation, not base64 transport
@@ -313,6 +314,9 @@ export class SnapshotService {
       assertCurrent();
     }
     return image;
+    } finally {
+      await prepared.releaseMedia?.();
+    }
   }
 
   private admit(record: Record): boolean {
