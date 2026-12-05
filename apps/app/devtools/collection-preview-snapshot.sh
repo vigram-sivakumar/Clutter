@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Isolated feasibility probe only. No app entrypoint, production command, cache, or dependency changes.
 # Run on macOS with existing npm dependencies: bash apps/app/devtools/collection-preview-snapshot.sh
-# Optional --visible-reference (nonactivating); --diagnose-hidden or --foreground-reference (focused diagnostic).
+# Optional --welcome (shipped guide notes), --visible-reference (nonactivating),
+# --diagnose-hidden or --foreground-reference (focused diagnostic).
 # Only --foreground-reference intentionally activates a synthetic test window. Never use that mode in production.
 # No production styles are reimplemented. Only fixture host geometry/background is set here.
 set -euo pipefail
@@ -10,9 +11,10 @@ mode=hidden
 case "${1:-}" in
   --visible-reference) mode=visible-reference; shift ;;
   --diagnose-hidden) mode=diagnose-hidden; shift ;;
+  --welcome) mode=welcome; shift ;;
   --foreground-reference) mode=foreground-reference; shift ;;
 esac
-if [[ $# != 0 ]]; then echo 'Usage: collection-preview-snapshot.sh [--visible-reference|--diagnose-hidden|--foreground-reference]' >&2; exit 2; fi
+if [[ $# != 0 ]]; then echo 'Usage: collection-preview-snapshot.sh [--welcome|--visible-reference|--diagnose-hidden|--foreground-reference]' >&2; exit 2; fi
 app=$(cd "$(dirname "$0")/.." && pwd)
 fixture=$(mktemp -d "$app/devtools/collection-preview-probe.XXXXXX")
 out=$(mktemp -d "${TMPDIR:-/tmp}/clutter-preview-probe.XXXXXX")
@@ -45,8 +47,11 @@ import { historyField } from '@codemirror/commands';
 import { buildEditorExtensions } from '@features/markdown/editor/codemirror/buildEditorExtensions';
 import { createEditorView } from '@features/markdown/editor/codemirror/createEditorView';
 import { fencedCodeVisualBounds, docRelativeBase } from '@features/markdown/editor/codemirror/fencedCode/fencedCodeBlockGeometry';
+import { bundledWelcomeManifest, WELCOME_GUIDE_FOLDER, WELCOME_GUIDE_ORDER } from '@core/application/welcome-content/welcomeContentManifest';
+import { FrontmatterParser } from '@core/vault/ingest/FrontmatterParser';
+import { fallbackWikiLinkResolution, type ResolveWikiLink } from '@features/markdown/editor/codemirror/wikilink/wikiLinkResolution';
 
-// Only synthetic content. No application session, Space, IPC or user files.
+// Only synthetic content or the repository's shipped guide files. No user Space, IPC or user files.
 const host = document.querySelector<HTMLElement>('#capture')!;
 host.style.marginInline = 'auto'; // Outside CM6-managed lines/blocks.
 document.body.style.background = 'var(--surface-primary)';
@@ -55,6 +60,27 @@ const short = '# Project checklist\n\n- [ ] Review [**design specification**](' 
 const long = short + '\n\n' + Array.from({ length: 80 }, (_, i) => 'Paragraph ' + (i + 1) + ': The canonical editor width controls wrapping and layout.').join('\n\n');
 const trailing = short + '\n';
 const noop = () => undefined;
+const welcomeMode = new URLSearchParams(location.search).get('mode') === 'welcome';
+const welcomeNotes = new Map<string, { title: string; path: string; body: string; id: string; emoji: string | null }>();
+const welcomeResolver: ResolveWikiLink = (path, alias) => {
+  // Test-only exact shipped identities, not an independent production path resolver.
+  const target = Array.from(welcomeNotes.values()).find(n => n.path === path || n.title === path);
+  return target ? { status: 'resolved', pageId: target.id, displayLabel: alias ?? target.title, icon: 'note', emoji: target.emoji, activate: noop }
+    : fallbackWikiLinkResolution(path, alias);
+};
+async function loadWelcome() {
+  const parser = new FrontmatterParser();
+  const manifest = bundledWelcomeManifest();
+  for (const [index, title] of WELCOME_GUIDE_ORDER.entries()) {
+    const path = WELCOME_GUIDE_FOLDER + '/' + title + '.md';
+    const entry = manifest.entries.find(e => e.kind === 'markdown' && e.path === path);
+    if (!entry || entry.kind !== 'markdown') throw new Error('Missing shipped guide: ' + path);
+    const raw = await entry.load();
+    const parsed = parser.parse(raw);
+    if (!parsed.frontmatter.id) throw new Error('Missing shipped note ID: ' + path);
+    welcomeNotes.set('welcome-' + String(index + 1).padStart(2, '0'), { title, path: path.slice(0, -3), body: parsed.body, id: parsed.frontmatter.id, emoji: typeof parsed.frontmatter.icon === 'string' ? parsed.frontmatter.icon : null });
+  }
+}
 let view: ReturnType<typeof createEditorView> | undefined;
 let generation = 0;
 let fontsReady = false;
@@ -74,17 +100,20 @@ function requestDiagnosticMeasure(editor: NonNullable<typeof view>) {
   requestAnimationFrame(() => { if (current === generation && editor === view) frameCallbacks++; });
 }
 const probe = {
+  fixtures() { return welcomeMode ? Array.from(welcomeNotes.keys()) : ['short', 'trailing', 'long']; },
   mount(name: string, theme: string) {
     const current = ++generation;
     view?.destroy();
     document.documentElement.dataset.theme = theme;
     fixtureName = name;
-    source = name === 'long' ? long : name === 'trailing' ? trailing : short;
+    const welcome = welcomeNotes.get(name);
+    if (welcomeMode && !welcome) throw new Error('Unknown shipped fixture: ' + name);
+    source = welcome ? welcome.body : name === 'long' ? long : name === 'trailing' ? trailing : short;
     fontsReady = false;
     measureReads = measureWrites = frameCallbacks = measureRequests = 0;
     view = createEditorView({ doc: source, parent: host, readOnly: true, enableHistory: false, enableFolding: false,
-      extensions: buildEditorExtensions({ readOnly: true, hostPageId: 'synthetic-preview-probe',
-        resolveWikiLink: noop, resolvePageEmbed: noop,
+      extensions: buildEditorExtensions({ readOnly: true, hostPageId: welcome?.id ?? 'synthetic-preview-probe',
+        resolveWikiLink: welcome ? () => welcomeResolver : noop, resolvePageEmbed: noop,
         resolveEmbedImage: () => () => ({ status: 'unresolved', alt: '' }),
         resolveEmbedPdf: () => () => ({ status: 'non-pdf' }),
         resolveImageSrc: noop, resolveDate: noop, resolveTag: noop,
@@ -125,7 +154,7 @@ const probe = {
     const label = Array.from(host.querySelectorAll('.tok-strong')).some(node => node.textContent === 'design specification');
     const valid = view.state.readOnly && view.state.doc.toString() === source && !view.state.field(historyField, false)
       && view.contentDOM.getAttribute('contenteditable') === 'false' && host.hasAttribute('inert')
-      && host.querySelectorAll('.cm-editor').length === 1 && !!table && label && !host.textContent?.includes(destination);
+      && host.querySelectorAll('.cm-editor').length === 1 && (welcomeMode || (!!table && label && !host.textContent?.includes(destination)));
     // Read the existing renderer's geometry, not a second code-block painter.
     const describe = (element: Element) => {
       const r = element.getBoundingClientRect();
@@ -145,24 +174,32 @@ const probe = {
     const markers = Array.from(host.querySelectorAll('.cm-fenced-code-bg')).map(describe);
     const codeLines = Array.from(host.querySelectorAll('.cm-code-block-line')).map(describe);
     const layers = Array.from(host.querySelectorAll('.cm-fenced-code-bg-layer')).map(describe);
-    const surfaceReady = markers.length === 1 && markers.every(m => m.width > 0 && m.height > 0 && m.display !== 'none' && m.visibility !== 'hidden' && m.opacity !== '0');
+    const expectedMarkers = welcomeMode ? (codeLines.length ? 1 : 0) : 1;
+    const surfaceReady = markers.length === expectedMarkers && markers.every(m => m.width > 0 && m.height > 0 && m.display !== 'none' && m.visibility !== 'hidden' && m.opacity !== '0');
     const base = docRelativeBase(view);
     const contentRect = view.contentDOM.getBoundingClientRect();
-    const geometryMatches = surfaceReady && codeLines.length > 0 && Math.abs(markers[0]!.y - codeLines[0]!.y) < 1 && Math.abs(markers[0]!.height - (codeLines[codeLines.length - 1]!.y + codeLines[codeLines.length - 1]!.height - codeLines[0]!.y)) < 1;
+    const geometryMatches = surfaceReady && (expectedMarkers === 0 || (codeLines.length > 0 && Math.abs(markers[0]!.y - codeLines[0]!.y) < 1 && Math.abs(markers[0]!.height - (codeLines[codeLines.length - 1]!.y + codeLines[codeLines.length - 1]!.height - codeLines[0]!.y)) < 1));
     return { fences, markers, codeLines, layers, surfaceReady, geometryMatches, visibleRanges: view.visibleRanges, viewport: view.viewport,
       inView: view.inView, documentTop: view.documentTop, documentPadding: view.documentPadding,
       baseTop: base.top - rect.y, contentDOMHeight: contentRect.height,
       contentHeightBeforeRead, measureBeforeRead, measureReads, measureWrites, frameCallbacks, measureRequests,
       contentHeight: view.contentHeight,
       ready: fontsReady && valid && Number.isFinite(widthToken) && Math.abs(rect.width - widthToken) < 0.5 && rect.height > 0,
-      generation, fixtureName, theme: document.documentElement.dataset.theme, fontsReady, valid, label,
+      generation, fixtureName, noteTitle: welcomeNotes.get(fixtureName)?.title ?? fixtureName, notePath: welcomeNotes.get(fixtureName)?.path ?? null,
+      theme: document.documentElement.dataset.theme, fontsReady, valid, label,
+      blankLines: source.split('\n').filter(line => line.trim() === '').length,
       rows: table?.querySelectorAll('tr').length ?? 0, widthToken, x: rect.x, y: rect.y, width: rect.width, height: rect.height,
       viewportWidth: innerWidth, viewportHeight: innerHeight, dpr: devicePixelRatio, sourceLength: source.length,
       visible: document.visibilityState, focused: document.hasFocus() };
   },
   dispose() { view?.destroy(); view = undefined; return host.querySelectorAll('.cm-editor').length; },
 };
-Object.assign(window, { snapshotProbe: probe });
+if (welcomeMode) {
+  void loadWelcome().then(() => Object.assign(window, { snapshotProbe: probe })).catch(error => {
+    Object.assign(window, { snapshotProbeError: String(error) });
+    console.error(error);
+  });
+} else Object.assign(window, { snapshotProbe: probe });
 TS
 cat > "$out/probe.swift" <<'SWIFT'
 import AppKit
@@ -175,7 +212,8 @@ enum ProbeError: Error { case failure(String) }
 let application = NSApplication.shared
 let mode = CommandLine.arguments[3]
 let foregroundReference = mode == "foreground-reference"
-let diagnostic = foregroundReference || mode == "diagnose-hidden"
+let welcomeMode = mode == "welcome"
+let diagnostic = foregroundReference || mode == "diagnose-hidden" || welcomeMode
 let visibleReference = mode == "visible-reference"
 let previousApp = NSWorkspace.shared.frontmostApplication
 let frontBefore = previousApp?.processIdentifier
@@ -242,7 +280,12 @@ func writeReport() {
 do {
     guard let url = URL(string: CommandLine.arguments[1]), url.scheme == "http", url.host == "127.0.0.1" else { throw ProbeError.failure("Expected loopback fixture URL") }
     webview.load(URLRequest(url: url))
-    try waitFor { (try? js("typeof window.snapshotProbe === 'object'")) as? Bool == true }
+    try waitFor {
+        if let error = try js("window.snapshotProbeError") as? String { throw ProbeError.failure(error) }
+        return (try js("typeof window.snapshotProbe === 'object'")) as? Bool == true
+    }
+    guard let fixtures = try js("window.snapshotProbe.fixtures()") as? [String], !fixtures.isEmpty else { throw ProbeError.failure("No fixtures loaded") }
+    if welcomeMode && fixtures.count != 11 { throw ProbeError.failure("Expected 11 shipped guide notes") }
     if foregroundReference {
         print("Foreground reference: keep this synthetic window active until the diagnostic finishes.")
         try waitFor {
@@ -252,7 +295,7 @@ do {
         }
     }
     for theme in ["light", "dark"] {
-        for name in ["short", "trailing", "long"] {
+        for name in fixtures {
             _ = try js("window.snapshotProbe.mount('\(name)', '\(theme)')")
             var state: [String: Any] = [:]
             var previous = ""
@@ -264,7 +307,7 @@ do {
                 try waitFor {
                     state = try js("window.snapshotProbe.state()") as? [String: Any] ?? [:]
                     if initialState.isEmpty { initialState = state }
-                    guard state["ready"] as? Bool == true, state["rows"] as? Int == 3 else { stable = 0; previous = ""; return false }
+                    guard state["ready"] as? Bool == true, welcomeMode || state["rows"] as? Int == 3 else { stable = 0; previous = ""; return false }
                     let geometry: [String: Any] = ["x": state["x"] ?? 0, "y": state["y"] ?? 0, "width": state["width"] ?? 0, "height": state["height"] ?? 0, "markers": state["markers"] ?? [], "codeLines": state["codeLines"] ?? [], "layers": state["layers"] ?? []]
                     let key = String(decoding: try JSONSerialization.data(withJSONObject: geometry, options: [.sortedKeys]), as: UTF8.self)
                     stable = key == previous ? stable + 1 : 0
@@ -362,14 +405,14 @@ window.close()
 if foregroundReference && application.isActive { _ = previousApp?.activate(options: []) }
 print("\(results.count) capture records; \(failures.count) failures. Evidence: \(output.path)")
 for failure in failures { print("FAIL: \(failure)") }
-exit(failures.isEmpty && results.count == (diagnostic ? 6 : 36) ? 0 : 1)
+exit(failures.isEmpty && results.count == (welcomeMode ? 22 : diagnostic ? 6 : 36) ? 0 : 1)
 SWIFT
 cd "$app"
 uname -m > "$out/architecture.txt"
 node -p 'JSON.parse(require("node:fs").readFileSync(require.resolve("@codemirror/view/package.json"), "utf8")).version' > "$out/codemirror-view-version.txt" 2>/dev/null || npm ls @codemirror/view --depth=0 > "$out/codemirror-view-version.txt" 2>&1 || true
 node ../../node_modules/vite/bin/vite.js --host 127.0.0.1 --port "$port" --strictPort > "$out/vite.log" 2>&1 &
 server_pid=$!
-url="http://127.0.0.1:$port/devtools/$(basename "$fixture")/index.html"
+url="http://127.0.0.1:$port/devtools/$(basename "$fixture")/index.html?mode=$mode"
 ready=0
 for _ in $(seq 1 60); do
   if ! kill -0 "$server_pid" 2>/dev/null; then cat "$out/vite.log" >&2; exit 1; fi
