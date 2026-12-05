@@ -305,3 +305,22 @@ git pull --ff-only
 bash apps/app/devtools/collection-preview-snapshot.sh --diagnose-hidden
 ```
 Retain six images and report regardless of pass/fail. If the flush yields accurate geometry and existing markers without focus/visibility changes, investigate deterministic readiness of all visible content and async widgets, compare against a genuinely active real editor, and extend the corpus before accepting the production design. If not, inspect the actual installed implementation and reported state before another hypothesis. The prior foreground activation mechanism was not fixed in this candidate; its failure now has better diagnostics, and actual-editor comparison remains necessary. Native candidate unexecuted, no production changes or full regression triggered. Resume from §16.
+
+
+## 17. Shipped welcome guide capture (owner-requested next fixture)
+
+The owner wants to inspect real shipped welcome notes rather than artificial blank-line-heavy examples. Candidate `48bb9f88b92f31de7c25a0d49c0f4d53a91bb877` adds a `--welcome` mode to the existing isolated native harness.
+
+- Loads all eleven entries named by the existing `WELCOME_GUIDE_ORDER` through `bundledWelcomeManifest()`, excluding the known Finder duplicate, folder markers and other non-guide entries. Uses the actual `FrontmatterParser.parse()` body, not a copied or reformatted fixture. No extra blank lines, no changed Markdown, no title/cover/properties/references in the body image.
+- Same production CM6 factories and existing CSS imports, canonical width token, hidden/nonactivating window, and public measurement-flush candidate from §16. Two themes, 720 actual output pixels, 720 CSS px height cap (22 captures total). This is the same reduced-size diagnostic policy, not a final card height choice.
+- Uses the shipped IDs and emojis for a limited test-only exact-match WikiLink resolver for the guide notes. This is not the production Space path/alias resolver. Tags/date/media resolution and real Tauri/normal-editor context remain outside this standalone test. It must not be represented as complete Space-dependent visual parity.
+- Report includes fixture title/path, original body blank-line count, native capture results, measurement/geometry diagnostics; filenames use manifest order (welcome-01 through welcome-11). Notes without a rendered fenced code block require zero code-surface markers; the existing code-block guide requires the existing marker and matching geometry if its block is rendered. No new body CSS. Keep all evidence even on failure.
+
+Run:
+```sh
+git pull --ff-only
+bash apps/app/devtools/collection-preview-snapshot.sh --welcome
+open "$(ls -td "${TMPDIR:-/tmp}"/clutter-preview-probe.* | head -1)"
+```
+
+Review generated PNGs against the corresponding unchanged shipped Markdown and actual editor, especially compact spacing, lists, headings, tables, quotes, code and separators. The candidate has been source-reviewed remotely; it has not been compiled or run on native macOS in this step. No new generated images are available until the native run. No production edits or full regression run; single-source CSS and visual parity requirements still apply. Resume at §17 with the welcome-mode evidence.
