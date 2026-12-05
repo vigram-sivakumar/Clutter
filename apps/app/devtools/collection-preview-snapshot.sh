@@ -522,11 +522,14 @@ fn main() {
 #[cfg(not(target_os = "macos"))]
 fn main() { eprintln!("Native WebKit probe requires macOS"); std::process::exit(1); }
 RUST
+  cp "$example" "$out/tauri-probe.rs"
+  echo "Compiling Swift snapshot library..."
   xcrun swiftc -swift-version 5 -parse-as-library -D TAURI_PREVIEW_PROBE -emit-library -module-name ClutterPreviewProbe \
     "$out/probe.swift" -o "$out/libClutterPreviewProbe.dylib" 2>&1 | tee "$out/swift-build.log"
   # cargo rustc forwards linker flags to the example only, retaining the existing lockfile.
   # Cargo's JSON compiler-artifact supplies the actual executable path (custom target-dir safe).
   cd "$native"
+  echo "Compiling Tauri snapshot probe..."
   cargo rustc --locked --example clutter_preview_probe --message-format=json-render-diagnostics -- \
     -L "native=$out" -l dylib=ClutterPreviewProbe -C "link-arg=-Wl,-rpath,$out" \
     > "$out/cargo-build.jsonl" 2> "$out/cargo-build.log" || {
@@ -534,7 +537,32 @@ RUST
       echo "Compile diagnostics: $out/cargo-build.jsonl" >&2
       exit 1
     }
-  executable=$(node -e 'const fs=require("node:fs");const rows=fs.readFileSync(process.argv[1],"utf8").trim().split("\\n").map(l=>{try{return JSON.parse(l)}catch{return null}});const row=rows.find(r=>r?.reason==="compiler-artifact"&&r.target?.name==="clutter_preview_probe"&&r.executable);if(!row)process.exit(1);process.stdout.write(row.executable)' "$out/cargo-build.jsonl")
+  # Cargo emits newline-delimited JSON, not literal backslash-n sequences.
+  # Require the exact example artifact and retain an actionable failure if discovery fails.
+  executable=$(node -e '
+    const fs = require("node:fs");
+    const rows = fs.readFileSync(process.argv[1], "utf8").split(String.fromCharCode(10));
+    let executable;
+    for (const line of rows) {
+      if (!line.trim()) continue;
+      const row = JSON.parse(line);
+      if (row.reason === "compiler-artifact" && row.target?.name === "clutter_preview_probe" &&
+          row.target.kind?.includes("example") && typeof row.executable === "string") {
+        executable = row.executable;
+      }
+    }
+    if (!executable) throw new Error("Cargo did not report the snapshot probe executable");
+    process.stdout.write(executable);
+  ' "$out/cargo-build.jsonl" 2>"$out/artifact-discovery.log") || {
+    cat "$out/artifact-discovery.log" >&2
+    echo "Snapshot probe executable discovery failed; evidence: $out" >&2
+    exit 1
+  }
+  if [[ ! -x "$executable" ]]; then
+    echo "Cargo-reported executable is missing or not executable: $executable" >&2
+    exit 1
+  fi
+  echo "Launching Tauri snapshot probe..."
   "$executable" "$url" "$out" 2>&1 | tee "$out/native.log"
 else
   xcrun swiftc -swift-version 5 -parse-as-library "$out/probe.swift" -o "$out/standalone-probe" 2>&1 | tee "$out/swift-build.log"
