@@ -486,3 +486,23 @@ describe('stable editor header and inline badge geometry', () => {
     expect(previewTag?.declarations).toContain('background: var(--surface-tertiary);');
   });
 });
+
+describe('tag hash typography', () => {
+  it('applies monospace only to the hash prefix, not tag labels or emoji', () => {
+    const editor = [...cssRules('features/markdown/editor/MarkdownEditor.css')];
+    const preview = [...cssRules('features/collection/components/note/preview/NotePageCanvas.css')];
+    const find = (rules: typeof editor, selector: string) => rules.find(rule => rule.selectors.trim() === selector)?.declarations;
+    expect(find(editor, '.cm-editor .tok-tag .tok-tag-prefix:not(.tok-tag-prefix--emoji)')).toMatch(/^\s*font-family:\s*var\(--font-mono\);\s*$/);
+    for (const selector of ['.cm-editor .tok-tag', '.cm-editor .tok-tag .tok-tag-prefix', '.cm-editor .tok-tag .tok-tag-prefix--emoji']) {
+      const rule = find(editor, selector);
+      expect(rule).toBeDefined();
+      expect(rule).not.toMatch(/(?:^|;)\s*font-family:/);
+    }
+    expect(find(editor, '.cm-editor .tok-tag .tok-tag-prefix')).toContain('padding-right: 2px;');
+    expect(find(editor, '.cm-editor .tok-tag .tok-tag-prefix--emoji')).toContain('opacity: 1;');
+    expect(find(preview, '.note-page-canvas .rich-markdown-tag')).not.toMatch(/(?:^|;)\s*font-family:/);
+    const prefix = find(preview, '.note-page-canvas .rich-markdown-tag .rich-markdown-tag-prefix');
+    expect(prefix).toContain('font-family: var(--font-mono);');
+    expect(prefix).toContain('padding-right: 2px;');
+  });
+});

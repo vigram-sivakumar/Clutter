@@ -1778,6 +1778,9 @@
   opacity: var(--opacity-medium);
   padding-right: 2px;
 }
+.cm-editor .tok-tag .tok-tag-prefix:not(.tok-tag-prefix--emoji) {
+  font-family: var(--font-mono);
+}
 /* A tag's assigned emoji in place of the `#`: not dimmed. */
 .cm-editor .tok-tag .tok-tag-prefix--emoji {
   opacity: 1;

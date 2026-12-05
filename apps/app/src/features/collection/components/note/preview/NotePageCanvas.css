@@ -542,7 +542,7 @@
 }
 
 /* Preserve rich preview prefix typography from the former shared stylesheet. */
-.note-page-canvas .rich-markdown-tag .rich-markdown-tag-prefix { opacity: 1; padding-right: 2px; }
+.note-page-canvas .rich-markdown-tag .rich-markdown-tag-prefix { opacity: 1; padding-right: 2px; font-family: var(--font-mono); }
 .note-page-canvas .rich-markdown-tag[data-tag-status='unresolved'] { opacity: 1; }
 .note-page-canvas .rich-markdown-highlight { padding: 0 0.15em; }
 .note-page-canvas .rich-markdown-date .rich-markdown-date-prefix { opacity: 1; font-feature-settings: 'case' 1; }
