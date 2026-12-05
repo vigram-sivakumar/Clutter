@@ -42,7 +42,7 @@ describe('shared foreground colour contract', () => {
     expect(read('components/button/Button.css')).toMatch(/\.button--primary\s*\{[^}]*background:\s*var\(--surface-brand\);[^}]*color:\s*var\(--foreground-on-brand\);/);
     const collection = read('app/layouts/page/body/CollectionHeaderAction.css');
     expect(collection).not.toMatch(/--surface-brand|--foreground-on-brand/);
-    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inner\),\s*0 0 0 1px var\(--border-light\),\s*var\(--shadow-sm\)/);
+    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inner\),\s*var\(--shadow-ring\),\s*var\(--shadow-sm\)/);
     expect(collection).toMatch(/\.collection-header-actions__add-button-divider\s*\{[^}]*background:\s*var\(--border-strong\)/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--shadow-inset-light\)/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--shadow-inset-medium\)/);
@@ -613,7 +613,7 @@ describe('component-local selected tab surface contract', () => {
     expect(css).toMatch(/\.tabs--flat \.tab--active\s*\{[^}]*background:\s*transparent/);
     expect(css).toMatch(/\.tabs--flat \.tab--active::before\s*\{[^}]*background:\s*var\(--foreground-primary\)/);
     expect(css).toMatch(/(?:^|\n)\.tab--active\s*\{[^}]*color:\s*var\(--foreground-primary\);/);
-    expect(css).toMatch(/\.tabs--filled \.tab--active\s*\{[^}]*background:\s*var\(--tab-selected-surface\);[^}]*box-shadow:\s*var\(--shadow-inner\),\s*0 0 0 0\.5px var\(--border-strong\),\s*var\(--shadow-sm\)/);
+    expect(css).toMatch(/\.tabs--filled \.tab--active\s*\{[^}]*background:\s*var\(--tab-selected-surface\);[^}]*box-shadow:\s*var\(--shadow-inner\),\s*var\(--shadow-ring\),\s*var\(--shadow-sm\)/);
   });
 });
 
@@ -813,20 +813,22 @@ describe('raised surface elevation and finish', () => {
       expect(light.match(/rgba\(/g)).toHaveLength(count);
       expect(dark.replace(/rgba\([^)]*\)/g, '')).toEqual(light.replace(/rgba\([^)]*\)/g, ''));
     }
-    expect(get(app, 'inner')).toEqual(['inset 0 0 0 1px rgba(255, 255, 255, 0.04)', 'inset 0 0 0 1px rgba(255, 255, 255, 0.88)']);
+    expect(get(app, 'inner')).toEqual(['inset 0 0 0 0.5px rgba(255, 255, 255, 0.04)', 'inset 0 0 0 0.5px rgba(255, 255, 255, 0.88)']);
     expect(get(web, 'inner')).toEqual([...get(app, 'inner')].reverse());
+    expect(get(app, 'ring')).toEqual(['0 0 0 1px rgba(0, 0, 0, 0.12)', '0 0 0 1px rgba(0, 0, 0, 0.03)']);
+    expect(get(web, 'ring')).toEqual([...get(app, 'ring')].reverse());
   });
 
   it('keeps page clipping and scrolling intact while elevating the shell', () => {
     const css = readFileSync(join(src, 'app/layouts/page/Page.css'), 'utf8');
-    expect(css).toMatch(/\.page\s*\{[^}]*overflow:\s*hidden;[^}]*box-shadow:\s*0 0 0 1px var\(--border-medium\), var\(--shadow-doc\)/);
-    expect(css).toMatch(/\.page__document\s*\{[^}]*box-shadow:\s*var\(--shadow-inner\), 0 0 0 1px var\(--border-medium\)/);
+    expect(css).toMatch(/\.page\s*\{[^}]*overflow:\s*hidden;[^}]*box-shadow:\s*var\(--shadow-ring\), var\(--shadow-doc\)/);
+    expect(css).toMatch(/\.page__document\s*\{[^}]*box-shadow:\s*var\(--shadow-inner\), var\(--shadow-ring\)/);
     expect(css).toMatch(/\.page__content\s*\{[^}]*overflow-y:\s*auto;[^}]*overflow-x:\s*hidden/);
   });
 
   it('applies the highlight to the shared alert and keeps drag ghosts unhighlighted', () => {
     const alert = readFileSync(join(src, 'components/alert/Alert.css'), 'utf8');
-    expect(alert).toMatch(/\.alert\s*\{[^}]*box-shadow:\s*var\(--shadow-inner\), 0 0 0 0\.5px var\(--border-strong\), var\(--shadow-sm\)/);
+    expect(alert).toMatch(/\.alert\s*\{[^}]*box-shadow:\s*var\(--shadow-inner\), var\(--shadow-ring\), var\(--shadow-sm\)/);
     const sidebar = readFileSync(join(src, 'app/layouts/sidebar/Sidebar.tsx'), 'utf8');
     expect(sidebar).toMatch(/<Alert[\s\S]*?title="New update available"/);
     for (const path of ['components/drag-ghost/DragGhost.css', 'features/markdown/editor/codemirror/table/tableDragGhost.css']) {
@@ -834,5 +836,14 @@ describe('raised surface elevation and finish', () => {
       expect(css).toContain('var(--shadow-lg)');
       expect(css).not.toContain('var(--shadow-inner)');
     }
+  });
+});
+
+
+describe('raised surface boundary refinement', () => {
+  it('pairs each highlighted surface with the shared outer ring', () => {
+    const files = [...sourceFiles(src), ...sourceFiles(site)];
+    const violations = files.flatMap(path => readFileSync(path, 'utf8').split('\n').filter(line => line.includes('var(--shadow-inner)') && !line.includes('var(--shadow-ring)')).map(line => path + ': ' + line));
+    expect(violations).toEqual([]);
   });
 });

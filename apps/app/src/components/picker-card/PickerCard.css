@@ -11,7 +11,7 @@
   padding: var(--space-12) var(--space-12) 0;
   background: var(--surface-secondary);
   border-radius: var(--radius-xxl);
-  box-shadow: var(--shadow-inner), 0 0 0 0.5px var(--border-strong), var(--shadow-lg);
+  box-shadow: var(--shadow-inner), var(--shadow-ring), var(--shadow-lg);
 }
 .picker-card__header {
   display: flex;

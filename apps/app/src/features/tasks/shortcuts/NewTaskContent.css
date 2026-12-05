@@ -8,7 +8,7 @@
 
   background: var(--surface-secondary);
   border-radius: var(--radius-xxl);
-  box-shadow: var(--shadow-inner), 0 0 0 1px var(--border-medium), var(--shadow-lg);
+  box-shadow: var(--shadow-inner), var(--shadow-ring), var(--shadow-lg);
 
   padding: var(--space-16);
 }

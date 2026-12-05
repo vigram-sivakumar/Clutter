@@ -10,7 +10,7 @@
 
   padding: var(--space-12);
 
-  box-shadow: var(--shadow-inner), 0 0 0 1px var(--border-medium), var(--shadow-md);
+  box-shadow: var(--shadow-inner), var(--shadow-ring), var(--shadow-md);
   width: calc(280px - (var(--space-12) * 2));
 }
 
