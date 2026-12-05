@@ -33,7 +33,7 @@ export function WikiLinkHoverPreview({ bodyRef, resolvePreview }: {
   const resolveRef = useRef(resolvePreview);
   resolveRef.current = resolvePreview;
   const surfaceRef = useRef<HTMLDivElement>(null);
-  const anchorRef = useRef<HTMLElement>(null);
+  const anchorRef = useRef<HTMLElement | null>(null);
   anchorRef.current = hovered?.anchor ?? null;
 
   useEffect(() => {
