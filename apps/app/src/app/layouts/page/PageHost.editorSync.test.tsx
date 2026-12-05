@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import {
   afterAll,
   afterEach,
@@ -16,6 +16,8 @@ import { undo, undoDepth } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
 
 import { AppLayout } from '../app-layout/AppLayout';
+import { SnapshotConsumerContext, type SnapshotConsumer } from '@features/collection/snapshots/SnapshotConsumerContext';
+import { WIKILINK_HOVER_DELAY_MS } from './body/WikiLinkHoverPreview';
 import { Application } from '@core/application/Application';
 import { Vault } from '@core/vault/models/Vault';
 import { VaultProjectionBuilder } from '@core/vault/knowledge/VaultProjectionBuilder';
@@ -94,8 +96,11 @@ async function flush(): Promise<void> {
   }
 }
 
-async function setup(beforeRender?: (operations: Application['pageOperations']) => void) {
-  const pages = [buildNote('a', 'A', 'Alpha'), buildNote('b', 'B', 'Beta')];
+async function setup(beforeRender?: (operations: Application['pageOperations']) => void, {
+  sourceMarkdown = 'Alpha',
+  snapshotService,
+}: { sourceMarkdown?: string; snapshotService?: SnapshotConsumer } = {}) {
+  const pages = [buildNote('a', 'A', sourceMarkdown), buildNote('b', 'B', 'Beta')];
   const vault = new Vault(
     ROOT,
     pages,
@@ -108,7 +113,7 @@ async function setup(beforeRender?: (operations: Application['pageOperations']) 
     new Map(),
     []
   );
-  const fileSystem = new InMemoryVaultFileSystem({ '/vault/A.md': 'Alpha', '/vault/B.md': 'Beta' });
+  const fileSystem = new InMemoryVaultFileSystem({ '/vault/A.md': sourceMarkdown, '/vault/B.md': 'Beta' });
   const application = new Application(
     vault,
     fileSystem
@@ -121,7 +126,9 @@ async function setup(beforeRender?: (operations: Application['pageOperations']) 
   await application.pageOperations.open('a');
 
   beforeRender?.(application.pageOperations);
-  render(<AppLayout application={application} />);
+  render(<SnapshotConsumerContext.Provider value={snapshotService}>
+    <AppLayout application={application} />
+  </SnapshotConsumerContext.Provider>);
   await flush();
 
   const operations = application.pageOperations;
@@ -490,5 +497,46 @@ describe('structural read-only through PageHost (ADR-083)', () => {
     await type(' allowed');
     expect(doc()).toBe('Alpha allowed');
     expect(revision('a')).toBe(before + 1);
+  });
+});
+
+describe('WikiLink hover through the real PageHost and CodeMirror widget', () => {
+  it('resolves the target instead of the alias, borrows visible demand and closes on navigation without editing', async () => {
+    const service: SnapshotConsumer = {
+      request: vi.fn(() => true),
+      getState: () => ({ status: 'pending' }),
+      getSnapshot: () => 0,
+      subscribe: () => () => {},
+      retainVisible: vi.fn(() => () => {}),
+      reportImageFailure: vi.fn(),
+    };
+    const sourceMarkdown = 'Alpha [[B|Alias]]';
+    const { view, doc, open, revision } = await setup(undefined, { sourceMarkdown, snapshotService: service });
+    const original = view();
+    await act(async () => {
+      original.dispatch({ selection: { anchor: 0 } });
+    });
+    const widget = original.dom.querySelector<HTMLElement>('.tok-wikilink')!;
+    expect(widget).toHaveTextContent('Alias');
+    const before = revision('a');
+    const selection = original.state.selection;
+    const depth = undoDepth(original.state);
+    const focus = document.activeElement;
+    fireEvent.mouseOver(widget);
+    await act(async () => { await new Promise<void>(resolve => setTimeout(resolve, WIKILINK_HOVER_DELAY_MS + 30)); });
+    const preview = document.querySelector('.wikilink-hover-preview');
+    expect(preview).not.toBeNull();
+    expect(preview).toHaveTextContent('B');
+    expect(preview).not.toHaveTextContent('Alias');
+    expect(service.request).toHaveBeenCalledWith('b', 'visible');
+    expect(doc()).toBe(sourceMarkdown);
+    expect(revision('a')).toBe(before);
+    expect(original.state.selection.eq(selection)).toBe(true);
+    expect(undoDepth(original.state)).toBe(depth);
+    expect(document.activeElement).toBe(focus);
+    await open('b');
+    expect(document.querySelector('.wikilink-hover-preview')).toBeNull();
+    expect(doc()).toBe('Beta');
+    expect(revision('a')).toBe(before);
   });
 });
