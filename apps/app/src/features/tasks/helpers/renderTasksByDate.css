@@ -13,12 +13,12 @@
   font-size: var(--text-ui-caption);
 } */
 .section-header[data-section='overdue'] .section-header__title {
-  color: var(--danger-foreground);
+  color: var(--foreground-danger);
   font-weight: var(--fw-medium);
 }
 
 /* All Tasks: overdue date headings and individual due-date values use the same danger treatment. */
 .task-row__due.is-overdue {
-  color: var(--danger-foreground);
+  color: var(--foreground-danger);
   font-weight: var(--fw-medium);
 }

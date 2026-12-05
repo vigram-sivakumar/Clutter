@@ -62,7 +62,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--danger-surface);
+  background: var(--surface-danger);
   border: 1.5px solid var(--surface-tertiary);
   pointer-events: none;
 }

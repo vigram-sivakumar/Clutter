@@ -63,8 +63,8 @@
   height: 100%;
 }
 .space__badge--error {
-  background: var(--danger-surface);
-  color: var(--danger-foreground-on-surface);
+  background: var(--surface-danger);
+  color: var(--foreground-on-danger);
 }
 /* The badge sits 4px outside the avatar's box, but an Entry's leading slot clips (`overflow: hidden`), which cut it off
    in a list row (the Settings Spaces list). A slot holding a badged avatar must not clip. Scoped here so the shared

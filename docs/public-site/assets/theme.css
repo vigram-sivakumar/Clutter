@@ -62,9 +62,9 @@
   --opacity-disabled: var(--opacity-medium);
 
   /* Danger */
-  --danger-surface: #d43b4d;
-  --danger-foreground-on-surface: white;
-  --danger-foreground: #c93648;
+  --surface-danger: #d43b4d;
+  --foreground-on-danger: white;
+  --foreground-danger: #c93648;
 
   /* Selected tab */
   --tab-selected-surface: var(--surface-primary);
@@ -166,9 +166,9 @@
     --opacity-disabled: var(--opacity-strong);
 
     /* Danger */
-    --danger-surface: #d73a49;
-    --danger-foreground-on-surface: white;
-    --danger-foreground: #ec4c5a;
+    --surface-danger: #cf3544;
+    --foreground-on-danger: white;
+    --foreground-danger: #ec4c5a;
 
     /* Selected tab */
     --tab-selected-surface: var(--surface-selected);

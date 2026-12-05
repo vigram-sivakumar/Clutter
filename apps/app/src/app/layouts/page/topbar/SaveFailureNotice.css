@@ -5,7 +5,7 @@
   margin-right: var(--space-6);
   font-size: var(--text-ui-caption);
   line-height: var(--lh-ui-caption);
-  color: var(--danger-foreground);
+  color: var(--foreground-danger);
   white-space: nowrap;
 }
 

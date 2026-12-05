@@ -22,7 +22,7 @@ describe('shared foreground colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('keeps exactly five approved solid foreground roles in each theme', () => {
+  it('keeps exactly seven approved solid foreground roles in each theme', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const themes = [...css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)];
@@ -31,8 +31,8 @@ describe('shared foreground colour contract', () => {
         const values = Object.fromEntries([...body!.matchAll(/--foreground-([\w-]+):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual(theme === 'dark'
-          ? { primary: '#f4f4f4', secondary: '#b8b8b8', tertiary: '#909090', 'on-brand': 'var(--surface-primary)', code: '#d95662' }
-          : { primary: '#292826', secondary: '#55534f', tertiary: '#9c9994', 'on-brand': 'white', code: '#b63f4e' });
+          ? { primary: '#f4f4f4', secondary: '#b8b8b8', tertiary: '#909090', 'on-brand': 'var(--surface-primary)', code: '#d95662', danger: '#ec4c5a', 'on-danger': 'white' }
+          : { primary: '#292826', secondary: '#55534f', tertiary: '#9c9994', 'on-brand': 'white', code: '#b63f4e', danger: '#c93648', 'on-danger': 'white' });
       }
     }
   });
@@ -63,7 +63,7 @@ describe('shared surface colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('keeps exactly nine shared surface roles and preserves their theme values', () => {
+  it('keeps exactly ten shared surface roles and preserves their theme values', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const expected = {
@@ -71,6 +71,7 @@ describe('shared surface colour contract', () => {
         secondary: ['var(--neutral-50)', 'var(--neutral-800)'],
         tertiary: ['var(--neutral-200)', 'var(--neutral-700)'],
         brand: ['var(--accent)', 'var(--accent)'],
+        danger: ['#cf3544', '#d43b4d'],
         layer: ['rgba(255, 255, 255, 0.035)', 'rgba(41, 40, 38, 0.04)'],
         highlight: ['rgba(255, 210, 0, 0.26)', 'rgba(255, 230, 0, 0.42)'],
         hover: ['rgb(var(--state-base) / var(--state-hover-strength))', 'rgb(var(--state-base) / var(--state-hover-strength))'],
@@ -551,5 +552,44 @@ describe('shared interaction surface contract', () => {
     expect(buttons).toMatch(/\.button\.button--active:not\(:disabled\):hover\s*\{[^}]*background:\s*var\(--surface-selected\)/);
     expect(read('components/switch/Switch.css')).toMatch(/\.switch\s*\{[^}]*background:\s*var\(--surface-tertiary\)/);
     expect(read('features/collection/components/collectionTokens.css')).toContain('--collection-selected-surface: rgba(35, 131, 226, 0.15);');
+  });
+});
+
+
+describe('shared danger colour contract', () => {
+  it('retires the danger-first aliases throughout app and public-site sources', () => {
+    const obsolete = /--danger-(?:surface|foreground(?:-on-surface)?)\b/;
+    const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => obsolete.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(src, path));
+    expect(remaining).toEqual([]);
+  });
+
+  it('uses the readable danger foreground on neutral error messages and the on-danger foreground on filled buttons', () => {
+    const read = (path: string) => readFileSync(join(src, path), 'utf8');
+    expect(read('components/welcome-screen/WelcomeScreen.css')).toMatch(/\.welcome-screen__error\s*\{[^}]*color:\s*var\(--foreground-danger\)/);
+    expect(read('components/missing-space-dialog/MissingSpaceDialog.css')).toMatch(/\.missing-space__error\s*\{[^}]*color:\s*var\(--foreground-danger\)/);
+    const button = read('components/button/Button.css');
+    expect(button).toMatch(/\.button--danger\s*\{[^}]*color:\s*var\(--foreground-on-danger\);[^}]*background:\s*var\(--surface-danger\)/);
+    expect(button).toMatch(/\.button--danger:not\(:disabled\):hover\s*\{[^}]*var\(--surface-danger\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)/);
+  });
+
+  it('maintains at least 4.5:1 white text contrast on the danger fill at rest and on hover', () => {
+    const luminance = (rgb: number[]) => rgb.map((v) => v / 255)
+      .map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+      .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+    for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
+      const css = readFileSync(path, 'utf8');
+      for (const [, theme, body] of css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)) {
+        const hex = body!.match(/--surface-danger:\s*#([0-9a-f]{6});/)?.[1];
+        expect(hex).toBeDefined();
+        const rgb = hex!.match(/../g)!.map((v) => parseInt(v, 16));
+        const strength = Number(body!.match(/--state-hover-strength:\s*([\d.]+)%/)?.[1]) / 100;
+        const hover = rgb.map((v) => v * (1 - strength) + (theme === 'dark' ? 255 : 0) * strength);
+        for (const colour of [rgb, hover]) {
+          expect(1.05 / (luminance(colour) + 0.05)).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
   });
 });

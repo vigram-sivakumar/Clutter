@@ -115,7 +115,7 @@
   align-items: flex-start;
   justify-content: flex-start;
   gap: var(--space-6);
-  color: var(--danger-foreground);
+  color: var(--foreground-danger);
   font-size: var(--text-ui-caption);
   line-height: var(--lh-ui-caption);
   letter-spacing: var(--ls-ui);

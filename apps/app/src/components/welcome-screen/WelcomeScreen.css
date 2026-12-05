@@ -73,7 +73,7 @@
 
 /* Why the last choice was refused: inline under the two actions, until the user tries again. */
 .welcome-screen__error {
-  color: var(--danger-foreground-on-surface);
+  color: var(--foreground-danger);
   font-size: var(--text-ui-caption);
   line-height: var(--lh-ui-caption);
   letter-spacing: var(--ls-ui);

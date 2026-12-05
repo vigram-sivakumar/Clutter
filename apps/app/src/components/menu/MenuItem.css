@@ -22,7 +22,7 @@
 /* A row that deletes, removes or discards something. Colors the label and the leading icon
  * (the icon strokes `currentColor`). Hover/keyboard highlight only changes `background`. */
 .menu__item--danger {
-  color: var(--danger-foreground);
+  color: var(--foreground-danger);
 }
 /* A state indicator (selection tick, active sort direction) placed in a
  * menu row's `trailing` slot. That slot renders inside Entry's

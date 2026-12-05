@@ -71,10 +71,10 @@ describe('MenuItem danger variant', () => {
     expect(plain).not.toHaveClass('menu__item--danger');
   });
 
-  it('colors the row with --danger-foreground in MenuItem.css', () => {
+  it('colors the row with --foreground-danger in MenuItem.css', () => {
     const css = readFileSync(join(__dirname, 'MenuItem.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const rule = css.match(/\.menu__item--danger\s*\{([^}]*)\}/)?.[1] ?? '';
 
-    expect(rule).toMatch(/color:\s*var\(--danger-foreground\)/);
+    expect(rule).toMatch(/color:\s*var\(--foreground-danger\)/);
   });
 });

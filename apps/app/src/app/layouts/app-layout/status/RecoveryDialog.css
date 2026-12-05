@@ -64,7 +64,7 @@
 .recovery-dialog__error {
   font-size: var(--text-ui-caption);
   line-height: var(--lh-ui-caption);
-  color: var(--danger-foreground);
+  color: var(--foreground-danger);
 }
 
 .recovery-dialog__actions,

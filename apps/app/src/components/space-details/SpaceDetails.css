@@ -131,7 +131,7 @@
 
 /* Why the last folder choice or Create was refused: inline, next to what it is about. */
 .space-details__error {
-  color: var(--danger-foreground);
+  color: var(--foreground-danger);
   font-size: var(--text-ui-caption);
   line-height: var(--lh-ui-caption);
   letter-spacing: var(--ls-ui);

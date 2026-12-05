@@ -45,10 +45,10 @@
   text-overflow: ellipsis;
 }
 .toast--danger {
-  color: var(--danger-foreground);
+  color: var(--foreground-danger);
 }
 .toast--danger .toast__actions .button {
-  color: var(--danger-foreground);
+  color: var(--foreground-danger);
 }
 .toast__actions {
   display: flex;
