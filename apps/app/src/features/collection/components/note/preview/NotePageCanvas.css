@@ -306,7 +306,7 @@
 .note-page-canvas
   .markdown-blocks__task[data-checked='true']
   .markdown-blocks__task-box {
-  color: var(--checkbox-accent);
+  color: var(--accent);
 }
 
 .note-page-canvas .markdown-blocks__quote {

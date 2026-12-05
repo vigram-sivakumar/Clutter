@@ -20,7 +20,7 @@
 }
 
 .checkbox--checked {
-  color: var(--checkbox-accent);
+  color: var(--accent);
 }
 
 /* .checkbox:not(.checkbox--checked):active:not(:disabled) {

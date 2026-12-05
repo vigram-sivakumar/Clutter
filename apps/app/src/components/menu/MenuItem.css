@@ -45,7 +45,7 @@
 /* The checked and indeterminate checkbox icons (a selection menu's Select all) read in the checkbox's own accent, as
  * the checked `Checkbox` does; the unchecked one keeps the row's color, as the unchecked `Checkbox` does. */
 .menu__item :is([data-icon='checkboxChecked'], [data-icon='checkboxIndeterminate']) {
-  color: var(--checkbox-accent);
+  color: var(--accent);
 }
 
 /* A menu row's highlight must be driven exclusively by the shared roving

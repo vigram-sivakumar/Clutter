@@ -23,7 +23,7 @@ import { setTaskMarkerSeparatorMetric } from '../list/listMarkerWidth';
  * behaves exactly like the rest of the application's checkboxes:
  * - SVG icons: `checkbox-checked.svg` and `checkbox-unchecked.svg`
  * - CSS styling: same variables and layout as `Checkbox.css`
- * - Dimensions and theme variables: `--height-xs`, `--checkbox-accent`, etc.
+ * - Dimensions and theme variables: `--height-xs`, `--accent`, etc.
  *
  * `role="checkbox"`/`aria-checked` (not `role="button"`, unlike `TagWidget`)
  * — this construct's own accessibility semantics are a real binary toggle

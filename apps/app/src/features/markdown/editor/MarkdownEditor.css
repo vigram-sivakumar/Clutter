@@ -1085,7 +1085,7 @@
  * transparent-text-plus-`::before` treatment). Styled to match the
  * project's `Checkbox` component (`apps/app/src/components/checkbox/Checkbox.tsx`)
  * exactly — same colors and hover/focus behavior — by reusing the SVG icons
- * and CSS design tokens (`--checkbox-accent`, `--foreground-tertiary`) rather
+ * and CSS design tokens (`--accent`, `--foreground-tertiary`) rather
  * than inventing a new visual.
  *
  * Button element (not just the span) — allows proper semantic HTML
@@ -1098,13 +1098,13 @@
  * `padding: 0`, `margin: 0`, `border: none`, `background: transparent`:
  * explicit reset for browser default button styling.
  *
- * `color: var(--foreground-tertiary)` on unchecked, `color: var(--checkbox-accent)`
+ * `color: var(--foreground-tertiary)` on unchecked, `color: var(--accent)`
  * on checked (managed by `TaskCheckboxWidget.ts`'s SVG rendering and
  * `aria-checked` state) — the SVG uses `fill="currentColor"`, so the
  * checkbox's color changes based on the button's own `color` style, same
  * pattern the Checkbox component uses.
  *
- * Reusing `--md-marker-width`, `--checkbox-accent`, and other CSS variables from
+ * Reusing `--md-marker-width`, `--accent`, and other CSS variables from
  * the design system ensures this widget remains visually synchronized with
  * the app's existing checkboxes and list markers if those variables are ever
  * updated. `transition` matches the Checkbox component's own smooth color
@@ -1137,7 +1137,7 @@
 }
 
 .cm-editor .cm-task-checkbox[aria-checked='true'] {
-  color: var(--checkbox-accent);
+  color: var(--accent);
 }
 
 /* Dim completed task content. Superseded from a

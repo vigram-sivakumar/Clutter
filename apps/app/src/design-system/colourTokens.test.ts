@@ -651,3 +651,27 @@ describe('calendar colour and content indicator contract', () => {
     expect(read('features/tasks/helpers/renderTasksByDate.css')).toMatch(/background:\s*var\(--surface-brand\);\s*color:\s*var\(--foreground-on-brand\)/);
   });
 });
+
+
+describe('shared checkbox and switch accent contract', () => {
+  it('retires the checkbox accent alias throughout app and public-site sources', () => {
+    const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => /--checkbox-accent\b/.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(src, path));
+    expect(remaining).toEqual([]);
+  });
+
+  it('uses the shared accent for checkbox icons and the brand surface for checked switches', () => {
+    const read = (path: string) => readFileSync(join(src, path), 'utf8');
+    const checkbox = read('components/checkbox/Checkbox.css');
+    expect(checkbox).toMatch(/\.checkbox\s*\{[^}]*color:\s*var\(--foreground-tertiary\)/);
+    expect(checkbox).toMatch(/\.checkbox--checked\s*\{[^}]*color:\s*var\(--accent\)/);
+    expect(read('components/menu/MenuItem.css')).toMatch(/\.menu__item :is\(\[data-icon='checkboxChecked'\], \[data-icon='checkboxIndeterminate'\]\)\s*\{\s*color:\s*var\(--accent\)/);
+    expect(read('features/markdown/editor/MarkdownEditor.css')).toMatch(/\.cm-editor \.cm-task-checkbox\[aria-checked='true'\]\s*\{\s*color:\s*var\(--accent\)/);
+    expect(read('features/collection/components/note/preview/NotePageCanvas.css')).toMatch(/\.markdown-blocks__task\[data-checked='true'\]\s+\.markdown-blocks__task-box\s*\{\s*color:\s*var\(--accent\)/);
+    const switchCss = read('components/switch/Switch.css');
+    expect(switchCss).toMatch(/\.switch\s*\{[^}]*background:\s*var\(--surface-tertiary\)/);
+    expect(switchCss).toMatch(/\.switch--checked\s*\{[^}]*background:\s*var\(--surface-brand\)/);
+    expect(switchCss).toMatch(/\.switch--checked \.switch__thumb\s*\{[^}]*background:\s*var\(--neutral-0\)/);
+  });
+});

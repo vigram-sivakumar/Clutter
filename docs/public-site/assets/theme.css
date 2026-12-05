@@ -70,9 +70,6 @@
   --calendar-accent: #f32035;
   --foreground-on-calendar: white;
 
-  /* Checkbox */
-  --checkbox-accent: var(--surface-brand);
-
   /* Editor */
   --editor-caret-color: var(--foreground-primary);
 
@@ -170,9 +167,6 @@
     /* Calendar */
     --calendar-accent: #f32035;
     --foreground-on-calendar: white;
-
-    /* Checkbox */
-    --checkbox-accent: var(--surface-brand);
 
     /* Editor */
     --editor-caret-color: var(--foreground-primary);

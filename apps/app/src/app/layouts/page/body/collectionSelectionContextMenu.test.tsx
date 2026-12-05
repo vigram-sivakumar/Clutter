@@ -231,7 +231,7 @@ describe('the selection’s right-click menu', () => {
 
     const css = readFileSync(join(__dirname, '../../../../components/menu/MenuItem.css'), 'utf8');
     expect(css).toMatch(
-      /\.menu__item :is\(\[data-icon='checkboxChecked'\], \[data-icon='checkboxIndeterminate'\]\)\s*\{\s*color: var\(--checkbox-accent\);/
+      /\.menu__item :is\(\[data-icon='checkboxChecked'\], \[data-icon='checkboxIndeterminate'\]\)\s*\{\s*color: var\(--accent\);/
     );
     expect(css).not.toMatch(/data-icon='checkboxUnchecked'/);
   });

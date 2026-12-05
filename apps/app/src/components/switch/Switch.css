@@ -45,7 +45,7 @@
 }
 
 .switch--checked {
-  background: var(--checkbox-accent);
+  background: var(--surface-brand);
   box-shadow: none;
 }
 
