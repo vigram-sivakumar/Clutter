@@ -74,7 +74,6 @@ import type { PageType } from '@core/vault/models/Page';
 import { CurrentNoteTemplateSuggestions } from '@app/layouts/page/CurrentNoteTemplateSuggestions';
 import { levelEntries } from '@features/notes/sidebar/sidebarSort';
 import { setLevelSort } from '@features/notes/sidebar/sidebarOrderActions';
-import { DEFAULT_SIDEBAR_SORT } from '@core/properties/sidebarSort';
 import { resolveDefaultTemplateId } from '@features/notes/helpers/resolveDefaultTemplateId';
 import {
   importAssetSources,
@@ -556,7 +555,7 @@ export function PageHost({
       : undefined;
   const levelSort =
     levelFolderId !== undefined
-      ? (collectionViewConfig.sidebarSort ?? DEFAULT_SIDEBAR_SORT)
+      ? collectionViewConfig.sidebarSort
       : undefined;
   const levelEntryIds =
     levelFolderId !== undefined
@@ -647,7 +646,7 @@ export function PageHost({
         onGroupByChange: (groupBy) => updateCollectionViewConfig({ [groupingField]: groupBy }),
         resetView: collectionViewKey
           ? {
-              enabled: hasCustomCollectionView(collectionDefinition, collectionViewConfig, levelSort),
+              enabled: hasCustomCollectionView(collectionDefinition, collectionViewConfig, levelFolderId !== undefined ? levelSort ?? null : undefined),
               onReset: () => updateCollectionViewConfig({
                 layout: undefined,
                 propertyOverrides: undefined,
@@ -660,7 +659,7 @@ export function PageHost({
             }
           : undefined,
         levelSort:
-          levelFolderId !== undefined && levelSort
+          levelFolderId !== undefined
             ? {
                 sort: levelSort,
                 onChange: (next) =>
@@ -1130,6 +1129,7 @@ export function PageHost({
       viewMode={collectionView.layout}
       visible={collectionView.visible}
       sort={collectionView.sort}
+      sortIsExplicit={collectionView.explicitSort !== undefined}
       resolveResourceUrl={(path) => application.resolveResourceImageUrl(path)}
       // A vault file opens in its viewer (with its actions); a remote image in the plain image overlay.
       onOpenAsset={(asset) =>
@@ -2363,6 +2363,7 @@ export function PageHost({
                 viewMode={collectionView.layout}
                 visible={collectionView.visible}
                 sort={collectionView.sort}
+                sortIsExplicit={collectionView.explicitSort !== undefined}
                 resources={archivedResources}
                 archivedAtByPath={archivedAtByPath}
                 resolveResourceUrl={(path) =>
@@ -2387,6 +2388,7 @@ export function PageHost({
                 viewMode={collectionView.layout}
                 visible={collectionView.visible}
                 sort={collectionView.sort}
+                sortIsExplicit={collectionView.explicitSort !== undefined}
                 onCreateFolder={onCreateSubfolder}
                 onCreate={onCreate}
                 emptyCreateLabel={
@@ -2859,6 +2861,7 @@ export function PageHost({
               viewMode={collectionView.layout}
               visible={collectionView.visible}
               sort={collectionView.sort}
+              sortIsExplicit={collectionView.explicitSort !== undefined}
               onCreateFolder={onCreateFolder}
               onCreate={onCreate}
               emptyCreateLabel="New note"

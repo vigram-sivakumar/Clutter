@@ -715,6 +715,7 @@ describe('PageHost — Reset view', () => {
     // Description is drawn inside the Name cell, never as a separate column.
     expect(tableHeaders()).toEqual(['Name', 'Cover image', 'Last edited']);
     expect(store.get(key)).toEqual({ sidebarOrder: order });
+    expect(document.querySelector('.collection-table__header-cell--sorted')).toBeNull();
     expect(store.get(collectionViewKeyForFolder(INBOX))).toEqual({ layout: 'list' });
     openViewOptions();
     expect(resetRow()).toHaveAttribute('aria-disabled', 'true');
@@ -723,6 +724,22 @@ describe('PageHost — Reset view', () => {
     fireEvent.click(menuRow('Properties'));
     expect(menuRow('Description').querySelector('[data-icon="tick"]')).toBeInTheDocument();
     fireEvent.click(document.querySelector('button[aria-label="Back to configure"]')!);
+    fireEvent.click(menuRow('Sort by'));
+    for (const label of ['Name', 'Created', 'Last edited', 'Manual']) {
+      expect(menuRow(label).querySelector('[data-icon="tick"]')).toBeNull();
+    }
+    fireEvent.click(menuRow('Name'));
+    await flush();
+    expect(store.get(key)).toEqual({ sidebarSort: { key: 'name', direction: 'down' }, sidebarOrder: order });
+    expect(menuRow('Name').querySelector('[data-icon="tick"]')).toBeInTheDocument();
+    expect(document.querySelector('.collection-table__header-cell--sorted')?.textContent).toBe('Name');
+    fireEvent.click(document.querySelector('button[aria-label="Back to configure"]')!);
+    expect(resetRow()).not.toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(resetRow());
+    await flush();
+    expect(store.get(key)).toEqual({ sidebarOrder: order });
+    expect(document.querySelector('.collection-table__header-cell--sorted')).toBeNull();
+    openViewOptions();
     fireEvent.click(menuRow('Sort by'));
     const manualRow = menuRow('Manual');
     expect(manualRow).toBeInTheDocument();

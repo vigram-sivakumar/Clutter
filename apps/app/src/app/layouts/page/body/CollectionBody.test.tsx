@@ -648,3 +648,21 @@ describe('CollectionBody — effective read-only table sort', () => {
     expect(active()).toBeNull();
   });
 });
+
+
+describe('CollectionBody — implicit default ordering', () => {
+  it('orders alphabetically without an indicator; a saved Name choice reveals it without changing order', () => {
+    const notes = [noteEntry({ id: 'z', title: 'Zulu' }), noteEntry({ id: 'a', title: 'Alpha' })];
+    const sort = { property: 'name', direction: 'down' } as const;
+    const { container, rerender } = render(<CollectionBody notes={notes} viewMode="table" sort={sort} sortIsExplicit={false} />);
+    const order = () => [...container.querySelectorAll('.collection-table-cell--header .collection-entry__title')].map(row => row.textContent);
+    expect(order()).toEqual(['Alpha', 'Zulu']);
+    expect(container.querySelector('.collection-table__header-cell--sorted')).toBeNull();
+    rerender(<CollectionBody notes={notes} viewMode="table" sort={sort} sortIsExplicit />);
+    expect(order()).toEqual(['Alpha', 'Zulu']);
+    expect(container.querySelector('.collection-table__header-cell--sorted')?.textContent).toBe('Name');
+    rerender(<CollectionBody notes={notes} viewMode="table" sort={sort} sortIsExplicit={false} />);
+    expect(order()).toEqual(['Alpha', 'Zulu']);
+    expect(container.querySelector('.collection-table__header-cell--sorted')).toBeNull();
+  });
+});

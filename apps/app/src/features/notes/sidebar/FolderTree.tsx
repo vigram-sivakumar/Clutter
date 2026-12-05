@@ -15,10 +15,7 @@ import { buildResourceActionMenu } from '@core/presentation/resourceActions/buil
 import { buildPageMenuHandlers } from '../helpers/buildPageMenuHandlers';
 import { applyFolderSortSelection, buildFolderMenuHandlers } from '../helpers/buildFolderMenuHandlers';
 import { levelEntries } from './sidebarSort';
-import {
-  DEFAULT_SIDEBAR_SORT,
-  type SidebarSort,
-} from '@core/properties/sidebarSort';
+import type { SidebarSort } from '@core/properties/sidebarSort';
 import { buildAssetMenuHandlers } from '../helpers/buildAssetMenuHandlers';
 import { testIds } from '@shared/testing/selectors';
 import { usePointerDrag } from '@shared/interaction';
@@ -864,9 +861,8 @@ export function FolderTree({
                         // Archived state is location, not the folder's own status.
                         status: membershipSelector.isEffectivelyArchived(folder.id) ? 'archived' : 'active',
                         isFavorite: folder.metadata.favorite,
-                        sort: onFolderSortChange
-                          ? (getFolderSort?.(folder.id) ?? DEFAULT_SIDEBAR_SORT)
-                          : undefined,
+                        sortAvailable: onFolderSortChange !== undefined,
+                        sort: onFolderSortChange ? getFolderSort?.(folder.id) : undefined,
                       },
                       'sidebar'
                     )

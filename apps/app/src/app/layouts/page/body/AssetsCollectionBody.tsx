@@ -58,6 +58,7 @@ export interface AssetsCollectionBodyProps {
    * the order given.
    */
   readonly sort?: CollectionSort;
+  readonly sortIsExplicit?: boolean;
   /** `Application.resolveResourceImageUrl` — turns a vault file's path into a loadable URL, for the Card view's previews and the Table's Preview column. A remote asset's own URL is used as is. */
   readonly resolveResourceUrl?: (path: string) => string;
   /**
@@ -109,6 +110,7 @@ export function AssetsCollectionBody({
   viewMode = DEFAULT_VIEW.layout,
   visible = DEFAULT_VIEW.visible,
   sort,
+  sortIsExplicit = sort !== undefined,
   resolveResourceUrl,
   onOpenAsset,
   onCreate,
@@ -201,7 +203,7 @@ export function AssetsCollectionBody({
     layout = (
       <CollectionDataTable
         // The File size column has always been headed "Size" here (a known wording drift, kept as it was).
-        columns={buildPropertyTableColumns(visible, { headers: { size: 'Size' }, sort })}
+        columns={buildPropertyTableColumns(visible, { headers: { size: 'Size' }, sort: sortIsExplicit ? sort : undefined })}
         rows={assets.map((asset) =>
           withMenuProps(
             {

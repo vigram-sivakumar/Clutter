@@ -25,7 +25,7 @@ import {
   type PropertyId,
 } from '@core/properties/collectionProperties';
 import type { CollectionSort } from '@core/properties/collectionSort';
-import { DEFAULT_SIDEBAR_SORT, type SidebarSort } from '@core/properties/sidebarSort';
+import { type SidebarSort } from '@core/properties/sidebarSort';
 import type {
   CollectionLayout,
   CollectionGroupBy,
@@ -58,7 +58,10 @@ export interface ResolvedCollectionView {
   readonly locked: readonly PropertyId[];
   /** The available properties that can be sorted by, in canonical order: Sort by's rows. */
   readonly sortable: readonly PropertyId[];
+  /** Effective ordering, including the default when no preference was selected. */
   readonly sort: CollectionSort;
+  /** Only a valid, explicitly saved choice; absent for default ordering. */
+  readonly explicitSort?: CollectionSort;
 }
 
 /** The properties `layout` requires of a collection that offers them. */
@@ -144,11 +147,13 @@ export function resolveCollectionView(
   const layoutDefault = defaultVisibleFor(definition, layout);
   const visible = available.filter((id) => !disabled.includes(id) && (locked.includes(id) || (overrides?.[id] ?? layoutDefault.includes(id))));
   const sortable = available.filter(isSortableProperty);
-  const sort =
-    config.sort !== undefined && sortable.includes(config.sort.property) ? config.sort : definition.defaultSort;
+  const explicitSort =
+    config.sort !== undefined && sortable.includes(config.sort.property) ? config.sort : undefined;
+  const sort = explicitSort ?? definition.defaultSort;
 
   return {
     layouts: definition.layouts, layout, available, visible, locked, sortable, sort,
+    ...(explicitSort !== undefined && { explicitSort }),
     ...(groupBy !== undefined && { groupBy, groupByOptions, groupByField }),
     ...(definition.configurableProperties === false && { configurableProperties: false }),
     ...(disabled.length > 0 && { disabled }),
@@ -156,15 +161,16 @@ export function resolveCollectionView(
 }
 
 /**
- * Reset is meaningful when the effective view differs from its defaults, including
+ * Reset is meaningful when an explicit sort exists or the effective view differs from its defaults, including
  * choices in other supported layouts and visibility hidden temporarily by grouping.
  * A folder uses its shared level sort, not its retired collection-specific sort.
+ * Pass null for a shared folder level without an explicit sort, undefined for an independent collection.
  * The saved manual arrangement is not itself a view override.
  */
 export function hasCustomCollectionView(
   definition: CollectionDefinition,
   config: CollectionViewConfig,
-  levelSort?: SidebarSort
+  levelSort?: SidebarSort | null
 ): boolean {
   const current = resolveCollectionView(definition, config);
   const defaults = resolveCollectionView(definition);
@@ -172,9 +178,7 @@ export function hasCustomCollectionView(
   if (current.layout !== defaults.layout || current.groupBy !== defaults.groupBy) {
     return true;
   }
-  if (levelSort
-    ? levelSort.key !== DEFAULT_SIDEBAR_SORT.key || levelSort.direction !== DEFAULT_SIDEBAR_SORT.direction
-    : current.sort.property !== defaults.sort.property || current.sort.direction !== defaults.sort.direction) {
+  if (levelSort !== undefined ? levelSort !== null : current.explicitSort !== undefined) {
     return true;
   }
 

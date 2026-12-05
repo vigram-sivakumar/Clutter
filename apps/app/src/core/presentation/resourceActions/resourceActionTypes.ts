@@ -55,8 +55,10 @@ export interface ResourceActionContext {
   readonly referencesHidden?: boolean;
   /** Permanent Delete applies only to an archived resource or an Archive descendant. */
   readonly isDeletable?: boolean;
-  /** A folder's current sidebar sort; absent where the surface has no Sort by (see `sort-by`). */
+  /** Explicitly chosen sidebar sort; absent for default ordering. */
   readonly sort?: SidebarSort;
+  /** The surface can change folder sorting even when no choice is saved. */
+  readonly sortAvailable?: boolean;
   /**
    * Tasks only: the ids the surface can actually execute — a task row lists an action only when its
    * caller supplied the operation (never a live control with no handler).

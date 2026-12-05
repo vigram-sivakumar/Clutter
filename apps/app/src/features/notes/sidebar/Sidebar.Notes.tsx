@@ -4,7 +4,6 @@ import { useShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPrefe
 import { OverflowMenu } from '@components/menu/OverflowMenu';
 import { buildSortByMenuItems } from '@core/presentation/resourceActions/folderSortAction';
 import { applyFolderSortSelection } from '../helpers/buildFolderMenuHandlers';
-import { DEFAULT_SIDEBAR_SORT } from '@core/properties/sidebarSort';
 import { View } from '@app/layouts/sidebar/View/Sidebar.View';
 import { Section } from '@app/layouts/sidebar/section/Section';
 import { FavoritesSection } from '@app/layouts/sidebar/section/FavoritesSection';
@@ -525,7 +524,7 @@ export function Notes({
                 under a "Sort by" heading. */}
             <OverflowMenu
               buttonSize="xs"
-              items={buildSortByMenuItems(getFolderSort?.(null) ?? DEFAULT_SIDEBAR_SORT)}
+              items={buildSortByMenuItems(getFolderSort?.(null))}
               open={rootOrderMenuOpen}
               onOpenChange={setRootOrderMenuOpen}
               onSelect={(id) => {

@@ -216,8 +216,20 @@ describe('CollectionViewMenu — root view', () => {
     expect(queryByText('Layout')).not.toBeInTheDocument();
   });
 
-  it('Name is selected by default, with A–Z, and only the active sort has a direction label', () => {
-    const { getByText } = renderMenu();
+  it('default alphabetical ordering has no selected row or direction label', () => {
+    const { getByText, onSortChange } = renderMenu();
+    openSortSubmenu(getByText);
+    for (const label of ['Name', 'Description', 'Cover image', 'Created', 'Last edited']) {
+      const row = getByText(label).closest('.entry')!;
+      expect(row.querySelector('.entry__leading svg')).toBeNull();
+      expect(row.querySelector('.entry__meta')).toBeNull();
+    }
+    fireEvent.click(getByText('Name'));
+    expect(onSortChange).toHaveBeenCalledWith({ property: 'name', direction: 'down' });
+  });
+
+  it('explicit alphabetical sorting ticks Name and shows A–Z only on that row', () => {
+    const { getByText } = renderMenu({ sort: { property: 'name', direction: 'down' } });
     openSortSubmenu(getByText);
     const nameRow = getByText('Name').closest('.entry')!;
     expect(nameRow.querySelector('.entry__leading svg')).toBeInTheDocument();
@@ -578,11 +590,12 @@ describe('CollectionViewMenu — Sort by follows the collection', () => {
     expect(active.onSortChange).toHaveBeenLastCalledWith({ property: 'size', direction: 'up' });
   });
 
-  it('a persisted sort the collection cannot offer is replaced by its default, so the active row is always one that exists', () => {
+  it('an invalid persisted sort falls back to default ordering without ticking a row', () => {
     const { getByText } = renderMenu({ definition: ASSETS_COLLECTION, sort: { property: 'description', direction: 'up' } });
 
     openSortSubmenu(getByText);
-    expect(getByText('Name').closest('.entry')!.querySelector('.entry__meta')).toHaveTextContent('A–Z');
+    expect(getByText('Name').closest('.entry')!.querySelector('.entry__meta')).toBeNull();
+    expect(getByText('Name').closest('.entry')!.querySelector('.entry__leading svg')).toBeNull();
   });
 });
 

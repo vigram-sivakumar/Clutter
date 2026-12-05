@@ -361,15 +361,26 @@ describe('toCollectionViewConfig — a stored entry as plain intent', () => {
 });
 
 describe('hasCustomCollectionView', () => {
-  it('ignores explicit defaults, unsupported settings and saved manual positions alone', () => {
+  it('ignores default layout/visibility, unsupported settings and saved manual positions alone', () => {
     expect(hasCustomCollectionView(FOLDER_COLLECTION, {
       layout: 'table', propertyOverrides: { name: false, updated: true },
       sidebarOrder: ['n:second', 'n:first'],
       sort: { property: 'created', direction: 'up' },
-    }, { key: 'name', direction: 'down' })).toBe(false);
+    }, null)).toBe(false);
     expect(hasCustomCollectionView(TASKS_COLLECTION, {
       layout: 'table', groupBy: 'dueDate', sort: { property: 'size', direction: 'up' },
     })).toBe(false);
+  });
+
+  it('distinguishes default ordering from an explicit choice equal to the default', () => {
+    const sort = { property: 'name', direction: 'down' } as const;
+    expect(resolveCollectionView(ASSETS_COLLECTION).sort).toEqual(sort);
+    expect(resolveCollectionView(ASSETS_COLLECTION).explicitSort).toBeUndefined();
+    expect(resolveCollectionView(ASSETS_COLLECTION, { sort }).explicitSort).toEqual(sort);
+    expect(hasCustomCollectionView(ASSETS_COLLECTION, { sort })).toBe(true);
+    expect(hasCustomCollectionView(FOLDER_COLLECTION, {}, { key: 'name', direction: 'down' })).toBe(true);
+    expect(hasCustomCollectionView(FOLDER_COLLECTION, { sidebarOrder: ['n:a'] }, null)).toBe(false);
+    expect(resolveCollectionView(ASSETS_COLLECTION, { sort: { property: 'description', direction: 'up' } }).explicitSort).toBeUndefined();
   });
 
   it('detects a changed layout or collection sort', () => {

@@ -209,7 +209,8 @@ describe('a folder has one sort, shared by its sidebar level and its collection 
 
 describe('pickSidebarSort — the one Sort by rule', () => {
   it('re-picking the active key flips its direction; another key starts in its own default; Manual has none', () => {
-    expect(pickSidebarSort(undefined, 'name')).toEqual({ key: 'name', direction: 'up' });
+    expect(pickSidebarSort(undefined, 'name')).toEqual({ key: 'name', direction: 'down' });
+    expect(pickSidebarSort(BY_NAME, 'name')).toEqual({ key: 'name', direction: 'up' });
     expect(pickSidebarSort(BY_NAME, 'updated')).toEqual({ key: 'updated', direction: 'down' });
     expect(pickSidebarSort(BY_NAME, 'created')).toEqual({ key: 'created', direction: 'down' });
     expect(pickSidebarSort(MANUAL, 'manual')).toEqual({ key: 'manual', direction: 'down' });
@@ -242,6 +243,35 @@ describe('the collection page menu offers the sidebar sort for a folder', () => 
     fireEvent.click([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === 'Manual')!);
 
     expect(onChange).toHaveBeenCalledWith(MANUAL);
+    expect(onSortChange).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('shared folder sort without a saved preference', () => {
+  it('offers all four choices without a tick and the first Name selection is A–Z', () => {
+    const onChange = vi.fn();
+    const onSortChange = vi.fn();
+    const { container } = render(
+      <CollectionViewMenu
+        view={resolveCollectionView(FOLDER_COLLECTION)}
+        onLayoutChange={vi.fn()}
+        onPropertyChange={vi.fn()}
+        onSortChange={onSortChange}
+        levelSort={{ onChange }}
+      />
+    );
+    fireEvent.click(container.querySelector('[aria-haspopup="menu"]')!);
+    const row = (label: string) => [...document.querySelectorAll('[role="menuitem"]')]
+      .find(item => item.querySelector('.menu__item-label')?.textContent?.trim() === label)!;
+    fireEvent.click(row('Sort by'));
+    for (const label of ['Name', 'Created', 'Last edited', 'Manual']) {
+      expect(row(label)).toBeInTheDocument();
+      expect(row(label).querySelector('[data-icon="tick"]')).toBeNull();
+      expect(row(label).querySelector('.entry__meta')).toBeNull();
+    }
+    fireEvent.click(row('Name'));
+    expect(onChange).toHaveBeenCalledWith(BY_NAME);
     expect(onSortChange).not.toHaveBeenCalled();
   });
 });

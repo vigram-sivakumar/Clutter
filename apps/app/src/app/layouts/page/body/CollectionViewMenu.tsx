@@ -31,7 +31,7 @@ export interface CollectionViewMenuProps {
    * A folder's own order, shared with the notes sidebar: when present, Sort by lists the sidebar's choices
    * (`SIDEBAR_SORT_OPTIONS`, Manual included) and reads/writes this instead of `view.sort`.
    */
-  levelSort?: { readonly sort: SidebarSort; readonly onChange: (next: SidebarSort) => void };
+  levelSort?: { readonly sort?: SidebarSort; readonly onChange: (next: SidebarSort) => void };
 }
 
 const VIEW_ITEMS: ReadonlyArray<{
@@ -234,14 +234,14 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                 <>
                   {levelSort &&
                     SIDEBAR_SORT_OPTIONS.map(({ key, label }) => {
-                      const isActive = levelSort.sort.key === key;
+                      const isActive = levelSort.sort?.key === key;
 
                       return (
                         <MenuItem
                           key={key}
                           leading={isActive ? <AppIcon icon="tick" /> : <span className="app-icon" />}
                           trailing={
-                            isActive && key !== 'manual' && key !== 'kind'
+                            isActive && levelSort.sort && key !== 'manual' && key !== 'kind'
                               ? sortDirectionLabel(key, levelSort.sort.direction)
                               : undefined
                           }
@@ -255,7 +255,7 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                       );
                     })}
                   {!levelSort && view.sortable.map((key) => {
-                    const isActive = sort.property === key;
+                    const isActive = view.explicitSort?.property === key;
 
                     return (
                       <MenuItem

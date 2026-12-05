@@ -80,6 +80,8 @@ export interface CollectionBodyProps {
   /** The visible properties, from the resolved view (`resolveCollectionView`) — canonical order, required ones included. */
   visible?: readonly PropertyId[];
   sort?: CollectionSort;
+  /** Whether the effective sort is a saved user choice. */
+  sortIsExplicit?: boolean;
   /**
    * Present only when this page supports creating a folder here (see
    * PageHost.tsx's own call sites — an ordinary folder or the Workspace-
@@ -255,7 +257,8 @@ export function CollectionBody({
   notes = [],
   viewMode = DEFAULT_VIEW.layout,
   visible = DEFAULT_VIEW.visible,
-  sort = DEFAULT_VIEW.sort,
+  sort: suppliedSort,
+  sortIsExplicit = suppliedSort !== undefined,
   onCreateFolder,
   onCreate,
   emptyCreateLabel,
@@ -293,6 +296,7 @@ export function CollectionBody({
     const menuProps = contextMenu.entryProps(entry);
     return dragProps || menuProps ? { ...dragProps, ...menuProps } : undefined;
   };
+  const sort = suppliedSort ?? DEFAULT_VIEW.sort;
   const sortedFolders = entryOrder
     ? followOrder(folders, entryOrder)
     : foldersInGivenOrder
@@ -334,7 +338,7 @@ export function CollectionBody({
     ? levelSort && levelSort.key !== 'manual'
       ? { property: levelSort.key === 'kind' ? 'name' : levelSort.key, direction: levelSort.direction }
       : undefined
-    : sort;
+    : sortIsExplicit ? sort : undefined;
 
   const noteSection =
     viewMode === 'table' ? renderNoteTable(sortedNotes, visible, {

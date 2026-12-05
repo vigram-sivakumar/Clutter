@@ -10,8 +10,8 @@ export const SORT_MENU_ID_PREFIX = 'sort:';
 /**
  * A folder's Sort by: one row that swaps the menu for the sort choices (OverflowMenu's `panel`). One
  * key at a time; the active key shows the direction label, and picking it again flips the direction
- * (the same rule as the collection views' Configure menu). Present only when the surface supplies a
- * `sort` — and, by the surface profiles, only on the sidebar.
+ * (the same rule as the collection views' Configure menu). Present only when the surface supplies `sortAvailable` or a
+ * saved `sort` — and, by the surface profiles, only on the sidebar.
  */
 export const FOLDER_SORT_BY: ResourceActionDefinition = {
   id: 'sort-by',
@@ -19,7 +19,7 @@ export const FOLDER_SORT_BY: ResourceActionDefinition = {
   order: 10,
   label: 'Sort by',
   icon: 'arrowDown',
-  availability: (context) => (context.sort ? 'enabled' : 'hidden'),
+  availability: (context) => (context.sortAvailable || context.sort ? 'enabled' : 'hidden'),
   panel: (context) => ({
     title: 'Sort by',
     items: SIDEBAR_SORT_OPTIONS.map(({ key, label }) => {
@@ -43,7 +43,7 @@ export const FOLDER_SORT_BY: ResourceActionDefinition = {
  * root). The rows are the very ones the folder menu's panel lists (`FOLDER_SORT_BY`): same labels, same tick
  * and direction label for the active key.
  */
-export function buildSortByMenuItems(sort: SidebarSort): OverflowMenuItemConfig[] {
+export function buildSortByMenuItems(sort?: SidebarSort): OverflowMenuItemConfig[] {
   const context: ResourceActionContext = { status: 'active', sort };
   const items = FOLDER_SORT_BY.panel?.(context).items ?? [];
 

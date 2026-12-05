@@ -37,6 +37,7 @@ export interface ArchiveCollectionBodyProps {
   /** The visible properties, from the resolved view — the Archive's own. */
   visible?: readonly PropertyId[];
   sort?: CollectionSort;
+  sortIsExplicit?: boolean;
   /**
    * When each archived file was archived, by its path in the Archive — from the archive record. A file
    * with no entry (archived before the date was recorded, or moved in outside the app) has no date.
@@ -88,7 +89,8 @@ export function ArchiveCollectionBody({
   emptyMessage,
   viewMode = DEFAULT_VIEW.layout,
   visible = DEFAULT_VIEW.visible,
-  sort = DEFAULT_VIEW.sort,
+  sort: suppliedSort,
+  sortIsExplicit = suppliedSort !== undefined,
   archivedAtByPath,
   resolveResourceUrl,
   onOpenResource,
@@ -141,7 +143,7 @@ export function ArchiveCollectionBody({
       };
     }),
   ];
-  const sorted = sortEntries(rows, sort);
+  const sorted = sortEntries(rows, suppliedSort ?? DEFAULT_VIEW.sort);
   const marquee = useMarqueeSelection(selection);
   const selectionOf = (row: ArchiveRow) => selection.selectionFor(row.id, String(row.values.name));
 
@@ -151,7 +153,7 @@ export function ArchiveCollectionBody({
         <CollectionEmptyState message={emptyMessage} />
       ) : viewMode === 'table' ? (
         <CollectionDataTable
-          columns={buildPropertyTableColumns(visible, { sort })}
+          columns={buildPropertyTableColumns(visible, { sort: sortIsExplicit ? suppliedSort : undefined })}
           rows={sorted.map((row) => ({ ...row.renderTableRow(), selection: selectionOf(row) }))}
         />
       ) : (
