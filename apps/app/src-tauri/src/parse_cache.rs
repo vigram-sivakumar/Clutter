@@ -622,8 +622,13 @@ mod tests {
         assert!(dir.join("33333333333333333333333333333333.json").exists());
     }
 
+    // The last-close check must run without sibling tests starting child
+    // processes. A child can transiently inherit the lock's descriptor before
+    // exec, keeping it alive after the parent closes its own descriptor.
+    // Keep the real close (not an explicit unlock or a sleep/retry).
     #[test]
-    fn temp_cleanup_keeps_fresh_and_locked_files_and_removes_abandoned_ones() {
+    #[ignore = "executed in isolation by temp_cleanup_keeps_fresh_and_locked_files_and_removes_abandoned_ones"]
+    fn temp_cleanup_last_close_probe() {
         let dir = temp_dir();
         let min_age = Duration::from_secs(60);
         let day = Duration::from_secs(86400);
@@ -653,6 +658,26 @@ mod tests {
         drop(live);
         assert_eq!(cleanup_stale_temps(&dir, SystemTime::now(), min_age), 1);
         assert!(!held.exists(), "once the writer is gone it is reclaimed");
+        println!("TEMP-CLEANUP-PROBE-OK");
+    }
+
+    #[test]
+    fn temp_cleanup_keeps_fresh_and_locked_files_and_removes_abandoned_ones() {
+        // Match atomic_replace's isolated descriptor-probe pattern. The
+        // marker also proves the exact test ran, rather than matching zero tests.
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "parse_cache::tests::temp_cleanup_last_close_probe",
+                "--include-ignored",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&output.stdout).to_string()
+            + &String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success() && text.contains("TEMP-CLEANUP-PROBE-OK"), "{text}");
     }
 
     #[test]
