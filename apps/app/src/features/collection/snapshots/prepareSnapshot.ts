@@ -2,6 +2,7 @@ import { collectSnapshotObservations } from './collectSnapshotObservations';
 import { fingerprintSnapshot, type PreparedSnapshot, type SnapshotRoot } from './SnapshotSource';
 import type { SnapshotResolvers } from './SnapshotRenderSurface';
 import type { SnapshotRenderJob } from './SnapshotRenderJob';
+import { freezeSnapshotMedia, type ReadSnapshotMedia } from './snapshotMedia';
 import type { SnapshotEnvironment, SnapshotBuildIdentity } from './snapshotEnvironment';
 
 interface Options {
@@ -11,12 +12,11 @@ interface Options {
   readonly readBuild: () => Promise<SnapshotBuildIdentity>;
   readonly isPageDurable: (pageId: string) => boolean;
   readonly resourceVersion: () => number;
+  readonly readMedia: ReadSnapshotMedia;
 }
 
-/** URL identity is not pixel identity. The current media path is still
- * provisional: allow memory capture, but do not write/read disk for a
- * job whose pixels could come from mutable image/PDF content.
- */
+/** Any image/PDF input still requires the native media acceptance gate
+ * before disk admission, even if its local byte proof is available. */
 export function hasSnapshotMedia(job: SnapshotRenderJob): boolean {
   return job.images.length > 0 ||
     job.embedImages.some(([, value]) => value.status === 'image') ||
@@ -57,17 +57,21 @@ export async function prepareSnapshot(
   // makes the image memory-only even if the root body itself was saved.
   const durable = collectSnapshotObservations(root.pageId, root.markdown, options.durable);
   const equalDurable = JSON.stringify(durable.observations) === JSON.stringify(effective.observations);
+  const frozen = await freezeSnapshotMedia(job, options.readMedia, signal);
+  assertLive();
   const build = await options.readBuild();
   assertLive();
   const fingerprint = await fingerprintSnapshot(job, build.identity, [
     environmentKey,
-    // Accepted resource changes are only a memory invalidation hint, not
-    // durable asset-byte evidence. Such jobs never get a persistent hit.
-    ...(media ? ['unproven-media:' + resources] : []),
+    ...frozen.identity,
+    // Resource epoch rejects accepted resource changes during this job.
+    // Not a persistent content identity: the digest above owns that.
+    ...(media ? ['resource-epoch:' + resources] : []),
   ]);
   assertLive();
   return {
-    job, fingerprint,
+    job: { ...job, frozenMedia: frozen.entries }, fingerprint,
+    verifyMedia: frozen.verify,
     validate() {
       const current = JSON.stringify(options.readEnvironment()) === environmentKey &&
         (!media || resources === options.resourceVersion()) &&

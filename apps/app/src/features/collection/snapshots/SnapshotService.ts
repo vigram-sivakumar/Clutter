@@ -19,7 +19,7 @@ interface Record {
   root: SnapshotRoot;
   request: SnapshotRequest;
   priority: SnapshotPriority;
-  prepared?: PreparedSnapshot;
+  prepared?: Pick<PreparedSnapshot, 'validate'>;
   state: SnapshotState;
   queued: boolean;
   used: number;
@@ -186,7 +186,9 @@ export class SnapshotService {
     const prepared = await this.options.source.prepare(record.root, signal);
     if (prepared.job.pageId !== record.root.pageId || prepared.job.markdown !== record.root.markdown ||
         !/^[0-9a-f]{64}$/.test(prepared.fingerprint)) throw new Error('Invalid prepared snapshot identity');
-    record.prepared = prepared;
+    // Keep only the proof after this serial operation, not base64 transport
+    // bytes or a second full copy of the body/dependency job per ready card.
+    record.prepared = { validate: prepared.validate };
     assertCurrent();
     const key: SnapshotCacheKey = {
       pageId: request.pageId, theme: prepared.job.theme, fingerprint: prepared.fingerprint,
@@ -196,9 +198,15 @@ export class SnapshotService {
     if (prepared.validate().durable && this.options.cache) {
       const hit = await this.options.cache.read(key).catch(() => undefined);
       assertCurrent();
-      if (hit && prepared.validate().durable) return hit;
+      if (hit && prepared.validate().durable) {
+        await prepared.verifyMedia?.(signal);
+        assertCurrent();
+        if (prepared.validate().durable) return hit;
+      }
     }
     const image = await this.options.capture(prepared.job, signal);
+    assertCurrent();
+    await prepared.verifyMedia?.(signal);
     assertCurrent();
     if (prepared.validate().durable && this.options.cache) {
       await this.options.cache.write(key, image).catch(() => {});

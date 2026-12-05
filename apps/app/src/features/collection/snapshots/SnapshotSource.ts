@@ -21,6 +21,9 @@ export interface PreparedSnapshot {
   /** Revalidate source AND semantic observations, including unresolved targets.
    * The producer is responsible for complete evidence; absence is not proof. */
   validate(): SnapshotValidity;
+  /** Re-read exact local media bytes before returning a captured image.
+   * Never use an unverified mutable URL as evidence of current pixels. */
+  verifyMedia?(signal: AbortSignal): Promise<void>;
 }
 
 export interface SnapshotSource {

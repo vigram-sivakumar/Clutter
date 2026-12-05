@@ -22,7 +22,9 @@ function fixture() {
       resolveEmbedImage: () => path => ({ status: 'unresolved', alt: path }),
       resolveEmbedPdf: () => () => ({ status: 'non-pdf' }),
       resolvePageEmbed: () => path => ({ status: 'resolved', pageId: path, title: path, markdown: 'Nested body', icon: 'note', emoji: null }),
-      resolveImageSrc: () => () => ({ status: 'unresolved' }),
+      resolveImageSrc: () => path => path === 'photo.png'
+        ? { status: 'resolved', url: 'asset://localhost/photo.png', copyUrl: path }
+        : { status: 'unresolved' },
       resolveDate: () => () => ({ activate: () => {} }),
     };
   }
@@ -37,6 +39,7 @@ function fixture() {
     readBuild: async () => ({ identity: buildId, persistent }),
     isPageDurable: (id: string) => id !== 'Target' || durablePage,
     resourceVersion: () => resourceVersion,
+    readMedia: async () => ({ mime: 'image/png', bytes: new Uint8Array([1, 2, 3]) }),
   };
   return {
     prepare: (markdown = root.markdown) => prepareSnapshot({ ...root, markdown }, new AbortController().signal, options),
@@ -82,12 +85,18 @@ describe('prepareSnapshot — actual semantic identity and disk admission', () =
     expect((await f.prepare('![[Target]]')).validate().durable).toBe(false);
   });
 
-  it('does not use disk when media bytes are unproven and invalidates on accepted resource changes', async () => {
+  it('keeps frozen local media memory-only and invalidates on accepted resource changes', async () => {
     const f = fixture();
-    const a = await f.prepare('![Photo](https://example.com/photo.png)');
+    const a = await f.prepare('![Photo](photo.png)');
+    expect(a.job.frozenMedia?.[0]?.sha256).toMatch(/^[0-9a-f]{64}$/);
     expect(a.validate()).toEqual({ current: true, durable: false });
     f.changeResource();
     expect(a.validate().current).toBe(false);
+  });
+
+  it('fails closed on unresolved or remote standard image sources without fetching them', async () => {
+    const f = fixture();
+    await expect(f.prepare('![Photo](https://example.com/photo.png)')).rejects.toThrow('Unverified image');
   });
 
   it('does not permit persistent caching in dev or without a valid build identity', async () => {

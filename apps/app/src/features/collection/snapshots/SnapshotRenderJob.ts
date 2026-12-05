@@ -7,6 +7,15 @@ type Observations<K extends keyof SnapshotResolvers> = readonly (
   readonly [Parameters<Resolver<K>>, WithoutAction<ReturnType<Resolver<K>>>]
 )[];
 
+/** Bounded bytes for an exact local resolver URL, never a filesystem path or
+ * a new fetch instruction for the renderer. */
+export interface FrozenSnapshotMedia {
+  readonly url: string;
+  readonly mime: string;
+  readonly sha256: string;
+  readonly base64: string;
+}
+
 /** Frozen semantic observations from existing Space resolvers, not a second
  * lookup model. The service will gather/revalidate these with its fingerprint.
  */
@@ -30,6 +39,7 @@ export interface SnapshotRenderJob {
   readonly pageEmbeds: Observations<'resolvePageEmbed'>;
   readonly images: Observations<'resolveImageSrc'>;
   readonly tags: Observations<'resolveTag'>;
+  readonly frozenMedia?: readonly FrozenSnapshotMedia[];
 }
 
 function lookup<A extends unknown[], T>(
@@ -55,13 +65,34 @@ export function createSnapshotResolvers(job: SnapshotRenderJob, onMissing: () =>
   const page = lookup(job.pageEmbeds, missing);
   const image = lookup(job.images, missing);
   const activate = () => {};
+  const media = new Map((job.frozenMedia ?? []).map(item => [item.url, item]));
+  const frozenUrl = (url: string) => {
+    const item = media.get(url);
+    if (!item) return missing();
+    return 'data:' + item.mime + ';base64,' + item.base64;
+  };
   return {
-    resolveWikiLink: () => (...args) => ({ ...wiki(...args), activate }),
+    resolveWikiLink: () => (...args) => {
+      const value = wiki(...args);
+      return value.status === 'resolved' && value.previewUrl
+        ? { ...value, previewUrl: frozenUrl(value.previewUrl), activate }
+        : { ...value, activate };
+    },
     resolveTag: () => (...args) => ({ ...tags(...args), activate }),
-    resolveEmbedImage: () => imageEmbed,
-    resolveEmbedPdf: () => pdfEmbed,
+    resolveEmbedImage: () => (...args) => {
+      const value = imageEmbed(...args);
+      return value.status === 'image' ? { ...value, url: frozenUrl(value.url) } : value;
+    },
+    resolveEmbedPdf: () => (...args) => {
+      const value = pdfEmbed(...args);
+      return value.status === 'pdf' ? { ...value, url: frozenUrl(value.url) } : value;
+    },
     resolvePageEmbed: () => page,
-    resolveImageSrc: () => image,
+    resolveImageSrc: () => (...args) => {
+      const value = image(...args);
+      if (value.status !== 'resolved') return missing();
+      return { ...value, url: frozenUrl(value.url) };
+    },
     resolveDate: () => () => ({ activate }),
   };
 }

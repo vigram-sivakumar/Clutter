@@ -2,6 +2,7 @@ import type { Application } from '@core/application/Application';
 import type { SnapshotResolvers } from '@features/collection/snapshots/SnapshotRenderSurface';
 import type { SnapshotSource } from '@features/collection/snapshots/SnapshotSource';
 import { prepareSnapshot } from '@features/collection/snapshots/prepareSnapshot';
+import { readLocalSnapshotMedia } from '@features/collection/snapshots/snapshotMedia';
 import { readSnapshotBuildIdentity, readSnapshotEnvironment, subscribeSnapshotEnvironment } from '@features/collection/snapshots/snapshotEnvironment';
 import { createEffectiveSnapshotSource } from './snapshotEffectiveSource';
 import { createWikiLinkResolver } from './resolveWikiLink';
@@ -50,6 +51,7 @@ export function createSpaceSnapshotSource(application: Application): SnapshotSou
       return !!installed && !!body && installed.source.markdown === body.markdown;
     },
     resourceVersion: () => resourceVersion,
+    readMedia: readLocalSnapshotMedia,
   }));
   return {
     ...source,
