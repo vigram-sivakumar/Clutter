@@ -16,7 +16,7 @@
 /* Keep the originals faintly visible in their existing layout boxes. The shared visual lifecycle
    also makes them inert until the drag ends, so neither pointer nor keyboard can activate them. */
 [data-drag-source='true'] {
-  opacity: var(--opacity-strong);
+  opacity: var(--opacity-low);
   pointer-events: none;
 }
 

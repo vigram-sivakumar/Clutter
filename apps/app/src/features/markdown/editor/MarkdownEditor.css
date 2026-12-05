@@ -1180,7 +1180,7 @@
   color: var(--foreground-tertiary);
 }
 .cm-editor .cm-task-completed .tok-code {
-  opacity: var(--opacity-subtle);
+  opacity: var(--opacity-high);
 } */
 
 .cm-editor .cm-task-checkbox:disabled {

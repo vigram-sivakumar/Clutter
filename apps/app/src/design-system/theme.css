@@ -85,7 +85,6 @@ Neutrals    charcoal / gray
     var(--surface-brand) 12%,
     transparent
   );
-  --opacity-disabled: var(--opacity-strong);
 
   /* Danger */
   --surface-danger: #cf3544;
@@ -102,11 +101,6 @@ Neutrals    charcoal / gray
     var(--surface-brand) 22%,
     transparent
   );
-
-  /* Opacity */
-  --opacity-strong: 35%;
-  --opacity-medium: 55%;
-  --opacity-subtle: 75%;
 
   /* Shadows */
   --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.06);
@@ -160,7 +154,7 @@ Neutrals    charcoal / gray
 
   /* Global decoration */
   --underline-neutral: rgb(
-    from var(--foreground-tertiary) r g b / var(--opacity-strong)
+    from var(--foreground-tertiary) r g b / var(--opacity-low)
   );
   --underline-accent: color-mix(
     in srgb,
@@ -180,7 +174,6 @@ Neutrals    charcoal / gray
     var(--surface-brand) 12%,
     transparent
   );
-  --opacity-disabled: var(--opacity-medium);
 
   /* Danger */
   --surface-danger: #d43b4d;
@@ -197,11 +190,6 @@ Neutrals    charcoal / gray
     var(--surface-brand) 22%,
     transparent
   );
-
-  /* Opacity */
-  --opacity-strong: 30%;
-  --opacity-medium: 50%;
-  --opacity-subtle: 70%;
 
   /* Shadows */
   --shadow-sm: 0 2px 6px rgba(25, 25, 25, 0.04);

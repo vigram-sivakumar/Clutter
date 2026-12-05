@@ -6,7 +6,7 @@
 }
 .tag__favorite-icon {
   color: var(--sidebar-entry-icon-foreground);
-  opacity: var(--opacity-strong);
+  opacity: var(--opacity-low);
 }
 
 .tag__leading {

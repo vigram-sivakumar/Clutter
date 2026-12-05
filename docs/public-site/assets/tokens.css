@@ -19,6 +19,12 @@
   --accent-dark: #007aff;
   --accent-hover: #008acc;
 
+  /* Opacity */
+  --opacity-low: 30%;
+  --opacity-medium: 50%;
+  --opacity-high: 75%;
+  --opacity-disabled: var(--opacity-medium);
+
   /* Motion */
   --duration-interaction: 120ms;
   --easing-interaction: ease;

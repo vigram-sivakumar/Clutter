@@ -20,7 +20,7 @@
 }
 
 .calendar-year {
-  opacity: var(--opacity-strong);
+  opacity: var(--opacity-low);
 }
 .calendar-actions {
   display: flex;

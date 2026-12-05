@@ -34,7 +34,7 @@
 }
 .page-header-controls__emoji:not(.page-header-controls__emoji--static):hover
   .app-icon {
-  opacity: var(--opacity-subtle);
+  opacity: var(--opacity-high);
   transition: opacity 120ms ease;
 }
 

@@ -66,7 +66,7 @@
 .space-page__avatar:hover .emoji-icon,
 .space-page__avatar:hover .space__initial,
 .space-page__avatar:hover .space__avatar {
-  opacity: var(--opacity-subtle);
+  opacity: var(--opacity-high);
 }
 .space-page__avatar--editable {
   cursor: pointer;

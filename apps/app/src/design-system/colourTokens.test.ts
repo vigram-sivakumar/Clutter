@@ -271,7 +271,7 @@ describe('shared underline colour contract', () => {
         const values = Object.fromEntries([...body!.matchAll(/--underline-([\w-]+):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.replace(/\s+/g, ' ').trim()]));
         expect(values).toEqual({
-          neutral: theme === 'dark' ? 'rgba(255, 255, 255, 0.15)' : 'rgb( from var(--foreground-tertiary) r g b / var(--opacity-strong) )',
+          neutral: theme === 'dark' ? 'rgba(255, 255, 255, 0.15)' : 'rgb( from var(--foreground-tertiary) r g b / var(--opacity-low) )',
           accent: 'color-mix( in srgb, var(--accent) 50%, transparent )',
         });
       }
@@ -706,5 +706,55 @@ describe('document-range selection surface contract', () => {
     expect(editorTheme).toMatch(/'&\.cm-focused > \.cm-scroller > \.cm-selectionLayer \.cm-selectionBackground':\s*\{\s*background:\s*'var\(--surface-selection\)'/);
     expect(read('features/markdown/editor/codemirror/blockRangeSelection.css')).toMatch(/background:\s*var\(--surface-selection\);\s*opacity:\s*1;/);
     expect(read('features/collection/components/collectionTokens.css')).toContain('--collection-selected-surface: rgba(35, 131, 226, 0.15);');
+  });
+});
+
+
+describe('shared theme-independent opacity contract', () => {
+  it('retires the old dimming-strength names in app and public-site sources', () => {
+    const obsolete = /--opacity-(?:strong|subtle)\b/;
+    const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
+      .filter((path) => obsolete.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(src, path));
+    expect(remaining).toEqual([]);
+  });
+
+  it('declares the four shared opacity roles once in root primitives, not in the themes', () => {
+    for (const [tokens, theme] of [
+      [join(src, 'design-system/tokens.css'), join(src, 'design-system/theme.css')],
+      [join(site, 'tokens.css'), join(site, 'theme.css')],
+    ] as const) {
+      const css = readFileSync(tokens, 'utf8');
+      expect(css.trimStart()).toMatch(/^:root\s*\{/);
+      const declarations = [...css.matchAll(/--opacity-([\w-]+):\s*([^;]+);/g)]
+        .map(([, role, value]) => [role, value?.trim()]);
+      expect(declarations).toEqual([
+        ['low', '30%'], ['medium', '50%'], ['high', '75%'],
+        ['disabled', 'var(--opacity-medium)'],
+      ]);
+      expect(readFileSync(theme, 'utf8')).not.toMatch(/--opacity-[\w-]+:/);
+    }
+  });
+
+  it('preserves each consumer role without introducing hover or selection state aliases', () => {
+    const read = (path: string) => readFileSync(join(src, path), 'utf8');
+    expect(read('components/drag-ghost/DragGhost.css')).toMatch(/\[data-drag-source='true'\]\s*\{[^}]*opacity:\s*var\(--opacity-low\);[^}]*pointer-events:\s*none/);
+    expect(read('components/calendar/components/header/Header.css')).toMatch(/\.calendar-year\s*\{[^}]*opacity:\s*var\(--opacity-low\)/);
+    expect(read('features/tags/sidebar/Tag.css')).toMatch(/\.tag__favorite-icon\s*\{[^}]*opacity:\s*var\(--opacity-low\)/);
+    for (const path of [
+      'components/space-details/SpaceDetails.css',
+      'features/settings/space-page/SpacePage.css',
+      'app/layouts/page/header/PageHeaderControls.css',
+    ]) {
+      expect(read(path)).toMatch(/:hover[^{}]*\{[^}]*opacity:\s*var\(--opacity-high\)/);
+    }
+    for (const path of [
+      'components/button/Button.css', 'components/entry/Entry.css',
+      'components/checkbox/Checkbox.css', 'components/switch/Switch.css',
+      'components/caret/Caret.css', 'features/markdown/editor/MarkdownEditor.css',
+      'features/markdown/editor/codemirror/pdf/PdfEmbedWidget.css',
+    ]) {
+      expect(read(path)).toContain('var(--opacity-disabled)');
+    }
   });
 });

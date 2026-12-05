@@ -501,7 +501,7 @@ describe('the stylesheet', () => {
 
   it('dims only the original with the shared theme token while preserving layout and pointer transparency', () => {
     const rule = css.match(/\[data-drag-source='true'\]\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(rule).toMatch(/opacity:\s*var\(--opacity-strong\)\s*;/);
+    expect(rule).toMatch(/opacity:\s*var\(--opacity-low\)\s*;/);
     expect(rule).toMatch(/pointer-events:\s*none\s*;/);
     expect(rule).not.toMatch(/visibility\s*:|display\s*:|transform\s*:/);
   });
