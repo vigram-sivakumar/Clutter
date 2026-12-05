@@ -689,7 +689,7 @@ describe('KNOWN DEFECT — configure and rendering disagree about what a layout 
       />
     );
 
-    expect(container.querySelector('.collection-card__media')).toBeNull();
+    expect(container.querySelector('.collection-card__media, .collection-image--banner')).toBeNull();
   });
 });
 

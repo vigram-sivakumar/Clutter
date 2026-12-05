@@ -52,7 +52,7 @@ describe('toNoteCardProps', () => {
     it('draws none by default', () => {
       const { container } = draw(entry());
 
-      expect(container.querySelector('.card-divider')).toBeNull();
+      expect(container.querySelector('.collection-card__divider')).toBeNull();
     });
 
     it('draws the rule between the header and the page', () => {
@@ -61,10 +61,10 @@ describe('toNoteCardProps', () => {
       const main = container.querySelector('.collection-card__main')!;
       expect([...main.children].map((c) => c.className.split(' ')[0])).toEqual([
         'collection-card__header',
-        'card-divider',
+        'collection-card__divider',
         'collection-card__content',
       ]);
-      expect(main.querySelector('.card-divider')).toHaveClass('card-divider');
+      expect(main.querySelector('.collection-card__divider')).toHaveClass('collection-card__divider');
     });
   });
 
@@ -192,13 +192,16 @@ describe('toNoteCardProps', () => {
   });
 
   describe('the cover', () => {
-    it("is the card's media, above the main section — not part of the page canvas", () => {
-      const { container } = draw(entry({ markdown: 'body', cover: 'Assets/hero.png' }));
+    it('puts the rounded cover below the optional divider inside content, separate from the page canvas', () => {
+      const { container } = draw(entry({ markdown: 'body', cover: 'Assets/hero.png' }), { divider: true });
 
       const card = container.firstElementChild!;
-      const img = card.querySelector('.collection-card__media img')!;
+      const content = card.querySelector('.collection-card__content')!;
+      const img = content.querySelector('img.collection-image--banner')!;
       expect(img.getAttribute('src')).toBe('app://vault/Assets/hero.png');
-      expect([...card.children].map((c) => c.className.split(' ')[0])).toEqual(['collection-card__media', 'collection-card__main']);
+      expect(card.querySelector('.collection-card__media')).toBeNull();
+      expect(content.previousElementSibling).toHaveAttribute('role', 'separator');
+      expect(img.nextElementSibling).toHaveClass('note-page-canvas');
       expect(container.querySelector('.note-page-canvas__cover')).toBeNull();
       expect(container.querySelector('.collection-card__header img')).toBeNull();
     });
@@ -206,7 +209,7 @@ describe('toNoteCardProps', () => {
     it('applies the saved above focal position to the crop', () => {
       const { container } = draw(entry({ markdown: '', cover: 'Assets/hero.png', coverPositionAbove: 20 }));
 
-      expect(container.querySelector<HTMLImageElement>('.collection-card__media img')!.style.objectPosition).toBe('50% 20%');
+      expect(container.querySelector<HTMLImageElement>('.collection-card__content img.collection-image--banner')!.style.objectPosition).toBe('50% 20%');
     });
 
     it('is omitted when hidden, absent or unresolvable — the card still has its canvas', () => {
@@ -219,7 +222,7 @@ describe('toNoteCardProps', () => {
         [entry({ cover: 'Assets/hero.png' }), { visible: ['name'] as PropertyId[] }],
       ] as const) {
         const { container } = draw(model, options);
-        expect(container.querySelector('.collection-card__media')).toBeNull();
+        expect(container.querySelector('.collection-card__media, .collection-image--banner')).toBeNull();
         expect(container.querySelector('.note-page-canvas')).not.toBeNull();
         cleanup();
       }

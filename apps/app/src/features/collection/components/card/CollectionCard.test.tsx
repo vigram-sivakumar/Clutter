@@ -37,13 +37,13 @@ describe('CollectionCard — slots', () => {
 
   it('knows nothing about what a slot holds — any node goes in', () => {
     render(
-      <CollectionCard header="h" media={<canvas data-testid="c" />} divider={<hr data-testid="d" />}>
+      <CollectionCard header="h" media={<canvas data-testid="c" />} divider>
         <svg data-testid="s" />
       </CollectionCard>
     );
 
     expect(screen.getByTestId('c')).toBeInTheDocument();
-    expect(screen.getByTestId('d')).toBeInTheDocument();
+    expect(screen.getByRole('separator')).toBeInTheDocument();
     expect(screen.getByTestId('s')).toBeInTheDocument();
   });
 });
@@ -56,47 +56,37 @@ describe('CollectionCard — structure', () => {
 
   it('has two top-level parts, media then main — and the main holds header, divider, content in that order', () => {
     const { container } = render(
-      <CollectionCard header="h" media="m" divider={<hr className="rule" />}>
+      <CollectionCard header="h" media="m" divider>
         c
       </CollectionCard>
     );
 
     expect(order(card(container))).toEqual(['media', 'main']);
-    expect(mainOrder(card(container))).toEqual(['collection-card__header', 'rule', 'collection-card__content']);
+    expect(mainOrder(card(container))).toEqual(['collection-card__header', 'collection-card__divider', 'collection-card__content']);
   });
 
-  it('draws the divider only between a header and content: not with one of them missing', () => {
-    const divider = <hr data-testid="d" />;
-
-    const { container: noContent } = render(<CollectionCard header="h" divider={divider} />);
-    expect(noContent.querySelector('[data-testid="d"]')).toBeNull();
-    cleanup();
-    const { container: noHeader } = render(<CollectionCard divider={divider}>c</CollectionCard>);
-    expect(noHeader.querySelector('[data-testid="d"]')).toBeNull();
-  });
-
-  it('showContent={false} hides the content and with it the divider', () => {
-    const { container } = render(
-      <CollectionCard header="h" divider={<hr data-testid="d" />} showContent={false}>
-        c
-      </CollectionCard>
-    );
-
-    expect(container.querySelector('.collection-card__content')).toBeNull();
-    expect(container.querySelector('[data-testid="d"]')).toBeNull();
-    expect(container.querySelector('.collection-card__header')).not.toBeNull();
-    expect(container.querySelector('.collection-card__main--content')).toBeNull();
-  });
-
-  it('showDivider={false} hides only the divider', () => {
-    const { container } = render(
-      <CollectionCard header="h" divider={<hr data-testid="d" />} showDivider={false}>
-        c
-      </CollectionCard>
-    );
-
-    expect(container.querySelector('[data-testid="d"]')).toBeNull();
+  it('draws the boolean divider only between a header and content', () => {
+    const { container, rerender } = render(<CollectionCard header="h" divider />);
+    expect(screen.queryByRole('separator')).toBeNull();
+    rerender(<CollectionCard divider>c</CollectionCard>);
+    expect(screen.queryByRole('separator')).toBeNull();
+    rerender(<CollectionCard header="h" divider>c</CollectionCard>);
+    expect(screen.getByRole('separator')).toHaveClass('collection-card__divider');
+    rerender(<CollectionCard header="h" divider={false}>c</CollectionCard>);
+    expect(screen.queryByRole('separator')).toBeNull();
     expect(container.querySelector('.collection-card__content')).toHaveTextContent('c');
+    rerender(<CollectionCard header="h" divider />);
+    expect(container.querySelector('.collection-card__content')).toBeNull();
+    expect(screen.queryByRole('separator')).toBeNull();
+  });
+
+  it('does not create a section for conditional false content and preserves numeric content', () => {
+    const { container, rerender } = render(<CollectionCard header="h" divider>{false}</CollectionCard>);
+    expect(container.querySelector('.collection-card__content')).toBeNull();
+    expect(screen.queryByRole('separator')).toBeNull();
+    rerender(<CollectionCard header="h" divider>{0}</CollectionCard>);
+    expect(container.querySelector('.collection-card__content')).toHaveTextContent('0');
+    expect(screen.getByRole('separator')).toBeInTheDocument();
   });
 
   it('marks the main section as holding content (it then has no bottom padding and fills the card)', () => {
@@ -107,12 +97,11 @@ describe('CollectionCard — structure', () => {
     expect(container.querySelector('.collection-card__main')).toHaveClass('collection-card__main--content');
   });
 
-  it('sets the media height only when given one', () => {
-    const { container, rerender } = render(<CollectionCard media="m" />);
+  it('renders media with no content or artificial height override', () => {
+    const { container } = render(<CollectionCard media="m" header="h" aspectRatio="4 / 5" />);
+    expect(card(container).querySelector('.collection-card__media')).toHaveTextContent('m');
+    expect(card(container).querySelector('.collection-card__content')).toBeNull();
     expect(card(container).style.getPropertyValue('--collection-card-media-height')).toBe('');
-
-    rerender(<CollectionCard media="m" mediaHeight="100%" />);
-    expect(card(container).style.getPropertyValue('--collection-card-media-height')).toBe('100%');
   });
 
   it('is not empty by default; isEmpty marks the quiet "add something" card and keeps its content', () => {
@@ -248,8 +237,25 @@ describe('CollectionCard.css', () => {
     expect(css).not.toMatch(/gradient/);
   });
 
-  it('the main section carries the one padding and the one gap between its children', () => {
+  it('the main section owns the inset and gap; content has no bottom padding', () => {
     expect(css).toMatch(/\.collection-card__main\s*\{[^}]*padding:\s*var\(--collection-card-inset\)[^}]*gap:\s*var\(--collection-card-inset\)/);
-    expect(css).toMatch(/\.collection-card__main--content\s*\{[^}]*padding-bottom:\s*0/);
+    expect(css).toMatch(/\.collection-card__main--content\s*\{[^}]*padding:\s*var\(--space-12\) var\(--space-12\) 0/);
+  });
+});
+
+describe('CollectionCard layout contract', () => {
+  const css = readFileSync(join(__dirname, 'CollectionCard.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  it('lets media grow without padding or a caller-supplied height', () => {
+    const rule = css.match(/\.collection-card__media\s*\{([^}]+)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/flex:\s*1 1 56px/);
+    expect(rule).not.toMatch(/\bpadding/);
+    expect(css).not.toContain('--collection-card-media-height');
+  });
+
+  it('keeps the separator inside the padded main section with no spacing of its own', () => {
+    const rule = css.match(/\.collection-card__divider\s*\{([^}]+)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/height:\s*1px/);
+    expect(rule).not.toMatch(/\b(?:margin|padding)/);
   });
 });

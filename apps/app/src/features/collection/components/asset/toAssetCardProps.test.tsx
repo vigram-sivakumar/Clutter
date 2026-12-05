@@ -120,10 +120,10 @@ describe('toAssetCardProps', () => {
     const card = container.firstElementChild as HTMLElement;
     const [first, second] = [...card.children];
     expect(first).toHaveClass('collection-card__media');
-    expect(card.style.getPropertyValue('--collection-card-media-height')).toBe('100%');
+    expect(card.style.getPropertyValue('--collection-card-media-height')).toBe('');
     expect(second).toHaveClass('collection-card__main');
     expect(second!.querySelector('.collection-card__header .card-title-section__title')).not.toBeNull();
-    expect(card.querySelector('.collection-card__content, .card-divider')).toBeNull();
+    expect(card.querySelector('.collection-card__content, .collection-card__divider')).toBeNull();
   });
 
   it('with the name not visible, drops the title section and leaves the media', () => {
@@ -146,7 +146,7 @@ describe('toAssetCardProps', () => {
     ]);
     expect(header.querySelector('.card-title-section__description')).toHaveTextContent('12 KB');
     const line = header.querySelector('.card-title-section__metadata')!;
-    expect(line).toHaveClass('card-title-section__metadata--vertical');
+    expect(line).toHaveClass('card-title-section__metadata');
     const rows = [...line.querySelectorAll('.card-title-section__metadata-item')];
     expect(rows.map((row) => row.textContent!.split(' ')[0])).toEqual(['Created', 'Edited']);
     // One string per line — no label span apart from a value span.

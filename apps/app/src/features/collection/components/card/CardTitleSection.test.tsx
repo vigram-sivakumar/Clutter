@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -66,36 +68,13 @@ describe('CardTitleSection', () => {
     expect([...items].every((item) => item.children.length === 0)).toBe(true);
   });
 
-  it('lays metadata out horizontally by default and vertically on request', () => {
+  it('uses a single vertical metadata layout with no reserved empty rows', () => {
+    const css = readFileSync(join(__dirname, 'CardTitleSection.css'), 'utf8');
+    expect(css).toMatch(/\.card-title-section__metadata\s*\{[^}]*flex-direction:\s*column/);
     const { container, rerender } = render(<CardTitleSection title="Plan" metadata={['a', 'b']} />);
-    expect(container.querySelector('.card-title-section__metadata')).toHaveClass(
-      'card-title-section__metadata--horizontal'
-    );
-
-    rerender(<CardTitleSection title="Plan" metadata={['a', 'b']} metadataLayout="vertical" />);
-    expect(container.querySelector('.card-title-section__metadata')).toHaveClass(
-      'card-title-section__metadata--vertical'
-    );
-  });
-
-  it('reserves metadata height: min lines show even with fewer items or none', () => {
-    const { container, rerender } = render(<CardTitleSection title="Plan" minMetadataLines={2} />);
-    let metadata = container.querySelector('.card-title-section__metadata') as HTMLElement;
-    expect(metadata).not.toBeNull();
-    expect(metadata.style.getPropertyValue('--card-title-section-min-lines')).toBe('2');
-    expect(metadata.children).toHaveLength(0);
-
-    rerender(<CardTitleSection title="Plan" metadata={['a']} minMetadataLines={2} />);
-    metadata = container.querySelector('.card-title-section__metadata') as HTMLElement;
-    expect(metadata.style.getPropertyValue('--card-title-section-min-lines')).toBe('2');
-    expect(metadata.children).toHaveLength(1);
-  });
-
-  it('reserves nothing by default', () => {
-    const { container } = render(<CardTitleSection title="Plan" metadata={['a']} />);
-
-    const metadata = container.querySelector('.card-title-section__metadata') as HTMLElement;
-    expect(metadata.style.getPropertyValue('--card-title-section-min-lines')).toBe('0');
+    expect(container.querySelectorAll('.card-title-section__metadata-item')).toHaveLength(2);
+    rerender(<CardTitleSection title="Plan" metadata={[]} />);
+    expect(container.querySelector('.card-title-section__metadata')).toBeNull();
   });
 
   it('adds a className to the root', () => {

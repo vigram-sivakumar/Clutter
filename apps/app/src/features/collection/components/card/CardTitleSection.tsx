@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { AppIcon, type SystemIcon } from '@shared/icon';
 import './CardTitleSection.css';
 
@@ -16,14 +16,6 @@ export interface CardTitleSectionProps {
 
   /** One plain string per item ("Created 2 Sept, 15:30"). Each truncates on its own. */
   metadata?: readonly string[];
-  /** `horizontal`: items on one line; `vertical`: one item per line. */
-  metadataLayout?: 'horizontal' | 'vertical';
-  /**
-   * Reserves room for at least this many metadata lines even when there are fewer (or none), so
-   * cards whose headers carry different amounts of metadata still come out the same height.
-   */
-  minMetadataLines?: number;
-
   className?: string;
 }
 
@@ -40,14 +32,11 @@ export function CardTitleSection({
   titleContent,
   description,
   metadata,
-  metadataLayout = 'horizontal',
-  minMetadataLines = 0,
   className,
 }: CardTitleSectionProps) {
   const hasTitle = titleContent !== undefined || Boolean(title);
   const hasLeading = Boolean(icon || emoji);
   const items = metadata ?? [];
-  const reservesMetadata = items.length > 0 || minMetadataLines > 0;
 
   return (
     <div
@@ -66,11 +55,8 @@ export function CardTitleSection({
 
       {description && <div className="card-title-section__description">{description}</div>}
 
-      {reservesMetadata && (
-        <div
-          className={['card-title-section__metadata', `card-title-section__metadata--${metadataLayout}`].join(' ')}
-          style={{ '--card-title-section-min-lines': minMetadataLines } as CSSProperties}
-        >
+      {items.length > 0 && (
+        <div className="card-title-section__metadata">
           {items.map((item, index) => (
             <span key={`${index}:${item}`} className="card-title-section__metadata-item">
               {item}

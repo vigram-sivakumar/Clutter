@@ -1,5 +1,4 @@
 import { showsDescriptionSnippet } from './toNoteTagContent';
-import { CardDivider } from '@features/collection/components/card/CardDivider';
 import { CardTitleSection } from '@features/collection/components/card/CardTitleSection';
 import type { CollectionCardProps } from '@features/collection/components/card/CollectionCard';
 import { CollectionImage } from '@features/collection/components/media/CollectionImage';
@@ -29,13 +28,8 @@ export interface NoteCardOptions {
   readonly divider?: boolean;
 }
 
-/**
- * A note as a card: its cover as the card's media (when it has one the resolver
- * can load), then the title section (title, description, edited date) at real
- * size, an optional divider, and the note's page — the body, as one scaled
- * canvas (`NotePageCanvas`) that runs to the card's bottom edge. The
- * note-specific part is this mapping: which field fills which part, and the
- * card's shape. Drawing it is `CollectionCard`'s job.
+/** A note supplies its details, optional inset divider, rounded cover and body
+ * to the generic card. Cover stays independent of the scaled body.
  */
 export function toNoteCardProps(
   entry: CollectionEntryModel,
@@ -47,7 +41,6 @@ export function toNoteCardProps(
   const coverUrl = visible.includes('cover') ? resolveNoteCoverUrl(entry.values.cover, false, resolvers) : null;
 
   return {
-    media: coverUrl ? <CollectionImage src={coverUrl} positionY={entry.coverPositionAbove} /> : undefined,
     header: (
       <CardTitleSection
         icon="note"
@@ -55,12 +48,17 @@ export function toNoteCardProps(
         title={entry.values.name}
         description={showsDescriptionSnippet(entry, visible) ? entry.values.description : undefined}
         metadata={dates}
-        metadataLayout="vertical"
       />
     ),
-    divider: divider ? <CardDivider /> : undefined,
-    // The card's main section pads the page, so the canvas has no inset of its own.
-    children: <NotePageCanvas markdown={entry.markdown} resolvers={resolvers} inset="0px" />,
+    divider,
+    children: (
+      <>
+        {coverUrl && (
+          <CollectionImage className="collection-image--banner" src={coverUrl} positionY={entry.coverPositionAbove} />
+        )}
+        <NotePageCanvas markdown={entry.markdown} resolvers={resolvers} inset="0px" />
+      </>
+    ),
     aspectRatio: NOTE_CARD_ASPECT_RATIO,
     isSelected: entry.selected,
     onClick: entry.onClick,

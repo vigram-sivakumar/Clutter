@@ -242,10 +242,11 @@ describe('CollectionBody — Card mode (viewMode="card")', () => {
         <CollectionBody notes={[entry()]} viewMode="card" visible={visible} previewResolvers={resolvers} />
       ).container;
 
-    it('a card always shows the cover (as its media, above the title section) and the content (the page canvas)', () => {
+    it('a card shows the inset cover below its title section, followed by the body', () => {
       const container = renderCard();
 
-      expect(container.querySelector('.collection-card__media .collection-image')).toBeInTheDocument();
+      expect(container.querySelector('.collection-card__content .collection-image--banner')).toBeInTheDocument();
+      expect(container.querySelector('.collection-card__media')).toBeNull();
       expect(container.querySelector('.note-page-canvas__cover')).toBeNull();
       expect(container.querySelector('.note-page-canvas h1')?.textContent).toBe('Heading');
     });
@@ -253,7 +254,7 @@ describe('CollectionBody — Card mode (viewMode="card")', () => {
     it('hides the cover when the Cover image property is off; the canvas is unaffected', () => {
       const container = renderCard(noteVisible('cover'));
 
-      expect(container.querySelector('.collection-card__media')).toBeNull();
+      expect(container.querySelector('.collection-card__media, .collection-image--banner')).toBeNull();
       expect(container.querySelector('.note-page-canvas h1')?.textContent).toBe('Heading');
     });
 

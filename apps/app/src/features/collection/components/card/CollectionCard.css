@@ -5,7 +5,7 @@
  * no `margin` anywhere.
  */
 .collection-card {
-  /* The one value: the main section's padding on every side and the gap between its children. */
+  /* Default details inset and section gap. The inset body uses the larger approved spacing. */
   --collection-card-inset: var(--space-8);
 
   position: relative;
@@ -42,9 +42,8 @@
 
 /* ---- media: flush with the card's top and sides (the card's radius clips it) ---- */
 .collection-card__media {
-  /* Shrinks (never grows) when the card is too short for it, so a full-height banner leaves the main section its room. */
-  flex: 0 1 auto;
-  height: var(--collection-card-media-height, 56px);
+  /* Fills the remaining space; a small intrinsic basis also supports unconstrained cards. */
+  flex: 1 1 56px;
   min-height: 0;
   min-width: 0;
   overflow: hidden;
@@ -63,17 +62,26 @@
 .collection-card__main--content {
   flex: 1 1 0;
   min-height: 0;
-  padding-bottom: 0;
+  padding: var(--space-12) var(--space-12) 0;
 }
 
 .collection-card__header {
   flex: none;
   min-width: 0;
 }
+/* The main section supplies the separator's inset and spacing. */
+.collection-card__divider {
+  flex: none;
+  height: 1px;
+  min-width: 0;
+  background: var(--border-medium);
+}
+
 .collection-card__content {
   display: flex;
   flex: 1;
   flex-direction: column;
+  gap: var(--collection-card-inset);
   min-height: 0;
   min-width: 0;
   overflow: hidden;

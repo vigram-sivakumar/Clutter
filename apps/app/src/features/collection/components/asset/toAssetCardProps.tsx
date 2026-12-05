@@ -63,8 +63,6 @@ export function toAssetCardProps(
   return {
     aspectRatio: ASSET_CARD_ASPECT_RATIO,
     media: <AssetPreview kind={asset.kind} url={url} />,
-    mediaHeight: '100%',
-    showContent: false,
     header:
       showTitle || size !== undefined || dates.length > 0 ? (
         <CardTitleSection
@@ -73,7 +71,6 @@ export function toAssetCardProps(
           titleContent={showTitle ? titleContent : undefined}
           description={size}
           metadata={dates}
-          metadataLayout="vertical"
         />
       ) : undefined,
     isSelected,

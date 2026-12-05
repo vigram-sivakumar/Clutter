@@ -6,21 +6,14 @@ import './CollectionCard.css';
 
 export interface CollectionCardProps
   extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'title' | 'onClick'> {
-  /** A banner across the very top of the card, edge to edge (an image, normally), cropped to its height. */
+  /** Edge-to-edge media above the details. Fills available height. */
   media?: ReactNode;
-  /** A section above the content, at real size — normally a CardTitleSection, but the card does not know or care. */
+  /** Padded details at natural height. */
   header?: ReactNode;
-  /** A rule between the header and the content — normally a CardDivider; drawn only when the card has both. */
-  divider?: ReactNode;
-  /** The main content. It fills whatever height the media and header leave, and runs to the card's bottom edge. */
+  /** Draw a separator between the header and the inset content. */
+  divider?: boolean;
+  /** Inset content filling the remaining space. */
   children?: ReactNode;
-
-  /** How tall the media is — a CSS length (`'100%'` for the whole card, leaving the header what it needs). Default 66px. */
-  mediaHeight?: string | number;
-  /** `false` hides the content, and with it the divider. Default true. */
-  showContent?: boolean;
-  /** `false` hides the divider even when one is given. Default true. */
-  showDivider?: boolean;
 
   /** The card's fixed shape: a width / height number, or a CSS ratio such as `'3 / 4'`. Omit and the card is as tall as its content. */
   aspectRatio?: number | string;
@@ -43,27 +36,17 @@ export interface CollectionCardProps
   onClick?: (event: MouseEvent<HTMLDivElement>) => void;
 }
 
-/**
- * A bounded card surface — fill, border, radius, hover, selected, focus — with
- * two top-level parts, arranged in normal flow (nothing is positioned over
- * anything else): the media, a banner flush with the card's top and sides; and
- * the main section, which holds the header, the divider and the content. The
- * main section pads itself on every side and spaces its children with one gap;
- * when it holds content it drops its bottom padding, so the content runs to the
- * card's edge. Every part is optional and the card never looks inside any of
- * them. What a card shows is the caller's content; what it does when clicked is
- * the caller's `onClick`, wired through the shared activation behavior (nested
- * controls keep their own clicks).
+/** Shared card surface: optional media, then one padded main section with header,
+ * divider and content. The caller supplies presentation; this shell owns layout
+ * and shared activation/selection. Media and content both participate in normal
+ * flex layout if supplied together. No domain-specific variants.
  */
 export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(function CollectionCard(
   {
     media,
     header,
-    divider,
+    divider = false,
     children,
-    mediaHeight,
-    showContent = true,
-    showDivider = true,
     aspectRatio,
     isSelected = false,
     isEmpty = false,
@@ -79,11 +62,11 @@ export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(fu
 ) {
   const cardStyle: CSSProperties = {
     ...(aspectRatio !== undefined && { aspectRatio: String(aspectRatio) }),
-    ...(mediaHeight !== undefined && { '--collection-card-media-height': mediaHeight }),
     ...style,
   } as CSSProperties;
 
-  const hasContent = showContent && Boolean(children);
+  const hasContent = children !== undefined && children !== null && children !== false && children !== true;
+  const hasHeader = header !== undefined && header !== null && header !== false && header !== true;
 
   return (
     <div
@@ -105,10 +88,10 @@ export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(fu
       style={cardStyle}
     >
       {media && <div className="collection-card__media">{media}</div>}
-      {(header || hasContent) && (
+      {(hasHeader || hasContent) && (
         <div className={['collection-card__main', hasContent && 'collection-card__main--content'].filter(Boolean).join(' ')}>
-          {header && <div className="collection-card__header">{header}</div>}
-          {header && hasContent && showDivider && divider}
+          {hasHeader && <div className="collection-card__header">{header}</div>}
+          {hasHeader && hasContent && divider && <div className="collection-card__divider" role="separator" />}
           {hasContent && <div className="collection-card__content">{children}</div>}
         </div>
       )}
