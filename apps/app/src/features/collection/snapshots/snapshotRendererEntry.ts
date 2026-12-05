@@ -7,6 +7,7 @@ import '@styles/base.css';
 import '@styles/font.css';
 import '@styles/utilities.css';
 import { SnapshotRenderSurface } from './SnapshotRenderSurface';
+import { snapshotCaptureHeight } from './snapshotGeometry';
 import { createSnapshotResolvers, type SnapshotRenderJob } from './SnapshotRenderJob';
 import { readMarkdownItalicFont, writeMarkdownItalicFont, installMarkdownItalicFontSync } from '@shared/helpers/markdownItalicFontPreference';
 import { readTableHeaderRow, writeTableHeaderRow, readTableHeaderColumn, writeTableHeaderColumn, installTableHeaderSync } from '@shared/helpers/tableHeaderPreference';
@@ -109,10 +110,8 @@ function state() {
   for (const image of parent.querySelectorAll('img')) {
     if (!image.closest('[hidden]') && !image.complete) return null;
   }
-  const canonicalWidth = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--editor-width-max'));
-  if (!Number.isFinite(canonicalWidth) || Math.abs(rect.width - canonicalWidth) > 0.5 || rect.height <= 0) return null;
-  // Provisional useful body cap based on the approved portrait shape.
-  const height = Math.min(Math.ceil(rect.height), Math.ceil(rect.width * 1.25));
+  const height = snapshotCaptureHeight(rect.width, rect.height);
+  if (height === null) return null;
   observeChanges(observer.takeRecords());
   return {
     generation, revision, x: rect.x, y: rect.y, width: rect.width, height,

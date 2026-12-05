@@ -207,7 +207,7 @@ static double number(NSDictionary *state, NSString *key) {
             || fabs((double)bitmap.pixelsHigh - 720.0 * h / w) > 2.0) {
             [self finish:nil]; return;
         }
-        if (traceActive) fprintf(stderr, "SNAPSHOT_TRACE raster width=%ld height=%ld dpr=%.2f\n", (long)bitmap.pixelsWide, (long)bitmap.pixelsHigh, dpr);
+        if (traceActive) fprintf(stderr, "SNAPSHOT_TRACE raster width=%ld height=%ld dpr=%.2f layout_width=%.2f layout_height=%.2f\n", (long)bitmap.pixelsWide, (long)bitmap.pixelsHigh, dpr, w, h);
         self.stage = @"encode";
         NSData *png = [bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
         if (!png || png.length > 8 * 1024 * 1024) { [self finish:nil]; return; }

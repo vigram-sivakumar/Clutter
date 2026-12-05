@@ -1,4 +1,5 @@
 import type { SnapshotRenderJob } from './SnapshotRenderJob';
+import { SNAPSHOT_GEOMETRY } from './snapshotGeometry';
 
 /** An opaque root identity borrowed from the effective body read model. */
 export interface SnapshotRoot {
@@ -57,7 +58,7 @@ export async function fingerprintSnapshot(
 ): Promise<string> {
   if (!rendererIdentity) throw new Error('Missing snapshot renderer identity');
   const bytes = new TextEncoder().encode(JSON.stringify(canonical({
-    job, rendererIdentity, dependencies: dependencyIdentity,
+    job, rendererIdentity, geometry: SNAPSHOT_GEOMETRY, dependencies: dependencyIdentity,
   })));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');

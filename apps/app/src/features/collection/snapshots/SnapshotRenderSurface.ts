@@ -4,6 +4,7 @@ import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '@featu
 import { createEditorView } from '@features/markdown/editor/codemirror/createEditorView';
 import '@features/markdown/editor/editorSurfaceStyles';
 import '../components/collectionTokens.css';
+import { SNAPSHOT_GEOMETRY } from './snapshotGeometry';
 
 /** The actual editor's semantic inputs, supplied by the future Space adapter.
  * No lookup, source mutation, or action callbacks belong to this surface.
@@ -35,9 +36,9 @@ export class SnapshotRenderSurface {
     this.host.className = 'markdown__editor';
     this.host.setAttribute('inert', '');
     this.host.setAttribute('aria-hidden', 'true');
-    // Same canonical width token as the normal editor. This selects the
-    // editor's maximum layout width, not a separate snapshot stylesheet.
-    this.host.style.width = 'var(--editor-width-max)';
+    // Owner-approved narrow preview layout; normal editor CSS and font
+    // sizes remain shared. Native raster resolution is independent.
+    this.host.style.width = `${SNAPSHOT_GEOMETRY.layoutWidth}px`;
     this.host.style.backgroundColor = 'var(--collection-card-surface)';
     parent.appendChild(this.host);
   }
