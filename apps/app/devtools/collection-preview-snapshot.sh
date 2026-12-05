@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
 # Isolated feasibility probe only. No app entrypoint, production command, cache, or dependency changes.
 # Run on macOS with existing npm dependencies: bash apps/app/devtools/collection-preview-snapshot.sh
-# Optional separate visible reference: append --visible-reference (test window, never activates).
+# Optional --visible-reference (nonactivating); --diagnose-hidden or --foreground-reference (focused diagnostic).
+# Only --foreground-reference intentionally activates a synthetic test window. Never use that mode in production.
 # No production styles are reimplemented. Only fixture host geometry/background is set here.
 set -euo pipefail
 if [[ $(uname -s) != Darwin ]]; then echo 'Requires real macOS WebKit/AppKit.' >&2; exit 1; fi
 mode=hidden
-if [[ ${1:-} == --visible-reference ]]; then mode=visible-reference; shift; fi
-if [[ $# != 0 ]]; then echo 'Usage: collection-preview-snapshot.sh [--visible-reference]' >&2; exit 2; fi
+case "${1:-}" in
+  --visible-reference) mode=visible-reference; shift ;;
+  --diagnose-hidden) mode=diagnose-hidden; shift ;;
+  --foreground-reference) mode=foreground-reference; shift ;;
+esac
+if [[ $# != 0 ]]; then echo 'Usage: collection-preview-snapshot.sh [--visible-reference|--diagnose-hidden|--foreground-reference]' >&2; exit 2; fi
 app=$(cd "$(dirname "$0")/.." && pwd)
 fixture=$(mktemp -d "$app/devtools/collection-preview-probe.XXXXXX")
 out=$(mktemp -d "${TMPDIR:-/tmp}/clutter-preview-probe.XXXXXX")
@@ -39,6 +44,7 @@ import { forceParsing, syntaxTree } from '@codemirror/language';
 import { historyField } from '@codemirror/commands';
 import { buildEditorExtensions } from '@features/markdown/editor/codemirror/buildEditorExtensions';
 import { createEditorView } from '@features/markdown/editor/codemirror/createEditorView';
+import { fencedCodeVisualBounds, docRelativeBase } from '@features/markdown/editor/codemirror/fencedCode/fencedCodeBlockGeometry';
 
 // Only synthetic content. No application session, Space, IPC or user files.
 const host = document.querySelector<HTMLElement>('#capture')!;
@@ -54,6 +60,19 @@ let generation = 0;
 let fontsReady = false;
 let fixtureName = '';
 let source = '';
+let measureReads = 0;
+let measureWrites = 0;
+let frameCallbacks = 0;
+let measureRequests = 0;
+function requestDiagnosticMeasure(editor: NonNullable<typeof view>) {
+  const current = generation;
+  measureRequests++;
+  editor.requestMeasure({
+    read() { if (current === generation && editor === view) measureReads++; return null; },
+    write() { if (current === generation && editor === view) measureWrites++; },
+  });
+  requestAnimationFrame(() => { if (current === generation && editor === view) frameCallbacks++; });
+}
 const probe = {
   mount(name: string, theme: string) {
     const current = ++generation;
@@ -62,6 +81,7 @@ const probe = {
     fixtureName = name;
     source = name === 'long' ? long : name === 'trailing' ? trailing : short;
     fontsReady = false;
+    measureReads = measureWrites = frameCallbacks = measureRequests = 0;
     view = createEditorView({ doc: source, parent: host, readOnly: true, enableHistory: false, enableFolding: false,
       extensions: buildEditorExtensions({ readOnly: true, hostPageId: 'synthetic-preview-probe',
         resolveWikiLink: noop, resolvePageEmbed: noop,
@@ -72,16 +92,25 @@ const probe = {
       }),
     });
     forceParsing(view, view.state.doc.length, 100);
-    view.requestMeasure();
+    requestDiagnosticMeasure(view);
     void document.fonts.ready.then(() => {
       if (generation !== current || !view) return;
       fontsReady = true;
-      view.requestMeasure();
+      requestDiagnosticMeasure(view);
     });
     return current;
   },
+  measure() {
+    if (!view) return false;
+    requestDiagnosticMeasure(view);
+    // Public layout query, not private CM6 measure(), and no source or decoration changes.
+    view.lineBlockAt(0);
+    return true;
+  },
   state() {
     if (!view) return { ready: false };
+    const contentHeightBeforeRead = view.contentHeight;
+    const measureBeforeRead = { measureReads, measureWrites, frameCallbacks, measureRequests };
     const rect = host.getBoundingClientRect();
     const widthToken = parseFloat(getComputedStyle(host).getPropertyValue('--editor-width-max'));
     const table = host.querySelector('.cm-table-widget table');
@@ -97,18 +126,25 @@ const probe = {
         display: s.display, visibility: s.visibility, opacity: s.opacity, background: s.backgroundColor,
         border: s.border, zIndex: s.zIndex, position: s.position, overflow: s.overflow };
     };
-    const fences: { from: number; to: number; top: number; bottom: number }[] = [];
+    const fences: { from: number; to: number; top: number; bottom: number; visualTop: number; visualBottom: number }[] = [];
     syntaxTree(view.state).iterate({ enter(node) {
       if (node.name !== 'FencedCode' || !view) return;
       const top = view.lineBlockAt(node.from).top;
       const bottom = view.lineBlockAt(Math.max(node.from, node.to - 1)).bottom;
-      fences.push({ from: node.from, to: node.to, top, bottom });
+      const bounds = fencedCodeVisualBounds(view, node);
+      fences.push({ from: node.from, to: node.to, top, bottom, visualTop: bounds.top, visualBottom: bounds.bottom });
     } });
     const markers = Array.from(host.querySelectorAll('.cm-fenced-code-bg')).map(describe);
     const codeLines = Array.from(host.querySelectorAll('.cm-code-block-line')).map(describe);
     const layers = Array.from(host.querySelectorAll('.cm-fenced-code-bg-layer')).map(describe);
     const surfaceReady = markers.length === 1 && markers.every(m => m.width > 0 && m.height > 0 && m.display !== 'none' && m.visibility !== 'hidden' && m.opacity !== '0');
-    return { fences, markers, codeLines, layers, surfaceReady, visibleRanges: view.visibleRanges, viewport: view.viewport,
+    const base = docRelativeBase(view);
+    const contentRect = view.contentDOM.getBoundingClientRect();
+    const geometryMatches = surfaceReady && codeLines.length > 0 && Math.abs(markers[0]!.y - codeLines[0]!.y) < 1 && Math.abs(markers[0]!.height - (codeLines[codeLines.length - 1]!.y + codeLines[codeLines.length - 1]!.height - codeLines[0]!.y)) < 1;
+    return { fences, markers, codeLines, layers, surfaceReady, geometryMatches, visibleRanges: view.visibleRanges, viewport: view.viewport,
+      inView: view.inView, documentTop: view.documentTop, documentPadding: view.documentPadding,
+      baseTop: base.top - rect.y, contentDOMHeight: contentRect.height,
+      contentHeightBeforeRead, measureBeforeRead, measureReads, measureWrites, frameCallbacks, measureRequests,
       contentHeight: view.contentHeight,
       ready: fontsReady && valid && Number.isFinite(widthToken) && Math.abs(rect.width - widthToken) < 0.5 && rect.height > 0,
       generation, fixtureName, theme: document.documentElement.dataset.theme, fontsReady, valid, label,
@@ -129,19 +165,28 @@ import WebKit
 // This standalone harness uses Apple's public API; Tauri IPC/asset permissions remain a later gate.
 enum ProbeError: Error { case failure(String) }
 let application = NSApplication.shared
-_ = application.setActivationPolicy(.accessory)
-let frontBefore = NSWorkspace.shared.frontmostApplication?.processIdentifier
+let mode = CommandLine.arguments[3]
+let foregroundReference = mode == "foreground-reference"
+let diagnostic = foregroundReference || mode == "diagnose-hidden"
+let visibleReference = mode == "visible-reference"
+let previousApp = NSWorkspace.shared.frontmostApplication
+let frontBefore = previousApp?.processIdentifier
+_ = application.setActivationPolicy(foregroundReference ? .regular : .accessory)
 let output = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
-let visibleReference = CommandLine.arguments[3] == "visible-reference"
 let configuration = WKWebViewConfiguration()
 configuration.websiteDataStore = .nonPersistent()
 let frame = CGRect(x: 0, y: 0, width: 1000, height: 1600)
-let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+let window = NSWindow(contentRect: frame, styleMask: foregroundReference ? [.titled, .closable] : [.borderless], backing: .buffered, defer: false)
+window.title = "Clutter — synthetic snapshot diagnostic"
 window.isReleasedWhenClosed = false
 let webview = WKWebView(frame: frame, configuration: configuration)
 window.contentView = webview
-// Only the explicitly requested reference run may show a test window. Never activate it.
-if visibleReference { window.orderFrontRegardless() } else { window.orderOut(nil) }
+// Only the explicit foreground diagnostic may activate the app. Production must remain hidden.
+if foregroundReference {
+    window.center()
+    window.makeKeyAndOrderFront(nil)
+    application.activate(ignoringOtherApps: true)
+} else if visibleReference { window.orderFrontRegardless() } else { window.orderOut(nil) }
 func awaitCallback<T>(_ seconds: TimeInterval, _ start: (@escaping (Result<T, Error>) -> Void) -> Void) throws -> T {
     var result: Result<T, Error>?
     start { result = $0 }
@@ -174,7 +219,7 @@ func number(_ state: [String: Any], _ key: String) throws -> CGFloat {
 var results: [[String: Any]] = []
 var failures: [String] = []
 func writeReport() {
-    let report: [String: Any] = ["mode": visibleReference ? "visible-reference" : "hidden", "os": ProcessInfo.processInfo.operatingSystemVersionString,
+    let report: [String: Any] = ["mode": mode, "os": ProcessInfo.processInfo.operatingSystemVersionString,
         "architecture": ProcessInfo.processInfo.environment["HOSTTYPE"] ?? "see architecture.txt",
         "windowVisible": window.isVisible, "windowKey": window.isKeyWindow,
         "frontmostBefore": frontBefore as Any? ?? NSNull(),
@@ -188,21 +233,42 @@ do {
     guard let url = URL(string: CommandLine.arguments[1]), url.scheme == "http", url.host == "127.0.0.1" else { throw ProbeError.failure("Expected loopback fixture URL") }
     webview.load(URLRequest(url: url))
     try waitFor { (try? js("typeof window.snapshotProbe === 'object'")) as? Bool == true }
+    if foregroundReference {
+        print("Foreground reference: keep this synthetic window active until the diagnostic finishes.")
+        try waitFor {
+            let visibility = try js("document.visibilityState") as? String
+            return visibility == "visible" && application.isActive && window.isKeyWindow
+        }
+    }
     for theme in ["light", "dark"] {
         for name in ["short", "trailing", "long"] {
             _ = try js("window.snapshotProbe.mount('\(name)', '\(theme)')")
             var state: [String: Any] = [:]
             var previous = ""
             var stable = 0
+            var initialState: [String: Any] = [:]
+            var beforeExtraMeasure: [String: Any] = [:]
             do {
                 try waitFor {
                     state = try js("window.snapshotProbe.state()") as? [String: Any] ?? [:]
+                    if initialState.isEmpty { initialState = state }
                     guard state["ready"] as? Bool == true, state["rows"] as? Int == 3 else { stable = 0; previous = ""; return false }
                     let geometry: [String: Any] = ["x": state["x"] ?? 0, "y": state["y"] ?? 0, "width": state["width"] ?? 0, "height": state["height"] ?? 0, "markers": state["markers"] ?? [], "codeLines": state["codeLines"] ?? [], "layers": state["layers"] ?? []]
                     let key = String(decoding: try JSONSerialization.data(withJSONObject: geometry, options: [.sortedKeys]), as: UTF8.self)
                     stable = key == previous ? stable + 1 : 0
                     previous = key
                     return stable >= 2
+                }
+                beforeExtraMeasure = state
+                if diagnostic {
+                    _ = try js("window.snapshotProbe.measure()")
+                    // Bounded second observation window. The goal is to measure whether scheduling progresses,
+                    // not wait indefinitely for a missing marker or treat elapsed time as correctness.
+                    let until = Date().addingTimeInterval(1)
+                    while Date() < until {
+                        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+                    }
+                    state = try js("window.snapshotProbe.state()") as? [String: Any] ?? [:]
                 }
             } catch {
                 results.append(["theme": theme, "fixture": name, "readiness": state, "error": String(describing: error)])
@@ -212,7 +278,7 @@ do {
             let x = try number(state, "x"), y = try number(state, "y")
             let width = try number(state, "width"), bodyHeight = try number(state, "height")
             // The 960px height is a candidate derived from the existing 3:4 card.
-            for cap in [720, 960] {
+            for cap in (diagnostic ? [720] : [720, 960]) {
                 let height = min(bodyHeight, CGFloat(cap))
                 // WKSnapshotConfiguration takes a rect in the WebView coordinate system.
                 // Map top-origin CSS geometry using the actual viewport/view sizes; verify scale rather than assume Retina pixels.
@@ -220,7 +286,7 @@ do {
                 let sx = webview.bounds.width / viewportWidth, sy = webview.bounds.height / viewportHeight
                 let rect = CGRect(x: x * sx, y: webview.isFlipped ? y * sy : webview.bounds.height - (y + height) * sy, width: width * sx, height: height * sy)
                 guard webview.bounds.contains(rect), height > 0 else { failures.append("Capture rectangle outside WebView: \(rect)"); continue }
-                for targetPixels in [720, 960, 1440] {
+                for targetPixels in (diagnostic ? [720] : [720, 960, 1440]) {
                     let config = WKSnapshotConfiguration()
                     config.rect = rect
                     let backingScale = try number(state, "dpr")
@@ -252,18 +318,23 @@ do {
                         } }
                         let aspectMatches = abs(Double(bitmap.pixelsWide) / Double(bitmap.pixelsHigh) - Double(width / height)) < 0.02
                         let hidden = !window.isVisible && !window.isKeyWindow && !application.isActive
-                        let modeMatches = visibleReference ? (window.isVisible && !window.isKeyWindow && !application.isActive) : hidden
+                        let afterCapture = try js("window.snapshotProbe.state()") as? [String: Any] ?? [:]
+                        let modeMatches = foregroundReference ? (window.isVisible && window.isKeyWindow && application.isActive && afterCapture["visible"] as? String == "visible" && state["visible"] as? String == "visible") : visibleReference ? (window.isVisible && !window.isKeyWindow && !application.isActive) : hidden
                         let frontUnchanged = frontBefore == NSWorkspace.shared.frontmostApplication?.processIdentifier
-                        let sourceUnchanged = (try js("window.snapshotProbe.state().valid")) as? Bool == true
+                        let focusMatches = foregroundReference ? modeMatches : frontUnchanged
+                        let sourceUnchanged = afterCapture["valid"] as? Bool == true
                         let pixelWidthMatches = bitmap.pixelsWide == targetPixels
                         let surfaceReady = state["surfaceReady"] as? Bool == true
-                        let pass = colours.count > 1 && aspectMatches && modeMatches && frontUnchanged && sourceUnchanged && pixelWidthMatches && surfaceReady
+                        let geometryMatches = state["geometryMatches"] as? Bool == true && afterCapture["geometryMatches"] as? Bool == true
+                        let pass = colours.count > 1 && aspectMatches && modeMatches && focusMatches && sourceUnchanged && pixelWidthMatches && surfaceReady && (!diagnostic || geometryMatches)
                         results.append(["file": stem + ".png", "pass": pass, "body": state, "captureHeightCSS": height,
                             "targetPixelWidth": targetPixels, "pixelWidthMatches": pixelWidthMatches, "surfaceReady": surfaceReady,
                             "pixelWidth": bitmap.pixelsWide, "pixelHeight": bitmap.pixelsHigh,
                             "pngBytes": png.count, "elapsedMs": Date().timeIntervalSince(start) * 1000,
                             "sampleColours": colours.count, "aspectMatches": aspectMatches, "hidden": hidden,
-                            "frontUnchanged": frontUnchanged, "sourceUnchanged": sourceUnchanged])
+                            "modeMatches": modeMatches, "geometryMatches": geometryMatches, "focusMatches": focusMatches,
+                            "frontUnchanged": frontUnchanged, "sourceUnchanged": sourceUnchanged,
+                            "initialState": initialState, "beforeExtraMeasure": beforeExtraMeasure, "afterCapture": afterCapture])
                         if !pass { failures.append("\(stem): nonblank/aspect/window/focus/source/pixel-width/code-surface assertion failed") }
                     } catch { failures.append("\(stem): \(error)"); results.append(["file": stem, "error": String(describing: error)]) }
                 }
@@ -275,9 +346,10 @@ do {
 } catch { failures.append(String(describing: error)) }
 writeReport()
 window.close()
+if foregroundReference && application.isActive { _ = previousApp?.activate(options: []) }
 print("\(results.count) capture records; \(failures.count) failures. Evidence: \(output.path)")
 for failure in failures { print("FAIL: \(failure)") }
-exit(failures.isEmpty && results.count == 36 ? 0 : 1)
+exit(failures.isEmpty && results.count == (diagnostic ? 6 : 36) ? 0 : 1)
 SWIFT
 cd "$app"
 uname -m > "$out/architecture.txt"
