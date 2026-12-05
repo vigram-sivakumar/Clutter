@@ -14,9 +14,10 @@ case "${1:-}" in
   --diagnose-hidden) mode=diagnose-hidden; shift ;;
   --welcome) mode=welcome; shift ;;
   --tauri-welcome) mode=tauri-welcome; shift ;;
+  --tauri-focus) mode=tauri-focus; shift ;;
   --foreground-reference) mode=foreground-reference; shift ;;
 esac
-if [[ $# != 0 ]]; then echo 'Usage: collection-preview-snapshot.sh [--welcome|--tauri-welcome|--visible-reference|--diagnose-hidden|--foreground-reference]' >&2; exit 2; fi
+if [[ $# != 0 ]]; then echo 'Usage: collection-preview-snapshot.sh [--welcome|--tauri-welcome|--tauri-focus|--visible-reference|--diagnose-hidden|--foreground-reference]' >&2; exit 2; fi
 app=$(cd "$(dirname "$0")/.." && pwd)
 fixture=$(mktemp -d "$app/devtools/collection-preview-probe.XXXXXX")
 out=$(mktemp -d "${TMPDIR:-/tmp}/clutter-preview-probe.XXXXXX")
@@ -63,7 +64,7 @@ const short = '# Project checklist\n\n- [ ] Review [**design specification**](' 
 const long = short + '\n\n' + Array.from({ length: 80 }, (_, i) => 'Paragraph ' + (i + 1) + ': The canonical editor width controls wrapping and layout.').join('\n\n');
 const trailing = short + '\n';
 const noop = () => undefined;
-const welcomeMode = ['welcome', 'tauri-welcome'].includes(new URLSearchParams(location.search).get('mode') ?? '');
+const welcomeMode = ['welcome', 'tauri-welcome', 'tauri-focus'].includes(new URLSearchParams(location.search).get('mode') ?? '');
 const welcomeNotes = new Map<string, { title: string; path: string; body: string; id: string; emoji: string | null }>();
 const welcomeResolver: ResolveWikiLink = (path, alias) => {
   // Test-only exact shipped identities, not an independent production path resolver.
@@ -212,12 +213,82 @@ import WebKit
 // Native-only assertion: JS DOM tests cannot prove hidden WebKit rasterisation or window focus.
 // This standalone harness uses Apple's public API; Tauri IPC/asset permissions remain a later gate.
 enum ProbeError: Error { case failure(String) }
+
+// Diagnostic only. Observe the activation lifecycle, without activating or restoring
+// any application. Keep the trace on disk even if Tauri exits before capture.
+private var focusTrace: FileHandle?
+private var focusObservers: [NSObjectProtocol] = []
+private var focusSequence = 0
+private func recordFocus(_ stage: String, window: NSWindow? = nil, subject: NSRunningApplication? = nil) {
+    guard let trace = focusTrace else { return }
+    let front = NSWorkspace.shared.frontmostApplication
+    let app = NSApp
+    focusSequence += 1
+    let row: [String: Any] = [
+        "sequence": focusSequence, "uptime": ProcessInfo.processInfo.systemUptime, "stage": stage,
+        "ownPID": ProcessInfo.processInfo.processIdentifier,
+        "foregroundPID": front?.processIdentifier as Any? ?? NSNull(),
+        "foregroundBundle": front?.bundleIdentifier as Any? ?? NSNull(),
+        "foregroundName": front?.localizedName as Any? ?? NSNull(),
+        "subjectPID": subject?.processIdentifier as Any? ?? NSNull(),
+        "subjectBundle": subject?.bundleIdentifier as Any? ?? NSNull(),
+        "applicationActive": app?.isActive as Any? ?? NSNull(),
+        "activationPolicy": app?.activationPolicy().rawValue as Any? ?? NSNull(),
+        "windowVisible": window?.isVisible as Any? ?? NSNull(),
+        "windowKey": window?.isKeyWindow as Any? ?? NSNull(),
+        "windowMain": window?.isMainWindow as Any? ?? NSNull()
+    ]
+    do {
+        var data = try JSONSerialization.data(withJSONObject: row, options: [.sortedKeys])
+        data.append(10)
+        try trace.write(contentsOf: data)
+    } catch {
+        fputs("Focus trace write failed: \(error)\n", stderr)
+    }
+}
+private func beginFocusTrace(_ directory: String) -> Int32 {
+    let url = URL(fileURLWithPath: directory).appendingPathComponent("focus-timeline.jsonl")
+    // Observe before creating NSApplication; do not initialise it just to sample it.
+    do {
+        try Data().write(to: url)
+        focusTrace = try FileHandle(forWritingTo: url)
+    } catch {
+        fputs("Focus trace open failed: \(error)\n", stderr)
+        return -1
+    }
+    let workspace = NSWorkspace.shared.notificationCenter
+    for (notification, label) in [
+        (NSWorkspace.didActivateApplicationNotification, "workspace.didActivate"),
+        (NSWorkspace.didDeactivateApplicationNotification, "workspace.didDeactivate")
+    ] {
+        focusObservers.append(workspace.addObserver(forName: notification, object: nil, queue: .main) { note in
+            recordFocus(label, subject: note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)
+        })
+    }
+    let center = NotificationCenter.default
+    for (notification, label) in [
+        (NSApplication.didBecomeActiveNotification, "application.didBecomeActive"),
+        (NSApplication.didResignActiveNotification, "application.didResignActive"),
+        (NSWindow.didBecomeKeyNotification, "window.didBecomeKey"),
+        (NSWindow.didResignKeyNotification, "window.didResignKey"),
+        (NSWindow.didBecomeMainNotification, "window.didBecomeMain"),
+        (NSWindow.didResignMainNotification, "window.didResignMain")
+    ] {
+        focusObservers.append(center.addObserver(forName: notification, object: nil, queue: .main) { note in
+            recordFocus(label, window: note.object as? NSWindow)
+        })
+    }
+    let initialPID = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1
+    recordFocus("process.entry")
+    return initialPID
+}
 // Shared capture logic: standalone and Tauri use the same readiness, PNG encoding and geometry assertions.
 func runProbe(application: NSApplication, window: NSWindow, webview: WKWebView, mode: String,
               output: URL, urlString: String, frontBefore: pid_t?, previousApp: NSRunningApplication?,
               ownsWindow: Bool) -> Int32 {
 let foregroundReference = mode == "foreground-reference"
-let welcomeMode = mode == "welcome" || mode == "tauri-welcome"
+let focusMode = mode == "tauri-focus"
+let welcomeMode = mode == "welcome" || mode == "tauri-welcome" || focusMode
 let diagnostic = foregroundReference || mode == "diagnose-hidden" || welcomeMode
 let visibleReference = mode == "visible-reference"
 func awaitCallback<T>(_ seconds: TimeInterval, _ start: (@escaping (Result<T, Error>) -> Void) -> Void) throws -> T {
@@ -266,13 +337,17 @@ func writeReport() {
 }
 do {
     guard let url = URL(string: urlString), url.scheme == "http", url.host == "127.0.0.1" else { throw ProbeError.failure("Expected loopback fixture URL") }
+    recordFocus("fixture.beforeLoad", window: window)
     webview.load(URLRequest(url: url))
     try waitFor {
         if let error = try js("window.snapshotProbeError") as? String { throw ProbeError.failure(error) }
         return (try js("typeof window.snapshotProbe === 'object'")) as? Bool == true
     }
-    guard let fixtures = try js("window.snapshotProbe.fixtures()") as? [String], !fixtures.isEmpty else { throw ProbeError.failure("No fixtures loaded") }
-    if welcomeMode && fixtures.count != 11 { throw ProbeError.failure("Expected 11 shipped guide notes") }
+    guard let allFixtures = try js("window.snapshotProbe.fixtures()") as? [String], !allFixtures.isEmpty else { throw ProbeError.failure("No fixtures loaded") }
+    if welcomeMode && allFixtures.count != 11 { throw ProbeError.failure("Expected 11 shipped guide notes") }
+    let fixtures = focusMode ? allFixtures.filter { $0 == "welcome-09" } : allFixtures
+    if focusMode && fixtures.count != 1 { throw ProbeError.failure("Expected Code blocks guide fixture") }
+    recordFocus("fixture.ready", window: window)
     if foregroundReference {
         print("Foreground reference: keep this synthetic window active until the diagnostic finishes.")
         try waitFor {
@@ -283,6 +358,7 @@ do {
     }
     for theme in ["light", "dark"] {
         for name in fixtures {
+            recordFocus("mount.before.\(theme).\(name)", window: window)
             _ = try js("window.snapshotProbe.mount('\(name)', '\(theme)')")
             var state: [String: Any] = [:]
             var previous = ""
@@ -338,6 +414,7 @@ do {
                     config.snapshotWidth = NSNumber(value: Double(targetPixels) / Double(backingScale))
                     config.afterScreenUpdates = true
                     let stem = "\(theme)-\(name)-cap\(cap)-target\(targetPixels)px"
+                    recordFocus("capture.before.\(stem)", window: window)
                     let start = Date()
                     do {
                         let image: NSImage = try awaitCallback(15) { done in
@@ -363,6 +440,7 @@ do {
                         let hidden = !window.isVisible && !window.isKeyWindow && !application.isActive
                         let afterCapture = try js("window.snapshotProbe.state()") as? [String: Any] ?? [:]
                         let modeMatches = foregroundReference ? (window.isVisible && window.isKeyWindow && application.isActive && afterCapture["visible"] as? String == "visible" && state["visible"] as? String == "visible") : visibleReference ? (window.isVisible && !window.isKeyWindow && !application.isActive) : hidden
+                        recordFocus("capture.after.\(stem)", window: window)
                         let frontUnchanged = frontBefore == NSWorkspace.shared.frontmostApplication?.processIdentifier
                         let focusMatches = foregroundReference ? modeMatches : frontUnchanged
                         let sourceUnchanged = afterCapture["valid"] as? Bool == true
@@ -378,29 +456,43 @@ do {
                             "modeMatches": modeMatches, "geometryMatches": geometryMatches, "focusMatches": focusMatches,
                             "frontUnchanged": frontUnchanged, "sourceUnchanged": sourceUnchanged,
                             "initialState": initialState, "beforeExtraMeasure": beforeExtraMeasure, "measurementFlush": measurementFlush, "afterCapture": afterCapture])
-                        if !pass { failures.append("\(stem): nonblank/aspect/window/focus/source/pixel-width/code-surface assertion failed") }
+                        if !pass {
+                            let checks = [
+                                ("nonblank", colours.count > 1), ("aspect", aspectMatches),
+                                ("window", modeMatches), ("focus", focusMatches), ("source", sourceUnchanged),
+                                ("pixel-width", pixelWidthMatches), ("code-surface", surfaceReady),
+                                ("geometry", !diagnostic || geometryMatches)
+                            ]
+                            failures.append("\(stem): failed \(checks.filter { !$0.1 }.map { $0.0 }.joined(separator: ", "))")
+                        }
                     } catch { failures.append("\(stem): \(error)"); results.append(["file": stem, "error": String(describing: error)]) }
                 }
             }
             let remaining = try js("window.snapshotProbe.dispose()") as? Int
+            recordFocus("dispose.after.\(theme).\(name)", window: window)
             if remaining != 0 { failures.append("CM6 teardown failed for \(theme)/\(name)") }
         }
     }
 } catch { failures.append(String(describing: error)) }
+recordFocus("capture.complete", window: window)
 writeReport()
 if ownsWindow { window.close() }
 if foregroundReference && application.isActive { _ = previousApp?.activate(options: []) }
 print("\(results.count) capture records; \(failures.count) failures. Evidence: \(output.path)")
 for failure in failures { print("FAIL: \(failure)") }
-return failures.isEmpty && results.count == (welcomeMode ? 22 : diagnostic ? 6 : 36) ? 0 : 1
+return failures.isEmpty && results.count == (focusMode ? 2 : welcomeMode ? 22 : diagnostic ? 6 : 36) ? 0 : 1
 }
 
 #if TAURI_PREVIEW_PROBE
 // A test-only C ABI. Called synchronously on Tauri's actual main-thread WebView callback.
 // The WKWebView and its window are borrowed; Rust/Tauri owns their lifetime.
-@_cdecl("clutter_preview_frontmost")
-public func clutterPreviewFrontmost() -> Int32 {
-    NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1
+@_cdecl("clutter_preview_begin_trace")
+public func clutterPreviewBeginTrace(_ directory: UnsafePointer<CChar>) -> Int32 {
+    beginFocusTrace(String(cString: directory))
+}
+@_cdecl("clutter_preview_trace")
+public func clutterPreviewTrace(_ stage: UnsafePointer<CChar>) {
+    recordFocus(String(cString: stage))
 }
 @_cdecl("clutter_preview_run")
 public func clutterPreviewRun(_ pointer: UnsafeMutableRawPointer, _ url: UnsafePointer<CChar>,
@@ -408,8 +500,11 @@ public func clutterPreviewRun(_ pointer: UnsafeMutableRawPointer, _ url: UnsafeP
     guard Thread.isMainThread else { print("Expected main-thread Tauri callback"); return 1 }
     let webview = Unmanaged<WKWebView>.fromOpaque(pointer).takeUnretainedValue()
     guard let window = webview.window else { print("Tauri WKWebView has no attached NSWindow"); return 1 }
+    recordFocus("webview.callback", window: window)
+    let urlString = String(cString: url)
+    let mode = URLComponents(string: urlString)?.queryItems?.first(where: { $0.name == "mode" })?.value == "tauri-focus" ? "tauri-focus" : "tauri-welcome"
     return runProbe(application: NSApplication.shared, window: window, webview: webview,
-                    mode: "tauri-welcome", output: URL(fileURLWithPath: String(cString: directory), isDirectory: true),
+                    mode: mode, output: URL(fileURLWithPath: String(cString: directory), isDirectory: true),
                     urlString: String(cString: url), frontBefore: initialPID == -1 ? nil : initialPID,
                     previousApp: nil, ownsWindow: false)
 }
@@ -461,7 +556,7 @@ for _ in $(seq 1 60); do
   sleep 0.25
 done
 if [[ "$ready" != 1 ]]; then echo 'Fixture server did not become ready.' >&2; exit 1; fi
-if [[ "$mode" == tauri-welcome ]]; then
+if [[ "$mode" == tauri-welcome || "$mode" == tauri-focus ]]; then
   # Temporary Cargo example in the existing app crate: same locked Tauri runtime, no new deps,
   # commands, capabilities, profile migration, plugins or app startup code. Never runs in ordinary builds.
   native="$app/src-tauri"
@@ -476,7 +571,8 @@ fn main() {
     use std::{ffi::{c_char, c_void, CString}, time::Duration};
     use tauri::{ActivationPolicy, WebviewUrl, WebviewWindowBuilder};
     extern "C" {
-        fn clutter_preview_frontmost() -> i32;
+        fn clutter_preview_begin_trace(directory: *const c_char) -> i32;
+        fn clutter_preview_trace(stage: *const c_char);
         fn clutter_preview_run(view: *mut c_void, url: *const c_char, directory: *const c_char, front: i32) -> i32;
     }
     let args: Vec<String> = std::env::args().collect();
@@ -485,13 +581,25 @@ fn main() {
     assert_eq!(url.host_str(), Some("127.0.0.1"));
     let url = CString::new(url.as_str()).expect("URL without NUL");
     let output = CString::new(args[2].as_str()).expect("output without NUL");
-    let front = unsafe { clutter_preview_frontmost() };
+    fn trace(stage: &str) {
+        let stage = CString::new(stage).expect("trace stage without NUL");
+        unsafe { clutter_preview_trace(stage.as_ptr()) };
+    }
+    let front = unsafe { clutter_preview_begin_trace(output.as_ptr()) };
+    assert_ne!(front, -1, "Could not establish focus trace and initial foreground PID");
+    trace("context.before");
     let mut context = tauri::generate_context!();
     context.config_mut().identifier = "com.vigram.clutter.previewprobe".into();
     context.config_mut().app.windows.clear();
+    trace("builder.beforeRun");
     tauri::Builder::default()
         .setup(move |app| {
-            let _ = app.set_activation_policy(ActivationPolicy::Accessory);
+            trace("setup.entry");
+            trace("policy.before");
+            let result = app.set_activation_policy(ActivationPolicy::Accessory);
+            eprintln!("Accessory policy result: {result:?}");
+            trace("policy.after");
+            trace("window.beforeBuild");
             let window = WebviewWindowBuilder::new(app, "collection-preview-probe", WebviewUrl::External("about:blank".parse().unwrap()))
                 .visible(false)
                 .focused(false)
@@ -500,6 +608,7 @@ fn main() {
                 .inner_size(1000.0, 1600.0)
                 .incognito(true)
                 .build()?;
+            trace("window.afterBuild");
             let handle = app.handle().clone();
             // A watchdog bounds native test process lifetime, including a stalled bridge.
             let watchdog = handle.clone();
@@ -508,12 +617,15 @@ fn main() {
                 eprintln!("Tauri snapshot probe watchdog expired");
                 watchdog.exit(1);
             });
+            trace("webview.beforeCallback");
             window.with_webview(move |platform| {
                 // SAFETY: Tauri dispatches with_webview to the UI thread and owns the view for
                 // this callback. Swift checks the thread and borrows the view, never frees it.
                 let code = unsafe { clutter_preview_run(platform.inner(), url.as_ptr(), output.as_ptr(), front) };
+                trace("process.beforeExitRequest");
                 handle.exit(code);
             })?;
+            trace("setup.return");
             Ok(())
         })
         .run(context)
