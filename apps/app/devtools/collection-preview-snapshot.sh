@@ -414,31 +414,38 @@ public func clutterPreviewRun(_ pointer: UnsafeMutableRawPointer, _ url: UnsafeP
                     previousApp: nil, ownsWindow: false)
 }
 #else
-let application = NSApplication.shared
-let mode = CommandLine.arguments[3]
-let foregroundReference = mode == "foreground-reference"
-let visibleReference = mode == "visible-reference"
-let previousApp = NSWorkspace.shared.frontmostApplication
-let frontBefore = previousApp?.processIdentifier
-_ = application.setActivationPolicy(foregroundReference ? .regular : .accessory)
-let output = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
-let configuration = WKWebViewConfiguration()
-configuration.websiteDataStore = .nonPersistent()
-let frame = CGRect(x: 0, y: 0, width: 1000, height: 1600)
-let window = NSWindow(contentRect: frame, styleMask: foregroundReference ? [.titled, .closable] : [.borderless], backing: .buffered, defer: false)
-window.title = "Clutter — synthetic snapshot diagnostic"
-window.isReleasedWhenClosed = false
-let webview = WKWebView(frame: frame, configuration: configuration)
-window.contentView = webview
-// Only the explicit foreground diagnostic may activate the app. Production must remain hidden.
-if foregroundReference {
-    window.center()
-    window.makeKeyAndOrderFront(nil)
-    application.activate(ignoringOtherApps: true)
-} else if visibleReference { window.orderFrontRegardless() } else { window.orderOut(nil) }
-exit(runProbe(application: application, window: window, webview: webview, mode: mode,
-              output: output, urlString: CommandLine.arguments[1], frontBefore: frontBefore,
-              previousApp: previousApp, ownsWindow: true))
+// Keep executable statements inside a declaration even in an inactive conditional branch:
+// swiftc -emit-library still parses the standalone branch.
+@main
+struct StandalonePreviewProbe {
+    static func main() {
+        let application = NSApplication.shared
+        let mode = CommandLine.arguments[3]
+        let foregroundReference = mode == "foreground-reference"
+        let visibleReference = mode == "visible-reference"
+        let previousApp = NSWorkspace.shared.frontmostApplication
+        let frontBefore = previousApp?.processIdentifier
+        _ = application.setActivationPolicy(foregroundReference ? .regular : .accessory)
+        let output = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        let frame = CGRect(x: 0, y: 0, width: 1000, height: 1600)
+        let window = NSWindow(contentRect: frame, styleMask: foregroundReference ? [.titled, .closable] : [.borderless], backing: .buffered, defer: false)
+        window.title = "Clutter — synthetic snapshot diagnostic"
+        window.isReleasedWhenClosed = false
+        let webview = WKWebView(frame: frame, configuration: configuration)
+        window.contentView = webview
+        // Only the explicit foreground diagnostic may activate the app. Production must remain hidden.
+        if foregroundReference {
+            window.center()
+            window.makeKeyAndOrderFront(nil)
+            application.activate(ignoringOtherApps: true)
+        } else if visibleReference { window.orderFrontRegardless() } else { window.orderOut(nil) }
+        exit(runProbe(application: application, window: window, webview: webview, mode: mode,
+                      output: output, urlString: CommandLine.arguments[1], frontBefore: frontBefore,
+                      previousApp: previousApp, ownsWindow: true))
+    }
+}
 #endif
 SWIFT
 cd "$app"
@@ -515,7 +522,7 @@ fn main() {
 #[cfg(not(target_os = "macos"))]
 fn main() { eprintln!("Native WebKit probe requires macOS"); std::process::exit(1); }
 RUST
-  xcrun swiftc -swift-version 5 -D TAURI_PREVIEW_PROBE -emit-library -module-name ClutterPreviewProbe \
+  xcrun swiftc -swift-version 5 -parse-as-library -D TAURI_PREVIEW_PROBE -emit-library -module-name ClutterPreviewProbe \
     "$out/probe.swift" -o "$out/libClutterPreviewProbe.dylib" 2>&1 | tee "$out/swift-build.log"
   # cargo rustc forwards linker flags to the example only, retaining the existing lockfile.
   # Cargo's JSON compiler-artifact supplies the actual executable path (custom target-dir safe).
@@ -530,6 +537,7 @@ RUST
   executable=$(node -e 'const fs=require("node:fs");const rows=fs.readFileSync(process.argv[1],"utf8").trim().split("\\n").map(l=>{try{return JSON.parse(l)}catch{return null}});const row=rows.find(r=>r?.reason==="compiler-artifact"&&r.target?.name==="clutter_preview_probe"&&r.executable);if(!row)process.exit(1);process.stdout.write(row.executable)' "$out/cargo-build.jsonl")
   "$executable" "$url" "$out" 2>&1 | tee "$out/native.log"
 else
-  xcrun swift -swift-version 5 "$out/probe.swift" "$url" "$out" "$mode" 2>&1 | tee "$out/native.log"
+  xcrun swiftc -swift-version 5 -parse-as-library "$out/probe.swift" -o "$out/standalone-probe" 2>&1 | tee "$out/swift-build.log"
+  "$out/standalone-probe" "$url" "$out" "$mode" 2>&1 | tee "$out/native.log"
 fi
 echo "Inspect report.json and PNG files in $out. This is feasibility evidence, not production acceptance."
