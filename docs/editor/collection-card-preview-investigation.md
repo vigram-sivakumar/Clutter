@@ -324,3 +324,20 @@ open "$(ls -td "${TMPDIR:-/tmp}"/clutter-preview-probe.* | head -1)"
 ```
 
 Review generated PNGs against the corresponding unchanged shipped Markdown and actual editor, especially compact spacing, lists, headings, tables, quotes, code and separators. The candidate has been source-reviewed remotely; it has not been compiled or run on native macOS in this step. No new generated images are available until the native run. No production edits or full regression run; single-source CSS and visual parity requirements still apply. Resume at §17 with the welcome-mode evidence.
+
+
+## 18. Owner-approved snapshot card inset and integration boundary (2026-12-05)
+
+Owner approves 12 CSS px padding at the top, left and right of the snapshot presentation, zero bottom padding. Reuse existing `--space-12` (12px in design-system/tokens.css). This is card chrome, not a Markdown/editor CSS rule or pixels baked into the PNG. Keep canonical editor width and source spacing unchanged. Changing card padding must not invalidate image bytes. Preserve fixed 3:4 card shape, clipping and existing bottom fade, cover and header treatment, selection and card activation.
+
+Source review: `CollectionCard.css` currently owns main-section padding and gap through `--collection-card-inset: var(--space-8)`, and drops bottom padding when it has content. `toNoteCardProps.tsx` explicitly gives NotePageCanvas inset 0 because the parent already pads it. `NotePageCanvas.css` owns the scaled body's clipping/fade and its separate rich body styling. `NotePreviewCard.css` is the distinct WikiLink hover surface with 6px outer padding; do not confuse it with collection card. The new body snapshot must use the existing shell's available content box and the approved effective top/side inset, not add 12px on top of the existing 8px. Preserve header/cover placement and verify alignment; if header inset needs to change, identify that as a separate visual decision. No global CollectionCard token change affecting unrelated card types. Hover consumer sizing/insets remain separately reviewed.
+
+The current production card still uses the approved M3 separate painter (docs/editor/presentation.md, Rich cards contract). Do not implement a snapshot-specific visual adjustment on the retiring painter merely to imitate a future image. The approved inset is recorded for the snapshot consumer migration; no runtime styling has been changed at this checkpoint.
+
+Next integration batch, in order:
+1. Record exact native evidence for the successful public measurement-flush and shipped welcome-note runs from the supplied reports; preserve reported foreground-PID assertion failures as distinct from hidden-window checks. Establish real editor comparison.
+2. Prepare a narrow amendment to the Rich cards presentation contract: replace independent body painter with raster output of the shared read-only CM6 renderer, preserve compact strings and References and all source/table/interaction contracts. No silent amendment by implementation.
+3. Prove an isolated actual Tauri native capture using existing editor styles, actual effective source/resolvers, local media and preference contexts, nonactivating lifecycle, public layout measurement and bounded readiness. No per-card permanent editor. Evaluate foreground preservation and end-to-end cost. Keep 720 actual pixels as leading candidate, height cap subject to real card/hover dimensions.
+4. Review bounded cache/invalidation and integrate the consumer with the approved card inset, without duplicate editor CSS or additive padding. Validate real card and hover against normal editor and retire old painter only after auditing all consumers. Full applicable portable/native/regression and explicit approval before main.
+
+No new production files or full regression run at this checkpoint. The owner approved the snapshot card inset, not a global card styling change, cache implementation, or waiver of the real-runtime parity gate.
