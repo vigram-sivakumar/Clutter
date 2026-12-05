@@ -72,7 +72,7 @@ import {
   spaceName,
 } from './spaces/spaceRegistry';
 import { forgetRemovedSpaceAccess } from './spaces/forgetRemovedSpaceAccess';
-import { TauriSnapshotCache } from '@features/collection/snapshots/TauriSnapshotCache';
+import { closeSnapshotApplication, forgetSpaceSnapshots, startSpaceSnapshots } from './spaces/spaceSnapshotLifecycle';
 import { openVaultFileSystem } from '../core/vault/providers/openVaultFileSystem';
 import { migrateRenamedRootState } from '../core/application/space/migrateRenamedRootState';
 import { readSpaceIdFrom } from './spaces/readSpaceId';
@@ -198,7 +198,7 @@ function useSpaceAccessRestored(): boolean {
 /** Closes an Application that never became (or no longer is) the open one; a failed close is only logged. */
 async function discardApplication(application: Application): Promise<void> {
   try {
-    await application.close();
+    await closeSnapshotApplication(application);
   } catch (closeError) {
     console.warn('Failed to close a discarded Application:', closeError);
   }
@@ -238,7 +238,7 @@ function AppShellContent() {
   // A removed Space also has its saved folder access dropped (App Sandbox bookmark); the web runtime has none.
   const registryStorage = useMemo(
     () => (isTauri() ? forgetRemovedSpaceAccess(defaultSpaceStorage(), forgetSpaceAccess,
-      path => new TauriSnapshotCache(path).remove()) : undefined),
+      forgetSpaceSnapshots) : undefined),
     []
   );
   const spaces = useSpaceRegistry({
@@ -417,7 +417,7 @@ function AppShellContent() {
             return;
           }
         }
-        await open.close();
+        await closeSnapshotApplication(open);
         sparkleClosedRef.current = true;
         applicationRef.current = null;
         openedPathRef.current = null;
@@ -513,7 +513,13 @@ function AppShellContent() {
     let unlistenQuit: (() => void) | null = null;
     const handler = createWindowCloseHandler({
       getBootstrap: () => bootstrapRef.current,
-      getApplication: () => applicationRef.current,
+      getApplication: () => {
+        const open = applicationRef.current;
+        return open && {
+          checkUnsavedBeforeClose: () => open.checkUnsavedBeforeClose(),
+          close: () => closeSnapshotApplication(open),
+        };
+      },
       destroyWindow: () => getCurrentWindow().destroy(),
       confirmUnsavedClose,
     });
@@ -614,7 +620,7 @@ function AppShellContent() {
 
       if (previous) {
         applicationRef.current = null;
-        await previous.close();
+        await closeSnapshotApplication(previous);
       }
 
       try {
@@ -850,7 +856,7 @@ function AppShellContent() {
       const open = applicationRef.current;
       applicationRef.current = null;
       openedPathRef.current = null;
-      void open?.close();
+      if (open) void closeSnapshotApplication(open);
     },
     []
   );
@@ -1230,7 +1236,7 @@ function AppShellContent() {
       await spaces.removeActiveSpace(async () => {
         const open = applicationRef.current;
         if (open) {
-          await open.close();
+          await closeSnapshotApplication(open);
           applicationRef.current = null;
           openedPathRef.current = null;
           setApplication(null);
@@ -1258,7 +1264,7 @@ function AppShellContent() {
                   return open.spaceProfile?.id ?? null;
                 },
                 quiesceForRename: () => open.quiesceForRename(),
-                close: () => open.close(),
+                close: () => closeSnapshotApplication(open),
               }
             : null;
         },
@@ -1562,6 +1568,17 @@ function AppShellContent() {
     !!error || showWelcome || sparkleRestartPhase === 'installing' ||
       sparkleRestartPhase === 'restart_retry' || (!opening && !application)
   );
+
+  // Candidate only: never start on the startup/loading frame or activate
+  // the unverified renderer in a normal packaged application.
+  useEffect(() => {
+    if (!isTauri() || !import.meta.env.DEV ||
+        import.meta.env.VITE_CLUTTER_SNAPSHOT_WARMUP !== '1' ||
+        !application || initialLoading !== 'done' || isLoading || error || showWelcome) return;
+    return scheduleAfterFirstPaint(() => {
+      void startSpaceSnapshots(application, () => applicationRef.current === application);
+    });
+  }, [application, initialLoading, isLoading, error, showWelcome]);
 
   const renderFrame = (): ReactNode => {
   if (error) {

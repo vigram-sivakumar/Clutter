@@ -1,0 +1,67 @@
+import { describe, expect, it, vi } from 'vitest';
+import { SpaceSnapshotLifecycle } from './spaceSnapshotLifecycle';
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+describe('Space snapshot lifecycle', () => {
+  it('settles the old session before opening another', async () => {
+    const owner = new SpaceSnapshotLifecycle<object>();
+    const a = {}, b = {};
+    const old = deferred();
+    const close = vi.fn(() => old.promise);
+    await owner.start(a, '/a', () => true, () => ({ close }));
+    const create = vi.fn(() => ({ close: async () => {} }));
+    const stop = owner.stop(a);
+    const start = owner.start(b, '/b', () => true, create);
+    await Promise.resolve();
+    expect(close).toHaveBeenCalledOnce();
+    expect(create).not.toHaveBeenCalled();
+    old.resolve();
+    await Promise.all([stop, start]);
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it('settles the old session before deleting its cache and orders a re-add behind removal', async () => {
+    const owner = new SpaceSnapshotLifecycle<object>();
+    const old = deferred(), removal = deferred();
+    await owner.start({}, '/a', () => true, () => ({ close: () => old.promise }));
+    const remove = vi.fn(() => removal.promise);
+    const forget = owner.forget('/a', remove);
+    const create = vi.fn(() => ({ close: async () => {} }));
+    const reopen = owner.start({}, '/a', () => true, create);
+    await Promise.resolve();
+    expect(remove).not.toHaveBeenCalled();
+    old.resolve();
+    await vi.waitFor(() => expect(remove).toHaveBeenCalledOnce());
+    expect(create).not.toHaveBeenCalled();
+    removal.resolve();
+    await Promise.all([forget, reopen]);
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it('rejects stale after-paint activation of a closing application', async () => {
+    const owner = new SpaceSnapshotLifecycle<object>();
+    const a = {};
+    const create = vi.fn(() => ({ close: async () => {} }));
+    const start = owner.start(a, '/a', () => true, create);
+    await owner.stop(a);
+    await start;
+    expect(create).not.toHaveBeenCalled();
+    await owner.start({}, '/b', () => false, create);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('does not stop an unrelated Space when an inactive one is forgotten', async () => {
+    const owner = new SpaceSnapshotLifecycle<object>();
+    const close = vi.fn(async () => {});
+    await owner.start({}, '/a', () => true, () => ({ close }));
+    const remove = vi.fn(async () => {});
+    await owner.forget('/b', remove);
+    expect(close).not.toHaveBeenCalled();
+    expect(remove).toHaveBeenCalledOnce();
+  });
+});
