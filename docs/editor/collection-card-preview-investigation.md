@@ -1,7 +1,7 @@
 # Collection card document preview — investigation and continuation ledger
 
 **Date:** 2026-12-05  
-**Status:** Active investigation; no production migration approved or implemented.  
+**Status:** Native standalone capture feasibility demonstrated; visual parity and Tauri integration outstanding. No production migration approved or implemented.  
 **Branch:** `testing/collection-card-presentation`  
 **Baseline main:** `a72c24ac27dc6c1d96ad3393600bcc20c79e7753`  
 **Latest runtime experiment at this checkpoint:** `562469a714a2ec7ef4b22d5de493046e707cd6c2`
@@ -143,3 +143,49 @@ After native feasibility and comparison:
 ## 10. Resume prompt
 
 > Continue the Clutter collection-card document preview investigation in vigram-sivakumar/Clutter on testing/collection-card-presentation. Read docs/editor/collection-card-preview-investigation.md first, then AGENTS.md and all applicable binding contracts. Recheck branch/main SHA and CI #96 for the last test candidate (562469a). Fix any new regression failures without weakening tests; retain static production rendering. Once the applicable gate permits, implement the smallest isolated native WKWebView capture proof of concept using existing read-only CM6 and --editor-width-max (currently 720px), body only. Test heights and output resolution; do not lock the height before evidence. Prove hidden capture, no focus stealing, actual pixels and source/geometry parity on native WebKit. No caching or card migration until feasibility is established. Update this ledger with evidence, blockers, exact commit SHA and next actions after each checkpoint. No main merge, force push, release, new parser or table engine. Follow portable-first and behavioural preservation gates. The owner has approved the investigation sequence, not a production migration or a waiver of verification.
+
+
+
+## 11. Native WebKit capture feasibility — measured checkpoint (2026-12-05)
+
+**Candidate:** `d8c96439268acb0add53be033b9ccf2c1ef9bce7`, test-only [standalone harness](../../apps/app/devtools/collection-preview-snapshot.sh). Owner ran the harness on macOS and supplied the complete `clutter-preview-probe.280qmh.zip` evidence in chat. Archive SHA-256: `235b55762f3aa5049870d84a31e7d0a8b07d18999f77d2191e2cfd35b58f8b6c`. Generated images are not committed. Review verified all 24 PNG file lengths and dimensions against report.json, inspected short/long light/dark PNGs at editor and card display scales, and calculated medians from all 24 report rows. No source files or user notes in the fixture.
+
+### Observed results (not production acceptance)
+
+- Environment: arm64, macOS 26.6.2 (25G83), devicePixelRatio 2, native standalone AppKit/WKWebView harness loading the actual CM6 factories/CSS through local Vite. Not yet a Tauri integration or packaged-app test.
+- Native log: **24 capture records; 0 failures**. All 24 reported nonblank samples, aspect match, source-validity, hidden window and unchanged frontmost process. The reported view was hidden/unfocused and window not visible/not key. This proves hidden capture feasibility in this setup; does not prove every native platform/window lifecycle.
+- All measured editor bodies were 720 CSS px wide, sourced from the existing token; viewport 1000 × 1600 CSS px. Short body height 524 CSS px, long 6284 CSS px. Caps 720/1080/1440 produced exact min(bodyHeight, cap) dimensions in this run. Short output was byte-identical across the three cap values for each theme/density.
+- Requested snapshotWidth 720 points produced **1440 actual image pixels**; requested 1440 points produced 2880 actual pixels, both on DPR 2. Requested density labels are not actual pixel density. Do not multiply by backing scale twice; define a target pixel width, normalize and verify on actual Retina/non-Retina and Intel as available.
+- Both themes show heading, unchecked/checked task, completed style, strong formatted Markdown link label without long URL, three table rows, inline code, quote and syntax highlighting. Note/PDF/image/tag/date resolution, larger documents/embedded fan-out, and exact parity with an active note remain untested.
+
+| Requested setting / actual pixel width | Samples | Minimum / median / maximum milliseconds | PNG byte range |
+| --- | ---: | --- | --- |
+| 1× / 1440 | 12 | 73.6 / 83.5 / 115.5 | 95,958–315,056 |
+| 2× / 2880 | 12 | 116.5 / 146.3 / 265.8 | 236,979–706,129 |
+
+Timing includes snapshot callback, PNG encoding/write, sampled-colour check, frontmost comparison and JS source-validity check. Excludes view creation, parse/layout/font readiness, scheduling and full cache lifecycle. Do not describe these as end-to-end latency or throughput; no cold/warm or memory benchmark yet.
+
+| Actual capture height (CSS px) | 1440px-wide PNG dimensions | Byte range (light/dark) |
+| --- | --- | --- |
+| 524 | 1440 × 1048 | 95,958–100,206 |
+| 720 | 1440 × 1440 | 130,446–139,218 |
+| 1080 | 1440 × 2160 | 208,709–226,365 |
+| 1440 | 1440 × 2880 | 288,255–315,056 |
+
+### Visual parity defect discovered outside existing harness assertions
+
+The short fixture ends in a fenced code block: its syntax and language/line number render, but the surrounding rounded code-block background/border is absent in both themes. The long fixture starts with the same Markdown prefix and has the expected surface behind the same code block. At 1440px output, comparing the first 1048 pixel rows of the long 720-CSS-px capture to the corresponding short capture found ~18.19% (light) and ~18.17% (dark) unequal RGB pixels; this is not a general parity metric but corroborates that the prefix is not identical. Short vs long bodies have different EOF geometry, so do not expect every pixel to match unconditionally.
+
+The established background owner is `fencedCodeBackgroundLayer.ts` (CM6 layer/RectangleMarker; geometry delegated to `fencedCodeBlockGeometry.ts`). Investigate whether EOF geometry, hidden-view measurement/async readiness, or an existing editor rendering defect explains the difference. Compare real visible/read-only editor at identical canonical width and theme; inspect marker existence/rect, visible ranges, parse state, computed CSS and layer geometry, and explicitly prove the correct background at EOF. Do not add independent snapshot-only painters or CSS spot fixes. Existing harness pass criterion does not check this surface or actual expected output density: 24/24 therefore proves rasterisation, not complete visual correctness.
+
+### Decision proposal and next actions
+
+1. Continue with native capture as the leading candidate. No need to add a DOM-to-image library unless later native evidence warrants it.
+2. Resolve the short-note fenced-code surface discrepancy at the actual owner/readiness boundary. Add targeted assertions in the existing test harness and compare a visible reference; extend fixtures for media, embeds, resolver context, broken/circular/depth states, table settings and actual editor CSS scope.
+3. Evaluate max height **960 CSS px** as a proposed value, not an accepted token: 720 × 4/3 = 960 covers the theoretical height of a 3:4 card at canonical width; actual body is smaller after insets/chrome, and hover preview extent must be checked. Test output widths 720 and 1440 actual pixels at representative card sizes, compare visual sharpness and storage, and agree final policy with owner.
+4. Prove capture through an isolated actual Tauri WebView, including CSP/asset protocol and local media, renderer lifecycle/readiness, resize, failure, cancellation and stale revision rejection. No production IPC or cache integration until feasible.
+5. Measure end-to-end cold/warm latency, memory, image decode and scrolling for representative note corpus/collection sizes. Then propose bounded cache/invalidation and review architecture amendment before replacing the current painter.
+
+Owner requested batching exploratory verification and full regression before main promotion. Use targeted applicable verification during the isolated probe; do not treat this native feasibility result as accepted production behaviour. No test weakening, no production changes, no force push, no merge/release. Previous automated CI workflow is separate from this experiment. This documentation-only checkpoint does not require a redundant runtime regression run; the exact eventual runtime candidate must pass all applicable mandatory gates before promotion.
+
+**Resume from §11 rather than the historical pre-capture status in §§5/7/10.** Read the ledger and governing repository contracts, check current head and verification evidence, and proceed with the targeted visual parity/height/output pixel investigation. Keep actual results and hypotheses separate.
