@@ -503,11 +503,13 @@ describe('shared pill surface contract', () => {
     expect(remaining).toEqual([pillPath]);
   });
 
-  it('shares the tertiary base with Markdown tags and preserves the composable local hover treatments', () => {
+  it('shares the tertiary base and hover strength with Markdown tags and preserves the composable Entry hover treatment', () => {
+    const editor = readFileSync(join(src, 'features/markdown/editor/MarkdownEditor.css'), 'utf8');
+    expect(editor).toMatch(/\.cm-editor \.tok-tag:hover\s*\{\s*background:\s*color-mix\(\s*in srgb,\s*var\(--surface-tertiary\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)\s*\);\s*\}/);
     const pill = readFileSync(join(src, 'components/property-list/Pill.css'), 'utf8');
     const avatar = readFileSync(join(src, 'components/space-avatar/SpaceAvatar.css'), 'utf8');
     expect(pill).toMatch(/\.pill\s*\{[^}]*--pill-surface:\s*var\(--surface-tertiary\);[^}]*background-color:\s*var\(--pill-surface\)/);
-    expect(pill).toMatch(/\.pill\[role='button'\]:hover\s*\{[^}]*--pill-surface:\s*color-mix\(\s*in srgb,\s*var\(--surface-tertiary\) 97%,\s*rgb\(var\(--state-base\)\) 3%\s*\)/);
+    expect(pill).toMatch(/\.pill\[role='button'\]:hover\s*\{[^}]*--pill-surface:\s*color-mix\(\s*in srgb,\s*var\(--surface-tertiary\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)\s*\)/);
     expect(pill).toMatch(/\.entry-force-hover:not\(\.entry-disabled\) \.pill\s*\{[^}]*background:\s*color-mix\(\s*in srgb,\s*var\(--pill-surface\),\s*rgb\(var\(--state-base\)\) 6%\s*\)/);
     expect(pill).toMatch(/\.pill\.pill--editing\s*\{[^}]*background:\s*none;/);
     expect(avatar).toMatch(/\.space__initial\s*\{[^}]*background-color:\s*var\(--surface-tertiary\);[^}]*background-color:\s*color-mix\(\s*in srgb,\s*var\(--surface-tertiary\),\s*rgb\(var\(--state-base\)\) 4%\s*\)/);

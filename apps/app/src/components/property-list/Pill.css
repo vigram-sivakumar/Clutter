@@ -104,8 +104,8 @@
 .pill[role='button']:hover {
   --pill-surface: color-mix(
     in srgb,
-    var(--surface-tertiary) 97%,
-    rgb(var(--state-base)) 3%
+    var(--surface-tertiary),
+    rgb(var(--state-base)) var(--state-hover-strength)
   );
 }
 

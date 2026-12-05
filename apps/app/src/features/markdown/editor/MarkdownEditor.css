@@ -1773,6 +1773,13 @@
 
   cursor: pointer;
 }
+.cm-editor .tok-tag:hover {
+  background: color-mix(
+    in srgb,
+    var(--surface-tertiary),
+    rgb(var(--state-base)) var(--state-hover-strength)
+  );
+}
 .cm-editor .tok-tag .tok-tag-prefix {
   opacity: var(--opacity-medium);
   padding-right: 2px;
