@@ -68,11 +68,21 @@ static RETRY_PENDING: AtomicBool = AtomicBool::new(false);
 /// not wait for the vault — so vault size never counts against it.
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(15);
 
+// Startup recovery and reveal belong only to the user-facing main WebView.
+// Internal render surfaces must never participate, even if a command or
+// navigation reaches these handlers accidentally.
+fn owns_startup(label: &str) -> bool {
+    label == "main"
+}
+
 /// Called by the frontend once its initial screen has rendered. Idempotent:
 /// later calls (e.g. after a webview reload) leave the window alone, so a
 /// reload never re-steals focus.
 #[tauri::command]
 fn frontend_ready(window: WebviewWindow) -> Result<(), String> {
+    if !owns_startup(window.label()) {
+        return Err("only the main window may report frontend readiness".into());
+    }
     if WINDOW_REVEALED.load(Ordering::SeqCst) {
         return Ok(());
     }
@@ -93,7 +103,10 @@ fn frontend_ready(window: WebviewWindow) -> Result<(), String> {
 /// offered at once instead of after the watchdog. Ignored once the window is
 /// revealed: from then on the app owns its own error handling.
 #[tauri::command]
-fn frontend_failed(app: AppHandle, reason: String) {
+fn frontend_failed(window: WebviewWindow, app: AppHandle, reason: String) {
+    if !owns_startup(window.label()) {
+        return;
+    }
     if WINDOW_REVEALED.load(Ordering::SeqCst) || RETRY_PENDING.load(Ordering::SeqCst) {
         return;
     }
@@ -199,9 +212,11 @@ pub fn run() {
         direct_profile::prepare(&home, &context.config().identifier).expect("preserve previous Clutter profile");
     }
     let builder = tauri::Builder::default()
-        .on_page_load(|_, payload| {
-            if let tauri::webview::PageLoadEvent::Started = payload.event() {
-                RETRY_PENDING.store(false, Ordering::SeqCst);
+        .on_page_load(|webview, payload| {
+            if owns_startup(webview.label()) {
+                if let tauri::webview::PageLoadEvent::Started = payload.event() {
+                    RETRY_PENDING.store(false, Ordering::SeqCst);
+                }
             }
         })
         .on_menu_event(app_menu::handle_event)
@@ -307,4 +322,18 @@ pub fn run() {
                 startup_notice::cancel_active();
             }
         });
+}
+
+
+#[cfg(test)]
+mod startup_owner_tests {
+    use super::owns_startup;
+
+    #[test]
+    fn only_the_exact_main_label_can_own_startup() {
+        assert!(owns_startup("main"));
+        for label in ["snapshot-renderer", "preview", "main-preview", "MAIN", ""] {
+            assert!(!owns_startup(label));
+        }
+    }
 }
