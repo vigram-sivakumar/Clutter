@@ -7,7 +7,7 @@ import type { CollectionEntryModel } from '../../page/CollectionEntryModel';
 import type { PropertyId } from '@core/properties/collectionProperties';
 import { cardMetadataLines } from '../../properties/cardMetadata';
 import { resolveNoteCoverUrl, type NotePreviewResolvers } from './notePreviewResolvers';
-import { NotePageCanvas } from './preview/NotePageCanvas';
+import { SnapshotNoteBody } from './preview/SnapshotNoteBody';
 
 /** The notes card grid: cards between 200px and 1/5 of the row wide. */
 export const NOTE_GRID: CollectionGridColumns = { min: 200, max: 5 };
@@ -56,7 +56,7 @@ export function toNoteCardProps(
         {coverUrl && (
           <CollectionImage className="collection-image--banner" src={coverUrl} positionY={entry.coverPositionAbove} />
         )}
-        <NotePageCanvas markdown={entry.markdown} resolvers={resolvers} inset="0px" />
+        <SnapshotNoteBody pageId={entry.noteId ?? entry.id} markdown={entry.markdown} resolvers={resolvers} />
       </>
     ),
     aspectRatio: NOTE_CARD_ASPECT_RATIO,

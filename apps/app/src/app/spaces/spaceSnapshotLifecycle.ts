@@ -8,7 +8,7 @@ import { createSpaceSnapshotSource } from '../layouts/page/createSpaceSnapshotSo
 import { normalizeSpacePath } from './spaceRegistry';
 import { attachSnapshotInspection } from './snapshotInspection';
 
-interface Session { close(): Promise<void> }
+interface Session { close(): Promise<void>; service?: SnapshotService }
 
 /** AppShell owns Space transitions. Serialize only disposable snapshot
  * activation, teardown and cache removal; never own note lifecycle. */
@@ -17,6 +17,20 @@ export class SpaceSnapshotLifecycle<A extends object> {
   private active: { application: A; path: string; session: Session } | undefined;
   private tail = Promise.resolve();
   private disabled = false;
+  private readonly listeners = new Set<() => void>();
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  };
+
+  getService(application: A): SnapshotService | undefined {
+    return this.active?.application === application ? this.active.session.service : undefined;
+  }
+
+  private notify(): void {
+    for (const listener of [...this.listeners]) listener();
+  }
 
   private serialize(task: () => Promise<void>): Promise<void> {
     const work = this.tail.then(task);
@@ -28,6 +42,7 @@ export class SpaceSnapshotLifecycle<A extends object> {
     const active = this.active;
     this.active = undefined;
     if (!active) return;
+    this.notify();
     try { await active.session.close(); }
     catch (error) {
       // A disposable renderer failure must not prevent user-note close.
@@ -42,6 +57,7 @@ export class SpaceSnapshotLifecycle<A extends object> {
       await this.stopActive();
       if (this.disabled || this.closing.has(application) || !isCurrent()) return;
       this.active = { application, path: normalizeSpacePath(path), session: create() };
+      this.notify();
     });
   }
 
@@ -115,6 +131,7 @@ function openSession(application: Application): Session {
     ? attachSnapshotInspection(service, () => workspace.activePageId, effective.subscribe)
     : undefined;
   return {
+    service,
     async close() {
       stopInspection?.();
       stopWarmup();
@@ -127,6 +144,11 @@ function openSession(application: Application): Session {
 }
 
 const lifecycle = new SpaceSnapshotLifecycle<Application>();
+
+export const subscribeSpaceSnapshots = lifecycle.subscribe;
+export function getSpaceSnapshotService(application: Application): SnapshotService | undefined {
+  return lifecycle.getService(application);
+}
 
 export function startSpaceSnapshots(application: Application, isCurrent: () => boolean): Promise<void> {
   return lifecycle.start(application, application.vault.root, isCurrent, () => openSession(application))

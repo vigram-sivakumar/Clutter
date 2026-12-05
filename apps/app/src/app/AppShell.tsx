@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { BrowserRecoveryStorage } from '../core/recovery/RecoveryStorage';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -72,7 +72,8 @@ import {
   spaceName,
 } from './spaces/spaceRegistry';
 import { forgetRemovedSpaceAccess } from './spaces/forgetRemovedSpaceAccess';
-import { closeSnapshotApplication, forgetSpaceSnapshots, startSpaceSnapshots } from './spaces/spaceSnapshotLifecycle';
+import { closeSnapshotApplication, forgetSpaceSnapshots, startSpaceSnapshots, subscribeSpaceSnapshots, getSpaceSnapshotService } from './spaces/spaceSnapshotLifecycle';
+import { SnapshotConsumerContext } from '@features/collection/snapshots/SnapshotConsumerContext';
 import { openVaultFileSystem } from '../core/vault/providers/openVaultFileSystem';
 import { migrateRenamedRootState } from '../core/application/space/migrateRenamedRootState';
 import { readSpaceIdFrom } from './spaces/readSpaceId';
@@ -255,6 +256,11 @@ function AppShellContent() {
   const vaultPath = spaces.registry.activePath;
 
   const [application, setApplication] = useState<Application | null>(null);
+  const snapshotCardsEnabled = isTauri() && import.meta.env.DEV &&
+    import.meta.env.VITE_CLUTTER_SNAPSHOT_WARMUP === '1' &&
+    import.meta.env.VITE_CLUTTER_SNAPSHOT_CARDS === '1';
+  const snapshotService = useSyncExternalStore(subscribeSpaceSnapshots, () =>
+    snapshotCardsEnabled && application ? getSpaceSnapshotService(application) ?? null : undefined);
   const [pendingSpace, setPendingSpace] = useState<NewSpaceDraft | null>(null);
   // Choosing a Space whose folder is missing opens the "Space not found" dialog for it, not a toast.
   const [missingSpacePath, setMissingSpacePath] = useState<string | null>(null);
@@ -1649,6 +1655,7 @@ function AppShellContent() {
   return (
     <SpacesContext.Provider value={spacesApi}>
       <ActiveSpaceAvatarContext.Provider value={activeSpaceAvatar}>
+        <SnapshotConsumerContext.Provider value={snapshotService}>
         <AppLayout
           key={application.vault.root}
           application={application}
@@ -1659,6 +1666,7 @@ function AppShellContent() {
             if (sparkleEnabled) void sparkleAction('restart').catch(reportSparkleFailure);
           }}
         />
+        </SnapshotConsumerContext.Provider>
         {pendingSpace && (
           <Dialog
             open

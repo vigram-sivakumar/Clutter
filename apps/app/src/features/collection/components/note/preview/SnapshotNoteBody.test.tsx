@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { act, cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SnapshotConsumerContext, type SnapshotConsumer } from '../../../snapshots/SnapshotConsumerContext';
+import type { SnapshotState } from '../../../snapshots/SnapshotService';
+import { SnapshotNoteBody } from './SnapshotNoteBody';
+import { CollectionCard } from '../../card/CollectionCard';
+import { toNoteCardProps } from '../toNoteCardProps';
+import { noteEntry } from '../../../testing/collectionEntry';
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+function fixture() {
+  let version = 0;
+  let state: SnapshotState = { status: 'pending' };
+  let callback: IntersectionObserverCallback | undefined;
+  const listeners = new Set<() => void>();
+  const request = vi.fn(() => true);
+  const create = vi.fn(() => 'blob:local-preview');
+  const revoke = vi.fn();
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = create;
+    static revokeObjectURL = revoke;
+  });
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(fn: IntersectionObserverCallback) { callback = fn; }
+    observe() {}
+    disconnect() {}
+  });
+  const service: SnapshotConsumer = {
+    request,
+    getState: () => state,
+    getSnapshot: () => version,
+    subscribe: fn => { listeners.add(fn); return () => { listeners.delete(fn); }; },
+  };
+  return {
+    service, request, create, revoke,
+    visible(value: boolean) {
+      act(() => callback?.([{ isIntersecting: value } as IntersectionObserverEntry], {} as IntersectionObserver));
+    },
+    publish(next: SnapshotState) {
+      act(() => { state = next; version++; for (const fn of listeners) fn(); });
+    },
+  };
+}
+const ready = (): SnapshotState => ({
+  status: 'ready', image: { png: new Uint8Array([1, 2, 3]), width: 720, height: 300 },
+});
+
+describe('snapshot note body', () => {
+  it('requests only visible pending notes, preserves natural dimensions and revokes stale pixels', () => {
+    const f = fixture();
+    const { container, unmount } = render(
+      <SnapshotConsumerContext.Provider value={f.service}>
+        <SnapshotNoteBody pageId="a" markdown="Body" />
+      </SnapshotConsumerContext.Provider>
+    );
+    expect(f.request).not.toHaveBeenCalled();
+    f.visible(true);
+    expect(f.request).toHaveBeenCalledWith('a', 'visible');
+    expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
+    f.publish(ready());
+    expect(container.querySelector('img')).toHaveAttribute('src', 'blob:local-preview');
+    expect(container.querySelector('img')).toHaveAttribute('width', '720');
+    expect(container.querySelector('img')).toHaveAttribute('height', '300');
+    expect(container.querySelector('.snapshot-note-body__skeleton')).toBeNull();
+    f.publish({ status: 'pending' });
+    expect(container.querySelector('img')).toBeNull();
+    expect(f.revoke).toHaveBeenCalledOnce();
+    f.publish(ready());
+    f.visible(false);
+    expect(container.querySelector('img')).toBeNull();
+    expect(f.revoke).toHaveBeenCalledTimes(2);
+    unmount();
+  });
+
+  it('shows neither loader nor legacy body for empty and failed snapshots', () => {
+    const f = fixture();
+    const { container, rerender } = render(
+      <SnapshotConsumerContext.Provider value={f.service}>
+        <SnapshotNoteBody pageId="a" markdown=" " />
+      </SnapshotConsumerContext.Provider>
+    );
+    f.visible(true);
+    expect(f.request).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-snapshot-state="empty"]')).not.toBeNull();
+    rerender(<SnapshotConsumerContext.Provider value={f.service}>
+      <SnapshotNoteBody pageId="a" markdown="Body" />
+    </SnapshotConsumerContext.Provider>);
+    f.publish({ status: 'failed' });
+    expect(container.querySelector('[data-snapshot-state="failed"]')).not.toBeNull();
+    expect(container.querySelector('img, .snapshot-note-body__skeleton, .note-page-canvas__page')).toBeNull();
+  });
+
+  it('uses the source-note id for matching entries and preserves card shell and activation', () => {
+    const f = fixture();
+    const onClick = vi.fn();
+    const entry = { ...noteEntry({ id: 'n#tag-line-0', markdown: 'Body', title: 'Title', onClick }), noteId: 'n' };
+    const { container } = render(
+      <SnapshotConsumerContext.Provider value={f.service}>
+        <CollectionCard {...toNoteCardProps(entry, { visible: ['name'], divider: true })} />
+      </SnapshotConsumerContext.Provider>
+    );
+    f.visible(true);
+    expect(f.request).toHaveBeenCalledWith('n', 'visible');
+    const card = container.querySelector<HTMLElement>('.collection-card')!;
+    expect(card.style.aspectRatio).toBe('4 / 5');
+    expect(card.querySelector('.collection-card__divider')).not.toBeNull();
+    f.publish(ready());
+    expect(card.querySelectorAll('[tabindex]')).toHaveLength(1);
+    act(() => card.click());
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+});

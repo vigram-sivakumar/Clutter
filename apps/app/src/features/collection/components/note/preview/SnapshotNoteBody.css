@@ -1,0 +1,39 @@
+/* Only the raster presentation. Existing note-page-canvas owns clipping,
+ * remaining card height and bottom fade; the card shell owns its inset. */
+.snapshot-note-body {
+  pointer-events: none;
+}
+
+.snapshot-note-body__image {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+
+.snapshot-note-body__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding-block: var(--space-4);
+  animation: snapshot-note-body-pulse 1.4s ease-in-out infinite alternate;
+}
+
+.snapshot-note-body__skeleton > span {
+  height: var(--space-8);
+  border-radius: var(--radius-sm);
+  background: var(--border-medium);
+}
+
+.snapshot-note-body__skeleton > span:nth-child(2) { width: 86%; }
+.snapshot-note-body__skeleton > span:nth-child(3) { width: 95%; }
+.snapshot-note-body__skeleton > span:nth-child(4) { width: 58%; }
+
+@keyframes snapshot-note-body-pulse {
+  from { opacity: .45; }
+  to { opacity: .9; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snapshot-note-body__skeleton { animation: none; }
+}

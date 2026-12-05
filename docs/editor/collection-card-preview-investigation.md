@@ -788,3 +788,23 @@ VITE_CLUTTER_SNAPSHOT_INSPECT=1 bash apps/app/devtools/verify-collection-snapsho
 ```
 
 Expected raster trace layout_width=360.00, layout_height <=450, width=720, height <=900 (existing native tolerance 901), successful capture and zero focus/activation events. Compare actual image at card-sized width; specifically verify wide tables, code, lists, wraps, images/PDFs and embeds in both themes. Remaining edit/leave/external change, Space lifecycle, responsiveness, media freshness/completeness, packaged and full regression evidence still required before cutover. No main merge/release.
+
+## 53. M4a — opt-in collection body raster consumer candidate
+
+Owner confirmed "all good proceed" after the 360px checkpoint; record as owner-reported acceptance, not an independently inspected test log. Base `f8bdf119805c2932c32c57d89db78b74e1c87ca8`. Existing §43 media size/remote/freshness limitations and full native/runtime/packaged gates are unresolved: **no production activation or retirement of the existing painter**. This candidate makes the planned collection consumer available strictly for local evaluation (Vite DEV, native, existing warmup flag and new VITE_CLUTTER_SNAPSHOT_CARDS=1). No new service/capture path or source authority. Existing non-opted-in paths and WikiLink preview remain unchanged. Normal editor remains unchanged.
+
+| Contract | Shared owner/delta | Assertions and exclusions |
+| --- | --- | --- |
+| §§31/35/52 card UX | Existing toNoteCardProps maps to SnapshotNoteBody; existing note-page-canvas clips/fades; generic card shell supplies 12px top/sides, zero bottom, cover/header/divider/selection | No generic component variant, no new font or card background, 4:5 stays; natural image ratio, no nested interactive target; hover/selected opaque raster blending must be evaluated in actual UI. |
+| §§39/44/45 service identity and demand | SpaceSnapshotLifecycle exposes only current Application's service, AppShell injects through feature context | Same service for warmup/visible demand; pending until attachment (null), legacy only if feature disabled (undefined), no legacy fallback for failure. Detach before teardown; no global second service registry. |
+| §§33/39 freshness/state | SnapshotNoteBody visible-only IntersectionObserver, service version subscription, pending requests on existing scheduler and capacity notifications; no request while rendering | Missing/stale current image -> skeleton, reduced motion static; empty/failed -> quiet empty body; ready natural-height blob image; release URL on replacement/offscreen/unmount, no old pixels on stale state. Same source-note id for tag-context entries, no change to tag-line title or navigation. |
+| Frozen spec §12, rules 4/7/8/11/13/14, workflow §7 | App composition only and feature body presentation, no new native command, parser, filesystem scope, save/history, cache format, domain/write path or table interaction | Three new portable component tests; legacy tests retained without expectation changes. Native layout, memory/load, actual edit/leave/external-change, cover/header/fade/selection/reduced-motion and media verification outstanding. |
+
+Source-reviewed remote-only candidate; no local build or test execution available. On the existing testing branch, stop the dev instance, pull fast-forward only, run the focused integrated gate and opt-in card launch:
+
+```sh
+git pull --ff-only
+VITE_CLUTTER_SNAPSHOT_CARDS=1 bash apps/app/devtools/verify-collection-snapshot.sh --run-app
+```
+
+The diagnostic overlay is not enabled in this run; use actual Collection card layout in the disposable Welcome Space. Verify layout and states, cover/header/property toggles, selection/context/activation, cold/warm scrolling and appearance changes; no claim that all required media or cache behavior is ready. The card consumer is an isolated evaluation seam, not a production cutover. M5/legacy retirement/full activation remain gated. No main merge or release.
