@@ -34,6 +34,7 @@ const stopItalic = installMarkdownItalicFontSync();
 const stopTable = installTableHeaderSync();
 const stopBullet = installPreserveBulletStyleSync();
 let active = false;
+let failureReuseSafe = false;
 let incomplete = false;
 let fontReady = false;
 let generation = 0;
@@ -79,6 +80,7 @@ function applyAppearance(job: SnapshotRenderJob): void {
 function clear(): true {
   generation++;
   active = false;
+  failureReuseSafe = false;
   incomplete = false;
   fontReady = false;
   surface.clear();
@@ -93,6 +95,10 @@ function mount(job: SnapshotRenderJob): true {
   const current = generation;
   surface.mount({ pageId: job.pageId, markdown: job.markdown, resolvers: createSnapshotResolvers(job, () => { incomplete = true; }) });
   active = true;
+  // Failed media jobs can still own asynchronous decode/worker teardown.
+  // Only a job with no staged media can prove synchronous failure cleanup
+  // using the existing surface lifecycle.
+  failureReuseSafe = !job.frozenMedia?.length;
   surface.measure(); // demand the actual used fonts before waiting
   void document.fonts.ready.then(() => { if (current === generation) fontReady = true; });
   return true;
@@ -119,7 +125,12 @@ function state() {
   };
 }
 
-Object.assign(window, { clutterSnapshot: { mount, state, clear } });
+function clearAfterFailure(): boolean {
+  if (!active || !failureReuseSafe) return false;
+  return clear();
+}
+
+Object.assign(window, { clutterSnapshot: { mount, state, clear, clearAfterFailure } });
 window.addEventListener('pagehide', () => {
   observer.disconnect();
   stopItalic(); stopTable(); stopBullet();

@@ -77,7 +77,7 @@ void clutter_snapshot_trace_begin(void) {
 }
 
 
-typedef void (*SnapshotCompletion)(void *, const uint8_t *, size_t);
+typedef void (*SnapshotCompletion)(void *, const uint8_t *, size_t, bool);
 
 static double number(NSDictionary *state, NSString *key) {
     id value = state[key];
@@ -125,6 +125,10 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
 @property(nonatomic, assign) void *context;
 @property(nonatomic, assign) SnapshotCompletion completion;
 @property(nonatomic, assign) BOOL finished;
+@property(nonatomic, assign) BOOL reusable;
+@property(nonatomic, assign) BOOL jsInFlight;
+@property(nonatomic, assign) BOOL readinessExpired;
+@property(nonatomic, assign) BOOL clearingFailure;
 @property(nonatomic, copy) NSDictionary *previous;
 @property(nonatomic, copy) NSString *stage;
 @property(nonatomic, copy) NSString *readinessReason;
@@ -135,6 +139,7 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
 - (void)mount;
 - (void)poll;
 - (void)recordReadiness:(NSString *)reason;
+- (void)clearFailedJob;
 - (void)capture:(NSDictionary *)state;
 @end
 
@@ -147,17 +152,18 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
 - (void)finish:(NSData *)png {
     if (self.finished) return;
     self.finished = YES;
-    if (![self hidden]) {
+    if (![self hidden] || self.view.configuration.websiteDataStore.isPersistent) {
         // Fail closed if a platform regression violates the hidden contract.
         [self.view.window orderOut:nil];
         png = nil;
+        self.reusable = NO;
     }
     if (traceActive) {
         NSWindow *window = self.view.window;
-        fprintf(stderr, "SNAPSHOT_TRACE capture ok=%d stage=%s bytes=%lu visible=%d key=%d main=%d persistent=%d window_present=%d\n",
+        fprintf(stderr, "SNAPSHOT_TRACE capture ok=%d stage=%s bytes=%lu visible=%d key=%d main=%d persistent=%d window_present=%d reusable=%d\n",
             png != nil, self.stage.UTF8String ?: "unknown", (unsigned long)png.length,
             window.isVisible, window.isKeyWindow, window.isMainWindow,
-            self.view.configuration.websiteDataStore.isPersistent, window != nil);
+            self.view.configuration.websiteDataStore.isPersistent, window != nil, self.reusable);
     }
     if (traceActive && self.readinessRequests) {
         fprintf(stderr, "SNAPSHOT_TRACE readiness_summary reason=%s requests=%lu observations=%lu transitions=%lu\n",
@@ -167,13 +173,13 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
     self.payload = nil;
     self.previous = nil;
     if (traceActive) tracePhase = @"capture-settled-or-discard";
-    self.completion(self.context, png.bytes, png.length);
+    self.completion(self.context, png.bytes, png.length, self.reusable);
     self.context = NULL;
 }
 
 - (void)later:(void (^)(void))block {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 40 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-        if (!self.finished) block();
+        if (!self.finished && !self.clearingFailure && !self.readinessExpired) block();
     });
 }
 
@@ -181,10 +187,15 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
     if (self.finished) return;
     WKWebView *view = self.view;
     if (!view || ![self hidden]) { [self finish:nil]; return; }
+    self.jsInFlight = YES;
     [view callAsyncJavaScript:body arguments:arguments inFrame:nil
               inContentWorld:WKContentWorld.pageWorld completionHandler:^(id value, NSError *error) {
         if (self.finished) return;
+        self.jsInFlight = NO;
         if (error || ![self hidden]) { [self finish:nil]; return; }
+        if (self.readinessExpired && !self.clearingFailure) {
+            [self clearFailedJob]; return;
+        }
         result(value);
     }];
 }
@@ -199,7 +210,18 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
     self.view.window.excludedFromWindowsMenu = YES;
     self.view.window.collectionBehavior |= NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorIgnoresCycle;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-        [self finish:nil];
+        if (self.finished) return;
+        if (![self.stage isEqualToString:@"readiness"] || self.clearingFailure) {
+            [self finish:nil]; return;
+        }
+        // Deadline still prohibits capture. Give a completed readiness
+        // call a bounded opportunity to prove safe job cleanup instead
+        // of destroying an otherwise healthy renderer on every retry.
+        self.readinessExpired = YES;
+        if (!self.jsInFlight) [self clearFailedJob];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            [self finish:nil];
+        });
     });
     self.stage = @"mount"; if (traceActive) tracePhase = self.stage;
     [self mount];
@@ -232,6 +254,16 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
     }
 }
 
+- (void)clearFailedJob {
+    if (self.finished || self.clearingFailure || self.jsInFlight) return;
+    self.clearingFailure = YES;
+    self.stage = @"failure-clear"; if (traceActive) tracePhase = self.stage;
+    [self call:@"return window.clutterSnapshot.clearAfterFailure();" arguments:@{} result:^(id cleared) {
+        self.reusable = [cleared isEqual:@YES];
+        [self finish:nil];
+    }];
+}
+
 - (void)poll {
     self.readinessRequests++;
     if (traceActive && self.readinessRequests == 1)
@@ -252,7 +284,7 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
                 @"pdf-paint", @"thumbnail", @"other-image", @"image-failed", @"pdf-failed"];
             [self recordReadiness:[allowed containsObject:reason ?: NSNull.null] ? reason : @"unknown"];
             self.previous = nil;
-            if ([status isEqual:@"failed"]) { [self finish:nil]; return; }
+            if ([status isEqual:@"failed"]) { [self clearFailedJob]; return; }
             [self later:^{ [self poll]; }];
             return;
         }
@@ -327,7 +359,8 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
             // been cleared, making the next serial capture safe to start.
             self.stage = @"clear"; if (traceActive) tracePhase = self.stage;
             [self call:@"return window.clutterSnapshot.clear();" arguments:@{} result:^(id cleared) {
-                [self finish:[cleared isEqual:@YES] ? png : nil];
+                self.reusable = [cleared isEqual:@YES];
+                [self finish:self.reusable ? png : nil];
             }];
         }];
     }];
@@ -337,7 +370,7 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
 void clutter_snapshot_capture(void *pointer, const uint8_t *payload, size_t length,
                               void *context, SnapshotCompletion completion) {
     if (![NSThread isMainThread] || !pointer) {
-        completion(context, NULL, 0);
+        completion(context, NULL, 0, false);
         return;
     }
     ClutterSnapshotCapture *capture = [ClutterSnapshotCapture new];

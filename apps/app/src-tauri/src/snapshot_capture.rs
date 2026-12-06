@@ -147,6 +147,15 @@ mod macos {
 
     type CaptureResult = Result<Vec<u8>, String>;
 
+    struct CaptureOutcome {
+        result: CaptureResult,
+        reusable: bool,
+    }
+
+    fn requires_discard(outcome: &Result<CaptureOutcome, String>, cancelled: bool) -> bool {
+        cancelled || !matches!(outcome, Ok(value) if value.reusable)
+    }
+
     extern "C" {
         fn clutter_snapshot_renderer_configuration() -> *mut c_void;
         fn clutter_snapshot_trace_begin();
@@ -154,20 +163,20 @@ mod macos {
         fn clutter_snapshot_capture(
             webview: *mut c_void, payload: *const u8, length: usize,
             context: *mut c_void,
-            completion: extern "C" fn(*mut c_void, *const u8, usize),
+            completion: extern "C" fn(*mut c_void, *const u8, usize, bool),
         );
     }
 
-    extern "C" fn complete(context: *mut c_void, bytes: *const u8, length: usize) {
+    extern "C" fn complete(context: *mut c_void, bytes: *const u8, length: usize, reusable: bool) {
         // Native bridge completes exactly once, on the UI thread. Copy the
         // borrowed NSData before the callback returns.
-        let sender = unsafe { Box::from_raw(context.cast::<Sender<CaptureResult>>()) };
-        let result = if bytes.is_null() || length == 0 || length > MAX_PNG_BYTES {
+        let sender = unsafe { Box::from_raw(context.cast::<Sender<CaptureOutcome>>()) };
+        let result = if !reusable || bytes.is_null() || length == 0 || length > MAX_PNG_BYTES {
             Err("Hidden snapshot capture failed".into())
         } else {
             Ok(unsafe { std::slice::from_raw_parts(bytes, length) }.to_vec())
         };
-        let _ = sender.send(result);
+        let _ = sender.send(CaptureOutcome { result, reusable });
     }
 
     // Diagnostic sampling is opt-in in debug builds only. Bracket the
@@ -196,7 +205,7 @@ mod macos {
             return Err("Snapshot renderer unavailable".into());
         }
         trace(app, true);
-        let result = (|| {
+        let outcome: Result<CaptureOutcome, String> = (|| {
             let window = renderer(app)?;
             if epoch != EPOCH.load(SeqCst) || STOPPED.load(SeqCst) {
                 return Err("Snapshot cancelled".into());
@@ -205,7 +214,7 @@ mod macos {
                 DISABLED.store(true, SeqCst);
                 return Err("Snapshot renderer isolation failure".into());
             }
-            let (tx, rx) = mpsc::channel::<CaptureResult>();
+            let (tx, rx) = mpsc::channel::<CaptureOutcome>();
             window.with_webview(move |platform| {
                 // Tauri dispatches this to the AppKit main thread. The
                 // bridge copies the JSON before this closure ends.
@@ -213,7 +222,7 @@ mod macos {
                 unsafe { clutter_snapshot_capture(platform.inner().cast(), payload.as_ptr(), payload.len(), context, complete) };
             }).map_err(|_| "Could not access hidden renderer")?;
             match rx.recv_timeout(Duration::from_secs(20)) {
-                Ok(result) => result,
+                Ok(result) => Ok(result),
                 Err(_) => {
                     // If AppKit itself is stalled, do not admit another
                     // capture in this process after the hard deadline.
@@ -222,13 +231,28 @@ mod macos {
                 }
             }
         })();
-        if result.is_err() || epoch != EPOCH.load(SeqCst) || STOPPED.load(SeqCst) {
+        let cancelled = epoch != EPOCH.load(SeqCst) || STOPPED.load(SeqCst);
+        if requires_discard(&outcome, cancelled) {
             if discard(app).is_err() { DISABLED.store(true, SeqCst); }
-            trace(app, false);
-            return result.and(Err("Snapshot cancelled".into()));
         }
         trace(app, false);
+        let result = outcome.and_then(|value| value.result);
+        if cancelled { return result.and(Err("Snapshot cancelled".into())); }
         result
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn only_confirmed_clean_outcomes_can_reuse_the_renderer() {
+        let failed_clean = Ok(CaptureOutcome { result: Err("job failed".into()), reusable: true });
+        let failed_unclean = Ok(CaptureOutcome { result: Err("job failed".into()), reusable: false });
+        let success = Ok(CaptureOutcome { result: Ok(vec![1]), reusable: true });
+        assert!(!requires_discard(&failed_clean, false));
+        assert!(!requires_discard(&success, false));
+        assert!(requires_discard(&failed_clean, true));
+        assert!(requires_discard(&success, true));
+        assert!(requires_discard(&failed_unclean, false));
+        assert!(requires_discard(&Err("native deadline".into()), false));
     }
 
     pub(super) fn reset(app: &AppHandle) -> Result<(), String> {
