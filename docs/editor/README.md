@@ -21,6 +21,8 @@ First-pass contracts span these editor areas; full clause-level, consumer, nativ
 
 ## Research and decision evidence
 
+- [CodeMirror 6 capability research and adoption guide](cm6-capability-research.md) — version-pinned public API map, current editor ownership, semantic block-selection proposal, adoption priorities and verification requirements (research only, 2026-12-06).
+
 The semantic-inline, keyboard and live-preview investigations are now preserved in the [historical research archive](../archive/legacy/editor-research/README.md), with the [last reconciled research index](https://github.com/vigram-sivakumar/Clutter/blob/df521d50398cbe045bd8e54b55e0459a32c11b76/docs/editor-research/README.md) retaining their ordering and amendment notes. See the [ODR register](../decisions/odr-register.md) for accepted and superseded clauses; the old research directory is not an independent current specification. The caret ODR and its native limitations are routed in [keyboard and folding](keyboard-and-folding.md#caret-odr-decision-disposition). Engine-specific observations and reproduction corpus live under [native WebKit evidence](../testing/native-webkit.md).
 
 ## Feature inventory and historical comparison
