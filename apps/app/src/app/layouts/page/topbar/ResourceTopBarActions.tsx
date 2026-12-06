@@ -69,6 +69,8 @@ export interface ResourceTopBarActionsProps {
    * action once per resource however many selected entries lead to it.
    */
   resourceId?: string;
+  /** Live ancestor identities, when the surface can select nested items. Structural actions carry the subtree once. */
+  ancestorResourceIds?: () => readonly string[];
   /** Awaitable, toast-free operations for a selection; single-item handlers keep their own feedback. */
   batch?: import('../body/selectionBatchFeedback').SelectionBatchItem;
   /**

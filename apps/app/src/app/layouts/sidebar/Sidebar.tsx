@@ -31,6 +31,7 @@ import type { SystemIcon } from '@shared/icon';
 import { getSystemLocationPresentation } from '@core/presentation/systemPresentation';
 
 import { Notes } from '@features/notes/sidebar/Sidebar.Notes';
+import { SidebarSelectionMenu } from './SidebarSelectionMenu';
 import { DailyNotes } from '@features/daily-notes/sidebar/Sidebar.DailyNotes';
 import { Tasks } from '@features/tasks/sidebar/Sidebar.Tasks';
 import { Tags } from '@features/tags/sidebar/Sidebar.Tags';
@@ -209,6 +210,7 @@ export function Sidebar({
           resourceOperations={resourceOperations}
           effectivePageState={effectivePageState}
           membershipSelector={membershipSelector}
+          renderSelectionMenu={(selection, render) => <SidebarSelectionMenu application={application} selection={selection} render={render} />}
           getDefaultNoteFolderId={() =>
             application.resolveDefaultNoteFolderId()
           }

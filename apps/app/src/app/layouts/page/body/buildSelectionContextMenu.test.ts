@@ -88,6 +88,17 @@ describe('buildSelectionContextMenu', () => {
     expect(log).toEqual(['archive:n', 'archive:f', 'move:n:a', 'move:f:a']);
   });
 
+  it('does not flatten or archive a selected descendant separately from its selected ancestor; metadata still acts on both', () => {
+    const log: string[] = [];
+    const parent = itemMenu('folder', log, 'parent', {}, { resourceId: 'folder:a' });
+    const child = itemMenu('note', log, 'child', {}, { resourceId: 'note:b', ancestorResourceIds: () => ['folder:a'] });
+    const menu = buildSelectionContextMenu([child, parent], ops());
+    menu.onMove!('root');
+    menu.handlers!.archive!();
+    menu.handlers!['toggle-favorite']!();
+    expect(log).toEqual(['move:parent:root', 'archive:parent', 'toggle-favorite:child', 'toggle-favorite:parent']);
+  });
+
   it('offers only the Move destinations valid for every item, and asks to confirm when a folder has contents', () => {
     const log: string[] = [];
     const folder = itemMenu('folder', log, 'f', {}, { moveDestinations: [DESTINATIONS[0]!], archiveConfirmationMessage: 'Has contents' });

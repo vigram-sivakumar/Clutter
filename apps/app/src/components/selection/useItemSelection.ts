@@ -11,6 +11,7 @@ export interface ItemSelection {
   readonly total: number;
   readonly active: boolean;
   isChecked(id: string): boolean;
+  isEligible(id: string): boolean;
   toggle(id: string): void;
   selectOnly(id: string): void;
   selectAll(): void;
@@ -171,6 +172,7 @@ export function useItemSelection(ids: readonly string[]): ItemSelection {
   return {
     selectedIds, total: ids.length, active,
     isChecked: (id) => checked.has(id),
+    isEligible: (id) => idsRef.current.includes(id),
     toggle, selectOnly, selectAll, clear: owner.clear,
     clearForNavigation: (id) => {
       owner.clear();

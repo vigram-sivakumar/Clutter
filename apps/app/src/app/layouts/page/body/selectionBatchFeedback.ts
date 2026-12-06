@@ -1,5 +1,7 @@
 import type { Application } from '@core/application/Application';
 import type { ToastApi } from '@components/toast/ToastProvider';
+import { buildNoteFolderMoveActions } from '@features/notes/helpers/buildMoveDropActions';
+import { forgetInLevelOrder } from '@features/notes/sidebar/sidebarOrderActions';
 
 export type SelectionBatchAction = 'archive' | 'restore' | 'delete' | 'move' | 'favorite' | 'unfavorite';
 type Kind = 'page' | 'folder' | 'asset';
@@ -47,9 +49,12 @@ export function buildSelectionBatchItem(app: Application, kind: Kind, id: string
           return kind === 'page' ? !vault.getPage(id) : kind === 'folder' ? !vault.getFolder(id) : !vault.getResource(id);
         case 'move':
           if (destination === undefined) return false;
-          if (kind === 'page') await pageOperations.move(id, destination);
-          else if (kind === 'folder') await folderOperations.move(id, destination);
-          else await resourceOperations.moveResource(id, destination);
+          if (kind === 'asset') await resourceOperations.moveResource(id, destination);
+          else {
+            const moves = buildNoteFolderMoveActions(app, undefined, (parentId, itemKind, itemId) =>
+              forgetInLevelOrder(app.collectionViewConfigStore, parentId, itemKind, itemId));
+            await (kind === 'page' ? moves.onMoveNote(id, destination, { silent: true }) : moves.onMoveFolder(id, destination, { silent: true }));
+          }
           return true;
         case 'favorite':
         case 'unfavorite': {

@@ -2,18 +2,13 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { useToast } from '@components/toast/ToastProvider';
 import type { ItemSelection } from '@components/selection/useItemSelection';
+import type { SelectionMenuHandle } from '@components/selection/SelectionMenuHandle';
 
 import type { ResourceTopBarActionsProps } from '../topbar/ResourceTopBarActions';
 import { buildSelectionContextMenu } from './buildSelectionContextMenu';
 import { ResourceContextMenu, type ContextMenuPoint } from './ResourceContextMenu';
 
-export interface CollectionSelectionMenu {
-  /**
-   * A right-click on the item `id`, at `point`. In selection mode it opens the selection's menu and returns `true`
-   * (right-clicking an item that is not checked first makes it the only checked one; a checked one keeps the whole
-   * selection). With nothing checked it does nothing and returns `false`, so the item's own menu opens as it always has.
-   */
-  handle(id: string, point: ContextMenuPoint): boolean;
+export interface CollectionSelectionMenu extends SelectionMenuHandle {
   /** Render once, with the body. */
   overlay: ReactNode;
 }
@@ -87,7 +82,7 @@ export function useCollectionSelectionMenu(
 
   return {
     handle: (id, point) => {
-      if (!selection.active) {
+      if (!selection.active || !selection.isEligible(id)) {
         return false;
       }
       const ids = selection.isChecked(id) ? selection.selectedIds : [id];

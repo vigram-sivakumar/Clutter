@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useItemSelection } from '@components/selection/useItemSelection';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useItemSelection, type ItemSelection } from '@components/selection/useItemSelection';
+import type { SelectionMenuHandle } from '@components/selection/SelectionMenuHandle';
 import { visibleTreeSelectionIds } from './treeVisibility';
 import { dragRevealStore } from './dragRevealStore';
 import { useFolderItemLimit } from '@shared/helpers/folderItemLimitPreference';
@@ -118,6 +119,8 @@ interface NotesProps {
   onLevelOrderChange?(parentId: string | null, order: readonly string[]): void;
   /** An item moved out of `parentId` successfully: its entry in that level's saved order is stale. */
   onItemLeftLevel?(parentId: string | null, kind: 'folder' | 'note', id: string): void;
+  /** Composition injects the existing shared selection menu host; the tree owns only selection and rows. */
+  renderSelectionMenu?(selection: ItemSelection, render: (menu?: SelectionMenuHandle) => ReactNode): ReactNode;
 }
 
 export function Notes({
@@ -145,6 +148,7 @@ export function Notes({
   onLevelOrderChange,
   onItemLeftLevel,
   getDefaultNoteFolderId,
+  renderSelectionMenu,
 }: NotesProps) {
   const folderItemLimit = useFolderItemLimit();
   const showAssets = useShowAssetsInFolders();
@@ -464,49 +468,33 @@ export function Notes({
   };
 
   const inboxFolder = membershipSelector.getInboxFolder();
-
-  return (
-    <View navigation={<NotesShortcuts
-          onShortcut={onShortcut}
-          counts={{ inbox: inboxFolder ? countFolderItems(membershipSelector, inboxFolder.id) : 0 }}
-          dropFolderIds={{
-            templates: membershipSelector.getTemplatesFolder()?.id,
-            inbox: inboxFolder?.id,
-            assets: membershipSelector.getAssetsStorageFolder()?.id,
-          }}
-        />}>
-      <FavoritesSection
-        isEmpty={favoriteItems.length === 0}
-        title={getSystemLocationPresentation('favorites').label}
-        isCollapsible
-        isTitleToggle
-        isExpanded={workspace.isSectionExpanded('favorites')}
-        onExpandedChange={() => workspace.toggleSectionExpanded('favorites')}
-      >
-        <FavoriteList
-          items={favoriteItems}
-          workspace={workspace}
-          resolveWikiLink={resolveWikiLink}
-          resolveTag={resolveTag}
-          resolveEmbed={resolveEmbed}
-          onOpenPage={(id) => {
-            onOpen(id);
-          }}
-          onOpenFolder={(id) => {
-            onOpenFolder(id);
-          }}
-          rowActions={favoriteRowActions}
-          getFolderSort={getFolderSort}
-          onFolderSortChange={onFolderSortChange}
-        />
-      </FavoritesSection>
+  const renderFolders = (menu?: SelectionMenuHandle) => (
       <Section
         hasHeader
         // The root-folders section header reads "Folders". The vault's own folder name is still
         // available from getVaultDisplayName (the Workspace Collection page title uses it), kept
         // for where the sidebar will want it again.
         title="Folders"
-        contentProps={selection.scopeProps}
+        contentProps={{
+          ...selection.scopeProps,
+          onContextMenuCapture: (event) => {
+            if (!menu || !selection.active || event.defaultPrevented) return;
+            const target = event.target as Element;
+            if (!event.currentTarget.contains(target)) return;
+            const row = target.closest<HTMLElement>('[data-tree-selection-id]');
+            if (!row || !event.currentTarget.contains(row) ||
+                target.closest('button, a, input, textarea, select, [contenteditable="true"], [role="menu"]') ||
+                row.querySelector('input, textarea, select, [contenteditable="true"]')) return;
+            const id = row.dataset.treeSelectionId!;
+            const rect = row.getBoundingClientRect();
+            const keyboard = event.clientX === 0 && event.clientY === 0 && event.detail === 0;
+            if (menu.handle(id, { x: keyboard ? rect.left : event.clientX, y: keyboard ? rect.bottom : event.clientY })) {
+              event.preventDefault();
+              event.stopPropagation();
+              setOpenMenuId(null);
+            }
+          },
+        }}
         // The header's actions are revealed by hovering the row (Entry.css). The menu opens in a portal, so the
         // pointer leaves the row — and without this the button collapses and the menu loses its anchor and jumps
         // to the window's corner. The same forceHover a folder row holds while its own menu is open.
@@ -582,6 +570,44 @@ export function Notes({
           <EmptyEntry>Create a folder to keep your notes organized</EmptyEntry>
         )}
       </Section>
+  );
+
+  return (
+    <View navigation={<NotesShortcuts
+          onShortcut={onShortcut}
+          counts={{ inbox: inboxFolder ? countFolderItems(membershipSelector, inboxFolder.id) : 0 }}
+          dropFolderIds={{
+            templates: membershipSelector.getTemplatesFolder()?.id,
+            inbox: inboxFolder?.id,
+            assets: membershipSelector.getAssetsStorageFolder()?.id,
+          }}
+        />}>
+      <FavoritesSection
+        isEmpty={favoriteItems.length === 0}
+        title={getSystemLocationPresentation('favorites').label}
+        isCollapsible
+        isTitleToggle
+        isExpanded={workspace.isSectionExpanded('favorites')}
+        onExpandedChange={() => workspace.toggleSectionExpanded('favorites')}
+      >
+        <FavoriteList
+          items={favoriteItems}
+          workspace={workspace}
+          resolveWikiLink={resolveWikiLink}
+          resolveTag={resolveTag}
+          resolveEmbed={resolveEmbed}
+          onOpenPage={(id) => {
+            onOpen(id);
+          }}
+          onOpenFolder={(id) => {
+            onOpenFolder(id);
+          }}
+          rowActions={favoriteRowActions}
+          getFolderSort={getFolderSort}
+          onFolderSortChange={onFolderSortChange}
+        />
+      </FavoritesSection>
+      {renderSelectionMenu ? renderSelectionMenu(selection, renderFolders) : renderFolders()}
       <Dialog
         open={confirmation.pending !== null}
         onClose={confirmation.cancel}

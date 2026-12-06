@@ -60,11 +60,15 @@ export function buildSelectionContextMenu(
 
   const run = (action: SelectionBatchAction, targets: readonly (ResourceTopBarActionsProps | null)[], fallback: (item: ResourceTopBarActionsProps | null) => void, destination?: string | null) => {
     const unique = uniqueResources(targets);
+    // A selected ancestor carries its descendants for structural operations. Metadata actions remain per resource.
+    const structural = action === 'move' || action === 'archive' || action === 'delete';
+    const targetIds = new Set(unique.map(item => item?.resourceId).filter((id): id is string => id !== undefined));
+    const effective = structural ? unique.filter(item => !item?.ancestorResourceIds?.().some(id => targetIds.has(id))) : unique;
     // A selection of one keeps the same dialogs, copy and feedback as its own menu.
-    if (items.length > 1 && ops.toast && unique.every((item) => item?.batch)) {
-      return runSelectionBatch(ops.toast, action, unique.map((item) => item!.batch!), destination);
+    if (items.length > 1 && ops.toast && effective.every((item) => item?.batch)) {
+      return runSelectionBatch(ops.toast, action, effective.map((item) => item!.batch!), destination);
     }
-    return runForEach(unique, fallback);
+    return runForEach(effective, fallback);
   };
 
   return {

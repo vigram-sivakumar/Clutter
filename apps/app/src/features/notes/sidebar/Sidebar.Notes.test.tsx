@@ -21,6 +21,8 @@ import {
 } from 'vitest';
 
 import { Notes } from './Sidebar.Notes';
+import { SidebarSelectionMenu } from '@app/layouts/sidebar/SidebarSelectionMenu';
+import type { Application } from '@core/application/Application';
 import { useWorkspace } from '@app/hooks/useWorkspace';
 import { AppIcon } from '@shared/icon';
 import { PageOperations } from '@core/application/page/PageOperations';
@@ -245,6 +247,7 @@ function notesElement(
     getLevelOrder?: React.ComponentProps<typeof Notes>['getLevelOrder'];
     onToggleFolderCap?(key: string): void;
     onFolderSortChange?: React.ComponentProps<typeof Notes>['onFolderSortChange'];
+    renderSelectionMenu?: React.ComponentProps<typeof Notes>['renderSelectionMenu'];
   }
 ) {
   return (
@@ -268,6 +271,7 @@ function notesElement(
       getLevelOrder={overrides?.getLevelOrder}
       onToggleFolderCap={overrides?.onToggleFolderCap}
       onFolderSortChange={overrides?.onFolderSortChange}
+      renderSelectionMenu={overrides?.renderSelectionMenu}
     />
   );
 }
@@ -1563,5 +1567,51 @@ describe('Notes tree shared selection', () => {
     deps.workspace.setFolderExpanded('a', true);
     rerender(notesElement(deps));
     expect(row('Child')).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+
+describe('Notes tree shared bulk context menu', () => {
+  const row = (name: string) => screen.getByText(name).closest('.entry') as HTMLElement;
+  const modifier = () => /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? { metaKey: true } : { ctrlKey: true };
+  function draw() {
+    const deps = setup([makeFolder('a', ROOT + '/Alpha'), makeFolder('b', ROOT + '/Beta'), makeFolder('c', ROOT + '/Gamma')]);
+    const application = deps as unknown as Application;
+    const archive = vi.spyOn(deps.folderOperations, 'archive').mockResolvedValue(undefined);
+    renderNotes(deps, { renderSelectionMenu: (selection, render) => <SidebarSelectionMenu application={application} selection={selection} render={render} /> });
+    return { archive };
+  }
+  it('right-click on a selected row preserves the group and opens only the shared menu', () => {
+    draw();
+    fireEvent.click(row('Alpha'), modifier());
+    fireEvent.click(row('Beta'), modifier());
+    fireEvent.contextMenu(row('Beta'), { clientX: 40, clientY: 50 });
+    expect(screen.getByText('2 selected')).toBeInTheDocument();
+    expect(screen.getAllByText('Move to archive')).toHaveLength(1);
+    expect(screen.queryByText('Rename')).toBeNull();
+    expect(row('Alpha')).toHaveAttribute('aria-pressed', 'true');
+    expect(row('Beta')).toHaveAttribute('aria-pressed', 'true');
+  });
+  it('right-click on an unselected row in selection mode isolates it', () => {
+    draw();
+    fireEvent.click(row('Alpha'), modifier());
+    fireEvent.click(row('Beta'), modifier());
+    fireEvent.contextMenu(row('Gamma'), { clientX: 40, clientY: 50 });
+    expect(screen.getByText('1 selected')).toBeInTheDocument();
+    expect(row('Alpha')).toHaveAttribute('aria-pressed', 'false');
+    expect(row('Beta')).toHaveAttribute('aria-pressed', 'false');
+    expect(row('Gamma')).toHaveAttribute('aria-pressed', 'true');
+  });
+  it.each(['Delete', 'Backspace'])('%s asks before archiving and cancellation preserves the selection', key => {
+    const { archive } = draw();
+    fireEvent.click(row('Alpha'), modifier());
+    fireEvent.click(row('Beta'), modifier());
+    fireEvent.keyDown(row('Beta'), { key });
+    expect(screen.getByText('Move 2 items to archive?')).toBeInTheDocument();
+    expect(archive).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(archive).not.toHaveBeenCalled();
+    expect(row('Alpha')).toHaveAttribute('aria-pressed', 'true');
+    expect(row('Beta')).toHaveAttribute('aria-pressed', 'true');
   });
 });

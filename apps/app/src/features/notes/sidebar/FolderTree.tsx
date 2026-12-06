@@ -497,6 +497,7 @@ export function PageEntry({
       {...drag?.attributes}
       selected={selection?.active ? selectionId !== undefined && selection.isChecked(selectionId) : highlightActive && workspace.activePageId === entry.id}
       aria-pressed={selection && !entry.isDraft ? selectionId !== undefined && selection.isChecked(selectionId) : undefined}
+      data-tree-selection-id={selection && !isEditing ? selectionId : undefined}
       // A row mid-rename must not also navigate on click — EditableText's
       // contenteditable surface isn't one of Entry's recognized
       // interactive-descendant tags, so leaving onClick wired here would
@@ -622,6 +623,7 @@ function ResourceRow({
       // this just avoids passing a stale click target while renaming.
       selected={selection?.isChecked(selectionId)}
       aria-pressed={selection ? selection.isChecked(selectionId) : undefined}
+      data-tree-selection-id={selection && !isEditing ? selectionId : undefined}
       onClick={isEditing || (!onResourceClick && !selection) ? undefined : (item, event) => {
         if (event && selection?.handleItemClick(selectionId, event)) {
           event.preventDefault();
@@ -837,6 +839,7 @@ export function FolderTree({
               isEmpty={isEmpty}
               selected={selection?.active ? selection.isChecked(selectionId) : workspace.activeFolderId === folder.id}
               aria-pressed={selection ? selection.isChecked(selectionId) : undefined}
+              data-tree-selection-id={selection && !isEditingFolder ? selectionId : undefined}
               isExpanded={isExpanded}
               onExpandToggle={() => workspace.toggleFolderExpanded(folder.id)}
               // Same rename/navigate conflict guard as PageEntry above.

@@ -19,7 +19,7 @@ export function buildNoteFolderMoveActions(
     readonly pageOperations: Pick<PageOperations, 'move'>;
     readonly folderOperations: Pick<FolderOperations, 'move'>;
   },
-  toast: ToastApi,
+  toast: ToastApi | undefined,
   onItemLeftLevel?: (parentId: string | null, kind: 'note' | 'folder', id: string) => void
 ) {
   async function move(kind: 'note' | 'folder', id: string, destinationFolderId: string | null, options?: MoveOptions): Promise<void> {
@@ -33,7 +33,7 @@ export function buildNoteFolderMoveActions(
         await folderOperations.move(id, destinationFolderId);
       }
     } catch (error) {
-      if (!options?.silent) {
+      if (!options?.silent && toast) {
         reportMoveFailure(toast, kind, error);
       }
       throw error;
