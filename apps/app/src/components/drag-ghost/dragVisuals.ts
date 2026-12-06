@@ -60,7 +60,7 @@ export const SNAPSHOT = {
 } as const;
 
 /** Attributes that must not be duplicated into a clone: it is a picture of the row, not a second row. */
-const STRIPPED_ATTRIBUTES = ['id', 'data-testid', 'tabindex', 'role', 'aria-disabled', 'aria-expanded'];
+const STRIPPED_ATTRIBUTES = ['id', 'data-testid', 'tabindex', 'role', 'aria-disabled', 'aria-expanded', 'aria-pressed', 'data-tree-selection-id'];
 const STRIPPED_CLASSES = ['entry-interactive', 'entry-force-hover'];
 
 /** A clone made harmless: no ids to duplicate, nothing focusable, no marker another drag could take for a row. */

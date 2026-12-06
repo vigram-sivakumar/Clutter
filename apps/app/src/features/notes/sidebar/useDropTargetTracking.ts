@@ -3,9 +3,8 @@ import { createDragAutoScroller, findScrollContainer, type ActiveDrag } from '@s
 import {
   collectDragRows,
   collectDropDestinations,
-  draggedItems,
   resolveDropTarget,
-  wholeDragOracles,
+  type AncestorFolderIds,
   type DragItem,
   type DropTarget,
 } from './dropTarget';
@@ -30,6 +29,7 @@ export interface DropTargetOracles {
   readonly canMoveFolderInto?: (folderId: string, destinationFolderId: string | null) => boolean;
   readonly canMoveNoteInto?: (pageId: string, destinationFolderId: string | null) => boolean;
   readonly canReorderLevel?: (parentId: string | null) => boolean;
+  readonly getAncestorFolderIds?: AncestorFolderIds;
 }
 
 /**
@@ -88,19 +88,16 @@ export function useDropTargetTracking(
 
     const update = () => {
       watchShowMore();
-      // A drag of several items is offered a destination only where every item of it can go (see wholeDragOracles).
-      const whole = wholeDragOracles(draggedItems(dragged), oraclesRef.current());
-      const { canMoveFolderInto, canMoveNoteInto, canReorderLevel } = oraclesRef.current();
+      const { canMoveFolderInto, canMoveNoteInto, canReorderLevel, getAncestorFolderIds } = oraclesRef.current();
       const next = resolveDropTarget({
         pointer: session.pointer,
         dragged,
         rows: collectDragRows(),
         destinations: collectDropDestinations(),
         canReorderLevel,
-        canMoveFolderInto: dragged.items ? whole.canMoveFolderInto : (folderId, destinationId) => canMoveFolderInto?.(folderId, destinationId) ?? false,
-        canMoveNoteInto: dragged.items
-          ? whole.canMoveNoteInto
-          : canMoveNoteInto && ((pageId, destinationId) => canMoveNoteInto(pageId, destinationId) ?? false),
+        getAncestorFolderIds,
+        canMoveFolderInto: (folderId, destinationId) => canMoveFolderInto?.(folderId, destinationId) ?? false,
+        canMoveNoteInto: canMoveNoteInto && ((pageId, destinationId) => canMoveNoteInto(pageId, destinationId) ?? false),
       });
       lastShownTargetRef.current = next;
       store.set(next);

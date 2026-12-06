@@ -1,4 +1,4 @@
-import { DROP_ZONE_ACCEPTS, draggedItems, type DragItem, type DropTarget } from './dropTarget';
+import { DROP_ZONE_ACCEPTS, draggedItems, structuralDragItems, canReorderDragItems, type AncestorFolderIds, type DragItem, type DropTarget } from './dropTarget';
 
 /** `silent`: a failed move is not reported (a drop of several items skips what cannot move and says nothing). */
 export interface MoveOptions {
@@ -10,13 +10,14 @@ export interface DropActions {
   onMoveNote(pageId: string, destinationFolderId: string | null, options?: MoveOptions): void | Promise<void>;
   onMoveFolder(folderId: string, destinationFolderId: string | null, options?: MoveOptions): void | Promise<void>;
   /** An asset (a file row): the Move picker's own handler for it — only ever called for the Assets destination. */
-  onMoveResource?(resourceId: string, destinationFolderId: string | null): void | Promise<void>;
+  onMoveResource?(resourceId: string, destinationFolderId: string | null, options?: MoveOptions): void | Promise<void>;
   canMoveFolderInto?(folderId: string, destinationFolderId: string | null): boolean;
   /** The note-move rules (PageOperations.canMove), re-asked at release. Absent: PageOperations.move's own validation decides. */
   canMoveNoteInto?(pageId: string, destinationFolderId: string | null): boolean;
   /** Writes the item's place among `parentId`'s children (the sidebar's manual order) — presentation state, never a move. */
   /** Whether `parentId`'s children may be reordered by a drag of several items: only a level in Manual order. */
   canReorderLevel?(parentId: string | null): boolean;
+  getAncestorFolderIds?: AncestorFolderIds;
   placeSibling?(
     item: DragItem,
     parentId: string | null,
@@ -64,23 +65,24 @@ export async function executeDrop(
 
   try {
     const items = draggedItems(item);
+    const moveItems = structuralDragItems(items, actions.getAncestorFolderIds);
 
     // Eligibility is decided again here, from the rule itself — the target that was drawn is not trusted
     // to have been valid. A special destination takes only what it accepts — of a drag of several items, ALL
     // of them, or nothing moves — and an asset goes nowhere else.
     if (target.kind === 'inside' && target.zone) {
-      const refused = items.find((dragged) => !DROP_ZONE_ACCEPTS[target.zone!].includes(dragged.kind));
+      const refused = moveItems.find((dragged) => !DROP_ZONE_ACCEPTS[target.zone!].includes(dragged.kind));
       if (refused) {
         throw new Error(`The ${target.zone} destination does not accept a ${refused.kind}`);
       }
     }
-    if (item.kind === 'asset' && !(target.kind === 'inside' && target.zone === 'assets')) {
+    if (moveItems.some(dragged => dragged.kind === 'asset') && !(target.kind === 'inside' && target.zone === 'assets')) {
       throw new Error('An asset can only be dropped onto Assets');
     }
 
     if (target.kind === 'inside') {
       if (item.items) {
-        return await moveManyInto(items, target.folderId, actions);
+        return await moveManyInto(moveItems, target.folderId, actions);
       }
       // Dropping an item where it already is would change nothing.
       if (item.parentId === target.folderId) {
@@ -95,9 +97,8 @@ export async function executeDrop(
     if (item.items) {
       if (
         !actions.placeSibling ||
-        target.parentId === null && items.some((dragged) => dragged.kind === 'note') ||
-        items.some((dragged) => dragged.kind === 'asset' || dragged.parentId !== target.parentId) ||
-        !actions.canReorderLevel?.(target.parentId)
+        !canReorderDragItems(items, target.parentId, actions.canReorderLevel) ||
+        items.some(dragged => dragged.kind === target.rowKind && dragged.id === target.rowId)
       ) {
         throw new Error('The selected items cannot be reordered here');
       }
@@ -174,7 +175,7 @@ async function moveInto(item: DragItem, destinationFolderId: string | null, acti
     if (!actions.onMoveResource) {
       throw new Error('Assets cannot be moved from here');
     }
-    await actions.onMoveResource(item.id, destinationFolderId);
+    await (options ? actions.onMoveResource(item.id, destinationFolderId, options) : actions.onMoveResource(item.id, destinationFolderId));
   } else {
     if (actions.canMoveNoteInto && !actions.canMoveNoteInto(item.id, destinationFolderId)) {
       throw new Error(`The move rules do not allow ${item.id} into ${destinationFolderId ?? 'the vault root'}`);

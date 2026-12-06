@@ -248,3 +248,17 @@ describe('resolveDropTarget — the empty space below the last row is the end of
     expect(resolve(tree, folderDrag, { x: 130, y: 300 })).toBeNull();
   });
 });
+
+
+describe('group positions use every selected parent, not only the lead', () => {
+  it('never shows a collection reorder line for a cross-parent group', () => {
+    const element = document.createElement('div');
+    element.getBoundingClientRect = () => ({ left: 400, top: 100, width: 200, height: 40, right: 600, bottom: 140 }) as DOMRect;
+    const row: DragRow = { kind: 'note', id: 'anchor', parentId: 'a', element, level: 0, insideOnly: true, reorder: 'vertical', tailHidden: false };
+    const lead = { kind: 'note' as const, id: 'n1', parentId: 'a' };
+    const second = { kind: 'note' as const, id: 'n2', parentId: 'b' };
+    const base = { pointer: { x: 450, y: 105 }, rows: [row], canReorderLevel: () => true };
+    expect(resolveDropTarget({ ...base, dragged: { ...lead, items: [lead, second] } })).toBeNull();
+    expect(resolveDropTarget({ ...base, dragged: { ...lead, items: [lead, { ...second, parentId: 'a' }] } })).toMatchObject({ kind: 'insert', rowId: 'anchor' });
+  });
+});

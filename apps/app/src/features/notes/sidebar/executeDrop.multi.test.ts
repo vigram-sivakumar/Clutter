@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { executeDrop, type DropActions } from './executeDrop';
-import { wholeDragOracles, type DragItem, type DropTarget } from './dropTarget';
+import { structuralDragItems, canReorderDragItems, wholeDragOracles, type DragItem, type DropTarget } from './dropTarget';
 import { placeManyInOrder } from './sidebarSort';
 
 const note = (id: string, parentId: string | null = 'src'): DragItem => ({ kind: 'note', id, parentId });
@@ -254,5 +254,38 @@ describe('placeManyInOrder — the insertion index, with the moved items out of 
   it('does not mutate its input', () => {
     const frozen = Object.freeze([...ORDER]);
     expect(() => placeManyInOrder(frozen, ['b'], 'e', 'after')).not.toThrow();
+  });
+});
+
+
+describe('nested tree selections share structural and positional policy', () => {
+  it('moves a selected folder with its descendants, even when the drag was grabbed on a child', async () => {
+    const { spies, actions: a } = actions({
+      getAncestorFolderIds: item => item.id === 'n' ? ['child', 'parent'] : item.id === 'child' ? ['parent'] : [],
+    });
+    const drag = dragOf(note('n', 'child'), folder('parent', 'src'), folder('child', 'parent'));
+    expect(structuralDragItems(drag.items!, a.getAncestorFolderIds)).toEqual([folder('parent', 'src')]);
+    expect(await executeDrop(drag, inside('dest'), a)).toBe('moved');
+    expect(spies.onMoveFolder).toHaveBeenCalledExactlyOnceWith('parent', 'dest', { silent: true });
+    expect(spies.onMoveNote).not.toHaveBeenCalled();
+  });
+
+  it('refuses cross-parent positional moves even with Manual order and a same-parent lead', async () => {
+    const placeSibling = vi.fn();
+    const { actions: a } = actions({ placeSibling, canReorderLevel: () => true });
+    const drag = dragOf(note('n1'), note('n2', 'other'));
+    expect(canReorderDragItems(drag.items!, 'src', a.canReorderLevel)).toBe(false);
+    expect(await executeDrop(drag, { kind: 'insert', parentId: 'src', rowKind: 'note', rowId: 'x', edge: 'before', line: { y: 0, left: 0, width: 1 } }, a)).toBe('rejected');
+    expect(placeSibling).not.toHaveBeenCalled();
+  });
+
+  it('refuses a mixed independent asset/note drop into an ordinary folder, regardless of lead', async () => {
+    const onMoveResource = vi.fn();
+    const { spies, actions: a } = actions({ onMoveResource });
+    const asset: DragItem = { kind: 'asset', id: 'file', parentId: 'src' };
+    expect(await executeDrop(dragOf(note('n'), asset), inside('dest'), a)).toBe('rejected');
+    expect(await executeDrop(dragOf(asset, note('n')), inside('dest'), a)).toBe('rejected');
+    expect(onMoveResource).not.toHaveBeenCalled();
+    expect(spies.onMoveNote).not.toHaveBeenCalled();
   });
 });

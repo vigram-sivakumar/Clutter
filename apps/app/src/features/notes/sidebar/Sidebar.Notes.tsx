@@ -374,6 +374,10 @@ export function Notes({
     canMoveFolderInto: (folderId, destinationFolderId) =>
       folderOperations.canMove(folderId, destinationFolderId),
     canMoveNoteInto: (pageId, destinationFolderId) => pageOperations.canMove(pageId, destinationFolderId),
+    getAncestorFolderIds: (item) => {
+      const live = item.kind === 'folder' ? vault.getFolder(item.id) : item.kind === 'note' ? vault.getPage(item.id) : vault.getResource(item.id);
+      return live ? query.getFolderAndAncestorIds(live.parentId) : [];
+    },
 
     // Discrete-commit only, never rejects — see SidebarRowActions'
     // onResourceTitleCommit doc comment for why a resource rename has no
@@ -391,11 +395,11 @@ export function Notes({
     // *Operations.move), rooted at Assets: an Asset moves only within the
     // Assets hierarchy (ADR-049).
     resourceMoveDestinations: buildMoveDestinationItems(membershipSelector, undefined, 'assets'),
-    onMoveResource: async (resourceId, destinationFolderId) => {
+    onMoveResource: async (resourceId, destinationFolderId, options) => {
       try {
         await resourceOperations.moveResource(resourceId, destinationFolderId);
       } catch (error) {
-        reportMoveFailure(toast, 'file', error);
+        if (!options?.silent) reportMoveFailure(toast, 'file', error);
         throw error;
       }
     },

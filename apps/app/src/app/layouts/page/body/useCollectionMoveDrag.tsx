@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEv
 import { usePointerDrag } from '@shared/interaction';
 import { createDragVisuals, type DragVisuals } from '@components/drag-ghost/dragVisuals';
 import { draggedItems, type DragItem, type DropTarget } from '@features/notes/sidebar/dropTarget';
+import { dragGroupFor, dragElementsFor } from '@features/notes/sidebar/dragSelection';
 import { useDropTargetTracking } from '@features/notes/sidebar/useDropTargetTracking';
 import { executeDrop, type DropActions } from '@features/notes/sidebar/executeDrop';
 import { createDropTargetStore, DropFeedbackHost, type DropTargetStore } from '@features/notes/sidebar/dropTargetStore';
@@ -45,15 +46,7 @@ export interface CollectionDragEntryProps {
  * drag attributes every entry carries, whatever its layout. An item that is not mounted is simply not among them.
  */
 function elementsOf(payload: DragItem): HTMLElement[] {
-  const byId = new Map<string, HTMLElement>();
-  document.querySelectorAll<HTMLElement>('[data-drag-inside-only="true"][data-drag-id]').forEach((element) => {
-    byId.set(`${element.dataset.dragKind}:${element.dataset.dragId}`, element);
-  });
-
-  return draggedItems(payload)
-    .filter((item) => !(item.kind === payload.kind && item.id === payload.id))
-    .map((item) => byId.get(`${item.kind}:${item.id}`))
-    .filter((element): element is HTMLElement => element !== undefined);
+  return dragElementsFor(payload, document, '[data-drag-inside-only="true"][data-drag-id]');
 }
 
 /**
@@ -63,20 +56,9 @@ function elementsOf(payload: DragItem): HTMLElement[] {
  */
 function dragItemFor(entry: CollectionEntryModel, parentId: string | null, selected: readonly CollectionEntryModel[]): DragItem {
   const single: DragItem = { kind: entry.type as 'folder' | 'note', id: entry.id, parentId };
-  const draggable = selected.filter((candidate) => (candidate.type === 'folder' || candidate.type === 'note') && candidate.tagLine === undefined);
-
-  if (draggable.length < 2 || !draggable.some((candidate) => candidate.id === entry.id)) {
-    return single;
-  }
-
-  const items: DragItem[] = [
-    single,
-    ...draggable
-      .filter((candidate) => candidate.id !== entry.id)
-      .map((candidate): DragItem => ({ kind: candidate.type as 'folder' | 'note', id: candidate.id, parentId })),
-  ];
-
-  return { ...single, items };
+  return dragGroupFor(single, selected
+    .filter(candidate => (candidate.type === 'folder' || candidate.type === 'note') && candidate.tagLine === undefined)
+    .map(candidate => ({ kind: candidate.type as 'folder' | 'note', id: candidate.id, parentId })));
 }
 
 /**

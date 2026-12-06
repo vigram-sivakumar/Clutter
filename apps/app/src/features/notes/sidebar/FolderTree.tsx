@@ -22,8 +22,9 @@ import { buildAssetMenuHandlers } from '../helpers/buildAssetMenuHandlers';
 import { testIds } from '@shared/testing/selectors';
 import { usePointerDrag } from '@shared/interaction';
 import { DragGhost } from '@components/drag-ghost/DragGhost';
-import { executeDrop, settleMove, type DropActions } from './executeDrop';
-import type { DropTarget } from './dropTarget';
+import { executeDrop, settleMove, type DropActions, type MoveOptions } from './executeDrop';
+import { draggedItems, type DragItem, type DropTarget, type AncestorFolderIds } from './dropTarget';
+import { sidebarDragGroup, sidebarDragElements } from './dragSelection';
 import { useDropTargetTracking } from './useDropTargetTracking';
 import { dragRevealStore } from './dragRevealStore';
 import { placeSiblingInLevel } from './sidebarOrderActions';
@@ -84,14 +85,6 @@ export function getLevelIndex(
   // The root draws its own notes after its folders, in name order.
   const rootNote = membershipSelector.getNotesChildPages(null).findIndex((entry) => entry.id === id);
   return rootNote < 0 ? -1 : sequence.length + rootNote;
-}
-
-/** What a sidebar drag carries. A note id and a folder id are different namespaces, hence the kind. */
-interface SidebarDragItem {
-  readonly kind: 'folder' | 'note' | 'asset';
-  readonly id: string;
-  /** The parent folder it is dragged from (`null` = root). */
-  readonly parentId: string | null;
 }
 
 /**
@@ -235,6 +228,7 @@ export interface SidebarRowActions extends NoteRowActions {
   canMoveFolderInto?(folderId: string, destinationFolderId: string | null): boolean;
   /** Would moving this note there be accepted (PageOperations.canMove)? Asked by drag feedback and re-asked at the drop. */
   canMoveNoteInto?(pageId: string, destinationFolderId: string | null): boolean;
+  getAncestorFolderIds?: AncestorFolderIds;
 
   /**
    * Discrete-commit-only, mirroring a draft Note's onDraftTitleCommit shape
@@ -261,7 +255,7 @@ export interface SidebarRowActions extends NoteRowActions {
    * Move list uses.
    */
   resourceMoveDestinations: PickerListItem[];
-  onMoveResource(resourceId: string, destinationFolderId: string | null): void | Promise<void>;
+  onMoveResource(resourceId: string, destinationFolderId: string | null, options?: MoveOptions): void | Promise<void>;
   /**
    * Location-actions pipeline (`core/presentation/
    * getLocationPathRepresentations.ts`) — reveals the resource's real file
@@ -705,7 +699,8 @@ export function FolderTree({
   rowActionsRef.current = rowActions;
   const lastShownTargetRef = useRef<DropTarget | null>(null);
   const placeSiblingRef = useRef<DropActions['placeSibling']>(undefined);
-  const { drag: activeDrag, press: pressRow } = usePointerDrag<SidebarDragItem>({
+  const canReorderLevel = (parent: string | null) => getFolderSort?.(parent)?.key === 'manual';
+  const { drag: activeDrag, press: pressRow } = usePointerDrag<DragItem>({
     // A row can be dragged out of the sidebar, onto a folder card in the Collection View.
     allowDragOutsideContainer: true,
     onRelease: (item) => {
@@ -715,7 +710,7 @@ export function FolderTree({
       void executeDrop(
         item,
         shown,
-        rowActionsRef.current && { ...rowActionsRef.current, placeSibling: placeSiblingRef.current }
+        rowActionsRef.current && { ...rowActionsRef.current, placeSibling: placeSiblingRef.current, canReorderLevel }
       );
     },
     onCancel: () => {
@@ -733,10 +728,12 @@ export function FolderTree({
   useDropTargetTracking(activeDrag, dropTargetStore, lastShownTargetRef, () => ({
     canMoveFolderInto: rowActionsRef.current?.canMoveFolderInto,
     canMoveNoteInto: rowActionsRef.current?.canMoveNoteInto,
+    getAncestorFolderIds: rowActionsRef.current?.getAncestorFolderIds,
+    canReorderLevel,
   }));
 
   const dragFor = (
-    kind: SidebarDragItem['kind'],
+    kind: DragItem['kind'],
     id: string,
     rowParentId: string | null,
     { disabled = false, tailHidden = false } = {}
@@ -752,7 +749,7 @@ export function FolderTree({
             'data-drag-tail-hidden': tailHidden ? 'true' : undefined,
           },
           onPointerDown: (event) =>
-            pressRow(event, { kind, id, parentId: rowParentId }, {
+            pressRow(event, sidebarDragGroup({ kind, id, parentId: rowParentId }, event.currentTarget, selection?.selectedIds ?? []), {
               disabled,
               // The caret takes over a folder's icon on hover, so it is where a folder is naturally grabbed.
               allowFrom: kind === 'folder' ? '.caret-slot' : undefined,
@@ -1017,7 +1014,7 @@ export function FolderTree({
           {renderItem(item, index)}
         </Fragment>
       ))}
-      {activeDrag && <DragGhost session={activeDrag.session} />}
+      {activeDrag && <DragGhost session={activeDrag.session} others={sidebarDragElements(activeDrag.payload, activeDrag.session.source)} count={draggedItems(activeDrag.payload).length} />}
       {activeDrag && <DropFeedbackHost store={dropTargetStore} />}
       {items.length > folderItemLimit && (
         <ShowMoreEntry

@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FolderTree, PageEntry, type SidebarRowActions } from './FolderTree';
 import { DRAG_THRESHOLD_PX } from '@shared/interaction';
+import { useItemSelection } from '@components/selection/useItemSelection';
 import { EffectivePageState } from '@core/application/page/EffectivePageState';
 import { PageOperations } from '@core/application/page/PageOperations';
 import { PagePersistenceCoordinator } from '@core/vault/persistence/PagePersistenceCoordinator';
@@ -1556,5 +1557,74 @@ describe('FolderTree drop: the Inbox and Assets entries', () => {
 
     expect(await executeDrop({ kind: 'asset', id: 'r1', parentId: 'a' }, inside('assets', 'as'), actions)).toBe('moved');
     expect(actions.onMoveResource).toHaveBeenCalledExactlyOnceWith('r1', 'as');
+  });
+});
+
+
+describe('FolderTree drag: selected groups', () => {
+  function draw(sort: 'manual' | 'name' = 'manual') {
+    const e = setup([
+      makeFolder('a', ROOT + '/Alpha', null), makeFolder('b', ROOT + '/Beta', null),
+      makeFolder('d', ROOT + '/Delta', null), makeFolder('g', ROOT + '/Gamma', null),
+    ]);
+    const onOrder = vi.fn();
+    const rowActions = dropActions(e);
+    function Harness() {
+      const selection = useItemSelection(['folder:a', 'folder:b', 'folder:d', 'folder:g']);
+      return <div {...selection.scopeProps}>
+        <FolderTree membershipSelector={e.membershipSelector} workspace={e.workspace}
+          parentId={null} level={0} onPageClick={vi.fn()} onDraftPageClick={vi.fn()}
+          onFolderClick={vi.fn()} onCreateNote={vi.fn()} rowActions={rowActions}
+          selection={selection} enableDrag getFolderSort={() => ({ key: sort, direction: 'down' })}
+          onLevelOrderChange={onOrder} />
+      </div>;
+    }
+    render(<Harness />);
+    const modifier = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? { metaKey: true } : { ctrlKey: true };
+    fireEvent.click(rowFor('Alpha'), modifier);
+    fireEvent.click(rowFor('Beta'), modifier);
+    return { e, onOrder };
+  }
+
+  it('lifts both selected rows into one counted ghost, dims both, and reorders only on release', () => {
+    const { onOrder } = draw();
+    const y = rowFor('Gamma').getBoundingClientRect().bottom - 2;
+    dragOver('Alpha', y);
+    expect(document.querySelectorAll('.drag-visuals')).toHaveLength(1);
+    expect(document.querySelectorAll('.drag-ghost--piece')).toHaveLength(2);
+    expect(document.querySelector('.drag-snapshot__count')).toHaveTextContent('2');
+    expect(rowFor('Alpha')).toHaveAttribute('data-drag-source', 'true');
+    expect(rowFor('Beta')).toHaveAttribute('data-drag-source', 'true');
+    expect(rowFor('Delta')).not.toHaveAttribute('data-drag-source');
+    expect(only()).toHaveAttribute('data-drop-feedback', 'insert');
+    expect(onOrder).not.toHaveBeenCalled();
+    release(60, y);
+    expect(onOrder).toHaveBeenCalledExactlyOnceWith(null, ['f:d', 'f:g', 'f:a', 'f:b']);
+    expect(document.querySelector('.drag-visuals')).toBeNull();
+    expect(rowFor('Alpha')).not.toHaveAttribute('data-drag-source');
+    expect(rowFor('Beta')).not.toHaveAttribute('data-drag-source');
+  });
+
+  it('does not offer a group insertion in Name sort, and Escape cancels without clearing selection', () => {
+    const { onOrder } = draw('name');
+    const y = rowFor('Gamma').getBoundingClientRect().bottom - 2;
+    dragOver('Alpha', y);
+    expect(only()).toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(document.querySelector('.drag-visuals')).toBeNull();
+    expect(rowFor('Alpha')).toHaveAttribute('aria-pressed', 'true');
+    expect(rowFor('Beta')).toHaveAttribute('aria-pressed', 'true');
+    release(60, y);
+    expect(onOrder).not.toHaveBeenCalled();
+  });
+
+  it('dragging an unselected row alone does not carry the selected group', () => {
+    draw();
+    dragOver('Delta', 320);
+    expect(document.querySelectorAll('.drag-ghost--piece')).toHaveLength(1);
+    expect(document.querySelector('.drag-snapshot__count')).toBeNull();
+    expect(rowFor('Alpha')).not.toHaveAttribute('data-drag-source');
+    expect(rowFor('Beta')).not.toHaveAttribute('data-drag-source');
+    expect(rowFor('Alpha')).toHaveAttribute('aria-pressed', 'true');
   });
 });

@@ -62,9 +62,8 @@ export interface DragItem {
   /** `null` = the vault root. */
   readonly parentId: string | null;
   /**
-   * Set when the drag carries several items (a Collection View's checked selection): all of them, in the
-   * selection's order, THIS item first — it is the one the pointer took hold of. Absent for a single-item drag,
-   * which is every drag from the sidebar.
+   * Set when the drag carries several selected items: all of them, in selection order, THIS item first —
+   * the item the pointer took hold of. Absent for a single-item drag.
    */
   readonly items?: readonly DragItem[];
 }
@@ -72,6 +71,23 @@ export interface DragItem {
 /** Everything a drag carries: its `items`, or just the item itself. */
 export function draggedItems(item: DragItem): readonly DragItem[] {
   return item.items ?? [item];
+}
+
+export type AncestorFolderIds = (item: DragItem) => readonly string[];
+
+/** Structural moves carry a selected folder's subtree once. Selection/visuals retain every selected row.
+ * Read the actual ancestor chain at preview and release when the tree supplies it.
+ */
+export function structuralDragItems(items: readonly DragItem[], ancestors?: AncestorFolderIds): readonly DragItem[] {
+  const folders = new Set(items.filter(item => item.kind === 'folder').map(item => item.id));
+  return items.filter(item => !(ancestors?.(item) ?? (item.parentId === null ? [] : [item.parentId]))
+    .some(id => folders.has(id) && !(item.kind === 'folder' && item.id === id)));
+}
+
+/** Same positional eligibility for preview and execution, regardless of the lead row's kind or parent. */
+export function canReorderDragItems(items: readonly DragItem[], parentId: string | null, canReorderLevel?: (parentId: string | null) => boolean): boolean {
+  return items.length > 0 && (canReorderLevel?.(parentId) ?? false) &&
+    items.every(item => item.parentId === parentId && item.kind !== 'asset' && !(parentId === null && item.kind === 'note'));
 }
 
 /**
@@ -98,8 +114,9 @@ export function wholeDragOracles(
   const noteOk = (item: DragItem, destination: string | null) => oracles.canMoveNoteInto?.(item.id, destination) ?? true;
 
   const allowed = (destination: string | null): boolean => {
-    const folders = items.filter((item) => item.kind === 'folder');
-    const notes = items.filter((item) => item.kind === 'note');
+    const movable = items.filter(item => item.parentId !== destination);
+    const folders = movable.filter((item) => item.kind === 'folder');
+    const notes = movable.filter((item) => item.kind === 'note');
 
     return folders.every((item) => folderOk(item, destination)) && (folders.length > 0 || notes.some((item) => noteOk(item, destination)));
   };
@@ -245,6 +262,7 @@ export interface ResolveDropTargetInput {
    * order. Absent: no. A single item keeps the sidebar's own rule (a position is offered in a level sorted any way).
    */
   readonly canReorderLevel?: (parentId: string | null) => boolean;
+  readonly getAncestorFolderIds?: AncestorFolderIds;
 }
 
 /** The first rendered element after `row` that is not part of its subtree — the row's visual end. */
@@ -330,11 +348,20 @@ function gridGapOf(rows: readonly DragRow[], row: DragRow): number {
   return Number.isFinite(gap) ? gap : 0;
 }
 
-export function resolveDropTarget({ pointer, dragged, rows: allRows, destinations, canMoveFolderInto, canMoveNoteInto, canReorderLevel }: ResolveDropTargetInput): DropTarget | null {
+export function resolveDropTarget({ pointer, dragged, rows: allRows, destinations, canMoveFolderInto, canMoveNoteInto, canReorderLevel, getAncestorFolderIds }: ResolveDropTargetInput): DropTarget | null {
   // Sibling-list logic (neighbours, subtrees) only ever concerns the tree's own rows.
   const rows = allRows.filter((row) => !row.insideOnly);
   const draggedKey = rowKey(dragged);
-  const draggedKeys = new Set(draggedItems(dragged).map(rowKey));
+  const items = draggedItems(dragged);
+  const draggedKeys = new Set(items.map(rowKey));
+  const moveItems = structuralDragItems(items, getAncestorFolderIds);
+  const whole = dragged.items ? wholeDragOracles(moveItems, { canMoveFolderInto, canMoveNoteInto }) : undefined;
+  const canMoveInside = (folderId: string) => {
+    if (moveItems.some(item => item.kind === 'asset') || !moveItems.some(item => item.parentId !== folderId)) return false;
+    return whole ? whole.canMoveFolderInto(dragged.id, folderId) : dragged.kind === 'note'
+      ? (canMoveNoteInto?.(dragged.id, folderId) ?? true)
+      : (canMoveFolderInto?.(dragged.id, folderId) ?? false);
+  };
   const contains = (element: HTMLElement) => {
     const rect = element.getBoundingClientRect();
     return pointer.x >= rect.left && pointer.x <= rect.right && pointer.y >= rect.top && pointer.y < rect.bottom;
@@ -345,11 +372,9 @@ export function resolveDropTarget({ pointer, dragged, rows: allRows, destination
   const destination = destinations?.find((candidate) => contains(candidate.element));
   if (destination) {
     const accepted =
-      draggedItems(dragged).every((item) => DROP_ZONE_ACCEPTS[destination.zone].includes(item.kind)) &&
-      destination.folderId !== dragged.parentId &&
-      (dragged.kind === 'folder'
-        ? (canMoveFolderInto?.(dragged.id, destination.folderId) ?? false)
-        : dragged.kind !== 'note' || (canMoveNoteInto?.(dragged.id, destination.folderId) ?? true));
+      moveItems.every((item) => DROP_ZONE_ACCEPTS[destination.zone].includes(item.kind)) &&
+      moveItems.some(item => item.parentId !== destination.folderId) &&
+      (destination.zone === 'assets' || canMoveInside(destination.folderId));
     if (!accepted) {
       return null;
     }
@@ -363,7 +388,7 @@ export function resolveDropTarget({ pointer, dragged, rows: allRows, destination
   }
 
   // An asset belongs only on its own destination (above): never into a folder row or a sibling list.
-  if (dragged.kind === 'asset') {
+  if (moveItems.some(item => item.kind === 'asset')) {
     return null;
   }
 
@@ -376,7 +401,7 @@ export function resolveDropTarget({ pointer, dragged, rows: allRows, destination
     }
     // Several items are only ever REordered, in place, and only in a Manual level — never moved and placed in one go.
     if (dragged.items) {
-      return destination === dragged.parentId && (canReorderLevel?.(destination) ?? false);
+      return canReorderDragItems(items, destination, canReorderLevel);
     }
     if (destination === dragged.parentId) {
       return true; // reordering where it already is
@@ -498,10 +523,9 @@ export function resolveDropTarget({ pointer, dragged, rows: allRows, destination
   // there is no manual order there. (What a drop target offers belongs to the target, never to the drag's origin.)
   if (row && row.insideOnly) {
     const accepted =
-      rowKey(row) !== draggedKey &&
+      !draggedKeys.has(rowKey(row)) &&
       row.kind === 'folder' &&
-      row.id !== dragged.parentId &&
-      (dragged.kind === 'note' ? (canMoveNoteInto?.(dragged.id, row.id) ?? true) : (canMoveFolderInto?.(dragged.id, row.id) ?? false));
+      canMoveInside(row.id);
     if (!accepted) {
       return null;
     }
@@ -551,7 +575,7 @@ export function resolveDropTarget({ pointer, dragged, rows: allRows, destination
   // The dragged row itself is never a target — except that its bottom edge can still be the end of one or
   // more enclosing folders' subtrees (it is their last row): "after" those folders is how the last child
   // of a folder is dragged out of it, with nothing below it to aim at.
-  if (rowKey(row) === draggedKey) {
+  if (draggedKeys.has(rowKey(row))) {
     const end = subtreeEnd(row);
     if (end !== row.element || resolveDropRegion(row.element.getBoundingClientRect(), pointer.y, false) !== 'after') {
       return null;
@@ -562,9 +586,7 @@ export function resolveDropTarget({ pointer, dragged, rows: allRows, destination
   const rect = row.element.getBoundingClientRect();
   // Into a folder: only a folder, never the item's current parent (a no-op), and only where the move is accepted.
   const canContain =
-    row.kind === 'folder' &&
-    row.id !== dragged.parentId &&
-    (dragged.kind === 'note' ? (canMoveNoteInto?.(dragged.id, row.id) ?? true) : (canMoveFolderInto?.(dragged.id, row.id) ?? false));
+    row.kind === 'folder' && canMoveInside(row.id);
 
   const region = resolveDropRegion(rect, pointer.y, canContain);
 
