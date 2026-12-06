@@ -3,7 +3,6 @@ import { forceParsing } from '@codemirror/language';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '@features/markdown/editor/codemirror/buildEditorExtensions';
 import { createEditorView } from '@features/markdown/editor/codemirror/createEditorView';
 import '@features/markdown/editor/editorSurfaceStyles';
-import '../components/collectionTokens.css';
 import { SNAPSHOT_GEOMETRY } from './snapshotGeometry';
 
 /** The actual editor's semantic inputs, supplied by the future Space adapter.
@@ -125,7 +124,7 @@ export class SnapshotRenderSurface {
     // Owner-approved narrow preview layout; normal editor CSS and font
     // sizes remain shared. Native raster resolution is independent.
     this.host.style.width = `${SNAPSHOT_GEOMETRY.layoutWidth}px`;
-    this.host.style.backgroundColor = 'var(--collection-card-surface)';
+    this.host.style.backgroundColor = 'var(--surface-raised)';
     parent.appendChild(this.host);
   }
 

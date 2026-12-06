@@ -14,7 +14,7 @@
 
   padding: var(--space-6);
   /* Same resting surface as the collection card and its cached body. */
-  background: var(--collection-card-surface);
+  background: var(--surface-raised);
   border-radius: var(--radius-xxl);
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-md);
 }

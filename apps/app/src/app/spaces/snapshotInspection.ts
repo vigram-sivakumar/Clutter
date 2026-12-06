@@ -17,7 +17,7 @@ export function attachSnapshotInspection(
     maxHeight: 'calc(100vh - 100px)', overflow: 'hidden',
     zIndex: '2147483647', pointerEvents: 'none', padding: '8px',
     border: '1px solid #888', borderRadius: '8px',
-    background: 'var(--collection-card-surface, #fbfbfb)', color: 'inherit',
+    background: 'var(--surface-raised)', color: 'inherit',
     font: '12px system-ui',
   });
   const status = document.createElement('div');

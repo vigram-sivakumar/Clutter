@@ -42,10 +42,11 @@ describe('shared foreground colour contract', () => {
     expect(read('components/button/Button.css')).toMatch(/\.button--primary\s*\{[^}]*background:\s*var\(--surface-brand\);[^}]*color:\s*var\(--foreground-on-brand\);/);
     const collection = read('app/layouts/page/body/CollectionHeaderAction.css');
     expect(collection).not.toMatch(/--surface-brand|--foreground-on-brand/);
-    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\),\s*var\(--shadow-sm\)/);
+    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\),\s*var\(--shadow-sm\)/);
     expect(collection).toMatch(/\.collection-header-actions__add-button-divider\s*\{[^}]*background:\s*var\(--border-strong\)/);
-    expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\)/);
-    expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\)/);
+    expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--ring-inner\);/);
+    expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--ring-inner\);/);
+    expect(read('components/button/Button.css')).not.toContain('var(--ring-outer)');
     expect(read('components/button/Button.css')).toContain('.button.button--outline-fill:not(:disabled):hover');
     expect(read('components/drag-ghost/DragGhost.css')).toMatch(/background:\s*var\(--surface-brand\);\s*color:\s*var\(--foreground-on-brand\);/);
   });
@@ -53,23 +54,25 @@ describe('shared foreground colour contract', () => {
 
 describe('shared surface colour contract', () => {
   it('retires root and separate layer roles throughout application and public-site sources', () => {
-    const retiredSurface = /--surface-(?:root|layer-(?:subtle|strong))\b/;
+    const retiredSurface = /--(?:surface-(?:root|layer-(?:subtle|strong))|collection-card-surface)\b/;
     const remaining = [
       ...sourceFiles(src),
       ...sourceFiles(site),
       join(src, '../index.html'),
+      join(src, '../snapshot-renderer.html'),
     ].filter((path) => retiredSurface.test(readFileSync(path, 'utf8')))
       .map((path) => relative(src, path));
     expect(remaining).toEqual([]);
   });
 
-  it('keeps exactly eleven shared surface roles and preserves their theme values', () => {
+  it('keeps exactly twelve shared surface roles and preserves their theme values', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const expected = {
         primary: ['var(--neutral-0)', 'var(--neutral-900)'],
         secondary: ['var(--neutral-50)', 'var(--neutral-800)'],
         tertiary: ['var(--neutral-200)', 'var(--neutral-700)'],
+        raised: ['#1d1d1d', '#fbfbfb'],
         brand: ['var(--accent)', 'var(--accent)'],
         danger: ['#cf3544', '#d43b4d'],
         layer: ['rgba(255, 255, 255, 0.035)', 'rgba(41, 40, 38, 0.04)'],
@@ -862,6 +865,8 @@ describe('simplified raised surface boundaries', () => {
       );
     }
     const cover = readFileSync(join(src, 'app/layouts/page/cover/Page.Cover.css'), 'utf8');
+    expect(cover).toMatch(/\.page__cover__actions\s*\{[^}]*background:\s*var\(--surface-raised\);/);
+    expect(readFileSync(join(src, 'features/collection/components/entry/CollectionEntry.css'), 'utf8')).toMatch(/\.collection-entry__actions\s*\{[^}]*background:\s*var\(--surface-raised\);/);
     expect(cover).toMatch(/box-shadow: var\(--ring-inner\),\s*var\(--ring-outer\), var\(--shadow-sm\);/);
     expect(readFileSync(join(src, 'components/input/Input.css'), 'utf8')).toContain('box-shadow: var(--ring-inner-strong), var(--ring-outer);');
     expect(readFileSync(join(src, 'components/property-list/PillListEditor.css'), 'utf8')).toContain('box-shadow: var(--ring-inner-strong), var(--ring-outer);');

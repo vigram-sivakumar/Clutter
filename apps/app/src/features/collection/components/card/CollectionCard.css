@@ -14,7 +14,7 @@
   width: 100%;
   min-width: 0;
   overflow: hidden;
-  background: var(--collection-card-surface);
+  background: var(--surface-raised);
   box-shadow: var(--ring-outer);
   padding: 1px; /* Preserve the former border's layout footprint. */
   border-radius: var(--radius-lg);
@@ -42,7 +42,7 @@
 .collection-card:is(:hover, [data-context-menu-open='true']) {
   background: color-mix(
     in srgb,
-    var(--collection-card-surface) 99%,
+    var(--surface-raised) 99%,
     rgb(var(--state-base)) 1%
   );
 }
@@ -136,7 +136,7 @@
   transition: background-color 220ms ease;
 }
 .collection-card--empty:hover {
-  background: var(--collection-card-surface);
+  background: var(--surface-raised);
 }
 .collection-card--empty > .collection-card__main {
   flex: 1 1 0;

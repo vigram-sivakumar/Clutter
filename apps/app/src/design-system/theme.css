@@ -33,6 +33,7 @@ Neutrals    charcoal / gray
   --surface-primary: var(--neutral-900);
   --surface-secondary: var(--neutral-800);
   --surface-tertiary: var(--neutral-700);
+  --surface-raised: #1d1d1d;
   /* Previous dark accent: #6aa7f5. */
   --accent: #73a5f6;
   --surface-brand: var(--accent);
@@ -114,6 +115,7 @@ Neutrals    charcoal / gray
   --surface-primary: var(--neutral-0);
   --surface-secondary: var(--neutral-50);
   --surface-tertiary: var(--neutral-200);
+  --surface-raised: #fbfbfb;
   --accent: #3472db;
   --surface-brand: var(--accent);
 

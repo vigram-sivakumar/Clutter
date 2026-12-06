@@ -166,7 +166,7 @@
 
   opacity: 0;
   transition: opacity 160ms ease;
-  background: var(--surface-primary);
+  background: var(--surface-raised);
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
 }
 .page__cover:hover .page__cover__actions,

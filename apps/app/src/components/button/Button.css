@@ -66,7 +66,7 @@
 }
 .button--outline {
   background: transparent;
-  box-shadow: var(--ring-inner), var(--ring-outer);
+  box-shadow: var(--ring-inner);
 }
 .button--ghost {
   background: transparent;
@@ -74,7 +74,7 @@
 .button--outline-fill {
   background: var(--surface-layer);
 
-  box-shadow: var(--ring-inner), var(--ring-outer);
+  box-shadow: var(--ring-inner);
 }
 .button--subtle {
   background: transparent;

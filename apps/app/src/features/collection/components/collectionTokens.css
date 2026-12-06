@@ -2,18 +2,12 @@
  * Tokens shared by the Collection components (card, table row).
  */
 :root {
-  /* The opaque resting card surface is also the snapshot background. */
-  --collection-card-surface: #fbfbfb;
   /* The selected-item tint. */
   --collection-selected-surface: rgba(35, 131, 226, 0.15);
-  /* A quiet "empty / create" surface: half the card surface (its border is --border-subtle). */
+  /* A quiet "empty / create" surface: half the translucent layer (its border is --border-subtle). */
   --surface-action: color-mix(
     in srgb,
     var(--surface-layer) 50%,
     transparent
   );
-}
-
-:root[data-theme='dark'] {
-  --collection-card-surface: #1d1d1d;
 }
