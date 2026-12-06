@@ -7,7 +7,7 @@ import type { CollectionEntryModel } from '../../page/CollectionEntryModel';
 import type { PropertyId } from '@core/properties/collectionProperties';
 import { cardMetadataLines } from '../../properties/cardMetadata';
 import { resolveNoteCoverUrl, type NotePreviewResolvers } from './notePreviewResolvers';
-import { NotePreviewBody } from './preview/NotePreviewBody';
+import { NotePreviewBody } from '@features/collection/components/note/preview/NotePreviewBody';
 
 /** The notes card grid: cards between 200px and 1/5 of the row wide. */
 export const NOTE_GRID: CollectionGridColumns = { min: 200, max: 5 };

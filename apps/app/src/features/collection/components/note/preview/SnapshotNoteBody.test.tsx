@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SnapshotConsumerContext, type SnapshotConsumer } from '../../../snapshots/SnapshotConsumerContext';
 import type { SnapshotState } from '../../../snapshots/SnapshotService';
 import { SnapshotNoteBody } from './SnapshotNoteBody';
+import { NotePreviewBody as NativeNotePreviewBody } from './NotePreviewBody.native';
 import { NotePreviewCard } from './NotePreviewCard';
 import { CollectionCard } from '../../card/CollectionCard';
 import { toNoteCardProps } from '../toNoteCardProps';
@@ -269,6 +270,21 @@ describe('snapshot note body', () => {
   it('a standalone raster body never mounts the browser Markdown painter', () => {
     const { container } = render(<SnapshotNoteBody pageId="a" markdown="Body" />);
     expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
+    expect(container.querySelector('.scaled-canvas, .note-page-canvas__body, .cm-editor')).toBeNull();
+  });
+
+  it('the native build entry cannot select a browser painter even with an absent service', () => {
+    const { container, rerender } = render(<NativeNotePreviewBody pageId="a" markdown="Body" />);
+    expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
+    expect(container.querySelector('.scaled-canvas, .note-page-canvas__body, .cm-editor')).toBeNull();
+    const f = fixture();
+    rerender(<SnapshotConsumerContext.Provider value={f.service}>
+      <NativeNotePreviewBody pageId="a" markdown="Body" />
+    </SnapshotConsumerContext.Provider>);
+    f.visible(true);
+    expect(f.request).toHaveBeenCalledWith('a', 'visible');
+    f.publish(ready());
+    expect(container.querySelector('img.snapshot-note-body__image')).not.toBeNull();
     expect(container.querySelector('.scaled-canvas, .note-page-canvas__body, .cm-editor')).toBeNull();
   });
 

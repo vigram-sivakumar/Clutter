@@ -7,8 +7,9 @@
   "scripts": {
     "dev": "vite",
     "dev:web": "vite",
-    "dev:tauri": "VITE_PORT=1421 vite",
+    "dev:tauri": "CLUTTER_DESKTOP_BUILD=1 VITE_PORT=1421 vite",
     "build": "tsc && vite build",
+    "build:desktop": "CLUTTER_DESKTOP_BUILD=1 npm run build",
     "tauri": "scripts/tauri.sh",
     "desktop": "scripts/tauri.sh dev",
     "preview": "vite preview",

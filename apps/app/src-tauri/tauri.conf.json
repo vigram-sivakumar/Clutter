@@ -7,7 +7,7 @@
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1421",
     "beforeDevCommand": "npm run dev:tauri",
-    "beforeBuildCommand": "npm run check:version && npm run check:atomic && npm run check:privacy && npm run build"
+    "beforeBuildCommand": "npm run check:version && npm run check:atomic && npm run check:privacy && npm run build:desktop"
   },
   "app": {
     "windows": [

@@ -23,7 +23,7 @@ node --version
 rustc --version
 xcodebuild -version
 echo "== Frontend compilation and actual renderer bundle =="
-npm run build --workspace=apps/app
+npm run build:desktop --workspace=apps/app
 node --input-type=module -e '
 import fs from "node:fs";
 const root = "apps/app/dist/";

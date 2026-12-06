@@ -177,8 +177,36 @@ function snapshotBuildIdentity(): Plugin {
   };
 }
 
+// Build target, not a runtime feature switch. Tauri's own before-dev and
+// before-build commands select desktop automatically; plain browser builds
+// and portable tests retain the browser harness.
+const desktopBuild = process.env.CLUTTER_DESKTOP_BUILD === '1';
+const notePreviewImport = '@features/collection/components/note/preview/NotePreviewBody';
+
+function excludeBrowserNotePainter(): Plugin {
+  return {
+    name: 'clutter-desktop-preview-boundary',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const forbidden = /\/(?:NotePageCanvas\.(?:tsx|css)|ScaledCanvas\.(?:tsx|css)|renderMarkdownBlocks\.tsx|renderRichMarkdownSpans\.tsx)$/;
+      const included = new Set<string>();
+      for (const item of Object.values(bundle)) {
+        if (item.type === 'chunk') {
+          for (const id of Object.keys(item.modules)) {
+            if (forbidden.test(id.replaceAll('\\\\', '/').split('?')[0]!)) included.add(id);
+          }
+        } else if (item.fileName.endsWith('.css') &&
+          /\.note-page-canvas__(?:page|body|cover)\b|\.scaled-canvas(?:__canvas)?\b/.test(String(item.source))) {
+          included.add(item.fileName);
+        }
+      }
+      if (included.size) this.error('Browser-only note painter reached desktop output: ' + [...included].join(', '));
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [emojiCatalogueProjection(), react(), svgr(), snapshotBuildIdentity(), ...(process.env.CLUTTER_BUNDLE_REPORT === '1' ? [bundleReport()] : [])],
+  plugins: [emojiCatalogueProjection(), react(), svgr(), snapshotBuildIdentity(), ...(desktopBuild ? [excludeBrowserNotePainter()] : []), ...(process.env.CLUTTER_BUNDLE_REPORT === '1' ? [bundleReport()] : [])],
 
   build: {
     rollupOptions: {
@@ -195,6 +223,8 @@ export default defineConfig({
 
   resolve: {
     alias: {
+      // This exact entry must precede the general @features prefix.
+      ...(desktopBuild ? { [notePreviewImport]: path.resolve(__dirname, 'src/features/collection/components/note/preview/NotePreviewBody.native.tsx') } : {}),
       '@app': path.resolve(__dirname, 'src/app'),
       '@components': path.resolve(__dirname, 'src/components'),
       '@core': path.resolve(__dirname, 'src/core'),

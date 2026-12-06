@@ -1,6 +1,6 @@
 import type { SystemIcon } from '@shared/icon';
 import { CardTitleSection } from '@features/collection/components/card/CardTitleSection';
-import { NotePreviewBody } from './NotePreviewBody';
+import { NotePreviewBody } from '@features/collection/components/note/preview/NotePreviewBody';
 import { resolveNoteCoverUrl, type NotePreviewResolvers } from '../notePreviewResolvers';
 import '../../collectionTokens.css';
 import './NotePreviewCard.css';
