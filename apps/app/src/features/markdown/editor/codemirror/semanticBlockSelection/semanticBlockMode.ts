@@ -1,0 +1,83 @@
+import { StateEffect, StateField, type EditorState } from '@codemirror/state';
+import type { EditorSelection } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+import { semanticBlockSpan, semanticBlocks, selectedSemanticBlocks } from './semanticBlockRanges';
+
+/** Intent only. The selected ranges and their direction live exclusively
+ * in EditorState.selection, never in this field. */
+export const setSemanticBlockMode = StateEffect.define<boolean>();
+
+export const semanticBlockMode = StateField.define<boolean>({
+  create: () => false,
+  update(active, tr) {
+    if (tr.docChanged || tr.selection !== undefined) active = false;
+    for (const effect of tr.effects) {
+      if (effect.is(setSemanticBlockMode)) active = effect.value;
+    }
+    return active && !tr.state.readOnly && selectedSemanticBlocks(tr.state) !== null;
+  },
+  provide: field => EditorView.editorAttributes.from(field, active => ({
+    'data-semantic-block-selection': active ? 'active' : 'inactive',
+  })),
+});
+
+export function inSemanticBlockMode(state: EditorState): boolean {
+  return state.field(semanticBlockMode, false) === true && selectedSemanticBlocks(state) !== null;
+}
+
+/** All entry and extension commands use the exact same source resolver. */
+export function applySemanticSelection(view: EditorView, selection: EditorSelection | null): boolean {
+  if (!selection || view.state.readOnly || view.composing) return false;
+  view.dispatch({
+    selection,
+    effects: setSemanticBlockMode.of(true),
+    userEvent: 'select.semanticBlock',
+    scrollIntoView: true,
+  });
+  return inSemanticBlockMode(view.state) && view.state.selection.eq(selection);
+}
+
+/** Existing ordinary text range is not silently converted: entry starts
+ * from one caret. A second explicit action extends the semantic range. */
+export function enterSemanticBlockMode(view: EditorView): boolean {
+  const { ranges, main } = view.state.selection;
+  return ranges.length === 1 && main.empty &&
+    applySemanticSelection(view, semanticBlockSpan(view.state, main.head, main.head));
+}
+
+/** Fixed anchor for Shift navigation; ordinary navigation selects the
+ * adjacent head unit. Direction reverses when crossing the anchor. */
+export function nextSemanticSelection(
+  state: EditorState, direction: -1 | 1, extend: boolean,
+): EditorSelection | null {
+  if (!inSemanticBlockMode(state)) return null;
+  const blocks = semanticBlocks(state);
+  const selected = selectedSemanticBlocks(state);
+  if (!blocks || !selected?.length) return null;
+  const main = state.selection.main;
+  const forward = main.head >= main.anchor;
+  const first = selected[0];
+  const last = selected[selected.length - 1];
+  const anchor = forward ? first : last;
+  const head = forward ? last : first;
+  const index = blocks.indexOf(head) + direction;
+  const next = blocks[index];
+  if (!next) return null;
+  return semanticBlockSpan(state, extend ? anchor.from : next.from, next.from);
+}
+
+export function allSemanticSelection(state: EditorState): EditorSelection | null {
+  if (!inSemanticBlockMode(state)) return null;
+  const blocks = semanticBlocks(state);
+  if (!blocks?.length) return null;
+  return semanticBlockSpan(state, blocks[0].from, blocks[blocks.length - 1].from);
+}
+
+/** Escape returns to ordinary native range selection, not a guessed
+ * collapsed caret on a table or embed boundary. A subsequent normal
+ * caret gesture is handled by the existing owner. */
+export function leaveSemanticBlockMode(view: EditorView): boolean {
+  if (!inSemanticBlockMode(view.state)) return false;
+  view.dispatch({ effects: setSemanticBlockMode.of(false), userEvent: 'select.semanticBlock.exit' });
+  return true;
+}
