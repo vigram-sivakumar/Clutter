@@ -45,6 +45,44 @@ describe('Space snapshot lifecycle', () => {
     expect(create).toHaveBeenCalledOnce();
   });
 
+  it('keeps the new Space detached until a failed native teardown is recovered', async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const owner = new SpaceSnapshotLifecycle<object>();
+      const a = {}, b = {};
+      const recover = vi.fn(async () => {}).mockRejectedValueOnce(new Error('pending'));
+      await owner.start(a, '/a', () => true, () => ({ close: async () => { throw new Error('pending'); }, recover }));
+      const create = vi.fn(() => ({ close: async () => {} }));
+      await owner.start(b, '/b', () => true, create);
+      expect(create).not.toHaveBeenCalled();
+      expect(recover).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(create).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(recover).toHaveBeenCalledTimes(2);
+      expect(create).toHaveBeenCalledOnce();
+      await owner.stop(b);
+    } finally { warn.mockRestore(); vi.useRealTimers(); }
+  });
+
+  it('cancels the recovery retry when the intended Space closes', async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const owner = new SpaceSnapshotLifecycle<object>();
+      const a = {}, b = {};
+      const recover = vi.fn(async () => { throw new Error('pending'); });
+      await owner.start(a, '/a', () => true, () => ({ close: async () => { throw new Error('pending'); }, recover }));
+      const create = vi.fn(() => ({ close: async () => {} }));
+      await owner.start(b, '/b', () => true, create);
+      await owner.stop(b);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(recover).toHaveBeenCalledOnce();
+      expect(create).not.toHaveBeenCalled();
+    } finally { warn.mockRestore(); vi.useRealTimers(); }
+  });
+
   it('settles the old session before deleting its cache and orders a re-add behind removal', async () => {
     const owner = new SpaceSnapshotLifecycle<object>();
     const old = deferred(), removal = deferred();

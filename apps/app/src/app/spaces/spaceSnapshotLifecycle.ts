@@ -10,7 +10,7 @@ import { createSpaceSnapshotSource } from '../layouts/page/createSpaceSnapshotSo
 import { normalizeSpacePath } from './spaceRegistry';
 import { attachSnapshotInspection } from './snapshotInspection';
 
-interface Session { close(): Promise<void>; service?: SnapshotConsumer }
+interface Session { close(): Promise<void>; recover?(): Promise<void>; service?: SnapshotConsumer }
 
 /** AppShell owns Space transitions. Serialize only disposable snapshot
  * activation, teardown and cache removal; never own note lifecycle. */
@@ -20,6 +20,8 @@ export class SpaceSnapshotLifecycle<A extends object> {
   private active: { application: A; path: string; session: Session } | undefined;
   private tail = Promise.resolve();
   private disabled = false;
+  private recovery: (() => Promise<void>) | undefined;
+  private retry: { application: A; timer: ReturnType<typeof setTimeout> } | undefined;
   private readonly listeners = new Set<() => void>();
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -49,7 +51,8 @@ export class SpaceSnapshotLifecycle<A extends object> {
     try { await active.session.close(); }
     catch (error) {
       // A disposable renderer failure must not prevent user-note close.
-      this.disabled = true;
+      if (active.session.recover) this.recovery = () => active.session.recover!();
+      else this.disabled = true;
       console.warn('Snapshot renderer teardown failed:', error);
     }
   }
@@ -57,8 +60,33 @@ export class SpaceSnapshotLifecycle<A extends object> {
   start(application: A, path: string, isCurrent: () => boolean, create: () => Session): Promise<void> {
     return this.serialize(async () => {
       if (this.disabled || this.closing.has(application) || !isCurrent() || this.active?.application === application) return;
+      if (this.retry) clearTimeout(this.retry.timer);
+      this.retry = undefined;
       await this.stopActive();
       if (this.disabled || this.closing.has(application) || !isCurrent()) return;
+      if (this.recovery) {
+        try {
+          await this.recovery();
+          this.recovery = undefined;
+        } catch {
+          // A settled old service has detached, but its native reset has
+          // not yet proved cleanup. One bounded-cadence retry, only for
+          // the still-current Application, through this same serial owner.
+          if (!this.closing.has(application) && isCurrent()) {
+            const timer = setTimeout(() => {
+              if (this.retry?.timer !== timer) return;
+              this.retry = undefined;
+              if (!this.closing.has(application) && isCurrent()) {
+                void this.start(application, path, isCurrent, create).catch(error =>
+                  console.warn('Snapshot recovery failed:', error));
+              }
+            }, 5_000);
+            this.retry = { application, timer };
+          }
+          return;
+        }
+      }
+      if (this.closing.has(application) || !isCurrent()) return;
       this.active = { application, path: normalizeSpacePath(path), session: create() };
       this.attached.add(application);
       this.notify();
@@ -67,6 +95,10 @@ export class SpaceSnapshotLifecycle<A extends object> {
 
   stop(application: A): Promise<void> | undefined {
     this.closing.add(application);
+    if (this.retry?.application === application) {
+      clearTimeout(this.retry.timer);
+      this.retry = undefined;
+    }
     // An application that never owned a snapshot session has no teardown
     // to await. A queued start is already sealed by the closing guard.
     // Previously attached sessions still serialize, including ones whose
@@ -147,6 +179,9 @@ function openSession(application: Application): Session {
     : undefined;
   return {
     service,
+    // Only native reset can fail after this session's source, listeners,
+    // scheduler and active work have been closed. Retry that proof alone.
+    recover: resetNativeSnapshotRenderer,
     async close() {
       stopInspection?.();
       window.removeEventListener('focus', refreshVisibleMedia);

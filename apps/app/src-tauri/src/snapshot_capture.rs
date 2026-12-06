@@ -70,7 +70,40 @@ mod macos {
     static BUSY: AtomicBool = AtomicBool::new(false);
     static EPOCH: AtomicU64 = AtomicU64::new(0);
     static STOPPED: AtomicBool = AtomicBool::new(false);
+    // Permanent seal is reserved for demonstrated isolation failure. A
+    // timed-out native operation instead remains quarantined until its
+    // outstanding dispatch/callback has actually settled and discard succeeds.
     static DISABLED: AtomicBool = AtomicBool::new(false);
+    static WORK_PENDING: AtomicBool = AtomicBool::new(false);
+    static RECOVERY_REQUIRED: AtomicBool = AtomicBool::new(false);
+
+    struct NativeWork;
+    impl NativeWork {
+        fn begin() -> Result<Self, String> {
+            WORK_PENDING.compare_exchange(false, true, SeqCst, SeqCst)
+                .map(|_| Self).map_err(|_| "Previous snapshot native work is still pending".into())
+        }
+    }
+    impl Drop for NativeWork {
+        fn drop(&mut self) { WORK_PENDING.store(false, SeqCst); }
+    }
+
+    fn recovery_admissible(pending: bool, disabled: bool, stopped: bool) -> bool {
+        !pending && !disabled && !stopped
+    }
+
+    // Requires the existing serial Slot. Never create or reuse a renderer
+    // while a timed-out dispatch or native callback may still execute.
+    fn recover(app: &AppHandle) -> Result<(), String> {
+        if !recovery_admissible(WORK_PENDING.load(SeqCst), DISABLED.load(SeqCst), STOPPED.load(SeqCst)) {
+            return Err("Snapshot native work or isolation prevents admission".into());
+        }
+        if RECOVERY_REQUIRED.load(SeqCst) {
+            discard(app)?;
+            RECOVERY_REQUIRED.store(false, SeqCst);
+        }
+        Ok(())
+    }
 
     struct Slot;
     impl Slot {
@@ -91,6 +124,7 @@ mod macos {
         let (tx, rx) = mpsc::channel();
         // The configuration is freshly created on AppKit's thread. Wry
         // retains the provided data store, so it MUST be nonpersistent.
+        let work = NativeWork::begin()?;
         app.run_on_main_thread(move || {
             let result = (|| {
                 if STOPPED.load(SeqCst) || DISABLED.load(SeqCst) || epoch != EPOCH.load(SeqCst) {
@@ -120,10 +154,14 @@ mod macos {
                 }
                 Ok(window)
             })();
+            drop(work);
             let _ = tx.send(result);
         }).map_err(|_| "Could not configure hidden renderer")?;
         rx.recv_timeout(Duration::from_secs(5)).map_err(|_| {
-            DISABLED.store(true, SeqCst);
+            // Invalidate a queued or partially built configuration, but do
+            // not assume the main-thread closure has stopped executing.
+            EPOCH.fetch_add(1, SeqCst);
+            RECOVERY_REQUIRED.store(true, SeqCst);
             "Hidden renderer configuration deadline".to_string()
         })?
     }
@@ -137,7 +175,6 @@ mod macos {
         let until = Instant::now() + Duration::from_secs(2);
         while app.get_webview_window(LABEL).is_some() {
             if Instant::now() >= until {
-                DISABLED.store(true, SeqCst);
                 return Err("Snapshot renderer did not close".into());
             }
             std::thread::sleep(Duration::from_millis(20));
@@ -167,15 +204,23 @@ mod macos {
         );
     }
 
+    struct CompletionContext {
+        sender: Sender<CaptureOutcome>,
+        work: NativeWork,
+    }
+
     extern "C" fn complete(context: *mut c_void, bytes: *const u8, length: usize, reusable: bool) {
         // Native bridge completes exactly once, on the UI thread. Copy the
         // borrowed NSData before the callback returns.
-        let sender = unsafe { Box::from_raw(context.cast::<Sender<CaptureOutcome>>()) };
+        let CompletionContext { sender, work } = *unsafe { Box::from_raw(context.cast::<CompletionContext>()) };
         let result = if !reusable || bytes.is_null() || length == 0 || length > MAX_PNG_BYTES {
             Err("Hidden snapshot capture failed".into())
         } else {
             Ok(unsafe { std::slice::from_raw_parts(bytes, length) }.to_vec())
         };
+        // Acknowledgement happens only at native completion, after copying
+        // the result. A dropped receiver does not imply native settlement.
+        drop(work);
         let _ = sender.send(CaptureOutcome { result, reusable });
     }
 
@@ -204,6 +249,7 @@ mod macos {
         if STOPPED.load(SeqCst) || DISABLED.load(SeqCst) || app.get_webview_window("main").is_none() {
             return Err("Snapshot renderer unavailable".into());
         }
+        recover(app)?;
         trace(app, true);
         let outcome: Result<CaptureOutcome, String> = (|| {
             let window = renderer(app)?;
@@ -215,30 +261,45 @@ mod macos {
                 return Err("Snapshot renderer isolation failure".into());
             }
             let (tx, rx) = mpsc::channel::<CaptureOutcome>();
+            let work = NativeWork::begin()?;
             window.with_webview(move |platform| {
                 // Tauri dispatches this to the AppKit main thread. The
                 // bridge copies the JSON before this closure ends.
-                let context = Box::into_raw(Box::new(tx)).cast::<c_void>();
+                let context = Box::into_raw(Box::new(CompletionContext { sender: tx, work })).cast::<c_void>();
                 unsafe { clutter_snapshot_capture(platform.inner().cast(), payload.as_ptr(), payload.len(), context, complete) };
             }).map_err(|_| "Could not access hidden renderer")?;
             match rx.recv_timeout(Duration::from_secs(20)) {
                 Ok(result) => Ok(result),
                 Err(_) => {
-                    // If AppKit itself is stalled, do not admit another
-                    // capture in this process after the hard deadline.
-                    DISABLED.store(true, SeqCst);
+                    // The callback still owns NativeWork. Quarantine this
+                    // renderer until that callback acknowledges settlement.
+                    RECOVERY_REQUIRED.store(true, SeqCst);
                     Err("Snapshot capture exceeded native deadline".into())
                 }
             }
         })();
         let cancelled = epoch != EPOCH.load(SeqCst) || STOPPED.load(SeqCst);
         if requires_discard(&outcome, cancelled) {
-            if discard(app).is_err() { DISABLED.store(true, SeqCst); }
+            RECOVERY_REQUIRED.store(true, SeqCst);
+            // Do not race the outstanding native closure or capture. An
+            // eventual retry will discard under the same exclusive Slot.
+            if !WORK_PENDING.load(SeqCst) && discard(app).is_ok() {
+                RECOVERY_REQUIRED.store(false, SeqCst);
+            }
         }
         trace(app, false);
         let result = outcome.and_then(|value| value.result);
         if cancelled { return result.and(Err("Snapshot cancelled".into())); }
         result
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn recovery_never_admits_outstanding_or_unsafe_native_work() {
+        assert!(recovery_admissible(false, false, false));
+        assert!(!recovery_admissible(true, false, false));
+        assert!(!recovery_admissible(false, true, false));
+        assert!(!recovery_admissible(false, false, true));
     }
 
     #[cfg(test)]
@@ -260,10 +321,12 @@ mod macos {
         // An in-flight command keeps the slot and discards its own renderer
         // before settling. An idle renderer can be discarded immediately.
         if let Some(_slot) = Slot::take() {
-            if let Err(error) = discard(app) {
-                DISABLED.store(true, SeqCst);
-                return Err(error);
+            RECOVERY_REQUIRED.store(true, SeqCst);
+            if WORK_PENDING.load(SeqCst) {
+                return Err("Snapshot native work has not settled".into());
             }
+            discard(app)?;
+            RECOVERY_REQUIRED.store(false, SeqCst);
         }
         Ok(())
     }
