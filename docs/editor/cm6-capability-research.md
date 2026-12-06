@@ -341,3 +341,45 @@ Primary upstream references (reviewed 2026-12-06):
 The documentation review used indexed upstream reference excerpts and official example pages; direct in-page reference lookup was unavailable for some symbols. No source-level experiment against the locally installed package binaries was performed. For implementation, verify exact signatures, dependency versions and behavior by reading the pinned type declarations and source; do not use this research as a compatibility guarantee.
 
 Update this document when dependency baselines or architectural ownership materially change. Record upstream evidence, source commit, proposed benefit, deliberately excluded features, and executed verification separately. Keep accepted behavior in existing authoritative contracts, not in a competing research specification.
+
+## 15. Semantic block selection preflight — 2026-12-06
+
+Status: source review only, not an accepted interaction contract or runtime candidate. Reviewed Clutter revision [1fcb5059](https://github.com/vigram-sivakumar/Clutter/commit/1fcb5059eb0c0598d9ae5f83ae8bdc59ba463b67) on `testing/css-refinements`. This follow-up narrows the initial P1 experiment; the current CSS candidate must still pass its applicable acceptance gate before starting a separate feature branch.
+
+### 15.1 Existing extension seams and compatibility evidence
+
+| Source owner (relative to the CM6 editor directory) | Observation and constraint |
+| --- | --- |
+| `tripleClickLineSelection.ts` | Already uses `EditorView.mouseSelectionStyle.of`, `posAndSideAtCoords`, `changes.mapPos` and `EditorSelection.single`. It declines ordinary, modified and non-primary clicks. Preserve this hook; a new semantic gesture must be mutually exclusive rather than hijacking triple-click. |
+| `createEditorView.ts` | Installs `drawSelection({ drawRangeCursor: false })`, multi-selection, history, read-only filter and admission guard, with app-specific extensions ahead of default editing keys. Do not change that shared baseline for a selection experiment. |
+| `buildEditorExtensions.ts` | Shares rendering between the top-level editor and nested read-only note views. Mode-dependent compartments switch without rebuilding the root editor. An interactive experiment must not be added indiscriminately to the stable shared rendering group. |
+| `blockRangeSelection.ts` | Derives widget paint from intersections of nonempty root ranges and excludes nested editor DOM. It does not own selection or semantic mode; retain it as a consumer. |
+| `markdownLanguage.ts` | Uses the shared grammar, current emoji-list setting and mixed fenced-code languages. Use that parse rather than introducing another Markdown parser or line-based block identification. |
+| `table/tableRootSelectionSnap.ts` | Existing transaction filter handles pointer ranges, preserves direction when expanding an endpoint inside a rendered table, allows nonempty selections at exact table boundaries, and protects collapsed caret positions. It examines the main range only, and has an explicit ordering dependency on other table filters. This is a concrete reason to defer disjoint block selection and not reorder filters. |
+| `highlight/fencedCodeBackgroundLayer.ts` | Existing measured `layer()` / `RectangleMarker` implementation uses visible syntax ranges, real block geometry, fold state and parse-tree identity. Layer registration order is significant relative to native selection. Reuse the measurement approach; do not repurpose the fenced-code surface or add margin to CM6-managed elements. |
+| `editorDefaultKeymap.ts` | Deliberately lets Mod-[ and Mod-] reach app history navigation. Preserve the app shortcut handoff; audit all proposed block shortcuts separately. |
+
+The upstream [MouseSelectionStyle reference](https://codemirror.net/docs/ref/#view.MouseSelectionStyle) and [input source](https://github.com/codemirror/view/blob/main/src/input.ts) establish the public contract: the factory receives the initial mouse event, `get(event, extend, multiple)` returns an EditorSelection, and `update(viewUpdate)` can remap gesture state. A repeated get/update cycle can cause a feedback loop, so avoid dispatching or scheduling redundant updates from the gesture computation. Existing Clutter call sites establish source-level evidence for these primitives. The indexed upstream source is not a pinned-version audit; attempts to retrieve exact package declarations for view 6.43.9, state 6.7.1 and language 6.12.4 were unsuccessful in this session. No installed-package compilation or native execution has been performed.
+
+### 15.2 Proposed first experiment
+
+- Use a single contiguous root source range, not one range per block. Retain anchor/head direction during reversed drags. Compute visual block segmentation independently from the selected source range.
+- First prove a deliberately activated root-only gesture that selects one complete paragraph, then extends across adjacent paragraphs. Normal text drag, word selection, triple-click, clicks in trailing whitespace and modifier gestures must remain unchanged.
+- Resolve block boundaries from the current root Markdown syntax tree; do not interpret visual wrapping as a new block. If the required parse coverage is missing, decline or cancel instead of using stale or guessed boundaries. Resolve again on document changes or cancel when the target is ambiguous.
+- Extend the experiment to whole rendered tables and outer embed objects using the existing owners. Never place a root caret in a replaced table or embedded note content. Test both directions, document-start/end cases, exact boundary selections and ownership handoff before adding new commands.
+- Evaluate a transient semantic-mode flag only if the interaction needs one; root EditorSelection remains the sole selected source range. Any extra paint is derived from it. Keep ordinary native drawSelection and existing table/widget paint unchanged outside that mode.
+- No production binding until the entry gesture, visual treatment, exit behavior, focus and accessibility are agreed and the native experiment passes. No copy/cut/delete/duplicate/reorder enhancements in this first experiment. Explicitly test native typing/deletion, clipboard and escape behavior while experimenting; do not expose an unsafe mode whose default editing commands target an unintended range.
+
+### 15.3 Acceptance boundaries
+
+This is post-migration editor UI/feature research. It does not change DocumentEditing, persistence admission, Sync, the source format, public subsystem APIs, the shared parser, table rewrite, history owner or the root/nested editor ownership boundary. Before runtime code, complete the implementation rulebook preflight and behavioural preservation matrix against the verified base, including the editor decision log, crosswalk, table-selection and embed contracts.
+
+| Evidence | Required before advancing |
+| --- | --- |
+| Pinned APIs | Inspect exact installed package declarations/source, compile a minimal extension, and record its version/command. |
+| Portable tests | Real shared parser boundaries, wrapped/continued paragraphs, forward/reverse anchor/head, unchanged Markdown/history, rejected incomplete parse, root/nested scope, preserved table filter outcomes. |
+| Native WKWebView | Dedicated lane hit testing and ordinary whitespace clicks; drag threshold, scrolling, focus/cancellation, nested widgets, geometry and keyboard/IME precedence. |
+| Interaction decision | Specify how block mode starts/exits, which constructs are initially supported and whether a click without drag enters the mode. |
+| Promotion | Keep the CSS branch separate; verify a dedicated candidate with the applicable editor/native and full regression gates before any approved main merge. |
+
+Current evidence classification: repository source reviewed; upstream public reference corroborated; exact installed API compatibility, native pointer behavior and runtime assertions unexecuted. No dependencies, production files, tests, main or release state are changed by this documentation checkpoint.
