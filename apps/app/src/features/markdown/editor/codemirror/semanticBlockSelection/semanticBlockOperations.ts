@@ -56,7 +56,15 @@ export function planSemanticBlockOperation(
     ? [...before, ...after]
     : [...before, ...selected, ...selected, ...after];
   if (next.length !== expected.length ||
-      next.some((block, index) => block.kind !== expected[index].kind)) return null;
+      next.some((block, index) => {
+        const prior = expected[index];
+        if (block.kind !== prior.kind) return true;
+        // List numbering remains the existing structural normalizer's
+        // responsibility. For other units, require exact source identity,
+        // not merely a matching parse-node name or count.
+        return block.kind !== 'ListItem' &&
+          tr.state.sliceDoc(block.from, block.to) !== state.sliceDoc(prior.from, prior.to);
+      })) return null;
   // Outside the explicit edit, only the existing shared structural
   // normalizers may change source. Their behavior is covered by their
   // own contracts; this planner doesn't implement renumbering.
