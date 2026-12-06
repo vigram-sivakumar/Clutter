@@ -34,6 +34,12 @@
   will-change: transform;
 }
 
+/* Cached note previews already contain the raised surface colour. Match it on
+   each card's ghost wrapper, while ordinary rows retain the tertiary fill. */
+.drag-ghost:has(> .collection-card) {
+  background: var(--surface-raised);
+}
+
 .drag-ghost * {
   pointer-events: none;
 }
@@ -71,7 +77,7 @@
   /* Visible, not hidden: the count badge sits on the layer's corner, half outside it. The pieces are clipped by
      themselves (`.drag-ghost` clips its own clone) and lie inside the layer's box by construction. */
   overflow: visible;
-  opacity: 60%;
+  opacity: 70%;
   pointer-events: none;
   user-select: none;
   will-change: transform;

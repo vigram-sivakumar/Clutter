@@ -22,9 +22,19 @@ describe('DragGhost.css — no borders on the picture', () => {
     expect(own).not.toContain('color-mix(');
   });
 
+  it('matches a card ghost to its cached snapshot surface without changing row ghosts', () => {
+    const card = css.match(/\.drag-ghost:has\(> \.collection-card\)\s*\{([^}]*)\}/)?.[1] ?? '';
+    const own = css.match(/\.drag-ghost \{([^}]*)\}/)?.[1] ?? '';
+    const clone = css.match(/\.drag-ghost > \* \{([^}]*)\}/)?.[1] ?? '';
+    expect(card).toMatch(/background:\s*var\(--surface-raised\);/);
+    expect(own).toMatch(/background:\s*var\(--surface-tertiary\);/);
+    expect(clone).toMatch(/background-color:\s*transparent\s*!important/);
+    expect(card).not.toMatch(/opacity:|box-shadow:|border:/);
+  });
+
   it('fades the complete single- or multi-item snapshot once, without double opacity on pieces or badge', () => {
     const layer = css.match(/\.drag-snapshot \{([^}]*)\}/)?.[1] ?? '';
-    expect(layer).toMatch(/(?:^|\n)\s*opacity:\s*60%;/);
+    expect(layer).toMatch(/(?:^|\n)\s*opacity:\s*70%;/);
     for (const selector of ['drag-ghost', 'drag-ghost--piece', 'drag-snapshot__count']) {
       const rule = css.match(new RegExp('\\.' + selector + ' \\{([^}]*)\\}'))?.[1] ?? '';
       expect(rule).not.toMatch(/(?:^|\n)\s*opacity:/);
