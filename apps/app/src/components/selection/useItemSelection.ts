@@ -15,6 +15,8 @@ export interface ItemSelection {
   selectOnly(id: string): void;
   selectAll(): void;
   clear(): void;
+  /** Leave selection mode on ordinary navigation, retaining the visible row as the next range anchor. */
+  clearForNavigation(id?: string): void;
   setSelected(ids: readonly string[]): void;
   /** True when a modifier click was consumed. Plain activation remains the surface's own. */
   handleItemClick(id: string, event: Modifiers): boolean;
@@ -169,7 +171,12 @@ export function useItemSelection(ids: readonly string[]): ItemSelection {
   return {
     selectedIds, total: ids.length, active,
     isChecked: (id) => checked.has(id),
-    toggle, selectOnly, selectAll, clear: owner.clear, setSelected, handleItemClick, ownsKeyboard,
+    toggle, selectOnly, selectAll, clear: owner.clear,
+    clearForNavigation: (id) => {
+      owner.clear();
+      anchor.current = id !== undefined && idsRef.current.includes(id) ? id : null;
+    },
+    setSelected, handleItemClick, ownsKeyboard,
     scopeProps: {
       'data-item-selection-scope': scope,
       tabIndex: -1,

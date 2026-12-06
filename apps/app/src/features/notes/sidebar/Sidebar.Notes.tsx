@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useItemSelection } from '@components/selection/useItemSelection';
+import { visibleTreeSelectionIds } from './treeVisibility';
+import { dragRevealStore } from './dragRevealStore';
 import { useFolderItemLimit } from '@shared/helpers/folderItemLimitPreference';
 import { useShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPreference';
 import { OverflowMenu } from '@components/menu/OverflowMenu';
@@ -145,6 +148,11 @@ export function Notes({
 }: NotesProps) {
   const folderItemLimit = useFolderItemLimit();
   const showAssets = useShowAssetsInFolders();
+  const dragRevealedCaps = useSyncExternalStore(dragRevealStore.subscribe, dragRevealStore.get);
+  const selection = useItemSelection(visibleTreeSelectionIds({
+    membershipSelector, showAssets, folderItemLimit, expandedFolders: expandedFolders ?? [],
+    dragRevealedCaps, getFolderSort, getLevelOrder,
+  }, workspace, workspace.isSectionExpanded('folders')));
 
   // "Reveal in Clutter" (Tags sidebar) target, once its required ancestor
   // folders have been force-expanded below but before the row they
@@ -498,6 +506,7 @@ export function Notes({
         // available from getVaultDisplayName (the Workspace Collection page title uses it), kept
         // for where the sidebar will want it again.
         title="Folders"
+        contentProps={selection.scopeProps}
         // The header's actions are revealed by hovering the row (Entry.css). The menu opens in a portal, so the
         // pointer leaves the row — and without this the button collapses and the menu loses its anchor and jumps
         // to the window's corner. The same forceHover a folder row holds while its own menu is open.
@@ -549,6 +558,7 @@ export function Notes({
           expandedFolders={expandedFolders}
           onToggleFolderCap={onToggleFolderCap}
           enableDrag
+          selection={selection}
           getFolderSort={getFolderSort}
           getLevelOrder={getLevelOrder}
           onLevelOrderChange={onLevelOrderChange}

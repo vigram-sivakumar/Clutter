@@ -40,3 +40,8 @@
 ## Verification checkpoint
 
 This candidate is on the same `testing/css-refinements` branch as the owner requested. Full regression execution deferred until main merge preparation; commit marked to suppress push-triggered CI for this candidate. No tests, typecheck, build or native manual checks executed for milestone 1; source review only. Do not merge to main without all required checks and owner verification. The earlier reorder candidate's existing run is separate evidence, not verification of this commit.
+
+
+## Milestone 2 — Notes tree selection integration (2026-12-06)
+
+One Notes-owned scope is passed through the existing recursive FolderTree. The existing level membership/order/cap projection is extracted into treeVisibility and shared with selection traversal (including drag-revealed caps), rather than duplicating ordering logic. Kind-prefixed ids cover durable notes, folders and visible resources; draft-only rows remain navigation/edit targets because existing batch actions require durable identity. During sidebar selection mode the active-navigation highlight is suppressed in the tree so the selected background denotes only checked rows; ordinary click clears the tree selection and navigates, modifiers do not navigate. Escape and scoped select-all come from the existing shared owner. No checkboxes, marquee, extra layout wrapper or write path. Existing other sidebar consumers remain opt-out. Added integration assertions for range, plain navigation, select-all/Escape, nested visible order and collapse pruning. Bulk context menu and group drag are not yet connected; defer their integration and verification to the next milestones. Source reviewed only; no automated or native execution; push CI suppressed by owner instruction. 

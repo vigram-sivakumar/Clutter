@@ -22,7 +22,7 @@ export interface ResourceProps
    * `ResourceOverlayState` routing). Every resource kind is clickable;
    * there is currently no kind with no click behavior.
    */
-  onClick?(resource: VaultResource): void;
+  onClick?(resource: VaultResource, event?: React.MouseEvent<HTMLDivElement>): void;
 
   /** Renders the title as an EditableText field instead of static text — same shape as Note's isEditing. */
   isEditing?: boolean;
@@ -139,7 +139,7 @@ export function Resource({
             />
           ) : undefined)
         }
-        onClick={isClickable ? () => onClick(resource) : undefined}
+        onClick={isClickable ? (event) => onClick(resource, event) : undefined}
       >
         {isEditing ? (
           <EditableText

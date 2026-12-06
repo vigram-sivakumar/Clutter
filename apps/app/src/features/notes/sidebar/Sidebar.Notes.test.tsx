@@ -1510,3 +1510,58 @@ describe('Sidebar Notes: Inbox count badge', () => {
     expect(inboxRow().querySelector('.count-badge')).toBeNull();
   });
 });
+
+
+describe('Notes tree shared selection', () => {
+  const row = (name: string) => screen.getByText(name).closest('.entry') as HTMLElement;
+  const selected = (container: HTMLElement) => Array.from(container.querySelectorAll('[data-item-selection-scope] .entry[aria-pressed="true"]'));
+  it('modifier selection and ranges do not navigate; a plain click clears selection and opens normally', () => {
+    const deps = setup([makeFolder('a', ROOT + '/Alpha'), makeFolder('b', ROOT + '/Beta'), makeFolder('c', ROOT + '/Gamma')]);
+    const onOpenFolder = vi.fn();
+    const { container } = renderNotes(deps, { onOpenFolder });
+    const modifier = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? { metaKey: true } : { ctrlKey: true };
+    fireEvent.click(row('Alpha'), modifier);
+    fireEvent.click(row('Gamma'), { shiftKey: true });
+    expect(selected(container)).toEqual([row('Alpha'), row('Beta'), row('Gamma')]);
+    expect(onOpenFolder).not.toHaveBeenCalled();
+    expect(selected(container).every(el => el.classList.contains('entry-selected'))).toBe(true);
+    expect(container.querySelector('[data-item-selection-scope] [role="checkbox"]')).toBeNull();
+    fireEvent.click(row('Beta'));
+    expect(selected(container)).toHaveLength(0);
+    expect(onOpenFolder).toHaveBeenCalledWith('b');
+    fireEvent.click(row('Gamma'), { shiftKey: true });
+    expect(selected(container)).toEqual([row('Beta'), row('Gamma')]);
+    expect(onOpenFolder).toHaveBeenCalledTimes(1);
+  });
+
+  it('select-all is scoped to the folders tree; Escape clears it without navigation', () => {
+    const deps = setup([makeFolder('a', ROOT + '/Alpha'), makeFolder('b', ROOT + '/Beta')]);
+    const onOpenFolder = vi.fn();
+    const { container } = renderNotes(deps, { onOpenFolder });
+    const modifier = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? { metaKey: true } : { ctrlKey: true };
+    fireEvent.keyDown(row('Alpha'), { key: 'a', ...modifier });
+    expect(selected(container)).toEqual([row('Alpha'), row('Beta')]);
+    fireEvent.keyDown(row('Alpha'), { key: 'Escape' });
+    expect(selected(container)).toHaveLength(0);
+    expect(onOpenFolder).not.toHaveBeenCalled();
+  });
+
+  it('ranges follow the rendered tree depth-first and collapsed descendants are not eligible', () => {
+    const alpha = makeFolder('a', ROOT + '/Alpha');
+    const child = { ...makeFolder('child', ROOT + '/Alpha/Child'), parentId: 'a' };
+    const beta = makeFolder('b', ROOT + '/Beta');
+    const deps = setup([alpha, child, beta]);
+    const { container, rerender } = renderNotes(deps);
+    const modifier = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? { metaKey: true } : { ctrlKey: true };
+    fireEvent.click(row('Alpha'), modifier);
+    fireEvent.click(row('Beta'), { shiftKey: true });
+    expect(selected(container)).toEqual([row('Alpha'), row('Child'), row('Beta')]);
+    deps.workspace.setFolderExpanded('a', false);
+    rerender(notesElement(deps));
+    expect(screen.queryByText('Child')).toBeNull();
+    expect(selected(container)).toEqual([row('Alpha'), row('Beta')]);
+    deps.workspace.setFolderExpanded('a', true);
+    rerender(notesElement(deps));
+    expect(row('Child')).toHaveAttribute('aria-pressed', 'false');
+  });
+});
