@@ -71,7 +71,7 @@
   /* Visible, not hidden: the count badge sits on the layer's corner, half outside it. The pieces are clipped by
      themselves (`.drag-ghost` clips its own clone) and lie inside the layer's box by construction. */
   overflow: visible;
-  opacity: var(--opacity-medium);
+  opacity: 60%;
   pointer-events: none;
   user-select: none;
   will-change: transform;
@@ -145,8 +145,11 @@
   display: none;
 }
 
-/* Decorative surface rings are not part of the drag clone. */
+/* Decorative surface rings and the card's hover tint are not part of the drag clone. */
 .drag-ghost .collection-card::after,
 .drag-ghost .collection-media::after {
   box-shadow: none !important;
+}
+.drag-ghost .collection-card::after {
+  background: transparent !important;
 }

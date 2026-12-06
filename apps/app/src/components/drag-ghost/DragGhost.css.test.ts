@@ -24,12 +24,16 @@ describe('DragGhost.css — no borders on the picture', () => {
 
   it('fades the complete single- or multi-item snapshot once, without double opacity on pieces or badge', () => {
     const layer = css.match(/\.drag-snapshot \{([^}]*)\}/)?.[1] ?? '';
-    expect(layer).toMatch(/(?:^|\n)\s*opacity:\s*var\(--opacity-medium\);/);
+    expect(layer).toMatch(/(?:^|\n)\s*opacity:\s*60%;/);
     for (const selector of ['drag-ghost', 'drag-ghost--piece', 'drag-snapshot__count']) {
       const rule = css.match(new RegExp('\\.' + selector + ' \\{([^}]*)\\}'))?.[1] ?? '';
       expect(rule).not.toMatch(/(?:^|\n)\s*opacity:/);
     }
     expect(css).not.toContain('--drag-ghost-background-opacity');
+  });
+
+  it('suppresses card hover tint in the drag clone', () => {
+    expect(css).toMatch(/\.drag-ghost \.collection-card::after\s*\{[^}]*background:\s*transparent !important;/);
   });
 
   it('leaves the ghost\'s own elevation on `.drag-ghost` itself', () => {

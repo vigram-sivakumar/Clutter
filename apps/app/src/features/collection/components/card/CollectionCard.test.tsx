@@ -262,10 +262,22 @@ describe('CollectionCard.css', () => {
     );
   });
 
-  it('has no absolute checkbox overlay or scrim', () => {
+  it('has no absolute checkbox overlay or gradient scrim', () => {
     expect(css.replace(/\.collection-card::after\s*\{[^}]*\}/, '')).not.toMatch(/position:\s*absolute|\.collection-card__selection\b/);
     expect(css).toMatch(/\.collection-card::after\s*\{[^}]*inset:\s*0;[^}]*box-shadow:\s*var\(--ring-inner-subtle\);[^}]*pointer-events:\s*none;/);
     expect(css).not.toMatch(/gradient/);
+  });
+
+  it('tints the existing pointer-inert overlay on hover or context menu open, not the card background', () => {
+    const overlay = css.match(/\.collection-card::after\s*\{([^}]+)\}/)?.[1] ?? '';
+    expect(overlay).toMatch(/background:\s*transparent;/);
+    expect(overlay).toMatch(/transition:\s*background-color 160ms ease;/);
+    expect(css).toMatch(/\.collection-card:not\(\.collection-card--selected, \.collection-card--empty\):is\(:hover, \[data-context-menu-open='true'\]\)::after\s*\{\s*background:\s*rgb\(var\(--state-base\) \/ 1%\);\s*\}/);
+    expect(css).not.toMatch(/\.collection-card:is\(:hover, \[data-context-menu-open='true'\]\)\s*\{/);
+    expect(css).toMatch(/\.collection-card__header \.collection-entry__actions\s*\{\s*z-index:\s*2;/);
+    expect(css).toMatch(/\.collection-card--selected:is\(:hover, \[data-context-menu-open='true'\]\)\s*\{\s*background:\s*var\(--collection-selected-surface\);/);
+    expect(css).toMatch(/\.collection-card--empty:hover\s*\{\s*background:\s*var\(--surface-raised\);/);
+    expect(css).toMatch(/\.collection-card--checked::after\s*\{\s*box-shadow:\s*none;/);
   });
 
   it('uses a shared 12px inset and centres the header-only compact card', () => {

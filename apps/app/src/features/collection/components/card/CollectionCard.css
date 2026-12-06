@@ -21,13 +21,15 @@
   transition: background-color 120ms ease;
 }
 
-/* Paint above content (including full-bleed asset media), without changing layout. */
+/* Paint the inner highlight and hover tint above the snapshot and media without changing their background or layout. */
 .collection-card::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
   box-shadow: var(--ring-inner-subtle);
+  background: transparent;
+  transition: background-color 160ms ease;
   pointer-events: none;
   z-index: 1;
 }
@@ -39,12 +41,12 @@
 .collection-card[role='button'] {
   cursor: pointer;
 }
-.collection-card:is(:hover, [data-context-menu-open='true']) {
-  background: color-mix(
-    in srgb,
-    var(--surface-raised) 99%,
-    rgb(var(--state-base)) 1%
-  );
+.collection-card:not(.collection-card--selected, .collection-card--empty):is(:hover, [data-context-menu-open='true'])::after {
+  background: rgb(var(--state-base) / 1%);
+}
+/* The existing flex-item action controls paint above the decorative tint. */
+.collection-card__header .collection-entry__actions {
+  z-index: 2;
 }
 .collection-card:focus-visible {
   outline: 2px solid var(--border-accent);
