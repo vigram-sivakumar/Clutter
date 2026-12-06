@@ -1,0 +1,74 @@
+import { codeFolding, ensureSyntaxTree, foldEffect } from '@codemirror/language';
+import { EditorState } from '@codemirror/state';
+import { describe, expect, it } from 'vitest';
+import { markdownLanguageExtension } from '../markdownLanguage';
+import { semanticBlocks, semanticBlockSpan, selectedSemanticBlocks } from './semanticBlockRanges';
+
+function parsed(doc: string): EditorState {
+  const state = EditorState.create({
+    doc,
+    extensions: [markdownLanguageExtension({ emojiLists: true }), codeFolding()],
+  });
+  expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
+  return state;
+}
+
+function sourceUnits(state: EditorState): string[] {
+  const blocks = semanticBlocks(state);
+  expect(blocks).not.toBeNull();
+  return blocks!.map(({ from, to }) => state.doc.sliceString(from, to));
+}
+
+describe('semantic block source ranges (portable candidate)', () => {
+  it('uses paragraph syntax rather than physical lines or blank gaps', () => {
+    const state = parsed('First paragraph\ncontinued here\n\nSecond paragraph');
+    expect(sourceUnits(state)).toEqual(['First paragraph\ncontinued here', 'Second paragraph']);
+    const blank = state.doc.line(3).from;
+    expect(semanticBlockSpan(state, blank, blank)).toBeNull();
+  });
+
+  it('includes nested list content once under its top-level item', () => {
+    const state = parsed('- parent\n  - child\n- sibling\n\nAfter');
+    expect(sourceUnits(state)).toEqual(['- parent\n  - child', '- sibling', 'After']);
+  });
+
+  it('recognizes complete tables, fenced code and outer standalone embeds', () => {
+    const doc = '# Heading\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n```js\nconst x = 1;\n```\n\n![[Note]]';
+    const state = parsed(doc);
+    expect(sourceUnits(state)).toEqual([
+      '# Heading',
+      '| A | B |\n| --- | --- |\n| 1 | 2 |',
+      '```js\nconst x = 1;\n```',
+      '![[Note]]',
+    ]);
+  });
+
+  it('preserves reverse direction, exact Unicode and intervening separators', () => {
+    const state = parsed('First 🐈\n\nSecond');
+    const forward = semanticBlockSpan(state, 2, state.doc.length - 1)!;
+    const reverse = semanticBlockSpan(state, state.doc.length - 1, 2)!;
+    expect(forward.main.anchor).toBe(0);
+    expect(forward.main.head).toBe(state.doc.length);
+    expect(reverse.main.anchor).toBe(state.doc.length);
+    expect(reverse.main.head).toBe(0);
+    const tr = state.update({ selection: reverse });
+    expect(tr.docChanged).toBe(false);
+    expect(tr.state.doc.toString()).toBe(state.doc.toString());
+    expect(selectedSemanticBlocks(tr.state)?.length).toBe(2);
+  });
+
+  it('declines partial ordinary ranges, unknown grammar and empty documents', () => {
+    const state = parsed('Paragraph');
+    expect(selectedSemanticBlocks(state.update({ selection: { anchor: 1, head: 4 } }).state)).toBeNull();
+    expect(semanticBlocks(EditorState.create({ doc: 'No Markdown parser' }))).toBeNull();
+    expect(semanticBlockSpan(parsed(''), 0, 0)).toBeNull();
+  });
+
+  it('does not select across a folded interval', () => {
+    const state = parsed('# Heading\n\nHidden\n\n## Next');
+    const folded = state.update({
+      effects: foldEffect.of({ from: state.doc.line(1).to, to: state.doc.line(4).to }),
+    }).state;
+    expect(semanticBlockSpan(folded, 1, folded.doc.line(5).from)).toBeNull();
+  });
+});
