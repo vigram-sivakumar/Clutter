@@ -452,18 +452,36 @@ describe('reordering in the card layout — the same ordering, validation and wr
     expect(storedNotes()).toEqual(['N3', 'N4', 'N1', 'N2']);
   });
 
-  it('is not offered in an automatic sort: no reorder attributes, no line, nothing written', async () => {
+  it('multi-item reordering is not offered in an automatic sort: no line, nothing written', async () => {
     application.collectionViewConfigStore.update(`folder:${ids.Projects}`, { sidebarSort: { key: 'name', direction: 'down' } });
     await show('Projects');
     const before = JSON.stringify(application.collectionViewConfigStore.get(`folder:${ids.Projects}`));
 
-    expect(document.querySelectorAll('[data-drag-reorder]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-drag-reorder="grid"]')).toHaveLength(4);
+    select('N3', 'N4');
     await drag(card(ids.N3!), { x: 410, y: 250 }, { release: false });
     expect(indicator()).toBeNull();
     release();
     await settle();
 
     expect(JSON.stringify(application.collectionViewConfigStore.get(`folder:${ids.Projects}`))).toBe(before);
+  });
+
+  it.each(['name', 'created', 'updated'] as const)('single-card reorder in %s sort switches to Manual only after drop', async (key) => {
+    const level = `folder:${ids.Projects}`;
+    application.collectionViewConfigStore.update(level, { sidebarSort: { key, direction: 'down' } });
+    await show('Projects');
+    const order = drawn();
+    const last = order[order.length - 1]!;
+    const original = JSON.stringify(application.collectionViewConfigStore.get(level));
+    await drag(card(ids[last]!), { x: 410, y: 250 }, { release: false });
+    expect(indicator()).not.toBeNull();
+    expect(JSON.stringify(application.collectionViewConfigStore.get(level))).toBe(original);
+    release(410, 250);
+    await settle();
+    expect(application.collectionViewConfigStore.get(level)?.sidebarSort?.key).toBe('manual');
+    expect(storedNotes()).toEqual([last, ...order.slice(0, -1)]);
+    expect(drawn()).toEqual(storedNotes());
   });
 
   it('the new order persists and the list and table show it too — one order for every layout', async () => {

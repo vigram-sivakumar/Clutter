@@ -2209,9 +2209,8 @@ export function PageHost({
         ? {
             parentId: folder.id,
             actions: buildMoveDropActions(application, toast),
-            // Only a folder in Manual order offers positions; a card grid's run before/after along its row, a list's above/below.
-            reorder: (collectionDefinition.kind === 'folder' &&
-            levelSort?.key === 'manual'
+            // Ordinary folders expose positions in every sort; the shared resolver limits multi-item reordering to Manual.
+            reorder: (collectionDefinition.kind === 'folder'
               ? collectionView.layout === 'card'
                 ? 'grid'
                 : 'list'

@@ -431,6 +431,25 @@ describe('reordering several checked items in a Manual folder', () => {
     expect(storedOrder()).toEqual(['N4', 'N1', 'N2', 'N3']);
   });
 
+  it('a single item in Name sort switches both surfaces to Manual only on drop', async () => {
+    await setUp('name');
+    const original = JSON.stringify(stored());
+    const order = pageOrder();
+    const first = order[0]!;
+    const last = order[order.length - 1]!;
+    const point = before(ids[first]!);
+    await drag(card(ids[last]!), point, { release: false });
+    expect(feedback().map((f) => f.dataset.dropFeedback)).toEqual(['insert']);
+    expect(JSON.stringify(stored())).toBe(original);
+    act(() => void fireEvent.pointerUp(document, { pointerId: 1, clientX: point.x, clientY: point.y }));
+    await settle();
+    const expected = [last, ...order.slice(0, -1)];
+    expect(stored()?.sidebarSort?.key).toBe('manual');
+    expect(storedOrder()).toEqual(expected);
+    expect(pageOrder()).toEqual(expected);
+    expect(sidebarOrder()).toEqual(expected);
+  });
+
   it('writes only the order — notes and folders are not touched', async () => {
     await setUp();
     const move = vi.spyOn(application.pageOperations, 'move');
@@ -442,12 +461,12 @@ describe('reordering several checked items in a Manual folder', () => {
     expect(parentOf('N3')).toBe(ids.Projects);
   });
 
-  it('is not offered when the folder is sorted by name: no position line, nothing written', async () => {
+  it('multi-item reordering is not offered when sorted by name: no position line, nothing written', async () => {
     await setUp('name');
     const before0 = JSON.stringify(stored());
     select('N3', 'N4');
 
-    expect(card(ids.N1!)).not.toHaveAttribute('data-drag-reorder');
+    expect(card(ids.N1!)).toHaveAttribute('data-drag-reorder', 'true');
     await drag(card(ids.N3!), before(ids.N1!), { release: false });
     expect(feedback()).toHaveLength(0);
     act(() => void fireEvent.pointerUp(document, { pointerId: 1, clientX: 500, clientY: 0 }));

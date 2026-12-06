@@ -18,10 +18,10 @@ export interface CollectionMoveDrag {
   /** The same move handlers and rule checks the Move picker and the sidebar's drops use. */
   readonly actions: DropActions;
   /**
-   * The folder is in Manual order: its notes' edges are then positions in that order, for a drag from the folder
+   * An ordinary folder exposes note positions in every sort, for a drag from the folder
    * itself — which is how items are reordered here. `list` for a List or Table (above / below a row), `grid` for the
    * Card layout (before / after a card along its row of the grid). The same ordering, validation and write either
-   * way. Folder cards are only ever places to move INTO.
+   * way. Multi-item positions require Manual via the shared resolver. Folder cards are only ever places to move INTO.
    */
   readonly reorder?: 'list' | 'grid';
 }
@@ -33,7 +33,7 @@ export interface CollectionDragEntryProps {
   readonly 'data-drag-parent': string;
   /** A card is only ever a folder to move INTO; there is no manual order here (see DragRow.insideOnly). */
   readonly 'data-drag-inside-only': 'true';
-  /** A note row of a Manual folder: its edges are positions in the folder's order (see `CollectionMoveDrag.reorder`). */
+  /** A note row or card of an ordinary folder: its edges are positions in the folder's order (see `CollectionMoveDrag.reorder`). */
   readonly 'data-drag-reorder'?: 'true' | 'grid';
   /** A note row (table or list) can span the page, so its ghost is compact; a folder card keeps its own size. */
   readonly 'data-drag-ghost-size'?: 'compact';

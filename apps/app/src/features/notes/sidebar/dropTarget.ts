@@ -121,7 +121,7 @@ export interface DragRow extends Omit<DragItem, 'kind'> {
    */
   readonly insideOnly: boolean;
   /**
-   * A Collection View note row or card of a folder that is in Manual order (`data-drag-reorder`): it still is not
+   * A Collection View note row or card of an ordinary folder (`data-drag-reorder`): it still is not
    * part of a sibling list like the tree's rows, but its edges are positions in its own folder's order for a drag that
    * comes from that same folder — the only reordering a Collection View offers. The axis is the one the layout runs
    * along: `vertical` for a list or table (a position is above or below a row), `horizontal` for a card grid (before
@@ -457,8 +457,9 @@ export function resolveDropTarget({ pointer, dragged, rows: allRows, destination
 
   const row = allRows.find((candidate) => contains(candidate.element));
 
-  // A Collection View note row or card in a Manual folder: its halves are the positions before and after it in that
+  // A Collection View note row or card in an ordinary folder: its halves are the positions before and after it in that
   // folder's order — for a drag from the same folder only (so a note is still no destination for anything else).
+  // canJoin applies the same single/multi-item sort eligibility as the sidebar.
   // Along a grid's row the gaps between cards belong to the nearest card, so the line follows the pointer across them.
   const reorderRow =
     row && row.insideOnly && row.reorder && row.kind === 'note' ? row : row ? undefined : nearestInGridRow(allRows, pointer, dragged.parentId);
