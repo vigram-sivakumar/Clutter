@@ -25,7 +25,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: var(--ring-inner);
+  box-shadow: var(--ring-inner-medium);
   pointer-events: none;
   z-index: 3;
 }

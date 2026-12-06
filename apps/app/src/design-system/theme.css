@@ -54,9 +54,10 @@ Neutrals    charcoal / gray
   --border-strong: rgba(255, 255, 255, 0.08);
   --border-accent: var(--accent);
 
-  /* One outer edge; two inner strengths. Elevation remains independent. */
+  /* One outer edge; three inner strengths. Elevation remains independent. */
   --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.12);
   --ring-inner: inset 0 0 0 1px var(--border-subtle);
+  --ring-inner-medium: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   --ring-inner-strong: inset 0 0 0 1px var(--border-strong);
 
   /* Global decoration */
@@ -139,9 +140,10 @@ Neutrals    charcoal / gray
   --border-strong: rgba(0, 0, 0, 0.12);
   --border-accent: var(--accent);
 
-  /* One outer edge; two inner strengths. Elevation remains independent. */
+  /* One outer edge; three inner strengths. Elevation remains independent. */
   --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.12);
   --ring-inner: inset 0 0 0 1px var(--border-subtle);
+  --ring-inner-medium: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
   --ring-inner-strong: inset 0 0 0 1px var(--border-strong);
 
   /* Global decoration */

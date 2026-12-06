@@ -222,11 +222,12 @@ describe('shared inset border recipes', () => {
       const css = readFileSync(path, 'utf8');
       const themes = [...css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)];
       expect(themes.map((match) => match[1]).sort()).toEqual(['dark', 'light']);
-      for (const [, , body] of themes) {
+      for (const [, theme, body] of themes) {
         expect(Object.fromEntries([...body!.matchAll(/--ring-([\w-]+):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]))).toEqual({
           outer: '0 0 0 1px rgba(0, 0, 0, 0.12)',
           inner: 'inset 0 0 0 1px var(--border-subtle)',
+          'inner-medium': theme === 'dark' ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.06)' : 'inset 0 0 0 1px rgba(0, 0, 0, 0.06)',
           'inner-strong': 'inset 0 0 0 1px var(--border-strong)',
         });
       }
@@ -825,11 +826,11 @@ describe('raised surface elevation and finish', () => {
   it('keeps page clipping and scrolling intact while elevating the shell', () => {
     const css = readFileSync(join(src, 'app/layouts/page/Page.css'), 'utf8');
     expect(css).toMatch(/\.page\s*\{[^}]*position:\s*relative;[^}]*overflow:\s*hidden;[^}]*box-shadow:\s*var\(--ring-outer\),\s*var\(--shadow-doc\);/);
-    expect(css).toMatch(/\.page::after\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0;[^}]*border-radius:\s*inherit;[^}]*box-shadow:\s*var\(--ring-inner\);[^}]*pointer-events:\s*none;[^}]*z-index:\s*3;/);
+    expect(css).toMatch(/\.page::after\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0;[^}]*border-radius:\s*inherit;[^}]*box-shadow:\s*var\(--ring-inner-medium\);[^}]*pointer-events:\s*none;[^}]*z-index:\s*3;/);
     expect(css.match(/\.page__document\s*\{([^}]+)\}/)?.[1]).not.toContain('box-shadow:');
     expect(css).not.toMatch(/var\(--shadow-(?:inner|ring)\)/);
     const publicPage = readFileSync(join(site, 'site.css'), 'utf8');
-    expect(publicPage).toMatch(/\.page__document\s*\{[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\), var\(--shadow-doc\);/);
+    expect(publicPage).toMatch(/\.page__document\s*\{[^}]*box-shadow:\s*var\(--ring-inner-medium\),\s*var\(--ring-outer\), var\(--shadow-doc\);/);
     expect(css).toMatch(/\.page__content\s*\{[^}]*overflow-y:\s*auto;[^}]*overflow-x:\s*hidden/);
   });
 

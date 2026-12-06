@@ -186,3 +186,7 @@ The outer `.page` shell owns the entire material treatment, including the side c
 Add `--shadow-xs` from the owner's supplied reference: all five shadow layers (including its transparent final layer), with its external black 12% ring factored out into the existing `--ring-outer` token. Use the exact reference elevation in both themes; the existing sm/md/lg/doc values remain unchanged. Normal collection cards compose the outer ring and XS on their host, retaining the inner overlay and clipping. Empty/Add cards explicitly retain only the outer ring on the host (no elevation even on hover). Collection header, cover and collection-entry action groups compose inner + outer + XS, replacing SM. Individual Button variants and all other surfaces are unchanged. App and public-site theme definitions match; source contracts updated. Native visual verification and regression pending.
 
 The filled Tabs variant (sidebar tab strip; Tasks uses ghost and Space Avatar Picker uses flat) now composes its selected tab's existing inner and outer rings with XS instead of SM. Background, size, hover, indicator and selection behavior remain unchanged.
+
+### Medium inner ring
+
+Add the reusable `--ring-inner-medium` (1px inset, white 6% dark / black 6% light) between the default and strong inner rings. Apply only to the page shell's existing inner overlay and equivalent public-site document boundary. Preserve outer ring, document elevation, clipping and every other consumer. Update exact theme and page contracts. Manual and regression verification pending.
