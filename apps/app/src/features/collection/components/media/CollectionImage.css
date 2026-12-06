@@ -6,10 +6,11 @@
   object-fit: cover;
 }
 
-/* Inset banner: 74px cover height and shared small corner radius. */
+/* Inset note-card banner: 96px preferred cover height, allowed to shrink
+ * when a fixed-ratio card has insufficient room for its header and content. */
 .collection-image--banner {
-  flex: 0 1 74px;
-  height: 74px;
+  flex: 0 1 96px;
+  height: 96px;
   min-height: 0;
   border-radius: var(--radius-sm);
 }

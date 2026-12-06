@@ -118,7 +118,7 @@ describe('application typography usage contract', () => {
   it('keeps canonical document and graphical metrics independent of UI body changes', () => {
     const tokens = read('design-system/tokens.css');
     for (const [name, size] of Object.entries({
-      'text-md-title': 36, 'text-md-heading-1': 28, 'text-md-heading-2': 24,
+      'text-md-title': 32, 'text-md-heading-1': 26, 'text-md-heading-2': 22,
       'text-md-heading-3': 20, 'text-md-heading-4': 18, 'text-md-heading-5': 16,
       'text-md-heading-6': 14, 'text-md-body': 15,
       'icon-emoji-inline': 14,
@@ -132,18 +132,18 @@ describe('application typography usage contract', () => {
 });
 
 describe('canonical typography token contract', () => {
-  it('defines exactly twelve font-size roles with stable document line heights and tracking', () => {
+  it('defines exactly twelve font-size roles with approved document line heights and tracking', () => {
     const tokens = read('design-system/tokens.css');
     const sizes = Object.fromEntries([...tokens.matchAll(/--text-(md-(?:title|heading-[1-6]|body)|ui-(?:title|body|control|caption)):\s*(\d+)px;/g)].map(([, name, size]) => [name, Number(size)]));
     expect(Object.keys(sizes)).toHaveLength(12);
     expect([...tokens.matchAll(/--text-[\w-]+\s*:/g)]).toHaveLength(12);
     expect(Object.fromEntries([...tokens.matchAll(/--lh-md-(title|heading-[1-6]|body):\s*(\d+)px;/g)].map(([, name, value]) => [name, Number(value)]))).toEqual({
-      title: 40, 'heading-1': 36, 'heading-2': 32, 'heading-3': 28,
+      title: 40, 'heading-1': 32, 'heading-2': 28, 'heading-3': 28,
       'heading-4': 24, 'heading-5': 24, 'heading-6': 24, body: 24,
     });
     expect(Object.fromEntries([...tokens.matchAll(/--ls-md-(title|heading-[1-6]|body):\s*([^;]+);/g)].map(([, name, value]) => [name, value?.trim()]))).toEqual({
-      title: '-0.02em', 'heading-1': '-0.02em', 'heading-2': '-0.01em',
-      'heading-3': '-0.01em', 'heading-4': '0', 'heading-5': '0',
+      title: '-0.02em', 'heading-1': '-0.015em', 'heading-2': '-0.01em',
+      'heading-3': '-0.005em', 'heading-4': '0', 'heading-5': '0',
       'heading-6': '0', body: '0',
     });
   });
@@ -303,6 +303,33 @@ describe('canonical document typography consumers', () => {
       expect(rule?.declarations).toContain('line-height: var(--lh-ui-caption);');
     }
     expect(fontSizes('features/markdown/editor/codemirror/embed/NoteEmbedWidget.css', '.cm-note-embed__icon-wrap--emoji')).toEqual(['var(--icon-emoji-inline)']);
+  });
+
+  it('keeps title weight, placeholder opacity and non-sans tracking on their owners', () => {
+    const title = [...cssRules('app/layouts/page/header/Page.Title.css')];
+    expect(title.find(({ selectors }) => selectors.trim() === '.page-title')?.declarations).toContain('font-weight: var(--fw-bold);');
+    expect(title.find(({ selectors }) => selectors.trim() === '.page-title__placeholder')?.declarations).toContain('opacity: var(--opacity-medium);');
+    const editable = [...cssRules('components/editable-text/EditableText.css')];
+    expect(editable.find(({ selectors }) => selectors.trim() === ".editable-text[data-empty='true']::before")?.declarations).toContain('opacity: var(--opacity-medium);');
+    for (const [path, selector] of [
+      [editor, '.cm-editor .tok-emphasis'],
+      [editor, '.cm-editor .tok-code'],
+      [editor, '.cm-editor .cm-code-block-line'],
+      [editor, '.cm-editor .tok-tag .tok-tag-prefix:not(.tok-tag-prefix--emoji)'],
+      [preview, '.note-page-canvas em'],
+      [preview, '.note-page-canvas .rich-markdown-code'],
+      [preview, '.note-page-canvas .markdown-blocks__code'],
+      [preview, '.note-page-canvas .rich-markdown-tag .rich-markdown-tag-prefix'],
+    ] as const) {
+      expect([...cssRules(path)].find(({ selectors }) => selectors.trim() === selector)?.declarations, selector).toContain('letter-spacing: 0;');
+    }
+  });
+
+  it('uses a 96px preferred collection cover height and preserves shrink behaviour', () => {
+    const banner = [...cssRules('features/collection/components/media/CollectionImage.css')].find(({ selectors }) => selectors.trim() === '.collection-image--banner');
+    expect(banner?.declarations).toContain('height: 96px;');
+    expect(banner?.declarations).toContain('flex: 0 1 96px;');
+    expect(banner?.declarations).toContain('border-radius: var(--radius-sm);');
   });
 
   it('derives fenced code size from body typography without changing line height', () => {

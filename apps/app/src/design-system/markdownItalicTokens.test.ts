@@ -31,5 +31,6 @@ describe('Markdown italic font tokens', () => {
     expect(rule).toMatch(/font-family\s*:\s*var\(--font-italic\)/);
     expect(rule).toMatch(/font-size\s*:\s*calc\(1em \* var\(--font-italic-scale\)\)/);
     expect(rule).toMatch(/font-style\s*:\s*italic/);
+    expect(rule).toMatch(/letter-spacing\s*:\s*0\s*;/);
   });
 });

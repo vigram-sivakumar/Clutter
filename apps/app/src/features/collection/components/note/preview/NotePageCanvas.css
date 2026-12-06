@@ -303,6 +303,7 @@
   background: var(--surface-secondary);
   border-radius: var(--radius-md);
   font-family: ui-monospace, monospace;
+  letter-spacing: 0;
   font-size: calc(var(--text-md-body) * 0.9);
   line-height: var(--lh-md-body);
   white-space: pre-wrap;
@@ -374,6 +375,7 @@
 }
 .note-page-canvas em {
   font-family: var(--font-italic);
+  letter-spacing: 0;
   font-size: calc(1em * var(--font-italic-scale));
   -webkit-font-smoothing: var(--font-italic-smoothing);
   font-weight: var(--font-italic-weight);
@@ -408,6 +410,7 @@
   color: var(--foreground-code);
   border-radius: var(--radius-sm);
   font-family: ui-monospace, monospace;
+  letter-spacing: 0;
   font-size: 0.9em;
 }
 .note-page-canvas .rich-markdown-link {
@@ -500,7 +503,7 @@
 }
 
 /* Preserve rich preview prefix typography from the former shared stylesheet. */
-.note-page-canvas .rich-markdown-tag .rich-markdown-tag-prefix { opacity: 1; padding-right: 2px; font-family: var(--font-mono); }
+.note-page-canvas .rich-markdown-tag .rich-markdown-tag-prefix { opacity: 1; padding-right: 2px; font-family: var(--font-mono); letter-spacing: 0; }
 .note-page-canvas .rich-markdown-tag[data-tag-status='unresolved'] { opacity: 1; }
 .note-page-canvas .rich-markdown-highlight { padding: 0 0.15em; }
 .note-page-canvas .rich-markdown-date .rich-markdown-date-prefix { opacity: 1; font-feature-settings: 'case' 1; }

@@ -177,9 +177,9 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Markdown typography */
-  --text-md-title: 36px;
-  --text-md-heading-1: 28px;
-  --text-md-heading-2: 24px;
+  --text-md-title: 32px;
+  --text-md-heading-1: 26px;
+  --text-md-heading-2: 22px;
   --text-md-heading-3: 20px;
   --text-md-heading-4: 18px;
   --text-md-heading-5: 16px;
@@ -194,8 +194,8 @@
 
   /* Line height */
   --lh-md-title: 40px;
-  --lh-md-heading-1: 36px;
-  --lh-md-heading-2: 32px;
+  --lh-md-heading-1: 32px;
+  --lh-md-heading-2: 28px;
   --lh-md-heading-3: 28px;
   --lh-md-heading-4: 24px;
   --lh-md-heading-5: 24px;
@@ -209,9 +209,9 @@
 
   /* Letter spacing */
   --ls-md-title: -0.02em;
-  --ls-md-heading-1: -0.02em;
+  --ls-md-heading-1: -0.015em;
   --ls-md-heading-2: -0.01em;
-  --ls-md-heading-3: -0.01em;
+  --ls-md-heading-3: -0.005em;
   --ls-md-heading-4: 0;
   --ls-md-heading-5: 0;
   --ls-md-heading-6: 0;

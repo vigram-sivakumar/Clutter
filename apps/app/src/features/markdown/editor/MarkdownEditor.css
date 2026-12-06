@@ -222,6 +222,7 @@
  */
 .cm-editor .tok-emphasis {
   font-family: var(--font-italic);
+  letter-spacing: 0;
   font-size: calc(1em * var(--font-italic-scale));
   -webkit-font-smoothing: var(--font-italic-smoothing);
   font-weight: var(--font-italic-weight);
@@ -684,6 +685,7 @@
   font-family:
     Roboto Mono,
     monospace;
+  letter-spacing: 0;
   font-size: calc(var(--text-md-body) * 0.9);
   line-height: var(--lh-md-body);
   /* A minimum shared marker slot grows for the block's largest number.
@@ -1503,6 +1505,7 @@
 
 .cm-editor .tok-code {
   font-family: var(--font-mono);
+  letter-spacing: 0;
   font-size: 0.85em;
   font-weight: var(--fw-medium);
   padding: var(--md-badge-padding);
@@ -1720,6 +1723,7 @@
 }
 .cm-editor .tok-tag .tok-tag-prefix:not(.tok-tag-prefix--emoji) {
   font-family: var(--font-mono);
+  letter-spacing: 0;
 }
 /* A tag's assigned emoji in place of the `#`: not dimmed. */
 .cm-editor .tok-tag .tok-tag-prefix--emoji {
