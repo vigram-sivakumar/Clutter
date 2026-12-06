@@ -28,6 +28,7 @@ interface Record {
   failureCount: number;
   retryAt?: number;
   skipCacheRead?: boolean;
+  hasLocalMedia?: boolean;
 }
 
 interface Options {
@@ -152,7 +153,11 @@ export class SnapshotService {
    * budget and one wake timer. The last release stops automatic retries. */
   retainVisible(pageId: string): () => void {
     if (this.closed) return () => {};
-    this.visible.set(pageId, (this.visible.get(pageId) ?? 0) + 1);
+    const previousCount = this.visible.get(pageId) ?? 0;
+    this.visible.set(pageId, previousCount + 1);
+    // A new visible session cannot rely indefinitely on a previously
+    // observed local attachment: the OS may have missed a watcher event.
+    if (previousCount === 0) this.refreshReadyMedia(pageId);
     this.armRetry();
     let released = false;
     return () => {
@@ -163,6 +168,21 @@ export class SnapshotService {
       else this.visible.set(pageId, count - 1);
       this.armRetry();
     };
+  }
+
+  /** App foreground re-entry is a bounded opportunity to re-read currently
+   * displayed local attachments. Offscreen records wait for their next lease;
+   * pending captures already re-read and verify bytes before publication. */
+  refreshVisibleMedia(): void {
+    if (this.closed) return;
+    for (const id of [...this.visible.keys()]) this.refreshReadyMedia(id);
+  }
+
+  private refreshReadyMedia(pageId: string): void {
+    const record = this.records.get(pageId);
+    if (record?.state.status !== 'ready' || !record.hasLocalMedia) return;
+    this.drop(pageId);
+    this.request(pageId, 'visible');
   }
 
   /** A valid PNG header does not prove the display decoder accepted the
@@ -290,6 +310,7 @@ export class SnapshotService {
     // Keep only the proof after this serial operation, not base64 transport
     // bytes or a second full copy of the body/dependency job per ready card.
     record.prepared = { validate: prepared.validate };
+    record.hasLocalMedia = !!prepared.job.frozenMedia?.length;
     assertCurrent();
     const key: SnapshotCacheKey = {
       pageId: request.pageId, theme: prepared.job.theme, fingerprint: prepared.fingerprint,

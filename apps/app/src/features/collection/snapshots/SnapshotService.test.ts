@@ -11,7 +11,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-function fixture() {
+function fixture(localMedia = false) {
   let root: SnapshotRoot | undefined = { pageId: 'a', source: {}, markdown: 'saved' };
   let dependency = 0;
   let durable = true;
@@ -25,11 +25,13 @@ function fixture() {
     async prepare(previous): Promise<PreparedSnapshot> {
       const observed = dependency;
       return {
-        job: { pageId: previous.pageId, markdown: previous.markdown, theme: 'dark' } as SnapshotRenderJob,
+        job: { pageId: previous.pageId, markdown: previous.markdown, theme: 'dark',
+          ...(localMedia ? { frozenMedia: [{ url: 'asset://localhost/photo.png', mime: 'image/png', sha256: 'a'.repeat(64) }] } : {}),
+        } as SnapshotRenderJob,
         fingerprint: 'a'.repeat(64),
         validate: () => ({
           current: source.isRootCurrent(previous) && dependency === observed,
-          durable,
+          durable: durable && !localMedia,
         }),
       };
     },
@@ -205,6 +207,71 @@ describe('SnapshotService — derived state and persistence admission', () => {
     f.service.reportImageFailure('a', bad);
     expect(f.service.getState('a')).toEqual({ status: 'ready', image });
     release();
+  });
+
+  it('refreshes visible local media on foreground re-entry and shares pending work', async () => {
+    const media = fixture(true);
+    try {
+      const release = media.service.retainVisible('a');
+      media.service.request('a', 'visible');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(media.service.getState('a').status).toBe('ready');
+      const replacement = { ...image, png: new Uint8Array([9]) };
+      media.capture.mockResolvedValue(replacement);
+      // No source notification: model a same-stat edit missed by the watcher.
+      media.service.refreshVisibleMedia();
+      media.service.refreshVisibleMedia();
+      expect(media.service.getState('a').status).toBe('pending');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(media.capture).toHaveBeenCalledTimes(2);
+      expect(media.service.getState('a')).toEqual({ status: 'ready', image: replacement });
+      expect(media.cache.read).not.toHaveBeenCalled();
+      expect(media.cache.write).not.toHaveBeenCalled();
+      release();
+      media.service.refreshVisibleMedia();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(media.capture).toHaveBeenCalledTimes(2);
+    } finally {
+      await media.service.close();
+    }
+  });
+
+  it('refreshes local media only on the first returning visible lease', async () => {
+    const media = fixture(true);
+    try {
+      media.service.request('a', 'background');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(media.service.getState('a').status).toBe('ready');
+      const releaseA = media.service.retainVisible('a');
+      const releaseB = media.service.retainVisible('a');
+      expect(media.service.getState('a').status).toBe('pending');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(media.capture).toHaveBeenCalledTimes(2);
+      releaseA();
+      const releaseC = media.service.retainVisible('a');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(media.capture).toHaveBeenCalledTimes(2);
+      releaseB(); releaseC();
+      const releaseAgain = media.service.retainVisible('a');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(media.capture).toHaveBeenCalledTimes(3);
+      releaseAgain();
+    } finally {
+      await media.service.close();
+    }
+  });
+
+  it('does not recapture non-media snapshots on foreground or preview re-entry', async () => {
+    const release = f.service.retainVisible('a');
+    f.service.request('a', 'visible');
+    await vi.advanceTimersByTimeAsync(1);
+    f.service.refreshVisibleMedia();
+    release();
+    const releaseAgain = f.service.retainVisible('a');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f.capture).toHaveBeenCalledTimes(1);
+    expect(f.service.getState('a')).toEqual({ status: 'ready', image });
+    releaseAgain();
   });
 
   it('Space close refuses new requests and waits for the old capture before reset', async () => {

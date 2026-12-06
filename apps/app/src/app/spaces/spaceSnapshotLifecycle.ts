@@ -135,6 +135,11 @@ function openSession(application: Application): Session {
     }
   }
   const stopWarmup = startSnapshotWarmup(service, eligiblePages());
+  const refreshVisibleMedia = () => {
+    if (document.visibilityState === 'visible') service.refreshVisibleMedia();
+  };
+  window.addEventListener('focus', refreshVisibleMedia);
+  document.addEventListener('visibilitychange', refreshVisibleMedia);
   const stopInspection = import.meta.env.DEV && import.meta.env.VITE_CLUTTER_SNAPSHOT_INSPECT === '1'
     ? attachSnapshotInspection(service, () => workspace.activePageId, effective.subscribe)
     : undefined;
@@ -142,6 +147,8 @@ function openSession(application: Application): Session {
     service,
     async close() {
       stopInspection?.();
+      window.removeEventListener('focus', refreshVisibleMedia);
+      document.removeEventListener('visibilitychange', refreshVisibleMedia);
       stopWarmup();
       stopVault();
       stopEffective();
