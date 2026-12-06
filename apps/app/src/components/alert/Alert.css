@@ -3,7 +3,7 @@
   flex-direction: column;
   background: var(--surface-layer);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-inset-thin), var(--shadow-sm);
+  box-shadow: var(--ring-subtle), var(--shadow-sm);
   overflow: hidden;
 }
 
@@ -47,7 +47,7 @@
   flex: 0 0 auto;
   height: 1px;
   margin: 0 var(--space-12);
-  background: var(--border-medium);
+  background: var(--border-subtle);
 }
 
 .alert__actions {
