@@ -747,10 +747,34 @@ describe('VaultSyncService: resource lifecycle', () => {
     expect(vault.getResourceByPath(`${ROOT}/hero.png`)!.metadata?.size).toBe(19);
     expect(events).toEqual(['resource-changed']);
 
-    // A second event with nothing different changes nothing.
+    // No metadata mutation on equal stat facts, but an observed file
+    // change must invalidate byte-derived previews even if stat agrees.
+    const installed = vault.getResource('resource-1');
     watcher.emit({ type: 'changed', path: 'hero.png' });
     await flush();
-    expect(events).toEqual(['resource-changed']);
+    expect(vault.getResource('resource-1')).toBe(installed);
+    expect(events).toEqual(['resource-changed', 'resource-observed']);
+  });
+
+  it('changed: same-size replacement with restored file times publishes resource uncertainty without mutating metadata', async () => {
+    const path = ROOT + '/hero.png';
+    const time = '2026-01-01T00:00:00.000Z';
+    const resource = {
+      ...makeResource('resource-1', path),
+      metadata: { size: 3, createdAt: time, modifiedAt: time },
+    };
+    const { vault, fileSystem, watcher } = setup([], [], [resource]);
+    fileSystem.seedFile(path, 'old');
+    fileSystem.setFileTimes(path, { createdAt: new Date(time), modifiedAt: new Date(time) });
+    const before = vault.getResource('resource-1');
+    const events: string[] = [];
+    vault.subscribe(event => events.push(event.type));
+    fileSystem.seedFile(path, 'new');
+    fileSystem.setFileTimes(path, { createdAt: new Date(time), modifiedAt: new Date(time) });
+    watcher.emit({ type: 'changed', path: 'hero.png' });
+    await flush();
+    expect(vault.getResource('resource-1')).toBe(before);
+    expect(events).toEqual(['resource-observed']);
   });
 
   it('deleted: a removed resource file removes it from the vault', async () => {

@@ -25,3 +25,7 @@ The Assets collection needs each asset's file size, creation time and last-modif
 - Startup does one extra `stat` per supported resource file during the scan the scanner already performs (one per image/PDF, none per card).
 - Spec §3b's `VaultResource` shape and the `VaultFileSystem` primitive list gain the fields above; the Vault event set gains `resource-changed`.
 - External edits to an asset update its "Last edited" and size once the watcher reports the change.
+
+## Addendum — derived byte evidence (2026-12-06, snapshot batch)
+
+File size and timestamps are metadata, not a content digest. The existing Sync reconciliation of a tracked file (including a coalesced subtree observation) explicitly marks content as potentially changed when calling `updateResourceMetadata`. If facts differ, the existing `resource-changed` event suffices. If they agree, emit `resource-observed` without replacing the resource object, changing metadata, writing files or rebuilding projections. This is an uncertainty notification, not a claim that bytes changed. Calls without this explicit evidence retain the original metadata-only no-op contract. Derived snapshot consumers invalidate through the existing Vault subscription and verify exact bytes in their serial media pipeline; no UI stat, new filesystem watcher or persisted resource digest is introduced. Events missed entirely by the OS cannot be detected by this notification alone.

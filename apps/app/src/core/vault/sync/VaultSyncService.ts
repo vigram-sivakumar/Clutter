@@ -984,7 +984,8 @@ export class VaultSyncService {
       // one thing about an already-tracked resource that can (ADR-038).
       this.vault.updateResourceMetadata(
         existingResource.id,
-        await readResourceMetadata(this.fileSystem, absolutePath)
+        await readResourceMetadata(this.fileSystem, absolutePath),
+        true
       );
       return;
     }
@@ -1007,7 +1008,7 @@ export class VaultSyncService {
     const addedMeanwhile = this.vault.getResourceByPath(absolutePath);
 
     if (addedMeanwhile) {
-      this.vault.updateResourceMetadata(addedMeanwhile.id, metadata);
+      this.vault.updateResourceMetadata(addedMeanwhile.id, metadata, true);
       return;
     }
 
@@ -1217,11 +1218,9 @@ export class VaultSyncService {
     }
 
     // The resource-scoped counterpart to the pages loop above — much
-    // simpler, since a resource has no content to reconcile in place: an
-    // already-tracked resource at this exact path needs nothing further
-    // (its id/kind/name/path/parentId are already correct, and there is no
-    // frontmatter/body to re-read), so only genuinely new resources are
-    // added.
+    // simpler, since a resource has no Markdown body to reconcile. Keep
+    // the existing entity identity; notify possible content changes even
+    // for equal stat facts after a coalesced subtree observation.
     for (const resource of resources) {
       const existingResource =
         this.vault.getResource(resource.id) ?? this.vault.getResourceByPath(resource.path);
@@ -1229,7 +1228,7 @@ export class VaultSyncService {
       if (existingResource) {
         // Already tracked: only its file facts can have changed (ADR-038),
         // and this scan just read them.
-        this.vault.updateResourceMetadata(existingResource.id, resource.metadata);
+        this.vault.updateResourceMetadata(existingResource.id, resource.metadata, true);
         continue;
       }
 

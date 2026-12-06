@@ -62,6 +62,12 @@ export type VaultChangeEvent =
       resourceId: string;
     }
   | {
+      // Sync reconciled the file after a possible content change, but
+      // stat facts are identical. This is uncertainty, not a metadata write.
+      type: 'resource-observed';
+      resourceId: string;
+    }
+  | {
       // Emitted by removeResource() — the resource-scoped counterpart to
       // 'page-removed', for the same 'delete-resource' Gate kind's Vault
       // commit step.
@@ -921,9 +927,11 @@ export class Vault {
    * Sync re-reads it for a file that changed in place. No path change, so
    * only the by-id and by-path entries are refreshed; no
    * refreshProjections() call, same reasoning as updateResourcePath().
-   * A no-op when nothing differs.
+   * A no-op when nothing differs, unless Sync explicitly reports a
+   * possible byte change. Identical stat facts do not prove equal content.
    */
-  updateResourceMetadata(resourceId: string, metadata: VaultResourceMetadata | undefined): void {
+  updateResourceMetadata(resourceId: string, metadata: VaultResourceMetadata | undefined,
+    contentMayHaveChanged = false): void {
     const resource = this.resourcesById.get(resourceId);
 
     if (!resource) {
@@ -935,6 +943,7 @@ export class Vault {
       resource.metadata?.createdAt === metadata?.createdAt &&
       resource.metadata?.modifiedAt === metadata?.modifiedAt
     ) {
+      if (contentMayHaveChanged) this.notify({ type: 'resource-observed', resourceId });
       return;
     }
 

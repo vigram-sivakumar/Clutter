@@ -22,6 +22,7 @@ export function createEffectiveSnapshotSource(
         job: prepared.job,
         fingerprint: prepared.fingerprint,
         verifyMedia: prepared.verifyMedia,
+        releaseMedia: prepared.releaseMedia,
         validate() {
           const proof = prepared.validate();
           const current = effective.isBodySnapshotCurrent(root as BodySnapshot) && proof.current;
