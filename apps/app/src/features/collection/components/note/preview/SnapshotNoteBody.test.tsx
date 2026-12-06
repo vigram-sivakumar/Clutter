@@ -274,10 +274,10 @@ describe('snapshot note body', () => {
   });
 
   it('the native build entry cannot select a browser painter even with an absent service', () => {
+    const f = fixture();
     const { container, rerender } = render(<NativeNotePreviewBody pageId="a" markdown="Body" />);
     expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
     expect(container.querySelector('.scaled-canvas, .note-page-canvas__body, .cm-editor')).toBeNull();
-    const f = fixture();
     rerender(<SnapshotConsumerContext.Provider value={f.service}>
       <NativeNotePreviewBody pageId="a" markdown="Body" />
     </SnapshotConsumerContext.Provider>);

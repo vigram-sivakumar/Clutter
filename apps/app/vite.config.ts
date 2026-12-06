@@ -193,7 +193,7 @@ function excludeBrowserNotePainter(): Plugin {
       for (const item of Object.values(bundle)) {
         if (item.type === 'chunk') {
           for (const id of Object.keys(item.modules)) {
-            if (forbidden.test(id.replaceAll('\\\\', '/').split('?')[0]!)) included.add(id);
+            if (forbidden.test(id.replaceAll('\\', '/').split('?')[0]!)) included.add(id);
           }
         } else if (item.fileName.endsWith('.css') &&
           /\.note-page-canvas__(?:page|body|cover)\b|\.scaled-canvas(?:__canvas)?\b/.test(String(item.source))) {
