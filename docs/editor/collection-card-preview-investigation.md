@@ -991,3 +991,48 @@ Native readiness previously validated geometry but not actual painted pixels. Be
 | Frozen §§1/11/12, source/history and UI boundaries | Only the existing render host and native bridge change; no new disk write, note mutation, widget control or focus/selection behavior. No public app API change. |
 
 Source-reviewed candidate only; no regression, native compilation, CI dispatch, merge or release under §63. Exact automated verification and owner manual acceptance remain prerequisites to main promotion; legacy painter remains behind the existing gate. Next: consolidate the final manual/native acceptance checklist, then explicit production cutover decision.
+
+## 70. M6/M7 manual acceptance handoff — exact candidate (2026-12-06)
+
+Runtime candidate `e1ec1885e4cc8c4a715b9cb8e73ac145286aa9e8`. Documentation-only handoff: no runtime changes, regression dispatch, build execution, cutover, merge or release in this checkpoint. Owner will perform manual testing before main promotion; §63 continues to prohibit intermediate full regression runs. The production path still uses the legacy painter; the dev-only gates in AppShell must both be enabled for this candidate. Acceptance below is **not yet recorded**. Use disposable synthetic Spaces, never private note screenshots or exported private raster bytes. The old standalone probe is feasibility evidence, not a substitute for this actual-app inspection.
+
+### Launch for manual evaluation only
+
+Stop any existing development instance normally, ensure a clean worktree and the correct branch, and pull without a merge commit. If any command fails, stop and inspect rather than discarding local edits.
+
+```sh
+git status --short
+git switch testing/collection-card-presentation
+git pull --ff-only
+git rev-parse HEAD
+VITE_CLUTTER_SNAPSHOT_WARMUP=1 VITE_CLUTTER_SNAPSHOT_CARDS=1 CLUTTER_SNAPSHOT_TRACE=1 npm run desktop
+```
+
+Install locked dependencies using `npm ci --no-audit --no-fund` first only if needed. This launch compiles/runs the app but does not run a regression suite. Do not run the existing integrated verification script at this intermediate checkpoint: it runs tests. For a second, optional visual comparison session add `VITE_CLUTTER_SNAPSHOT_INSPECT=1` to the same launch; that diagnostic is passive and main-window-only, not the hidden renderer. Restart to change flags.
+
+### Owner manual checklist (all pending)
+
+| ID | Scenario and action | Required result |
+| --- | --- | --- |
+| A1 | Welcome content and disposable note with headings, emphasis, lists/tasks, quotes, tables, code, links, tags, dates, nested note embeds | Compare actual shared editor at comparable width with both previews in light/dark; same semantic rendering, intended 360px reflow, no marker, table or code clipping defects beyond approved crop/fade. |
+| A2 | Short and long notes; body-only, empty, cover, hidden cover, focal point, metadata/header/divider changes | Note/Create/hover geometry 4:5; raster 720px wide, natural height capped at 900 (901 native rounding tolerance); card surface #1d1d1d/#fbfbfb; no resting colour seam, test hover/selected blending; empty collection note has no skeleton, floating empty note retains existing Empty note text. |
+| A3 | Cold collection, scroll quickly, reopen, resize window, then settle | Four equal 20px skeleton bars, 8px gap/radius, synchronous subtle pulse, static reduced-motion/offscreen; skeleton persists until current image decodes; no blank failed card, unavailable text, stale raster or legacy fallback. |
+| A4 | Hover resolved WikiLinks including alias, same target in collection, edge of window, empty target; hover missing/ambiguous/folder/asset links | One passive 240px floating preview after 350ms with collision handling; same body identity; no focus/tab stop or note creation; non-note/unresolved links do not trigger. Test pointer departure, click, key, scroll, resize, window blur and navigation dismiss; click/keyboard editor behaviour remains intact. |
+| A5 | Edit note then pause, edit then leave immediately, undo/redo, change closed Markdown externally, rename/delete target, edit an embedded note or tag label | Current image invalidates promptly; settled typing about 2s, leave/visible priority earlier; no stale publication, source/history changes, lost editor focus/selection or cross-note pixels. |
+| A6 | Local PNG/JPEG/GIF/WebP (including >20 MiB raster, EXIF orientation, transparency, long/narrow image, animated GIF), >1 MiB SVG, 50 MiB PDF, multiple media in one note | Shared widgets paint correctly: fit/fill/crop/width/alignment, first-frame raster policy, vector quality, PDF page completion; no source-size cap regression. Record latency and memory, not just visual success. Solid-colour image and blank PDF content must not be rejected solely for uniform colour. |
+| A7 | Broken/corrupt resolved image/PDF, known missing/remote Markdown image, missing/ambiguous note embed, circular embed, failed thumbnail | Resolved media failures remain skeleton and retry; no failure text in snapshot card; repair same file to prove recovery. Known remote/missing standard Markdown image uses neutral Image reference without network traffic; confirm owner accepts this reduced preview. Existing semantic invalid-note cards and thumbnail icon fallback retained. |
+| A8 | Replace attachment externally with same size and restored times; leave and return to app, scroll off/on or close/reopen hover | Observed resource changes invalidate; visible re-entry recaptures resolved media even if watcher missed bytes. Compare unchanged-media recapture flicker and time; text-only preview unaffected. Wholly missed events while continuously focused remain a limitation. |
+| A9 | Switch between two Spaces during active/warmup capture; remove a disposable Space and re-add; quit during capture; reopen | No previous Space pixels, no stuck work, no orphan native stage/hidden renderer or retained visible leases. Remove only the derived cache, never source files. |
+| A10 | Type, scroll, navigate and switch to another foreground app during background warmup; capture success, failure and cancellation | No hidden renderer appears anywhere, no activation or focus theft; compare native trace for stable foreground PID, key/main identities, zero activation/key/main events and visible/key/main/persistent=0. Intentional user foreground switches are not evidence of theft: isolate stable before/after samples. No app-start delay or unacceptable editor lag. |
+| A11 | Cold/warm small and large synthetic Space; repeated rapid demand, many media and failures; close | Record end-to-end first-ready and warm preview times, responsiveness and peak Clutter/WebKit memory with Activity Monitor; verify bounded queue and no persistent retry storm or stage leak. Current capture traces are not end-to-end latency measurements. |
+| A12 | Repeat app checks with snapshot flags absent | Legacy production behaviour remains unchanged until approved cutover. No regression command needed to inspect this path manually. |
+
+For any discrepancy record ID, exact runtime SHA, macOS version, machine architecture, theme, reproducible synthetic Markdown, expected/observed result, and relevant redacted trace. Keep results pending/blocked if not checked. Native logs must not contain private source, URLs or paths. The previous successful trace at §49 is historical evidence only. SVG custom-scheme security (no external network/script execution, wrong stage/label denied, cancellation), corrupt/cache decode recovery, disk pressure and real memory measurements remain explicit native acceptance items.
+
+### Packaged acceptance and retirement sequence
+
+The current DEV-only gate means a normal packaged app cannot exercise the new consumer or persistent snapshot cache; a successful ordinary package build is therefore not evidence of packaged snapshot correctness. After A1–A12 and explicit owner approval, stage the production activation and legacy retirement on this isolated branch (or a dedicated non-distributed package evaluation candidate). Recheck the tracked-tree import graph and migrate only painter-specific tests; retain compact projection, References, editor/table/parser, source/history and interaction contracts. Do not delete active shared helpers or bypass verification. Final candidate must demonstrate actual native packaged operation on Apple Silicon and Intel: first launch, cache hit after restart, source/build/theme invalidation, corrupt cache recovery, Space removal, cache location outside Space, 256 MiB per-Space / 1 GiB total / 90-day retention policy, media memory-only policy, nonpersistent renderer store, no permission expansion, safe media transport and teardown. No signing/notarisation claim or public release from a local evaluation build.
+
+Full portable, build, architecture, native (Apple Silicon and Intel), dependency-security and release checks remain required at the single final main-promotion checkpoint per §63. Existing root dependency advisory failure is separately tracked; do not silently waive it. No intermediate automatic regression runs and no tests deleted or weakened. Obtain explicit main promotion approval and use fast-forward only; no release authorised by this handoff.
+
+Owner acceptance record: pending. Exact final production runtime tree, packaged evidence, complete verification and promotion approval: pending.
