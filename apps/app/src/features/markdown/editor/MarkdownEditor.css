@@ -694,7 +694,7 @@
   );
   padding-inline: var(--space-12);
   padding-inline-start: calc(
-    var(--space-12) + var(--code-gutter-width) + var(--md-marker-text-gap)
+    var(--space-8) + var(--code-gutter-width) + var(--md-marker-text-gap)
   );
   /* No max-height/overflow here — reverted 2026-09-12, root cause
      architectural (CM6's `posAtCoords` has no concept of a second,
@@ -752,7 +752,7 @@
   )::before {
   content: counter(cm-code-block-line);
   position: absolute;
-  left: var(--space-12);
+  left: var(--space-8);
   top: 0;
   width: var(--code-gutter-width);
   text-align: right;

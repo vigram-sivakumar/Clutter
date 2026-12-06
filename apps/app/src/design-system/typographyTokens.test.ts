@@ -322,10 +322,10 @@ describe('canonical document typography consumers', () => {
       selectors.trim().replace(/\s+/g, ' ') === selector)?.declarations;
     const line = declarations('.cm-editor .cm-code-block-line');
     expect(line).toMatch(/--code-gutter-width:\s*max\(\s*var\(--md-marker-width\),\s*calc\(var\(--code-gutter-digits, 2\) \* 1ch\)\s*\);/);
-    expect(line).toMatch(/padding-inline-start:\s*calc\(\s*var\(--space-12\) \+ var\(--code-gutter-width\) \+ var\(--md-marker-text-gap\)\s*\);/);
+    expect(line).toMatch(/padding-inline-start:\s*calc\(\s*var\(--space-8\) \+ var\(--code-gutter-width\) \+ var\(--md-marker-text-gap\)\s*\);/);
     const number = rules.find(({ declarations }) => declarations.includes('content: counter(cm-code-block-line);'))?.declarations;
     expect(number).toContain('width: var(--code-gutter-width);');
-    expect(number).toContain('left: var(--space-12);');
+    expect(number).toContain('left: var(--space-8);');
     expect(number).toContain('text-align: right;');
     expect(number).not.toMatch(/(?:^|;)\s*(?:font-size|font-family|line-height):/);
     for (const rule of rules.filter(({ selectors }) => selectors.includes('.cm-code-block-line'))) {
