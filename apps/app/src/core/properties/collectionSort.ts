@@ -30,6 +30,11 @@ export interface CollectionSort {
   readonly direction: SortDirection;
 }
 
+/** The next choice: re-pick the current key to reverse; a different key starts down. */
+export function pickCollectionSort(current: CollectionSort | undefined, property: PropertyId): CollectionSort {
+  return { property, direction: current?.property === property && current.direction === 'down' ? 'up' : 'down' };
+}
+
 /** Human-readable direction for the same registry behavior the comparator uses. */
 export function sortDirectionLabel(property: PropertyId, direction: SortDirection): string {
   const down = direction === 'down';

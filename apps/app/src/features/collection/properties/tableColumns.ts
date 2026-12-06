@@ -2,6 +2,7 @@ import {
   COLLECTION_PROPERTIES,
   PROPERTY_IDS,
   propertyLabel,
+  isPropertyId,
   type PropertyId,
   type PropertyValues,
 } from '@core/properties/collectionProperties';
@@ -21,11 +22,18 @@ import { formatPropertyValue, valueProperties } from './formatProperty';
  * Widths, classes and the cell shape are this layout's presentation; the property's id, label
  * and order are the registry's.
  */
+export interface PropertyTableSortAction {
+  readonly sortable: readonly PropertyId[];
+  readonly onPick: (property: PropertyId) => void;
+}
+
 export interface PropertyTableColumnOptions {
   /** Whether the Cover image column can be drawn at all — only when the host can change a cover. */
   readonly cover?: boolean;
   /** Effective order, absent for manual or externally ordered collections. */
   readonly sort?: CollectionSort;
+  /** The host's existing sort controller and its supported properties. */
+  readonly sortAction?: PropertyTableSortAction;
   /**
    * A column header that deliberately reads differently from the property's label. Only the
    * assets table uses it: its File size column has always been headed "Size".
@@ -47,7 +55,7 @@ export function valueColumnWidth(id: PropertyId): string {
 
 export function buildPropertyTableColumns(
   visible: readonly PropertyId[],
-  { cover = false, headers = {}, sort }: PropertyTableColumnOptions = {}
+  { cover = false, headers = {}, sort, sortAction }: PropertyTableColumnOptions = {}
 ): CollectionTableColumn[] {
   const columns: CollectionTableColumn[] = [
     {
@@ -80,9 +88,18 @@ export function buildPropertyTableColumns(
     }
   }
 
-  return columns.map((column) => sort && sort.property === column.id
-    ? { ...column, sortIndicator: { direction: sort.direction, label: sortDirectionLabel(sort.property, sort.direction) } }
-    : column);
+  return columns.map((column) => {
+    const id = column.id;
+    return {
+      ...column,
+      ...(sort && sort.property === id && {
+        sortIndicator: { direction: sort.direction, label: sortDirectionLabel(sort.property, sort.direction) },
+      }),
+      ...(sortAction && isPropertyId(id) && sortAction.sortable.includes(id) && {
+        onSort: () => sortAction.onPick(id),
+      }),
+    };
+  });
 }
 
 /**

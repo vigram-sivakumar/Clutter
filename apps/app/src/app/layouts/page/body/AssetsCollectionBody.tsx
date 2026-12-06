@@ -18,7 +18,7 @@ import { CollectionGrid } from '@features/collection/components/grid/CollectionG
 import { CollectionCard } from '@features/collection/components/card/CollectionCard';
 import { toAssetListItem } from '@features/collection/components/asset/toAssetListItem';
 import { toAssetTableRow } from '@features/collection/components/asset/toAssetTableRow';
-import { buildPropertyTableColumns } from '@features/collection/properties/tableColumns';
+import { buildPropertyTableColumns, type PropertyTableSortAction } from '@features/collection/properties/tableColumns';
 import {
   ASSET_CARD_ASPECT_RATIO,
   ASSET_GRID,
@@ -59,6 +59,7 @@ export interface AssetsCollectionBodyProps {
    */
   readonly sort?: CollectionSort;
   readonly sortIsExplicit?: boolean;
+  readonly tableSortAction?: PropertyTableSortAction;
   /** `Application.resolveResourceImageUrl` — turns a vault file's path into a loadable URL, for the Card view's previews and the Table's Preview column. A remote asset's own URL is used as is. */
   readonly resolveResourceUrl?: (path: string) => string;
   /**
@@ -111,6 +112,7 @@ export function AssetsCollectionBody({
   visible = DEFAULT_VIEW.visible,
   sort,
   sortIsExplicit = sort !== undefined,
+  tableSortAction,
   resolveResourceUrl,
   onOpenAsset,
   onCreate,
@@ -203,7 +205,7 @@ export function AssetsCollectionBody({
     layout = (
       <CollectionDataTable
         // The File size column has always been headed "Size" here (a known wording drift, kept as it was).
-        columns={buildPropertyTableColumns(visible, { headers: { size: 'Size' }, sort: sortIsExplicit ? sort : undefined })}
+        columns={buildPropertyTableColumns(visible, { headers: { size: 'Size' }, sort: sortIsExplicit ? sort : undefined, sortAction: tableSortAction })}
         rows={assets.map((asset) =>
           withMenuProps(
             {

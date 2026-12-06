@@ -16,7 +16,7 @@ import {
 import type { NotePreviewResolvers } from '@features/collection/components/note/notePreviewResolvers';
 import { useMarqueeSelection } from '@features/collection/selection/useMarqueeSelection';
 import { useCollectionSelection } from '@features/collection/selection/useCollectionSelection';
-import { buildPropertyTableColumns } from '@features/collection/properties/tableColumns';
+import { buildPropertyTableColumns, type PropertyTableSortAction } from '@features/collection/properties/tableColumns';
 import { CollectionEmptyState } from '@features/collection/components/empty/CollectionEmptyState';
 import { CoverPickerOverlay } from '@app/layouts/page/cover/CoverPickerOverlay';
 import type { PropertyId } from '@core/properties/collectionProperties';
@@ -82,6 +82,7 @@ export interface CollectionBodyProps {
   sort?: CollectionSort;
   /** Whether the effective sort is a saved user choice. */
   sortIsExplicit?: boolean;
+  tableSortAction?: PropertyTableSortAction;
   /**
    * Present only when this page supports creating a folder here (see
    * PageHost.tsx's own call sites — an ordinary folder or the Workspace-
@@ -201,6 +202,7 @@ function renderNoteList(
 
 interface RenderNoteTableOptions {
   sort?: CollectionSort;
+  sortAction?: PropertyTableSortAction;
   /** Each note row's selection checkbox (see `useCollectionSelection`). */
   selectionFor?: (entry: CollectionEntryModel) => CollectionItemSelection;
   /** Extra attributes per note row — the drag handlers and markers (see `useCollectionMoveDrag`) and the context menu. */
@@ -225,11 +227,11 @@ interface RenderNoteTableOptions {
 function renderNoteTable(
   entries: readonly CollectionEntryModel[],
   visible: readonly PropertyId[] = DEFAULT_VIEW.visible,
-  { coverFor, onCreate, createLabel = 'New note', dragProps, selectionFor, sort }: RenderNoteTableOptions = {}
+  { coverFor, onCreate, createLabel = 'New note', dragProps, selectionFor, sort, sortAction }: RenderNoteTableOptions = {}
 ) {
   return (
     <CollectionDataTable
-      columns={buildPropertyTableColumns(visible, { cover: coverFor !== undefined, sort })}
+      columns={buildPropertyTableColumns(visible, { cover: coverFor !== undefined, sort, sortAction })}
       rows={entries.map((entry) => {
         const row = toNoteTableRow(entry, {
           visible,
@@ -259,6 +261,7 @@ export function CollectionBody({
   visible = DEFAULT_VIEW.visible,
   sort: suppliedSort,
   sortIsExplicit = suppliedSort !== undefined,
+  tableSortAction,
   onCreateFolder,
   onCreate,
   emptyCreateLabel,
@@ -343,6 +346,7 @@ export function CollectionBody({
   const noteSection =
     viewMode === 'table' ? renderNoteTable(sortedNotes, visible, {
       sort: tableSort,
+      sortAction: tableSortAction,
       // Only when something can be created here: a Create row that does nothing is a dead control.
       onCreate: createInNotes,
       createLabel: emptyCreateLabel ?? 'New note',

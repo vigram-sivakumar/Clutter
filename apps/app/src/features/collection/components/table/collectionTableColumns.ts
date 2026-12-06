@@ -8,8 +8,10 @@ export interface CollectionTableColumn {
   readonly label: string;
   /** The grid track width (any `grid-template-columns` size). */
   readonly width: string;
-  /** Read-only indicator supplied by the caller for the currently sorted column. */
+  /** Indicator supplied by the caller for the currently sorted column. */
   readonly sortIndicator?: { readonly direction: 'down' | 'up'; readonly label: string };
+  /** Optional activation of only the label and indicator, never the surrounding header cell. */
+  readonly onSort?: () => void;
   /** Extra class(es) for the header cell — a hook for column-specific styling and tests. */
   readonly className?: string;
   /** Extra class(es) for this column's cell in every row (`CollectionDataTable` applies it). */

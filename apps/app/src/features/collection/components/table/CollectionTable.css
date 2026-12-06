@@ -65,6 +65,28 @@
   color: var(--foreground-primary);
 }
 
+/* The native button hugs its contents: the track's padding and unused space stay inert. */
+.collection-table__sort-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  max-width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.collection-table__sort-trigger:focus-visible {
+  outline: 2px solid var(--border-accent);
+  outline-offset: 2px;
+}
+
 .collection-table__group-header {
   grid-column: 1 / -1;
   padding-block: var(--space-8);

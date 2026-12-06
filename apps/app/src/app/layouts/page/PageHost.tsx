@@ -179,7 +179,8 @@ import {
 } from '@app/layouts/page/body/CollectionHeaderActions';
 import { deriveCollectionViewKey } from '@core/application/collection/collectionViewKey';
 import type { PropertyId } from '@core/properties/collectionProperties';
-import type { CollectionSort } from '@core/properties/collectionSort';
+import { pickCollectionSort, type CollectionSort } from '@core/properties/collectionSort';
+import { SIDEBAR_SORT_OPTIONS, pickSidebarSort, type SidebarSort } from '@core/properties/sidebarSort';
 import type {
   CollectionLayout,
   CollectionViewConfig,
@@ -620,6 +621,29 @@ export function PageHost({
   };
   const setCollectionSort = (sort: CollectionSort): void =>
     updateCollectionViewConfig({ sort });
+  const levelSortControl = levelFolderId !== undefined ? {
+    sort: levelSort,
+    onChange: (next: SidebarSort) => setLevelSort(
+      application.collectionViewConfigStore,
+      application.membershipSelector,
+      levelFolderId,
+      next
+    ),
+  } : undefined;
+  const tableSortAction = {
+    sortable: levelSortControl
+      ? collectionView.sortable.filter(property => SIDEBAR_SORT_OPTIONS.some(option => option.key === property))
+      : collectionView.sortable,
+    onPick: (property: PropertyId) => {
+      if (!collectionView.sortable.includes(property)) return;
+      if (levelSortControl) {
+        const option = SIDEBAR_SORT_OPTIONS.find(option => option.key === property);
+        if (option) levelSortControl.onChange(pickSidebarSort(levelSortControl.sort, option.key));
+      } else {
+        setCollectionSort(pickCollectionSort(collectionView.sort, property));
+      }
+    },
+  };
 
   // The collection's standard header actions (Settings / view mode + Add):
   // one component for every collection type — see CollectionHeaderActions.
@@ -659,19 +683,7 @@ export function PageHost({
               }),
             }
           : undefined,
-        levelSort:
-          levelFolderId !== undefined
-            ? {
-                sort: levelSort,
-                onChange: (next) =>
-                  setLevelSort(
-                    application.collectionViewConfigStore,
-                    application.membershipSelector,
-                    levelFolderId,
-                    next
-                  ),
-              }
-            : undefined,
+        levelSort: levelSortControl,
       }}
       onAdd={onAdd}
       onAddFolder={onAddFolder}
@@ -1151,6 +1163,7 @@ export function PageHost({
       visible={collectionView.visible}
       sort={collectionView.sort}
       sortIsExplicit={collectionView.explicitSort !== undefined}
+      tableSortAction={tableSortAction}
       resolveResourceUrl={(path) => application.resolveResourceImageUrl(path)}
       // A vault file opens in its viewer (with its actions); a remote image in the plain image overlay.
       onOpenAsset={(asset) =>
@@ -2384,6 +2397,7 @@ export function PageHost({
                 visible={collectionView.visible}
                 sort={collectionView.sort}
                 sortIsExplicit={collectionView.explicitSort !== undefined}
+                tableSortAction={tableSortAction}
                 resources={archivedResources}
                 archivedAtByPath={archivedAtByPath}
                 resolveResourceUrl={(path) =>
@@ -2409,6 +2423,7 @@ export function PageHost({
                 visible={collectionView.visible}
                 sort={collectionView.sort}
                 sortIsExplicit={collectionView.explicitSort !== undefined}
+                tableSortAction={tableSortAction}
                 onCreateFolder={onCreateSubfolder}
                 onCreate={onCreate}
                 emptyCreateLabel={
@@ -2882,6 +2897,7 @@ export function PageHost({
               visible={collectionView.visible}
               sort={collectionView.sort}
               sortIsExplicit={collectionView.explicitSort !== undefined}
+              tableSortAction={tableSortAction}
               onCreateFolder={onCreateFolder}
               onCreate={onCreate}
               emptyCreateLabel="New note"

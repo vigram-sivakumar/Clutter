@@ -8,7 +8,7 @@ import { MenuGroupTitle } from '@components/menu/MenuGroupTitle';
 import { AppIcon } from '@shared/icon';
 import type { SystemIcon } from '@shared/icon';
 import { propertyLabel, type PropertyId } from '@core/properties/collectionProperties';
-import { sortDirectionLabel, type CollectionSort } from '@core/properties/collectionSort';
+import { pickCollectionSort, sortDirectionLabel, type CollectionSort } from '@core/properties/collectionSort';
 import { SIDEBAR_SORT_OPTIONS, effectiveSidebarSort, pickSidebarSort, type SidebarSort } from '@core/properties/sidebarSort';
 import type { CollectionLayout, CollectionGroupBy } from '@core/properties/collectionViewConfig';
 import type { ResolvedCollectionView } from '@core/presentation/collection/resolveCollectionView';
@@ -278,14 +278,7 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                           // at its own default ('down' — A→Z for Name, newest-
                           // first for the three date keys, per
                           // `sortEntries`' own doc comment).
-                          onSortChange(
-                            isActive
-                              ? {
-                                  property: key,
-                                  direction: sort.direction === 'down' ? 'up' : 'down',
-                                }
-                              : { property: key, direction: 'down' }
-                          );
+                          onSortChange(pickCollectionSort(view.explicitSort, key));
                         }}
                       >
                         {propertyLabel(key)}

@@ -2,7 +2,7 @@
 
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionTable } from './CollectionTable';
 import { buildCollectionTableGridTemplateColumns, type CollectionTableColumn } from './collectionTableColumns';
@@ -108,5 +108,24 @@ describe('CollectionTable — read-only sort indicator', () => {
     rerender(<CollectionTable columns={columns} />);
     expect(header()).toBeNull();
     expect(container.querySelector('[data-icon="arrowUp"], [data-icon="arrowDown"]')).toBeNull();
+  });
+});
+
+
+describe('CollectionTable — optional header sort trigger', () => {
+  it('only activates the title and visible sort icon, never the cell padding or unsupported column', () => {
+    const onSort = vi.fn();
+    const { container, rerender } = render(<CollectionTable columns={[{ ...columns[0]!, onSort }, columns[1]!]} />);
+    const cell = container.querySelector('.collection-table__header-cell')!;
+    fireEvent.click(cell);
+    fireEvent.click(screen.getByText('Type'));
+    expect(onSort).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Name' }));
+    expect(onSort).toHaveBeenCalledTimes(1);
+    rerender(<CollectionTable columns={[{ ...columns[0]!, onSort, sortIndicator: { direction: 'up', label: 'Z–A' } }, columns[1]!]} />);
+    fireEvent.click(screen.getByRole('img', { name: 'Z–A' }));
+    expect(onSort).toHaveBeenCalledTimes(2);
+    fireEvent.click(cell);
+    expect(onSort).toHaveBeenCalledTimes(2);
   });
 });

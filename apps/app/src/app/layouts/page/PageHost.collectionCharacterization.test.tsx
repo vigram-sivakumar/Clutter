@@ -725,12 +725,13 @@ describe('PageHost — Reset view', () => {
     expect(menuRow('Description').querySelector('[data-icon="tick"]')).toBeInTheDocument();
     fireEvent.click(document.querySelector('button[aria-label="Back to configure"]')!);
     fireEvent.click(menuRow('Sort by'));
-    for (const label of ['Name', 'Created', 'Last edited', 'Manual']) {
+    expect(menuRow('Name').querySelector('[data-icon="tick"]')).toBeInTheDocument();
+    for (const label of ['Created', 'Last edited', 'Manual']) {
       expect(menuRow(label).querySelector('[data-icon="tick"]')).toBeNull();
     }
     fireEvent.click(menuRow('Name'));
     await flush();
-    expect(store.get(key)).toEqual({ sidebarSort: { key: 'name', direction: 'down' }, sidebarOrder: order });
+    expect(store.get(key)).toEqual({ sidebarSort: { key: 'name', direction: 'up' }, sidebarOrder: order });
     expect(menuRow('Name').querySelector('[data-icon="tick"]')).toBeInTheDocument();
     expect(document.querySelector('.collection-table__header-cell--sorted')?.textContent).toBe('Name');
     fireEvent.click(document.querySelector('button[aria-label="Back to configure"]')!);

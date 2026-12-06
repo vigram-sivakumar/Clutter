@@ -19,7 +19,7 @@ import { toNoteTableRow } from '@features/collection/components/note/toNoteTable
 import { assetOfResource, toAssetEntry } from '@features/collection/components/asset/toAssetEntry';
 import { toAssetListItem } from '@features/collection/components/asset/toAssetListItem';
 import { toAssetTableRow } from '@features/collection/components/asset/toAssetTableRow';
-import { buildPropertyTableColumns } from '@features/collection/properties/tableColumns';
+import { buildPropertyTableColumns, type PropertyTableSortAction } from '@features/collection/properties/tableColumns';
 
 import { PageBody } from './Page.Body';
 import { useCollectionItemContextMenu, withMenuProps, type CollectionItemMenuResolver } from './useCollectionItemContextMenu';
@@ -38,6 +38,7 @@ export interface ArchiveCollectionBodyProps {
   visible?: readonly PropertyId[];
   sort?: CollectionSort;
   sortIsExplicit?: boolean;
+  tableSortAction?: PropertyTableSortAction;
   /**
    * When each archived file was archived, by its path in the Archive — from the archive record. A file
    * with no entry (archived before the date was recorded, or moved in outside the app) has no date.
@@ -91,6 +92,7 @@ export function ArchiveCollectionBody({
   visible = DEFAULT_VIEW.visible,
   sort: suppliedSort,
   sortIsExplicit = suppliedSort !== undefined,
+  tableSortAction,
   archivedAtByPath,
   resolveResourceUrl,
   onOpenResource,
@@ -153,7 +155,7 @@ export function ArchiveCollectionBody({
         <CollectionEmptyState message={emptyMessage} />
       ) : viewMode === 'table' ? (
         <CollectionDataTable
-          columns={buildPropertyTableColumns(visible, { sort: sortIsExplicit ? suppliedSort : undefined })}
+          columns={buildPropertyTableColumns(visible, { sort: sortIsExplicit ? suppliedSort : undefined, sortAction: tableSortAction })}
           rows={sorted.map((row) => ({ ...row.renderTableRow(), selection: selectionOf(row) }))}
         />
       ) : (

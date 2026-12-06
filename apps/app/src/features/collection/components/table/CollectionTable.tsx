@@ -40,11 +40,16 @@ export function CollectionTable({ columns, children, footer, className, style, .
             key={column.id}
             className={['collection-table__header-cell', column.sortIndicator && 'collection-table__header-cell--sorted', column.className].filter(Boolean).join(' ')}
           >
-            {column.label}
-            {column.sortIndicator && (
-              <span role="img" aria-label={column.sortIndicator.label} title={column.sortIndicator.label}>
-                <AppIcon icon={column.sortIndicator.direction === 'down' ? 'arrowDown' : 'arrowUp'} size={12} slotSize={12} />
-              </span>
+            {column.onSort ? (
+              <button type="button" className="collection-table__sort-trigger" onClick={column.onSort}>
+                {column.label}
+                {renderSortIndicator(column)}
+              </button>
+            ) : (
+              <>
+                {column.label}
+                {renderSortIndicator(column)}
+              </>
             )}
           </div>
         ))}
@@ -54,6 +59,14 @@ export function CollectionTable({ columns, children, footer, className, style, .
         {footer}
       </div>
     </div>
+  );
+}
+
+function renderSortIndicator(column: CollectionTableColumn) {
+  return column.sortIndicator && (
+    <span role="img" aria-label={column.sortIndicator.label} title={column.sortIndicator.label}>
+      <AppIcon icon={column.sortIndicator.direction === 'down' ? 'arrowDown' : 'arrowUp'} size={12} slotSize={12} />
+    </span>
   );
 }
 
