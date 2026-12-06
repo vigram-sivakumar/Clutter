@@ -205,7 +205,7 @@ describe('Snapshot capture admission', () => {
     const outside = buffer.cloneNode(true);
     host.append(outside);
     expect(inspectSnapshotMedia(host)).toEqual({ status: 'pending', reason: 'other-image' });
-    outside.remove();
+    host.removeChild(outside);
     expect(inspectSnapshotMedia(host)).toEqual({ status: 'ready' });
   });
 
