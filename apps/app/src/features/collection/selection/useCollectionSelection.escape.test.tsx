@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useEscape } from '@components/overlay/hooks/useEscape';
 import { CollectionCard } from '../components/card/CollectionCard';
-import { CollectionEntry } from '../components/entry/CollectionEntry';
+import { CardTitleSection } from '../components/card/CardTitleSection';
 import { CollectionDataList } from '../components/list/CollectionDataList';
 import { CollectionDataTable } from '../components/table/CollectionDataTable';
 import { useCollectionSelection } from './useCollectionSelection';
@@ -47,15 +47,7 @@ function Folders() {
   return (
     <>
       {IDS.map((id) => (
-        <CollectionEntry
-          key={id}
-          layout="cell"
-          className="collection-entry--folder-card"
-          leading={<span>icon</span>}
-          title={`Folder ${id}`}
-          onClick={onOpen}
-          selection={selectionFor(id, `Folder ${id}`)}
-        />
+        <CollectionCard key={id} header={(selection) => <CardTitleSection icon="folder" title={`Folder ${id}`} selection={selection} />} onClick={onOpen} selection={selectionFor(id, `Folder ${id}`)} />
       ))}
     </>
   );

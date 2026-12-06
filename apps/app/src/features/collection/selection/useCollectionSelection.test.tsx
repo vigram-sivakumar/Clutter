@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionCard } from '../components/card/CollectionCard';
 import { CardTitleSection } from '../components/card/CardTitleSection';
-import { CollectionEntry } from '../components/entry/CollectionEntry';
 import type { CollectionItemSelection } from '../components/entry/CollectionSelectionCheckbox';
 import { CollectionDataList } from '../components/list/CollectionDataList';
 import { CollectionDataTable } from '../components/table/CollectionDataTable';
@@ -51,15 +50,7 @@ function Folders() {
   return (
     <>
       {IDS.map((id) => (
-        <CollectionEntry
-          key={id}
-          layout="cell"
-          className="collection-entry--folder-card"
-          leading={<span>icon</span>}
-          title={`Folder ${id}`}
-          onClick={onOpen}
-          selection={selectionFor(id, `Folder ${id}`)}
-        />
+        <CollectionCard key={id} header={(selection) => <CardTitleSection icon="folder" title={`Folder ${id}`} selection={selection} />} onClick={onOpen} selection={selectionFor(id, `Folder ${id}`)} />
       ))}
     </>
   );
@@ -80,7 +71,7 @@ const boxes = () => screen.getAllByRole('checkbox', { hidden: true });
 describe.each([
   ['list rows', List, '.collection-entry'],
   ['table rows', Table, '.collection-entry'],
-  ['folder cards', Folders, '.collection-entry'],
+  ['folder cards', Folders, '.collection-card'],
   ['note and asset cards', Cards, '.collection-card'],
 ] as const)('selecting %s', (_name, Layout, itemSelector) => {
   it('checks and unchecks one item, leaving the others as they are, without opening it', () => {
@@ -127,7 +118,7 @@ const states = () => boxes().map((box) => box.getAttribute('aria-checked'));
 describe.each([
   ['list rows', List, '.collection-entry'],
   ['table rows', Table, '.collection-entry'],
-  ['folder cards', Folders, '.collection-entry'],
+  ['folder cards', Folders, '.collection-card'],
   ['note and asset cards', Cards, '.collection-card'],
 ] as const)('clicking an item in selection mode, in %s', (_name, Layout, itemSelector) => {
   afterEach(() => setPlatform(''));
@@ -206,7 +197,7 @@ const WITH_CONTROL = {
   'folder cards': (selectionFor: (id: string, label: string) => CollectionItemSelection) => (
     <>
       {IDS.map((id) => (
-        <CollectionEntry key={id} layout="cell" className="collection-entry--folder-card" leading={<span />} title={id} description={<Control />} onClick={onOpen} selection={selectionFor(id, id)} />
+        <CollectionCard key={id} header={(selection) => <CardTitleSection icon="folder" title={id} selection={selection} titleContent={<Control />} />} onClick={onOpen} selection={selectionFor(id, id)} />
       ))}
     </>
   ),
@@ -313,13 +304,11 @@ describe('selected styling', () => {
     expect(rules.match(/\.collection-entry__selection-checkbox\s*\{[^}]*\}/)![0]).not.toMatch(/background|border|box-shadow|filter/);
   });
 
-  it('marks a checked folder card and a checked card with the selection border, without changing their size (CSS contract)', () => {
+  it('marks every checked card with the same selection border without changing its size', () => {
     const entry = css('entry/CollectionEntry.css');
     const card = css('card/CollectionCard.css');
-
-    expect(entry).toMatch(/\.collection-entry--folder-card\s*\{[^}]*border: 1px solid var\(--border-medium\)/);
-    expect(entry).toMatch(/\.collection-entry--folder-card-new\s*\{[^}]*border: 1px solid var\(--border-medium\)/);
-    expect(entry).toMatch(/\.collection-entry--folder-card\.collection-entry--checked,[^{]*\{[^}]*border-color: var\(--border-accent\);\s*outline: 2px solid var\(--border-accent\);\s*outline-offset: -2px;/);
+    expect(entry).not.toMatch(/\.collection-entry--folder-card/);
+    expect(card).toMatch(/\.collection-card\s*\{[^}]*border: 1px solid var\(--border-medium\)/);
     expect(card).toMatch(/\.collection-card--checked,[^{]*\{[^}]*outline: 2px solid var\(--border-accent\);\s*outline-offset: -2px;/);
   });
 
@@ -337,7 +326,7 @@ describe('selected styling', () => {
 describe.each([
   ['list rows', List, '.collection-entry'],
   ['table rows', Table, '.collection-entry'],
-  ['folder cards', Folders, '.collection-entry'],
+  ['folder cards', Folders, '.collection-card'],
   ['note and asset cards', Cards, '.collection-card'],
 ] as const)('selection mode in %s', (_name, Layout, itemSelector) => {
   const mode = (container: HTMLElement) => container.querySelectorAll(`${itemSelector}--selecting`).length;

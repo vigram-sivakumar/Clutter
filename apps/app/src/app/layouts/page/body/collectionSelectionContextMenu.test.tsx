@@ -39,7 +39,7 @@ function resolverFor(acted: string[], favorites: ReadonlySet<string> = new Set()
 }
 
 const NOTES = [noteEntry({ id: 'a', title: 'Alpha' }), noteEntry({ id: 'b', title: 'Beta' }), noteEntry({ id: 'c', title: 'Gamma' })];
-const rowOf = (text: string) => screen.getByText(text).closest('.collection-entry')!;
+const rowOf = (text: string) => screen.getByText(text).closest('.collection-entry, .collection-card')!;
 const box = (name: string) => screen.getByRole('checkbox', { name: `Select ${name}`, hidden: true });
 const checkedNames = () =>
   screen
@@ -111,11 +111,11 @@ describe('the selection’s right-click menu', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
 
     for (const name of ['Alpha', 'Beta', 'Gamma', 'Projects']) {
-      expect(container.querySelector('.collection-entry--selecting')).not.toBeNull();
+      expect(container.querySelector('.collection-entry--selecting, .collection-card--selecting')).not.toBeNull();
       fireEvent.click(box(name));
     }
     expect(checkedNames()).toEqual([]);
-    expect(container.querySelector('.collection-entry--selecting')).toBeNull();
+    expect(container.querySelector('.collection-entry--selecting, .collection-card--selecting')).toBeNull();
   });
 
   it('runs an action on every selected item — and only those — by each item’s own operation', () => {
@@ -296,7 +296,7 @@ describe('deleting the selection', () => {
     rerender(<CollectionBody notes={[NOTES[2]!]} viewMode="list" itemMenu={archiveResolver(acted)} />);
     expect(screen.queryByText('Alpha')).not.toBeInTheDocument();
     expect(checkedNames()).toEqual([]);
-    expect(container.querySelector('.collection-entry--selecting')).toBeNull();
+    expect(container.querySelector('.collection-entry--selecting, .collection-card--selecting')).toBeNull();
   });
 
   it('does not delete an item that was not selected when the menu opened', () => {
@@ -348,7 +348,7 @@ describe('the Select all item toggles', () => {
     fireEvent.click(screen.getByText('Deselect all'));
 
     expect(checkedNames()).toEqual([]);
-    expect(container.querySelector('.collection-entry--selecting')).toBeNull();
+    expect(container.querySelector('.collection-entry--selecting, .collection-card--selecting')).toBeNull();
   });
 });
 

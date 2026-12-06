@@ -65,7 +65,7 @@ describe('Collection View right-click menu', () => {
   it('a folder gets folder actions (no Duplicate) and still suppresses the native menu', () => {
     render(<CollectionBody folders={[folderEntry({ id: 'f1', title: 'Projects' })]} viewMode="list" itemMenu={resolverFor([])} />);
 
-    const event = rightClick(screen.getByText('Projects').closest('.collection-entry--folder-card')!);
+    const event = rightClick(screen.getByText('Projects').closest('.collection-card')!);
 
     expect(event.defaultPrevented).toBe(true);
     expect(screen.getByRole('menu')).toBeInTheDocument();

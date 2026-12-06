@@ -782,7 +782,7 @@ describe('AssetsCollectionBody — right-click menu', () => {
       folderMenu: () => ({ menu: buildResourceActionMenu('folder', { status: 'active' }, 'context'), handlers: {} }),
     });
 
-    const event = contextmenu(container.querySelector('.collection-entry--folder-card')!);
+    const event = contextmenu(container.querySelector('.collection-grid--fixed-rows > .collection-card:not(.collection-card--empty)')!);
 
     expect(event.defaultPrevented).toBe(true);
     expect(screen.getByRole('menu')).toBeInTheDocument();

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 
 import { CollectionCard } from '../components/card/CollectionCard';
-import { CollectionEntry } from '../components/entry/CollectionEntry';
+import { CardTitleSection } from '../components/card/CardTitleSection';
 import type { CollectionItemSelection } from '../components/entry/CollectionSelectionCheckbox';
 import { CollectionDataList } from '../components/list/CollectionDataList';
 import { CollectionDataTable } from '../components/table/CollectionDataTable';
@@ -31,7 +31,7 @@ const LAYOUTS: Record<string, Layout> = {
   'folder cards': ({ selectionFor }) => (
     <>
       {IDS.map((id) => (
-        <CollectionEntry key={id} layout="cell" className="collection-entry--folder-card" leading={<span />} title={id} onClick={onOpen} selection={selectionFor(id, id)} />
+        <CollectionCard key={id} header={(selection) => <CardTitleSection icon="folder" title={id} selection={selection} />} onClick={onOpen} selection={selectionFor(id, id)} />
       ))}
     </>
   ),

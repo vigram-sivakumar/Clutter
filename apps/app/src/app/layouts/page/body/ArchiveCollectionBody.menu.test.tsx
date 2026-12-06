@@ -79,7 +79,7 @@ const draw = (acted: string[] = [], viewMode: 'list' | 'table' = 'list') =>
     />
   );
 
-const rowOf = (text: string) => screen.getByText(text).closest('.collection-entry, .collection-table-row')!;
+const rowOf = (text: string) => screen.getByText(text).closest('.collection-entry, .collection-table-row, .collection-card')!;
 const box = (name: string) => screen.getByRole('checkbox', { name: `Select ${name}`, hidden: true });
 const checkedNames = () =>
   screen
@@ -251,7 +251,7 @@ describe('the Archive’s menu for a selection', () => {
     );
 
     expect(checkedNames()).toEqual([]);
-    expect(container.querySelector('.collection-entry--selecting')).toBeNull();
+    expect(container.querySelector('.collection-entry--selecting, .collection-card--selecting')).toBeNull();
   });
 
   it('Select all reads Select all until everything is selected, then Deselect all, and each does what it says', () => {
@@ -269,7 +269,7 @@ describe('the Archive’s menu for a selection', () => {
     fireEvent.click(screen.getByText('Deselect all'));
 
     expect(checkedNames()).toEqual([]);
-    expect(container.querySelector('.collection-entry--selecting')).toBeNull();
+    expect(container.querySelector('.collection-entry--selecting, .collection-card--selecting')).toBeNull();
   });
 
   it('draws Select all as indeterminate for some, checked for all', () => {
