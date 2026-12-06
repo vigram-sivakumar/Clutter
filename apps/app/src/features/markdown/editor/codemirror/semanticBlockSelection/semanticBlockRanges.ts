@@ -2,6 +2,7 @@ import { foldedRanges, syntaxTree, syntaxTreeAvailable } from '@codemirror/langu
 import { EditorSelection, type EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import type { EditorView } from '@codemirror/view';
+import { isStandaloneEmbed } from '../embed/embedBlockBoundaries';
 
 /**
  * Experimental source-range resolver. Root Markdown remains the sole
@@ -39,20 +40,46 @@ function wholeLines(state: EditorState, node: SyntaxNode): SemanticBlockRange | 
 }
 
 /** Null is an unavailable/ambiguous parse, not an empty document. */
+const blockCache = new WeakMap<ReturnType<typeof syntaxTree>, { doc: EditorState['doc']; blocks: readonly SemanticBlockRange[] }>();
+
 export function semanticBlocks(state: EditorState): readonly SemanticBlockRange[] | null {
   if (!syntaxTreeAvailable(state, state.doc.length)) return null;
-  const root = syntaxTree(state).topNode;
+  const tree = syntaxTree(state);
+  const cached = blockCache.get(tree);
+  if (cached?.doc === state.doc) return cached.blocks;
+  const root = tree.topNode;
   if (root.name !== 'Document' || root.to !== state.doc.length) return null;
   const result: SemanticBlockRange[] = [];
-  function append(node: SyntaxNode): boolean {
-    if (!ROOT_KINDS.has(node.name)) return false;
-    const unit = wholeLines(state, node);
-    if (!unit || (result.length && result[result.length - 1].to >= unit.from)) return false;
+  function push(unit: SemanticBlockRange): boolean {
+    if (unit.from >= unit.to || (result.length && result[result.length - 1].to >= unit.from)) return false;
     result.push(unit);
     return true;
   }
+  function append(node: SyntaxNode): boolean {
+    if (!ROOT_KINDS.has(node.name)) return false;
+    const unit = wholeLines(state, node);
+    if (!unit) return false;
+    if (node.name !== 'Paragraph') return push(unit);
+
+    // A CommonMark paragraph can contain several standalone media
+    // lines with no blank separators. The existing standalone predicate
+    // establishes physical ownership; mixed-line source stays within
+    // the paragraph. Never split nested inline constructs.
+    let start = unit.from;
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if ((child.name !== 'Embed' && child.name !== 'Image') ||
+          !isStandaloneEmbed(state, child)) continue;
+      const line = wholeLines(state, child);
+      if (!line || line.from < start || line.to > unit.to) return false;
+      if (start < line.from &&
+          !push({ from: start, to: line.from - 1, kind: 'Paragraph' })) return false;
+      if (!push(line)) return false;
+      start = line.to + 1;
+    }
+    return start > unit.to || push({ from: start, to: unit.to, kind: 'Paragraph' });
+  }
   for (let node = root.firstChild; node; node = node.nextSibling) {
-    if (node.name === 'BulletList' || node.name === 'OrderedList') {
+    if (node.name === 'BulletList' || node.name === 'OrderedList' || node.name === 'EmojiList') {
       // Each top-level item owns its continuation and descendants.
       // Never independently include a nested item inside that range.
       let count = 0;
@@ -70,17 +97,19 @@ export function semanticBlocks(state: EditorState): readonly SemanticBlockRange[
     if (!/^[ \t\n]*$/.test(state.doc.sliceString(cursor, unit.from))) return null;
     cursor = unit.to;
   }
-  return /^[ \t\n]*$/.test(state.doc.sliceString(cursor)) ? result : null;
+  if (!/^[ \t\n]*$/.test(state.doc.sliceString(cursor))) return null;
+  blockCache.set(tree, { doc: state.doc, blocks: result });
+  return result;
 }
 
 function blockIndexAt(blocks: readonly SemanticBlockRange[], pos: number): number {
   return blocks.findIndex(block => pos >= block.from && pos <= block.to);
 }
 
-function intersectsFold(state: EditorState, from: number, to: number): boolean {
+export function intersectsSemanticFold(state: EditorState, from: number, to: number): boolean {
   let result = false;
-  foldedRanges(state).between(from, to, (foldFrom, foldTo) => {
-    if (foldFrom < to && foldTo > from) result = true;
+  foldedRanges(state).between(from, Math.min(state.doc.length, to + 1), (foldFrom, foldTo) => {
+    if (foldFrom <= to && foldTo > from) result = true;
   });
   return result;
 }
@@ -100,14 +129,14 @@ export function semanticBlockSpan(
   if (first < 0 || last < 0) return null;
   const from = blocks[Math.min(first, last)].from;
   const to = blocks[Math.max(first, last)].to;
-  if (intersectsFold(state, from, to)) return null;
+  if (intersectsSemanticFold(state, from, to)) return null;
   return first <= last ? EditorSelection.single(from, to) : EditorSelection.single(to, from);
 }
 
 /** Exact native range validation, not an independent selected-block list. */
 export function selectedSemanticBlocks(state: EditorState): readonly SemanticBlockRange[] | null {
   const { ranges, main } = state.selection;
-  if (ranges.length !== 1 || main.empty || intersectsFold(state, main.from, main.to)) return null;
+  if (ranges.length !== 1 || main.empty || intersectsSemanticFold(state, main.from, main.to)) return null;
   const blocks = semanticBlocks(state);
   if (!blocks) return null;
   const first = blocks.findIndex(block => block.from === main.from);
