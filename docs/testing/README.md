@@ -148,3 +148,21 @@ Target-specific Cargo tree review found seven warnings absent from both macOS no
 ### Release version preparation
 
 Prepare app version 0.0.18 (direct Sparkle build 19) after confirming the current public appcast reports 0.0.17/build 18. Only the app package version, workspace lock app entry and Cargo package version/lock app entry change. Root workspace version and App Store build number remain separate. Refresh inventory lock hashes; dependency components and bundled notice bodies remain unchanged. Existing Terminal installer is byte-identical to main and dynamically selects the live feed. Preserve the HTTPS bootstrap trust boundary and fresh-install-only behaviour. Exact-source verification, owner licence decision, production signing, direct DMG, fresh-install/update acceptance and publication approval remain required.
+
+### Dependency security remediation — 2026-12-06
+
+Updated cross-spawn to 7.1.1, readdir-glob's minimatch
+to 11.0.10, and Mocha's glob resolution to 14.0.6.
+
+Verified locally:
+- Clean npm installation.
+- All three npm audits: zero vulnerabilities.
+- Five installed dependency-edge checks passed.
+- Mocha glob-based test discovery passed.
+- Lockfile diff reviewed; no unrelated upgrades.
+- Desktop production build passed (1,482 modules).
+
+Scoped verification exception: full regression and native
+tests were not repeated because the changes are confined to
+development dependencies. The preceding main baseline passed
+both suites. No application runtime source changes.
