@@ -85,7 +85,7 @@
 .reference__divider {
   height: 1px;
   width: 100%;
-  background-color: var(--border-medium);
+  background-color: var(--border-subtle);
 }
 
 .reference__notes .reference__occurrences {

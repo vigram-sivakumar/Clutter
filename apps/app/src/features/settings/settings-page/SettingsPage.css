@@ -45,7 +45,7 @@
 }
 .settings-page__divider {
   height: 1px;
-  background: var(--border-medium);
+  background: var(--border-subtle);
   display: none;
 }
 

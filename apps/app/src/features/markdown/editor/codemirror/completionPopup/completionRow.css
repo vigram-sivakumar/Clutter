@@ -90,7 +90,7 @@
 .completion-section__divider {
   height: 1px;
   margin: var(--space-4) var(--space-8);
-  background: var(--border-medium);
+  background: var(--border-subtle);
 }
 /* The first section has nothing above it to divide from. */
 .completion-section:first-child .completion-section__divider {

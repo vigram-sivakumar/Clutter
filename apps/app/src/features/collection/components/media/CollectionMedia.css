@@ -13,7 +13,7 @@
   width: var(--collection-media-width, var(--space-20));
   height: var(--collection-media-height, var(--space-20));
   overflow: hidden;
-  border: 1px solid var(--border-medium);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   pointer-events: none;
   user-select: none;
@@ -34,5 +34,5 @@
 }
 .collection-media--interactive:focus-visible {
   outline: none;
-  box-shadow: var(--shadow-inset-accent);
+  box-shadow: inset 0 0 0 1px var(--border-accent);
 }

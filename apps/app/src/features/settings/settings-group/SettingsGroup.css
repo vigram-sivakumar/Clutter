@@ -36,7 +36,7 @@
 }
 .settings-group__divider {
   height: 1px;
-  background: var(--border-medium);
+  background: var(--border-subtle);
   margin-inline: var(--space-12);
 }
 .settings-group .settings-entry {

@@ -36,7 +36,7 @@
    field up. */
 .pill-list-editor:has(:is(input, textarea):focus) {
   background: var(--surface-layer);
-  box-shadow: var(--shadow-inset-medium);
+  box-shadow: var(--ring-strong);
 }
 
 /* The inline input takes the rest of the line (wrapping below the pills
