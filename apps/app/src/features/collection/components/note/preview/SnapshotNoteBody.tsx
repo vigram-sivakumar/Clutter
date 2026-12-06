@@ -15,8 +15,9 @@ interface Props extends Presentation {
   resolvers?: NotePreviewResolvers;
 }
 
-/** The disabled migration path is explicit; a failed/stale snapshot never
- * falls back to the old painter within the enabled preview mode. */
+/** Native note previews always use the Space snapshot service. The
+ * non-native browser harness alone has a DOM painter; an unattached,
+ * failed or stale desktop service never selects that path. */
 export function SnapshotNoteBody({ pageId, markdown, resolvers, inset = '0px', ...presentation }: Props) {
   const service = useContext(SnapshotConsumerContext);
   return service === undefined

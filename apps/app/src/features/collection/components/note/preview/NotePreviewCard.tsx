@@ -24,9 +24,8 @@ export interface NotePreviewCardProps {
 
 /**
  * Floating note preview surface. Its body borrows the same Space service as
- * collection cards when the snapshot candidate is enabled. Cover and title
- * stay separate from raster identity; the disabled path retains the existing
- * canvas. This component does not own hover activation or editor interaction.
+ * collection cards on desktop. Cover and title stay separate from raster
+ * identity; only the non-native browser harness retains the existing canvas. This component does not own hover activation or editor interaction.
  * Empty/unresolved targets retain the existing "Empty note" presentation.
  */
 export function NotePreviewCard({

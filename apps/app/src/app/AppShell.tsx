@@ -256,11 +256,11 @@ function AppShellContent() {
   const vaultPath = spaces.registry.activePath;
 
   const [application, setApplication] = useState<Application | null>(null);
-  const snapshotCardsEnabled = isTauri() && import.meta.env.DEV &&
-    import.meta.env.VITE_CLUTTER_SNAPSHOT_WARMUP === '1' &&
-    import.meta.env.VITE_CLUTTER_SNAPSHOT_CARDS === '1';
+  // The macOS desktop always uses the snapshot architecture, including
+  // packaged builds. Undefined is reserved for the non-native browser
+  // harness; an unattached desktop service must display loading instead.
   const snapshotService = useSyncExternalStore(subscribeSpaceSnapshots, () =>
-    snapshotCardsEnabled && application ? getSpaceSnapshotService(application) ?? null : undefined);
+    isTauri() ? (application ? getSpaceSnapshotService(application) ?? null : null) : undefined);
   const [pendingSpace, setPendingSpace] = useState<NewSpaceDraft | null>(null);
   // Choosing a Space whose folder is missing opens the "Space not found" dialog for it, not a toast.
   const [missingSpacePath, setMissingSpacePath] = useState<string | null>(null);
@@ -1575,12 +1575,10 @@ function AppShellContent() {
       sparkleRestartPhase === 'restart_retry' || (!opening && !application)
   );
 
-  // Candidate only: never start on the startup/loading frame or activate
-  // the unverified renderer in a normal packaged application.
+  // Start only after the ready desktop frame; never during startup or
+  // Space loading. Development and packaged macOS use the same owner.
   useEffect(() => {
-    if (!isTauri() || !import.meta.env.DEV ||
-        import.meta.env.VITE_CLUTTER_SNAPSHOT_WARMUP !== '1' ||
-        !application || initialLoading !== 'done' || isLoading || error || showWelcome) return;
+    if (!isTauri() || !application || initialLoading !== 'done' || isLoading || error || showWelcome) return;
     return scheduleAfterFirstPaint(() => {
       void startSpaceSnapshots(application, () => applicationRef.current === application);
     });

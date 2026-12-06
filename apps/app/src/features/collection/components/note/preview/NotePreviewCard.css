@@ -1,7 +1,7 @@
 /*
  * The read-only note preview (WikiLink hover): a floating surface with 6px
  * padding at a fixed size. The body uses the shared snapshot consumer (or
- * the legacy scaled canvas while the candidate is disabled).
+ * the scaled canvas in the non-native browser harness).
  */
 .note-preview-card {
   display: flex;
