@@ -616,41 +616,11 @@
  * arithmetic) that existed only to route around it. `FencedCode` is now an
  * ordinary construct with no bespoke boundary handling anywhere.
  *
- * **Background moved off this class entirely (2026-09-17) onto
- * `fencedCodeBackgroundLayer.ts`'s own CM6 `layer()`** — see that file's
- * doc comment for the full reasoning, confirmed against CodeMirror's own
- * author: a `Decoration.line` background cannot be both opaque and
- * compatible with `drawSelection()`'s selection highlight; the only two
- * sanctioned options are a translucent background (this codebase's
- * previous approach, and the source of two real striping bugs) or a
- * `layer()`-rendered background positioned behind the selection layer
- * (what this class now relies on for its own fill color). Everything
- * else the card needs — inset border, outer drop-shadow, radius, gutter/
- * counter scope — stays here, on `Decoration.line`, unchanged.
- *
- * **Inset border via real `border` properties, not `--shadow-inset-thin`'s
- * own box-shadow token.** That token is `inset 0 0 0 0.5px <color>` — a
- * uniform *spread*, deliberately not directional — which is exactly right
- * for a single element but cannot be split into "only this side" the way a
- * plain `border-left`/`border-top` can; applying it per-line uniformly
- * would draw a visible 0.5px seam between every pair of adjacent code
- * lines (an inset shadow paints inside its own element's box, so unlike an
- * *outer* shadow it is never occluded by the next sibling). `border-left`/
- * `border-right` (every line) plus `border-top`/`border-bottom` (`--first`/
- * `--last` only) using the same plain `--border-medium` color token
- * blockquote/table already reference elsewhere in this file reproduces the
- * identical visual weight without fighting the token's own spread-only shape.
- *
- * **The outer drop-shadow (`--shadow-md`) lives only on `--first`/`--last`
- * — never on the base rule** (corrected 2026-09-17, before the background
- * itself moved to the layer, after a real, reported visual bug: applying
- * `--shadow-md` uniformly to every line let a downward-cast shadow bleed
- * into the next line's own translucent background, compositing into a
- * visible band). Restricting it to `--first`/`--last` still applies now
- * that the background is opaque and lives on a separate layer — this file
- * doesn't need to revisit that decision just because the reason it was
- * made (translucency) is gone; a middle line still shouldn't cast a
- * shadow onto its own neighbor regardless of what's underneath it.
+ * The permanent background, outer radius and inset boundary belong to
+ * fencedCodeBackgroundLayer's measured card rectangle, behind selection.
+ * Individual line decorations own typography, padding, counter scope and
+ * the caret's square active-row overlay only. No per-line radius or
+ * border/shadow is needed, including in folded and adjacent blocks.
  *
  * **`counter-reset` needs no shared ancestor.** CSS counters propagate
  * through *document order* among the elements that declare them, not
@@ -711,25 +681,20 @@
 
 .cm-editor .cm-code-block-line {
   position: relative;
-  border-radius: var(--radius-md);
   font-family:
     Roboto Mono,
     monospace;
-  font-size: var(--text-md-body);
+  font-size: calc(var(--text-md-body) * 0.9);
   line-height: var(--lh-md-body);
+  /* A minimum shared marker slot grows for the block's largest number.
+     The line and its inherited-font pseudo-element use the same width. */
+  --code-gutter-width: max(
+    var(--md-marker-width),
+    calc(var(--code-gutter-digits, 2) * 1ch)
+  );
   padding-inline: var(--space-12);
-  /* Line-number gutter (2026-09-11) — reserves a column, sized to this
-     block's own largest number (`--code-gutter-digits`, now set per-line —
-     see this rule-group's own doc comment above), plus the same
-     `--space-12` gap the rest of this card's padding already uses on both
-     sides, so the gutter reads as one more `--space-12`-based inset rather
-     than a bespoke width. Overrides only the start side of the
-     `padding-inline` shorthand above — declared after it in this same
-     rule, so source order (not specificity) is what makes it win.
-     `padding`, never `margin`, per this codebase's permanent fenced-code
-     layout rule. */
   padding-inline-start: calc(
-    var(--code-gutter-digits, 2) * 1ch + var(--space-12) * 2
+    var(--space-12) + var(--code-gutter-width) + var(--md-marker-text-gap)
   );
   /* No max-height/overflow here — reverted 2026-09-12, root cause
      architectural (CM6's `posAtCoords` has no concept of a second,
@@ -737,36 +702,6 @@
      "Fenced code max-height" entry before ever reintroducing
      `overflow-y`/`overflow-x`/`max-height` on any element in this layout
      path. */
-}
-
-.cm-editor .cm-code-block-line--first {
-  border-start-start-radius: var(--md-embed-radius);
-  border-start-end-radius: var(--md-embed-radius);
-  /* The block-level inset boundary lives on the background layer. */
-}
-
-.cm-editor .cm-code-block-line--last {
-  border-end-start-radius: var(--md-embed-radius);
-  border-end-end-radius: var(--md-embed-radius);
-}
-
-/*
- * Folded state: the block's closing fence line (and every content line) is
- * hidden entirely — CM6 renders the fold as an inline `.cm-foldPlaceholder`
- * widget appended within the still-visible opening-fence line, so
- * `--first` becomes the *only* rendered line for this block, with no
- * `--last` line to supply the bottom edge/radius the rule above otherwise
- * splits across two lines. `:has()` detects that condition directly (the
- * placeholder is a real descendant of this same line) rather than needing
- * a class toggled from the fold-toggle's own click handler. (The
- * background layer's own folded-shadow modifier, above, can't use this
- * same `:has()` trick — its marker element is a sibling of this line, not
- * an ancestor of the placeholder — which is why it instead reads
- * `findFold` directly in `buildMarkers()`.)
- */
-.cm-editor .cm-code-block-line--first:has(.cm-foldPlaceholder) {
-  border-end-start-radius: var(--radius-sm);
-  border-end-end-radius: var(--radius-sm);
 }
 
 /*
@@ -819,7 +754,7 @@
   position: absolute;
   left: var(--space-12);
   top: 0;
-  width: calc(var(--code-gutter-digits, 2) * 1ch);
+  width: var(--code-gutter-width);
   text-align: right;
   color: var(--syntax-gutter-number);
   user-select: none;
@@ -839,7 +774,7 @@
  * from the line number through the code content in one paint.
  */
 .cm-editor .cm-code-block-line.cm-code-block-line--active {
-  background: var(--syntax-active-line);
+  background: var(--surface-selected);
 }
 
 .cm-editor .cm-code-block-line.cm-code-block-line--active::before {

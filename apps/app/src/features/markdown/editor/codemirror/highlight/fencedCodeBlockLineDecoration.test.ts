@@ -181,10 +181,8 @@ describe('fencedCodeBlockLineDecoration — active line', () => {
  * foldToggleDecoration.ts`), the opening fence line is the *only* line CM6
  * still renders for that block, so it correctly keeps just `--first` (never
  * gaining `--last`, since it isn't the block's structural last line) —
- * `MarkdownEditor.css`'s own `.cm-code-block-line--first:has(.cm-foldPlaceholder)`
- * rule is what completes the card's bottom border/radius on that one
- * remaining line in the wrapper-free architecture (see that rule's own doc
- * comment). This composes `fencedCodeBlockLineDecoration()` with the real `codeFolding()` +
+ * the permanent background layer owns the measured folded card radius.
+ * This composes `fencedCodeBlockLineDecoration()` with the real `codeFolding()` +
  * `foldToggleDecoration()` extensions (not a hand-rolled fold effect) so the
  * test exercises the exact same path a real click does.
  */
@@ -296,6 +294,14 @@ describe('fencedCodeBlockLineDecoration — --code-gutter-digits memoization', (
     expect(codeBlockLines.slice(3).map((_, i) => gutterDigitsOf(view, i + 3))).toEqual(
       Array(12).fill('2')
     );
+  });
+
+  it('reports three digits for a block of 100 content lines without changing the shared gutter floor', () => {
+    const view = mountView(['```ts', ...Array(100).fill('x();'), '```'].join('\n'));
+    forceParsing(view);
+    const owner = nearestFencedCode(view.state, 6)!;
+    expect(owner?.name).toBe('FencedCode');
+    expect(gutterDigitsFor(view, owner, new Map())).toBe(3);
   });
 
   it('memoizes: a second gutterDigitsFor call for the same owner never touches doc.lineAt again', () => {

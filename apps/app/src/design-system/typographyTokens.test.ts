@@ -235,7 +235,7 @@ describe('application line-height roles', () => {
 });
 
 describe('document line-height authority', () => {
-  it('uses a single body size and line height for prose, code, table cells and reference clipping', () => {
+  it('uses a shared body sizing authority and line height for prose, code, table cells and reference clipping', () => {
     const tokens = read('design-system/tokens.css');
     expect(tokens).toContain('--text-md-body: 15px;');
     expect(tokens).toContain('--lh-md-body: 24px;');
@@ -283,9 +283,7 @@ describe('canonical document typography consumers', () => {
 
   it('uses body text in all document content projections and caption for supporting labels', () => {
     const bodyRules = [
-      [editor, '.cm-editor .cm-code-block-line'],
       ['features/markdown/editor/codemirror/table/tableDragGhost.css', '.cm-table-drag-ghost-cell'],
-      [preview, '.note-page-canvas .markdown-blocks__code'],
       [preview, '.note-page-canvas .markdown-blocks__table th'],
       [preview, '.note-page-canvas .markdown-blocks__table td'],
       ['app/layouts/page/reference/Reference.css', '.reference-entry__body'],
@@ -305,6 +303,38 @@ describe('canonical document typography consumers', () => {
       expect(rule?.declarations).toContain('line-height: var(--lh-ui-caption);');
     }
     expect(fontSizes('features/markdown/editor/codemirror/embed/NoteEmbedWidget.css', '.cm-note-embed__icon-wrap--emoji')).toEqual(['var(--icon-emoji-inline)']);
+  });
+
+  it('derives fenced code size from body typography without changing line height', () => {
+    for (const [path, selector] of [
+      [editor, '.cm-editor .cm-code-block-line'],
+      [preview, '.note-page-canvas .markdown-blocks__code'],
+    ] as const) {
+      expect(fontSizes(path, selector)).toEqual(['calc(var(--text-md-body) * 0.9)']);
+      const rule = [...cssRules(path)].find(({ selectors }) => selectors.trim() === selector);
+      expect(rule?.declarations).toContain('line-height: var(--lh-md-body);');
+    }
+  });
+
+  it('uses one shared marker-floor gutter and gap, and rounds only the card', () => {
+    const rules = [...cssRules(editor)];
+    const declarations = (selector: string) => rules.find(({ selectors }) =>
+      selectors.trim().replace(/\s+/g, ' ') === selector)?.declarations;
+    const line = declarations('.cm-editor .cm-code-block-line');
+    expect(line).toMatch(/--code-gutter-width:\s*max\(\s*var\(--md-marker-width\),\s*calc\(var\(--code-gutter-digits, 2\) \* 1ch\)\s*\);/);
+    expect(line).toMatch(/padding-inline-start:\s*calc\(\s*var\(--space-12\) \+ var\(--code-gutter-width\) \+ var\(--md-marker-text-gap\)\s*\);/);
+    const number = rules.find(({ declarations }) => declarations.includes('content: counter(cm-code-block-line);'))?.declarations;
+    expect(number).toContain('width: var(--code-gutter-width);');
+    expect(number).toContain('left: var(--space-12);');
+    expect(number).toContain('text-align: right;');
+    expect(number).not.toMatch(/(?:^|;)\s*(?:font-size|font-family|line-height):/);
+    for (const rule of rules.filter(({ selectors }) => selectors.includes('.cm-code-block-line'))) {
+      expect(rule.declarations, rule.selectors).not.toMatch(/(?:^|;)\s*border(?:-[\w-]+)?-radius\s*:/);
+    }
+    expect(declarations('.cm-editor .cm-fenced-code-bg::before')).toContain('border-radius: var(--md-embed-radius);');
+    expect(declarations('.cm-editor .cm-code-block-line.cm-code-block-line--active')).toContain('background: var(--surface-selected);');
+    expect(declarations('.cm-editor .cm-code-block-line.cm-code-block-line--active::before')).toContain('color: var(--syntax-active-line-number);');
+    expect(read('design-system/syntax-tokens.css')).not.toMatch(/--syntax-active-line\s*:/);
   });
 
   it('keeps heading and fold-toggle metrics on the corresponding canonical document roles', () => {

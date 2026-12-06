@@ -13,33 +13,12 @@ import type { SyntaxNode } from '@lezer/common';
 import { isTokenEngaged } from '../semanticToken/tokenEngagement';
 
 /**
- * The visual code-block *card* — background, inset border, outer
- * drop-shadow, radius, and gutter/counter scope, entirely via
- * `Decoration.line` classes on `.cm-line`, the same native mechanism
- * `blockquoteLineDecoration.ts`/`horizontalRuleDecoration.ts`
- * already use for their own line-level presentation (confirmed as a
- * legitimate, precedented Clutter pattern by this feature's own
- * architecture investigation — decorating `.cm-line` was never the
- * problem; `margin` specifically was).
- *
- * **Owns the complete visual card again as of the 2026-09-16 wrapper-removal
- * migration — structural grouping is `fencedCodeBlockWrapper.ts`'s only
- * remaining job, and even that is being phased out (see
- * `docs/decisions/editor-decision-log.md`).** Two independent, back-to-back
- * blocks (no blank line between them) are two separate DOM subtrees without
- * any wrapper's help: `--first`/`--last` are derived from each block's own
- * `FencedCode` node `.from`/`.to` directly (never DOM adjacency), so nothing
- * about this file's own correctness depends on whether a wrapper exists.
- *
- * Every owned line gets the shared `cm-code-block-line` class (background,
- * left/right border, outer shadow, horizontal `padding-inline`); the line
- * containing the owning node's own `.from` additionally gets
- * `cm-code-block-line--first` (top border/radius, `counter-reset`); the
- * line containing the node's own `.to` gets `cm-code-block-line--last`
- * (bottom border/radius). A single-line-body block's one line carries both
- * modifiers at once. See `MarkdownEditor.css`'s own doc comment on
- * `.cm-code-block-line` for exactly how the per-line border/shadow
- * composition reproduces one continuous card with no shared ancestor.
+ * Line-level presentation of a fenced code block via Decoration.line:
+ * shared typography, gutter/counter scope, first/last boundaries and
+ * caret highlight. The permanent card's background, border and radius
+ * belong to fencedCodeBackgroundLayer, including when folded.
+ * The parser-derived first/last classes remain structural markers, not
+ * separate rounded paint surfaces. Adjacent blocks reset independently.
  *
  * **`cm-code-block-line--active` (2026-09-11, code-content-only 2026-09-12):**
  * the one *code-content* line containing `state.selection.main.head` —

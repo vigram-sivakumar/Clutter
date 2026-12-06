@@ -303,7 +303,7 @@
   background: var(--surface-secondary);
   border-radius: var(--radius-md);
   font-family: ui-monospace, monospace;
-  font-size: var(--text-md-body);
+  font-size: calc(var(--text-md-body) * 0.9);
   line-height: var(--lh-md-body);
   white-space: pre-wrap;
 }
