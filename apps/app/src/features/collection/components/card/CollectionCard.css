@@ -15,7 +15,7 @@
   min-width: 0;
   overflow: hidden;
   background: var(--surface-raised);
-  box-shadow: var(--ring-outer);
+  box-shadow: var(--ring-outer), var(--shadow-xs);
   padding: 1px; /* Preserve the former border's layout footprint. */
   border-radius: var(--radius-lg);
   transition: background-color 120ms ease;
@@ -133,6 +133,7 @@
 /* ---- empty: the quiet "add something" card, its content centred ---- */
 .collection-card--empty {
   background: transparent;
+  box-shadow: var(--ring-outer);
   transition: background-color 220ms ease;
 }
 .collection-card--empty:hover {

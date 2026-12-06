@@ -42,7 +42,7 @@ describe('shared foreground colour contract', () => {
     expect(read('components/button/Button.css')).toMatch(/\.button--primary\s*\{[^}]*background:\s*var\(--surface-brand\);[^}]*color:\s*var\(--foreground-on-brand\);/);
     const collection = read('app/layouts/page/body/CollectionHeaderAction.css');
     expect(collection).not.toMatch(/--surface-brand|--foreground-on-brand/);
-    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\),\s*var\(--shadow-sm\)/);
+    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\),\s*var\(--shadow-xs\)/);
     expect(collection).toMatch(/\.collection-header-actions__add-button-divider\s*\{[^}]*background:\s*var\(--border-strong\)/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--ring-inner\);/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--ring-inner\);/);
@@ -158,7 +158,10 @@ describe('shared border colour contract', () => {
     expect(empty).toContain('background: transparent;');
     expect(empty).not.toMatch(/border(?:-color)?:/);
     expect(cards).toMatch(/\.collection-card\s*\{[^}]*padding:\s*1px;/);
-    expect(cards).toMatch(/\.collection-card\s*\{[^}]*box-shadow:\s*var\(--ring-outer\);/);
+    expect(cards).toMatch(/\.collection-card\s*\{[^}]*box-shadow:\s*var\(--ring-outer\),\s*var\(--shadow-xs\);/);
+    expect(empty).toContain('box-shadow: var(--ring-outer);');
+    expect(empty).not.toContain('--shadow-xs');
+    expect(cards.match(/\.collection-card--empty:hover\s*\{([^}]+)\}/)?.[1]).not.toContain('box-shadow:');
     expect(cards).toMatch(/\.collection-card::after\s*\{[^}]*box-shadow:\s*var\(--ring-inner\)/);
     expect(entry).not.toMatch(/\.collection-entry--folder-card/);
     expect(readFileSync(join(site, 'site.css'), 'utf8')).toMatch(/\.components li\s*\{[^}]*border-top:\s*1px solid var\(--border-subtle\)/);
@@ -802,8 +805,9 @@ describe('raised surface elevation and finish', () => {
       if (value === undefined) throw new Error('Missing shadow token value: ' + name);
       return value.replace(/\s+/g, ' ').trim();
     });
-    // Light elevation was deliberately softened; dark recipes remain exact.
+    // XS uses the supplied reference in both themes; existing light/dark recipes remain exact.
     for (const [name, dark, light] of [
+      ['xs', '0 1px 1px 0 rgba(0, 0, 0, 0.08), 0 3px 3px 0 rgba(0, 0, 0, 0.07), 0 6px 4px 0 rgba(0, 0, 0, 0.04), 0 11px 4px 0 rgba(0, 0, 0, 0.01), 0 17px 5px 0 rgba(0, 0, 0, 0)', '0 1px 1px 0 rgba(0, 0, 0, 0.08), 0 3px 3px 0 rgba(0, 0, 0, 0.07), 0 6px 4px 0 rgba(0, 0, 0, 0.04), 0 11px 4px 0 rgba(0, 0, 0, 0.01), 0 17px 5px 0 rgba(0, 0, 0, 0)'],
       ['sm', '0 1px 1.5px rgba(0, 0, 0, 0.14), 0 2.5px 4px rgba(0, 0, 0, 0.16)', '0 1px 2px rgba(0, 0, 0, 0.03)'],
       ['md', '0 2px 4px rgba(0, 0, 0, 0.1), 0 8px 8px rgba(0, 0, 0, 0.09), 0 18px 11px rgba(0, 0, 0, 0.05), 0 32px 13px rgba(0, 0, 0, 0.01)', '0 2px 6px rgba(0, 0, 0, 0.025), 0 8px 16px rgba(0, 0, 0, 0.04)'],
       ['lg', '0 4px 9px rgba(0, 0, 0, 0.12), 0 16px 16px rgba(0, 0, 0, 0.1), 0 36px 22px rgba(0, 0, 0, 0.06), 0 65px 26px rgba(0, 0, 0, 0.02)', '0 4px 8px rgba(0, 0, 0, 0.03), 0 16px 32px rgba(0, 0, 0, 0.05)'],
@@ -858,7 +862,7 @@ describe('simplified raised surface boundaries', () => {
       ['components/picker-list/PickerList.css', 'md'],
       ['components/property-list/PropertyList.css', 'sm'],
       ['features/markdown/editor/codemirror/completionPopup/completionPopupTheme.ts', 'md'],
-      ['features/collection/components/entry/CollectionEntry.css', 'sm'],
+      ['features/collection/components/entry/CollectionEntry.css', 'xs'],
     ] as const;
     for (const [path, elevation] of expected) {
       expect(readFileSync(join(src, path), 'utf8')).toContain(
@@ -868,7 +872,7 @@ describe('simplified raised surface boundaries', () => {
     const cover = readFileSync(join(src, 'app/layouts/page/cover/Page.Cover.css'), 'utf8');
     expect(cover).toMatch(/\.page__cover__actions\s*\{[^}]*background:\s*var\(--surface-raised\);/);
     expect(readFileSync(join(src, 'features/collection/components/entry/CollectionEntry.css'), 'utf8')).toMatch(/\.collection-entry__actions\s*\{[^}]*background:\s*var\(--surface-raised\);/);
-    expect(cover).toMatch(/box-shadow: var\(--ring-inner\),\s*var\(--ring-outer\), var\(--shadow-sm\);/);
+    expect(cover).toMatch(/box-shadow: var\(--ring-inner\),\s*var\(--ring-outer\), var\(--shadow-xs\);/);
     expect(readFileSync(join(src, 'components/input/Input.css'), 'utf8')).toContain('box-shadow: var(--ring-inner-strong), var(--ring-outer);');
     expect(readFileSync(join(src, 'components/property-list/PillListEditor.css'), 'utf8')).toContain('box-shadow: var(--ring-inner-strong), var(--ring-outer);');
   });
