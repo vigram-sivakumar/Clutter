@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionCard } from '../components/card/CollectionCard';
+import { CardTitleSection } from '../components/card/CardTitleSection';
 import { CollectionEntry } from '../components/entry/CollectionEntry';
 import type { CollectionItemSelection } from '../components/entry/CollectionSelectionCheckbox';
 import { CollectionDataList } from '../components/list/CollectionDataList';
@@ -68,7 +69,7 @@ function Cards() {
   return (
     <>
       {IDS.map((id) => (
-        <CollectionCard key={id} header={`Card ${id}`} onClick={onOpen} selection={selectionFor(id, `Card ${id}`)} />
+        <CollectionCard key={id} header={(selection) => <CardTitleSection icon="note" title={`Card ${id}`} selection={selection} />} onClick={onOpen} selection={selectionFor(id, `Card ${id}`)} />
       ))}
     </>
   );
@@ -322,12 +323,14 @@ describe('selected styling', () => {
     expect(card).toMatch(/\.collection-card--checked,[^{]*\{[^}]*outline: 2px solid var\(--border-accent\);\s*outline-offset: -2px;/);
   });
 
-  it('draws the card checkbox out of flow in the top-right, on hover or focus, and while checked (CSS contract)', () => {
+  it('swaps the card icon and checkbox in one stable leading grid, without an overlay', () => {
     const rules = css('card/CollectionCard.css');
-
-    expect(rules).toMatch(/\.collection-card__selection\s*\{[^}]*position: absolute;[^}]*top: var\(--space-8\);[^}]*right: var\(--space-8\);[^}]*display: none;/);
-    expect(rules).toMatch(/:is\(:hover, :focus-within[^)]*\)\s*>\s*\.collection-card__selection,\s*\.collection-card--checked > \.collection-card__selection,\s*\.collection-card--selecting > \.collection-card__selection\s*\{\s*display: flex;/);
-    expect(rules.match(/\.collection-card__selection\s*\{[^}]*\}/)![0]).not.toMatch(/background|border|box-shadow|filter/);
+    const slot = css('entry/CollectionEntry.css');
+    expect(rules).not.toMatch(/\.collection-card__selection\b|position:\s*absolute/);
+    expect(rules).toMatch(/\.collection-card:is\(:hover, :focus-within[^)]*\),\s*\.collection-card--checked,\s*\.collection-card--selecting\s*\{[^}]*--collection-leading-rest-visibility: hidden;[^}]*--collection-leading-hover-visibility: visible;/);
+    expect(slot).toMatch(/\.collection-entry__leading-rest\s*\{\s*visibility: var\(--collection-leading-rest-visibility, visible\);/);
+    expect(slot).toMatch(/\.collection-entry__leading-hover\s*\{\s*visibility: var\(--collection-leading-hover-visibility, hidden\);/);
+    expect(slot).toMatch(/\.collection-entry__leading-rest,\s*\.collection-entry__leading-hover\s*\{\s*grid-area: 1 \/ 1;/);
   });
 });
 
@@ -377,7 +380,7 @@ describe('selection mode styling (CSS contract)', () => {
 
     expect(entry).toMatch(/\.collection-entry--selecting \.collection-entry__leading-rest[^{]*\{\s*visibility: hidden;/);
     expect(entry).toMatch(/\.collection-entry--selecting \.collection-entry__leading-hover[^{]*\{\s*visibility: visible;/);
-    expect(card).toMatch(/\.collection-card--selecting > \.collection-card__selection\s*\{\s*display: flex;/);
+    expect(card).toMatch(/\.collection-card--selecting\s*\{[^}]*--collection-leading-rest-visibility: hidden;[^}]*--collection-leading-hover-visibility: visible;/);
     // The mode only shows checkboxes: it adds no fill, border or outline of its own.
     expect(entry + card).not.toMatch(/--selecting[^{]*\{[^}]*(background|border|outline|box-shadow)/);
   });
@@ -413,7 +416,7 @@ describe('items without a selection', () => {
     const css = readFileSync(join(COMPONENTS, 'entry/CollectionEntry.css'), 'utf8');
     expect(css).toMatch(/\.collection-entry__leading-rest,\s*\.collection-entry__leading-hover\s*\{\s*grid-area: 1 \/ 1;/);
     expect(css).toMatch(/\.collection-entry__leading--swap\s*\{\s*display: grid;/);
-    expect(css).toMatch(/\.collection-entry__leading-hover\s*\{\s*visibility: hidden;/);
+    expect(css).toMatch(/\.collection-entry__leading-hover\s*\{\s*visibility: var\(--collection-leading-hover-visibility, hidden\);/);
   });
 });
 

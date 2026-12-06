@@ -1,6 +1,6 @@
 import { forwardRef, type CSSProperties, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { buildActivationProps } from '@shared/interaction';
-import { CollectionSelectionCheckbox, selectionCaptureProps, withSelectionToggle, type CollectionItemSelection } from '../entry/CollectionSelectionCheckbox';
+import { CollectionSelectionLeading, selectionCaptureProps, withSelectionToggle, type CollectionItemSelection } from '../entry/CollectionSelectionCheckbox';
 import '../collectionTokens.css';
 import './CollectionCard.css';
 
@@ -8,8 +8,9 @@ export interface CollectionCardProps
   extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'title' | 'onClick'> {
   /** Edge-to-edge media above the details. Fills available height. */
   media?: ReactNode;
-  /** Padded details at natural height. */
-  header?: ReactNode;
+  /** Padded details at natural height. A render function receives selection
+   * for its existing leading slot; a plain header gets a selection-only slot. */
+  header?: ReactNode | ((selection: CollectionItemSelection | undefined) => ReactNode);
   /** Draw a separator between the header and the inset content. */
   divider?: boolean;
   /** Inset content filling the remaining space. */
@@ -27,8 +28,8 @@ export interface CollectionCardProps
   isEmpty?: boolean;
 
   /**
-   * Makes the card selectable: a checkbox over its top-right corner while it is hovered or focused, and for as long
-   * as it is checked — or, in selection mode, always. Positioned over the card, so it takes no room and moves nothing. Absent, the card has no checkbox.
+   * Makes the card selectable: the leading slot swaps on hover/focus, while
+   * checked, or throughout selection mode. No overlay or layout shift.
    */
   selection?: CollectionItemSelection;
 
@@ -66,7 +67,13 @@ export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(fu
   } as CSSProperties;
 
   const hasContent = children !== undefined && children !== null && children !== false && children !== true;
-  const hasHeader = header !== undefined && header !== null && header !== false && header !== true;
+  const resolvedHeader = typeof header === 'function' ? header(selection) : selection ? (
+    <div className="collection-card__plain-heading">
+      <CollectionSelectionLeading leading={null} selection={selection} />
+      {header}
+    </div>
+  ) : header;
+  const hasHeader = resolvedHeader !== undefined && resolvedHeader !== null && resolvedHeader !== false && resolvedHeader !== true;
 
   return (
     <div
@@ -90,14 +97,9 @@ export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(fu
       {media && <div className="collection-card__media">{media}</div>}
       {(hasHeader || hasContent) && (
         <div className={['collection-card__main', hasContent && 'collection-card__main--content'].filter(Boolean).join(' ')}>
-          {hasHeader && <div className="collection-card__header">{header}</div>}
+          {hasHeader && <div className="collection-card__header">{resolvedHeader}</div>}
           {hasHeader && hasContent && divider && <div className="collection-card__divider" role="separator" />}
           {hasContent && <div className="collection-card__content">{children}</div>}
-        </div>
-      )}
-      {selection && (
-        <div className="collection-card__selection">
-          <CollectionSelectionCheckbox selection={selection} />
         </div>
       )}
     </div>

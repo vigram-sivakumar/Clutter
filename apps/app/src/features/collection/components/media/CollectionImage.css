@@ -6,10 +6,9 @@
   object-fit: cover;
 }
 
-/* Inset note-card banner: 96px preferred cover height, allowed to shrink
- * when a fixed-ratio card has insufficient room for its header and content. */
+/* Inset note-card banner: fixed 96px; the clipped body takes the remaining space. */
 .collection-image--banner {
-  flex: 0 1 96px;
+  flex: 0 0 96px;
   height: 96px;
   min-height: 0;
   border-radius: var(--radius-sm);

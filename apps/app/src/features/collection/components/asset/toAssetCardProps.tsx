@@ -63,9 +63,10 @@ export function toAssetCardProps(
   return {
     aspectRatio: ASSET_CARD_ASPECT_RATIO,
     media: <AssetPreview kind={asset.kind} url={url} />,
-    header:
-      showTitle || size !== undefined || dates.length > 0 ? (
+    header: (selection) =>
+      showTitle || size !== undefined || dates.length > 0 || selection ? (
         <CardTitleSection
+          selection={selection}
           icon={showTitle ? getResourceIcon(asset.kind) : undefined}
           title={showTitle ? getResourceDisplayName(asset) : undefined}
           titleContent={showTitle ? titleContent : undefined}

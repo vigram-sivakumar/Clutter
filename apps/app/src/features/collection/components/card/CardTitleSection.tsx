@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
 import { AppIcon, type SystemIcon } from '@shared/icon';
+import { CollectionSelectionLeading, type CollectionItemSelection } from '../entry/CollectionSelectionCheckbox';
 import './CardTitleSection.css';
 
 export interface CardTitleSectionProps {
   icon?: SystemIcon;
   /** Drawn instead of `icon` when set. */
   emoji?: string;
+  /** Selection replaces the icon; hidden names keep a selection-only slot. */
+  selection?: CollectionItemSelection;
 
   title?: string;
   /** Replaces the plain-text `title` (an inline rename editor, most commonly); the title row is unchanged. */
@@ -28,6 +31,7 @@ export interface CardTitleSectionProps {
 export function CardTitleSection({
   icon,
   emoji,
+  selection,
   title,
   titleContent,
   description,
@@ -35,7 +39,7 @@ export function CardTitleSection({
   className,
 }: CardTitleSectionProps) {
   const hasTitle = titleContent !== undefined || Boolean(title);
-  const hasLeading = Boolean(icon || emoji);
+  const hasLeading = Boolean(icon || emoji || selection);
   const items = metadata ?? [];
 
   return (
@@ -45,9 +49,16 @@ export function CardTitleSection({
       {(hasLeading || hasTitle) && (
         <div className="card-title-section__heading">
           {hasLeading && (
-            <span className="card-title-section__leading">
-              <AppIcon icon={icon} emoji={emoji} />
-            </span>
+            <div className="card-title-section__leading">
+              {selection ? (
+                <CollectionSelectionLeading
+                  leading={icon || emoji ? <AppIcon icon={icon} emoji={emoji} /> : null}
+                  selection={selection}
+                />
+              ) : (
+                <AppIcon icon={icon} emoji={emoji} />
+              )}
+            </div>
           )}
           {hasTitle && <div className="card-title-section__title">{titleContent ?? title}</div>}
         </div>

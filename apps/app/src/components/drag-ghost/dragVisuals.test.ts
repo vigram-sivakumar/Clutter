@@ -497,6 +497,8 @@ describe('the stylesheet', () => {
     expect(css).toMatch(
       /\.drag-ghost \.collection-entry \.collection-entry__leading--swap \.collection-entry__leading-hover \{\s*visibility:\s*hidden;/
     );
+    expect(css).toMatch(/\.drag-ghost \.collection-card \.collection-entry__leading--swap \.collection-entry__leading-rest \{\s*visibility:\s*visible;/);
+    expect(css).toMatch(/\.drag-ghost \.collection-card \.collection-entry__leading--swap \.collection-entry__leading-hover \{\s*visibility:\s*hidden;/);
   });
 
   it('dims only the original with the shared theme token while preserving layout and pointer transparency', () => {

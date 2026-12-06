@@ -183,7 +183,7 @@ describe('dragging several checked items from a Collection View', () => {
   it('the ghost hides the selection checkbox (it belongs to the original)', () => {
     const css = readFileSync(join(__dirname, '../../../components/drag-ghost/DragGhost.css'), 'utf8');
 
-    expect(css).toMatch(/\.drag-ghost \.collection-card__selection,\s*\.drag-ghost \.collection-entry__selection-checkbox\s*\{\s*visibility: hidden;/);
+    expect(css).toMatch(/\.drag-ghost \.collection-entry__selection-checkbox\s*\{\s*visibility: hidden;/);
   });
 
   it('moves several checked folders', async () => {

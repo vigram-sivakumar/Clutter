@@ -214,6 +214,19 @@ describe('toAssetCardProps', () => {
     expect(header.querySelector('.card-title-section__heading')).toBeNull();
   });
 
+  it('preserves selection when name and metadata are hidden, without revealing the name', () => {
+    const selection = { id: 'img', checked: false, active: false, label: 'Select house', onToggle: vi.fn() };
+    const { container, queryByText } = render(<CollectionCard
+      {...toAssetCardProps(localAsset(image()), { url: 'x', visible: [] })}
+      selection={selection} />);
+    const checkbox = container.querySelector('.card-title-section__leading [role="checkbox"]')!;
+    expect(checkbox).toHaveAttribute('aria-label', 'Select house');
+    expect(queryByText('house')).toBeNull();
+    expect(container.querySelector('.collection-card__selection')).toBeNull();
+    fireEvent.click(checkbox);
+    expect(selection.onToggle).toHaveBeenCalledTimes(1);
+  });
+
   it('with the title and every metadata line off, nothing is laid over the media', () => {
     const { container } = renderCard(localAsset(image({ metadata: { ...METADATA, size: 1 } })), {
       url: 'x',

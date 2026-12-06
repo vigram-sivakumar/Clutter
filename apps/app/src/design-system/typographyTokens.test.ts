@@ -325,10 +325,10 @@ describe('canonical document typography consumers', () => {
     }
   });
 
-  it('uses a 96px preferred collection cover height and preserves shrink behaviour', () => {
+  it('uses a fixed 96px collection cover height', () => {
     const banner = [...cssRules('features/collection/components/media/CollectionImage.css')].find(({ selectors }) => selectors.trim() === '.collection-image--banner');
     expect(banner?.declarations).toContain('height: 96px;');
-    expect(banner?.declarations).toContain('flex: 0 1 96px;');
+    expect(banner?.declarations).toContain('flex: 0 0 96px;');
     expect(banner?.declarations).toContain('border-radius: var(--radius-sm);');
   });
 

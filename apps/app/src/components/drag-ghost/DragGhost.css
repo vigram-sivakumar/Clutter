@@ -124,7 +124,6 @@
 
 /* The selection checkbox belongs to the original, not to its picture. Hidden, not removed, so the clone keeps its
    exact layout. */
-.drag-ghost .collection-card__selection,
 .drag-ghost .collection-entry__selection-checkbox {
   visibility: hidden;
 }
@@ -137,6 +136,14 @@
   visibility: visible;
 }
 .drag-ghost .collection-entry .collection-entry__leading--swap .collection-entry__leading-hover {
+  visibility: hidden;
+}
+
+/* Card headers use the same slot. Restore its resting icon in a drag clone. */
+.drag-ghost .collection-card .collection-entry__leading--swap .collection-entry__leading-rest {
+  visibility: visible;
+}
+.drag-ghost .collection-card .collection-entry__leading--swap .collection-entry__leading-hover {
   visibility: hidden;
 }
 

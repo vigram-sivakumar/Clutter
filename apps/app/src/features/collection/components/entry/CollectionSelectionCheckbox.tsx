@@ -1,6 +1,7 @@
-import type { MouseEvent } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Checkbox } from '@components/checkbox/Checkbox';
 import { NESTED_INTERACTIVE_SELECTOR } from '@shared/interaction';
+import './CollectionEntry.css';
 
 /**
  * What a collection item carries when it can be selected: whether it is, how to flip that, and the name the
@@ -17,12 +18,27 @@ export interface CollectionItemSelection {
   readonly label: string;
 }
 
-/** The one selection checkbox every layout draws (the entry's leading slot, the card's corner). A click on it is its own — it never opens the item. */
+/** The one selection checkbox every layout draws in its leading slot. A click on it is its own — it never opens the item. */
 export function CollectionSelectionCheckbox({ selection }: { selection: CollectionItemSelection }) {
   return (
     <span className="collection-entry__selection-checkbox">
       <Checkbox isChecked={selection.checked} ariaLabel={selection.label} onCheckedChange={selection.onToggle} />
     </span>
+  );
+}
+
+/** Shared fixed leading grid: the inactive icon and checkbox occupy one cell. */
+export function CollectionSelectionLeading({ leading, selection }: {
+  leading: ReactNode;
+  selection: CollectionItemSelection;
+}) {
+  return (
+    <div className="collection-entry__leading collection-entry__leading--swap">
+      <span className="collection-entry__leading-rest">{leading}</span>
+      <span className="collection-entry__leading-hover">
+        <CollectionSelectionCheckbox selection={selection} />
+      </span>
+    </div>
   );
 }
 

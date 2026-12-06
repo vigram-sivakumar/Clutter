@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionCard } from './CollectionCard';
+import { CardTitleSection } from './CardTitleSection';
 
 afterEach(cleanup);
 
@@ -200,6 +201,28 @@ describe('CollectionCard — interaction', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it.each([undefined, '🌊'])('shares one leading slot between the icon or emoji and selection (%s)', (emoji) => {
+    const onOpen = vi.fn();
+    const onToggle = vi.fn();
+    const selection = { id: 'n', label: 'Select Plan', active: false, checked: false, onToggle };
+    const { container, rerender } = render(
+      <CollectionCard header={(state) => <CardTitleSection icon="note" emoji={emoji} title="Plan" selection={state} />}
+        selection={selection} onClick={onOpen} />
+    );
+    const leading = container.querySelector('.card-title-section__leading .collection-entry__leading--swap')!;
+    expect(leading.querySelector(emoji ? '.collection-entry__leading-rest .emoji-icon' : '.collection-entry__leading-rest .app-icon svg')).not.toBeNull();
+    const box = screen.getByRole('checkbox', { hidden: true });
+    expect(leading.querySelector('.collection-entry__leading-hover')?.contains(box)).toBe(true);
+    expect(container.querySelector('.collection-card__selection')).toBeNull();
+    fireEvent.click(box);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
+    rerender(<CollectionCard header={(state) => <CardTitleSection icon="note" emoji={emoji} title="Plan" selection={state} />}
+      selection={{ ...selection, checked: true, active: true }} onClick={onOpen} />);
+    expect(card(container)).toHaveClass('collection-card--checked', 'collection-card--selecting');
+    expect(box).toHaveAttribute('aria-checked', 'true');
+  });
+
   it('a nested interactive element keeps its own click and never opens the card', () => {
     const onClick = vi.fn();
     const onNested = vi.fn();
@@ -239,8 +262,8 @@ describe('CollectionCard.css', () => {
     );
   });
 
-  it('positions nothing over anything else but the hover corner: no other absolute positioning, no scrim', () => {
-    expect(css.replace(/\.collection-card__selection\s*\{[^}]*\}/, '')).not.toMatch(/position:\s*absolute/);
+  it('has no absolute checkbox overlay or scrim', () => {
+    expect(css).not.toMatch(/position:\s*absolute|\.collection-card__selection\b/);
     expect(css).not.toMatch(/gradient/);
   });
 

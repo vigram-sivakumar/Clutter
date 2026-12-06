@@ -5,7 +5,7 @@ import {
   type ReactNode,
 } from 'react';
 import { buildActivationProps } from '@shared/interaction';
-import { CollectionSelectionCheckbox, selectionCaptureProps, withSelectionToggle, type CollectionItemSelection } from './CollectionSelectionCheckbox';
+import { CollectionSelectionLeading, selectionCaptureProps, withSelectionToggle, type CollectionItemSelection } from './CollectionSelectionCheckbox';
 import './CollectionEntry.css';
 
 /**
@@ -89,22 +89,11 @@ export const CollectionEntry = forwardRef<HTMLDivElement, CollectionEntryProps>(
           {(leading || titleContent || title) && (
             <div className="collection-entry__body">
               <div className="collection-entry__heading">
-                {leading && (
-                  <div className={['collection-entry__leading', selection && 'collection-entry__leading--swap'].filter(Boolean).join(' ')}>
-                    {selection ? (
-                      <>
-                        <span className="collection-entry__leading-rest">
-                          {leading}
-                        </span>
-                        <span className="collection-entry__leading-hover">
-                          <CollectionSelectionCheckbox selection={selection} />
-                        </span>
-                      </>
-                    ) : (
-                      leading
-                    )}
-                  </div>
-                )}
+                {leading && (selection ? (
+                  <CollectionSelectionLeading leading={leading} selection={selection} />
+                ) : (
+                  <div className="collection-entry__leading">{leading}</div>
+                ))}
                 {(titleContent || title) && (
                   <div className="collection-entry__title">
                     {titleContent ?? title}

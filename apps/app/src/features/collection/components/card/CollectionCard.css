@@ -87,21 +87,19 @@
   overflow: hidden;
 }
 
-/* ---- selection: the checkbox over the card's top-right, out of flow (so nothing shifts), above the media; shown on hover or focus (`:focus-within`, so Tab can reach it without it vanishing mid-move), while checked, and in selection mode (some item is checked) on every card ---- */
-.collection-card__selection {
-  position: absolute;
-  top: var(--space-8);
-  right: var(--space-8);
-  z-index: 1;
-  display: none;
-  align-items: center;
-  justify-content: center;
+/* The card supplies its interaction state to the shared leading grid.
+ * The checkbox occupies the icon's original space, not an overlay. */
+.collection-card:is(:hover, :focus-within, [data-context-menu-open='true']),
+.collection-card--checked,
+.collection-card--selecting {
+  --collection-leading-rest-visibility: hidden;
+  --collection-leading-hover-visibility: visible;
 }
-.collection-card:is(:hover, :focus-within, [data-context-menu-open='true'])
-  > .collection-card__selection,
-.collection-card--checked > .collection-card__selection,
-.collection-card--selecting > .collection-card__selection {
+.collection-card__plain-heading {
   display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-width: 0;
 }
 /* A checked card: the selection border, 2px — drawn as an inset outline (over the media too, which an inset shadow would sit under), so the card's size never changes. */
 .collection-card--checked,

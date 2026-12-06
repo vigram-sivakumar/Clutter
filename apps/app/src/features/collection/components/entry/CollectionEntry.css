@@ -53,8 +53,11 @@ stays while it is checked. In selection mode (some item is checked) every entry 
   align-items: center;
   justify-content: center;
 }
+.collection-entry__leading-rest {
+  visibility: var(--collection-leading-rest-visibility, visible);
+}
 .collection-entry__leading-hover {
-  visibility: hidden;
+  visibility: var(--collection-leading-hover-visibility, hidden);
 }
 .collection-entry--layout-list:is(:hover, :focus-within)
   .collection-entry__leading-rest,

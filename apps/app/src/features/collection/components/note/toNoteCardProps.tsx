@@ -41,8 +41,9 @@ export function toNoteCardProps(
   const coverUrl = visible.includes('cover') ? resolveNoteCoverUrl(entry.values.cover, false, resolvers) : null;
 
   return {
-    header: (
+    header: (selection) => (
       <CardTitleSection
+        selection={selection}
         icon="note"
         emoji={entry.emoji ?? undefined}
         title={entry.values.name}
