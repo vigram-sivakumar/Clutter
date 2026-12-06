@@ -36,6 +36,7 @@
   flex: none;
   border-radius: var(--radius-sm);
   background: var(--foreground-primary);
+  opacity: var(--opacity-high);
 }
 
 @keyframes snapshot-note-body-pulse {
