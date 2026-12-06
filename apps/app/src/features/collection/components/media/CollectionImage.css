@@ -8,10 +8,10 @@
 
 /* Inset banner: keep the previous 56px cover height and crop, with rounded corners. */
 .collection-image--banner {
-  flex: 0 1 56px;
-  height: 56px;
+  flex: 0 1 74px;
+  height: 74px;
   min-height: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
 }
 
 .collection-image__fallback {
