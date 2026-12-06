@@ -61,8 +61,6 @@ stays while it is checked. In selection mode (some item is checked) every entry 
 }
 .collection-entry--layout-list:is(:hover, :focus-within)
   .collection-entry__leading-rest,
-.collection-entry--folder-card:is(:hover, :focus-within)
-  .collection-entry__leading-rest,
 :is(:hover, :focus-within)
   > .collection-entry--layout-cell
   .collection-entry__leading-rest,
@@ -71,8 +69,6 @@ stays while it is checked. In selection mode (some item is checked) every entry 
   visibility: hidden;
 }
 .collection-entry--layout-list:is(:hover, :focus-within)
-  .collection-entry__leading-hover,
-.collection-entry--folder-card:is(:hover, :focus-within)
   .collection-entry__leading-hover,
 :is(:hover, :focus-within)
   > .collection-entry--layout-cell
@@ -162,33 +158,9 @@ stays while it is checked. In selection mode (some item is checked) every entry 
   padding-block: var(--space-6);
 }
 
-/* Table name column only (not folder cards, which are also layout-cell): the description sits under the title, clear of the leading icon. */
+/* Table name column: the description sits under the title, clear of the leading icon. */
 .collection-entry--name-cell .collection-entry__description {
   padding-left: calc(var(--space-20) + var(--space-6));
-}
-
-/* Folder Cards */
-.collection-entry--folder-card .collection-entry__description {
-  display: flex;
-  gap: var(--space-6);
-}
-.collection-entry--folder-card {
-  background: var(--surface-layer);
-  border: 1px solid var(--border-medium);
-  border-radius: var(--radius-lg);
-}
-.collection-entry--folder-card-new {
-  color: var(--foreground-tertiary);
-  background: transparent;
-  border: 1px solid var(--border-medium);
-  border-radius: var(--radius-lg);
-}
-.collection-entry--folder-card-new .collection-entry__main {
-  justify-content: center;
-}
-/* The body now fills the main row, so centering the main row alone no longer centers the icon. */
-.collection-entry--folder-card-new .collection-entry__heading {
-  justify-content: center;
 }
 
 /* The unchecked checkbox is an outline circle, which disappears into a cover or picture; filling the circle itself (no box, border or shadow around it) keeps it readable over anything. */
@@ -199,30 +171,11 @@ stays while it is checked. In selection mode (some item is checked) every entry 
   fill: var(--surface-primary);
 }
 
-/* A checked folder card: the selection border, 2px — inset outline (same contract as `CollectionCard`). */
-.collection-entry--folder-card.collection-entry--checked,
-.collection-entry--folder-card.collection-entry--checked:is(
-    :hover,
-    [data-context-menu-open='true']
-  ) {
-  border-color: var(--border-accent);
-  outline: 2px solid var(--border-accent);
-  outline-offset: -2px;
-}
-
 /* Interaction States */
 
 /* Hover belongs to the list layout; a cell sits inside a table row, which owns its hover. */
-.collection-entry--layout-list:is(:hover, [data-context-menu-open='true']),
-.collection-entry--folder-card-new:is(:hover, [data-context-menu-open='true']) {
+.collection-entry--layout-list:is(:hover, [data-context-menu-open='true']) {
   background: var(--surface-hover);
-}
-.collection-entry--folder-card:is(:hover, [data-context-menu-open='true']) {
-  background: color-mix(
-    in srgb,
-    var(--surface-layer) 99%,
-    rgb(var(--state-base)) 1%
-  );
 }
 /* A checked list row: the selection background (the one a checked table row has), over its hover. The class existed but nothing styled it, so a checked list row looked unselected. */
 .collection-entry--layout-list.collection-entry--checked,

@@ -25,7 +25,7 @@ export interface CollectionEntryProps extends Omit<
   leading?: ReactNode;
   /**
    * Makes the entry selectable: a checkbox takes the leading slot's place while the entry is hovered or focused (a
-   * list row, a folder card) or its table row is (a name cell), and stays while it is checked — or, in selection mode, always — the same box, so
+   * list row) or its table row is (a name cell), and stays while it is checked — or, in selection mode, always — the same box, so
    * nothing shifts. Absent, the entry has no checkbox. Needs a `leading` to take the place of.
    */
   selection?: CollectionItemSelection;

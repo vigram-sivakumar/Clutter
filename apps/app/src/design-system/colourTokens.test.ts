@@ -156,7 +156,7 @@ describe('shared border colour contract', () => {
     expect(empty).toContain('background: transparent;');
     expect(empty).not.toMatch(/border(?:-color)?:/);
     expect(cards).toMatch(/\.collection-card\s*\{[^}]*border:\s*1px solid var\(--border-medium\)/);
-    expect(entry).toMatch(/\.collection-entry--folder-card-new\s*\{[^}]*background:\s*transparent;[^}]*border:\s*1px solid var\(--border-medium\)/);
+    expect(entry).not.toMatch(/\.collection-entry--folder-card/);
     expect(readFileSync(join(site, 'site.css'), 'utf8')).toMatch(/\.components li\s*\{[^}]*border-top:\s*1px solid var\(--border-medium\)/);
   });
 

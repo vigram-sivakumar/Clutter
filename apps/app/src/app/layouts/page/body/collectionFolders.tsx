@@ -1,10 +1,9 @@
-import './collectionFolders.css';
-import { AppIcon } from '@shared/icon';
 import type { CollectionEntryModel } from '@features/collection/page/CollectionEntryModel';
 import { CollectionGrid } from '@features/collection/components/grid/CollectionGrid';
-import { CollectionEntry } from '@features/collection/components/entry/CollectionEntry';
+import { CollectionCard } from '@features/collection/components/card/CollectionCard';
+import { CreateCard } from './collectionCreate';
 import type { CollectionItemSelection } from '@features/collection/components/entry/CollectionSelectionCheckbox';
-import { FOLDER_GRID, toFolderEntryProps } from '@features/collection/components/folder/toFolderEntryProps';
+import { FOLDER_GRID, toFolderCardProps } from '@features/collection/components/folder/toFolderCardProps';
 
 /**
  * The folders section every collection that holds folders draws at the top: one generic card per
@@ -23,22 +22,15 @@ export function renderFolderGrid(
   return (
     <CollectionGrid {...FOLDER_GRID}>
       {entries.map((entry) => (
-        <CollectionEntry
+        <CollectionCard
           key={entry.id}
-          {...toFolderEntryProps(entry)}
+          {...toFolderCardProps(entry)}
           selection={selectionFor?.(entry)}
           {...dragProps?.(entry)}
         />
       ))}
       {onCreateFolder && (
-        <CollectionEntry
-          layout="cell"
-          className="collection-entry--folder-card collection-entry--folder-card-new"
-          leading={<AppIcon icon="plus" />}
-          title=""
-          aria-label="New folder"
-          onClick={onCreateFolder}
-        />
+        <CreateCard label="New folder" onCreate={onCreateFolder} />
       )}
     </CollectionGrid>
   );

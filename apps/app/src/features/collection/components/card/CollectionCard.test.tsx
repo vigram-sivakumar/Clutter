@@ -267,6 +267,10 @@ describe('CollectionCard.css', () => {
     expect(css).not.toMatch(/gradient/);
   });
 
+  it('uses a shared 12px inset and centres the header-only compact card', () => {
+    expect(css).toMatch(/\.collection-card__main:only-child:not\(\.collection-card__main--content\)\s*\{[^}]*justify-content:\s*center;[^}]*padding:\s*var\(--space-12\);/);
+  });
+
   it('the main section owns the inset and gap; content has no bottom padding', () => {
     expect(css).toMatch(/\.collection-card__main\s*\{[^}]*padding:\s*var\(--collection-card-inset\)[^}]*gap:\s*var\(--collection-card-inset\)/);
     expect(css).toMatch(/\.collection-card__main--content\s*\{[^}]*padding:\s*var\(--space-12\) var\(--space-12\) 0/);

@@ -58,6 +58,13 @@
   padding: var(--collection-card-inset);
   gap: var(--collection-card-inset);
 }
+/* A header-only card without media uses the same 12px inset as a note.
+ * Centre a single title in its allocated compact row when there are no counts. */
+.collection-card__main:only-child:not(.collection-card__main--content) {
+  flex: 1 1 auto;
+  justify-content: center;
+  padding: var(--space-12);
+}
 /* With content: it fills what the media leaves, and has no bottom padding, so the content runs to the card's bottom edge. */
 .collection-card__main--content {
   flex: 1 1 0;
