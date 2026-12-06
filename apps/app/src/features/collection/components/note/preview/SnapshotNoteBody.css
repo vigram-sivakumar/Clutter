@@ -4,6 +4,10 @@
   pointer-events: none;
 }
 
+.snapshot-note-body__layers {
+  position: relative;
+}
+
 .snapshot-note-body__image {
   display: block;
   width: 100%;
@@ -33,8 +37,34 @@
   50% { opacity: .11; }
 }
 
+/* Animate the outer skeleton layer independently of its existing pulse.
+ * Both layers start together at the same body origin, below any cover. */
+.snapshot-note-body__skeleton-layer--fading {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  animation: snapshot-note-body-fade-out var(--snapshot-crossfade-duration) ease both;
+}
+
+.snapshot-note-body__image--fading {
+  animation: snapshot-note-body-fade-in var(--snapshot-crossfade-duration) ease both;
+}
+
+@keyframes snapshot-note-body-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes snapshot-note-body-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .snapshot-note-body__skeleton { animation: none; }
+  .snapshot-note-body__skeleton,
+  .snapshot-note-body__image--fading,
+  .snapshot-note-body__skeleton-layer--fading { animation: none; }
+  .snapshot-note-body__skeleton-layer--fading { opacity: 0; }
 }
 
 /* Decode without pushing the loader outside the clipped card body. */

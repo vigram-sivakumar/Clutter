@@ -1036,3 +1036,16 @@ The current DEV-only gate means a normal packaged app cannot exercise the new co
 Full portable, build, architecture, native (Apple Silicon and Intel), dependency-security and release checks remain required at the single final main-promotion checkpoint per §63. Existing root dependency advisory failure is separately tracked; do not silently waive it. No intermediate automatic regression runs and no tests deleted or weakened. Obtain explicit main promotion approval and use fast-forward only; no release authorised by this handoff.
 
 Owner acceptance record: pending. Exact final production runtime tree, packaged evidence, complete verification and promotion approval: pending.
+
+## 71. Owner-approved minimum visible skeleton and simultaneous crossfade (candidate)
+
+Base `6885ca99d5169d6d48c44d4db025ebeafd3fd200`. Owner compared 1000ms/1200ms loading and approved 1000ms hold plus concurrent 200ms fade-out/fade-in (1200ms total minimum). Post-migration UI/Features (§12), rules 4/7/8/11/13/14, workflow §7 and the owner-approved §63 batch apply. Replace only the immediate decoded-image swap and separately mounted pending/decoding skeleton in existing SnapshotNoteBody; no public API, new subsystem, native bridge, cache format, service, resolver, scheduler, source/selection/history or hover trigger change. Keep the fixed card viewport, cover and bottom fade. No new persistence operation or spec amendment beyond the approved presentation behaviour.
+
+| Contract | Preservation / coverage |
+| --- | --- |
+| §§55–56 no blank nonempty body and four-bar pulse | One persistent skeleton through pending, retry and decode; visible monotonic hold starts at actual visible loading, not on each capture retry. 1600ms inner pulse unchanged; outer 200ms ease opacity fade overlaps decoded image fade at the same origin. Cover outside layers. Empty remains blank. |
+| §§39/55 current image only, visible lease and retry | Timer is component-local and only governs presentation; no scheduling delay. Exact loaded object identity guards reveal; invalidation, image replacement, offscreen, empty, navigation and unmount remove stale pixels and cancel pending effects. Existing object URL ownership and service failure reporting retained. |
+| Cached and accessibility paths | Synchronously decoded ready image on visible entry skips hold/fade; a cache hit that still needs asynchronous decoding is a real visible loading cycle. Reduced motion keeps minimum hold but swaps immediately, no pulse or crossfade. Offscreen dwell does not count. This clarifies the agreed immediate reduced-motion transition rather than removing the loading hold. |
+| §70 A3/A4 and prior regression cases | Existing load assertions migrated to the approved timing with fake monotonic clock; add fast/slow decode, retry continuity, immediate decoded hit, invalidation/offscreen cancellation, reduced motion and hover crossfade assertions. Existing activation, failure/empty and URL disposal coverage retained. |
+
+Source-reviewed only; no local build, tests or hosted CI regression initiated. Final visual verification in WebKit (light/dark, cover, clip/fade, cold/warm, rapid scroll/reopen, reduced motion and hover) still required. Manual checklist §70 now refers to this later runtime candidate and includes the 1000ms + 200ms timing. No production cutover, main merge or release.

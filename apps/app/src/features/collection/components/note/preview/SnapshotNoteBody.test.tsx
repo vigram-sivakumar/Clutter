@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SnapshotConsumerContext, type SnapshotConsumer } from '../../../snapshots/SnapshotConsumerContext';
 import type { SnapshotState } from '../../../snapshots/SnapshotService';
 import { SnapshotNoteBody } from './SnapshotNoteBody';
@@ -10,7 +10,26 @@ import { CollectionCard } from '../../card/CollectionCard';
 import { toNoteCardProps } from '../toNoteCardProps';
 import { noteEntry } from '../../../testing/collectionEntry';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+function expectCrossfade(container: HTMLElement) {
+  expect(container.querySelector('.snapshot-note-body__image')).not.toHaveClass('snapshot-note-body__image--loading');
+  expect(container.querySelector('.snapshot-note-body__image')).toHaveClass('snapshot-note-body__image--fading');
+  expect(container.querySelector('.snapshot-note-body__skeleton-layer')).toHaveClass('snapshot-note-body__skeleton-layer--fading');
+}
+function finishCrossfade(container: HTMLElement) {
+  expectCrossfade(container);
+  advance(199);
+  expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
+  advance(1);
+  expect(container.querySelector('.snapshot-note-body__skeleton')).toBeNull();
+  expect(container.querySelector('.snapshot-note-body__image')).not.toHaveClass('snapshot-note-body__image--fading');
+}
 
 function fixture() {
   let version = 0;
@@ -73,8 +92,11 @@ describe('snapshot note body', () => {
     expect(container.querySelector('img')).toHaveClass('snapshot-note-body__image--loading');
     expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
     fireEvent.load(container.querySelector('img')!);
-    expect(container.querySelector('img')).not.toHaveClass('snapshot-note-body__image--loading');
-    expect(container.querySelector('.snapshot-note-body__skeleton')).toBeNull();
+    advance(999);
+    expect(container.querySelector('img')).toHaveClass('snapshot-note-body__image--loading');
+    expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
+    advance(1);
+    finishCrossfade(container);
     f.publish({ status: 'pending' });
     expect(container.querySelector('img')).toBeNull();
     expect(f.revoke).toHaveBeenCalledOnce();
@@ -125,7 +147,85 @@ describe('snapshot note body', () => {
     expect(container.querySelector('img')).toBeNull();
     f.publish(ready());
     fireEvent.load(container.querySelector('img')!);
+    advance(1000);
+    finishCrossfade(container);
+  });
+
+
+  it('holds one continuous visible skeleton across retries and starts the fade immediately after a slow decode', () => {
+    const f = fixture();
+    const { container } = render(<SnapshotConsumerContext.Provider value={f.service}>
+      <SnapshotNoteBody pageId="a" markdown="Body" />
+    </SnapshotConsumerContext.Provider>);
+    const skeleton = container.querySelector('.snapshot-note-body__skeleton');
+    f.visible(true);
+    advance(400);
+    f.publish({ status: 'failed' });
+    advance(300);
+    f.publish(ready());
+    expect(container.querySelector('.snapshot-note-body__skeleton')).toBe(skeleton);
+    advance(600);
+    fireEvent.load(container.querySelector('img')!);
+    finishCrossfade(container);
+  });
+
+  it('does not add a hold or fade for a ready image already decoded at visible entry', () => {
+    const f = fixture();
+    vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(720);
+    f.publish(ready());
+    const { container } = render(<SnapshotConsumerContext.Provider value={f.service}>
+      <SnapshotNoteBody pageId="a" markdown="Body" />
+    </SnapshotConsumerContext.Provider>);
+    f.visible(true);
     expect(container.querySelector('.snapshot-note-body__skeleton')).toBeNull();
+    expect(container.querySelector('img')).not.toHaveClass('snapshot-note-body__image--loading');
+    expect(container.querySelector('img')).not.toHaveClass('snapshot-note-body__image--fading');
+  });
+
+  it('cancels the hold and fade on invalidation and offscreen transitions without showing old pixels', () => {
+    const f = fixture();
+    const { container, unmount } = render(<SnapshotConsumerContext.Provider value={f.service}>
+      <SnapshotNoteBody pageId="a" markdown="Body" />
+    </SnapshotConsumerContext.Provider>);
+    f.visible(true);
+    f.publish(ready());
+    fireEvent.load(container.querySelector('img')!);
+    advance(500);
+    f.publish({ status: 'pending' });
+    expect(container.querySelector('img')).toBeNull();
+    advance(500);
+    expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
+    f.publish(ready());
+    fireEvent.load(container.querySelector('img')!);
+    expectCrossfade(container);
+    f.visible(false);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('.snapshot-note-body__skeleton-layer')).not.toHaveClass('snapshot-note-body__skeleton-layer--fading');
+    advance(200);
+    expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
+    f.visible(true);
+    fireEvent.load(container.querySelector('img')!);
+    advance(999);
+    expect(container.querySelector('img')).toHaveClass('snapshot-note-body__image--loading');
+    unmount();
+    expect(f.revoke).toHaveBeenCalledTimes(3);
+  });
+
+  it('swaps immediately after the minimum hold with reduced motion, without a crossfade', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const f = fixture();
+    const { container } = render(<SnapshotConsumerContext.Provider value={f.service}>
+      <SnapshotNoteBody pageId="a" markdown="Body" />
+    </SnapshotConsumerContext.Provider>);
+    f.visible(true);
+    f.publish(ready());
+    fireEvent.load(container.querySelector('img')!);
+    advance(999);
+    expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
+    advance(1);
+    expect(container.querySelector('.snapshot-note-body__skeleton')).toBeNull();
+    expect(container.querySelector('img')).not.toHaveClass('snapshot-note-body__image--fading');
   });
 
   it('keeps loading before the service is attached', () => {
@@ -189,7 +289,8 @@ describe('floating note preview snapshot consumer', () => {
     f.publish(ready());
     const raster = container.querySelector('img.snapshot-note-body__image')!;
     fireEvent.load(raster);
-    expect(container.querySelector('.snapshot-note-body__skeleton')).toBeNull();
+    advance(1000);
+    finishCrossfade(container);
     expect(container.querySelector('.note-page-canvas__page, .cm-editor, [tabindex], button, a')).toBeNull();
     unmount();
     expect(f.release).toHaveBeenCalledOnce();
