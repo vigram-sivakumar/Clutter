@@ -209,7 +209,9 @@ describe('a folder has one sort, shared by its sidebar level and its collection 
 
 describe('pickSidebarSort — the one Sort by rule', () => {
   it('re-picking the active key flips its direction; another key starts in its own default; Manual has none', () => {
-    expect(pickSidebarSort(undefined, 'name')).toEqual({ key: 'name', direction: 'down' });
+    expect(pickSidebarSort(undefined, 'name')).toEqual({ key: 'name', direction: 'up' });
+    expect(pickSidebarSort({ key: 'name', direction: 'up' }, 'name')).toEqual(BY_NAME);
+    expect(pickSidebarSort({ key: 'kind', direction: 'down' }, 'name')).toEqual({ key: 'name', direction: 'up' });
     expect(pickSidebarSort(BY_NAME, 'name')).toEqual({ key: 'name', direction: 'up' });
     expect(pickSidebarSort(BY_NAME, 'updated')).toEqual({ key: 'updated', direction: 'down' });
     expect(pickSidebarSort(BY_NAME, 'created')).toEqual({ key: 'created', direction: 'down' });
@@ -249,7 +251,7 @@ describe('the collection page menu offers the sidebar sort for a folder', () => 
 
 
 describe('shared folder sort without a saved preference', () => {
-  it('offers all four choices without a tick and the first Name selection is A–Z', () => {
+  it('shows default Name A–Z as active and reverses it on the first click', () => {
     const onChange = vi.fn();
     const onSortChange = vi.fn();
     const { container } = render(
@@ -265,13 +267,14 @@ describe('shared folder sort without a saved preference', () => {
     const row = (label: string) => [...document.querySelectorAll('[role="menuitem"]')]
       .find(item => item.querySelector('.menu__item-label')?.textContent?.trim() === label)!;
     fireEvent.click(row('Sort by'));
-    for (const label of ['Name', 'Created', 'Last edited', 'Manual']) {
+    expect(row('Name').querySelector('.entry__meta')?.textContent).toBe('A–Z');
+    for (const label of ['Created', 'Last edited', 'Manual']) {
       expect(row(label)).toBeInTheDocument();
       expect(row(label).querySelector('[data-icon="tick"]')).toBeNull();
       expect(row(label).querySelector('.entry__meta')).toBeNull();
     }
     fireEvent.click(row('Name'));
-    expect(onChange).toHaveBeenCalledWith(BY_NAME);
+    expect(onChange).toHaveBeenCalledWith({ key: 'name', direction: 'up' });
     expect(onSortChange).not.toHaveBeenCalled();
   });
 });

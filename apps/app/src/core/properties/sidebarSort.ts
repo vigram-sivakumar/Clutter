@@ -50,13 +50,19 @@ export function defaultSidebarSortDirection(_key: SidebarSortKey): SortDirection
  * behind every "Sort by" menu of a folder's order — the sidebar's and the folder's collection page's.
  */
 export function pickSidebarSort(current: SidebarSort | undefined, key: SidebarSortKey): SidebarSort {
-  return current?.key === key && key !== 'manual'
-    ? { key, direction: current.direction === 'down' ? 'up' : 'down' }
+  const effective = effectiveSidebarSort(current);
+  return effective.key === key && key !== 'manual'
+    ? { key, direction: effective.direction === 'down' ? 'up' : 'down' }
     : { key, direction: defaultSidebarSortDirection(key) };
 }
 
-/** Effective alphabetical ordering for a folder without a chosen sort; not an active selection. */
+/** Effective alphabetical ordering for a folder without a saved sort. */
 export const DEFAULT_SIDEBAR_SORT: SidebarSort = { key: 'name', direction: 'down' };
+
+/** The active ordering shown in both menus, including the implicit default and retired Kind alias. */
+export function effectiveSidebarSort(sort: SidebarSort | undefined): SidebarSort {
+  return sort?.key === 'kind' ? { key: 'name', direction: sort.direction } : sort ?? DEFAULT_SIDEBAR_SORT;
+}
 
 export function isSidebarSortKey(value: unknown): value is SidebarSortKey {
   return SIDEBAR_SORT_OPTIONS.some((option) => option.key === value);

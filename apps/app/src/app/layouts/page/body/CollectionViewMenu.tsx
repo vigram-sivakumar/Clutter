@@ -9,7 +9,7 @@ import { AppIcon } from '@shared/icon';
 import type { SystemIcon } from '@shared/icon';
 import { propertyLabel, type PropertyId } from '@core/properties/collectionProperties';
 import { sortDirectionLabel, type CollectionSort } from '@core/properties/collectionSort';
-import { SIDEBAR_SORT_OPTIONS, pickSidebarSort, type SidebarSort } from '@core/properties/sidebarSort';
+import { SIDEBAR_SORT_OPTIONS, effectiveSidebarSort, pickSidebarSort, type SidebarSort } from '@core/properties/sidebarSort';
 import type { CollectionLayout, CollectionGroupBy } from '@core/properties/collectionViewConfig';
 import type { ResolvedCollectionView } from '@core/presentation/collection/resolveCollectionView';
 
@@ -235,15 +235,16 @@ export function CollectionViewMenu({ view, onLayoutChange, onPropertyChange, onS
                 <>
                   {levelSort &&
                     SIDEBAR_SORT_OPTIONS.map(({ key, label }) => {
-                      const isActive = levelSort.sort?.key === key;
+                      const current = effectiveSidebarSort(levelSort.sort);
+                      const isActive = current.key === key;
 
                       return (
                         <MenuItem
                           key={key}
                           leading={isActive ? <AppIcon icon="tick" /> : <span className="app-icon" />}
                           trailing={
-                            isActive && levelSort.sort && key !== 'manual' && key !== 'kind'
-                              ? sortDirectionLabel(key, levelSort.sort.direction)
+                            isActive && key !== 'manual' && key !== 'kind'
+                              ? sortDirectionLabel(key, current.direction)
                               : undefined
                           }
                           onClick={(event) => {

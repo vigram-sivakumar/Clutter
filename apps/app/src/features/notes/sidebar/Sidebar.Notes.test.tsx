@@ -1381,7 +1381,7 @@ describe('Notes: the Folders section\'s three-dot menu sorts the vault root (ADR
     expect(within(menu).queryByText('Kind')).not.toBeInTheDocument();
   });
 
-  it('ticks only an explicit sort choice', () => {
+  it('ticks the effective sort, including default Name', () => {
     const deps = setup([makeFolder('f1', `${ROOT}/Projects`)]);
     const view = renderNotes(deps, { getFolderSort: () => undefined });
     openMenu();
@@ -1391,14 +1391,23 @@ describe('Notes: the Folders section\'s three-dot menu sorts the vault root (ADR
         .getAllByRole('menuitem')
         .filter((item) => item.querySelector('.entry__leading svg') !== null)
         .map((item) => item.querySelector('.menu__item-label')?.textContent?.trim());
-    expect(ticked()).toEqual([]);
-    expect(within(screen.getByRole('menu')).queryByText('A–Z')).not.toBeInTheDocument();
+    expect(ticked()).toEqual(['Name']);
+    expect(within(screen.getByRole('menu')).getByText('A–Z')).toBeInTheDocument();
     view.unmount();
 
     renderNotes(deps, { getFolderSort: () => ({ key: 'updated', direction: 'down' }) });
     openMenu();
     expect(ticked()).toEqual(['Last edited']);
     expect(within(screen.getByRole('menu')).getByText('Newest first')).toBeInTheDocument();
+  });
+
+  it('first Name click reverses the implicit alphabetical root order', () => {
+    const deps = setup([makeFolder('f1', `${ROOT}/Projects`)]);
+    const onFolderSortChange = vi.fn();
+    renderNotes(deps, { getFolderSort: () => undefined, onFolderSortChange });
+    openMenu();
+    fireEvent.click(within(screen.getByRole('menu')).getByText('Name'));
+    expect(onFolderSortChange).toHaveBeenCalledExactlyOnceWith(null, { key: 'name', direction: 'up' });
   });
 
   it.each([

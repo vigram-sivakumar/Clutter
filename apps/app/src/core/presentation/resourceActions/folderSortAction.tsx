@@ -1,5 +1,5 @@
 import { sortDirectionLabel } from '@core/properties/collectionSort';
-import { SIDEBAR_SORT_OPTIONS, type SidebarSort } from '@core/properties/sidebarSort';
+import { SIDEBAR_SORT_OPTIONS, effectiveSidebarSort, type SidebarSort } from '@core/properties/sidebarSort';
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 
 import type { ResourceActionContext, ResourceActionDefinition } from './resourceActionTypes';
@@ -23,14 +23,15 @@ export const FOLDER_SORT_BY: ResourceActionDefinition = {
   panel: (context) => ({
     title: 'Sort by',
     items: SIDEBAR_SORT_OPTIONS.map(({ key, label }) => {
-      const isActive = context.sort?.key === key;
+      const sort = effectiveSidebarSort(context.sort);
+      const isActive = sort.key === key;
       return {
         id: `${SORT_MENU_ID_PREFIX}${key}`,
         label,
         icon: isActive ? 'tick' : undefined,
         reserveIconSpace: true,
-        trailing: context.sort && isActive && key !== 'manual' && key !== 'kind'
-          ? sortDirectionLabel(key, context.sort.direction)
+        trailing: isActive && key !== 'manual' && key !== 'kind'
+          ? sortDirectionLabel(key, sort.direction)
           : undefined,
       };
     }),
