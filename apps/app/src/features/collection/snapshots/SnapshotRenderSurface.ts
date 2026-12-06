@@ -13,6 +13,69 @@ export type SnapshotResolvers = Pick<BuildEditorExtensionsOptions,
   'resolveWikiLink' | 'resolveEmbedImage' | 'resolveEmbedPdf' |
   'resolvePageEmbed' | 'resolveImageSrc' | 'resolveTag' | 'resolveDate'>;
 
+/** Existing editor widget states are the readiness authority. A resolved
+ * media load failure is not a successful image of the shared invalid card;
+ * known unresolved references and invalid note embeds remain settled. */
+export function snapshotMediaReadiness(parent: HTMLElement): 'pending' | 'failed' | 'ready' {
+  let pending = false;
+  for (const media of parent.querySelectorAll<HTMLElement>(
+    '.cm-image-container, .cm-pdf-embed, .cm-invalid-embed[data-image-source-revealed], .cm-invalid-embed[data-source-revealed]',
+  )) {
+    if (media.closest('[hidden]')) continue;
+    if (media.classList.contains('cm-invalid-embed')) {
+      if (media.dataset.imageReference !== 'true') return 'failed';
+    } else if (media.classList.contains('cm-image-container')) {
+      const image = media.querySelector<HTMLImageElement>('img.tok-image');
+      if (image?.complete && !image.naturalWidth) return 'failed';
+      if (!image?.complete) pending = true;
+    } else if (!media.querySelector('canvas[data-pdf-painted="true"]')) pending = true;
+  }
+  for (const image of parent.querySelectorAll('img')) {
+    if (image.closest('[hidden]')) continue;
+    // A WikiLink thumbnail may intentionally become its normal icon on
+    // error; wait for that DOM transition instead of capturing a glyph.
+    if (!image.complete || !image.naturalWidth) pending = true;
+  }
+  return pending ? 'pending' : 'ready';
+}
+
+/** Conservative evidence for rejecting a uniform native raster. Inspect
+ * actual visible editor text inside the capture, not the Markdown source:
+ * empty-looking syntax, cropped content and solid media can be legitimate. */
+export function snapshotExpectsForeground(parent: HTMLElement, capture: DOMRect): boolean {
+  const host = parent.querySelector<HTMLElement>('.markdown__editor');
+  if (!host) return false;
+  const background = getComputedStyle(host).backgroundColor;
+  const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+  for (let i = 0; i < 512; i++) {
+    const node = walker.nextNode();
+    if (!node) break;
+    const element = node.parentElement;
+    if (!node.textContent?.trim() || !element?.closest('.cm-content') ||
+        element.closest('[hidden], svg, button, .cm-media-block, .pdf-viewer__page')) continue;
+    const style = getComputedStyle(element);
+    if (!style.color || style.color === background || style.color === 'transparent' ||
+        style.color === 'rgba(0, 0, 0, 0)' || style.visibility !== 'visible') continue;
+    const fill = style.getPropertyValue('-webkit-text-fill-color');
+    if (fill === 'transparent' || fill === 'rgba(0, 0, 0, 0)' || fill === background) continue;
+    let visible = true;
+    for (let ancestor: HTMLElement | null = element; ancestor && ancestor !== parent; ancestor = ancestor.parentElement) {
+      const s = getComputedStyle(ancestor);
+      if (s.display === 'none' || s.visibility !== 'visible' || Number(s.opacity || '1') === 0) {
+        visible = false;
+        break;
+      }
+    }
+    if (!visible) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const bounds = range.getBoundingClientRect();
+    if (bounds.width > 0 && bounds.height > 0 && bounds.left >= capture.left &&
+        bounds.right <= capture.right && bounds.top >= capture.top && bounds.bottom <= capture.bottom) return true;
+  }
+  return false;
+}
+
 export interface SnapshotRenderInput {
   readonly pageId: string;
   readonly markdown: string;

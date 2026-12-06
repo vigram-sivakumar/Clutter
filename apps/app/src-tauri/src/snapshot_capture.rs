@@ -256,6 +256,23 @@ mod macos {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn native_pixel_proof_rejects_blank_rasters_without_rejecting_solid_media() {
+        unsafe extern "C" {
+            fn clutter_snapshot_has_pixels(rgba: *const u8, pixels: usize, expects_foreground: bool) -> bool;
+        }
+        let transparent = [0u8; 8];
+        let solid = [29, 29, 29, 255, 29, 29, 29, 255];
+        let varied = [29, 29, 29, 255, 250, 250, 250, 255];
+        unsafe {
+            assert!(!clutter_snapshot_has_pixels(transparent.as_ptr(), 2, false));
+            assert!(!clutter_snapshot_has_pixels(solid.as_ptr(), 2, true));
+            assert!(clutter_snapshot_has_pixels(solid.as_ptr(), 2, false));
+            assert!(clutter_snapshot_has_pixels(varied.as_ptr(), 2, true));
+        }
+    }
+
     #[test]
     fn only_main_can_request_or_reset_capture() {
         assert!(allowed_caller("main"));

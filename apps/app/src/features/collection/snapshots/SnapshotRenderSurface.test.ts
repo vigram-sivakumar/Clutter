@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { historyField } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SnapshotRenderSurface, type SnapshotResolvers } from './SnapshotRenderSurface';
+import { SnapshotRenderSurface, snapshotMediaReadiness, snapshotExpectsForeground, type SnapshotResolvers } from './SnapshotRenderSurface';
 
 const noop = () => undefined;
 const resolvers: SnapshotResolvers = {
@@ -133,5 +133,59 @@ describe('SnapshotRenderSurface — shared editor body lifecycle', () => {
     expect(nextDestroy).toHaveBeenCalledOnce();
     expect(parent.childElementCount).toBe(0);
     expect(() => surface.mount({ pageId: 'c', markdown: 'Late', resolvers })).toThrow('disposed');
+  });
+});
+
+describe('Snapshot capture admission', () => {
+  it('rejects broken resolved image and PDF widgets but accepts reference-only and invalid note cards', () => {
+    const host = document.createElement('div');
+    host.innerHTML = '<div class="cm-invalid-embed"></div><div class="cm-invalid-embed" data-image-source-revealed="false" data-image-reference="true"></div>';
+    expect(snapshotMediaReadiness(host)).toBe('ready');
+    const failure = document.createElement('div');
+    failure.className = 'cm-invalid-embed';
+    failure.dataset.imageSourceRevealed = 'false';
+    host.append(failure);
+    expect(snapshotMediaReadiness(host)).toBe('failed');
+    delete failure.dataset.imageSourceRevealed;
+    failure.dataset.sourceRevealed = 'false';
+    expect(snapshotMediaReadiness(host)).toBe('failed');
+    failure.hidden = true;
+    expect(snapshotMediaReadiness(host)).toBe('ready');
+  });
+
+  it('waits for image decoding, thumbnail fallback and a painted PDF canvas', () => {
+    const host = document.createElement('div');
+    host.innerHTML = '<div class="cm-image-container"><img class="tok-image"></div><div class="cm-pdf-embed"><canvas></canvas></div><img class="tok-wikilink__thumbnail">';
+    const images = host.querySelectorAll('img');
+    const image = images[0]!;
+    const thumbnail = images[1]!;
+    Object.defineProperties(image, { complete: { value: false, configurable: true }, naturalWidth: { value: 0, configurable: true } });
+    expect(snapshotMediaReadiness(host)).toBe('pending');
+    Object.defineProperty(image, 'complete', { value: true });
+    expect(snapshotMediaReadiness(host)).toBe('failed');
+    Object.defineProperty(image, 'naturalWidth', { value: 20 });
+    expect(snapshotMediaReadiness(host)).toBe('pending');
+    host.querySelector('canvas')!.dataset.pdfPainted = 'true';
+    Object.defineProperties(thumbnail, { complete: { value: true }, naturalWidth: { value: 0 } });
+    expect(snapshotMediaReadiness(host)).toBe('pending');
+    thumbnail.remove(); // existing WikiLink error path swaps to its icon
+    expect(snapshotMediaReadiness(host)).toBe('ready');
+  });
+
+  it('requires foreground evidence only for text wholly within the captured bounds', () => {
+    const parent = document.createElement('div');
+    parent.innerHTML = '<div class="markdown__editor" style="background-color: rgb(255, 255, 255)"><div class="cm-content"><span style="color: rgb(0, 0, 0); visibility: visible">Body</span></div></div>';
+    document.body.append(parent);
+    const range = { selectNodeContents: vi.fn(), getBoundingClientRect: () => new DOMRect(8, 12, 40, 16) };
+    const spy = vi.spyOn(document, 'createRange').mockReturnValue(range as unknown as Range);
+    try {
+      expect(snapshotExpectsForeground(parent, new DOMRect(0, 0, 360, 450))).toBe(true);
+      expect(snapshotExpectsForeground(parent, new DOMRect(0, 0, 360, 10))).toBe(false);
+      parent.querySelector('span')!.hidden = true;
+      expect(snapshotExpectsForeground(parent, new DOMRect(0, 0, 360, 450))).toBe(false);
+    } finally {
+      spy.mockRestore();
+      parent.remove();
+    }
   });
 });

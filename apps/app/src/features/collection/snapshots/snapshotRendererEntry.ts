@@ -6,7 +6,7 @@ import '@design-system/syntax-tokens.css';
 import '@styles/base.css';
 import '@styles/font.css';
 import '@styles/utilities.css';
-import { SnapshotRenderSurface } from './SnapshotRenderSurface';
+import { SnapshotRenderSurface, snapshotMediaReadiness, snapshotExpectsForeground } from './SnapshotRenderSurface';
 import { snapshotCaptureHeight } from './snapshotGeometry';
 import { createSnapshotResolvers, type SnapshotRenderJob } from './SnapshotRenderJob';
 import { readMarkdownItalicFont, writeMarkdownItalicFont, installMarkdownItalicFontSync } from '@shared/helpers/markdownItalicFontPreference';
@@ -98,23 +98,15 @@ function state() {
   if (incomplete) throw new Error('Incomplete snapshot inputs');
   const rect = surface.measure();
   if (!fontReady || document.fonts.status !== 'loaded') return null;
-  // Wait for the existing widgets to settle, not just for their boxes to
-  // exist. Broken widgets already render their actual shared failure UI.
-  for (const media of parent.querySelectorAll<HTMLElement>('.cm-image-container, .cm-pdf-embed')) {
-    if (media.closest('[hidden]')) continue;
-    if (media.classList.contains('cm-image-container')) {
-      const image = media.querySelector<HTMLImageElement>('img.tok-image');
-      if (!image?.complete || !image.naturalWidth) return null;
-    } else if (!media.querySelector('canvas[data-pdf-painted="true"]')) return null;
-  }
-  for (const image of parent.querySelectorAll('img')) {
-    if (!image.closest('[hidden]') && !image.complete) return null;
-  }
+  const media = snapshotMediaReadiness(parent);
+  if (media === 'failed') throw new Error('Snapshot media failed to load');
+  if (media === 'pending') return null;
   const height = snapshotCaptureHeight(rect.width, rect.height);
   if (height === null) return null;
+  const expectsForeground = snapshotExpectsForeground(parent, new DOMRect(rect.x, rect.y, rect.width, height));
   observeChanges(observer.takeRecords());
   return {
-    generation, revision, x: rect.x, y: rect.y, width: rect.width, height,
+    generation, revision, x: rect.x, y: rect.y, width: rect.width, height, expectsForeground,
     viewportWidth: innerWidth, viewportHeight: innerHeight, dpr: devicePixelRatio,
   };
 }

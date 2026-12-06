@@ -9,6 +9,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 // Diagnostic-only observations; installed by the debug Rust caller on
 // AppKit's thread BEFORE a renderer is created. Never log source, URLs,
@@ -69,6 +71,41 @@ typedef void (*SnapshotCompletion)(void *, const uint8_t *, size_t);
 static double number(NSDictionary *state, NSString *key) {
     id value = state[key];
     return [value isKindOfClass:NSNumber.class] ? [value doubleValue] : NAN;
+}
+
+// RGBA bytes from a bounded, normalized sRGB raster. Never reject a
+// legitimate solid image unless the DOM positively expects visible text.
+bool clutter_snapshot_has_pixels(const uint8_t *rgba, size_t pixels, bool expects_foreground) {
+    if (!rgba || pixels == 0) return false;
+    bool opaque_content = false, variation = false;
+    for (size_t i = 0; i < pixels; i++) {
+        const uint8_t *pixel = rgba + i * 4;
+        if (pixel[3] != 0) opaque_content = true;
+        if (i && memcmp(pixel, rgba, 4) != 0) variation = true;
+        if (opaque_content && (!expects_foreground || variation)) return true;
+    }
+    return false;
+}
+
+static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForeground) {
+    size_t width = (size_t)bitmap.pixelsWide, height = (size_t)bitmap.pixelsHigh;
+    // Called only after the fixed 720 x <=901 geometry gate.
+    CGImageRef image = bitmap.CGImage;
+    if (!image) return NO;
+    uint8_t *rgba = calloc(width * height, 4);
+    if (!rgba) return NO;
+    CGColorSpaceRef color = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef context = color ? CGBitmapContextCreate(rgba, width, height, 8, width * 4, color,
+        kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big) : NULL;
+    BOOL valid = NO;
+    if (context) {
+        CGContextDrawImage(context, CGRectMake(0, 0, width, height), image);
+        valid = clutter_snapshot_has_pixels(rgba, width * height, expectsForeground);
+        CGContextRelease(context);
+    }
+    if (color) CGColorSpaceRelease(color);
+    free(rgba);
+    return valid;
 }
 
 @interface ClutterSnapshotCapture : NSObject
@@ -212,6 +249,11 @@ static double number(NSDictionary *state, NSString *key) {
             [self finish:nil]; return;
         }
         if (traceActive) fprintf(stderr, "SNAPSHOT_TRACE raster width=%ld height=%ld dpr=%.2f layout_width=%.2f layout_height=%.2f\n", (long)bitmap.pixelsWide, (long)bitmap.pixelsHigh, dpr, w, h);
+        self.stage = @"pixel-proof";
+        if (![state[@"expectsForeground"] isKindOfClass:NSNumber.class] ||
+            !snapshot_pixels_valid(bitmap, [state[@"expectsForeground"] boolValue])) {
+            [self finish:nil]; return;
+        }
         self.stage = @"encode";
         NSData *png = [bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
         if (!png || png.length > 8 * 1024 * 1024) { [self finish:nil]; return; }
