@@ -820,7 +820,8 @@ describe('raised surface elevation and finish', () => {
 
   it('keeps page clipping and scrolling intact while elevating the shell', () => {
     const css = readFileSync(join(src, 'app/layouts/page/Page.css'), 'utf8');
-    expect(css).toMatch(/\.page\s*\{[^}]*overflow:\s*hidden;[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\),\s*var\(--shadow-doc\);/);
+    expect(css).toMatch(/\.page\s*\{[^}]*position:\s*relative;[^}]*overflow:\s*hidden;[^}]*box-shadow:\s*var\(--ring-outer\),\s*var\(--shadow-doc\);/);
+    expect(css).toMatch(/\.page::after\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0;[^}]*border-radius:\s*inherit;[^}]*box-shadow:\s*var\(--ring-inner\);[^}]*pointer-events:\s*none;[^}]*z-index:\s*3;/);
     expect(css.match(/\.page__document\s*\{([^}]+)\}/)?.[1]).not.toContain('box-shadow:');
     expect(css).not.toMatch(/var\(--shadow-(?:inner|ring)\)/);
     const publicPage = readFileSync(join(site, 'site.css'), 'utf8');

@@ -6,16 +6,28 @@
 }
 
 .page {
+  position: relative;
   display: flex;
   height: 100%;
   width: 100%;
 
   border-radius: var(--border-radius);
   overflow: hidden;
-  /* One boundary and elevation on the outer shell, outside descendant clipping. */
-  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-doc);
+  /* The shell clips children, not its own exterior shadow. */
+  box-shadow: var(--ring-outer), var(--shadow-doc);
   user-select: none;
   -webkit-user-select: none;
+}
+
+/* Paint the inner highlight above the opaque document and side cover. */
+.page::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--ring-inner);
+  pointer-events: none;
+  z-index: 3;
 }
 
 .page__document {
