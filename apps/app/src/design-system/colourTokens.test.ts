@@ -42,10 +42,10 @@ describe('shared foreground colour contract', () => {
     expect(read('components/button/Button.css')).toMatch(/\.button--primary\s*\{[^}]*background:\s*var\(--surface-brand\);[^}]*color:\s*var\(--foreground-on-brand\);/);
     const collection = read('app/layouts/page/body/CollectionHeaderAction.css');
     expect(collection).not.toMatch(/--surface-brand|--foreground-on-brand/);
-    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\),\s*var\(--shadow-xs\)/);
+    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--ring-inner-subtle\),\s*var\(--ring-outer\),\s*var\(--shadow-xs\)/);
     expect(collection).toMatch(/\.collection-header-actions__add-button-divider\s*\{[^}]*background:\s*var\(--border-strong\)/);
-    expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--ring-inner\);/);
-    expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--ring-inner\);/);
+    expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--ring-inner-subtle\);/);
+    expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--ring-inner-subtle\);/);
     expect(read('components/button/Button.css')).not.toContain('var(--ring-outer)');
     expect(read('components/button/Button.css')).toContain('.button.button--outline-fill:not(:disabled):hover');
     expect(read('components/drag-ghost/DragGhost.css')).toMatch(/background:\s*var\(--surface-brand\);\s*color:\s*var\(--foreground-on-brand\);/);
@@ -124,7 +124,7 @@ describe('shared surface colour contract', () => {
 
 describe('shared border colour contract', () => {
   it('retires obsolete border colours and inset recipes throughout app and public-site sources', () => {
-    const retiredBorder = /--(?:border-(?:active|focus|light|medium)|shadow-inset-[\w-]+|ring-(?:subtle|strong|raised)|rim-(?:outer|inner))\b/;
+    const retiredBorder = /--(?:border-(?:active|focus|light|medium)|shadow-inset-[\w-]+|ring-(?:subtle|strong|raised|inner)(?![\w-])|rim-(?:outer|inner))\b/;
     const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
       .filter((path) => retiredBorder.test(readFileSync(path, 'utf8')))
       .map((path) => relative(src, path));
@@ -162,7 +162,7 @@ describe('shared border colour contract', () => {
     expect(empty).toContain('box-shadow: var(--ring-outer);');
     expect(empty).not.toContain('--shadow-xs');
     expect(cards.match(/\.collection-card--empty:hover\s*\{([^}]+)\}/)?.[1]).not.toContain('box-shadow:');
-    expect(cards).toMatch(/\.collection-card::after\s*\{[^}]*box-shadow:\s*var\(--ring-inner\)/);
+    expect(cards).toMatch(/\.collection-card::after\s*\{[^}]*box-shadow:\s*var\(--ring-inner-subtle\)/);
     expect(entry).not.toMatch(/\.collection-entry--folder-card/);
     expect(readFileSync(join(site, 'site.css'), 'utf8')).toMatch(/\.components li\s*\{[^}]*border-top:\s*1px solid var\(--border-subtle\)/);
   });
@@ -226,7 +226,7 @@ describe('shared inset border recipes', () => {
         expect(Object.fromEntries([...body!.matchAll(/--ring-([\w-]+):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]))).toEqual({
           outer: '0 0 0 1px rgba(0, 0, 0, 0.12)',
-          inner: 'inset 0 0 0 1px var(--border-subtle)',
+          'inner-subtle': 'inset 0 0 0 1px var(--border-subtle)',
           'inner-medium': theme === 'dark' ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.06)' : 'inset 0 0 0 1px rgba(0, 0, 0, 0.06)',
           'inner-strong': 'inset 0 0 0 1px var(--border-strong)',
         });
@@ -432,7 +432,7 @@ describe('shared inline code colour contract', () => {
   it('uses the shared code foreground, layer and thin inset without changing preview ownership', () => {
     const editor = readFileSync(join(src, 'features/markdown/editor/MarkdownEditor.css'), 'utf8');
     const preview = readFileSync(join(src, 'features/collection/components/note/preview/NotePageCanvas.css'), 'utf8');
-    expect(editor).toMatch(/\.cm-editor \.tok-code\s*\{[^}]*color:\s*var\(--foreground-code\);[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--ring-inner\);/);
+    expect(editor).toMatch(/\.cm-editor \.tok-code\s*\{[^}]*color:\s*var\(--foreground-code\);[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--ring-inner-subtle\);/);
     expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-code\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*color:\s*var\(--foreground-code\)/);
   });
 });
@@ -480,9 +480,9 @@ describe('shared horizontal rule and embed surface contract', () => {
     const note = read('features/markdown/editor/codemirror/embed/NoteEmbedWidget.css');
     const pdf = read('features/markdown/editor/codemirror/pdf/PdfEmbedWidget.css');
     const table = read('features/markdown/editor/codemirror/table/tableWidget.css');
-    expect(editor).toMatch(/\.cm-editor \.cm-fenced-code-bg::before\s*\{[^}]*background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\);/);
-    expect(note).toMatch(/\.cm-media-block\.cm-note-embed::before\s*\{[^}]*background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\);/);
-    expect(pdf).toMatch(/background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\);/);
+    expect(editor).toMatch(/\.cm-editor \.cm-fenced-code-bg::before\s*\{[^}]*background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--ring-inner-subtle\),\s*var\(--ring-outer\);/);
+    expect(note).toMatch(/\.cm-media-block\.cm-note-embed::before\s*\{[^}]*background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--ring-inner-subtle\),\s*var\(--ring-outer\);/);
+    expect(pdf).toMatch(/background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--ring-inner-subtle\),\s*var\(--ring-outer\);/);
     expect(editor).toMatch(/\.cm-editor \.cm-hr-labeled__rule\s*\{[^}]*background:\s*var\(--border-strong\)/);
     expect(preview).toContain('border-top: 1px solid var(--border-strong);');
     expect(table).toContain('--cm-table-fade-surface: var(--surface-secondary);');
@@ -618,7 +618,7 @@ describe('component-local selected tab surface contract', () => {
     expect(css).toMatch(/\.tabs--flat \.tab--active\s*\{[^}]*background:\s*transparent/);
     expect(css).toMatch(/\.tabs--flat \.tab--active::before\s*\{[^}]*background:\s*var\(--foreground-primary\)/);
     expect(css).toMatch(/(?:^|\n)\.tab--active\s*\{[^}]*color:\s*var\(--foreground-primary\);/);
-    expect(css).toMatch(/\.tabs--filled \.tab--active\s*\{[^}]*background:\s*var\(--tab-selected-surface\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\),\s*var\(--shadow-xs\)/);
+    expect(css).toMatch(/\.tabs--filled \.tab--active\s*\{[^}]*background:\s*var\(--tab-selected-surface\);[^}]*box-shadow:\s*var\(--ring-inner-subtle\),\s*var\(--ring-outer\),\s*var\(--shadow-xs\)/);
   });
 });
 
@@ -836,7 +836,7 @@ describe('raised surface elevation and finish', () => {
 
   it('preserves the shared alert boundary and keeps drag ghosts without inset borders', () => {
     const alert = readFileSync(join(src, 'components/alert/Alert.css'), 'utf8');
-    expect(alert).toMatch(/\.alert\s*\{[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\), var\(--shadow-sm\)/);
+    expect(alert).toMatch(/\.alert\s*\{[^}]*box-shadow:\s*var\(--ring-inner-subtle\),\s*var\(--ring-outer\), var\(--shadow-sm\)/);
     const sidebar = readFileSync(join(src, 'app/layouts/sidebar/Sidebar.tsx'), 'utf8');
     expect(sidebar).toMatch(/<Alert[\s\S]*?title="New update available"/);
     for (const path of ['components/drag-ghost/DragGhost.css', 'features/markdown/editor/codemirror/table/tableDragGhost.css']) {
@@ -867,13 +867,13 @@ describe('simplified raised surface boundaries', () => {
     ] as const;
     for (const [path, elevation] of expected) {
       expect(readFileSync(join(src, path), 'utf8')).toContain(
-        'var(--ring-inner), var(--ring-outer), var(--shadow-' + elevation + ')',
+        'var(--ring-inner-subtle), var(--ring-outer), var(--shadow-' + elevation + ')',
       );
     }
     const cover = readFileSync(join(src, 'app/layouts/page/cover/Page.Cover.css'), 'utf8');
     expect(cover).toMatch(/\.page__cover__actions\s*\{[^}]*background:\s*var\(--surface-raised\);/);
     expect(readFileSync(join(src, 'features/collection/components/entry/CollectionEntry.css'), 'utf8')).toMatch(/\.collection-entry__actions\s*\{[^}]*background:\s*var\(--surface-raised\);/);
-    expect(cover).toMatch(/box-shadow: var\(--ring-inner\),\s*var\(--ring-outer\), var\(--shadow-xs\);/);
+    expect(cover).toMatch(/box-shadow: var\(--ring-inner-subtle\),\s*var\(--ring-outer\), var\(--shadow-xs\);/);
     expect(readFileSync(join(src, 'components/input/Input.css'), 'utf8')).toContain('box-shadow: var(--ring-inner-strong), var(--ring-outer);');
     expect(readFileSync(join(src, 'components/property-list/PillListEditor.css'), 'utf8')).toContain('box-shadow: var(--ring-inner-strong), var(--ring-outer);');
   });

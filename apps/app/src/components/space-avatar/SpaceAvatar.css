@@ -5,7 +5,7 @@
   height: 20px;
   object-fit: cover;
   border-radius: var(--radius-sm);
-  box-shadow: var(--ring-inner);
+  box-shadow: var(--ring-inner-subtle);
 }
 .space__avatar--borderless {
   box-shadow: none;

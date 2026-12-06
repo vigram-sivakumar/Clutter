@@ -310,7 +310,7 @@ describe('selected styling', () => {
     expect(entry).not.toMatch(/\.collection-entry--folder-card/);
     expect(card).toMatch(/\.collection-card\s*\{[^}]*padding: 1px;/);
     expect(card).toMatch(/\.collection-card\s*\{[^}]*box-shadow: var\(--ring-outer\), var\(--shadow-xs\);/);
-    expect(card).toMatch(/\.collection-card::after\s*\{[^}]*box-shadow: var\(--ring-inner\)/);
+    expect(card).toMatch(/\.collection-card::after\s*\{[^}]*box-shadow: var\(--ring-inner-subtle\)/);
     expect(card).toMatch(/\.collection-card--checked,[^{]*\{[^}]*outline: 2px solid var\(--border-accent\);\s*outline-offset: -2px;/);
   });
 

@@ -56,7 +56,7 @@ Neutrals    charcoal / gray
 
   /* One outer edge; three inner strengths. Elevation remains independent. */
   --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.12);
-  --ring-inner: inset 0 0 0 1px var(--border-subtle);
+  --ring-inner-subtle: inset 0 0 0 1px var(--border-subtle);
   --ring-inner-medium: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   --ring-inner-strong: inset 0 0 0 1px var(--border-strong);
 
@@ -142,7 +142,7 @@ Neutrals    charcoal / gray
 
   /* One outer edge; three inner strengths. Elevation remains independent. */
   --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.12);
-  --ring-inner: inset 0 0 0 1px var(--border-subtle);
+  --ring-inner-subtle: inset 0 0 0 1px var(--border-subtle);
   --ring-inner-medium: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
   --ring-inner-strong: inset 0 0 0 1px var(--border-strong);
 

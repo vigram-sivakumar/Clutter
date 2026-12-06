@@ -45,7 +45,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: var(--ring-inner);
+  box-shadow: var(--ring-inner-subtle);
   pointer-events: none;
 }
 
