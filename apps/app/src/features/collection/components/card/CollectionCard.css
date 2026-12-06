@@ -133,8 +133,11 @@
 /* ---- empty: the quiet "add something" card, its content centred ---- */
 .collection-card--empty {
   background: transparent;
-  box-shadow: var(--ring-outer);
+  box-shadow: var(--border-inset-subtle);
   transition: background-color 220ms ease;
+}
+.collection-card--empty::after {
+  box-shadow: none;
 }
 .collection-card--empty:hover {
   background: var(--surface-raised);

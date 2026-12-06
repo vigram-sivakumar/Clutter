@@ -44,8 +44,8 @@ describe('shared foreground colour contract', () => {
     expect(collection).not.toMatch(/--surface-brand|--foreground-on-brand/);
     expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--ring-inner-subtle\),\s*var\(--ring-outer\),\s*var\(--shadow-xs\)/);
     expect(collection).toMatch(/\.collection-header-actions__add-button-divider\s*\{[^}]*background:\s*var\(--border-strong\)/);
-    expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--ring-inner-subtle\);/);
-    expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--ring-inner-subtle\);/);
+    expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
+    expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--border-inset-strong\);/);
     expect(read('components/button/Button.css')).not.toContain('var(--ring-outer)');
     expect(read('components/button/Button.css')).toContain('.button.button--outline-fill:not(:disabled):hover');
     expect(read('components/drag-ghost/DragGhost.css')).toMatch(/background:\s*var\(--surface-brand\);\s*color:\s*var\(--foreground-on-brand\);/);
@@ -124,7 +124,7 @@ describe('shared surface colour contract', () => {
 
 describe('shared border colour contract', () => {
   it('retires obsolete border colours and inset recipes throughout app and public-site sources', () => {
-    const retiredBorder = /--(?:border-(?:active|focus|light|medium)|shadow-inset-[\w-]+|ring-(?:subtle|strong|raised|inner)(?![\w-])|rim-(?:outer|inner))\b/;
+    const retiredBorder = /--(?:border-(?:active|focus|light)|shadow-inset-[\w-]+|ring-(?:subtle|strong|raised|inner)(?![\w-])|rim-(?:outer|inner))\b/;
     const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
       .filter((path) => retiredBorder.test(readFileSync(path, 'utf8')))
       .map((path) => relative(src, path));
@@ -140,8 +140,12 @@ describe('shared border colour contract', () => {
         const values = Object.fromEntries([...body!.matchAll(/--(accent|border-[\w-]+|surface-brand|foreground-on-brand):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual({
-          'border-subtle': theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.05)',
-          'border-strong': theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.12)',
+          'border-subtle': theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.07)',
+          'border-medium': theme === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.10)',
+          'border-inset-subtle': 'inset 0 0 0 1px var(--border-subtle)',
+          'border-inset-medium': 'inset 0 0 0 1px var(--border-medium)',
+          'border-inset-strong': 'inset 0 0 0 1px var(--border-strong)',
+          'border-strong': theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.14)',
           accent: theme === 'dark' ? '#73a5f6' : '#3472db',
           'border-accent': 'var(--accent)',
           'surface-brand': 'var(--accent)',
@@ -159,7 +163,8 @@ describe('shared border colour contract', () => {
     expect(empty).not.toMatch(/border(?:-color)?:/);
     expect(cards).toMatch(/\.collection-card\s*\{[^}]*padding:\s*1px;/);
     expect(cards).toMatch(/\.collection-card\s*\{[^}]*box-shadow:\s*var\(--ring-outer\),\s*var\(--shadow-xs\);/);
-    expect(empty).toContain('box-shadow: var(--ring-outer);');
+    expect(empty).toContain('box-shadow: var(--border-inset-subtle);');
+    expect(cards).toMatch(/\.collection-card--empty::after\s*\{[^}]*box-shadow:\s*none;/);
     expect(empty).not.toContain('--shadow-xs');
     expect(cards.match(/\.collection-card--empty:hover\s*\{([^}]+)\}/)?.[1]).not.toContain('box-shadow:');
     expect(cards).toMatch(/\.collection-card::after\s*\{[^}]*box-shadow:\s*var\(--ring-inner-subtle\)/);
@@ -225,10 +230,10 @@ describe('shared inset border recipes', () => {
       for (const [, theme, body] of themes) {
         expect(Object.fromEntries([...body!.matchAll(/--ring-([\w-]+):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]))).toEqual({
-          outer: theme === 'dark' ? '0 0 0 1px rgba(0, 0, 0, 0.12)' : '0 0 0 1px rgba(0, 0, 0, 0.03)',
-          'inner-subtle': 'inset 0 0 0 1px var(--border-subtle)',
+          outer: theme === 'dark' ? '0 0 0 1px rgba(0, 0, 0, 0.12)' : '0 0 0 1px rgba(0, 0, 0, 0.05)',
+          'inner-subtle': theme === 'dark' ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.04)' : 'inset 0 0 0 1px rgba(255, 255, 255, 0.50)',
           'inner-medium': theme === 'dark' ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.06)' : 'inset 0 0 0 1px rgba(255, 255, 255, 0.88)',
-          'inner-strong': 'inset 0 0 0 1px var(--border-strong)',
+          'inner-strong': theme === 'dark' ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.08)' : 'inset 0 0 0 1px rgba(255, 255, 255, 1)',
         });
       }
     }
@@ -432,7 +437,7 @@ describe('shared inline code colour contract', () => {
   it('uses the shared code foreground, layer and thin inset without changing preview ownership', () => {
     const editor = readFileSync(join(src, 'features/markdown/editor/MarkdownEditor.css'), 'utf8');
     const preview = readFileSync(join(src, 'features/collection/components/note/preview/NotePageCanvas.css'), 'utf8');
-    expect(editor).toMatch(/\.cm-editor \.tok-code\s*\{[^}]*color:\s*var\(--foreground-code\);[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--ring-inner-subtle\);/);
+    expect(editor).toMatch(/\.cm-editor \.tok-code\s*\{[^}]*color:\s*var\(--foreground-code\);[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
     expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-code\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*color:\s*var\(--foreground-code\)/);
   });
 });
@@ -480,9 +485,9 @@ describe('shared horizontal rule and embed surface contract', () => {
     const note = read('features/markdown/editor/codemirror/embed/NoteEmbedWidget.css');
     const pdf = read('features/markdown/editor/codemirror/pdf/PdfEmbedWidget.css');
     const table = read('features/markdown/editor/codemirror/table/tableWidget.css');
-    expect(editor).toMatch(/\.cm-editor \.cm-fenced-code-bg::before\s*\{[^}]*background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--ring-inner-subtle\),\s*var\(--ring-outer\);/);
-    expect(note).toMatch(/\.cm-media-block\.cm-note-embed::before\s*\{[^}]*background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--ring-inner-subtle\),\s*var\(--ring-outer\);/);
-    expect(pdf).toMatch(/background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--ring-inner-subtle\),\s*var\(--ring-outer\);/);
+    expect(editor).toMatch(/\.cm-editor \.cm-fenced-code-bg::before\s*\{[^}]*background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
+    expect(note).toMatch(/\.cm-media-block\.cm-note-embed::before\s*\{[^}]*background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
+    expect(pdf).toMatch(/background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
     expect(editor).toMatch(/\.cm-editor \.cm-hr-labeled__rule\s*\{[^}]*background:\s*var\(--border-strong\)/);
     expect(preview).toContain('border-top: 1px solid var(--border-strong);');
     expect(table).toContain('--cm-table-fade-surface: var(--surface-secondary);');
@@ -804,7 +809,7 @@ describe('raised surface elevation and finish', () => {
     const get = (css: string, name: string) => [...css.matchAll(new RegExp('--shadow-' + name + ':\\s*([^;]+);', 'g'))].map(m => {
       const value = m[1];
       if (value === undefined) throw new Error('Missing shadow token value: ' + name);
-      return value.replace(/\s+/g, ' ').trim();
+      return value.replace(/\s+/g, ' ').replace(/(?<![\d.])\.(\d+)/g, '0.$1').trim();
     });
     // Light reference elevation excludes the independent exterior ring; dark and LG remain at the accepted baseline.
     for (const [name, dark, light] of [
@@ -814,8 +819,9 @@ describe('raised surface elevation and finish', () => {
       ['lg', '0 4px 9px rgba(0, 0, 0, 0.12), 0 16px 16px rgba(0, 0, 0, 0.1), 0 36px 22px rgba(0, 0, 0, 0.06), 0 65px 26px rgba(0, 0, 0, 0.02)', '0 4px 8px rgba(0, 0, 0, 0.03), 0 16px 32px rgba(0, 0, 0, 0.05)'],
       ['doc', '0 1px 1px -0.5px rgba(0, 0, 0, 0.1), 0 3px 3px -1.5px rgba(0, 0, 0, 0.1), 0 6px 6px -3px rgba(0, 0, 0, 0.1), 0 12px 12px -6px rgba(0, 0, 0, 0.08), 0 24px 24px -12px rgba(0, 0, 0, 0.08)', '0px 1px 1px -.5px rgba(0, 0, 0, .06), 0px 3px 3px -1.5px rgba(0, 0, 0, .06), 0px 6px 6px -3px rgba(0, 0, 0, .06), 0px 12px 12px -6px rgba(0, 0, 0, .04), 0px 24px 24px -12px rgba(0, 0, 0, .03)'],
     ] as const) {
-      expect(get(app, name)).toEqual([dark, light]);
-      expect(get(web, name)).toEqual([light, dark]);
+      const normalizedLight = light.replace(/(?<![\d.])\.(\d+)/g, '0.$1');
+      expect(get(app, name)).toEqual([dark, normalizedLight]);
+      expect(get(web, name)).toEqual([normalizedLight, dark]);
     }
 
 
@@ -886,7 +892,37 @@ describe('simplified raised surface boundaries', () => {
     expect(cover).toMatch(/\.page__cover__actions\s*\{[^}]*background:\s*var\(--surface-raised\);/);
     expect(readFileSync(join(src, 'features/collection/components/entry/CollectionEntry.css'), 'utf8')).toMatch(/\.collection-entry__actions\s*\{[^}]*background:\s*var\(--surface-raised\);/);
     expect(cover).toMatch(/box-shadow: var\(--ring-inner-subtle\),\s*var\(--ring-outer\), var\(--shadow-xs\);/);
-    expect(readFileSync(join(src, 'components/input/Input.css'), 'utf8')).toContain('box-shadow: var(--ring-inner-strong), var(--ring-outer);');
-    expect(readFileSync(join(src, 'components/property-list/PillListEditor.css'), 'utf8')).toContain('box-shadow: var(--ring-inner-strong), var(--ring-outer);');
+    expect(readFileSync(join(src, 'components/input/Input.css'), 'utf8')).toContain('box-shadow: var(--border-inset-strong);');
+    expect(readFileSync(join(src, 'components/property-list/PillListEditor.css'), 'utf8')).toContain('box-shadow: var(--border-inset-strong);');
+  });
+});
+
+
+describe('flat and elevated surface roles', () => {
+  it('keeps flat component boundaries independent from elevated rings', () => {
+    const flat = [
+      'components/button/Button.css',
+      'components/input/Input.css',
+      'components/property-list/PillListEditor.css',
+      'components/property-list/Pill.css',
+      'components/switch/Switch.css',
+      'components/space-avatar/SpaceAvatar.css',
+      'components/space-details/SpaceDetails.css',
+      'features/markdown/editor/MarkdownEditor.css',
+      'features/markdown/editor/codemirror/embed/NoteEmbedWidget.css',
+      'features/markdown/editor/codemirror/pdf/PdfEmbedWidget.css',
+      'features/markdown/editor/codemirror/image/ImageWidget.css',
+      'features/collection/components/media/CollectionMedia.css',
+    ];
+    for (const path of flat) {
+      const css = readFileSync(join(src, path), 'utf8');
+      expect(css).toMatch(/var\(--border-inset-(?:subtle|medium|strong)\)/);
+      expect(css).not.toMatch(/var\(--ring-(?:inner-[\w-]+|outer)\)/);
+    }
+    const media = readFileSync(join(src, 'features/collection/components/media/CollectionMedia.css'), 'utf8');
+    expect(media).toMatch(/\.collection-media::after\s*\{[^}]*box-shadow:\s*var\(--border-inset-subtle\);[^}]*pointer-events:\s*none;/);
+    expect(media).toContain('inset 0 0 0 1px var(--border-accent)');
+    const controls = readFileSync(join(src, 'features/markdown/editor/codemirror/mediaPresentation/MediaFloatingControls.css'), 'utf8');
+    expect(controls).toContain('var(--ring-inner-subtle), var(--ring-outer), var(--shadow-xs)');
   });
 });

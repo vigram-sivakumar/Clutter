@@ -33,7 +33,7 @@
 }
 
 /* .checkbox:focus-visible {
-  box-shadow: var(--ring-inner-subtle);
+  box-shadow: var(--border-inset-subtle);
   outline-offset: 2px;
   border-radius: var(--radius-md);
 } */

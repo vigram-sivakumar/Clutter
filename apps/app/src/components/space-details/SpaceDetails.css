@@ -10,7 +10,7 @@
   background: var(--surface-primary);
   border-radius: var(--radius-lg);
 
-  box-shadow: var(--ring-inner-subtle), var(--ring-outer);
+  box-shadow: var(--border-inset-subtle);
 }
 .space-details__title {
   display: flex;

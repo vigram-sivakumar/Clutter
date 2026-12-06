@@ -234,7 +234,7 @@ body.cm-image-resizing-nesw .cm-image-container {
   display: block;
   max-width: 100%;
   border-radius: var(--md-embed-radius);
-  box-shadow: var(--ring-inner-subtle), var(--ring-outer);
+  box-shadow: var(--border-inset-subtle);
   /* Same presentation-update flicker fix as `.cm-image-container`'s own
      `transition` — width AND height, since Fill's fixed 400px vs. Fit's
      aspect-ratio-driven `auto` is exactly the other dimension
