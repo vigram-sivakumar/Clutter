@@ -23,14 +23,12 @@
   /* Border */
   --border-subtle: rgba(0, 0, 0, 0.05);
   --border-strong: rgba(0, 0, 0, 0.12);
-  --rim-outer: rgba(0, 0, 0, 0.10);
-  --rim-inner: rgba(255, 255, 255, 0.95);
   --border-accent: var(--accent);
 
-  /* Decorative rings: neutral edge, input edge, raised material. */
-  --ring-subtle: inset 0 0 0 1px var(--border-subtle);
-  --ring-strong: inset 0 0 0 1px var(--border-strong);
-  --ring-raised: inset 0 0 0 0.5px var(--rim-outer), inset 0 0 0 1px var(--rim-inner);
+  /* One outer edge; two inner strengths. Elevation remains independent. */
+  --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.12);
+  --ring-inner: inset 0 0 0 1px var(--border-subtle);
+  --ring-inner-strong: inset 0 0 0 1px var(--border-strong);
 
   /* Global decoration */
   --underline-neutral: rgb(
@@ -98,15 +96,13 @@
 
     /* Border */
     --border-subtle: rgba(255, 255, 255, 0.04);
-    --border-strong: rgba(255, 255, 255, 0.10);
-    --rim-outer: rgba(0, 0, 0, 0.35);
-    --rim-inner: rgba(255, 255, 255, 0.12);
+    --border-strong: rgba(255, 255, 255, 0.08);
     --border-accent: var(--accent);
 
-    /* Decorative rings: neutral edge, input edge, raised material. */
-    --ring-subtle: inset 0 0 0 1px var(--border-subtle);
-    --ring-strong: inset 0 0 0 1px var(--border-strong);
-    --ring-raised: inset 0 0 0 0.5px var(--rim-outer), inset 0 0 0 1px var(--rim-inner);
+    /* One outer edge; two inner strengths. Elevation remains independent. */
+    --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.12);
+    --ring-inner: inset 0 0 0 1px var(--border-subtle);
+    --ring-inner-strong: inset 0 0 0 1px var(--border-strong);
 
     /* Global decoration */
     --underline-neutral: rgba(255, 255, 255, 0.15);

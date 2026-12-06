@@ -34,7 +34,7 @@
   background: var(--surface-layer);
 }
 .input--border {
-  box-shadow: var(--ring-strong);
+  box-shadow: var(--ring-inner-strong), var(--ring-outer);
 }
 
 /* A wrapped, multi-line field needs its text top-aligned (not vertically

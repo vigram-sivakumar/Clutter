@@ -39,6 +39,7 @@
 }
 
 .image-picker-unsplash__item {
+  box-shadow: var(--ring-outer);
   display: block;
   width: 100%;
   height: 84px;
@@ -122,6 +123,6 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: var(--ring-subtle);
+  box-shadow: var(--ring-inner);
   pointer-events: none;
 }

@@ -5,6 +5,7 @@
  * (CLAUDE.md: no margin on anything the collection layout manages).
  */
 .collection-media {
+  box-shadow: var(--ring-outer);
   display: flex;
   contain: size;
   align-items: center;
@@ -44,7 +45,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: var(--ring-subtle);
+  box-shadow: var(--ring-inner);
   pointer-events: none;
 }
 

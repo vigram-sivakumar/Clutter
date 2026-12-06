@@ -20,7 +20,7 @@
   border-radius: calc(var(--switch-height) / 2);
 
   background: var(--surface-tertiary);
-  box-shadow: var(--ring-subtle);
+  box-shadow: var(--ring-inner);
   cursor: pointer;
 
   transition:

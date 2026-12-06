@@ -15,6 +15,7 @@
   min-width: 0;
   overflow: hidden;
   background: var(--collection-card-surface);
+  box-shadow: var(--ring-outer);
   padding: 1px; /* Preserve the former border's layout footprint. */
   border-radius: var(--radius-lg);
   transition: background-color 120ms ease;
@@ -26,7 +27,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: var(--ring-subtle);
+  box-shadow: var(--ring-inner);
   pointer-events: none;
   z-index: 1;
 }

@@ -93,7 +93,7 @@
   padding: 0;
   border-radius: 999px;
   background: var(--surface-secondary);
-  box-shadow: var(--ring-subtle);
+  box-shadow: var(--ring-inner);
 }
 
 /* Hover has two sources that can stack, so they stay two rules: the pill's own hover (here) lifts its surface a
