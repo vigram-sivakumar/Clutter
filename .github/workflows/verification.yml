@@ -7,6 +7,10 @@ on:
     branches:
       - main
       - 'testing/**'
+      # Owner-approved snapshot batch: full verification is manual at promotion.
+      - '!testing/collection-card-presentation'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       linux_diagnostic:
