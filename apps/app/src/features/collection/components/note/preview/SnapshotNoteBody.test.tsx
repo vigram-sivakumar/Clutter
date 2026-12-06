@@ -81,7 +81,7 @@ describe('snapshot note body', () => {
     );
     expect(f.request).not.toHaveBeenCalled();
     expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
-    expect(container.querySelectorAll('.snapshot-note-body__skeleton > span')).toHaveLength(4);
+    expect(Array.from(container.querySelectorAll('.snapshot-note-body__skeleton-group'), group => group.children.length)).toEqual([4, 2]);
     f.visible(true);
     expect(f.request).toHaveBeenCalledWith('a', 'visible');
     expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
@@ -282,7 +282,7 @@ describe('floating note preview snapshot consumer', () => {
     expect(container.querySelector('.note-preview-card')).toHaveTextContent('Alias');
     expect(container.querySelector('.snapshot-note-body__cover img')).toHaveAttribute('src', 'asset://localhost/cover.png');
     expect(container.querySelector<HTMLElement>('.snapshot-note-body__cover img')?.style.objectPosition).toBe('50% 25%');
-    expect(container.querySelectorAll('.snapshot-note-body__skeleton > span')).toHaveLength(4);
+    expect(Array.from(container.querySelectorAll('.snapshot-note-body__skeleton-group'), group => group.children.length)).toEqual([4, 2]);
     f.publish({ status: 'failed' });
     expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
     expect(container.querySelector('.note-preview-card__empty')).toBeNull();

@@ -118,6 +118,13 @@ describe('SnapshotRenderSurface — shared editor body lifecycle', () => {
     expect(view.contentDOM.textContent).toContain('After');
   });
 
+  it('reports missing layout before a job and after clearing it', () => {
+    expect(surface.prepareLayout()).toBe('layout-no-root');
+    surface.mount({ pageId: 'a', markdown: 'Body', resolvers });
+    surface.clear();
+    expect(surface.prepareLayout()).toBe('layout-no-root');
+  });
+
   it('clears each capture, permits reuse and permanently removes its host on disposal', () => {
     surface.mount({ pageId: 'a', markdown: 'Body', resolvers });
     const destroy = vi.spyOn(rootView(), 'destroy');

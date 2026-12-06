@@ -169,7 +169,10 @@ function SnapshotRaster({ image, visible, onFailure }: {
       onError={() => onFailure(current.image)} />}
     {(!revealed || fading) && <div className={['snapshot-note-body__skeleton-layer',
       fading && 'snapshot-note-body__skeleton-layer--fading'].filter(Boolean).join(' ')}>
-      <div className="snapshot-note-body__skeleton"><span /><span /><span /><span /></div>
+      <div className="snapshot-note-body__skeleton">
+        <div className="snapshot-note-body__skeleton-group"><span /><span /><span /><span /></div>
+        <div className="snapshot-note-body__skeleton-group"><span /><span /></div>
+      </div>
     </div>}
   </div>;
 }

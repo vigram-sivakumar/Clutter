@@ -137,16 +137,17 @@ export class SnapshotRenderSurface {
 
   /** Drive the existing parser/measurement for the root and mounted embeds.
    * A budget miss remains pending, never a successful partial raster. */
-  prepareLayout(): boolean {
-    if (!this.view) return false;
+  prepareLayout(): 'ready' | 'layout-no-root' | 'layout-no-view' | 'layout-parse-budget' {
+    if (!this.view) return 'layout-no-root';
     for (const dom of this.host.querySelectorAll<HTMLElement>('.cm-editor')) {
       if (dom.closest('[hidden]')) continue;
       const view = EditorView.findFromDOM(dom);
-      if (!view || !forceParsing(view, view.state.doc.length, 100)) return false;
+      if (!view) return 'layout-no-view';
+      if (!forceParsing(view, view.state.doc.length, 100)) return 'layout-parse-budget';
       view.requestMeasure();
       view.elementAtHeight(0);
     }
-    return true;
+    return 'ready';
   }
 
   /** A geometry read, not a readiness claim. The native probe established

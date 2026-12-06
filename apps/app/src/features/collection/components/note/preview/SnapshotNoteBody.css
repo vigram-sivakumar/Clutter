@@ -18,17 +18,23 @@
 .snapshot-note-body__skeleton {
   display: flex;
   flex-direction: column;
-  gap: var(--space-8);
+  gap: var(--space-20);
   opacity: .07;
   animation: snapshot-note-body-pulse 1.6s ease-in-out infinite;
 }
 
-.snapshot-note-body__skeleton > span {
+.snapshot-note-body__skeleton-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.snapshot-note-body__skeleton-group > span {
   display: block;
   width: 100%;
-  height: var(--space-20);
+  height: var(--space-16);
   flex: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--foreground-primary);
 }
 

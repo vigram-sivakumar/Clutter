@@ -116,9 +116,13 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
 @property(nonatomic, assign) BOOL finished;
 @property(nonatomic, copy) NSDictionary *previous;
 @property(nonatomic, copy) NSString *stage;
+@property(nonatomic, copy) NSString *readinessReason;
+@property(nonatomic, assign) NSUInteger readinessPolls;
+@property(nonatomic, assign) NSUInteger readinessTransitions;
 - (void)start;
 - (void)mount;
 - (void)poll;
+- (void)recordReadiness:(NSString *)reason;
 - (void)capture:(NSDictionary *)state;
 @end
 
@@ -142,6 +146,11 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
             png != nil, self.stage.UTF8String ?: "unknown", (unsigned long)png.length,
             window.isVisible, window.isKeyWindow, window.isMainWindow,
             self.view.configuration.websiteDataStore.isPersistent, window != nil);
+    }
+    if (traceActive && self.readinessPolls) {
+        fprintf(stderr, "SNAPSHOT_TRACE readiness_summary reason=%s polls=%lu transitions=%lu\n",
+            self.readinessReason.UTF8String ?: "unknown", (unsigned long)self.readinessPolls,
+            (unsigned long)self.readinessTransitions);
     }
     self.payload = nil;
     self.previous = nil;
@@ -198,20 +207,50 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
     }];
 }
 
+- (void)recordReadiness:(NSString *)reason {
+    self.readinessPolls++;
+    if ([self.readinessReason isEqualToString:reason]) return;
+    self.readinessReason = reason;
+    self.readinessTransitions++;
+    if (traceActive && self.readinessTransitions <= 16) {
+        fprintf(stderr, "SNAPSHOT_TRACE readiness reason=%s poll=%lu elapsed_ms=%.2f\n",
+            reason.UTF8String, (unsigned long)self.readinessPolls,
+            (CFAbsoluteTimeGetCurrent() - traceStart) * 1000);
+    }
+}
+
 - (void)poll {
     [self call:@"return window.clutterSnapshot.state();" arguments:@{} result:^(id value) {
-        if (value == nil || value == NSNull.null) {
+        if (![value isKindOfClass:NSDictionary.class]) {
+            [self recordReadiness:@"invalid-response"];
+            [self finish:nil]; return;
+        }
+        NSDictionary *state = value;
+        id status = state[@"status"];
+        if ([status isEqual:@"pending"] || [status isEqual:@"failed"]) {
+            // Log only fixed protocol labels, never arbitrary JS values.
+            id reason = state[@"reason"];
+            NSArray *allowed = @[@"layout-no-root", @"layout-no-view", @"layout-parse-budget",
+                @"resolver-incomplete", @"font-promise", @"font-status", @"media-failed",
+                @"media-pending", @"geometry"];
+            [self recordReadiness:[allowed containsObject:reason ?: NSNull.null] ? reason : @"unknown"];
             self.previous = nil;
+            if ([status isEqual:@"failed"]) { [self finish:nil]; return; }
             [self later:^{ [self poll]; }];
             return;
         }
-        if (![value isKindOfClass:NSDictionary.class]) { [self finish:nil]; return; }
-        NSDictionary *state = value;
+        if (![status isEqual:@"ready"]) {
+            [self recordReadiness:@"invalid-response"];
+            [self finish:nil]; return;
+        }
         if (!self.previous || ![state isEqualToDictionary:self.previous]) {
+            [self recordReadiness:!self.previous ? @"first-observation" :
+                ([state[@"revision"] isEqual:self.previous[@"revision"]] ? @"geometry-unstable" : @"revision-unstable")];
             self.previous = state;
             [self later:^{ [self poll]; }];
             return;
         }
+        [self recordReadiness:@"stable"];
         [self capture:state];
     }];
 }
@@ -261,6 +300,7 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
         self.stage = @"recheck";
         [self call:@"return window.clutterSnapshot.state();" arguments:@{} result:^(id after) {
             if (![state isEqual:after]) {
+                [self recordReadiness:@"post-raster-change"];
                 self.previous = nil;
                 self.stage = @"readiness";
                 [self later:^{ [self poll]; }];

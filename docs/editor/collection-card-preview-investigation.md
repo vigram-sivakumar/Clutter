@@ -1083,3 +1083,15 @@ grep 'SNAPSHOT_TRACE' /tmp/clutter-snapshot-trace.log
 ```
 
 Run grep in a separate terminal while the app is running. Owner confirmed tracing variable reached the debug process. Do not clear cache merely to mask a failure; use disposable synthetic notes for further native diagnostics. No further owner data requested before implementation of the instrumented checkpoint. New chat should resume implementation from this section, not repeat the previous generic planning or ask for permission already granted. Report actual commit SHA, changed files, and remaining verification blockers. Production cutover/legacy retirement remains pending and is not authorised by this bug handoff.
+
+## 73. Section 72 — first instrumented runtime checkpoint (2026-12-06)
+
+Base `2f1749cddf1b6640d71fb4c580084fd54e4fd995`. Owner-approved isolated snapshot batch under workflow §7 / §63. Frozen §§1, 11–12, rules 4/7/8/11/13/14: retain the existing renderer, serial native slot, source identity, read-only editor, cache, scheduler, isolation and Space lifecycle. No persistence, note writes, capability, production cutover, focus or editor interaction changes. Pre-publication contract review:
+
+| Contract | Change / preservation and evidence |
+| --- | --- |
+| §72 item 3; §§70–71 | Two groups of four and two bars, 16px height, 6px radius and within-group gap, 20px between groups. Existing pulse, hold, crossfade, reduced motion, offscreen and empty-state branches unchanged. Both existing geometry count assertions amended to require [4, 2]; all other assertions retained. |
+| §§33, 43, 55, 69; §72 item 1 | Existing readiness predicates remain required; distinguish layout, incomplete resolver, font promise/status, media, geometry, first/stable observation and changing revision/geometry in the existing protocol. Native accepts only stable ready observations and rechecks the exact state after raster. Pending still retries within the existing watchdog, explicit failure still rejects. Only fixed diagnostic labels, bounded transitions and aggregate counts/timing logged. Added missing-root lifecycle assertion to existing portable surface tests. |
+| §72 item 2 and recovery | Existing fail-closed isolation, renderer discard and native/Space latches unchanged at this checkpoint. No claim of root-cause diagnosis from source alone. Readiness diagnostics must establish the failing predicate; focus attribution and recovery fixes still open. |
+
+Source-reviewed unverified checkpoint only. No typecheck, targeted tests, native compile/run, full regression, CI dispatch, merge or release executed in this remote editing environment. Owner may pull this checkpoint for the narrow diagnostic launch in §72, not broad acceptance. Actual root-cause remediation remains pending; do not treat instrumentation as a fix for readiness or focus. Existing tests preserved apart from explicit geometry amendment.

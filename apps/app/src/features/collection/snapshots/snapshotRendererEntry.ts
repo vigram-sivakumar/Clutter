@@ -94,19 +94,21 @@ function mount(job: SnapshotRenderJob): true {
 
 function state() {
   if (!active) throw new Error('No active snapshot');
-  if (!surface.prepareLayout()) return null;
-  if (incomplete) throw new Error('Incomplete snapshot inputs');
+  const layout = surface.prepareLayout();
+  if (incomplete) return { status: 'failed', reason: 'resolver-incomplete' };
+  if (layout !== 'ready') return { status: 'pending', reason: layout };
   const rect = surface.measure();
-  if (!fontReady || document.fonts.status !== 'loaded') return null;
+  if (!fontReady) return { status: 'pending', reason: 'font-promise' };
+  if (document.fonts.status !== 'loaded') return { status: 'pending', reason: 'font-status' };
   const media = snapshotMediaReadiness(parent);
-  if (media === 'failed') throw new Error('Snapshot media failed to load');
-  if (media === 'pending') return null;
+  if (media === 'failed') return { status: 'failed', reason: 'media-failed' };
+  if (media === 'pending') return { status: 'pending', reason: 'media-pending' };
   const height = snapshotCaptureHeight(rect.width, rect.height);
-  if (height === null) return null;
+  if (height === null) return { status: 'pending', reason: 'geometry' };
   const expectsForeground = snapshotExpectsForeground(parent, new DOMRect(rect.x, rect.y, rect.width, height));
   observeChanges(observer.takeRecords());
   return {
-    generation, revision, x: rect.x, y: rect.y, width: rect.width, height, expectsForeground,
+    status: 'ready', generation, revision, x: rect.x, y: rect.y, width: rect.width, height, expectsForeground,
     viewportWidth: innerWidth, viewportHeight: innerHeight, dpr: devicePixelRatio,
   };
 }
