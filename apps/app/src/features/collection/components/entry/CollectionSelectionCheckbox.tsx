@@ -14,6 +14,8 @@ export interface CollectionItemSelection {
   /** Selection mode: at least one item of the collection is checked, so every item shows its checkbox, not just a hovered or checked one. */
   readonly active: boolean;
   readonly onToggle: () => void;
+  /** Shared modifier/range activation; true means navigation must not run. */
+  readonly onActivate?: (event: MouseEvent) => boolean;
   /** The checkbox's accessible name ("Select Plan"). */
   readonly label: string;
 }
@@ -44,9 +46,9 @@ export function CollectionSelectionLeading({ leading, selection }: {
 
 /**
  * An item's click, with selection mode in front of it: while the collection is in selection mode
- * (`selection.active`), a click anywhere on the item — plain, or with Cmd (macOS) / Ctrl held, or Enter / Space
- * on it — flips THAT item's checkbox, leaving every other item as it is, and does nothing else: the item is not
- * opened. Outside selection mode `onClick` gets every click untouched. Absent `onClick` (an inert item) stays
+ * (`selection.active`), an ordinary click flips THAT item's checkbox instead of opening it. Platform modifier
+ * clicks and Shift ranges enter selection even when nothing is checked, via the shared selection owner.
+ * An unmodified click outside selection mode opens the item. Absent `onClick` (an inert item) stays
  * absent, so it stays inert.
  */
 export function withSelectionToggle<E extends MouseEvent>(
@@ -57,6 +59,11 @@ export function withSelectionToggle<E extends MouseEvent>(
     return undefined;
   }
   return (event) => {
+    if (selection?.onActivate?.(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (selection?.active) {
       event.stopPropagation();
       selection.onToggle();
@@ -94,7 +101,7 @@ export function selectionCaptureProps<E extends MouseEvent & { currentTarget: Ev
       if (control && control !== event.currentTarget) {
         event.preventDefault();
         event.stopPropagation();
-        selection.onToggle();
+        if (!selection.onActivate?.(event)) selection.onToggle();
       }
     },
   };

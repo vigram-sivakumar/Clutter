@@ -274,11 +274,18 @@ export function CollectionBody({
 }: CollectionBodyProps) {
   // Which folders and notes are checked (never saved; see `useCollectionSelection`), and the menu a right-click
   // opens while any is: composed from each checked item's own menu.
-  const selection = useCollectionSelection([...folders, ...notes].map((entry) => entry.id));
+  const sort = suppliedSort ?? DEFAULT_VIEW.sort;
+  const sortedFolders = entryOrder
+    ? followOrder(folders, entryOrder)
+    : foldersInGivenOrder
+      ? [...folders]
+      : sortEntries(folders, sort, NOTE_SORT_OPTIONS);
+  const sortedNotes = entryOrder ? followOrder(notes, entryOrder) : sortEntries(notes, sort, NOTE_SORT_OPTIONS);
+  const selection = useCollectionSelection([...sortedFolders, ...(showNotes ? sortedNotes : [])].map((entry) => entry.id));
   // A drag that starts on a checked entry carries every checked one.
   const drag = useCollectionMoveDrag(
     moveDrag,
-    [...folders, ...notes].filter((entry) => selection.isChecked(entry.id))
+    [...sortedFolders, ...(showNotes ? sortedNotes : [])].filter((entry) => selection.isChecked(entry.id))
   );
   const marquee = useMarqueeSelection(selection);
   const selectionMenu = useCollectionSelectionMenu(selection, (id) => {
@@ -296,13 +303,6 @@ export function CollectionBody({
     const menuProps = contextMenu.entryProps(entry);
     return dragProps || menuProps ? { ...dragProps, ...menuProps } : undefined;
   };
-  const sort = suppliedSort ?? DEFAULT_VIEW.sort;
-  const sortedFolders = entryOrder
-    ? followOrder(folders, entryOrder)
-    : foldersInGivenOrder
-      ? [...folders]
-      : sortEntries(folders, sort, NOTE_SORT_OPTIONS);
-  const sortedNotes = entryOrder ? followOrder(notes, entryOrder) : sortEntries(notes, sort, NOTE_SORT_OPTIONS);
   const selectionFor = (entry: CollectionEntryModel) => selection.selectionFor(entry.id, entry.values.name);
 
   // The note whose cover picker is open, and the thumbnail it opens beside
@@ -383,7 +383,7 @@ export function CollectionBody({
   const createAction = onCreate && emptyCreateLabel ? { label: emptyCreateLabel, onClick: onCreate } : undefined;
 
   return (
-    <PageBody className="collection__content" ref={marquee.ref}>
+    <PageBody className="collection__content" ref={marquee.ref} {...selection.scopeProps}>
       {isEmpty ? (
         <CollectionEmptyState message={emptyMessage} action={createAction} />
       ) : (

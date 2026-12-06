@@ -141,6 +141,27 @@ describe.each([
     expect(onOpen).not.toHaveBeenCalled();
   });
 
+  it('enters selection on the first platform modifier click, without opening the item', () => {
+    for (const [platform, modifier] of [['MacIntel', { metaKey: true }], ['Win32', { ctrlKey: true }]] as const) {
+      setPlatform(platform);
+      onOpen.mockClear();
+      const { container, unmount } = render(<Layout />);
+      fireEvent.click(itemsOf(container)[0]!, modifier);
+      expect(states()).toEqual(['true', 'false']);
+      expect(onOpen).not.toHaveBeenCalled();
+      unmount();
+    }
+  });
+
+  it('Shift-click selects a range from the anchor without opening the item', () => {
+    onOpen.mockClear();
+    const { container } = render(<Layout />);
+    fireEvent.click(boxes()[0]!);
+    fireEvent.click(itemsOf(container)[1]!, { shiftKey: true });
+    expect(states()).toEqual(['true', 'true']);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
   it('toggles once — not twice — for a Cmd or Ctrl click, on either platform', () => {
     for (const [platform, modifier] of [['MacIntel', { metaKey: true }], ['Win32', { ctrlKey: true }]] as const) {
       setPlatform(platform);
@@ -156,7 +177,7 @@ describe.each([
     }
   });
 
-  it('opens the item on every click when nothing is selected, modifier or not, and again once the selection is emptied', () => {
+  it('opens on a plain click, enters selection on a modifier click, and opens again after selection is cleared', () => {
     setPlatform('Win32');
     onOpen.mockClear();
     const { container } = render(<Layout />);
@@ -164,11 +185,10 @@ describe.each([
 
     fireEvent.click(first!);
     fireEvent.click(second!, { ctrlKey: true });
-    expect(onOpen).toHaveBeenCalledTimes(2);
-    expect(states()).toEqual(['false', 'false']);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(states()).toEqual(['false', 'true']);
 
-    fireEvent.click(boxes()[0]!);
-    fireEvent.click(first!); // unchecks the last one
+    fireEvent.click(second!); // unchecks the last one
     onOpen.mockClear();
     fireEvent.click(second!);
     expect(onOpen).toHaveBeenCalledTimes(1);

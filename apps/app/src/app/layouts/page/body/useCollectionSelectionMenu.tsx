@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useToast } from '@components/toast/ToastProvider';
-import type { CollectionSelection } from '@features/collection/selection/useCollectionSelection';
+import type { ItemSelection } from '@components/selection/useItemSelection';
 
 import type { ResourceTopBarActionsProps } from '../topbar/ResourceTopBarActions';
 import { buildSelectionContextMenu } from './buildSelectionContextMenu';
@@ -26,7 +26,7 @@ export interface CollectionSelectionMenu {
  * confirmation or the Move picker it opened — is still on screen, however the selection moves meanwhile.
  */
 export function useCollectionSelectionMenu(
-  selection: CollectionSelection,
+  selection: ItemSelection,
   resolveFor: (id: string) => ResourceTopBarActionsProps | null
 ): CollectionSelectionMenu {
   const toast = useToast();
@@ -49,14 +49,10 @@ export function useCollectionSelectionMenu(
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) {
+      if (!latest.current.selection.ownsKeyboard(event) || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) {
         return;
       }
       if (event.key !== 'Delete' && event.key !== 'Backspace') {
-        return;
-      }
-      const target = event.target as HTMLElement | null;
-      if (target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), .cm-editor')) {
         return;
       }
       if (document.querySelector('[role="menu"], [role="dialog"], .overlay__backdrop')) {

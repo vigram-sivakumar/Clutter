@@ -352,7 +352,7 @@ describe('the Escape handlers are registered and cleaned up exactly once', () =>
     for (const spy of [addWindow, removeWindow, addDocument, removeDocument]) spy.mockRestore();
   });
 
-  it('two bodies at once register one pair each, and an Escape clears both without either breaking the other', () => {
+  it('selection in a second body releases the first owner; Escape clears the remaining selection', () => {
     render(
       <>
         <List />
@@ -362,7 +362,7 @@ describe('the Escape handlers are registered and cleaned up exactly once', () =>
     const all = boxes();
     fireEvent.click(all[0]!);
     fireEvent.click(all[2]!);
-    expect(states()).toEqual(['true', 'false', 'true', 'false']);
+    expect(states()).toEqual(['false', 'false', 'true', 'false']);
 
     escape();
 

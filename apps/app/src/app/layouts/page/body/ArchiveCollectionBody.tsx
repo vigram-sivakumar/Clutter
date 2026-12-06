@@ -97,21 +97,6 @@ export function ArchiveCollectionBody({
   itemMenu,
   resourceMenu,
 }: ArchiveCollectionBodyProps) {
-  // Which rows are checked (never saved; see `useCollectionSelection`), and the menu a right-click opens while any is:
-  // composed from each checked item's own menu — a note's, a folder's or a file's.
-  const selection = useCollectionSelection([...folders, ...notes].map((entry) => entry.id).concat(resources.map((resource) => resource.id)));
-  const menuFor = (id: string) => {
-    const entry = [...folders, ...notes].find((candidate) => candidate.id === id);
-    if (entry) {
-      return itemMenu ? itemMenu(entry) : null;
-    }
-    const resource = resources.find((candidate) => candidate.id === id);
-    return resource && resourceMenu ? resourceMenu(resource) : null;
-  };
-  const selectionMenu = useCollectionSelectionMenu(selection, menuFor);
-  const entryContextMenu = useCollectionItemContextMenu(itemMenu, selectionMenu);
-  const resourceContextMenu = useCollectionItemContextMenu<VaultResource>(resourceMenu, selectionMenu);
-
   const rows: ArchiveRow[] = [
     ...folders.map((entry) => ({
       id: entry.id,
@@ -144,11 +129,26 @@ export function ArchiveCollectionBody({
     }),
   ];
   const sorted = sortEntries(rows, suppliedSort ?? DEFAULT_VIEW.sort);
+  // Which rows are checked (never saved; see `useCollectionSelection`), and the menu a right-click opens while any is:
+  // composed from each checked item's own menu — a note's, a folder's or a file's.
+  const selection = useCollectionSelection(sorted.map((row) => row.id));
+  const menuFor = (id: string) => {
+    const entry = [...folders, ...notes].find((candidate) => candidate.id === id);
+    if (entry) {
+      return itemMenu ? itemMenu(entry) : null;
+    }
+    const resource = resources.find((candidate) => candidate.id === id);
+    return resource && resourceMenu ? resourceMenu(resource) : null;
+  };
+  const selectionMenu = useCollectionSelectionMenu(selection, menuFor);
+  const entryContextMenu = useCollectionItemContextMenu(itemMenu, selectionMenu);
+  const resourceContextMenu = useCollectionItemContextMenu<VaultResource>(resourceMenu, selectionMenu);
+
   const marquee = useMarqueeSelection(selection);
   const selectionOf = (row: ArchiveRow) => selection.selectionFor(row.id, String(row.values.name));
 
   return (
-    <PageBody className="collection__content" ref={marquee.ref}>
+    <PageBody className="collection__content" ref={marquee.ref} {...selection.scopeProps}>
       {rows.length === 0 ? (
         <CollectionEmptyState message={emptyMessage} />
       ) : viewMode === 'table' ? (

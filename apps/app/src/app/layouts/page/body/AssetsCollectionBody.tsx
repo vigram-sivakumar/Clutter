@@ -123,7 +123,11 @@ export function AssetsCollectionBody({
 }: AssetsCollectionBodyProps) {
   // Which folders and assets are checked (never saved; see `useCollectionSelection`), and the menu a right-click
   // opens while any is: composed from each checked item's own menu.
-  const selection = useCollectionSelection([...folders.map((entry) => entry.id), ...unsorted.map((asset) => asset.id)]);
+  const sortedFolders = sort ? sortEntries(folders, sort, NOTE_SORT_OPTIONS) : folders;
+  const assets = sort
+    ? sortEntries(unsorted.map((asset) => toAssetEntry(asset)), sort, ASSET_SORT_OPTIONS).map((entry) => entry.asset)
+    : unsorted;
+  const selection = useCollectionSelection([...sortedFolders.map((entry) => entry.id), ...assets.map((asset) => asset.id)]);
   const marquee = useMarqueeSelection(selection);
   const selectionMenu = useCollectionSelectionMenu(selection, (id) => {
     const folder = folders.find((entry) => entry.id === id);
@@ -135,14 +139,10 @@ export function AssetsCollectionBody({
   });
   const assetContextMenu = useCollectionItemContextMenu<Asset>(assetMenu, selectionMenu);
   const folderContextMenu = useCollectionItemContextMenu(folderMenu, selectionMenu);
-  const sortedFolders = sort ? sortEntries(folders, sort, NOTE_SORT_OPTIONS) : folders;
   const selectionForAsset = (asset: Asset) => selection.selectionFor(asset.id, getResourceDisplayName(asset));
   const [editingId, setEditingId] = useState<string | null>(null);
   // A hidden card title leaves nothing to edit in place, so F2 renames nothing then.
   const titleHidden = viewMode === 'card' && !visible.includes('name');
-  const assets = sort
-    ? sortEntries(unsorted.map((asset) => toAssetEntry(asset)), sort, ASSET_SORT_OPTIONS).map((entry) => entry.asset)
-    : unsorted;
   // A vault file's preview URL comes from the resolver, a remote asset's is itself.
   const urlFor = (asset: Asset): string | undefined =>
     asset.source === 'remote' ? asset.url : resolveResourceUrl?.(asset.resource.path);
@@ -246,7 +246,7 @@ export function AssetsCollectionBody({
   }
 
   return (
-    <PageBody className="collection__content" ref={marquee.ref}>
+    <PageBody className="collection__content" ref={marquee.ref} {...selection.scopeProps}>
       {assets.length === 0 && folders.length === 0 ? (
         <CollectionEmptyState message={emptyMessage} action={onCreate && emptyCreateLabel ? { label: emptyCreateLabel, onClick: onCreate, icon: emptyCreateIcon } : undefined} />
       ) : (
