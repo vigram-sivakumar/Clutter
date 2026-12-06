@@ -101,6 +101,7 @@ export function createSnapshotResolvers(job: SnapshotRenderJob, onMissing: () =>
     resolvePageEmbed: () => page,
     resolveImageSrc: () => (...args) => {
       const value = image(...args);
+      if (value.status === 'unresolved') return { status: 'reference-only' };
       if (value.status !== 'resolved') return missing();
       return { ...value, url: frozenUrl(value.url) };
     },

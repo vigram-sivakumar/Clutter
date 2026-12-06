@@ -76,8 +76,10 @@ function requests(job: SnapshotRenderJob): MediaRequest[] {
     found.set(url, kind);
   }
   for (const [, value] of job.images) {
-    if (value.status !== 'resolved') throw new Error('Unverified image source');
-    add(value.url, 'image');
+    // An observed unresolved source is not a missing observation. It is
+    // rendered as an inert reference, never fetched by the hidden renderer.
+    if (value.status === 'resolved') add(value.url, 'image');
+    else if (value.status !== 'unresolved') throw new Error('Invalid image observation');
   }
   for (const [, value] of job.embedImages) if (value.status === 'image') add(value.url, 'image');
   for (const [, value] of job.embedPdfs) if (value.status === 'pdf') add(value.url, 'pdf');
@@ -128,8 +130,9 @@ function verifier(evidence: readonly MediaEvidence[], read: ReadSnapshotMedia) {
 
 /** Capture the exact immutable bytes once, and re-read those same authorized
  * resources before publishing. The verifier retains only digest/size/MIME
- * evidence, not the base64 payload. Remote/unresolved/over-budget media
- * fail closed; no proactive remote network traffic is added. */
+ * evidence, not the base64 payload. Known unresolved standard images are
+ * inert references. Unverified resolved URLs and over-budget media fail
+ * closed; no proactive remote network traffic is added. */
 export async function freezeSnapshotMedia(job: SnapshotRenderJob, read: ReadSnapshotMedia, signal: AbortSignal, stageMedia?: StageSnapshotMedia) {
   const evidence: MediaEvidence[] = [];
   const entries: FrozenSnapshotMedia[] = [];

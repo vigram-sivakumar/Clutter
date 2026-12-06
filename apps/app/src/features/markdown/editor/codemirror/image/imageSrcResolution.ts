@@ -8,7 +8,7 @@
  * `resolveResourceEmbed()` a local Resource *embed* (`![[path]]`) already
  * uses — this file only defines the shape, never a second lookup.
  *
- * Two outcomes, not three (contrast `EmbedImageResolution`): a standard
+ * The normal live resolver has two outcomes (contrast `EmbedImageResolution`): a standard
  * Markdown image always renders as an `ImageWidget`, working or broken —
  * there is no "decline to render, leave raw Markdown" case the way Embed's
  * `'non-image'` status gives that syntax an escape hatch. So:
@@ -30,10 +30,15 @@
  *   author meant a local resource, standard Markdown image destinations
  *   carry no such signal — a failed lookup here is not evidence of
  *   anything, so it is never treated as one).
+ * - 'reference-only': only the isolated snapshot resolver may supply this
+ *   explicit display policy for an observed unresolved source. Display its
+ *   text as an inert image reference; never assign the destination to src,
+ *   probe it, or imply that the actual image has failed to load.
  */
 export type ImageSrcResolution =
   | { readonly status: 'resolved'; readonly url: string; readonly copyUrl: string }
-  | { readonly status: 'unresolved' };
+  | { readonly status: 'unresolved' }
+  | { readonly status: 'reference-only' };
 
 /** `path` is the Image node's own already-parsed destination (imageScanner.ts's ImageMatch.url) — never re-parsed here. */
 export type ResolveImageSrc = (path: string) => ImageSrcResolution;

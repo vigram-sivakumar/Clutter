@@ -98,6 +98,26 @@ describe('SnapshotRenderSurface — shared editor body lifecycle', () => {
     expect(rootView().state.doc.toString()).toBe(markdown);
   });
 
+  it('renders an inert image reference without loading, probing or mutating source', () => {
+    const markdown = 'Before\n\n![Photo](https://example.com/photo.png)\n\nAfter';
+    const image = vi.fn();
+    vi.stubGlobal('Image', image);
+    surface.mount({ pageId: 'note', markdown, resolvers: {
+      ...resolvers,
+      resolveImageSrc: () => () => ({ status: 'reference-only' }),
+    } });
+    const view = rootView();
+    const card = view.dom.querySelector('[data-image-reference="true"]');
+    expect(card?.querySelector('.cm-invalid-embed__title')?.textContent).toBe('Image');
+    expect(card?.querySelector('.cm-invalid-embed__source')?.textContent).toBe('Photo');
+    expect(card?.querySelector('img, button')).toBeNull();
+    expect(view.dom.querySelector('.cm-image-container')).toBeNull();
+    expect(image).not.toHaveBeenCalled();
+    expect(view.state.doc.toString()).toBe(markdown);
+    expect(view.contentDOM.textContent).toContain('Before');
+    expect(view.contentDOM.textContent).toContain('After');
+  });
+
   it('clears each capture, permits reuse and permanently removes its host on disposal', () => {
     surface.mount({ pageId: 'a', markdown: 'Body', resolvers });
     const destroy = vi.spyOn(rootView(), 'destroy');

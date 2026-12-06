@@ -136,12 +136,35 @@ describe('snapshot media byte identity', () => {
     expect(createSnapshotResolvers({ ...input, frozenMedia: frozen.entries }, vi.fn()).resolveImageSrc()?.('vector.svg')).toMatchObject({ url: 'data:image/svg+xml;base64,AQID' });
   });
 
-  it('never fetches unverified external or unresolved sources', async () => {
+  it('does not fetch observed unresolved sources and supplies an inert reference instead', async () => {
     const read = vi.fn<ReadSnapshotMedia>();
+    const stage = vi.fn();
+    const remote = 'https://example.com/photo.png';
+    const missingPath = 'missing.png';
     const input: SnapshotRenderJob = { ...job(), embedImages: [],
-      images: [[['https://example.com/photo.png'], { status: 'unresolved' }]] };
-    await expect(freezeSnapshotMedia(input, read, signal())).rejects.toThrow('Unverified image');
+      images: [[[remote], { status: 'unresolved' }], [[missingPath], { status: 'unresolved' }]] };
+    const frozen = await freezeSnapshotMedia(input, read, signal(), stage);
+    expect(frozen.entries).toEqual([]);
     expect(read).not.toHaveBeenCalled();
+    expect(stage).not.toHaveBeenCalled();
+    const missing = vi.fn();
+    const resolve = createSnapshotResolvers({ ...input, frozenMedia: frozen.entries }, missing).resolveImageSrc()!;
+    expect(resolve(remote)).toEqual({ status: 'reference-only' });
+    expect(resolve(missingPath)).toEqual({ status: 'reference-only' });
+    expect(missing).not.toHaveBeenCalled();
+    expect(() => resolve('not-observed.png')).toThrow('incomplete');
+    expect(missing).toHaveBeenCalledOnce();
+  });
+
+  it('still rejects an unverified resolved URL without contacting it', async () => {
+    const read = vi.fn<ReadSnapshotMedia>();
+    const stage = vi.fn();
+    const remote = 'https://example.com/photo.png';
+    const input: SnapshotRenderJob = { ...job(), embedImages: [],
+      images: [[[remote], { status: 'resolved', url: remote, copyUrl: remote }]] };
+    await expect(freezeSnapshotMedia(input, read, signal(), stage)).rejects.toThrow('Unverified snapshot media URL');
+    expect(read).not.toHaveBeenCalled();
+    expect(stage).not.toHaveBeenCalled();
   });
 
   it('rejects over-budget media and missing frozen bytes rather than rendering from mutable URLs', async () => {

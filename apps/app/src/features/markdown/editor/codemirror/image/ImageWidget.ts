@@ -239,7 +239,9 @@ export class ImageWidget extends WidgetType {
      */
     readonly presentation: ImagePresentation = { width: 11, height: null, alignment: 'left', mode: 'fill' },
     /** True only for ![[...]] resource embeds; standard Markdown images remain unchanged. */
-    readonly isEmbed: boolean = false
+    readonly isEmbed: boolean = false,
+    /** Snapshot-only neutral reference: no image request, probe or recovery. */
+    readonly referenceOnly: boolean = false
   ) {
     super();
   }
@@ -268,6 +270,7 @@ export class ImageWidget extends WidgetType {
       this.pos === other.pos &&
       this.to === other.to &&
       this.isEmbed === other.isEmbed &&
+      this.referenceOnly === other.referenceOnly &&
       this.ui.revealed === other.ui.revealed &&
       this.ui.displayMode === other.ui.displayMode &&
       this.ui.broken === other.ui.broken &&
@@ -316,6 +319,8 @@ export class ImageWidget extends WidgetType {
     // precisely because this method reuses `dom`/`this` are the ones the
     // page keeps, not `from`.
     if (
+      this.referenceOnly ||
+      from.referenceOnly ||
       this.ui.broken ||
       from.ui.broken ||
       this.alt !== from.alt ||
@@ -473,6 +478,23 @@ export class ImageWidget extends WidgetType {
     // at all, so this is dead weight for it, but harmless — no rule this
     // attribute's rendering.
     container.dataset.menuOpen = 'false';
+
+    if (this.referenceOnly) {
+      // Use the shared media card geometry, without an error claim or
+      // active controls. The original destination is text, never src.
+      renderInvalidEmbedCard(container, {
+        icon: IMAGE_ICON,
+        title: 'Image',
+        source: this.alt.trim() || this.url,
+        removeLabel: 'Remove image',
+        onRemove: () => {},
+        editLabel: 'Edit source',
+        onEdit: () => {},
+      });
+      container.querySelector('.cm-invalid-embed__controls')?.remove();
+      container.dataset.imageReference = 'true';
+      return container;
+    }
 
     if (this.ui.broken) {
       return this.renderBroken(container, view);

@@ -94,9 +94,14 @@ describe('prepareSnapshot — actual semantic identity and disk admission', () =
     expect(a.validate().current).toBe(false);
   });
 
-  it('fails closed on unresolved or remote standard image sources without fetching them', async () => {
+  it('retains observed remote or missing image references as memory-only and revalidates accepted resource changes', async () => {
     const f = fixture();
-    await expect(f.prepare('![Photo](https://example.com/photo.png)')).rejects.toThrow('Unverified image');
+    const a = await f.prepare('Before\n\n![Photo](https://example.com/photo.png)\n\nAfter');
+    expect(a.job.images).toEqual([[['https://example.com/photo.png'], { status: 'unresolved' }]]);
+    expect(a.job.frozenMedia).toEqual([]);
+    expect(a.validate()).toEqual({ current: true, durable: false });
+    f.changeResource();
+    expect(a.validate().current).toBe(false);
   });
 
   it('does not permit persistent caching in dev or without a valid build identity', async () => {

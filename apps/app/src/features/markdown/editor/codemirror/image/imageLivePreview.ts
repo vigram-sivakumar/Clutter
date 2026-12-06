@@ -49,6 +49,7 @@ function currentImageSrcSource(
       return null;
     }
     const resolution = getResolveImageSrc()?.(match.url);
+    if (resolution?.status === 'reference-only') return null;
     const url = resolution?.status === 'resolved' ? resolution.url : match.url;
     return { url, to: node.to };
   };
@@ -179,6 +180,7 @@ function buildDecorations(
         const resolution = getResolveImageSrc()?.(match.url);
         const url = resolution?.status === 'resolved' ? resolution.url : match.url;
         const copyUrl = resolution?.status === 'resolved' ? resolution.copyUrl : undefined;
+        const referenceOnly = resolution?.status === 'reference-only';
 
         const presentation = resolveImagePresentation(match.presentationTokens);
         const widget = new ImageWidget(
@@ -191,7 +193,9 @@ function buildDecorations(
           getOnOpenImageMenu,
           getCurrentSource,
           copyUrl,
-          presentation
+          presentation,
+          false,
+          referenceOnly
         );
 
         if (ui.revealed) {
