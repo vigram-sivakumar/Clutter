@@ -25,7 +25,7 @@ mod move_no_clobber;
 mod new_file_no_clobber;
 mod parse_cache;
 mod snapshot_capture;
-mod snapshot_pdf_media;
+mod snapshot_media;
 mod snapshot_cache;
 mod recovery_store;
 mod space_access;
@@ -216,7 +216,7 @@ pub fn run() {
     }
     let builder = tauri::Builder::default()
         .register_asynchronous_uri_scheme_protocol("clutter-snapshot-media", |context, request, responder| {
-            snapshot_pdf_media::serve(context.webview_label(), request, responder);
+            snapshot_media::serve(context.webview_label(), request, responder);
         })
         .on_page_load(|webview, payload| {
             if owns_startup(webview.label()) {
@@ -266,9 +266,9 @@ pub fn run() {
             parse_cache::parse_cache_remove,
             snapshot_capture::snapshot_capture,
             snapshot_capture::snapshot_reset,
-            snapshot_pdf_media::snapshot_pdf_stage,
-            snapshot_pdf_media::snapshot_pdf_verify,
-            snapshot_pdf_media::snapshot_pdf_release,
+            snapshot_media::snapshot_media_stage,
+            snapshot_media::snapshot_media_verify,
+            snapshot_media::snapshot_media_release,
             snapshot_cache::snapshot_cache_read,
             snapshot_cache::snapshot_cache_write,
             snapshot_cache::snapshot_cache_remove,

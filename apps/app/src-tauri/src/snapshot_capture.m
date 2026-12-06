@@ -2,6 +2,9 @@
 // run asynchronously on AppKit's main thread. Never show, focus or activate.
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
+#import <ImageIO/ImageIO.h>
+#include <unistd.h>
+#include <errno.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -243,4 +246,79 @@ void clutter_snapshot_capture(void *pointer, const uint8_t *payload, size_t leng
     capture.context = context;
     capture.completion = completion;
     [capture start];
+}
+
+// Raster media derivative. Runs on the existing serial native staging
+// worker, never on AppKit's thread. The source is an already frozen unlinked
+// file, not a caller-selected URL. ImageIO may allocate codec working memory;
+// only the decoded derivative dimensions and transported PNG are bounded.
+typedef struct { int fd; uint64_t length; } SnapshotImageInput;
+typedef void (*SnapshotImageCompletion)(void *, const uint8_t *, size_t);
+
+static size_t snapshot_image_read(void *info, void *buffer, off_t position, size_t count) {
+    SnapshotImageInput *input = info;
+    if (position < 0 || (uint64_t)position >= input->length) return 0;
+    uint64_t remaining = input->length - (uint64_t)position;
+    if ((uint64_t)count > remaining) count = (size_t)remaining;
+    size_t done = 0;
+    while (done < count) {
+        size_t step = MIN(count - done, (size_t)(256 * 1024));
+        ssize_t read = pread(input->fd, (uint8_t *)buffer + done, step, position + (off_t)done);
+        if (read < 0 && errno == EINTR) continue;
+        if (read <= 0) break;
+        done += (size_t)read;
+    }
+    return done;
+}
+
+static BOOL supported_snapshot_image(CFStringRef type) {
+    return type && (CFEqual(type, CFSTR("public.png")) ||
+        CFEqual(type, CFSTR("public.jpeg")) ||
+        CFEqual(type, CFSTR("com.compuserve.gif")) ||
+        CFEqual(type, CFSTR("org.webmproject.webp")) ||
+        CFEqual(type, CFSTR("public.webp")));
+}
+
+void clutter_snapshot_image_derivative(int fd, uint64_t length, void *context,
+                                       SnapshotImageCompletion completion) {
+    @autoreleasepool {
+        if (fd < 0 || length == 0 || length > INT64_MAX) {
+            completion(context, NULL, 0);
+            return;
+        }
+        SnapshotImageInput input = { fd, length };
+        CGDataProviderDirectCallbacks callbacks = { 0, NULL, NULL, snapshot_image_read, NULL };
+        CGDataProviderRef provider = CGDataProviderCreateDirect(&input, (off_t)length, &callbacks);
+        CGImageSourceRef source = provider ? CGImageSourceCreateWithDataProvider(provider,
+            (__bridge CFDictionaryRef)@{ (id)kCGImageSourceShouldCache: @NO }) : NULL;
+        CGImageRef image = NULL;
+        if (source && supported_snapshot_image(CGImageSourceGetType(source))) {
+            // Fixed, non-animated preview; preserve orientation, alpha and
+            // the full image aspect rather than pre-crop the editor's pixels.
+            image = CGImageSourceCreateThumbnailAtIndex(source, 0,
+                (__bridge CFDictionaryRef)@{
+                    (id)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+                    (id)kCGImageSourceCreateThumbnailWithTransform: @YES,
+                    (id)kCGImageSourceThumbnailMaxPixelSize: @1800,
+                    (id)kCGImageSourceShouldCacheImmediately: @YES
+                });
+        }
+        NSMutableData *png = [NSMutableData data];
+        BOOL ok = NO;
+        if (image && CGImageGetWidth(image) > 0 && CGImageGetWidth(image) <= 1800 &&
+            CGImageGetHeight(image) > 0 && CGImageGetHeight(image) <= 1800) {
+            CGImageDestinationRef destination = CGImageDestinationCreateWithData(
+                (__bridge CFMutableDataRef)png, CFSTR("public.png"), 1, NULL);
+            if (destination) {
+                CGImageDestinationAddImage(destination, image, NULL);
+                ok = CGImageDestinationFinalize(destination) && png.length > 0 &&
+                    png.length <= 16 * 1024 * 1024;
+                CFRelease(destination);
+            }
+        }
+        if (image) CGImageRelease(image);
+        if (source) CFRelease(source);
+        if (provider) CGDataProviderRelease(provider);
+        completion(context, ok ? png.bytes : NULL, ok ? png.length : 0);
+    }
 }

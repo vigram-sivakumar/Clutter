@@ -35,7 +35,7 @@ pub async fn snapshot_reset(window: WebviewWindow) -> Result<(), String> {
     if !allowed_caller(window.label()) {
         return Err("Snapshot reset requires the main window".into());
     }
-    crate::snapshot_pdf_media::reset();
+    crate::snapshot_media::reset();
     #[cfg(target_os = "macos")]
     {
         use tauri::Manager;
@@ -48,7 +48,7 @@ pub async fn snapshot_reset(window: WebviewWindow) -> Result<(), String> {
 }
 
 pub(crate) fn shutdown(app: &AppHandle) {
-    crate::snapshot_pdf_media::reset();
+    crate::snapshot_media::reset();
     #[cfg(target_os = "macos")]
     macos::shutdown(app);
     #[cfg(not(target_os = "macos"))]

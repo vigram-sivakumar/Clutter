@@ -65,11 +65,11 @@ describe('snapshot media byte identity', () => {
     const size = 50 * 1024 * 1024;
     const transportUrl = 'clutter-snapshot-media://localhost/5/0/' + size;
     const stage = vi.fn(async () => ({
-      id: '5', entries: [{ url: pdfUrl, size, sha256: 'a'.repeat(64), transportUrl }], verify, release,
+      id: '5', entries: [{ url: pdfUrl, size, transportSize: size, mime: 'application/pdf', sha256: 'a'.repeat(64), transportUrl }], verify, release,
     }));
     const frozen = await freezeSnapshotMedia(input, read, signal(), stage);
     expect(read).not.toHaveBeenCalled();
-    expect(stage).toHaveBeenCalledWith([pdfUrl], expect.any(AbortSignal));
+    expect(stage).toHaveBeenCalledWith([{ url: pdfUrl, kind: 'pdf' }], expect.any(AbortSignal));
     expect(JSON.stringify(frozen.entries).length).toBeLessThan(1024);
     expect(createSnapshotResolvers({ ...input, frozenMedia: frozen.entries }, vi.fn()).resolveEmbedPdf()?.('report.pdf', null)).toMatchObject({ url: transportUrl });
     await frozen.verify(signal());
@@ -86,10 +86,54 @@ describe('snapshot media byte identity', () => {
     };
     const release = vi.fn(async () => {});
     await expect(freezeSnapshotMedia(input, vi.fn(), signal(), async () => ({
-      id: '5', entries: [{ url: 'asset://localhost/report.pdf', size: 10, sha256: 'a'.repeat(64),
+      id: '5', entries: [{ url: 'asset://localhost/report.pdf', size: 10, transportSize: 10, mime: 'application/pdf', sha256: 'a'.repeat(64),
         transportUrl: 'https://example.com/report.pdf' }], verify: async () => {}, release,
-    }))).rejects.toThrow('Invalid staged PDF entry');
+    }))).rejects.toThrow('Invalid staged media entry');
     expect(release).toHaveBeenCalledOnce();
+  });
+
+  it('shares one native stage for large raster images and PDFs without raw image bytes in the job', async () => {
+    const pdfUrl = 'asset://localhost/report.pdf';
+    const input: SnapshotRenderJob = { ...job(),
+      embedPdfs: [[['report.pdf', null], { status: 'pdf', url: pdfUrl, resourceId: 'pdf', path: 'report.pdf', title: 'Report' }]],
+    };
+    const read = vi.fn<ReadSnapshotMedia>();
+    const verify = vi.fn(async () => {});
+    const release = vi.fn(async () => {});
+    const imageUrl = 'clutter-snapshot-media://localhost/image/5/0/100000';
+    const pdfSize = 50 * 1024 * 1024;
+    const pdfTransport = 'clutter-snapshot-media://localhost/5/1/' + pdfSize;
+    const stage = vi.fn(async () => ({
+      id: '5', entries: [
+        { url, size: 20 * 1024 * 1024, transportSize: 100000, mime: 'image/png', sha256: 'a'.repeat(64), transportUrl: imageUrl },
+        { url: pdfUrl, size: pdfSize, transportSize: pdfSize, mime: 'application/pdf', sha256: 'b'.repeat(64), transportUrl: pdfTransport },
+      ], verify, release,
+    }));
+    const frozen = await freezeSnapshotMedia(input, read, signal(), stage);
+    expect(read).not.toHaveBeenCalled();
+    expect(stage).toHaveBeenCalledWith([{ url, kind: 'image' }, { url: pdfUrl, kind: 'pdf' }], expect.any(AbortSignal));
+    expect(JSON.stringify(frozen.entries).length).toBeLessThan(1024);
+    const resolver = createSnapshotResolvers({ ...input, frozenMedia: frozen.entries }, vi.fn());
+    expect(resolver.resolveImageSrc()?.('photo.png')).toMatchObject({ url: imageUrl });
+    expect(resolver.resolveEmbedImage()?.('photo.png', null)).toMatchObject({ url: imageUrl });
+    expect(resolver.resolveEmbedPdf()?.('report.pdf', null)).toMatchObject({ url: pdfTransport });
+    await frozen.verify(signal());
+    await frozen.release?.();
+    expect(verify).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  it('retains the bounded exact SVG path until vector-native parity is established', async () => {
+    const svg = 'asset://localhost/vector.svg';
+    const input: SnapshotRenderJob = { ...job(), embedImages: [],
+      images: [[['vector.svg'], { status: 'resolved', url: svg, copyUrl: 'vector.svg' }]],
+    };
+    const read = vi.fn<ReadSnapshotMedia>().mockResolvedValue({ mime: 'image/svg+xml', bytes: new Uint8Array([1, 2, 3]) });
+    const stage = vi.fn();
+    const frozen = await freezeSnapshotMedia(input, read, signal(), stage);
+    expect(stage).not.toHaveBeenCalled();
+    expect(read).toHaveBeenCalledOnce();
+    expect(createSnapshotResolvers({ ...input, frozenMedia: frozen.entries }, vi.fn()).resolveImageSrc()?.('vector.svg')).toMatchObject({ url: 'data:image/svg+xml;base64,AQID' });
   });
 
   it('never fetches unverified external or unresolved sources', async () => {

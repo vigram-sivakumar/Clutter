@@ -14,7 +14,7 @@ export interface FrozenSnapshotMedia {
   readonly mime: string;
   readonly sha256: string;
   readonly base64?: string;
-  /** Only the native PDF staging protocol, never an original URL. */
+  /** Only the native staged media protocol, never an original URL. */
   readonly transportUrl?: string;
 }
 
@@ -72,8 +72,11 @@ export function createSnapshotResolvers(job: SnapshotRenderJob, onMissing: () =>
     const item = media.get(url);
     if (!item) return missing();
     if (item.transportUrl !== undefined) {
-      if (item.mime !== 'application/pdf' || item.base64 !== undefined ||
-          !/^clutter-snapshot-media:\/\/localhost\/\d+\/\d+\/[1-9]\d*$/.test(item.transportUrl)) return missing();
+      const valid = item.mime === 'application/pdf'
+        ? /^clutter-snapshot-media:\/\/localhost\/\d+\/\d+\/[1-9]\d*$/.test(item.transportUrl)
+        : item.mime === 'image/png' &&
+          /^clutter-snapshot-media:\/\/localhost\/image\/\d+\/\d+\/[1-9]\d*$/.test(item.transportUrl);
+      if (!valid || item.base64 !== undefined) return missing();
       return item.transportUrl;
     }
     if (item.base64 === undefined) return missing();

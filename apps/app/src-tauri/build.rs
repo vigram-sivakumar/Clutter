@@ -28,9 +28,9 @@ const APP_COMMANDS: &[&str] = &[
     "parse_cache_remove",
     "snapshot_capture",
     "snapshot_reset",
-    "snapshot_pdf_stage",
-    "snapshot_pdf_verify",
-    "snapshot_pdf_release",
+    "snapshot_media_stage",
+    "snapshot_media_verify",
+    "snapshot_media_release",
     "snapshot_cache_read",
     "snapshot_cache_write",
     "snapshot_cache_remove",
@@ -164,6 +164,8 @@ fn build_snapshot_bridge() {
     println!("cargo:rustc-link-lib=static=clutter_snapshot_capture");
     println!("cargo:rustc-link-lib=framework=Cocoa");
     println!("cargo:rustc-link-lib=framework=WebKit");
+    println!("cargo:rustc-link-lib=framework=ImageIO");
+    println!("cargo:rustc-link-lib=framework=CoreGraphics");
 }
 
 fn main() {
