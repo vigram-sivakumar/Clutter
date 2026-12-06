@@ -16,7 +16,7 @@
   padding-block: var(--space-32);
   border-radius: var(--radius-lg);
 
-  box-shadow: var(--ring-subtle);
+  box-shadow: var(--ring-inner), var(--ring-outer);
 }
 .title-section {
   display: flex;

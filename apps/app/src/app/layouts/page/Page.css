@@ -30,7 +30,7 @@
 
   background: var(--surface-primary);
   border-radius: var(--border-radius);
-  box-shadow: var(--ring-subtle);
+  box-shadow: var(--ring-inner), var(--ring-outer);
   padding-bottom: 1px;
 }
 

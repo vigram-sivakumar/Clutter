@@ -5,7 +5,7 @@
   padding: var(--space-12);
   border-radius: var(--radius-xxl);
   background: var(--surface-secondary);
-  box-shadow: var(--ring-raised), var(--shadow-md);
+  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-md);
   gap: var(--space-1);
 }
 

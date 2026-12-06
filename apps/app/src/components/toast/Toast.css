@@ -23,7 +23,7 @@
 
   border-radius: var(--radius-md);
 
-  box-shadow: var(--ring-raised), var(--shadow-md);
+  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-md);
 
   animation: toast-enter var(--duration-interaction) var(--easing-interaction)
     both;
