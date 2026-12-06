@@ -44,6 +44,12 @@ export function inspectSnapshotMedia(parent: HTMLElement): SnapshotMediaState {
   }
   for (const image of parent.querySelectorAll('img')) {
     if (image.closest('[hidden]')) continue;
+    // CodeMirror inserts source-less image elements beside uneditable
+    // inline widgets as cursor anchors, not as visual media. They have no
+    // image resource to decode and naturalWidth is permanently zero.
+    // Keep the exception limited to that exact internal DOM identity.
+    if (image.matches('.cm-widgetBuffer[aria-hidden="true"]:not([src]):not([srcset])') &&
+        image.closest('.cm-content')) continue;
     // A WikiLink thumbnail may intentionally become its normal icon on
     // error; wait for that DOM transition instead of capturing a glyph.
     if (!image.complete || !image.naturalWidth) pending ??=

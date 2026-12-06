@@ -60,6 +60,7 @@ describe('SnapshotRenderSurface — shared editor body lifecycle', () => {
     expect(view.dom.querySelector('.cm-table-widget table')).not.toBeNull();
     expect(view.dom.querySelector('.cm-table-widget .cm-editor')).toBeNull();
     expect(view.dom.querySelector('.cm-table-selection-overlay')).toBeNull();
+    expect(inspectSnapshotMedia(parent)).toEqual({ status: 'ready' });
     view.dispatch({ changes: { from: 0, insert: 'Forbidden ' } });
     view.dispatch({ changes: { from: 0, insert: 'Also forbidden ' }, filter: false });
     expect(view.state.doc.toString()).toBe(markdown);
@@ -90,11 +91,13 @@ describe('SnapshotRenderSurface — shared editor body lifecycle', () => {
     surface.mount({ pageId: 'a', markdown, resolvers: withLabel('Old label') });
     const oldView = rootView();
     expect(oldView.dom.querySelector('.tok-wikilink__title')?.textContent).toBe('Old label');
+    expect(inspectSnapshotMedia(parent)).toEqual({ status: 'ready' });
     const destroy = vi.spyOn(oldView, 'destroy');
     surface.mount({ pageId: 'a', markdown, resolvers: withLabel('New label') });
     expect(destroy).toHaveBeenCalledOnce();
     expect(parent.querySelectorAll('.cm-editor')).toHaveLength(1);
     expect(rootView().dom.querySelector('.tok-wikilink__title')?.textContent).toBe('New label');
+    expect(inspectSnapshotMedia(parent)).toEqual({ status: 'ready' });
     expect(rootView().state.doc.toString()).toBe(markdown);
   });
 
@@ -177,6 +180,33 @@ describe('Snapshot capture admission', () => {
     expect(snapshotMediaReadiness(host)).toBe('pending');
     thumbnail.remove(); // existing WikiLink error path swaps to its icon
     expect(snapshotMediaReadiness(host)).toBe('ready');
+  });
+
+  it('does not wait for source-less CodeMirror cursor buffers, but still requires genuine image pixels', () => {
+    const host = document.createElement('div');
+    host.innerHTML = '<div class="cm-content"><img class="cm-widgetBuffer" aria-hidden="true"><span contenteditable="false">Target</span><img class="cm-widgetBuffer" aria-hidden="true"></div>';
+    const content = host.querySelector('.cm-content')!;
+    const buffer = content.querySelector('img')!;
+    expect(buffer.naturalWidth).toBe(0);
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'ready' });
+    const image = document.createElement('img');
+    image.setAttribute('aria-hidden', 'true');
+    content.append(image);
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'pending', reason: 'other-image' });
+    image.remove();
+    // A lookalike carrying a real image resource is not a cursor buffer.
+    buffer.setAttribute('src', 'data:image/png;base64,broken');
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'pending', reason: 'other-image' });
+    buffer.removeAttribute('src');
+    buffer.setAttribute('srcset', 'data:image/png;base64,broken 1x');
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'pending', reason: 'other-image' });
+    buffer.removeAttribute('srcset');
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'ready' });
+    const outside = buffer.cloneNode(true);
+    host.append(outside);
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'pending', reason: 'other-image' });
+    outside.remove();
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'ready' });
   });
 
   it('identifies pending image probes, PDF document loading, canvas painting and thumbnails without admitting partial pixels', () => {
