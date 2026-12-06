@@ -5,7 +5,7 @@
   border-radius: var(--radius-xxl);
   padding: var(--space-12);
 
-  box-shadow: var(--ring-inner-subtle), var(--ring-outer), var(--shadow-md);
+  box-shadow: var(--shadow-inner), var(--shadow-md);
   gap: var(--space-12);
 }
 

@@ -42,7 +42,7 @@ describe('shared foreground colour contract', () => {
     expect(read('components/button/Button.css')).toMatch(/\.button--primary\s*\{[^}]*background:\s*var\(--surface-brand\);[^}]*color:\s*var\(--foreground-on-brand\);/);
     const collection = read('app/layouts/page/body/CollectionHeaderAction.css');
     expect(collection).not.toMatch(/--surface-brand|--foreground-on-brand/);
-    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--ring-inner-subtle\),\s*var\(--ring-outer\),\s*var\(--shadow-xs\)/);
+    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--shadow-inner\),\s*var\(--shadow-xs\)/);
     expect(collection).toMatch(/\.collection-header-actions__add-button-divider\s*\{[^}]*background:\s*var\(--border-strong\)/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--ring-inner-subtle\);/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--ring-inner-subtle\);/);
@@ -124,7 +124,7 @@ describe('shared surface colour contract', () => {
 
 describe('shared border colour contract', () => {
   it('retires obsolete border colours and inset recipes throughout app and public-site sources', () => {
-    const retiredBorder = /--(?:border-(?:active|focus|light|medium)|shadow-inset-[\w-]+|ring-(?:subtle|strong|raised|inner)(?![\w-])|rim-(?:outer|inner))\b/;
+    const retiredBorder = /--(?:border-(?:active|focus|light|medium)|shadow-inset-[\w-]+|ring-(?:subtle|strong|raised|inner|inner-medium)(?![\w-])|rim-(?:outer|inner))\b/;
     const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
       .filter((path) => retiredBorder.test(readFileSync(path, 'utf8')))
       .map((path) => relative(src, path));
@@ -158,11 +158,12 @@ describe('shared border colour contract', () => {
     expect(empty).toContain('background: transparent;');
     expect(empty).not.toMatch(/border(?:-color)?:/);
     expect(cards).toMatch(/\.collection-card\s*\{[^}]*padding:\s*1px;/);
-    expect(cards).toMatch(/\.collection-card\s*\{[^}]*box-shadow:\s*var\(--ring-outer\),\s*var\(--shadow-xs\);/);
+    expect(cards).toMatch(/\.collection-card\s*\{[^}]*box-shadow:\s*var\(--shadow-xs\);/);
     expect(empty).toContain('box-shadow: var(--ring-outer);');
     expect(empty).not.toContain('--shadow-xs');
     expect(cards.match(/\.collection-card--empty:hover\s*\{([^}]+)\}/)?.[1]).not.toContain('box-shadow:');
-    expect(cards).toMatch(/\.collection-card::after\s*\{[^}]*box-shadow:\s*var\(--ring-inner-subtle\)/);
+    expect(cards).toMatch(/\.collection-card::after\s*\{[^}]*box-shadow:\s*var\(--shadow-inner\)/);
+    expect(cards).toMatch(/\[data-theme='light'\] \.collection-card--empty::after\s*\{\s*box-shadow:\s*none;/);
     expect(entry).not.toMatch(/\.collection-entry--folder-card/);
     expect(readFileSync(join(site, 'site.css'), 'utf8')).toMatch(/\.components li\s*\{[^}]*border-top:\s*1px solid var\(--border-subtle\)/);
   });
@@ -225,9 +226,9 @@ describe('shared inset border recipes', () => {
       for (const [, theme, body] of themes) {
         expect(Object.fromEntries([...body!.matchAll(/--ring-([\w-]+):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]))).toEqual({
-          outer: '0 0 0 1px rgba(0, 0, 0, 0.12)',
+          outer: theme === 'dark' ? '0 0 0 1px rgba(0, 0, 0, 0.12)' : '0 0 0 1px var(--border-subtle)',
           'inner-subtle': 'inset 0 0 0 1px var(--border-subtle)',
-          'inner-medium': theme === 'dark' ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.06)' : 'inset 0 0 0 1px rgba(0, 0, 0, 0.06)',
+
           'inner-strong': 'inset 0 0 0 1px var(--border-strong)',
         });
       }
@@ -618,7 +619,7 @@ describe('component-local selected tab surface contract', () => {
     expect(css).toMatch(/\.tabs--flat \.tab--active\s*\{[^}]*background:\s*transparent/);
     expect(css).toMatch(/\.tabs--flat \.tab--active::before\s*\{[^}]*background:\s*var\(--foreground-primary\)/);
     expect(css).toMatch(/(?:^|\n)\.tab--active\s*\{[^}]*color:\s*var\(--foreground-primary\);/);
-    expect(css).toMatch(/\.tabs--filled \.tab--active\s*\{[^}]*background:\s*var\(--tab-selected-surface\);[^}]*box-shadow:\s*var\(--ring-inner-subtle\),\s*var\(--ring-outer\),\s*var\(--shadow-xs\)/);
+    expect(css).toMatch(/\.tabs--filled \.tab--active\s*\{[^}]*background:\s*var\(--tab-selected-surface\);[^}]*box-shadow:\s*var\(--shadow-inner\),\s*var\(--shadow-xs\)/);
   });
 });
 
@@ -806,13 +807,16 @@ describe('raised surface elevation and finish', () => {
       if (value === undefined) throw new Error('Missing shadow token value: ' + name);
       return value.replace(/\s+/g, ' ').trim();
     });
-    // XS uses the supplied reference in both themes; existing light/dark recipes remain exact.
+    // Light uses the supplied recipes including the exterior edge; dark preserves its former composition.
     for (const [name, dark, light] of [
-      ['xs', '0 1px 1px 0 rgba(0, 0, 0, 0.08), 0 3px 3px 0 rgba(0, 0, 0, 0.07), 0 6px 4px 0 rgba(0, 0, 0, 0.04), 0 11px 4px 0 rgba(0, 0, 0, 0.01), 0 17px 5px 0 rgba(0, 0, 0, 0)', '0 1px 1px 0 rgba(0, 0, 0, 0.08), 0 3px 3px 0 rgba(0, 0, 0, 0.07), 0 6px 4px 0 rgba(0, 0, 0, 0.04), 0 11px 4px 0 rgba(0, 0, 0, 0.01), 0 17px 5px 0 rgba(0, 0, 0, 0)'],
-      ['sm', '0 1px 1.5px rgba(0, 0, 0, 0.14), 0 2.5px 4px rgba(0, 0, 0, 0.16)', '0 1px 2px rgba(0, 0, 0, 0.03)'],
-      ['md', '0 2px 4px rgba(0, 0, 0, 0.1), 0 8px 8px rgba(0, 0, 0, 0.09), 0 18px 11px rgba(0, 0, 0, 0.05), 0 32px 13px rgba(0, 0, 0, 0.01)', '0 2px 6px rgba(0, 0, 0, 0.025), 0 8px 16px rgba(0, 0, 0, 0.04)'],
-      ['lg', '0 4px 9px rgba(0, 0, 0, 0.12), 0 16px 16px rgba(0, 0, 0, 0.1), 0 36px 22px rgba(0, 0, 0, 0.06), 0 65px 26px rgba(0, 0, 0, 0.02)', '0 4px 8px rgba(0, 0, 0, 0.03), 0 16px 32px rgba(0, 0, 0, 0.05)'],
-      ['doc', '0 1px 1px -0.5px rgba(0, 0, 0, 0.1), 0 3px 3px -1.5px rgba(0, 0, 0, 0.1), 0 6px 6px -3px rgba(0, 0, 0, 0.1), 0 12px 12px -6px rgba(0, 0, 0, 0.08), 0 24px 24px -12px rgba(0, 0, 0, 0.08)', '0 2px 4px rgba(0, 0, 0, 0.02), 0 8px 24px rgba(0, 0, 0, 0.03)'],
+      ['xs', 'var(--ring-outer), 0 1px 1px 0 rgba(0, 0, 0, 0.08), 0 3px 3px 0 rgba(0, 0, 0, 0.07), 0 6px 4px 0 rgba(0, 0, 0, 0.04), 0 11px 4px 0 rgba(0, 0, 0, 0.01), 0 17px 5px 0 rgba(0, 0, 0, 0)', '0px 1px 1px 0px rgba(0, 0, 0, .04), 0px 3px 3px 0px rgba(0, 0, 0, .04), 0px 6px 4px 0px rgba(0, 0, 0, .02), 0px 11px 4px 0px rgba(0, 0, 0, .01), 0px 17px 5px 0px rgba(0, 0, 0, 0), 0px 0px 0px 1px rgba(0, 0, 0, .03)'],
+      ['sm', 'var(--ring-outer), 0 1px 1.5px rgba(0, 0, 0, 0.14), 0 2.5px 4px rgba(0, 0, 0, 0.16)', '0px 2px 4px 0px rgba(0, 0, 0, .07), 0px 8px 8px 0px rgba(0, 0, 0, .06), 0px 18px 11px 0px rgba(0, 0, 0, .04), 0px 32px 13px 0px rgba(0, 0, 0, .01), 0px 51px 14px 0px rgba(0, 0, 0, 0), 0px 0px 0px 1px rgba(0, 0, 0, .03)'],
+      ['md', 'var(--ring-outer), 0 2px 4px rgba(0, 0, 0, 0.1), 0 8px 8px rgba(0, 0, 0, 0.09), 0 18px 11px rgba(0, 0, 0, 0.05), 0 32px 13px rgba(0, 0, 0, 0.01)', '0px 4px 9px 0px rgba(0, 0, 0, .07), 0px 16px 16px 0px rgba(0, 0, 0, .06), 0px 36px 22px 0px rgba(0, 0, 0, .04), 0px 65px 26px 0px rgba(0, 0, 0, .01), 0px 101px 28px 0px rgba(0, 0, 0, 0), 0px 0px 0px 1px rgba(0, 0, 0, .03)'],
+      ['lg', 'var(--ring-outer), 0 4px 9px rgba(0, 0, 0, 0.12), 0 16px 16px rgba(0, 0, 0, 0.1), 0 36px 22px rgba(0, 0, 0, 0.06), 0 65px 26px rgba(0, 0, 0, 0.02)', 'var(--shadow-md)'],
+      ['inner', 'inset 0 0 0 1px var(--border-subtle)', 'inset 0 0 0 1px rgba(255, 255, 255, .88)'],
+      ['inner-doc', 'inset 0 0 0 1px rgba(255, 255, 255, 0.06)', 'var(--shadow-inner)'],
+      ['drag', '0 4px 9px rgba(0, 0, 0, 0.12), 0 16px 16px rgba(0, 0, 0, 0.1), 0 36px 22px rgba(0, 0, 0, 0.06), 0 65px 26px rgba(0, 0, 0, 0.02)', '0 4px 8px rgba(0, 0, 0, 0.03), 0 16px 32px rgba(0, 0, 0, 0.05)'],
+      ['doc', 'var(--ring-outer), 0 1px 1px -0.5px rgba(0, 0, 0, 0.1), 0 3px 3px -1.5px rgba(0, 0, 0, 0.1), 0 6px 6px -3px rgba(0, 0, 0, 0.1), 0 12px 12px -6px rgba(0, 0, 0, 0.08), 0 24px 24px -12px rgba(0, 0, 0, 0.08)', '0px 0px 0px 1px rgba(0, 0, 0, .06), 0px 1px 1px -.5px rgba(0, 0, 0, .06), 0px 3px 3px -1.5px rgba(0, 0, 0, .06), 0px 6px 6px -3px rgba(0, 0, 0, .06), 0px 12px 12px -6px rgba(0, 0, 0, .04), 0px 24px 24px -12px rgba(0, 0, 0, .03)'],
     ] as const) {
       expect(get(app, name)).toEqual([dark, light]);
       expect(get(web, name)).toEqual([light, dark]);
@@ -825,23 +829,24 @@ describe('raised surface elevation and finish', () => {
 
   it('keeps page clipping and scrolling intact while elevating the shell', () => {
     const css = readFileSync(join(src, 'app/layouts/page/Page.css'), 'utf8');
-    expect(css).toMatch(/\.page\s*\{[^}]*position:\s*relative;[^}]*overflow:\s*hidden;[^}]*box-shadow:\s*var\(--ring-outer\),\s*var\(--shadow-doc\);/);
-    expect(css).toMatch(/\.page::after\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0;[^}]*border-radius:\s*inherit;[^}]*box-shadow:\s*var\(--ring-inner-medium\);[^}]*pointer-events:\s*none;[^}]*z-index:\s*3;/);
+    expect(css).toMatch(/\.page\s*\{[^}]*position:\s*relative;[^}]*overflow:\s*hidden;[^}]*box-shadow:\s*var\(--shadow-doc\);/);
+    expect(css).toMatch(/\.page::after\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0;[^}]*border-radius:\s*inherit;[^}]*box-shadow:\s*var\(--shadow-inner-doc\);[^}]*pointer-events:\s*none;[^}]*z-index:\s*3;/);
     expect(css.match(/\.page__document\s*\{([^}]+)\}/)?.[1]).not.toContain('box-shadow:');
-    expect(css).not.toMatch(/var\(--shadow-(?:inner|ring)\)/);
+    expect(css).not.toMatch(/var\(--(?:ring-outer|ring-inner-medium|shadow-inner)\)/);
     const publicPage = readFileSync(join(site, 'site.css'), 'utf8');
-    expect(publicPage).toMatch(/\.page__document\s*\{[^}]*box-shadow:\s*var\(--ring-inner-medium\),\s*var\(--ring-outer\), var\(--shadow-doc\);/);
+    expect(publicPage).toMatch(/\.page__document\s*\{[^}]*box-shadow:\s*var\(--shadow-inner-doc\),\s*var\(--shadow-doc\);/);
     expect(css).toMatch(/\.page__content\s*\{[^}]*overflow-y:\s*auto;[^}]*overflow-x:\s*hidden/);
   });
 
   it('preserves the shared alert boundary and keeps drag ghosts without inset borders', () => {
     const alert = readFileSync(join(src, 'components/alert/Alert.css'), 'utf8');
-    expect(alert).toMatch(/\.alert\s*\{[^}]*box-shadow:\s*var\(--ring-inner-subtle\),\s*var\(--ring-outer\), var\(--shadow-sm\)/);
+    expect(alert).toMatch(/\.alert\s*\{[^}]*box-shadow:\s*var\(--shadow-inner\),\s*var\(--shadow-sm\)/);
     const sidebar = readFileSync(join(src, 'app/layouts/sidebar/Sidebar.tsx'), 'utf8');
     expect(sidebar).toMatch(/<Alert[\s\S]*?title="New update available"/);
     for (const path of ['components/drag-ghost/DragGhost.css', 'features/markdown/editor/codemirror/table/tableDragGhost.css']) {
       const css = readFileSync(join(src, path), 'utf8');
-      expect(css).toContain('var(--shadow-lg)');
+      expect(css).toContain('var(--shadow-drag)');
+      expect(css).not.toContain('var(--shadow-inner)');
       expect(css).not.toMatch(/var\(--ring-/);
     }
   });
@@ -849,13 +854,19 @@ describe('raised surface elevation and finish', () => {
 
 
 describe('simplified raised surface boundaries', () => {
-  it('retires separate inner and ring tokens from app and public site', () => {
+  it('retires obsolete medium ring and shadow-ring tokens from app and public site', () => {
     const files = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')];
-    const remaining = files.filter(path => /--shadow-(?:inner|ring)\b/.test(readFileSync(path, 'utf8')));
+    const remaining = files.filter(path => /--(?:ring-inner-medium|shadow-ring)\b/.test(readFileSync(path, 'utf8')));
     expect(remaining).toEqual([]);
   });
 
-  it('reuses established inset boundaries without changing elevation levels', () => {
+  it('never stacks a separate outer ring on a complete elevation shadow', () => {
+    const files = [...sourceFiles(src), ...sourceFiles(site)];
+    const duplicates = files.filter(path => /var\(--ring-outer\),\s*var\(--shadow-(?:xs|sm|md|lg|doc)\)/.test(readFileSync(path, 'utf8')));
+    expect(duplicates.map(path => relative(src, path))).toEqual([]);
+  });
+
+  it('uses the shared raised finish and retains flat-control boundaries', () => {
     const expected = [
       ['components/menu/Menu.css', 'md'],
       ['components/confirmation/Confirmation.css', 'lg'],
@@ -867,13 +878,13 @@ describe('simplified raised surface boundaries', () => {
     ] as const;
     for (const [path, elevation] of expected) {
       expect(readFileSync(join(src, path), 'utf8')).toContain(
-        'var(--ring-inner-subtle), var(--ring-outer), var(--shadow-' + elevation + ')',
+        'var(--shadow-inner), var(--shadow-' + elevation + ')',
       );
     }
     const cover = readFileSync(join(src, 'app/layouts/page/cover/Page.Cover.css'), 'utf8');
     expect(cover).toMatch(/\.page__cover__actions\s*\{[^}]*background:\s*var\(--surface-raised\);/);
     expect(readFileSync(join(src, 'features/collection/components/entry/CollectionEntry.css'), 'utf8')).toMatch(/\.collection-entry__actions\s*\{[^}]*background:\s*var\(--surface-raised\);/);
-    expect(cover).toMatch(/box-shadow: var\(--ring-inner-subtle\),\s*var\(--ring-outer\), var\(--shadow-xs\);/);
+    expect(cover).toMatch(/box-shadow: var\(--shadow-inner\),\s*var\(--shadow-xs\);/);
     expect(readFileSync(join(src, 'components/input/Input.css'), 'utf8')).toContain('box-shadow: var(--ring-inner-strong), var(--ring-outer);');
     expect(readFileSync(join(src, 'components/property-list/PillListEditor.css'), 'utf8')).toContain('box-shadow: var(--ring-inner-strong), var(--ring-outer);');
   });

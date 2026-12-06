@@ -14,7 +14,7 @@
   border-radius: var(--border-radius);
   overflow: hidden;
   /* The shell clips children, not its own exterior shadow. */
-  box-shadow: var(--ring-outer), var(--shadow-doc);
+  box-shadow: var(--shadow-doc);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -25,7 +25,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: var(--ring-inner-medium);
+  box-shadow: var(--shadow-inner-doc);
   pointer-events: none;
   z-index: 3;
 }

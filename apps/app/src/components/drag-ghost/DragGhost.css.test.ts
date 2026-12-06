@@ -23,7 +23,7 @@ describe('DragGhost.css — no borders on the picture', () => {
 
   it('leaves the ghost\'s own elevation on `.drag-ghost` itself', () => {
     const own = css.match(/\.drag-ghost \{([^}]*)\}/)?.[1] ?? '';
-    expect(own).toMatch(/box-shadow:\s*var\(--shadow-lg\)/);
+    expect(own).toMatch(/box-shadow:\s*var\(--shadow-drag\)/);
     expect(own).not.toContain('var(--shadow-inner)');
   });
 
