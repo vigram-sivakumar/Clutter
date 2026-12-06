@@ -1538,6 +1538,27 @@ describe('Notes tree shared selection', () => {
     expect(onOpenFolder).toHaveBeenCalledTimes(1);
   });
 
+  it('preserves the open folder highlight during multi-selection, with accent only for checked rows', () => {
+    const deps = setup([makeFolder('a', ROOT + '/Alpha'), makeFolder('b', ROOT + '/Beta'), makeFolder('c', ROOT + '/Gamma')]);
+    deps.workspace.openFolder('a');
+    renderNotes(deps);
+    const modifier = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? { metaKey: true } : { ctrlKey: true };
+    fireEvent.click(row('Beta'), modifier);
+    fireEvent.click(row('Gamma'), modifier);
+    expect(row('Alpha')).toHaveClass('entry-selected');
+    expect(row('Alpha')).toHaveAttribute('aria-pressed', 'false');
+    expect(row('Beta')).toHaveClass('entry-selected');
+    expect(row('Beta')).toHaveAttribute('aria-pressed', 'true');
+    expect(row('Gamma')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(row('Alpha'), modifier);
+    expect(row('Alpha')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.keyDown(row('Alpha'), { key: 'Escape' });
+    expect(row('Alpha')).toHaveClass('entry-selected');
+    expect(row('Alpha')).toHaveAttribute('aria-pressed', 'false');
+    expect(row('Beta')).not.toHaveClass('entry-selected');
+    expect(deps.workspace.activeFolderId).toBe('a');
+  });
+
   it('select-all is scoped to the folders tree; Escape clears it without navigation', () => {
     const deps = setup([makeFolder('a', ROOT + '/Alpha'), makeFolder('b', ROOT + '/Beta')]);
     const onOpenFolder = vi.fn();

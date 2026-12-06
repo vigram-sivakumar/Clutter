@@ -489,7 +489,7 @@ export function PageEntry({
       className={drag?.isSource ? 'entry--drag-source' : undefined}
       onPointerDown={drag?.onPointerDown}
       {...drag?.attributes}
-      selected={selection?.active ? selectionId !== undefined && selection.isChecked(selectionId) : highlightActive && workspace.activePageId === entry.id}
+      selected={(selectionId !== undefined && selection?.isChecked(selectionId)) || (highlightActive && workspace.activePageId === entry.id)}
       aria-pressed={selection && !entry.isDraft ? selectionId !== undefined && selection.isChecked(selectionId) : undefined}
       data-tree-selection-id={selection && !isEditing ? selectionId : undefined}
       // A row mid-rename must not also navigate on click — EditableText's
@@ -834,7 +834,7 @@ export function FolderTree({
               onPointerDown={folderDragProps?.onPointerDown}
               {...folderDragProps?.attributes}
               isEmpty={isEmpty}
-              selected={selection?.active ? selection.isChecked(selectionId) : workspace.activeFolderId === folder.id}
+              selected={selection?.isChecked(selectionId) || workspace.activeFolderId === folder.id}
               aria-pressed={selection ? selection.isChecked(selectionId) : undefined}
               data-tree-selection-id={selection && !isEditingFolder ? selectionId : undefined}
               isExpanded={isExpanded}

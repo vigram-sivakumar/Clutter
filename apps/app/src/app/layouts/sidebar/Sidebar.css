@@ -24,6 +24,12 @@
   min-height: 0;
 }
 
+/* Navigation keeps Entry's neutral selected surface. Checked Notes-tree rows use the same
+   accent surface as collection selection, including when the checked row is the open item. */
+.sidebar [data-item-selection-scope] .entry-selected[aria-pressed='true'] {
+  --entry-selected-surface: var(--surface-selected-accent);
+}
+
 /* A count badge that only shows while the sidebar is hovered (or has keyboard focus inside), whichever panel is open and
    whichever row the pointer is over. Keyboard focus is `:focus-visible`, not `:focus-within`: a click leaves the row
    focused, and that must not keep the badges up after the pointer leaves. Opacity, not display: the badge keeps its space, so nothing shifts or truncates
