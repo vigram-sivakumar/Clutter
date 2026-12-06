@@ -28,12 +28,17 @@ export function inSemanticBlockMode(state: EditorState): boolean {
 /** All entry and extension commands use the exact same source resolver. */
 export function applySemanticSelection(view: EditorView, selection: EditorSelection | null): boolean {
   if (!selection || view.state.readOnly || view.composing) return false;
-  view.dispatch({
+  // Let the existing table/token selection filters inspect the exact
+  // proposed selection before publishing it. Never enter semantic
+  // mode with a different selection than the requested block span.
+  const tr = view.state.update({
     selection,
     effects: setSemanticBlockMode.of(true),
     userEvent: 'select.semanticBlock',
     scrollIntoView: true,
   });
+  if (!tr.state.selection.eq(selection) || !inSemanticBlockMode(tr.state)) return false;
+  view.dispatch(tr);
   return inSemanticBlockMode(view.state) && view.state.selection.eq(selection);
 }
 
