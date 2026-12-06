@@ -16,7 +16,7 @@
   /* Same resting surface as the collection card and its cached body. */
   background: var(--collection-card-surface);
   border-radius: var(--radius-xxl);
-  box-shadow: var(--ring-raised), var(--shadow-md);
+  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-md);
 }
 .note-preview-card__empty {
   padding-inline: var(--space-4);
