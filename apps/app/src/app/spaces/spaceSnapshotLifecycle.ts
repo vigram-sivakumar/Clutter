@@ -1,6 +1,7 @@
 import type { Application } from '@core/application/Application';
 import type { BodySnapshot } from '@core/application/page/EffectivePageState';
 import { SnapshotService } from '@features/collection/snapshots/SnapshotService';
+import { createSnapshotDisplay } from '@features/collection/snapshots/SnapshotDisplay';
 import type { SnapshotConsumer } from '@features/collection/snapshots/SnapshotConsumerContext';
 import { startSnapshotWarmup } from '@features/collection/snapshots/snapshotWarmup';
 import { TauriSnapshotCache } from '@features/collection/snapshots/TauriSnapshotCache';
@@ -95,6 +96,7 @@ function openSession(application: Application): Session {
     cache: new TauriSnapshotCache(vault.root),
     capture: captureNativeSnapshot,
     resetRenderer: resetNativeSnapshotRenderer,
+    createDisplay: createSnapshotDisplay,
   });
   const removals = new Set<Promise<void>>();
   function remove(pageId: string): void {

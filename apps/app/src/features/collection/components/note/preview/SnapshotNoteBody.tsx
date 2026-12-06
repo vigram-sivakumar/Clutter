@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { SnapshotConsumerContext, type SnapshotConsumer } from '../../../snapshots/SnapshotConsumerContext';
 import type { SnapshotImage } from '../../../snapshots/SnapshotScheduler';
+import type { SnapshotDisplay } from '../../../snapshots/SnapshotDisplay';
 import { NotePageCanvas, type NotePageCanvasProps } from './NotePageCanvas';
 import { CollectionImage } from '../../media/CollectionImage';
 import type { NotePreviewResolvers } from '../notePreviewResolvers';
@@ -31,7 +32,8 @@ function SnapshotBody({ pageId, hasBody, service, coverUrl, coverPositionAbove, 
   pageId: string; hasBody: boolean; service: SnapshotConsumer | null;
 } & Presentation) {
   const viewport = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState<boolean>();
+  const [leasedService, setLeasedService] = useState<SnapshotConsumer>();
   useEffect(() => {
     const element = viewport.current;
     if (!element) return;
@@ -47,14 +49,24 @@ function SnapshotBody({ pageId, hasBody, service, coverUrl, coverPositionAbove, 
   }, []);
 
   const subscribe = useCallback((listener: () => void) =>
-    visible && service ? service.subscribe(listener) : unsubscribeNoop, [service, visible]);
-  const version = useSyncExternalStore(subscribe, visible && service ? service.getSnapshot : noVersion);
-  const state = !hasBody ? { status: 'empty' as const }
-    : visible && service ? service.getState(pageId) : { status: 'pending' as const };
-  // A non-empty body stays loading through initial attachment, temporary
-  // missing roots, capture failure and decoding. Only empty notes are blank.
-  useEffect(() => {
-    if (visible && service && hasBody) return service.retainVisible(pageId);
+    visible !== false && service ? service.subscribe(listener) : unsubscribeNoop, [service, visible]);
+  const version = useSyncExternalStore(subscribe, visible !== false && service ? service.getSnapshot : noVersion);
+  // A current non-media raster is safe to read before the first
+  // IntersectionObserver callback. Do not manufacture an initial miss.
+  const observed = !hasBody ? { status: 'empty' as const }
+    : visible !== false && service ? service.getState(pageId) : { status: 'pending' as const };
+  // Local media must pass the existing returning-lease revalidation before
+  // any old pixels can be presented. Acquire the lease before paint.
+  const state = observed.status === 'ready' && observed.requiresVisibleValidation &&
+    (visible !== true || leasedService !== service) ? { status: 'pending' as const } : observed;
+  useLayoutEffect(() => {
+    if (!visible || !service || !hasBody) {
+      setLeasedService(undefined);
+      return;
+    }
+    const release = service.retainVisible(pageId);
+    setLeasedService(service);
+    return release;
   }, [visible, service, hasBody, pageId]);
   const reportFailure = useCallback((image: SnapshotImage) => {
     service?.reportImageFailure(pageId, image);
@@ -70,12 +82,13 @@ function SnapshotBody({ pageId, hasBody, service, coverUrl, coverPositionAbove, 
   return (
     <div ref={viewport} className={['note-page-canvas', 'snapshot-note-body', className].filter(Boolean).join(' ')}
       style={{ paddingInline: inset }} aria-hidden="true" data-snapshot-state={state.status}
-      data-snapshot-visible={visible}>
+      data-snapshot-visible={visible === true}>
       {coverUrl && <div className="snapshot-note-body__cover">
         <CollectionImage src={coverUrl} positionY={coverPositionAbove ?? 50} />
       </div>}
       {hasBody && <SnapshotRaster image={state.status === 'ready' ? state.image : undefined}
-        visible={visible} onFailure={reportFailure} />}
+        display={state.status === 'ready' ? state.display : undefined}
+        visible={visible === true} onFailure={reportFailure} />}
     </div>
   );
 }
@@ -84,59 +97,41 @@ const SKELETON_MIN_MS = 1000;
 const CROSSFADE_MS = 200;
 const crossfadeStyle = { '--snapshot-crossfade-duration': `${CROSSFADE_MS}ms` } as CSSProperties;
 
-type LoadedRaster = { image: SnapshotImage; url: string; decoded: boolean };
-
-/** One presentation lifetime across pending, failed, ready and decode.
- * A visible wait starts once, not on each retry or service notification.
- * The service and its exact-current-image contract remain independent. */
-function SnapshotRaster({ image, visible, onFailure }: {
-  image: SnapshotImage | undefined; visible: boolean; onFailure: (image: SnapshotImage) => void;
+/** A card borrows a stable, Space-owned URL. Only a real visible
+ * snapshot miss starts the minimum hold; a ready cached raster which
+ * needs browser decoding waits for pixels, not an artificial timer. */
+function SnapshotRaster({ image, display, visible, onFailure }: {
+  image: SnapshotImage | undefined; display: SnapshotDisplay | undefined; visible: boolean;
+  onFailure: (image: SnapshotImage) => void;
 }) {
-  const [loaded, setLoaded] = useState<LoadedRaster>();
-  const [shown, setShown] = useState<{ raster: LoadedRaster; crossfade: boolean }>();
-  const [finished, setFinished] = useState<LoadedRaster>();
+  const [decoded, setDecoded] = useState<SnapshotDisplay>();
+  const [shown, setShown] = useState<{ raster: SnapshotDisplay; crossfade: boolean }>();
+  const [finished, setFinished] = useState<SnapshotDisplay>();
   const waitingSince = useRef<number | undefined>(undefined);
   const imageElement = useRef<HTMLImageElement>(null);
-
-  useLayoutEffect(() => {
-    setShown(undefined);
-    setFinished(undefined);
-    if (!image) {
-      setLoaded(undefined);
-      return;
-    }
-    try {
-      const url = URL.createObjectURL(new Blob([Uint8Array.from(image.png)], { type: 'image/png' }));
-      setLoaded({ image, url, decoded: false });
-      return () => URL.revokeObjectURL(url);
-    } catch {
-      setLoaded(undefined);
-      onFailure(image);
-    }
-  }, [image, onFailure]);
-
-  const current = loaded?.image === image ? loaded : undefined;
-  const revealed = !!current?.decoded && shown?.raster === current;
+  const current = image && display ? display : undefined;
+  const revealed = !!current && decoded === current && shown?.raster === current;
   const fading = revealed && !!shown?.crossfade && finished !== current;
 
   useLayoutEffect(() => {
-    if (!visible) {
-      waitingSince.current = undefined;
+    // Offscreen or replaced images cannot keep their local reveal state.
+    setDecoded(undefined);
+    setShown(undefined);
+    setFinished(undefined);
+  }, [current]);
+
+  useLayoutEffect(() => {
+    if (!visible) waitingSince.current = undefined;
+    if (!current) {
+      if (visible) waitingSince.current ??= performance.now();
       return;
     }
-    if (!current?.decoded) {
-      // A ready cache hit may already have decoded by this layout commit.
-      // Do not manufacture a visible wait for that synchronous path.
+    if (decoded !== current) {
       const element = imageElement.current;
-      if (current && element?.complete && element.naturalWidth > 0) {
-        setLoaded(previous => previous === current ? { ...current, decoded: true } : previous);
-        return;
-      }
-      // When the blob is being installed, another layout commit happens
-      // before paint. Start only once the actual image is waiting.
-      if (!image || current) waitingSince.current ??= performance.now();
+      if (element?.complete && element.naturalWidth > 0) setDecoded(current);
       return;
     }
+    if (shown?.raster === current) return;
     const raster = current;
     const started = waitingSince.current;
     const reveal = () => {
@@ -152,7 +147,7 @@ function SnapshotRaster({ image, visible, onFailure }: {
     }
     const timer = setTimeout(reveal, remaining);
     return () => clearTimeout(timer);
-  }, [current, image, visible]);
+  }, [current, decoded, shown, visible]);
 
   useLayoutEffect(() => {
     if (!fading || !current) return;
@@ -161,12 +156,12 @@ function SnapshotRaster({ image, visible, onFailure }: {
   }, [fading, current]);
 
   return <div className="snapshot-note-body__layers" style={crossfadeStyle}>
-    {current && <img key={current.url} ref={imageElement}
+    {current && image && <img key={current.url} ref={imageElement}
       className={['snapshot-note-body__image', !revealed && 'snapshot-note-body__image--loading',
         fading && 'snapshot-note-body__image--fading'].filter(Boolean).join(' ')}
-      src={current.url} alt="" draggable={false} width={current.image.width} height={current.image.height}
-      onLoad={() => setLoaded(previous => previous === current && !current.decoded ? { ...current, decoded: true } : previous)}
-      onError={() => onFailure(current.image)} />}
+      src={current.url} alt="" draggable={false} width={image.width} height={image.height}
+      onLoad={() => setDecoded(current)}
+      onError={() => onFailure(image)} />}
     {(!revealed || fading) && <div className={['snapshot-note-body__skeleton-layer',
       fading && 'snapshot-note-body__skeleton-layer--fading'].filter(Boolean).join(' ')}>
       <div className="snapshot-note-body__skeleton">

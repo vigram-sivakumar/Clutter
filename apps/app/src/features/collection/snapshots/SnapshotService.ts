@@ -2,11 +2,12 @@ import { SnapshotScheduler, type SnapshotImage, type SnapshotPriority, type Snap
 import type { SnapshotCache, SnapshotCacheKey } from './SnapshotCache';
 import type { SnapshotRenderJob } from './SnapshotRenderJob';
 import type { PreparedSnapshot, SnapshotRoot, SnapshotSource } from './SnapshotSource';
+import type { SnapshotDisplay, SnapshotDisplayResource } from './SnapshotDisplay';
 
 export type SnapshotState =
   | { readonly status: 'empty' }
   | { readonly status: 'pending' }
-  | { readonly status: 'ready'; readonly image: SnapshotImage }
+  | { readonly status: 'ready'; readonly image: SnapshotImage; readonly display?: SnapshotDisplay; readonly requiresVisibleValidation?: boolean }
   | { readonly status: 'failed' };
 
 const EMPTY: SnapshotState = { status: 'empty' };
@@ -14,6 +15,7 @@ const PENDING: SnapshotState = { status: 'pending' };
 const FAILED: SnapshotState = { status: 'failed' };
 const MEMORY_LIMIT = 32 * 1024 * 1024;
 const TRACK_LIMIT = 256;
+const DECODED_LIMIT = 32 * 1024 * 1024;
 const RETRY_BASE_MS = 1_000;
 const RETRY_MAX_MS = 30_000;
 
@@ -29,6 +31,8 @@ interface Record {
   retryAt?: number;
   skipCacheRead?: boolean;
   hasLocalMedia?: boolean;
+  display?: SnapshotDisplayResource;
+  preload?: { bytes: number; token: object };
 }
 
 interface Options {
@@ -36,6 +40,8 @@ interface Options {
   readonly cache: SnapshotCache | null;
   readonly capture: (job: SnapshotRenderJob, signal: AbortSignal) => Promise<SnapshotImage>;
   readonly resetRenderer: () => Promise<void>;
+  /** Browser presentation adapter, absent in byte-only service tests. */
+  readonly createDisplay?: (image: SnapshotImage) => SnapshotDisplayResource;
 }
 
 /** One Space-lifetime service. Consumers receive derived state only. No
@@ -50,6 +56,7 @@ export class SnapshotService {
   private serial = 0;
   private version = 0;
   private clock = 0;
+  private decodedBytes = 0;
   private active: Promise<SnapshotImage> | undefined;
   private closePromise: Promise<void> | undefined;
   private readonly visible = new Map<string, number>();
@@ -71,10 +78,21 @@ export class SnapshotService {
         const record = this.records.get(request.pageId);
         if (!record || record.request !== request) return;
         record.queued = false;
-        record.state = { status: 'ready', image };
+        try {
+          record.display = this.options.createDisplay?.(image);
+        } catch {
+          record.skipCacheRead = true;
+          this.markFailed(record);
+          return;
+        }
+        record.state = { status: 'ready', image,
+          ...(record.display ? { display: record.display.presentation } : {}),
+          ...(record.hasLocalMedia ? { requiresVisibleValidation: true } : {}),
+        };
         record.retryAt = undefined;
         record.used = ++this.clock;
         this.trimMemory();
+        if (this.records.get(request.pageId) === record) this.preloadDisplay(record);
         this.armRetry();
         this.notify();
       },
@@ -158,6 +176,11 @@ export class SnapshotService {
     // A new visible session cannot rely indefinitely on a previously
     // observed local attachment: the OS may have missed a watcher event.
     if (previousCount === 0) this.refreshReadyMedia(pageId);
+    const ready = this.records.get(pageId);
+    if (ready?.state.status === 'ready' && this.current(ready.request)) {
+      ready.used = ++this.clock;
+      this.preloadDisplay(ready);
+    }
     this.armRetry();
     let released = false;
     return () => {
@@ -206,6 +229,7 @@ export class SnapshotService {
   }
 
   private markFailed(record: Record): void {
+    this.disposeDisplay(record);
     record.queued = false;
     record.state = FAILED;
     record.failureCount = Math.min(record.failureCount + 1, 6);
@@ -277,6 +301,7 @@ export class SnapshotService {
     this.visible.clear();
     this.unsubscribe();
     this.scheduler.dispose();
+    for (const record of this.records.values()) this.disposeDisplay(record);
     this.records.clear();
     this.listeners.clear();
     this.closePromise = (async () => {
@@ -381,7 +406,54 @@ export class SnapshotService {
     if (stale.length) this.notify();
   }
 
+  private releasePreload(record: Record): void {
+    if (!record.preload) return;
+    this.decodedBytes -= record.preload.bytes;
+    record.preload = undefined;
+    record.display?.releaseDecoded();
+  }
+
+  private disposeDisplay(record: Record): void {
+    this.releasePreload(record);
+    record.display?.dispose();
+    record.display = undefined;
+  }
+
+  /** Keep a bounded set of browser-decoded images alive alongside the
+   * existing encoded cache. Reclaim offscreen decoded entries first for
+   * visible demand, without revoking their stable URLs or PNG proofs. */
+  private preloadDisplay(record: Record): void {
+    if (!record.display || record.preload || record.state.status !== 'ready') return;
+    const image = record.state.image;
+    const bytes = image.width * image.height * 4;
+    if (!Number.isSafeInteger(bytes) || bytes <= 0 || bytes > DECODED_LIMIT) return;
+    if (this.visible.has(record.root.pageId)) {
+      const candidates = [...this.records.values()]
+        .filter(other => other !== record && other.preload && !this.visible.has(other.root.pageId))
+        .sort((a, b) => a.used - b.used);
+      for (const other of candidates) {
+        if (this.decodedBytes + bytes <= DECODED_LIMIT) break;
+        this.releasePreload(other);
+      }
+    }
+    if (this.decodedBytes + bytes > DECODED_LIMIT) return;
+    const token = {};
+    const display = record.display;
+    record.preload = { bytes, token };
+    this.decodedBytes += bytes;
+    void Promise.resolve().then(() => {
+      if (record.preload?.token !== token) return;
+      return display.preload();
+    }).catch(() => {
+      if (record.preload?.token !== token) return;
+      this.releasePreload(record);
+      if (this.records.get(record.root.pageId) === record) this.reportImageFailure(record.root.pageId, image);
+    });
+  }
+
   private drop(pageId: string): void {
+    const record = this.records.get(pageId);
+    if (record) this.disposeDisplay(record);
     this.records.delete(pageId);
     this.scheduler.invalidate(pageId);
     this.armRetry();

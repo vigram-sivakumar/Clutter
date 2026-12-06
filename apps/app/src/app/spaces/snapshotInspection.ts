@@ -36,15 +36,12 @@ export function attachSnapshotInspection(
   let previous: string | undefined;
   let shown: SnapshotState | undefined;
   let lastPrevious: SnapshotState | undefined;
-  let url: string | undefined;
   let closed = false;
 
   function clearImage(): void {
     image.removeAttribute('src');
     image.hidden = true;
     image.style.display = 'none';
-    if (url) URL.revokeObjectURL(url);
-    url = undefined;
   }
 
   function describe(state: SnapshotState | undefined): string {
@@ -75,9 +72,8 @@ export function attachSnapshotInspection(
         // replacement must not leave its predecessor painted while loading.
         clearImage();
         shown = state;
-        if (state?.status === 'ready') {
-          url = URL.createObjectURL(new Blob([Uint8Array.from(state.image.png)], { type: 'image/png' }));
-          image.src = url;
+        if (state?.status === 'ready' && state.display) {
+          image.src = state.display.url;
           image.hidden = false;
           image.style.display = 'block';
         }

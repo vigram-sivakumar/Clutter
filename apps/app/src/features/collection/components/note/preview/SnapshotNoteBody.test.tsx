@@ -69,10 +69,11 @@ function fixture() {
 }
 const ready = (): SnapshotState => ({
   status: 'ready', image: { png: new Uint8Array([1, 2, 3]), width: 720, height: 300 },
+  display: { url: 'blob:local-preview' },
 });
 
 describe('snapshot note body', () => {
-  it('requests only visible pending notes, preserves natural dimensions and revokes stale pixels', () => {
+  it('requests only visible pending notes, preserves natural dimensions and detaches stale pixels without revoking the owner URL', () => {
     const f = fixture();
     const { container, unmount } = render(
       <SnapshotConsumerContext.Provider value={f.service}>
@@ -99,11 +100,11 @@ describe('snapshot note body', () => {
     finishCrossfade(container);
     f.publish({ status: 'pending' });
     expect(container.querySelector('img')).toBeNull();
-    expect(f.revoke).toHaveBeenCalledOnce();
+    expect(f.revoke).not.toHaveBeenCalled();
     f.publish(ready());
     f.visible(false);
     expect(container.querySelector('img')).toBeNull();
-    expect(f.revoke).toHaveBeenCalledTimes(2);
+    expect(f.revoke).not.toHaveBeenCalled();
     expect(f.retainVisible).toHaveBeenCalledWith('a');
     expect(f.release).toHaveBeenCalledOnce();
     unmount();
@@ -183,6 +184,43 @@ describe('snapshot note body', () => {
     expect(container.querySelector('img')).not.toHaveClass('snapshot-note-body__image--fading');
   });
 
+  it('reopens a current cached card with the same borrowed URL and no minimum hold even if DOM decode is asynchronous', () => {
+    const f = fixture();
+    f.publish(ready());
+    const mount = () => render(<SnapshotConsumerContext.Provider value={f.service}>
+      <SnapshotNoteBody pageId="a" markdown="Body" />
+    </SnapshotConsumerContext.Provider>);
+    const first = mount();
+    f.visible(true);
+    const url = first.container.querySelector('img')!.getAttribute('src');
+    fireEvent.load(first.container.querySelector('img')!);
+    expect(first.container.querySelector('.snapshot-note-body__skeleton')).toBeNull();
+    first.unmount();
+    const reopened = mount();
+    expect(reopened.container.querySelector('img')).toHaveAttribute('src', url);
+    f.visible(true);
+    fireEvent.load(reopened.container.querySelector('img')!);
+    expect(reopened.container.querySelector('.snapshot-note-body__skeleton')).toBeNull();
+    expect(reopened.container.querySelector('img')).not.toHaveClass('snapshot-note-body__image--fading');
+    expect(f.request).not.toHaveBeenCalled();
+    expect(f.create).not.toHaveBeenCalled();
+    expect(f.revoke).not.toHaveBeenCalled();
+  });
+
+  it('never paints a local-media raster before its returning visibility lease has revalidated it', () => {
+    const f = fixture();
+    const media = ready();
+    if (media.status !== 'ready') throw new Error('Missing test raster');
+    f.publish({ ...media, requiresVisibleValidation: true });
+    const { container } = render(<SnapshotConsumerContext.Provider value={f.service}>
+      <SnapshotNoteBody pageId="a" markdown="Body" />
+    </SnapshotConsumerContext.Provider>);
+    expect(container.querySelector('img')).toBeNull();
+    f.visible(true);
+    expect(f.retainVisible).toHaveBeenCalledWith('a');
+    expect(container.querySelector('img')).not.toBeNull();
+  });
+
   it('cancels the hold and fade on invalidation and offscreen transitions without showing old pixels', () => {
     const f = fixture();
     const { container, unmount } = render(<SnapshotConsumerContext.Provider value={f.service}>
@@ -206,10 +244,10 @@ describe('snapshot note body', () => {
     expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
     f.visible(true);
     fireEvent.load(container.querySelector('img')!);
-    advance(999);
-    expect(container.querySelector('img')).toHaveClass('snapshot-note-body__image--loading');
+    expect(container.querySelector('img')).not.toHaveClass('snapshot-note-body__image--loading');
+    expect(container.querySelector('.snapshot-note-body__skeleton')).toBeNull();
     unmount();
-    expect(f.revoke).toHaveBeenCalledTimes(3);
+    expect(f.revoke).not.toHaveBeenCalled();
   });
 
   it('swaps immediately after the minimum hold with reduced motion, without a crossfade', () => {
@@ -294,7 +332,7 @@ describe('floating note preview snapshot consumer', () => {
     expect(container.querySelector('.note-page-canvas__page, .cm-editor, [tabindex], button, a')).toBeNull();
     unmount();
     expect(f.release).toHaveBeenCalledOnce();
-    expect(f.revoke).toHaveBeenCalledOnce();
+    expect(f.revoke).not.toHaveBeenCalled();
   });
 
   it('retains empty/unresolved behaviour and never requests an unresolved target', () => {

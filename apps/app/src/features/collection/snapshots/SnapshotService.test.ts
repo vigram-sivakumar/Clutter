@@ -3,6 +3,7 @@ import { SnapshotService } from './SnapshotService';
 import type { SnapshotSource, SnapshotRoot, PreparedSnapshot } from './SnapshotSource';
 import type { SnapshotImage } from './SnapshotScheduler';
 import type { SnapshotRenderJob } from './SnapshotRenderJob';
+import type { SnapshotDisplayResource } from './SnapshotDisplay';
 
 const image: SnapshotImage = { png: new Uint8Array([1]), width: 720, height: 48 };
 function deferred<T>() {
@@ -11,7 +12,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-function fixture(localMedia = false) {
+function fixture(localMedia = false, createDisplay?: (image: SnapshotImage) => SnapshotDisplayResource) {
   let root: SnapshotRoot | undefined = { pageId: 'a', source: {}, markdown: 'saved' };
   let dependency = 0;
   let durable = true;
@@ -39,7 +40,7 @@ function fixture(localMedia = false) {
   const cache = { read: vi.fn(async () => undefined as SnapshotImage | undefined), write: vi.fn(async () => {}), remove: vi.fn(async () => {}) };
   const capture = vi.fn(async () => image);
   const resetRenderer = vi.fn(async () => {});
-  const service = new SnapshotService({ source, cache, capture, resetRenderer });
+  const service = new SnapshotService({ source, cache, capture, resetRenderer, createDisplay });
   return {
     service, cache, capture, resetRenderer,
     setBody(markdown: string, saved = false) { root = { pageId: 'a', source: {}, markdown }; durable = saved; emit(); },
@@ -69,6 +70,42 @@ describe('SnapshotService — derived state and persistence admission', () => {
     expect(f.capture).toHaveBeenCalledTimes(1);
     expect(f.cache.write).toHaveBeenCalledTimes(1);
     expect(f.service.getState('a')).toEqual({ status: 'ready', image });
+  });
+
+  it('owns one display resource across collection/hover leases, disposes it on invalidation and closes the replacement', async () => {
+    const resources: SnapshotDisplayResource[] = [];
+    const createDisplay = vi.fn(() => {
+      const display = {
+        presentation: { url: 'blob:display-' + resources.length },
+        preload: vi.fn(async () => {}), releaseDecoded: vi.fn(), dispose: vi.fn(),
+      };
+      resources.push(display);
+      return display;
+    });
+    const shared = fixture(false, createDisplay);
+    try {
+      shared.service.request('a', 'background');
+      await vi.advanceTimersByTimeAsync(1);
+      const initial = shared.service.getState('a');
+      expect(initial).toEqual({ status: 'ready', image, display: resources[0]!.presentation });
+      expect(resources[0]!.preload).toHaveBeenCalledOnce();
+      const a = shared.service.retainVisible('a');
+      const b = shared.service.retainVisible('a');
+      a(); b();
+      const c = shared.service.retainVisible('a');
+      expect(shared.service.getState('a')).toBe(initial);
+      expect(createDisplay).toHaveBeenCalledOnce();
+      expect(resources[0]!.dispose).not.toHaveBeenCalled();
+      shared.setBody('new', true);
+      expect(shared.service.getState('a').status).toBe('pending');
+      expect(resources[0]!.dispose).toHaveBeenCalledOnce();
+      expect(resources[0]!.releaseDecoded).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(shared.service.getState('a')).toMatchObject({ status: 'ready', display: { url: 'blob:display-1' } });
+      c();
+      await shared.service.close();
+      expect(resources[1]!.dispose).toHaveBeenCalledOnce();
+    } finally { await shared.service.close(); }
   });
 
   it('an unsaved edit invalidates immediately and never reads or writes disk', async () => {
@@ -224,7 +261,7 @@ describe('SnapshotService — derived state and persistence admission', () => {
       expect(media.service.getState('a').status).toBe('pending');
       await vi.advanceTimersByTimeAsync(1);
       expect(media.capture).toHaveBeenCalledTimes(2);
-      expect(media.service.getState('a')).toEqual({ status: 'ready', image: replacement });
+      expect(media.service.getState('a')).toEqual({ status: 'ready', image: replacement, requiresVisibleValidation: true });
       expect(media.cache.read).not.toHaveBeenCalled();
       expect(media.cache.write).not.toHaveBeenCalled();
       release();

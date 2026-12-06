@@ -33,12 +33,13 @@ function fixture() {
 }
 const ready = (): SnapshotState => ({
   status: 'ready', image: { width: 720, height: 96, png: new Uint8Array([1, 2, 3]) },
+  display: { url: 'blob:local-snapshot' },
 });
 
 afterEach(() => { document.body.replaceChildren(); vi.unstubAllGlobals(); });
 
 describe('local snapshot inspection', () => {
-  it('observes the existing image, removes stale pixels on source change and revokes replaced URLs', () => {
+  it('observes the existing image, removes stale pixels on source change without revoking the shared URL', () => {
     const f = fixture();
     expect(f.img.hidden).toBe(true);
     expect(f.panel.textContent).toContain('pending');
@@ -48,16 +49,16 @@ describe('local snapshot inspection', () => {
     expect(f.img.style.display).toBe('block');
     expect(f.img.getAttribute('src')).toBe('blob:local-snapshot');
     f.setState('a', first, true);
-    expect(f.create).toHaveBeenCalledTimes(1);
+    expect(f.create).not.toHaveBeenCalled();
     f.setState('a', { status: 'pending' }, true);
     expect(f.img.hasAttribute('src')).toBe(false);
     expect(f.img.hidden).toBe(true);
     expect(f.img.style.display).toBe('none');
-    expect(f.revoke).toHaveBeenCalledOnce();
+    expect(f.revoke).not.toHaveBeenCalled();
     f.setState('a', ready());
-    expect(f.create).toHaveBeenCalledTimes(2);
+    expect(f.create).not.toHaveBeenCalled();
     f.dispose();
-    expect(f.revoke).toHaveBeenCalledTimes(2);
+    expect(f.revoke).not.toHaveBeenCalled();
   });
 
   it('follows navigation and reports the previous note without painting its pixels', () => {
@@ -70,7 +71,7 @@ describe('local snapshot inspection', () => {
     expect(f.panel.textContent).toContain('Previous note: pending');
     f.setState('a', ready());
     expect(f.panel.textContent).toContain('Previous note: ready');
-    expect(f.create).toHaveBeenCalledTimes(1);
+    expect(f.create).not.toHaveBeenCalled();
     f.setState('b', { status: 'empty' });
     expect(f.img.hidden).toBe(true);
     expect(f.panel.textContent).toContain('active: empty');
@@ -83,10 +84,10 @@ describe('local snapshot inspection', () => {
     f.dispose();
     f.dispose();
     expect(f.panel.isConnected).toBe(false);
-    expect(f.revoke).toHaveBeenCalledOnce();
+    expect(f.revoke).not.toHaveBeenCalled();
     expect(f.serviceListeners.size).toBe(0);
     expect(f.sourceListeners.size).toBe(0);
     f.setState('a', ready());
-    expect(f.create).toHaveBeenCalledTimes(1);
+    expect(f.create).not.toHaveBeenCalled();
   });
 });
