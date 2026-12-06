@@ -18,7 +18,18 @@ describe('DragGhost.css — no borders on the picture', () => {
     const clone = css.match(/\.drag-ghost > \* \{([^}]*)\}/)?.[1] ?? '';
     expect(clone).toMatch(/background-color:\s*transparent\s*!important/);
     const own = css.match(/\.drag-ghost \{([^}]*)\}/)?.[1] ?? '';
-    expect(own).toMatch(/background:\s*color-mix\(/); // the one fill that stays
+    expect(own).toMatch(/background:\s*var\(--surface-tertiary\);/); // the one fill that stays
+    expect(own).not.toContain('color-mix(');
+  });
+
+  it('fades the complete single- or multi-item snapshot once, without double opacity on pieces or badge', () => {
+    const layer = css.match(/\.drag-snapshot \{([^}]*)\}/)?.[1] ?? '';
+    expect(layer).toMatch(/(?:^|\n)\s*opacity:\s*var\(--opacity-medium\);/);
+    for (const selector of ['drag-ghost', 'drag-ghost--piece', 'drag-snapshot__count']) {
+      const rule = css.match(new RegExp('\\.' + selector + ' \\{([^}]*)\\}'))?.[1] ?? '';
+      expect(rule).not.toMatch(/(?:^|\n)\s*opacity:/);
+    }
+    expect(css).not.toContain('--drag-ghost-background-opacity');
   });
 
   it('leaves the ghost\'s own elevation on `.drag-ghost` itself', () => {
