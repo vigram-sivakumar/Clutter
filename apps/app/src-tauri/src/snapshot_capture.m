@@ -290,17 +290,17 @@ void clutter_snapshot_image_derivative(int fd, uint64_t length, void *context,
         CGDataProviderDirectCallbacks callbacks = { 0, NULL, NULL, snapshot_image_read, NULL };
         CGDataProviderRef provider = CGDataProviderCreateDirect(&input, (off_t)length, &callbacks);
         CGImageSourceRef source = provider ? CGImageSourceCreateWithDataProvider(provider,
-            (__bridge CFDictionaryRef)@{ (id)kCGImageSourceShouldCache: @NO }) : NULL;
+            (__bridge CFDictionaryRef)@{ (__bridge NSString *)kCGImageSourceShouldCache: @NO }) : NULL;
         CGImageRef image = NULL;
         if (source && supported_snapshot_image(CGImageSourceGetType(source))) {
             // Fixed, non-animated preview; preserve orientation, alpha and
             // the full image aspect rather than pre-crop the editor's pixels.
             image = CGImageSourceCreateThumbnailAtIndex(source, 0,
                 (__bridge CFDictionaryRef)@{
-                    (id)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
-                    (id)kCGImageSourceCreateThumbnailWithTransform: @YES,
-                    (id)kCGImageSourceThumbnailMaxPixelSize: @1800,
-                    (id)kCGImageSourceShouldCacheImmediately: @YES
+                    (__bridge NSString *)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+                    (__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform: @YES,
+                    (__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize: @1800,
+                    (__bridge NSString *)kCGImageSourceShouldCacheImmediately: @YES
                 });
         }
         NSMutableData *png = [NSMutableData data];

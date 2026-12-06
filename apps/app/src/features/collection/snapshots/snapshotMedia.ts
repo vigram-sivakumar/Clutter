@@ -161,7 +161,7 @@ export async function freezeSnapshotMedia(job: SnapshotRenderJob, read: ReadSnap
         const pdf = expected?.kind === 'pdf';
         const mime = pdf ? 'application/pdf' : 'image/png';
         const prefix = 'clutter-snapshot-media://localhost/' + (pdf ? '' : 'image/');
-        if (item.url !== expected?.url || !/^[0-9a-f]{64}$/.test(item.sha256) ||
+        if (!expected || item.url !== expected.url || !/^[0-9a-f]{64}$/.test(item.sha256) ||
             !Number.isSafeInteger(item.size) || item.size <= 0 ||
             !Number.isSafeInteger(item.transportSize) || item.transportSize <= 0 ||
             item.mime !== mime || (pdf ? item.transportSize !== item.size : item.transportSize > 16 * 1024 * 1024) ||
