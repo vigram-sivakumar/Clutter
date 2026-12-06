@@ -1049,3 +1049,37 @@ Base `6885ca99d5169d6d48c44d4db025ebeafd3fd200`. Owner compared 1000ms/1200ms lo
 | §70 A3/A4 and prior regression cases | Existing load assertions migrated to the approved timing with fake monotonic clock; add fast/slow decode, retry continuity, immediate decoded hit, invalidation/offscreen cancellation, reduced motion and hover crossfade assertions. Existing activation, failure/empty and URL disposal coverage retained. |
 
 Source-reviewed only; no local build, tests or hosted CI regression initiated. Final visual verification in WebKit (light/dark, cover, clip/fade, cold/warm, rapid scroll/reopen, reduced motion and hover) still required. Manual checklist §70 now refers to this later runtime candidate and includes the 1000ms + 200ms timing. No production cutover, main merge or release.
+
+
+## 72. Owner manual testing — open defects and implementation handoff (2026-12-06)
+
+Baseline: `3fd772f4b48971124ae7d4e4bf734a4ff74da451` on `testing/collection-card-presentation`. Owner authorised implementation of the fixes and a complete review of the snapshot architecture. **All three items below remain open; no runtime fix was committed in this session.** A1–A12 acceptance is not complete. Do not promote to main or release.
+
+### Confirmed evidence and owner reports
+
+1. **Indefinite skeleton (blocking).** Nonempty collection cards remain loading. With the snapshot flags enabled, the owner collected repeated native traces: `capture ok=0 stage=readiness bytes=0 visible=0 key=0 main=0 persistent=0 window_present=1`, elapsed 15072.11, 15105.11 and 15108.83 ms, followed by another attempt. The native 15-second watchdog expires at readiness, before raster capture. The specific blocking predicate is not yet known. A sample with foreground PID 35143 unchanged, key_same=1, main_same=1, activations=0, key_events=0, main_events=0 confirms that readiness failure can occur independently of focus changes. Do not merely increase the timeout or mask the failure with a fallback.
+2. **Foreground/focus theft (blocking).** Owner reports Clutter repeatedly coming above VS Code even while VS Code is idle and focused. Hidden renderer flags are false for visibility, key and main at the recorded capture boundaries. Existing trace samples contain foreground transitions (74791 to 29056, then 29056 to 35143), but do not prove that Clutter caused them; intentional switches and aggregate notification counts must not be interpreted as proof. Inspect native renderer creation, reuse, disposal, Tauri/AppKit activation and main-window/startup recovery paths. Correlate actual unsolicited focus events with lifecycle stages. Never reveal, activate or focus Clutter as a side effect of background snapshot work.
+3. **Skeleton geometry (explicit owner amendment).** Supersedes the four-bar 20px/8px-gap/8px-radius presentation in §70 A3 and §71's four-bar description only. Six equal full-width bars, first group of four then second group of two; each bar 16px high, radius 6px, intra-group gap 6px, inter-group gap exactly 20px (not 20px plus the ordinary gap). Retain synchronous pulse, 1000ms minimum visible wait and overlapping 200ms crossfade, reduced-motion/offscreen policy, 4:5 card, existing inset, cover and clipping. Empty-note behaviour unchanged.
+
+### Architecture investigation and required correction
+
+- Trace the existing owners end-to-end: AppShell/SpaceSnapshotLifecycle, SnapshotService/Source/Scheduler, nativeSnapshotCapture, snapshotRendererEntry/SnapshotRenderSurface, Rust/Objective-C bridge, cache and SnapshotNoteBody. Retain shared editor semantics, one serial bounded capture owner, current-source identity, disposable cache outside Space, read-only isolation, media policy and cancellation; no source mutation, new write path or duplicate renderer by default.
+- Existing readiness predicates include CodeMirror forceParsing/layout, incomplete resolver input, font promise/status, media readiness, capture height and stable consecutive DOM revision/geometry observations. Instrument each independently with bounded stage/reason/timing diagnostics (no private note content, URLs, paths, image bytes or exception payloads). Establish the actual failing predicate on real native runtime and correct its owner; do not weaken fidelity or publish partial/blank pixels.
+- Review the permanent native `DISABLED` latch in snapshot_capture.rs (configuration timeout, hard deadline, isolation/discard failures) and the independent SpaceSnapshotLifecycle disabled latch after teardown failure. These can make retry unable to recover within a session; this is source-confirmed risk, not evidence those latches triggered the recorded failures. Separate recoverable job errors from unsafe native isolation failures. Retain fail-closed isolation and serial ownership until prior work actually settles; recover safely with bounded backoff, no overlapping native jobs, stale publication or indefinite admission lock. Assess unnecessary renderer destruction/recreation after ordinary readiness failures and avoid churn where safe. A genuinely unsafe renderer must not be reused.
+- Review alternative native hosts only if evidence warrants: existing hidden Tauri WebView versus native offscreen WKWebView or separate renderer process. No replacement approved merely by naming alternatives. Verify zero foreground theft on creation, success, timeout, retry, cancellation, discard, Space transitions and shutdown, including another app remaining focused and macOS Spaces/minimisation. Native verification is distinct from source review.
+- Add focused regression assertions at existing owners for diagnosed failure, safe recovery, unrelated note progress, exact-current image/lease, and six-bar geometry/presentation. Preserve existing assertions except the explicitly amended geometry. No full regression runs until final main-promotion preparation under §63; record missing focused/native evidence, no test weakening. Do not merge without owner manual verification and final required gates.
+
+### Reproduction / diagnostic launch
+
+The first diagnostic launch set only CLUTTER_SNAPSHOT_TRACE=1 and produced no traces. Owner inspected card HTML showing note-page-canvas/scaled-canvas/markdown-blocks rather than snapshot-note-body; AppShell requires both dev flags. This was a diagnostic configuration error, not proof of a scheduler failure. The correct launch reproduced readiness timeouts:
+
+```sh
+VITE_CLUTTER_SNAPSHOT_WARMUP=1 \
+VITE_CLUTTER_SNAPSHOT_CARDS=1 \
+VITE_CLUTTER_SNAPSHOT_INSPECT=1 \
+CLUTTER_SNAPSHOT_TRACE=1 \
+npm run desktop 2>&1 | tee /tmp/clutter-snapshot-trace.log
+grep 'SNAPSHOT_TRACE' /tmp/clutter-snapshot-trace.log
+```
+
+Run grep in a separate terminal while the app is running. Owner confirmed tracing variable reached the debug process. Do not clear cache merely to mask a failure; use disposable synthetic notes for further native diagnostics. No further owner data requested before implementation of the instrumented checkpoint. New chat should resume implementation from this section, not repeat the previous generic planning or ask for permission already granted. Report actual commit SHA, changed files, and remaining verification blockers. Production cutover/legacy retirement remains pending and is not authorised by this bug handoff.
