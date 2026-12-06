@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { hasOpenOverlay } from '@components/overlay/hooks/useEscape';
-import { isMultiSelectToggleClick } from '@shared/interaction';
+import { isMultiSelectToggleClick, NESTED_INTERACTIVE_SELECTOR } from '@shared/interaction';
 
 type Modifiers = { readonly metaKey: boolean; readonly ctrlKey: boolean; readonly shiftKey: boolean; readonly altKey: boolean };
 const FIELD_SELECTOR = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .cm-editor';
@@ -28,6 +28,7 @@ export interface ItemSelection {
     readonly 'data-item-selection-scope': string;
     readonly tabIndex: -1;
     onKeyDown(event: ReactKeyboardEvent<HTMLElement>): void;
+    onClickCapture(event: ReactMouseEvent<HTMLElement>): void;
   };
 }
 
@@ -67,10 +68,20 @@ export function useItemSelection(ids: readonly string[]): ItemSelection {
   };
   const owner = ownerRef.current;
 
+  const focusScope = () => {
+    if (scopeFor(document.activeElement) === scope || hasOpenOverlay()) return;
+    // WebKit may leave focus in another surface after a pointer activation (especially a checkbox).
+    // Focus the existing container without scrolling; do not introduce a wrapper or a tab stop.
+    const surface = Array.from(document.querySelectorAll<HTMLElement>(SCOPE_SELECTOR))
+      .find(element => element.getAttribute('data-item-selection-scope') === scope);
+    surface?.focus({ preventScroll: true });
+  };
+
   const commit = (next: readonly string[]) => {
     const present = new Set(idsRef.current);
     const kept = new Set(next.filter((id) => present.has(id)));
     if (kept.size) {
+      if (activeOwner !== owner) focusScope();
       if (activeOwner && activeOwner !== owner) activeOwner.clear();
       activeOwner = owner;
     } else if (activeOwner === owner) {
@@ -141,7 +152,8 @@ export function useItemSelection(ids: readonly string[]): ItemSelection {
   const ownsKeyboard = (event: KeyboardEvent) => {
     const targetScope = scopeFor(event.target);
     return activeOwner === owner && !event.defaultPrevented && !event.isComposing &&
-      !elementOwnsKeys(event.target) && (targetScope === undefined || targetScope === scope);
+      !elementOwnsKeys(event.target) && !document.documentElement.hasAttribute('data-pointer-drag') &&
+      (targetScope === undefined || targetScope === scope);
   };
 
   // Exactly one active owner has this Escape listener. Overlay capture preserves the original
@@ -182,12 +194,22 @@ export function useItemSelection(ids: readonly string[]): ItemSelection {
     scopeProps: {
       'data-item-selection-scope': scope,
       tabIndex: -1,
+      onClickCapture: (event) => {
+        const target = event.target;
+        if (!(target instanceof Element) || !event.currentTarget.contains(target) ||
+            scopeFor(target) !== scope || elementOwnsKeys(target) || event.defaultPrevented || hasOpenOverlay()) return;
+        const row = target.closest('[data-selection-id], [data-tree-selection-id]');
+        const control = target.closest(NESTED_INTERACTIVE_SELECTOR);
+        // Nested row actions and links retain their own focus; selection checkboxes are item gestures.
+        if (control && control !== row && !control.closest('.collection-entry__selection-checkbox')) return;
+        if (row || target === event.currentTarget) focusScope();
+      },
       onKeyDown: (event) => {
         // React portal events bubble through the component tree but not this DOM scope.
         if (event.defaultPrevented || event.nativeEvent.isComposing ||
             !event.currentTarget.contains(event.target as Node) ||
             scopeFor(event.target) !== scope || elementOwnsKeys(event.target) ||
-            hasOpenOverlay() || !selectAllKey(event.nativeEvent) || !idsRef.current.length) return;
+            hasOpenOverlay() || document.documentElement.hasAttribute('data-pointer-drag') || !selectAllKey(event.nativeEvent) || !idsRef.current.length) return;
         event.preventDefault();
         event.stopPropagation();
         selectAll();

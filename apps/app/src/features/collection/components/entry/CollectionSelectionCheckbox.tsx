@@ -23,7 +23,13 @@ export interface CollectionItemSelection {
 /** The one selection checkbox every layout draws in its leading slot. A click on it is its own — it never opens the item. */
 export function CollectionSelectionCheckbox({ selection }: { selection: CollectionItemSelection }) {
   return (
-    <span className="collection-entry__selection-checkbox">
+    <span className="collection-entry__selection-checkbox" onClickCapture={(event) => {
+      // The visible checkbox is the same item selection target as the row; Shift must not become a plain toggle.
+      if (selection.onActivate?.(event)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }}>
       <Checkbox isChecked={selection.checked} ariaLabel={selection.label} onCheckedChange={selection.onToggle} />
     </span>
   );

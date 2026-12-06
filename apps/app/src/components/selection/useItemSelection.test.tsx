@@ -41,6 +41,17 @@ describe('shared item-selection ownership', () => {
     expect(pressed('page', ids)).toEqual(['false','false','true','true']);
   });
 
+  it('moves focus to the newly selected surface when the browser left focus on the other one', () => {
+    const ids = ['a','b'];
+    render(<><Surface name="page" ids={ids} /><Surface name="tree" ids={ids} /></>);
+    item('page','a').focus();
+    fireEvent.click(item('tree','b'));
+    const scope = item('tree','b').closest('[data-item-selection-scope]');
+    expect(document.activeElement).toBe(scope);
+    fireEvent.keyDown(scope!, { key: 'Escape' });
+    expect(pressed('tree', ids)).toEqual(['false','false']);
+  });
+
   it('Select all is scoped and never takes a text field shortcut', () => {
     const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
     const ids = ['a','b','c'];

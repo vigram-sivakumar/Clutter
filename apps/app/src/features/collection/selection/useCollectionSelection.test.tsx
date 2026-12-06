@@ -162,6 +162,15 @@ describe.each([
     expect(onOpen).not.toHaveBeenCalled();
   });
 
+  it('Shift-click on the visible checkbox uses the same range owner as clicking the row', () => {
+    render(<Layout />);
+    fireEvent.click(boxes()[0]!);
+    fireEvent.click(boxes()[1]!, { shiftKey: true });
+    expect(states()).toEqual(['true', 'true']);
+    fireEvent.click(boxes()[1]!);
+    expect(states()).toEqual(['true', 'false']);
+  });
+
   it('toggles once — not twice — for a Cmd or Ctrl click, on either platform', () => {
     for (const [platform, modifier] of [['MacIntel', { metaKey: true }], ['Win32', { ctrlKey: true }]] as const) {
       setPlatform(platform);

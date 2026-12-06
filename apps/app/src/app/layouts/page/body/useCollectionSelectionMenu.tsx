@@ -31,6 +31,8 @@ export function useCollectionSelectionMenu(
     seq: number;
     immediate?: string;
   } | null>(null);
+  const openRef = useRef(open);
+  openRef.current = open;
   const seqRef = useRef(0);
   const close = useCallback(() => setOpen(null), []);
 
@@ -50,7 +52,7 @@ export function useCollectionSelectionMenu(
       if (event.key !== 'Delete' && event.key !== 'Backspace') {
         return;
       }
-      if (document.querySelector('[role="menu"], [role="dialog"], .overlay__backdrop')) {
+      if (openRef.current || document.querySelector('[role="menu"], [role="dialog"], .overlay__backdrop')) {
         return;
       }
       const { selection: current, resolveFor: resolve } = latest.current;
