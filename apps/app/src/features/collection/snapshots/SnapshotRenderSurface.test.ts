@@ -50,7 +50,7 @@ describe('SnapshotRenderSurface — shared editor body lifecycle', () => {
     const focus = vi.spyOn(EditorView.prototype, 'focus');
     surface.mount({ pageId: 'note', markdown, resolvers });
     const view = rootView();
-    expect(parent.querySelector<HTMLElement>('.markdown__editor')?.style.width).toBe('360px');
+    expect(parent.querySelector<HTMLElement>('.markdown__editor')?.style.width).toBe('420px');
     expect(parent.querySelector('.markdown__editor')).toHaveAttribute('inert');
     expect(parent.querySelector('.markdown__editor')).toHaveAttribute('aria-hidden', 'true');
     expect(view.state.readOnly).toBe(true);
