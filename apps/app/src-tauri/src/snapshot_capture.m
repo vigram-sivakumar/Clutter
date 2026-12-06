@@ -7,6 +7,7 @@
 #include <errno.h>
 #include <math.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include <stdio.h>
 
 // Diagnostic-only observations; installed by the debug Rust caller on
@@ -321,4 +322,156 @@ void clutter_snapshot_image_derivative(int fd, uint64_t length, void *context,
         if (provider) CGDataProviderRelease(provider);
         completion(context, ok ? png.bytes : NULL, ok ? png.length : 0);
     }
+}
+
+// Private vector streaming on the existing hidden renderer. Wry's ordinary
+// custom scheme responder buffers the whole response. WKURLSchemeHandler
+// instead hands WebKit one chunk at a time. No SVG DOM injection, file URL,
+// network server, JS Blob assembly or global scheme registration.
+extern void *clutter_snapshot_vector_open(const uint8_t *, size_t, uint64_t *);
+extern bool clutter_snapshot_vector_read(const void *, uint64_t, uint8_t *, size_t);
+extern void clutter_snapshot_vector_close(void *);
+
+@interface ClutterVectorTransfer : NSObject
+@property(nonatomic, strong) id<WKURLSchemeTask> task;
+@property(nonatomic, assign) void *reader;
+@property(nonatomic, assign) uint64_t size;
+@property(nonatomic, assign) uint64_t offset;
+@property(nonatomic, assign) BOOL stopped;
+@end
+
+@implementation ClutterVectorTransfer
+- (void)dealloc {
+    if (_reader) clutter_snapshot_vector_close(_reader);
+}
+@end
+
+@interface ClutterVectorScheme : NSObject <WKURLSchemeHandler>
+@property(nonatomic, strong) NSMutableArray<ClutterVectorTransfer *> *pending;
+@property(nonatomic, strong) ClutterVectorTransfer *active;
+- (void)pump;
+- (void)readNext:(ClutterVectorTransfer *)transfer;
+@end
+
+@implementation ClutterVectorScheme
+- (instancetype)init {
+    if ((self = [super init])) _pending = [NSMutableArray new];
+    return self;
+}
+
+- (NSError *)failure {
+    return [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCannotLoadFromNetwork userInfo:nil];
+}
+
+- (void)webView:(WKWebView *)view startURLSchemeTask:(id<WKURLSchemeTask>)task {
+    // Each handler is installed only on one dedicated, nonpersistent
+    // configuration. Fail closed if a future caller violates isolation.
+    NSWindow *window = view.window;
+    NSURLRequest *request = task.request;
+    if (!window || window.isVisible || window.isKeyWindow || window.isMainWindow ||
+        view.configuration.websiteDataStore.isPersistent ||
+        ![request.HTTPMethod isEqualToString:@"GET"] || request.HTTPBody || request.HTTPBodyStream ||
+        self.pending.count >= 4096) {
+        [task didFailWithError:[self failure]];
+        return;
+    }
+    ClutterVectorTransfer *transfer = [ClutterVectorTransfer new];
+    transfer.task = task;
+    [self.pending addObject:transfer];
+    [self pump];
+}
+
+- (void)webView:(WKWebView *)view stopURLSchemeTask:(id<WKURLSchemeTask>)task {
+    (void)view;
+    // All task callbacks/queue changes occur on the main thread. A read
+    // already in flight retains its transfer; stop never frees its handle.
+    if (self.active.task == task) {
+        self.active.stopped = YES;
+        return;
+    }
+    NSUInteger index = [self.pending indexOfObjectPassingTest:^BOOL(
+        ClutterVectorTransfer *item, NSUInteger idx, BOOL *stop) {
+        (void)idx; (void)stop;
+        return item.task == task;
+    }];
+    if (index != NSNotFound) [self.pending removeObjectAtIndex:index];
+}
+
+- (void)complete:(ClutterVectorTransfer *)transfer success:(BOOL)success {
+    if (self.active != transfer) return;
+    if (!transfer.stopped) {
+        if (success) [transfer.task didFinish];
+        else [transfer.task didFailWithError:[self failure]];
+    }
+    self.active = nil;
+    // Avoid recursive admission if many queued tasks are stale.
+    dispatch_async(dispatch_get_main_queue(), ^{ [self pump]; });
+}
+
+- (void)pump {
+    if (self.active || self.pending.count == 0) return;
+    ClutterVectorTransfer *transfer = self.pending.firstObject;
+    [self.pending removeObjectAtIndex:0];
+    self.active = transfer;
+    NSURL *url = transfer.task.request.URL;
+    NSData *address = [url.absoluteString dataUsingEncoding:NSUTF8StringEncoding];
+    uint64_t size = 0;
+    transfer.reader = clutter_snapshot_vector_open(address.bytes, address.length, &size);
+    transfer.size = size;
+    if (!transfer.reader || size == 0) {
+        [self complete:transfer success:NO];
+        return;
+    }
+    // WebKit handles the bytes in image mode through the original <img>.
+    // The additional response CSP forbids active documents and external
+    // resources even if a future use were to leave image mode.
+    NSHTTPURLResponse *response = [[NSHTTPURLResponse alloc]
+        initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{
+            @"Content-Type": @"image/svg+xml",
+            @"Content-Length": [NSString stringWithFormat:@"%llu", (unsigned long long)size],
+            @"Cache-Control": @"no-store",
+            @"X-Content-Type-Options": @"nosniff",
+            @"Content-Security-Policy": @"sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"
+        }];
+    if (!response) { [self complete:transfer success:NO]; return; }
+    [transfer.task didReceiveResponse:response];
+    [self readNext:transfer];
+}
+
+- (void)readNext:(ClutterVectorTransfer *)transfer {
+    if (transfer.stopped || transfer.offset >= transfer.size) {
+        [self complete:transfer success:!transfer.stopped];
+        return;
+    }
+    uint64_t offset = transfer.offset;
+    NSUInteger count = (NSUInteger)MIN(transfer.size - offset, (uint64_t)(256 * 1024));
+    // One transfer and one read in flight; schedule the next only after
+    // handing the previous chunk to WebKit. Never block AppKit on disk I/O.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        @autoreleasepool {
+            NSMutableData *chunk = [NSMutableData dataWithLength:count];
+            BOOL ok = clutter_snapshot_vector_read(transfer.reader, offset, chunk.mutableBytes, count);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (!ok || transfer.stopped) {
+                    [self complete:transfer success:NO];
+                    return;
+                }
+                [transfer.task didReceiveData:chunk];
+                transfer.offset += count;
+                [self readNext:transfer];
+            });
+        }
+    });
+}
+@end
+
+// The caller transfers this retained configuration to objc2::Retained.
+// Wry uses the supplied store rather than creating another, so the
+// nonpersistent store is explicit. Never reuse main's configuration.
+void *clutter_snapshot_renderer_configuration(void) {
+    if (![NSThread isMainThread]) return NULL;
+    WKWebViewConfiguration *config = [WKWebViewConfiguration new];
+    config.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
+    [config setURLSchemeHandler:[ClutterVectorScheme new] forURLScheme:@"clutter-snapshot-vector"];
+    return (__bridge_retained void *)config;
 }

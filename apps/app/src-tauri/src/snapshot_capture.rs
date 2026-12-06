@@ -86,19 +86,46 @@ mod macos {
         if let Some(existing) = app.get_webview_window(LABEL) { return Ok(existing); }
         let entry = crate::startup_url(app).and_then(|url| url.join(ENTRY).ok())
             .ok_or("Missing trusted renderer URL")?;
-        WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(ENTRY.into()))
-            .visible(false)
-            .focused(false)
-            .focusable(false)
-            .decorations(false)
-            .resizable(false)
-            .inner_size(1000.0, 1600.0)
-            .incognito(true)
-            .devtools(false)
-            .initialization_script("window.__CLUTTER_SNAPSHOT_RENDERER__ = true;")
-            .on_navigation(move |url| url == &entry)
-            .on_new_window(|_, _| NewWindowResponse::Deny)
-            .build().map_err(|_| "Could not create hidden renderer".to_string())
+        let handle = app.clone();
+        let epoch = EPOCH.load(SeqCst);
+        let (tx, rx) = mpsc::channel();
+        // The configuration is freshly created on AppKit's thread. Wry
+        // retains the provided data store, so it MUST be nonpersistent.
+        app.run_on_main_thread(move || {
+            let result = (|| {
+                if STOPPED.load(SeqCst) || DISABLED.load(SeqCst) || epoch != EPOCH.load(SeqCst) {
+                    return Err("Snapshot renderer cancelled".to_string());
+                }
+                let config = unsafe {
+                    objc2::rc::Retained::<objc2_web_kit::WKWebViewConfiguration>::from_raw(
+                        clutter_snapshot_renderer_configuration().cast())
+                }.ok_or("Could not create isolated renderer configuration")?;
+                let window = WebviewWindowBuilder::new(&handle, LABEL, WebviewUrl::App(ENTRY.into()))
+                    .with_webview_configuration(config)
+                    .visible(false)
+                    .focused(false)
+                    .focusable(false)
+                    .decorations(false)
+                    .resizable(false)
+                    .inner_size(1000.0, 1600.0)
+                    .incognito(true)
+                    .devtools(false)
+                    .initialization_script("window.__CLUTTER_SNAPSHOT_RENDERER__ = true;")
+                    .on_navigation(move |url| url == &entry)
+                    .on_new_window(|_, _| NewWindowResponse::Deny)
+                    .build().map_err(|_| "Could not create hidden renderer".to_string())?;
+                if STOPPED.load(SeqCst) || DISABLED.load(SeqCst) || epoch != EPOCH.load(SeqCst) {
+                    let _ = window.destroy();
+                    return Err("Snapshot renderer cancelled".to_string());
+                }
+                Ok(window)
+            })();
+            let _ = tx.send(result);
+        }).map_err(|_| "Could not configure hidden renderer")?;
+        rx.recv_timeout(Duration::from_secs(5)).map_err(|_| {
+            DISABLED.store(true, SeqCst);
+            "Hidden renderer configuration deadline".to_string()
+        })?
     }
 
     // Called only from blocking workers; do not spin or block AppKit's thread.
@@ -121,6 +148,7 @@ mod macos {
     type CaptureResult = Result<Vec<u8>, String>;
 
     extern "C" {
+        fn clutter_snapshot_renderer_configuration() -> *mut c_void;
         fn clutter_snapshot_trace_begin();
         fn clutter_snapshot_trace_end();
         fn clutter_snapshot_capture(

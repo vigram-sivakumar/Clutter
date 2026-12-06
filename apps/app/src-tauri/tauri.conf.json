@@ -35,13 +35,13 @@
         "script-src": "'self'",
         "object-src": "'none'",
         "base-uri": "'self'",
-        "img-src": "clutter-snapshot-media: 'self' asset: http://asset.localhost https: data: blob:",
+        "img-src": "clutter-snapshot-vector: clutter-snapshot-media: 'self' asset: http://asset.localhost https: data: blob:",
         "connect-src": "clutter-snapshot-media: 'self' ipc: http://ipc.localhost https://unsplash-proxy.clutterapp.workers.dev asset: http://asset.localhost",
         "style-src": "'self' 'unsafe-inline'"
       },
       "devCsp": {
         "default-src": "'self' 'unsafe-inline' 'unsafe-eval' ipc: http://ipc.localhost http://asset.localhost",
-        "img-src": "clutter-snapshot-media: 'self' asset: http://asset.localhost https: data: blob:",
+        "img-src": "clutter-snapshot-vector: clutter-snapshot-media: 'self' asset: http://asset.localhost https: data: blob:",
         "connect-src": "clutter-snapshot-media: 'self' ipc: http://ipc.localhost http://localhost:5173 ws://localhost:5173 http://localhost:1421 ws://localhost:1421 https://unsplash-proxy.clutterapp.workers.dev asset: http://asset.localhost",
         "style-src": "'self' 'unsafe-inline'"
       },

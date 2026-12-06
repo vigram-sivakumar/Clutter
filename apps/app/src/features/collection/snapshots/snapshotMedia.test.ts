@@ -123,17 +123,29 @@ describe('snapshot media byte identity', () => {
     expect(release).toHaveBeenCalledOnce();
   });
 
-  it('retains the bounded exact SVG path until vector-native parity is established', async () => {
+  it('stages exact SVG bytes with a separate vector URL and no original-size admission cap', async () => {
     const svg = 'asset://localhost/vector.svg';
     const input: SnapshotRenderJob = { ...job(), embedImages: [],
       images: [[['vector.svg'], { status: 'resolved', url: svg, copyUrl: 'vector.svg' }]],
     };
-    const read = vi.fn<ReadSnapshotMedia>().mockResolvedValue({ mime: 'image/svg+xml', bytes: new Uint8Array([1, 2, 3]) });
-    const stage = vi.fn();
+    const read = vi.fn<ReadSnapshotMedia>();
+    const size = 50 * 1024 * 1024;
+    const transportUrl = 'clutter-snapshot-vector://localhost/5/0/' + size;
+    const release = vi.fn(async () => {});
+    const verify = vi.fn(async () => {});
+    const stage = vi.fn(async () => ({
+      id: '5', entries: [{ url: svg, size, transportSize: size, mime: 'image/svg+xml',
+        sha256: 'a'.repeat(64), transportUrl }], release, verify,
+    }));
     const frozen = await freezeSnapshotMedia(input, read, signal(), stage);
-    expect(stage).not.toHaveBeenCalled();
-    expect(read).toHaveBeenCalledOnce();
-    expect(createSnapshotResolvers({ ...input, frozenMedia: frozen.entries }, vi.fn()).resolveImageSrc()?.('vector.svg')).toMatchObject({ url: 'data:image/svg+xml;base64,AQID' });
+    expect(stage).toHaveBeenCalledWith([{ url: svg, kind: 'svg' }], expect.any(AbortSignal));
+    expect(read).not.toHaveBeenCalled();
+    expect(JSON.stringify(frozen.entries).length).toBeLessThan(1024);
+    expect(createSnapshotResolvers({ ...input, frozenMedia: frozen.entries }, vi.fn()).resolveImageSrc()?.('vector.svg')).toMatchObject({ url: transportUrl });
+    await frozen.verify(signal());
+    await frozen.release?.();
+    expect(verify).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalledOnce();
   });
 
   it('does not fetch observed unresolved sources and supplies an inert reference instead', async () => {

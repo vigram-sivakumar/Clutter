@@ -1,12 +1,11 @@
 import type { FrozenSnapshotMedia, SnapshotRenderJob } from './SnapshotRenderJob';
 import { mimeTypeForPath } from '@core/vault/ingest/SupportedResourceKind';
 
-// The old bounded inline route remains for SVG until vector rendering
-// is verified, and for the injected portable fixture seam. Production
-// local PDFs and raster images now share native staged media transport.
+// Production resolved local media shares one native stage. Retain the
+// bounded inline path only as an injected portable fixture seam.
 export const SNAPSHOT_MEDIA_LIMIT = 1024 * 1024;
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml']);
-type MediaKind = 'image' | 'pdf';
+type MediaKind = 'image' | 'pdf' | 'svg';
 export interface MediaRequest { readonly url: string; readonly kind: MediaKind }
 interface MediaBytes { readonly bytes: Uint8Array; readonly mime: string }
 export type ReadSnapshotMedia = (url: string, limit: number, signal: AbortSignal) => Promise<MediaBytes>;
@@ -138,8 +137,9 @@ export async function freezeSnapshotMedia(job: SnapshotRenderJob, read: ReadSnap
   const entries: FrozenSnapshotMedia[] = [];
   let remaining = SNAPSHOT_MEDIA_LIMIT;
   const all = requests(job);
-  const stagedRequests = stageMedia ? all.filter(request => request.kind === 'pdf' ||
-    mimeTypeForPath(decodeURIComponent(new URL(request.url).pathname)) !== 'image/svg+xml') : [];
+  const stagedRequests: MediaRequest[] = stageMedia ? all.map(request =>
+    request.kind === 'image' && mimeTypeForPath(decodeURIComponent(new URL(request.url).pathname)) === 'image/svg+xml'
+      ? { ...request, kind: 'svg' } : request) : [];
   const stagedUrls = new Set(stagedRequests.map(item => item.url));
   for (const request of all) {
     if (stagedUrls.has(request.url)) continue;
@@ -162,12 +162,14 @@ export async function freezeSnapshotMedia(job: SnapshotRenderJob, read: ReadSnap
       for (const [index, item] of staged.entries.entries()) {
         const expected = stagedRequests[index];
         const pdf = expected?.kind === 'pdf';
-        const mime = pdf ? 'application/pdf' : 'image/png';
-        const prefix = 'clutter-snapshot-media://localhost/' + (pdf ? '' : 'image/');
+        const svg = expected?.kind === 'svg';
+        const mime = pdf ? 'application/pdf' : svg ? 'image/svg+xml' : 'image/png';
+        const prefix = svg ? 'clutter-snapshot-vector://localhost/' :
+          'clutter-snapshot-media://localhost/' + (pdf ? '' : 'image/');
         if (!expected || item.url !== expected.url || !/^[0-9a-f]{64}$/.test(item.sha256) ||
             !Number.isSafeInteger(item.size) || item.size <= 0 ||
             !Number.isSafeInteger(item.transportSize) || item.transportSize <= 0 ||
-            item.mime !== mime || (pdf ? item.transportSize !== item.size : item.transportSize > 16 * 1024 * 1024) ||
+            item.mime !== mime || ((pdf || svg) ? item.transportSize !== item.size : item.transportSize > 16 * 1024 * 1024) ||
             item.transportUrl !== prefix + staged.id + '/' + index + '/' + item.transportSize) {
           throw new Error('Invalid staged media entry');
         }

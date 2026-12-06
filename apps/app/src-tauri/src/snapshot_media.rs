@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub enum MediaKind { Pdf, Image }
+pub enum MediaKind { Pdf, Image, Svg }
 
 #[derive(Deserialize, Serialize)]
 pub struct MediaRequest {
@@ -190,6 +190,7 @@ mod macos {
         let extension = real.extension().and_then(|v| v.to_str()).unwrap_or("").to_ascii_lowercase();
         let permitted = match kind {
             MediaKind::Pdf => extension == "pdf",
+            MediaKind::Svg => extension == "svg",
             MediaKind::Image => matches!(extension.as_str(), "png" | "jpg" | "jpeg" | "gif" | "webp"),
         };
         if !scope.is_allowed(&real) || scope.is_forbidden(&real)
@@ -283,6 +284,13 @@ mod macos {
                     (size, digest, size, "application/pdf",
                         format!("clutter-snapshot-media://localhost/{id}/{index}/{size}"))
                 }
+                MediaKind::Svg => {
+                    // Stream exact vector bytes; no ImageIO approximation
+                    // or full-size native/JavaScript response allocation.
+                    let (size, digest) = stream(source, Some(&mut spool), generation, started)?;
+                    (size, digest, size, "image/svg+xml",
+                        format!("clutter-snapshot-vector://localhost/{id}/{index}/{size}"))
+                }
                 MediaKind::Image => {
                     // Freeze exact source bytes in an unlinked file first.
                     // No raw image bytes go into the JS job or the renderer.
@@ -335,6 +343,62 @@ mod macos {
     pub(super) fn reset() {
         GENERATION.fetch_add(1, SeqCst);
         if let Ok(mut state) = STAGED.lock() { *state = None; }
+    }
+
+    fn vector_path(uri: &tauri::http::Uri) -> Option<(&str, usize, u64)> {
+        if uri.scheme_str() != Some("clutter-snapshot-vector") ||
+            uri.authority()?.as_str() != "localhost" || uri.query().is_some() { return None; }
+        let mut parts = uri.path().strip_prefix('/')?.split('/');
+        let id = parts.next()?;
+        let index = parts.next()?.parse::<usize>().ok()?;
+        let size = parts.next()?.parse::<u64>().ok()?;
+        if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) ||
+            parts.next().is_some() || size == 0 || size > MAX_SAFE_INTEGER { return None; }
+        Some((id, index, size))
+    }
+
+    struct VectorRead { stage: Arc<Stage>, offset: u64, size: u64 }
+
+    // Only the private native WKURLSchemeHandler calls these functions.
+    // The handle pins immutable spool bytes but does not override expiry.
+    // No original file path or general read primitive crosses this seam.
+    #[no_mangle]
+    pub unsafe extern "C" fn clutter_snapshot_vector_open(
+        bytes: *const u8, length: usize, size: *mut u64,
+    ) -> *mut c_void {
+        if bytes.is_null() || size.is_null() || length == 0 || length > 256 {
+            return std::ptr::null_mut();
+        }
+        let raw = match std::str::from_utf8(std::slice::from_raw_parts(bytes, length)) {
+            Ok(raw) => raw, Err(_) => return std::ptr::null_mut(),
+        };
+        let Ok(uri) = raw.parse::<tauri::http::Uri>() else { return std::ptr::null_mut(); };
+        let Some((id, index, total)) = vector_path(&uri) else { return std::ptr::null_mut(); };
+        let Ok(stage) = get(id) else { return std::ptr::null_mut(); };
+        let Some(entry) = stage.entries.get(index).filter(|entry|
+            entry.kind == MediaKind::Svg && entry.transport_size == total)
+            else { return std::ptr::null_mut(); };
+        let offset = entry.offset;
+        *size = total;
+        Box::into_raw(Box::new(VectorRead { stage, offset, size: total })).cast()
+    }
+
+    #[no_mangle]
+    pub unsafe extern "C" fn clutter_snapshot_vector_read(
+        handle: *const c_void, offset: u64, bytes: *mut u8, count: usize,
+    ) -> bool {
+        if handle.is_null() || bytes.is_null() || count == 0 || count > CHUNK { return false; }
+        let read = &*handle.cast::<VectorRead>();
+        if offset.checked_add(count as u64).map_or(true, |end| end > read.size) ||
+            get(&read.stage.id).is_err() { return false; }
+        let Some(position) = read.offset.checked_add(offset) else { return false; };
+        read.stage.spool.read_exact_at(std::slice::from_raw_parts_mut(bytes, count), position).is_ok()
+            && get(&read.stage.id).is_ok()
+    }
+
+    #[no_mangle]
+    pub unsafe extern "C" fn clutter_snapshot_vector_close(handle: *mut c_void) {
+        if !handle.is_null() { drop(Box::from_raw(handle.cast::<VectorRead>())); }
     }
 
     fn range(uri: &tauri::http::Uri) -> Option<(&str, usize, u64, u64, usize)> {
@@ -406,6 +470,22 @@ mod macos {
                 "clutter-snapshot-media://localhost/../0/10/0/1",
                 "clutter-snapshot-media://other/1/0/10/0/1",
             ] { assert!(range(&parse(bad)).is_none(), "{bad}"); }
+        }
+
+        #[test]
+        fn vector_route_has_no_attachment_cap_and_cannot_address_pdf_or_raster_ranges() {
+            let parse = |s: &str| s.parse::<tauri::http::Uri>().unwrap();
+            let valid = parse("clutter-snapshot-vector://localhost/1/2/52428800");
+            assert_eq!(vector_path(&valid), Some(("1", 2, 52428800)));
+            assert!(image_path(&valid).is_none());
+            assert!(range(&valid).is_none());
+            for bad in [
+                "clutter-snapshot-vector://localhost/1/2/0",
+                "clutter-snapshot-vector://localhost/1/2/10/0/10",
+                "clutter-snapshot-vector://localhost/1/2/10?file=secret",
+                "clutter-snapshot-vector://other/1/2/10",
+                "clutter-snapshot-media://localhost/1/2/10",
+            ] { assert!(vector_path(&parse(bad)).is_none(), "{bad}"); }
         }
 
         #[test]

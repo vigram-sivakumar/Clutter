@@ -74,8 +74,10 @@ export function createSnapshotResolvers(job: SnapshotRenderJob, onMissing: () =>
     if (item.transportUrl !== undefined) {
       const valid = item.mime === 'application/pdf'
         ? /^clutter-snapshot-media:\/\/localhost\/\d+\/\d+\/[1-9]\d*$/.test(item.transportUrl)
-        : item.mime === 'image/png' &&
-          /^clutter-snapshot-media:\/\/localhost\/image\/\d+\/\d+\/[1-9]\d*$/.test(item.transportUrl);
+        : item.mime === 'image/svg+xml'
+          ? /^clutter-snapshot-vector:\/\/localhost\/\d+\/\d+\/[1-9]\d*$/.test(item.transportUrl)
+          : item.mime === 'image/png' &&
+            /^clutter-snapshot-media:\/\/localhost\/image\/\d+\/\d+\/[1-9]\d*$/.test(item.transportUrl);
       if (!valid || item.base64 !== undefined) return missing();
       return item.transportUrl;
     }
