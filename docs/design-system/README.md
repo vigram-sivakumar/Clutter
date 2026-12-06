@@ -176,3 +176,7 @@ The previous `ring-subtle`, `ring-strong`, `ring-raised`, `rim-outer`, and `rim-
 ### Shared opaque raised surface
 
 `--surface-raised` is the theme-owned opaque surface (dark `#1d1d1d`, light `#fbfbfb`), distinct from the translucent `--surface-layer`. It replaces the collection-local card colour and is shared by collection cards, note previews, native snapshot renderer body/host, snapshot diagnostics, collection header groups, cover action groups and collection row action groups. Individual Button variants retain their backgrounds; outline and outline-fill use only the inner ring. Groups retain both rings and their existing elevation. No elevation recipes or layout dimensions changed. Native visual and regression verification remain pending.
+
+### Document boundary ownership
+
+The outer `.page` shell owns the complete `var(--ring-inner), var(--ring-outer), var(--shadow-doc)` composition, including the side cover when visible. The nested `.page__document` no longer paints separate rings: its external ring was clipped by the shell's `overflow: hidden`. Preserve clipping, scrolling, cover geometry and elevation values. Public-site document already uses a single composition on its own outer surface. Manual visual verification pending, including the inner highlight where opaque children meet the shell edge.
