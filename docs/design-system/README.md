@@ -190,3 +190,7 @@ The filled Tabs variant (sidebar tab strip; Tasks uses ghost and Space Avatar Pi
 ### Medium inner ring
 
 Add the reusable `--ring-inner-medium` (1px inset, white 6% dark / black 6% light) between the default and strong inner rings. Apply only to the page shell's existing inner overlay and equivalent public-site document boundary. Preserve outer ring, document elevation, clipping and every other consumer. Update exact theme and page contracts. Manual and regression verification pending.
+
+### Inner ring naming
+
+Rename the default `--ring-inner` token to `--ring-inner-subtle` throughout active app and public-site sources. The three strengths are now subtle, medium and strong. No colour, geometry, elevation or interaction changes. Historical documentation retains the original names. Regression and manual verification remain pending.

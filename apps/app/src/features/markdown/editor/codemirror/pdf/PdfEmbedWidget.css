@@ -64,7 +64,7 @@
   border-radius: var(--md-embed-radius);
   background: var(--surface-secondary);
   /* Shared card hairline, as for expanded note embeds and fenced code. */
-  box-shadow: var(--ring-inner), var(--ring-outer);
+  box-shadow: var(--ring-inner-subtle), var(--ring-outer);
 }
 
 /* Alignment (resize milestone) — a direct margin rule centers/right-aligns

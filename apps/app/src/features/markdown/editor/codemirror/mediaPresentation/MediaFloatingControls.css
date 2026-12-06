@@ -58,7 +58,7 @@
   background: var(--surface-primary);
   padding: var(--space-2);
   gap: var(--btn-gap-xs);
-  box-shadow: var(--ring-inner), var(--ring-outer);
+  box-shadow: var(--ring-inner-subtle), var(--ring-outer);
 }
 
 .cm-media-control,
