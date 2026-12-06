@@ -6,7 +6,7 @@
   padding-top: var(--space-6);
   border-radius: var(--radius-xl);
   background: var(--surface-secondary);
-  box-shadow: var(--shadow-inner), var(--shadow-lg);
+  box-shadow: var(--ring-inner-subtle), var(--ring-outer), var(--shadow-lg);
 }
 
 .space-avatar-picker__tabs {

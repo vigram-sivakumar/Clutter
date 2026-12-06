@@ -264,7 +264,7 @@ describe('CollectionCard.css', () => {
 
   it('has no absolute checkbox overlay or scrim', () => {
     expect(css.replace(/\.collection-card::after\s*\{[^}]*\}/, '')).not.toMatch(/position:\s*absolute|\.collection-card__selection\b/);
-    expect(css).toMatch(/\.collection-card::after\s*\{[^}]*inset:\s*0;[^}]*box-shadow:\s*var\(--shadow-inner\);[^}]*pointer-events:\s*none;/);
+    expect(css).toMatch(/\.collection-card::after\s*\{[^}]*inset:\s*0;[^}]*box-shadow:\s*var\(--ring-inner-subtle\);[^}]*pointer-events:\s*none;/);
     expect(css).not.toMatch(/gradient/);
   });
 

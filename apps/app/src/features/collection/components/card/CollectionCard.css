@@ -15,7 +15,7 @@
   min-width: 0;
   overflow: hidden;
   background: var(--surface-raised);
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--ring-outer), var(--shadow-xs);
   padding: 1px; /* Preserve the former border's layout footprint. */
   border-radius: var(--radius-lg);
   transition: background-color 120ms ease;
@@ -27,7 +27,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: var(--shadow-inner);
+  box-shadow: var(--ring-inner-subtle);
   pointer-events: none;
   z-index: 1;
 }
@@ -135,9 +135,6 @@
   background: transparent;
   box-shadow: var(--ring-outer);
   transition: background-color 220ms ease;
-}
-[data-theme='light'] .collection-card--empty::after {
-  box-shadow: none;
 }
 .collection-card--empty:hover {
   background: var(--surface-raised);

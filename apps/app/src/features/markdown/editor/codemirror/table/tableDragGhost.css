@@ -47,7 +47,7 @@
 .cm-table-drag-ghost {
   z-index: 2;
   background: var(--surface-primary);
-  box-shadow: var(--shadow-drag);
+  box-shadow: var(--shadow-lg);
   opacity: 0.92;
 }
 
