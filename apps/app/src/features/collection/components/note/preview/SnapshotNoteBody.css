@@ -19,8 +19,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-20);
-  opacity: .07;
-  animation: snapshot-note-body-pulse 1.6s ease-in-out infinite;
+  /* Effective foreground opacity: 3% base, 5% moving highlight. */
+  --snapshot-skeleton-base: color-mix(in srgb, var(--foreground-primary) 3%, transparent);
+  --snapshot-skeleton-highlight: color-mix(in srgb, var(--foreground-primary) 5%, transparent);
 }
 
 .snapshot-note-body__skeleton-group {
@@ -35,16 +36,23 @@
   height: var(--space-16);
   flex: none;
   border-radius: var(--radius-sm);
-  background: var(--foreground-primary);
-  opacity: var(--opacity-high);
+  background: linear-gradient(
+    90deg,
+    var(--snapshot-skeleton-base) 25%,
+    var(--snapshot-skeleton-highlight) 50%,
+    var(--snapshot-skeleton-base) 75%
+  );
+  background-size: 300% 100%;
+  animation: snapshot-note-body-shimmer 1.6s linear infinite;
 }
 
-@keyframes snapshot-note-body-pulse {
-  0%, 100% { opacity: .04; }
-  50% { opacity: .11; }
+/* Equal-width bars share the same horizontal gradient and animation phase. */
+@keyframes snapshot-note-body-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
 }
 
-/* Animate the outer skeleton layer independently of its existing pulse.
+/* Animate the outer skeleton layer independently of its shimmer.
  * Both layers start together at the same body origin, below any cover. */
 .snapshot-note-body__skeleton-layer--fading {
   position: absolute;
@@ -68,9 +76,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .snapshot-note-body__skeleton,
+  .snapshot-note-body__skeleton-group > span,
   .snapshot-note-body__image--fading,
   .snapshot-note-body__skeleton-layer--fading { animation: none; }
+  .snapshot-note-body__skeleton-group > span { background: var(--snapshot-skeleton-base); }
   .snapshot-note-body__skeleton-layer--fading { opacity: 0; }
 }
 
@@ -82,8 +91,9 @@
 }
 
 /* Initial/offscreen placeholders are static and do not trigger capture. */
-.snapshot-note-body[data-snapshot-visible='false'] .snapshot-note-body__skeleton {
+.snapshot-note-body[data-snapshot-visible='false'] .snapshot-note-body__skeleton-group > span {
   animation: none;
+  background: var(--snapshot-skeleton-base);
 }
 
 /* The floating preview keeps its own cover outside the cached body pixels.
