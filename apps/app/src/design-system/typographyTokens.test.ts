@@ -333,7 +333,17 @@ describe('canonical document typography consumers', () => {
     }
     expect(declarations('.cm-editor .cm-fenced-code-bg::before')).toContain('border-radius: var(--md-embed-radius);');
     expect(declarations('.cm-editor .cm-code-block-line.cm-code-block-line--active')).toContain('background: var(--surface-selected);');
-    expect(declarations('.cm-editor .cm-code-block-line.cm-code-block-line--active::before')).toContain('color: var(--syntax-active-line-number);');
+    const restingNumber = rules.find(({ declarations }) => declarations.includes('content: counter(cm-code-block-line);'));
+    expect(restingNumber?.selectors.trim().replace(/\s+/g, '')).toBe(
+      '.cm-editor.cm-code-block-line:not(.cm-code-block-line--first):not(.cm-code-block-line--last)::before'
+    );
+    expect(restingNumber?.declarations).toContain('color: var(--syntax-gutter-number);');
+    const activeNumber = rules.find(({ selectors }) =>
+      selectors.trim().replace(/\s+/g, '') ===
+      '.cm-editor.cm-code-block-line.cm-code-block-line--active:not(.cm-code-block-line--first):not(.cm-code-block-line--last)::before'
+    );
+    expect(activeNumber?.declarations).toContain('color: var(--foreground-primary);');
+    expect(read('design-system/syntax-tokens.css')).not.toMatch(/--syntax-active-line-number\s*:/);
     expect(read('design-system/syntax-tokens.css')).not.toMatch(/--syntax-active-line\s*:/);
   });
 

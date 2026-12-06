@@ -126,10 +126,6 @@
   /* Resting gutter number — same quiet weight as --syntax-code-label. */
   --syntax-gutter-number: var(--foreground-tertiary);
   /* Active line background uses --surface-selected directly in the editor. */
-  /* Active line's own number — brighter, matching conventional editor
-     behavior (VS Code, this feature's reference screenshots) where the
-     current line's number is emphasized relative to its dimmed neighbors. */
-  --syntax-active-line-number: var(--foreground-primary);
   /* Inline code (single backtick, `.tok-code`) — a second, independent
      code surface, deliberately its own token pair rather than reusing
      --syntax-code-background/--syntax-code-label above: inline code is
@@ -171,7 +167,6 @@
   --syntax-code-background: #ffffff;
   --syntax-code-label: var(--foreground-tertiary);
   --syntax-gutter-number: var(--foreground-tertiary);
-  --syntax-active-line-number: var(--foreground-primary);
   --syntax-inline-code-background: var(--surface-layer);
   --syntax-inline-code-foreground: var(--foreground-secondary);
 }

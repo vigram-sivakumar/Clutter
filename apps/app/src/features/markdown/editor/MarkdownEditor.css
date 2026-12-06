@@ -777,8 +777,13 @@
   background: var(--surface-selected);
 }
 
-.cm-editor .cm-code-block-line.cm-code-block-line--active::before {
-  color: var(--syntax-active-line-number);
+/* Match the numbered-line selector plus the active class, so the resting
+   gutter colour cannot win on specificity. Fence-header icons are excluded. */
+.cm-editor
+  .cm-code-block-line.cm-code-block-line--active:not(.cm-code-block-line--first):not(
+    .cm-code-block-line--last
+  )::before {
+  color: var(--foreground-primary);
 }
 
 /*
