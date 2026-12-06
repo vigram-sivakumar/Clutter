@@ -6,8 +6,9 @@ import '@design-system/syntax-tokens.css';
 import '@styles/base.css';
 import '@styles/font.css';
 import '@styles/utilities.css';
-import { SnapshotRenderSurface, snapshotMediaReadiness, snapshotExpectsForeground } from './SnapshotRenderSurface';
+import { SnapshotRenderSurface, inspectSnapshotMedia, snapshotExpectsForeground } from './SnapshotRenderSurface';
 import { snapshotCaptureHeight } from './snapshotGeometry';
+import { installSnapshotFrameClock } from './snapshotFrameClock';
 import { createSnapshotResolvers, type SnapshotRenderJob } from './SnapshotRenderJob';
 import { readMarkdownItalicFont, writeMarkdownItalicFont, installMarkdownItalicFontSync } from '@shared/helpers/markdownItalicFontPreference';
 import { readTableHeaderRow, writeTableHeaderRow, readTableHeaderColumn, writeTableHeaderColumn, installTableHeaderSync } from '@shared/helpers/tableHeaderPreference';
@@ -23,6 +24,10 @@ if (!(window as Window & { __CLUTTER_SNAPSHOT_RENDERER__?: boolean }).__CLUTTER_
 const root = document.getElementById('snapshot-root');
 if (!root) throw new Error('Missing snapshot renderer host');
 const parent = root;
+// Hidden WebKit documents can stop animation-frame delivery altogether.
+// The native serial readiness loop is the clock for this isolated realm,
+// not the main application's animation scheduler.
+const frameClock = installSnapshotFrameClock(window);
 document.documentElement.dataset.runtime = 'tauri';
 const surface = new SnapshotRenderSurface(parent);
 const stopItalic = installMarkdownItalicFontSync();
@@ -77,6 +82,7 @@ function clear(): true {
   incomplete = false;
   fontReady = false;
   surface.clear();
+  frameClock.clear();
   return true;
 }
 
@@ -94,15 +100,15 @@ function mount(job: SnapshotRenderJob): true {
 
 function state() {
   if (!active) throw new Error('No active snapshot');
+  frameClock.advance(performance.now());
   const layout = surface.prepareLayout();
   if (incomplete) return { status: 'failed', reason: 'resolver-incomplete' };
   if (layout !== 'ready') return { status: 'pending', reason: layout };
   const rect = surface.measure();
   if (!fontReady) return { status: 'pending', reason: 'font-promise' };
   if (document.fonts.status !== 'loaded') return { status: 'pending', reason: 'font-status' };
-  const media = snapshotMediaReadiness(parent);
-  if (media === 'failed') return { status: 'failed', reason: 'media-failed' };
-  if (media === 'pending') return { status: 'pending', reason: 'media-pending' };
+  const media = inspectSnapshotMedia(parent);
+  if (media.status !== 'ready') return media;
   const height = snapshotCaptureHeight(rect.width, rect.height);
   if (height === null) return { status: 'pending', reason: 'geometry' };
   const expectsForeground = snapshotExpectsForeground(parent, new DOMRect(rect.x, rect.y, rect.width, height));
@@ -117,5 +123,6 @@ Object.assign(window, { clutterSnapshot: { mount, state, clear } });
 window.addEventListener('pagehide', () => {
   observer.disconnect();
   stopItalic(); stopTable(); stopBullet();
-  surface.dispose();
+  try { surface.dispose(); }
+  finally { frameClock.dispose(); }
 }, { once: true });

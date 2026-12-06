@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { historyField } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SnapshotRenderSurface, snapshotMediaReadiness, snapshotExpectsForeground, type SnapshotResolvers } from './SnapshotRenderSurface';
+import { SnapshotRenderSurface, snapshotMediaReadiness, inspectSnapshotMedia, snapshotExpectsForeground, type SnapshotResolvers } from './SnapshotRenderSurface';
 
 const noop = () => undefined;
 const resolvers: SnapshotResolvers = {
@@ -177,6 +177,24 @@ describe('Snapshot capture admission', () => {
     expect(snapshotMediaReadiness(host)).toBe('pending');
     thumbnail.remove(); // existing WikiLink error path swaps to its icon
     expect(snapshotMediaReadiness(host)).toBe('ready');
+  });
+
+  it('identifies pending image probes, PDF document loading, canvas painting and thumbnails without admitting partial pixels', () => {
+    const host = document.createElement('div');
+    host.innerHTML = '<div class="cm-image-container"></div><div class="cm-pdf-embed"></div>';
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'pending', reason: 'image-probe' });
+    host.querySelector('.cm-image-container')!.remove();
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'pending', reason: 'pdf-document' });
+    const canvas = document.createElement('canvas');
+    host.querySelector('.cm-pdf-embed')!.append(canvas);
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'pending', reason: 'pdf-paint' });
+    canvas.dataset.pdfPainted = 'true';
+    const thumbnail = document.createElement('img');
+    thumbnail.className = 'tok-wikilink__thumbnail';
+    host.append(thumbnail);
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'pending', reason: 'thumbnail' });
+    thumbnail.remove();
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'ready' });
   });
 
   it('requires foreground evidence only for text wholly within the captured bounds', () => {

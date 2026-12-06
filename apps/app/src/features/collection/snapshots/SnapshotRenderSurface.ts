@@ -16,27 +16,44 @@ export type SnapshotResolvers = Pick<BuildEditorExtensionsOptions,
 /** Existing editor widget states are the readiness authority. A resolved
  * media load failure is not a successful image of the shared invalid card;
  * known unresolved references and invalid note embeds remain settled. */
-export function snapshotMediaReadiness(parent: HTMLElement): 'pending' | 'failed' | 'ready' {
-  let pending = false;
+export type SnapshotMediaState =
+  | { status: 'ready' }
+  | { status: 'pending'; reason: 'image-probe' | 'image-decode' | 'pdf-document' | 'pdf-paint' | 'thumbnail' | 'other-image' }
+  | { status: 'failed'; reason: 'image-failed' | 'pdf-failed' };
+
+export function inspectSnapshotMedia(parent: HTMLElement): SnapshotMediaState {
+  let pending: Extract<SnapshotMediaState, { status: 'pending' }>['reason'] | undefined;
   for (const media of parent.querySelectorAll<HTMLElement>(
     '.cm-image-container, .cm-pdf-embed, .cm-invalid-embed[data-image-source-revealed], .cm-invalid-embed[data-source-revealed]',
   )) {
     if (media.closest('[hidden]')) continue;
     if (media.classList.contains('cm-invalid-embed')) {
-      if (media.dataset.imageReference !== 'true') return 'failed';
+      if (media.dataset.imageReference !== 'true') return {
+        status: 'failed', reason: media.hasAttribute('data-image-source-revealed') ? 'image-failed' : 'pdf-failed',
+      };
     } else if (media.classList.contains('cm-image-container')) {
       const image = media.querySelector<HTMLImageElement>('img.tok-image');
-      if (image?.complete && !image.naturalWidth) return 'failed';
-      if (!image?.complete) pending = true;
-    } else if (!media.querySelector('canvas[data-pdf-painted="true"]')) pending = true;
+      if (image?.complete && !image.naturalWidth) return { status: 'failed', reason: 'image-failed' };
+      if (!image) pending ??= 'image-probe';
+      else if (!image.complete) pending ??= 'image-decode';
+    } else {
+      const canvas = media.querySelector('canvas');
+      if (!canvas) pending ??= 'pdf-document';
+      else if (canvas.dataset.pdfPainted !== 'true') pending ??= 'pdf-paint';
+    }
   }
   for (const image of parent.querySelectorAll('img')) {
     if (image.closest('[hidden]')) continue;
     // A WikiLink thumbnail may intentionally become its normal icon on
     // error; wait for that DOM transition instead of capturing a glyph.
-    if (!image.complete || !image.naturalWidth) pending = true;
+    if (!image.complete || !image.naturalWidth) pending ??=
+      image.classList.contains('tok-wikilink__thumbnail') ? 'thumbnail' : 'other-image';
   }
-  return pending ? 'pending' : 'ready';
+  return pending ? { status: 'pending', reason: pending } : { status: 'ready' };
+}
+
+export function snapshotMediaReadiness(parent: HTMLElement): SnapshotMediaState['status'] {
+  return inspectSnapshotMedia(parent).status;
 }
 
 /** Conservative evidence for rejecting a uniform native raster. Inspect

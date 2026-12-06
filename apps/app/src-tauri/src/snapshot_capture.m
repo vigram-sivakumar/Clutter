@@ -248,7 +248,8 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
             id reason = state[@"reason"];
             NSArray *allowed = @[@"layout-no-root", @"layout-no-view", @"layout-parse-budget",
                 @"resolver-incomplete", @"font-promise", @"font-status", @"media-failed",
-                @"media-pending", @"geometry"];
+                @"media-pending", @"geometry", @"image-probe", @"image-decode", @"pdf-document",
+                @"pdf-paint", @"thumbnail", @"other-image", @"image-failed", @"pdf-failed"];
             [self recordReadiness:[allowed containsObject:reason ?: NSNull.null] ? reason : @"unknown"];
             self.previous = nil;
             if ([status isEqual:@"failed"]) { [self finish:nil]; return; }
