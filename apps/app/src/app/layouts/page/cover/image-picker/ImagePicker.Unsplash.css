@@ -44,11 +44,12 @@
   height: 84px;
   flex-shrink: 0;
   overflow: hidden;
-  border: 1px solid var(--border-subtle);
+  position: relative;
+  border: 0;
   border-radius: var(--radius-md);
   box-sizing: border-box;
   cursor: pointer;
-  padding: 0;
+  padding: 1px;
 }
 
 .image-picker-unsplash__image {
@@ -113,4 +114,14 @@
   height: 100%;
   background: var(--surface-layer);
   color: var(--foreground-tertiary);
+}
+
+/* Paint the decorative edge above image pixels. */
+.image-picker-unsplash__item::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--ring-subtle);
+  pointer-events: none;
 }

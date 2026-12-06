@@ -13,7 +13,9 @@
   width: var(--collection-media-width, var(--space-20));
   height: var(--collection-media-height, var(--space-20));
   overflow: hidden;
-  border: 1px solid var(--border-subtle);
+  position: relative;
+  border: 0;
+  padding: 1px;
   border-radius: var(--radius-sm);
   pointer-events: none;
   user-select: none;
@@ -22,7 +24,7 @@
 .collection-media--interactive {
   appearance: none;
   background: none;
-  padding: 0;
+  padding: 1px;
   color: inherit;
   font: inherit;
   cursor: pointer;
@@ -34,5 +36,18 @@
 }
 .collection-media--interactive:focus-visible {
   outline: none;
+}
+
+/* Paint the decorative edge above image pixels. */
+.collection-media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--ring-subtle);
+  pointer-events: none;
+}
+
+.collection-media--interactive:focus-visible::after {
   box-shadow: inset 0 0 0 1px var(--border-accent);
 }

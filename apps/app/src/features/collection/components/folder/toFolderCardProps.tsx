@@ -4,7 +4,7 @@ import type { CollectionGridColumns } from '@features/collection/components/grid
 import type { CollectionEntryModel } from '../../page/CollectionEntryModel';
 
 /** Compact header-only cards: 20px title + 2px gap + 16px counts,
- * 12px padding on each side and two 1px borders = 64px. */
+ * 12px padding on each side and two 1px edge allowances = 64px. */
 export const FOLDER_GRID: { readonly columns: CollectionGridColumns; readonly rowHeight: number } = {
   columns: { min: 200, max: 5 },
   rowHeight: 64,

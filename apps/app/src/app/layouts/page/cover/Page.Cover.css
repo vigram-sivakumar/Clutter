@@ -161,14 +161,13 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 2px;
+  padding: 3px; /* Former 2px padding + 1px border. */
   border-radius: var(--radius-md);
 
   opacity: 0;
   transition: opacity 160ms ease;
   background: var(--surface-primary);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--ring-subtle), var(--shadow-sm);
 }
 .page__cover:hover .page__cover__actions,
 /* Keeps the actions visible while the kebab's own menu is open — without

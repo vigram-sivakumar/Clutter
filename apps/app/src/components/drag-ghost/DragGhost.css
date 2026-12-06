@@ -153,3 +153,9 @@
 .drag-ghost .collection-table-row::after {
   display: none;
 }
+
+/* Decorative surface rings are not part of the drag clone. */
+.drag-ghost .collection-card::after,
+.drag-ghost .collection-media::after {
+  box-shadow: none !important;
+}

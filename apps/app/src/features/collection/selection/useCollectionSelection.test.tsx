@@ -308,14 +308,15 @@ describe('selected styling', () => {
     const entry = css('entry/CollectionEntry.css');
     const card = css('card/CollectionCard.css');
     expect(entry).not.toMatch(/\.collection-entry--folder-card/);
-    expect(card).toMatch(/\.collection-card\s*\{[^}]*border: 1px solid var\(--border-medium\)/);
+    expect(card).toMatch(/\.collection-card\s*\{[^}]*padding: 1px;/);
+    expect(card).toMatch(/\.collection-card::after\s*\{[^}]*box-shadow: var\(--ring-subtle\)/);
     expect(card).toMatch(/\.collection-card--checked,[^{]*\{[^}]*outline: 2px solid var\(--border-accent\);\s*outline-offset: -2px;/);
   });
 
   it('swaps the card icon and checkbox in one stable leading grid, without an overlay', () => {
     const rules = css('card/CollectionCard.css');
     const slot = css('entry/CollectionEntry.css');
-    expect(rules).not.toMatch(/\.collection-card__selection\b|position:\s*absolute/);
+    expect(rules.replace(/\.collection-card::after\s*\{[^}]*\}/, '')).not.toMatch(/\.collection-card__selection\b|position:\s*absolute/);
     expect(rules).toMatch(/\.collection-card:is\(:hover, :focus-within[^)]*\),\s*\.collection-card--checked,\s*\.collection-card--selecting\s*\{[^}]*--collection-leading-rest-visibility: hidden;[^}]*--collection-leading-hover-visibility: visible;/);
     expect(slot).toMatch(/\.collection-entry__leading-rest\s*\{\s*visibility: var\(--collection-leading-rest-visibility, visible\);/);
     expect(slot).toMatch(/\.collection-entry__leading-hover\s*\{\s*visibility: var\(--collection-leading-hover-visibility, hidden\);/);
