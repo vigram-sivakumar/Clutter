@@ -4,23 +4,17 @@ import { ScaledCanvas } from '@features/collection/components/scale/ScaledCanvas
 import type { RichMarkdownResolvers } from '@features/markdown/render/renderRichMarkdownSpans';
 import { renderMarkdownBlocks } from '@features/markdown/render/renderMarkdownBlocks';
 import { useEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
+import type { NotePreviewPresentation } from './notePreviewPresentation';
+import './NotePreviewViewport.css';
 import './NotePageCanvas.css';
 
 /** The width, in the document's own pixels, a note's page is laid out at before it is scaled to fit. */
 export const NOTE_CANVAS_WIDTH = 600;
 
-export interface NotePageCanvasProps {
+export interface NotePageCanvasProps extends NotePreviewPresentation {
   /** The note's body Markdown (no frontmatter). */
   markdown?: string;
-  /** The note's cover as a loadable URL (resolved by the caller); shown at the top of the page when given. */
-  coverUrl?: string | null;
-  /** Vertical focal point (0–100) the cover was framed with. Defaults to centred. */
-  coverPositionAbove?: number;
   resolvers?: RichMarkdownResolvers;
-  /** Extra class on the viewport (e.g. the headless inset). */
-  className?: string;
-  /** The viewport's left and right inset, as a CSS length (default 4px). A host card passes its own so the page text lines up with the card's other sections. */
-  inset?: string;
 }
 
 /** Parsed and rendered only once ScaledCanvas mounts its children (near the viewport), so a long grid doesn't parse every note up front. */

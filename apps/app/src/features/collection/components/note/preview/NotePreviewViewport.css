@@ -1,0 +1,38 @@
+/* Shared note preview viewport. The fixed-ratio card owns the available
+ * height and outer spacing. Clip either body without changing its layout;
+ * the mask fades into the actual card surface. */
+.note-page-canvas {
+  position: relative;
+  width: 100%;
+  /* Fills what's left of the card's fixed shape (a flex child of the card), so every card is the same height. */
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  padding-inline: var(--note-page-canvas-inset, var(--space-4));
+
+  /* No background of its own: the card's surface shows through. */
+  /* Header/preview divider hidden on purpose (try-out) — restore `border-top: 1px solid var(--border-medium)` to bring it back. */
+
+  /*
+   * Bottom fade. A mask (not an overlay colored like the card) so it fades
+   * to whatever the card surface is — the card's background is translucent,
+   * so a solid gradient could never match it.
+   */
+  --note-page-canvas-fade: 56px;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - var(--note-page-canvas-fade)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - var(--note-page-canvas-fade)),
+    transparent
+  );
+}
+
+
+/* No header above: the viewport's 4px side inset needs the matching 4px at the top. */
+.note-page-canvas--headless {
+  padding-top: var(--space-4);
+}

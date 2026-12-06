@@ -1,6 +1,6 @@
 import type { SystemIcon } from '@shared/icon';
 import { CardTitleSection } from '@features/collection/components/card/CardTitleSection';
-import { SnapshotNoteBody } from './SnapshotNoteBody';
+import { NotePreviewBody } from './NotePreviewBody';
 import { resolveNoteCoverUrl, type NotePreviewResolvers } from '../notePreviewResolvers';
 import '../../collectionTokens.css';
 import './NotePreviewCard.css';
@@ -49,7 +49,7 @@ export function NotePreviewCard({
       {isEmpty || pageId === null ? (
         <div className="note-preview-card__empty">Empty note</div>
       ) : (
-        <SnapshotNoteBody
+        <NotePreviewBody
           pageId={pageId}
           inset="var(--space-4)"
           className={showHeader ? undefined : 'note-page-canvas--headless'}

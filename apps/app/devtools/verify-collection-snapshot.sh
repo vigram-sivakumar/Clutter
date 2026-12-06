@@ -42,5 +42,5 @@ echo "Focused compilation and automated tests passed. Real-window, media, parity
 if [[ "${1:-}" == --run-app ]]; then
   echo "Opening development Clutter. Use a disposable Welcome Space; do not switch foreground apps during a capture sample."
   echo "SNAPSHOT_TRACE records contain timing, geometry and focus observations only. No snapshot files are exported."
-  VITE_CLUTTER_SNAPSHOT_WARMUP=1 CLUTTER_SNAPSHOT_TRACE=1 npm run desktop
+  CLUTTER_SNAPSHOT_TRACE=1 npm run desktop
 fi

@@ -2,28 +2,22 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, 
 import { SnapshotConsumerContext, type SnapshotConsumer } from '../../../snapshots/SnapshotConsumerContext';
 import type { SnapshotImage } from '../../../snapshots/SnapshotScheduler';
 import type { SnapshotDisplay } from '../../../snapshots/SnapshotDisplay';
-import { NotePageCanvas, type NotePageCanvasProps } from './NotePageCanvas';
+import type { NotePreviewPresentation } from './notePreviewPresentation';
+import './NotePreviewViewport.css';
 import { CollectionImage } from '../../media/CollectionImage';
-import type { NotePreviewResolvers } from '../notePreviewResolvers';
 import './SnapshotNoteBody.css';
 
-type Presentation = Pick<NotePageCanvasProps, 'coverUrl' | 'coverPositionAbove' | 'className' | 'inset'>;
-
-interface Props extends Presentation {
+interface Props extends NotePreviewPresentation {
   pageId: string;
   markdown?: string;
-  resolvers?: NotePreviewResolvers;
 }
 
-/** Native note previews always use the Space snapshot service. The
- * non-native browser harness alone has a DOM painter; an unattached,
- * failed or stale desktop service never selects that path. */
-export function SnapshotNoteBody({ pageId, markdown, resolvers, inset = '0px', ...presentation }: Props) {
-  const service = useContext(SnapshotConsumerContext);
-  return service === undefined
-    ? <NotePageCanvas markdown={markdown} resolvers={resolvers} inset={inset} {...presentation} />
-    : <SnapshotBody key={pageId} pageId={pageId} hasBody={!!markdown?.trim()} service={service}
-        inset={inset} {...presentation} />;
+/** Raster presentation only. Even without a service, never mount a
+ * Markdown painter; the native loading contract is a skeleton. */
+export function SnapshotNoteBody({ pageId, markdown, inset = '0px', ...presentation }: Props) {
+  const service = useContext(SnapshotConsumerContext) ?? null;
+  return <SnapshotBody key={pageId} pageId={pageId} hasBody={!!markdown?.trim()} service={service}
+    inset={inset} {...presentation} />;
 }
 
 const unsubscribeNoop = () => {};
@@ -31,7 +25,7 @@ const noVersion = () => 0;
 
 function SnapshotBody({ pageId, hasBody, service, coverUrl, coverPositionAbove, className, inset }: {
   pageId: string; hasBody: boolean; service: SnapshotConsumer | null;
-} & Presentation) {
+} & NotePreviewPresentation) {
   const viewport = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState<boolean>();
   const [leasedService, setLeasedService] = useState<SnapshotConsumer>();

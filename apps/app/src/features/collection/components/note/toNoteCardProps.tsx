@@ -7,7 +7,7 @@ import type { CollectionEntryModel } from '../../page/CollectionEntryModel';
 import type { PropertyId } from '@core/properties/collectionProperties';
 import { cardMetadataLines } from '../../properties/cardMetadata';
 import { resolveNoteCoverUrl, type NotePreviewResolvers } from './notePreviewResolvers';
-import { SnapshotNoteBody } from './preview/SnapshotNoteBody';
+import { NotePreviewBody } from './preview/NotePreviewBody';
 
 /** The notes card grid: cards between 200px and 1/5 of the row wide. */
 export const NOTE_GRID: CollectionGridColumns = { min: 200, max: 5 };
@@ -29,7 +29,7 @@ export interface NoteCardOptions {
 }
 
 /** A note supplies its details, optional inset divider, rounded cover and body
- * to the generic card. Cover stays independent of the scaled body.
+ * to the generic card. Cover stays independent of the preview body.
  */
 export function toNoteCardProps(
   entry: CollectionEntryModel,
@@ -56,7 +56,7 @@ export function toNoteCardProps(
         {coverUrl && (
           <CollectionImage className="collection-image--banner" src={coverUrl} positionY={entry.coverPositionAbove} />
         )}
-        <SnapshotNoteBody pageId={entry.noteId ?? entry.id} markdown={entry.markdown} resolvers={resolvers} />
+        <NotePreviewBody pageId={entry.noteId ?? entry.id} markdown={entry.markdown} resolvers={resolvers} />
       </>
     ),
     aspectRatio: NOTE_CARD_ASPECT_RATIO,

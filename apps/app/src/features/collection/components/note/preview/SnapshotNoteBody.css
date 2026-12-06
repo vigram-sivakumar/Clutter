@@ -1,5 +1,5 @@
-/* Only the raster presentation. Existing note-page-canvas owns clipping,
- * remaining card height and bottom fade; the card shell owns its inset. */
+/* Raster presentation only. NotePreviewViewport owns shared clipping and
+ * bottom fade; the card shell owns its inset. */
 .snapshot-note-body {
   pointer-events: none;
 }

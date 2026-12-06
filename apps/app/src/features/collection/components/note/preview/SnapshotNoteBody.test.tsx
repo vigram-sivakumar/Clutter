@@ -266,12 +266,19 @@ describe('snapshot note body', () => {
     expect(container.querySelector('img')).not.toHaveClass('snapshot-note-body__image--fading');
   });
 
+  it('a standalone raster body never mounts the browser Markdown painter', () => {
+    const { container } = render(<SnapshotNoteBody pageId="a" markdown="Body" />);
+    expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
+    expect(container.querySelector('.scaled-canvas, .note-page-canvas__body, .cm-editor')).toBeNull();
+  });
+
   it('keeps loading before the service is attached', () => {
     const { container } = render(<SnapshotConsumerContext.Provider value={null}>
       <SnapshotNoteBody pageId="a" markdown="Body" />
     </SnapshotConsumerContext.Provider>);
     expect(container.querySelector('.snapshot-note-body__skeleton')).not.toBeNull();
     expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('.scaled-canvas, .note-page-canvas__body, .cm-editor')).toBeNull();
   });
 
   it('uses the source-note id for matching entries and preserves card shell and activation', () => {
@@ -350,7 +357,7 @@ describe('floating note preview snapshot consumer', () => {
     expect(f.retainVisible).not.toHaveBeenCalled();
   });
 
-  it('retains the disabled path, headless inset and cover visibility', () => {
+  it('retains the non-native browser path, headless inset and cover visibility', () => {
     const { container } = render(<NotePreviewCard pageId="a" title="A" markdown="Body"
       cover="cover.png" coverHidden resolvers={{ resolveCoverImage: () => 'asset://localhost/cover.png' }} />);
     expect(container.querySelector('.note-page-canvas--headless')).not.toBeNull();
