@@ -617,7 +617,7 @@ describe('component-local selected tab surface contract', () => {
     expect(css).toMatch(/\.tabs--flat \.tab--active\s*\{[^}]*background:\s*transparent/);
     expect(css).toMatch(/\.tabs--flat \.tab--active::before\s*\{[^}]*background:\s*var\(--foreground-primary\)/);
     expect(css).toMatch(/(?:^|\n)\.tab--active\s*\{[^}]*color:\s*var\(--foreground-primary\);/);
-    expect(css).toMatch(/\.tabs--filled \.tab--active\s*\{[^}]*background:\s*var\(--tab-selected-surface\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\),\s*var\(--shadow-sm\)/);
+    expect(css).toMatch(/\.tabs--filled \.tab--active\s*\{[^}]*background:\s*var\(--tab-selected-surface\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\),\s*var\(--shadow-xs\)/);
   });
 });
 
