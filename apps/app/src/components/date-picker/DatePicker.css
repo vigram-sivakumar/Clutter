@@ -5,7 +5,7 @@
   padding: var(--space-12);
   border-radius: var(--radius-xxl);
   background: var(--surface-secondary);
-  box-shadow: var(--shadow-inset-medium), var(--shadow-md);
+  box-shadow: var(--ring-raised), var(--shadow-md);
   gap: var(--space-1);
 }
 
@@ -17,7 +17,7 @@
 .date-picker__divider {
   height: 1px;
   margin-inline: var(--space-8);
-  background: var(--border-medium);
+  background: var(--border-subtle);
 }
 
 /* Clear on the left, any other actions pushed to the right — and Clear stays left when it is the only action. */
