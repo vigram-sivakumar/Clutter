@@ -19,11 +19,19 @@ static BOOL traceActive = NO;
 static CFAbsoluteTime traceStart;
 static pid_t traceFront;
 static NSInteger traceKey, traceMain;
-static NSUInteger traceActivation, traceKeyChanges, traceMainChanges;
+static NSUInteger traceActivation, traceKeyChanges, traceMainChanges, traceEvents;
+static NSString *tracePhase;
 static id traceWorkspaceObserver, traceKeyObserver, traceMainObserver, traceAppObserver;
 
 static pid_t frontPid(void) {
     return NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+}
+
+static void traceEvent(const char *kind, pid_t activated, NSInteger windowNumber) {
+    if (!traceActive || ++traceEvents > 32) return;
+    fprintf(stderr, "SNAPSHOT_TRACE focus_event kind=%s phase=%s elapsed_ms=%.2f front=%d activated=%d window=%ld\n",
+        kind, tracePhase.UTF8String ?: "unknown", (CFAbsoluteTimeGetCurrent() - traceStart) * 1000,
+        (int)frontPid(), (int)activated, (long)windowNumber);
 }
 
 void clutter_snapshot_trace_end(void) {
@@ -39,6 +47,7 @@ void clutter_snapshot_trace_end(void) {
             (unsigned long)traceActivation, (unsigned long)traceKeyChanges, (unsigned long)traceMainChanges);
     traceWorkspaceObserver = nil; traceKeyObserver = nil; traceMainObserver = nil; traceAppObserver = nil;
     traceActive = NO;
+    tracePhase = nil;
 }
 
 void clutter_snapshot_trace_begin(void) {
@@ -48,20 +57,22 @@ void clutter_snapshot_trace_begin(void) {
     traceFront = frontPid();
     traceKey = NSApp.keyWindow.windowNumber;
     traceMain = NSApp.mainWindow.windowNumber;
-    traceActivation = 0; traceKeyChanges = 0; traceMainChanges = 0;
+    traceActivation = 0; traceKeyChanges = 0; traceMainChanges = 0; traceEvents = 0;
+    tracePhase = @"renderer-create-or-reuse";
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     traceWorkspaceObserver = [NSWorkspace.sharedWorkspace.notificationCenter
         addObserverForName:NSWorkspaceDidActivateApplicationNotification object:nil queue:NSOperationQueue.mainQueue
         usingBlock:^(NSNotification *note) {
-            (void)note;
             traceActivation++;
+            NSRunningApplication *application = note.userInfo[NSWorkspaceApplicationKey];
+            traceEvent("workspace-activate", application.processIdentifier, 0);
         }];
     traceAppObserver = [center addObserverForName:NSApplicationDidBecomeActiveNotification object:NSApp
-        queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { (void)note; traceActivation++; }];
+        queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { (void)note; traceActivation++; traceEvent("app-active", NSProcessInfo.processInfo.processIdentifier, 0); }];
     traceKeyObserver = [center addObserverForName:NSWindowDidBecomeKeyNotification object:nil
-        queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { (void)note; traceKeyChanges++; }];
+        queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { traceKeyChanges++; NSWindow *window = note.object; traceEvent("window-key", 0, window.windowNumber); }];
     traceMainObserver = [center addObserverForName:NSWindowDidBecomeMainNotification object:nil
-        queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { (void)note; traceMainChanges++; }];
+        queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { traceMainChanges++; NSWindow *window = note.object; traceEvent("window-main", 0, window.windowNumber); }];
     fprintf(stderr, "SNAPSHOT_TRACE begin front=%d process=%d\n", (int)traceFront, (int)NSProcessInfo.processInfo.processIdentifier);
 }
 
@@ -118,6 +129,7 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
 @property(nonatomic, copy) NSString *stage;
 @property(nonatomic, copy) NSString *readinessReason;
 @property(nonatomic, assign) NSUInteger readinessPolls;
+@property(nonatomic, assign) NSUInteger readinessRequests;
 @property(nonatomic, assign) NSUInteger readinessTransitions;
 - (void)start;
 - (void)mount;
@@ -147,13 +159,14 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
             window.isVisible, window.isKeyWindow, window.isMainWindow,
             self.view.configuration.websiteDataStore.isPersistent, window != nil);
     }
-    if (traceActive && self.readinessPolls) {
-        fprintf(stderr, "SNAPSHOT_TRACE readiness_summary reason=%s polls=%lu transitions=%lu\n",
-            self.readinessReason.UTF8String ?: "unknown", (unsigned long)self.readinessPolls,
-            (unsigned long)self.readinessTransitions);
+    if (traceActive && self.readinessRequests) {
+        fprintf(stderr, "SNAPSHOT_TRACE readiness_summary reason=%s requests=%lu observations=%lu transitions=%lu\n",
+            self.readinessReason.UTF8String ?: "no-observation", (unsigned long)self.readinessRequests,
+            (unsigned long)self.readinessPolls, (unsigned long)self.readinessTransitions);
     }
     self.payload = nil;
     self.previous = nil;
+    if (traceActive) tracePhase = @"capture-settled-or-discard";
     self.completion(self.context, png.bytes, png.length);
     self.context = NULL;
 }
@@ -177,7 +190,7 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
 }
 
 - (void)start {
-    self.stage = @"isolation";
+    self.stage = @"isolation"; if (traceActive) tracePhase = self.stage;
     if (![NSThread isMainThread] || !self.payload || ![self hidden] ||
         [self.view.configuration.websiteDataStore isPersistent]) {
         [self finish:nil]; return;
@@ -188,7 +201,7 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         [self finish:nil];
     });
-    self.stage = @"mount";
+    self.stage = @"mount"; if (traceActive) tracePhase = self.stage;
     [self mount];
 }
 
@@ -197,7 +210,7 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
       arguments:@{@"payload": self.payload ?: @""} result:^(id value) {
         if ([value isEqual:@YES]) {
             self.payload = nil;
-            self.stage = @"readiness";
+            self.stage = @"readiness"; if (traceActive) tracePhase = self.stage;
             [self poll];
         } else if ([value isEqual:@NO]) {
             [self later:^{ [self mount]; }];
@@ -220,6 +233,9 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
 }
 
 - (void)poll {
+    self.readinessRequests++;
+    if (traceActive && self.readinessRequests == 1)
+        fprintf(stderr, "SNAPSHOT_TRACE readiness_request elapsed_ms=%.2f\n", (CFAbsoluteTimeGetCurrent() - traceStart) * 1000);
     [self call:@"return window.clutterSnapshot.state();" arguments:@{} result:^(id value) {
         if (![value isKindOfClass:NSDictionary.class]) {
             [self recordReadiness:@"invalid-response"];
@@ -256,7 +272,7 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
 }
 
 - (void)capture:(NSDictionary *)state {
-    self.stage = @"geometry";
+    self.stage = @"geometry"; if (traceActive) tracePhase = self.stage;
     WKWebView *view = self.view;
     double x = number(state, @"x"), y = number(state, @"y");
     double w = number(state, @"width"), h = number(state, @"height");
@@ -277,7 +293,7 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
     config.rect = rect;
     config.snapshotWidth = @(720.0 / dpr);
     config.afterScreenUpdates = YES;
-    self.stage = @"raster";
+    self.stage = @"raster"; if (traceActive) tracePhase = self.stage;
     [view takeSnapshotWithConfiguration:config completionHandler:^(NSImage *image, NSError *error) {
         if (self.finished) return;
         if (error || !image || ![self hidden]) { [self finish:nil]; return; }
@@ -288,27 +304,27 @@ static BOOL snapshot_pixels_valid(NSBitmapImageRep *bitmap, BOOL expectsForegrou
             [self finish:nil]; return;
         }
         if (traceActive) fprintf(stderr, "SNAPSHOT_TRACE raster width=%ld height=%ld dpr=%.2f layout_width=%.2f layout_height=%.2f\n", (long)bitmap.pixelsWide, (long)bitmap.pixelsHigh, dpr, w, h);
-        self.stage = @"pixel-proof";
+        self.stage = @"pixel-proof"; if (traceActive) tracePhase = self.stage;
         if (![state[@"expectsForeground"] isKindOfClass:NSNumber.class] ||
             !snapshot_pixels_valid(bitmap, [state[@"expectsForeground"] boolValue])) {
             [self finish:nil]; return;
         }
-        self.stage = @"encode";
+        self.stage = @"encode"; if (traceActive) tracePhase = self.stage;
         NSData *png = [bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
         if (!png || png.length > 8 * 1024 * 1024) { [self finish:nil]; return; }
         // Reject changes occurring between readiness and the native capture.
-        self.stage = @"recheck";
+        self.stage = @"recheck"; if (traceActive) tracePhase = self.stage;
         [self call:@"return window.clutterSnapshot.state();" arguments:@{} result:^(id after) {
             if (![state isEqual:after]) {
                 [self recordReadiness:@"post-raster-change"];
                 self.previous = nil;
-                self.stage = @"readiness";
+                self.stage = @"readiness"; if (traceActive) tracePhase = self.stage;
                 [self later:^{ [self poll]; }];
                 return;
             }
             // Only deliver the PNG once the shared editor and job data have
             // been cleared, making the next serial capture safe to start.
-            self.stage = @"clear";
+            self.stage = @"clear"; if (traceActive) tracePhase = self.stage;
             [self call:@"return window.clutterSnapshot.clear();" arguments:@{} result:^(id cleared) {
                 [self finish:[cleared isEqual:@YES] ? png : nil];
             }];
