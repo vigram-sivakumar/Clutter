@@ -9,14 +9,15 @@ import './semanticBlockPaint.css';
 const WIDGET_KINDS = new Set(['Table', 'Embed', 'Image']);
 
 /** Mixed inline media may break a paragraph's geometry into independent
- * surfaces. Until that measured geometry is proven, keep the normal root
- * selection paint for the entire range instead of hiding part of it. */
+ * surfaces. Even a standalone source unit may currently be in explicit
+ * raw-source mode. Until widget geometry and paint handoff are proven,
+ * keep the normal root selection paint for ranges containing media/tables. */
 export function canPaintSemanticBlocks(state: EditorState): boolean {
   if (!inSemanticBlockMode(state)) return false;
   const blocks = selectedSemanticBlocks(state);
   if (!blocks) return false;
   for (const block of blocks) {
-    if (WIDGET_KINDS.has(block.kind)) continue;
+    if (WIDGET_KINDS.has(block.kind)) return false;
     let mixed = false;
     syntaxTree(state).iterate({
       from: block.from, to: block.to,
