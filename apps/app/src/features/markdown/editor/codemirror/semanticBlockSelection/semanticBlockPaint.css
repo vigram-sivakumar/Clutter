@@ -1,0 +1,12 @@
+/* Semantic mode only. Existing nested editor / table / media paint is untouched.
+ * No layout property or margin on any CodeMirror-managed element. */
+.cm-editor[data-semantic-block-paint='semantic']
+  > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+  visibility: hidden;
+}
+
+.cm-semantic-block-bg {
+  background: var(--surface-selection);
+  border-radius: var(--md-block-radius);
+  pointer-events: none;
+}
