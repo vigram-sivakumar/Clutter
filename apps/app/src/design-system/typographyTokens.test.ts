@@ -358,7 +358,7 @@ describe('canonical document typography consumers', () => {
     for (const rule of rules.filter(({ selectors }) => selectors.includes('.cm-code-block-line'))) {
       expect(rule.declarations, rule.selectors).not.toMatch(/(?:^|;)\s*border(?:-[\w-]+)?-radius\s*:/);
     }
-    expect(declarations('.cm-editor .cm-fenced-code-bg::before')).toContain('border-radius: var(--md-embed-radius);');
+    expect(declarations('.cm-editor .cm-fenced-code-bg::before')).toContain('border-radius: var(--md-block-radius);');
     expect(declarations('.cm-editor .cm-code-block-line.cm-code-block-line--active')).toContain('background: var(--surface-selected);');
     const restingNumber = rules.find(({ declarations }) => declarations.includes('content: counter(cm-code-block-line);'));
     expect(restingNumber?.selectors.trim().replace(/\s+/g, '')).toBe(
@@ -507,7 +507,7 @@ describe('contained block surfaces and independent selection feedback', () => {
     expect(selection).toContain('inset: -4px;');
     expect(selection).toContain('background: var(--surface-brand);');
     expect(selection).toContain('opacity: 0.12;');
-    expect(selection).toContain('border-radius: var(--radius-lg);');
+    expect(selection).toContain('border-radius: calc(var(--md-block-radius) + 4px);');
     expect(selection).toContain('pointer-events: none;');
     const reveal = declarationsFor(editor, '.cm-reveal-bg::before');
     expect(reveal).toContain('inset-inline: calc(-1 * var(--space-6));');
@@ -571,5 +571,39 @@ describe('tag hash typography', () => {
     const prefix = find(preview, '.note-page-canvas .rich-markdown-tag .rich-markdown-tag-prefix');
     expect(prefix).toContain('font-family: var(--font-mono);');
     expect(prefix).toContain('padding-right: 2px;');
+  });
+});
+
+
+describe('shared Markdown block radius', () => {
+  it('owns block corners once and retires the separate embed/table radius tokens', () => {
+    expect(read('design-system/tokens.css')).toContain('--md-block-radius: var(--radius-md);');
+    const remaining: string[] = [];
+    for (const path of sourceFiles(src)) {
+      if (/--(?:md-embed-radius|cm-table-border-radius)\b/.test(strip(readFileSync(path, 'utf8')))) remaining.push(relative(src, path));
+    }
+    expect(remaining).toEqual([]);
+    const base = 'features/markdown/editor/';
+    for (const path of [
+      'MarkdownEditor.css',
+      'codemirror/embed/NoteEmbedWidget.css',
+      'codemirror/mediaPresentation/invalidEmbedCard.css',
+      'codemirror/image/ImageWidget.css',
+      'codemirror/pdf/PdfEmbedWidget.css',
+      'codemirror/table/tableWidget.css',
+      'codemirror/table/tableSelectionOverlay.css',
+    ]) {
+      expect(read(base + path), path).toContain('border-radius: var(--md-block-radius);');
+    }
+    const selection = read(base + 'codemirror/table/tableSelectionOverlay.css');
+    expect(selection).toContain('border: 2px solid var(--border-accent);');
+    expect(read(base + 'codemirror/table/tableDragGhost.css')).toContain('border-radius: max(0px, calc(var(--md-block-radius) - 2px));');
+    const table = read(base + 'codemirror/table/tableWidget.css');
+    for (const corner of ['start-start', 'start-end', 'end-start', 'end-end']) {
+      expect(table).toContain('border-' + corner + '-radius: max(0px, calc(var(--md-block-radius) - var(--cm-table-border-thickness)));');
+    }
+    const outer = [...cssRules(base + 'codemirror/table/tableWidget.css')].find(rule => rule.selectors.trim() === '.cm-editor .cm-table-wrapper table' && rule.declarations.includes('border-collapse: separate;'));
+    expect(outer?.declarations).not.toMatch(/(?:^|;)\s*overflow(?:-[xy])?\s*:/);
+    expect(read(base + 'codemirror/blockRangeSelection.css')).toContain('border-radius: inherit;');
   });
 });

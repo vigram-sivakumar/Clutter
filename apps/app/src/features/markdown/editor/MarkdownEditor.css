@@ -659,7 +659,7 @@
   position: absolute;
   inset: 0;
   background: var(--surface-secondary);
-  border-radius: var(--md-embed-radius);
+  border-radius: var(--md-block-radius);
   pointer-events: none;
   box-shadow: var(--border-inset-subtle);
 }
@@ -1913,7 +1913,7 @@
 /* The in-line media/table reveal surface retains its prior corners during
    the fade. A quote's start-edge background must not be clipped by them. */
 .cm-editor .cm-reveal-line:not(.cm-quote-line) {
-  border-radius: var(--radius-md);
+  border-radius: var(--md-block-radius);
 }
 
 /* Existing image/PDF/table line cue: do not expand or obscure their object

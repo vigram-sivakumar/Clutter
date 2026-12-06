@@ -40,7 +40,7 @@
 .cm-table-selection-overlay {
   position: absolute;
   box-sizing: border-box;
-  border-radius: var(--cm-table-border-radius);
+  border-radius: var(--md-block-radius);
   border: 2px solid var(--border-accent);
   pointer-events: none;
   visibility: hidden;

@@ -61,7 +61,7 @@
      this class rule — overrides it outright. */
   width: calc(100% - 1px);
   max-width: 100%;
-  border-radius: var(--md-embed-radius);
+  border-radius: var(--md-block-radius);
   background: var(--surface-secondary);
   /* Shared card hairline, as for expanded note embeds and fenced code. */
   box-shadow: var(--border-inset-subtle);
@@ -96,7 +96,7 @@
    PDF scroll region. */
 .cm-pdf-embed-page {
   overflow: hidden;
-  border-radius: 0 0 var(--md-embed-radius) var(--md-embed-radius);
+  border-radius: 0 0 var(--md-block-radius) var(--md-block-radius);
   padding: var(--space-8);
   display: flex;
   justify-content: center;

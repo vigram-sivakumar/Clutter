@@ -20,7 +20,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-  border-radius: var(--md-embed-radius);
+  border-radius: var(--md-block-radius);
   isolation: isolate;
 }
 
@@ -57,7 +57,7 @@
 }
 
 .cm-editor .cm-reveal-line > .cm-note-embed::before {
-  border-radius: var(--radius-sm);
+  border-radius: inherit;
   background-color: transparent;
   transition: background-color 400ms ease;
 }
@@ -69,7 +69,7 @@
 /* Nested embeds are flat. */
 .cm-note-embed.cm-note-embed--nested {
   padding: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--md-block-radius);
   box-shadow: none;
 }
 
@@ -181,7 +181,7 @@
 
 /* Collapsed resolved card: the same secondary surface as the expanded card. */
 .cm-note-embed--collapsed {
-  border-radius: var(--md-embed-radius);
+  border-radius: var(--md-block-radius);
 }
 .cm-note-embed--collapsed::before {
   box-shadow: var(--border-inset-subtle);

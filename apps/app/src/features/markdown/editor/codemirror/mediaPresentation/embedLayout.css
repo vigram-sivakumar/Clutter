@@ -72,7 +72,7 @@
   display: block;
 }
 
-/* Selected embeds use a subtle brand-surface overlay, extending 2px beyond the object. */
+/* Selected embeds use a subtle brand-surface overlay, extending 4px beyond the object. */
 .cm-editor .cm-embed-object-selected {
   position: relative;
   isolation: isolate;
@@ -86,7 +86,7 @@
   inset: -4px;
   background: var(--surface-brand);
   opacity: 0.12;
-  border-radius: var(--radius-lg);
+  border-radius: calc(var(--md-block-radius) + 4px);
   pointer-events: none;
   z-index: 2147483647;
 }
