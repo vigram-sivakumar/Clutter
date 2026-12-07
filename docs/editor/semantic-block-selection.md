@@ -133,3 +133,8 @@ Workflow scope: editor Features presentation only; no new state, persistence or 
 ### Table overhang follow-up (2026-12-07)
 
 Supersedes the earlier deliberate full-width table exception: the root editable table's widget-owned projection wrapper now uses the shared 4px-per-side overhang, allowing the existing measured allocator to fill the same real surface width as note embeds. No new sizing authority or CM6-managed margin. Narrow/capped and intrinsically wide grids preserve the existing allocator limits; the existing 2px semantic table halo and XS radius follow the actual grid. See `docs/editor/tables.md`. Source-only candidate; manual/regression verification pending.
+
+
+### Embedded presentation control ownership (2026-12-07)
+
+Owner approves passive content chrome for note embeds: reuse the existing body boundary for nested-only control suppression (not the standalone read-only policy). Outer header hover/focus/menu selectors address only their own header. Nested PDF pagination/Expand and code Copy no longer show, and hidden code controls no longer reserve header width. Other inner chrome is covered by the same scope; rendered content and existing selection/event routing remain unchanged. See `docs/editor/media-widgets.md`. Source-only candidate; regression/native verification deferred.
