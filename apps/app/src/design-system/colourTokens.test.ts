@@ -72,7 +72,7 @@ describe('shared surface colour contract', () => {
         primary: ['var(--neutral-0)', 'var(--neutral-900)'],
         secondary: ['var(--neutral-50)', 'var(--neutral-800)'],
         tertiary: ['var(--neutral-200)', 'var(--neutral-700)'],
-        raised: ['#1d1d1d', '#fbfbfb'],
+        raised: ['#fafafa', 'var(--neutral-850)'],
         brand: ['var(--accent)', 'var(--accent)'],
         danger: ['#cf3544', '#d43b4d'],
         layer: ['rgba(255, 255, 255, 0.035)', 'rgba(41, 40, 38, 0.04)'],
@@ -99,6 +99,7 @@ describe('shared surface colour contract', () => {
       '50': '#f9f8f7',
       '200': '#efedea',
       '900': '#1a1a1a',
+      '850': '#1d1d1d',
       '800': '#1f1f1f',
       '700': '#292929',
     };
@@ -140,12 +141,12 @@ describe('shared border colour contract', () => {
         const values = Object.fromEntries([...body!.matchAll(/--(accent|border-[\w-]+|surface-brand|foreground-on-brand):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual({
-          'border-subtle': theme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.07)',
-          'border-medium': theme === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.10)',
+          'border-subtle': theme === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.06)',
+          'border-medium': theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)',
           'border-inset-subtle': 'inset 0 0 0 1px var(--border-subtle)',
           'border-inset-medium': 'inset 0 0 0 1px var(--border-medium)',
           'border-inset-strong': 'inset 0 0 0 1px var(--border-strong)',
-          'border-strong': theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.14)',
+          'border-strong': theme === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)',
           accent: theme === 'dark' ? '#73a5f6' : '#3472db',
           'border-accent': 'var(--accent)',
           'surface-brand': 'var(--accent)',
@@ -230,10 +231,10 @@ describe('shared inset border recipes', () => {
       for (const [, theme, body] of themes) {
         expect(Object.fromEntries([...body!.matchAll(/--ring-([\w-]+):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]))).toEqual({
-          outer: theme === 'dark' ? '0 0 0 1px rgba(0, 0, 0, 0.12)' : '0 0 0 1px rgba(0, 0, 0, 0.05)',
-          'inner-subtle': theme === 'dark' ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.04)' : 'inset 0 0 0 1px rgba(255, 255, 255, 0.50)',
-          'inner-medium': theme === 'dark' ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.06)' : 'inset 0 0 0 1px rgba(255, 255, 255, 0.88)',
-          'inner-strong': theme === 'dark' ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.08)' : 'inset 0 0 0 1px rgba(255, 255, 255, 1)',
+          outer: theme === 'dark' ? '0 0 0 1px rgba(0, 0, 0, 0.12)' : '0 0 0 1px rgba(0, 0, 0, 0.04)',
+          'inner-subtle': theme === 'dark' ? 'inset 0 0 0 1px var(--border-subtle)' : 'inset 0 0 0 1px rgba(255, 255, 255, 0.5)',
+          'inner-medium': theme === 'dark' ? 'inset 0 0 0 1px var(--border-medium)' : 'inset 0 0 0 1px rgba(255, 255, 255, 0.88)',
+          'inner-strong': theme === 'dark' ? 'inset 0 0 0 1px var(--border-strong)' : 'inset 0 0 0 1px rgba(255, 255, 255, 1)',
         });
       }
     }
@@ -822,7 +823,7 @@ describe('raised surface elevation and finish', () => {
     });
     // Light reference elevation excludes the independent exterior ring; dark and LG remain at the accepted baseline.
     for (const [name, dark, light] of [
-      ['xs', '0 1px 1px 0 rgba(0, 0, 0, 0.08), 0 3px 3px 0 rgba(0, 0, 0, 0.07), 0 6px 4px 0 rgba(0, 0, 0, 0.04), 0 11px 4px 0 rgba(0, 0, 0, 0.01), 0 17px 5px 0 rgba(0, 0, 0, 0)', '0px 1px 1px 0px rgba(0, 0, 0, .04), 0px 3px 3px 0px rgba(0, 0, 0, .04), 0px 6px 4px 0px rgba(0, 0, 0, .02), 0px 11px 4px 0px rgba(0, 0, 0, .01), 0px 17px 5px 0px rgba(0, 0, 0, 0)'],
+      ['xs', '0 1px 1px 0 rgba(0, 0, 0, 0.08), 0 3px 3px 0 rgba(0, 0, 0, 0.07), 0 6px 4px 0 rgba(0, 0, 0, 0.04), 0 11px 4px 0 rgba(0, 0, 0, 0.01), 0 17px 5px 0 rgba(0, 0, 0, 0)', '0 1px 2px rgba(0, 0, 0, 0.025), 0 3px 6px rgba(0, 0, 0, 0.035)'],
       ['sm', '0 1px 1.5px rgba(0, 0, 0, 0.14), 0 2.5px 4px rgba(0, 0, 0, 0.16)', '0px 2px 4px 0px rgba(0, 0, 0, .07), 0px 8px 8px 0px rgba(0, 0, 0, .06), 0px 18px 11px 0px rgba(0, 0, 0, .04), 0px 32px 13px 0px rgba(0, 0, 0, .01), 0px 51px 14px 0px rgba(0, 0, 0, 0)'],
       ['md', '0 2px 4px rgba(0, 0, 0, 0.1), 0 8px 8px rgba(0, 0, 0, 0.09), 0 18px 11px rgba(0, 0, 0, 0.05), 0 32px 13px rgba(0, 0, 0, 0.01)', '0px 4px 9px 0px rgba(0, 0, 0, .07), 0px 16px 16px 0px rgba(0, 0, 0, .06), 0px 36px 22px 0px rgba(0, 0, 0, .04), 0px 65px 26px 0px rgba(0, 0, 0, .01), 0px 101px 28px 0px rgba(0, 0, 0, 0)'],
       ['lg', '0 4px 9px rgba(0, 0, 0, 0.12), 0 16px 16px rgba(0, 0, 0, 0.1), 0 36px 22px rgba(0, 0, 0, 0.06), 0 65px 26px rgba(0, 0, 0, 0.02)', '0 4px 8px rgba(0, 0, 0, 0.03), 0 16px 32px rgba(0, 0, 0, 0.05)'],
