@@ -576,8 +576,10 @@ describe('tag hash typography', () => {
 
 
 describe('shared Markdown block radius', () => {
-  it('owns block corners once and retires the separate embed/table radius tokens', () => {
+  it('owns regular and extra-small block corners centrally and retires per-component radius tokens', () => {
     expect(read('design-system/tokens.css')).toContain('--md-block-radius: var(--radius-md);');
+    expect(read('design-system/tokens.css')).toContain('--radius-xs: var(--space-4);');
+    expect(read('design-system/tokens.css')).toContain('--md-block-radius-xs: var(--radius-xs);');
     const remaining: string[] = [];
     for (const path of sourceFiles(src)) {
       if (/--(?:md-embed-radius|cm-table-border-radius)\b/.test(strip(readFileSync(path, 'utf8')))) remaining.push(relative(src, path));
@@ -590,17 +592,18 @@ describe('shared Markdown block radius', () => {
       'codemirror/mediaPresentation/invalidEmbedCard.css',
       'codemirror/image/ImageWidget.css',
       'codemirror/pdf/PdfEmbedWidget.css',
-      'codemirror/table/tableWidget.css',
-      'codemirror/table/tableSelectionOverlay.css',
     ]) {
       expect(read(base + path), path).toContain('border-radius: var(--md-block-radius);');
     }
     const selection = read(base + 'codemirror/table/tableSelectionOverlay.css');
     expect(selection).toContain('border: 2px solid var(--border-accent);');
-    expect(read(base + 'codemirror/table/tableDragGhost.css')).toContain('border-radius: max(0px, calc(var(--md-block-radius) - 2px));');
+    expect(selection).toContain('border-radius: var(--md-block-radius-xs);');
+    expect(read(base + 'codemirror/table/tableDragGhost.css')).toContain('border-radius: max(0px, calc(var(--md-block-radius-xs) - 2px));');
     const table = read(base + 'codemirror/table/tableWidget.css');
+    expect(table).toContain('border-radius: var(--md-block-radius-xs);');
+    expect(read(base + 'codemirror/blockRangeSelection.css')).toMatch(/\.cm-table-inner::after\s*\{[^}]*border-radius: var\(--md-block-radius-xs\);/);
     for (const corner of ['start-start', 'start-end', 'end-start', 'end-end']) {
-      expect(table).toContain('border-' + corner + '-radius: max(0px, calc(var(--md-block-radius) - var(--cm-table-border-thickness)));');
+      expect(table).toContain('border-' + corner + '-radius: max(0px, calc(var(--md-block-radius-xs) - var(--cm-table-border-thickness)));');
     }
     const outer = [...cssRules(base + 'codemirror/table/tableWidget.css')].find(rule => rule.selectors.trim() === '.cm-editor .cm-table-wrapper table' && rule.declarations.includes('border-collapse: separate;'));
     expect(outer?.declarations).not.toMatch(/(?:^|;)\s*overflow(?:-[xy])?\s*:/);
