@@ -1,6 +1,6 @@
 import type { PropertyId } from '@core/properties/collectionProperties';
 import { getResourceDisplayName } from '@core/presentation/getResourceDisplayName';
-import { getResourceIcon } from '@core/presentation/getResourceIcon';
+import { VaultPath } from '@core/vault/ingest/VaultPath';
 import type { Asset } from '@core/vault/models/Asset';
 import { CardTitleSection } from '@features/collection/components/card/CardTitleSection';
 import type { CollectionCardProps } from '@features/collection/components/card/CollectionCard';
@@ -28,7 +28,7 @@ export interface AssetCardOptions {
    */
   readonly url?: string;
   /**
-   * The visible properties (from the resolved view). Name decides whether the icon and name are
+   * The visible properties (from the resolved view). Name decides whether the name is
    * shown (this card is the one layout where it can be hidden); the plain-value properties
    * decide which metadata lines the header shows, and stay when the name is hidden.
    */
@@ -41,7 +41,7 @@ export interface AssetCardOptions {
 }
 
 /**
- * An asset as a card: a fixed-ratio preview, and under it the natural-height title section — the name, the file's size on
+ * An asset as a card: a fixed-ratio preview, and under it the natural-height title section — the name, the file format and size on
  * the line below it, then Created and Edited, each one plain line ("Created
  * 2 Sept, 15:30"). There is no content or divider. A vault file's card carries
  * `data-resource-id` for the F2-to-rename handler. The asset-specific part is
@@ -55,6 +55,9 @@ export function toAssetCardProps(
   // The asset's property values: the vault file's own facts; a remote asset has none.
   const lines = cardMetadataLines(toAssetEntry(asset).values, visible);
   const size = lines.find((line) => line.id === 'size')?.value;
+  // Format accompanies the optional size line, without inventing a second property or stored field.
+  const format = VaultPath.extension(asset.name).slice(1).toUpperCase();
+  const description = size === undefined ? undefined : format ? [format, size] : size;
   const dates = lines
     .filter((line) => line.id !== 'size')
     .map((line) => `${line.label} ${line.value}`);
@@ -66,10 +69,9 @@ export function toAssetCardProps(
     header:
       showTitle || size !== undefined || dates.length > 0 ? (
         <CardTitleSection
-          icon={showTitle ? getResourceIcon(asset.kind) : undefined}
           title={showTitle ? getResourceDisplayName(asset) : undefined}
           titleContent={showTitle ? titleContent : undefined}
-          description={size}
+          description={description}
           metadata={dates}
         />
       ) : undefined,
