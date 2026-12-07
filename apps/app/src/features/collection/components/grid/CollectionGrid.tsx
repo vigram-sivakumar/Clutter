@@ -10,6 +10,8 @@ export interface CollectionGridColumns {
 
 export interface CollectionGridProps extends HTMLAttributes<HTMLDivElement> {
   columns: CollectionGridColumns;
+  /** Compact galleries may opt into a smaller shared spacing token. */
+  gap?: 'default' | 'compact';
   /** A fixed height, in px, for every row. Omit and rows size to their content. */
   rowHeight?: number;
   children: ReactNode;
@@ -17,12 +19,13 @@ export interface CollectionGridProps extends HTMLAttributes<HTMLDivElement> {
 
 /**
  * A responsive grid and nothing else: `auto-fill` columns between `columns.min`
- * px and `1 / columns.max` of the row, one shared gap, optionally fixed-height
+ * px and `1 / columns.max` of the row, a token-backed gap, optionally fixed-height
  * rows. It knows nothing about what it holds — a card, a tile, any element.
  * The numbers reach the stylesheet as custom properties.
  */
 export function CollectionGrid({
   columns,
+  gap = 'default',
   rowHeight,
   className,
   style,
@@ -40,7 +43,7 @@ export function CollectionGrid({
   return (
     <div
       {...props}
-      className={['collection-grid', hasRowHeight && 'collection-grid--fixed-rows', className]
+      className={['collection-grid', gap === 'compact' && 'collection-grid--compact', hasRowHeight && 'collection-grid--fixed-rows', className]
         .filter(Boolean)
         .join(' ')}
       style={gridStyle}
