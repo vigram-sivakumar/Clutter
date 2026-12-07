@@ -69,6 +69,11 @@
   border-top: 1px solid var(--border-subtle);
 }
 
+.icon-picker__footer > .button {
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+}
+
 /* Animate only the visual; the clickable area and overlay anchor stay fixed. */
 .icon-picker-trigger .icon-picker-trigger__visual {
   transition: transform 180ms ease;

@@ -120,3 +120,7 @@ Baseline `75deca2ad448a8906d986b1faa8571f8a674a44d`. Post-migration UI/Features 
 | URL draft and media actions | Save validation, disabled state, Cancel invalidation, native upload supersession and existing emoji/remove behaviour unchanged. | Existing URL, upload, cancel, removal and emoji-only assertions retained. Source reviewed, unexecuted. |
 
 Isolated testing candidate only. Typecheck, affected tests, full portable/build and real WebKit geometry checks not executed in remote-only session; final verification remains required. No main promotion.
+
+### Footer label typography (owner approved)
+
+Baseline `09105634c74242c78f00fd711a504dbe51e4b32b`. Owner's 12px request interpreted as label font size, not control height. UI/Features only, frozen specification §12, rules 4, 6, 7 and ADR-048. Existing IconPicker footer uses the existing caption typography tokens (12px/16px); direct-child selector limits the change to Cancel and Save, including Saving… state. Preserve both 24px controls, 6px radius, outline/primary variants, existing spacing, Upload/input/header and other Button consumers. No API, state, callback, persistence or durability change. Existing semantic URL tests retained; portable source-style assertion added. Reviewed, unexecuted; typecheck, affected/full tests, build and native geometry remain pending. Isolated candidate only.
