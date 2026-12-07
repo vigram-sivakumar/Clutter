@@ -3155,86 +3155,57 @@ describe('table cell presentation foundation', () => {
   });
 });
 
-describe('leading table separator — root caret focus', () => {
-  const separator = (view: EditorView) => view.dom.querySelector<HTMLElement>('.cm-block-separator[data-table-from="0"]');
-  const click = (el: HTMLElement, button = 0) => el.dispatchEvent(new MouseEvent('mousedown', {
-    button, bubbles: true, cancelable: true,
-  }));
+describe('table separators — uniform root behaviour', () => {
+  const separator = (view: EditorView) => view.dom.querySelector<HTMLElement>('.cm-block-separator');
+  const click = (el: HTMLElement) => {
+    el.dispatchEvent(new MouseEvent('mousedown', { button: 0, detail: 1, bubbles: true, cancelable: true }));
+    el.dispatchEvent(new MouseEvent('mouseup', { button: 0, detail: 1, bubbles: true, cancelable: true }));
+    el.dispatchEvent(new MouseEvent('click', { button: 0, detail: 1, bubbles: true, cancelable: true }));
+  };
 
-  it('focuses the new real root line from outside the editor and records one undoable insertion', async () => {
+  it('does not create a synthetic separator before the first table or steal outside focus', () => {
     const view = mount(TABLE, false);
     view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
-    const outside = document.createElement('button');
-    document.body.appendChild(outside);
+    const outside = document.body.appendChild(document.createElement('button'));
     try {
       outside.focus();
-      expect(document.activeElement).toBe(outside);
-      const depth = undoDepth(view.state);
-      click(separator(view)!);
-      await Promise.resolve(); // existing deferred root-focus repair
-      expect(view.state.doc.toString()).toBe('\n' + TABLE);
-      expect(view.state.selection.main.empty).toBe(true);
-      expect(view.state.selection.main.head).toBe(0);
-      expect(view.state.doc.lineAt(view.state.selection.main.head).text).toBe('');
-      expect(document.activeElement).toBe(view.contentDOM);
-      expect(view.hasFocus).toBe(true);
-      expect(view.plugin(tableCellEditor)!.nested).toBeNull();
-      expect(separator(view)).toBeNull();
-      expect(undoDepth(view.state)).toBe(depth + 1);
-      expect(undo(view)).toBe(true);
+      expect(view.contentDOM.firstElementChild?.classList.contains('cm-block-separator')).toBe(false);
+      expect(view.dom.querySelector('.cm-block-separator[data-table-from]')).toBeNull();
       expect(view.state.doc.toString()).toBe(TABLE);
-      expect(redo(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe('\n' + TABLE);
-    } finally {
-      outside.remove();
-    }
+      expect(document.activeElement).toBe(outside);
+      expect(undoDepth(view.state)).toBe(0);
+    } finally { outside.remove(); }
   });
 
-  it('transfers focus from the active cell to the new root line, without leaving a nested editor', async () => {
-    const view = mount(TABLE, false);
+  it('preserves the active cell and its focus on a separator click', () => {
+    const source = 'Above.\n\n' + TABLE;
+    const view = mount(source, false);
     const controller = view.plugin(tableCellEditor)!;
-    expect(controller.enterCell(0, { row: 1, col: 0 }, 'end')).toBe(true);
-    expect(document.activeElement).toBe(controller.nested!.contentDOM);
-    click(separator(view)!);
-    await Promise.resolve();
-    expect(controller.nested).toBeNull();
-    expect(document.activeElement).toBe(view.contentDOM);
-    expect(view.state.selection.main.head).toBe(0);
-    expect(view.state.doc.toString()).toBe('\n' + TABLE);
-    view.dispatch(view.state.replaceSelection('Above.'));
-    expect(view.state.doc.toString()).toBe('Above.\n' + TABLE);
-    expect(view.dom.querySelector('.cm-table-widget')).not.toBeNull();
+    expect(controller.enterCell(source.indexOf(TABLE), { row: 1, col: 0 }, 'end')).toBe(true);
+    const nested = controller.nested!;
+    expect(document.activeElement).toBe(nested.contentDOM);
+    const depth = undoDepth(view.state);
+    const initial = view.state.selection;
+    const gap = separator(view)!;
+    expect(gap).not.toBeNull();
+    click(gap);
+    expect(controller.nested).toBe(nested);
+    expect(document.activeElement).toBe(nested.contentDOM);
+    expect(view.state.selection.eq(initial)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(depth);
   });
 
-  it('does not insert or steal focus on a refused root edit', () => {
-    const view = mount(TABLE, false, undefined, {}, () => false);
-    const outside = document.createElement('button');
-    document.body.appendChild(outside);
-    try {
-      outside.focus();
-      click(separator(view)!);
-      expect(view.state.doc.toString()).toBe(TABLE);
-      expect(document.activeElement).toBe(outside);
-    } finally {
-      outside.remove();
-    }
-  });
-
-  it('ignores non-primary clicks and omits the affordance in read-only views', () => {
-    const view = mount(TABLE, false);
-    click(separator(view)!, 2);
-    expect(view.state.doc.toString()).toBe(TABLE);
-    // buildEditorExtensions alone chooses read-only rendering, but the
-    // actual editor factory installs the native read-only/editable facets.
-    const parent = document.createElement('div');
-    document.body.appendChild(parent);
-    const readOnlyView = createEditorView({
+  it('also has no leading separator in read-only projection', () => {
+    const parent = document.body.appendChild(document.createElement('div'));
+    const view = createEditorView({
       doc: TABLE, parent, readOnly: true,
       extensions: buildEditorExtensions({ ...REQUIRED, readOnly: true, hostPageId: 'test-page' }),
     });
-    mountedViews.push(readOnlyView);
-    expect(readOnlyView.state.readOnly).toBe(true);
-    expect(separator(readOnlyView)).toBeNull();
-    expect(readOnlyView.state.doc.toString()).toBe(TABLE);
+    mountedViews.push(view);
+    expect(view.state.readOnly).toBe(true);
+    expect(view.contentDOM.firstElementChild?.classList.contains('cm-block-separator')).toBe(false);
+    expect(view.dom.querySelector('.cm-block-separator[data-table-from]')).toBeNull();
+    expect(view.state.doc.toString()).toBe(TABLE);
   });
 });
