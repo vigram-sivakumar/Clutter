@@ -10,15 +10,3 @@
   border-radius: var(--md-block-radius);
   pointer-events: none;
 }
-
-/* Invisible hit target in the existing 40px page inset. Stay clear of
- * the fold-toggle lane; do not change content width or line geometry. */
-.cm-editor > .cm-semantic-selection-lane {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: -40px;
-  width: 12px;
-  cursor: default;
-  user-select: none;
-  -webkit-user-select: none;
-}
