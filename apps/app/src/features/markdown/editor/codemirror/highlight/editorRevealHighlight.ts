@@ -24,22 +24,10 @@ import type { EditorState } from '@codemirror/state';
  * fade rather than disappearing abruptly (see `RevealState`'s own doc
  * comment for the three-stage lifecycle that makes the fade-out animate).
  *
- * Deliberately **not** an `EditorSelection`, and always a whole-*line*
- * decoration, never a text-range one — the permanent Clutter interaction
- * rule this module exists to enforce for every caller: "navigate to
- * content → scroll to it → reveal the entire line." Selecting the target
- * text to "show where it is" was the original (Task-only) implementation's
- * actual bug: a selection is live editing state, so typing immediately
- * after navigation replaced the target instead of inserting at the user's
- * real cursor. A `Decoration.line` is pure rendering — it cannot be typed
- * over — and every caller leaves the document's real selection completely
- * untouched (see `applyEditorReveal`'s own doc comment in
- * `MarkdownEditor.tsx`). This module itself only ever converts a caller's
- * given position to its *containing line* (`decorationsFor` below) — a
- * caller resolves which occurrence/range is relevant; this module decides
- * how to paint it, and that painting is always line-granularity, by
- * construction (there is no code path here that decorates a sub-line
- * range).
+ * Deliberately not an EditorSelection: navigation must not select
+ * editable text or activate a cell editor. The shared source resolver
+ * chooses a containing line or an actual projected table cell; each
+ * surface paints that target without touching selection or history.
  */
 export interface RevealRange {
   readonly from: number;
@@ -102,14 +90,7 @@ function revealLineMark(visible: boolean): Decoration {
   });
 }
 
-/**
- * Converts each target range to its *containing line*'s own start
- * position — the one place in this module (and therefore the one place
- * for every caller, Task/Tag/future consumers alike) that a caller's
- * range becomes a line-granularity decoration — deduplicated (`Set`, so a
- * line hit by more than one occurrence is only ever decorated once) and
- * sorted ascending (`Decoration.set`'s own ordering requirement).
- */
+/** Line ownership marks; table cells are painted by their widget projection. */
 function decorationsFor(state: RevealState | null): DecorationSet {
   if (!state || state.lines.length === 0) {
     return Decoration.none;
