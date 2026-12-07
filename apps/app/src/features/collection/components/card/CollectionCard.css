@@ -120,11 +120,11 @@
   --collection-leading-hover-visibility: visible;
 }
 /* Media-first cards opt in to a corner checkbox, above the hover tint.
- * The shared checkbox already fills its unchecked circle for image contrast. */
+ * The shared checkbox owns its opaque glyph fill for image contrast. */
 .collection-card__selection {
   position: absolute;
   inset-block-start: var(--space-8);
-  inset-inline-end: var(--space-8);
+  inset-inline-start: var(--space-8);
   display: flex;
   z-index: 2;
   visibility: var(--collection-leading-hover-visibility, hidden);
