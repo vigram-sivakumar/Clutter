@@ -431,8 +431,8 @@
 }
 .note-page-canvas .rich-markdown-tag {
   padding-inline: 0.3em;
-  background: var(--surface-tertiary);
-  color: var(--foreground-tertiary);
+  background: var(--surface-selected-accent);
+  color: var(--foreground-accent);
   border-radius: var(--md-badge-radius);
   font-size: 0.9em;
   font-weight: var(--fw-medium);

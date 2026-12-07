@@ -20,6 +20,8 @@ type PillProps = {
   children: ReactNode;
   /** Default: 24px box, body typography (14/20). Small: 20px box, secondary typography (12/16). */
   size?: 'default' | 'small';
+  /** Visual emphasis only; neutral preserves the existing treatment. */
+  variant?: 'neutral' | 'accent-subtle' | 'accent-solid';
   /** Accessible name of the pill-as-button; used only when it is clickable. */
   label?: string;
   /** Adds a dismiss button, shown while the pill is hovered, which fires this. */
@@ -43,6 +45,7 @@ type PillProps = {
 export function Pill({
   children,
   size = 'default',
+  variant = 'neutral',
   label,
   onNavigate,
   onEdit,
@@ -78,7 +81,7 @@ export function Pill({
 
   return (
     <span
-      className={size === 'small' ? 'pill pill--small' : 'pill'}
+      className={['pill', size === 'small' && 'pill--small', variant !== 'neutral' && `pill--${variant}`].filter(Boolean).join(' ')}
       {...interactiveProps}
     >
       {/* The pill's text: the one part that truncates (Pill.css). */}

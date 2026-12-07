@@ -3244,7 +3244,7 @@ export function PageHost({
           <>
             {application.membershipSelector.isInTemplatesFolder(
               draft.folderId
-            ) && <Pill size="small">Editing template</Pill>}
+            ) && <Pill size="small" variant="accent-subtle">Editing template</Pill>}
             {draftTopBar.actions}
           </>
         }
@@ -3572,7 +3572,7 @@ export function PageHost({
           <>
             {application.membershipSelector.isInTemplatesFolder(
               page.parentId
-            ) && <Pill size="small">Editing template</Pill>}
+            ) && <Pill size="small" variant="accent-subtle">Editing template</Pill>}
             {topBar.actions}
           </>
         }

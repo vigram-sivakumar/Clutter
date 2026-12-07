@@ -135,7 +135,7 @@ export function SettingsSidebar({
               key={item.path}
               leading={item.avatar}
               selected={selectedId === spacePageId(item.path)}
-              trailing={item.active ? <Pill size="small">Current</Pill> : undefined}
+              trailing={item.active ? <Pill size="small" variant="accent-subtle">Current</Pill> : undefined}
               aria-current={item.active ? 'true' : undefined}
               title={item.path}
               onClick={() => onSelect(spacePageId(item.path))}

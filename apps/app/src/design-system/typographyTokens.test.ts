@@ -584,7 +584,7 @@ describe('stable editor header and inline badge geometry', () => {
     expect(tag?.declarations).not.toMatch(/(?:^|;)\s*(?:display|height|position):/);
     const previewTag = [...cssRules('features/collection/components/note/preview/NotePageCanvas.css')].find(({ selectors }) => selectors.trim() === '.note-page-canvas .rich-markdown-tag');
     expect(previewTag?.declarations).toContain('font-size: 0.9em;');
-    expect(previewTag?.declarations).toContain('background: var(--surface-tertiary);');
+    expect(previewTag?.declarations).toContain('background: var(--surface-selected-accent);');
   });
 });
 

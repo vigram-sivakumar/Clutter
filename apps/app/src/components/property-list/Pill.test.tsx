@@ -19,6 +19,22 @@ describe('Pill — inert', () => {
     expect(pill.querySelector('.pill__remove')).toBeNull();
   });
 
+  it('keeps neutral as default and composes accent variants with size', () => {
+    render(
+      <>
+        <Pill>Neutral</Pill>
+        <Pill variant="neutral">Explicit neutral</Pill>
+        <Pill variant="accent-subtle" size="small">Subtle</Pill>
+        <Pill variant="accent-solid">Solid</Pill>
+      </>
+    );
+    expect(screen.getByText('Neutral').closest('.pill')).not.toHaveClass('pill--accent-subtle', 'pill--accent-solid');
+    expect(screen.getByText('Explicit neutral').closest('.pill')).toHaveClass('pill');
+    expect(screen.getByText('Subtle').closest('.pill')).toHaveClass('pill--accent-subtle', 'pill--small');
+    expect(screen.getByText('Solid').closest('.pill')).toHaveClass('pill--accent-solid');
+    expect(screen.getByText('Solid').closest('.pill')).not.toHaveAttribute('role');
+  });
+
   it('has the compact size only with size="small"', () => {
     render(
       <>

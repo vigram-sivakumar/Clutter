@@ -5,12 +5,13 @@
    tag editor, its input and the suggestion popover are not the pill and
    stay in PropertyList.css. */
 
-/* One pill: neutral surface and text, badge radius; a tag's `#` prefix
+/* Shared pill geometry with neutral and accent emphasis; a tag's `#` prefix
    is dimmed (`.pill__prefix`).
    The size variant owns typography and height. Text is vertically
    centered, with inline padding only. Hosts choose a variant rather than
    overriding its typography; editing retains the chosen size. */
 .pill {
+  --pill-base: var(--surface-tertiary);
   --pill-surface: var(--surface-tertiary);
   --pill-height: 24px;
   position: relative;
@@ -34,6 +35,17 @@
   line-height: var(--lh-ui-body);
   white-space: nowrap;
   font-size: var(--text-ui-body);
+}
+/* Accent variants share geometry and interaction, not separate components. */
+.pill.pill--accent-subtle {
+  --pill-base: var(--surface-selected-accent);
+  --pill-surface: var(--pill-base);
+  color: var(--foreground-accent);
+}
+.pill.pill--accent-solid {
+  --pill-base: var(--surface-brand);
+  --pill-surface: var(--pill-base);
+  color: var(--foreground-on-brand);
 }
 /* Compact variant: metadata and page chrome. */
 .pill.pill--small {
@@ -104,7 +116,7 @@
 .pill[role='button']:hover {
   --pill-surface: color-mix(
     in srgb,
-    var(--surface-tertiary),
+    var(--pill-base),
     rgb(var(--state-base)) var(--state-hover-strength)
   );
 }

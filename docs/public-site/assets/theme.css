@@ -19,6 +19,7 @@
   --foreground-secondary: var(--neutral-650);
   --foreground-tertiary: var(--neutral-500);
   --foreground-on-brand: var(--neutral-0);
+  --foreground-accent: var(--brand-700);
   --foreground-code: #b63f4e;
 
   /* Border */
@@ -103,6 +104,7 @@
     --foreground-secondary: var(--neutral-250);
     --foreground-tertiary: var(--neutral-400);
     --foreground-on-brand: var(--neutral-900);
+    --foreground-accent: var(--brand-400);
     --foreground-code: #d95662;
 
     /* Border */

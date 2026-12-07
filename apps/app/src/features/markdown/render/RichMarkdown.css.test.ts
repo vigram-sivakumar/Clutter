@@ -9,7 +9,7 @@ describe('rich preview style ownership', () => {
       ['rich-markdown-link', '--accent'],
       ['rich-markdown-link-title', '--underline-accent'],
       ['rich-markdown-wikilink', '--foreground-primary'],
-      ['rich-markdown-tag', '--surface-tertiary'],
+      ['rich-markdown-tag', '--surface-selected-accent'],
       ['rich-markdown-code', '--surface-layer'],
       ['rich-markdown-date', '--foreground-tertiary'],
     ]) {
