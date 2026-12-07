@@ -115,14 +115,17 @@ export function planSemanticBlockOperation(
   const changes = state.changes(ranges.map(({ from, to }) => operation === 'delete'
     ? { from, to }
     : { from: to, insert: '\n\n' + state.sliceDoc(from, to) }));
+  const selection = operation === 'delete'
+    ? EditorSelection.single(changes.mapPos(from, -1))
+    : EditorSelection.create(ranges.map(range => {
+        const start = changes.mapPos(range.to, -1) + 2;
+        const end = changes.mapPos(range.to, 1);
+        return range.anchor <= range.head ? EditorSelection.range(start, end) : EditorSelection.range(end, start);
+      }), state.selection.mainIndex);
   const tr = state.update({
-    changes,
-    // Preserve a native range on duplication. For deletion the selected
-    // lines become empty space, so the collapsed position is outside
-    // the removed construct, including standalone media and tables.
-    selection: operation === 'delete' ? { anchor: changes.mapPos(from, -1) } :
-      { anchor: changes.mapPos(from, -1), head: changes.mapPos(main.to, -1) },
-    effects: setSemanticBlockMode.of(false),
+    changes, selection,
+    // Keep the newly created copies selected, including disjoint runs.
+    effects: setSemanticBlockMode.of(operation === 'duplicate'),
     annotations: isolateHistory.of('full'),
     userEvent: operation === 'delete' ? 'delete.semanticBlock' : 'input.semanticBlock.duplicate',
     scrollIntoView: true,
@@ -136,16 +139,28 @@ export function planSemanticBlockOperation(
   // absorb a duplicated block or change a neighbor's ownership.
   const selectedStarts = new Set(selected.map(block => block.from));
   const expected: typeof original[number][] = [];
+  const copiedIndices: number[] = [];
   for (const block of original) {
     const member = selectedStarts.has(block.from);
     if (operation !== 'delete' || !member) expected.push(block);
     if (operation === 'duplicate') {
       const range = ranges.find(range => range.to === block.to);
-      if (range) expected.push(...selected.filter(unit => unit.from >= range.from && unit.to <= range.to));
+      if (range) {
+        for (const unit of selected.filter(unit => unit.from >= range.from && unit.to <= range.to)) {
+          copiedIndices.push(expected.length);
+          expected.push(unit);
+        }
+      }
     }
   }
   if (next.length !== expected.length ||
       next.some((block, index) => !matches(state, expected[index], tr.state, block))) return null;
+  if (operation === 'duplicate') {
+    const copies = selectedSemanticBlocks(tr.state);
+    if (!inSemanticBlockMode(tr.state) || !copies ||
+        copies.length !== copiedIndices.length ||
+        copies.some((unit, index) => unit !== next[copiedIndices[index]])) return null;
+  }
   // Outside the explicit edit, only the existing shared structural
   // normalizers may change source. Their behavior is covered by their
   // own contracts; this planner doesn't implement renumbering.
