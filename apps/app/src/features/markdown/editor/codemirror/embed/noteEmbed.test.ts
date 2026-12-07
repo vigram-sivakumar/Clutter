@@ -715,6 +715,52 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
     expect(innerContent?.getAttribute('contenteditable')).toBe('false');
   });
 
+  it('scopes passive control chrome to embedded bodies at every depth, not to the outer header or read-only pages', () => {
+    const view = mountView(
+      '![[Outer]]',
+      resolverFor({
+        Outer: { status: 'resolved', pageId: 'page-outer', title: 'Outer', markdown: '![[Inner]]', icon: 'note', emoji: null },
+        Inner: { status: 'resolved', pageId: 'page-inner', title: 'Inner', markdown: 'Inner body.', icon: 'note', emoji: null },
+      })
+    );
+    const card = view.dom.querySelector<HTMLElement>('.cm-note-embed')!;
+    const body = card.querySelector<HTMLElement>(':scope > .cm-note-embed__content')!;
+    const header = card.querySelector<HTMLElement>(':scope > .cm-note-embed__header')!;
+    const css = readFileSync(join(__dirname, 'NoteEmbedWidget.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = css.match(/(\.cm-editor \.cm-note-embed__content :is\([\s\S]*?\))\s*\{\s*display:\s*none;\s*\}/);
+    expect(rule).not.toBeNull();
+    const selector = rule![1]!;
+    const nestedControls = body.querySelector('.cm-note-embed__controls')!;
+    expect(nestedControls.matches(selector)).toBe(true);
+    expect(header.querySelector('.cm-note-embed__controls')!.matches(selector)).toBe(false);
+    expect(css).toContain('.cm-note-embed:hover > .cm-note-embed__header > .cm-note-embed__controls');
+
+    // The selector contract is tested independently of jsdom's incomplete
+    // stylesheet/layout support; the real nested widget is exercised above.
+    const classes = [
+      'cm-media-controls', 'cm-media-resize-handle', 'cm-invalid-embed__controls',
+      'cm-pdf-controls', 'cm-pdf-embed-pagination', 'cm-code-block-copy',
+      'cm-code-block-actions', 'cm-table-quick-add-track',
+      'cm-table-column-handle', 'cm-table-row-handle',
+    ];
+    const standalone = document.createElement('div');
+    standalone.className = 'cm-editor';
+    const standaloneContent = standalone.appendChild(document.createElement('div'));
+    standaloneContent.className = 'cm-content';
+    standaloneContent.setAttribute('contenteditable', 'false');
+    for (const className of classes) {
+      const control = document.createElement('div');
+      control.className = className;
+      body.appendChild(control);
+      expect(control.matches(selector), className).toBe(true);
+      control.remove();
+      standaloneContent.appendChild(control);
+      expect(control.matches(selector), className).toBe(false);
+    }
+    const editorCss = readFileSync(join(__dirname, '../../MarkdownEditor.css'), 'utf8');
+    expect(editorCss).toContain('.cm-code-block-line:has(.cm-code-block-copy):not(.cm-note-embed__content *)');
+  });
+
   it('never renders an editable embed — the nested view is permanently read-only', () => {
     const view = mountView(
       '![[Other Note]]',
