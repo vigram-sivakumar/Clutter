@@ -11,13 +11,14 @@ import { applySemanticSelection, inSemanticBlockMode, leaveSemanticBlockMode, to
 import { semanticBlockSpan, semanticBlocks, atomicBlockForSource, type SemanticBlockRange } from './semanticBlockRanges';
 
 const ATOMIC = new Set(['Table', 'Embed', 'Image']);
-const CONTROLS = 'button, a, input, textarea, select, [role="button"], [data-cell], td, th, .cm-media-control, .cm-pdf-control, .cm-fold-toggle, .cm-table-widget, .cm-media-block, .cm-block-separator[data-table-from]';
+const CONTROLS = 'button, a, input, textarea, select, [role="button"], [data-cell], td, th, .cm-media-control, .cm-pdf-control, .cm-fold-toggle, .cm-table-widget, .cm-media-block';
 const DRAG_THRESHOLD = 5;
 
 interface SurfaceHit {
   readonly block: SemanticBlockRange | null;
   readonly clickSelect: boolean;
   readonly clickFocus: boolean;
+  readonly inertClick?: true;
 }
 
 /** The actual root-owned visual extent, excluding separator widgets. */
@@ -117,6 +118,13 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
           event.clientY >= rect.top + page.clientTop + page.clientHeight) return null;
     }
     const inRoot = root === view.dom;
+    // Spacing is not a source line or an atomic block. It can start the
+    // shared sweep, but a click must preserve the existing selection and
+    // focus even when the separator is next to concealed source.
+    if (inRoot && target.closest('.cm-block-separator')) {
+      if (!semanticBlocks(view.state)) forceParsing(view, view.state.doc.length, 100);
+      return { block: null, clickSelect: false, clickFocus: false, inertClick: true };
+    }
     const modifyingBlocks = inSemanticBlockMode(view.state) &&
       (event.metaKey || event.ctrlKey || event.shiftKey);
     let ownedLine: HTMLElement | null = null;
@@ -141,7 +149,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
         if (!mediaBlock && ownedLine.querySelector(':scope > .cm-media-block')) return null;
         if (!mediaBlock && !modifyingBlocks && !isBlankSourceLine(view, ownedLine)) return null;
       } else if (target !== view.dom && target !== view.scrollDOM && target !== view.contentDOM &&
-          !target.matches('.cm-block-separator, .cm-lineWrapping')) return null;
+          !target.matches('.cm-lineWrapping')) return null;
     }
 
     // Complete the incremental parse only for an eligible inert target,
@@ -327,7 +335,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
         this.cancel();
         if (emptySweep && inSemanticBlockMode(view.state)) leaveSemanticBlockMode(view);
         next.preventDefault(); next.stopPropagation();
-        if (dragged || view.state.doc !== initialDoc || view.state.readOnly) return;
+        if (dragged || hit.inertClick || view.state.doc !== initialDoc || view.state.readOnly) return;
         if (hit.clickSelect && hit.block) {
           view.plugin(tableCellEditor)?.close();
           view.focus();
