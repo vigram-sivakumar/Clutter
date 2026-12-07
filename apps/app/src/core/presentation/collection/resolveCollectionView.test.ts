@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { featureFlags } from '@core/featureFlags';
 
 import { PROPERTY_IDS, type PropertyId } from '@core/properties/collectionProperties';
 
@@ -108,7 +109,7 @@ describe('resolveCollectionView — order and membership', () => {
   it('a property the collection does not offer never appears, even if the config mentions it', () => {
     const view = resolveCollectionView(ASSETS_COLLECTION, { propertyOverrides: { archived: true, description: true, cover: true } });
 
-    expect(view.available).toEqual(['name', 'size', 'created', 'updated']);
+    expect(view.available).toEqual(['name', 'size', 'created']);
     expect(view.visible).toEqual([]);
   });
 
@@ -402,5 +403,34 @@ describe('hasCustomCollectionView', () => {
     expect(hasCustomCollectionView(TASKS_COLLECTION, { groupBy: 'none' })).toBe(true);
     expect(hasCustomCollectionView(TASKS_COLLECTION, { listPropertyOverrides: { dueDate: false } })).toBe(true);
     expect(hasCustomCollectionView(TASK_INBOX_COLLECTION, { groupBy: 'none' })).toBe(false);
+  });
+});
+
+describe('asset edited-date feature flag', () => {
+  it('hides the property and sorting without losing stored choices and restores them when enabled', () => {
+    const previous = featureFlags.assetEditedDate;
+    const sort = { property: 'updated', direction: 'up' } as const;
+    const overrides = { updated: true };
+    try {
+      for (const layout of ['card', 'list', 'table'] as const) {
+        const config = { layout, sort, propertyOverrides: overrides, listPropertyOverrides: overrides };
+        featureFlags.assetEditedDate = false;
+        const hidden = resolveCollectionView(ASSETS_COLLECTION, config);
+        expect(hidden.available).not.toContain('updated');
+        expect(hidden.visible).not.toContain('updated');
+        expect(hidden.sortable).not.toContain('updated');
+        expect(hidden.sort).toEqual(ASSETS_COLLECTION.defaultSort);
+        expect(setPropertyVisibility(ASSETS_COLLECTION, layout, overrides, 'updated', false)).toBe(overrides);
+        expect(resolveCollectionView(FOLDER_COLLECTION).available).toContain('updated');
+        featureFlags.assetEditedDate = true;
+        const restored = resolveCollectionView(ASSETS_COLLECTION, config);
+        expect(restored.available).toContain('updated');
+        expect(restored.visible).toContain('updated');
+        expect(restored.sortable).toContain('updated');
+        expect(restored.sort).toEqual(sort);
+      }
+    } finally {
+      featureFlags.assetEditedDate = previous;
+    }
   });
 });
