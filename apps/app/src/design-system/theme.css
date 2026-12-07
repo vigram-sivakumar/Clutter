@@ -53,7 +53,7 @@ Neutrals    charcoal / gray
   /* Border */
   --border-subtle: rgba(255, 255, 255, 0.06);
   --border-medium: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.12);
   --border-inset-subtle: inset 0 0 0 1px var(--border-subtle);
   --border-inset-medium: inset 0 0 0 1px var(--border-medium);
   --border-inset-strong: inset 0 0 0 1px var(--border-strong);
@@ -127,7 +127,7 @@ Neutrals    charcoal / gray
   --surface-primary: var(--neutral-0);
   --surface-secondary: var(--neutral-50);
   --surface-tertiary: var(--neutral-200);
-  --surface-raised: #fbfbfb;
+  --surface-raised: #fafafa;
   --surface-brand: var(--accent);
 
   /* Translucent surface */
@@ -142,8 +142,8 @@ Neutrals    charcoal / gray
   --foreground-code: #b63f4e;
 
   /* Border */
-  --border-subtle: rgba(0, 0, 0, 0.08);
-  --border-medium: rgba(0, 0, 0, 0.1);
+  --border-subtle: rgba(0, 0, 0, 0.06);
+  --border-medium: rgba(0, 0, 0, 0.08);
   --border-strong: rgba(0, 0, 0, 0.12);
   --border-inset-subtle: inset 0 0 0 1px var(--border-subtle);
   --border-inset-medium: inset 0 0 0 1px var(--border-medium);
@@ -152,9 +152,9 @@ Neutrals    charcoal / gray
 
   /* One outer edge; three inner strengths. Elevation remains independent. */
   --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.04);
-  --ring-inner-subtle: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5);
-  --ring-inner-medium: inset 0 0 0 1.5px rgba(255, 255, 255, 0.88);
-  --ring-inner-strong: inset 0 0 0 1.5px rgba(255, 255, 255, 1);
+  --ring-inner-subtle: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+  --ring-inner-medium: inset 0 0 0 1px rgba(255, 255, 255, 0.88);
+  --ring-inner-strong: inset 0 0 0 1px rgba(255, 255, 255, 1);
 
   /* Global decoration */
   --underline-neutral: rgb(
@@ -192,10 +192,7 @@ Neutrals    charcoal / gray
   );
 
   /* Elevation and surface finish (boundary remains independent). */
-  --shadow-xs:
-    0px 1px 1px 0px rgba(0, 0, 0, 0.04), 0px 3px 3px 0px rgba(0, 0, 0, 0.04),
-    0px 6px 4px 0px rgba(0, 0, 0, 0.02), 0px 11px 4px 0px rgba(0, 0, 0, 0.01),
-    0px 17px 5px 0px rgba(0, 0, 0, 0);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.025), 0 3px 6px rgba(0, 0, 0, 0.035);
   --shadow-sm:
     0px 2px 4px 0px rgba(0, 0, 0, 0.07), 0px 8px 8px 0px rgba(0, 0, 0, 0.06),
     0px 18px 11px 0px rgba(0, 0, 0, 0.04),

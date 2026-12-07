@@ -72,6 +72,7 @@
   justify-content: center;
   background: var(--surface-layer);
   color: var(--foreground-secondary);
+  box-shadow: var(--border-inset-subtle);
 }
 
 .image-picker-unsplash__item--shuffle:hover {
@@ -118,11 +119,11 @@
 }
 
 /* Paint the decorative edge above image pixels. */
-.image-picker-unsplash__item::after {
+/* .image-picker-unsplash__item::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
   box-shadow: var(--ring-inner-subtle);
   pointer-events: none;
-}
+} */
