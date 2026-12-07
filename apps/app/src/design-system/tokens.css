@@ -65,6 +65,7 @@
   --space-128: 128px;
 
   /* Radius */
+  --radius-xs: var(--space-4);
   --radius-sm: var(--space-6);
   --radius-md: var(--space-8);
   --radius-lg: var(--space-10);
@@ -100,6 +101,7 @@
   --md-badge-radius: var(--radius-sm);
   --md-badge-padding: 0.15em 0.4em;
   --md-block-radius: var(--radius-md);
+  --md-block-radius-xs: var(--radius-xs);
 
   /* Shared semantic block surfaces. Keep the card overhang derived from
      the text selection edge and the smaller object halo. */
