@@ -36,3 +36,7 @@ Only supported column labels and their visible direction indicator form an intri
 ### Deferred asset Last edited property (2026-12-07)
 
 `core/featureFlags.ts` declares `assetEditedDate: false`. The Assets definition temporarily hides `updated` from the shared resolved Properties and Sort by availability in every layout, including nested Assets folders. Existing visibility and sort intent, legacy migration, filesystem `modifiedAt`, property registry, formatting and sorting implementation remain intact. A stored edited-date sort falls back to the default while hidden; the stored choice is not rewritten merely by resolving the view. Set the flag to `true` to restore the original option and retained preferences. Note properties and sidebar sorting are unchanged. Added flag-off/on source assertions; automated and native verification pending.
+
+### Asset card default properties (2026-12-07)
+
+Asset cards default to Name and File size (with the filename-derived format); Created remains opt-in and Last edited remains feature-flagged off. The shared collection definition owns the defaults, including Assets subfolders. Explicit saved visibility overrides are honoured; both properties remain optional in Card layout. Table and List defaults and legacy snapshot migration are unchanged. Updated source assertions; automated and visual verification pending.
