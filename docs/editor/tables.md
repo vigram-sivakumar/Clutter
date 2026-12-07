@@ -28,7 +28,8 @@ The pinned [tableLiveWiring.test.ts](../../apps/app/src/features/markdown/editor
 | --- | --- |
 | Tab / Shift-Tab | Row-major next/previous cell, editing destination at end; transfer to surrounding root at boundary when available |
 | Enter while editing | Next row, same column, editing at end; at final row consume without appending, preserve active editor, source and caret |
-| Enter from full table selection | Edit first cell at start |
+| Enter from cell range (including full-grid drag) | Collapse to the range head (drag endpoint), edit at end; no content/history change |
+| Enter from whole-table block selection | Edit first cell at start |
 | Shift-Enter while editing | Insert visual cell line break through root history; not a physical newline |
 | Shift-Enter on caret-free cell | Navigate upward, edit destination at start |
 | Escape from editing | Select cell without editing |
@@ -80,3 +81,8 @@ The table perimeter and the existing single structural selection overlay use `--
 ### Extra-small table corners (2026-12-07)
 
 Supersedes the table portion of the previous shared-radius entry: table and cell/range/row/column blue selection outline use `--md-block-radius-xs` (4px), as does the semantic table halo. Corner-cell paint and drag-ghost inner clipping derive from that same token minus their existing border thickness. Other Markdown blocks retain the regular radius; quick-add and other controls are unchanged. No drag/reorder behaviour change. Source-only candidate, no tests executed.
+
+
+### Range Enter refinement (2026-12-07)
+
+Owner-approved: plain Enter on a rectangular cell range activates its existing head (the final drag or Shift-arrow endpoint), with a collapsed caret at the end of that cell. This includes reverse ranges, ranges on the last row and a range covering the entire grid. It does not move down one row, clear contents or create a history entry. Explicit whole-table block selection still opens the first cell at its start; ordinary editing and caret-free single-cell navigation, Shift-Enter and row/column selections retain their previous behavior. Reuse the existing enterCell path, no new interaction state. Source reviewed and portable range assertions added; tests and native verification deferred.
