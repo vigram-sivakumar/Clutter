@@ -66,13 +66,25 @@ function Cards() {
   );
 }
 
+function AssetCards() {
+  const { selectionFor } = useCollectionSelection(IDS);
+  return (
+    <>
+      {IDS.map((id) => (
+        <CollectionCard key={id} media={<span>{id}</span>} selectionPlacement="top-right" onClick={onOpen} selection={selectionFor(id, `Asset ${id}`)} />
+      ))}
+    </>
+  );
+}
+
 const boxes = () => screen.getAllByRole('checkbox', { hidden: true });
 
 describe.each([
   ['list rows', List, '.collection-entry'],
   ['table rows', Table, '.collection-entry'],
   ['folder cards', Folders, '.collection-card'],
-  ['note and asset cards', Cards, '.collection-card'],
+  ['note cards', Cards, '.collection-card'],
+  ['asset cards', AssetCards, '.collection-card'],
 ] as const)('selecting %s', (_name, Layout, itemSelector) => {
   it('checks and unchecks one item, leaving the others as they are, without opening it', () => {
     onOpen.mockClear();
@@ -119,7 +131,8 @@ describe.each([
   ['list rows', List, '.collection-entry'],
   ['table rows', Table, '.collection-entry'],
   ['folder cards', Folders, '.collection-card'],
-  ['note and asset cards', Cards, '.collection-card'],
+  ['note cards', Cards, '.collection-card'],
+  ['asset cards', AssetCards, '.collection-card'],
 ] as const)('clicking an item in selection mode, in %s', (_name, Layout, itemSelector) => {
   afterEach(() => setPlatform(''));
 
@@ -343,10 +356,10 @@ describe('selected styling', () => {
     expect(card).toMatch(/\.collection-card--checked,[^{]*\{[^}]*outline: 2px solid var\(--border-accent\);\s*outline-offset: -2px;/);
   });
 
-  it('swaps the card icon and checkbox in one stable leading grid, without an overlay', () => {
+  it('preserves the stable leading grid and shares visibility with the optional corner', () => {
     const rules = css('card/CollectionCard.css');
     const slot = css('entry/CollectionEntry.css');
-    expect(rules.replace(/\.collection-card::after\s*\{[^}]*\}/, '')).not.toMatch(/\.collection-card__selection\b|position:\s*absolute/);
+    expect(rules).toMatch(/\.collection-card__selection\s*\{[^}]*position:\s*absolute;[^}]*visibility:\s*var\(--collection-leading-hover-visibility, hidden\);/);
     expect(rules).toMatch(/\.collection-card:is\(:hover, :focus-within[^)]*\),\s*\.collection-card--checked,\s*\.collection-card--selecting\s*\{[^}]*--collection-leading-rest-visibility: hidden;[^}]*--collection-leading-hover-visibility: visible;/);
     expect(slot).toMatch(/\.collection-entry__leading-rest\s*\{\s*visibility: var\(--collection-leading-rest-visibility, visible\);/);
     expect(slot).toMatch(/\.collection-entry__leading-hover\s*\{\s*visibility: var\(--collection-leading-hover-visibility, hidden\);/);
@@ -358,7 +371,8 @@ describe.each([
   ['list rows', List, '.collection-entry'],
   ['table rows', Table, '.collection-entry'],
   ['folder cards', Folders, '.collection-card'],
-  ['note and asset cards', Cards, '.collection-card'],
+  ['note cards', Cards, '.collection-card'],
+  ['asset cards', AssetCards, '.collection-card'],
 ] as const)('selection mode in %s', (_name, Layout, itemSelector) => {
   const mode = (container: HTMLElement) => container.querySelectorAll(`${itemSelector}--selecting`).length;
 
