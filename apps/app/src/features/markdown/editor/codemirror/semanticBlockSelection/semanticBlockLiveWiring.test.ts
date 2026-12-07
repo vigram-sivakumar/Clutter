@@ -139,6 +139,24 @@ describe('atomic widget migration on the editable root', () => {
     expect(view.state.selection.main.to).toBe(table.length);
     expect(controller.nested).toBeNull();
   });
+  it('extends root block selection to a table via Shift-click on its frame', () => {
+    const table = '| A | B |\n| --- | --- |\n| x | y |';
+    const source = 'Before\n\n' + table + '\n\nAfter';
+    const view = mount(source);
+    view.focus();
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const frame = view.dom.querySelector('.cm-table-wrapper')!;
+    const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, shiftKey: true });
+    frame.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Table']);
+    expect(view.state.selection.main.from).toBe(0);
+    expect(view.state.selection.main.to).toBe(source.indexOf(table) + table.length);
+    expect(view.plugin(tableCellEditor)?.nested).toBeNull();
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
   it('does not hand a protected canonical atomic block back to the legacy owner', () => {
     const embed = '![[Missing]]', doc = '# Heading\n\n' + embed + '\n\nAfter';
     const view = mount(doc);
@@ -564,6 +582,23 @@ describe('empty page drag ownership', () => {
     mouse(document, 'mousemove', 500, 150, 1);
     mouse(document, 'mouseup', 500, 150, 0);
     expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Two']);
+    expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('defers a normal separator click until release, then uses the existing coordinate-to-caret owner', () => {
+    const { view } = pageFixture();
+    const separator = view.contentDOM.querySelector<HTMLElement>('.cm-block-separator:not([data-table-from])')!;
+    expect(separator).not.toBeNull();
+    const point = vi.spyOn(view, 'posAtCoords').mockReturnValue(5);
+    const initial = view.state.selection;
+    expect(mouse(separator, 'mousedown', 500, 130, 1)).toBe(false);
+    expect(view.state.selection.eq(initial)).toBe(true);
+    mouse(document, 'mouseup', 500, 130, 0);
+    expect(point).toHaveBeenCalledWith({ x: 500, y: 130 }, false);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(view.state.selection.main.head).toBe(5);
     expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
     expect(undoDepth(view.state)).toBe(0);
   });
