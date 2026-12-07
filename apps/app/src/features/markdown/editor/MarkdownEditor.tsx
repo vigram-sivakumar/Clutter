@@ -1186,7 +1186,7 @@ export const MarkdownEditor = forwardRef<
     view.dispatch({ effects: setRevealHighlight.of(clampedRanges) });
     const reveal = getRevealState(view.state);
     const firstCell = reveal?.firstCell;
-    if (firstCell) {
+    if (reveal && firstCell) {
       // The table is a block replacement: coordsAtPos of a raw row only
       // identifies the widget, not its physical cell. Scroll the real cell
       // within both the horizontal table scrollport and the page.
