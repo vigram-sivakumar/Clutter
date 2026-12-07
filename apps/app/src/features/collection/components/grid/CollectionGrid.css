@@ -25,6 +25,10 @@
   );
 }
 
+.collection-grid--compact {
+  --collection-grid-gap: var(--space-12);
+}
+
 .collection-grid--fixed-rows {
   grid-auto-rows: var(--collection-grid-row-height);
 }
