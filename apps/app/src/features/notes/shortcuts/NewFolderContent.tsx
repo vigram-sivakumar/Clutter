@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { AppIcon } from '@shared/icon';
+import { AppThumbnail } from '@shared/thumbnail';
+import { parseWebUrl } from '@shared/helpers/parseWebUrl';
 import { Input } from '@components/input/Input';
 import { Button } from '@components/button/Button';
 import { RoundIconButton } from '@components/button/RoundIconButton';
@@ -108,6 +110,7 @@ export function NewFolderContent({
   const iconPicker = useOverlay<HTMLButtonElement>();
   const existingImage = imageEdit === undefined ? initialIconImage : undefined;
   const pendingImage = imageEdit?.kind === 'upload';
+  const pendingUrl = imageEdit?.kind === 'upload' ? parseWebUrl(imageEdit.path)?.href : undefined;
   const hasIcon = Boolean(icon || existingImage || pendingImage);
   const [isSubmitting, setIsSubmitting] = useState(false);
   // The name field's reject shake (EditableText's, via useRejectShake), played when Create is
@@ -221,7 +224,9 @@ export function NewFolderContent({
             variant="ghost"
             size="medium"
             interaction="subtle"
-            leading={pendingImage || existingImage
+            leading={pendingUrl
+              ? <AppThumbnail src={pendingUrl} border={false} fallback={<AppIcon icon="image" />} showFallbackWhileLoading />
+              : pendingImage || existingImage
               ? <AppIcon icon="image" emoji={existingImage ? icon : undefined} iconImage={existingImage} />
               : icon ? <span className="new-folder__emoji">{icon}</span> : <AppIcon icon="smile" />}
             aria-label={pendingImage ? 'Image selected. Change icon' : existingImage ? 'Image icon. Change icon' : icon ? `Emoji ${icon}. ${allowImageUpload ? 'Change icon' : 'Change emoji'}` : allowImageUpload ? 'Choose icon' : 'Choose emoji'}

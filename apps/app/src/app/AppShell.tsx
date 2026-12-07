@@ -1,3 +1,4 @@
+import { parseWebUrl } from '@shared/helpers/parseWebUrl';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { BrowserRecoveryStorage } from '../core/recovery/RecoveryStorage';
@@ -122,6 +123,8 @@ function displayAvatar(
  * shows the Space's initial instead.
  */
 function resolveSpaceAvatarImage(path: string): string | null {
+  const web = parseWebUrl(path);
+  if (web) return web.href;
   try {
     return localCoverImageUrlResolver.toLoadableUrl(path);
   } catch {

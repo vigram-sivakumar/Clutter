@@ -358,6 +358,7 @@ export function PageHeaderMoreActionsMenu({
 
         {view === 'emoji' && (
           <IconPickerContent
+            onCancel={() => setOpen(false)}
             hasIcon={Boolean(emoji)}
             onSelect={(selected) => {
               onSelectEmoji?.(selected);

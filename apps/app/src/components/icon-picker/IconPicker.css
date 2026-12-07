@@ -43,8 +43,26 @@
   background: none;
   box-shadow: none;
 }
-.icon-picker .image-picker-upload {
-  padding-block: 24px;
+.icon-picker__image {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding-inline: var(--space-12);
+}
+.icon-picker__url {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.icon-picker__image .image-picker-upload {
+  padding-inline: 0;
+}
+.icon-picker__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--border-subtle);
 }
 
 /* Animate only the visual; the clickable area and overlay anchor stay fixed. */
