@@ -20,7 +20,7 @@ import { toAssetListItem } from '@features/collection/components/asset/toAssetLi
 import { toAssetTableRow } from '@features/collection/components/asset/toAssetTableRow';
 import { buildPropertyTableColumns, type PropertyTableSortAction } from '@features/collection/properties/tableColumns';
 import {
-  ASSET_CARD_ASPECT_RATIO,
+  ASSET_MEDIA_ASPECT_RATIO,
   ASSET_GRID,
   toAssetCardProps,
 } from '@features/collection/components/asset/toAssetCardProps';
@@ -184,7 +184,7 @@ export function AssetsCollectionBody({
   let layout: ReactNode;
   if (viewMode === 'card' && resolveResourceUrl) {
     layout = (
-      <CollectionGrid columns={ASSET_GRID} gap="compact" onKeyDown={handleKeyDown}>
+      <CollectionGrid columns={ASSET_GRID} gap="compact" style={{ alignItems: 'start' }} onKeyDown={handleKeyDown}>
         {assets.map((asset) => (
           <CollectionCard
             key={asset.id}
@@ -198,7 +198,7 @@ export function AssetsCollectionBody({
             {...assetContextMenu.entryProps(asset)}
           />
         ))}
-        {onCreate && <CreateCard onCreate={onCreate} label={emptyCreateLabel ?? 'Upload'} aspectRatio={ASSET_CARD_ASPECT_RATIO} />}
+        {onCreate && <CreateCard onCreate={onCreate} label={emptyCreateLabel ?? 'Upload'} aspectRatio={ASSET_MEDIA_ASPECT_RATIO} />}
       </CollectionGrid>
     );
   } else if (viewMode === 'table') {
