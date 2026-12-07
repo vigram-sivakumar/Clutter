@@ -484,8 +484,8 @@ describe('empty page drag ownership', () => {
     vi.spyOn(view, 'documentTop', 'get').mockReturnValue(100);
     const source = [{ from: 0, to: 3, top: 0 }, { from: 4, to: 4, top: 20 },
       { from: 5, to: 8, top: 40 }, { from: 9, to: 9, top: 60 }, { from: 10, to: 15, top: 80 }];
-    const block = (i: number) => ({ ...source[i], bottom: source[i].top + 20, height: 20,
-      length: source[i].to - source[i].from, type: BlockType.Text }) as ReturnType<EditorView['lineBlockAt']>;
+    const block = (i: number) => ({ ...source[i]!, bottom: source[i]!.top + 20, height: 20,
+      length: source[i]!.to - source[i]!.from, type: BlockType.Text }) as ReturnType<EditorView['lineBlockAt']>;
     vi.spyOn(view, 'lineBlockAt').mockImplementation(pos => block(Math.max(0,
       source.findIndex(item => pos >= item.from && pos <= item.to))));
     vi.spyOn(view, 'lineBlockAtHeight').mockImplementation(y =>
