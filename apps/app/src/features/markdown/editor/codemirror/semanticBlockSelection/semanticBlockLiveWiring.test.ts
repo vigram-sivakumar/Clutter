@@ -5,7 +5,7 @@ import { EditorState } from '@codemirror/state';
 import { foldEffect } from '@codemirror/language';
 import { BlockType, EditorView, runScopeHandlers } from '@codemirror/view';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
-import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock, semanticExitPosition } from './semanticBlockMode';
+import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock, semanticExitPosition, toggleSemanticSelection } from './semanticBlockMode';
 import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
 import { canPaintSemanticBlocks } from './semanticBlockPaint';
 import { blockSelectionForSweep } from './semanticBlockMouseSelection';
@@ -73,6 +73,26 @@ describe('semantic block selection production wiring', () => {
     expect(view.state).toBe(before);
     expect(undoDepth(view.state)).toBe(0);
   });
+  it('reports a blocked rich paste once without starting an asset import', () => {
+    const onSelectionBlocked = vi.fn(), importFile = vi.fn(), onFailed = vi.fn();
+    const view = mount('Before\n\nAfter', false, true, document.body, {
+      pasteAssets: () => ({ onSelectionBlocked, importFile, onFailed }),
+    });
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', {
+      value: { files: [], getData: (type: string) => type === 'text/html'
+        ? '<p><strong>Bold</strong></p><p>Another paragraph</p>'
+        : type === 'text/plain' ? 'Bold\n\nAnother paragraph' : '' },
+    });
+    view.contentDOM.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(onSelectionBlocked).toHaveBeenCalledTimes(1);
+    expect(importFile).not.toHaveBeenCalled();
+    expect(view.state.doc.toString()).toBe('Before\n\nAfter');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+
   it('rejects native typing over semantic ranges and unsafe pasted fences', () => {
     const view = mount('One\n\nTwo\n\nThree');
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, 6, 6))).toBe(true);
@@ -155,6 +175,57 @@ describe('atomic entrypoint interaction parity', () => {
     view.focus();
     return runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }), 'editor');
   }
+  it('navigates between text and media as blocks with all four arrow keys', () => {
+    const embed = '![[Missing]]', doc = 'Before\n\n' + embed + '\n\nAfter';
+    const view = mount(doc);
+    const from = doc.indexOf(embed);
+    expect(selectAtomicBlock(view, from, from + embed.length)).toBe(true);
+    expect(press(view, 'ArrowDown')).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('After');
+    expect(press(view, 'ArrowLeft')).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(embed);
+    expect(press(view, 'ArrowUp')).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('Before');
+    expect(press(view, 'ArrowRight')).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(embed);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('deselects the final block through the same modifier owner without editing', () => {
+    const view = mount('Before\n\nAfter');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    expect(toggleSemanticSelection(view, 0)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(view.state.doc.toString()).toBe('Before\n\nAfter');
+    expect(undoDepth(view.state)).toBe(0);
+    const embed = '![[Missing]]';
+    const media = mount(embed + '\n\nAfter');
+    expect(selectAtomicBlock(media, 0, embed.length)).toBe(true);
+    expect(selectAtomicBlock(media, 0, embed.length, { metaKey: true, ctrlKey: false, shiftKey: false })).toBe(true);
+    expect(inSemanticBlockMode(media.state)).toBe(false);
+    expect(media.state.field(embedObjectSelectionField, false)).toBeNull();
+    expect(media.state.doc.toString()).toBe(embed + '\n\nAfter');
+  });
+
+  it('selects canonical Markdown images on click and opens them on double-click', () => {
+    const source = '![alt](https://example.test/image.png)';
+    const open = vi.fn();
+    const view = mount(source + '\n\nAfter', false, true, document.body, { onImageClick: () => open });
+    const button = view.contentDOM.querySelector<HTMLButtonElement>('.cm-image-button')!;
+    expect(button).not.toBeNull();
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(open).not.toHaveBeenCalled();
+    button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2 }));
+    expect(open).toHaveBeenCalledTimes(1);
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(view.state.doc.toString()).toBe(source + '\n\nAfter');
+  });
+
   it('first Backspace arms the whole table, second deletes only the selected source', () => {
     const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
     const doc = table + '\nAfter';
