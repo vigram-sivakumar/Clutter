@@ -35,7 +35,7 @@ export function IconPickerContent({
     return <EmojiTray hasIcon={hasIcon} onSelect={onSelect} onRemove={onRemove} />;
   }
   return (
-    <div className="icon-picker">
+    <div className="icon-picker" data-tab={tab}>
       <div className="icon-picker__tabs">
         <Tabs value={tab} variant="flat" onValueChange={(next) => { url.reset(); setTab(next as IconTab); }}>
           <Tab value="emoji">Emoji</Tab>
@@ -58,8 +58,8 @@ export function IconPickerContent({
             <span className="input__hint">or</span>
             <ImagePickerUpload buttonVariant="filled" onSubmit={source => { url.reset(); onUploadImage(source); }} extensions={allowUnindexedImages ? undefined : supportedResourceFileExtensions().filter(ext => ext !== 'pdf')} />
             <div className="icon-picker__footer">
-              <Button variant="ghost" onClick={cancel}>Cancel</Button>
-              <Button variant="primary" onClick={url.submit} disabled={!url.link.trim() || url.checking}>
+              <Button variant="outline" size="small" onClick={cancel}>Cancel</Button>
+              <Button variant="primary" size="small" onClick={url.submit} disabled={!url.link.trim() || url.checking}>
                 {url.checking ? 'Saving…' : 'Save'}
               </Button>
             </div>

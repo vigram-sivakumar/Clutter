@@ -108,3 +108,15 @@ Baseline `e572c4d2a25842a8ee5566e6b3733e7bbd5cf71b` (collection Add-card candida
 Isolated candidate only; full regression still deferred until merge preparation. No typecheck, focused execution, native visual or network verification yet. Previous manual acceptance applies to earlier picker tree, not this amendment.
 
 Follow-up source review: added parent-dialog staged-URL thumbnail coverage and cover pending-edit/unmount cancellation assertions. Manual and portable/native execution remain outstanding. No tests were run in the remote-only environment.
+
+
+### Compact Image-tab footer (owner approved)
+
+Baseline `75deca2ad448a8906d986b1faa8571f8a674a44d`. Post-migration UI/Features only; frozen specification §12, rules 4, 6, 7 and ADR-048. Existing IconPicker and Button own presentation; no public API, import, persistence, navigation, editor, admission or durability change. Approved delta: Cancel uses outline, Save retains primary, both use existing small size (24px height, 6px radius); Image-tab bottom padding becomes 8px, matching existing 8px footer top padding. Emoji-tab bottom padding remains 12px; URL field, Upload, header, divider, inter-panel gaps and shared Button defaults remain unchanged. The existing tab state drives a scoped style selector, with no second state owner.
+
+| Contract | Preserve / approved change | Assertions / evidence |
+| --- | --- | --- |
+| Shared picker presentation | Both footer controls compact; Cancel outline; Save primary; Upload still large/filled; Emoji layout retains original padding. | IconPicker tab-switch and class assertions added; CSS selector scoped to Image. Source reviewed, unexecuted. |
+| URL draft and media actions | Save validation, disabled state, Cancel invalidation, native upload supersession and existing emoji/remove behaviour unchanged. | Existing URL, upload, cancel, removal and emoji-only assertions retained. Source reviewed, unexecuted. |
+
+Isolated testing candidate only. Typecheck, affected tests, full portable/build and real WebKit geometry checks not executed in remote-only session; final verification remains required. No main promotion.

@@ -9,6 +9,10 @@
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-lg);
 }
 
+.icon-picker[data-tab='image'] {
+  padding-bottom: var(--space-8);
+}
+
 .icon-picker__tabs {
   display: flex;
   align-items: center;
