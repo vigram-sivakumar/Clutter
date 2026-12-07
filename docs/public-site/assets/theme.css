@@ -7,7 +7,7 @@
   --surface-secondary: var(--neutral-50);
   --surface-tertiary: var(--neutral-75);
   --surface-raised: var(--neutral-25);
-  --accent: #3472db;
+  --accent: var(--brand-600);
   --surface-brand: var(--accent);
 
   /* Translucent surface */
@@ -18,7 +18,7 @@
   --foreground-primary: var(--neutral-875);
   --foreground-secondary: var(--neutral-650);
   --foreground-tertiary: var(--neutral-500);
-  --foreground-on-brand: white;
+  --foreground-on-brand: var(--neutral-0);
   --foreground-code: #b63f4e;
 
   /* Border */
@@ -91,8 +91,7 @@
     --surface-secondary: var(--neutral-875);
     --surface-tertiary: var(--neutral-850);
     --surface-raised: var(--neutral-890);
-    /* Previous dark accent: #6aa7f5. */
-    --accent: #73a5f6;
+    --accent: var(--brand-400);
     --surface-brand: var(--accent);
 
     /* Translucent surface */
@@ -103,7 +102,7 @@
     --foreground-primary: var(--neutral-75);
     --foreground-secondary: var(--neutral-250);
     --foreground-tertiary: var(--neutral-400);
-    --foreground-on-brand: var(--surface-primary);
+    --foreground-on-brand: var(--neutral-900);
     --foreground-code: #d95662;
 
     /* Border */

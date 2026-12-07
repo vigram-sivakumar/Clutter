@@ -29,8 +29,7 @@ Neutrals    charcoal / gray
 [data-theme='dark'] {
   color-scheme: dark;
 
-  /* Previous dark accent: #6aa7f5. */
-  --accent: #73a5f6;
+  --accent: var(--brand-400);
 
   /* Surface */
   --surface-primary: var(--neutral-900);
@@ -47,7 +46,7 @@ Neutrals    charcoal / gray
   --foreground-primary: var(--neutral-75);
   --foreground-secondary: var(--neutral-250);
   --foreground-tertiary: var(--neutral-400);
-  --foreground-on-brand: var(--surface-primary);
+  --foreground-on-brand: var(--neutral-900);
   --foreground-code: #d95662;
 
   /* Border */
@@ -117,7 +116,7 @@ Neutrals    charcoal / gray
 [data-theme='light'] {
   color-scheme: light;
 
-  --accent: #3472db;
+  --accent: var(--brand-600);
 
   /* Surface */
   --surface-primary: var(--neutral-0);
@@ -134,7 +133,7 @@ Neutrals    charcoal / gray
   --foreground-primary: var(--neutral-875);
   --foreground-secondary: var(--neutral-650);
   --foreground-tertiary: var(--neutral-500);
-  --foreground-on-brand: white;
+  --foreground-on-brand: var(--neutral-0);
   --foreground-code: #b63f4e;
 
   /* Border */

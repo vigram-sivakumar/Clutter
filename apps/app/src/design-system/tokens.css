@@ -22,10 +22,18 @@
   --neutral-900: #1a1a1a;
   --neutral-950: #141414;
 
-  /* Accent */
-  --accent-light: #00acff;
-  --accent-dark: #007aff;
-  --accent-hover: #008acc;
+  /* Brand: azure to cobalt, ordered from light to dark. */
+  --brand-50: #eff7ff;
+  --brand-100: #dbecff;
+  --brand-200: #b3d7fd;
+  --brand-300: #8bc1fa;
+  --brand-400: #60aaf6;
+  --brand-500: #498ee9;
+  --brand-600: #3472db;
+  --brand-700: #2a58a9;
+  --brand-800: #1f3f7a;
+  --brand-900: #15284e;
+  --brand-950: #101d39;
 
   /* Opacity */
   --opacity-low: 30%;

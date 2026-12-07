@@ -90,12 +90,12 @@
 }
 
 /* Transient viewport marquee, matching the collection marquee's existing
- * accent tokens and overlay stacking. Never part of CM6 line geometry. */
+ * 35% accent border, 12% fill and overlay stacking. Never part of CM6 line geometry. */
 .cm-semantic-block-marquee {
   position: fixed;
   z-index: calc(var(--z-overlay) - 1);
   box-sizing: border-box;
-  border: 1px solid var(--border-accent);
+  border: 1px solid color-mix(in srgb, var(--border-accent) 35%, transparent);
   border-radius: var(--radius-sm);
   background: var(--surface-selected-accent);
   pointer-events: none;

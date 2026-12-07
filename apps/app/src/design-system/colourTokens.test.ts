@@ -31,8 +31,8 @@ describe('shared foreground colour contract', () => {
         const values = Object.fromEntries([...body!.matchAll(/--foreground-([\w-]+):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual(theme === 'dark'
-          ? { primary: 'var(--neutral-75)', secondary: 'var(--neutral-250)', tertiary: 'var(--neutral-400)', 'on-brand': 'var(--surface-primary)', code: '#d95662', danger: '#ec4c5a', 'on-danger': 'white', 'on-calendar': 'white' }
-          : { primary: 'var(--neutral-875)', secondary: 'var(--neutral-650)', tertiary: 'var(--neutral-500)', 'on-brand': 'white', code: '#b63f4e', danger: '#c93648', 'on-danger': 'white', 'on-calendar': 'white' });
+          ? { primary: 'var(--neutral-75)', secondary: 'var(--neutral-250)', tertiary: 'var(--neutral-400)', 'on-brand': 'var(--neutral-900)', code: '#d95662', danger: '#ec4c5a', 'on-danger': 'white', 'on-calendar': 'white' }
+          : { primary: 'var(--neutral-875)', secondary: 'var(--neutral-650)', tertiary: 'var(--neutral-500)', 'on-brand': 'var(--neutral-0)', code: '#b63f4e', danger: '#c93648', 'on-danger': 'white', 'on-calendar': 'white' });
       }
     }
   });
@@ -221,10 +221,10 @@ describe('shared border colour contract', () => {
           'border-structural': theme === 'dark' ? 'var(--neutral-700)' : 'var(--neutral-150)',
           'border-inset-subtle': 'inset 0 0 0 1px var(--border-subtle)',
           'border-inset-strong': 'inset 0 0 0 1px var(--border-strong)',
-          accent: theme === 'dark' ? '#73a5f6' : '#3472db',
+          accent: theme === 'dark' ? 'var(--brand-400)' : 'var(--brand-600)',
           'border-accent': 'var(--accent)',
           'surface-brand': 'var(--accent)',
-          'foreground-on-brand': theme === 'dark' ? 'var(--surface-primary)' : 'white',
+          'foreground-on-brand': theme === 'dark' ? 'var(--neutral-900)' : 'var(--neutral-0)',
         });
       }
     }
@@ -246,10 +246,31 @@ describe('shared border colour contract', () => {
     expect(read('design-system/styles/base.css')).toMatch(/button:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--border-accent\)/);
     expect(read('components/drag-ghost/DropFeedback.css')).toMatch(/\.drop-feedback--inside\s*\{[^}]*border:\s*1\.5px solid var\(--border-accent\)/);
     expect(read('components/drag-ghost/DropFeedback.css')).toMatch(/\.drop-feedback--insert\s*\{[^}]*height:\s*2px;[^}]*background:\s*var\(--border-accent\)/);
-    expect(read('features/collection/selection/marquee.css')).toContain('border: 1px solid var(--border-accent)');
+    for (const path of ['features/collection/selection/marquee.css', 'features/markdown/editor/codemirror/semanticBlockSelection/semanticBlockPaint.css']) {
+      const css = read(path);
+      expect(css).toContain('border: 1px solid color-mix(in srgb, var(--border-accent) 35%, transparent);');
+      expect(css).toContain('background: var(--surface-selected-accent);');
+    }
     expect(read('features/markdown/editor/codemirror/table/tableSelectionOverlay.css')).toContain('border: 2px solid var(--border-accent)');
     expect(read('features/collection/components/media/CollectionMedia.css')).toContain('inset 0 0 0 1px var(--border-accent)');
     expect(read('features/collection/components/entry/CollectionEntryProperties.css')).toContain('inset 0 0 0 1px var(--border-accent)');
+  });
+});
+
+
+describe('shared brand primitive contract', () => {
+  it('keeps the exact approved brand ramp in app and public site', () => {
+    const expected = [['50','#eff7ff'],['100','#dbecff'],['200','#b3d7fd'],['300','#8bc1fa'],['400','#60aaf6'],['500','#498ee9'],['600','#3472db'],['700','#2a58a9'],['800','#1f3f7a'],['900','#15284e'],['950','#101d39']];
+    for (const path of [join(src, 'design-system/tokens.css'), join(site, 'tokens.css')]) {
+      const css = readFileSync(path, 'utf8');
+      expect([...css.matchAll(/--brand-(\d+):\s*([^;]+);/g)].map(([, step, hex]) => [step, hex])).toEqual(expected);
+    }
+  });
+
+  it('retires the unused legacy accent primitives in production sources', () => {
+    const remaining = [...sourceFiles(src), ...sourceFiles(site)]
+      .filter(path => /--accent-(?:light|dark|hover)\b/.test(readFileSync(path, 'utf8')));
+    expect(remaining).toEqual([]);
   });
 });
 
@@ -281,7 +302,7 @@ describe('shared accent foreground contract', () => {
       });
       return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
     };
-    for (const [background, foreground] of [['3472db', 'ffffff'], ['73a5f6', '1a1a1a']]) {
+    for (const [background, foreground] of [['3472db', 'ffffff'], ['60aaf6', '1a1a1a']]) {
       const a = luminance(background!);
       const b = luminance(foreground!);
       expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toBeGreaterThanOrEqual(4.5);
