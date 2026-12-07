@@ -62,19 +62,35 @@ describe('toAssetCardProps', () => {
     }
   });
 
-  it('shows the asset name (extension-free) and no kind/type label — the header is just the icon and name', () => {
+  it('shows the extension-free asset name without a leading icon or a size line when size is unavailable', () => {
     const { getByText, queryByText, container } = renderCard(localAsset(image()), { url: 'app://house.png' });
 
     expect(getByText('house')).toBeInTheDocument();
     expect(queryByText('Image')).toBeNull();
+    expect(container.querySelector('.card-title-section__leading')).toBeNull();
     expect(container.querySelector('.card-title-section__metadata')).toBeNull();
   });
 
-  it('a PDF card has no type label either', () => {
+  it('a PDF without file size has no format line', () => {
     const { queryByText, container } = renderCard(localAsset(pdf()), { url: 'app://manual.pdf' });
 
     expect(queryByText('PDF')).toBeNull();
     expect(container.querySelector('.card-title-section__metadata')).toBeNull();
+  });
+
+  it.each(['art.v2.PNG', 'photo.jpg', 'logo.SvG', 'document.pdf'])('derives the uppercase format from %s and keeps the two values together', (name) => {
+    const resource = image({ name, kind: name.endsWith('.pdf') ? 'pdf' : 'image', metadata: METADATA });
+    const { container, rerender } = renderCard(localAsset(resource), { visible: ['name', 'size'] });
+    expect([...container.querySelectorAll('.card-title-section__description-part')].map(part => part.textContent)).toEqual([name.split('.').at(-1)!.toUpperCase(), '12 KB']);
+    expect(container.querySelector('.card-title-section__leading')).toBeNull();
+    rerender(<CollectionCard {...toAssetCardProps(localAsset(resource), { visible: ['name'] })} />);
+    expect(container.querySelector('.card-title-section__description')).toBeNull();
+  });
+
+  it('does not invent a format for an extensionless filename', () => {
+    const { container } = renderCard(localAsset(image({ name: 'house', metadata: METADATA })), { visible: ['size'] });
+    expect(container.querySelector('.card-title-section__description')).toHaveTextContent('12 KB');
+    expect(container.querySelector('.card-title-section__description-part')).toBeNull();
   });
 
   it('an image asset renders its image from the url it is given, with no alt noise', () => {
@@ -129,7 +145,7 @@ describe('toAssetCardProps', () => {
     expect(container.querySelector('.note-page-canvas, .card-title-section__description')).toBeNull();
   });
 
-  it('puts the fixed-ratio media first and the header (icon + name) under it — no content, nothing laid over the media', () => {
+  it('puts the fixed-ratio media first and the icon-free header under it — no content, nothing laid over the media', () => {
     const { container } = renderCard(localAsset(image()), { url: 'x' });
 
     const card = container.firstElementChild as HTMLElement;
@@ -151,7 +167,7 @@ describe('toAssetCardProps', () => {
     expect(card.querySelector('.collection-card__main')).toBeNull();
   });
 
-  it('puts the size right under the name with no label, then Created and Edited, each one plain line', () => {
+  it('puts the format and size together under the name, then Created and Edited, each one plain line', () => {
     const withMetadata = renderCard(localAsset(image({ metadata: METADATA })), { url: 'x' });
     const header = withMetadata.container.querySelector('.card-title-section')!;
     expect([...header.children].map((c) => c.className.split(' ')[0])).toEqual([
@@ -160,6 +176,7 @@ describe('toAssetCardProps', () => {
       'card-title-section__metadata',
     ]);
     expect(header.querySelector('.card-title-section__description')).toHaveTextContent('12 KB');
+    expect([...header.querySelectorAll('.card-title-section__description-part')].map(part => part.textContent)).toEqual(['PNG', '12 KB']);
     const line = header.querySelector('.card-title-section__metadata')!;
     expect(line).toHaveClass('card-title-section__metadata');
     const rows = [...line.querySelectorAll('.card-title-section__metadata-item')];
@@ -220,11 +237,12 @@ describe('toAssetCardProps', () => {
 
     const header = container.querySelector('.collection-card__header')!;
     expect(header.querySelector('.card-title-section__description')).toHaveTextContent('12 KB');
+    expect([...header.querySelectorAll('.card-title-section__description-part')].map(part => part.textContent)).toEqual(['PNG', '12 KB']);
     expect([...header.querySelectorAll('.card-title-section__metadata-item')].map((node) => node.textContent!.split(' ')[0])).toEqual([
       'Created',
       'Edited',
     ]);
-    // Only the icon and name are gone — not even an empty name row is left behind.
+    // Only the name is gone — not even an empty name row is left behind.
     expect(queryByText('house')).toBeNull();
     expect(header.querySelector('.card-title-section__heading')).toBeNull();
   });
@@ -261,7 +279,7 @@ describe('toAssetCardProps', () => {
     expect(container.querySelector('.collection-card__header .card-title-section__title')).toHaveTextContent('house');
     expect(container.querySelector('.collection-card__header .card-title-section__description')).toHaveTextContent('12 KB');
     expect(container.querySelector('.collection-card__header [role="checkbox"]')).toBeNull();
-    expect(container.querySelector('.card-title-section__leading svg')).not.toBeNull();
+    expect(container.querySelector('.card-title-section__leading')).toBeNull();
     expect(container.querySelectorAll('.collection-card__selection [role="checkbox"]')).toHaveLength(1);
   });
 
