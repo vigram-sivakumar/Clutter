@@ -442,16 +442,9 @@ export function resolveBoundaryHeight(
   const prevChain = scopeChain(state, prevPos);
   const chain = scopeChain(state, pos);
 
-  // Tracks whether *any* shared List/Blockquote/Table/FencedCode ancestor
-  // was found at all, independent of whether it was actually granted 6/0
-  // or declined by isGenuinelyGrouped — the adjacent-list family
-  // is only ever consulted below when this stays false, per its own doc
-  // comment ("this function only ever matters for the cross-instance case
-  // [rule 1] cannot see"). A pair that *does* share an ancestor, even one
-  // rule 1 goes on to decline (the lazy-continuation case), has already
-  // had its real answer determined by rule 1 — falling through to the
-  // family rule for such a pair would let it independently re-derive 6px
-  // for the exact same-instance pair rule 1 just declined on purpose.
+  // A shared scope that rejects lazy continuation must not be rescued
+  // by the cross-instance list-family rule. Only use that rule when no
+  // common grouping or atomic ancestor exists.
   let sharedAncestorFound = false;
 
   for (const node of chain) {
