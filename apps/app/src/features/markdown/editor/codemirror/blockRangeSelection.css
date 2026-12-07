@@ -42,7 +42,17 @@
  * Preserve the resting surface and hairline when not selected. */
 .cm-editor[data-semantic-block-paint='semantic']
   > .cm-scroller > .cm-content > .cm-line
-  > .cm-media-block:is(.cm-note-embed, .cm-invalid-embed).cm-block-range-selected::before {
+  > .cm-media-block:is(.cm-note-embed, .cm-invalid-embed, .cm-pdf-embed-container).cm-block-range-selected::before {
+  background: transparent;
+}
+
+/* Exact-object fallback on the editable root uses the same tint and
+ * geometry rather than the older blue overlay. Isolated consumers and
+ * nested table/grid selection preserve their own existing policy. */
+
+.cm-editor[data-semantic-block-paint]
+  > .cm-scroller > .cm-content > .cm-line
+  > .cm-media-block:is(.cm-note-embed, .cm-invalid-embed, .cm-pdf-embed-container).cm-embed-object-selected::before {
   background: transparent;
 }
 
@@ -51,10 +61,15 @@
  * selection retain their existing paint. A card extends its permanent
  * surface by the derived overhang; images and table grids instead follow
  * their actual rendered bounds. One overlay only, no extra tint. */
+.cm-editor[data-semantic-block-paint]
+  > .cm-scroller > .cm-content > .cm-line > .cm-media-block.cm-embed-object-selected::after,
 .cm-editor[data-semantic-block-paint='semantic']
   > .cm-scroller > .cm-content > .cm-line > .cm-media-block.cm-block-range-selected::after {
+  background: var(--surface-selection);
+  opacity: 1;
+  z-index: 5;
   inset-block: calc(-1 * var(--md-block-selection-block));
-  inset-inline-start: calc(-1 * (var(--md-block-object-selection-inline) + var(--md-local-card-overhang, 0px)));
+  inset-inline-start: calc(-1 * (var(--md-block-object-selection-inline) + var(--md-local-card-overhang, 0px) + var(--md-local-card-start-reserve, 0px)));
   inset-inline-end: calc(-1 * (var(--md-block-object-selection-inline) + var(--md-local-card-overhang, 0px) + var(--md-local-card-end-reserve, 0px)));
   border-radius: var(--md-block-radius);
 }
