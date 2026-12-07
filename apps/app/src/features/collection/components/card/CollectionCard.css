@@ -66,6 +66,16 @@
   overflow: hidden;
 }
 
+/* A fixed-ratio preview owns its height; the details grow below it. Do not
+ * stretch shorter cards to the tallest card in a grid row. */
+.collection-card--fixed-media {
+  align-self: start;
+}
+.collection-card--fixed-media > .collection-card__media {
+  flex: none;
+  width: 100%;
+}
+
 /* ---- main: the header, the divider and the content ---- */
 .collection-card__main {
   display: flex;
