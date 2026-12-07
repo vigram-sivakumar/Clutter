@@ -199,7 +199,7 @@ function buildLineBoundarySeparators(state: EditorState): Range<Decoration>[] {
   // guess.
   const leadingTableFrom = leadingTableClickTag(state);
   if (leadingTableFrom !== null) {
-    const separator = separatorRange(12, state.doc.line(1).from, -1, leadingTableFrom);
+    const separator = separatorRange(SEPARATOR.normal, state.doc.line(1).from, -1, leadingTableFrom);
     if (separator) {
       ranges.push(separator);
     }
