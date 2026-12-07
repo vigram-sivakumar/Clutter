@@ -262,8 +262,8 @@ describe('CollectionCard.css', () => {
 
   it('uses the shared opaque card surface in both themes', () => {
     const tokens = readFileSync(join(__dirname, '../../../../design-system/theme.css'), 'utf8');
-    expect(tokens).toMatch(/\[data-theme='light'\]\s*\{[^}]*--surface-raised:\s*#fbfbfb;/i);
-    expect(tokens).toMatch(/\[data-theme='dark'\]\s*\{[^}]*--surface-raised:\s*#1d1d1d;/i);
+    expect(tokens).toMatch(/\[data-theme='light'\]\s*\{[^}]*--surface-raised:\s*#fafafa;/i);
+    expect(tokens).toMatch(/\[data-theme='dark'\]\s*\{[^}]*--surface-raised:\s*var\(--neutral-850\);/i);
     expect(css).toMatch(/\.collection-card\s*\{[^}]*background:\s*var\(--surface-raised\)/);
   });
 
@@ -295,7 +295,9 @@ describe('CollectionCard.css', () => {
     expect(overlay).toMatch(/transition:\s*background-color 160ms ease;/);
     expect(css).toMatch(/\.collection-card:not\(\.collection-card--selected, \.collection-card--empty\):is\(:hover, \[data-context-menu-open='true'\]\)::after\s*\{\s*background:\s*rgb\(var\(--state-base\) \/ 1%\);\s*\}/);
     expect(css).not.toMatch(/\.collection-card:is\(:hover, \[data-context-menu-open='true'\]\)\s*\{/);
-    expect(css).toMatch(/\.collection-card__header \.collection-entry__actions\s*\{\s*z-index:\s*2;/);
+    expect(css).toMatch(/\.collection-card__header\s*\{[^}]*--collection-actions-layer:\s*2;/);
+    const entry = readFileSync(join(__dirname, '../entry/CollectionEntry.css'), 'utf8');
+    expect(entry).toMatch(/\.collection-entry__actions\s*\{[^}]*z-index:\s*var\(--collection-actions-layer, auto\);/);
     expect(css).toMatch(/\.collection-card--selected:is\(:hover, \[data-context-menu-open='true'\]\)\s*\{\s*background:\s*var\(--collection-selected-surface\);/);
     expect(css).toMatch(/\.collection-card--empty:hover\s*\{\s*background:\s*var\(--surface-raised\);/);
     expect(css).toMatch(/\.collection-card--checked::after\s*\{\s*box-shadow:\s*none;/);
