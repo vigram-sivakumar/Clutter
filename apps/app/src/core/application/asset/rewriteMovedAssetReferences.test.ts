@@ -433,6 +433,16 @@ describe('image identity references', () => {
     expect(writes.body).toEqual([]);
   });
 
+  it('refuses moving an image identity that is displayed through a non-exact case spelling', async () => {
+    const p = note('a', '');
+    const { planned, deps } = plan({
+      resources: [logo],
+      pages: [{ ...p, metadata: { ...p.metadata, iconImage: 'assets/LOGO.png' } }],
+    });
+    expect((await refusal(planned)).reason).toBe('unsupported-spelling');
+    expect(deps.writePageIcon).not.toHaveBeenCalled();
+  });
+
   it('refuses a move referenced by an archived folder icon', async () => {
     const project = folder('Projects');
     const { planned } = plan({

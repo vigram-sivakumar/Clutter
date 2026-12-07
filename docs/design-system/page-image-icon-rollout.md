@@ -50,3 +50,15 @@ Baseline `ba56bc007273e2a25025010def0ac69975fa5233`. Rules 2, 5, 6, 9, 10 and 12
 | Real import test setup | PageHost.collectionRename, PageHost.folderCreation, ActiveSpaceSettingsDialog | Direct Application fixtures assign the root as existing Application.assetMove test does, rather than relying on bootstrap-only root initialization; no production change to bootstrap. | Source reviewed; unexecuted |
 
 No full regression, typecheck, focused runtime test or native execution. Remaining review: callback wiring and obsolete source, exact/case-insensitive reference resolution parity, post-import/pre-commit target lifetime, especially draft promotion. No acceptance or main promotion.
+
+### Reference-resolution parity
+
+Baseline `50ee6a766f28713d08f216b84610bd400e20fdbb`. Rules 4, 7, 9; ADR-039, ADR-049, ADR-083/084; frozen specification §§4–5. The existing shared icon metadata module now owns literal, indexed image-reference resolution; VaultPath owns segment validation. Display and asset catalogue use the same validation, resource kind and case folding; catalogue uses a disposable lookup, not persistent index/state. The move planner still rewrites exact spellings only and refuses a non-exact spelling that displays the moved image. Existing conservative alternate-spelling refusal and archive-retention rules remain, including retention for potentially restorable missing references. Ordinary cover, Markdown, WikiLink and avatar resolution, eligibility, persistence and admission ordering are unchanged. No change to Committed/Durable/Reconciled guarantees. No new writer or subsystem.
+
+| Contract | Assertions | Evidence |
+| --- | --- | --- |
+| Render only a public indexed literal image; preserve case-insensitive display | Application.coverImage: exact/case variant, unsafe/unindexed/encoded/internal path rejection; missing image fallback | Source reviewed; unexecuted |
+| Catalogue matches rendered identity | AssetCatalogBuilder: case variant counts, literal percent name not decoded, invalid/internal references do not count; existing cover/embed usage tests retained | Source reviewed; unexecuted |
+| Conservative relocation | rewriteMovedAssetReferences: reject non-exact case spelling of displayed image; no writer invoked; exact reference and stale guard tests retained | Source reviewed; unexecuted |
+
+Outstanding: post-import asset lifetime and draft promotion, callback and obsolete-source audit, native geometry and verification. Full regression remains deferred; no runtime tests executed, no main promotion.

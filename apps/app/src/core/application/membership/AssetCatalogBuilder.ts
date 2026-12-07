@@ -29,6 +29,8 @@ import type {
 } from '../../vault/models';
 import { ImageReferenceExtractor } from '../../vault/ingest/extractors/ImageReferenceExtractor';
 import { mimeTypeForPath } from '../../vault/ingest/SupportedResourceKind';
+import { VaultPath } from '../../vault/ingest/VaultPath';
+import { resolveIconImageResource } from '../page/iconPatch';
 
 export interface AssetCatalogInput {
   /** The vault root — local references are vault-relative paths under it. */
@@ -64,6 +66,8 @@ export class AssetCatalogBuilder {
     if (!includeRemote && resources.length === 0) return [];
 
     const resourcesByPath = new Map(resources.map((resource) => [resource.path, resource]));
+    // A disposable lookup for icon references, matching the live Vault's case folding.
+    const iconResourcesByPath = new Map(resources.map(resource => [VaultPath.caseInsensitiveKey(resource.path), resource]));
     const drafts = new Map<string, Draft>();
 
     for (const resource of resources) {
@@ -131,9 +135,8 @@ export class AssetCatalogBuilder {
     };
 
     const useIcon = (reference: string | null | undefined, referrer: AssetReference['referrer']) => {
-      if (!reference) return;
-      const resource = resolveLocal(root, resourcesByPath, reference);
-      if (resource?.kind === 'image') use(drafts.get(resource.id), 'icon', referrer);
+      const resource = resolveIconImageResource(root, reference, path => iconResourcesByPath.get(VaultPath.caseInsensitiveKey(path)));
+      if (resource) use(drafts.get(resource.id), 'icon', referrer);
     };
 
     for (const page of pages) {

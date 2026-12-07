@@ -1,4 +1,4 @@
-import { isIconImageReference } from './page/iconPatch';
+import { resolveIconImageResource } from './page/iconPatch';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { isFolderConfirmedMissing, probeSpaceFolder } from '../vault/providers/probeSpaceFolder';
 import { VaultRootMissingError } from '../vault/providers/VaultRootMissingError';
@@ -1631,11 +1631,8 @@ export class Application {
    * No absolute/remote path or unindexed file is handed to the loader.
    * Missing references are left intact: a restored file resolves again. */
   public resolveIconImageForDisplay(reference: string | null | undefined): string | null {
-    if (!reference || !isIconImageReference(reference)) return null;
-    const path = `${this.rootPath}/${reference}`;
-    if (isClutterInternalPath(this.rootPath, path)) return null;
-    const resource = this.vault.getResourceByPathCaseInsensitive(path);
-    return resource?.kind === 'image' ? this.resolveResourceImageUrl(resource.path) : null;
+    const resource = resolveIconImageResource(this.rootPath, reference, path => this.vault.getResourceByPathCaseInsensitive(path));
+    return resource ? this.resolveResourceImageUrl(resource.path) : null;
   }
 
   /**

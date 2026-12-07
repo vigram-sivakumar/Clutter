@@ -12,7 +12,7 @@ import {
   type AssetReferenceFailure,
 } from '../../vault/persistence/AssetMovePolicy';
 import { resolveLocalAssetReference } from '../membership/AssetCatalogBuilder';
-import { isIconImageReference } from '../page/iconPatch';
+import { isIconImageReference, resolveIconImageResource } from '../page/iconPatch';
 import { isRepresentableLinkTarget, rewriteReferenceTargets } from '../page/pageReferenceRewrite';
 
 const embedExtractor = new EmbedExtractor();
@@ -113,9 +113,11 @@ async function plan(
   const affectedIds = new Set(moves.map((move) => move.id));
   const byFrom = new Map(moves.map((move) => [move.from, move]));
   const resourcesByPath = new Map<string, VaultResource>();
+  const iconResourcesByPath = new Map<string, VaultResource>();
 
   for (const resource of deps.resources()) {
     resourcesByPath.set(resource.path, resource);
+    iconResourcesByPath.set(VaultPath.caseInsensitiveKey(resource.path), resource);
   }
 
   /** `exact`: the reference is one of the files' vault-relative paths. `ambiguous`: it finds one, spelled another way. */
@@ -160,7 +162,12 @@ async function plan(
   const scanIcon = (reference: string | null | undefined, where: string): Move | undefined => {
     const value = reference?.trim() ?? '';
     const result = match(value);
-    if (result.kind === 'ambiguous') refuseSpelling(where, value);
+    // Rendering accepts case variants. Protect those targets as well, but
+    // keep the existing exact-spelling-only rewrite policy: never guess.
+    const displayed = resolveIconImageResource(deps.root, reference, path => iconResourcesByPath.get(VaultPath.caseInsensitiveKey(path)));
+    if (result.kind === 'ambiguous' || (result.kind === 'none' && displayed && affectedIds.has(displayed.id))) {
+      refuseSpelling(where, value);
+    }
     if (result.move && !isIconImageReference(result.move.to)) {
       throw new AssetMoveRefusedError('unrepresentable-path', subject, where);
     }

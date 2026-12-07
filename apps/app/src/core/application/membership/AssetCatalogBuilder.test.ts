@@ -219,3 +219,20 @@ it('counts an image identity as a distinct use of an existing local image, not a
   ]);
   expect(catalog[1]!.references).toEqual([]);
 });
+
+it('counts the same literal case-insensitive image identities as rendering, without decoding Markdown syntax', () => {
+  const identities = ['assets/LOGO.png', './Assets/logo.png', 'Assets/%6cogo.png', 'Assets/%20.png', '.CLUTTER/logo.png'];
+  const catalog = build({
+    resources: [resource('Assets/logo.png'), resource('Assets/%20.png'), resource('Assets/ .png'), resource('.clutter/logo.png')],
+    pages: identities.map((iconImage, i) => {
+      const p = page(String(i));
+      return { ...p, metadata: { ...p.metadata, iconImage } };
+    }),
+  });
+  expect(catalog.map(asset => asset.references)).toEqual([
+    [{ usage: 'icon', referrer: { kind: 'page', id: '0' } }],
+    [{ usage: 'icon', referrer: { kind: 'page', id: '3' } }],
+    [],
+    [],
+  ]);
+});

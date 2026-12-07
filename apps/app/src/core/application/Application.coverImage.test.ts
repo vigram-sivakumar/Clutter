@@ -309,15 +309,17 @@ describe('Application.resolveIconImageForDisplay', () => {
     const root = '/vault';
     const logo = makeImageResource('logo', root + '/Assets/logo.png');
     const pdf: VaultResource = { ...logo, id: 'pdf', kind: 'pdf', path: root + '/Assets/manual.pdf', name: 'manual.pdf' };
-    const vault = makeVault(root, [logo, pdf]);
+    const internal = makeImageResource('internal', root + '/.clutter/logo.png');
+    const vault = makeVault(root, [logo, pdf, internal]);
     const resolve = vi.fn((path: string) => 'loadable:' + path);
     const app = new Application(vault, new InMemoryVaultFileSystem(), { toLoadableUrl: resolve });
     setRootPath(app, root);
     expect(app.resolveIconImageForDisplay('Assets/logo.png')).toBe('loadable:/vault/Assets/logo.png');
-    for (const path of [null, undefined, '/tmp/logo.png', '../logo.png', 'Assets/manual.pdf', 'Assets/missing.png', 'https://example.com/logo.png']) {
+    expect(app.resolveIconImageForDisplay('assets/LOGO.png')).toBe('loadable:/vault/Assets/logo.png');
+    for (const path of [null, undefined, '/tmp/logo.png', '../logo.png', 'Assets/manual.pdf', 'Assets/missing.png', 'https://example.com/logo.png', './Assets/logo.png', 'Assets/%6cogo.png', '.CLUTTER/logo.png']) {
       expect(app.resolveIconImageForDisplay(path)).toBeNull();
     }
-    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(resolve).toHaveBeenCalledTimes(2);
     vault.removeResource(logo.id);
     expect(app.resolveIconImageForDisplay('Assets/logo.png')).toBeNull();
   });
