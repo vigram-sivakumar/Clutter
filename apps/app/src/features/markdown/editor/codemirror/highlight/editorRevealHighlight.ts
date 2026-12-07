@@ -1,4 +1,4 @@
-import { StateEffect, StateField, type Extension } from '@codemirror/state';
+import { StateEffect, StateField, type EditorState, type Extension } from '@codemirror/state';
 import {
   Decoration,
   type DecorationSet,
@@ -10,7 +10,6 @@ import {
 } from '@codemirror/view';
 import { revealSurfaceMarkers } from './revealSurfaceGeometry';
 import { resolveRevealTargets, type RevealCell } from './revealTableCell';
-import type { EditorState } from '@codemirror/state';
 
 /**
  * The generic "you've landed here" cue behind every navigate-to-content-
