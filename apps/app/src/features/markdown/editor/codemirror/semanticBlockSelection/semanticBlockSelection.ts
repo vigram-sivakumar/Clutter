@@ -280,7 +280,7 @@ export function semanticBlockSelection(): Extension {
       if (tr.docChanged && !tr.isUserEvent('input.semanticBlock')) {
         const transition = tr.effects.find(effect => effect.is(tableSelectionTransition));
         const created = transition?.is(tableSelectionTransition) &&
-          transition.value.before === null && transition.value.after?.interaction.kind === 'table'
+          transition.value.creation !== undefined && transition.value.before === null && transition.value.after?.interaction.kind === 'table'
           ? tableAtCaret(tr.state, transition.value.after.tableFrom) : null;
         const source = created ?? newMarkdownTableSource(tr);
         if (source && (!inSemanticBlockMode(tr.startState) || preservesUnselectedBlocks(tr))) {
