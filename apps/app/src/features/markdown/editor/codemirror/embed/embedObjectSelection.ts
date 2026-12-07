@@ -1,3 +1,4 @@
+import { selectAtomicBlock, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { syntaxTree } from '@codemirror/language';
 import { isStandaloneEmbed } from './embedBlockBoundaries';
 import { isExactMediaSourceRange } from '../mediaPresentation/embedRemovalRange';
@@ -17,7 +18,7 @@ interface EmbedObjectSelection extends EmbedObjectRange {
   readonly members?: readonly EmbedObjectRange[];
 }
 
-const embedObjectSelectionChanged = StateEffect.define<EmbedObjectSelection | null>();
+export const embedObjectSelectionChanged = StateEffect.define<EmbedObjectSelection | null>();
 
 /** Post-change coordinates, included in the insertion transaction. */
 export function selectInsertedEmbeds(ranges: readonly EmbedObjectRange[]) {
@@ -31,6 +32,7 @@ export function selectInsertedEmbeds(ranges: readonly EmbedObjectRange[]) {
 export const embedObjectSelectionField = StateField.define<EmbedObjectSelection | null>({
   create: () => null,
   update(selection, transaction) {
+    if (transaction.effects.some(effect => effect.is(setSemanticBlockMode) && effect.value)) return null;
     let next = transaction.docChanged || transaction.selection !== undefined ? null : selection;
     for (const effect of transaction.effects) {
       if (effect.is(embedObjectSelectionChanged)) next = effect.value;
@@ -51,8 +53,9 @@ export const embedObjectSelectionField = StateField.define<EmbedObjectSelection 
 });
 
 /** Select a rendered ![[...]] object without placing a caret in its hidden source. */
-export function selectEmbedObject(view: EditorView, from: number, to: number): void {
+export function selectEmbedObject(view: EditorView, from: number, to: number, gesture?: MouseEvent): void {
   if (view.state.readOnly) return;
+  if (selectAtomicBlock(view, from, to, gesture)) return;
   view.dispatch({ effects: embedObjectSelectionChanged.of({ from, to }) });
   view.focus();
   syncEmbedObjectSelection(view);
