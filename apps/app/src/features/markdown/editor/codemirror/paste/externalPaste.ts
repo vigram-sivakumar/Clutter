@@ -2,6 +2,7 @@ import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
 import { pasteContextAt } from './pasteContext';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 
 /**
  * Compact formatting for text pasted from outside Clutter.
@@ -298,13 +299,18 @@ export function normalizeExternalPaste(input: string, options: NormalizeExternal
  */
 export function externalPasteNormalization(): Extension {
   return [
-    EditorView.clipboardOutputFilter.of((text) => {
-      recordInternalClipboardText(text);
-      return text;
+    EditorView.clipboardOutputFilter.of((text, state) => {
+      // Keep each disjoint block run independently parseable on the
+      // clipboard; adjacent blocks within a run retain exact source.
+      const output = inSemanticBlockMode(state) && state.selection.ranges.length > 1
+        ? state.selection.ranges.map(range => state.sliceDoc(range.from, range.to)).join('\n\n')
+        : text;
+      recordInternalClipboardText(output);
+      return output;
     }),
     EditorView.clipboardInputFilter.of((text, state) =>
       // Inside code the pasted text is literal: its blank lines, indentation and line breaks are kept as they are.
-      pasteContextAt(state, state.selection.main.from) === 'code' || normalizeNewlines(text) === lastInternalClipboardText
+      (!inSemanticBlockMode(state) && pasteContextAt(state, state.selection.main.from) === 'code') || normalizeNewlines(text) === lastInternalClipboardText
         ? text
         : normalizeExternalPaste(text)
     ),
