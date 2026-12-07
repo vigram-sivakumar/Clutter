@@ -198,6 +198,7 @@ mid-move and focus is lost (measured in the browser). What `:focus-within` would
 pointer — is prevented where it starts: a host must not hand focus back to a control after a pointer-opened overlay
 closes (see TaskTitleActions). */
 .collection-entry__actions {
+  z-index: var(--collection-actions-layer, auto);
   display: none;
   flex: none;
   align-items: center;
