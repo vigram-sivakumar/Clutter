@@ -5,6 +5,7 @@ import { isMultiSelectToggleClick, NESTED_INTERACTIVE_SELECTOR } from '@shared/i
 type Modifiers = { readonly metaKey: boolean; readonly ctrlKey: boolean; readonly shiftKey: boolean; readonly altKey: boolean };
 const FIELD_SELECTOR = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .cm-editor';
 const SCOPE_SELECTOR = '[data-item-selection-scope]';
+const ITEM_SELECTOR = '[data-selection-id], [data-tree-selection-id]';
 
 export interface ItemSelection {
   readonly selectedIds: readonly string[];
@@ -50,7 +51,7 @@ function selectAllKey(event: KeyboardEvent): boolean {
 }
 
 /** One transient selection implementation for item surfaces. All ids are in displayed order. */
-export function useItemSelection(ids: readonly string[]): ItemSelection {
+export function useItemSelection(ids: readonly string[], { clearOnOutsideClick = false }: { clearOnOutsideClick?: boolean } = {}): ItemSelection {
   const scope = useId();
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
   const checkedRef = useRef<ReadonlySet<string>>(checked);
@@ -156,6 +157,25 @@ export function useItemSelection(ids: readonly string[]): ItemSelection {
       (targetScope === undefined || targetScope === scope);
   };
 
+  // The tree opts into dismissal on a primary press outside its eligible rows.
+  // Capture before focus/activation changes; never consume the destination click.
+  // A press starting on an item (including a drag or nested control) is not outside.
+  // Collection surfaces keep their own marquee/empty-space dismissal contract.
+  useEffect(() => {
+    if (!active || !clearOnOutsideClick) return;
+    const onOutsidePress = (event: MouseEvent) => {
+      if (activeOwner !== owner || event.button !== 0 || event.defaultPrevented ||
+          hasOpenOverlay() || document.documentElement.hasAttribute('data-pointer-drag')) return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const row = target.closest(ITEM_SELECTOR);
+      if (row && scopeFor(target) === scope && scopeFor(row) === scope) return;
+      owner.clear();
+    };
+    document.addEventListener('mousedown', onOutsidePress, true);
+    return () => document.removeEventListener('mousedown', onOutsidePress, true);
+  }, [active, clearOnOutsideClick, owner, scope]);
+
   // Exactly one active owner has this Escape listener. Overlay capture preserves the original
   // precedence even if a dialog synchronously closes during the same key press.
   useEffect(() => {
@@ -198,7 +218,7 @@ export function useItemSelection(ids: readonly string[]): ItemSelection {
         const target = event.target;
         if (!(target instanceof Element) || !event.currentTarget.contains(target) ||
             scopeFor(target) !== scope || elementOwnsKeys(target) || event.defaultPrevented || hasOpenOverlay()) return;
-        const row = target.closest('[data-selection-id], [data-tree-selection-id]');
+        const row = target.closest(ITEM_SELECTOR);
         const control = target.closest(NESTED_INTERACTIVE_SELECTOR);
         // Nested row actions and links retain their own focus; selection checkboxes are item gestures.
         if (control && control !== row && !control.closest('.collection-entry__selection-checkbox')) return;
