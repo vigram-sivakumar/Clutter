@@ -515,7 +515,7 @@ describe('shared document range paint for rendered tables', () => {
 });
 
 describe('neutral table focus — no additional selection paint', () => {
-  it('suppresses the native outline only on the editable projection focus target', () => {
+  it('suppresses the native outline only on the editable projection focus target', async () => {
     const css = readFileSync(join(__dirname, 'tableWidget.css'), 'utf8');
     const rule = css.match(/\.cm-editor\s+\.cm-table-widget\[data-table-engine-cells='true'\]:focus\s*\{([^}]*)\}/);
     expect(rule).not.toBeNull();
@@ -524,9 +524,12 @@ describe('neutral table focus — no additional selection paint', () => {
     const controller = view.plugin(tableCellEditor)!;
     expect(controller.enterCell(0, { row: 1, col: 0 }, 'end')).toBe(true);
     const widget = view.dom.querySelector<HTMLElement>('.cm-table-widget')!;
-    widget.querySelector('.cm-table-wrapper')!.dispatchEvent(new MouseEvent('mousedown', {
-      button: 0, bubbles: true, cancelable: true,
-    }));
+    // Frame clicks are now explicit root selection. Test neutral focus
+    // through the real hidden-caret repair owner instead.
+    controller.close();
+    view.dispatch({ selection: { anchor: BASIC_TABLE.length } });
+    view.focus();
+    await Promise.resolve();
     expect(document.activeElement).toBe(widget);
     expect(widget.matches(".cm-editor .cm-table-widget[data-table-engine-cells='true']:focus")).toBe(true);
     expect(controller.nested).toBeNull();
