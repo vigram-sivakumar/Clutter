@@ -282,17 +282,17 @@ describe('PageHost: the Assets collection plugs into the standard collection arc
     expect(document.body.textContent).toContain('doc');
   });
 
-  it('offers the same three layouts notes have (List, Table, Card), Sort by (Name and the Properties: File size, Created, Last edited), and Properties', async () => {
+  it('offers the same three layouts notes have (List, Table, Card), Sort by (Name, File size, Created; Last edited is feature-gated), and Properties', async () => {
     render(<AppLayout application={setup([image()])} />);
     await flush();
     await openMenu();
 
     expect(menuLabels()).toEqual(['List', 'Table', 'Card', 'Properties', 'Sort by', 'Reset view']);
     fireEvent.click([...document.querySelectorAll('[role="menuitem"]')].find((i) => i.textContent === 'Sort by')!);
-    expect(menuLabels()).toEqual(['Name', 'File size', 'Created', 'Last edited']);
+    expect(menuLabels()).toEqual(['Name', 'File size', 'Created']);
   });
 
-  it('Table renders the generic table with Name and Size — the file-fact Properties add Created and Last edited (the preview leads the name)', async () => {
+  it('Table renders the generic table with Name and Size — the file-fact Properties can add Created (the preview leads the name)', async () => {
     render(<AppLayout application={setup([image(), pdf()])} />);
     await flush();
     await pick('Table');
