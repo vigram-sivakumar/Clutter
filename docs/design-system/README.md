@@ -245,3 +245,8 @@ Baseline `80f2c01c140d47658ad86983ab51d61c5d153be4`. Change the shared `.drag-sn
 ## Approved refinement: shared editor block radius (2026-12-06)
 
 The owner approved `--md-block-radius` in tokens.css, replacing the embed-specific and table-local radius names. It resolves to the existing medium radius (8px). Fenced-code paint, resolved/collapsed/nested note embeds, invalid embeds, image and PDF embeds, Markdown table perimeter, and the continuous cell/range/row/column accent outline (including table drag ghost) share the authority. The expanded object-selection halo adds its existing 4px inset distance to the base radius; the ghost's clipped inner content subtracts its 2px border and table corner-cell paint subtracts the 1px table border. Reveal overlays inherit their owning block corners, while the ordinary text reveal, inline badges, quote bars, controls and handles retain their independent geometry. No new UI radius scale, selection colour, layout or editor interaction changes. CSS contract assertions updated; source-reviewed only, isolated candidate pending native visual checks and required regression gates.
+
+
+### Extra-small Markdown block radius (2026-12-07)
+
+Owner-approved: add `--radius-xs` (4px) and `--md-block-radius-xs` referencing it. Table perimeter, structural selection outline, root semantic table selection and drag-ghost corner derivation use the extra-small variant. Normal Markdown blocks retain the 8px radius. No interaction, layout, accent thickness or control radius change. CSS assertions revised; native and regression verification deferred.
