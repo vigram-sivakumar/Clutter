@@ -1,5 +1,7 @@
 import { completionStatus } from '@codemirror/autocomplete';
-import { invertedEffects } from '@codemirror/commands';
+import { invertedEffects, selectAll } from '@codemirror/commands';
+import { forceParsing, syntaxTree } from '@codemirror/language';
+import { resolveFencedCodeTextRange } from '../fencedCode/fencedCodeInfoRange';
 import { EditorSelection, EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView, keymap, type Command, type KeyBinding } from '@codemirror/view';
 import { hasOpenOverlay } from '../../../../../components/overlay/hooks/useEscape';
@@ -139,6 +141,47 @@ function navigateSelectedMedia(view: Parameters<Command>[0], direction: -1 | 1):
   return true;
 }
 
+/** Expand from actual selection coverage, never a keypress counter.
+ * Ordinary root text remains native on the first press; fenced code
+ * has an additional inner content scope. The existing source resolver
+ * and fold/atomic guards remain the authority for every block stage. */
+const progressiveSelectAll: Command = view => {
+  if (!ownsRootInput(view)) return false;
+  if (!semanticBlocks(view.state)) forceParsing(view, view.state.doc.length, 100);
+  const state = view.state;
+  const { main, ranges } = state.selection;
+  if (inSemanticBlockMode(state)) {
+    const all = allSemanticSelection(state);
+    if (all && !state.selection.eq(all)) applySemanticSelection(view, all, false);
+    return true;
+  }
+  if (!state.doc.length) return true;
+  // A fully selected root takes priority over the caret's containing
+  // scope. A reverse range is equally complete.
+  if (ranges.length === 1 && main.from === 0 && main.to === state.doc.length) {
+    applySemanticSelection(view, allSemanticSelection(state), false);
+    return true;
+  }
+  const fence = ranges.length === 1 && semanticBlocks(state)?.find(block =>
+    block.kind === 'FencedCode' && main.from >= block.from && main.to <= block.to);
+  if (fence) {
+    // Locate the real parser node (the canonical unit may also own
+    // leading indentation). Reuse the existing Copy/Format resolver.
+    let node = syntaxTree(state).resolveInner(Math.min(fence.from + 1, fence.to), 1);
+    for (; node && node.name !== 'FencedCode'; node = node.parent!) { /* ascend */ }
+    const content = node?.name === 'FencedCode' ? resolveFencedCodeTextRange(state, node.from) : null;
+    if (content && content.from < content.to &&
+        !(main.from === content.from && main.to === content.to)) {
+      view.dispatch({ selection: EditorSelection.single(content.from, content.to), userEvent: 'select' });
+      return true;
+    }
+    // Empty fence or complete code content: go straight to the block.
+    applySemanticSelection(view, selectionForAtomicSources(state, [fence]), false);
+    return true;
+  }
+  return selectAll(view);
+};
+
 const bindings: readonly KeyBinding[] = [
   { key: 'Escape', run: escape },
   { key: 'ArrowLeft', run: whenActive(view => navigateSelectedMedia(view, -1)) },
@@ -147,10 +190,7 @@ const bindings: readonly KeyBinding[] = [
   { key: 'ArrowDown', run: move(1, false) },
   { key: 'Shift-ArrowUp', run: move(-1, true) },
   { key: 'Shift-ArrowDown', run: move(1, true) },
-  { key: 'Mod-a', run: whenActive(view => {
-    applySemanticSelection(view, allSemanticSelection(view.state));
-    return true;
-  }) },
+  { key: 'Mod-a', run: progressiveSelectAll },
   { key: 'Enter', run: whenActive(view => enterText(view)) },
   { key: 'Shift-Enter', run: whenActive(view =>
     selectedSemanticBlocks(view.state)?.every(unit => unit.kind === 'Embed' || unit.kind === 'Image') ?? false) },
