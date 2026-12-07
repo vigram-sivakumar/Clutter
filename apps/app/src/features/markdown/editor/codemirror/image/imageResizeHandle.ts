@@ -128,6 +128,7 @@ export function attachImageResizeHandle(
       // the "different pointer math," never a different visual handle.
       const deltaX = side === 'left' ? -rawDeltaX : rawDeltaX;
       const width = clampMediaWidth(view, startWidth + deltaX);
+      container.removeAttribute('data-media-width-default');
       container.style.width = `${width}px`;
 
       if (resizesHeight) {
