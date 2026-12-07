@@ -13,6 +13,7 @@
  * Capabilities are declared here and BOUND elsewhere: `actions` says a Workspace can create
  * a note, `PageHost` supplies what "create a note" does there.
  */
+import { isAssetEditedDateEnabled } from '@core/featureFlags';
 import type { Folder } from '@core/vault/models/Folder';
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
 import type { MembershipSelector } from '@core/application/membership/MembershipSelector';
@@ -66,6 +67,8 @@ export interface CollectionDefinition {
   readonly kind: CollectionKind;
   /** The global properties this collection offers — membership only, never an ordering. */
   readonly properties: readonly PropertyId[];
+  /** Implemented properties temporarily withheld from the UI, without discarding saved intent. */
+  readonly hiddenProperties?: readonly PropertyId[];
   /** The offered properties that are shown until the user says otherwise (a subset of `properties`). */
   readonly defaultVisible: readonly PropertyId[];
   /**
@@ -219,6 +222,9 @@ export const ASSETS_COLLECTION: CollectionDefinition = {
   kind: 'assets',
   emptyMessage: 'Upload images and PDFs or add them to your notes',
   properties: ['name', 'size', 'created', 'updated'],
+  get hiddenProperties(): readonly PropertyId[] {
+    return isAssetEditedDateEnabled() ? [] : ['updated'];
+  },
   defaultVisible: ['name'],
   defaultVisibleByLayout: { table: ['name', 'size'], card: [] },
   layouts: ALL_LAYOUTS,
