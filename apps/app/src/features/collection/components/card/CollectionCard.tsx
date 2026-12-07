@@ -33,7 +33,7 @@ export interface CollectionCardProps
    */
   selection?: CollectionItemSelection;
   /** Optional corner placement for media-first cards; does not reserve header space. */
-  selectionPlacement?: 'leading' | 'top-right';
+  selectionPlacement?: 'leading' | 'top-left';
 
   /** Opens the card. Without it the card is inert: no role, not focusable, no key handling. */
   onClick?: (event: MouseEvent<HTMLDivElement>) => void;
@@ -99,9 +99,9 @@ export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(fu
       style={cardStyle}
     >
       {media && <div className="collection-card__media">{media}</div>}
-      {selectionPlacement === 'top-right' && selection && (
+      {selectionPlacement === 'top-left' && selection && (
         <div className="collection-card__selection">
-          <CollectionSelectionCheckbox selection={selection} />
+          <CollectionSelectionCheckbox selection={selection} filled />
         </div>
       )}
       {(hasHeader || hasContent) && (
