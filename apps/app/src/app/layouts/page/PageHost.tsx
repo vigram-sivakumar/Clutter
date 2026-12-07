@@ -2953,10 +2953,10 @@ export function PageHost({
     // but every write handler and the Add row are gone. A draft has no Vault page and is never archived.
     const vaultPage = vault.getPage(target.id);
     const isArchived = vaultPage
-      ? application.membershipSelector.isEntityEffectivelyArchived(vaultPage)
+      ? application.membershipSelector.isEntityEffectivelyArchived(vaultPage) || vaultPage.metadata.locked === true
       : false;
     const propertyItems = buildPageProperties(target, {
-      isEffectivelyArchived: isArchived || application.pageOperations.isStructuralEditBlocked(target.id) || application.pageOperations.isNoteLocked(target.id),
+      isEffectivelyArchived: isArchived || application.pageOperations.isStructuralEditBlocked(target.id),
       // The editor's own inline-#tag click path (createTagResolver's
       // activate → navigation.openTag), not a second navigation.
       onOpenTag: (name) =>

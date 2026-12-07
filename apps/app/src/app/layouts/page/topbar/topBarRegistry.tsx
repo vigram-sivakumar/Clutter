@@ -28,6 +28,7 @@ export interface TopBarActionsOptions {
   /** Forwarded straight to ResourceTopBarActions — see its matching prop. */
   onToggleFavorite?: () => void;
   isLocked?: boolean;
+  lockResourceId?: string;
   onToggleLock?: () => void;
   /**
    * ADR-026: set only for a folder with descendants — gates 'archive'
@@ -99,6 +100,7 @@ const pageActionProps: TopBarPropsBuilder = (options) => ({
   isFavorite: options?.isFavorite,
   onToggleFavorite: options?.onToggleFavorite,
   isLocked: options?.isLocked,
+  lockResourceId: options?.lockResourceId,
   onToggleLock: options?.onToggleLock,
 });
 

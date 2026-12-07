@@ -70,6 +70,16 @@ describe('FrontmatterSerializer round-trip', () => {
     expect(serializer.serializePage(dailyNotePage)).not.toContain('type:');
   });
 
+  it('round-trips a locked note and omits the unlocked default', () => {
+    const page = makePage();
+    const locked = makePage({ metadata: { ...page.metadata, locked: true } });
+    const parsed = parser.parse(serializer.serializePage(locked) + '\n');
+    expect(parsed.frontmatter.locked).toBe(true);
+    expect(parsed.frontmatter.unownedLines ?? []).not.toContain('locked: true');
+    expect(serializer.serializePage(makePage({ metadata: { ...page.metadata, locked: false } }))).not.toContain('locked:');
+    expect(parser.parse(serializer.serializePage(page) + '\n').frontmatter.locked).toBeUndefined();
+  });
+
   it('produces deterministic output for identical Page models', () => {
     const page = makePage();
 
