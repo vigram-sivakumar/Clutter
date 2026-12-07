@@ -2,6 +2,7 @@ import { ensureSyntaxTree, foldedRanges, syntaxTree, syntaxTreeAvailable } from 
 import { EditorSelection, type EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { isStandaloneEmbed } from '../embed/embedBlockBoundaries';
+import { lineOwnsListIndent } from '../list/listLineOwnership';
 
 /**
  * Experimental source-range resolver. Root Markdown remains the sole
@@ -58,6 +59,50 @@ export function semanticBlocks(state: EditorState): readonly SemanticBlockRange[
     if (!ROOT_KINDS.has(node.name)) return false;
     const unit = wholeLines(state, node);
     if (!unit) return false;
+    if (node.name === 'ListItem') {
+      // CommonMark may lazily absorb the next unindented rendered embed
+      // into the preceding task/list item's paragraph. Visual ownership
+      // follows the established list-indent and standalone-media rules,
+      // not merely that parse ancestry. Preserve every genuinely owned
+      // continuation/descendant; split only a detached trailing suffix.
+      const first = state.doc.lineAt(unit.from);
+      const last = state.doc.lineAt(unit.to - 1);
+      let lastOwned = first.number;
+      for (let n = first.number + 1; n <= last.number; n++) {
+        const line = state.doc.line(n);
+        if (line.text.trim() && lineOwnsListIndent(state, node, line)) lastOwned = n;
+      }
+      const media: SemanticBlockRange[] = [];
+      if (lastOwned < last.number) {
+        const from = state.doc.line(lastOwned + 1).from;
+        tree.iterate({ from, to: unit.to, enter(child) {
+          if (child.name !== 'Embed' && child.name !== 'Image') return;
+          if (child.from < from || child.to > unit.to || !isStandaloneEmbed(state, child)) return;
+          const line = wholeLines(state, child.node);
+          if (line) media.push(line);
+          return false;
+        } });
+      }
+      if (!media.length) return push(unit);
+      // Ignore only separator whitespace at the edges; the final global
+      // coverage check still requires every non-whitespace byte.
+      const pushText = (from: number, to: number, kind: string): boolean => {
+        if (from >= to) return true;
+        let start = state.doc.lineAt(from).number;
+        let end = state.doc.lineAt(to - 1).number;
+        while (start <= end && !state.doc.line(start).text.trim()) start++;
+        while (end >= start && !state.doc.line(end).text.trim()) end--;
+        return start > end || push({ from: state.doc.line(start).from,
+          to: state.doc.line(end).to, kind });
+      };
+      let start = unit.from;
+      for (const line of media) {
+        if (line.from < start || !pushText(start, line.from - 1,
+            start === unit.from ? 'ListItem' : 'Paragraph') || !push(line)) return false;
+        start = line.to + 1;
+      }
+      return pushText(start, unit.to, 'Paragraph');
+    }
     if (node.name !== 'Paragraph') return push(unit);
 
     // A CommonMark paragraph can contain several standalone media
