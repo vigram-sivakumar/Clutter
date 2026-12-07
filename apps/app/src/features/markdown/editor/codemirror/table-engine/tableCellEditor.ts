@@ -389,17 +389,18 @@ export class TableCellEditor {
     return this.leaveTable(from, backwards);
   }
 
-  /** Enter opens the neighbouring cell for typing; never wrap or leave at a boundary. */
+  /** Enter resumes a range at its head; otherwise navigate vertically without wrapping. */
   private navigateEnter(backwards: boolean): boolean {
     if (this.interactionTable === null || this.nested?.composing) return false;
     const from = this.interactionTable;
     const cell = focusCell(this.interaction);
     if (!cell) return false;
+    if (!backwards && this.interaction.kind === 'range') {
+      this.cancelDrag();
+      return this.enterCell(from, cell, 'end');
+    }
     const shape = this.shape(from);
-    const bounds = selectionBounds(this.interaction, shape);
-    if (!backwards && (this.interaction.kind === 'table' ||
-        (this.interaction.kind === 'range' && bounds?.top === 0 && bounds.left === 0 &&
-          bounds.bottom === shape.rows - 1 && bounds.right === shape.cols - 1))) {
+    if (!backwards && this.interaction.kind === 'table') {
       this.cancelDrag();
       return this.enterCell(from, { row: 0, col: 0 }, 'start');
     }
