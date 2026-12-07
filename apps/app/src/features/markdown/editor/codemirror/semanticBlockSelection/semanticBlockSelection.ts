@@ -15,6 +15,7 @@ import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
 import { semanticBlocks, selectedSemanticBlocks, selectionForAtomicSources } from './semanticBlockRanges';
 import { embedCompletionPresentation } from '../image/imageUiState';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
+import { newMarkdownTableSource, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 
 /** Only the editable root content may enter/operate this mode. A
@@ -158,6 +159,21 @@ export function semanticBlockSelection(): Extension {
         if (selection) return [tr, { selection, effects: setSemanticBlockMode.of(true), sequential: true }];
         // Preserve the existing object owner for a nested or otherwise
         // ambiguous source until that contract is explicitly migrated.
+      }
+      // New table creation is an explicit document-level selection, not
+      // the cell controller's Cmd+A grid selection. Keep the table's
+      // creation/history effect intact; suppress the grid restoration
+      // while the native block selection is active.
+      if (tr.docChanged && !tr.isUserEvent('input.semanticBlock')) {
+        const transition = tr.effects.find(effect => effect.is(tableSelectionTransition));
+        const created = transition?.is(tableSelectionTransition) &&
+          transition.value.before === null && transition.value.after?.interaction.kind === 'table'
+          ? tableAtCaret(tr.state, transition.value.after.tableFrom) : null;
+        const source = created ?? newMarkdownTableSource(tr);
+        if (source && (!inSemanticBlockMode(tr.startState) || preservesUnselectedBlocks(tr))) {
+          const selection = selectionForAtomicSources(tr.state, [source]);
+          if (selection) return [tr, { selection, effects: setSemanticBlockMode.of(true), sequential: true }];
+        }
       }
       if (!tr.docChanged || !inSemanticBlockMode(tr.startState)) return tr;
       if (tr.isUserEvent('delete.cut')) return planSemanticBlockOperation(tr.startState, 'delete') ?? [];
