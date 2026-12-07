@@ -222,6 +222,8 @@ describe('toAssetCardProps', () => {
     const card = container.firstElementChild!;
     const checkbox = card.querySelector(':scope > .collection-card__selection [role="checkbox"]')!;
     expect(checkbox).toHaveAttribute('aria-label', 'Select house');
+    expect(checkbox).toHaveClass('checkbox--filled');
+    expect(checkbox.querySelector('[data-icon="checkboxUnchecked"] rect')).not.toBeNull();
     expect(card.querySelector('.collection-card__main')).toBeNull();
     expect(card.querySelector('.collection-card__media img')).not.toBeNull();
     expect(queryByText('house')).toBeNull();
@@ -230,6 +232,8 @@ describe('toAssetCardProps', () => {
     expect(onClick).not.toHaveBeenCalled();
     rerender(<CollectionCard {...props} selection={{ ...selection, checked: true, active: true }} />);
     expect(checkbox).toHaveAttribute('aria-checked', 'true');
+    expect(checkbox).toHaveClass('checkbox--filled', 'checkbox--checked');
+    expect(checkbox.querySelector('[data-icon="checkboxChecked"] rect')).not.toBeNull();
     expect(card.querySelector('.collection-card__main')).toBeNull();
     expect(card.querySelectorAll('[role="checkbox"]')).toHaveLength(1);
   });
