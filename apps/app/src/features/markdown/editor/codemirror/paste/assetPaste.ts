@@ -25,6 +25,8 @@ export interface PasteAssets {
   readonly onNotInserted?: (stored: number, reason: 'closed' | 'readOnly') => void;
   /** Called once per paste with the names of files deliberately left out (see `skippedFiles.ts`): `unsupported` types, or a `target` (a table) that takes no files. Not a failure — nothing was attempted. */
   readonly onSkipped?: (names: readonly string[], reason: 'unsupported' | 'target') => void;
+  /** The root selection cannot safely accept this paste strategy. */
+  readonly onSelectionBlocked?: () => void;
 }
 
 const REMOTE_IMAGE = /^https?:\/\//i;
