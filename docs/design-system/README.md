@@ -276,3 +276,20 @@ Owner requested a bespoke warm, cosy neutral ramp instead of copying Notion, and
 | `foreground-tertiary` | neutral-500 (#6b6966) | neutral-400 (#999793) |
 
 All three neutral text roles clear 4.5:1 across all four opaque neutral surfaces (minimum 4.77:1 light and 5.05:1 dark). This does not certify translucent states or whole-app accessibility. Keep existing semantic consumers, accent, syntax, danger, borders, shadows, and opacity unchanged. Align app/site palette, role mappings and startup fallback. New targeted contracts cover ramp spacing, chroma, hierarchy, contrast and startup parity. Independent arithmetic checked; Vitest and native visual acceptance remain pending. Check collection snapshot refresh and cached previews in both themes. No merge, deployment or full regression; unpushed local changes were not visible.
+
+
+#### Achromatic graphite refinement — 2026-12-07
+
+Owner rejected the warm ramp as too beige. Supersede the preceding palette values with strictly achromatic sRGB neutrals (R = G = B), retaining all 20 stops and semantic aliases. No warm or cool cast; paper white and charcoal remain the surface direction. Light layer tint is now rgba(40, 40, 40, 0.04), retaining its opacity. App, public site and first-paint fallback aligned. No accent, syntax, danger, border, shadow, layout or interaction changes.
+
+| Semantic role | Light | Dark |
+| --- | --- | --- |
+| surface-primary | neutral-0 (#ffffff) | neutral-900 (#1a1a1a) |
+| surface-raised | neutral-25 (#fafafa) | neutral-875 (#1e1e1e) |
+| surface-secondary | neutral-50 (#f7f7f7) | neutral-850 (#222222) |
+| surface-tertiary | neutral-75 (#f0f0f0) | neutral-800 (#272727) |
+| foreground-primary | neutral-875 (#1e1e1e) | neutral-75 (#f0f0f0) |
+| foreground-secondary | neutral-650 (#454545) | neutral-250 (#c2c2c2) |
+| foreground-tertiary | neutral-500 (#696969) | neutral-400 (#979797) |
+
+Independent arithmetic: max adjacent OKLab distance 0.09353; adjacent surface lightness changes 0.009–0.021; foreground lightness differences 0.130–0.155; worst opaque text/surface contrast 4.82:1 light and 5.11:1 dark. Existing thresholds retained, plus achromatic assertion. Native appearance, snapshot freshness and targeted Vitest execution pending. No full regression or main merge.

@@ -75,7 +75,7 @@ describe('shared surface colour contract', () => {
         raised: ['var(--neutral-25)', 'var(--neutral-875)'],
         brand: ['var(--accent)', 'var(--accent)'],
         danger: ['#cf3544', '#d43b4d'],
-        layer: ['rgba(255, 255, 255, 0.035)', 'rgba(41, 40, 38, 0.04)'],
+        layer: ['rgba(255, 255, 255, 0.035)', 'rgba(40, 40, 40, 0.04)'],
         highlight: ['rgba(255, 210, 0, 0.26)', 'rgba(255, 230, 0, 0.42)'],
         hover: ['rgb(var(--state-base) / var(--state-hover-strength))', 'rgb(var(--state-base) / var(--state-hover-strength))'],
         selected: ['rgb(var(--state-base) / 6%)', 'rgb(var(--state-base) / 6%)'],
@@ -94,25 +94,25 @@ describe('shared surface colour contract', () => {
   it('keeps the neutral ramp identical in the app and public site', () => {
     const expected = [
       ['0', '#ffffff'],
-      ['25', '#fbfaf9'],
-      ['50', '#f7f6f4'],
-      ['75', '#f1efec'],
-      ['100', '#eae8e5'],
-      ['150', '#dedcd9'],
-      ['200', '#cfcdca'],
-      ['250', '#c3c1bd'],
-      ['300', '#b5b3af'],
-      ['400', '#999793'],
-      ['450', '#83817e'],
-      ['500', '#6b6966'],
-      ['600', '#53514e'],
-      ['650', '#464441'],
-      ['700', '#3b3a38'],
-      ['800', '#292826'],
-      ['850', '#232220'],
-      ['875', '#1f1e1d'],
-      ['900', '#1b1a19'],
-      ['950', '#151413'],
+      ['25', '#fafafa'],
+      ['50', '#f7f7f7'],
+      ['75', '#f0f0f0'],
+      ['100', '#e9e9e9'],
+      ['150', '#dddddd'],
+      ['200', '#cfcfcf'],
+      ['250', '#c2c2c2'],
+      ['300', '#b4b4b4'],
+      ['400', '#979797'],
+      ['450', '#818181'],
+      ['500', '#696969'],
+      ['600', '#515151'],
+      ['650', '#454545'],
+      ['700', '#3a3a3a'],
+      ['800', '#272727'],
+      ['850', '#222222'],
+      ['875', '#1e1e1e'],
+      ['900', '#1a1a1a'],
+      ['950', '#141414'],
     ];
     for (const path of [join(src, 'design-system/tokens.css'), join(site, 'tokens.css')]) {
       const css = readFileSync(path, 'utf8');
@@ -142,6 +142,8 @@ describe('shared surface colour contract', () => {
     ] as const) {
       const entries = [...readFileSync(tokensPath, 'utf8').matchAll(/--neutral-(\d+):\s*(#[\da-f]{6});/g)].map(([, step, hex]) => [step!, hex!] as const);
       const tokens = Object.fromEntries(entries);
+      // The graphite ramp must not reintroduce a warm or cool colour cast.
+      for (const [, hex] of entries) expect(hex).toMatch(/^#([\da-f]{2})\1\1$/i);
       const labs = entries.map(([, hex]) => lab(hex));
       for (const [i, v] of labs.entries()) {
         expect(Math.hypot(v[1], v[2])).toBeLessThanOrEqual(0.01);
@@ -290,7 +292,7 @@ describe('shared accent foreground contract', () => {
       });
       return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
     };
-    for (const [background, foreground] of [['3472db', 'ffffff'], ['73a5f6', '1b1a19']]) {
+    for (const [background, foreground] of [['3472db', 'ffffff'], ['73a5f6', '1a1a1a']]) {
       const a = luminance(background!);
       const b = luminance(foreground!);
       expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toBeGreaterThanOrEqual(4.5);

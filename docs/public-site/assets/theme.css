@@ -11,7 +11,7 @@
   --surface-brand: var(--accent);
 
   /* Translucent surface */
-  --surface-layer: rgba(41, 40, 38, 0.04);
+  --surface-layer: rgba(40, 40, 40, 0.04);
   --surface-highlight: rgba(255, 230, 0, 0.42);
 
   /* Text & icons */

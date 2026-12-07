@@ -1,25 +1,25 @@
 :root {
-  /* Neutral: warm paper / soft charcoal, perceptually ordered. */
+  /* Neutral: achromatic graphite, perceptually ordered. */
   --neutral-0: #ffffff;
-  --neutral-25: #fbfaf9;
-  --neutral-50: #f7f6f4;
-  --neutral-75: #f1efec;
-  --neutral-100: #eae8e5;
-  --neutral-150: #dedcd9;
-  --neutral-200: #cfcdca;
-  --neutral-250: #c3c1bd;
-  --neutral-300: #b5b3af;
-  --neutral-400: #999793;
-  --neutral-450: #83817e;
-  --neutral-500: #6b6966;
-  --neutral-600: #53514e;
-  --neutral-650: #464441;
-  --neutral-700: #3b3a38;
-  --neutral-800: #292826;
-  --neutral-850: #232220;
-  --neutral-875: #1f1e1d;
-  --neutral-900: #1b1a19;
-  --neutral-950: #151413;
+  --neutral-25: #fafafa;
+  --neutral-50: #f7f7f7;
+  --neutral-75: #f0f0f0;
+  --neutral-100: #e9e9e9;
+  --neutral-150: #dddddd;
+  --neutral-200: #cfcfcf;
+  --neutral-250: #c2c2c2;
+  --neutral-300: #b4b4b4;
+  --neutral-400: #979797;
+  --neutral-450: #818181;
+  --neutral-500: #696969;
+  --neutral-600: #515151;
+  --neutral-650: #454545;
+  --neutral-700: #3a3a3a;
+  --neutral-800: #272727;
+  --neutral-850: #222222;
+  --neutral-875: #1e1e1e;
+  --neutral-900: #1a1a1a;
+  --neutral-950: #141414;
 
   /* Accent */
   --accent-light: #00acff;
