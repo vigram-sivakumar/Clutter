@@ -15,7 +15,8 @@ import { planSemanticBlockOperation, preservesUnselectedBlocks, runSemanticBlock
 import { semanticBlockPaint } from './semanticBlockPaint';
 import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
 import { semanticBlockSpan, semanticBlocks, selectedSemanticBlocks, selectionForAtomicSources } from './semanticBlockRanges';
-import { embedCompletionPresentation, getImageUiState } from '../image/imageUiState';
+import { embedCompletionPresentation } from '../image/imageUiState';
+import { concealedMediaSource } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { newMarkdownTableSource, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
@@ -222,22 +223,17 @@ function deleteAtBlockBoundary(direction: -1 | 1): Command {
       // Only a concealed, rendered occurrence is atomic. The live
       // widget supplies exact provenance, including Markdown images.
       const rendered = Array.from(view.contentDOM.querySelectorAll<HTMLElement>(
-        '.cm-media-block[data-block-range-from][data-block-range-to]')).find(element => {
-        if (element.closest('.cm-editor') !== view.dom) return false;
-        const from = Number(element.dataset.blockRangeFrom), to = Number(element.dataset.blockRangeTo);
-        if (!Number.isInteger(from) || !Number.isInteger(to) || from < block.from ||
-            to > block.to || to <= from || !/^[ \t]*$/.test(current.sliceDoc(block.from, from)) ||
-            !/^[ \t]*$/.test(current.sliceDoc(to, block.to))) return false;
-        return !getImageUiState(current, from, to).revealed &&
-          (element.dataset.embedFrom !== undefined || element.dataset.imageSourceRevealed === 'false') &&
-          element.dataset.sourceRevealed !== 'true' && element.dataset.imageSourceRevealed !== 'true';
-      });
+        '.cm-media-block[data-block-range-from][data-block-range-to]'))
+        .map(element => concealedMediaSource(view, element))
+        .find(source => source && source.from >= block.from && source.to <= block.to &&
+          /^[ \t]*$/.test(current.sliceDoc(block.from, source.from)) &&
+          /^[ \t]*$/.test(current.sliceDoc(source.to, block.to)));
       if (!rendered) return false;
       if (/^[ \t]*$/.test(line.text)) {
         // Preserve the existing blank-line removal + selection contract
         // for embeds and extend it to standalone Markdown images. Same
         // insertion-selection effect and one admitted root transaction.
-        const sourceFrom = Number(rendered.dataset.blockRangeFrom), sourceTo = Number(rendered.dataset.blockRangeTo);
+        const { from: sourceFrom, to: sourceTo } = rendered;
         const from = direction < 0 ? current.doc.line(adjacent).to : line.from;
         const to = direction < 0 ? line.to : current.doc.line(adjacent).from;
         const changes = current.changes({ from, to });
