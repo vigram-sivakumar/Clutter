@@ -8,29 +8,11 @@ import './semanticBlockPaint.css';
 
 const WIDGET_KINDS = new Set(['Table', 'Embed', 'Image']);
 
-/** Mixed inline media may break a paragraph's geometry into independent
- * surfaces. Keep native paint for mixed-line media; standalone atomic
- * units can use their existing widget tint or the measured raw-source
- * rectangle. Never stack two painters for the same rendered widget. */
+/** Semantic intent owns the paint for its entire lifetime. Encountering
+ * an embedded widget must never switch the other selected units back
+ * to CodeMirror's ordinary continuous range highlight. */
 export function canPaintSemanticBlocks(state: EditorState): boolean {
-  if (!inSemanticBlockMode(state)) return false;
-  const blocks = selectedSemanticBlocks(state);
-  if (!blocks) return false;
-  for (const block of blocks) {
-    if (WIDGET_KINDS.has(block.kind)) continue;
-    let mixed = false;
-    syntaxTree(state).iterate({
-      from: block.from, to: block.to,
-      enter(node) {
-        if (WIDGET_KINDS.has(node.name)) {
-          mixed = true;
-          return false;
-        }
-      },
-    });
-    if (mixed) return false;
-  }
-  return true;
+  return inSemanticBlockMode(state);
 }
 
 function markers(view: EditorView): RectangleMarker[] {
@@ -50,8 +32,29 @@ function markers(view: EditorView): RectangleMarker[] {
     const top = textBlock(view.lineBlockAt(block.from)).top;
     const bottom = textBlock(view.lineBlockAt(block.to - 1)).bottom;
     if (bottom <= top || content.width <= 0) continue;
-    result.push(new RectangleMarker('cm-semantic-block-bg', content.left - base.left,
-      top, content.width, bottom - top));
+    // A selected containing unit (e.g. a genuine nested list item)
+    // can include rendered media. Existing widgets paint their own tint.
+    // Exclude their measured full-width vertical bands from the root
+    // background, rather than stack tints or fall back to native paint.
+    const excluded = widgets.filter(element => {
+      const from = Number(element.dataset.blockRangeFrom);
+      const to = Number(element.dataset.blockRangeTo);
+      return from >= block.from && to <= block.to && from < to;
+    }).map(element => {
+      const rect = element.getBoundingClientRect();
+      return { top: Math.max(top, rect.top - base.top),
+        bottom: Math.min(bottom, rect.bottom - base.top) };
+    }).filter(rect => rect.bottom > rect.top).sort((a, b) => a.top - b.top);
+    let cursor = top;
+    const paint = (from: number, to: number) => {
+      if (to > from) result.push(new RectangleMarker('cm-semantic-block-bg',
+        content.left - base.left, from, content.width, to - from));
+    };
+    for (const rect of excluded) {
+      paint(cursor, rect.top);
+      cursor = Math.max(cursor, rect.bottom);
+    }
+    paint(cursor, bottom);
   }
   return result;
 }
