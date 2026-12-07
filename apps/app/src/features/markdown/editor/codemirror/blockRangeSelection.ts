@@ -1,8 +1,19 @@
 import { EditorView } from '@codemirror/view';
-import type { EditorState, Extension } from '@codemirror/state';
+import { Facet, type EditorState, type Extension } from '@codemirror/state';
+import type { SyntaxNode } from '@lezer/common';
+import { isTokenEngaged } from './semanticToken/tokenEngagement';
+import type { ImageUiState } from './image/imageUiState';
 import './blockRangeSelection.css';
 
 const SELECTED_CLASS = 'cm-block-range-selected';
+
+/** Renderers contribute source admission, not a second range store.
+ * Query the same projection policy even outside the current viewport. */
+export const concealedMediaProjection = Facet.define<(state: EditorState, node: SyntaxNode) => boolean>();
+
+export function pendingMediaSource(state: EditorState, node: { from: number; to: number }, ui: ImageUiState): boolean {
+  return ui.pendingFirstLeave && !ui.revealed && isTokenEngaged(state, node);
+}
 
 /** Exact live provenance of a concealed media occurrence, shared by
  * pointer and keyboard entry. A revealed source, nested widget or stale
