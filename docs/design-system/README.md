@@ -255,3 +255,7 @@ Owner-approved: add `--radius-xs` (4px) and `--md-block-radius-xs` referencing i
 #### Light primary foreground — 2026-12-07
 
 Owner-approved change: existing `--foreground-primary` light value becomes `#1a1c1f` (RGB 26, 28, 31), replacing `#292826`; app and public-site theme snapshot remain in parity. No new token; dark, secondary, tertiary, layer, accent and selection colours unchanged. Exact palette assertions updated. No tests run or public-site deployment.
+
+### Subtle light document elevation (2026-12-07)
+
+Owner requested reduced lateral and bottom page shadow so elevation no longer reads as a thick border. Light `--shadow-doc` now uses two bottom-biased layers: `0px 3px 6px -4px rgba(0, 0, 0, 0.035)` and `0px 8px 16px -10px rgba(0, 0, 0, 0.025)`. Negative spread limits lateral bleed; lower opacity and shorter offset soften the bottom. Preserve dark elevation, inner/outer rings, page clipping, geometry and all other elevation tokens. App and public-site theme snapshots and exact recipe assertions updated. Owner reported additional local CSS edits; those are not visible in this remote revision and must be reconciled without overwriting them. Visual acceptance and regression pending; no tests or promotion.
