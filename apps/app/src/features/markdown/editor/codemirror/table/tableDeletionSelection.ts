@@ -1,3 +1,4 @@
+import { selectAtomicBlock, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { Prec, StateEffect, StateField, type EditorState, type Extension, type SelectionRange } from '@codemirror/state';
 import { keymap, type Command, type EditorView, type KeyBinding } from '@codemirror/view';
 
@@ -66,6 +67,7 @@ export const tableDeletionSelectionField = StateField.define<number | null>({
     return null;
   },
   update(value, tr) {
+    if (tr.effects.some(effect => effect.is(setSemanticBlockMode) && effect.value)) return null;
     for (const effect of tr.effects) {
       if (effect.is(tableDeletionSelectionChanged)) {
         value = effect.value;
@@ -192,6 +194,7 @@ export function tableWholeDeletionKeymap(): Extension {
     // let default Backspace consume the table's boundary newline.
     const table = findTableAboveLineStart(view.state, sel);
     if (!table) return false;
+    if (selectAtomicBlock(view, table.from, table.to)) return true;
     view.dispatch({ effects: tableDeletionSelectionChanged.of(table.from) });
     return true;
   };
@@ -213,6 +216,7 @@ export function tableWholeDeletionKeymap(): Extension {
     if (!table) {
       return false;
     }
+    if (selectAtomicBlock(view, table.from, table.to)) return true;
     view.dispatch({ effects: tableDeletionSelectionChanged.of(table.from) });
     return true;
   };
