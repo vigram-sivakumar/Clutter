@@ -23,6 +23,7 @@ import {
   switchEditorMode,
   type BuildEditorExtensionsOptions,
 } from './codemirror/buildEditorExtensions';
+import { findVerticalScrollAncestor as findScrollableAncestor } from './codemirror/selectionDragScroll';
 import { caretBottomClearanceExtension } from './codemirror/caretBottomClearance';
 import { editorBottomClick, focusEditorBottom } from './codemirror/editorBottomClick';
 import { editorExitUp } from './codemirror/editorExitUp';
@@ -121,33 +122,6 @@ import { subscribeEnableEmojiLists } from '@shared/helpers/enableEmojiListsPrefe
 import { subscribeShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
 import { subscribeSystemLocale } from '@shared/helpers/time/dateLocale';
 import './editorSurfaceStyles';
-
-/**
- * Walks up from `el` to find the nearest ancestor that's actually the
- * page's scrolling element — `overflow-y: auto`/`scroll` in its computed
- * style, checked generically rather than matching a specific class name
- * (e.g. `Page.tsx`'s own `.page__content`) to avoid coupling this
- * feature-layer component to a particular page shell's internal DOM
- * structure; any host that scrolls its content via a CSS-overflow
- * ancestor works automatically. See `editorHistoryCache.ts`'s
- * `domScrollTop` doc comment for why this exists: CM6's own
- * `EditorView.scrollSnapshot()`/`scrollTo` only ever affect the editor's
- * *own* internal scroller (`.cm-scroller`), which is never the actual
- * scrolling element in this app's layout (`EditorView.lineWrapping` lets
- * editor content grow to full height; an ancestor scrolls instead) —
- * confirmed by direct measurement in the real app, not assumed.
- */
-function findScrollableAncestor(el: HTMLElement | null): HTMLElement | null {
-  let node = el?.parentElement ?? null;
-  while (node && node !== document.body) {
-    const overflowY = getComputedStyle(node).overflowY;
-    if (overflowY === 'auto' || overflowY === 'scroll') {
-      return node;
-    }
-    node = node.parentElement;
-  }
-  return null;
-}
 
 /** Keep the widget-owned DOM anchor stable while its React menu is open. */
 function setMediaMenuButtonOpen(button: HTMLElement, open: boolean, containerSelector?: string): void {
