@@ -1,4 +1,6 @@
 .menu {
+  --group-radius: var(--radius-xxl);
+  --group-padding: var(--group-padding);
   gap: var(--space-1);
   display: flex;
   flex-direction: column;
@@ -10,11 +12,15 @@
   overscroll-behavior: contain;
 
   background: var(--surface-secondary);
-  border-radius: var(--radius-xxl);
+  border-radius: var(--group-radius);
 
   padding: var(--space-6);
 
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-md);
+}
+
+.menu .entry.menu__item {
+  border-radius: max(0px, calc(var(--group-radius) - var(--group-padding)));
 }
 
 /* A menu is a flex column, so in a height-limited one (max-height, or a fixed height) its children would shrink to fit

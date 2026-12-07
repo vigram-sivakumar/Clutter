@@ -4,11 +4,17 @@
   height: fit-content;
 }
 .tabs--filled {
+  --group-radius: var(--radius-lg);
+  --group-padding: var(--group-padding);
   --tab-selected-surface: var(--surface-selected);
-  border-radius: var(--radius-lg);
+  border-radius: var(--group-radius);
   border: 0;
   background: var(--surface-layer);
   padding: var(--space-2);
+}
+
+.tabs--filled .tab {
+  border-radius: max(0px, calc(var(--group-radius) - var(--group-padding)));
 }
 [data-theme='light'] .tabs--filled {
   --tab-selected-surface: var(--surface-primary);

@@ -1,13 +1,19 @@
 .collection-header-actions__group {
+  --group-radius: var(--radius-lg);
+  --group-padding: var(--group-padding);
   display: flex;
   align-items: center;
   flex-shrink: 0;
   height: var(--height-xl);
   gap: var(--space-2);
-  border-radius: var(--radius-lg);
+  border-radius: var(--group-radius);
   padding: var(--space-2);
   background: var(--surface-raised);
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
+}
+
+.collection-header-actions__group > .button {
+  border-radius: max(0px, calc(var(--group-radius) - var(--group-padding)));
 }
 
 .collection-header-actions__add-menu-caret {

@@ -186,20 +186,21 @@
    vertically. A compact button group — subtle surface, small inner
    padding, small radius, a thin inset border and a medium shadow. */
 .property-list__url-actions {
+  --group-radius: var(--radius-sm);
+  --group-padding: var(--group-padding);
   display: flex;
   align-items: center;
   gap: var(--space-2);
   flex-shrink: 0;
 
   padding: var(--space-2);
-  border-radius: var(--radius-sm);
+  border-radius: var(--group-radius);
   background: var(--surface-layer);
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
 }
 
-/* The group's buttons share its small radius. */
 .property-list__url-actions .button {
-  border-radius: var(--radius-sm);
+  border-radius: max(0px, calc(var(--group-radius) - var(--group-padding)));
 }
 
 /* Lets the buttons keep Button's own `size="small"` height. Input.css's

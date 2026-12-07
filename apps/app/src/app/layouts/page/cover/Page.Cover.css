@@ -153,6 +153,8 @@
    hover-revealed unit, same top/right placement and opacity behavior the
    kebab button owned on its own before Save Position existed. */
 .page__cover__actions {
+  --group-radius: var(--radius-md);
+  --group-padding: var(--group-padding);
   position: absolute;
   top: 8px;
   right: 8px;
@@ -162,7 +164,7 @@
   align-items: center;
   gap: 2px;
   padding: 3px; /* Former 2px padding + 1px border. */
-  border-radius: var(--radius-md);
+  border-radius: var(--group-radius);
 
   opacity: 0;
   transition: opacity 160ms ease;
@@ -185,10 +187,8 @@
   opacity: 1;
 }
 
-.page__cover__menu,
-.page__cover__reposition,
-.page__cover__cancel-reposition {
-  border-radius: var(--radius-sm);
+.page__cover__actions > .button {
+  border-radius: max(0px, calc(var(--group-radius) - var(--group-padding)));
 }
 
 .page-cover__image {
