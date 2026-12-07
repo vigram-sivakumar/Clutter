@@ -120,6 +120,20 @@ export function leaveSemanticBlockMode(view: EditorView, scrollIntoView = false)
   return true;
 }
 
+/** One modifier-toggle owner. Null from the range resolver can also mean
+ * a protected fold; only explicitly toggling the sole selected unit
+ * dismisses the selection. */
+export function toggleSemanticSelection(view: EditorView, position: number): boolean {
+  const selected = selectedSemanticBlocks(view.state);
+  if (!inSemanticBlockMode(view.state) || !selected?.length) return false;
+  if (selected.length === 1 && position >= selected[0].from && position <= selected[0].to) {
+    return leaveSemanticBlockMode(view);
+  }
+  const selection = toggleSemanticBlock(view.state, position);
+  if (selection) applySemanticSelection(view, selection);
+  return true;
+}
+
 /** Shared widget entry point. A widget supplies source provenance, not
  * independent selection state. Modifier gestures use the same resolver
  * as the root selection lane. */
@@ -130,11 +144,12 @@ export function selectAtomicBlock(view: EditorView, from: number, to: number,
   const block = atomicBlockForSource(view.state, { from, to });
   if (!block) return false; // genuinely noncanonical: existing owner retains its contract
   const active = inSemanticBlockMode(view.state);
-  const selection = active && (gesture?.metaKey || gesture?.ctrlKey)
-    ? toggleSemanticBlock(view.state, block.from)
-    : active && gesture?.shiftKey
-      ? semanticBlockSpan(view.state, view.state.selection.main.anchor, block.from)
-      : semanticBlockSpan(view.state, block.from, block.from);
+  if (active && (gesture?.metaKey || gesture?.ctrlKey) && !gesture.shiftKey) {
+    return toggleSemanticSelection(view, block.from);
+  }
+  const selection = active && gesture?.shiftKey
+    ? semanticBlockSpan(view.state, view.state.selection.main.anchor, block.from)
+    : semanticBlockSpan(view.state, block.from, block.from);
   if (!selection) return true; // canonical ownership claimed; never bypass a fold guard
   view.focus();
   applySemanticSelection(view, selection);
