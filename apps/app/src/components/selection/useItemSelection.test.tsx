@@ -3,12 +3,13 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useItemSelection } from './useItemSelection';
+import { useEscape } from '@components/overlay/hooks/useEscape';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
-function Surface({ name, ids }: { name: string; ids: string[] }) {
-  const selection = useItemSelection(ids);
+function Surface({ name, ids, clearOnOutsideClick = false }: { name: string; ids: string[]; clearOnOutsideClick?: boolean }) {
+  const selection = useItemSelection(ids, { clearOnOutsideClick });
   return <div {...selection.scopeProps} aria-label={name}>
-    {ids.map(id => <button key={id} aria-pressed={selection.isChecked(id)}
+    {ids.map(id => <button key={id} data-tree-selection-id={id} aria-pressed={selection.isChecked(id)}
       onClick={event => { if (!selection.handleItemClick(id, event)) selection.toggle(id); }}>{name}:{id}</button>)}
     <input aria-label={`${name} field`} />
   </div>;
@@ -65,5 +66,65 @@ describe('shared item-selection ownership', () => {
     expect(pressed('tree', ids)).toEqual(['true','true','true']);
     expect(pressed('page', ids)).toEqual(['false','false','false']);
     platform.mockRestore();
+  });
+});
+
+
+describe('opt-in outside-click dismissal', () => {
+  const ids = ['a', 'b'];
+  const selectTree = () => {
+    fireEvent.click(item('tree', 'a'));
+    fireEvent.click(item('tree', 'b'));
+  };
+
+  it('clears on a primary press in another surface without preventing its own activation', () => {
+    const onClick = vi.fn();
+    render(<><Surface name="tree" ids={ids} clearOnOutsideClick /><button onClick={onClick}>Outside</button></>);
+    selectTree();
+    const outside = screen.getByRole('button', { name: 'Outside' });
+    expect(fireEvent.mouseDown(outside, { button: 0 })).toBe(true);
+    expect(pressed('tree', ids)).toEqual(['false', 'false']);
+    fireEvent.click(outside);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears in blank tree space and on editor fields, but not on eligible rows', () => {
+    render(<><Surface name="tree" ids={ids} clearOnOutsideClick /><textarea aria-label="Editor" /></>);
+    selectTree();
+    fireEvent.mouseDown(item('tree', 'a'), { button: 0 });
+    expect(pressed('tree', ids)).toEqual(['true', 'true']);
+    fireEvent.mouseDown(item('tree', 'a').closest('[data-item-selection-scope]')!, { button: 0 });
+    expect(pressed('tree', ids)).toEqual(['false', 'false']);
+    selectTree();
+    fireEvent.mouseDown(screen.getByLabelText('Editor'), { button: 0 });
+    expect(pressed('tree', ids)).toEqual(['false', 'false']);
+  });
+
+  it('does not clear on secondary presses, while dragging, or while an overlay owns the interaction', () => {
+    function OverlayFixture() {
+      useEscape({ open: true, onClose: () => {} });
+      return <button>Overlay action</button>;
+    }
+    const { rerender } = render(<Surface name="tree" ids={ids} clearOnOutsideClick />);
+    selectTree();
+    fireEvent.mouseDown(document.body, { button: 2 });
+    expect(pressed('tree', ids)).toEqual(['true', 'true']);
+    document.documentElement.setAttribute('data-pointer-drag', '');
+    try {
+      fireEvent.mouseDown(document.body, { button: 0 });
+      expect(pressed('tree', ids)).toEqual(['true', 'true']);
+    } finally {
+      document.documentElement.removeAttribute('data-pointer-drag');
+    }
+    rerender(<><Surface name="tree" ids={ids} clearOnOutsideClick /><OverlayFixture /></>);
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Overlay action' }), { button: 0 });
+    expect(pressed('tree', ids)).toEqual(['true', 'true']);
+  });
+
+  it('preserves the existing behaviour for collections that have not opted in', () => {
+    render(<Surface name="page" ids={ids} />);
+    fireEvent.click(item('page', 'a'));
+    fireEvent.mouseDown(document.body, { button: 0 });
+    expect(pressed('page', ids)).toEqual(['true', 'false']);
   });
 });
