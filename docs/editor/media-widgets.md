@@ -17,3 +17,8 @@ Owner-approved: distinguish the existing `.cm-note-embed__content` presentation 
 ### Embed title and path parity (2026-12-07)
 
 Approved 15px/24px document-body titles and 13px/20px UI-body paths/source hints, regular weight. The existing shared header stylesheet owns typography for note, invalid and embedded PDF titles; keep the standalone PDF viewer unchanged. Preserve existing colours, padding, controls and selection. Source-only candidate; typography assertions updated, regression/native verification deferred.
+
+
+### Semantic selection paint parity (2026-12-07)
+
+Supersedes mixed native text-range paint for canonical root media on pointer drag: existing semantic selection filter promotes a range touching a concealed media block to full canonical units. Rendering owners expose shared admission through the query facet; no independent widget selection data. Remove resting note/invalid surface fill only while the semantic halo is active, so the shared selection tint does not stack over a translucent card surface. Full halo follows existing overhang and one-pixel invalid caret reserve, with existing radius. Preserve unselected appearance, navigation reveal, ordinary read-only and legacy noncanonical behavior. Manual/native verification and regressions deferred.
