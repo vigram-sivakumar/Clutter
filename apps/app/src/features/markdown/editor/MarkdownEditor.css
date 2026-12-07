@@ -676,7 +676,7 @@
 .cm-editor .cm-fenced-code-bg:not(.cm-note-embed__content *)::before,
 .cm-editor .cm-media-block.cm-note-embed:not(.cm-note-embed--nested):not(.cm-note-embed__content *)::before,
 .cm-editor .cm-pdf-embed-container:not(.cm-note-embed__content *) {
-  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-xs);
+  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
 }
 
 /*

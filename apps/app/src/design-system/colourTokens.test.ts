@@ -42,7 +42,7 @@ describe('shared foreground colour contract', () => {
     expect(read('components/button/Button.css')).toMatch(/\.button--primary\s*\{[^}]*background:\s*var\(--surface-brand\);[^}]*color:\s*var\(--foreground-on-brand\);/);
     const collection = read('app/layouts/page/body/CollectionHeaderAction.css');
     expect(collection).not.toMatch(/--surface-brand|--foreground-on-brand/);
-    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\),\s*var\(--shadow-xs\)/);
+    expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--radius-lg\);[^}]*padding:\s*var\(--space-2\);[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\),\s*var\(--shadow-sm\)/);
     expect(collection).toMatch(/\.collection-header-actions__add-button-divider\s*\{[^}]*background:\s*var\(--border-strong\)/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--border-inset-strong\);/);
@@ -237,10 +237,10 @@ describe('shared border colour contract', () => {
     expect(empty).toContain('background: transparent;');
     expect(empty).not.toMatch(/border(?:-color)?:/);
     expect(cards).toMatch(/\.collection-card\s*\{[^}]*padding:\s*1px;/);
-    expect(cards).toMatch(/\.collection-card\s*\{[^}]*box-shadow:\s*var\(--ring-outer\),\s*var\(--shadow-xs\);/);
+    expect(cards).toMatch(/\.collection-card\s*\{[^}]*box-shadow:\s*var\(--ring-outer\),\s*var\(--shadow-sm\);/);
     expect(empty).toContain('box-shadow: var(--border-inset-subtle);');
     expect(cards).toMatch(/\.collection-card--empty::after\s*\{[^}]*box-shadow:\s*none;/);
-    expect(empty).not.toContain('--shadow-xs');
+    expect(empty).not.toContain('--shadow-sm');
     expect(cards.match(/\.collection-card--empty:hover\s*\{([^}]+)\}/)?.[1]).not.toContain('box-shadow:');
     expect(cards).toMatch(/\.collection-card::after\s*\{[^}]*box-shadow:\s*var\(--ring-inner\)/);
     expect(entry).not.toMatch(/\.collection-entry--folder-card/);
@@ -568,7 +568,7 @@ describe('shared horizontal rule and embed surface contract', () => {
     expect(table).toContain('--cm-table-fade-surface: var(--surface-secondary);');
     // The existing background painters share one scoped elevation rule.
     const elevation = editor.match(/\.cm-editor \.cm-fenced-code-bg:not\(\.cm-note-embed__content \*\)::before,\s*\.cm-editor \.cm-media-block\.cm-note-embed:not\(\.cm-note-embed--nested\):not\(\.cm-note-embed__content \*\)::before,\s*\.cm-editor \.cm-pdf-embed-container:not\(\.cm-note-embed__content \*\)\s*\{([^}]+)\}/)?.[1];
-    expect(elevation).toContain('box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-xs);');
+    expect(elevation).toContain('box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);');
     expect(editor).toMatch(/\.cm-note-embed__content \.cm-fenced-code-bg::before\s*\{[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
     expect(pdf).toMatch(/\.cm-note-embed__content \.cm-pdf-embed-container\s*\{[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
     expect(editor).not.toMatch(/\.cm-fenced-code-bg--folded::before\s*\{/);
@@ -707,7 +707,7 @@ describe('component-local selected tab surface contract', () => {
     expect(css).toMatch(/\.tabs--flat \.tab--active\s*\{[^}]*background:\s*transparent/);
     expect(css).toMatch(/\.tabs--flat \.tab--active::before\s*\{[^}]*background:\s*var\(--foreground-primary\)/);
     expect(css).toMatch(/(?:^|\n)\.tab--active\s*\{[^}]*color:\s*var\(--foreground-primary\);/);
-    expect(css).toMatch(/\.tabs--filled \.tab--active\s*\{[^}]*background:\s*var\(--tab-selected-surface\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\),\s*var\(--shadow-xs\)/);
+    expect(css).toMatch(/\.tabs--filled \.tab--active\s*\{[^}]*background:\s*var\(--tab-selected-surface\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\),\s*var\(--shadow-sm\)/);
   });
 });
 
@@ -881,9 +881,9 @@ describe('component-local overlay scrim contract', () => {
 
 
 describe('raised surface elevation and finish', () => {
-  it('retires extra-large elevation in app and public-site sources', () => {
+  it('retires extra-small and extra-large elevation in app and public-site sources', () => {
     const consumers = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
-      .filter(path => /--shadow-xl\b/.test(readFileSync(path, 'utf8')));
+      .filter(path => /--shadow-(?:xs|xl)\b/.test(readFileSync(path, 'utf8')));
     expect(consumers).toEqual([]);
   });
 
@@ -895,22 +895,16 @@ describe('raised surface elevation and finish', () => {
       if (value === undefined) throw new Error('Missing shadow token value: ' + name);
       return value.replace(/\s+/g, ' ').replace(/(?<![\d.])\.(\d+)/g, '0.$1').trim();
     });
-    // Light reference elevation excludes the independent exterior ring; dark and LG remain at the accepted baseline.
+    // SM preserves the former app XS recipe; DOC shares geometry across themes.
     for (const [name, dark, light] of [
-      ['xs', '0 1px 1px 0 rgba(0, 0, 0, 0.08), 0 3px 3px 0 rgba(0, 0, 0, 0.07), 0 6px 4px 0 rgba(0, 0, 0, 0.04), 0 11px 4px 0 rgba(0, 0, 0, 0.01), 0 17px 5px 0 rgba(0, 0, 0, 0)', '0 1px 2px rgba(0, 0, 0, 0.025), 0 3px 6px rgba(0, 0, 0, 0.035)'],
-      ['sm', '0 1px 1.5px rgba(0, 0, 0, 0.14), 0 2.5px 4px rgba(0, 0, 0, 0.16)', '0px 2px 4px 0px rgba(0, 0, 0, .07), 0px 8px 8px 0px rgba(0, 0, 0, .06), 0px 18px 11px 0px rgba(0, 0, 0, .04), 0px 32px 13px 0px rgba(0, 0, 0, .01), 0px 51px 14px 0px rgba(0, 0, 0, 0)'],
+      ['sm', '0 1px 1px 0 rgba(0, 0, 0, 0.08), 0 3px 3px 0 rgba(0, 0, 0, 0.07), 0 6px 4px 0 rgba(0, 0, 0, 0.04), 0 11px 4px 0 rgba(0, 0, 0, 0.01), 0 17px 5px 0 rgba(0, 0, 0, 0)', '0 1px 2px rgba(0, 0, 0, 0.025), 0 3px 6px rgba(0, 0, 0, 0.035)'],
       ['md', '0 2px 4px rgba(0, 0, 0, 0.1), 0 8px 8px rgba(0, 0, 0, 0.09), 0 18px 11px rgba(0, 0, 0, 0.05), 0 32px 13px rgba(0, 0, 0, 0.01)', '0px 4px 9px 0px rgba(0, 0, 0, .07), 0px 16px 16px 0px rgba(0, 0, 0, .06), 0px 36px 22px 0px rgba(0, 0, 0, .04), 0px 65px 26px 0px rgba(0, 0, 0, .01), 0px 101px 28px 0px rgba(0, 0, 0, 0)'],
       ['lg', '0 4px 9px rgba(0, 0, 0, 0.12), 0 16px 16px rgba(0, 0, 0, 0.1), 0 36px 22px rgba(0, 0, 0, 0.06), 0 65px 26px rgba(0, 0, 0, 0.02)', '0 4px 8px rgba(0, 0, 0, 0.03), 0 16px 32px rgba(0, 0, 0, 0.05)'],
-      ['doc', '0 1px 1px -0.5px rgba(0, 0, 0, 0.1), 0 3px 3px -1.5px rgba(0, 0, 0, 0.1), 0 6px 6px -3px rgba(0, 0, 0, 0.1), 0 12px 12px -6px rgba(0, 0, 0, 0.08), 0 24px 24px -12px rgba(0, 0, 0, 0.08)', '0px 3px 6px -4px rgba(0, 0, 0, 0.035), 0px 8px 16px -10px rgba(0, 0, 0, 0.025)'],
+      ['doc', '0 3px 6px -4px rgba(0, 0, 0, 0.12), 0 8px 16px -10px rgba(0, 0, 0, 0.08)', '0px 3px 6px -4px rgba(0, 0, 0, 0.035), 0px 8px 16px -10px rgba(0, 0, 0, 0.025)'],
     ] as const) {
       const normalizedLight = light.replace(/(?<![\d.])\.(\d+)/g, '0.$1');
       expect(get(app, name)).toEqual([dark, normalizedLight]);
-      // Public-site implementation review is deferred; keep its existing
-      // elevation baseline rather than enforcing the app's new palette.
-      const webLight = name === 'xs'
-        ? '0px 1px 1px 0px rgba(0, 0, 0, 0.04), 0px 3px 3px 0px rgba(0, 0, 0, 0.04), 0px 6px 4px 0px rgba(0, 0, 0, 0.02), 0px 11px 4px 0px rgba(0, 0, 0, 0.01), 0px 17px 5px 0px rgba(0, 0, 0, 0)'
-        : normalizedLight;
-      expect(get(web, name)).toEqual([webLight, dark]);
+      expect(get(web, name)).toEqual([normalizedLight, dark]);
     }
 
 
@@ -921,8 +915,8 @@ describe('raised surface elevation and finish', () => {
   it('keeps elevation tokens independent of all explicit inner and outer rings', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
-      const declarations = [...css.matchAll(/--shadow-(?:xs|sm|md|lg|doc):\s*([^;]+);/g)];
-      expect(declarations).toHaveLength(10);
+      const declarations = [...css.matchAll(/--shadow-(?:sm|md|lg|doc):\s*([^;]+);/g)];
+      expect(declarations).toHaveLength(8);
       for (const [, value] of declarations) {
         expect(value).not.toMatch(/\binset\b|var\(--ring-/);
         expect(value).not.toMatch(/(?:^|,)\s*0(?:px)?\s+0(?:px)?\s+0(?:px)?\s+1px\b/);
@@ -970,7 +964,7 @@ describe('simplified raised surface boundaries', () => {
       ['components/picker-list/PickerList.css', 'md'],
       ['components/property-list/PropertyList.css', 'sm'],
       ['features/markdown/editor/codemirror/completionPopup/completionPopupTheme.ts', 'md'],
-      ['features/collection/components/entry/CollectionEntry.css', 'xs'],
+      ['features/collection/components/entry/CollectionEntry.css', 'sm'],
     ] as const;
     for (const [path, elevation] of expected) {
       expect(readFileSync(join(src, path), 'utf8')).toContain(
@@ -980,7 +974,7 @@ describe('simplified raised surface boundaries', () => {
     const cover = readFileSync(join(src, 'app/layouts/page/cover/Page.Cover.css'), 'utf8');
     expect(cover).toMatch(/\.page__cover__actions\s*\{[^}]*background:\s*var\(--surface-raised\);/);
     expect(readFileSync(join(src, 'features/collection/components/entry/CollectionEntry.css'), 'utf8')).toMatch(/\.collection-entry__actions\s*\{[^}]*background:\s*var\(--surface-raised\);/);
-    expect(cover).toMatch(/box-shadow: var\(--ring-inner\),\s*var\(--ring-outer\), var\(--shadow-xs\);/);
+    expect(cover).toMatch(/box-shadow: var\(--ring-inner\),\s*var\(--ring-outer\), var\(--shadow-sm\);/);
     expect(readFileSync(join(src, 'components/input/Input.css'), 'utf8')).toContain('box-shadow: var(--border-inset-strong);');
     expect(readFileSync(join(src, 'components/property-list/PillListEditor.css'), 'utf8')).toContain('box-shadow: var(--border-inset-strong);');
   });
@@ -1015,7 +1009,7 @@ describe('flat and elevated surface roles', () => {
     expect(media).toMatch(/\.collection-media::after\s*\{[^}]*box-shadow:\s*var\(--border-inset-subtle\);[^}]*pointer-events:\s*none;/);
     expect(media).toContain('inset 0 0 0 1px var(--border-accent)');
     const controls = readFileSync(join(src, 'features/markdown/editor/codemirror/mediaPresentation/MediaFloatingControls.css'), 'utf8');
-    expect(controls).toContain('var(--ring-inner), var(--ring-outer), var(--shadow-xs)');
+    expect(controls).toContain('var(--ring-inner), var(--ring-outer), var(--shadow-sm)');
   });
 });
 

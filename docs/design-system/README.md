@@ -323,3 +323,8 @@ Owner approved a dedicated scoped Markdown divider colour: light neutral-300 (#B
 #### Placeholder opacity — 2026-12-07
 
 Owner retained low/medium/high opacity names and values, and approved low (30%) for text placeholders. Page title (including read-only and public-site equivalent), shared EditableText, Input, placeholder utility and new-property placeholder text use opacity-low with their existing foreground-tertiary colour. Persisted sidebar fallback labels, property icon, image placeholders, unresolved/invalid status styles and disabled states are unchanged. No layout or token changes. At 30% over tertiary foreground, placeholder contrast is intentionally faint; native visual verification pending. Updated typography assertions; no full regression or main merge.
+
+
+### 2026-12-07 — Elevation consolidation and document shadow
+
+Owner approved retiring shadow-xs and replacing the old shadow-sm recipe with the former app XS values, preserving existing card, tab, embed and button-group elevation exactly. Alerts and URL property actions now use the same compact recipe. Align the public-site SM recipe with the app, including the previously divergent light value. Keep shadow-md and shadow-lg unchanged pending a separate hierarchy review. Keep the dedicated shadow-doc name and the exact light recipe; dark now uses identical two-layer geometry with 12% and 8% black opacity, respectively. Inner/outer rings, border treatments, geometry and interaction are unchanged. Update source contracts for four elevation roles and XS retirement; native visual verification and automated tests remain pending. No full regression or main merge.

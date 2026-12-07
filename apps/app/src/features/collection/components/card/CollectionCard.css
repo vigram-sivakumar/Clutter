@@ -15,7 +15,7 @@
   min-width: 0;
   overflow: hidden;
   background: var(--surface-raised);
-  box-shadow: var(--ring-outer), var(--shadow-xs);
+  box-shadow: var(--ring-outer), var(--shadow-sm);
   padding: 1px; /* Preserve the former border's layout footprint. */
   border-radius: var(--radius-lg);
   transition: background-color 120ms ease;
