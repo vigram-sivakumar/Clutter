@@ -217,6 +217,39 @@ describe('empty page drag ownership', () => {
     expect(view.state.selection.main.head).toBe(0);
   });
 
+  it('shows a transient marquee only while dragging, and preserves the selected blocks on release', () => {
+    const { view, body } = pageFixture();
+    const marquee = () => document.querySelector<HTMLElement>('.cm-semantic-block-marquee');
+    mouse(body, 'mousedown', 900, 105, 1);
+    expect(marquee()).toBeNull();
+    mouse(document, 'mousemove', 700, 150, 1);
+    expect(marquee()?.getAttribute('aria-hidden')).toBe('true');
+    expect(marquee()?.style.left).toBe('700px');
+    expect(marquee()?.style.top).toBe('105px');
+    expect(marquee()?.style.width).toBe('200px');
+    expect(marquee()?.style.height).toBe('45px');
+    mouse(document, 'mouseup', 700, 150, 0);
+    expect(marquee()).toBeNull();
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('removes the marquee on window blur and on editor destruction', () => {
+    const { view, body } = pageFixture();
+    const marquee = () => document.querySelector('.cm-semantic-block-marquee');
+    mouse(body, 'mousedown', 900, 105, 1);
+    mouse(document, 'mousemove', 700, 150, 1);
+    expect(marquee()).not.toBeNull();
+    window.dispatchEvent(new Event('blur'));
+    expect(marquee()).toBeNull();
+    mouse(body, 'mousedown', 900, 105, 1);
+    mouse(document, 'mousemove', 700, 150, 1);
+    expect(marquee()).not.toBeNull();
+    views.splice(views.indexOf(view), 1);
+    view.destroy();
+    expect(marquee()).toBeNull();
+  });
+
   it('does not select a phantom block when dragging only below the document', () => {
     const { view, body } = pageFixture();
     expect(blockSelectionForSweep(view, 120, 160)).toBeNull();
