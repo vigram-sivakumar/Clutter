@@ -625,6 +625,39 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     expect(view.state.doc.toString()).toBe(TABLE);
   });
 
+  it.each([
+    { start: [0, 0], moves: ['ArrowRight'], head: [0, 1], text: 'Role' },
+    { start: [0, 0], moves: ['ArrowRight', 'ArrowDown'], head: [1, 1], text: 'Designer' },
+    { start: [1, 1], moves: ['ArrowLeft'], head: [1, 0], text: 'Vik' },
+    { start: [1, 1], moves: ['ArrowLeft', 'ArrowUp'], head: [0, 0], text: 'Name' },
+  ])('Enter resumes a cell range at its head: $text', ({ start, moves, head, text }) => {
+    const view = mount(TABLE, false);
+    view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+    const c = view.plugin(tableCellEditor)!;
+    const depth = undoDepth(view.state);
+    clickCell(findCell(view, start[0] === 0 ? 'Name' : 'Designer'));
+    key(c.nested!.contentDOM, 'Escape');
+    let row = start[0]!;
+    let col = start[1]!;
+    for (const move of moves) {
+      key(host(view, row, col), move, true);
+      if (move === 'ArrowRight') col++;
+      if (move === 'ArrowLeft') col--;
+      if (move === 'ArrowDown') row++;
+      if (move === 'ArrowUp') row--;
+    }
+    expect(selected(view).length).toBeGreaterThan(1);
+    key(host(view, head[0]!, head[1]!), 'Enter');
+    const nested = c.nested!;
+    expect(nested.state.doc.toString()).toBe(text);
+    expect(nested.state.selection.main.empty).toBe(true);
+    expect(nested.state.selection.main.head).toBe(text.length);
+    expect(document.activeElement).toBe(nested.contentDOM);
+    expect(selected(view)).toEqual([]);
+    expect(view.state.doc.toString()).toBe(TABLE);
+    expect(undoDepth(view.state)).toBe(depth);
+  });
+
   it('Enter from whole-table selection edits the first cell rather than navigating vertically', () => {
     const view = mount(TABLE, false);
     const c = view.plugin(tableCellEditor)!;
