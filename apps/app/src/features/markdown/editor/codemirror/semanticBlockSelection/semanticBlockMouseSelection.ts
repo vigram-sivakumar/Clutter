@@ -55,28 +55,17 @@ export function blockSelectionForSweep(view: EditorView, origin: number, current
     : semanticBlockSpan(view.state, last.from, first.from);
 }
 
-/** Check actual painted text on this visual line. Text between words,
- * code indentation, and wrapped text are still native text targets. */
-function isUnusedLineArea(view: EditorView, line: HTMLElement, event: MouseEvent): boolean {
-  const doc = line.ownerDocument;
-  const range = doc.createRange();
-  if (typeof range.getClientRects !== 'function') return false;
-  const walker = doc.createTreeWalker(line, 4); // NodeFilter.SHOW_TEXT
-  let left = Infinity, right = -Infinity;
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const parent = node.parentElement;
-    if (!parent || parent.closest('button, [contenteditable="false"], .cm-widgetBuffer')) continue;
-    range.selectNodeContents(node);
-    for (const rect of Array.from(range.getClientRects())) {
-      if (rect.width <= 0 || event.clientY < rect.top || event.clientY > rect.bottom) continue;
-      left = Math.min(left, rect.left);
-      right = Math.max(right, rect.right);
-    }
+/** An editable source line owns native caret placement and text dragging
+ * across its entire width, including its trailing horizontal whitespace
+ * and every wrapped visual row. Only a genuinely blank physical line
+ * may initiate a structural sweep. Fail closed for unmappable DOM. */
+function isBlankSourceLine(view: EditorView, line: HTMLElement): boolean {
+  try {
+    const pos = view.posAtDOM(line, 0);
+    return view.state.doc.lineAt(pos).text.trim() === '';
+  } catch {
+    return false;
   }
-  if (right !== -Infinity) return event.clientX < left - 2 || event.clientX > right + 2;
-  const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
-  const caret = pos === null ? null : view.coordsAtPos(pos);
-  return caret !== null && (event.clientX > caret.right + 12 || event.clientX < caret.left - 12);
 }
 
 /** Only a line that actually owns a concealed standalone media widget
@@ -149,7 +138,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
         if (ownedLine.classList.contains('cm-code-block-line')) return null;
         mediaBlock = mediaBlockInLine(view, ownedLine);
         if (!mediaBlock && ownedLine.querySelector(':scope > .cm-media-block')) return null;
-        if (!mediaBlock && !isUnusedLineArea(view, ownedLine, event)) return null;
+        if (!mediaBlock && !isBlankSourceLine(view, ownedLine)) return null;
       } else if (target !== view.dom && target !== view.scrollDOM && target !== view.contentDOM &&
           !target.matches('.cm-block-separator, .cm-lineWrapping')) return null;
     }
