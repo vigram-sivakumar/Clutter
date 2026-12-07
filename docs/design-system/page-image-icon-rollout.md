@@ -23,3 +23,14 @@ A user-picked local path is temporary dialog state only. An imported, indexed va
 
 Phase 5B: complete consumer and obsolete UI audit; review invalid/missing-reference policy against the approved current contract (archived historical plan contains earlier cleanup guidance; current resolver intentionally retains missing references), upload failure and concurrency edges, and review image outline/fallback geometry in native WebKit. Phase 6: exact final candidate typecheck, focused/affected tests, full portable regression/build, native checks and owner-approved fast-forward promotion. No runtime test command was invoked in this remote editing session; no green result or native acceptance claimed. The full regression suite remains deferred at the owner's instruction. No changes to the collection Add card, colours, tags, editor interactions or main branch.
 
+
+## Phase 5B — consumer parity checkpoint
+
+Source baseline `7645f8349c644d521727454619e6607e6ee8a27b`. UI/Features and Composition Root only. Frozen specification §§11–12; rules 5–7 and 11; ADR-048, ADR-081. Existing Application resolver `resolveIconImageForDisplay(reference: string | null | undefined): string | null` remains the only reference-to-URL owner. No aggregate API, persistence, Sync, import, template-application policy, selection, navigation or Markdown changes; no durability guarantee change.
+
+| Contract | Owner and entrypoints | Preserve / correction | Required assertions | Evidence |
+| --- | --- | --- | --- | --- |
+| All existing template/folder identities | buildNoteLocationFolders, DefaultNoteLocationSetting, PreferredTemplates, TemplateSuggestions | Carry iconImage in the existing DTO and AppIcon; keep ordering, selection, settings writes and text-only trigger. Measure template row after identity changes. | Folder adapter, default-location fallback, preference picker/row, template suggestion selection tests; prior assertions retained. | Source reviewed; unexecuted |
+| Active Space resolution | ActiveSpaceSettingsDialog (sibling of AppLayout), IdentityImageContext | Same indexed resolver, scoped to live Application; none while closed. No second resolver or cache. | Real Application/Settings integration, reference resolution and null Application, existing shell continuity tests retained. | Source reviewed; unexecuted |
+
+Remaining: raw DOM emoji fallback parity, source-wide consumer and duplication audit, admission/failure and asset rewrite lifecycle, documentation. Current media rollout explicitly retains missing/conflicting references without destructive repair. No full regression, focused checks, build or native checks executed; no acceptance or main promotion.

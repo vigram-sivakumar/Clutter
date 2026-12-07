@@ -79,6 +79,12 @@ describe('buildNoteLocationFolders', () => {
     expect(buildNoteLocationFolders(selector)[0]?.emoji).toBe('🍎');
   });
 
+  it("carries a folder's image reference without inventing an emoji", () => {
+    const projects = folder('p', 'Projects');
+    const { selector } = setup([{ ...projects, metadata: { ...projects.metadata, iconImage: 'Attachments/logo.png' } }]);
+    expect(buildNoteLocationFolders(selector)[0]).toMatchObject({ id: 'p', emoji: null, iconImage: 'Attachments/logo.png' });
+  });
+
   it('leaves out Inbox, Templates, Daily Notes, Archive, Assets, hidden folders and what is inside them', () => {
     const templates = folder('t', 'Templates');
     const hidden = folder('hid', '.Hidden');

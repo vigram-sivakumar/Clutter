@@ -6,7 +6,15 @@ import { useEffect, type ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { isTauri } from '@tauri-apps/api/core';
-import type { Application } from '@core/application/Application';
+import { Application } from '@core/application/Application';
+import { Vault } from '@core/vault/models/Vault';
+import { VaultProjectionBuilder } from '@core/vault/knowledge/VaultProjectionBuilder';
+import { KnowledgeGraph } from '@core/vault/models/graph/KnowledgeGraph';
+import { PageCreator } from '@core/application/page/PageCreator';
+import { PageFactory } from '@core/application/page/PageFactory';
+import { UuidGenerator } from '@core/shared/identity/UuidGenerator';
+import { DailyNoteService } from '@core/application/daily-notes/DailyNoteService';
+import { browserCoverImageUrlResolver } from '@core/vault/providers/BrowserCoverImageUrlResolver';
 import { openVaultFileSystem } from '@core/vault/providers/openVaultFileSystem';
 import { flushWorkspaceStateWrites } from '@core/vault/initialize/workspaceStateFile';
 import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSystem';
@@ -118,6 +126,25 @@ const dialog = () => document.querySelector('.settings') as HTMLElement | null;
 const nameField = () => screen.getByLabelText('Space name') as HTMLInputElement;
 
 describe('ActiveSpaceSettingsDialog: the persistent Settings shell', () => {
+  it('resolves resource images in the persistent Settings shell outside AppLayout', async () => {
+    const root = '/s/Alpha';
+    const fileSystem = new InMemoryVaultFileSystem({ '/outside/logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>' });
+    const vault = new Vault(root, [], [], [], [], [], new KnowledgeGraph([]), new VaultProjectionBuilder());
+    const application = new Application(vault, fileSystem, browserCoverImageUrlResolver);
+    application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
+    const id = await application.folderOperations.create('Projects', null);
+    const reference = await application.importResourceIconAsset('/outside/logo.svg');
+    await application.folderOperations.updateMetadata(id, { iconImage: reference });
+    const spaces = spacesApi(root, { [root]: 'Alpha' });
+    const { rerender } = render(<Page spaces={spaces} application={application} />);
+    fireEvent.click(within(document.querySelector('.settings-sidebar') as HTMLElement).getByText('Notes'));
+    fireEvent.click(screen.getByRole('button', { name: /^Default note location:/ }));
+    const row = screen.getByRole('menuitem', { name: 'Projects' });
+    expect(row.querySelector('img')?.getAttribute('src')).toBe(root + '/' + reference);
+    rerender(<Page spaces={spaces} application={null} busy />);
+    expect(document.querySelector('img[src="' + root + '/' + reference + '"]')).toBeNull();
+  });
+
   it('stays the same mounted dialog through a successful rename, and reconnects to the renamed Space', () => {
     const before = fakeApplication();
     const after = fakeApplication();

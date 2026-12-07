@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Settings } from '../Settings';
+import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import {
   DefaultNoteLocationSetting,
   type NoteLocationOption,
@@ -160,6 +161,23 @@ describe('DefaultNoteLocationSetting', () => {
     open();
     expect(screen.getByRole('menuitem', { name: /Alpha/ }).textContent).toContain('🍎');
     expect(screen.getByRole('menuitem', { name: 'Beta' }).querySelector('.entry__leading svg')).not.toBeNull();
+  });
+
+  it('renders the folder image with the existing glyph as loading and error fallback', () => {
+    const { source } = makeSource([{ ...folder('a', 'Alpha'), iconImage: 'Attachments/logo.png' }]);
+    render(<IdentityImageContext.Provider value={reference => 'asset://' + reference}>
+      <DefaultNoteLocationSetting source={source} />
+    </IdentityImageContext.Provider>);
+    open();
+    const row = screen.getByRole('menuitem', { name: 'Alpha' });
+    const img = row.querySelector('img')!;
+    expect(img).toHaveAttribute('src', 'asset://Attachments/logo.png');
+    expect(row.querySelector('[data-icon="folder"] svg')).not.toBeNull();
+    fireEvent.load(img);
+    expect(row.querySelector('[data-icon="folder"] svg')).toBeNull();
+    fireEvent.error(img);
+    expect(row.querySelector('img')).toBeNull();
+    expect(row.querySelector('[data-icon="folder"] svg')).not.toBeNull();
   });
 
   it('follows folders being created, renamed, moved and deleted while it is open', () => {

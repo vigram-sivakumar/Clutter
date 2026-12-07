@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PreferredTemplatesStore } from '@core/application/templates/PreferredTemplatesStore';
 import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSystem';
 import { AppIcon } from '@shared/icon';
+import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import type { CollectionEntryModel } from '@features/collection/page/CollectionEntryModel';
 import { PreferredTemplates, type TemplatesSource } from './PreferredTemplates';
 import { Settings } from '../Settings';
@@ -187,6 +188,24 @@ describe('PreferredTemplates — selected templates', () => {
     pick('Meeting'); // 📅
     const leading = rows()[0]!.querySelector('.entry__leading')!;
     expect(leading.querySelector('.emoji-icon')).toHaveTextContent('📅');
+    expect(leading.querySelector('svg')).toBeNull();
+  });
+
+  it('uses the template image in the picker and the chosen preference row', async () => {
+    const imageTemplate = { ...JOURNAL, iconImage: 'Attachments/logo.png' };
+    const store = await PreferredTemplatesStore.load(new InMemoryVaultFileSystem(), ROOT);
+    render(<IdentityImageContext.Provider value={reference => 'asset://' + reference}>
+      <PreferredTemplates templates={sourceFor(store, () => [imageTemplate])} />
+    </IdentityImageContext.Provider>);
+    fireEvent.click(chooseButton());
+    const pickerImage = screen.getByText('Journal').closest('.entry')?.querySelector('img');
+    expect(pickerImage?.getAttribute('src')).toBe('asset://Attachments/logo.png');
+    fireEvent.click(screen.getByText('Journal'));
+    const leading = rows()[0]!.querySelector('.entry__leading')!;
+    const image = leading.querySelector('img')!;
+    expect(image.getAttribute('src')).toBe('asset://Attachments/logo.png');
+    expect(leading.querySelector('[data-icon="template"] svg')).not.toBeNull();
+    fireEvent.load(image);
     expect(leading.querySelector('svg')).toBeNull();
   });
 

@@ -18,5 +18,6 @@ export function buildNoteLocationFolders(membershipSelector: MembershipSelector)
     title: item.title,
     parentPath: (item.ancestors ?? []).map((ancestor) => ancestor.title).join(' / '),
     emoji: item.emoji,
+    ...(item.iconImage && { iconImage: item.iconImage }),
   }));
 }

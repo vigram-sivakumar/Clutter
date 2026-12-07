@@ -12,6 +12,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CollectionEntryModel } from '@features/collection/page/CollectionEntryModel';
 import { TemplateSuggestions } from './TemplateSuggestions';
+import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 
 function template(
   id: string,
@@ -124,6 +125,19 @@ describe('TemplateSuggestions', () => {
     ).toEqual(['📅', null, '📝']);
     // The one without an emoji falls back to the template icon (an svg), not an empty slot.
     expect(leadings[1]!.querySelector('svg')).not.toBeNull();
+  });
+
+  it('renders the image identity without changing template selection', () => {
+    const item = { ...template('a', 'Meeting'), iconImage: 'Attachments/logo.png' };
+    const onSelect = vi.fn();
+    const { container } = render(<IdentityImageContext.Provider value={reference => 'asset://' + reference}>
+      <TemplateSuggestions templates={[item]} onSelect={onSelect} onOverflowClick={NO_OVERFLOW_CLICK} />
+    </IdentityImageContext.Provider>);
+    const image = container.querySelector('[data-suggestion="template"] img')!;
+    expect(image.getAttribute('src')).toBe('asset://Attachments/logo.png');
+    fireEvent.load(image);
+    fireEvent.click(screen.getByText('Meeting'));
+    expect(onSelect).toHaveBeenCalledWith(item);
   });
 
   it('renders without entries for an empty array', () => {

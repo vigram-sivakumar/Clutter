@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { isTauri } from '@tauri-apps/api/core';
 import type { Application } from '@core/application/Application';
 import { VaultPath } from '@core/vault/ingest/VaultPath';
@@ -50,7 +51,9 @@ export function ActiveSpaceSettingsDialog({ application, busy = false }: ActiveS
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [application, activePath, registeredPaths?.join('\n')]);
 
+  // Settings is a persistent sibling of AppLayout. Resolve identities only against the live Space.
   return (
+    <IdentityImageContext.Provider value={reference => application?.resolveIconImageForDisplay(reference) ?? null}>
     <SettingsDialog
       vaultFolderName={VaultPath.filename(activePath)}
       spaces={spaces?.spaces}
@@ -85,5 +88,6 @@ export function ActiveSpaceSettingsDialog({ application, busy = false }: ActiveS
       onResetSettings={onResetSettings}
       {...sources}
     />
+    </IdentityImageContext.Provider>
   );
 }

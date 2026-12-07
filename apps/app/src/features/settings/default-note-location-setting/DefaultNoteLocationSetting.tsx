@@ -16,6 +16,7 @@ export interface NoteLocationOption {
   /** Its ancestors' names, outermost first, joined by " / "; empty for a top-level folder. */
   readonly parentPath: string;
   readonly emoji?: string | null;
+  readonly iconImage?: string | null;
 }
 
 /** What the setting needs from the open Space; supplied by whoever renders Settings (the sidebar). */
@@ -99,7 +100,7 @@ export function DefaultNoteLocationSetting({ source }: DefaultNoteLocationSettin
                 <MenuItem
                   key={folder.id}
                   aria-current={folder.id === selected?.id || undefined}
-                  leading={<AppIcon icon={getPageIcon('folder')} emoji={folder.emoji} />}
+                  leading={<AppIcon icon={getPageIcon('folder')} emoji={folder.emoji} iconImage={folder.iconImage} />}
                   trailing={folder.id === selected?.id ? <AppIcon icon="tick" /> : undefined}
                   onClick={() => {
                     source?.select(folder.id);

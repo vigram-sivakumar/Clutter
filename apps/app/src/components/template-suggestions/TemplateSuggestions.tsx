@@ -46,7 +46,7 @@ export function TemplateSuggestions({
   const signature = templates
     .map(
       (template) =>
-        `${template.id}\n${template.values.name}\n${template.emoji ?? ''}`
+        `${template.id}\n${template.values.name}\n${template.emoji ?? ''}\n${template.iconImage ?? ''}`
     )
     .join('\u0000');
 
@@ -159,7 +159,7 @@ export function TemplateSuggestions({
               className="template-suggestions__item"
               data-suggestion="template"
               onClick={() => onSelect(template)}
-              leading={<AppIcon icon="template" emoji={template.emoji} />}
+              leading={<AppIcon icon="template" emoji={template.emoji} iconImage={template.iconImage} />}
             >
               <span className="truncate">{template.values.name}</span>
             </Entry>

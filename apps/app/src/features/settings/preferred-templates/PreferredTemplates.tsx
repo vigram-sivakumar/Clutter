@@ -84,13 +84,13 @@ export function PreferredTemplates({
   const defaultTemplate = available.find((template) => template.id === defaultId);
 
   // One Entry row for a template, drawn as every other template row is (the "Start with template" suggestions,
-  // the picker): the note's own emoji when it has one, otherwise the Template icon. `template.icon` is the generic
+  // the picker): the note's own image or emoji when it has one, otherwise the Template icon. `template.icon` is the generic
   // note-type icon of the collection entry, which is not a template's icon. The whole row opens the template, after
   // closing Settings so the note isn't opened behind the dialog; the trailing button only removes the preference.
   const templateRow = (template: CollectionEntryModel, onRemove: () => void) => (
     <Entry
       key={template.id}
-      leading={<AppIcon icon="template" emoji={template.emoji} />}
+      leading={<AppIcon icon="template" emoji={template.emoji} iconImage={template.iconImage} />}
       onClick={() => {
         onCloseSettings?.();
         templates?.onOpenTemplate(template.id);
