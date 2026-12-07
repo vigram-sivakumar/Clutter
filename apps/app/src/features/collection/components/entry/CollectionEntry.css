@@ -163,12 +163,9 @@ stays while it is checked. In selection mode (some item is checked) every entry 
   padding-left: calc(var(--space-20) + var(--space-6));
 }
 
-/* The unchecked checkbox is an outline circle, which disappears into a cover or picture; filling the circle itself (no box, border or shadow around it) keeps it readable over anything. */
+/* The Checkbox owns its glyph and optional fill; this slot owns layout only. */
 .collection-entry__selection-checkbox {
   display: inline-flex;
-}
-.collection-entry__selection-checkbox [aria-checked='false'] circle {
-  fill: var(--surface-primary);
 }
 
 /* Interaction States */
