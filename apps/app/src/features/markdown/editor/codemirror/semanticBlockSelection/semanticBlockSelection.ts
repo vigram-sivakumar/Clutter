@@ -109,7 +109,7 @@ const progressiveSelectAll: Command = view => {
     let node = syntaxTree(state).resolveInner(Math.min(fence.from + 1, fence.to), 1);
     for (; node && node.name !== 'FencedCode'; node = node.parent!) { /* ascend */ }
     const content = node?.name === 'FencedCode' ? resolveFencedCodeTextRange(state, node.from) : null;
-    if (content && content.from < content.to &&
+    if (content && content.from < content.to && state.sliceDoc(content.from, content.to).replace(/\n/g, '').length > 0 &&
         !(main.from === content.from && main.to === content.to)) {
       view.dispatch({ selection: EditorSelection.single(content.from, content.to), userEvent: 'select' });
       return true;
