@@ -50,10 +50,14 @@ export class MediaImports {
   }
 
   private async runImportAsset(sourceAbsolutePath: string, destinationFolderPath?: string, expectedDestinationId?: string): Promise<string> {
-    const { value } = await this.admitMediaImport(destinationFolderPath, async () => ({
+    const { value } = await this.importLocalAsset(sourceAbsolutePath, destinationFolderPath, expectedDestinationId);
+    return value.reference;
+  }
+
+  private importLocalAsset(sourceAbsolutePath: string, destinationFolderPath?: string, expectedDestinationId?: string) {
+    return this.admitMediaImport(destinationFolderPath, async () => ({
       reference: await importAsset(this.fileSystem, this.getRootPath(), sourceAbsolutePath, destinationFolderPath),
     }), expectedDestinationId);
-    return value.reference;
   }
 
   /**
@@ -124,9 +128,7 @@ export class MediaImports {
 
   private async importAttachment(sourceAbsolutePath: string) {
     const destination = await this.folderOperations.ensureReservedFolder('attachments');
-    return this.admitMediaImport(destination.path, async () => ({
-      reference: await importAsset(this.fileSystem, this.getRootPath(), sourceAbsolutePath, destination.path),
-    }), destination.id);
+    return this.importLocalAsset(sourceAbsolutePath, destination.path, destination.id);
   }
 
   /** Capture the registered resource from the import lease, not a later lookup of a reusable pathname. */

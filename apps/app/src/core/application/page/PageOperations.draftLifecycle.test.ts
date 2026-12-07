@@ -340,6 +340,22 @@ describe('draft image identity', () => {
     expect(ctx.pageOperations.getDraft(id)).toBeDefined();
   });
 
+  it('promotes a draft through the guarded image update and keeps the imported identity', async () => {
+    const projects = makeFolder('icon-projects', `${ROOT}/Icon Projects`, null);
+    const ctx = setup([projects]);
+    const id = await ctx.pageOperations.openDraft({ folderId: projects.id });
+    const assertCurrent = vi.fn();
+    await ctx.pageOperations.updateMetadata(id, { iconImage: 'Attachments/logo.png' }, {
+      expectedIdentity: { icon: null, iconImage: null },
+      referenceGuard: { paths: [ROOT + '/Attachments/logo.png'], assertCurrent },
+    });
+    const page = ctx.vault.getPage(id)!;
+    expect(assertCurrent).toHaveBeenCalled();
+    expect(page.metadata.iconImage).toBe('Attachments/logo.png');
+    expect(await ctx.fileSystem.readFile(page.path)).toContain('iconImage: Attachments/logo.png');
+    expect(ctx.pageOperations.getDraft(id)).toBeUndefined();
+  });
+
   it('does not promote an empty draft on remove, promotes on image selection, and replaces it with emoji', async () => {
     const projects = makeFolder('icon-projects', `${ROOT}/Icon Projects`, null);
     const ctx = setup([projects]);

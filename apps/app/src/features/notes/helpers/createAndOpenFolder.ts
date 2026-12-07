@@ -46,10 +46,15 @@ export async function createAndOpenFolder(
   const id = await folderOperations.create(name, parentId);
 
   if (icon !== undefined || iconImage !== undefined || description !== undefined) {
-    await folderOperations.updateMetadata(id, {
+    const patch = {
       ...(iconImage !== undefined ? { iconImage } : icon !== undefined ? { icon } : {}),
       ...(description !== undefined ? { description } : {}),
-    }, imported && { guard: imported.guard, expectedIdentity: { icon: null, iconImage: null } });
+    };
+    if (imported) {
+      await folderOperations.updateMetadata(id, patch, { guard: imported.guard, expectedIdentity: { icon: null, iconImage: null } });
+    } else {
+      await folderOperations.updateMetadata(id, patch);
+    }
   }
 
   await folderOperations.open(id);

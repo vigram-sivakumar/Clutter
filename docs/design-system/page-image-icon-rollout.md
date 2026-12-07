@@ -78,3 +78,5 @@ Baseline `20a179019e959277a50bf9c3f93604c949bc6b36`. Rules 1, 2, 5, 6, 9, 10; fr
 | Folder creation | Same staged import, parent resolution, create, metadata, open order; guard travels to metadata; integration tests retained. Source reviewed, unexecuted. |
 
 Remaining: deterministic overlapping admission/promotion race coverage and review of the ordinary losing-create metadata merge (including icon pair), callback duplication and obsolete-source audit. No typecheck, targeted/full test or native execution; isolated candidate only. No main promotion.
+
+Follow-up source review: all local imports share the existing allocation/registration call; the unguarded folder create path retains the original two-argument metadata call. Added the positive guarded-draft promotion assertion. Tests remain unexecuted.
