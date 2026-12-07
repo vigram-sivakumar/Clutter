@@ -605,3 +605,13 @@
   line-height: var(--lh-md-body);
   font-weight: var(--fw-regular);
 }
+
+/* Positional navigation paints the entire matched cell, never a live selection.
+ * Inset colour overlays the normal header/background without changing layout. */
+.cm-editor .cm-table-wrapper :is(th, td)[data-reveal-cell] {
+  transition: box-shadow 400ms ease;
+  box-shadow: inset 0 0 0 1000px transparent;
+}
+.cm-editor .cm-table-wrapper :is(th, td)[data-reveal-cell='visible'] {
+  box-shadow: inset 0 0 0 1000px var(--surface-selected-accent);
+}
