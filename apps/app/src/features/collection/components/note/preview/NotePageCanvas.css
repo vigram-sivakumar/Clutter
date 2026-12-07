@@ -342,7 +342,7 @@
 .note-page-canvas .markdown-blocks__rule::after {
   content: '';
   flex: 1;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border-structural);
 }
 .note-page-canvas
   .markdown-blocks__rule:not(:has(.markdown-blocks__rule-label))::after {

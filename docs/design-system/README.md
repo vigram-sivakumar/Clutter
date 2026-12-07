@@ -308,3 +308,8 @@ Owner approved a common primary → raised → secondary → tertiary progressio
 ### 2026-12-07 — Consolidated border and rim contract
 
 Owner-approved eight global roles: subtle (black 6% light / white 6% dark), strong (black 12% / white 12%), structural (neutral-150 light / neutral-700 dark), accent (existing accent), inset-subtle and inset-strong (1px recipes), inner ring (1px white 100% light / white 6% dark), outer ring (1px black 4% light / 12% dark). Retire border-medium, border-inset-medium and all three suffixed inner-ring roles without aliases. Use subtle for document dividers and horizontal rules, structural for Markdown table grids and static preview table cells. Page and elevated components share one inner ring; no page exception. App and public-site theme values aligned. Preserve geometry, elevation, accent, selection and interaction behavior; unchanged flat inset treatment for images/nested embeds. Reference Craft/Notion CSS was evaluated on Clutter surfaces, not copied verbatim. Native visual verification and targeted tests pending; no full regression or main merge.
+
+
+#### Markdown versus page separators — 2026-12-07
+
+Owner clarified that document separators mean the page header and reference dividers, which remain subtle. Markdown horizontal rules (all styles, including labelled variants and static collection preview) share the opaque structural border with Markdown tables: neutral-150 light, neutral-700 dark. No new token, geometry or interaction changes. Source assertions aligned; automated and native checks pending.

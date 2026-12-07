@@ -1218,7 +1218,7 @@
   right: 0;
   top: 50%;
   height: 1px;
-  background: var(--border-subtle);
+  background: var(--border-structural);
   transform: translateY(-50%);
 }
 
@@ -1256,7 +1256,7 @@
   top: 50%;
   height: 6px;
   transform: translateY(-50%);
-  background: var(--border-subtle);
+  background: var(--border-structural);
   -webkit-mask-image: var(--hr-wavy-mask);
   mask-image: var(--hr-wavy-mask);
   -webkit-mask-repeat: repeat-x;
@@ -1299,8 +1299,8 @@
   right: 0;
   top: 50%;
   height: 6px;
-  border-top: 1px solid var(--border-subtle);
-  border-bottom: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border-structural);
+  border-bottom: 1px solid var(--border-structural);
   transform: translateY(-50%);
 }
 
@@ -1334,7 +1334,7 @@
   top: 50%;
   height: 2px;
   transform: translateY(-50%);
-  background-color: var(--border-subtle);
+  background-color: var(--border-structural);
   -webkit-mask-image: var(--hr-dotted-mask);
   mask-image: var(--hr-dotted-mask);
   -webkit-mask-repeat: repeat-x;
@@ -1473,14 +1473,14 @@
 .cm-editor .cm-hr-labeled__rule {
   flex: 1 1 auto;
   height: 1px;
-  background: var(--border-subtle);
+  background: var(--border-structural);
 }
 
 /* Wavy kind's rule segment — identical mask technique to `.cm-hr-line-wavy::after` above, applied to the real flex child instead of a pseudo-element. */
 .cm-editor .cm-hr-labeled--wavy .cm-hr-labeled__rule {
   height: 6px;
   background: none;
-  background-color: var(--border-subtle);
+  background-color: var(--border-structural);
   -webkit-mask-image: var(--hr-wavy-mask);
   mask-image: var(--hr-wavy-mask);
   -webkit-mask-repeat: repeat-x;
@@ -1496,15 +1496,15 @@
   height: 6px;
   box-sizing: border-box;
   background: none;
-  border-top: 1px solid var(--border-subtle);
-  border-bottom: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border-structural);
+  border-bottom: 1px solid var(--border-structural);
 }
 
 /* Dotted kind's rule segment — identical mask technique to `.cm-hr-line-dotted::after` above, applied to the real flex child instead of a pseudo-element. */
 .cm-editor .cm-hr-labeled--dotted .cm-hr-labeled__rule {
   height: 2px;
   background: none;
-  background-color: var(--border-subtle);
+  background-color: var(--border-structural);
   -webkit-mask-image: var(--hr-dotted-mask);
   mask-image: var(--hr-dotted-mask);
   -webkit-mask-repeat: repeat-x;

@@ -561,8 +561,8 @@ describe('shared horizontal rule and embed surface contract', () => {
     expect(editor).toMatch(/\.cm-editor \.cm-fenced-code-bg::before\s*\{[^}]*background:\s*var\(--surface-raised\);/);
     expect(note).toMatch(/\.cm-media-block\.cm-note-embed::before\s*\{[^}]*background:\s*var\(--surface-raised\);/);
     expect(pdf).toMatch(/background:\s*var\(--surface-raised\);/);
-    expect(editor).toMatch(/\.cm-editor \.cm-hr-labeled__rule\s*\{[^}]*background:\s*var\(--border-subtle\)/);
-    expect(preview).toContain('border-top: 1px solid var(--border-subtle);');
+    expect(editor).toMatch(/\.cm-editor \.cm-hr-labeled__rule\s*\{[^}]*background:\s*var\(--border-structural\)/);
+    expect(preview).toContain('border-top: 1px solid var(--border-structural);');
     expect(preview).toContain('border: 1px solid var(--border-structural);');
     expect(table).toContain('--cm-table-border-color: var(--border-structural);');
     expect(table).toContain('--cm-table-fade-surface: var(--surface-secondary);');
@@ -1027,7 +1027,12 @@ describe('consolidated border roles', () => {
       .filter(path => retired.test(readFileSync(path, 'utf8')));
     expect(remaining).toEqual([]);
   });
-  it('keeps all page divider variants subtle', () => {
+  it('uses structural colour for Markdown horizontal rules and subtle colour for page separators', () => {
+    const editor = readFileSync(join(src, 'features/markdown/editor/MarkdownEditor.css'), 'utf8');
+    expect(editor).toMatch(/\.cm-editor \.cm-hr-line::after\s*\{[^}]*background:\s*var\(--border-structural\)/);
+    expect(editor).not.toContain('var(--border-subtle)');
+    const reference = readFileSync(join(src, 'app/layouts/page/reference/Reference.css'), 'utf8');
+    expect(reference).toContain('background-color: var(--border-subtle);');
     for (const path of [join(src, 'app/layouts/page/PageDivider.css'), join(site, 'page-divider.css')]) {
       const css = readFileSync(path, 'utf8');
       expect(css).toContain('var(--border-subtle)');
