@@ -119,7 +119,7 @@ describe.each(LAYOUTS)('AssetsCollectionBody — %s layout', (viewMode) => {
     expect(screen.queryByText('Type')).toBeNull();
   });
 
-  it('distinguishes image and pdf items: by icon in the card header, by the preview that leads the name in List and Table', () => {
+  it('distinguishes image and pdf items: by media in the card, by the preview that leads the name in List and Table', () => {
     const { container } = renderAssets({
       resources: [
         makeResource({ id: 'house', name: 'house.png', kind: 'image' }),
@@ -130,10 +130,10 @@ describe.each(LAYOUTS)('AssetsCollectionBody — %s layout', (viewMode) => {
 
     const item = (index: number) => itemFor(container, viewMode, index);
     if (viewMode === 'card') {
-      const icon = (index: number) => item(index).querySelector('.card-title-section__leading svg')?.outerHTML;
-      expect(icon(0)).toBeTruthy();
-      expect(icon(1)).toBeTruthy();
-      expect(icon(0)).not.toBe(icon(1));
+      expect(item(0).querySelector('.collection-card__media img')).not.toBeNull();
+      expect(item(1).querySelector('.collection-card__media .asset-pdf-preview')).not.toBeNull();
+      expect(item(0).querySelector('.card-title-section__leading')).toBeNull();
+      expect(item(1).querySelector('.card-title-section__leading')).toBeNull();
       return;
     }
     // The preview (the image itself / a PDF's first page) stands where the icon would, in the name.
@@ -466,10 +466,10 @@ describe('AssetsCollectionBody — metadata properties', () => {
   const withMetadata = makeResource({
     metadata: { size: 12_345, createdAt: '2020-01-02T03:04:05.000Z', modifiedAt: '2020-02-03T04:05:06.000Z' },
   });
-  // The size is the line right under the title (its description, with no label); Created and Edited are one plain line
+  // The format and size share the line right under the title; Created and Edited are one plain line
   // each ("Created 2 Jan, 03:04"). Read back as "Label: value" so the assertions below stay about the facts.
   const lines = (container: HTMLElement) => [
-    ...[...container.querySelectorAll('.card-title-section__description')].map((node) => `Size: ${node.textContent}`),
+    ...[...container.querySelectorAll('.card-title-section__description')].map((node) => `Size: ${node.querySelector('.card-title-section__description-part:last-child')?.textContent ?? node.textContent}`),
     ...[...container.querySelectorAll('.card-title-section__metadata-item')].map((node) =>
       node.textContent!.replace(/^(\w+) /, '$1: ')
     ),
@@ -492,6 +492,7 @@ describe('AssetsCollectionBody — metadata properties', () => {
     const items = lines(container);
     expect(items).toHaveLength(3);
     expect(items[0]).toBe('Size: 12 KB');
+    expect([...container.querySelectorAll('.card-title-section__description-part')].map(part => part.textContent)).toEqual(['PNG', '12 KB']);
     expect(items[1]).toMatch(/^Created: /);
     expect(items[2]).toMatch(/^Edited: /);
   });
