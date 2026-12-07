@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
-import type { Extension } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { StateField, type Extension } from '@codemirror/state';
+import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
+import { paintInlineMarkdown } from '@features/markdown/editor/codemirror/table/renderInlineMarkdown';
+import { embedAsWikiLinkPresentation } from '@features/markdown/editor/codemirror/wikilink/wikiLinkDecorations';
+import { refreshInlinePresentation } from '@features/markdown/editor/codemirror/highlight/refreshEditorPresentation';
 
 import { buildEditorExtensions } from '@features/markdown/editor/codemirror/buildEditorExtensions';
 import {
@@ -60,6 +63,37 @@ export function createReferencePreviewExtensions(
     // CodeMirror marks every content element `role="textbox"`, editable or not. A preview is not a text box: as
     // `presentation` its text flows into the accessible name of the entry button around it.
     EditorView.contentAttributes.of({ role: 'presentation' }),
+  ];
+}
+
+/** A cell is inline Markdown in table transport context, not a new block document.
+ * Reuse the table's painter inside the same inert read-only CM6 preview shell. */
+export function createReferenceCellPreviewExtensions(getContext: () => ReferencePreviewContext): Extension[] {
+  class CellPreview extends WidgetType {
+    constructor(readonly source: string) { super(); }
+    override toDOM(view: EditorView): HTMLElement {
+      const host = view.dom.ownerDocument.createElement('span');
+      host.className = 'reference-cell-preview';
+      paintInlineMarkdown(host, this.source, view, {
+        resolveWikiLink: () => getContext().resolveWikiLink,
+        resolveTag: () => getContext().resolveTag,
+        resolveDate: () => getContext().resolveDate,
+      });
+      return host;
+    }
+  }
+  const project = (source: string): DecorationSet => source.length
+    ? Decoration.set([Decoration.replace({ widget: new CellPreview(source) }).range(0, source.length)])
+    : Decoration.none;
+  return [
+    embedAsWikiLinkPresentation.of(true),
+    EditorView.contentAttributes.of({ role: 'presentation' }),
+    StateField.define<DecorationSet>({
+      create: state => project(state.doc.toString()),
+      update: (value, tr) => tr.docChanged || tr.effects.some(effect => effect.is(refreshInlinePresentation))
+        ? project(tr.state.doc.toString()) : value,
+      provide: field => EditorView.decorations.from(field),
+    }),
   ];
 }
 
