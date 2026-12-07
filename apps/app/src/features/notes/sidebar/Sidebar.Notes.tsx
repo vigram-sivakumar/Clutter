@@ -156,7 +156,7 @@ export function Notes({
   const selection = useItemSelection(visibleTreeSelectionIds({
     membershipSelector, showAssets, folderItemLimit, expandedFolders: expandedFolders ?? [],
     dragRevealedCaps, getFolderSort, getLevelOrder,
-  }, workspace, workspace.isSectionExpanded('folders')));
+  }, workspace, workspace.isSectionExpanded('folders')), { clearOnOutsideClick: true });
 
   // "Reveal in Clutter" (Tags sidebar) target, once its required ancestor
   // folders have been force-expanded below but before the row they
