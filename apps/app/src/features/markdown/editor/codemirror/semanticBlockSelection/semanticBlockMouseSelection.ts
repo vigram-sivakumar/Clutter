@@ -3,7 +3,7 @@ import { ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view';
 import { hasOpenOverlay } from '../../../../../components/overlay/hooks/useEscape';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { edgeScroll, findVerticalScrollAncestor, visibleScrollBounds } from '../selectionDragScroll';
-import { docRelativeBase } from '../fencedCode/fencedCodeBlockGeometry';
+import { textBlock } from '../fencedCode/fencedCodeBlockGeometry';
 import { applySemanticSelection, inSemanticBlockMode } from './semanticBlockMode';
 import { semanticBlockSpan, semanticBlocks, toggleSemanticBlock } from './semanticBlockRanges';
 
@@ -31,7 +31,6 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const blocks = semanticBlocks(view.state);
     if (!blocks?.length) return null;
     const rect = view.contentDOM.getBoundingClientRect();
-    const base = docRelativeBase(view);
     const blockAtHeight = view.lineBlockAtHeight(y - view.documentTop);
     // Resolve the height-map source interval, not text hidden behind
     // a table/media widget or the DOM of a nested editor.
@@ -40,8 +39,14 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     for (const block of candidates) {
       const first = view.lineBlockAt(block.from);
       const last = view.lineBlockAt(block.to - 1);
-      const top = view.documentTop + first.top;
-      const bottom = view.documentTop + last.bottom;
+      const owned = (line: typeof first) => {
+        if (['Table', 'Embed', 'Image'].includes(block.kind) && Array.isArray(line.type)) {
+          return line.type.find(part => part.from < block.to && part.to > block.from) ?? line;
+        }
+        return textBlock(line);
+      };
+      const top = view.documentTop + owned(first).top;
+      const bottom = view.documentTop + owned(last).bottom;
       if (y >= top && y < bottom) return block.from;
     }
     if (!nearest) return null;
@@ -49,7 +54,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     if (y >= rect.bottom) return blocks[blocks.length - 1].from;
     // In a separator gap, retain the nearest complete source unit.
     const probe = view.posAndSideAtCoords({
-      x: Math.max(rect.left + 1, base.left + 1), y,
+      x: rect.left + 1, y,
     }, false).pos;
     let best = blocks[0];
     let distance = Infinity;
