@@ -141,6 +141,7 @@ export function PageReferences({
     <ReferenceEntry
       key={JSON.stringify(['task', task.sourcePageId, task.startOffset ?? task.text])}
       isChecked={task.completed}
+      checkboxDisabled={task.sourceLocked === true}
       onCheckedChange={() => taskActions.toggleComplete(task)}
       preview={!canPreviewReference(task.text) ? undefined : (
         <ReferencePreview

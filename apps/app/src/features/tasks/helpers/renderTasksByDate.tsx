@@ -92,6 +92,7 @@ export function renderTaskRow<T extends TaskOccurrence>(
     hideDueDate = false,
   }: TaskRowCallbacks<T> & TaskRowResolvers & TaskRowOptions
 ) {
+  const locked = 'sourceLocked' in task && task.sourceLocked === true;
   const dueDate = task.dueDate;
   const relation = classifyDueDate(dueDate);
   const isDueToday = relation === 'today';
@@ -117,17 +118,18 @@ export function renderTaskRow<T extends TaskOccurrence>(
       isOverdue={isOverdue}
       date={dueDate}
       isChecked={task.completed}
-      onCheckedChange={() => onToggleComplete(task)}
+      readOnly={locked}
+      onCheckedChange={locked ? undefined : () => onToggleComplete(task)}
       onClick={() => onOpenTask(task)}
-      onPointerDown={!isDueToday && !task.completed && onStartDrag ? (event) => {
+      onPointerDown={!locked && !isDueToday && !task.completed && onStartDrag ? (event) => {
         // Portaled controls can bubble through React without belonging to the row DOM.
         if (event.currentTarget.contains(event.target as Node)) onStartDrag(event, task);
       } : undefined}
-      onChangeDueDate={(next) => onChangeDueDate(task, next)}
+      onChangeDueDate={locked ? undefined : (next) => onChangeDueDate(task, next)}
       onOpenInNote={task.sourcePageId === inboxPageId ? undefined : () => onOpenTask(task)}
-      onDuplicate={() => onDuplicateTask(task)}
-      onDelete={() => onDeleteTask(task)}
-      onEdit={onEditTask && (() => onEditTask(task))}
+      onDuplicate={locked ? undefined : () => onDuplicateTask(task)}
+      onDelete={locked ? undefined : () => onDeleteTask(task)}
+      onEdit={!locked && onEditTask ? () => onEditTask(task) : undefined}
     />
   );
 }

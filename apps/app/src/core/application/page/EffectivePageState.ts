@@ -27,7 +27,7 @@ type Unsubscribe = () => void;
 export type BodySnapshot = Readonly<{ pageId: string; source: DocumentRevision | PageSource; markdown: string }>;
 export type BodyAnalysis = Omit<PageAnalysis, 'aliases'>;
 /** Ephemeral action row: domain facts plus the exact source that produced them. */
-export type SourcedTask = Readonly<TaskOccurrence & { snapshot: BodySnapshot }>;
+export type SourcedTask = Readonly<TaskOccurrence & { snapshot: BodySnapshot; sourceLocked?: boolean }>;
 export interface ReferenceSource {
   readonly snapshot: BodySnapshot;
   readonly edges: readonly GraphEdge[];
@@ -365,7 +365,7 @@ export class EffectivePageState {
         this.vault.isFolderWithinReservedFolder(folderId, 'archive') ||
         (durable && this.vault.isPageEffectivelyArchived(durable))
       ) continue;
-      for (const task of this.getBodyAnalysis(snapshot).tasks) live.push({ ...task, snapshot });
+      for (const task of this.getBodyAnalysis(snapshot).tasks) live.push({ ...task, snapshot, ...(durable?.metadata.locked && { sourceLocked: true }) });
     }
     const result: SourcedTask[] = [];
     const durableSnapshots = new Map<string, BodySnapshot>();
@@ -378,7 +378,7 @@ export class EffectivePageState {
         snapshot = { pageId: page.id, source: page.source, markdown: page.source.markdown };
         durableSnapshots.set(page.id, snapshot);
       }
-      result.push({ ...task, snapshot });
+      result.push({ ...task, snapshot, ...(this.vault.getPage(task.sourcePageId)?.metadata.locked && { sourceLocked: true }) });
     }
     for (const task of live) result.push(task);
     return result;

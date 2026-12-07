@@ -113,6 +113,7 @@ interface ReferenceEntryProps {
   preview?: ReactNode;
   /** Present only for a task: renders the checkbox. */
   isChecked?: boolean;
+  checkboxDisabled?: boolean;
   onCheckedChange?: (checked: boolean) => void;
   /** Opens the source page (and reveals the reference). */
   onOpen: () => void;
@@ -122,6 +123,7 @@ export function ReferenceEntry({
   children,
   preview,
   isChecked,
+  checkboxDisabled = false,
   onCheckedChange,
   onOpen,
 }: ReferenceEntryProps) {
@@ -150,7 +152,7 @@ export function ReferenceEntry({
       onKeyDown={onKeyDown}
     >
       {onCheckedChange && (
-        <Checkbox isChecked={isChecked} onCheckedChange={onCheckedChange} />
+        <Checkbox isChecked={isChecked} disabled={checkboxDisabled} onCheckedChange={onCheckedChange} />
       )}
       {preview !== undefined ? (
         preview

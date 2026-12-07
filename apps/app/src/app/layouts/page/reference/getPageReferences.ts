@@ -98,7 +98,7 @@ export function getPageReferences(vault: Vault, pageId: string, effective: Effec
     );
 
     for (const occurrence of referencingTasks) {
-      const task: SourcedTask = { ...occurrence, snapshot };
+      const task: SourcedTask = { ...occurrence, snapshot, ...(source.metadata.locked && { sourceLocked: true }) };
       tasks.push({ task, page: source, title });
 
       // A due date also associates the task with that date's Daily Note. Keep the original task reference
