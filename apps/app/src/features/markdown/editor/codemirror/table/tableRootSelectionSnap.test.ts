@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { selectAll } from '@codemirror/commands';
-import { EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
@@ -290,5 +290,25 @@ describe('tableRootSelectionSnap — Ctrl+A / Select All spans table widgets (Mi
 
     expect(state.selection.main.anchor).toBe(state.selection.main.head);
     expectOutsideAnyTable(state, state.selection.main.head);
+  });
+});
+
+describe('semantic block secondary table endpoints', () => {
+  it('preserves exact whole-table boundaries in a secondary native range', () => {
+    const doc = `Above.\n\n${BASIC_TABLE}\n\nBelow.`;
+    const state = EditorState.create({ doc, extensions: [markdownLanguageExtension(),
+      EditorState.allowMultipleSelections.of(true), tableRootSelectionSnap()] });
+    const table = findEnclosingTable(state, doc.indexOf('| a |'))!;
+    const below = doc.indexOf('Below.');
+    const selection = EditorSelection.create([
+      EditorSelection.range(table.from, table.to), EditorSelection.range(below, doc.length),
+    ], 1);
+    expect(state.update({ selection, userEvent: 'select.semanticBlock' }).state.selection.eq(selection)).toBe(true);
+    const invalid = EditorSelection.create([
+      EditorSelection.range(table.from + 2, table.to), EditorSelection.range(below, doc.length),
+    ], 1);
+    const corrected = state.update({ selection: invalid, userEvent: 'select.semanticBlock' }).state.selection;
+    expect(corrected.eq(invalid)).toBe(false);
+    expect(corrected.ranges.every(range => !(range.from > table.from && range.from < table.to))).toBe(true);
   });
 });
