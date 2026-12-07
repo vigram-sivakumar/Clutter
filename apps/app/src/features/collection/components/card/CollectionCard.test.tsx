@@ -262,8 +262,10 @@ describe('CollectionCard.css', () => {
     );
   });
 
-  it('has no absolute checkbox overlay or gradient scrim', () => {
-    expect(css.replace(/\.collection-card::after\s*\{[^}]*\}/, '')).not.toMatch(/position:\s*absolute|\.collection-card__selection\b/);
+  it('only positions the opt-in corner checkbox and decorative ring outside layout', () => {
+    const corner = css.match(/\.collection-card__selection\s*\{([^}]+)\}/)?.[1] ?? '';
+    expect(corner).toMatch(/position:\s*absolute;[^}]*inset-block-start:\s*var\(--space-8\);[^}]*inset-inline-end:\s*var\(--space-8\);[^}]*z-index:\s*2;[^}]*visibility:\s*var\(--collection-leading-hover-visibility, hidden\);/);
+    expect(css.replace(/\.collection-card::after\s*\{[^}]*\}/, '').replace(/\.collection-card__selection\s*\{[^}]*\}/, '')).not.toMatch(/position:\s*absolute/);
     expect(css).toMatch(/\.collection-card::after\s*\{[^}]*inset:\s*0;[^}]*box-shadow:\s*var\(--ring-inner-subtle\);[^}]*pointer-events:\s*none;/);
     expect(css).not.toMatch(/gradient/);
   });
