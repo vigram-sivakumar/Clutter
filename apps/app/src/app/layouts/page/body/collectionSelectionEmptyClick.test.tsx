@@ -42,6 +42,15 @@ const markers = (container: HTMLElement) =>
   container.querySelectorAll('[class*="--checked"], [class*="--selecting"], [aria-checked="true"]');
 const box = (name: string) => screen.getByRole('checkbox', { name: `Select ${name}`, hidden: true });
 const bodyRoot = (container: HTMLElement) => container.querySelector('.collection__content') as HTMLElement;
+// A scope is unique to each mounted owner. Preserve its presence and compare
+// all other markup, rather than conflating identity with the cleared state.
+function selectionMarkup(container: HTMLElement): string {
+  const copy = container.cloneNode(true) as HTMLElement;
+  for (const scope of copy.querySelectorAll('[data-item-selection-scope]')) {
+    scope.setAttribute('data-item-selection-scope', 'scope');
+  }
+  return copy.innerHTML;
+}
 
 const press = (el: Element, init: object = {}) =>
   fireEvent.pointerDown(el, { button: 0, pointerId: 1, isPrimary: true, clientX: 200, clientY: 20, ...init });
@@ -103,7 +112,7 @@ describe('clicking empty space in the notes and folders body', () => {
       fireEvent.click(box('Alpha'));
       fireEvent.click(box('Projects'));
       click(bodyRoot(clicked.container));
-      const afterClick = clicked.container.innerHTML;
+      const afterClick = selectionMarkup(clicked.container);
       cleanup();
 
       const escaped = draw(viewMode);
@@ -111,7 +120,7 @@ describe('clicking empty space in the notes and folders body', () => {
       fireEvent.click(box('Projects'));
       escape();
 
-      expect(escaped.container.innerHTML).toBe(afterClick);
+      expect(selectionMarkup(escaped.container)).toBe(afterClick);
     });
 
     it('with nothing selected, changes nothing', () => {
@@ -208,14 +217,14 @@ describe('clicking empty space in the assets body', () => {
       fireEvent.click(boxes()[1]!);
       click(bodyRoot(clicked.container));
       expect(checkedNames()).toEqual([]);
-      const afterClick = clicked.container.innerHTML;
+      const afterClick = selectionMarkup(clicked.container);
       cleanup();
 
       const escaped = draw(viewMode);
       fireEvent.click(boxes()[0]!);
       fireEvent.click(boxes()[1]!);
       escape();
-      expect(escaped.container.innerHTML).toBe(afterClick);
+      expect(selectionMarkup(escaped.container)).toBe(afterClick);
     });
 
     it('with nothing selected, changes nothing; a click on a checkbox keeps the selection', () => {
@@ -261,13 +270,13 @@ describe('clicking empty space in the archive', () => {
       expect(checkedNames()).toHaveLength(4);
       click(bodyRoot(clicked.container));
       expect(checkedNames()).toEqual([]);
-      const afterClick = clicked.container.innerHTML;
+      const afterClick = selectionMarkup(clicked.container);
       cleanup();
 
       const escaped = draw(viewMode);
       for (const checkbox of boxes()) fireEvent.click(checkbox);
       escape();
-      expect(escaped.container.innerHTML).toBe(afterClick);
+      expect(selectionMarkup(escaped.container)).toBe(afterClick);
     });
 
     it('with nothing selected, changes nothing; a click on a checkbox keeps the selection', () => {
