@@ -1,11 +1,95 @@
 import { isolateHistory } from '@codemirror/commands';
-import { ensureSyntaxTree } from '@codemirror/language';
-import type { EditorState, Transaction } from '@codemirror/state';
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
+import { EditorSelection, type EditorState, type Transaction } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { inSemanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
-import { semanticBlocks, selectedSemanticBlocks } from './semanticBlockRanges';
+import { intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
 
-export type SemanticBlockOperation = 'delete' | 'duplicate';
+export type SemanticBlockOperation = 'delete' | 'duplicate' | 'moveUp' | 'moveDown';
+
+/** Compare exact source except numeric list-marker renumbering, which
+ * is the responsibility of the already-installed structural filter.
+ * Read actual ListMark nodes; digits in prose/code are never ignored. */
+function blockIdentity(state: EditorState, block: SemanticBlockRange): string {
+  if (block.kind !== 'ListItem') return state.sliceDoc(block.from, block.to);
+  let source = '', cursor = block.from;
+  syntaxTree(state).iterate({
+    from: block.from, to: block.to,
+    enter(node) {
+      if (node.name !== 'ListMark' || node.from < cursor || node.to > block.to) return;
+      const mark = state.sliceDoc(node.from, node.to);
+      if (!/^\d+[.)]$/.test(mark)) return;
+      source += state.sliceDoc(cursor, node.from) + '#' + mark.slice(-1);
+      cursor = node.to;
+    },
+  });
+  return source + state.sliceDoc(cursor, block.to);
+}
+
+function matches(state: EditorState, original: SemanticBlockRange, next: EditorState, candidate: SemanticBlockRange): boolean {
+  return original.kind === candidate.kind && blockIdentity(state, original) === blockIdentity(next, candidate);
+}
+
+/** Native clipboard paste must preserve every unselected unit, including
+ * its boundaries. Do not allow a newly pasted unclosed fence or lazy
+ * continuation to consume a neighbor. */
+export function preservesUnselectedBlocks(tr: Transaction): boolean {
+  const previous = semanticBlocks(tr.startState);
+  const selected = selectedSemanticBlocks(tr.startState);
+  if (!previous || !selected || !ensureSyntaxTree(tr.state, tr.newDoc.length, 50)) return false;
+  const next = semanticBlocks(tr.state);
+  if (!next) return false;
+  const removed = new Set(selected.map(block => block.from));
+  return previous.every(block => {
+    if (removed.has(block.from)) return true;
+    const from = tr.changes.mapPos(block.from, 1);
+    const to = tr.changes.mapPos(block.to, -1);
+    const candidate = next.find(unit => unit.from === from && unit.to === to);
+    return !!candidate && matches(tr.startState, block, tr.state, candidate);
+  });
+}
+
+function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
+  const blocks = semanticBlocks(state);
+  if (!blocks) return null;
+  const expected = [...blocks];
+  const changes: { from: number; to: number; insert: string }[] = [];
+  const mapped: { anchor: number; head: number; editFrom: number; offset: number; length: number }[] = [];
+  for (const range of state.selection.ranges) {
+    const first = blocks.findIndex(block => block.from === range.from);
+    const last = blocks.findIndex(block => block.to === range.to);
+    const neighbor = blocks[direction < 0 ? first - 1 : last + 1];
+    if (first < 0 || last < first || !neighbor) return null;
+    const from = direction < 0 ? neighbor.from : range.from;
+    const to = direction < 0 ? range.to : neighbor.to;
+    if (intersectsSemanticFold(state, from, to)) return null;
+    const body = state.sliceDoc(range.from, range.to);
+    const adjacent = state.sliceDoc(neighbor.from, neighbor.to);
+    const gap = direction < 0 ? state.sliceDoc(neighbor.to, range.from) : state.sliceDoc(range.to, neighbor.from);
+    const offset = direction < 0 ? 0 : adjacent.length + gap.length;
+    changes.push({ from, to, insert: direction < 0 ? body + gap + adjacent : adjacent + gap + body });
+    const units = blocks.slice(first, last + 1);
+    expected.splice(direction < 0 ? first - 1 : first, units.length + 1,
+      ...(direction < 0 ? [...units, neighbor] : [neighbor, ...units]));
+    mapped.push({ anchor: range.anchor, head: range.head, editFrom: from, offset, length: body.length });
+  }
+  const changeSet = state.changes(changes);
+  const selection = EditorSelection.create(mapped.map(range => {
+    const start = changeSet.mapPos(range.editFrom, -1) + range.offset;
+    return range.anchor <= range.head ? EditorSelection.range(start, start + range.length)
+      : EditorSelection.range(start + range.length, start);
+  }), state.selection.mainIndex);
+  const tr = state.update({
+    changes: changeSet, selection, effects: setSemanticBlockMode.of(true),
+    annotations: isolateHistory.of('full'), userEvent: 'input.semanticBlock.move', scrollIntoView: true,
+  });
+  if (!tr.docChanged || !ensureSyntaxTree(tr.state, tr.newDoc.length, 50)) return null;
+  const next = semanticBlocks(tr.state);
+  if (!next || next.length !== expected.length ||
+      next.some((unit, index) => !matches(state, expected[index], tr.state, unit)) ||
+      !inSemanticBlockMode(tr.state)) return null;
+  return tr;
+}
 
 /**
  * Build one ordinary, filtered root transaction. No replacement document,
@@ -23,6 +107,7 @@ export function planSemanticBlockOperation(
   if (state.readOnly || !inSemanticBlockMode(state)) return null;
   const selected = selectedSemanticBlocks(state);
   if (!selected?.length) return null;
+  if (operation === 'moveUp' || operation === 'moveDown') return planMove(state, operation === 'moveUp' ? -1 : 1);
   const { ranges, main } = state.selection;
   const { from } = main;
   const original = semanticBlocks(state);
@@ -60,15 +145,7 @@ export function planSemanticBlockOperation(
     }
   }
   if (next.length !== expected.length ||
-      next.some((block, index) => {
-        const prior = expected[index];
-        if (block.kind !== prior.kind) return true;
-        // List numbering remains the existing structural normalizer's
-        // responsibility. For other units, require exact source identity,
-        // not merely a matching parse-node name or count.
-        return block.kind !== 'ListItem' &&
-          tr.state.sliceDoc(block.from, block.to) !== state.sliceDoc(prior.from, prior.to);
-      })) return null;
+      next.some((block, index) => !matches(state, expected[index], tr.state, block))) return null;
   // Outside the explicit edit, only the existing shared structural
   // normalizers may change source. Their behavior is covered by their
   // own contracts; this planner doesn't implement renumbering.
