@@ -106,3 +106,5 @@ Baseline `e572c4d2a25842a8ee5566e6b3733e7bbd5cf71b` (collection Add-card candida
 | Other hosts | Existing page/folder callbacks and parent dialog submission lifecycle reused, emoji-only unchanged, staged URL preview | Source review, native verification pending |
 
 Isolated candidate only; full regression still deferred until merge preparation. No typecheck, focused execution, native visual or network verification yet. Previous manual acceptance applies to earlier picker tree, not this amendment.
+
+Follow-up source review: added parent-dialog staged-URL thumbnail coverage and cover pending-edit/unmount cancellation assertions. Manual and portable/native execution remain outstanding. No tests were run in the remote-only environment.

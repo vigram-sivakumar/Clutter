@@ -1502,8 +1502,9 @@ export class Application {
     return imported;
   }
 
-  /** One replacement ingress for existing resource icon pickers. Import through
-   * the same managed Attachments path, then commit through the owning aggregate.
+  /** One replacement ingress for existing resource icon pickers, from a native
+   * file path or explicit web URL. Import through the same managed Attachments
+   * path, then commit through the owning aggregate.
    * Never clear the old icon on failure. */
   public setResourceIconFromUpload(kind: 'page' | 'folder', id: string, source: string): Promise<void> {
     return this.trackWrite(async () => {

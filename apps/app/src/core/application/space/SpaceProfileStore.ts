@@ -148,7 +148,7 @@ export async function clearSpaceProfileSettings(
 /** What `setSpaceProfileAvatar` is asked to make the avatar: an emoji, an image file outside the Space or a web image URL, or none. */
 export type SpaceAvatarChange =
   | { readonly type: 'emoji'; readonly emoji: string }
-  | { readonly type: 'image'; readonly sourcePath: string }
+  | { readonly type: 'image'; /** Native file path or explicit web image URL. */ readonly sourcePath: string }
   | null;
 
 /** The Space's `space` key was written by a newer Clutter: this version does not understand it, so it does not rewrite it. */

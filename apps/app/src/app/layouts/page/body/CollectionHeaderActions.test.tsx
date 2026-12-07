@@ -341,10 +341,9 @@ describe('CollectionHeaderActions', () => {
           />
         </IdentityImageContext.Provider>
       );
-      fireEvent.click(screenLabel());
+      fireEvent.click(document.querySelector('button[aria-label="Add options"]')!);
       expect(menuRows().find(row => row.textContent === 'MeetingDefault')?.querySelector('img')?.getAttribute('src')).toBe('asset://Attachments/logo.png');
       unmount();
-      function screenLabel() { return document.querySelector('button[aria-label="Add options"]')!; }
     });
 
     it('a default that no longer resolves falls back to Select template', () => {

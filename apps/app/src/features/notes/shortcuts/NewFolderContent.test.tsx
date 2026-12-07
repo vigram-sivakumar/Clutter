@@ -146,6 +146,33 @@ describe('resource image identity in the shared dialog', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('Save stages a URL thumbnail, while the parent dialog still owns creation', async () => {
+    const OriginalImage = window.Image;
+    const probes: HTMLImageElement[] = [];
+    vi.stubGlobal('Image', function(this: unknown) {
+      const image = new OriginalImage();
+      probes.push(image);
+      return image;
+    });
+    try {
+      const source = 'https://example.com/icon.png';
+      const { onSubmit } = setupIdentity('📁');
+      fireEvent.click(screen.getByRole('button', { name: /Emoji 📁/ }));
+      fireEvent.click(screen.getByText('Image'));
+      fireEvent.change(screen.getByPlaceholderText('Paste image URL'), { target: { value: source } });
+      expect(onSubmit).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.load(probes[0]!);
+      const thumbnail = screen.getByRole('button', { name: 'Image selected. Change icon' }).querySelector('img');
+      expect(thumbnail).toHaveAttribute('src', source);
+      expect(onSubmit).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledExactlyOnceWith('Work', undefined, undefined, { kind: 'upload', path: source }));
+    } finally {
+      vi.stubGlobal('Image', OriginalImage);
+    }
+  });
+
   it('submits a new image instead of the previous emoji', async () => {
     const { onSubmit } = setupIdentity('📁');
     await chooseImage(/Emoji 📁/);

@@ -29,7 +29,7 @@ export function IconPickerContent({
   hasIcon, onSelect, onUploadImage, onCancel, onRemove, removeLabel = 'Remove icon', allowUnindexedImages = false,
 }: IconPickerContentProps) {
   const [tab, setTab] = useState<IconTab>('emoji');
-  const url = useImageUrlDraft(source => onUploadImage?.(source));
+  const url = useImageUrlDraft(source => { onUploadImage?.(source); });
   const cancel = () => { url.reset(); onCancel?.(); };
   if (!onUploadImage) {
     return <EmojiTray hasIcon={hasIcon} onSelect={onSelect} onRemove={onRemove} />;

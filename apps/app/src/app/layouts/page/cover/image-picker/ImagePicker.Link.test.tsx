@@ -142,6 +142,26 @@ describe('ImagePickerLink — pending/duplicate-submission UX', () => {
     expect(button.disabled).toBe(true);
   });
 
+  it('discarding the picker invalidates a pending image probe', () => {
+    const onSubmit = vi.fn();
+    const { unmount } = render(<ImagePickerLink onSubmit={onSubmit} />);
+    fillAndSubmit('https://example.com/cover.png');
+    unmount();
+    fireEvent.load(created[0]!);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('editing a pending URL invalidates its earlier result', () => {
+    const onSubmit = vi.fn();
+    render(<ImagePickerLink onSubmit={onSubmit} />);
+    fillAndSubmit('https://example.com/old.png');
+    fillAndSubmit('https://example.com/new.png');
+    fireEvent.load(created[0]!);
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.load(created[1]!);
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith('https://example.com/new.png');
+  });
+
   it('a disabled Add button cannot start a second probe while one is pending', () => {
     const onSubmit = vi.fn();
     render(<ImagePickerLink onSubmit={onSubmit} />);
