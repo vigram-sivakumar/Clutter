@@ -42,8 +42,8 @@ export function applySemanticSelection(view: EditorView, selection: EditorSelect
   return inSemanticBlockMode(view.state) && view.state.selection.eq(selection);
 }
 
-/** Existing ordinary text range is not silently converted: entry starts
- * from one caret. A second explicit action extends the semantic range. */
+/** Explicit Escape entry starts from one caret. Pointer promotion has
+ * its own transaction admission when a native range touches a rendered atom. */
 export function enterSemanticBlockMode(view: EditorView): boolean {
   const { ranges, main } = view.state.selection;
   return ranges.length === 1 && main.empty &&
