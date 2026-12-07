@@ -59,7 +59,7 @@ function renderAssets(
     <AssetsCollectionBody
       onRenameResource={vi.fn()}
       resolveResourceUrl={resolveResourceUrl}
-      // The card starts with nothing at all, so a test that is about the items themselves shows their names.
+      // Keep name-only fixtures explicit unless a test requests the body's defaults.
       visible={['name']}
       {...rest}
       assets={assets ?? resources.map((resource) => localAsset(resource))}
@@ -475,11 +475,12 @@ describe('AssetsCollectionBody — metadata properties', () => {
     ),
   ];
 
-  it('shows none of them on a card by default (a first-time user), though the title stays', () => {
-    const { container } = renderAssets({ resources: [withMetadata], viewMode: 'card' });
+  it('shows name and size on a card by default, with dates hidden', () => {
+    const { container } = renderAssets({ resources: [withMetadata], viewMode: 'card', visible: undefined });
 
-    expect(lines(container)).toEqual([]);
-    expect(container.querySelector('.card-title-section')).not.toBeNull();
+    expect(lines(container)).toEqual(['Size: 12 KB']);
+    expect(container.querySelector('.card-title-section__title')).toHaveTextContent('house');
+    expect([...container.querySelectorAll('.card-title-section__description-part')].map(part => part.textContent)).toEqual(['PNG', '12 KB']);
   });
 
   it('shows File size, Created and Edited once their properties are on, one per line', () => {
