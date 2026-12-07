@@ -2,11 +2,11 @@
    preview with pagination**, not a miniature PDF reader (`PdfOverlay`/
    `PdfViewer.css` own that instead, untouched by this file). Per-page
    rendering CSS (`.pdf-viewer__page`/`__page-canvas`/`.textLayer`), the
-   title's own text styling (`.pdf-viewer__title`), and the page-indicator's
-   own text styling (`.pdf-viewer__page-indicator`) are all reused verbatim
-   from `PdfViewer.css`, imported explicitly by `PdfEmbedWidget.ts` itself —
-   only this file's own container/control-row/pagination *layout* rules are
-   genuinely embed-specific.
+   title's truncation and colour (`.pdf-viewer__title`), and the page-indicator's
+   text styling (`.pdf-viewer__page-indicator`) are reused from `PdfViewer.css`.
+   Embed title metrics share the note/invalid embed header typography in
+   `mediaPresentation/invalidEmbedCard.css`; the standalone viewer keeps its
+   own toolbar metrics. This file owns the embed-specific layout.
 
    `.cm-invalid-embed` (broken/unresolved state) uses the shared
    `.cm-invalid-embed__controls`/`.cm-invalid-embed__control` chrome from
