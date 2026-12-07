@@ -23,6 +23,10 @@ export function bookmark(tableFrom: number, interaction: TableInteraction): Sele
 }
 export const tableSelectionTransition = StateEffect.define<SelectionTransition>({
   map(value, changes) {
+    // Selection-only transaction composition must preserve the exact
+    // bookmark effect required by validatedRootEdit. A real document
+    // mapping still remaps both endpoints through the existing owner.
+    if (changes.empty) return value;
     const map = (mark: SelectionBookmark | null) => mark && ({ ...mark, tableFrom: changes.mapPos(mark.tableFrom, -1) });
     return { before: map(value.before), after: map(value.after) };
   },
