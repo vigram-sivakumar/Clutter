@@ -22,6 +22,7 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
       if (inSemanticBlockMode(view.state) && (result.strategy === 'files' || result.strategy === 'richHtml' ||
           (result.strategy === 'tableCreate' && view.state.selection.ranges.length > 1))) {
         event.preventDefault();
+        assets?.onSelectionBlocked?.();
         return true;
       }
       if (result.skipped) assets?.onSkipped?.(result.skipped.names, result.skipped.reason);
