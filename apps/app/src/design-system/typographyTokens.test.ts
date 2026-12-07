@@ -607,3 +607,34 @@ describe('shared Markdown block radius', () => {
     expect(read(base + 'codemirror/blockRangeSelection.css')).toContain('border-radius: inherit;');
   });
 });
+
+describe('semantic block surface geometry', () => {
+  const base = 'features/markdown/editor/codemirror/';
+  const paint = base + 'semanticBlockSelection/semanticBlockPaint.css';
+  const object = base + 'blockRangeSelection.css';
+
+  it('derives the card overhang from the shared text and object selection insets', () => {
+    const tokens = read('design-system/tokens.css');
+    expect(tokens).toContain('--md-block-selection-inline: var(--space-6);');
+    expect(tokens).toContain('--md-block-selection-block: var(--space-2);');
+    expect(tokens).toContain('--md-block-object-selection-inline: var(--space-2);');
+    expect(tokens).toContain('--md-block-card-overhang: max(0px, calc(var(--md-block-selection-inline) - var(--md-block-object-selection-inline)));');
+    expect(read(paint)).toContain('inset-inline: calc(-1 * var(--md-block-selection-inline));');
+    expect(read(paint)).toContain('inset-block: calc(-1 * var(--md-block-selection-block));');
+  });
+
+  it('extends permanent root card paint without changing measured layout or nested surfaces', () => {
+    const rules = [...cssRules(paint)];
+    const card = rules.find(({ selectors }) => selectors.includes('.cm-fenced-code-bg::before'));
+    expect(card?.selectors).toContain('.cm-editor[data-semantic-block-paint]');
+    expect(card?.selectors).toContain('.cm-media-block:is(.cm-note-embed, .cm-invalid-embed, .cm-pdf-embed-container)::before');
+    expect(card?.declarations).toContain('inset-inline-start: calc(-1 * var(--md-block-card-overhang));');
+    for (const rule of rules) {
+      expect(rule.declarations).not.toMatch(/(?:^|;)\s*(?:margin(?:-[\w-]+)?|padding(?:-[\w-]+)?|width|height|max-width)\s*:/);
+    }
+    expect(read(object)).toContain('var(--md-local-card-overhang, 0px)');
+    expect(read(object)).toContain('var(--md-local-card-end-reserve, 0px)');
+    expect(read(object)).toContain('inset-inline: calc(-1 * var(--md-block-object-selection-inline));');
+    expect(read(object)).toContain("data-semantic-block-paint='semantic'");
+  });
+});
