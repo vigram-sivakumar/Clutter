@@ -654,10 +654,12 @@ describe('embedLivePreview — controls: copyUrl threading', () => {
     );
 
     const button = view.dom.querySelector<HTMLButtonElement>('button.cm-image-button')!;
-    button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-    button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    // Mouse-origin clicks have a positive click count; detail=0 is the
+    // keyboard activation path and intentionally opens the overlay.
+    button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 1 }));
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
     expect(calls).toEqual([]); // A single click selects the embed, not the overlay.
-    button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2 }));
 
     expect(calls).toEqual([
       ['app://vault/Projects/A/hero.png', 'hero.png', 'Projects/A/hero.png'],
