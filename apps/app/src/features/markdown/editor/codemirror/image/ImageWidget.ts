@@ -23,6 +23,7 @@ import {
 } from '../mediaPresentation/mediaLayoutStyle';
 import type { ImagePresentation } from '../mediaPresentation/mediaPresentationModel';
 import { attachImageResizeHandle } from './imageResizeHandle';
+import { selectAtomicBlock } from '../semanticBlockSelection/semanticBlockMode';
 import { selectEmbedObject } from '../embed/embedObjectSelection';
 
 // Temporary icons only (per this change's own scope) — plain inline SVG
@@ -597,7 +598,7 @@ export class ImageWidget extends WidgetType {
       event.preventDefault();
       event.stopPropagation();
       if (this.isEmbed) {
-        selectEmbedObject(view, this.pos, this.to);
+        selectEmbedObject(view, this.pos, this.to, event);
       } else {
         this.getOnImageClick()?.(this.url, this.alt, this.copyUrl);
       }
@@ -756,7 +757,7 @@ export class ImageWidget extends WidgetType {
 
     this.probeForRecovery(view);
 
-    if (this.isEmbed) {
+    {
       container.addEventListener('mousedown', (event) => {
         if (event.target instanceof Element && event.target.closest('button') === null) {
           event.preventDefault();
@@ -766,7 +767,8 @@ export class ImageWidget extends WidgetType {
         if (!(event.target instanceof Element) || event.defaultPrevented || event.target.closest('button')) return;
         event.preventDefault();
         event.stopPropagation();
-        selectEmbedObject(view, this.pos, this.to);
+        if (this.isEmbed) selectEmbedObject(view, this.pos, this.to, event);
+        else selectAtomicBlock(view, this.pos, this.to, event);
       });
     }
 
