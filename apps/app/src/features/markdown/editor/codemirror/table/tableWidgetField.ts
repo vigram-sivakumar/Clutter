@@ -19,7 +19,7 @@ function buildDecorations(state: EditorState, editable: boolean, onMenu: () => O
     const snapshot = projectableTableSnapshot(source, table.node);
     if (!snapshot) continue;
     const selected = (editable && state.field(tableDeletionSelectionField, false) === table.from) ||
-      tableIntersectsSelectionRange(state.selection.main, { ...table, to: snapshot.to });
+      state.selection.ranges.some(range => tableIntersectsSelectionRange(range, { ...table, to: snapshot.to }));
     ranges.push(Decoration.replace({
       widget: new TableProjection(snapshot, selected, editable, onMenu, presentationRefresh),
       block: true,
