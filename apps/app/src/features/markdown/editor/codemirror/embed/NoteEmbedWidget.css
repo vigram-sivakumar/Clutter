@@ -49,6 +49,29 @@
   display: none;
 }
 
+/* Embedded document presentation is stricter than ordinary Read Mode.
+ * The outer card owns pointer interaction through its existing capture
+ * handlers; independently actionable chrome must not appear or reserve
+ * layout space inside its body, at any depth. Keep rendered content
+ * (including task markers, images, PDF title/page and table cells).
+ * Do not hide controls on the outer card or on a standalone read-only
+ * page. No widget-specific read-only state or new interaction owner. */
+.cm-editor .cm-note-embed__content :is(
+  .cm-note-embed__controls,
+  .cm-media-controls,
+  .cm-media-resize-handle,
+  .cm-invalid-embed__controls,
+  .cm-pdf-controls,
+  .cm-pdf-embed-pagination,
+  .cm-code-block-copy,
+  .cm-code-block-actions,
+  .cm-table-quick-add-track,
+  .cm-table-column-handle,
+  .cm-table-row-handle
+) {
+  display: none;
+}
+
 /* Reveal flash (`editorRevealHighlight.ts`): when the revealed line is an embed, the highlight is painted on
  * the embed wrapper as one component (not on the line behind it), so only one background is drawn. */
 .cm-editor .cm-reveal-line:has(> .cm-note-embed),
@@ -143,19 +166,19 @@
   opacity: 0;
 }
 
-.cm-note-embed:hover .cm-note-embed__controls,
-.cm-note-embed:focus-within .cm-note-embed__controls {
+.cm-note-embed:hover > .cm-note-embed__header > .cm-note-embed__controls,
+.cm-note-embed:focus-within > .cm-note-embed__header > .cm-note-embed__controls {
   opacity: 1;
 }
 
-.cm-note-embed:hover .cm-fold-toggle,
-.cm-note-embed:focus-within .cm-fold-toggle {
+.cm-note-embed:hover > .cm-note-embed__header > .cm-fold-toggle,
+.cm-note-embed:focus-within > .cm-note-embed__header > .cm-fold-toggle {
   opacity: 1;
 }
 
 /* While More actions is open its menu is a portal outside the card, so neither :hover nor :focus-within
  * matches; `data-menu-open` (set by direct DOM mutation) keeps the controls visible. */
-.cm-note-embed[data-menu-open='true'] .cm-note-embed__controls {
+.cm-note-embed[data-menu-open='true'] > .cm-note-embed__header > .cm-note-embed__controls {
   opacity: 1;
 }
 
