@@ -177,7 +177,7 @@ describe('CURRENT BEHAVIOR — Configure: the Layout / Properties / Sort by list
   const ASSETS = ASSETS_COLLECTION;
   const NOTE_ROWS = ['Name', 'Description', 'Cover image', 'Created', 'Last edited'];
   const ARCHIVE_ROWS = ['Name', 'Type', 'Description', 'Archived date'];
-  const ASSET_ROWS = ['Name', 'File size', 'Created', 'Last edited'];
+  const ASSET_ROWS = ['Name', 'File size', 'Created'];
 
   /**
    * One row per collection × layout. `properties` is the Properties submenu; `sort` is the root view's
@@ -534,11 +534,11 @@ describe('CURRENT BEHAVIOR — which persisted sort a collection honours', () =>
     expect(resolved(ARCHIVE_COLLECTION, 'archived')).toEqual({ property: 'archived', direction: 'up' });
   });
 
-  it('assets honour name, size, created and updated; they drop description, cover and archived', () => {
-    for (const property of ['name', 'size', 'created', 'updated'] as const) {
+  it('assets honour name, size and created; they drop flagged updated and unsupported properties', () => {
+    for (const property of ['name', 'size', 'created'] as const) {
       expect(resolved(ASSETS_COLLECTION, property)).toEqual({ property, direction: 'up' });
     }
-    for (const property of ['description', 'cover', 'archived'] as const) {
+    for (const property of ['description', 'cover', 'archived', 'updated'] as const) {
       expect(resolved(ASSETS_COLLECTION, property)).toEqual(ASSETS_COLLECTION.defaultSort);
     }
   });
@@ -646,10 +646,10 @@ describe('KNOWN DEFECT — configure and rendering disagree about what a layout 
   });
 
   it('KNOWN DEFECT: the same property is spelled differently by Configure, the table header, the card and the note card', () => {
-    // Configure: "File size", "Last edited".
+    // Configure: "File size"; the asset edited date is flagged off.
     renderMenu({ viewMode: 'card', definition: ASSETS_COLLECTION });
     const configure = readRootMenu().sort;
-    expect(configure).toEqual(['Name', 'File size', 'Created', 'Last edited']);
+    expect(configure).toEqual(['Name', 'File size', 'Created']);
     cleanup();
 
     const on = ASSET_FACTS_ON;
