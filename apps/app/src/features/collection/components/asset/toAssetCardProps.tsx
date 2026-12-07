@@ -63,7 +63,7 @@ export function toAssetCardProps(
   return {
     aspectRatio: ASSET_CARD_ASPECT_RATIO,
     media: <AssetPreview kind={asset.kind} url={url} />,
-    selectionPlacement: 'top-right',
+    selectionPlacement: 'top-left',
     header:
       showTitle || size !== undefined || dates.length > 0 ? (
         <CardTitleSection
