@@ -628,14 +628,16 @@ describe('AssetsCollectionBody — the file-fact Properties govern List and Tabl
 });
 
 describe('AssetsCollectionBody — Card grid', () => {
-  it('uses the asset grid — up to 8 columns, at least 120px each, compact gap — and the 4:5 card shape, set through the generic grid and card props', () => {
+  it('uses the asset grid — up to 8 columns, at least 120px each, compact gap — and the 4:3 preview shape with natural card heights, set through the generic grid and card props', () => {
     const { container } = renderAssets({ resources: [makeResource()], viewMode: 'card' });
 
     const grid = container.querySelector<HTMLElement>('.collection-grid')!;
     expect(grid.style.getPropertyValue('--collection-grid-min')).toBe('120px');
     expect(grid.style.getPropertyValue('--collection-grid-max')).toBe('8');
     expect(grid).toHaveClass('collection-grid--compact');
-    expect(container.querySelector<HTMLElement>('.collection-card')!.style.aspectRatio).toBe('4 / 5');
+    expect(grid.style.alignItems).toBe('start');
+    expect(container.querySelector<HTMLElement>('.collection-card')!.style.aspectRatio).toBe('');
+    expect(container.querySelector<HTMLElement>('.collection-card__media')!.style.aspectRatio).toBe('4 / 3');
   });
 });
 
@@ -646,6 +648,7 @@ describe('AssetsCollectionBody — Create affordance', () => {
 
     const grid = container.querySelector('.collection-grid')!;
     expect(grid.lastElementChild).toHaveClass('collection-card--empty');
+    expect((grid.lastElementChild as HTMLElement).style.aspectRatio).toBe('4 / 3');
     expect(grid.querySelectorAll('.collection-card:not(.collection-card--empty)')).toHaveLength(2);
 
     // The same empty card as every other collection's: a plain "+" (no custom icon), named for assistive tech.
