@@ -224,7 +224,8 @@ export function toggleSemanticBlock(state: EditorState, position: number): Edito
   const target = blocks[blockIndexAt(blocks, position)];
   if (!target) return null;
   const next = selected.includes(target) ? selected.filter(block => block !== target) : [...selected, target];
-  // Keep at least one selected unit. Escape is the explicit mode exit.
+  // The view-level toggle owner handles final-member dismissal; this
+  // resolver never manufactures an empty semantic range.
   if (!next.length) return null;
   return selectionForBlocks(state, next, next.includes(target) ? target : next[next.length - 1]);
 }
