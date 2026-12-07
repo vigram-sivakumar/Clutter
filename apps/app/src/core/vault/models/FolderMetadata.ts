@@ -2,6 +2,8 @@ import type { CoverCredit, CoverLayout } from './PageMetadata';
 
 export interface FolderMetadata {
   readonly icon: string | null;
+  /** Optional vault-relative image identity. Absent/null means no image. */
+  readonly iconImage?: string | null;
   readonly favorite: boolean;
   /**
    * `string | null` (not a bare `string` defaulting to `''`) so an unset

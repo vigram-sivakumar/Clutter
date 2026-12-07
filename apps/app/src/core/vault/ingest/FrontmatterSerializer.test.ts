@@ -309,3 +309,16 @@ describe('serialize(): a page created already holding custom properties', () => 
     expect(new FrontmatterSerializer().serialize({ id: 'p1' })).toBe('---\nid: p1\n---');
   });
 });
+
+
+describe('image identity frontmatter', () => {
+  it('round-trips a quoted image path through the ordinary page serializer and parser', () => {
+    const page = makePage();
+    const imagePage = { ...page, metadata: { ...page.metadata, icon: null, iconImage: 'Assets/Logo #1.png' } };
+    const serialized = new FrontmatterSerializer().serializePage(imagePage);
+    const parsed = new FrontmatterParser().parse(serialized + '\n');
+    expect(parsed.frontmatter.iconImage).toBe('Assets/Logo #1.png');
+    expect(parsed.frontmatter.icon).toBeUndefined();
+    expect(parsed.frontmatter.unownedLines ?? []).not.toContain('iconImage: Assets/Logo #1.png');
+  });
+});

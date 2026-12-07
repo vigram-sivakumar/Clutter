@@ -1,3 +1,4 @@
+import { normalizeIconPatch } from './iconPatch';
 import { isTaskInboxPath } from '../../vault/initialize/ReservedResources';
 import { NameTakenError } from '../NameTakenError';
 import { AtomicExternalChangeError, classifySaveFailure, classifyWriteRefusal, isRetryableSaveFailure, type SaveFailureKind, type WriteRefusal } from '../../vault/atomicWrite/atomicWriteErrors';
@@ -161,6 +162,7 @@ export type EditablePageMetadata = Pick<
   PageMetadata,
   | 'description'
   | 'icon'
+  | 'iconImage'
   | 'cover'
   | 'coverCredit'
   | 'coverHidden'
@@ -2525,6 +2527,7 @@ export class PageOperations {
     options: EditOptions = {}
   ): Promise<void> {
     this.assertEditable(pageId, options);
+    patch = normalizeIconPatch(patch);
     const page = this.vault.getPage(pageId);
 
     if (page) {
@@ -2561,7 +2564,9 @@ export class PageOperations {
 
     const defaults = resolvePageMetadata({});
     const keys = Object.keys(patch) as (keyof EditablePageMetadata)[];
-    const isCommittedChange = keys.some((key) => patch[key] !== defaults[key]);
+    const isCommittedChange = keys.some((key) => key === 'iconImage'
+      ? (patch.iconImage ?? null) !== (defaults.iconImage ?? null)
+      : patch[key] !== defaults[key]);
 
     if (!isCommittedChange) {
       return;
@@ -3279,6 +3284,7 @@ export class PageOperations {
       PageFrontmatter,
       | 'description'
       | 'icon'
+      | 'iconImage'
       | 'cover'
       | 'coverCredit'
       | 'coverHidden'
@@ -3295,6 +3301,7 @@ export class PageOperations {
         PageFrontmatter,
         | 'description'
         | 'icon'
+        | 'iconImage'
         | 'cover'
         | 'coverCredit'
         | 'coverHidden'
@@ -3312,6 +3319,9 @@ export class PageOperations {
     }
     if ('icon' in patch) {
       result.icon = patch.icon ?? undefined;
+    }
+    if ('iconImage' in patch) {
+      result.iconImage = patch.iconImage ?? undefined;
     }
     if ('cover' in patch) {
       result.cover = patch.cover ?? undefined;

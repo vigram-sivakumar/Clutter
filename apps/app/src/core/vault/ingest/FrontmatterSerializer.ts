@@ -23,6 +23,7 @@ const OWNED_WRITE_ORDER = [
   'modified',
   'favorite',
   'icon',
+  'iconImage',
   'cover',
   'coverCredit',
   'coverHidden',
@@ -90,7 +91,7 @@ export class FrontmatterSerializer {
         continue;
       }
 
-      lines.push(`${key}: ${value}`);
+      lines.push(`${key}: ${key === 'iconImage' && typeof value === 'string' ? quoteFrontmatterString(value) : value}`);
     }
 
     // Raw lines of keys Clutter does not own (custom properties) — only a page created already holding
@@ -135,6 +136,7 @@ export class FrontmatterSerializer {
       ['id', page.id],
       ['favorite', page.metadata.favorite],
       ['icon', page.metadata.icon],
+      ['iconImage', page.metadata.iconImage],
       ['cover', page.metadata.cover],
       // Omitted unless a valid credit — see coverCredit.ts (ADR-054).
       ['coverCredit', formatCoverCredit(page.metadata.coverCredit)],
@@ -173,7 +175,7 @@ export class FrontmatterSerializer {
 
     for (const [key, value] of entries) {
       if (value !== undefined && value !== null) {
-        owned.set(key, [`${keyFor(key)}: ${value}`]);
+        owned.set(key, [`${keyFor(key)}: ${key === 'iconImage' && typeof value === 'string' ? quoteFrontmatterString(value) : value}`]);
       }
     }
 
@@ -300,6 +302,7 @@ export class FrontmatterSerializer {
     const entries: [string, any][] = [
       ['id', folder.id],
       ['icon', folder.metadata.icon],
+      ['iconImage', folder.metadata.iconImage],
       ['favorite', folder.metadata.favorite],
       ['description', folder.metadata.description],
       ['cover', folder.metadata.cover],
@@ -329,7 +332,7 @@ export class FrontmatterSerializer {
 
     for (const [key, value] of entries) {
       if (value !== undefined && value !== null) {
-        lines.push(`${key}: ${value}`);
+        lines.push(`${key}: ${key === 'iconImage' && typeof value === 'string' ? quoteFrontmatterString(value) : value}`);
       }
     }
 

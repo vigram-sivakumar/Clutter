@@ -27,6 +27,8 @@ export interface CoverCredit {
 
 export interface PageMetadata {
   readonly icon: string | null;
+  /** Optional vault-relative image identity. Absent/null means no image. */
+  readonly iconImage?: string | null;
   readonly cover: string | null;
   /**
    * The credit for `cover`, when it is an Unsplash photo picked through

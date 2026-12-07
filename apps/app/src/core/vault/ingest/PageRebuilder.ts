@@ -44,6 +44,7 @@ export class PageRebuilder {
 
       metadata: {
         icon: frontmatter.icon ?? null,
+        ...(frontmatter.iconImage !== undefined && { iconImage: frontmatter.iconImage }),
         cover: frontmatter.cover ?? null,
         coverCredit: frontmatter.coverCredit ?? null,
         coverHidden: frontmatter.coverHidden ?? false,

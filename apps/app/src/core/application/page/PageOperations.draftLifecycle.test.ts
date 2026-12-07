@@ -325,3 +325,24 @@ describe('a new note declares no properties and no cover until they are explicit
     expect(content).toMatch(/^modified: true$/m);
   });
 });
+
+
+describe('draft image identity', () => {
+  it('does not promote an empty draft on remove, promotes on image selection, and replaces it with emoji', async () => {
+    const projects = makeFolder('icon-projects', `${ROOT}/Icon Projects`, null);
+    const ctx = setup([projects]);
+    const id = await ctx.pageOperations.openDraft({ folderId: projects.id });
+    await ctx.pageOperations.updateMetadata(id, { icon: null });
+    expect(ctx.vault.getPage(id)).toBeUndefined();
+    await ctx.pageOperations.updateMetadata(id, { iconImage: 'Assets/logo.png' });
+    const page = ctx.vault.getPage(id)!;
+    expect(page.metadata.iconImage).toBe('Assets/logo.png');
+    expect(page.metadata.icon).toBeNull();
+    expect(await ctx.fileSystem.readFile(page.path)).toContain('iconImage: Assets/logo.png');
+    await ctx.pageOperations.updateMetadata(id, { icon: '🚀' });
+    expect(ctx.vault.getPage(id)?.metadata.icon).toBe('🚀');
+    expect(await ctx.fileSystem.readFile(page.path)).not.toContain('iconImage:');
+    await ctx.pageOperations.updateMetadata(id, { icon: null });
+    expect(await ctx.fileSystem.readFile(page.path)).not.toMatch(/icon(?:Image)?:/);
+  });
+});

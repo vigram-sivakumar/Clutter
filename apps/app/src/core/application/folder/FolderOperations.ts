@@ -1,3 +1,4 @@
+import { normalizeIconPatch } from '../page/iconPatch';
 import {
   AssetMoveRefusedError,
   type AssetMoveFeedback,
@@ -910,6 +911,7 @@ export class FolderOperations {
         | 'coverPositionAbove'
         | 'coverPositionSide'
         | 'icon'
+        | 'iconImage'
         | 'description'
         | 'defaultTemplateId'
       >
@@ -919,7 +921,7 @@ export class FolderOperations {
     this.assertEditable(folderId);
     const result = await this.coordinator.enqueue(folderId, {
       kind: 'update-folder-metadata',
-      metadata: patch,
+      metadata: normalizeIconPatch(patch),
       requireEditable: true,
       ...(reference && { referenceGuard: reference.guard, expectedCover: reference.expectedCover }),
     });

@@ -95,6 +95,7 @@ export interface EffectivePage {
   readonly description: string | null;
   readonly markdown: string;
   readonly icon: string | null;
+  readonly iconImage?: string | null;
   readonly favorite: boolean;
   readonly cover: string | null;
   /** The Unsplash credit for `cover` (ADR-054). */
@@ -633,6 +634,7 @@ export class EffectivePageState {
       description: liveDescription !== undefined ? liveDescription : (page?.metadata.description ?? null),
       markdown: snapshot.markdown,
       icon: page ? page.metadata.icon : null,
+      ...(page?.metadata.iconImage !== undefined && { iconImage: page.metadata.iconImage }),
       favorite: page ? page.metadata.favorite : false,
       cover: page ? page.metadata.cover : null,
       coverCredit: page ? (page.metadata.coverCredit ?? null) : null,

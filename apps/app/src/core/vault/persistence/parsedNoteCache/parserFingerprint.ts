@@ -24,7 +24,8 @@
  */
 // 7 = shared syntax-tree WikiLink extraction and table transport.
 // 8 = standalone embed boundary after a GFM table.
-export const PARSER_VERSION = 8;
+// 9 = iconImage becomes an owned frontmatter key.
+export const PARSER_VERSION = 9;
 
 declare const __PARSE_DEPENDENCY_VERSIONS__: Record<string, string> | undefined;
 

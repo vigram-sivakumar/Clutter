@@ -41,6 +41,7 @@ export class PageCreator {
         PageFrontmatter,
         | 'description'
         | 'icon'
+        | 'iconImage'
         | 'cover'
         | 'coverCredit'
         | 'coverHidden'

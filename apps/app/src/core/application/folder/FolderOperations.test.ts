@@ -1968,3 +1968,23 @@ describe('FolderOperations.delete() closes the whole subtree in the workspace', 
     expect(onDeleted).not.toHaveBeenCalled();
   });
 });
+
+
+describe('FolderOperations image identity', () => {
+  it('replaces emoji with image, image with emoji, and removes both through the existing metadata writer', async () => {
+    const folder = makeFolder('folder-1', `${ROOT}/Projects`);
+    const { vault, fileSystem, folderOperations } = setup([folder]);
+    await fileSystem.createDirectory(folder.path);
+    const path = folder.path + '/.folder.md';
+    await folderOperations.updateMetadata(folder.id, { icon: '📁' });
+    await folderOperations.updateMetadata(folder.id, { iconImage: 'Assets/logo.png' });
+    expect(vault.getFolder(folder.id)?.metadata.icon).toBeNull();
+    expect(await fileSystem.readFile(path)).toContain('iconImage: Assets/logo.png');
+    expect(await fileSystem.readFile(path)).not.toContain('icon:');
+    await folderOperations.updateMetadata(folder.id, { icon: '🚀' });
+    expect(await fileSystem.readFile(path)).not.toContain('iconImage:');
+    expect(await fileSystem.readFile(path)).toContain('icon: 🚀');
+    await folderOperations.updateMetadata(folder.id, { icon: null });
+    expect(await fileSystem.readFile(path)).not.toMatch(/icon(?:Image)?:/);
+  });
+});
