@@ -105,6 +105,12 @@ export function restoredSelectionTransition(tr: Transaction): SelectionTransitio
   return result;
 }
 
+/** The admitted whole-block creation belongs to the root selection owner,
+ * never to a grid. An exact source address is the only hand-off. */
+export function semanticCreationSource(transition: SelectionTransition | undefined): number | undefined {
+  return transition?.creation === 'semantic' ? transition.after?.tableFrom : undefined;
+}
+
 export function restoredSelection(tr: Transaction): SelectionBookmark | null | undefined {
   return restoredSelectionTransition(tr)?.after;
 }
