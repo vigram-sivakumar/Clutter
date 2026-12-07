@@ -136,12 +136,13 @@ describe.each(LAYOUTS)('AssetsCollectionBody — %s layout', (viewMode) => {
       expect(item(1).querySelector('.card-title-section__leading')).toBeNull();
       return;
     }
-    // The preview (the image itself / a PDF's first page) stands where the icon would, in the name.
+    // The preview (the image itself / a PDF icon) stands where the icon would, in the name.
     // The list's leading slot and the table's name cell are both the entry's.
-    expect(item(0).querySelector('.collection-entry__leading .collection-media img')).not.toBeNull();
-    expect(item(1).querySelector('.collection-entry__leading .collection-media .asset-pdf-preview')).not.toBeNull();
+    expect(item(0).querySelector('.collection-entry__leading .app-thumbnail img')).not.toBeNull();
+    expect(item(1).querySelector('.collection-entry__leading .app-icon[data-icon="pdf"]')).not.toBeNull();
     // (the checkbox that swaps in on hover is in the leading box too — only the resting node is the preview)
     expect(item(0).querySelector('.collection-entry__leading-rest svg')).toBeNull();
+    expect(item(1).querySelector('.asset-pdf-preview')).toBeNull();
   });
 
   it('clicking an image invokes onOpenResource with the resource — the existing image overlay', () => {
@@ -282,11 +283,11 @@ describe('AssetsCollectionBody — which layout renders', () => {
     });
 
     const [imageRow, pdfRow] = [...container.querySelectorAll('.collection-entry')];
-    expect(imageRow!.querySelector('.collection-entry__leading .collection-media img')).toHaveAttribute(
+    expect(imageRow!.querySelector('.collection-entry__leading .app-thumbnail img')).toHaveAttribute(
       'src',
       'app://vault/Assets/house.png'
     );
-    expect(pdfRow!.querySelector('.collection-entry__leading .collection-media .asset-pdf-preview')).not.toBeNull();
+    expect(pdfRow!.querySelector('.collection-entry__leading .app-icon[data-icon="pdf"]')).not.toBeNull();
     expect(imageRow!.querySelector('.collection-entry__trailing .collection-media')).toBeNull();
   });
 
@@ -305,23 +306,23 @@ describe('AssetsCollectionBody — which layout renders', () => {
       expect(row.children[0]).toHaveClass('collection-table-cell--header');
     }
 
-    // The thumbnail leads the name, in place of an icon: the image itself / a PDF's first page, inside the generic frame.
-    expect(imageRow!.querySelector('.collection-media img')).toHaveAttribute(
+    // The thumbnail leads the name, in place of an icon: the image itself / a PDF's first page, in the shared identity slot.
+    expect(imageRow!.querySelector('.app-thumbnail img')).toHaveAttribute(
       'src',
       'app://vault/Assets/house.png'
     );
-    expect(pdfRow!.querySelector('.collection-media .asset-pdf-preview')).not.toBeNull();
+    expect(pdfRow!.querySelector('.collection-entry__leading .app-icon[data-icon="pdf"]')).not.toBeNull();
   });
 
-  it('Table shows the kind icon in the thumbnail frame when there is no URL resolver', () => {
+  it('Table shows the kind icon when there is no URL resolver', () => {
     const { container } = renderAssets({
       resources: resources(),
       viewMode: 'table',
       resolveResourceUrl: undefined,
     });
 
-    expect(container.querySelector('.collection-media img')).toBeNull();
-    expect(container.querySelector('.collection-media .app-icon')).not.toBeNull();
+    expect(container.querySelector('.app-thumbnail img')).toBeNull();
+    expect(container.querySelector('.collection-entry__leading .app-icon')).not.toBeNull();
   });
 
   it('Card uses the generic grid of generic cards — one per asset, no asset-specific card', () => {

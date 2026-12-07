@@ -3,6 +3,7 @@ import type { Completion, CompletionSection } from '@codemirror/autocomplete';
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
+import { createAppThumbnail } from '@shared/thumbnail/createAppThumbnail';
 import './completionRow.css';
 
 /**
@@ -63,14 +64,10 @@ export function buildCompletionRow(spec: CompletionRowSpec, view: EditorView): H
     const slot = document.createElement('span');
     slot.className = 'completion-row__icon';
     if (spec.thumbnail) {
-      const image = document.createElement('img');
-      image.alt = '';
-      image.draggable = false;
-      image.addEventListener('error', () => {
-        slot.innerHTML = spec.iconSvg ?? '';
-      }, { once: true });
-      image.src = spec.thumbnail;
-      slot.appendChild(image);
+      slot.append(createAppThumbnail({
+        src: spec.thumbnail,
+        fallback: (frame) => { frame.innerHTML = spec.iconSvg ?? ''; },
+      }));
     } else if (spec.emoji) {
       slot.classList.add('completion-row__emoji');
       slot.textContent = spec.emoji;

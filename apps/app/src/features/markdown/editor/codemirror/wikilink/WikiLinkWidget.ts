@@ -1,6 +1,7 @@
 import { WidgetType } from '@codemirror/view';
 
 import { systemIconSvg, type SystemIcon } from '@shared/icon';
+import { createAppThumbnail } from '@shared/thumbnail/createAppThumbnail';
 
 import { PAGE_IDENTITY_ICON_BY_KIND, type PageIdentityIconKind } from '../mediaPresentation/pageIdentityIcons';
 
@@ -142,16 +143,13 @@ export class WikiLinkWidget extends WidgetType {
     const iconMarkup = isNonPage ? systemIconSvg(icon as SystemIcon) : PAGE_IDENTITY_ICON_BY_KIND[icon as PageIdentityIconKind];
     if (previewUrl) {
       // An image link shows its own picture; the icon stands in if the file fails to load.
-      const img = document.createElement('img');
-      img.classList.add('tok-wikilink__thumbnail');
-      img.alt = '';
-      img.draggable = false;
-      img.addEventListener('error', () => {
-        iconWrap.innerHTML = iconMarkup;
-        iconWrap.querySelector('svg')?.classList.add('tok-wikilink__icon');
-      });
-      img.src = previewUrl;
-      iconWrap.append(img);
+      iconWrap.append(createAppThumbnail({
+        src: previewUrl,
+        fallback: (frame) => {
+          frame.innerHTML = iconMarkup;
+          frame.querySelector('svg')?.classList.add('tok-wikilink__icon');
+        },
+      }));
     } else if (emoji) {
       const emojiSpan = document.createElement('span');
       emojiSpan.classList.add('tok-wikilink__emoji');

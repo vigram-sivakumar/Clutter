@@ -15,12 +15,11 @@ export interface AssetPreviewProps {
 }
 
 /**
- * What an asset shows in any collection frame (a card, a list thumbnail, a
- * table thumbnail): the image itself, cropped to fill like a cover
+ * What an asset shows in a large collection card: the image itself, cropped to fill like a cover
  * (`CollectionImage`), or a PDF's first page through the same lazy pdf.js
  * rendering (`AssetPdfPreview`). Falls back to the kind's icon when there is no
  * URL or an image fails to load. The asset knowledge (kinds, URLs, fallbacks)
- * stays here; the frame around it stays generic.
+ * stays here; compact identities are owned by AssetIdentity.
  */
 export function AssetPreview({ kind, url }: AssetPreviewProps) {
   const icon = <AppIcon icon={getResourceIcon(kind)} />;

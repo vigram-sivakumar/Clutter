@@ -99,7 +99,7 @@ describe('SpaceAvatar: image', () => {
       resolveImageUrl,
     });
     expect(resolveImageUrl).toHaveBeenCalledWith('Assets/Avatar.jpg');
-    expect(container.querySelector('img.space__avatar')).toHaveAttribute(
+    expect(container.querySelector('.space__avatar img.app-thumbnail__image')).toHaveAttribute(
       'src',
       'asset://localhost/Assets/Avatar.jpg'
     );
@@ -113,15 +113,15 @@ describe('SpaceAvatar: image', () => {
     ['Assets/png', false],
   ])('%s: the border is dropped only for a PNG', (src, borderless) => {
     const { container } = renderAvatar({ avatar: { type: 'image', src } });
-    const image = container.querySelector('img.space__avatar') as HTMLElement;
-    expect(image.classList.contains('space__avatar--borderless')).toBe(borderless);
+    const frame = container.querySelector('.space__avatar') as HTMLElement;
+    expect(frame.classList.contains('app-thumbnail--borderless')).toBe(borderless);
   });
 
   it('uses a remote URL as-is when no resolver is given', () => {
     const { container } = renderAvatar({
       avatar: { type: 'image', src: 'https://example.com/a.png' },
     });
-    expect(container.querySelector('img.space__avatar')).toHaveAttribute(
+    expect(container.querySelector('.space__avatar img.app-thumbnail__image')).toHaveAttribute(
       'src',
       'https://example.com/a.png'
     );
@@ -140,7 +140,7 @@ describe('SpaceAvatar: image', () => {
     const { container } = renderAvatar({
       avatar: { type: 'image', src: 'https://example.com/broken.png' },
     });
-    fireEvent.error(container.querySelector('img.space__avatar') as HTMLImageElement);
+    fireEvent.error(container.querySelector('.space__avatar img.app-thumbnail__image') as HTMLImageElement);
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('.space__initial')).toHaveTextContent('V');
   });

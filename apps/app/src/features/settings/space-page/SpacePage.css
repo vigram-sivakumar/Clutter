@@ -14,7 +14,7 @@
   letter-spacing: var(--ls-ui);
 }
 
-/* The Space's avatar, above the groups: 40px square. SpaceAvatar draws itself at a fixed 20px whatever box it sits in, so
+/* The Space's avatar, above the groups: the shared thumbnail defaults to 20px, so
    the image, the initial and the emoji's wrapper are made to fill this one, and the emoji and the initial are sized on
    their own (the emoji is a font glyph, the initial a letter). */
 .space-page__avatar {
@@ -40,7 +40,7 @@
   background: var(--surface-layer);
 }
 /* Match the sidebar avatar: PNGs have no visible backing surface or inset border. */
-.space-page__avatar .space__avatar--borderless {
+.space-page__avatar .space__avatar.app-thumbnail--borderless {
   background: transparent;
 }
 .space-page__avatar:hover .space__avatar {

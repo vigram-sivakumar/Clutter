@@ -32,8 +32,7 @@
   aspect-ratio: 1;
   color: var(--sidebar-entry-icon-foreground);
 }
-.completion-row__icon svg,
-.completion-row__icon img {
+.completion-row__icon svg {
   width: 16px;
   height: 16px;
 }
@@ -108,11 +107,6 @@
   color: var(--foreground-tertiary);
 }
 
-.completion-row__icon img {
-  border-radius: 3px;
-  object-fit: cover;
-  pointer-events: none;
-}
 
 /* The Show more / Show less toggle row — tertiary foreground for its text and icon. */
 .completion-row--muted,

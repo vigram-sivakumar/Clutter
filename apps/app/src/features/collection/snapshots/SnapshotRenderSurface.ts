@@ -51,8 +51,11 @@ export function inspectSnapshotMedia(parent: HTMLElement): SnapshotMediaState {
         image.closest('.cm-content')) continue;
     // A WikiLink thumbnail may intentionally become its normal icon on
     // error; wait for that DOM transition instead of capturing a glyph.
-    if (!image.complete || !image.naturalWidth) pending ??=
-      image.classList.contains('tok-wikilink__thumbnail') ? 'thumbnail' : 'other-image';
+    const thumbnail = image.classList.contains('app-thumbnail__image');
+    if (!image.complete || !image.naturalWidth ||
+        (thumbnail && image.closest('.app-thumbnail')?.getAttribute('data-thumbnail-state') === 'loading')) {
+      pending ??= thumbnail ? 'thumbnail' : 'other-image';
+    }
   }
   return pending ? { status: 'pending', reason: pending } : { status: 'ready' };
 }

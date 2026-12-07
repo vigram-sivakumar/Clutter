@@ -58,7 +58,7 @@ describe('PickerList: the Space root row', () => {
       folderName: 'Notes',
       resolveImageUrl: (src) => `asset://localhost/${src}`,
     });
-    expect(rowOf(container, 'Notes').querySelector('img.space__avatar')).toHaveAttribute(
+    expect(rowOf(container, 'Notes').querySelector('.space__avatar img.app-thumbnail__image')).toHaveAttribute(
       'src',
       'asset://localhost/Assets/Avatar.jpg'
     );

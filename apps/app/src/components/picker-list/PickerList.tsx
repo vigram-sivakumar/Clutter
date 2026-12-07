@@ -8,6 +8,7 @@ import { Pill } from '@components/property-list/Pill';
 import { MenuGroupTitle } from '@components/menu/MenuGroupTitle';
 import { FolderLeading } from '@components/folder-leading/FolderLeading';
 import { AppIcon } from '@shared/icon';
+import { AppThumbnail } from '@shared/thumbnail';
 import { SpaceAvatar } from '@components/space-avatar/SpaceAvatar';
 import { useActiveSpaceAvatar } from '@components/space-avatar/ActiveSpaceAvatarContext';
 import { useMenuKeyboard } from '@components/menu/useMenuKeyboard';
@@ -329,9 +330,11 @@ export function PickerList({
               }
               leading={
                 item.thumbnail ? (
-                  <span className="picker-list__thumbnail">
-                    <img src={item.thumbnail} alt="" draggable={false} />
-                  </span>
+                  <AppThumbnail
+                    src={item.thumbnail}
+                    className="picker-list__thumbnail"
+                    fallback={<AppIcon icon={item.icon ?? 'image'} />}
+                  />
                 ) : item.id === ROOT_DESTINATION_ID && spaceAvatar ? (
                   // The Space root is the active Space, not an ordinary folder.
                   <span className="picker-list__leading">

@@ -6,9 +6,8 @@ import { getResourceDisplayName } from '@core/presentation/getResourceDisplayNam
 import type { Asset } from '@core/vault/models/Asset';
 
 import type { CollectionDataListItem } from '@features/collection/components/list/CollectionDataList';
-import { CollectionMedia } from '@features/collection/components/media/CollectionMedia';
 import { toAssetEntry } from './toAssetEntry';
-import { AssetPreview } from './AssetPreview';
+import { AssetIdentity } from './AssetIdentity';
 
 export interface AssetListItemOptions {
   /** The asset's loadable URL (a local file's `Application.resolveResourceImageUrl(path)`, a remote asset's own URL), for the preview. Absent, the preview shows the kind's icon. */
@@ -26,7 +25,7 @@ export interface AssetListItemOptions {
 /**
  * An asset as an item of the generic collection list: its name, what the
  * Properties turn on (size, created, last edited) and, in place of an icon, its
- * preview thumbnail (`AssetPreview`, the same one the table shows). The row
+ * image identity (`AssetIdentity`, the same one the table shows). The row
  * carries `data-resource-id` (vault files only), which the body's F2-to-rename
  * handler looks up. Drawing the row is `CollectionDataList`'s job.
  */
@@ -39,8 +38,8 @@ export function toAssetListItem(
 
   return {
     id: asset.id,
-    // The preview stands where the icon would: the image itself, a PDF's first page, or the kind's icon.
-    leading: createElement(CollectionMedia, null, createElement(AssetPreview, { kind: asset.kind, url })),
+    // Compact image identity; PDFs use their kind icon.
+    leading: createElement(AssetIdentity, { kind: asset.kind, url }),
     title: getResourceDisplayName(asset),
     titleContent,
     // Every visible plain-value property, in canonical order, that this asset has a value for.

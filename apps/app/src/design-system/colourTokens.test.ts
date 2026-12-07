@@ -989,7 +989,7 @@ describe('flat and elevated surface roles', () => {
       'components/property-list/PillListEditor.css',
       'components/property-list/Pill.css',
       'components/switch/Switch.css',
-      'components/space-avatar/SpaceAvatar.css',
+      'shared/thumbnail/AppThumbnail.css',
       'components/space-details/SpaceDetails.css',
       'features/markdown/editor/codemirror/image/ImageWidget.css',
       'features/collection/components/media/CollectionMedia.css',

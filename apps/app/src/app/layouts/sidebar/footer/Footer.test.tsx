@@ -66,7 +66,7 @@ describe('Footer space selector: avatar', () => {
       avatar: { type: 'image', src: 'Assets/Avatar.jpg' },
       resolveImageUrl: (src) => `asset://localhost/${src}`,
     });
-    expect(container.querySelector('img.space__avatar')).toHaveAttribute(
+    expect(container.querySelector('.space__avatar img.app-thumbnail__image')).toHaveAttribute(
       'src',
       'asset://localhost/Assets/Avatar.jpg'
     );
@@ -372,7 +372,7 @@ describe('Footer space selector: each listed Space shows its own avatar', () => 
   it('shows an emoji, an image and an initial, each on its own row', () => {
     const { rows } = openMenu();
     expect(rows[0]!.querySelector('.emoji-icon')).toHaveTextContent('🚀');
-    expect(rows[1]!.querySelector('img.space__avatar')).toHaveAttribute('src', 'asset://localhost/Users/me/notes.png');
+    expect(rows[1]!.querySelector('.space__avatar img.app-thumbnail__image')).toHaveAttribute('src', 'asset://localhost/Users/me/notes.png');
     expect(rows[2]!.querySelector('.space__initial')).toHaveTextContent('P');
   });
 
@@ -382,7 +382,7 @@ describe('Footer space selector: each listed Space shows its own avatar', () => 
     unmount();
 
     const second = openMenu({ activeSpacePath: '/s/Notes' });
-    expect(second.container.querySelector('.space-selector img.space__avatar')).toHaveAttribute(
+    expect(second.container.querySelector('.space-selector .space__avatar img.app-thumbnail__image')).toHaveAttribute(
       'src',
       'asset://localhost/Users/me/notes.png'
     );
@@ -391,8 +391,8 @@ describe('Footer space selector: each listed Space shows its own avatar', () => 
 
   it('falls back to the initial when an image fails to load', () => {
     const { rows } = openMenu();
-    fireEvent.error(rows[1]!.querySelector('img.space__avatar')!);
-    expect(rows[1]!.querySelector('img.space__avatar')).toBeNull();
+    fireEvent.error(rows[1]!.querySelector('.space__avatar img.app-thumbnail__image')!);
+    expect(rows[1]!.querySelector('.space__avatar img.app-thumbnail__image')).toBeNull();
     expect(rows[1]!.querySelector('.space__initial')).toHaveTextContent('N');
   });
 

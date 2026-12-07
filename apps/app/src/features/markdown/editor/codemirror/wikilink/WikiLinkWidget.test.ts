@@ -60,11 +60,11 @@ describe('WikiLinkWidget — links to folders and assets', () => {
       previewUrl: 'asset://hero.png',
     };
     const dom = new WikiLinkWidget('a.png', null, image).toDOM();
-    const img = dom.querySelector<HTMLImageElement>('.tok-wikilink__icon-wrap img.tok-wikilink__thumbnail');
+    const img = dom.querySelector<HTMLImageElement>('.tok-wikilink__icon-wrap img.app-thumbnail__image');
 
     expect(img?.getAttribute('src')).toBe('asset://hero.png');
     img?.dispatchEvent(new Event('error'));
-    expect(dom.querySelector('.tok-wikilink__icon-wrap')?.innerHTML).toBe(asDom(systemIconSvg('image')));
+    expect(dom.querySelector('.app-thumbnail')?.innerHTML).toBe(asDom(systemIconSvg('image')));
   });
 
   it('a note link is drawn exactly as before', () => {

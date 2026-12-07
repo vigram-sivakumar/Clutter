@@ -1,15 +1,3 @@
-.space__avatar {
-  display: block;
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  object-fit: cover;
-  border-radius: var(--radius-sm);
-  box-shadow: var(--border-inset-subtle);
-}
-.space__avatar--borderless {
-  box-shadow: none;
-}
 .space__initial {
   display: flex;
   align-items: center;

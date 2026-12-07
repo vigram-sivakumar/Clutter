@@ -25,7 +25,7 @@ describe('BreadcrumbItem: the Space root crumb', () => {
   it.each([
     ['initial', { type: 'initial' }, '.space__initial'],
     ['emoji', { type: 'emoji', emoji: '🚀' }, '.emoji-icon'],
-    ['image', { type: 'image', src: 'https://example.com/a.png' }, 'img.space__avatar'],
+    ['image', { type: 'image', src: 'https://example.com/a.png' }, '.space__avatar img.app-thumbnail__image'],
   ] as const)('shows the Space %s avatar instead of the folder icon', (_name, avatar, selector) => {
     const { container } = renderCrumb({ avatar, folderName: 'Notes' }, true);
     expect(container.querySelector(selector)).not.toBeNull();

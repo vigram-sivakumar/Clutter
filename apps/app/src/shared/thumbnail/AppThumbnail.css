@@ -1,0 +1,36 @@
+.app-thumbnail {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--thumbnail-size, var(--icon-wrapper-sm));
+  height: var(--thumbnail-size, var(--icon-wrapper-sm));
+  border-radius: var(--thumbnail-radius, var(--radius-sm));
+  overflow: hidden;
+  user-select: none;
+}
+
+.app-thumbnail__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+/* Paint the inset edge above the actual image, not behind the replaced element. */
+.app-thumbnail[data-thumbnail-state='loaded']:not(.app-thumbnail--borderless)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--border-inset-subtle);
+  pointer-events: none;
+}
+
+.app-thumbnail[data-thumbnail-state='loading'] > .app-thumbnail__image {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}

@@ -165,7 +165,7 @@ describe('Snapshot capture admission', () => {
 
   it('waits for image decoding, thumbnail fallback and a painted PDF canvas', () => {
     const host = document.createElement('div');
-    host.innerHTML = '<div class="cm-image-container"><img class="tok-image"></div><div class="cm-pdf-embed"><canvas></canvas></div><img class="tok-wikilink__thumbnail">';
+    host.innerHTML = '<div class="cm-image-container"><img class="tok-image"></div><div class="cm-pdf-embed"><canvas></canvas></div><img class="app-thumbnail__image">';
     const images = host.querySelectorAll('img');
     const image = images[0]!;
     const thumbnail = images[1]!;
@@ -220,7 +220,7 @@ describe('Snapshot capture admission', () => {
     expect(inspectSnapshotMedia(host)).toEqual({ status: 'pending', reason: 'pdf-paint' });
     canvas.dataset.pdfPainted = 'true';
     const thumbnail = document.createElement('img');
-    thumbnail.className = 'tok-wikilink__thumbnail';
+    thumbnail.className = 'app-thumbnail__image';
     host.append(thumbnail);
     expect(inspectSnapshotMedia(host)).toEqual({ status: 'pending', reason: 'thumbnail' });
     thumbnail.remove();

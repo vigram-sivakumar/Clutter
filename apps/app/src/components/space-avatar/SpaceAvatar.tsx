@@ -1,5 +1,5 @@
 import './SpaceAvatar.css';
-import { useState } from 'react';
+import { AppThumbnail } from '@shared/thumbnail';
 import { AppIcon } from '@shared/icon';
 
 /**
@@ -48,28 +48,6 @@ function Initial({ folderName }: { folderName: string }) {
 /** A PNG can carry its own transparent edge and shape, which the avatar's inset border would outline: it gets none. */
 const isPng = (src: string) => /\.png$/i.test(src.split(/[?#]/)[0] ?? '');
 
-function Image({ url, folderName, bordered }: { url: string; folderName: string; bordered: boolean }) {
-  const [status, setStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
-
-  if (status === 'failed') {
-    return <Initial folderName={folderName} />;
-  }
-
-  return (
-    <>
-      {status === 'loading' && <Initial folderName={folderName} />}
-      <img
-        className={bordered ? 'space__avatar' : 'space__avatar space__avatar--borderless'}
-        src={url}
-        alt=""
-        style={status === 'loading' ? { display: 'none' } : undefined}
-        onLoad={() => setStatus('loaded')}
-        onError={() => setStatus('failed')}
-      />
-    </>
-  );
-}
-
 function Avatar({ avatar, folderName, resolveImageUrl = identity }: SpaceAvatarProps) {
   switch (avatar.type) {
     case 'emoji':
@@ -79,7 +57,13 @@ function Avatar({ avatar, folderName, resolveImageUrl = identity }: SpaceAvatarP
       const url = resolveImageUrl(avatar.src);
       // Keyed on the URL so a new image gets a fresh load attempt after an earlier failure.
       return url ? (
-        <Image key={url} url={url} folderName={folderName} bordered={!isPng(avatar.src)} />
+        <AppThumbnail
+          src={url}
+          className="space__avatar"
+          border={!isPng(avatar.src)}
+          fallback={<Initial folderName={folderName} />}
+          showFallbackWhileLoading
+        />
       ) : (
         <Initial folderName={folderName} />
       );

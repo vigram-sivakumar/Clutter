@@ -1651,11 +1651,7 @@
   color: var(--foreground-tertiary);
 }
 
-.tok-wikilink__thumbnail {
-  width: var(--icon-md);
-  height: var(--icon-md);
-  object-fit: cover;
-  border-radius: 3px;
+.tok-wikilink__icon-wrap .app-thumbnail {
   text-decoration-color: transparent !important;
 }
 

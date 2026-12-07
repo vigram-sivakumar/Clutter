@@ -6,9 +6,8 @@ import { getResourceDisplayName } from '@core/presentation/getResourceDisplayNam
 import type { Asset } from '@core/vault/models/Asset';
 
 import type { CollectionDataTableRow } from '@features/collection/components/table/CollectionDataTable';
-import { CollectionMedia } from '@features/collection/components/media/CollectionMedia';
 import { toAssetEntry } from './toAssetEntry';
-import { AssetPreview } from './AssetPreview';
+import { AssetIdentity } from './AssetIdentity';
 
 export interface AssetTableRowOptions {
   /** The asset's loadable URL (a local file's `Application.resolveResourceImageUrl(path)`, a remote asset's own URL), for the preview column. Absent, the preview shows the kind's icon. */
@@ -26,7 +25,7 @@ export interface AssetTableRowOptions {
 /**
  * An asset as a row of the generic collection table: its values only, keyed
  * by the column ids `buildPropertyTableColumns` declares — the name (with the asset's
- * preview, `AssetPreview`, in place of an icon), and, as the Properties turn them on, the file's size and dates (empty for a remote asset, which has no file). A
+ * identity, `AssetIdentity`, in place of an icon), and, as the Properties turn them on, the file's size and dates (empty for a remote asset, which has no file). A
  * vault file's row carries `data-resource-id`,
  * which the body's F2-to-rename handler looks up. Drawing the cells and the
  * grid is `CollectionDataTable`'s job.
@@ -46,12 +45,8 @@ export function toAssetTableRow(
     cells: {
       name: {
         variant: 'header',
-        // The preview stands where the icon would: the image itself, a PDF's first page, or the kind's icon.
-        leading: (
-          <CollectionMedia>
-            <AssetPreview kind={asset.kind} url={url} />
-          </CollectionMedia>
-        ),
+        // Compact image identity; PDFs use their kind icon.
+        leading: <AssetIdentity kind={asset.kind} url={url} />,
         title: getResourceDisplayName(asset),
         titleContent,
       },
