@@ -1213,3 +1213,7 @@ Owner approved 140px minimum width (previously 120px), keeping seven columns max
 ### Asset gallery width and upload tile alignment (2026-12-07)
 
 Owner approved a 140px minimum width; keep seven columns, 12px gap, 4:3 media and natural property footer. The existing CreateCard opts into row stretching in the asset gallery, retaining its preferred 4:3 shape for a row without other assets. Note and folder creation cards are unchanged. Native grid layout and automated tests remain unverified.
+
+### Asset card format and size caption (2026-12-07)
+
+Remove the image/PDF icon from asset card titles; media previews and missing-preview fallback icons remain. The existing file-size line now shows the uppercase filename extension (derived through VaultPath.extension, not a new stored property) followed by the formatted size, with the shared caption typography and an 8px token gap. No punctuation, badge or right alignment. The format accompanies the enabled, available size line; turning File size off hides both values, and missing size never adds a footer. Extensionless filenames show size alone. The shared CardTitleSection accepts grouped description values and gives each a bounded ellipsis context, aligning captions flush with icon-free titles and retaining the existing glyph inset when a leading icon is present. Name remains extension-free. List/table/sidebar rendering, feature-flagged edited date, fixed 4:3 preview and natural card height remain unchanged. Source assertions updated; native rendering and regression not run.
