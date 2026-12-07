@@ -444,11 +444,12 @@ describe('AssetsCollectionBody — Name property (the card title)', () => {
     }
   });
 
-  it('starts with nothing on a card — not even the name — when the page says nothing about it', () => {
+  it('shows the default name without inventing unavailable size metadata', () => {
     const { container } = renderAssets({ resources: [makeResource()], viewMode: 'card', visible: undefined });
 
     expect(container.querySelector('.collection-card:not(.collection-card--empty)')).not.toBeNull();
-    expect(container.querySelector('.card-title-section')).toBeNull();
+    expect(container.querySelector('.card-title-section__title')).toHaveTextContent('house');
+    expect(container.querySelector('.card-title-section__description')).toBeNull();
   });
 
   it('F2 does not start a rename while the card title is hidden', () => {
