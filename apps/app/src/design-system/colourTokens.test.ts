@@ -65,7 +65,7 @@ describe('shared surface colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('keeps exactly twelve shared surface roles and preserves each surface's theme values', () => {
+  it('keeps exactly twelve shared surface roles and preserves independent theme values', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const expected = {
