@@ -865,9 +865,9 @@ describe('the selected sort mode: default, persistence, and drag never changes i
     await build([['Projects', null]], [['Zed', 'Projects'], ['Alpha', 'Projects']], false);
   });
 
-  it('a level with nothing saved is drawn A→Z without an active tick or stored sort', () => {
+  it('a level with nothing saved is drawn A→Z with Name active but no stored sort', () => {
     expect(sortEntry('Projects')).toBeUndefined();
-    expect(tickedSort('Projects')).toEqual([]);
+    expect(tickedSort('Projects')).toEqual(['Name']);
     expect(noteTitles()).toEqual(['Alpha', 'Zed']);
   });
 
@@ -892,7 +892,7 @@ describe('the selected sort mode: default, persistence, and drag never changes i
     await settle();
 
     expect(sortEntry('Projects')).toBeUndefined();
-    expect(tickedSort('Projects')).toEqual([]);
+    expect(tickedSort('Projects')).toEqual(['Name']);
     expect(noteTitles()).toEqual(['Alpha', 'Zed']);
   });
 
