@@ -33,6 +33,17 @@ export function focusEditorBottom(view: EditorView, clientY: number): boolean {
   return true;
 }
 
+/** Shared click fallback for the page's outer padding and a pointer
+ * gesture that ends without dragging. Preserve the existing bottom
+ * line creation and coordinate mapping contract. */
+export function focusEditorAtPoint(view: EditorView, clientX: number, clientY: number): void {
+  if (view.state.readOnly) return;
+  if (focusEditorBottom(view, clientY)) return;
+  const pos = view.posAtCoords({ x: clientX, y: clientY }, false);
+  view.dispatch({ selection: EditorSelection.cursor(pos) });
+  view.focus();
+}
+
 /** Inside-editor padding uses the same command as Page's outer padding.
  * Only bare root surfaces are eligible; cells, widgets, controls and
  * ordinary line clicks keep their own pointer handling. */
