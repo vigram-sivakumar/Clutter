@@ -220,6 +220,7 @@ export function SpacePage({
         {canChangeAvatar && (
           <IconPicker
             removeLabel="Remove avatar"
+            allowUnindexedImages
             anchorRef={avatarRef}
             open={avatarPickerOpen}
             onClose={() => setAvatarPickerOpen(false)}

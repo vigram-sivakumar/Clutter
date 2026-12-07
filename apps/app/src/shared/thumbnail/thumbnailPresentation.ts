@@ -10,7 +10,7 @@ export interface ThumbnailAppearance {
 }
 
 export function thumbnailClassName({ border = true, outline, className }: ThumbnailAppearance): string {
-  return ['app-thumbnail', !border && 'app-thumbnail--borderless', outline === 'shape' && 'app-thumbnail--shape-outline', className].filter(Boolean).join(' ');
+  return ['app-thumbnail', (!border || outline === 'shape') && 'app-thumbnail--borderless', outline === 'shape' && 'app-thumbnail--shape-outline', className].filter(Boolean).join(' ');
 }
 
 export function thumbnailStyle({ size, radius }: ThumbnailAppearance): Record<string, string> {

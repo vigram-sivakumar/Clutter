@@ -639,3 +639,56 @@ describe('image identities at the relocation mutation boundary', () => {
     expect(await text(f.path + '/.folder.md')).not.toContain('iconImage:');
   });
 });
+
+
+describe('resource image icon upload', () => {
+  it('imports through managed Attachments, replaces the previous identity, and leaves the original file intact', async () => {
+    const p = note('icon-note', 'Body');
+    const f = folder('icon-folder', 'Icon folder');
+    const { application, vault, fileSystem, text } = await openSpace({ pages: [p], folders: [f] });
+    fileSystem.seedFile('/external/logo.png', 'image-bytes');
+    await application.pageOperations.updateMetadata(p.id, { icon: '🚀' });
+    await application.folderOperations.updateMetadata(f.id, { icon: '📁' });
+
+    await application.setResourceIconFromUpload('page', p.id, '/external/logo.png');
+    await application.setResourceIconFromUpload('folder', f.id, '/external/logo.png');
+
+    const pageRef = vault.getPage(p.id)?.metadata.iconImage;
+    const folderRef = vault.getFolder(f.id)?.metadata.iconImage;
+    expect(pageRef).toMatch(/^Attachments\//);
+    expect(folderRef).toMatch(/^Attachments\//);
+    expect(vault.getPage(p.id)?.metadata.icon).toBeNull();
+    expect(vault.getFolder(f.id)?.metadata.icon).toBeNull();
+    expect(vault.getResourceByPath(ROOT + '/' + pageRef)?.kind).toBe('image');
+    expect(vault.getResourceByPath(ROOT + '/' + folderRef)?.kind).toBe('image');
+    expect(await text('/external/logo.png')).toBe('image-bytes');
+    expect(await text(p.path)).toContain('iconImage:');
+    await application.pageOperations.updateMetadata(p.id, { icon: '⭐' });
+    expect(vault.getPage(p.id)?.metadata.iconImage).toBeNull();
+    await application.folderOperations.updateMetadata(f.id, { icon: null });
+    expect(vault.getFolder(f.id)?.metadata.iconImage).toBeNull();
+  });
+
+  it('refuses unsupported files before importing or replacing an existing icon', async () => {
+    const p = note('icon-note', 'Body');
+    const { application, vault, fileSystem } = await openSpace({ pages: [p] });
+    fileSystem.seedFile('/external/file.pdf', 'pdf');
+    await application.pageOperations.updateMetadata(p.id, { icon: '⭐' });
+    await expect(application.setResourceIconFromUpload('page', p.id, '/external/file.pdf')).rejects.toThrow('supported image');
+    expect(vault.getPage(p.id)?.metadata.icon).toBe('⭐');
+    expect(await fileSystem.exists(ROOT + '/Attachments/file.pdf')).toBe(false);
+  });
+
+  it('refuses a stale persisted identity patch rather than overwriting a later emoji', async () => {
+    const p = note('icon-note', 'Body');
+    const f = folder('icon-folder', 'Icon folder');
+    const { application, vault } = await openSpace({ pages: [p], folders: [f] });
+    const expectedIdentity = { icon: null, iconImage: null };
+    await application.pageOperations.updateMetadata(p.id, { icon: '⭐' });
+    await application.folderOperations.updateMetadata(f.id, { icon: '📁' });
+    await expect(application.pageOperations.updateMetadata(p.id, { iconImage: 'Attachments/logo.png' }, { expectedIdentity })).rejects.toThrow('icon changed');
+    await expect(application.folderOperations.updateMetadata(f.id, { iconImage: 'Attachments/logo.png' }, { expectedIdentity })).rejects.toThrow('icon changed');
+    expect(vault.getPage(p.id)?.metadata.icon).toBe('⭐');
+    expect(vault.getFolder(f.id)?.metadata.icon).toBe('📁');
+  });
+});

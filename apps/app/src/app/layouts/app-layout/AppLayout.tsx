@@ -1,3 +1,4 @@
+import { ResourceIconUploadContext } from '@features/notes/helpers/ResourceIconUploadContext';
 import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
 import { AppStatusProvider } from './status/AppStatus';
@@ -507,6 +508,10 @@ export function AppLayout({
   return (
     <AppStatusProvider application={application}>
     <IdentityImageContext.Provider value={(reference) => application.resolveIconImageForDisplay(reference)}>
+    <ResourceIconUploadContext.Provider value={(kind, id, path) => {
+      void application.setResourceIconFromUpload(kind, id, path)
+        .catch((error: unknown) => toast.fail('Couldn’t change the icon', error));
+    }}>
     <CreateTemplateProvider application={application}>
     <div
       className="app-layout"
@@ -747,6 +752,7 @@ export function AppLayout({
       />
     </div>
     </CreateTemplateProvider>
+    </ResourceIconUploadContext.Provider>
     </IdentityImageContext.Provider>
     </AppStatusProvider>
   );

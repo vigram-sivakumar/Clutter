@@ -1,3 +1,4 @@
+import { useResourceIconUpload } from '@features/notes/helpers/ResourceIconUploadContext';
 import { projectSelectedText } from '@features/markdown/render/projectInlineText';
 import type { FavoriteItem } from '../models/FavoriteItem';
 import { Folder as FolderEntry } from './Folder';
@@ -72,6 +73,7 @@ export function FavoriteList({
   getFolderSort,
   onFolderSortChange,
 }: FavoriteListProps) {
+  const uploadIcon = useResourceIconUpload();
   return items.map((item) => {
     const isEditing = rowActions?.editingId === item.id;
     // The raw name is what is edited — never the display label (a note's label may come from its
@@ -128,6 +130,7 @@ export function FavoriteList({
               : undefined
           }
           onCreateFolder={rowActions ? rowActions.onCreateFolder : undefined}
+          onUploadIcon={rowActions && uploadIcon ? path => uploadIcon('page', item.id, path) : undefined}
           onChangeIcon={
             rowActions
               ? (emoji) => rowActions.onChangeNoteIcon(item.id, emoji)
@@ -199,6 +202,7 @@ export function FavoriteList({
         onCreateFolder={
           rowActions ? rowActions.createFolderInZone(item.moveZone ?? 'workspace') : undefined
         }
+        onUploadIcon={rowActions && uploadIcon ? path => uploadIcon('folder', item.id, path) : undefined}
         onChangeIcon={
           rowActions
             ? (emoji) => rowActions.onChangeFolderIcon(item.id, emoji)

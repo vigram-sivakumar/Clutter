@@ -1,3 +1,4 @@
+import { useResourceIconUpload } from '@features/notes/helpers/ResourceIconUploadContext';
 import { projectDailyNoteSelection } from '@features/markdown/render/projectInlineText';
 import {
   forwardRef,
@@ -297,6 +298,7 @@ export const DailyNotesList = forwardRef<
   const [earlierHoverResetAt, setEarlierHoverResetAt] = useState<{ x: number; y: number } | null>(null);
   // The Show emoji setting (off by default): whether a row shows its note's emoji.
   const showEmoji = useShowDailyNoteEmoji();
+  const uploadIcon = useResourceIconUpload();
 
   const sectionsByMonth = new Map<ISODate, RenderedMonthSection>();
 
@@ -517,6 +519,7 @@ export const DailyNotesList = forwardRef<
                       : rowActions.onCloseMenu()
                 : undefined
             }
+            onUploadIcon={rowActions && !entry.isVirtual && !entry.isDraft && uploadIcon ? path => uploadIcon('page', entry.id, path) : undefined}
             onChangeIcon={
               rowActions && !entry.isVirtual && !entry.isDraft
                 ? (emoji) => rowActions.onChangeNoteIcon(entry.id, emoji)

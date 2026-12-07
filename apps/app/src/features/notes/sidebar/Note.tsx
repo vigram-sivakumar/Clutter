@@ -67,6 +67,7 @@ interface NoteProps extends Omit<EntryProps, 'children'> {
    * row's own trigger button, instead of forwarding to onMenuSelect.
    */
   onChangeIcon?: (emoji: string | null) => void;
+  onUploadIcon?: (filePath: string) => void;
 }
 
 export function Note({
@@ -89,6 +90,7 @@ export function Note({
   onMove,
   onCreateFolder,
   onChangeIcon,
+  onUploadIcon,
   // Pulled out (not left in ...entryProps) so it can be combined with
   // this row's own hover-forcing reasons below, rather than one silently
   // overwriting the other via the {...entryProps} spread order — same
@@ -182,6 +184,10 @@ export function Note({
           onClose={changeIconTrigger.close}
           hasIcon={Boolean(emoji || iconImage)}
           onSelect={onChangeIcon}
+          onUploadImage={onUploadIcon && ((path) => {
+            changeIconTrigger.close();
+            onUploadIcon(path);
+          })}
           onRemove={() => onChangeIcon(null)}
           side="bottom"
           alignment="start"

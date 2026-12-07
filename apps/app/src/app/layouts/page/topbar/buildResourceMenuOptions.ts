@@ -89,7 +89,8 @@ export function buildResourceMenuOptions(
   const writeMetadata = (patch: { icon?: string | null; description?: string | null }): Promise<void> =>
     isPage(resource) ? pageOperations.updateMetadata(id, patch) : folderOperations.updateMetadata(id, patch);
   const changeIcon = {
-    hasIcon: currentIcon !== undefined,
+    hasIcon: currentIcon !== undefined || Boolean(metadata.iconImage),
+    onUploadImage: (path: string) => void application.setResourceIconFromUpload(isPage(resource) ? 'page' : 'folder', id, path).catch((error: unknown) => ops.fail?.('Couldn’t change the icon', error)),
     onSelect: (emoji: string) => void writeMetadata({ icon: emoji }).catch((error: unknown) => ops.fail?.('Couldn’t change the icon', error)),
     onRemove: () => void writeMetadata({ icon: null }).catch((error: unknown) => ops.fail?.('Couldn’t change the icon', error)),
   };

@@ -56,6 +56,7 @@ export interface ResourceRenameConfig {
 export interface ResourceChangeIconConfig {
   readonly hasIcon: boolean;
   onSelect(emoji: string): void;
+  onUploadImage?(path: string): void;
   onRemove(): void;
 }
 

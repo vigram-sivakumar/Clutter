@@ -235,6 +235,8 @@ export interface EditOptions {
   readonly referenceGuard?: ReferenceMutationGuard;
   readonly expectedCover?: string;
   readonly expectedIconImage?: string;
+  /** The identity shown when an asynchronous image import began. */
+  readonly expectedIdentity?: { readonly icon: string | null; readonly iconImage: string | null };
 }
 
 /** What the save-failure UI shows for a page. See PageOperations.saveFailureStatus(). */
@@ -2547,6 +2549,9 @@ export class PageOperations {
           }
           if (options.expectedCover !== undefined && current.metadata.cover?.trim() !== options.expectedCover) return null;
           if (options.expectedIconImage !== undefined && current.metadata.iconImage?.trim() !== options.expectedIconImage) return null;
+          if (options.expectedIdentity && ((current.metadata.icon ?? null) !== options.expectedIdentity.icon || (current.metadata.iconImage ?? null) !== options.expectedIdentity.iconImage)) {
+            throw new Error('The icon changed while the image was being imported');
+          }
           return this.withEditedKeysCanonicalized(current, patch);
         },
       });

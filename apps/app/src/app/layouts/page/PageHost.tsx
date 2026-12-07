@@ -1648,6 +1648,13 @@ export function PageHost({
   // above — the page header's More-actions "Change icon" entry point (unset)
   // and the emoji button's own IconPicker (already set) both funnel
   // here, exactly one write path either way.
+  const uploadResourceIcon = (kind: 'page' | 'folder', id: string, path: string) => {
+    void application.setResourceIconFromUpload(kind, id, path)
+      .catch((error: unknown) => toast.fail('Couldn’t change the icon', error));
+  };
+  const onUploadPageIcon = (path: string) => {
+    if (activePageId) uploadResourceIcon('page', activePageId, path);
+  };
   const onSelectEmoji = (emoji: string): void => {
     if (!activePageId) {
       return;
@@ -2355,6 +2362,7 @@ export function PageHost({
               ? undefined
               : onSelectFolderEmoji
           }
+          onUploadIcon={folderSystemLocationId || isFolderReadOnly ? undefined : path => uploadResourceIcon('folder', folder.id, path)}
           onRemoveEmoji={
             folderSystemLocationId || isFolderReadOnly
               ? undefined
@@ -3246,6 +3254,7 @@ export function PageHost({
         }
         // A Note and a Daily Note both carry an emoji (frontmatter `icon`).
         onSelectEmoji={onSelectEmoji}
+        onUploadIcon={onUploadPageIcon}
         onRemoveEmoji={onRemoveEmoji}
         // A Daily Note's calendar button sits in the controls row above its title (a visual placement experiment).
         headerControls={
@@ -3580,6 +3589,7 @@ export function PageHost({
         iconImage={page.metadata.iconImage ?? undefined}
         identityFallbackIcon={page.type === 'daily-note' ? 'calendarNote' : 'note'}
         onSelectEmoji={!isPageReadOnly ? onSelectEmoji : undefined}
+        onUploadIcon={!isPageReadOnly ? onUploadPageIcon : undefined}
         onRemoveEmoji={!isPageReadOnly ? onRemoveEmoji : undefined}
         // A Daily Note's calendar button sits in the controls row above its title (a visual placement experiment).
         headerControls={

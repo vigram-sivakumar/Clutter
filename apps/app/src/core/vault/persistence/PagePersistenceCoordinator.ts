@@ -167,7 +167,7 @@ export type PersistenceOperation =
   // and 'save' is dispatched only after the page-existence guard below,
   // which a folder id never passes. Backed by Vault.updateFolderMetadata()
   // (no path/parentId change), not archiveFolder/moveFolder.
-  | { readonly kind: 'update-folder-metadata'; readonly metadata: Partial<FolderMetadata>; readonly requireEditable?: boolean; readonly referenceGuard?: ReferenceMutationGuard; readonly expectedCover?: string; readonly expectedIconImage?: string }
+  | { readonly kind: 'update-folder-metadata'; readonly metadata: Partial<FolderMetadata>; readonly requireEditable?: boolean; readonly referenceGuard?: ReferenceMutationGuard; readonly expectedCover?: string; readonly expectedIconImage?: string; readonly expectedIdentity?: { readonly icon: string | null; readonly iconImage: string | null } }
   // The shared lazy system-folder lifecycle: the one Gate kind every
   // reserved Vault folder (Daily Notes, Archive, and any future one) is
   // ensured through, immediately before the operation that needs it —
@@ -808,6 +808,9 @@ export class PagePersistenceCoordinator {
       }
       if (folder && operation.expectedIconImage !== undefined && folder.metadata.iconImage?.trim() !== operation.expectedIconImage) {
         return { status: 'folder-metadata-updated', folder };
+      }
+      if (folder && operation.expectedIdentity && ((folder.metadata.icon ?? null) !== operation.expectedIdentity.icon || (folder.metadata.iconImage ?? null) !== operation.expectedIdentity.iconImage)) {
+        throw new Error('The icon changed while the image was being imported');
       }
       return this.runUpdateFolderMetadata(id, operation.metadata);
     }

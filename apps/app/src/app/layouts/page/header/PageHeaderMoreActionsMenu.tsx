@@ -31,6 +31,7 @@ export interface PageHeaderMoreActionsMenuProps {
    * emoji control.
    */
   onSelectEmoji?: (emoji: string) => void;
+  onUploadIcon?: (path: string) => void;
   onRemoveEmoji?: () => void;
   /** Gates whether the root view offers "Cover image" at all (only when unset; the cover thumbnail itself is the entry point once one exists, see PageHeaderControls) — same convention as `emoji` above. */
   hasCoverImage: boolean;
@@ -144,6 +145,7 @@ export function PageHeaderMoreActionsMenu({
   emoji,
   hasImageIcon = false,
   onSelectEmoji,
+  onUploadIcon,
   onRemoveEmoji,
   hasCoverImage,
   coverHidden,
@@ -361,6 +363,10 @@ export function PageHeaderMoreActionsMenu({
               onSelectEmoji?.(selected);
               setOpen(false);
             }}
+            onUploadImage={onUploadIcon && ((path) => {
+              setOpen(false);
+              onUploadIcon(path);
+            })}
             onRemove={() => {
               onRemoveEmoji?.();
               setOpen(false);

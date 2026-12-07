@@ -1,3 +1,4 @@
+import { supportedResourceFileExtensions } from '@core/vault/ingest/SupportedResourceKind';
 import { useState, type RefObject } from 'react';
 import { Button } from '@components/button/Button';
 import { EmojiTray } from '@components/emoji-tray/EmojiTray';
@@ -15,12 +16,14 @@ export interface IconPickerContentProps {
   onUploadImage?: (filePath: string) => void;
   onRemove?: () => void;
   removeLabel?: string;
+  /** Space creation has no index; preserve its pre-existing upload formats. */
+  allowUnindexedImages?: boolean;
 }
 
 /** One content owner, including hosts that already own an Overlay. Image
  * capability is opt-in by handler; emoji-only surfaces keep their UI. */
 export function IconPickerContent({
-  hasIcon, onSelect, onUploadImage, onRemove, removeLabel = 'Remove icon',
+  hasIcon, onSelect, onUploadImage, onRemove, removeLabel = 'Remove icon', allowUnindexedImages = false,
 }: IconPickerContentProps) {
   const [tab, setTab] = useState<IconTab>('emoji');
   if (!onUploadImage) {
@@ -42,7 +45,7 @@ export function IconPickerContent({
           <EmojiTray showRemove={false} onSelect={onSelect} />
         </div>
         <div className="icon-picker__panel" hidden={tab !== 'image'}>
-          <ImagePickerUpload onSubmit={onUploadImage} />
+          <ImagePickerUpload onSubmit={onUploadImage} extensions={allowUnindexedImages ? undefined : supportedResourceFileExtensions().filter(ext => ext !== 'pdf')} />
         </div>
       </div>
     </div>

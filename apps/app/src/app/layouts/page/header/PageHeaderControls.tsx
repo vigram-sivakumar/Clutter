@@ -50,6 +50,7 @@ export interface PageHeaderControlsProps {
    * already uses.
    */
   onSelectEmoji?: (emoji: string) => void;
+  onUploadIcon?: (path: string) => void;
   onRemoveEmoji?: () => void;
   /**
    * Whether the page currently has a cover image — there is no cover
@@ -88,6 +89,7 @@ export function PageHeaderControls({
   icon,
   showMoreActions = true,
   onSelectEmoji,
+  onUploadIcon,
   onRemoveEmoji,
   hasCoverImage = false,
   coverHidden = false,
@@ -135,7 +137,7 @@ export function PageHeaderControls({
             isIconOnly
             variant="ghost"
             interaction="subtle"
-            aria-label="Change emoji"
+            aria-label={onUploadIcon ? 'Change icon' : 'Change emoji'}
             onClick={() => setEmojiPickerOpen(true)}
             >
             <AppIcon emoji={emoji} iconImage={iconImage} icon={iconImage ? identityFallbackIcon ?? 'image' : undefined} size={64} thumbnailSize={72} thumbnailRadius={12} />
@@ -151,6 +153,10 @@ export function PageHeaderControls({
               onSelectEmoji(selected);
               setEmojiPickerOpen(false);
             }}
+            onUploadImage={onUploadIcon && ((path) => {
+              setEmojiPickerOpen(false);
+              onUploadIcon(path);
+            })}
             onRemove={() => {
               onRemoveEmoji?.();
               setEmojiPickerOpen(false);
@@ -174,6 +180,7 @@ export function PageHeaderControls({
           emoji={emoji}
           hasImageIcon={Boolean(iconImage)}
           onSelectEmoji={onSelectEmoji}
+          onUploadIcon={onUploadIcon}
           onRemoveEmoji={onRemoveEmoji}
           hasCoverImage={hasCoverImage}
           coverHidden={coverHidden}

@@ -185,6 +185,10 @@ export function ResourceMenuDialogs({
             dispatch.closeIcon();
             changeIcon.onSelect(emoji);
           }}
+          onUploadImage={changeIcon.onUploadImage && ((path) => {
+            dispatch.closeIcon();
+            changeIcon.onUploadImage?.(path);
+          })}
           onRemove={() => {
             dispatch.closeIcon();
             changeIcon.onRemove();

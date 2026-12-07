@@ -34,6 +34,7 @@ interface DailyNoteProps extends Omit<EntryProps, 'children'> {
   showEmoji?: boolean;
   /** Present when `menuItems` includes a `change-icon` item — same contract as Note's. */
   onChangeIcon?: (emoji: string | null) => void;
+  onUploadIcon?: (filePath: string) => void;
 }
 
 export function DailyNote({
@@ -49,6 +50,7 @@ export function DailyNote({
   iconImage,
   showEmoji = true,
   onChangeIcon,
+  onUploadIcon,
   ...entryProps
 }: DailyNoteProps) {
   const day = date ? Number(formatDate(date, 'date')) : undefined;
@@ -99,6 +101,10 @@ export function DailyNote({
           onClose={changeIconTrigger.close}
           hasIcon={Boolean(emoji || iconImage)}
           onSelect={onChangeIcon}
+          onUploadImage={onUploadIcon && ((path) => {
+            changeIconTrigger.close();
+            onUploadIcon(path);
+          })}
           onRemove={() => onChangeIcon(null)}
           side="bottom"
           alignment="start"

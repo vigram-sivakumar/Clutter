@@ -4,9 +4,10 @@ import './ImagePicker.Upload.css';
 
 interface ImagePickerUploadProps {
   onSubmit: (filePath: string) => void;
+  extensions?: readonly string[];
 }
 
-export function ImagePickerUpload({ onSubmit }: ImagePickerUploadProps) {
+export function ImagePickerUpload({ onSubmit, extensions = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif'] }: ImagePickerUploadProps) {
   const handleSelect = async () => {
     const filePath = await open({
       multiple: false,
@@ -14,7 +15,7 @@ export function ImagePickerUpload({ onSubmit }: ImagePickerUploadProps) {
       filters: [
         {
           name: 'Images',
-          extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif'],
+          extensions: [...extensions],
         },
       ],
     });

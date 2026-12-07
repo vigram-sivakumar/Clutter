@@ -1,3 +1,4 @@
+import { useResourceIconUpload } from '@features/notes/helpers/ResourceIconUploadContext';
 import { projectSelectedText } from '@features/markdown/render/projectInlineText';
 // React
 import { Fragment } from 'react/jsx-runtime';
@@ -470,6 +471,7 @@ export function PageEntry({
   onExtraMenuSelect,
   highlightActive = true,
 }: PageEntryProps) {
+  const uploadIcon = useResourceIconUpload();
   const label = getPageDisplayLabel(entry);
   const isEditing = rowActions?.editingId === entry.id;
   const selectionId = treeSelectionId({ kind: 'page', entry });
@@ -578,6 +580,7 @@ export function PageEntry({
       onCreateFolder={
         rowActions && !entry.isDraft ? rowActions.onCreateFolder : undefined
       }
+      onUploadIcon={rowActions && !entry.isDraft && uploadIcon ? path => uploadIcon('page', entry.id, path) : undefined}
       onChangeIcon={
         rowActions && !entry.isDraft
           ? (emoji) => rowActions.onChangeNoteIcon(entry.id, emoji)
@@ -694,6 +697,7 @@ export function FolderTree({
   onLevelOrderChange,
   onFolderSortChange,
 }: FolderTreeProps) {
+  const uploadIcon = useResourceIconUpload();
   // Drag for the Notes section's folders and notes: one lifecycle, shared by both row kinds. While dragging,
   // `dropTarget` is what the user is shown; on release the move for THAT target runs (never a recalculation).
   const rowActionsRef = useRef(rowActions);
@@ -920,6 +924,7 @@ export function FolderTree({
                   : undefined
               }
               onCreateFolder={rowActions ? rowActions.onCreateFolder : undefined}
+              onUploadIcon={rowActions && uploadIcon ? path => uploadIcon('folder', folder.id, path) : undefined}
               onChangeIcon={
                 rowActions
                   ? (emoji) => rowActions.onChangeFolderIcon(folder.id, emoji)

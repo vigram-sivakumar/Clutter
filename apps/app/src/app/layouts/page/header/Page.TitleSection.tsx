@@ -37,6 +37,7 @@ interface PageTitleSectionProps extends Omit<
   showMoreActions?: boolean;
   /** Forwarded to PageHeaderControls — see its own doc comments for the full More-actions/emoji/cover-image wiring. */
   onSelectEmoji?: (emoji: string) => void;
+  onUploadIcon?: (path: string) => void;
   onRemoveEmoji?: () => void;
   /** Whether the page currently has a cover image — no header preview/control, just gates the More-actions "Cover image" item. See PageHeaderControls' own doc comment. */
   hasCoverImage?: boolean;
@@ -72,6 +73,7 @@ export function PageTitleSection({
   icon,
   showMoreActions,
   onSelectEmoji,
+  onUploadIcon,
   onRemoveEmoji,
   hasCoverImage,
   coverHidden,
@@ -101,6 +103,7 @@ export function PageTitleSection({
         icon={icon}
         showMoreActions={showMoreActions}
         onSelectEmoji={onSelectEmoji}
+        onUploadIcon={onUploadIcon}
         onRemoveEmoji={onRemoveEmoji}
         hasCoverImage={hasCoverImage}
         coverHidden={coverHidden}

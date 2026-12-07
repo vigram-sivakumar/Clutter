@@ -95,6 +95,7 @@ type PageProps = {
   showMoreActions?: boolean;
   /** Forwarded to PageTitleSection's own More-actions menu — see PageHeaderControls' doc comments. Presence gates the Emoji/Cover image menu items (undefined omits the corresponding item entirely, e.g. an archived page gets none). */
   onSelectEmoji?(emoji: string): void;
+  onUploadIcon?(path: string): void;
   onRemoveEmoji?(): void;
   onSetCoverImage?(url: string, credit?: CoverCredit | null): CoverApplyResult;
   onSetCoverImageFromUpload?(sourcePath: string): CoverApplyResult;
@@ -286,6 +287,7 @@ export function Page({
   icon,
   showMoreActions,
   onSelectEmoji,
+  onUploadIcon,
   onRemoveEmoji,
   onSetCoverImage,
   onSetCoverImageFromUpload,
@@ -397,7 +399,7 @@ export function Page({
       coverPositionAbove={coverPositionAbove}
       coverPositionSide={coverPositionSide}
       onSavePosition={onSaveCoverPosition}
-      hasEmoji={Boolean(emoji)}
+      hasEmoji={Boolean(emoji || iconImage)}
     />
   );
 
@@ -537,6 +539,7 @@ export function Page({
               icon={icon}
               showMoreActions={showMoreActions}
               onSelectEmoji={onSelectEmoji}
+              onUploadIcon={onUploadIcon}
               onRemoveEmoji={onRemoveEmoji}
               hasDescription={Boolean(description)}
               onEditDescription={onEditDescription}
