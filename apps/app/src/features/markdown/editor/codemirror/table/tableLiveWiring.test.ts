@@ -505,20 +505,25 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     const view = mount(trigger, false);
     view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
     view.dispatch({ selection: { anchor: trigger.length } });
+    view.focus();
     const depth = undoDepth(view.state);
     expect(insertTableOnShortcutSpace(view)).toBe(true);
     const source = buildTableShortcutMarkdown();
     expect(view.state.doc.toString()).toBe(source);
-    expect(selected(view)).toEqual(['0,0','0,1','0,2','1,0','1,1','1,2']);
+    expect(selected(view)).toEqual([]);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(source);
     expect(view.plugin(tableCellEditor)!.nested).toBeNull();
-    expect(document.activeElement).toBe(host(view, 0, 0));
+    expect(document.activeElement).toBe(view.contentDOM);
     expect(undoDepth(view.state)).toBe(depth + 1);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(trigger);
     expect(selected(view)).toEqual([]);
     expect(redo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(source);
-    expect(selected(view)).toEqual(['0,0','0,1','0,2','1,0','1,1','1,2']);
+    expect(selected(view)).toEqual([]);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(source);
     clickCell(view.dom.querySelector('td')!);
     expect(view.plugin(tableCellEditor)!.nested).not.toBeNull();
     expect(selected(view)).toEqual([]);
@@ -527,14 +532,19 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
 
   it('selects a newly inserted Markdown table but not an existing table or external refresh', () => {
     const view = mount('', false);
+    view.focus();
     view.dispatch({ changes: { from: 0, insert: TABLE }, selection: { anchor: TABLE.length }, userEvent: 'input.type' });
-    expect(selected(view)).toEqual(['0,0','0,1','1,0','1,1']);
-    expect(document.activeElement).toBe(host(view, 0, 0));
+    expect(selected(view)).toEqual([]);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(TABLE);
+    expect(document.activeElement).toBe(view.contentDOM);
     const existing = mount(TABLE, false);
     expect(selected(existing)).toEqual([]);
+    expect(inSemanticBlockMode(existing.state)).toBe(false);
     const external = mount('', false);
     external.dispatch({ changes: { from: 0, insert: TABLE } });
     expect(selected(external)).toEqual([]);
+    expect(inSemanticBlockMode(external.state)).toBe(false);
   });
 
   it('progressively selects cell text, the root table block, then all document blocks', () => {
@@ -593,7 +603,7 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     expect(view.state.doc.toString()).toBe(doc);
   });
 
-  it('clicking blank widget space at EOF deselects without focusing hidden text', () => {
+  it('clicking the table frame at EOF transfers cell editing to root block selection without focusing hidden text', () => {
     const view = mount(TABLE, false);
     clickCell(findCell(view, 'Name'));
     expect(view.plugin(tableCellEditor)!.nested).not.toBeNull();
@@ -603,9 +613,11 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     wrapper.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
     expect(selected(view)).toEqual([]);
-    expect(wrapper.classList.contains('cm-table-wrapper-selected')).toBe(false);
-    expect(document.activeElement).toBe(wrapper.parentElement);
-    expect(view.state.selection.main.head).toBe(TABLE.length);
+    expect(wrapper.classList.contains('cm-table-wrapper-selected')).toBe(true);
+    expect(document.activeElement).toBe(view.contentDOM);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.main.from).toBe(0);
+    expect(view.state.selection.main.to).toBe(TABLE.length);
     expect(view.plugin(tableCellEditor)!.nested).toBeNull();
     expect(view.state.doc.toString()).toBe(TABLE);
     expect(undoDepth(view.state)).toBe(depth);
@@ -662,7 +674,8 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     const view = mount(TABLE, false);
     const c = view.plugin(tableCellEditor)!;
     expect(c.selectBlock(0)).toBe(true);
-    key(host(view, 0, 0), 'Enter');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    key(view.contentDOM, 'Enter');
     expect(c.nested!.state.doc.toString()).toBe('Name');
     expect(c.nested!.state.selection.main.head).toBe(0);
     expect(selected(view)).toEqual([]);
@@ -677,7 +690,7 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     expect(view.state.doc.toString()).toBe(TABLE);
   });
 
-  it('table border or row-divider targets do not select the table', () => {
+  it('table border or row-divider targets select the root table, not its cell grid', () => {
     const view = mount(TABLE, false);
     const c = view.plugin(tableCellEditor)!;
     for (const selector of ['table', 'tr']) {
@@ -686,7 +699,9 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
       view.dom.querySelector(selector)!.dispatchEvent(event);
       expect(event.defaultPrevented).toBe(true);
       expect(selected(view)).toEqual([]);
-      expect(view.dom.querySelector('.cm-table-wrapper-selected')).toBeNull();
+      expect(view.dom.querySelector('.cm-table-wrapper-selected')).not.toBeNull();
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(TABLE);
     }
     expect(view.state.doc.toString()).toBe(TABLE);
   });
@@ -1099,20 +1114,27 @@ describe('engine staged clipboard and root history (M7 candidate)', () => {
     const view = mount(doc, false);
     view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
     view.dispatch({ selection: { anchor: doc.length } });
+    view.focus();
     const paste = fire(view.contentDOM, 'paste', { 'text/plain': 'A\tB\nx\ty' });
     expect(paste.event.defaultPrevented).toBe(true);
     const created = view.state.doc.toString();
     expect(created).toBe(doc + '\n\n| A | B |\n| --- | --- |\n| x | y |');
     expect(view.dom.querySelectorAll('[data-table-engine-cells="true"]')).toHaveLength(2);
-    expect(selected(view)).toEqual(['0,0','0,1','1,0','1,1']);
-    expect((document.activeElement as HTMLElement)?.dataset.cell).toBe('0,0');
+    expect(selected(view)).toEqual([]);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.main.from).toBe(doc.length + 2);
+    expect(view.state.selection.main.to).toBe(created.length);
+    expect(document.activeElement).toBe(view.contentDOM);
     expect(view.plugin(tableCellEditor)!.nested).toBeNull();
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(doc);
     expect(selected(view)).toEqual([]);
     expect(redo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(created);
-    expect(selected(view)).toEqual(['0,0','0,1','1,0','1,1']);
+    expect(selected(view)).toEqual([]);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.main.from).toBe(doc.length + 2);
+    expect(view.state.selection.main.to).toBe(created.length);
   });
 });
 
