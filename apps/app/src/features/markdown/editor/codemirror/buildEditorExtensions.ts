@@ -68,6 +68,7 @@ import { tableCellEditor, tableEngineIntegration } from './table-engine/tableCel
 import { selectNewMarkdownTable, tableSelectionHistory } from './table-engine/tableSelectionHistory';
 import { tableWidgetDecoration } from './table/tableWidgetField';
 import { blockRangeSelection } from './blockRangeSelection';
+import { semanticBlockSelection } from './semanticBlockSelection/semanticBlockSelection';
 
 /**
  * Every getter here follows the same "read fresh per rebuild/per click"
@@ -322,6 +323,9 @@ function buildModeExtensions(options: BuildEditorExtensionsOptions): EditorModeP
 
   const before: Extension[] = [
     tableRootSelectionSnap(),
+    // Editable root only. Selection/clipboard guards run after structural
+    // normalization and before the existing final table endpoint filter.
+    semanticBlockSelection(),
     markdownEnterKeymap(),
     markdownIndentKeymap(),
     orderedListStructuralNormalization(),
