@@ -29,6 +29,8 @@ interface PageTitleSectionProps extends Omit<
    * by only ever forwarding whatever configuration it's given.
    */
   emoji?: string;
+  iconImage?: string;
+  identityFallbackIcon?: SystemIcon;
   /** A fixed system icon (Assets, Archive, Favorites, ...) — see PageHeaderControls' own doc comment. */
   icon?: SystemIcon;
   /** Whether the More actions button renders at all — see PageHeaderControls' own doc comment. Defaults to `true`. */
@@ -65,6 +67,8 @@ export function PageTitleSection({
   title,
   description,
   emoji,
+  iconImage,
+  identityFallbackIcon,
   icon,
   showMoreActions,
   onSelectEmoji,
@@ -92,6 +96,8 @@ export function PageTitleSection({
     >
       <PageHeaderControls
         emoji={emoji}
+        iconImage={iconImage}
+        identityFallbackIcon={identityFallbackIcon}
         icon={icon}
         showMoreActions={showMoreActions}
         onSelectEmoji={onSelectEmoji}

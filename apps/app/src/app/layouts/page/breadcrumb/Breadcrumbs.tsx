@@ -30,6 +30,7 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
         title={current.title}
         icon={current.icon}
         emoji={current.emoji}
+        iconImage={current.iconImage}
         isSpaceRoot={current.isSpaceRoot}
         isCurrentPage
         menuOpen={hasAncestors ? overflow.open : undefined}
@@ -55,7 +56,7 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
                 }}
                 leading={
                   item.icon ? (
-                    <AppIcon icon={item.icon} emoji={item.emoji} />
+                    <AppIcon icon={item.icon} emoji={item.emoji} iconImage={item.iconImage} />
                   ) : undefined
                 }
               >
@@ -65,7 +66,7 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
             <MenuItem
               disabled
               aria-current="page"
-              leading={current.icon ? <AppIcon icon={current.icon} emoji={current.emoji} /> : undefined}
+              leading={current.icon ? <AppIcon icon={current.icon} emoji={current.emoji} iconImage={current.iconImage} /> : undefined}
               trailing={<AppIcon icon="tick" />}
             >
               {current.title}

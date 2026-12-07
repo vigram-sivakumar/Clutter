@@ -51,6 +51,7 @@ export function toNoteListItem(
     id: entry.id,
     icon: 'note',
     emoji: entry.emoji ?? undefined,
+    ...(entry.iconImage && { iconImage: entry.iconImage }),
     title: entry.values.name,
     // Tag collection: a matching-content entry's Name is the line (see `toNoteTagContent`).
     ...(tagContent && { leading: tagContent.leading, titleContent: tagContent.titleContent }),

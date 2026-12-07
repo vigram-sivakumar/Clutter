@@ -13,6 +13,7 @@ export interface CollectionDataListItem {
 
   readonly icon?: SystemIcon;
   readonly emoji?: string;
+  readonly iconImage?: string;
   /** Replaces the icon/emoji — a thumbnail (`CollectionMedia`), a checkbox — in front of the title, for one. */
   readonly leading?: ReactNode;
 
@@ -75,7 +76,7 @@ export function CollectionDataList({ items, newItem, className, ...props }: Coll
           {...item.props}
           key={item.id}
           layout="list"
-          leading={item.leading ?? (item.icon || item.emoji ? <AppIcon icon={item.icon} emoji={item.emoji} /> : undefined)}
+          leading={item.leading ?? (item.icon || item.emoji || item.iconImage ? <AppIcon icon={item.icon} emoji={item.emoji} iconImage={item.iconImage} /> : undefined)}
           selection={item.selection}
           title={item.title}
           titleContent={item.titleContent}

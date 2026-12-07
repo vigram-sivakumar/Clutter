@@ -52,6 +52,7 @@ export function toNoteTagContent(
         label={entry.values.source}
         icon={entry.icon}
         emoji={entry.emoji}
+        iconImage={entry.iconImage}
         onOpen={entry.onClick}
       />
     ),

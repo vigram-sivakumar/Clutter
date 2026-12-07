@@ -37,6 +37,7 @@ export function toFolderListItem(entry: CollectionEntryModel, { visible }: Folde
     id: entry.id,
     icon: 'folder',
     emoji: entry.emoji ?? undefined,
+    ...(entry.iconImage && { iconImage: entry.iconImage }),
     title: entry.values.name,
     description: folderSummary(entry),
     metadata: valueProperties(visible)
@@ -56,6 +57,7 @@ export function toFolderTableRow(entry: CollectionEntryModel, { visible }: Folde
         variant: 'header',
         icon: 'folder',
         emoji: entry.emoji ?? undefined,
+    ...(entry.iconImage && { iconImage: entry.iconImage }),
         title: entry.values.name,
         description: folderSummary(entry),
       },

@@ -46,6 +46,7 @@ export function toNoteCardProps(
         selection={selection}
         icon="note"
         emoji={entry.emoji ?? undefined}
+        iconImage={entry.iconImage}
         title={entry.values.name}
         description={showsDescriptionSnippet(entry, visible) ? entry.values.description : undefined}
         metadata={dates}

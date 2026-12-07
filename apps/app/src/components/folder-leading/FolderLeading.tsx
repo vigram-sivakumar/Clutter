@@ -5,6 +5,7 @@ import './FolderLeading.css';
 
 interface FolderLeadingProps {
   emoji?: string | null;
+  iconImage?: string | null;
   isEmpty?: boolean;
   hasCaret?: boolean;
   isExpanded?: boolean;
@@ -21,6 +22,7 @@ interface FolderLeadingProps {
  */
 export function FolderLeading({
   emoji,
+  iconImage,
   isEmpty = false,
   hasCaret = true,
   isExpanded = false,
@@ -55,6 +57,7 @@ export function FolderLeading({
         className="folder__icon"
         icon={getPageIcon('folder')}
         emoji={emoji}
+        iconImage={iconImage}
       />
     </span>
   );

@@ -20,6 +20,7 @@ export function toFolderCardProps(entry: CollectionEntryModel): CollectionCardPr
       <CardTitleSection
         icon="folder"
         emoji={entry.emoji ?? undefined}
+        iconImage={entry.iconImage}
         title={entry.values.name}
         description={hasCounts ? `${entry.subfolderCount ?? 0} Subfolders · ${entry.noteCount ?? 0} Notes` : undefined}
         selection={selection}

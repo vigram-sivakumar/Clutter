@@ -1,3 +1,4 @@
+import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
 import { AppStatusProvider } from './status/AppStatus';
 import './AppLayout.css';
@@ -505,6 +506,7 @@ export function AppLayout({
 
   return (
     <AppStatusProvider application={application}>
+    <IdentityImageContext.Provider value={(reference) => application.resolveIconImageForDisplay(reference)}>
     <CreateTemplateProvider application={application}>
     <div
       className="app-layout"
@@ -745,6 +747,7 @@ export function AppLayout({
       />
     </div>
     </CreateTemplateProvider>
+    </IdentityImageContext.Provider>
     </AppStatusProvider>
   );
 }

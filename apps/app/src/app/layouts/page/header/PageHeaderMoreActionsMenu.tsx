@@ -22,6 +22,7 @@ export interface PageHeaderMoreActionsMenuProps {
   onOpenChange?: (open: boolean) => void;
   /** The page's current emoji, if any — gates whether the root view offers "Change icon" at all (only when unset; a set emoji's own button is the entry point instead, see PageHeaderControls). */
   emoji?: string;
+  hasImageIcon?: boolean;
   /**
    * Presence gates the entire Emoji capability, the same "handler presence
    * decides whether the menu item exists" convention
@@ -141,6 +142,7 @@ export function PageHeaderMoreActionsMenu({
   open: controlledOpen,
   onOpenChange,
   emoji,
+  hasImageIcon = false,
   onSelectEmoji,
   onRemoveEmoji,
   hasCoverImage,
@@ -224,7 +226,7 @@ export function PageHeaderMoreActionsMenu({
     }
   }
 
-  const showEmojiItem = Boolean(onSelectEmoji) && !emoji;
+  const showEmojiItem = Boolean(onSelectEmoji) && !emoji && !hasImageIcon;
   // Same "omit once set, the thumbnail itself becomes the entry point"
   // convention as Emoji above, mirrored for Cover image now that
   // PageHeaderControls renders its own cover thumbnail button. Only

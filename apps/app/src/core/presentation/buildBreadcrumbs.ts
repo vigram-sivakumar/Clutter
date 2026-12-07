@@ -66,7 +66,7 @@ function getEntryIcon(entry: Page) {
 function folderCrumbFields(
   folder: Folder,
   membershipSelector: MembershipSelector
-): Pick<Breadcrumb, 'id' | 'title' | 'icon' | 'emoji'> {
+): Pick<Breadcrumb, 'id' | 'title' | 'icon' | 'emoji' | 'iconImage'> {
   const systemLocation = getSystemLocationForFolder(folder, membershipSelector);
   const presentation = systemLocation
     ? getSystemLocationPresentation(systemLocation)
@@ -79,6 +79,7 @@ function folderCrumbFields(
       ? (presentation.collectionIcon ?? presentation.icon)
       : getPageIcon('folder'),
     emoji: presentation ? undefined : (folder.metadata.icon ?? undefined),
+    ...(!presentation && folder.metadata.iconImage && { iconImage: folder.metadata.iconImage }),
   };
 }
 
@@ -154,6 +155,7 @@ export function buildBreadcrumbs(
           title: entryBreadcrumbTitle(entry),
           icon: getEntryIcon(entry),
           emoji: entry.metadata.icon ?? undefined,
+          ...(entry.metadata.iconImage && { iconImage: entry.metadata.iconImage }),
         }
       : folderCrumbFields(entry, membershipSelector)
   );

@@ -485,6 +485,7 @@ export function PageEntry({
       }
       titleStyle={getPageDisplayLabelStyle(label)}
       emoji={entry.icon}
+      iconImage={entry.iconImage}
       level={level}
       className={drag?.isSource ? 'entry--drag-source' : undefined}
       onPointerDown={drag?.onPointerDown}
@@ -828,6 +829,7 @@ export function FolderTree({
               }
               titleStyle={getPageDisplayLabelStyle(folderLabel)}
               emoji={folder.metadata.icon}
+              iconImage={folder.metadata.iconImage}
               count={countFolderItems(membershipSelector, folder.id)}
               level={level}
               className={folderDragProps?.isSource ? 'entry--drag-source' : undefined}

@@ -10,6 +10,7 @@ export interface NotePreviewCardProps {
   pageId: string | null;
   title: string;
   emoji?: string;
+  iconImage?: string;
   icon?: SystemIcon;
   /** The note's body Markdown. Blank (or absent) shows the empty-note state — also what a WikiLink to a page that doesn't exist previews as. */
   markdown?: string;
@@ -32,6 +33,7 @@ export function NotePreviewCard({
   pageId,
   title,
   emoji,
+  iconImage,
   icon = 'note',
   markdown = '',
   cover,
@@ -44,7 +46,7 @@ export function NotePreviewCard({
 
   return (
     <div className="note-preview-card">
-      {showHeader && <CardTitleSection title={title} icon={icon} emoji={emoji} />}
+      {showHeader && <CardTitleSection title={title} icon={icon} emoji={emoji} iconImage={iconImage} />}
 
       {isEmpty || pageId === null ? (
         <div className="note-preview-card__empty">Empty note</div>

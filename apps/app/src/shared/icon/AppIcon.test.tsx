@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { AppIcon } from './AppIcon';
+import { IdentityImageContext } from './IdentityImageContext';
 
 afterEach(cleanup);
 
@@ -78,5 +79,34 @@ describe('notePencil', () => {
       expect(path).toHaveAttribute('stroke-linecap', 'round');
     }
     expect(container.querySelector('circle')).toBeNull();
+  });
+});
+
+
+describe('AppIcon image identity', () => {
+  it('uses the shared alpha-outline thumbnail and preserves the original icon slot', () => {
+    const { container } = render(
+      <IdentityImageContext.Provider value={reference => 'loadable:' + reference}>
+        <AppIcon icon="note" iconImage="Assets/logo.png" className="note__icon" />
+      </IdentityImageContext.Provider>
+    );
+    const frame = container.querySelector('.note__icon .app-thumbnail')!;
+    expect(frame).toHaveClass('app-thumbnail--shape-outline');
+    expect(frame.querySelector('svg')).not.toBeNull();
+    const img = frame.querySelector('img')!;
+    expect(img).toHaveAttribute('src', 'loadable:Assets/logo.png');
+    fireEvent.load(img);
+    expect(frame.querySelector('svg')).toBeNull();
+    expect(frame).toHaveAttribute('data-thumbnail-state', 'loaded');
+  });
+
+  it('uses the existing icon when the reference is missing or loading fails', () => {
+    const { container, rerender } = render(<AppIcon icon="folder" iconImage="Assets/missing.png" />);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('svg')).not.toBeNull();
+    rerender(<IdentityImageContext.Provider value={() => 'loadable:missing'}><AppIcon icon="folder" iconImage="Assets/missing.png" /></IdentityImageContext.Provider>);
+    fireEvent.error(container.querySelector('img')!);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('svg')).not.toBeNull();
   });
 });

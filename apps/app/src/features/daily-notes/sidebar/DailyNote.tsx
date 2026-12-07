@@ -26,6 +26,7 @@ interface DailyNoteProps extends Omit<EntryProps, 'children'> {
    * its leading icon; a Daily Note's leading slot is its date, so the emoji goes trailing.
    */
   emoji?: string | null;
+  iconImage?: string | null;
   /**
    * Whether `emoji` is drawn on the row (true when omitted). Presentation only: the picker still knows the note has an
    * emoji (so it offers Remove), whatever is shown. The sidebar's Show emoji setting drives this.
@@ -45,6 +46,7 @@ export function DailyNote({
   onMenuOpenChange,
   onMenuSelect,
   emoji,
+  iconImage,
   showEmoji = true,
   onChangeIcon,
   ...entryProps
@@ -64,7 +66,7 @@ export function DailyNote({
         // forced while the Change icon picker is open.
         forceHover={menuOpen || changeIconTrigger.open}
         leading={<DateLabel isToday={isToday} date={day} />}
-        trailing={emoji && showEmoji ? <AppIcon emoji={emoji} /> : undefined}
+        trailing={(emoji || iconImage) && showEmoji ? <AppIcon emoji={emoji} iconImage={iconImage} icon={iconImage ? 'note' : undefined} /> : undefined}
         actions={
           <OverflowMenu
             buttonSize="xs"
@@ -95,7 +97,7 @@ export function DailyNote({
           anchorRef={changeIconTrigger.triggerRef}
           open={changeIconTrigger.open}
           onClose={changeIconTrigger.close}
-          hasIcon={emoji != null && emoji !== ''}
+          hasIcon={Boolean(emoji || iconImage)}
           onSelect={onChangeIcon}
           onRemove={() => onChangeIcon(null)}
           side="bottom"

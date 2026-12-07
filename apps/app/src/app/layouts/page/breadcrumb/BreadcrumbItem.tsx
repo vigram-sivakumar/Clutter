@@ -9,6 +9,7 @@ export interface BreadcrumbItemProps {
   title?: string;
   icon?: SystemIcon;
   emoji?: string;
+  iconImage?: string;
   /** This crumb is the Space root — shown with the active Space's avatar instead of `icon`. */
   isSpaceRoot?: boolean;
 
@@ -23,7 +24,7 @@ export const BreadcrumbItem = forwardRef<
   HTMLButtonElement,
   BreadcrumbItemProps
 >(function BreadcrumbItem(
-  { id, title, icon, emoji, isSpaceRoot, isCurrentPage, menuOpen, onClick },
+  { id, title, icon, emoji, iconImage, isSpaceRoot, isCurrentPage, menuOpen, onClick },
   ref
 ) {
   const spaceAvatar = useActiveSpaceAvatar();
@@ -41,7 +42,7 @@ export const BreadcrumbItem = forwardRef<
       {isSpaceRoot && spaceAvatar ? (
         <SpaceAvatar {...spaceAvatar} />
       ) : (
-        icon && <AppIcon icon={icon} emoji={emoji} />
+        icon && <AppIcon icon={icon} emoji={emoji} iconImage={iconImage} />
       )}
 
       <span className="breadcrumb-item--title">{title}</span>

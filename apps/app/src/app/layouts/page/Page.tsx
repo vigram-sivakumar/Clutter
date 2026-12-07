@@ -89,6 +89,8 @@ type PageProps = {
   tabs?: ReactNode;
   /** Forwarded to PageTitleSection's own `emoji`/`icon`/`showMoreActions` — see that component's doc comment for the three page-header-controls configurations (user-owned, system-reserved, Daily Notes). PageHost decides which applies per page type; Page itself just forwards whatever it's given. */
   emoji?: string;
+  iconImage?: string;
+  identityFallbackIcon?: SystemIcon;
   icon?: SystemIcon;
   showMoreActions?: boolean;
   /** Forwarded to PageTitleSection's own More-actions menu — see PageHeaderControls' doc comments. Presence gates the Emoji/Cover image menu items (undefined omits the corresponding item entirely, e.g. an archived page gets none). */
@@ -279,6 +281,8 @@ export function Page({
   headerControls,
   tabs,
   emoji,
+  iconImage,
+  identityFallbackIcon,
   icon,
   showMoreActions,
   onSelectEmoji,
@@ -528,6 +532,8 @@ export function Page({
               headerControls={headerControls}
               tabs={tabs}
               emoji={emoji}
+              iconImage={iconImage}
+              identityFallbackIcon={identityFallbackIcon}
               icon={icon}
               showMoreActions={showMoreActions}
               onSelectEmoji={onSelectEmoji}

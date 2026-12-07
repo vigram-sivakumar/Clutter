@@ -487,6 +487,7 @@ export const DailyNotesList = forwardRef<
             date={entry.name}
             isToday={isToday(entry.name)}
             emoji={entry.icon}
+            iconImage={entry.iconImage}
             // The Show emoji preference hides the drawn emoji only: the note's `icon` and the row's Change icon picker
             // (which still offers Remove for it) are untouched.
             showEmoji={showEmoji}

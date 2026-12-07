@@ -99,6 +99,7 @@ export function FavoriteList({
           titlePlaceholder={isEditing && hasGeneratedName ? getPageTitlePlaceholder('note') : undefined}
           titleStyle={item.titleStyle}
           emoji={item.emoji}
+          iconImage={item.iconImage}
           selected={workspace.activePageId === item.id}
           // A row mid-rename must not also navigate on click.
           onClick={isEditing ? undefined : () => onOpenPage(item.id)}
@@ -157,6 +158,7 @@ export function FavoriteList({
         title={isEditing ? (hasGeneratedName ? '' : rawName) : item.title}
         titlePlaceholder={isEditing && hasGeneratedName ? getFolderTitlePlaceholder() : undefined}
         emoji={item.emoji}
+          iconImage={item.iconImage}
         hasCaret={false}
         selected={workspace.activeFolderId === item.id}
         onClick={isEditing ? undefined : () => onOpenFolder(item.id)}

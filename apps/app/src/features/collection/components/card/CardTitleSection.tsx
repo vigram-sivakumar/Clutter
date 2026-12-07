@@ -7,6 +7,7 @@ export interface CardTitleSectionProps {
   icon?: SystemIcon;
   /** Drawn instead of `icon` when set. */
   emoji?: string;
+  iconImage?: string;
   /** Selection replaces the icon; hidden names keep a selection-only slot. */
   selection?: CollectionItemSelection;
 
@@ -31,6 +32,7 @@ export interface CardTitleSectionProps {
 export function CardTitleSection({
   icon,
   emoji,
+  iconImage,
   selection,
   title,
   titleContent,
@@ -39,7 +41,7 @@ export function CardTitleSection({
   className,
 }: CardTitleSectionProps) {
   const hasTitle = titleContent !== undefined || Boolean(title);
-  const hasLeading = Boolean(icon || emoji || selection);
+  const hasLeading = Boolean(icon || emoji || iconImage || selection);
   const items = metadata ?? [];
   const descriptionParts = typeof description === 'string' ? undefined : description;
 
@@ -53,11 +55,11 @@ export function CardTitleSection({
             <div className="card-title-section__leading">
               {selection ? (
                 <CollectionSelectionLeading
-                  leading={icon || emoji ? <AppIcon icon={icon} emoji={emoji} /> : null}
+                  leading={icon || emoji || iconImage ? <AppIcon icon={icon} emoji={emoji} iconImage={iconImage} /> : null}
                   selection={selection}
                 />
               ) : (
-                <AppIcon icon={icon} emoji={emoji} />
+                <AppIcon icon={icon} emoji={emoji} iconImage={iconImage} />
               )}
             </div>
           )}

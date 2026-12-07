@@ -18,6 +18,7 @@ interface NoteProps extends Omit<EntryProps, 'children'> {
   /** Shown by EditableText during rename when the title buffer is empty. */
   titlePlaceholder?: string;
   emoji?: string | null;
+  iconImage?: string | null;
 
 
   /** Renders the title as an EditableText field instead of static text. */
@@ -73,6 +74,7 @@ export function Note({
   titleStyle = 'default',
   titlePlaceholder,
   emoji,
+  iconImage,
   isEditing = false,
   onTitleCommit,
   onTitleEdit,
@@ -114,6 +116,7 @@ export function Note({
             className="note__icon"
             icon={getPageIcon('note')}
             emoji={emoji}
+            iconImage={iconImage}
           />
         }
         actions={
@@ -177,7 +180,7 @@ export function Note({
           anchorRef={moveTrigger.triggerRef}
           open={changeIconTrigger.open}
           onClose={changeIconTrigger.close}
-          hasIcon={emoji != null && emoji !== ''}
+          hasIcon={Boolean(emoji || iconImage)}
           onSelect={onChangeIcon}
           onRemove={() => onChangeIcon(null)}
           side="bottom"

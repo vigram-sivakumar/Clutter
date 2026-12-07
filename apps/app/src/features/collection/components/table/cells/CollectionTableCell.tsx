@@ -12,6 +12,7 @@ export interface CollectionTableHeaderCellValue {
   readonly icon?: SystemIcon;
   /** Drawn instead of `icon` when set. */
   readonly emoji?: string;
+  readonly iconImage?: string;
   /** Replaces the icon/emoji box — a thumbnail (`CollectionMedia`) in front of the name, for one. */
   readonly leading?: ReactNode;
   readonly title?: string;
@@ -74,7 +75,7 @@ export function CollectionTableCell(props: CollectionTableCellProps) {
         <CollectionEntry
           layout="cell"
           className={join('collection-table-cell', 'collection-table-cell--header', 'collection-entry--name-cell', props.className)}
-          leading={props.leading ?? (props.icon || props.emoji ? <AppIcon icon={props.icon} emoji={props.emoji} /> : undefined)}
+          leading={props.leading ?? (props.icon || props.emoji || props.iconImage ? <AppIcon icon={props.icon} emoji={props.emoji} iconImage={props.iconImage} /> : undefined)}
           selection={props.selection}
           title={props.title ?? ''}
           titleContent={props.titleContent}
