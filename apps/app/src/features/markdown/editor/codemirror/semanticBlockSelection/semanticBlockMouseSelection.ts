@@ -7,7 +7,7 @@ import { edgeScroll, findVerticalScrollAncestor, visibleScrollBounds } from '../
 import { textBlock } from '../fencedCode/fencedCodeBlockGeometry';
 import { focusEditorAtPoint } from '../editorBottomClick';
 import { applySemanticSelection, inSemanticBlockMode, leaveSemanticBlockMode } from './semanticBlockMode';
-import { semanticBlockSpan, semanticBlocks, toggleSemanticBlock, type SemanticBlockRange } from './semanticBlockRanges';
+import { semanticBlockSpan, semanticBlocks, selectionForAtomicSources, toggleSemanticBlock, type SemanticBlockRange } from './semanticBlockRanges';
 
 const ATOMIC = new Set(['Table', 'Embed', 'Image']);
 const CONTROLS = 'button, a, input, textarea, select, [role="button"], [data-cell], td, th, .cm-media-control, .cm-pdf-control, .cm-fold-toggle, .cm-table-widget, .cm-media-block';
@@ -78,6 +78,27 @@ function isUnusedLineArea(view: EditorView, line: HTMLElement, event: MouseEvent
   return caret !== null && (event.clientX > caret.right + 12 || event.clientX < caret.left - 12);
 }
 
+/** Only a line that actually owns a concealed standalone media widget
+ * may select it on a blank-area click. The widget's live source span
+ * must resolve to that exact canonical block, not its enclosing list
+ * or paragraph. Explicit source editing remains native. */
+function mediaBlockInLine(view: EditorView, line: HTMLElement): SemanticBlockRange | null {
+  const media = line.querySelector<HTMLElement>(
+    ':scope > .cm-media-block[data-block-range-from][data-block-range-to]');
+  if (!media || (media.dataset.embedFrom === undefined &&
+      media.dataset.imageSourceRevealed !== 'false') ||
+      media.dataset.sourceRevealed === 'true' ||
+      media.dataset.imageSourceRevealed === 'true') return null;
+  const from = Number(media.dataset.blockRangeFrom), to = Number(media.dataset.blockRangeTo);
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from ||
+      to > view.state.doc.length) return null;
+  const selection = selectionForAtomicSources(view.state, [{ from, to }]);
+  if (!selection) return null;
+  return semanticBlocks(view.state)?.find(block =>
+    (block.kind === 'Embed' || block.kind === 'Image') &&
+    block.from === selection.main.from && block.to === selection.main.to) ?? null;
+}
+
 /** The editable column of a code line is a caret surface, not an atomic
  * widget. In particular, a short or empty code line must remain
  * editable. Read the actual existing CSS padding rather than treating
@@ -129,6 +150,8 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     }
     const inRoot = root === view.dom;
     let editingCodeArea = false;
+    let ownedLine: HTMLElement | null = null;
+    let mediaBlock: SemanticBlockRange | null = null;
     if (!inRoot) {
       // The full page background can be used only when this editor is
       // its unique editable document root. Never capture another daily
@@ -138,16 +161,20 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       if (page && Array.from(page.querySelectorAll('.cm-editor[data-semantic-block-selection]'))
           .some(editor => editor !== view.dom)) return null;
     } else {
-      const line = target.closest<HTMLElement>('.cm-line');
-      if (line) {
-        editingCodeArea = isCodeEditingArea(line, event.clientX, event.clientY);
+      ownedLine = target.closest<HTMLElement>('.cm-line');
+      if (ownedLine) {
+        // Only the real line's direct rendered media child provides
+        // atomic click provenance. No Y-only lookup for click targets.
+        mediaBlock = mediaBlockInLine(view, ownedLine);
+        if (!mediaBlock && ownedLine.querySelector(':scope > .cm-media-block')) return null;
+        editingCodeArea = isCodeEditingArea(ownedLine, event.clientX, event.clientY);
         // A real syntax token inside the editable code column belongs
         // to CM6, even if WebKit reports an incomplete text rectangle.
-        if (editingCodeArea && target !== line) return null;
+        if (editingCodeArea && target !== ownedLine) return null;
         // Keep a genuine text hit native. An unused part of the code
         // column may still start a marquee, but on a plain click it
         // returns to caret placement instead of atomic selection.
-        if (!isUnusedLineArea(view, line, event)) return null;
+        if (!mediaBlock && !isUnusedLineArea(view, ownedLine, event)) return null;
       } else if (target !== view.dom && target !== view.scrollDOM && target !== view.contentDOM &&
           !target.matches('.cm-block-separator, .cm-lineWrapping')) return null;
     }
@@ -159,27 +186,24 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const blocks = semanticBlocks(view.state);
     if (!blocks?.length) return null;
     const line = view.lineBlockAtHeight(y);
-    const block = blocks.find(unit => {
+    const alignedBlock = blocks.find(unit => {
       if (unit.to < line.from || unit.from > line.to) return false;
       const bounds = blockBounds(view, unit);
       return y >= bounds.top && y < bounds.bottom;
     }) ?? null;
-    // Single click on an atomic block's unused line/card area selects it.
-    // Ordinary prose single-click retains the existing caret contract.
-    if (block?.kind === 'FencedCode' && inRoot && !editingCodeArea) {
-      // A hit on the content/layer rather than a line descendant can
-      // still be within a real code line. Resolve the live line via CM6.
-      const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
-      if (pos !== null) {
-        const mapped = view.domAtPos(pos).node;
-        const element = mapped instanceof Element ? mapped : mapped.parentElement;
-        const codeLine = element?.closest<HTMLElement>('.cm-code-block-line');
-        editingCodeArea = !!codeLine && isCodeEditingArea(codeLine, event.clientX, event.clientY);
-      }
-    }
-    const clickSelect = !!block && (ATOMIC.has(block.kind) ||
-      (block.kind === 'FencedCode' && !editingCodeArea));
-    const clickFocus = inRoot || target === host || target === body;
+    // Dragging may begin anywhere in the eligible page background.
+    // Clicking is deliberately narrower: only the actual media line
+    // or fenced-code chrome owns a block click. Table frame/cell
+    // gestures remain with the table controller.
+    const codeBlock = ownedLine?.classList.contains('cm-code-block-line') &&
+      alignedBlock?.kind === 'FencedCode' && !editingCodeArea ? alignedBlock : null;
+    const block = mediaBlock ?? (ownedLine && alignedBlock &&
+      !ATOMIC.has(alignedBlock.kind) ? alignedBlock : null);
+    const clickSelect = !!(mediaBlock || codeBlock);
+    // An outer click aligned with hidden atomic source must not park
+    // a caret in it, either. Treat that space as selection dismissal.
+    const clickFocus = (inRoot || target === host || target === body) &&
+      !(alignedBlock && ATOMIC.has(alignedBlock.kind) && !mediaBlock);
     return { block, clickSelect, clickFocus };
   }
 
@@ -290,9 +314,9 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
         view.plugin(tableCellEditor)?.close();
         view.focus();
         applySemanticSelection(view, semanticBlockSpan(view.state, hit.block.from, hit.block.from));
-      } else if (hit.clickFocus) {
+      } else {
         if (inSemanticBlockMode(view.state)) leaveSemanticBlockMode(view);
-        focusEditorAtPoint(view, originX, originY);
+        if (hit.clickFocus) focusEditorAtPoint(view, originX, originY);
       }
     }, options);
     // Do not let a mouse gesture outlive a native window/focus transition.
