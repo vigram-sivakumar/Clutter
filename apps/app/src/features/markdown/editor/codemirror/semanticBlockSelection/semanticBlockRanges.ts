@@ -1,4 +1,4 @@
-import { foldedRanges, syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
+import { ensureSyntaxTree, foldedRanges, syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import { EditorSelection, type EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { isStandaloneEmbed } from '../embed/embedBlockBoundaries';
@@ -182,4 +182,24 @@ export function toggleSemanticBlock(state: EditorState, position: number): Edito
   // Keep at least one selected unit. Escape is the explicit mode exit.
   if (!next.length) return null;
   return selectionForBlocks(state, next, next.includes(target) ? target : next[next.length - 1]);
+}
+
+/** Translate a widget or insertion producer's exact source ranges to
+ * canonical root units. Never widen a nested object to its parent item,
+ * or a mixed inline image to its enclosing paragraph. */
+export function selectionForAtomicSources(state: EditorState,
+  sources: readonly { from: number; to: number }[]): EditorSelection | null {
+  if (!sources.length || !ensureSyntaxTree(state, state.doc.length, 100)) return null;
+  const blocks = semanticBlocks(state);
+  if (!blocks) return null;
+  const units: SemanticBlockRange[] = [];
+  for (const source of sources) {
+    const unit = blocks.find(block => ['Embed', 'Image', 'Table', 'FencedCode'].includes(block.kind) &&
+      block.from <= source.from && block.to >= source.to &&
+      /^[ \t]*$/.test(state.sliceDoc(block.from, source.from)) &&
+      /^[ \t]*$/.test(state.sliceDoc(source.to, block.to)));
+    if (!unit) return null;
+    units.push(unit);
+  }
+  return selectionForBlocks(state, units, units[units.length - 1]);
 }
