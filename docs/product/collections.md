@@ -15,10 +15,10 @@
 | Favorites | Query view, no create; not a synthetic folder |
 | Archive | List/Table, Table default; name/archived default Table, name default List; no create |
 | Tag | Shared note properties plus Source; List title only; create note in context |
-| Assets | List/Table/Card, Card default with media only; name required except Card; explicit library membership |
+| Assets | List/Table/Card, Card default with media, name and file size; name required except Card; explicit library membership |
 | Tasks | List-only, no layout/property configuration; per-view grouping and sorting; see [Tasks](tasks.md) |
 
-For the base note collection, Table defaults to name, description, cover and last edited, List name only, Card name/cover/last edited. Created is offered but off by default. Asset Table defaults to name/size, List name, Card no metadata. Exact definitions and required fields remain in the source, not independently duplicated in UI. Archive membership and individual restore follow actual hierarchy. Workspace/Favorites are query aggregations, not persisted folder ids. Hidden and archived membership follows the existing MembershipSelector, not the chosen layout.
+For the base note collection, Table defaults to name, description, cover and last edited, List name only, Card name/cover/last edited. Created is offered but off by default. Asset Table and Card default to name/size, List name. Exact definitions and required fields remain in the source, not independently duplicated in UI. Archive membership and individual restore follow actual hierarchy. Workspace/Favorites are query aggregations, not persisted folder ids. Hidden and archived membership follows the existing MembershipSelector, not the chosen layout.
 
 ## Sidebar sort and Manual ordering
 
