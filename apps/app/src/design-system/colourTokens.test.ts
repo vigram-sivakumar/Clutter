@@ -31,8 +31,8 @@ describe('shared foreground colour contract', () => {
         const values = Object.fromEntries([...body!.matchAll(/--foreground-([\w-]+):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual(theme === 'dark'
-          ? { primary: '#f4f4f4', secondary: '#b8b8b8', tertiary: '#787878', 'on-brand': 'var(--surface-primary)', code: '#d95662', danger: '#ec4c5a', 'on-danger': 'white', 'on-calendar': 'white' }
-          : { primary: '#1a1c1f', secondary: '#55534f', tertiary: '#9c9994', 'on-brand': 'white', code: '#b63f4e', danger: '#c93648', 'on-danger': 'white', 'on-calendar': 'white' });
+          ? { primary: 'var(--neutral-75)', secondary: 'var(--neutral-250)', tertiary: 'var(--neutral-400)', 'on-brand': 'var(--surface-primary)', code: '#d95662', danger: '#ec4c5a', 'on-danger': 'white', 'on-calendar': 'white' }
+          : { primary: 'var(--neutral-875)', secondary: 'var(--neutral-650)', tertiary: 'var(--neutral-500)', 'on-brand': 'white', code: '#b63f4e', danger: '#c93648', 'on-danger': 'white', 'on-calendar': 'white' });
       }
     }
   });
@@ -70,9 +70,9 @@ describe('shared surface colour contract', () => {
       const css = readFileSync(path, 'utf8');
       const expected = {
         primary: ['var(--neutral-0)', 'var(--neutral-900)'],
-        secondary: ['var(--neutral-50)', 'var(--neutral-800)'],
-        tertiary: ['var(--neutral-200)', 'var(--neutral-700)'],
-        raised: path === join(site, 'theme.css') ? ['#1d1d1d', '#fbfbfb'] : ['#fafafa', 'var(--neutral-850)'],
+        secondary: ['var(--neutral-50)', 'var(--neutral-850)'],
+        tertiary: ['var(--neutral-75)', 'var(--neutral-800)'],
+        raised: ['var(--neutral-25)', 'var(--neutral-875)'],
         brand: ['var(--accent)', 'var(--accent)'],
         danger: ['#cf3544', '#d43b4d'],
         layer: ['rgba(255, 255, 255, 0.035)', 'rgba(41, 40, 38, 0.04)'],
@@ -91,23 +91,94 @@ describe('shared surface colour contract', () => {
     }
   });
 
-  it('keeps the approved neutral surface primitives in app and public-site CSS', () => {
-    const appTokens = readFileSync(join(src, 'design-system/tokens.css'), 'utf8');
-    const siteTokens = readFileSync(join(site, 'tokens.css'), 'utf8');
-    const expected = {
-      '0': '#ffffff',
-      '50': '#f9f8f7',
-      '200': '#efedea',
-      '900': '#1a1a1a',
-      '850': '#1d1d1d',
-      '800': '#1f1f1f',
-      '700': '#292929',
+  it('keeps the neutral ramp identical in the app and public site', () => {
+    const expected = [
+      ['0', '#ffffff'],
+      ['25', '#fbfaf9'],
+      ['50', '#f7f6f4'],
+      ['75', '#f1efec'],
+      ['100', '#eae8e5'],
+      ['150', '#dedcd9'],
+      ['200', '#cfcdca'],
+      ['250', '#c3c1bd'],
+      ['300', '#b5b3af'],
+      ['400', '#999793'],
+      ['450', '#83817e'],
+      ['500', '#6b6966'],
+      ['600', '#53514e'],
+      ['650', '#464441'],
+      ['700', '#3b3a38'],
+      ['800', '#292826'],
+      ['850', '#232220'],
+      ['875', '#1f1e1d'],
+      ['900', '#1b1a19'],
+      ['950', '#151413'],
+    ];
+    for (const path of [join(src, 'design-system/tokens.css'), join(site, 'tokens.css')]) {
+      const css = readFileSync(path, 'utf8');
+      expect([...css.matchAll(/--neutral-(\d+):\s*([^;]+);/g)].map(([, step, hex]) => [step, hex])).toEqual(expected);
+    }
+  });
+
+  it('validates neutral perceptual spacing, foreground hierarchy and solid-surface contrast', () => {
+    const linear = (hex: string) => hex.match(/[\da-f]{2}/gi)!.map((part) => {
+      const v = parseInt(part, 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    const lab = (hex: string) => {
+      const [r, g, b] = linear(hex);
+      const l = Math.cbrt(0.4122214708 * r! + 0.5363325363 * g! + 0.0514459929 * b!);
+      const m = Math.cbrt(0.2119034982 * r! + 0.6806995451 * g! + 0.1073969566 * b!);
+      const s = Math.cbrt(0.0883024619 * r! + 0.2817188376 * g! + 0.6299787005 * b!);
+      return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s] as const;
     };
-    for (const css of [appTokens, siteTokens]) {
-      for (const [name, value] of Object.entries(expected)) {
-        const matches = [...css.matchAll(new RegExp(`--neutral-${name}:\\s*([^;]+);`, 'g'))];
-        expect(matches.map((match) => match[1]?.trim())).toEqual([value]);
+    const luminance = (hex: string) => {
+      const [r, g, b] = linear(hex);
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    for (const [tokensPath, themePath] of [
+      [join(src, 'design-system/tokens.css'), join(src, 'design-system/theme.css')],
+      [join(site, 'tokens.css'), join(site, 'theme.css')],
+    ] as const) {
+      const entries = [...readFileSync(tokensPath, 'utf8').matchAll(/--neutral-(\d+):\s*(#[\da-f]{6});/g)].map(([, step, hex]) => [step!, hex!] as const);
+      const tokens = Object.fromEntries(entries);
+      const labs = entries.map(([, hex]) => lab(hex));
+      for (const [i, v] of labs.entries()) {
+        expect(Math.hypot(v[1], v[2])).toBeLessThanOrEqual(0.01);
+        if (!i) continue;
+        const u = labs[i - 1]!;
+        expect(v[0]).toBeLessThan(u[0]);
+        expect(Math.hypot(v[0] - u[0], v[1] - u[1], v[2] - u[2])).toBeLessThanOrEqual(0.10);
       }
+      for (const [, mode, body] of readFileSync(themePath, 'utf8').matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)) {
+        const roles = Object.fromEntries([...body!.matchAll(/--((?:foreground|surface)-(?:primary|secondary|tertiary|raised)):\s*var\(--neutral-(\d+)\);/g)].map(([, role, step]) => [role, step]));
+        const hex = (role: string) => tokens[roles[role]!]!;
+        const surface = ['primary', 'raised', 'secondary', 'tertiary'].map(role => hex('surface-' + role));
+        const foreground = ['primary', 'secondary', 'tertiary'].map(role => hex('foreground-' + role));
+        for (let i = 1; i < surface.length; i++) {
+          const delta = lab(surface[i]!)[0] - lab(surface[i - 1]!)[0];
+          expect(mode === 'dark' ? delta : -delta).toBeGreaterThan(0);
+          expect(Math.abs(delta)).toBeLessThanOrEqual(0.025);
+        }
+        for (let i = 1; i < foreground.length; i++) {
+          const delta = lab(foreground[i]!)[0] - lab(foreground[i - 1]!)[0];
+          expect(mode === 'dark' ? -delta : delta).toBeGreaterThanOrEqual(0.13);
+        }
+        for (const fg of foreground) for (const bg of surface) {
+          const x = luminance(fg), y = luminance(bg);
+          expect((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
+  it('matches the startup backgrounds to the secondary surface', () => {
+    const html = readFileSync(join(src, '../index.html'), 'utf8');
+    const css = readFileSync(join(src, 'design-system/tokens.css'), 'utf8');
+    for (const [theme, step] of [['dark', '850'], ['light', '50']]) {
+      const hex = css.match(new RegExp('--neutral-' + step + ':\\s*(#[\\da-f]{6});'))?.[1];
+      expect(hex).toBeDefined();
+      expect(html).toMatch(new RegExp("html\\[data-theme='" + theme + "'\\]\\s*\\{\\s*background:\\s*" + hex + ';'));
     }
   });
 
@@ -219,7 +290,7 @@ describe('shared accent foreground contract', () => {
       });
       return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
     };
-    for (const [background, foreground] of [['3472db', 'ffffff'], ['73a5f6', '1a1a1a']]) {
+    for (const [background, foreground] of [['3472db', 'ffffff'], ['73a5f6', '1b1a19']]) {
       const a = luminance(background!);
       const b = luminance(foreground!);
       expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toBeGreaterThanOrEqual(4.5);

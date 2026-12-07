@@ -34,9 +34,9 @@ Neutrals    charcoal / gray
 
   /* Surface */
   --surface-primary: var(--neutral-900);
-  --surface-secondary: var(--neutral-800);
-  --surface-tertiary: var(--neutral-700);
-  --surface-raised: var(--neutral-850);
+  --surface-secondary: var(--neutral-850);
+  --surface-tertiary: var(--neutral-800);
+  --surface-raised: var(--neutral-875);
   --surface-brand: var(--accent);
 
   /* Translucent surface */
@@ -44,9 +44,9 @@ Neutrals    charcoal / gray
   --surface-highlight: rgba(255, 210, 0, 0.26);
 
   /* Text & icons */
-  --foreground-primary: #f4f4f4;
-  --foreground-secondary: #b8b8b8;
-  --foreground-tertiary: #787878;
+  --foreground-primary: var(--neutral-75);
+  --foreground-secondary: var(--neutral-250);
+  --foreground-tertiary: var(--neutral-400);
   --foreground-on-brand: var(--surface-primary);
   --foreground-code: #d95662;
 
@@ -126,8 +126,8 @@ Neutrals    charcoal / gray
   /* Surface */
   --surface-primary: var(--neutral-0);
   --surface-secondary: var(--neutral-50);
-  --surface-tertiary: var(--neutral-200);
-  --surface-raised: #fafafa;
+  --surface-tertiary: var(--neutral-75);
+  --surface-raised: var(--neutral-25);
   --surface-brand: var(--accent);
 
   /* Translucent surface */
@@ -135,9 +135,9 @@ Neutrals    charcoal / gray
   --surface-highlight: rgba(255, 230, 0, 0.42);
 
   /* Text & icons */
-  --foreground-primary: #1a1c1f;
-  --foreground-secondary: #55534f;
-  --foreground-tertiary: #9c9994;
+  --foreground-primary: var(--neutral-875);
+  --foreground-secondary: var(--neutral-650);
+  --foreground-tertiary: var(--neutral-500);
   --foreground-on-brand: white;
   --foreground-code: #b63f4e;
 

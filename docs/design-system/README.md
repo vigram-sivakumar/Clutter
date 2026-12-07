@@ -259,3 +259,20 @@ Owner-approved change: existing `--foreground-primary` light value becomes `#1a1
 ### Subtle light document elevation (2026-12-07)
 
 Owner requested reduced lateral and bottom page shadow so elevation no longer reads as a thick border. Light `--shadow-doc` now uses two bottom-biased layers: `0px 3px 6px -4px rgba(0, 0, 0, 0.035)` and `0px 8px 16px -10px rgba(0, 0, 0, 0.025)`. Negative spread limits lateral bleed; lower opacity and shorter offset soften the bottom. Preserve dark elevation, inner/outer rings, page clipping, geometry and all other elevation tokens. App and public-site theme snapshots and exact recipe assertions updated. Owner reported additional local CSS edits; those are not visible in this remote revision and must be reconciled without overwriting them. Visual acceptance and regression pending; no tests or promotion.
+
+
+### Neutral palette and attention hierarchy — 2026-12-07
+
+Owner requested a bespoke warm, cosy neutral ramp instead of copying Notion, and authorised changes to previous foreground and surface choices. This supersedes historical exact neutral values. Use low-chroma warm paper and soft charcoal, strictly decreasing OKLab lightness, adjacent OKLab distance <= 0.10 (old maximum approximately 0.404; new 0.0903), surface lightness steps <= 0.025 and foreground steps >= 0.13. These numerical targets are local design decisions, not external standards. References: [Adobe Spectrum colour research](https://adobe.design/ideas/reinventing-adobe-spectrum-s-colors), [background layers](https://spectrum.adobe.com/foundations/color/background-layers), [attention hierarchy](https://spectrum.adobe.com/foundations/composition/attention-hierarchy), [Radix scale use cases](https://www.radix-ui.com/colors/docs/palette-composition/understanding-the-scale), [WCAG contrast minimum](https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum.html). Solid sRGB primitives; no dependencies.
+
+| Semantic role | Light | Dark |
+| --- | --- | --- |
+| `surface-primary` | neutral-0 (#ffffff) | neutral-900 (#1b1a19) |
+| `surface-secondary` | neutral-50 (#f7f6f4) | neutral-850 (#232220) |
+| `surface-tertiary` | neutral-75 (#f1efec) | neutral-800 (#292826) |
+| `surface-raised` | neutral-25 (#fbfaf9) | neutral-875 (#1f1e1d) |
+| `foreground-primary` | neutral-875 (#1f1e1d) | neutral-75 (#f1efec) |
+| `foreground-secondary` | neutral-650 (#464441) | neutral-250 (#c3c1bd) |
+| `foreground-tertiary` | neutral-500 (#6b6966) | neutral-400 (#999793) |
+
+All three neutral text roles clear 4.5:1 across all four opaque neutral surfaces (minimum 4.77:1 light and 5.05:1 dark). This does not certify translucent states or whole-app accessibility. Keep existing semantic consumers, accent, syntax, danger, borders, shadows, and opacity unchanged. Align app/site palette, role mappings and startup fallback. New targeted contracts cover ramp spacing, chroma, hierarchy, contrast and startup parity. Independent arithmetic checked; Vitest and native visual acceptance remain pending. Check collection snapshot refresh and cached previews in both themes. No merge, deployment or full regression; unpushed local changes were not visible.
