@@ -465,18 +465,22 @@ describe('ending a drag', () => {
 describe('the stylesheet', () => {
   const css = readFileSync(join(__dirname, 'DragGhost.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
-  it('animates nothing: no keyframes, no transition, no animation, no opacity on the ghost', () => {
+  it('animates nothing and applies static opacity once to the snapshot', () => {
     expect(css).not.toMatch(/@keyframes/);
     expect(css).not.toMatch(/\banimation\s*:/);
     expect(css).not.toMatch(/\btransition\s*:/);
-    // Only the source's explicitly approved static opacity is allowed; the
-    // ghost and every other rule still forbid whole-element opacity.
-    const withoutSource = css.replace(/\[data-drag-source='true'\]\s*\{[^}]*\}/, '');
-    expect(withoutSource).not.toMatch(/(?<![-\w])opacity\s*:/);
+    const snapshot = css.match(/\.drag-snapshot\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(snapshot).toMatch(/opacity:\s*70%;/);
+    const withoutStaticOpacity = css
+      .replace(/\[data-drag-source='true'\]\s*\{[^}]*\}/, '')
+      .replace(/\.drag-snapshot\s*\{[^}]*\}/, '');
+    expect(withoutStaticOpacity).not.toMatch(/(?<![-\w])opacity\s*:/);
   });
 
-  it('keeps the theme-aware fill: the surface colour mixed with the fill token', () => {
-    expect(css).toMatch(/color-mix\(\s*in srgb,\s*var\(--surface-tertiary\) var\(--drag-ghost-background-opacity\),\s*transparent\s*\)/);
+  it('uses the shared row and card surfaces without layering a second fill', () => {
+    expect(css).toMatch(/\.drag-ghost\s*\{[^}]*background:\s*var\(--surface-tertiary\);/);
+    expect(css).toMatch(/\.drag-ghost:has\(> \.collection-card\)\s*\{[^}]*background:\s*var\(--surface-raised\);/);
+    expect(css).toMatch(/\.drag-ghost > \*\s*\{[^}]*background-color:\s*transparent !important;/);
   });
 
   it('the snapshot layer has no fill or shadow of its own — only the lifted items do', () => {
@@ -501,7 +505,7 @@ describe('the stylesheet', () => {
     expect(css).toMatch(/\.drag-ghost \.collection-card \.collection-entry__leading--swap \.collection-entry__leading-hover \{\s*visibility:\s*hidden;/);
   });
 
-  it('dims only the original with the shared theme token while preserving layout and pointer transparency', () => {
+  it('dims the original with the shared theme token while preserving layout and pointer transparency', () => {
     const rule = css.match(/\[data-drag-source='true'\]\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toMatch(/opacity:\s*var\(--opacity-low\)\s*;/);
     expect(rule).toMatch(/pointer-events:\s*none\s*;/);
