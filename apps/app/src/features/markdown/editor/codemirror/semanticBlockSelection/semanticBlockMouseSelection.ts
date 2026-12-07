@@ -78,6 +78,22 @@ function isUnusedLineArea(view: EditorView, line: HTMLElement, event: MouseEvent
   return caret !== null && (event.clientX > caret.right + 12 || event.clientX < caret.left - 12);
 }
 
+/** The editable column of a code line is a caret surface, not an atomic
+ * widget. In particular, a short or empty code line must remain
+ * editable. Read the actual existing CSS padding rather than treating
+ * every pixel beyond the last glyph as a whole-block click target. */
+export function isCodeEditingArea(line: HTMLElement, x: number, y: number): boolean {
+  if (!line.classList.contains('cm-code-block-line')) return false;
+  const header = line.classList.contains('cm-code-block-line--first');
+  const footer = line.classList.contains('cm-code-block-line--last');
+  if ((header || footer) && !line.classList.contains('cm-code-block-line--editing-fence')) return false;
+  const rect = line.getBoundingClientRect();
+  const style = line.ownerDocument.defaultView?.getComputedStyle(line);
+  const left = rect.left + (parseFloat(style?.paddingLeft ?? '') || 0);
+  const right = rect.right - (parseFloat(style?.paddingRight ?? '') || 0);
+  return x >= left && x <= right && y >= rect.top && y < rect.bottom;
+}
+
 /**
  * One root gesture owner. The page's blank space lies outside contentDOM
  * and its existing mousedown route otherwise places a caret (or appends a
@@ -112,6 +128,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
           event.clientY >= rect.top + page.clientTop + page.clientHeight) return null;
     }
     const inRoot = root === view.dom;
+    let editingCodeArea = false;
     if (!inRoot) {
       // The full page background can be used only when this editor is
       // its unique editable document root. Never capture another daily
@@ -123,8 +140,13 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     } else {
       const line = target.closest<HTMLElement>('.cm-line');
       if (line) {
-        // Do not steal a native text drag from a visible token, marker
-        // or any other interactive descendant.
+        editingCodeArea = isCodeEditingArea(line, event.clientX, event.clientY);
+        // A real syntax token inside the editable code column belongs
+        // to CM6, even if WebKit reports an incomplete text rectangle.
+        if (editingCodeArea && target !== line) return null;
+        // Keep a genuine text hit native. An unused part of the code
+        // column may still start a marquee, but on a plain click it
+        // returns to caret placement instead of atomic selection.
         if (!isUnusedLineArea(view, line, event)) return null;
       } else if (target !== view.dom && target !== view.scrollDOM && target !== view.contentDOM &&
           !target.matches('.cm-block-separator, .cm-lineWrapping')) return null;
@@ -144,7 +166,19 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     }) ?? null;
     // Single click on an atomic block's unused line/card area selects it.
     // Ordinary prose single-click retains the existing caret contract.
-    const clickSelect = !!block && (ATOMIC.has(block.kind) || block.kind === 'FencedCode');
+    if (block?.kind === 'FencedCode' && inRoot && !editingCodeArea) {
+      // A hit on the content/layer rather than a line descendant can
+      // still be within a real code line. Resolve the live line via CM6.
+      const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+      if (pos !== null) {
+        const mapped = view.domAtPos(pos).node;
+        const element = mapped instanceof Element ? mapped : mapped.parentElement;
+        const codeLine = element?.closest<HTMLElement>('.cm-code-block-line');
+        editingCodeArea = !!codeLine && isCodeEditingArea(codeLine, event.clientX, event.clientY);
+      }
+    }
+    const clickSelect = !!block && (ATOMIC.has(block.kind) ||
+      (block.kind === 'FencedCode' && !editingCodeArea));
     const clickFocus = inRoot || target === host || target === body;
     return { block, clickSelect, clickFocus };
   }
