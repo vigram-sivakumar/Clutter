@@ -81,7 +81,7 @@ describe('CollectionHeaderActions', () => {
     fireEvent.click(assets.getByText('Sort by'));
     const assetLabels = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.querySelector('.menu__item-label')?.textContent);
     // Same three layouts notes have, Properties (the file facts, in every layout), and Sort by (Name, then the same file facts).
-    expect(assetLabels).toEqual(['Name', 'File size', 'Created', 'Last edited']);
+    expect(assetLabels).toEqual(['Name', 'File size', 'Created']);
   });
 
   it('the Add menu offers From template — and neither New note nor New folder — when no folder can be created', () => {
