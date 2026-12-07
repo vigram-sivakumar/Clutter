@@ -9,7 +9,7 @@
  * a read-only page: an archived note's top-level embeds look like any other.
  */
 
-/* Not a card: a surface with an inset hairline and shadow. */
+/* The shared editor card elevation is painted on the existing background pseudo-element. */
 .cm-editor .cm-media-block.cm-note-embed.cm-embed-object-selected {
   outline: 0 !important;
   border-color: transparent;
@@ -30,7 +30,6 @@
   inset: 0;
   border-radius: inherit;
   background: var(--surface-raised);
-  box-shadow: var(--border-inset-subtle);
   pointer-events: none;
   z-index: -1;
 }
@@ -197,12 +196,9 @@
   outline: none;
 }
 
-/* Collapsed resolved card: the same secondary surface as the expanded card. */
+/* Collapsed resolved card inherits the same raised finish as the expanded card. */
 .cm-note-embed--collapsed {
   border-radius: var(--md-block-radius);
-}
-.cm-note-embed--collapsed::before {
-  box-shadow: var(--border-inset-subtle);
 }
 
 .cm-note-embed--nested.cm-note-embed--collapsed {

@@ -485,12 +485,19 @@ describe('shared horizontal rule and embed surface contract', () => {
     const note = read('features/markdown/editor/codemirror/embed/NoteEmbedWidget.css');
     const pdf = read('features/markdown/editor/codemirror/pdf/PdfEmbedWidget.css');
     const table = read('features/markdown/editor/codemirror/table/tableWidget.css');
-    expect(editor).toMatch(/\.cm-editor \.cm-fenced-code-bg::before\s*\{[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
-    expect(note).toMatch(/\.cm-media-block\.cm-note-embed::before\s*\{[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
-    expect(pdf).toMatch(/background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
+    expect(editor).toMatch(/\.cm-editor \.cm-fenced-code-bg::before\s*\{[^}]*background:\s*var\(--surface-raised\);/);
+    expect(note).toMatch(/\.cm-media-block\.cm-note-embed::before\s*\{[^}]*background:\s*var\(--surface-raised\);/);
+    expect(pdf).toMatch(/background:\s*var\(--surface-raised\);/);
     expect(editor).toMatch(/\.cm-editor \.cm-hr-labeled__rule\s*\{[^}]*background:\s*var\(--border-strong\)/);
     expect(preview).toContain('border-top: 1px solid var(--border-strong);');
     expect(table).toContain('--cm-table-fade-surface: var(--surface-secondary);');
+    // The existing background painters share one scoped elevation rule.
+    const elevation = editor.match(/\.cm-editor \.cm-fenced-code-bg:not\(\.cm-note-embed__content \*\)::before,\s*\.cm-editor \.cm-media-block\.cm-note-embed:not\(\.cm-note-embed--nested\):not\(\.cm-note-embed__content \*\)::before,\s*\.cm-editor \.cm-pdf-embed-container:not\(\.cm-note-embed__content \*\)\s*\{([^}]+)\}/)?.[1];
+    expect(elevation).toContain('box-shadow: var(--ring-inner-subtle), var(--ring-outer), var(--shadow-xs);');
+    expect(editor).toMatch(/\.cm-note-embed__content \.cm-fenced-code-bg::before\s*\{[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
+    expect(pdf).toMatch(/\.cm-note-embed__content \.cm-pdf-embed-container\s*\{[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
+    expect(editor).not.toMatch(/\.cm-fenced-code-bg--folded::before\s*\{/);
+    expect(note).not.toMatch(/\.cm-note-embed--collapsed::before\s*\{[^}]*box-shadow:\s*var\(--border-inset-subtle\)/);
   });
 
   it('keeps nested resolved notes flat and uses one raised invalid placeholder at every depth', () => {
@@ -910,9 +917,6 @@ describe('flat and elevated surface roles', () => {
       'components/switch/Switch.css',
       'components/space-avatar/SpaceAvatar.css',
       'components/space-details/SpaceDetails.css',
-      'features/markdown/editor/MarkdownEditor.css',
-      'features/markdown/editor/codemirror/embed/NoteEmbedWidget.css',
-      'features/markdown/editor/codemirror/pdf/PdfEmbedWidget.css',
       'features/markdown/editor/codemirror/image/ImageWidget.css',
       'features/collection/components/media/CollectionMedia.css',
     ];
@@ -920,6 +924,12 @@ describe('flat and elevated surface roles', () => {
       const css = readFileSync(join(src, path), 'utf8');
       expect(css).toMatch(/var\(--border-inset-(?:subtle|medium|strong)\)/);
       expect(css).not.toMatch(/var\(--ring-(?:inner-[\w-]+|outer)\)/);
+    }
+    // The mixed editor stylesheet also owns flat inline-code and nested-code boundaries.
+    const editor = readFileSync(join(src, 'features/markdown/editor/MarkdownEditor.css'), 'utf8');
+    expect(editor).toMatch(/\.cm-editor \.tok-code\s*\{[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
+    for (const path of ['embed/NoteEmbedWidget.css', 'pdf/PdfEmbedWidget.css', 'mediaPresentation/invalidEmbedCard.css']) {
+      expect(readFileSync(join(src, 'features/markdown/editor/codemirror', path), 'utf8')).not.toMatch(/var\(--ring-(?:inner-[\w-]+|outer)\)/);
     }
     const media = readFileSync(join(src, 'features/collection/components/media/CollectionMedia.css'), 'utf8');
     expect(media).toMatch(/\.collection-media::after\s*\{[^}]*box-shadow:\s*var\(--border-inset-subtle\);[^}]*pointer-events:\s*none;/);

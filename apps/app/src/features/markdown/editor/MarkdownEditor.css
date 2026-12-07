@@ -661,7 +661,20 @@
   background: var(--surface-raised);
   border-radius: var(--md-block-radius);
   pointer-events: none;
+}
+
+/* Embedded documents retain their previous flat code-card boundary. */
+.cm-note-embed__content .cm-fenced-code-bg::before {
   box-shadow: var(--border-inset-subtle);
+}
+
+/* Match the collection card's elevation on top-level editor cards only.
+ * The existing painters retain their geometry and selection-layer order.
+ * Nested cards keep their original flat finish. */
+.cm-editor .cm-fenced-code-bg:not(.cm-note-embed__content *)::before,
+.cm-editor .cm-media-block.cm-note-embed:not(.cm-note-embed--nested):not(.cm-note-embed__content *)::before,
+.cm-editor .cm-pdf-embed-container:not(.cm-note-embed__content *) {
+  box-shadow: var(--ring-inner-subtle), var(--ring-outer), var(--shadow-xs);
 }
 
 /*
@@ -673,12 +686,9 @@
  * inside `.cm-code-block-line`, not a descendant of this layer's own
  * rectangle). The marker's own height already shrinks to the single
  * remaining visible line for a folded block
- * (`fencedCodeVisualBounds`/`fencedCodeBlockGeometry.ts`), so this only
- * swaps which shadow applies to that already-correctly-sized shape.
+ * (`fencedCodeVisualBounds`/`fencedCodeBlockGeometry.ts`), so both
+ * collapsed and expanded cards share the same surface finish.
  */
-.cm-editor .cm-fenced-code-bg--folded::before {
-  box-shadow: var(--border-inset-subtle);
-}
 
 .cm-editor .cm-code-block-line {
   position: relative;

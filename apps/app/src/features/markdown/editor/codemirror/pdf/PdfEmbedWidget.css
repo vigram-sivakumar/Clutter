@@ -63,7 +63,11 @@
   max-width: 100%;
   border-radius: var(--md-block-radius);
   background: var(--surface-raised);
-  /* Shared card hairline, as for expanded note embeds and fenced code. */
+  /* Top-level elevation is shared in MarkdownEditor.css. */
+}
+
+/* Preserve the original hairline inside embedded documents. */
+.cm-note-embed__content .cm-pdf-embed-container {
   box-shadow: var(--border-inset-subtle);
 }
 
