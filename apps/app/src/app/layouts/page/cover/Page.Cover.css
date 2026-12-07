@@ -187,7 +187,10 @@
   opacity: 1;
 }
 
-.page__cover__actions > .button {
+.page__cover__actions > .button,
+.page__cover__menu,
+.page__cover__reposition,
+.page__cover__cancel-reposition {
   border-radius: max(0px, calc(var(--group-radius) - var(--group-padding)));
 }
 

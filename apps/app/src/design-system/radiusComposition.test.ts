@@ -1,0 +1,49 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const read = (path: string) => readFileSync(join(import.meta.dirname, '..', path), 'utf8');
+
+describe('radius composition', () => {
+  it.each([
+    ['app/layouts/page/body/CollectionHeaderAction.css', '.collection-header-actions__group', 'var(--radius-lg)', 'var(--space-2)'],
+    ['components/menu/Menu.css', '.menu', 'var(--radius-xxl)', 'var(--space-6)'],
+    ['components/property-list/PropertyList.css', '.property-list__url-actions', 'var(--radius-sm)', 'var(--space-2)'],
+    ['app/layouts/page/cover/Page.Cover.css', '.page__cover__actions', 'var(--radius-md)', '3px'],
+    ['features/collection/components/entry/CollectionEntry.css', '.collection-entry__actions', 'var(--radius-md)', 'var(--space-2)'],
+    ['components/tabs/Tabs.css', '.tabs--filled', 'var(--radius-lg)', 'var(--space-2)'],
+    ['features/markdown/editor/codemirror/mediaPresentation/MediaFloatingControls.css', '.cm-media-controls', 'var(--radius-md)', 'var(--space-2)'],
+  ])('derives nested radii in %s', (path, parent, radius, padding) => {
+    const css = read(path);
+    const rule = css.split(parent + ' {')[1]?.split('}')[0];
+    expect(rule).toContain('--group-radius: ' + radius + ';');
+    expect(rule).toContain('--group-padding: ' + padding + ';');
+    expect(rule).toContain('border-radius: var(--group-radius);');
+    expect(rule).toContain('padding: var(--group-padding);');
+    expect(css).toContain('border-radius: max(0px, calc(var(--group-radius) - var(--group-padding)));');
+    expect(css).not.toContain('--group-padding: var(--group-padding);');
+  });
+
+  it('derives collection media corners from the one-pixel card inset', () => {
+    const css = read('features/collection/components/card/CollectionCard.css');
+    expect(css).toContain('--collection-card-edge-inset: 1px;');
+    expect(css).toContain('calc(var(--collection-card-radius) - var(--collection-card-edge-inset))');
+    expect(css).toContain('border-start-start-radius: var(--collection-card-media-radius);');
+    expect(css).toContain('border-start-end-radius: var(--collection-card-media-radius);');
+  });
+
+  it('preserves coincident page and nested embed boundaries', () => {
+    const page = read('app/layouts/page/Page.css');
+    expect(page.split('.page__document {')[1]?.split('}')[0]).toContain('border-radius: inherit;');
+    const embed = read('features/markdown/editor/codemirror/embed/NoteEmbedWidget.css');
+    expect(embed.split('.cm-note-embed.cm-note-embed--nested::before {')[1]?.split('}')[0]).toContain('background-color: transparent;');
+  });
+
+  it('derives expanded editor object selection corners from the actual outsets', () => {
+    const css = read('features/markdown/editor/codemirror/blockRangeSelection.css');
+    expect(css).toContain('calc(var(--md-block-radius) + var(--md-block-object-selection-inline)) / calc(var(--md-block-radius) + var(--md-block-selection-block))');
+    expect(css).toContain('var(--image-halo-start-radius) var(--image-halo-end-radius)');
+    expect(css).toContain('calc(var(--md-block-radius-xs) + var(--md-block-object-selection-inline)) / calc(var(--md-block-radius-xs) + var(--md-block-selection-block))');
+    expect(css).toContain('border-radius: inherit;');
+  });
+});
