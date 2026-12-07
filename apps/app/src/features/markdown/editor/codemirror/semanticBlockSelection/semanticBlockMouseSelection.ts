@@ -8,7 +8,7 @@ import { textBlock } from '../fencedCode/fencedCodeBlockGeometry';
 import { concealedMediaSource } from '../blockRangeSelection';
 import { focusEditorAtPoint } from '../editorBottomClick';
 import { applySemanticSelection, inSemanticBlockMode, leaveSemanticBlockMode } from './semanticBlockMode';
-import { semanticBlockSpan, semanticBlocks, selectionForAtomicSources, toggleSemanticBlock, type SemanticBlockRange } from './semanticBlockRanges';
+import { semanticBlockSpan, semanticBlocks, atomicBlockForSource, toggleSemanticBlock, type SemanticBlockRange } from './semanticBlockRanges';
 
 const ATOMIC = new Set(['Table', 'Embed', 'Image']);
 const CONTROLS = 'button, a, input, textarea, select, [role="button"], [data-cell], td, th, .cm-media-control, .cm-pdf-control, .cm-fold-toggle, .cm-table-widget, .cm-media-block';
@@ -77,11 +77,8 @@ function mediaBlockInLine(view: EditorView, line: HTMLElement): SemanticBlockRan
     ':scope > .cm-media-block[data-block-range-from][data-block-range-to]');
   const source = media && concealedMediaSource(view, media);
   if (!source) return null;
-  const selection = selectionForAtomicSources(view.state, [source]);
-  if (!selection) return null;
-  return semanticBlocks(view.state)?.find(block =>
-    (block.kind === 'Embed' || block.kind === 'Image') &&
-    block.from === selection.main.from && block.to === selection.main.to) ?? null;
+  if (!semanticBlocks(view.state)) forceParsing(view, view.state.doc.length, 100);
+  return atomicBlockForSource(view.state, source);
 }
 
 /**
@@ -186,10 +183,13 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
 
   private begin = (event: MouseEvent): void => {
     const view = this.view;
-    if (event.button !== 0 || event.detail > 1 || event.defaultPrevented || event.altKey ||
+    if (event.button !== 0 || event.defaultPrevented || event.altKey ||
         view.state.readOnly || view.composing || !view.dom.isConnected ||
         hasOpenOverlay() || completionStatus(view.state) !== null) return;
-    const hit = this.hit(event);
+    // Only a single press owns inert/background sweep entry. A double
+    // or triple text press remains native but may later drag into block
+    // mode and use the same passive marquee observer.
+    const hit = event.detail > 1 ? null : this.hit(event);
     const native = !hit && this.observesNativeText(event);
     if (!hit && !native) return;
     const active = inSemanticBlockMode(view.state);
