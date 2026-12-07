@@ -124,3 +124,14 @@ Isolated testing candidate only. Typecheck, affected tests, full portable/build 
 ### Footer label typography (owner approved)
 
 Baseline `09105634c74242c78f00fd711a504dbe51e4b32b`. Owner's 12px request interpreted as label font size, not control height. UI/Features only, frozen specification §12, rules 4, 6, 7 and ADR-048. Existing IconPicker footer uses the existing caption typography tokens (12px/16px); direct-child selector limits the change to Cancel and Save, including Saving… state. Preserve both 24px controls, 6px radius, outline/primary variants, existing spacing, Upload/input/header and other Button consumers. No API, state, callback, persistence or durability change. Existing semantic URL tests retained; portable source-style assertion added. Reviewed, unexecuted; typecheck, affected/full tests, build and native geometry remain pending. Isolated candidate only.
+
+### Regression build correction — frozen WikiLink transport
+
+Baseline `f7261ee84440bebea4f8cb78e78203a4d19c0453`; GitHub Actions run 47882207225: both native frontend builds failed TS2322 at SnapshotRenderJob.ts:88; Rust tests not reached; dependency audit passed; portable job pending at diagnosis. Post-migration UI/Features only, frozen spec §12, rules 4, 6, 7 and the binding WikiLink injected-resolution/editor-persistence contracts. The existing snapshot adapter reconstructs the discriminated union after replacing local URLs with frozen media; a conditional spread of previewUrl across both resolved variants widened the note-only undefined field. Narrow on the existing pageId discriminant before adding asset preview; keep shared iconUrl freezing. No change to the canonical resolver, its type, capture observation/manifest, editor renderer, Markdown, activation, persistence, or cache policy; no assertion/cast or contract relaxation.
+
+| Contract | Preserve / correction | Evidence |
+| --- | --- | --- |
+| WikiLink semantic variants | Page identity only; non-page identity/preview; unresolved and ambiguous unchanged; exact observed inputs and inert activation | Existing exact-input test retained; new frozen note/folder/image/unresolved/ambiguous assertions and missing-media rejection | 
+| Frozen media ownership | Same manifest URL substitution, missing media invalidates capture; no live fetch or new lookup owner | Existing snapshotMedia coverage retained; new transport checks source reviewed |
+
+Isolated strict TypeScript reproduction of the union and adapter shape: original TS2322 reproduced, corrected shape passed with local tsc. This is not a full repository compile. New runtime tests unexecuted locally; exact candidate CI full regression, native and manual acceptance remain required. No main promotion.

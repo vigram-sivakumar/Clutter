@@ -88,10 +88,14 @@ export function createSnapshotResolvers(job: SnapshotRenderJob, onMissing: () =>
     resolveWikiLink: () => (...args) => {
       const value = wiki(...args);
       if (value.status !== 'resolved') return { ...value, activate };
+      const identity = value.iconUrl ? { iconUrl: frozenUrl(value.iconUrl) } : {};
+      // A note has a custom identity, never an asset preview. Narrow before
+      // rebuilding the frozen observation so the resolver preserves its union.
+      if (value.pageId !== undefined) return { ...value, ...identity, activate };
       return {
         ...value,
         ...(value.previewUrl && { previewUrl: frozenUrl(value.previewUrl) }),
-        ...(value.iconUrl && { iconUrl: frozenUrl(value.iconUrl) }),
+        ...identity,
         activate,
       };
     },
