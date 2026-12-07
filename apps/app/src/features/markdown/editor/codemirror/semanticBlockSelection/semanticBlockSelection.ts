@@ -45,9 +45,7 @@ function whenActive(command: Command): Command {
 
 function move(direction: -1 | 1, extend: boolean): Command {
   return whenActive(view => {
-    // A single media object retains its established arrow-to-editable-line
-    // behavior. Extended or disjoint selections navigate whole blocks.
-    if (!extend && navigateSelectedMedia(view, direction)) return true;
+    // Up/down always traverse canonical blocks, regardless of kind.
     applySemanticSelection(view, nextSemanticSelection(view.state, direction, extend));
     // At a boundary/fold, stay in mode instead of falling through to
     // ordinary arrow movement and silently losing the selected unit.
@@ -80,33 +78,6 @@ function enterText(view: Parameters<Command>[0], enterTable = true): boolean {
   return leaveSemanticBlockMode(view, true);
 }
 
-
-function navigateSelectedMedia(view: Parameters<Command>[0], direction: -1 | 1): boolean {
-  const selected = selectedSemanticBlocks(view.state);
-  if (selected?.length !== 1 || !['Embed', 'Image'].includes(selected[0].kind)) return false;
-  const block = selected[0], doc = view.state.doc;
-  const edge = direction < 0 ? block.from : block.to;
-  const number = doc.lineAt(edge).number + direction;
-  if (number < 1) return true;
-  if (number > doc.lines) {
-    // The previous embed navigation contract creates an editable line
-    // on moving beyond the document's final rendered embed.
-    view.dispatch({ changes: { from: doc.length, insert: '\n' },
-      selection: EditorSelection.cursor(doc.length + 1), effects: setSemanticBlockMode.of(false),
-      userEvent: 'input.semanticBlock.enter', scrollIntoView: true });
-    return true;
-  }
-  const line = doc.line(number);
-  const adjacent = semanticBlocks(view.state)?.find(unit => unit.from <= line.to && unit.to >= line.from &&
-    ['Embed', 'Image', 'Table'].includes(unit.kind));
-  if (adjacent) {
-    applySemanticSelection(view, selectionForAtomicSources(view.state, [adjacent]));
-    return true;
-  }
-  view.dispatch({ selection: EditorSelection.cursor(direction < 0 ? line.to : line.from),
-    effects: setSemanticBlockMode.of(false), userEvent: 'select.semanticBlock.exit', scrollIntoView: true });
-  return true;
-}
 
 /** Expand from actual selection coverage, never a keypress counter.
  * Ordinary text starts at the active document line (including visual
@@ -241,8 +212,8 @@ function pointerBlockPromotion(state: EditorState, selection: EditorSelection): 
 
 const bindings: readonly KeyBinding[] = [
   { key: 'Escape', run: escape },
-  { key: 'ArrowLeft', run: whenActive(view => navigateSelectedMedia(view, -1)) },
-  { key: 'ArrowRight', run: whenActive(view => navigateSelectedMedia(view, 1)) },
+  { key: 'ArrowLeft', run: move(-1, false) },
+  { key: 'ArrowRight', run: move(1, false) },
   { key: 'ArrowUp', run: move(-1, false) },
   { key: 'ArrowDown', run: move(1, false) },
   { key: 'Shift-ArrowUp', run: move(-1, true) },
