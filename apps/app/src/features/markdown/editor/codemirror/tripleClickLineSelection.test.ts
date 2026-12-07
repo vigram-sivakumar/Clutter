@@ -71,6 +71,20 @@ describe('triple-click selects the line\'s text', () => {
     expect(v.state.sliceDoc(paragraph.main.from, paragraph.main.to)).toBe('Plain paragraph');
   });
 
+  it('preserves the original line anchor and reverse drag direction', () => {
+    let pos = DOC.indexOf('quiet');
+    const { styleFor } = setup(() => pos);
+    const style = styleFor({})!;
+    pos = 3;
+    const selection = style.get(new MouseEvent('mousemove'), false, false);
+    expect(selection.main.anchor).toBe(DOC.indexOf('\n\nPlain'));
+    expect(selection.main.head).toBe(0);
+    pos = DOC.indexOf('quiet');
+    const returned = style.get(new MouseEvent('mousemove'), false, false);
+    expect(returned.main.from).toBe(DOC.lastIndexOf('\n', pos) + 1);
+    expect(returned.main.to).toBe(DOC.indexOf('\n\nPlain'));
+  });
+
   it('dragging after a triple-click extends by whole lines', () => {
     let pos = 3;
     const { styleFor } = setup(() => pos);
