@@ -1201,3 +1201,7 @@ Replace the asset card's fixed portrait 4:5 ratio with a fixed landscape 4:3 med
 ### Asset gallery column cap amendment (2026-12-07)
 
 Owner approved reducing the responsive maximum from eight to seven columns. The 120px minimum width, 12px gap, fixed 4:3 preview, natural footer, upload tile and other grids remain unchanged. Mapper and body expectations updated; visual verification and regression pending.
+
+### Shared card metadata truncation (2026-12-07)
+
+Fix the metadata line formatting context in CardTitleSection: plain-text items previously used inline-flex, so their anonymous flex children did not participate in the line-box ellipsis behavior. Use block items and stretch each across the bounded metadata column, retaining max/min width, hidden overflow, nowrap and text-overflow ellipsis. Each enabled metadata value truncates independently without wrapping or changing the card height; full strings remain in the DOM. Shared by asset, note and folder card headers. Titles, descriptions, typography, spacing and all other layouts remain unchanged. Source contract assertion added; browser/native visual and regression verification pending.
