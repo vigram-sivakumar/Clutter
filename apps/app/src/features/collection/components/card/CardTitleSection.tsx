@@ -14,8 +14,8 @@ export interface CardTitleSectionProps {
   /** Replaces the plain-text `title` (an inline rename editor, most commonly); the title row is unchanged. */
   titleContent?: ReactNode;
 
-  /** One truncated line, between the title and the metadata. */
-  description?: string;
+  /** One truncated line, or a compact left-aligned group of plain values on that line. */
+  description?: string | readonly string[];
 
   /** One plain string per item ("Created 2 Sept, 15:30"). Each truncates on its own. */
   metadata?: readonly string[];
@@ -41,10 +41,11 @@ export function CardTitleSection({
   const hasTitle = titleContent !== undefined || Boolean(title);
   const hasLeading = Boolean(icon || emoji || selection);
   const items = metadata ?? [];
+  const descriptionParts = typeof description === 'string' ? undefined : description;
 
   return (
     <div
-      className={['card-title-section', className].filter(Boolean).join(' ')}
+      className={['card-title-section', hasLeading && 'card-title-section--with-leading', className].filter(Boolean).join(' ')}
     >
       {(hasLeading || hasTitle) && (
         <div className="card-title-section__heading">
@@ -64,7 +65,15 @@ export function CardTitleSection({
         </div>
       )}
 
-      {description && <div className="card-title-section__description">{description}</div>}
+      {descriptionParts?.length ? (
+        <div className="card-title-section__description card-title-section__description--parts">
+          {descriptionParts.map((part, index) => (
+            <span key={`${index}:${part}`} className="card-title-section__description-part">{part}</span>
+          ))}
+        </div>
+      ) : typeof description === 'string' && description ? (
+        <div className="card-title-section__description">{description}</div>
+      ) : null}
 
       {items.length > 0 && (
         <div className="card-title-section__metadata">
