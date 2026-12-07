@@ -42,7 +42,9 @@ export function tripleClickLineSelection(): Extension {
           view.state,
           view.posAndSideAtCoords({ x: curEvent.clientX, y: curEvent.clientY }, false).pos
         );
-        return EditorSelection.single(Math.min(start.from, cur.from), Math.max(start.to, cur.to));
+        return cur.from < start.from
+          ? EditorSelection.single(start.to, cur.from)
+          : EditorSelection.single(start.from, cur.to);
       },
     };
   });
