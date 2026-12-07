@@ -324,12 +324,12 @@ describe('CURRENT BEHAVIOR — what a Properties toggle reports and persists (ch
     expect(onPropertyChange).toHaveBeenCalledWith('updated', false);
   });
 
-  it('the first-time defaults: notes show name, description, cover, last edited (Card: name, cover, last edited; List: name); the Archive name and archived date; assets nothing on a card, name and size in the Table', () => {
+  it('the first-time defaults: notes show name, description, cover, last edited (Card: name, cover, last edited; List: name); the Archive name and archived date; assets name and size on a card and in the Table', () => {
     expect(resolveCollectionView(FOLDER_COLLECTION).visible).toEqual(['name', 'description', 'cover', 'updated']);
     expect(resolveCollectionView(FOLDER_COLLECTION, { layout: 'card' }).visible).toEqual(['name', 'cover', 'updated']);
     expect(resolveCollectionView(FOLDER_COLLECTION, { layout: 'list' }).visible).toEqual(['name']);
     expect(resolveCollectionView(ARCHIVE_COLLECTION).visible).toEqual(['name', 'archived']);
-    expect(resolveCollectionView(ASSETS_COLLECTION).visible).toEqual([]);
+    expect(resolveCollectionView(ASSETS_COLLECTION).visible).toEqual(['name', 'size']);
     expect(resolveCollectionView(ASSETS_COLLECTION, { layout: 'table' }).visible).toEqual(['name', 'size']);
   });
 });
