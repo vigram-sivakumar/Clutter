@@ -389,3 +389,48 @@ describe('editable fenced code hit geometry', () => {
     expect(isCodeEditingArea(line, 150, 110)).toBe(true);
   });
 });
+
+describe('standalone media line click ownership', () => {
+  it('selects a rendered embed only inside its own line; page margin click dismisses and drag still selects', () => {
+    const page = document.createElement('div');
+    page.className = 'page__content';
+    const body = document.createElement('main');
+    body.className = 'page__body';
+    const host = document.createElement('div');
+    page.append(body); body.append(host); document.body.append(page); fixtures.push(page);
+    const source = 'Before\n\n![[Missing]]\n\nAfter';
+    const view = mount(source, false, true, host);
+    const from = source.indexOf('!'), to = from + '![[Missing]]'.length;
+    const widget = view.contentDOM.querySelector<HTMLElement>('.cm-media-block[data-block-range-from]')!;
+    expect(widget).not.toBeNull();
+    const line = widget.closest<HTMLElement>('.cm-line')!;
+    expect(widget.parentElement).toBe(line);
+    vi.spyOn(view, 'documentTop', 'get').mockReturnValue(100);
+    const info = { from, to, top: 40, bottom: 100, height: 60,
+      length: to - from, type: BlockType.Text } as ReturnType<EditorView['lineBlockAt']>;
+    vi.spyOn(view, 'lineBlockAt').mockReturnValue(info);
+    vi.spyOn(view, 'lineBlockAtHeight').mockReturnValue(info);
+    const mouse = (target: EventTarget, type: string, x: number, y: number, buttons: number) =>
+      target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true,
+        button: 0, buttons, clientX: x, clientY: y, detail: 1 }));
+    mouse(body, 'mousedown', 950, 150, 1);
+    mouse(document, 'mouseup', 950, 150, 0);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    mouse(line, 'mousedown', 500, 150, 1);
+    mouse(document, 'mouseup', 500, 150, 0);
+    expect(selectedSemanticBlocks(view.state)?.map(block => block.kind)).toEqual(['Embed']);
+    expect(view.state.selection.main.from).toBe(from);
+    expect(view.state.selection.main.to).toBe(to);
+    mouse(body, 'mousedown', 950, 150, 1);
+    mouse(document, 'mouseup', 950, 150, 0);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.main.head).not.toBe(from);
+    mouse(body, 'mousedown', 950, 145, 1);
+    mouse(document, 'mousemove', 900, 170, 1);
+    mouse(document, 'mouseup', 900, 170, 0);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(block => block.kind)).toEqual(['Embed']);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+});
