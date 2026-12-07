@@ -1,5 +1,4 @@
 import { completionStatus } from '@codemirror/autocomplete';
-import { invertedEffects } from '@codemirror/commands';
 import { forceParsing, syntaxTree } from '@codemirror/language';
 import { resolveFencedCodeTextRange } from '../fencedCode/fencedCodeInfoRange';
 import { EditorSelection, EditorState, Prec, type Extension } from '@codemirror/state';
@@ -13,6 +12,7 @@ import {
 } from './semanticBlockMode';
 import { planSemanticBlockOperation, preservesUnselectedBlocks, runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticBlockPaint } from './semanticBlockPaint';
+import { semanticBlockHistory } from './semanticBlockHistory';
 import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
 import { semanticBlockSpan, semanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, atomicBlockOwnsSource, type SemanticBlockRange } from './semanticBlockRanges';
 import { embedCompletionPresentation } from '../image/imageUiState';
@@ -241,9 +241,7 @@ export function semanticBlockSelection(): Extension {
     semanticBlockMode,
     semanticBlockPaint(),
     semanticBlockMouseSelection,
-    invertedEffects.of(tr => tr.docChanged && (inSemanticBlockMode(tr.startState) ||
-      tr.effects.some(effect => effect.is(setSemanticBlockMode)))
-      ? [setSemanticBlockMode.of(inSemanticBlockMode(tr.startState))] : []),
+    semanticBlockHistory,
     EditorState.transactionFilter.of(tr => {
       // CM6 retains the original text drag anchor and recomputes the raw
       // range on each move. Publish snapped ranges and intent atomically.
