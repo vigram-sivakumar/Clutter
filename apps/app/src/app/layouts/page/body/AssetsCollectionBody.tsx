@@ -198,7 +198,7 @@ export function AssetsCollectionBody({
             {...assetContextMenu.entryProps(asset)}
           />
         ))}
-        {onCreate && <CreateCard onCreate={onCreate} label={emptyCreateLabel ?? 'Upload'} aspectRatio={ASSET_MEDIA_ASPECT_RATIO} />}
+        {onCreate && <CreateCard onCreate={onCreate} label={emptyCreateLabel ?? 'Upload'} aspectRatio={ASSET_MEDIA_ASPECT_RATIO} stretchToRow />}
       </CollectionGrid>
     );
   } else if (viewMode === 'table') {
