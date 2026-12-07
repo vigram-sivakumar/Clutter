@@ -406,9 +406,9 @@ describe('CollectionViewMenu — required properties are shown ticked and locked
     const card = renderMenu({ definition: ASSETS_COLLECTION, layout: 'card' });
     openPropertiesSubmenu(card.getByText);
     expect(nameRow(card.getByText)).not.toHaveAttribute('aria-disabled');
-    // The Asset card starts with its name hidden, so the first click shows it.
+    // The Asset card starts with its name visible, so the first click hides it.
     fireEvent.click(card.getByText('Name'));
-    expect(card.onPropertyChange).toHaveBeenCalledWith('name', true);
+    expect(card.onPropertyChange).toHaveBeenCalledWith('name', false);
     cleanup();
 
     for (const layout of ['list', 'table'] as const) {
@@ -419,11 +419,11 @@ describe('CollectionViewMenu — required properties are shown ticked and locked
     }
   });
 
-  it('an asset card shows Name un-ticked by default, and ticked once it is turned on', () => {
+  it('an asset card shows Name ticked by default', () => {
     const { getByText } = renderMenu({ definition: ASSETS_COLLECTION, layout: 'card' });
     openPropertiesSubmenu(getByText);
 
-    expect(nameRow(getByText).querySelector('.entry__leading svg')).not.toBeInTheDocument();
+    expect(nameRow(getByText).querySelector('.entry__leading svg')).toBeInTheDocument();
   });
 });
 
@@ -632,17 +632,18 @@ describe('CollectionViewMenu — assets properties', () => {
     }
   });
 
-  it('toggling each file fact reports only that property; a first-time view starts with them off', () => {
+  it('toggling each file fact reports only that property; size starts on and Created starts off', () => {
     for (const [label, id] of [
       ['File size', 'size'],
       ['Created', 'created'],
     ] as const) {
       const { getByText, onPropertyChange } = renderMenu({ definition: ASSETS_COLLECTION, layout: 'card' });
       openPropertiesSubmenu(getByText);
-      expect(getByText(label).closest('.entry')!.querySelector('.entry__leading svg')).not.toBeInTheDocument();
+      const tick = getByText(label).closest('.entry')!.querySelector('.entry__leading svg');
+      expect(Boolean(tick)).toBe(id === 'size');
 
       fireEvent.click(getByText(label));
-      expect(onPropertyChange).toHaveBeenCalledWith(id, true);
+      expect(onPropertyChange).toHaveBeenCalledWith(id, id !== 'size');
       cleanup();
     }
   });
