@@ -38,6 +38,14 @@
   z-index: 5;
 }
 
+/* One selection fill, not the card's resting surface plus a second tint.
+ * Preserve the resting surface and hairline when not selected. */
+.cm-editor[data-semantic-block-paint='semantic']
+  > .cm-scroller > .cm-content > .cm-line
+  > .cm-media-block:is(.cm-note-embed, .cm-invalid-embed).cm-block-range-selected::before {
+  background: transparent;
+}
+
 /* Semantic root selection uses the shared surface geometry. Ordinary
  * native text selection, isolated legacy object arming and nested cell
  * selection retain their existing paint. A card extends its permanent
