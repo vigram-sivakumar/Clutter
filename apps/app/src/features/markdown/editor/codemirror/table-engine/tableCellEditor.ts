@@ -170,10 +170,14 @@ export class TableCellEditor {
     // The active cell's CM6 tooltip lives outside the scrollport. Its
     // mousedown must reach CM6's option handler before outside dismissal.
     if (target instanceof Node && this.nested && completionPopupDOM(this.nested)?.contains(target)) return;
-    // Table whitespace and borders share the controller's dismissal path.
+    // Root semantic-capable editors select the table frame. Isolated
+    // grid consumers retain their original neutral whitespace dismissal.
     const widget = target instanceof Element
       ? target.closest<HTMLElement>('[data-table-engine-cells="true"]') : null;
-    if (event.button === 0 && !event.shiftKey && widget && widget.closest('.cm-editor') === this.root.dom &&
+    const semantic = this.root.state.field(semanticBlockMode, false) !== undefined;
+    const modifier = event.metaKey || event.ctrlKey;
+    const extend = event.shiftKey && !modifier && inSemanticBlockMode(this.root.state);
+    if (event.button === 0 && !event.altKey && (!event.shiftKey || extend) && widget && widget.closest('.cm-editor') === this.root.dom &&
         target instanceof Element && !target.closest(`th, td, ${tableControls}`)) {
       // Leave native scrollbar gestures alone; the scrollport's padding
       // above a scrollbar is still ordinary surrounding whitespace.
@@ -182,7 +186,9 @@ export class TableCellEditor {
         if (target.offsetHeight > target.clientHeight + target.clientTop &&
             event.clientY >= rect.top + target.clientTop + target.clientHeight) return;
       }
-      if (this.selectBlock(Number(widget.dataset.tableFrom), event)) {
+      const tableFrom = Number(widget.dataset.tableFrom);
+      const handled = semantic ? this.selectBlock(tableFrom, event) : this.dismissTableSpace(tableFrom);
+      if (handled) {
         event.preventDefault();
         event.stopPropagation();
         return;
