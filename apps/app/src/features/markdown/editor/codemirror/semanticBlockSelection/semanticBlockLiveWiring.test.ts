@@ -5,6 +5,7 @@ import { EditorState } from '@codemirror/state';
 import { BlockType, EditorView, runScopeHandlers } from '@codemirror/view';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock } from './semanticBlockMode';
+import { canPaintSemanticBlocks } from './semanticBlockPaint';
 import { blockSelectionForSweep } from './semanticBlockMouseSelection';
 import { semanticBlockSpan, selectedSemanticBlocks } from './semanticBlockRanges';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
@@ -276,5 +277,28 @@ describe('empty page drag ownership', () => {
     body.append(button);
     expect(mouse(button, 'mousedown', 900, 105, 1)).toBe(true);
     expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+});
+
+describe('semantic selection paint across media', () => {
+  it('keeps rounded block paint on a selected task followed by standalone media', () => {
+    const task = '- [ ] Finish the auto update [[Test]]';
+    const source = 'First\n\n' + task + '\n![[Features]]\n![[Test]]';
+    const view = mount(source);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, source.indexOf(task)))).toBe(true);
+    expect(view.state.selection.main.to).toBe(source.indexOf(task) + task.length);
+    expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, source.length - 1))).toBe(true);
+    expect(canPaintSemanticBlocks(view.state)).toBe(true);
+    expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+  });
+
+  it('does not fall back to native text paint for an intentionally selected containing block', () => {
+    const view = mount('Before\n\n- Parent\n  ![[Nested]]\n  - Child');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, view.state.doc.length - 1))).toBe(true);
+    expect(canPaintSemanticBlocks(view.state)).toBe(true);
+    expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+    view.dispatch({ selection: { anchor: 1, head: 4 }, userEvent: 'select.pointer' });
+    expect(view.dom.dataset.semanticBlockPaint).toBe('native');
   });
 });
