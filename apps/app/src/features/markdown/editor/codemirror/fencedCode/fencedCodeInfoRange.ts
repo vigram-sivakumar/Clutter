@@ -2,6 +2,15 @@ import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
+import { isTokenEngaged } from '../semanticToken/tokenEngagement';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+
+/** Fenced code's raw markers and active-line styling follow actual text
+ * engagement, never a whole-block semantic range. Shared by the fence
+ * marker, language label and line-decoration owners. */
+export function isFencedCodeEngaged(state: EditorState, node: { from: number; to: number }): boolean {
+  return !inSemanticBlockMode(state) && isTokenEngaged(state, node);
+}
 
 export interface FencedCodeInfoRange {
   /** The `CodeInfo` node's own range, or — when there's no info string at all — the zero-width insertion point right after the opening fence marker. */
