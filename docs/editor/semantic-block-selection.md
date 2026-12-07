@@ -138,3 +138,8 @@ Supersedes the earlier deliberate full-width table exception: the root editable 
 ### Embedded presentation control ownership (2026-12-07)
 
 Owner approves passive content chrome for note embeds: reuse the existing body boundary for nested-only control suppression (not the standalone read-only policy). Outer header hover/focus/menu selectors address only their own header. Nested PDF pagination/Expand and code Copy no longer show, and hidden code controls no longer reserve header width. Other inner chrome is covered by the same scope; rendered content and existing selection/event routing remain unchanged. See `docs/editor/media-widgets.md`. Source-only candidate; regression/native verification deferred.
+
+
+### Native text-line pointer ownership and marquee corners (2026-12-07)
+
+Owner-approved: do not intercept the unused horizontal area of a non-empty editable physical line. Resolve a root-owned line through CM6 `posAtDOM` and check its actual source text; only a blank/whitespace-only physical line can initiate the existing structural sweep. Wrapped lines and marker-only source lines remain native, as do fenced-code lines even when empty. Retain the exact concealed standalone-media provenance exception, existing media widget click owners, table-cell drag owner, nested/control exclusions, page gutters and separators. Blank-line click uses the existing caret fallback; dragging across blocks uses the same threshold and sweep. No new selection model, reorder machinery, or source mutations. Marquee uses `--radius-sm` (6px), paint only. Updated live wiring and CSS contract assertions; tests not run. Native reverse drag from trailing space, wrapped text, blank-line click/drag, media and table control interactions remain to verify.
