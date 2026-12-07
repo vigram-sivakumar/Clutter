@@ -237,7 +237,7 @@ describe('Collection View right-click menu — the target keeps its hover appear
 
 describe('the hover appearance is the item\'s own :hover rule, not a second one', () => {
   it.each([
-    ['features/collection/components/card/CollectionCard.css', '.collection-card'],
+    ['features/collection/components/card/CollectionCard.css', '.collection-card:not(.collection-card--selected, .collection-card--empty)'],
     ['features/collection/components/table/CollectionTableRow.css', '.collection-table-row'],
     ['features/collection/components/entry/CollectionEntry.css', '.collection-entry--layout-list'],
   ])('%s shares :hover with the menu-open marker', async (file, selector) => {
