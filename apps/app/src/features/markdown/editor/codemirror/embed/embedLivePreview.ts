@@ -21,7 +21,8 @@ import { getImageUiState, hasImageUiStateEntry, imageUiStateField } from '../ima
 import { resolveEmbedAliasFields } from '../mediaPresentation/mediaPresentationUpdate';
 import { resolveImagePresentation, resolvePdfPresentation } from '../mediaPresentation/mediaPresentationModel';
 import { getEmbedMarkerRanges, scanEmbed } from '../../../../../core/vault/ingest/grammar/embedScanner';
-import { findEmbedAt, isEngaged } from './embedEngagement';
+import { findEmbedAt } from './embedEngagement';
+import { concealedMediaProjection, pendingMediaSource } from '../blockRangeSelection';
 import { isStandaloneEmbed } from './embedBlockBoundaries';
 import { embedCompletionHistory } from './insertedEmbedEffects';
 import {
@@ -243,6 +244,22 @@ export interface EmbedLivePreviewOptions {
   readonly hostPageId: string;
 }
 
+function embedSourceMatch(state: EditorState, node: { name: string; from: number; to: number }) {
+  if (node.name !== 'Embed' || node.to > state.doc.lineAt(node.from).to) return null;
+  const match = scanEmbed(state.sliceDoc(node.from, node.to), 0);
+  return match?.path.trim() ? match : null;
+}
+
+/** Shared resolution entry point: a known non-image/non-PDF resource
+ * stays raw, while unresolved targets intentionally render a card. */
+function resolveEmbedMediaTarget(options: EmbedLivePreviewOptions, match: NonNullable<ReturnType<typeof embedSourceMatch>>) {
+  const resolver = options.resolveEmbedImage();
+  if (!resolver) return null;
+  const resolution = resolver(match.path, match.alias);
+  const pdfResolution = resolution.status === 'image' ? undefined : options.resolveEmbedPdf()?.(match.path, match.alias);
+  return { resolution, pdfResolution };
+}
+
 function buildDecorations(
   view: EditorView,
   options: EmbedLivePreviewOptions,
@@ -276,24 +293,9 @@ function buildDecorations(
       from,
       to,
       enter: (node) => {
-        if (node.name !== 'Embed') {
-          return;
-        }
-
-        if (node.to > view.state.doc.lineAt(node.from).to) {
-          // Same line-break guard imageLivePreview.ts/wikiLinkLivePreview.ts
-          // already apply — a Decoration.replace()/widget from a
-          // ViewPlugin may never cross a line break.
-          return;
-        }
-
+        const match = embedSourceMatch(view.state, node);
+        if (!match) return;
         const raw = view.state.sliceDoc(node.from, node.to);
-        const match = scanEmbed(raw, 0);
-        if (!match || !match.path.trim()) {
-          // Empty/whitespace-only target — never rendered, in any state,
-          // forever. See this function's own doc comment, guard 1.
-          return;
-        }
 
         // Marker-color unification: Embed's own `![[`/`|`/`]]` punctuation,
         // as absolute-position decoration ranges — reused at every point
@@ -318,7 +320,7 @@ function buildDecorations(
 
         const baseUi = getImageUiState(view.state, node.from, node.to);
 
-        if (baseUi.pendingFirstLeave && isEngaged(view.state, node) && !baseUi.revealed) {
+        if (pendingMediaSource(view.state, node, baseUi)) {
           // Still being typed for the first time — no widget at all yet,
           // plain editable raw text. See this function's own doc comment,
           // guard 2. `pendingFirstLeave` (Phase 2, `imageUiState.ts`), not
@@ -336,12 +338,9 @@ function buildDecorations(
           return;
         }
 
-        const resolveEmbedImage = getResolveEmbedImage();
-        if (!resolveEmbedImage) {
-          return;
-        }
-
-        const resolution = resolveEmbedImage(match.path, match.alias);
+        const target = resolveEmbedMediaTarget(options, match);
+        if (!target) return;
+        const { resolution, pdfResolution } = target;
         if (resolution.status === 'non-image' || resolution.status === 'unresolved') {
           // Two different reasons to ask the PDF resolver, same question
           // either way — "should this render as a PDF instead": for
@@ -353,9 +352,6 @@ function buildDecorations(
           // to be a PDF (embedPdfResolution.ts's own doc comment has the
           // full account of that fallback). Consulted only here, never in
           // place of the image resolution above.
-          const resolveEmbedPdf = getResolveEmbedPdf();
-          const pdfResolution = resolveEmbedPdf?.(match.path, match.alias);
-
           if (pdfResolution?.status === 'pdf') {
             const pdfWidget = new PdfEmbedWidget(
               pdfResolution.title,
@@ -716,5 +712,15 @@ export function embedLivePreview(options: EmbedLivePreviewOptions): Extension {
   //
   // Prec.high for the same reason imageLivePreview.ts/wikiLinkLivePreview.ts
   // document on themselves.
-  return Prec.high([imageUiStateField, embedObjectSelectionField, embedCompletionHistory, embedObjectSelectionKeymap(), plugin, atomic]);
+  return Prec.high([imageUiStateField, embedObjectSelectionField, embedCompletionHistory, embedObjectSelectionKeymap(), plugin, atomic,
+    concealedMediaProjection.of((state, node) => {
+      const match = embedSourceMatch(state, node);
+      if (!match || (!state.readOnly && !isStandaloneEmbed(state, node))) return false;
+      const ui = getImageUiState(state, node.from, node.to);
+      if (ui.revealed || pendingMediaSource(state, node, ui)) return false;
+      const target = resolveEmbedMediaTarget(options, match);
+      return !!target && (target.resolution.status !== 'non-image' ||
+        target.pdfResolution?.status === 'pdf' || target.pdfResolution?.status === 'unresolved');
+    }),
+  ]);
 }
