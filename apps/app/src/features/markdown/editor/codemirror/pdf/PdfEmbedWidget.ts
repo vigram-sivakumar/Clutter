@@ -301,7 +301,7 @@ export class PdfEmbedWidget extends WidgetType {
       if (!(event.target instanceof Element) || event.defaultPrevented || event.target.closest('button')) return;
       event.preventDefault();
       event.stopPropagation();
-      selectEmbedObject(view, this.pos, this.to);
+      selectEmbedObject(view, this.pos, this.to, event);
     });
 
     return container;
@@ -574,7 +574,7 @@ export class PdfEmbedWidget extends WidgetType {
       if (!isPdfEmbedSurface(event)) return;
       event.preventDefault();
       event.stopPropagation();
-      selectEmbedObject(view, this.pos, this.to);
+      selectEmbedObject(view, this.pos, this.to, event);
     });
     container.addEventListener('dblclick', (event) => {
       if (!isPdfEmbedSurface(event)) return;
