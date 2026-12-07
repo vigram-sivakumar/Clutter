@@ -38,6 +38,29 @@ describe('bounded intrinsic column allocation', () => {
 describe('mounted projection sizing', () => {
   afterEach(() => document.body.replaceChildren());
 
+  it.each([
+    { preferred: [110, 110], total: 728, widths: [363, 363] },
+    { preferred: [110], total: 422, widths: [420] },
+    { preferred: [420, 420], total: 842, widths: [420, 420] },
+  ])('uses the measured overhung wrapper width without bypassing column bounds ($total)', async ({ preferred, total, widths }) => {
+    const wrapper = document.createElement('div');
+    wrapper.style.setProperty('--cm-table-column-min', '110px');
+    wrapper.style.setProperty('--cm-table-column-max', '420px');
+    wrapper.innerHTML = '<table style="border: 1px solid"><colgroup>' +
+      '<col>'.repeat(preferred.length) + '</colgroup></table>';
+    document.body.append(wrapper);
+    const table = wrapper.querySelector('table')!;
+    vi.spyOn(wrapper, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 728, 100));
+    const changed = vi.fn();
+    const sizing = attachTableColumnSizing(wrapper, table, changed);
+    sizing.refresh(() => preferred);
+    await Promise.resolve();
+    expect(wrapper.style.getPropertyValue('--cm-table-sized-width')).toBe(total + 'px');
+    expect(Array.from(table.querySelectorAll('col'), col => parseFloat(col.style.getPropertyValue('--cm-table-column-width')))).toEqual(widths);
+    expect(changed).toHaveBeenCalledTimes(1);
+    sizing.dispose();
+  });
+
   it('coalesces content refreshes, reuses preferences on viewport resize and repaints geometry even at equal total width', async () => {
     const wrapper = document.createElement('div');
     wrapper.style.setProperty('--cm-table-column-min', '110px');
