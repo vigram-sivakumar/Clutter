@@ -2,12 +2,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { history, undo, redo, undoDepth } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorView, runScopeHandlers } from '@codemirror/view';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock } from './semanticBlockMode';
 import { semanticBlockSpan, selectedSemanticBlocks } from './semanticBlockRanges';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { embedObjectSelectionField, selectEmbedObject } from '../embed/embedObjectSelection';
+import { tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
 
@@ -125,5 +126,45 @@ describe('atomic widget migration on the editable root', () => {
       { metaKey: true, ctrlKey: false, shiftKey: false })).toBe(true);
     expect(view.state.selection.ranges.length).toBe(2);
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Embed', 'FencedCode']);
+  });
+});
+
+describe('atomic entrypoint interaction parity', () => {
+  function press(view: EditorView, key: string): boolean {
+    view.focus();
+    return runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }), 'editor');
+  }
+  it('first Backspace arms the whole table, second deletes only the selected source', () => {
+    const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+    const doc = table + '\nAfter';
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: table.length + 1 } });
+    expect(press(view, 'Backspace')).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.field(tableDeletionSelectionField, false)).toBeNull();
+    expect(press(view, 'Delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe('\nAfter');
+  });
+  it('retains the single-transaction empty line removal and embed selection', () => {
+    const embed = '![[missing-note]]';
+    const view = mount(embed + '\n');
+    view.dispatch({ selection: { anchor: embed.length + 1 } });
+    expect(press(view, 'Backspace')).toBe(true);
+    expect(view.state.doc.toString()).toBe(embed);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
+    expect(press(view, 'Enter')).toBe(true);
+    expect(view.state.doc.toString()).toBe(embed + '\n');
+    expect(view.state.selection.main.head).toBe(embed.length + 1);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+  it('selects a newly pasted table at document scope rather than selecting its cells', () => {
+    const view = mount('');
+    const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+    view.dispatch({ changes: { from: 0, insert: table }, selection: { anchor: table.length }, userEvent: 'input.paste' });
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+    expect(view.plugin(tableCellEditor)?.nested).toBeNull();
   });
 });
