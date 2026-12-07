@@ -14,6 +14,7 @@ import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { embedObjectSelectionField, selectEmbedObject } from '../embed/embedObjectSelection';
 import { tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
+import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
 import { DEFAULT_IMAGE_UI_STATE, setImageUiState } from '../image/imageUiState';
 
@@ -311,6 +312,27 @@ describe('atomic entrypoint interaction parity', () => {
     expect(view.state.doc.toString()).toBe(embed + '\n');
     expect(view.state.selection.main.head).toBe(embed.length + 1);
     expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+  it('preserves table creation bookmark identity when composing a selection-only correction', () => {
+    const state = EditorState.create({ doc: 'Text' });
+    const effect = tableSelectionTransition.of({ before: null,
+      after: { tableFrom: 0, interaction: { kind: 'table', cell: { row: 0, col: 0 } } } });
+    expect(effect.map(state.changes())).toBe(effect);
+    const mapped = effect.map(state.changes({ from: 0, insert: 'Before\\n\\n' }));
+    expect(mapped).not.toBe(effect);
+    expect(mapped?.value.after?.tableFrom).toBe(0);
+  });
+  it('creates a table through the grid paste owner and publishes its root selection in one edit', () => {
+    const view = mount('');
+    expect(view.plugin(tableCellEditor)?.pasteNewTable([['Name', 'Role'], ['Sam', 'Designer']])).toBe(true);
+    expect(view.state.doc.toString()).toContain('| Sam | Designer |');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('');
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toContain('| Sam | Designer |');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
   });
   it('selects a newly pasted table at document scope rather than selecting its cells', () => {
     const view = mount('');
