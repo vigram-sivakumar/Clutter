@@ -50,24 +50,30 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
   const [photos, setPhotos] = useState<UnsplashPhoto[]>(initialPhotos ?? []);
   const [isLoading, setIsLoading] = useState(initialPhotos === null);
   const [error, setError] = useState<string | null>(null);
+  // One scroll owner for every request state. Retain its last measured
+  // height while loading so the picker does not collapse around the search.
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [loadingGridHeight, setLoadingGridHeight] = useState(0);
   // Thumbnails that did not load get a placeholder instead of a broken-image icon.
   const [failedThumbnails, setFailedThumbnails] = useState<ReadonlySet<string>>(() => new Set());
 
   // A search starts at its first page; with no search text the Editorial feed opens on a random page.
   const handleQueryChange = (value: string) => {
     setQuery(value);
-    setSearchPage(value.trim() ? 1 : randomPage());
+    if (value.trim() !== query.trim()) {
+      setSearchPage(value.trim() ? 1 : randomPage());
+    }
   };
 
   // Set by Shuffle on the Editorial feed: the one thing that fetches it again. Cleared once that fetch has settled.
   const refreshEditorial = useRef(false);
 
   // The Editorial feed ignores the cover's shape, so a shape change only reloads a search.
-  const searchOrientation = query.trim() ? orientation : undefined;
+  const trimmedQuery = query.trim();
+  const searchOrientation = trimmedQuery ? orientation : undefined;
 
   useEffect(() => {
     let cancelled = false;
-    const trimmedQuery = query.trim();
     const delay = trimmedQuery ? SEARCH_DEBOUNCE_MS : 0;
 
     const loadPhotos = async () => {
@@ -75,6 +81,7 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
       const cached = trimmedQuery || refreshing ? null : readEditorialCache();
 
       if (cached) {
+        if (gridRef.current) gridRef.current.scrollTop = 0;
         // No search text and photos already saved: show them, with no request.
         setPhotos(cached);
         setError(null);
@@ -83,13 +90,20 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
         return;
       }
 
+      // This request replaces the result set (search, Shuffle, or shape
+      // change). It is the only time browsing scroll is deliberately reset.
+      const grid = gridRef.current;
+      if (grid) {
+        setLoadingGridHeight(grid.clientHeight);
+        grid.scrollTop = 0;
+      }
       setIsLoading(true);
       setError(null);
 
       try {
         // No search text: Unsplash's Editorial feed (it has no orientation filter, so none is sent).
         const results = trimmedQuery
-          ? await searchPhotos(query, searchPage, searchOrientation)
+          ? await searchPhotos(trimmedQuery, searchPage, searchOrientation)
           : refreshing
             ? await refreshEditorialPhotos(searchPage)
             : await loadEditorialPhotos(searchPage);
@@ -121,7 +135,7 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [query, shuffleKey, searchPage, searchOrientation]);
+  }, [trimmedQuery, shuffleKey, searchPage, searchOrientation]);
 
   const handleShuffle = () => {
     refreshEditorial.current = query.trim() === '';
@@ -149,6 +163,7 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
     void openExternalUrl(url);
   };
 
+  const hasResults = !isLoading && !error && photos.length > 0;
   return (
     <div className="image-picker-unsplash">
       <div className="image-picker-unsplash__input">
@@ -160,21 +175,23 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
         />
       </div>
 
-      {isLoading && (
-        <div className="image-picker-unsplash__state">Loading images…</div>
-      )}
-
-      {!isLoading && error && (
-        <div className="image-picker-unsplash__state">{error}</div>
-      )}
-
-      {!isLoading && !error && photos.length === 0 && (
-        <div className="image-picker-unsplash__state">No images found</div>
-      )}
-
-      {!isLoading && !error && photos.length > 0 && (
-        <>
-          <div className="image-picker-unsplash__grid">
+      <div
+        ref={gridRef}
+        className="image-picker-unsplash__grid"
+        aria-busy={isLoading}
+        style={isLoading && loadingGridHeight > 0 ? { minHeight: loadingGridHeight } : undefined}
+      >
+        {isLoading && (
+          <div className="image-picker-unsplash__state">Loading images…</div>
+        )}
+        {!isLoading && error && (
+          <div className="image-picker-unsplash__state">{error}</div>
+        )}
+        {!isLoading && !error && photos.length === 0 && (
+          <div className="image-picker-unsplash__state">No images found</div>
+        )}
+        {hasResults && (
+          <>
             <div className="image-picker-unsplash__card">
               <button
                 type="button"
@@ -225,7 +242,10 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
                 </span>
               </div>
             ))}
-          </div>
+          </>
+        )}
+      </div>
+      {hasResults && (
           <p className="image-picker-unsplash__attribution">
             Photos from{' '}
             <a
@@ -237,7 +257,6 @@ export function ImagePickerUnsplash({ onSelect, orientation }: ImagePickerUnspla
               Unsplash
             </a>
           </p>
-        </>
       )}
     </div>
   );

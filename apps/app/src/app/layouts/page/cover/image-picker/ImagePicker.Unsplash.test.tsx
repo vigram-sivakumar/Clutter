@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { ImagePickerUnsplash } from './ImagePicker.Unsplash';
 import { listEditorialPhotos, searchPhotos, trackPhotoDownload } from '@core/integrations/unsplash/UnsplashApi';
@@ -401,5 +401,76 @@ describe('ImagePickerUnsplash orientation', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     expect(listEditorialPhotos).toHaveBeenCalledTimes(1);
+  });
+});
+
+
+describe('Unsplash results scroll ownership', () => {
+  beforeEach(() => {
+    vi.mocked(listEditorialPhotos).mockResolvedValue(photosNamed('a', 'b', 'c'));
+    vi.mocked(searchPhotos).mockResolvedValue(photosNamed('d', 'e', 'f'));
+  });
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it('keeps the exact same scroll container through loading and replacement results', async () => {
+    const { container } = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
+    const grid = container.querySelector<HTMLDivElement>('.image-picker-unsplash__grid')!;
+    expect(grid).not.toBeNull();
+    await waitFor(() => expect(shownIds(container)).toBe(3));
+    expect(container.querySelector('.image-picker-unsplash__grid')).toBe(grid);
+
+    Object.defineProperty(grid, 'clientHeight', { configurable: true, value: 280 });
+    grid.scrollTop = 120;
+    let resolve!: (photos: Awaited<ReturnType<typeof searchPhotos>>) => void;
+    vi.mocked(searchPhotos).mockImplementationOnce(() => new Promise(r => { resolve = r; }));
+    fireEvent.change(screen.getByPlaceholderText('Search Unsplash'), { target: { value: 'sea' } });
+    await screen.findByText('Loading images…');
+    expect(container.querySelector('.image-picker-unsplash__grid')).toBe(grid);
+    expect(grid.scrollTop).toBe(0);
+    expect(grid.style.minHeight).toBe('280px');
+    await act(async () => resolve(photosNamed('g', 'h')));
+    await waitFor(() => expect(shownIds(container)).toBe(2));
+    expect(container.querySelector('.image-picker-unsplash__grid')).toBe(grid);
+    expect(grid.style.minHeight).toBe('');
+  });
+
+  it('preserves browsing scroll across thumbnail errors, selection, parent renders and equivalent query edits', async () => {
+    const onSelect = vi.fn();
+    const { container, rerender } = render(<ImagePickerUnsplash onSelect={onSelect} />);
+    await waitFor(() => expect(shownIds(container)).toBe(3));
+    fireEvent.change(screen.getByPlaceholderText('Search Unsplash'), { target: { value: 'sea' } });
+    await waitFor(() => expect(searchPhotos).toHaveBeenCalledWith('sea', 1, undefined));
+    await waitFor(() => expect(screen.queryByText('Loading images…')).toBeNull());
+    const grid = container.querySelector<HTMLDivElement>('.image-picker-unsplash__grid')!;
+    grid.scrollTop = 128;
+    fireEvent.error(grid.querySelector('img')!);
+    fireEvent.click(grid.querySelector('img')!.closest('button')!);
+    rerender(<ImagePickerUnsplash onSelect={onSelect} />);
+    fireEvent.change(screen.getByPlaceholderText('Search Unsplash'), { target: { value: 'sea ' } });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 350)); });
+    expect(container.querySelector('.image-picker-unsplash__grid')).toBe(grid);
+    expect(grid.scrollTop).toBe(128);
+    expect(searchPhotos).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it('retains the scroll owner through a failed request, empty results and recovery', async () => {
+    const { container } = render(<ImagePickerUnsplash onSelect={vi.fn()} />);
+    const grid = container.querySelector('.image-picker-unsplash__grid');
+    await waitFor(() => expect(shownIds(container)).toBe(3));
+    vi.mocked(searchPhotos).mockRejectedValueOnce(new Error('offline'));
+    fireEvent.change(screen.getByPlaceholderText('Search Unsplash'), { target: { value: 'sea' } });
+    await screen.findByText('Couldn’t load Unsplash images. Try again');
+    expect(container.querySelector('.image-picker-unsplash__grid')).toBe(grid);
+    vi.mocked(searchPhotos).mockResolvedValueOnce([]);
+    fireEvent.change(screen.getByPlaceholderText('Search Unsplash'), { target: { value: 'sky' } });
+    await screen.findByText('No images found');
+    expect(container.querySelector('.image-picker-unsplash__grid')).toBe(grid);
+    fireEvent.change(screen.getByPlaceholderText('Search Unsplash'), { target: { value: 'forest' } });
+    await waitFor(() => expect(shownIds(container)).toBe(3));
+    expect(container.querySelector('.image-picker-unsplash__grid')).toBe(grid);
   });
 });

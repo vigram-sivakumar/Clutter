@@ -48,3 +48,8 @@ The [25 November media plan](../archive/legacy/media-ownership-and-reference-pla
 ## Deferred title icon image research
 
 The [original title-icon image plan](../archive/legacy/page-title-icon-image-plan.md) was marked Deferred — not implemented at its recorded baseline. Keep the proposed shared picker, fallback and image ownership investigation available for any later separately approved task. This historical plan is not authorization for a new iconImage schema or runtime behavior and is not evidence of current support.
+
+
+### Unsplash cover picker scroll ownership — 2026-12-07
+
+The results grid remains the same mounted scroll element throughout loading, results, empty and error states. A replacement request (new effective search, Shuffle, or search orientation change) deliberately resets browsing to the top; loading retains the prior measured grid height to avoid collapsing the picker. Equivalent whitespace-only query edits do not restart requests. Thumbnail events, selection and unrelated parent renders do not reset scroll. Existing attribution, caching, request cancellation and failure semantics are retained. Shared Overlay positioning is intentionally unchanged pending native reproduction. Added focused DOM-lifecycle tests; execution and native WebKit verification pending.
