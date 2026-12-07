@@ -213,6 +213,7 @@ describe('CollectionCard — interaction', () => {
     expect(leading.querySelector(emoji ? '.collection-entry__leading-rest .emoji-icon' : '.collection-entry__leading-rest .app-icon svg')).not.toBeNull();
     const box = screen.getByRole('checkbox', { hidden: true });
     expect(leading.querySelector('.collection-entry__leading-hover')?.contains(box)).toBe(true);
+    expect(box).not.toHaveClass('checkbox--filled');
     expect(container.querySelector('.collection-card__selection')).toBeNull();
     fireEvent.click(box);
     expect(onToggle).toHaveBeenCalledTimes(1);
@@ -264,7 +265,7 @@ describe('CollectionCard.css', () => {
 
   it('only positions the opt-in corner checkbox and decorative ring outside layout', () => {
     const corner = css.match(/\.collection-card__selection\s*\{([^}]+)\}/)?.[1] ?? '';
-    expect(corner).toMatch(/position:\s*absolute;[^}]*inset-block-start:\s*var\(--space-8\);[^}]*inset-inline-end:\s*var\(--space-8\);[^}]*z-index:\s*2;[^}]*visibility:\s*var\(--collection-leading-hover-visibility, hidden\);/);
+    expect(corner).toMatch(/position:\s*absolute;[^}]*inset-block-start:\s*var\(--space-8\);[^}]*inset-inline-start:\s*var\(--space-8\);[^}]*z-index:\s*2;[^}]*visibility:\s*var\(--collection-leading-hover-visibility, hidden\);/);
     expect(css.replace(/\.collection-card::after\s*\{[^}]*\}/, '').replace(/\.collection-card__selection\s*\{[^}]*\}/, '')).not.toMatch(/position:\s*absolute/);
     expect(css).toMatch(/\.collection-card::after\s*\{[^}]*inset:\s*0;[^}]*box-shadow:\s*var\(--ring-inner-subtle\);[^}]*pointer-events:\s*none;/);
     expect(css).not.toMatch(/gradient/);
