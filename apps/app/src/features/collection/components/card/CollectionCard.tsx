@@ -1,6 +1,6 @@
 import { forwardRef, type CSSProperties, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { buildActivationProps } from '@shared/interaction';
-import { CollectionSelectionLeading, selectionCaptureProps, withSelectionToggle, type CollectionItemSelection } from '../entry/CollectionSelectionCheckbox';
+import { CollectionSelectionCheckbox, CollectionSelectionLeading, selectionCaptureProps, withSelectionToggle, type CollectionItemSelection } from '../entry/CollectionSelectionCheckbox';
 import '../collectionTokens.css';
 import './CollectionCard.css';
 
@@ -29,9 +29,11 @@ export interface CollectionCardProps
 
   /**
    * Makes the card selectable: the leading slot swaps on hover/focus, while
-   * checked, or throughout selection mode. No overlay or layout shift.
+   * checked, or throughout selection mode. No layout shift.
    */
   selection?: CollectionItemSelection;
+  /** Optional corner placement for media-first cards; does not reserve header space. */
+  selectionPlacement?: 'leading' | 'top-right';
 
   /** Opens the card. Without it the card is inert: no role, not focusable, no key handling. */
   onClick?: (event: MouseEvent<HTMLDivElement>) => void;
@@ -52,6 +54,7 @@ export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(fu
     isSelected = false,
     isEmpty = false,
     selection,
+    selectionPlacement = 'leading',
     onClick,
     className,
     style,
@@ -67,9 +70,10 @@ export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(fu
   } as CSSProperties;
 
   const hasContent = children !== undefined && children !== null && children !== false && children !== true;
-  const resolvedHeader = typeof header === 'function' ? header(selection) : selection ? (
+  const leadingSelection = selectionPlacement === 'leading' ? selection : undefined;
+  const resolvedHeader = typeof header === 'function' ? header(leadingSelection) : leadingSelection ? (
     <div className="collection-card__plain-heading">
-      <CollectionSelectionLeading leading={null} selection={selection} />
+      <CollectionSelectionLeading leading={null} selection={leadingSelection} />
       {header}
     </div>
   ) : header;
@@ -95,6 +99,11 @@ export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(fu
       style={cardStyle}
     >
       {media && <div className="collection-card__media">{media}</div>}
+      {selectionPlacement === 'top-right' && selection && (
+        <div className="collection-card__selection">
+          <CollectionSelectionCheckbox selection={selection} />
+        </div>
+      )}
       {(hasHeader || hasContent) && (
         <div className={['collection-card__main', hasContent && 'collection-card__main--content'].filter(Boolean).join(' ')}>
           {hasHeader && <div className="collection-card__header">{resolvedHeader}</div>}
