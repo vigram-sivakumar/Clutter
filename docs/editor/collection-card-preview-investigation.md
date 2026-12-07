@@ -1197,3 +1197,7 @@ Asset cards now use a 120px minimum width, maximum eight columns and the generic
 ### Asset media ratio independent of properties (owner approved, 2026-12-07)
 
 Replace the asset card's fixed portrait 4:5 ratio with a fixed landscape 4:3 media ratio through the generic CollectionCard's optional mediaAspectRatio prop. Its media slot does not flex; the card has natural height and its details grow below the preview only when available properties are enabled. Start-align the asset gallery's grid items, including the existing upload tile (4:3 outer ratio), so missing metadata does not create a blank footer by row stretching. Mixed-height rows may leave space below shorter cards, not inside them. Keep the 120px minimum, eight-column cap, compact 12px gap, image cover crop, PDF preview measurement, selection overlay, shared card styling and other views. Notes retain fixed 4:5 cards; folders and list/table unchanged. Update generic, mapper and body source contracts for the new ratio and footer behavior. Native rendering and automated tests not executed; no regression or promotion.
+
+### Asset gallery column cap amendment (2026-12-07)
+
+Owner approved reducing the responsive maximum from eight to seven columns. The 120px minimum width, 12px gap, fixed 4:3 preview, natural footer, upload tile and other grids remain unchanged. Mapper and body expectations updated; visual verification and regression pending.
