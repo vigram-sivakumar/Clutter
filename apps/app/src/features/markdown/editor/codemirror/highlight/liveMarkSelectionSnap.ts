@@ -98,7 +98,11 @@ export function liveMarkSelectionSnap(
       return tr;
     }
 
-    return { selection: EditorSelection.single(anchor, head), scrollIntoView: tr.scrollIntoView };
+    // Correct endpoints without replacing the originating transaction.
+    // Downstream root selection admission and marquee observation need
+    // the original select.pointer annotation even when hidden fence,
+    // heading or list markers snap a drag endpoint to a boundary.
+    return [tr, { selection: EditorSelection.single(anchor, head), sequential: true }];
   });
 }
 
