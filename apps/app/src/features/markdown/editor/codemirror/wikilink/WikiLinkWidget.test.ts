@@ -81,3 +81,17 @@ describe('WikiLinkWidget — links to folders and assets', () => {
     expect(base.eq(new WikiLinkWidget('Inbox/', null, folder('tray', 'f2')))).toBe(false);
   });
 });
+
+it('renders a custom image identity, keeps the fallback until load, and redraws when the image changes', () => {
+  const note: WikiLinkResolution = { status: 'resolved', pageId: 'p', displayLabel: 'Plan', activate: () => {}, icon: 'note', emoji: null, iconUrl: 'asset://logo.png' };
+  const widget = new WikiLinkWidget('Plan', null, note);
+  const dom = widget.toDOM();
+  const frame = dom.querySelector('.app-thumbnail--shape-outline')!;
+  expect(frame.querySelector('svg')).not.toBeNull();
+  const image = frame.querySelector('img')!;
+  expect(image.getAttribute('src')).toBe('asset://logo.png');
+  image.dispatchEvent(new Event('load'));
+  expect(frame.querySelector('svg')).toBeNull();
+  expect(frame.getAttribute('data-thumbnail-state')).toBe('loaded');
+  expect(widget.eq(new WikiLinkWidget('Plan', null, { ...note, iconUrl: 'asset://new.png' }))).toBe(false);
+});

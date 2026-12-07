@@ -82,7 +82,12 @@ function requests(job: SnapshotRenderJob): MediaRequest[] {
   }
   for (const [, value] of job.embedImages) if (value.status === 'image') add(value.url, 'image');
   for (const [, value] of job.embedPdfs) if (value.status === 'pdf') add(value.url, 'pdf');
-  for (const [, value] of job.wikiLinks) if (value.status === 'resolved' && value.previewUrl) add(value.previewUrl, 'image');
+  for (const [, value] of job.wikiLinks) {
+    if (value.status !== 'resolved') continue;
+    if (value.previewUrl) add(value.previewUrl, 'image');
+    if (value.iconUrl) add(value.iconUrl, 'image');
+  }
+  for (const [, value] of job.pageEmbeds) if (value.status === 'resolved' && value.iconUrl) add(value.iconUrl, 'image');
   return [...found].map(([url, kind]) => ({ url, kind })).sort((a, b) => a.url < b.url ? -1 : a.url > b.url ? 1 : 0);
 }
 

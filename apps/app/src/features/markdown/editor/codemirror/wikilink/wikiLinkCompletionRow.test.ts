@@ -146,3 +146,9 @@ describe('wikiLinkRow — shared grouped layout and optional path', () => {
     }
   });
 });
+
+it('uses an outlined identity thumbnail for note and folder suggestions, not the ordinary asset thumbnail style', () => {
+  expect(wikiLinkRow(page({ iconUrl: 'asset://logo.png' })).row).toMatchObject({ thumbnail: 'asset://logo.png', shapeOutline: true });
+  expect(wikiLinkRow({ kind: 'folder', path: 'Projects/', title: 'Projects', breadcrumb: null, iconUrl: 'asset://logo.png' }).row).toMatchObject({ thumbnail: 'asset://logo.png', shapeOutline: true });
+  expect(wikiLinkRow({ kind: 'asset', path: 'logo.png', title: 'logo', breadcrumb: null, assetKind: 'image', previewUrl: 'asset://logo.png' }).row.shapeOutline).toBeUndefined();
+});

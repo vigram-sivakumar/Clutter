@@ -728,6 +728,7 @@ export function PageHost({
       openResource: (resource, options) => onOpenResource(resource, options),
       membershipSelector: application.membershipSelector,
       resolveResourceUrl: (path) => application.resolveResourceImageUrl(path),
+      resolveIconImage: (reference) => application.resolveIconImageForDisplay(reference),
       onCreateFailed: reportLinkedNoteFailure,
     }
   );
@@ -741,7 +742,8 @@ export function PageHost({
     application.membershipSelector,
     (path) => application.resolveResourceImageUrl(path),
     spaceName(vault.root),
-    application.effectivePageState
+    application.effectivePageState,
+    (reference) => application.resolveIconImageForDisplay(reference)
   );
   // Same per-render, stateless-glue composition as resolveWikiLink above.
   // Resource embed autocomplete only, this milestone — no resolver for a
@@ -752,7 +754,8 @@ export function PageHost({
     application.membershipSelector,
     (path) => application.resolveResourceImageUrl(path),
     undefined,
-    application.effectivePageState
+    application.effectivePageState,
+    (reference) => application.resolveIconImageForDisplay(reference)
   );
   // Same per-render, stateless-glue composition as resolveWikiLink above —
   // ADR-032's heading-suggestion counterpart, scoped to whichever page the
@@ -796,7 +799,8 @@ export function PageHost({
   // EffectivePageState, never a second draft-vs-committed resolution.
   const resolvePageEmbed = createPageEmbedResolver(
     vault,
-    application.effectivePageState
+    application.effectivePageState,
+    (reference) => application.resolveIconImageForDisplay(reference)
   );
   // A note embed's own open-source-note action is `onOpenPage` above, the same one a wiki link uses.
   // Same per-render, stateless-glue composition as resolveEmbedImage above —
@@ -879,6 +883,7 @@ export function PageHost({
       title: getPageDisplayLabel(effective).text,
       icon: resolution.icon,
       emoji: resolution.emoji ?? undefined,
+      iconImage: effective.iconImage ?? undefined,
       markdown: effective.markdown,
       cover: effective.cover,
       coverHidden: effective.coverHidden,

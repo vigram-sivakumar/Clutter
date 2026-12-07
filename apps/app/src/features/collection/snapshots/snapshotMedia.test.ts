@@ -197,3 +197,19 @@ describe('snapshot media byte identity', () => {
     expect(read).not.toHaveBeenCalled();
   });
 });
+
+it('freezes custom identity images for WikiLinks and note embeds in the same deduplicated media proof', async () => {
+  const input: SnapshotRenderJob = {
+    ...job(), images: [], embedImages: [],
+    wikiLinks: [[['Note', null], { status: 'resolved', pageId: 'note', displayLabel: 'Note', icon: 'note', emoji: null, iconUrl: url }]],
+    pageEmbeds: [[['Note'], { status: 'resolved', pageId: 'note', title: 'Note', markdown: 'Body', icon: 'note', emoji: null, iconUrl: url }]],
+  };
+  const read = vi.fn<ReadSnapshotMedia>().mockResolvedValue({ mime: 'image/png', bytes: new Uint8Array([1, 2, 3]) });
+  const frozen = await freezeSnapshotMedia(input, read, signal());
+  expect(read).toHaveBeenCalledTimes(1);
+  const resolvers = createSnapshotResolvers({ ...input, frozenMedia: frozen.entries }, vi.fn());
+  expect(resolvers.resolveWikiLink()?.('Note', null)).toMatchObject({ iconUrl: 'data:image/png;base64,AQID' });
+  expect(resolvers.resolvePageEmbed?.()?.('Note')).toMatchObject({ iconUrl: 'data:image/png;base64,AQID' });
+  read.mockResolvedValue({ mime: 'image/png', bytes: new Uint8Array([3, 2, 1]) });
+  await expect(frozen.verify(signal())).rejects.toThrow('changed');
+});

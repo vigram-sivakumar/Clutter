@@ -22,7 +22,8 @@ export function hasSnapshotMedia(job: SnapshotRenderJob): boolean {
   return job.images.length > 0 ||
     job.embedImages.some(([, value]) => value.status === 'image') ||
     job.embedPdfs.some(([, value]) => value.status === 'pdf') ||
-    job.wikiLinks.some(([, value]) => value.status === 'resolved' && !!value.previewUrl);
+    job.wikiLinks.some(([, value]) => value.status === 'resolved' && !!(value.previewUrl || value.iconUrl)) ||
+    job.pageEmbeds.some(([, value]) => value.status === 'resolved' && !!value.iconUrl);
 }
 
 /** Complete semantic transport for the existing resolvers, with explicit

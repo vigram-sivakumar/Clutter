@@ -15,10 +15,11 @@ export function createEmbedSuggester(
   membershipSelector: MembershipSelector,
   resolveResourceUrl?: (path: string) => string,
   isArchived: (page: Page) => boolean = (page) => vault.isPageEffectivelyArchived(page),
-  effectivePageState?: Pick<EffectivePageState, 'getPage'>
+  effectivePageState?: Pick<EffectivePageState, 'getPage'>,
+  resolveIconImage?: (reference: string) => string | null
 ): GetEmbedSuggestions {
   return (query) => discoverReferenceTargets(
-    vault, query, isArchived, membershipSelector, resolveResourceUrl, effectivePageState, false
+    vault, query, isArchived, membershipSelector, resolveResourceUrl, effectivePageState, false, undefined, resolveIconImage
   ).flatMap((suggestion): EmbedTargetSuggestion[] => {
     if (suggestion.kind === 'folder') return [];
     if (suggestion.kind === 'page') return [suggestion];

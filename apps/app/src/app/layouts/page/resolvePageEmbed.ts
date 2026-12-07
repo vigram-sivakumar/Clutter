@@ -52,7 +52,7 @@ import { resolvePageIdentityIcon } from './resolvePageIdentityIcon';
  * `extractHeadingOccurrences` — no new Vault Ingest export, no second
  * heading parser.
  */
-export function createPageEmbedResolver(vault: Vault, effectivePageState?: Pick<EffectivePageState, 'getPage'>): ResolvePageEmbed {
+export function createPageEmbedResolver(vault: Vault, effectivePageState?: Pick<EffectivePageState, 'getPage'>, resolveIconImage?: (reference: string) => string | null): ResolvePageEmbed {
   function resolvedTo(page: Page, headingQuery: string | null): PageEmbedResolution {
     // Without an effective reader, resolve the same target against the installed durable page.
     // Snapshot admission compares this result with the effective one; normal editors always inject the reader.
@@ -64,14 +64,16 @@ export function createPageEmbedResolver(vault: Vault, effectivePageState?: Pick<
     // `resolveWikiLink.ts`'s own resolved WikiLink form uses, so the two
     // constructs can never silently diverge. See that module's own doc
     // comment for the full rationale.
-    const { icon, emoji } = resolvePageIdentityIcon(
+    const { icon, emoji, iconImage } = resolvePageIdentityIcon(
       page,
       effective,
       vault.isFolderWithinReservedFolder(page.parentId, 'templates')
     );
 
+    const iconUrl = iconImage && resolveIconImage?.(iconImage);
+    const identity = { icon, emoji, ...(iconUrl && { iconUrl }) };
     if (headingQuery === null) {
-      return { status: 'resolved', pageId: page.id, title: pageTitle, markdown, icon, emoji };
+      return { status: 'resolved', pageId: page.id, title: pageTitle, markdown, ...identity };
     }
 
     const section = resolveHeadingSection(markdown, headingQuery);
@@ -84,8 +86,7 @@ export function createPageEmbedResolver(vault: Vault, effectivePageState?: Pick<
       pageId: page.id,
       title: `${pageTitle} › ${section.headingText}`,
       markdown: markdown.slice(section.from, section.to),
-      icon,
-      emoji,
+      ...identity,
     };
   }
 

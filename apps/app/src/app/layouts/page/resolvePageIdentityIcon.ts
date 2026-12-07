@@ -8,6 +8,7 @@ export interface PageIdentityIcon {
   readonly icon: 'note' | 'calendarNote' | 'calendarDot' | 'template';
   /** The page's own assigned emoji override, `null` when none is assigned. */
   readonly emoji: string | null;
+  readonly iconImage?: string;
 }
 
 /**
@@ -50,5 +51,6 @@ export function resolvePageIdentityIcon(
       ? 'template'
       : getPageIcon(page.type, page.type === 'daily-note' && isToday(effective?.name ?? page.name))
   ) as PageIdentityIcon['icon'];
-  return { icon, emoji };
+  const iconImage = effective ? effective.iconImage : page.metadata.iconImage;
+  return { icon, emoji, ...(iconImage && { iconImage }) };
 }

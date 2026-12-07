@@ -32,6 +32,7 @@ export interface WikiLinkPageSuggestion {
   readonly dailyNote?: boolean;
   /** The page's own emoji, shown in place of the note icon. */
   readonly emoji?: string | null;
+  readonly iconUrl?: string;
 }
 
 /**
@@ -48,6 +49,7 @@ export interface WikiLinkFolderSuggestion {
   readonly icon?: SystemIcon;
   /** The folder's own emoji, shown in place of the icon; absent for a reserved folder. */
   readonly emoji?: string;
+  readonly iconUrl?: string;
 }
 
 /**

@@ -35,8 +35,9 @@ export function createSpaceSnapshotSource(application: Application): SnapshotSou
           createMissing: false,
           membershipSelector: application.membershipSelector,
           resolveResourceUrl: resourceUrl,
+          resolveIconImage: reference => application.resolveIconImageForDisplay(reference),
         }),
-      resolvePageEmbed: () => createPageEmbedResolver(vault, live ? effective : undefined),
+      resolvePageEmbed: () => createPageEmbedResolver(vault, live ? effective : undefined, reference => application.resolveIconImageForDisplay(reference)),
       resolveTag: () => createTagResolver(application.navigation, live ? effective : vault),
     };
   }

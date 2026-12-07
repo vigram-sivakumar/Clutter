@@ -80,7 +80,7 @@ export class WikiLinkWidget extends WidgetType {
         other.resolution.status !== 'resolved' ||
         (resolvedTargetId(this.resolution) === resolvedTargetId(other.resolution) &&
           this.resolution.icon === other.resolution.icon && this.resolution.emoji === other.resolution.emoji &&
-          this.resolution.previewUrl === other.resolution.previewUrl)) &&
+          this.resolution.previewUrl === other.resolution.previewUrl && this.resolution.iconUrl === other.resolution.iconUrl)) &&
       this.extraClasses.length === other.extraClasses.length &&
       this.extraClasses.every((cls, i) => cls === other.extraClasses[i])
     );
@@ -139,12 +139,14 @@ export class WikiLinkWidget extends WidgetType {
     const icon = this.resolution.status === 'resolved' ? this.resolution.icon : 'note';
     // A link to a folder or an asset names its icon in the shared registry; a note's is one of the page identity icons.
     const isNonPage = this.resolution.status === 'resolved' && this.resolution.pageId === undefined;
+    const iconUrl = this.resolution.status === 'resolved' ? this.resolution.iconUrl : undefined;
     const previewUrl = this.resolution.status === 'resolved' ? this.resolution.previewUrl : undefined;
     const iconMarkup = isNonPage ? systemIconSvg(icon as SystemIcon) : PAGE_IDENTITY_ICON_BY_KIND[icon as PageIdentityIconKind];
-    if (previewUrl) {
+    if (iconUrl || previewUrl) {
       // An image link shows its own picture; the icon stands in if the file fails to load.
       iconWrap.append(createAppThumbnail({
-        src: previewUrl,
+        src: (iconUrl || previewUrl)!,
+        ...(iconUrl && { outline: 'shape' as const, showFallbackWhileLoading: true }),
         fallback: (frame) => {
           frame.innerHTML = iconMarkup;
           frame.querySelector('svg')?.classList.add('tok-wikilink__icon');

@@ -87,9 +87,13 @@ export function createSnapshotResolvers(job: SnapshotRenderJob, onMissing: () =>
   return {
     resolveWikiLink: () => (...args) => {
       const value = wiki(...args);
-      return value.status === 'resolved' && value.previewUrl
-        ? { ...value, previewUrl: frozenUrl(value.previewUrl), activate }
-        : { ...value, activate };
+      if (value.status !== 'resolved') return { ...value, activate };
+      return {
+        ...value,
+        ...(value.previewUrl && { previewUrl: frozenUrl(value.previewUrl) }),
+        ...(value.iconUrl && { iconUrl: frozenUrl(value.iconUrl) }),
+        activate,
+      };
     },
     resolveTag: () => (...args) => ({ ...tags(...args), activate }),
     resolveEmbedImage: () => (...args) => {
@@ -100,7 +104,10 @@ export function createSnapshotResolvers(job: SnapshotRenderJob, onMissing: () =>
       const value = pdfEmbed(...args);
       return value.status === 'pdf' ? { ...value, url: frozenUrl(value.url) } : value;
     },
-    resolvePageEmbed: () => page,
+    resolvePageEmbed: () => (...args) => {
+      const value = page(...args);
+      return value.status === 'resolved' && value.iconUrl ? { ...value, iconUrl: frozenUrl(value.iconUrl) } : value;
+    },
     resolveImageSrc: () => (...args) => {
       const value = image(...args);
       if (value.status === 'unresolved') return { status: 'reference-only' };

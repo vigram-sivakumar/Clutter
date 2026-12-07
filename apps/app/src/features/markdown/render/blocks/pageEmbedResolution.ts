@@ -45,6 +45,7 @@ export type PageEmbedResolution =
       readonly markdown: string;
       readonly icon: 'note' | 'calendarNote' | 'calendarDot' | 'template';
       readonly emoji: string | null;
+      readonly iconUrl?: string;
     }
   | { readonly status: 'ambiguous'; readonly displayLabel: string }
   | { readonly status: 'unresolved'; readonly displayLabel: string }

@@ -86,6 +86,7 @@ export function createWikiLinkResolver(
     openResource,
     membershipSelector,
     resolveResourceUrl,
+    resolveIconImage,
     onCreateFailed,
   }: {
     readonly createMissing?: boolean;
@@ -121,6 +122,7 @@ export function createWikiLinkResolver(
     readonly membershipSelector?: MembershipSelector;
     /** A loadable URL for an image file (its absolute path), so an image link shows its picture instead of the image icon. */
     readonly resolveResourceUrl?: (path: string) => string;
+    readonly resolveIconImage?: (reference: string) => string | null;
     /** Told when creating the note an unresolved link names failed — the caller owns how to say so. Default: logs it. */
     readonly onCreateFailed?: (error: unknown) => void;
   } = {}
@@ -144,11 +146,13 @@ export function createWikiLinkResolver(
     // show." `effectivePageState?.getPage()` is synchronous and side-
     // effect-free (safe to call once per render), same as
     // `resolvePageEmbed.ts`'s own identical call.
-    const { icon, emoji } = resolvePageIdentityIcon(
+    const { icon, emoji, iconImage } = resolvePageIdentityIcon(
       page,
       effective,
       vault.isFolderWithinReservedFolder(page.parentId, 'templates')
     );
+
+    const iconUrl = iconImage && resolveIconImage?.(iconImage);
 
     // The note resolved, but the heading / block it names is not in it: the same "missing" the index
     // reports for it (`LinkResolver`). Shown as unresolved, yet activating still opens the note that DOES
@@ -167,6 +171,7 @@ export function createWikiLinkResolver(
       activate: () => (openPage ? openPage(page.id, heading) : void pageOperations.open(page.id)),
       icon,
       emoji,
+      ...(iconUrl && { iconUrl }),
     };
   }
 
@@ -178,6 +183,7 @@ export function createWikiLinkResolver(
       // else the generic folder icon — the Move picker's rule.
       const systemIcon = membershipSelector && getSystemLocationIconForFolder(folder, membershipSelector);
 
+      const iconUrl = !systemIcon && folder.metadata.iconImage && resolveIconImage?.(folder.metadata.iconImage);
       return {
         status: 'resolved',
         targetKind: 'folder',
@@ -193,6 +199,7 @@ export function createWikiLinkResolver(
         },
         icon: systemIcon || 'folder',
         emoji: systemIcon ? null : folder.metadata.icon || null,
+        ...(iconUrl && { iconUrl }),
       };
     }
 

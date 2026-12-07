@@ -18,6 +18,7 @@ export interface CompletionRowSpec {
   readonly emoji?: string | null;
   /** An image URL in the standard icon slot; the icon is the load-error fallback. */
   readonly thumbnail?: string;
+  readonly shapeOutline?: boolean;
   readonly title: string;
   /** Secondary text right after the title (a page's matched alias). */
   readonly titleSuffix?: string;
@@ -66,6 +67,7 @@ export function buildCompletionRow(spec: CompletionRowSpec, view: EditorView): H
     if (spec.thumbnail) {
       slot.append(createAppThumbnail({
         src: spec.thumbnail,
+        ...(spec.shapeOutline && { outline: 'shape' as const, showFallbackWhileLoading: true }),
         fallback: (frame) => { frame.innerHTML = spec.iconSvg ?? ''; },
       }));
     } else if (spec.emoji) {

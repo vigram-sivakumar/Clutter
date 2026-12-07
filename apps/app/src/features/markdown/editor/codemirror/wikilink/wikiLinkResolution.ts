@@ -42,6 +42,8 @@ export type WikiLinkResolution =
       readonly activate: () => void;
       readonly icon: 'note' | 'calendarNote' | 'calendarDot' | 'template';
       readonly emoji: string | null;
+      /** Indexed custom image identity, already resolved by the host. */
+      readonly iconUrl?: string;
       readonly previewUrl?: undefined;
     }
   /**
@@ -65,6 +67,8 @@ export type WikiLinkResolution =
       readonly icon: SystemIcon;
       /** A folder's own emoji, shown in place of `icon` (never for a reserved folder or an asset). */
       readonly emoji: string | null;
+      /** Indexed custom image identity, already resolved by the host. */
+      readonly iconUrl?: string;
       /** An image link's loadable picture URL, drawn in place of `icon` (never for a folder or a PDF). */
       readonly previewUrl?: string;
     }

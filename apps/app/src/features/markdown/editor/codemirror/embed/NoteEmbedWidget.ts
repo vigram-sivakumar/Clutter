@@ -1,3 +1,4 @@
+import { createAppThumbnail } from '@shared/thumbnail/createAppThumbnail';
 import { markBlockRange } from '../blockRangeSelection';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView, WidgetType } from '@codemirror/view';
@@ -395,7 +396,8 @@ export class NoteEmbedWidget extends WidgetType {
       this.resolution.title === other.resolution.title &&
       this.resolution.markdown === other.resolution.markdown &&
       this.resolution.icon === other.resolution.icon &&
-      this.resolution.emoji === other.resolution.emoji
+      this.resolution.emoji === other.resolution.emoji &&
+      this.resolution.iconUrl === other.resolution.iconUrl
     );
   }
 
@@ -450,7 +452,17 @@ export class NoteEmbedWidget extends WidgetType {
     // emoji replaces the default icon, it doesn't sit beside it.
     const iconWrap = document.createElement('span');
     iconWrap.classList.add('cm-note-embed__icon-wrap');
-    if (resolution.emoji) {
+    if (resolution.iconUrl) {
+      iconWrap.append(createAppThumbnail({
+        src: resolution.iconUrl,
+        outline: 'shape',
+        showFallbackWhileLoading: true,
+        fallback: frame => {
+          frame.innerHTML = PAGE_IDENTITY_ICON_BY_KIND[resolution.icon];
+          frame.querySelector('svg')?.classList.add('cm-note-embed__icon');
+        },
+      }));
+    } else if (resolution.emoji) {
       iconWrap.classList.add('cm-note-embed__icon-wrap--emoji');
       iconWrap.textContent = resolution.emoji;
     } else {

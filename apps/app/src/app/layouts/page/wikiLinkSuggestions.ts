@@ -51,12 +51,13 @@ export function createWikiLinkSuggester(
   resolveResourceUrl?: (path: string) => string,
   /** The Space's name: a reserved folder lives at the Space's top level, so it is shown as "in" it. */
   spaceName?: string,
-  effectivePageState?: Pick<EffectivePageState, 'getPage'>
+  effectivePageState?: Pick<EffectivePageState, 'getPage'>,
+  resolveIconImage?: (reference: string) => string | null
 ): GetWikiLinkSuggestions {
   return (query) => {
     const trimmed = query.trim();
     const ranked = discoverReferenceTargets(
-      vault, trimmed, isArchived, membershipSelector, resolveResourceUrl, effectivePageState, true, spaceName
+      vault, trimmed, isArchived, membershipSelector, resolveResourceUrl, effectivePageState, true, spaceName, resolveIconImage
     );
 
     if (ranked.length > 0 || !trimmed) {
@@ -112,7 +113,8 @@ export function discoverReferenceTargets(
   resolveResourceUrl: ((path: string) => string) | undefined,
   effectivePageState: Pick<EffectivePageState, 'getPage'> | undefined,
   includeFolders: boolean,
-  spaceName?: string
+  spaceName?: string,
+  resolveIconImage?: (reference: string) => string | null
 ): ReferenceTarget[] {
   const query = rawQuery.trim();
   const empty = query === '';
@@ -139,7 +141,7 @@ export function discoverReferenceTargets(
   };
 
   for (const page of pages) {
-    const suggestion = toPageSuggestion(vault, page, null, effectivePageState);
+    const suggestion = toPageSuggestion(vault, page, null, effectivePageState, resolveIconImage);
     const name = VaultPath.pageName(page.path);
     pageByTarget.set(`page:${suggestion.path}`, page);
     add(
@@ -165,7 +167,7 @@ export function discoverReferenceTargets(
         (isDailyNotesCollectionPagesEnabled() || DailyNotePath.folderLevel(vault.root, folder.path) === null)
       );
       for (const folder of empty ? sortByLastEdited(folders, () => 0, (item) => item.path) : folders) {
-        const suggestion = toFolderSuggestion(vault, folder, membershipSelector, spaceName);
+        const suggestion = toFolderSuggestion(vault, folder, membershipSelector, spaceName, resolveIconImage);
         if (!systemPaths.has(suggestion.path)) add(suggestion, folder.name, [], 0);
       }
     }
@@ -214,18 +216,20 @@ function toFolderSuggestion(
   vault: Vault,
   folder: Folder,
   membershipSelector: MembershipSelector,
-  spaceName: string | undefined
+  spaceName: string | undefined,
+  resolveIconImage?: (reference: string) => string | null
 ): WikiLinkFolderSuggestion {
   const relative = VaultPath.relativeTo(folder.path, vault.root);
   // A reserved folder's own icon, from the one shared presentation table; any other folder its own emoji.
   const systemIcon = getSystemLocationIconForFolder(folder, membershipSelector);
+  const iconUrl = !systemIcon && folder.metadata.iconImage && resolveIconImage?.(folder.metadata.iconImage);
   const identity = systemIcon ? { icon: systemIcon } : folder.metadata.icon ? { emoji: folder.metadata.icon } : {};
   // A reserved folder sits at the Space's top level: its path is the Space's name.
   const breadcrumb = membershipSelector.isSystemFolder(folder)
     ? [spaceName, VaultPath.parentDirectory(relative)].filter(Boolean).join('/') || null
     : VaultPath.parentDirectory(relative) || null;
 
-  return { kind: 'folder', path: `${relative}/`, title: folder.name, breadcrumb, ...identity };
+  return { kind: 'folder', path: `${relative}/`, title: folder.name, breadcrumb, ...identity, ...(iconUrl && { iconUrl }) };
 }
 
 /**
@@ -360,13 +364,16 @@ export function toPageSuggestion(
   vault: Vault,
   page: Page,
   alias: string | null = null,
-  effectivePageState?: Pick<EffectivePageState, 'getPage'>
+  effectivePageState?: Pick<EffectivePageState, 'getPage'>,
+  resolveIconImage?: (reference: string) => string | null
 ): WikiLinkPageSuggestion {
   const withoutRoot = page.path.startsWith(`${vault.root}/`)
     ? page.path.slice(vault.root.length + 1)
     : page.path;
   const path = withoutRoot.endsWith('.md') ? withoutRoot.slice(0, -3) : withoutRoot;
 
+  const reference = effectivePageState?.getPage(page.id)?.iconImage ?? page.metadata.iconImage;
+  const iconUrl = reference && resolveIconImage?.(reference);
   return {
     kind: 'page',
     path,
@@ -378,5 +385,6 @@ export function toPageSuggestion(
     // a note by its own emoji.
     ...(page.type === 'daily-note' && { dailyNote: true }),
     ...(page.metadata.icon && { emoji: page.metadata.icon }),
+    ...(iconUrl && { iconUrl }),
   };
 }
