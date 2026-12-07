@@ -206,7 +206,7 @@ closes (see TaskTitleActions). */
   background: var(--surface-raised);
   padding: var(--space-2);
   border-radius: var(--radius-md);
-  box-shadow: var(--ring-inner-subtle), var(--ring-outer), var(--shadow-xs);
+  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-xs);
   margin-block: -4px;
 }
 .collection-entry:hover .collection-entry__actions,

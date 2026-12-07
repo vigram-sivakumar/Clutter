@@ -285,7 +285,7 @@ describe('CollectionCard.css', () => {
     const corner = css.match(/\.collection-card__selection\s*\{([^}]+)\}/)?.[1] ?? '';
     expect(corner).toMatch(/position:\s*absolute;[^}]*inset-block-start:\s*var\(--space-8\);[^}]*inset-inline-start:\s*var\(--space-8\);[^}]*z-index:\s*2;[^}]*visibility:\s*var\(--collection-leading-hover-visibility, hidden\);/);
     expect(css.replace(/\.collection-card::after\s*\{[^}]*\}/, '').replace(/\.collection-card__selection\s*\{[^}]*\}/, '')).not.toMatch(/position:\s*absolute/);
-    expect(css).toMatch(/\.collection-card::after\s*\{[^}]*inset:\s*0;[^}]*box-shadow:\s*var\(--ring-inner-subtle\);[^}]*pointer-events:\s*none;/);
+    expect(css).toMatch(/\.collection-card::after\s*\{[^}]*inset:\s*0;[^}]*box-shadow:\s*var\(--ring-inner\);[^}]*pointer-events:\s*none;/);
     expect(css).not.toMatch(/gradient/);
   });
 

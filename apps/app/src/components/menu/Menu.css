@@ -14,7 +14,7 @@
 
   padding: var(--space-6);
 
-  box-shadow: var(--ring-inner-subtle), var(--ring-outer), var(--shadow-md);
+  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-md);
 }
 
 /* A menu is a flex column, so in a height-limited one (max-height, or a fixed height) its children would shrink to fit

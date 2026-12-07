@@ -6,7 +6,7 @@
   background: var(--surface-secondary);
   border-radius: var(--radius-xxl);
   padding: var(--space-16);
-  box-shadow: var(--ring-inner-subtle), var(--ring-outer), var(--shadow-lg);
+  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-lg);
   max-height: 70vh;
 }
 

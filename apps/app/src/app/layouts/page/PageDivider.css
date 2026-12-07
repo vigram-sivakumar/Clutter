@@ -9,7 +9,7 @@
   min-width: 0;
   height: 1px;
   margin-block: calc(var(--space-24) - var(--space-32));
-  background: var(--border-medium);
+  background: var(--border-subtle);
   border-radius: var(--space-2);
 }
 
@@ -25,7 +25,7 @@
   mask-position: left center;
 }
 .page-divider--wavy {
-  background-color: var(--border-strong);
+  background-color: var(--border-subtle);
   height: 6px;
   -webkit-mask-image: var(--hr-wavy-mask);
   mask-image: var(--hr-wavy-mask);
@@ -33,7 +33,7 @@
   mask-size: 16px 6px;
 }
 .page-divider--dotted {
-  background-color: var(--border-strong);
+  background-color: var(--border-subtle);
   height: 2px;
   -webkit-mask-image: var(--hr-dotted-mask);
   mask-image: var(--hr-dotted-mask);

@@ -52,18 +52,16 @@ Neutrals    charcoal / gray
 
   /* Border */
   --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-medium: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.12);
+  --border-structural: var(--neutral-700);
   --border-inset-subtle: inset 0 0 0 1px var(--border-subtle);
-  --border-inset-medium: inset 0 0 0 1px var(--border-medium);
   --border-inset-strong: inset 0 0 0 1px var(--border-strong);
   --border-accent: var(--accent);
 
-  /* Elevated surfaces only: exterior boundary and three inner highlights; independent of elevation. */
+  /* Elevated surface rims, independent of elevation. */
   --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.12);
-  --ring-inner-subtle: inset 0 0 0 1px var(--border-subtle);
-  --ring-inner-medium: inset 0 0 0 1px var(--border-medium);
-  --ring-inner-strong: inset 0 0 0 1px var(--border-strong);
+  --ring-inner: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+
 
   /* Global decoration */
   --underline-neutral: rgba(255, 255, 255, 0.15);
@@ -143,18 +141,16 @@ Neutrals    charcoal / gray
 
   /* Border */
   --border-subtle: rgba(0, 0, 0, 0.06);
-  --border-medium: rgba(0, 0, 0, 0.08);
   --border-strong: rgba(0, 0, 0, 0.12);
+  --border-structural: var(--neutral-150);
   --border-inset-subtle: inset 0 0 0 1px var(--border-subtle);
-  --border-inset-medium: inset 0 0 0 1px var(--border-medium);
   --border-inset-strong: inset 0 0 0 1px var(--border-strong);
   --border-accent: var(--accent);
 
-  /* One outer edge; three inner strengths. Elevation remains independent. */
+  /* Elevated surface rims, independent of elevation. */
   --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.04);
-  --ring-inner-subtle: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
-  --ring-inner-medium: inset 0 0 0 1px rgba(255, 255, 255, 0.88);
-  --ring-inner-strong: inset 0 0 0 1px rgba(255, 255, 255, 1);
+  --ring-inner: inset 0 0 0 1px #ffffff;
+
 
   /* Global decoration */
   --underline-neutral: rgb(

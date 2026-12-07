@@ -27,7 +27,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: var(--ring-inner-subtle);
+  box-shadow: var(--ring-inner);
   background: transparent;
   transition: background-color 160ms ease;
   pointer-events: none;

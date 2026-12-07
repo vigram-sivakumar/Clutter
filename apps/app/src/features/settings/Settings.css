@@ -4,7 +4,7 @@
   max-width: 920px;
   height: 80vh;
   background: var(--surface-primary);
-  box-shadow: var(--ring-inner-subtle), var(--ring-outer);
+  box-shadow: var(--ring-inner), var(--ring-outer);
   border-radius: var(--radius-lg);
 
   padding: var(--space-8);

@@ -319,7 +319,7 @@
   padding: var(--space-6) var(--space-10);
   font-size: var(--text-md-body);
   line-height: var(--lh-md-body);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-structural);
   text-align: start;
 }
 .note-page-canvas .markdown-blocks__table th {
@@ -342,7 +342,7 @@
 .note-page-canvas .markdown-blocks__rule::after {
   content: '';
   flex: 1;
-  border-top: 1px solid var(--border-strong);
+  border-top: 1px solid var(--border-subtle);
 }
 .note-page-canvas
   .markdown-blocks__rule:not(:has(.markdown-blocks__rule-label))::after {
