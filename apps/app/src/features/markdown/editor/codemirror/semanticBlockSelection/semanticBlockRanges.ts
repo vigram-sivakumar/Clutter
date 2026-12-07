@@ -51,7 +51,7 @@ export function semanticBlocks(state: EditorState): readonly SemanticBlockRange[
   if (root.name !== 'Document' || root.to !== state.doc.length) return null;
   const result: SemanticBlockRange[] = [];
   function push(unit: SemanticBlockRange): boolean {
-    if (unit.from >= unit.to || (result.length && result[result.length - 1].to >= unit.from)) return false;
+    if (unit.from >= unit.to || (result.length && result[result.length - 1]!.to >= unit.from)) return false;
     result.push(unit);
     return true;
   }
@@ -171,8 +171,8 @@ export function semanticBlockSpan(
   const first = blockIndexAt(blocks, anchor);
   const last = blockIndexAt(blocks, head);
   if (first < 0 || last < 0) return null;
-  const from = blocks[Math.min(first, last)].from;
-  const to = blocks[Math.max(first, last)].to;
+  const from = blocks[Math.min(first, last)]!.from;
+  const to = blocks[Math.max(first, last)]!.to;
   if (intersectsSemanticFold(state, from, to)) return null;
   return first <= last ? EditorSelection.single(from, to) : EditorSelection.single(to, from);
 }
@@ -204,10 +204,10 @@ export function selectionForBlocks(
   const ranges: ReturnType<typeof EditorSelection.range>[] = [];
   let main = 0;
   for (let index = 0; index < blocks.length; index++) {
-    const first = blocks[index];
+    const first = blocks[index]!;
     if (!selected.has(first.from)) continue;
     let last = first;
-    while (index + 1 < blocks.length && selected.has(blocks[index + 1].from)) last = blocks[++index];
+    while (index + 1 < blocks.length && selected.has(blocks[index + 1]!.from)) last = blocks[++index]!;
     if (intersectsSemanticFold(state, first.from, last.to)) return null;
     if (head.from >= first.from && head.to <= last.to) main = ranges.length;
     ranges.push(head.from === first.from && first !== last
@@ -227,7 +227,7 @@ export function toggleSemanticBlock(state: EditorState, position: number): Edito
   // The view-level toggle owner handles final-member dismissal; this
   // resolver never manufactures an empty semantic range.
   if (!next.length) return null;
-  return selectionForBlocks(state, next, next.includes(target) ? target : next[next.length - 1]);
+  return selectionForBlocks(state, next, next.includes(target) ? target : next[next.length - 1]!);
 }
 
 /** The canonical source-ownership check, shared by pointer, keyboard
@@ -260,5 +260,5 @@ export function selectionForAtomicSources(state: EditorState,
     if (!unit) return null;
     units.push(unit);
   }
-  return selectionForBlocks(state, units, units[units.length - 1]);
+  return selectionForBlocks(state, units, units[units.length - 1]!);
 }
