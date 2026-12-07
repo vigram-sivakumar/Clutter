@@ -7,10 +7,11 @@ export function createNewItem(onCreate: (() => void) | undefined, label: string)
   return onCreate ? { label, onClick: onCreate } : undefined;
 }
 
-/** The trailing "+" card of a Card grid. `aspectRatio` is the grid's own card shape. */
-export function CreateCard({ onCreate, label, aspectRatio }: { onCreate: () => void; label: string; aspectRatio?: string }) {
+/** The trailing "+" card of a Card grid. `aspectRatio` supplies its preferred shape;
+ * `stretchToRow` lets a natural-height gallery expand it to its row's height. */
+export function CreateCard({ onCreate, label, aspectRatio, stretchToRow = false }: { onCreate: () => void; label: string; aspectRatio?: string; stretchToRow?: boolean }) {
   return (
-    <CollectionCard isEmpty aspectRatio={aspectRatio} aria-label={label} onClick={onCreate}>
+    <CollectionCard isEmpty aspectRatio={aspectRatio} style={stretchToRow ? { alignSelf: 'stretch' } : undefined} aria-label={label} onClick={onCreate}>
       <AppIcon icon="plus" />
     </CollectionCard>
   );
