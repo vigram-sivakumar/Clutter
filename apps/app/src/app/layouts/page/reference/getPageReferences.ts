@@ -7,7 +7,9 @@ import type { BodySnapshot, SourcedTask, EffectivePageState } from '@core/applic
 import type { SourceRange } from '@core/presentation/getTagOccurrenceRanges';
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
 import { isValidCalendarDate } from '@shared/helpers/time/helpers/isValidCalendarDate';
-import { extractReferenceLine } from './extractReferenceLine';
+import { canPreviewReference, extractReferenceLine } from './extractReferenceLine';
+import { tableCellForRange } from '@core/presentation/tableCellContext';
+import { tagParser } from '@core/vault/ingest/tag/tagParser';
 import {
   getPageDisplayLabel,
   toPageDisplayLabelInput,
@@ -29,6 +31,8 @@ export interface PageReference {
    * `extractReferenceLine`): the entry then shows `excerpt` as plain text instead.
    */
   readonly line: string | null;
+  /** Table cell context uses the shared inline cell painter, not block Markdown. */
+  readonly cell?: true;
   /** The referencing line, trimmed of its list/heading marker — the plain-text fallback for `line`. */
   readonly excerpt: string;
   /** Present when this entry is a task surfaced under the Daily Note matching its due date. */
@@ -135,21 +139,21 @@ export function getPageReferences(vault: Vault, pageId: string, effective: Effec
       const markdown = snapshot.markdown;
       const ranges = toRanges(noteEdges);
 
-      // One entry per line: every reference on the same line is that entry's ranges.
-      const byLine = new Map<number, { line: string | null; ranges: SourceRange[] }>();
-
+      // One entry per parsed cell or ordinary line; never group adjacent cells together.
+      const tree = markdown.includes('|') ? tagParser.parse(markdown) : undefined;
+      const byContext = new Map<number, { line: string | null; ranges: SourceRange[]; cellText?: string }>();
       for (const range of ranges) {
-        const { from, text } = extractReferenceLine(markdown, range.from);
-        const entry = byLine.get(from);
-
-        if (entry) {
-          entry.ranges.push(range);
-        } else {
-          byLine.set(from, { line: text, ranges: [range] });
-        }
+        const cell = tableCellForRange(tree, range);
+        const cellText = cell ? markdown.slice(cell.from, cell.to).trim() : undefined;
+        const context = cell && cellText !== undefined
+          ? { from: cell.from, text: canPreviewReference(cellText) ? cellText : null }
+          : extractReferenceLine(markdown, range.from);
+        const existing = byContext.get(context.from);
+        if (existing) existing.ranges.push(range);
+        else byContext.set(context.from, { line: context.text, ranges: [range], cellText });
       }
 
-      for (const [lineFrom, { line, ranges: lineRanges }] of byLine) {
+      for (const [lineFrom, { line, ranges: lineRanges, cellText }] of byContext) {
         (source.type === 'daily-note' ? dailyNotes : notes).push({
           page: source,
           title,
@@ -157,7 +161,8 @@ export function getPageReferences(vault: Vault, pageId: string, effective: Effec
           lineFrom,
           ranges: lineRanges,
           line,
-          excerpt: toExcerpt(markdown, lineRanges),
+          ...(cellText !== undefined && { cell: true as const }),
+          excerpt: cellText ?? toExcerpt(markdown, lineRanges),
         });
       }
     }
