@@ -48,6 +48,7 @@ import { UrlPasteMenu, type UrlPasteMenuAnchor } from './codemirror/link/urlPast
 import { useLinkContextMenu } from './codemirror/link/useLinkContextMenu';
 import type { OnOpenUrlPasteMenu } from './codemirror/link/urlPaste/UrlPasteAnchorWidget';
 import { clearUrlPasteEntry, findUrlPasteEntryById } from './codemirror/link/urlPaste/urlPasteChoiceState';
+import { planUrlPasteImage } from './codemirror/link/urlPaste/urlPasteImage';
 import type { OnOpenFencedCodeMenu } from './codemirror/fencedCode/FencedCodeActionsButtonWidget';
 import { computeFencedCodeRemovalRange } from './codemirror/fencedCode/fencedCodeRemovalRange';
 import {
@@ -807,6 +808,22 @@ export const MarkdownEditor = forwardRef<
           effects: clearUrlPasteEntry.of(entry.id),
         });
       }
+    }
+    setUrlPasteMenu(null);
+  };
+
+  // Root editor only: the shared paste menu also serves nested table cells,
+  // where a block insertion would destroy the row's source structure.
+  const canEmbedPastedImage = !!urlPasteMenu && !readOnly &&
+    urlPasteMenu.view === viewRef.current &&
+    !!planUrlPasteImage(urlPasteMenu.view.state, urlPasteMenu.id);
+
+  const handleChooseEmbedImage = () => {
+    const view = urlPasteMenu?.view;
+    if (urlPasteMenu && view && view === viewRef.current && view.dom.isConnected &&
+        !readOnlyRef.current && view.state.facet(EditorView.editable)) {
+      const plan = planUrlPasteImage(view.state, urlPasteMenu.id);
+      view.dispatch(plan ?? { effects: clearUrlPasteEntry.of(urlPasteMenu.id) });
     }
     setUrlPasteMenu(null);
   };
@@ -1851,6 +1868,7 @@ export const MarkdownEditor = forwardRef<
         anchor={urlPasteMenu?.anchor ?? null}
         onChooseMarkdownLink={handleChooseMarkdownLink}
         onChooseUrl={handleChooseUrl}
+        onChooseEmbedImage={canEmbedPastedImage ? handleChooseEmbedImage : undefined}
         onDismiss={handleDismissUrlPaste}
         returnFocusRef={urlPasteMenuReturnFocusRef as RefObject<HTMLElement>}
       />

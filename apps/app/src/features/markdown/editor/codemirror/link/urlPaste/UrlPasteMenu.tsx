@@ -13,6 +13,8 @@ export interface UrlPasteMenuProps {
   readonly anchor: UrlPasteMenuAnchor | null;
   /** "Markdown link" chosen — synchronously converts to `[](url)` with the selection between the brackets. */
   readonly onChooseMarkdownLink: () => void;
+  /** Available only for an image URL that can be inserted as a block. */
+  readonly onChooseEmbedImage?: () => void;
   /**
    * "URL" explicitly chosen — appends exactly one space after the URL and
    * places the selection right after it, so the user can keep typing
@@ -42,10 +44,10 @@ export interface UrlPasteMenuProps {
  * `UrlPasteAnchorWidget` as a direct consequence of a paste transaction,
  * never by a click. Reuses the shared `Menu`/`Overlay` primitives exactly
  * as `FencedCodeActionsMenu.tsx` does; the only thing specific to this menu
- * is its two items and that dismissal is itself a meaningful choice ("URL"),
+ * is its URL choices and that dismissal is itself a meaningful choice ("URL"),
  * not a no-op.
  */
-export function UrlPasteMenu({ anchor, onChooseMarkdownLink, onChooseUrl, onDismiss, returnFocusRef }: UrlPasteMenuProps) {
+export function UrlPasteMenu({ anchor, onChooseMarkdownLink, onChooseUrl, onChooseEmbedImage, onDismiss, returnFocusRef }: UrlPasteMenuProps) {
   return (
     <Overlay
       open={anchor !== null}
@@ -73,6 +75,14 @@ export function UrlPasteMenu({ anchor, onChooseMarkdownLink, onChooseUrl, onDism
         >
           URL
         </MenuItem>
+        {onChooseEmbedImage && (
+          <MenuItem onClick={(event) => {
+            event.stopPropagation();
+            onChooseEmbedImage();
+          }}>
+            Embed image
+          </MenuItem>
+        )}
       </Menu>
     </Overlay>
   );

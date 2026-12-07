@@ -7,6 +7,7 @@ import { history, undo, undoDepth } from '@codemirror/commands';
 import { markdownLanguageExtension } from '../../markdownLanguage';
 import { clearUrlPasteEntry, findUrlPasteEntryById, getUrlPasteEntries, urlPasteChoiceField } from './urlPasteChoiceState';
 import { UrlPasteAnchorWidget } from './UrlPasteAnchorWidget';
+import { planUrlPasteImage } from './urlPasteImage';
 
 function mountView(doc = ''): EditorView {
   const parent = document.createElement('div');
@@ -399,5 +400,110 @@ describe('urlPasteChoiceField', () => {
     expect(after.id).toBe(before.id);
     expect(after.from).toBe(before.from + 'prefix '.length);
     expect(view.state.sliceDoc(after.from, after.to)).toBe('https://example.com/article');
+  });
+});
+
+
+describe('Embed image paste choice', () => {
+  it.each([
+    'https://example.com/photo.png',
+    'https://example.com/PHOTO.JPEG?width=800#preview',
+    'https://example.com/photo.webp?crop=1',
+    'https://example.com/photo.gif',
+    'https://example.com/photo.svg',
+    'https://example.com/photo.avif',
+  ])('converts %s immediately and isolates undo from paste', (url) => {
+    const view = mountView();
+    try {
+      paste(view, url);
+      const entry = getUrlPasteEntries(view.state)[0]!;
+      const plan = planUrlPasteImage(view.state, entry.id);
+      expect(plan).not.toBeNull();
+      view.dispatch(plan!);
+      expect(view.state.doc.toString()).toBe('![](' + url + ')\n');
+      expect(view.state.selection.main.head).toBe(view.state.doc.length);
+      expect(getUrlPasteEntries(view.state)).toHaveLength(0);
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(url);
+      expect(getUrlPasteEntries(view.state)).toHaveLength(0);
+    } finally { view.destroy(); }
+  });
+
+  it.each([
+    'https://example.com/article',
+    'https://example.com/download?name=photo.png',
+    'https://example.com/photo.png.html',
+    'https://example.com/photo',
+  ])('keeps ordinary paste choices for %s', (url) => {
+    const view = mountView();
+    try {
+      paste(view, url);
+      const entry = getUrlPasteEntries(view.state)[0]!;
+      expect(planUrlPasteImage(view.state, entry.id)).toBeNull();
+    } finally { view.destroy(); }
+  });
+
+  it('adds HTTPS to an eligible scheme-less image destination', () => {
+    const view = mountView();
+    try {
+      paste(view, 'example.com/photo.png');
+      const entry = getUrlPasteEntries(view.state)[0]!;
+      view.dispatch(planUrlPasteImage(view.state, entry.id)!);
+      expect(view.state.doc.toString()).toBe('![](https://example.com/photo.png)\n');
+    } finally { view.destroy(); }
+  });
+
+  it('preserves text on both sides and moves the caret off the image', () => {
+    const view = mountView('Before  after');
+    try {
+      paste(view, 'https://example.com/photo.png', 7);
+      const entry = getUrlPasteEntries(view.state)[0]!;
+      view.dispatch(planUrlPasteImage(view.state, entry.id)!);
+      expect(view.state.doc.toString()).toBe('Before \n\n![](https://example.com/photo.png)\n\n after');
+      expect(view.state.doc.lineAt(view.state.selection.main.head).text).toBe('');
+    } finally { view.destroy(); }
+  });
+
+  it('does not split list items, headings or quotations', () => {
+    for (const prefix of ['- ', '> ', '# ']) {
+      const view = mountView(prefix);
+      try {
+        paste(view, 'https://example.com/photo.png');
+        const entry = getUrlPasteEntries(view.state)[0];
+        if (entry) expect(planUrlPasteImage(view.state, entry.id)).toBeNull();
+      } finally { view.destroy(); }
+    }
+  });
+
+  it('does not offer block conversion within inline formatting', () => {
+    const view = mountView('**x **');
+    try {
+      paste(view, 'https://example.com/photo.png', 4);
+      const entry = getUrlPasteEntries(view.state)[0];
+      if (entry) expect(planUrlPasteImage(view.state, entry.id)).toBeNull();
+    } finally { view.destroy(); }
+  });
+
+  it('converts a URL-labelled Markdown link using its destination', () => {
+    const view = mountView();
+    try {
+      paste(view, '[www.example.com/photo.png](https://cdn.example.com/photo.png?size=2)');
+      const entry = getUrlPasteEntries(view.state)[0]!;
+      expect(entry).toBeDefined();
+      const plan = planUrlPasteImage(view.state, entry.id);
+      expect(plan).not.toBeNull();
+      view.dispatch(plan!);
+      expect(view.state.doc.toString()).toBe('![](https://cdn.example.com/photo.png?size=2)\n');
+    } finally { view.destroy(); }
+  });
+
+  it('does not act on a retired occurrence', () => {
+    const view = mountView();
+    try {
+      paste(view, 'https://example.com/photo.png');
+      const entry = getUrlPasteEntries(view.state)[0]!;
+      view.dispatch({ effects: clearUrlPasteEntry.of(entry.id) });
+      expect(planUrlPasteImage(view.state, entry.id)).toBeNull();
+    } finally { view.destroy(); }
   });
 });

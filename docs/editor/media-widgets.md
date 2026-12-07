@@ -27,3 +27,8 @@ Supersedes mixed native text-range paint for canonical root media on pointer dra
 ### Root media paint and fallback parity (2026-12-07)
 
 See the current candidate contract in `semantic-block-selection.md`. Default image/PDF width marker comes from the existing shared width owner (removed during live resize); selection paint compensates the reserved pixel by existing alignment. Full-width image halo aligns without changing actual image size/crop. Legacy exact-object fallback at the editable root and semantic range use the same halo rule; isolated consumers and read-only/nested geometry are retained. Image/PDF selection reads the live source end and image double-click does not redispatch selection. Candidate only; native and portable verification pending.
+
+
+### Paste as Embed image — 2026-12-07
+
+Extend the existing occurrence-tracked URL paste menu with a conditional Embed image choice. The plan revalidates the live occurrence and uses only an HTTPS image-like path (or a scheme-less domain/path normalised to HTTPS), preserving query and fragment. No speculative network probes; extensionless endpoints retain existing URL/link choices. Only ordinary root paragraphs are eligible; nested table cells and structured Markdown contexts retain the existing menu to prevent block insertion from breaking source structure. Conversion is one isolated history transaction: standard empty-alt Image source, preserved neighbouring text and caret on the following line. Existing native Image presentation handles loading, failure and source editing; no file is downloaded into the Space. Added regression cases for the choice and renderer lifecycle. Automated and native visual verification pending.

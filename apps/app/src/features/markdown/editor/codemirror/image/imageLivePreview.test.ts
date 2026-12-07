@@ -2,7 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EditorState } from '@codemirror/state';
+import { EditorState, StateEffect } from '@codemirror/state';
+import { getUrlPasteEntries, urlPasteChoiceField } from '../link/urlPaste/urlPasteChoiceState';
+import { planUrlPasteImage } from '../link/urlPaste/urlPasteImage';
 import { EditorView } from '@codemirror/view';
 import { history, isolateHistory, redo, undo } from '@codemirror/commands';
 
@@ -2639,5 +2641,29 @@ describe('Standard Markdown image, local Vault path with a raw space — imageSp
     // (broken) standard Image; embedLivePreview.test.ts owns Embed's own
     // full resolution/rendering coverage.
     expect(view.dom.textContent).toContain('![[Delete me.jpg]]');
+  });
+});
+
+
+describe('Paste as Embed image', () => {
+  it('mounts the image widget in the conversion transaction, without another caret action', () => {
+    const view = mountView('');
+    try {
+      view.dispatch({ effects: StateEffect.appendConfig.of(urlPasteChoiceField) });
+      const url = 'https://example.com/photo.png';
+      view.dispatch({ changes: { from: 0, insert: url }, selection: { anchor: url.length }, userEvent: 'input.paste' });
+      const entry = getUrlPasteEntries(view.state)[0]!;
+      const plan = planUrlPasteImage(view.state, entry.id);
+      expect(plan).not.toBeNull();
+      view.dispatch(plan!);
+      expect(view.dom.querySelector('.cm-media-block')).not.toBeNull();
+      expect(view.state.doc.toString()).toBe('![](' + url + ')\n');
+      expect(view.state.selection.main.head).toBe(view.state.doc.length);
+      settleAllProbes();
+      expect(getImg(view)?.getAttribute('src')).toBe(url);
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(url);
+      expect(view.dom.querySelector('.cm-media-block')).toBeNull();
+    } finally { view.destroy(); }
   });
 });
