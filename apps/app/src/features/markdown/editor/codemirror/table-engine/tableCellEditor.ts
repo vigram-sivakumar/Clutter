@@ -167,6 +167,10 @@ export class TableCellEditor {
 
   private outsideClick = (event: MouseEvent): void => {
     const target = event.target;
+    // A separator press is inert until the root sweep actually starts.
+    // The sweep owner closes this cell only after the drag threshold.
+    if (target instanceof Element && target.closest('.cm-block-separator') &&
+        target.closest('.cm-editor') === this.root.dom) return;
     // The active cell's CM6 tooltip lives outside the scrollport. Its
     // mousedown must reach CM6's option handler before outside dismissal.
     if (target instanceof Node && this.nested && completionPopupDOM(this.nested)?.contains(target)) return;
