@@ -32,7 +32,7 @@ describe('shared foreground colour contract', () => {
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual(theme === 'dark'
           ? { primary: '#f4f4f4', secondary: '#b8b8b8', tertiary: '#787878', 'on-brand': 'var(--surface-primary)', code: '#d95662', danger: '#ec4c5a', 'on-danger': 'white', 'on-calendar': 'white' }
-          : { primary: '#292826', secondary: '#55534f', tertiary: '#9c9994', 'on-brand': 'white', code: '#b63f4e', danger: '#c93648', 'on-danger': 'white', 'on-calendar': 'white' });
+          : { primary: '#1a1c1f', secondary: '#55534f', tertiary: '#9c9994', 'on-brand': 'white', code: '#b63f4e', danger: '#c93648', 'on-danger': 'white', 'on-calendar': 'white' });
       }
     }
   });
