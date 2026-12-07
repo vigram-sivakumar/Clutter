@@ -66,7 +66,7 @@ export function newMarkdownTableSource(tr: Transaction): { from: number; to: num
     }
     return false;
   } });
-  return candidates.length === 1 ? candidates[0] : null;
+  return candidates.length === 1 ? candidates[0]! : null;
 }
 
 export const selectNewMarkdownTable = EditorState.transactionExtender.of(tr => {
