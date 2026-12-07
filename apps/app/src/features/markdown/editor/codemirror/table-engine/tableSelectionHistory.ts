@@ -35,7 +35,7 @@ export const tableSelectionHistory = invertedEffects.of(tr => tr.effects.flatMap
  * bookmark. Never select an existing table, external refresh, or ambiguous
  * multi-table insertion. Explicit engine transactions already own intent. */
 export const selectNewMarkdownTable = EditorState.transactionExtender.of(tr => {
-  if (!tr.docChanged || tr.startState.readOnly || !tr.isUserEvent('input') ||
+  if (!tr.docChanged || tr.startState.readOnly || !tr.isUserEvent('input') || tr.isUserEvent('input.semanticBlock') ||
       tr.annotation(Transaction.addToHistory) === false ||
       tr.effects.some(effect => effect.is(tableSelectionTransition))) return null;
   const ranges: { from: number; to: number }[] = [];
