@@ -641,6 +641,16 @@ describe('semantic block surface geometry', () => {
   const paint = base + 'semanticBlockSelection/semanticBlockPaint.css';
   const object = base + 'blockRangeSelection.css';
 
+  it('replaces the resting note and invalid card fill while semantic selection owns the halo', () => {
+    const rules = [...cssRules(object)];
+    const rule = rules.find(({ selectors }) =>
+      selectors.includes('.cm-media-block:is(.cm-note-embed, .cm-invalid-embed).cm-block-range-selected::before'));
+    expect(rule?.selectors).toContain("[data-semantic-block-paint='semantic']");
+    expect(rule?.declarations).toContain('background: transparent;');
+    expect(read(object)).toContain('var(--md-local-card-overhang, 0px)');
+    expect(read(object)).toContain('var(--md-local-card-end-reserve, 0px)');
+  });
+
   it('uses the shared small radius on the transient selection marquee', () => {
     const marquee = [...cssRules(paint)].find(rule => rule.selectors.trim() === '.cm-semantic-block-marquee');
     expect(marquee?.declarations).toContain('border-radius: var(--radius-sm);');
