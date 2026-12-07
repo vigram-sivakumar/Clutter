@@ -162,7 +162,8 @@ export function tableRootSelectionSnap(): Extension {
     // Semantic multi-range selection must not bypass the table invariant
     // on secondary ranges. Keep ordinary single/main-range behavior
     // unchanged; the semantic caller rejects any altered proposal.
-    if (tr.isUserEvent('select.semanticBlock') && tr.selection.ranges.length > 1) {
+    if ((tr.isUserEvent('select.semanticBlock') || tr.isUserEvent('input.semanticBlock') ||
+        tr.isUserEvent('undo') || tr.isUserEvent('redo')) && tr.selection.ranges.length > 1) {
       const ranges = tr.selection.ranges.map(range => {
         const anchor = snapPosition(tr.state, range.anchor, range.empty);
         const head = snapPosition(tr.state, range.head, range.empty);
