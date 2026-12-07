@@ -115,9 +115,9 @@ describe('blockSeparatorDecoration — lists', () => {
     destroyView(view);
   });
 
-  it('keeps a nested list at 6px throughout — parent/nested boundaries never jump to 12px', () => {
+  it('nested bullet list entry is tight and dedent uses normal spacing', () => {
     const view = mountView('- Parent item\n  - Nested item 1\n  - Nested item 2\n- Parent item 2');
-    expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.tight]);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.normal]);
     destroyView(view);
   });
 
@@ -158,28 +158,28 @@ describe('blockSeparatorDecoration — lists', () => {
   });
 });
 
-describe('blockSeparatorDecoration — task vs. unordered-list separator spacing', () => {
-  it('gives 12px between an unordered list item and a following task item, same BulletList', () => {
+describe('blockSeparatorDecoration — mixed list family spacing', () => {
+  it('gives 6px between an unordered list item and a following task item, same BulletList', () => {
     const view = mountView('- Item 1\n- [ ] Task 1');
-    expect(separatorHeights(view)).toEqual([SEPARATOR.normal]);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.tight]);
     destroyView(view);
   });
 
-  it('gives 12px between a task item and a following unordered list item, same BulletList', () => {
+  it('gives 6px between a task item and a following unordered list item, same BulletList', () => {
     const view = mountView('- [ ] Task 1\n- Item 1');
-    expect(separatorHeights(view)).toEqual([SEPARATOR.normal]);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.tight]);
     destroyView(view);
   });
 
-  it('gives 12px between an ordered list item and a following task item — unaffected, already a cross-construct boundary', () => {
+  it('gives 6px between an ordered list item and a following task item', () => {
     const view = mountView('1. Item 1\n- [ ] Task 1');
-    expect(separatorHeights(view)).toEqual([SEPARATOR.normal]);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.tight]);
     destroyView(view);
   });
 
-  it('gives 12px between a task item and a following ordered list item — unaffected, already a cross-construct boundary', () => {
+  it('gives 6px between a task item and a following ordered list item', () => {
     const view = mountView('- [ ] Task 1\n1. Item 1');
-    expect(separatorHeights(view)).toEqual([SEPARATOR.normal]);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.tight]);
     destroyView(view);
   });
 
@@ -196,7 +196,7 @@ describe('blockSeparatorDecoration — task vs. unordered-list separator spacing
   });
 });
 
-describe('blockSeparatorDecoration — unordered-list marker family', () => {
+describe('blockSeparatorDecoration — list marker family', () => {
   it('1. gives 6px between adjacent BulletList instances that use different markers, with no blank lines', () => {
     const view = mountView('- A\n+ B\n* C');
     expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight]);
@@ -239,29 +239,29 @@ describe('blockSeparatorDecoration — unordered-list marker family', () => {
     destroyView(view);
   });
 
-  it('8. BulletList -> OrderedList is unaffected by the family rule (different families; ordered-list behavior is out of scope for this change)', () => {
+  it('8. BulletList -> OrderedList shares tight spacing including blank lines', () => {
     const noBlank = mountView('- A\n1. B');
-    expect(separatorHeights(noBlank)).toEqual([SEPARATOR.normal]);
+    expect(separatorHeights(noBlank)).toEqual([SEPARATOR.tight]);
     destroyView(noBlank);
 
     const withBlank = mountView('- A\n\n1. B');
-    expect(separatorHeights(withBlank)).toEqual([SEPARATOR.normal, SEPARATOR.normal]);
+    expect(separatorHeights(withBlank)).toEqual([SEPARATOR.tight, SEPARATOR.tight]);
     destroyView(withBlank);
   });
 
-  it('9. OrderedList -> BulletList is unaffected by the family rule (different families; ordered-list behavior is out of scope for this change)', () => {
+  it('9. OrderedList -> BulletList shares tight spacing including blank lines', () => {
     const noBlank = mountView('1. A\n- B');
-    expect(separatorHeights(noBlank)).toEqual([SEPARATOR.normal]);
+    expect(separatorHeights(noBlank)).toEqual([SEPARATOR.tight]);
     destroyView(noBlank);
 
     const withBlank = mountView('1. A\n\n- B');
-    expect(separatorHeights(withBlank)).toEqual([SEPARATOR.normal, SEPARATOR.normal]);
+    expect(separatorHeights(withBlank)).toEqual([SEPARATOR.tight, SEPARATOR.tight]);
     destroyView(withBlank);
   });
 
   it('10. does not bridge across a heading sitting between two BulletList instances — the heading is real, non-blank content', () => {
     const view = mountView('- A\n# Heading\n+ B');
-    // "- A" -> "# Heading": the heading is genuinely entered (36), not a
+    // "- A" -> "# Heading": the heading is genuinely entered (40), not a
     // family bridge. "# Heading" -> "+ B": a normal heading-exit, 12 —
     // never 6, since the family rule's blank-line branch never applies
     // to a real content line.
@@ -287,9 +287,9 @@ describe('blockSeparatorDecoration — unordered-list marker family', () => {
     destroyView(view);
   });
 
-  it('12. nested lists remain governed by the existing shared-ancestor 6px behavior, unaffected by the new family rule', () => {
+  it('nested bullet list entry is tight and dedent uses normal spacing', () => {
     const view = mountView('- Parent item\n  - Nested item 1\n  - Nested item 2\n- Parent item 2');
-    expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.tight]);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.normal]);
     destroyView(view);
   });
 
@@ -408,58 +408,58 @@ describe('blockSeparatorDecoration — Image/Embed', () => {
 });
 
 describe('blockSeparatorDecoration — heading hierarchy', () => {
-  it('gives 36px above an H1 (ATX), and normal 12px below it', () => {
+  it('gives 40px above an H1 (ATX), and normal 12px below it', () => {
     const view = mountView('Paragraph\n# Heading 1\nParagraph');
     expect(separatorHeights(view)).toEqual([SEPARATOR.heading.h1, SEPARATOR.normal]);
     destroyView(view);
   });
 
-  it('gives 30px above an H2 (ATX)', () => {
+  it('gives 36px above an H2 (ATX)', () => {
     const view = mountView('Paragraph\n## Heading 2\nParagraph');
     expect(separatorHeights(view)).toEqual([SEPARATOR.heading.h2, SEPARATOR.normal]);
     destroyView(view);
   });
 
-  it('gives 24px above an H3 (ATX)', () => {
+  it('gives 28px above an H3 (ATX)', () => {
     const view = mountView('Paragraph\n### Heading 3\nParagraph');
     expect(separatorHeights(view)).toEqual([SEPARATOR.heading.h3, SEPARATOR.normal]);
     destroyView(view);
   });
 
-  it('gives 18px above H4/H5/H6 (ATX)', () => {
+  it('gives 20px above H4/H5/H6 and 8px below', () => {
     const h4 = mountView('Paragraph\n#### Heading 4\nParagraph');
-    expect(separatorHeights(h4)).toEqual([SEPARATOR.heading.h4, SEPARATOR.normal]);
+    expect(separatorHeights(h4)).toEqual([SEPARATOR.heading.h4, SEPARATOR.compact]);
     destroyView(h4);
 
     const h5 = mountView('Paragraph\n##### Heading 5\nParagraph');
-    expect(separatorHeights(h5)).toEqual([SEPARATOR.heading.h5, SEPARATOR.normal]);
+    expect(separatorHeights(h5)).toEqual([SEPARATOR.heading.h5, SEPARATOR.compact]);
     destroyView(h5);
 
     const h6 = mountView('Paragraph\n###### Heading 6\nParagraph');
-    expect(separatorHeights(h6)).toEqual([SEPARATOR.heading.h6, SEPARATOR.normal]);
+    expect(separatorHeights(h6)).toEqual([SEPARATOR.heading.h6, SEPARATOR.compact]);
     destroyView(h6);
   });
 
   it('resolves consecutive headings by the heading being entered, not the one being left', () => {
     const view = mountView('# Heading 1\n## Heading 2\n### Heading 3');
     // Line 1 gets no leading separator (first line of doc). Line 2 enters
-    // H2 (30), line 3 enters H3 (24) — never the departing heading's own
+    // H2 (36), line 3 enters H3 (28) — never the departing heading's own
     // height.
     expect(separatorHeights(view)).toEqual([SEPARATOR.heading.h2, SEPARATOR.heading.h3]);
     destroyView(view);
   });
 
-  it('a Setext H1 gets 36px above it, and its own internal text/underline boundary stays 12px', () => {
+  it('a Setext H1 gets 40px above it, and its own internal text/underline boundary stays 12px', () => {
     const view = mountView('Paragraph\n\nHeading 1\n=========\n\nParagraph');
     // Boundaries: Paragraph->blank (12), blank->"Heading 1" text line
-    // (entering SetextHeading1, 36), "Heading 1"->"=========" (internal
+    // (entering SetextHeading1, 40), "Heading 1"->"=========" (internal
     // Setext boundary, unaffected, 12), "========="->blank (12),
     // blank->Paragraph (12).
     expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.heading.h1, SEPARATOR.normal, SEPARATOR.normal, SEPARATOR.normal]);
     destroyView(view);
   });
 
-  it('a Setext H2 gets 30px above it', () => {
+  it('a Setext H2 gets 36px above it', () => {
     const view = mountView('Paragraph\n\nHeading 2\n---------\n\nParagraph');
     expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.heading.h2, SEPARATOR.normal, SEPARATOR.normal, SEPARATOR.normal]);
     destroyView(view);
@@ -472,7 +472,7 @@ describe('blockSeparatorDecoration — heading hierarchy', () => {
 
     // "Item"->blank (list-exit, 12, matching the existing list-exit rule
     // exercised elsewhere in this file), then blank->"# Heading" (no
-    // shared list ancestor any more, so heading hierarchy applies: 36).
+    // shared list ancestor any more, so heading hierarchy applies: 40).
     const afterExit = mountView('- Item\n\n# Heading');
     expect(separatorHeights(afterExit)).toEqual([SEPARATOR.normal, SEPARATOR.heading.h1]);
     destroyView(afterExit);
@@ -507,10 +507,7 @@ describe('blockSeparatorDecoration — list item body content before a genuine n
   // resolves to normal (12px) spacing, matching every other "list
   // boundary ending, following content not indented" case — instead of
   // inheriting 6px purely because the next line happens to carry a list
-  // marker. A nested List/Blockquote is exempt from this (stays 6px
-  // throughout, unchanged): it is itself list/quote flow, not a lazy-
-  // continuation leaf, so exiting it back to a sibling item is a normal
-  // list-internal dedent, not a "leaving the item's content" boundary.
+  // marker. A list dedent to a sibling marker now also uses normal spacing; quote flow retains tight spacing.
 
   it('task item -> embedded note -> next task item (the exact reported regression)', () => {
     const view = mountView('- [ ] Task list item\n    ![[Note]]\n- [ ] Next task');
@@ -542,27 +539,27 @@ describe('blockSeparatorDecoration — list item body content before a genuine n
     destroyView(view);
   });
 
-  it('a heading nested inside a list item -> next sibling item also gets 12px (only a nested List/Blockquote is exempt)', () => {
+  it('a heading nested inside a list item -> next sibling item also gets 12px (nested body exit)', () => {
     const view = mountView('- Item\n  # Heading\n- Item 2');
     expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.normal]);
     destroyView(view);
   });
 
-  it('a nested List is exempt — dedenting from a nested list back to the parent list stays 6px throughout, unordered', () => {
+  it('nested bullet list entry is tight and dedent uses normal spacing', () => {
     const view = mountView('- Parent item\n  - Nested item 1\n  - Nested item 2\n- Parent item 2');
-    expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.tight]);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.normal]);
     destroyView(view);
   });
 
-  it('a nested List is exempt — ordered list dedent stays 6px throughout', () => {
+  it('ordered list dedent uses 12px', () => {
     const view = mountView('1. Parent\n   1. Nested\n   2. Nested 2\n2. Parent 2');
-    expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.tight]);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.normal]);
     destroyView(view);
   });
 
-  it('a nested List is exempt — task list dedent stays 6px throughout', () => {
+  it('task list dedent uses 12px', () => {
     const view = mountView('- [ ] Parent\n  - [ ] Nested\n  - [ ] Nested 2\n- [ ] Parent 2');
-    expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.tight]);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.normal]);
     destroyView(view);
   });
 
@@ -603,7 +600,7 @@ describe('blockSeparatorDecoration — list item body content before a genuine n
     destroyView(view);
   });
 
-  it('mixed families: a bullet item with embed body content directly followed (no blank line) by an ordered-list item gets normal 12px, same as the existing bullet->ordered rule', () => {
+  it('mixed families: a bullet item with embed body content directly followed (no blank line) by an ordered-list item gets normal 12px, body exits never bridge across marker families', () => {
     const view = mountView('- Item\n  ![[Note]]\n1. Item 2');
     expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.normal]);
     destroyView(view);
@@ -671,5 +668,33 @@ describe('blockSeparatorDecoration — horizontal rules', () => {
     const view = mountView('a\n\n---\n***\n___\n\nb');
     expect(separatorHeights(view)).toEqual([SEPARATOR.normal, rule, rule, rule, rule, SEPARATOR.normal]);
     destroyView(view);
+  });
+});
+
+describe('Craft-inspired separator policy', () => {
+  it('owns the approved spacing values centrally', () => {
+    expect(SEPARATOR).toEqual({
+      normal: 12, tight: 6, compact: 8, none: 0, horizontalRule: 24,
+      heading: { h1: 40, h2: 36, h3: 28, h4: 20, h5: 20, h6: 20 },
+    });
+  });
+
+  it('groups a mixed list run but separates a marker-to-marker dedent', () => {
+    const view = mountView('- Parent\n  - Nested\n  - Other\n- Sibling\n1. Ordered\n- [ ] Task\n- Bullet');
+    expect(separatorHeights(view)).toEqual([6, 6, 12, 6, 6, 6]);
+  });
+
+  it('keeps a following heading entry and rule spacing ahead of a small heading exit', () => {
+    const headings = mountView('#### Small\n## Larger\nText');
+    expect(separatorHeights(headings)).toEqual([36, 12]);
+    const rule = mountView('#### Small\n***\nText');
+    expect(separatorHeights(rule)).toEqual([24, 24]);
+  });
+
+  it('keeps small-heading exit stable when a blank line is filled', () => {
+    const view = mountView('#### Small\n\nText');
+    expect(separatorHeights(view)).toEqual([8, 12]);
+    view.dispatch({ changes: { from: view.state.doc.line(2).from, insert: 'More' } });
+    expect(separatorHeights(view)).toEqual([8, 12]);
   });
 });
