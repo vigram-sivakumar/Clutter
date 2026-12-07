@@ -168,6 +168,7 @@ export function buildMoveDestinationItems(
         level,
         parentId,
         emoji: folder.metadata.icon,
+        ...(folder.metadata.iconImage && { iconImage: folder.metadata.iconImage }),
         ancestors: ancestors.length > 0 ? ancestors : undefined,
       });
 
@@ -175,7 +176,7 @@ export function buildMoveDestinationItems(
         membershipSelector.getVisibleChildFolders(folder.id),
         level + 1,
         folder.id,
-        [...ancestors, { id: folder.id, title: label.text, emoji: folder.metadata.icon }]
+        [...ancestors, { id: folder.id, title: label.text, emoji: folder.metadata.icon, ...(folder.metadata.iconImage && { iconImage: folder.metadata.iconImage }) }]
       );
     }
   }

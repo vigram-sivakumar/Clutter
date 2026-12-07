@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useItemSelection, type ItemSelection } from '@components/selection/useItemSelection';
 import type { SelectionMenuHandle } from '@components/selection/SelectionMenuHandle';
@@ -256,15 +258,16 @@ export function Notes({
   // Reused here so a row's compact Markdown rendering resolves
   // WikiLinks/Tags/embeds identically to the open page, not via a second
   // resolution implementation.
+  const resolveIconImage = useContext(IdentityImageContext);
   const resolveWikiLink = createWikiLinkResolver(
     vault,
     pageOperations,
     folderOperations,
     effectivePageState,
-    { openSystemFolder: openSystemFolderThrough(navigation) }
+    { openSystemFolder: openSystemFolderThrough(navigation), resolveIconImage }
   );
   const resolveTag = createTagResolver(navigation, effectivePageState);
-  const resolveEmbed = createPageEmbedResolver(vault, effectivePageState);
+  const resolveEmbed = createPageEmbedResolver(vault, effectivePageState, resolveIconImage);
 
   // Single owner of "which row's overflow menu/rename session is open" —
   // shared by every row FolderTree recurses through (SidebarRowActions),

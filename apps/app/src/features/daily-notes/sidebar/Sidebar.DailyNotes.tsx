@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { useRef, useState } from 'react';
 import { View } from '@app/layouts/sidebar/View/Sidebar.View';
 import { DailyNotesShortcuts } from '@features/daily-notes/shortcuts/DailyNotesShortcuts';
@@ -123,15 +125,16 @@ export function DailyNotes({
   // Same composition PageHost.tsx/Sidebar.Notes.tsx use to inject the page
   // editor's own WikiLink/Tag/embed resolution — cheap, stateless glue, not
   // worth memoizing (resolveTag.ts/resolveWikiLink.ts/resolvePageEmbed.ts).
+  const resolveIconImage = useContext(IdentityImageContext);
   const resolveWikiLink = createWikiLinkResolver(
     vault,
     pageOperations,
     folderOperations,
     effectivePageState,
-    { openSystemFolder: openSystemFolderThrough(navigation) }
+    { openSystemFolder: openSystemFolderThrough(navigation), resolveIconImage }
   );
   const resolveTag = createTagResolver(navigation, effectivePageState);
-  const resolveEmbed = createPageEmbedResolver(vault, effectivePageState);
+  const resolveEmbed = createPageEmbedResolver(vault, effectivePageState, resolveIconImage);
 
   return (
     <View

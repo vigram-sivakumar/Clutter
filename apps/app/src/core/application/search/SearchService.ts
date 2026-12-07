@@ -47,6 +47,7 @@ export interface SearchResult {
   /** The page's folders, outermost first. */
   readonly folders: readonly string[];
   readonly icon: string | null;
+  readonly iconImage?: string;
   /** The best place the query was found. */
   readonly matchedBy: MatchClass;
   /** Found only by tolerating a typo in the title or an alias — shown as a "close match". */
@@ -482,6 +483,7 @@ export class SearchService {
       titleHighlights: highlightRanges(title, tokens, true),
       folders: this.folderNames(folderId),
       icon: page ? page.metadata.icon : null,
+      ...(page?.metadata.iconImage && { iconImage: page.metadata.iconImage }),
       matchedBy: hit.cls,
       closeMatch: hit.fuzzy,
       moreMatches: hit.moreMatches,
@@ -513,6 +515,7 @@ export class SearchService {
       titleHighlights: highlightRanges(title, tokens, true),
       folders: this.folderNames(parentId),
       icon: folder ? folder.metadata.icon : null,
+      ...(folder?.metadata.iconImage && { iconImage: folder.metadata.iconImage }),
       matchedBy: hit.cls,
       closeMatch: hit.fuzzy,
       moreMatches: 0,

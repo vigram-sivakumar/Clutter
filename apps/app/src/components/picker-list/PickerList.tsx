@@ -346,11 +346,13 @@ export function PickerList({
                       className="picker-list__icon"
                       icon={item.icon ?? leadingIcon}
                       emoji={item.emoji}
+                      iconImage={item.iconImage}
                     />
                   </span>
                 ) : (
                   <FolderLeading
                     emoji={item.emoji}
+                      iconImage={item.iconImage}
                     isEmpty={isEmpty}
                     hasCaret={hasCaret}
                     isExpanded={!isSearching && expandedIds.has(item.id)}

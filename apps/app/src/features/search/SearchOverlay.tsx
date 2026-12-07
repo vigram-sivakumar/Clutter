@@ -509,6 +509,7 @@ function SearchOverlayContent({
             tabIndex={-1}
             icon={iconFor(result)}
             emoji={result.icon}
+            iconImage={result.iconImage}
             title={result.title}
             pills={pillsFor(result, trimmed === '')}
             badges={badgesFor(result)}

@@ -28,6 +28,7 @@ export function templateItems(
       id: template.id,
       title: template.values.name,
       emoji: template.emoji,
+      ...(template.iconImage && { iconImage: template.iconImage }),
       level: 0,
       parentId: null,
       // The folder's default template is identified by the Default pill.

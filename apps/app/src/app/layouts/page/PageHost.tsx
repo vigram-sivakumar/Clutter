@@ -2693,7 +2693,7 @@ export function PageHost({
               const effective = application.effectivePageState.getPage(
                 sourcePage.id
               );
-              const { icon, emoji } = resolvePageIdentityIcon(
+              const { icon, emoji, iconImage } = resolvePageIdentityIcon(
                 sourcePage,
                 effective,
                 vault.isFolderWithinReservedFolder(
@@ -2708,6 +2708,7 @@ export function PageHost({
                 ).text,
                 icon,
                 emoji,
+                ...(iconImage && { iconImage }),
               };
             }}
             resolveWikiLink={resolveWikiLink}

@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { taskInboxPath } from '@core/vault/initialize/ReservedResources';
 import type { Vault } from '@core/vault/models';
 import type { SourcedTask } from '@core/application/page/EffectivePageState';
@@ -77,11 +79,13 @@ export function Tasks({
   // use to inject the page editor's own WikiLink/Tag/embed resolution —
   // cheap, stateless glue, not worth memoizing
   // (resolveTag.ts/resolveWikiLink.ts/resolvePageEmbed.ts).
+  const resolveIconImage = useContext(IdentityImageContext);
   const resolveWikiLink = createWikiLinkResolver(vault, pageOperations, folderOperations, effectivePageState, {
     openSystemFolder: openSystemFolderThrough(navigation),
+    resolveIconImage,
   });
   const resolveTag = createTagResolver(navigation, effectivePageState);
-  const resolveEmbed = createPageEmbedResolver(vault, effectivePageState);
+  const resolveEmbed = createPageEmbedResolver(vault, effectivePageState, resolveIconImage);
 
   // Clicking a task opens its source note — the same PageOperations.open()
   // every other sidebar entry (FolderTree, DailyNotesList) already uses,

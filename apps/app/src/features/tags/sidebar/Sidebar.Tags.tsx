@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { useState } from 'react';
 
 import { View } from '@app/layouts/sidebar/View/Sidebar.View';
@@ -118,15 +120,16 @@ export function Tags({
   // Same composition Sidebar.Notes.tsx uses to inject the page editor's
   // own WikiLink/Tag/embed resolution into a Note row's compact Markdown
   // title rendering — cheap, stateless glue, not worth memoizing.
+  const resolveIconImage = useContext(IdentityImageContext);
   const resolveWikiLink = createWikiLinkResolver(
     vault,
     pageOperations,
     folderOperations,
     effectivePageState,
-    { openSystemFolder: openSystemFolderThrough(navigation) }
+    { openSystemFolder: openSystemFolderThrough(navigation), resolveIconImage }
   );
   const resolveTag = createTagResolver(navigation, effectivePageState);
-  const resolveEmbed = createPageEmbedResolver(vault, effectivePageState);
+  const resolveEmbed = createPageEmbedResolver(vault, effectivePageState, resolveIconImage);
 
   // Independent "which note row's menu/rename session is open" state for
   // the expanded-tag note list — see the editingId doc comment above.

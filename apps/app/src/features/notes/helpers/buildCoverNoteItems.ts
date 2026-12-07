@@ -34,7 +34,7 @@ export function buildCoverNoteItems(
       if (!folder) {
         break;
       }
-      chain.unshift({ id: folder.id, title: getFolderDisplayLabel(folder).text, emoji: folder.metadata.icon });
+      chain.unshift({ id: folder.id, title: getFolderDisplayLabel(folder).text, emoji: folder.metadata.icon, ...(folder.metadata.iconImage && { iconImage: folder.metadata.iconImage }) });
       current = folder.parentId;
     }
     return chain;
@@ -62,6 +62,7 @@ export function buildCoverNoteItems(
         // The row reads `24 Aug`; the note is also found by its date as written elsewhere.
         ...(isDaily && { searchText: dailyNoteSearchText(page.name) }),
         emoji: isDaily ? null : page.metadata.icon,
+        ...(page.metadata.iconImage && { iconImage: page.metadata.iconImage }),
         icon: getPageIcon(page.type, isDaily && isToday(page.name)),
         level: 0,
         parentId: null,

@@ -9,6 +9,7 @@ export interface SearchEntryProps extends Omit<EntryProps, 'children' | 'leading
   /** The leading icon, or — when `emoji` is set — the emoji shown in its place. */
   readonly icon: SystemIcon;
   readonly emoji?: string | null;
+  readonly iconImage?: string | null;
   readonly title: string;
   /** Small pills beside the title: what kind of thing this is (Template, PDF, …), the alias it was found by. */
   readonly pills?: readonly SearchEntryPill[];
@@ -73,7 +74,7 @@ function withMatches(text: string, ranges: readonly SearchEntryRange[] | undefin
  * The excerpt is `.search-entry__excerpt`, so a host can tell a click on it from a click on the rest of the row.
  */
 export const SearchEntry = forwardRef<HTMLDivElement, SearchEntryProps>(function SearchEntry(
-  { icon, emoji, title, pills = [], badges = [], path, excerpt, more, titleMatches, excerptMatches, className, ...entryProps },
+  { icon, emoji, iconImage, title, pills = [], badges = [], path, excerpt, more, titleMatches, excerptMatches, className, ...entryProps },
   ref
 ) {
   return (
@@ -83,7 +84,7 @@ export const SearchEntry = forwardRef<HTMLDivElement, SearchEntryProps>(function
       className={['search-entry', className].filter(Boolean).join(' ')}
       leading={
         <span className="search-entry__leading">
-          <AppIcon className="search-entry__icon" icon={icon} emoji={emoji} />
+          <AppIcon className="search-entry__icon" icon={icon} emoji={emoji} iconImage={iconImage} />
         </span>
       }
       trailing={more ? <span className="search-entry__meta">{more}</span> : undefined}

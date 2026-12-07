@@ -36,6 +36,7 @@ export interface TaskSourceLink {
   readonly label: string;
   readonly icon: 'tray' | 'note' | 'calendarNote' | 'calendarDot' | 'template';
   readonly emoji: string | null;
+  readonly iconImage?: string;
 }
 
 /** One All Tasks row's worth of data: the task, where it lives, and its raw property values (what the shared sort engine and layouts read). */
@@ -246,6 +247,7 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
         label={source.label}
         icon={source.icon}
         emoji={source.emoji}
+        iconImage={source.iconImage}
         onOpen={() => onOpenTask(task)}
       />
     );

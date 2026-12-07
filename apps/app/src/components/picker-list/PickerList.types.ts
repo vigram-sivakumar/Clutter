@@ -5,6 +5,7 @@ export interface PickerListAncestor {
   id: string;
   title: string;
   emoji?: string | null;
+  iconImage?: string | null;
 }
 
 export interface PickerListItem {
@@ -13,6 +14,7 @@ export interface PickerListItem {
   /** Extra text the item is found by, beyond its `title` (a Daily Note's other date spellings). Matched with `matchesSearchText`. */
   searchText?: string;
   emoji?: string | null;
+  iconImage?: string | null;
   level: number;
   /** This item's ancestor chain, root-first — each entry carries its own folder's title/emoji, so a search-result breadcrumb can show every segment's own icon instead of only the leaf's. */
   ancestors?: PickerListAncestor[];
