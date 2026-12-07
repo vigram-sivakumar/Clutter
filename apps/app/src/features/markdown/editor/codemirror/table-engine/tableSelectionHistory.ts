@@ -2,7 +2,7 @@ import { invertedEffects } from '@codemirror/commands';
 import { EditorState, StateEffect, Transaction } from '@codemirror/state';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { projectableTableSnapshot } from './tableModel';
-import { semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { type TableInteraction } from './tableInteraction';
 
 export interface SelectionBookmark {
@@ -70,9 +70,9 @@ export function newMarkdownTableSource(tr: Transaction): { from: number; to: num
 }
 
 export const selectNewMarkdownTable = EditorState.transactionExtender.of(tr => {
-  // Compatibility for isolated table consumers; the editable root's
-  // semantic filter composes the native range into the original edit.
-  if (tr.startState.field(semanticBlockMode, false) !== undefined) return null;
+  // Keep the established creation bookmark only when the semantic
+  // filter could not resolve the new table to a canonical root range.
+  if (tr.effects.some(effect => effect.is(setSemanticBlockMode) && effect.value)) return null;
   const candidate = newMarkdownTableSource(tr);
   if (!candidate) return null;
   return { effects: tableSelectionTransition.of({
