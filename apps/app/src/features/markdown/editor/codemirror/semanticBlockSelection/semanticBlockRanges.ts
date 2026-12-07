@@ -1,7 +1,6 @@
 import { foldedRanges, syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import { EditorSelection, type EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import type { EditorView } from '@codemirror/view';
 import { isStandaloneEmbed } from '../embed/embedBlockBoundaries';
 
 /**
@@ -102,7 +101,7 @@ export function semanticBlocks(state: EditorState): readonly SemanticBlockRange[
   return result;
 }
 
-function blockIndexAt(blocks: readonly SemanticBlockRange[], pos: number): number {
+export function blockIndexAt(blocks: readonly SemanticBlockRange[], pos: number): number {
   return blocks.findIndex(block => pos >= block.from && pos <= block.to);
 }
 
@@ -133,26 +132,54 @@ export function semanticBlockSpan(
   return first <= last ? EditorSelection.single(from, to) : EditorSelection.single(to, from);
 }
 
-/** Exact native range validation, not an independent selected-block list. */
-export function selectedSemanticBlocks(state: EditorState): readonly SemanticBlockRange[] | null {
-  const { ranges, main } = state.selection;
-  if (ranges.length !== 1 || main.empty || intersectsSemanticFold(state, main.from, main.to)) return null;
+/** Validate every native range, including non-contiguous selection. */
+export function selectedSemanticBlocks(state: EditorState, selection = state.selection): readonly SemanticBlockRange[] | null {
   const blocks = semanticBlocks(state);
   if (!blocks) return null;
-  const first = blocks.findIndex(block => block.from === main.from);
-  const last = blocks.findIndex(block => block.to === main.to);
-  return first >= 0 && last >= first ? blocks.slice(first, last + 1) : null;
+  const result: SemanticBlockRange[] = [];
+  for (const range of selection.ranges) {
+    if (range.empty || intersectsSemanticFold(state, range.from, range.to)) return null;
+    const first = blocks.findIndex(block => block.from === range.from);
+    const last = blocks.findIndex(block => block.to === range.to);
+    if (first < 0 || last < first) return null;
+    result.push(...blocks.slice(first, last + 1));
+  }
+  return result.length ? result : null;
 }
 
-/**
- * Explicit experiment entry point. Native root selection and admission
- * remain authoritative. No keymap, pointer handler, UI or production
- * extension registration until the existing owner integration is proven.
+/** Canonical contiguous runs preserve intervening source separators.
+ * Disjoint runs never select a skipped block or a parked caret.
  */
-export function selectSemanticBlockSpan(view: EditorView, anchor: number, head: number): boolean {
-  if (view.state.readOnly || view.composing) return false;
-  const selection = semanticBlockSpan(view.state, anchor, head);
-  if (!selection) return false;
-  view.dispatch({ selection, userEvent: 'select.semanticBlock', scrollIntoView: true });
-  return view.state.selection.eq(selection);
+export function selectionForBlocks(
+  state: EditorState, members: readonly SemanticBlockRange[], head: SemanticBlockRange,
+): EditorSelection | null {
+  const blocks = semanticBlocks(state);
+  if (!blocks || !members.length) return null;
+  const selected = new Set(members.map(block => block.from));
+  const ranges: ReturnType<typeof EditorSelection.range>[] = [];
+  let main = 0;
+  for (let index = 0; index < blocks.length; index++) {
+    const first = blocks[index];
+    if (!selected.has(first.from)) continue;
+    let last = first;
+    while (index + 1 < blocks.length && selected.has(blocks[index + 1].from)) last = blocks[++index];
+    if (intersectsSemanticFold(state, first.from, last.to)) return null;
+    if (head.from >= first.from && head.to <= last.to) main = ranges.length;
+    ranges.push(head.from === first.from && first !== last
+      ? EditorSelection.range(last.to, first.from)
+      : EditorSelection.range(first.from, last.to));
+  }
+  return ranges.length ? EditorSelection.create(ranges, main) : null;
+}
+
+export function toggleSemanticBlock(state: EditorState, position: number): EditorSelection | null {
+  const blocks = semanticBlocks(state);
+  const selected = selectedSemanticBlocks(state);
+  if (!blocks || !selected) return null;
+  const target = blocks[blockIndexAt(blocks, position)];
+  if (!target) return null;
+  const next = selected.includes(target) ? selected.filter(block => block !== target) : [...selected, target];
+  // Keep at least one selected unit. Escape is the explicit mode exit.
+  if (!next.length) return null;
+  return selectionForBlocks(state, next, next.includes(target) ? target : next[next.length - 1]);
 }
