@@ -9,6 +9,7 @@
 }
 .placeholder {
   color: var(--foreground-tertiary);
+  opacity: var(--opacity-low);
 }
 
 /* Single-line truncation: one line, overflow cut with an ellipsis. Put it on the text element itself, and

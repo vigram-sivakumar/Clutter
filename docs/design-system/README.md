@@ -318,3 +318,8 @@ Owner clarified that document separators mean the page header and reference divi
 #### Markdown horizontal rule contrast — 2026-12-07
 
 Owner approved a dedicated scoped Markdown divider colour: light neutral-300 (#B4B4B4), dark neutral-600 (#515151). The shared Markdown stylesheet is imported by the editor and static note preview; all horizontal-rule variants consume the same local custom property. Existing structural table borders and subtle page header/reference separators remain unchanged. No new global border token or geometry changes. Native visual verification and automated regression pending.
+
+
+#### Placeholder opacity — 2026-12-07
+
+Owner retained low/medium/high opacity names and values, and approved low (30%) for text placeholders. Page title (including read-only and public-site equivalent), shared EditableText, Input, placeholder utility and new-property placeholder text use opacity-low with their existing foreground-tertiary colour. Persisted sidebar fallback labels, property icon, image placeholders, unresolved/invalid status styles and disabled states are unchanged. No layout or token changes. At 30% over tertiary foreground, placeholder contrast is intentionally faint; native visual verification pending. Updated typography assertions; no full regression or main merge.

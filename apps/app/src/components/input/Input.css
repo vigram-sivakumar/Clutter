@@ -84,6 +84,7 @@
 
 .input__field::placeholder {
   color: var(--foreground-tertiary);
+  opacity: var(--opacity-low);
 }
 
 .input__field:disabled {

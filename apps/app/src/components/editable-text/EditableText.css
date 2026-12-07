@@ -76,7 +76,7 @@
   content: attr(data-placeholder);
   color: var(--foreground-tertiary);
 
-  opacity: var(--opacity-medium);
+  opacity: var(--opacity-low);
 
   pointer-events: none;
   user-select: none;

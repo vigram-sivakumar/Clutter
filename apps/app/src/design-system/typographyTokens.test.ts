@@ -330,12 +330,21 @@ describe('canonical document typography consumers', () => {
     expect(fontSizes('features/markdown/editor/codemirror/embed/NoteEmbedWidget.css', '.cm-note-embed__icon-wrap--emoji')).toEqual(['var(--icon-emoji-inline)']);
   });
 
+  it('uses low opacity for shared input and property text placeholders', () => {
+    const input = [...cssRules('components/input/Input.css')];
+    expect(input.find(({ selectors }) => selectors.trim() === '.input__field::placeholder')?.declarations).toContain('opacity: var(--opacity-low);');
+    const utilities = [...cssRules('design-system/styles/utilities.css')];
+    expect(utilities.find(({ selectors }) => selectors.trim() === '.placeholder')?.declarations).toContain('opacity: var(--opacity-low);');
+    const property = [...cssRules('app/layouts/page/AddPropertyRow.css')];
+    expect(property.find(({ selectors }) => selectors.trim() === '.property-list__new-row .property-list__placeholder')?.declarations).toContain('opacity: var(--opacity-low);');
+  });
+
   it('keeps title weight, placeholder opacity and non-sans tracking on their owners', () => {
     const title = [...cssRules('app/layouts/page/header/Page.Title.css')];
     expect(title.find(({ selectors }) => selectors.trim() === '.page-title')?.declarations).toContain('font-weight: var(--fw-bold);');
-    expect(title.find(({ selectors }) => selectors.trim() === '.page-title__placeholder')?.declarations).toContain('opacity: var(--opacity-medium);');
+    expect(title.find(({ selectors }) => selectors.trim() === '.page-title__placeholder')?.declarations).toContain('opacity: var(--opacity-low);');
     const editable = [...cssRules('components/editable-text/EditableText.css')];
-    expect(editable.find(({ selectors }) => selectors.trim() === ".editable-text[data-empty='true']::before")?.declarations).toContain('opacity: var(--opacity-medium);');
+    expect(editable.find(({ selectors }) => selectors.trim() === ".editable-text[data-empty='true']::before")?.declarations).toContain('opacity: var(--opacity-low);');
     for (const [path, selector] of [
       [editor, '.cm-editor .tok-emphasis'],
       [editor, '.cm-editor .tok-code'],
