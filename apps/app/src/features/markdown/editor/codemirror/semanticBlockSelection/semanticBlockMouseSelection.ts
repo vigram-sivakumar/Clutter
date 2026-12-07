@@ -3,8 +3,8 @@ import { ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view';
 import { hasOpenOverlay } from '../../../../../components/overlay/hooks/useEscape';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { edgeScroll, findVerticalScrollAncestor, visibleScrollBounds } from '../selectionDragScroll';
-import { textBlock } from '../fencedCode/fencedCodeBlockGeometry';
-import { applySemanticSelection, inSemanticBlockMode } from './semanticBlockMode';
+import { docRelativeBase, fencedCodeVisualBounds, textBlock } from '../fencedCode/fencedCodeBlockGeometry';
+import { applySemanticSelection, inSemanticBlockMode, selectAtomicBlock } from './semanticBlockMode';
 import { semanticBlockSpan, semanticBlocks, toggleSemanticBlock } from './semanticBlockRanges';
 
 /**
@@ -23,6 +23,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     lane.setAttribute('aria-hidden', 'true');
     view.dom.appendChild(lane);
     lane.addEventListener('pointerdown', this.begin);
+    view.dom.addEventListener('mousedown', this.onSurfaceMouseDown, true);
     this.lane = lane;
   }
 
@@ -64,6 +65,80 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     }
     return best.from;
   }
+
+
+  /** The code card is editable: only pixels beyond the rendered code
+   * are a block-selection target. Use actual visual-line text rectangles
+   * (wrapping, proportional syntax tokens, zoom and scrolling), not
+   * character counts or a guessed monospace width. */
+  private isEmptyCodeArea(line: HTMLElement, event: MouseEvent): boolean {
+    const doc = line.ownerDocument;
+    const range = doc.createRange();
+    if (typeof range.getClientRects !== 'function') return false;
+    const walker = doc.createTreeWalker(line, 4); // NodeFilter.SHOW_TEXT
+    let hasTextAtY = false, right = -Infinity, left = Infinity;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (!parent || parent.closest('button, [contenteditable="false"], .cm-widgetBuffer')) continue;
+      range.selectNodeContents(node);
+      for (const rect of Array.from(range.getClientRects())) {
+        if (rect.width <= 0 || event.clientY < rect.top || event.clientY > rect.bottom) continue;
+        hasTextAtY = true;
+        right = Math.max(right, rect.right);
+        left = Math.min(left, rect.left);
+      }
+    }
+    // A click in the normal editable column of an empty physical line
+    // is still a caret target. Preserve that essential code-edit path.
+    if (!hasTextAtY) {
+      const position = this.view.posAtCoords({ x: event.clientX, y: event.clientY });
+      const caret = position === null ? null : this.view.coordsAtPos(position);
+      return caret !== null && event.clientX > caret.right + 12;
+    }
+    return event.clientX > right + 2 || event.clientX < left - 2;
+  }
+
+  private onSurfaceMouseDown = (event: MouseEvent): void => {
+    const view = this.view;
+    const target = event.target;
+    if (event.button !== 0 || event.detail > 1 || event.defaultPrevented || event.altKey ||
+        view.state.readOnly || view.composing || hasOpenOverlay() || completionStatus(view.state) !== null ||
+        !(target instanceof Element) || target.closest('.cm-editor') !== view.dom ||
+        target.closest('button, a, input, textarea, select, [role="button"], [data-cell], td, th, .cm-media-control, .cm-pdf-control, .cm-table-widget, .cm-media-block, .cm-semantic-selection-lane')) return;
+    const content = view.contentDOM.getBoundingClientRect();
+    if (event.clientX < content.left || event.clientX > content.right ||
+        event.clientY < content.top || event.clientY > content.bottom) return;
+    const blocks = semanticBlocks(view.state);
+    if (!blocks) return;
+    // A narrow media card may leave unused space in its owned physical
+    // line. Use widget provenance and real vertical geometry. Never
+    // intercept the widget's own controls, double-click or resize path.
+    for (const widget of Array.from(view.contentDOM.querySelectorAll<HTMLElement>(
+      '.cm-media-block[data-block-range-from][data-block-range-to], .cm-table-widget[data-block-range-from][data-block-range-to]'))) {
+      if (widget.closest('.cm-editor') !== view.dom) continue;
+      if (widget.dataset.sourceRevealed === 'true' || widget.dataset.imageSourceRevealed === 'true') continue;
+      const rect = widget.getBoundingClientRect();
+      if (event.clientY < rect.top || event.clientY >= rect.bottom ||
+          (event.clientX >= rect.left && event.clientX <= rect.right)) continue;
+      if (selectAtomicBlock(view, Number(widget.dataset.blockRangeFrom), Number(widget.dataset.blockRangeTo), event)) {
+        event.preventDefault(); event.stopPropagation(); return;
+      }
+    }
+    // No paragraph/list/quote hit testing. Only a top-level fenced
+    // card is eligible for this new empty-area interaction.
+    const line = target.closest<HTMLElement>('.cm-line.cm-code-block-line');
+    if (!line || !this.isEmptyCodeArea(line, event)) return;
+    const y = event.clientY - docRelativeBase(view).top;
+    const block = blocks.find(unit => {
+      if (unit.kind !== 'FencedCode') return false;
+      const bounds = fencedCodeVisualBounds(view, unit);
+      return y >= bounds.top && y < bounds.bottom;
+    });
+    if (block && selectAtomicBlock(view, block.from, block.to, event)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
 
   private begin = (event: PointerEvent) => {
     const view = this.view;
@@ -161,6 +236,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
 
   destroy(): void {
     this.cancel();
+    this.view.dom.removeEventListener('mousedown', this.onSurfaceMouseDown, true);
     this.lane.removeEventListener('pointerdown', this.begin);
     this.lane.remove();
   }
