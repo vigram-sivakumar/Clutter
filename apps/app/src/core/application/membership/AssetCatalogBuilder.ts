@@ -130,6 +130,12 @@ export class AssetCatalogBuilder {
       }
     };
 
+    const useIcon = (reference: string | null | undefined, referrer: AssetReference['referrer']) => {
+      if (!reference) return;
+      const resource = resolveLocal(root, resourcesByPath, reference);
+      if (resource?.kind === 'image') use(drafts.get(resource.id), 'icon', referrer);
+    };
+
     for (const page of pages) {
       const referrer = { kind: 'page', id: page.id } as const;
 
@@ -148,12 +154,14 @@ export class AssetCatalogBuilder {
         use(draftFor(source, 'image'), 'embed', referrer);
       }
 
+      useIcon(page.metadata.iconImage, referrer);
       if (page.metadata.cover && !page.metadata.coverHidden) {
         use(draftFor(page.metadata.cover, 'image'), 'cover', referrer);
       }
     }
 
     for (const folder of folders) {
+      useIcon(folder.metadata.iconImage, { kind: 'folder', id: folder.id });
       if (folder.metadata.cover && !folder.metadata.coverHidden) {
         use(draftFor(folder.metadata.cover, 'image'), 'cover', { kind: 'folder', id: folder.id });
       }

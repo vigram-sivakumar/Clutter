@@ -76,6 +76,8 @@ function setup(world: World) {
     }),
     writePageCover: vi.fn(async (id: string, cover: string) => void writes.pageCover.push({ id, cover })),
     writeFolderCover: vi.fn(async (id: string, cover: string) => void writes.folderCover.push({ id, cover })),
+    writePageIcon: vi.fn(async () => {}),
+    writeFolderIcon: vi.fn(async () => {}),
     writeAvatar: vi.fn(async (reference: string) => void writes.avatar.push(reference)),
   };
 
@@ -411,5 +413,45 @@ describe('asset relocation guard (ADR-083)', () => {
     expect(result.complete).toBe(false);
     expect(result.failed).toEqual([expect.objectContaining({ id: 'a', usage: 'text', message: 'relocation superseded' })]);
     expect(writes.body).toEqual([]);
+  });
+});
+
+describe('image identity references', () => {
+  it('rewrites note and folder image identities through guarded writers, counting each owner once', async () => {
+    const page = note('a', 'Unchanged body', { cover: 'Assets/logo.png' });
+    const project = folder('Projects', 'Assets/logo.png');
+    const { planned, deps, writes } = plan({
+      resources: [logo],
+      pages: [{ ...page, metadata: { ...page.metadata, iconImage: 'Assets/logo.png' } }],
+      folders: [{ ...project, metadata: { ...project.metadata, iconImage: 'Assets/logo.png' } }],
+    });
+    const result = await planned;
+    expect(result.referenceCount).toBe(2);
+    expect(await result.commit()).toMatchObject({ complete: true, updated: 2 });
+    expect(deps.writePageIcon).toHaveBeenCalledWith('a', 'Docs/logo.png', 'Assets/logo.png', expect.objectContaining({ assertCurrent: expect.any(Function) }));
+    expect(deps.writeFolderIcon).toHaveBeenCalledWith('Projects', 'Docs/logo.png', 'Assets/logo.png', expect.objectContaining({ assertCurrent: expect.any(Function) }));
+    expect(writes.body).toEqual([]);
+  });
+
+  it('refuses a move referenced by an archived folder icon', async () => {
+    const project = folder('Projects');
+    const { planned } = plan({
+      resources: [logo],
+      folders: [{ ...project, metadata: { ...project.metadata, iconImage: 'Assets/logo.png' } }],
+      archivedFolders: ['Projects'],
+    });
+    expect((await refusal(planned)).reason).toBe('archived-folder');
+  });
+
+  it('does not invoke the icon writer when the move has been superseded', async () => {
+    const page = note('a', '');
+    const { planned, deps } = plan({
+      resources: [logo],
+      pages: [{ ...page, metadata: { ...page.metadata, iconImage: 'Assets/logo.png' } }],
+    });
+    const result = await (await planned).commit(() => { throw new Error('superseded'); });
+    expect(result.complete).toBe(false);
+    expect(result.failed).toEqual([expect.objectContaining({ usage: 'icon', id: 'a' })]);
+    expect(deps.writePageIcon).not.toHaveBeenCalled();
   });
 });

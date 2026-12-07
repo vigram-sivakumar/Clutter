@@ -14,6 +14,7 @@ export type ExistingNoteMetadata = Partial<
   Pick<
     PageMetadata,
     | 'icon'
+    | 'iconImage'
     | 'cover'
     | 'coverCredit'
     | 'coverHidden'
@@ -44,7 +45,7 @@ export function inverseMetadataPatch(
   const before: Record<string, unknown> = {};
 
   for (const key of Object.keys(patch) as (keyof EditablePageMetadata)[]) {
-    before[key] = existing[key as keyof ExistingNoteMetadata] ?? defaults[key];
+    before[key] = key === 'iconImage' ? existing.iconImage ?? null : existing[key as keyof ExistingNoteMetadata] ?? defaults[key];
   }
 
   return before as Partial<EditablePageMetadata>;
@@ -64,6 +65,15 @@ export function metadataPatchStillApplicable(
   const safe: Record<string, unknown> = {};
 
   for (const key of Object.keys(apply) as (keyof EditablePageMetadata)[]) {
+    // Icon and iconImage form one identity. A later edit to either must
+    // prevent undo/redo from clearing the other through patch normalization.
+    if (key === 'icon' || key === 'iconImage') {
+      if ((current.icon ?? null) === (expect.icon ?? null) &&
+          (current.iconImage ?? null) === (expect.iconImage ?? null)) {
+        safe[key] = apply[key];
+      }
+      continue;
+    }
     const held = current[key as keyof ExistingNoteMetadata] ?? defaults[key];
     const wanted = expect[key] ?? defaults[key];
 
@@ -129,12 +139,9 @@ export function pickTemplateMetadataToMerge(
     -readonly [K in keyof EditablePageMetadata]?: EditablePageMetadata[K];
   } = {};
 
-  if (
-    inherited.icon &&
-    !existing.icon &&
-    noteType !== 'daily-note'
-  ) {
-    patch.icon = inherited.icon;
+  if (!existing.icon && !existing.iconImage && noteType !== 'daily-note') {
+    if (inherited.iconImage) patch.iconImage = inherited.iconImage;
+    else if (inherited.icon) patch.icon = inherited.icon;
   }
 
   if (inherited.cover && !existing.cover) {

@@ -234,6 +234,7 @@ export interface EditOptions {
   readonly allowArchived?: boolean;
   readonly referenceGuard?: ReferenceMutationGuard;
   readonly expectedCover?: string;
+  readonly expectedIconImage?: string;
 }
 
 /** What the save-failure UI shows for a page. See PageOperations.saveFailureStatus(). */
@@ -2545,6 +2546,7 @@ export class PageOperations {
             throw new Error(`Cannot edit archived page: ${pageId}. Restore it before editing.`);
           }
           if (options.expectedCover !== undefined && current.metadata.cover?.trim() !== options.expectedCover) return null;
+          if (options.expectedIconImage !== undefined && current.metadata.iconImage?.trim() !== options.expectedIconImage) return null;
           return this.withEditedKeysCanonicalized(current, patch);
         },
       });

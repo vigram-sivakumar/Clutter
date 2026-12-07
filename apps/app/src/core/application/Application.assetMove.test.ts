@@ -593,3 +593,49 @@ describe('ADR-083 reference intent at the actual mutation boundary', () => {
     expect(await text(ROOT + '/Docs/Owned/.folder.md')).toContain('Docs/Owned/logo.png');
   });
 });
+
+describe('image identities at the relocation mutation boundary', () => {
+  it('updates note and folder icon paths through the ordinary guarded metadata writes', async () => {
+    const p = note('identity', 'Body');
+    const f = folder('proj', 'Proj');
+    const { application, vault, text } = await openSpace({
+      resources: [image('logo.png', assets)],
+      pages: [{ ...p, metadata: { ...p.metadata, iconImage: 'Assets/logo.png' } }],
+      folders: [{ ...f, metadata: { ...f.metadata, iconImage: 'Assets/logo.png' } }],
+      allow: true,
+    });
+    expect(await application.resourceOperations.moveResource('logo.png', 'docs')).toMatchObject({ complete: true, updated: 2 });
+    expect(vault.getPage('identity')?.metadata.iconImage).toBe('Docs/logo.png');
+    expect(vault.getFolder('proj')?.metadata.iconImage).toBe('Docs/logo.png');
+    expect(await text(p.path)).toContain('iconImage: Docs/logo.png');
+    expect(await text(f.path + '/.folder.md')).toContain('iconImage: Docs/logo.png');
+  });
+
+  it('does not overwrite an emoji chosen after move planning', async () => {
+    const p = note('identity', 'Body');
+    const f = folder('proj', 'Proj');
+    const { application, vault, text } = await openSpace({
+      resources: [image('logo.png', assets)],
+      pages: [{ ...p, metadata: { ...p.metadata, iconImage: 'Assets/logo.png' } }],
+      folders: [{ ...f, metadata: { ...f.metadata, iconImage: 'Assets/logo.png' } }],
+      allow: true,
+    });
+    const ops = application.pageOperations;
+    const folders = application.folderOperations;
+    const realPage = ops.updateMetadata.bind(ops);
+    const realFolder = folders.updateMetadata.bind(folders);
+    vi.spyOn(ops, 'updateMetadata').mockImplementation(async (id, patch, options) => {
+      if (options?.expectedIconImage !== undefined) await realPage(id, { icon: '🚀' });
+      return realPage(id, patch, options);
+    });
+    vi.spyOn(folders, 'updateMetadata').mockImplementation(async (id, patch, reference) => {
+      if (reference?.expectedIconImage !== undefined) await realFolder(id, { icon: '📁' });
+      return realFolder(id, patch, reference);
+    });
+    expect(await application.resourceOperations.moveResource('logo.png', 'docs')).toMatchObject({ complete: true });
+    expect(vault.getPage('identity')?.metadata.icon).toBe('🚀');
+    expect(vault.getFolder('proj')?.metadata.icon).toBe('📁');
+    expect(await text(p.path)).not.toContain('iconImage:');
+    expect(await text(f.path + '/.folder.md')).not.toContain('iconImage:');
+  });
+});

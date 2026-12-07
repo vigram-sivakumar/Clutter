@@ -302,3 +302,23 @@ describe('Application — Unsplash covers are hotlinked, never rehosted (ADR-054
     vi.unstubAllGlobals();
   });
 });
+
+
+describe('Application.resolveIconImageForDisplay', () => {
+  it('resolves only indexed local images, and falls back on missing or unsafe references', () => {
+    const root = '/vault';
+    const logo = makeImageResource('logo', root + '/Assets/logo.png');
+    const pdf: VaultResource = { ...logo, id: 'pdf', kind: 'pdf', path: root + '/Assets/manual.pdf', name: 'manual.pdf' };
+    const vault = makeVault(root, [logo, pdf]);
+    const resolve = vi.fn((path: string) => 'loadable:' + path);
+    const app = new Application(vault, new InMemoryVaultFileSystem(), { toLoadableUrl: resolve });
+    setRootPath(app, root);
+    expect(app.resolveIconImageForDisplay('Assets/logo.png')).toBe('loadable:/vault/Assets/logo.png');
+    for (const path of [null, undefined, '/tmp/logo.png', '../logo.png', 'Assets/manual.pdf', 'Assets/missing.png', 'https://example.com/logo.png']) {
+      expect(app.resolveIconImageForDisplay(path)).toBeNull();
+    }
+    expect(resolve).toHaveBeenCalledTimes(1);
+    vault.removeResource(logo.id);
+    expect(app.resolveIconImageForDisplay('Assets/logo.png')).toBeNull();
+  });
+});

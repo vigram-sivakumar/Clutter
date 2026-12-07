@@ -916,14 +916,14 @@ export class FolderOperations {
         | 'defaultTemplateId'
       >
     >,
-    reference?: { readonly guard: ReferenceMutationGuard; readonly expectedCover: string }
+    reference?: { readonly guard: ReferenceMutationGuard; readonly expectedCover?: string; readonly expectedIconImage?: string }
   ): Promise<void> {
     this.assertEditable(folderId);
     const result = await this.coordinator.enqueue(folderId, {
       kind: 'update-folder-metadata',
       metadata: normalizeIconPatch(patch),
       requireEditable: true,
-      ...(reference && { referenceGuard: reference.guard, expectedCover: reference.expectedCover }),
+      ...(reference && { referenceGuard: reference.guard, expectedCover: reference.expectedCover, expectedIconImage: reference.expectedIconImage }),
     });
 
     if (reference && result.status === 'abandoned') throw new Error(`Folder not found: ${folderId}`);

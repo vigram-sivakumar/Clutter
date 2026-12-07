@@ -167,7 +167,7 @@ export type PersistenceOperation =
   // and 'save' is dispatched only after the page-existence guard below,
   // which a folder id never passes. Backed by Vault.updateFolderMetadata()
   // (no path/parentId change), not archiveFolder/moveFolder.
-  | { readonly kind: 'update-folder-metadata'; readonly metadata: Partial<FolderMetadata>; readonly requireEditable?: boolean; readonly referenceGuard?: ReferenceMutationGuard; readonly expectedCover?: string }
+  | { readonly kind: 'update-folder-metadata'; readonly metadata: Partial<FolderMetadata>; readonly requireEditable?: boolean; readonly referenceGuard?: ReferenceMutationGuard; readonly expectedCover?: string; readonly expectedIconImage?: string }
   // The shared lazy system-folder lifecycle: the one Gate kind every
   // reserved Vault folder (Daily Notes, Archive, and any future one) is
   // ensured through, immediately before the operation that needs it —
@@ -804,6 +804,9 @@ export class PagePersistenceCoordinator {
       }
       const folder = this.vault.getFolder(id);
       if (folder && operation.expectedCover !== undefined && folder.metadata.cover?.trim() !== operation.expectedCover) {
+        return { status: 'folder-metadata-updated', folder };
+      }
+      if (folder && operation.expectedIconImage !== undefined && folder.metadata.iconImage?.trim() !== operation.expectedIconImage) {
         return { status: 'folder-metadata-updated', folder };
       }
       return this.runUpdateFolderMetadata(id, operation.metadata);

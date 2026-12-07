@@ -12,6 +12,7 @@ import {
   type AssetReferenceFailure,
 } from '../../vault/persistence/AssetMovePolicy';
 import { resolveLocalAssetReference } from '../membership/AssetCatalogBuilder';
+import { isIconImageReference } from '../page/iconPatch';
 import { isRepresentableLinkTarget, rewriteReferenceTargets } from '../page/pageReferenceRewrite';
 
 const embedExtractor = new EmbedExtractor();
@@ -36,6 +37,8 @@ export interface MovedAssetReferenceDeps {
   readonly writeBody: (pageId: string, transform: (markdown: string) => string, guard: ReferenceMutationGuard) => Promise<void>;
   readonly writePageCover: (pageId: string, cover: string, expected: string, guard: ReferenceMutationGuard) => Promise<void>;
   readonly writeFolderCover: (folderId: string, cover: string, expected: string, guard: ReferenceMutationGuard) => Promise<void>;
+  readonly writePageIcon: (pageId: string, iconImage: string, expected: string, guard: ReferenceMutationGuard) => Promise<void>;
+  readonly writeFolderIcon: (folderId: string, iconImage: string, expected: string, guard: ReferenceMutationGuard) => Promise<void>;
   readonly writeAvatar: (reference: string, expected: string, guard: ReferenceMutationGuard) => Promise<void>;
 }
 
@@ -148,9 +151,21 @@ async function plan(
   const pagesToRewrite: Page[] = [];
   const pageCovers = new Map<string, Move>();
   const folderCovers = new Map<string, Move>();
+  const pageIcons = new Map<string, Move>();
+  const folderIcons = new Map<string, Move>();
   let avatar: Move | undefined;
   const open = deps.openNoteMarkdown();
   const seenPages = new Set<string>();
+
+  const scanIcon = (reference: string | null | undefined, where: string): Move | undefined => {
+    const value = reference?.trim() ?? '';
+    const result = match(value);
+    if (result.kind === 'ambiguous') refuseSpelling(where, value);
+    if (result.move && !isIconImageReference(result.move.to)) {
+      throw new AssetMoveRefusedError('unrepresentable-path', subject, where);
+    }
+    return result.move;
+  };
 
   const scanText = (markdown: string, where: string): boolean => {
     const found = textReferences(markdown);
@@ -203,7 +218,9 @@ async function plan(
     if (coverMatch.kind === 'exact' && coverMatch.move) {
       pageCovers.set(page.id, coverMatch.move);
     }
-    if (inText || coverMatch.kind === 'exact') {
+    const icon = scanIcon(page.metadata.iconImage, where);
+    if (icon) pageIcons.set(page.id, icon);
+    if (inText || coverMatch.kind === 'exact' || icon) {
       pagesToRewrite.push(page);
     }
   }
@@ -218,8 +235,9 @@ async function plan(
   for (const folder of deps.folders()) {
     const cover = folder.metadata.cover?.trim() ?? '';
     const result = match(cover);
+    const icon = scanIcon(folder.metadata.iconImage, folder.path);
 
-    if (result.kind === 'none') {
+    if (result.kind === 'none' && !icon) {
       continue;
     }
     if (result.kind === 'ambiguous') {
@@ -231,6 +249,7 @@ async function plan(
     if (result.move) {
       folderCovers.set(folder.id, result.move);
     }
+    if (icon) folderIcons.set(folder.id, icon);
   }
 
   const avatarSource = deps.avatarSource()?.trim() ?? '';
@@ -250,9 +269,9 @@ async function plan(
     }
   }
 
-  const referenceCount = pagesToRewrite.length + folderCovers.size + (avatar === undefined ? 0 : 1);
+  const referenceCount = pagesToRewrite.length + new Set([...folderCovers.keys(), ...folderIcons.keys()]).size + (avatar === undefined ? 0 : 1);
 
-  return { referenceCount, commit: (assertCurrent) => commit(deps, moves, pagesToRewrite, pageCovers, folderCovers, avatar, assertCurrent) };
+  return { referenceCount, commit: (assertCurrent) => commit(deps, moves, pagesToRewrite, pageCovers, folderCovers, pageIcons, folderIcons, avatar, assertCurrent) };
 }
 
 /**
@@ -265,6 +284,8 @@ async function commit(
   pages: readonly Page[],
   pageCovers: ReadonlyMap<string, Move>,
   folderCovers: ReadonlyMap<string, Move>,
+  pageIcons: ReadonlyMap<string, Move>,
+  folderIcons: ReadonlyMap<string, Move>,
   avatar: Move | undefined,
   assertCurrent: () => void = () => undefined
 ): Promise<AssetMoveReferenceSummary> {
@@ -317,7 +338,10 @@ async function commit(
     const cover = pageCovers.get(page.id);
     const coverOk = cover === undefined ? true : await attempt({ ...failure, usage: 'cover' }, () => deps.writePageCover(page.id, cover.to, cover.from, guard));
 
-    if (bodyOk && coverOk) {
+    const icon = pageIcons.get(page.id);
+    const iconOk = icon === undefined ? true : await attempt({ ...failure, usage: 'icon' }, () => deps.writePageIcon(page.id, icon.to, icon.from, guard));
+
+    if (bodyOk && coverOk && iconOk) {
       updated += 1;
     }
   }
@@ -328,13 +352,18 @@ async function commit(
     foldersById.set(folder.id, folder);
   }
 
-  for (const [id, cover] of folderCovers) {
-    const ok = await attempt(
-      { kind: 'folder', id, path: foldersById.get(id)?.path ?? '', usage: 'cover' },
-      () => deps.writeFolderCover(id, cover.to, cover.from, guard)
+  for (const id of new Set([...folderCovers.keys(), ...folderIcons.keys()])) {
+    const failure = { kind: 'folder' as const, id, path: foldersById.get(id)?.path ?? '' };
+    const cover = folderCovers.get(id);
+    const icon = folderIcons.get(id);
+    const coverOk = cover === undefined ? true : await attempt(
+      { ...failure, usage: 'cover' }, () => deps.writeFolderCover(id, cover.to, cover.from, guard)
+    );
+    const iconOk = icon === undefined ? true : await attempt(
+      { ...failure, usage: 'icon' }, () => deps.writeFolderIcon(id, icon.to, icon.from, guard)
     );
 
-    updated += Number(ok);
+    updated += Number(coverOk && iconOk);
   }
 
   if (avatar !== undefined) {

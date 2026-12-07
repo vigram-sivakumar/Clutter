@@ -39,14 +39,16 @@ export function pickInheritedTemplateMetadata(
     PageMetadata,
     'icon' | 'cover' | 'coverHidden' | 'coverLayout' | 'coverPositionAbove' | 'coverPositionSide'
   > &
-    Partial<Pick<PageMetadata, 'coverCredit'>> &
+    Partial<Pick<PageMetadata, 'coverCredit' | 'iconImage'>> &
     Partial<Pick<PageMetadata, 'description' | 'tags' | 'unownedFrontmatter'>>,
   options: TemplateApplyOptions = {}
 ): Partial<EditablePageMetadata> {
   const { applyIcon = readApplyTemplateIcon(), applyCover = readApplyTemplateCover() } = options;
   const patch: { -readonly [K in keyof EditablePageMetadata]?: EditablePageMetadata[K] } = {};
 
-  if (applyIcon && template.icon) {
+  if (applyIcon && template.iconImage) {
+    patch.iconImage = template.iconImage;
+  } else if (applyIcon && template.icon) {
     patch.icon = template.icon;
   }
 

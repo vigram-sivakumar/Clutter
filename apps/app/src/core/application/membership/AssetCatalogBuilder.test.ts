@@ -197,3 +197,25 @@ describe('AssetCatalogBuilder', () => {
     expect(reads).toBe(1);
   });
 });
+
+it('counts an image identity as a distinct use of an existing local image, not as a remote asset or PDF', () => {
+  const p = page('p', { markdown: '![](Assets/logo.png)' });
+  const f = folder('f', 'Assets/logo.png');
+  const catalog = build({
+    resources: [resource('Assets/logo.png'), resource('Assets/manual.pdf', 'pdf')],
+    pages: [
+      { ...p, metadata: { ...p.metadata, iconImage: 'Assets/logo.png' } },
+      { ...page('remote'), metadata: { ...page('remote').metadata, iconImage: 'https://example.com/logo.png' } },
+      { ...page('pdf'), metadata: { ...page('pdf').metadata, iconImage: 'Assets/manual.pdf' } },
+    ],
+    folders: [{ ...f, metadata: { ...f.metadata, iconImage: 'Assets/logo.png' } }],
+  });
+  expect(catalog).toHaveLength(2);
+  expect(catalog[0]!.references).toEqual([
+    { usage: 'embed', referrer: { kind: 'page', id: 'p' } },
+    { usage: 'icon', referrer: { kind: 'page', id: 'p' } },
+    { usage: 'icon', referrer: { kind: 'folder', id: 'f' } },
+    { usage: 'cover', referrer: { kind: 'folder', id: 'f' } },
+  ]);
+  expect(catalog[1]!.references).toEqual([]);
+});

@@ -27,7 +27,7 @@ import { InMemoryVaultFileSystem } from '@core/vault/testing/InMemoryVaultFileSy
 import type { PageFrontmatter } from '@core/vault/ingest/frontmatter/PageFrontmatter';
 
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
-import { applyTemplateToNote, metadataPatchStillApplicable } from './applyTemplateToNote';
+import { applyTemplateToNote, metadataPatchStillApplicable, inverseMetadataPatch, pickTemplateMetadataToMerge } from './applyTemplateToNote';
 
 const ROOT = '/vault';
 
@@ -518,5 +518,23 @@ describe('metadataPatchStillApplicable', () => {
     expect(
       metadataPatchStillApplicable({ tags: ['a', 'b'] } as never, { tags: ['x'] } as never, { tags: ['a', 'b'] } as never)
     ).toEqual({ tags: ['x'] });
+  });
+});
+
+
+describe('template image identity and history', () => {
+  it('inherits only into an empty identity; respects a later emoji or image choice', () => {
+    const template = { ...TEMPLATE, icon: null, iconImage: 'Assets/logo.png', cover: null, description: null, tags: [], unownedFrontmatter: [] } as Parameters<typeof pickTemplateMetadataToMerge>[1];
+    const patch = pickTemplateMetadataToMerge({}, template, 'note');
+    expect(patch).toEqual({ iconImage: 'Assets/logo.png' });
+    expect(pickTemplateMetadataToMerge({ icon: '🚀' }, template, 'note')).not.toHaveProperty('iconImage');
+    expect(pickTemplateMetadataToMerge({ iconImage: 'Assets/other.png' }, template, 'note')).not.toHaveProperty('iconImage');
+    expect(pickTemplateMetadataToMerge({}, template, 'daily-note')).not.toHaveProperty('iconImage');
+    const inverse = inverseMetadataPatch({}, patch);
+    expect(inverse).toEqual({ iconImage: null });
+    expect(metadataPatchStillApplicable({ iconImage: 'Assets/logo.png' }, inverse, patch)).toEqual(inverse);
+    expect(metadataPatchStillApplicable({ icon: '🚀' }, inverse, patch)).toEqual({});
+    expect(metadataPatchStillApplicable({ icon: '🚀' }, { icon: '📌' }, { icon: null })).toEqual({});
+    expect(metadataPatchStillApplicable({ iconImage: 'Assets/other.png' }, { icon: '📌' }, { icon: null })).toEqual({});
   });
 });

@@ -172,3 +172,12 @@ describe('pickInheritedTemplateMetadata — Apply template icon / cover image', 
     expect(pickInheritedTemplateMetadata(FULL, { applyCover: false })).not.toHaveProperty('cover');
   });
 });
+
+
+describe('template image identity', () => {
+  it('inherits an image reference without duplicating the asset and respects the icon preference', () => {
+    const template = { ...DEFAULTS, iconImage: 'Assets/logo.png' };
+    expect(pickInheritedTemplateMetadata(template, { applyIcon: true })).toEqual({ iconImage: 'Assets/logo.png' });
+    expect(pickInheritedTemplateMetadata(template, { applyIcon: false })).toEqual({});
+  });
+});

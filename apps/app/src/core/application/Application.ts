@@ -1,3 +1,4 @@
+import { isIconImageReference } from './page/iconPatch';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { isFolderConfirmedMissing, probeSpaceFolder } from '../vault/providers/probeSpaceFolder';
 import { VaultRootMissingError } from '../vault/providers/VaultRootMissingError';
@@ -1289,6 +1290,8 @@ export class Application {
       writeBody: (pageId, transform, guard) => this.pageOperations.mutateBody(pageId, transform, { allowArchived: true, referenceGuard: guard }),
       writePageCover: (pageId, cover, expectedCover, guard) => this.pageOperations.updateMetadata(pageId, { cover }, { allowArchived: true, expectedCover, referenceGuard: guard }),
       writeFolderCover: (folderId, cover, expectedCover, guard) => this.folderOperations.updateMetadata(folderId, { cover }, { guard, expectedCover }),
+      writePageIcon: (pageId, iconImage, expectedIconImage, guard) => this.pageOperations.updateMetadata(pageId, { iconImage }, { allowArchived: true, expectedIconImage, referenceGuard: guard }),
+      writeFolderIcon: (folderId, iconImage, expectedIconImage, guard) => this.folderOperations.updateMetadata(folderId, { iconImage }, { guard, expectedIconImage }),
       writeAvatar: async (reference, expected, guard) => {
         await this.spaceProfileStore.setAvatar({ type: 'image', src: reference }, current => {
           guard.assertCurrent();
@@ -1581,6 +1584,17 @@ export class Application {
       classifySupportedResourceFile(cover) !== null &&
       !isClutterInternalPath(this.rootPath, absolutePath)
     );
+  }
+
+  /** Resolve only a canonical, indexed image identity in this Space.
+   * No absolute/remote path or unindexed file is handed to the loader.
+   * Missing references are left intact: a restored file resolves again. */
+  public resolveIconImageForDisplay(reference: string | null | undefined): string | null {
+    if (!reference || !isIconImageReference(reference)) return null;
+    const path = `${this.rootPath}/${reference}`;
+    if (isClutterInternalPath(this.rootPath, path)) return null;
+    const resource = this.vault.getResourceByPathCaseInsensitive(path);
+    return resource?.kind === 'image' ? this.resolveResourceImageUrl(resource.path) : null;
   }
 
   /**
