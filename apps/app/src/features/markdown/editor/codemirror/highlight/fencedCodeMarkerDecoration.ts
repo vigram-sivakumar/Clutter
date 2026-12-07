@@ -2,6 +2,7 @@ import type { Extension } from '@codemirror/state';
 
 import { liveMarkDecoration } from './liveMarkDecoration';
 import type { MarkRangeSelector } from './liveMarkEngagement';
+import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
 
 /**
  * Live Preview marker hiding for fenced code blocks (` ``` `/`~~~`),
@@ -76,5 +77,5 @@ const getFencedCodeMarkRanges: MarkRangeSelector = (node, state) => {
 };
 
 export function fencedCodeMarkerDecoration(): Extension {
-  return liveMarkDecoration(isFencedCodeNode, getFencedCodeMarkRanges, 'node-range', 'cm-fenced-code-marker');
+  return liveMarkDecoration(isFencedCodeNode, getFencedCodeMarkRanges, isFencedCodeEngaged, 'cm-fenced-code-marker');
 }
