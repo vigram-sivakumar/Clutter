@@ -25,7 +25,7 @@ import {
 } from './codemirror/buildEditorExtensions';
 import { findVerticalScrollAncestor as findScrollableAncestor } from './codemirror/selectionDragScroll';
 import { caretBottomClearanceExtension } from './codemirror/caretBottomClearance';
-import { editorBottomClick, focusEditorBottom } from './codemirror/editorBottomClick';
+import { editorBottomClick, focusEditorAtPoint } from './codemirror/editorBottomClick';
 import { editorExitUp } from './codemirror/editorExitUp';
 import { unfoldToReveal } from './codemirror/fold/unfoldToReveal';
 import { tableCellEditor } from './codemirror/table-engine/tableCellEditor';
@@ -1273,10 +1273,7 @@ export const MarkdownEditor = forwardRef<
       if (!view || readOnly) {
         return;
       }
-      if (focusEditorBottom(view, clientY)) return;
-      const pos = view.posAtCoords({ x: clientX, y: clientY }, false);
-      view.dispatch({ selection: EditorSelection.cursor(pos) });
-      view.focus();
+      focusEditorAtPoint(view, clientX, clientY);
     },
     focusAtTop(clientX) {
       const view = viewRef.current;
