@@ -9,7 +9,9 @@ export interface SelectionBookmark {
   readonly tableFrom: number;
   readonly interaction: TableInteraction;
 }
-interface SelectionTransition {
+export interface SelectionTransition {
+  /** Creation owner is persisted with the root history event, not inferred from the live caret. */
+  readonly creation?: 'table' | 'semantic';
   readonly before: SelectionBookmark | null;
   readonly after: SelectionBookmark | null;
 }
@@ -28,11 +30,19 @@ export const tableSelectionTransition = StateEffect.define<SelectionTransition>(
     // mapping still remaps both endpoints through the existing owner.
     if (changes.empty) return value;
     const map = (mark: SelectionBookmark | null) => mark && ({ ...mark, tableFrom: changes.mapPos(mark.tableFrom, -1) });
-    return { before: map(value.before), after: map(value.after) };
+    return { ...value, before: map(value.before), after: map(value.after) };
   },
 });
 export const tableSelectionHistory = invertedEffects.of(tr => tr.effects.flatMap(effect =>
-  effect.is(tableSelectionTransition) ? [tableSelectionTransition.of({ before: effect.value.after, after: effect.value.before })] : []
+  effect.is(tableSelectionTransition) ? [tableSelectionTransition.of({
+    ...effect.value,
+    // CM history replays without transaction filters. Its native selection
+    // may not be the admitted post-insertion range. Keep the creation owner
+    // in the same bookmark, and preserve it across every undo/redo.
+    ...(effect.value.creation === 'table' && tr.effects.some(e => e.is(setSemanticBlockMode) && e.value)
+      ? { creation: 'semantic' as const } : {}),
+    before: effect.value.after, after: effect.value.before,
+  })] : []
 ));
 
 /** A single newly formed top-level table from ordinary user input (e.g.
@@ -74,12 +84,12 @@ export function newMarkdownTableSource(tr: Transaction): { from: number; to: num
 }
 
 export const selectNewMarkdownTable = EditorState.transactionExtender.of(tr => {
-  // Keep the established creation bookmark only when the semantic
-  // filter could not resolve the new table to a canonical root range.
-  if (tr.effects.some(effect => effect.is(setSemanticBlockMode) && effect.value)) return null;
+  // Every creation needs a history bookmark, including canonical root
+  // selection. The controller will not activate a grid while root mode owns it.
   const candidate = newMarkdownTableSource(tr);
   if (!candidate) return null;
   return { effects: tableSelectionTransition.of({
+    creation: 'table',
     before: null,
     after: bookmark(candidate.from, { kind: 'table', cell: { row: 0, col: 0 } }),
   }) };
@@ -88,9 +98,13 @@ export const selectNewMarkdownTable = EditorState.transactionExtender.of(tr => {
 /** Undefined means an ordinary history event with no table intent.
  * Null means an explicit request to clear table selection.
  */
-export function restoredSelection(tr: Transaction): SelectionBookmark | null | undefined {
+export function restoredSelectionTransition(tr: Transaction): SelectionTransition | undefined {
   if (!tr.isUserEvent('undo') && !tr.isUserEvent('redo')) return undefined;
-  let result: SelectionBookmark | null | undefined;
-  for (const effect of tr.effects) if (effect.is(tableSelectionTransition)) result = effect.value.after;
+  let result: SelectionTransition | undefined;
+  for (const effect of tr.effects) if (effect.is(tableSelectionTransition)) result = effect.value;
   return result;
+}
+
+export function restoredSelection(tr: Transaction): SelectionBookmark | null | undefined {
+  return restoredSelectionTransition(tr)?.after;
 }
