@@ -44,10 +44,6 @@
 .collection-card:not(.collection-card--selected, .collection-card--empty):is(:hover, [data-context-menu-open='true'])::after {
   background: rgb(var(--state-base) / 1%);
 }
-/* The existing flex-item action controls paint above the decorative tint. */
-.collection-card__header .collection-entry__actions {
-  z-index: 2;
-}
 .collection-card:focus-visible {
   outline: 2px solid var(--border-accent);
   outline-offset: 1px;
@@ -100,6 +96,8 @@
 }
 
 .collection-card__header {
+  /* Expose a layer to slotted controls without reaching into their CSS. */
+  --collection-actions-layer: 2;
   flex: none;
   min-width: 0;
 }
