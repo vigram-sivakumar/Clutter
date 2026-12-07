@@ -597,19 +597,29 @@ export class ImageWidget extends WidgetType {
     imageButton.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
+      // Keyboard activation, standalone Read Mode and unsupported mixed
+      // Markdown images retain their direct open action. Canonical editable
+      // image blocks use the same click-to-select/double-click-to-open
+      // contract as wiki-style asset embeds.
+      if (event.detail === 0 || view.state.readOnly) {
+        this.getOnImageClick()?.(this.url, this.alt, this.copyUrl);
+        return;
+      }
       if (this.isEmbed) {
         selectEmbedObject(view, this.pos, this.to, event);
-      } else {
+      } else if (this.ui.revealed || !selectAtomicBlock(view, this.pos, this.to, event)) {
         this.getOnImageClick()?.(this.url, this.alt, this.copyUrl);
       }
     });
-    if (this.isEmbed) {
-      imageButton.addEventListener('dblclick', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
+    imageButton.addEventListener('dblclick', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      // Only canonical concealed editable images defer opening to here.
+      if (view.state.readOnly || this.ui.revealed) return;
+      if (this.isEmbed || selectAtomicBlock(view, this.pos, this.to)) {
         this.getOnImageClick()?.(this.url, this.alt, this.copyUrl);
-      });
-    }
+      }
+    });
 
     // Applied synchronously here, before the `<img>` itself even exists
     // yet (`probeThenMount` mounts it once the probe confirms `this.url`
