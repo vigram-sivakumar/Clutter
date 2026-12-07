@@ -23,6 +23,15 @@
   color: var(--accent);
 }
 
+/* Fill the actual unchecked glyph, not its larger interaction slot.
+ * The checked glyph already has its own opaque accent fill. */
+.checkbox--filled:not(.checkbox--checked) {
+  color: var(--foreground-secondary);
+}
+.checkbox--filled:not(.checkbox--checked) [data-icon='checkboxUnchecked'] rect {
+  fill: var(--surface-primary);
+}
+
 /* .checkbox:not(.checkbox--checked):active:not(:disabled) {
 } */
 
