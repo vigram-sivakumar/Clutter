@@ -574,7 +574,7 @@ export class PdfEmbedWidget extends WidgetType {
       if (!isPdfEmbedSurface(event)) return;
       event.preventDefault();
       event.stopPropagation();
-      selectEmbedObject(view, this.pos, this.to, event);
+      selectEmbedObject(view, this.pos, getCurrentTo(), event);
     });
     container.addEventListener('dblclick', (event) => {
       if (!isPdfEmbedSurface(event)) return;
