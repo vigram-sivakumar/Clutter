@@ -2,6 +2,7 @@ import { invertedEffects } from '@codemirror/commands';
 import { EditorState, StateEffect, Transaction } from '@codemirror/state';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { projectableTableSnapshot } from './tableModel';
+import { semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { type TableInteraction } from './tableInteraction';
 
 export interface SelectionBookmark {
@@ -34,7 +35,7 @@ export const tableSelectionHistory = invertedEffects.of(tr => tr.effects.flatMap
  * pasted Markdown or a command inserting Markdown) gets the same selection
  * bookmark. Never select an existing table, external refresh, or ambiguous
  * multi-table insertion. Explicit engine transactions already own intent. */
-export const selectNewMarkdownTable = EditorState.transactionExtender.of(tr => {
+export function newMarkdownTableSource(tr: Transaction): { from: number; to: number } | null {
   if (!tr.docChanged || tr.startState.readOnly || !tr.isUserEvent('input') || tr.isUserEvent('input.semanticBlock') ||
       tr.annotation(Transaction.addToHistory) === false ||
       tr.effects.some(effect => effect.is(tableSelectionTransition))) return null;
@@ -55,20 +56,28 @@ export const selectNewMarkdownTable = EditorState.transactionExtender.of(tr => {
     });
     return false;
   } });
-  const candidates: number[] = [];
+  const candidates: { from: number; to: number }[] = [];
   sharedMarkdownParser.parse(source).iterate({ enter(node) {
     if (node.name !== 'Table') return;
     const table = projectableTableSnapshot(source, node.node);
     if (table && ranges.some(r => r.from < table.to && r.to > table.from) &&
         !oldRanges.some(r => r.from < table.to && r.to > table.from)) {
-      candidates.push(table.from);
+      candidates.push({ from: table.from, to: table.to });
     }
     return false;
   } });
-  if (candidates.length !== 1) return null;
+  return candidates.length === 1 ? candidates[0] : null;
+}
+
+export const selectNewMarkdownTable = EditorState.transactionExtender.of(tr => {
+  // Compatibility for isolated table consumers; the editable root's
+  // semantic filter composes the native range into the original edit.
+  if (tr.startState.field(semanticBlockMode, false) !== undefined) return null;
+  const candidate = newMarkdownTableSource(tr);
+  if (!candidate) return null;
   return { effects: tableSelectionTransition.of({
     before: null,
-    after: bookmark(candidates[0]!, { kind: 'table', cell: { row: 0, col: 0 } }),
+    after: bookmark(candidate.from, { kind: 'table', cell: { row: 0, col: 0 } }),
   }) };
 });
 
