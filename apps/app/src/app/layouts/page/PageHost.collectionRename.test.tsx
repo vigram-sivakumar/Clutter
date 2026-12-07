@@ -49,6 +49,7 @@ async function build(folders: Array<[string, string | null]>, notes: Array<[stri
   fileSystem = new InMemoryVaultFileSystem();
   const vault = new Vault(ROOT, [], [], [], [], [], new KnowledgeGraph([]), new VaultProjectionBuilder());
   application = new Application(vault, fileSystem, undefined, undefined, CollectionViewConfigStore.empty(fileSystem, ROOT));
+  Reflect.set(application, 'rootPath', ROOT);
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
   for (const [name, parent] of folders) {
     ids[name] = await application.folderOperations.create(name, parent === null ? null : ids[parent]!);

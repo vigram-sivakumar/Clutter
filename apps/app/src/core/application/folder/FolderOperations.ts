@@ -921,7 +921,7 @@ export class FolderOperations {
     this.assertEditable(folderId);
     const result = await this.coordinator.enqueue(folderId, {
       kind: 'update-folder-metadata',
-      metadata: normalizeIconPatch(patch),
+      metadata: normalizeIconPatch(patch, reference?.guard && reference.expectedIconImage !== undefined ? 'reference-rewrite' : 'selection'),
       requireEditable: true,
       ...(reference && { referenceGuard: reference.guard, expectedCover: reference.expectedCover, expectedIconImage: reference.expectedIconImage, expectedIdentity: reference.expectedIdentity }),
     });

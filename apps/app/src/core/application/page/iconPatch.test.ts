@@ -14,6 +14,14 @@ describe('image identity patch', () => {
     expect(isIconImageReference(path)).toBe(false);
     expect(() => normalizeIconPatch({ iconImage: path })).toThrow();
   });
+  it('a guarded reference rewrite changes the image path without clearing a surviving emoji', () => {
+    const patch = { iconImage: 'Docs/logo.png' };
+    expect(normalizeIconPatch(patch, 'reference-rewrite')).toBe(patch);
+    expect(() => normalizeIconPatch({ icon: '🚀', ...patch }, 'reference-rewrite')).toThrow('reference rewrite');
+    expect(() => normalizeIconPatch({ iconImage: null }, 'reference-rewrite')).toThrow('reference rewrite');
+    expect(() => normalizeIconPatch({ iconImage: '../logo.png' }, 'reference-rewrite')).toThrow('reference rewrite');
+    expect(normalizeIconPatch(patch)).toEqual({ icon: null, iconImage: 'Docs/logo.png' });
+  });
   it('allows supported vault-relative image names', () => {
     expect(isIconImageReference('Assets/Logo #1.png')).toBe(true);
   });

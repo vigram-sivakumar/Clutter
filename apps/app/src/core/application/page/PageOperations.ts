@@ -2530,7 +2530,7 @@ export class PageOperations {
     options: EditOptions = {}
   ): Promise<void> {
     this.assertEditable(pageId, options);
-    patch = normalizeIconPatch(patch);
+    patch = normalizeIconPatch(patch, options.referenceGuard && options.expectedIconImage !== undefined ? 'reference-rewrite' : 'selection');
     const page = this.vault.getPage(pageId);
 
     if (page) {

@@ -131,6 +131,7 @@ describe('ActiveSpaceSettingsDialog: the persistent Settings shell', () => {
     const fileSystem = new InMemoryVaultFileSystem({ '/outside/logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>' });
     const vault = new Vault(root, [], [], [], [], [], new KnowledgeGraph([]), new VaultProjectionBuilder());
     const application = new Application(vault, fileSystem, browserCoverImageUrlResolver);
+    Reflect.set(application, 'rootPath', root);
     application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
     const id = await application.folderOperations.create('Projects', null);
     const reference = await application.importResourceIconAsset('/outside/logo.svg');

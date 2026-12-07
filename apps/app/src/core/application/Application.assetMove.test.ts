@@ -611,6 +611,29 @@ describe('image identities at the relocation mutation boundary', () => {
     expect(await text(f.path + '/.folder.md')).toContain('iconImage: Docs/logo.png');
   });
 
+  it('relocates the image reference without erasing an externally authored emoji fallback', async () => {
+    const p = note('identity', 'Body');
+    const f = folder('proj', 'Proj');
+    const { application, vault, text } = await openSpace({
+      resources: [image('logo.png', assets)],
+      pages: [{ ...p, metadata: { ...p.metadata, icon: '🚀', iconImage: 'Assets/logo.png' } }],
+      folders: [{ ...f, metadata: { ...f.metadata, icon: '📁', iconImage: 'Assets/logo.png' } }],
+      allow: true,
+    });
+    expect(await application.resourceOperations.moveResource('logo.png', 'docs')).toMatchObject({ complete: true, updated: 2 });
+    expect(vault.getPage(p.id)?.metadata).toMatchObject({ icon: '🚀', iconImage: 'Docs/logo.png' });
+    expect(vault.getFolder(f.id)?.metadata).toMatchObject({ icon: '📁', iconImage: 'Docs/logo.png' });
+    expect(await text(p.path)).toContain('icon: 🚀');
+    expect(await text(p.path)).toContain('iconImage: Docs/logo.png');
+    expect(await text(f.path + '/.folder.md')).toContain('icon: 📁');
+    expect(await text(f.path + '/.folder.md')).toContain('iconImage: Docs/logo.png');
+    // A deliberate subsequent selection still normalizes both identity fields.
+    await application.pageOperations.updateMetadata(p.id, { icon: '⭐' });
+    expect(vault.getPage(p.id)?.metadata).toMatchObject({ icon: '⭐', iconImage: null });
+    await application.folderOperations.updateMetadata(f.id, { icon: null });
+    expect(vault.getFolder(f.id)?.metadata.iconImage).toBeNull();
+  });
+
   it('does not overwrite an emoji chosen after move planning', async () => {
     const p = note('identity', 'Body');
     const f = folder('proj', 'Proj');

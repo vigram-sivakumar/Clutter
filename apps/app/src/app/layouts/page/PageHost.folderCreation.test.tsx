@@ -73,6 +73,7 @@ function makeApplication(): Application {
   const application = new Application(vault, new InMemoryVaultFileSystem({
     '/outside/logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
   }), browserCoverImageUrlResolver);
+  Reflect.set(application, 'rootPath', ROOT);
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
   return application;
 }

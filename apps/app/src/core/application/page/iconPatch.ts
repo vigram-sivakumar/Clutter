@@ -12,7 +12,15 @@ export function isIconImageReference(value: string): boolean {
 /** Both aggregate facades apply this to the admitted metadata patch.
  * Unrelated edits never clear an identity. An explicit remove clears both.
  * Reject conflicting nonempty choices instead of choosing one arbitrarily. */
-export function normalizeIconPatch<T extends { readonly icon?: string | null; readonly iconImage?: string | null }>(patch: T): T {
+export function normalizeIconPatch<T extends { readonly icon?: string | null; readonly iconImage?: string | null }>(patch: T, mode: 'selection' | 'reference-rewrite' = 'selection'): T {
+  if (mode === 'reference-rewrite') {
+    // Relocation is maintenance, not a new choice. In particular, preserve
+    // a surviving emoji in externally authored metadata as its fallback.
+    if (patch.icon !== undefined || !patch.iconImage || !isIconImageReference(patch.iconImage)) {
+      throw new Error('Invalid image icon reference rewrite');
+    }
+    return patch;
+  }
   if (patch.icon === undefined && patch.iconImage === undefined) return patch;
   const emoji = patch.icon || null;
   const image = patch.iconImage || null;
