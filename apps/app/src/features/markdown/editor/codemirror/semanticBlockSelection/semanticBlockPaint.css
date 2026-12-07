@@ -1,5 +1,6 @@
-/* Semantic mode only. Existing nested editor / table / media paint is untouched.
- * No layout property or margin on any CodeMirror-managed element. */
+/* Root semantic surfaces: text uses the measured CM6 rectangle; rich
+ * cards extend their permanent paint, not their measured layout. Native
+ * nested editors and widget sizing/interaction remain unchanged. */
 .cm-editor[data-semantic-block-paint='semantic']
   > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
   visibility: hidden;
@@ -14,11 +15,58 @@
 .cm-semantic-block-bg::before {
   content: '';
   position: absolute;
-  inset-block: calc(-1 * var(--space-2));
-  inset-inline: calc(-1 * var(--space-6));
+  inset-block: calc(-1 * var(--md-block-selection-block));
+  inset-inline: calc(-1 * var(--md-block-selection-inline));
   background: var(--surface-selection);
   border-radius: var(--md-block-radius);
   pointer-events: none;
+}
+
+/* Card backgrounds already have their own non-interactive ::before.
+ * Extend the surface only in the root semantic-capable editor, in both
+ * selected and unselected states. Do not widen CM6's measured widget or
+ * line boxes: full-width media reserve a caret pixel and the frozen
+ * editor contract prohibits margins on CM6-managed layout elements.
+ * The PDF uses the same permanent surface treatment but keeps its
+ * existing rendered width, alignment, controls and page-fit geometry. */
+.cm-editor[data-semantic-block-paint]
+  > .cm-scroller > .cm-content > .cm-line
+  > .cm-media-block:is(.cm-note-embed, .cm-invalid-embed, .cm-pdf-embed-container) {
+  --md-local-card-overhang: var(--md-block-card-overhang);
+}
+
+/* Invalid embeds reserve one pixel at the end of their layout box. */
+.cm-editor[data-semantic-block-paint]
+  > .cm-scroller > .cm-content > .cm-line > .cm-invalid-embed {
+  --md-local-card-end-reserve: 1px;
+}
+
+.cm-editor[data-semantic-block-paint]
+  > .cm-scroller > .cm-content > .cm-line
+  > .cm-media-block:is(.cm-note-embed, .cm-invalid-embed, .cm-pdf-embed-container)::before,
+.cm-editor[data-semantic-block-paint]
+  > .cm-scroller > .cm-fenced-code-bg-layer .cm-fenced-code-bg::before {
+  inset-inline-start: calc(-1 * var(--md-block-card-overhang));
+  inset-inline-end: calc(-1 * (var(--md-block-card-overhang) + var(--md-local-card-end-reserve, 0px)));
+}
+
+.cm-editor[data-semantic-block-paint]
+  > .cm-scroller > .cm-content > .cm-line > .cm-pdf-embed-container {
+  isolation: isolate;
+  background: transparent;
+  box-shadow: none;
+}
+
+.cm-editor[data-semantic-block-paint]
+  > .cm-scroller > .cm-content > .cm-line > .cm-pdf-embed-container::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  background: var(--surface-secondary);
+  box-shadow: var(--border-inset-subtle);
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
 }
 
 /* Transient viewport marquee, matching the collection marquee's existing
