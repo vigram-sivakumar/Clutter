@@ -285,7 +285,8 @@ describe('Resource — click behavior', () => {
 
     fireEvent.click(screen.getByText('contract').closest('.entry')!);
 
-    expect(onClick).toHaveBeenCalledWith(resource);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onClick).toHaveBeenCalledWith(resource, expect.objectContaining({ type: 'click' }));
   });
 
   it('an image resource invokes onClick with the resource, reaching the existing image-overlay wiring', () => {
@@ -295,7 +296,8 @@ describe('Resource — click behavior', () => {
 
     fireEvent.click(screen.getByText('photo').closest('.entry')!);
 
-    expect(onClick).toHaveBeenCalledWith(resource);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onClick).toHaveBeenCalledWith(resource, expect.objectContaining({ type: 'click' }));
   });
 
   it('an image resource with no onClick provided renders non-interactive', () => {
