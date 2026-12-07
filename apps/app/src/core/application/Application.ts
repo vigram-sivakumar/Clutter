@@ -1486,14 +1486,26 @@ export class Application {
     return this.trackWrite(() => this.mediaImports.importCoverAsset(sourceAbsolutePath));
   }
 
-  /** One upload ingress for all resource icon pickers. Import through the
-   * existing managed Attachments path, then commit the reference through
-   * the owning page/folder aggregate. Never clear the old icon on failure. */
+  /** Prepare an indexed image before a new resource is created. This is the
+   * same admitted import used by existing resource icon replacement. */
+  public importResourceIconAsset(sourceAbsolutePath: string): Promise<string> {
+    return this.trackWrite(() => this.importIndexedResourceIcon(sourceAbsolutePath));
+  }
+
+  private async importIndexedResourceIcon(sourceAbsolutePath: string): Promise<string> {
+    if (classifySupportedResourceFile(sourceAbsolutePath) !== 'image') {
+      throw new Error('Choose a supported image file');
+    }
+    const iconImage = await this.mediaImports.importCoverAsset(sourceAbsolutePath);
+    if (!this.resolveIconImageForDisplay(iconImage)) throw new Error('The imported image is not available');
+    return iconImage;
+  }
+
+  /** One replacement ingress for existing resource icon pickers. Import through
+   * the same managed Attachments path, then commit through the owning aggregate.
+   * Never clear the old icon on failure. */
   public setResourceIconFromUpload(kind: 'page' | 'folder', id: string, sourceAbsolutePath: string): Promise<void> {
     return this.trackWrite(async () => {
-      if (classifySupportedResourceFile(sourceAbsolutePath) !== 'image') {
-        throw new Error('Choose a supported image file');
-      }
       const page = kind === 'page' ? this.effectivePageState.getPage(id) : undefined;
       const folder = kind === 'folder' ? this.vault.getFolder(id) : undefined;
       if (!page && !folder) throw new Error('The note or folder no longer exists');
@@ -1506,8 +1518,7 @@ export class Application {
         icon: page?.icon ?? folder?.metadata.icon ?? null,
         iconImage: page?.iconImage ?? folder?.metadata.iconImage ?? null,
       };
-      const iconImage = await this.mediaImports.importCoverAsset(sourceAbsolutePath);
-      if (!this.resolveIconImageForDisplay(iconImage)) throw new Error('The imported image is not available');
+      const iconImage = await this.importIndexedResourceIcon(sourceAbsolutePath);
       if (kind === 'page') {
         await this.pageOperations.updateMetadata(id, { iconImage }, { expectedIdentity });
       } else {

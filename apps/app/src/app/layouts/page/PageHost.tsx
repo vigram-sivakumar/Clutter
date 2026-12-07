@@ -1121,13 +1121,17 @@ export function PageHost({
           folderDialog?.checkParentId ?? null
         )
       }
-      onSubmit={async (name, icon, description) => {
+      allowImageUpload
+      onSubmit={async (name, icon, description, imageEdit) => {
         if (!folderDialog) return;
         await createAndOpenFolder(
           application.folderOperations,
           name,
           folderDialog.resolveParentId,
-          { icon, description }
+          {
+            icon, description,
+            imageUpload: imageEdit?.kind === 'upload' ? { path: imageEdit.path, importImage: path => application.importResourceIconAsset(path) } : undefined,
+          }
         );
       }}
     />

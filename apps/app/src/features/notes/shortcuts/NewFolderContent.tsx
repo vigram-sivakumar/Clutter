@@ -49,6 +49,11 @@ export function renameLabels(noun: 'folder' | 'note' | 'file'): NewFolderContent
   };
 }
 
+/** The source path is a staged native picker choice, never persisted metadata. */
+export type IconImageEdit =
+  | { readonly kind: 'upload'; readonly path: string }
+  | { readonly kind: 'clear' };
+
 export interface NewFolderContentProps {
   onClose(): void;
   /** Wording; absent = the New folder modal's own. */
@@ -56,11 +61,14 @@ export interface NewFolderContentProps {
   /** Prefilled values — the user edits them before submitting. */
   initialName?: string;
   initialDescription?: string;
-  /** The emoji already set (rename mode); the picker starts on it. Absent: none. */
+  /** The existing resource identity (rename mode). */
   initialIcon?: string;
+  initialIconImage?: string;
+  /** Only resource creation/rename hosts that support image submission opt in. */
+  allowImageUpload?: boolean;
   /** Whether the dialog has a Description field. Default true; a file has none. */
   withDescription?: boolean;
-  /** Whether the footer offers the emoji picker (a folder has an icon here; a template does not). Default true. */
+  /** Whether the footer offers the icon picker (a folder has an icon here; a template does not). Default true. */
   withIcon?: boolean;
   /** Shows a Cancel button beside the submit button. Default false (the header's close button is the folder modal's only dismiss). */
   withCancel?: boolean;
@@ -70,8 +78,8 @@ export interface NewFolderContentProps {
    * never a FolderOperations import here (ARCHITECTURE_RULES rule 6).
    */
   canCreate(name: string): boolean;
-  /** Creates the root folder and resolves once it is persisted; rejects on failure. `icon` (an emoji) and `description` are optional. */
-  onSubmit(name: string, icon: string | undefined, description: string | undefined): Promise<void>;
+  /** Submits the staged values; imageEdit is absent when the existing image is unchanged. */
+  onSubmit(name: string, icon: string | undefined, description: string | undefined, imageEdit?: IconImageEdit): Promise<void>;
 }
 
 /**
@@ -87,6 +95,8 @@ export function NewFolderContent({
   initialName = '',
   initialDescription = '',
   initialIcon,
+  initialIconImage,
+  allowImageUpload = false,
   withDescription = true,
   withIcon = true,
   withCancel = false,
@@ -94,7 +104,11 @@ export function NewFolderContent({
   const [name, setName] = useState(initialName);
   const [description, setDescription] = useState(initialDescription);
   const [icon, setIcon] = useState<string | undefined>(initialIcon);
-  const emojiPicker = useOverlay<HTMLButtonElement>();
+  const [imageEdit, setImageEdit] = useState<IconImageEdit>();
+  const iconPicker = useOverlay<HTMLButtonElement>();
+  const existingImage = imageEdit === undefined ? initialIconImage : undefined;
+  const pendingImage = imageEdit?.kind === 'upload';
+  const hasIcon = Boolean(icon || existingImage || pendingImage);
   const [isSubmitting, setIsSubmitting] = useState(false);
   // The name field's reject shake (EditableText's, via useRejectShake), played when Create is
   // pressed with an invalid name: empty, a duplicate, or one the save refuses. Input puts its className on its wrapper, so the class goes on the native
@@ -138,7 +152,12 @@ export function NewFolderContent({
     setSubmitError(undefined);
 
     try {
-      await onSubmit(trimmed, icon, withDescription && description.trim() !== '' ? description.trim() : undefined);
+      const nextDescription = withDescription && description.trim() !== '' ? description.trim() : undefined;
+      if (imageEdit && allowImageUpload && withIcon) {
+        await onSubmit(trimmed, icon, nextDescription, imageEdit);
+      } else {
+        await onSubmit(trimmed, icon, nextDescription);
+      }
       onClose();
     } catch (error) {
       setIsSubmitting(false);
@@ -196,15 +215,18 @@ export function NewFolderContent({
       <div className="new-folder__footer">
         {withIcon && (
           <Button
-            ref={emojiPicker.anchorRef}
+            ref={iconPicker.anchorRef}
             type="button"
             className="new-folder__emoji-button"
             variant="ghost"
             size="medium"
             interaction="subtle"
-            leading={icon ? <span className="new-folder__emoji">{icon}</span> : <AppIcon icon="smile" />}
-            aria-label={icon ? `Emoji ${icon}. Change emoji` : 'Choose emoji'}
-            onClick={emojiPicker.toggle}
+            leading={pendingImage || existingImage
+              ? <AppIcon icon="image" emoji={existingImage ? icon : undefined} iconImage={existingImage} />
+              : icon ? <span className="new-folder__emoji">{icon}</span> : <AppIcon icon="smile" />}
+            aria-label={pendingImage ? 'Image selected. Change icon' : existingImage ? 'Image icon. Change icon' : icon ? `Emoji ${icon}. ${allowImageUpload ? 'Change icon' : 'Change emoji'}` : allowImageUpload ? 'Choose icon' : 'Choose emoji'}
+            disabled={isSubmitting}
+            onClick={iconPicker.toggle}
           />
         )}
         {!withIcon && <span />}
@@ -227,17 +249,24 @@ export function NewFolderContent({
 
       {withIcon && (
       <IconPicker
-        anchorRef={emojiPicker.anchorRef}
-        open={emojiPicker.open}
-        onClose={emojiPicker.hide}
-        hasIcon={icon !== undefined}
+        anchorRef={iconPicker.anchorRef}
+        open={iconPicker.open && !isSubmitting}
+        onClose={iconPicker.hide}
+        hasIcon={hasIcon}
         onSelect={(emoji) => {
-          emojiPicker.hide();
+          iconPicker.hide();
           setIcon(emoji);
+          setImageEdit(initialIconImage ? { kind: 'clear' } : undefined);
         }}
-        onRemove={() => {
-          emojiPicker.hide();
+        onUploadImage={allowImageUpload ? (path) => {
+          iconPicker.hide();
           setIcon(undefined);
+          setImageEdit({ kind: 'upload', path });
+        } : undefined}
+        onRemove={() => {
+          iconPicker.hide();
+          setIcon(undefined);
+          setImageEdit(initialIconImage ? { kind: 'clear' } : undefined);
         }}
       />
       )}

@@ -522,7 +522,7 @@ describe('Sidebar: shared New folder dialog', () => {
     const update = vi.spyOn(application.folderOperations, 'updateMetadata');
     const open = vi.spyOn(application.folderOperations, 'open');
     expect(screen.getByPlaceholderText('Description')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Choose emoji' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose icon' })).toBeInTheDocument();
     expect(create).not.toHaveBeenCalled();
 
     fireEvent.change(field, { target: { value: '  Projects  ' } });

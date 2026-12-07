@@ -34,7 +34,7 @@ const OVERFLOW_SIDE: OverlaySide = 'bottom';
 const OVERFLOW_ALIGNMENT: OverlayAlignment = 'end';
 
 /**
- * What Rename opens: the shared name (+ description + emoji) dialog, in rename mode. Present only for a resource
+ * What Rename opens: the shared name (+ description + icon) dialog, in rename mode. Present only for a resource
  * whose menu has a `rename` item; each field is shown only where the resource supports it.
  */
 export interface ResourceRenameConfig {
@@ -42,17 +42,19 @@ export interface ResourceRenameConfig {
   readonly noun: 'folder' | 'note' | 'file';
   readonly name: string;
   readonly description?: string;
-  /** The current emoji. */
+  /** The current resource identity. */
   readonly icon?: string;
+  readonly iconImage?: string;
+  readonly allowImageUpload?: boolean;
   readonly withDescription: boolean;
   readonly withIcon: boolean;
   /** A cheap synchronous duplicate check, where the domain has one; the operation itself still validates. */
   canRename?(name: string): boolean;
   /** Saves through the resource's own operations; a rejection is shown in the dialog. */
-  onSubmit(name: string, icon: string | undefined, description: string | undefined): Promise<void>;
+  onSubmit(name: string, icon: string | undefined, description: string | undefined, imageEdit?: import('@features/notes/shortcuts/NewFolderContent').IconImageEdit): Promise<void>;
 }
 
-/** What Change icon opens: the shared emoji picker, for a resource whose menu has a `change-icon` item. */
+/** What Change icon opens: the shared icon picker, for a resource whose menu has a `change-icon` item. */
 export interface ResourceChangeIconConfig {
   readonly hasIcon: boolean;
   onSelect(emoji: string): void;

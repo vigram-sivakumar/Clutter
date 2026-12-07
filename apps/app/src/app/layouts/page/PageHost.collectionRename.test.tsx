@@ -3,7 +3,7 @@
 // Rename and Change icon in a Collection View item's right-click menu — through the real Application, the real
 // Sidebar and the real page. Nothing is mocked but the browser's layout.
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppLayout } from '../app-layout/AppLayout';
@@ -17,6 +17,9 @@ import { PageFactory } from '@core/application/page/PageFactory';
 import { UuidGenerator } from '@core/shared/identity/UuidGenerator';
 import { DailyNoteService } from '@core/application/daily-notes/DailyNoteService';
 import { CollectionViewConfigStore } from '@core/application/collection/CollectionViewConfigStore';
+
+const openDialog = vi.hoisted(() => vi.fn());
+vi.mock('@tauri-apps/plugin-dialog', () => ({ open: openDialog }));
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn().mockResolvedValue(undefined),
@@ -179,6 +182,59 @@ describe('Rename and Change icon in a collection item\'s right-click menu', () =
     expect(page.metadata.favorite).toBe(true); // unrelated metadata untouched
     expect(page.metadata.description).toBe('Keep me'); // description unchanged: never rewritten
     expect(collectionText()).toContain('Second');
+  });
+
+  it('renaming a folder with an image preserves the existing reference', async () => {
+    await application.folderOperations.updateMetadata(ids.Alpha!, { iconImage: 'Attachments/logo.png' });
+    rightClick(ids.Alpha!);
+    chooseFromMenu('Rename');
+    expect(screen.getByRole('button', { name: 'Image icon. Change icon' })).toBeInTheDocument();
+    type(nameField(), 'With image');
+    await save();
+    expect(application.vault.getFolder(ids.Alpha!)!.metadata.iconImage).toBe('Attachments/logo.png');
+  });
+
+  it('removes a note image only on Save, through its existing metadata facade', async () => {
+    await application.pageOperations.updateMetadata(ids.N2!, { iconImage: 'Attachments/logo.png' });
+    rightClick(ids.N2!);
+    chooseFromMenu('Rename');
+    fireEvent.click(screen.getByRole('button', { name: 'Image icon. Change icon' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove icon' }));
+    expect(application.vault.getPage(ids.N2!)!.metadata.iconImage).toBe('Attachments/logo.png');
+    await save();
+    expect(application.vault.getPage(ids.N2!)!.metadata.iconImage ?? null).toBeNull();
+  });
+
+  it('stages an image replacement in Rename and imports through the real existing-resource ingress on Save', async () => {
+    await application.pageOperations.updateMetadata(ids.N2!, { icon: '📁' });
+    await fileSystem.writeFile('/outside/logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    openDialog.mockResolvedValue('/outside/logo.svg');
+    rightClick(ids.N2!);
+    chooseFromMenu('Rename');
+    fireEvent.click(screen.getByRole('button', { name: /Emoji 📁/ }));
+    fireEvent.click(screen.getByText('Image'));
+    await act(async () => screen.getByText('Upload').click());
+    expect(application.vault.getPage(ids.N2!)!.metadata.icon).toBe('📁');
+    expect(await fileSystem.exists(`${ROOT}/Attachments/logo.svg`)).toBe(false);
+    await save();
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(application.vault.getPage(ids.N2!)!.metadata.iconImage).toBe('Attachments/logo.svg');
+    expect(application.vault.getPage(ids.N2!)!.metadata.icon ?? null).toBeNull();
+    expect(await fileSystem.exists(`${ROOT}/Attachments/logo.svg`)).toBe(true);
+  });
+
+  it('a failed image import in Rename preserves the old icon and leaves the dialog open', async () => {
+    await application.folderOperations.updateMetadata(ids.Alpha!, { icon: '📁' });
+    openDialog.mockResolvedValue('/outside/missing.svg');
+    rightClick(ids.Alpha!);
+    chooseFromMenu('Rename');
+    fireEvent.click(screen.getByRole('button', { name: /Emoji 📁/ }));
+    fireEvent.click(screen.getByText('Image'));
+    await act(async () => screen.getByText('Upload').click());
+    await save();
+    await waitFor(() => expect(dialog()?.querySelector('[role="alert"]')).not.toBeNull());
+    expect(application.vault.getFolder(ids.Alpha!)!.metadata.icon).toBe('📁');
+    expect(application.vault.getFolder(ids.Alpha!)!.metadata.iconImage ?? null).toBeNull();
   });
 
   it('Enter confirms and Escape cancels, changing nothing', async () => {

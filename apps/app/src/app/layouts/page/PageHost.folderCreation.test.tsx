@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppLayout } from '../app-layout/AppLayout';
@@ -16,6 +16,15 @@ import { FolderBuilder } from '@core/vault/ingest/FolderBuilder';
 import { UuidGenerator } from '@core/shared/identity/UuidGenerator';
 import { DailyNoteService } from '@core/application/daily-notes/DailyNoteService';
 import type { Folder } from '@core/vault/models/Folder';
+import { browserCoverImageUrlResolver } from '@core/vault/providers/BrowserCoverImageUrlResolver';
+
+const openDialog = vi.hoisted(() => vi.fn());
+vi.mock('@tauri-apps/plugin-dialog', () => ({ open: openDialog }));
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: vi.fn().mockResolvedValue(undefined),
+  isTauri: vi.fn().mockReturnValue(false),
+  convertFileSrc: (path: string) => `app://${path}`,
+}));
 
 /**
  * Creating a folder from a collection opens the one New folder dialog (name, icon, description) —
@@ -61,7 +70,9 @@ function makeApplication(): Application {
     new Map(),
     []
   );
-  const application = new Application(vault, new InMemoryVaultFileSystem());
+  const application = new Application(vault, new InMemoryVaultFileSystem({
+    '/outside/logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  }), browserCoverImageUrlResolver);
   application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
   return application;
 }
@@ -130,6 +141,37 @@ describe('creating a folder from a collection', () => {
     expect(create).toHaveBeenCalledWith('Trips', `${ROOT}/Projects`);
     expect(update).toHaveBeenCalledWith(expect.any(String), { description: 'Holiday plans' });
     expect(document.querySelector('.new-folder')).toBeNull();
+  });
+
+  it('a selected image is imported only on Create, and its relative reference is saved with the folder', async () => {
+    const { application, create } = await renderProjects();
+    const field = await startCreatingFolder();
+    const importImage = vi.spyOn(application, 'importResourceIconAsset');
+    type(field, 'With image');
+    openDialog.mockResolvedValue('/outside/logo.svg');
+    fireEvent.click(screen.getByRole('button', { name: 'Choose icon' }));
+    fireEvent.click(screen.getByText('Image'));
+    await act(async () => screen.getByText('Upload').click());
+    expect(importImage).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    await submit();
+    await waitFor(() => expect(document.querySelector('.new-folder')).toBeNull());
+    expect(importImage).toHaveBeenCalledExactlyOnceWith('/outside/logo.svg');
+    expect(application.vault.getFolderByPath(`${ROOT}/Projects/With image`)?.metadata.iconImage).toBe('Attachments/logo.svg');
+    expect(application.vault.getResourceByPath(`${ROOT}/Attachments/logo.svg`)?.kind).toBe('image');
+  });
+
+  it('a failed image import leaves creation open and does not create a folder', async () => {
+    const { create } = await renderProjects();
+    const field = await startCreatingFolder();
+    type(field, 'With image');
+    openDialog.mockResolvedValue('/outside/missing.svg');
+    fireEvent.click(screen.getByRole('button', { name: 'Choose icon' }));
+    fireEvent.click(screen.getByText('Image'));
+    await act(async () => screen.getByText('Upload').click());
+    await submit();
+    await waitFor(() => expect(document.querySelector('.new-folder [role="alert"]')).not.toBeNull());
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('cancelling (Close) creates no folder', async () => {

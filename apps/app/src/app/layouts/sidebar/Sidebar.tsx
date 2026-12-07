@@ -516,10 +516,12 @@ export function Sidebar({
         open={creationDialog === 'folder'}
         onClose={closeCreationDialog}
         canCreate={(name) => folderOperations.canCreate(name, null)}
-        onSubmit={(name, icon, description) =>
+        allowImageUpload
+        onSubmit={(name, icon, description, imageEdit) =>
           createAndOpenFolder(folderOperations, name, null, {
             icon,
             description,
+            imageUpload: imageEdit?.kind === 'upload' ? { path: imageEdit.path, importImage: path => application.importResourceIconAsset(path) } : undefined,
           })
         }
       />

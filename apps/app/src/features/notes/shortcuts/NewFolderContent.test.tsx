@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { NewFolderContent } from './NewFolderContent';
 import { CREATE_TEMPLATE_LABELS } from '../helpers/createTemplateFromPage';
+
+const openDialog = vi.hoisted(() => vi.fn());
+vi.mock('@tauri-apps/plugin-dialog', () => ({ open: openDialog }));
 
 class ResizeObserverMock {
   observe = vi.fn();
@@ -114,6 +117,69 @@ describe('NewFolderContent', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('Work', undefined, 'Client notes'));
+  });
+});
+
+describe('resource image identity in the shared dialog', () => {
+  function setupIdentity(initialIcon?: string, initialIconImage?: string) {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    render(<NewFolderContent onClose={onClose} canCreate={() => true} onSubmit={onSubmit}
+      initialName="Work" initialIcon={initialIcon} initialIconImage={initialIconImage}
+      allowImageUpload withCancel />);
+    return { onSubmit, onClose };
+  }
+  async function chooseImage(label: string | RegExp = 'Choose icon') {
+    openDialog.mockResolvedValue('/outside/logo.png');
+    fireEvent.click(screen.getByRole('button', { name: label }));
+    fireEvent.click(screen.getByText('Image'));
+    await act(async () => screen.getByText('Upload').click());
+  }
+
+  it('stages an image without submitting; cancel never imports or changes the resource', async () => {
+    const { onSubmit, onClose } = setupIdentity();
+    await chooseImage();
+    expect(screen.getByRole('button', { name: 'Image selected. Change icon' })).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('submits a new image instead of the previous emoji', async () => {
+    const { onSubmit } = setupIdentity('📁');
+    await chooseImage(/Emoji 📁/);
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledExactlyOnceWith('Work', undefined, undefined,
+      { kind: 'upload', path: '/outside/logo.png' }));
+  });
+
+  it('does not send an image edit when only the name changes', async () => {
+    const { onSubmit } = setupIdentity(undefined, 'Attachments/logo.png');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Folder name' }), { target: { value: 'Renamed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledExactlyOnceWith('Renamed', undefined, undefined));
+  });
+
+  it('explicitly clears the previous image on removal', async () => {
+    const { onSubmit } = setupIdentity(undefined, 'Attachments/logo.png');
+    fireEvent.click(screen.getByRole('button', { name: 'Image icon. Change icon' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove icon' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledExactlyOnceWith('Work', undefined, undefined, { kind: 'clear' }));
+  });
+
+  it('a rejected image submission keeps the dialog and staged choice available for retry', async () => {
+    const { onSubmit, onClose } = setupIdentity();
+    onSubmit.mockRejectedValueOnce(new Error('Import failed'));
+    await chooseImage();
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Import failed');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Image selected. Change icon' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onSubmit).toHaveBeenCalledTimes(2);
   });
 });
 

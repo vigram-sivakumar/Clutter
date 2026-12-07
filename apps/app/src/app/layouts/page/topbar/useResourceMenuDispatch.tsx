@@ -168,6 +168,8 @@ export function ResourceMenuDialogs({
           initialName={rename.name}
           initialDescription={rename.description}
           initialIcon={rename.icon}
+          initialIconImage={rename.iconImage}
+          allowImageUpload={rename.allowImageUpload}
           withDescription={rename.withDescription}
           withIcon={rename.withIcon}
           withCancel

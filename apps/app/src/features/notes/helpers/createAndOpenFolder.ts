@@ -25,18 +25,25 @@ export async function createAndOpenFolder(
   folderOperations: FolderOperations,
   name: string,
   parent: string | null | (() => string | null | Promise<string | null>),
-  metadata: { readonly icon?: string; readonly description?: string } = {}
+  metadata: {
+    readonly icon?: string;
+    readonly description?: string;
+    readonly imageUpload?: { readonly path: string; readonly importImage: (path: string) => Promise<string> };
+  } = {}
 ): Promise<void> {
   if (!isAllowedFolderName(name)) {
     throw new Error(DISALLOWED_FOLDER_NAME_MESSAGE);
   }
+  const { icon, description, imageUpload } = metadata;
+  // Do not create a folder that cannot receive its selected icon. Selection
+  // and cancellation themselves never reach this import boundary.
+  const iconImage = imageUpload ? await imageUpload.importImage(imageUpload.path) : undefined;
   const parentId = typeof parent === 'function' ? await parent() : parent;
-  const { icon, description } = metadata;
   const id = await folderOperations.create(name, parentId);
 
-  if (icon !== undefined || description !== undefined) {
+  if (icon !== undefined || iconImage !== undefined || description !== undefined) {
     await folderOperations.updateMetadata(id, {
-      ...(icon !== undefined ? { icon } : {}),
+      ...(iconImage !== undefined ? { iconImage } : icon !== undefined ? { icon } : {}),
       ...(description !== undefined ? { description } : {}),
     });
   }
