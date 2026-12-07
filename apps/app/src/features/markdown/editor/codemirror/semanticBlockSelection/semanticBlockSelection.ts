@@ -1,15 +1,20 @@
 import { completionStatus } from '@codemirror/autocomplete';
-import { Prec, type Extension } from '@codemirror/state';
+import { invertedEffects } from '@codemirror/commands';
+import { EditorSelection, EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView, keymap, type Command, type KeyBinding } from '@codemirror/view';
 import { hasOpenOverlay } from '../../../../../components/overlay/hooks/useEscape';
 import { embedObjectSelectionField } from '../embed/embedObjectSelection';
 import { tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import {
   allSemanticSelection, applySemanticSelection, enterSemanticBlockMode,
-  inSemanticBlockMode, leaveSemanticBlockMode, nextSemanticSelection, semanticBlockMode,
+  inSemanticBlockMode, leaveSemanticBlockMode, nextSemanticSelection, semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
-import { planSemanticBlockOperation, runSemanticBlockOperation } from './semanticBlockOperations';
+import { planSemanticBlockOperation, preservesUnselectedBlocks, runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticBlockPaint } from './semanticBlockPaint';
+import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
+import { semanticBlocks } from './semanticBlockRanges';
+import { tableAtCaret } from '../table/tableRootSelectionSnap';
+import { tableCellEditor } from '../table-engine/tableCellEditor';
 
 /** Only the editable root content may enter/operate this mode. A
  * completion, overlay, embed object, table-arm or nested cell retains
@@ -42,6 +47,34 @@ function move(direction: -1 | 1, extend: boolean): Command {
   });
 }
 
+/** Enter at a real editable edge, never a caret on a replaced block.
+ * A selected table hands off to its existing first-cell command.
+ * With only atomic media and no editable position, retain a native
+ * range rather than exposing hidden Markdown implicitly.
+ */
+function enterText(view: Parameters<Command>[0]): boolean {
+  const main = view.state.selection.main;
+  const table = tableAtCaret(view.state, main.head);
+  if (table && main.from === table.from && main.to === table.to) {
+    leaveSemanticBlockMode(view);
+    view.plugin(tableCellEditor)?.enterCell(table.from, { row: 0, col: 0 }, 'start');
+    return true;
+  }
+  const units = semanticBlocks(view.state);
+  const unit = units?.find(block => main.head === block.from || main.head === block.to);
+  if (!unit || ['Table', 'Embed', 'Image'].includes(unit.kind)) return leaveSemanticBlockMode(view);
+  // A mixed inline-media paragraph may end at an object. Let the
+  // existing owner handle the next explicit caret gesture instead.
+  const touchesWidget = Array.from(view.contentDOM.querySelectorAll<HTMLElement>('[data-block-range-from][data-block-range-to]'))
+    .some(element => element.closest('.cm-editor') === view.dom &&
+      Number(element.dataset.blockRangeFrom) <= main.head && Number(element.dataset.blockRangeTo) >= main.head);
+  if (touchesWidget) return leaveSemanticBlockMode(view);
+  view.dispatch({ selection: EditorSelection.cursor(main.head),
+    effects: setSemanticBlockMode.of(false), scrollIntoView: true,
+    userEvent: 'select.semanticBlock.exit' });
+  return true;
+}
+
 const bindings: readonly KeyBinding[] = [
   { key: 'Escape', run: escape },
   { key: 'ArrowUp', run: move(-1, false) },
@@ -52,7 +85,9 @@ const bindings: readonly KeyBinding[] = [
     applySemanticSelection(view, allSemanticSelection(view.state));
     return true;
   }) },
-  { key: 'Enter', run: whenActive(leaveSemanticBlockMode) },
+  { key: 'Enter', run: whenActive(enterText) },
+  { key: 'Mod-Shift-ArrowUp', run: whenActive(view => runSemanticBlockOperation(view, 'moveUp')) },
+  { key: 'Mod-Shift-ArrowDown', run: whenActive(view => runSemanticBlockOperation(view, 'moveDown')) },
   { key: 'Backspace', run: whenActive(view => runSemanticBlockOperation(view, 'delete')) },
   { key: 'Delete', run: whenActive(view => runSemanticBlockOperation(view, 'delete')) },
   { key: 'Mod-d', run: whenActive(view => runSemanticBlockOperation(view, 'duplicate')) },
@@ -69,10 +104,37 @@ export function semanticBlockSelection(): Extension {
   return [
     semanticBlockMode,
     semanticBlockPaint(),
+    semanticBlockMouseSelection,
+    invertedEffects.of(tr => tr.docChanged && (inSemanticBlockMode(tr.startState) ||
+      tr.effects.some(effect => effect.is(setSemanticBlockMode)))
+      ? [setSemanticBlockMode.of(inSemanticBlockMode(tr.startState))] : []),
+    EditorState.transactionFilter.of(tr => {
+      if (!tr.docChanged || !inSemanticBlockMode(tr.startState)) return tr;
+      if (tr.isUserEvent('delete.cut')) return planSemanticBlockOperation(tr.startState, 'delete') ?? [];
+      if (tr.isUserEvent('input.semanticBlock') || tr.isUserEvent('delete.semanticBlock')) return tr;
+      if (tr.isUserEvent('input.paste')) {
+        if (!preservesUnselectedBlocks(tr)) return [];
+        return tr.newSelection.ranges.length > 1 ? [tr, {
+          selection: EditorSelection.create([tr.newSelection.main]), sequential: true,
+        }] : tr;
+      }
+      // Ordinary typing/IME, formatting and native deletion must not
+      // silently overwrite a structural selection. Undo/redo, external
+      // sync and existing non-input programmatic transactions stay owned
+      // by their existing paths and clear intent on document change.
+      if (tr.isUserEvent('input') || tr.isUserEvent('delete')) return [];
+      return tr.newSelection.ranges.length > 1 && !tr.isUserEvent('undo') && !tr.isUserEvent('redo')
+        ? [tr, { selection: EditorSelection.create([tr.newSelection.main]), sequential: true }] : tr;
+    }),
     Prec.highest(keymap.of(bindings)),
     EditorView.domEventHandlers({
       cut(event, view) {
         if (!inSemanticBlockMode(view.state) || planSemanticBlockOperation(view.state, 'delete')) return false;
+        event.preventDefault();
+        return true;
+      },
+      dragstart(event, view) {
+        if (!inSemanticBlockMode(view.state)) return false;
         event.preventDefault();
         return true;
       },
