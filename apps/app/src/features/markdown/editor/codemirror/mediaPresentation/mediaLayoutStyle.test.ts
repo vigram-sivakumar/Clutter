@@ -62,6 +62,25 @@ function mountView(): EditorView {
 }
 
 describe('applyMediaWidth — the editor-width clamp observer only ever acts on a genuine width change', () => {
+  it('publishes default-width paint admission only while the shared width owner uses the CSS default', () => {
+    const view = mountView();
+    const target = document.createElement('div');
+    const holder: ResizeObserverHolder = { current: null };
+    applyMediaWidth(target, null, 11, view, holder);
+    expect(target.hasAttribute('data-media-width-default')).toBe(true);
+    expect(target.style.width).toBe('');
+    applyMediaWidth(target, null, 6, view, holder);
+    expect(target.hasAttribute('data-media-width-default')).toBe(false);
+    applyMediaWidth(target, null, 500, view, holder);
+    expect(target.hasAttribute('data-media-width-default')).toBe(false);
+    expect(target.style.width).toBe('500px');
+    applyMediaWidth(target, null, 11, view, holder);
+    expect(target.hasAttribute('data-media-width-default')).toBe(true);
+    expect(target.style.width).toBe('');
+    expect(holder.current).toBeNull();
+    view.destroy();
+  });
+
   it('a notification where the measured available width is unchanged does not rewrite the target style (breaks the height-churn-triggered loop)', () => {
     FakeResizeObserver.instances = [];
     const view = mountView();
