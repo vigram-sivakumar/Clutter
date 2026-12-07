@@ -250,3 +250,8 @@ The owner approved `--md-block-radius` in tokens.css, replacing the embed-specif
 ### Extra-small Markdown block radius (2026-12-07)
 
 Owner-approved: add `--radius-xs` (4px) and `--md-block-radius-xs` referencing it. Table perimeter, structural selection outline, root semantic table selection and drag-ghost corner derivation use the extra-small variant. Normal Markdown blocks retain the 8px radius. No interaction, layout, accent thickness or control radius change. CSS assertions revised; native and regression verification deferred.
+
+
+#### Light primary foreground — 2026-12-07
+
+Owner-approved change: existing `--foreground-primary` light value becomes `#1a1c1f` (RGB 26, 28, 31), replacing `#292826`; app and public-site theme snapshot remain in parity. No new token; dark, secondary, tertiary, layer, accent and selection colours unchanged. Exact palette assertions updated. No tests run or public-site deployment.
