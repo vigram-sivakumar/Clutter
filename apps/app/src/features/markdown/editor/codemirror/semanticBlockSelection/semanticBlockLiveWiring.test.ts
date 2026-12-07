@@ -2,13 +2,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { history, undo, redo, undoDepth } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
+import { foldEffect } from '@codemirror/language';
 import { BlockType, EditorView, runScopeHandlers } from '@codemirror/view';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock, semanticExitPosition } from './semanticBlockMode';
 import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
 import { canPaintSemanticBlocks } from './semanticBlockPaint';
 import { blockSelectionForSweep } from './semanticBlockMouseSelection';
-import { semanticBlockSpan, selectedSemanticBlocks } from './semanticBlockRanges';
+import { semanticBlockSpan, selectedSemanticBlocks, intersectsSemanticFold } from './semanticBlockRanges';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { embedObjectSelectionField, selectEmbedObject } from '../embed/embedObjectSelection';
 import { tableDeletionSelectionField } from '../table/tableDeletionSelection';
@@ -117,6 +118,19 @@ describe('atomic widget migration on the editable root', () => {
     expect(view.state.selection.main.to).toBe(table.length);
     expect(controller.nested).toBeNull();
   });
+  it('does not hand a protected canonical atomic block back to the legacy owner', () => {
+    const embed = '![[Missing]]', doc = '# Heading\n\n' + embed + '\n\nAfter';
+    const view = mount(doc);
+    const from = doc.indexOf(embed), to = from + embed.length;
+    view.dispatch({ effects: foldEffect.of({ from: view.state.doc.line(1).to, to }) });
+    expect(intersectsSemanticFold(view.state, from, to)).toBe(true);
+    selectEmbedObject(view, from, to);
+    expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
   it('does not widen a mixed inline image to the entire paragraph', () => {
     const image = '![alt](https://example.test/image.png)';
     const view = mount('Before ' + image + ' after');
@@ -459,7 +473,7 @@ describe('empty page drag ownership', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
-  it('shows the shared marquee only while a native text drag is promoted, including reversal and release', () => {
+  it.each([1, 2, 3])('shows the shared marquee only while a native text drag is promoted, including reversal and release (click count %s)', detail => {
     const source = 'Before\n\n![[Missing]]\n\nAfter';
     const view = mount(source, false, true, document.body, {
       resolveEmbedImage: () => () => ({ status: 'unresolved', alt: '' }),
@@ -478,7 +492,9 @@ describe('empty page drag ownership', () => {
       event.stopPropagation();
     };
     document.addEventListener('mousedown', stopBeforeNativeLayout, { capture: true, once: true });
-    expect(mouse(line, 'mousedown', 250, 105, 1)).toBe(true);
+    expect(line.dispatchEvent(new MouseEvent('mousedown', {
+      bubbles: true, cancelable: true, button: 0, buttons: 1, detail, clientX: 250, clientY: 105,
+    }))).toBe(true);
     document.removeEventListener('mousedown', stopBeforeNativeLayout, true);
     pointer(2);
     expect(marquee()).toBeNull();
