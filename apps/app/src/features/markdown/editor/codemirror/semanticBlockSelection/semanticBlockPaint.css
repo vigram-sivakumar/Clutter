@@ -6,6 +6,16 @@
 }
 
 .cm-semantic-block-bg {
+  pointer-events: none;
+}
+
+/* Same paint-only expansion as the navigation reveal surface.
+ * The measured marker and editor layout retain their exact bounds. */
+.cm-semantic-block-bg::before {
+  content: '';
+  position: absolute;
+  inset-block: calc(-1 * var(--space-2));
+  inset-inline: calc(-1 * var(--space-6));
   background: var(--surface-selection);
   border-radius: var(--md-block-radius);
   pointer-events: none;
