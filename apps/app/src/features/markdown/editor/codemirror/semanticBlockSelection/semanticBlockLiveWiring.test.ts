@@ -383,6 +383,59 @@ describe('empty page drag ownership', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
+  it('shows the shared marquee only while a native text drag is promoted, including reversal and release', () => {
+    const source = 'Before\n\n![[Missing]]\n\nAfter';
+    const view = mount(source, false, true, document.body, {
+      resolveEmbedImage: () => () => ({ status: 'unresolved', alt: '' }),
+    });
+    const from = source.indexOf('!'), to = from + '![[Missing]]'.length;
+    const line = view.contentDOM.querySelector<HTMLElement>('.cm-line')!;
+    const marquee = () => document.querySelector<HTMLElement>('.cm-semantic-block-marquee');
+    const pointer = (head: number) =>
+      view.dispatch({ selection: { anchor: 2, head }, userEvent: 'select.pointer' });
+
+    // jsdom cannot resolve native mouse coordinates; the real document
+    // capture observer runs, then CM6's pointer transactions are supplied
+    // at their public boundary. No mock semantic selection state.
+    const stopBeforeNativeLayout = (event: MouseEvent) => {
+      expect(event.defaultPrevented).toBe(false);
+      event.stopPropagation();
+    };
+    document.addEventListener('mousedown', stopBeforeNativeLayout, { capture: true, once: true });
+    expect(mouse(line, 'mousedown', 250, 105, 1)).toBe(true);
+    document.removeEventListener('mousedown', stopBeforeNativeLayout, true);
+    pointer(2);
+    expect(marquee()).toBeNull();
+    expect(mouse(document, 'mousemove', 300, 110, 1)).toBe(true);
+    pointer(5);
+    expect(marquee()).toBeNull();
+    expect(mouse(document, 'mousemove', 400, 150, 1)).toBe(true);
+    pointer(from);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(marquee()?.getAttribute('aria-hidden')).toBe('true');
+    const first = marquee();
+    pointer(to + 3);
+    expect(marquee()).toBe(first);
+    expect(mouse(document, 'mousemove', 300, 110, 1)).toBe(true);
+    pointer(4);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(marquee()).toBeNull();
+    expect(mouse(document, 'mousemove', 410, 155, 1)).toBe(true);
+    pointer(from);
+    expect(marquee()).not.toBeNull();
+    expect(mouse(document, 'mouseup', 410, 155, 0)).toBe(true);
+    expect(marquee()).toBeNull();
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.main.to).toBe(to);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
+
+    // A pointer-tagged transaction alone cannot paint a marquee when
+    // there is no live observed mouse press.
+    pointer(to + 3);
+    expect(marquee()).toBeNull();
+  });
+
   it('removes the marquee on window blur and on editor destruction', () => {
     const { view, body } = pageFixture();
     const marquee = () => document.querySelector('.cm-semantic-block-marquee');
