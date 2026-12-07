@@ -64,7 +64,7 @@ function enterText(view: Parameters<Command>[0], enterTable = true): boolean {
   if (enterTable && selected?.length && selected.every(unit => unit.kind === 'Embed' || unit.kind === 'Image')) {
     // Preserve the accepted embed Enter contract: always insert a fresh
     // editable line below the final selected object, even at EOF.
-    const end = selected[selected.length - 1].to;
+    const end = selected[selected.length - 1]!.to;
     view.dispatch({ changes: { from: end, insert: '\n' }, selection: EditorSelection.cursor(end + 1),
       effects: setSemanticBlockMode.of(false), userEvent: 'input.semanticBlock.enter', scrollIntoView: true });
     return true;
@@ -204,7 +204,7 @@ function pointerBlockPromotion(state: EditorState, selection: EditorSelection): 
   if (!blocks) return undefined;
   const touched = blocks.filter(block => block.from <= main.to && block.to >= main.from);
   if (!touched.some(block => renderedAtomic(state, block))) return undefined;
-  const first = touched[0], last = touched[touched.length - 1];
+  const first = touched[0]!, last = touched[touched.length - 1]!;
   return main.anchor <= main.head
     ? semanticBlockSpan(state, first.from, last.from)
     : semanticBlockSpan(state, last.from, first.from);
