@@ -1,7 +1,7 @@
 /*
  * A card's header text. 20px icon box + body-small medium title, label-small
  * tertiary description/metadata, 2px between lines, description and metadata
- * inset 2px to line up under the icon glyph (a 16px glyph centred in its 20px
+ * inset 2px when a leading icon exists to line up under its glyph (a 16px glyph centred in its 20px
  * box). No padding of its own: the card provides it.
  */
 .card-title-section {
@@ -44,12 +44,29 @@
 .card-title-section__description,
 .card-title-section__metadata {
   min-width: 0;
-  padding-inline-start: var(--space-2);
   font-size: var(--text-ui-caption);
   line-height: var(--lh-ui-caption);
   letter-spacing: var(--ls-ui);
   color: var(--foreground-tertiary);
 
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Align caption text with a leading glyph, or flush with an icon-free title. */
+.card-title-section--with-leading > :is(.card-title-section__description, .card-title-section__metadata) {
+  padding-inline-start: var(--space-2);
+}
+
+.card-title-section__description--parts {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+}
+.card-title-section__description-part {
+  display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
