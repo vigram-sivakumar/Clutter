@@ -4,6 +4,20 @@ import './blockRangeSelection.css';
 
 const SELECTED_CLASS = 'cm-block-range-selected';
 
+/** Exact live provenance of a concealed media occurrence, shared by
+ * pointer and keyboard entry. A revealed source, nested widget or stale
+ * marker cannot masquerade as an atomic root object. */
+export function concealedMediaSource(view: EditorView, element: HTMLElement): { from: number; to: number } | null {
+  if (element.closest('.cm-editor') !== view.dom ||
+      !element.matches('.cm-media-block[data-block-range-from][data-block-range-to]') ||
+      (element.dataset.embedFrom === undefined && element.dataset.imageSourceRevealed !== 'false') ||
+      element.dataset.sourceRevealed === 'true' ||
+      element.dataset.imageSourceRevealed === 'true') return null;
+  const from = Number(element.dataset.blockRangeFrom), to = Number(element.dataset.blockRangeTo);
+  return Number.isInteger(from) && Number.isInteger(to) && from >= 0 &&
+    to > from && to <= view.state.doc.length ? { from, to } : null;
+}
+
 export function intersectsBlockRange(state: EditorState, from: number, to: number): boolean {
   return state.selection.ranges.some(range =>
     !range.empty && from < range.to && to > range.from
