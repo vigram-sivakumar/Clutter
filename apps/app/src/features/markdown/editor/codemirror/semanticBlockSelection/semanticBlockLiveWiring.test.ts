@@ -586,19 +586,37 @@ describe('empty page drag ownership', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
-  it('defers a normal separator click until release, then uses the existing coordinate-to-caret owner', () => {
+  it.each([false, true])('leaves caret or block selection and focus unchanged on a separator click (selected=%s)', selected => {
     const { view } = pageFixture();
-    const separator = view.contentDOM.querySelector<HTMLElement>('.cm-block-separator:not([data-table-from])')!;
+    const separator = view.contentDOM.querySelector<HTMLElement>('.cm-block-separator')!;
     expect(separator).not.toBeNull();
+    view.focus();
+    view.dispatch({ selection: { anchor: 2 } });
+    if (selected) expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
     const point = vi.spyOn(view, 'posAtCoords').mockReturnValue(5);
     const initial = view.state.selection;
+    const focused = document.activeElement;
     expect(mouse(separator, 'mousedown', 500, 130, 1)).toBe(false);
     expect(view.state.selection.eq(initial)).toBe(true);
     mouse(document, 'mouseup', 500, 130, 0);
-    expect(point).toHaveBeenCalledWith({ x: 500, y: 130 }, false);
-    expect(inSemanticBlockMode(view.state)).toBe(false);
-    expect(view.state.selection.main.empty).toBe(true);
-    expect(view.state.selection.main.head).toBe(5);
+    expect(point).not.toHaveBeenCalled();
+    expect(inSemanticBlockMode(view.state)).toBe(selected);
+    expect(view.state.selection.eq(initial)).toBe(true);
+    expect(document.activeElement).toBe(focused);
+    expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('starts a structural sweep from a separator without placing a caret', () => {
+    const { view } = pageFixture();
+    const separator = view.contentDOM.querySelector<HTMLElement>('.cm-block-separator')!;
+    expect(separator).not.toBeNull();
+    expect(mouse(separator, 'mousedown', 500, 130, 1)).toBe(false);
+    mouse(document, 'mousemove', 520, 150, 1);
+    expect(document.querySelector('.cm-semantic-block-marquee')).not.toBeNull();
+    mouse(document, 'mouseup', 520, 150, 0);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Two']);
+    expect(document.querySelector('.cm-semantic-block-marquee')).toBeNull();
     expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
     expect(undoDepth(view.state)).toBe(0);
   });
