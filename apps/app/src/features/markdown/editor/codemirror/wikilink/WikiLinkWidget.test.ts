@@ -95,3 +95,13 @@ it('renders a custom image identity, keeps the fallback until load, and redraws 
   expect(frame.getAttribute('data-thumbnail-state')).toBe('loaded');
   expect(widget.eq(new WikiLinkWidget('Plan', null, { ...note, iconUrl: 'asset://new.png' }))).toBe(false);
 });
+
+it('keeps a hand-edited emoji as fallback before image load and after failure', () => {
+  const note: WikiLinkResolution = { status: 'resolved', pageId: 'p', displayLabel: 'Plan', activate: () => {}, icon: 'note', emoji: '🚀', iconUrl: 'asset://logo.png' };
+  const frame = new WikiLinkWidget('Plan', null, note).toDOM().querySelector('.app-thumbnail')!;
+  expect(frame.querySelector('.tok-wikilink__emoji')?.textContent).toBe('🚀');
+  expect(frame.querySelector('svg')).toBeNull();
+  frame.querySelector('img')!.dispatchEvent(new Event('error'));
+  expect(frame.querySelector('.tok-wikilink__emoji')?.textContent).toBe('🚀');
+  expect(frame.querySelector('img')).toBeNull();
+});

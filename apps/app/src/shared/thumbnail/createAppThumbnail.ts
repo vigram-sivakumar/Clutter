@@ -3,26 +3,38 @@ import { thumbnailClassName, thumbnailStyle, type ThumbnailAppearance } from './
 export interface DomThumbnailOptions extends ThumbnailAppearance {
   readonly src: string;
   readonly fallback?: (frame: HTMLElement) => void;
+  /** Existing emoji identity, preferred over the default glyph while unavailable. */
+  readonly fallbackEmoji?: { readonly text: string; readonly className: string };
   readonly showFallbackWhileLoading?: boolean;
 }
 
 /** Synchronous DOM adapter for CodeMirror's own widget lifecycle. No React
  * root or separate stylesheet; the same frame owns geometry and painting. */
-export function createAppThumbnail({ src, fallback, showFallbackWhileLoading = false, ...appearance }: DomThumbnailOptions): HTMLSpanElement {
+export function createAppThumbnail({ src, fallback, fallbackEmoji, showFallbackWhileLoading = false, ...appearance }: DomThumbnailOptions): HTMLSpanElement {
   const frame = document.createElement('span');
   frame.className = thumbnailClassName(appearance);
   for (const [key, value] of Object.entries(thumbnailStyle(appearance))) frame.style.setProperty(key, value);
+  const renderFallback = () => {
+    if (fallbackEmoji?.text) {
+      const emoji = document.createElement('span');
+      emoji.className = fallbackEmoji.className;
+      emoji.textContent = fallbackEmoji.text;
+      frame.append(emoji);
+    } else {
+      fallback?.(frame);
+    }
+  };
   const fail = () => {
     frame.dataset.thumbnailState = 'failed';
     frame.replaceChildren();
-    fallback?.(frame);
+    renderFallback();
   };
   if (!src.trim()) {
     fail();
     return frame;
   }
   frame.dataset.thumbnailState = 'loading';
-  if (showFallbackWhileLoading) fallback?.(frame);
+  if (showFallbackWhileLoading) renderFallback();
   const image = document.createElement('img');
   const loaded = () => {
     if (image.parentElement !== frame) return;

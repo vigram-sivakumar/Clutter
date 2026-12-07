@@ -457,6 +457,7 @@ export class NoteEmbedWidget extends WidgetType {
         src: resolution.iconUrl,
         outline: 'shape',
         showFallbackWhileLoading: true,
+        ...(resolution.emoji && { fallbackEmoji: { text: resolution.emoji, className: 'cm-note-embed__icon-wrap--emoji' } }),
         fallback: frame => {
           frame.innerHTML = PAGE_IDENTITY_ICON_BY_KIND[resolution.icon];
           frame.querySelector('svg')?.classList.add('cm-note-embed__icon');

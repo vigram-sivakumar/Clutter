@@ -147,6 +147,7 @@ export class WikiLinkWidget extends WidgetType {
       iconWrap.append(createAppThumbnail({
         src: (iconUrl || previewUrl)!,
         ...(iconUrl && { outline: 'shape' as const, showFallbackWhileLoading: true }),
+        ...(iconUrl && emoji && { fallbackEmoji: { text: emoji, className: 'tok-wikilink__emoji' } }),
         fallback: (frame) => {
           frame.innerHTML = iconMarkup;
           frame.querySelector('svg')?.classList.add('tok-wikilink__icon');

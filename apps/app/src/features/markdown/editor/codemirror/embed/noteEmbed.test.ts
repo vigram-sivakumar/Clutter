@@ -1907,3 +1907,17 @@ describe('note embed rejection reasons and host identity', () => {
     expect(view.state.doc.toString()).toBe(doc);
   });
 });
+
+it('keeps the existing emoji when a note embed image identity loads or fails without changing Markdown', () => {
+  const doc = '![[Other Note]]';
+  const view = mountView(doc, resolverFor({
+    'Other Note': { status: 'resolved', pageId: 'page-other', title: 'Other Note', markdown: 'Body.', icon: 'note', emoji: '🚀', iconUrl: 'asset://logo.png' },
+  }));
+  const frame = view.dom.querySelector('.cm-note-embed__icon-wrap .app-thumbnail')!;
+  expect(frame.querySelector('.cm-note-embed__icon-wrap--emoji')?.textContent).toBe('🚀');
+  expect(frame.querySelector('svg')).toBeNull();
+  frame.querySelector('img')!.dispatchEvent(new Event('error'));
+  expect(frame.querySelector('.cm-note-embed__icon-wrap--emoji')?.textContent).toBe('🚀');
+  expect(frame.querySelector('img')).toBeNull();
+  expect(view.state.doc.toString()).toBe(doc);
+});

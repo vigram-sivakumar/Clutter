@@ -49,6 +49,21 @@ describe('shared image identity', () => {
     expect(frame.textContent).toBe('icon');
   });
 
+  it('prefers the existing emoji to the default glyph and removes it on load', () => {
+    const options = { src: 'app://logo.png', outline: 'shape' as const, showFallbackWhileLoading: true,
+      fallbackEmoji: { text: '🚀', className: 'test-emoji' },
+      fallback: (frame: HTMLElement) => { frame.textContent = 'default'; } };
+    const loaded = createAppThumbnail(options);
+    expect(loaded.querySelector('.test-emoji')?.textContent).toBe('🚀');
+    fireEvent.load(loaded.querySelector('img')!);
+    expect(loaded.querySelector('.test-emoji')).toBeNull();
+    const failed = createAppThumbnail(options);
+    fireEvent.error(failed.querySelector('img')!);
+    expect(failed.querySelector('.test-emoji')?.textContent).toBe('🚀');
+    expect(failed.textContent).not.toContain('default');
+    expect(failed.querySelector('img')).toBeNull();
+  });
+
   it('uses a fallback without initiating a load for a blank source', () => {
     const { container } = render(<AppThumbnail src=" " fallback="icon" />);
     expect(container.querySelector('img')).toBeNull();

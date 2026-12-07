@@ -57,6 +57,15 @@ describe('buildCompletionRow', () => {
     expect(row.querySelector('svg')).toBeNull();
   });
 
+  it('prefers the existing emoji while an identity image loads or fails', () => {
+    const row = buildCompletionRow({ iconSvg: ICON, emoji: '🚀', thumbnail: 'app://logo.png', shapeOutline: true, title: 'Plan' }, mountView());
+    expect(row.querySelector('.completion-row__emoji')?.textContent).toBe('🚀');
+    expect(row.querySelector('svg')).toBeNull();
+    row.querySelector('img')!.dispatchEvent(new Event('error'));
+    expect(row.querySelector('.completion-row__emoji')?.textContent).toBe('🚀');
+    expect(row.querySelector('img')).toBeNull();
+  });
+
   it('uses the same row and icon slot for an image, with no asset-specific row sizing', () => {
     const view = mountView();
     const ordinary = buildCompletionRow({ iconSvg: ICON, title: 'note' }, view);
