@@ -23,19 +23,20 @@ export function planSemanticBlockOperation(
   if (state.readOnly || !inSemanticBlockMode(state)) return null;
   const selected = selectedSemanticBlocks(state);
   if (!selected?.length) return null;
-  const { from, to } = state.selection.main;
+  const { ranges, main } = state.selection;
+  const { from } = main;
   const original = semanticBlocks(state);
   if (!original) return null;
-  const text = state.sliceDoc(from, to);
-  const changes = operation === 'delete' ? { from, to } : {
-    from: to, insert: '\n\n' + text,
-  };
+  const changes = state.changes(ranges.map(({ from, to }) => operation === 'delete'
+    ? { from, to }
+    : { from: to, insert: '\n\n' + state.sliceDoc(from, to) }));
   const tr = state.update({
     changes,
     // Preserve a native range on duplication. For deletion the selected
     // lines become empty space, so the collapsed position is outside
     // the removed construct, including standalone media and tables.
-    selection: operation === 'delete' ? { anchor: from } : state.selection,
+    selection: operation === 'delete' ? { anchor: changes.mapPos(from, -1) } :
+      { anchor: changes.mapPos(from, -1), head: changes.mapPos(main.to, -1) },
     effects: setSemanticBlockMode.of(false),
     annotations: isolateHistory.of('full'),
     userEvent: operation === 'delete' ? 'delete.semanticBlock' : 'input.semanticBlock.duplicate',
@@ -48,13 +49,16 @@ export function planSemanticBlockOperation(
   // Validate the whole sequence, including the two neighboring units.
   // In particular an unclosed fence or a lazy continuation must not
   // absorb a duplicated block or change a neighbor's ownership.
-  const firstIndex = original.findIndex(block => block.from === from);
-  const lastIndex = firstIndex + selected.length;
-  const before = original.slice(0, firstIndex);
-  const after = original.slice(lastIndex);
-  const expected = operation === 'delete'
-    ? [...before, ...after]
-    : [...before, ...selected, ...selected, ...after];
+  const selectedStarts = new Set(selected.map(block => block.from));
+  const expected: typeof original[number][] = [];
+  for (const block of original) {
+    const member = selectedStarts.has(block.from);
+    if (operation !== 'delete' || !member) expected.push(block);
+    if (operation === 'duplicate') {
+      const range = ranges.find(range => range.to === block.to);
+      if (range) expected.push(...selected.filter(unit => unit.from >= range.from && unit.to <= range.to));
+    }
+  }
   if (next.length !== expected.length ||
       next.some((block, index) => {
         const prior = expected[index];
