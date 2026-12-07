@@ -117,6 +117,7 @@ export const insertTableOnShortcutSpace: StateCommand = ({ state, dispatch }) =>
       userEvent: 'input.table.create',
       annotations: isolateHistory.of('full'),
       effects: tableSelectionTransition.of({
+        creation: 'table',
         before: null,
         after: bookmark(tableFrom, { kind: 'table', cell: { row: 0, col: 0 } }),
       }),
