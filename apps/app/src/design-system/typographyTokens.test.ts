@@ -616,6 +616,12 @@ describe('semantic block surface geometry', () => {
   const paint = base + 'semanticBlockSelection/semanticBlockPaint.css';
   const object = base + 'blockRangeSelection.css';
 
+  it('uses the shared small radius on the transient selection marquee', () => {
+    const marquee = [...cssRules(paint)].find(rule => rule.selectors.trim() === '.cm-semantic-block-marquee');
+    expect(marquee?.declarations).toContain('border-radius: var(--radius-sm);');
+    expect(marquee?.declarations).toContain('pointer-events: none;');
+  });
+
   it('derives the card overhang from the shared text and object selection insets', () => {
     const tokens = read('design-system/tokens.css');
     expect(tokens).toContain('--md-block-selection-inline: var(--space-6);');
