@@ -77,6 +77,21 @@ describe('CardTitleSection', () => {
     expect(container.querySelector('.card-title-section__metadata')).toBeNull();
   });
 
+  it('gives each metadata line a bounded block formatting context for ellipsis', () => {
+    const css = readFileSync(join(__dirname, 'CardTitleSection.css'), 'utf8');
+    expect(css).toMatch(/\.card-title-section__metadata\s*\{[^}]*align-items:\s*stretch;/);
+    const rule = css.match(/\.card-title-section__metadata-item\s*\{([^}]+)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/display:\s*block;/);
+    expect(rule).toMatch(/max-width:\s*100%;/);
+    expect(rule).toMatch(/min-width:\s*0;/);
+    expect(rule).toMatch(/overflow:\s*hidden;/);
+    expect(rule).toMatch(/text-overflow:\s*ellipsis;/);
+    expect(rule).toMatch(/white-space:\s*nowrap;/);
+    const metadata = ['Created 7 December 2026, 14:47', 'Edited 7 December 2026, 15:00'];
+    const { container } = render(<CardTitleSection title="Plan" metadata={metadata} />);
+    expect([...container.querySelectorAll('.card-title-section__metadata-item')].map(item => item.textContent)).toEqual(metadata);
+  });
+
   it('adds a className to the root', () => {
     const { container } = render(<CardTitleSection title="Plan" className="mine" />);
 
