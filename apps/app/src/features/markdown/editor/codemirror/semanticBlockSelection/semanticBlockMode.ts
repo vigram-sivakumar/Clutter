@@ -1,5 +1,5 @@
 import { StateEffect, StateField, type EditorState } from '@codemirror/state';
-import type { EditorSelection } from '@codemirror/state';
+import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { semanticBlockSpan, semanticBlocks, selectedSemanticBlocks } from './semanticBlockRanges';
 
@@ -61,8 +61,9 @@ export function nextSemanticSelection(
   if (!blocks || !selected?.length) return null;
   const main = state.selection.main;
   const forward = main.head >= main.anchor;
-  const first = selected[0];
-  const last = selected[selected.length - 1];
+  const first = selected.find(block => block.from === main.from);
+  const last = selected.find(block => block.to === main.to);
+  if (!first || !last) return null;
   const anchor = forward ? first : last;
   const head = forward ? last : first;
   const index = blocks.indexOf(head) + direction;
@@ -83,6 +84,12 @@ export function allSemanticSelection(state: EditorState): EditorSelection | null
  * caret gesture is handled by the existing owner. */
 export function leaveSemanticBlockMode(view: EditorView): boolean {
   if (!inSemanticBlockMode(view.state)) return false;
-  view.dispatch({ effects: setSemanticBlockMode.of(false), userEvent: 'select.semanticBlock.exit' });
+  // Leave at most the primary native range, never a parked multi-caret.
+  const { main, ranges } = view.state.selection;
+  view.dispatch({
+    ...(ranges.length > 1 ? { selection: EditorSelection.create([main]) } : {}),
+    effects: setSemanticBlockMode.of(false),
+    userEvent: 'select.semanticBlock.exit',
+  });
   return true;
 }
