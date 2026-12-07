@@ -4,7 +4,7 @@ import { history, undo, redo, undoDepth } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
 import { BlockType, EditorView, runScopeHandlers } from '@codemirror/view';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
-import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock } from './semanticBlockMode';
+import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock, semanticExitPosition } from './semanticBlockMode';
 import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
 import { canPaintSemanticBlocks } from './semanticBlockPaint';
 import { blockSelectionForSweep } from './semanticBlockMouseSelection';
@@ -17,7 +17,7 @@ import { runSemanticBlockOperation } from './semanticBlockOperations';
 import { DEFAULT_IMAGE_UI_STATE, setImageUiState } from '../image/imageUiState';
 
 const required: Omit<BuildEditorExtensionsOptions, 'readOnly' | 'hostPageId'> = {
-  resolveWikiLink: () => undefined, resolveEmbedImage: () => undefined,
+  resolveWikiLink: () => undefined, resolveEmbedImage: () => () => ({ status: 'unresolved', alt: '' }),
   resolveEmbedPdf: () => undefined, onImageClick: () => undefined,
   onOpenImageMenu: () => undefined, onPdfEmbedClick: () => undefined,
   onOpenPdfMenu: () => undefined, resolveImageSrc: () => undefined,
@@ -153,6 +153,31 @@ describe('atomic entrypoint interaction parity', () => {
     expect(press(view, 'Delete')).toBe(true);
     expect(view.state.doc.toString()).toBe('\nAfter');
   });
+  it('uses the same safe text exit for Escape even with unrelated rendered widgets', () => {
+    const embed = '![[Missing]]', doc = 'Before\n' + embed + '\nAfter\n\n![[Other]]';
+    const view = mount(doc);
+    const from = doc.indexOf(embed), to = from + embed.length;
+    expect(view.contentDOM.querySelectorAll('.cm-media-block').length).toBe(2);
+    expect(selectAtomicBlock(view, from, to)).toBe(true);
+    expect(semanticExitPosition(view.state)).toBe(to + 1);
+    expect(press(view, 'Escape')).toBe(true);
+    expect(view.state.selection.main.head).toBe(to + 1);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('does not exit onto the concealed source of another widget', () => {
+    const a = '![[First]]', b = '![[Second]]';
+    const view = mount(a + '\n' + b);
+    expect(selectAtomicBlock(view, 0, a.length)).toBe(true);
+    expect(semanticExitPosition(view.state)).toBeNull();
+    expect(press(view, 'Escape')).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.hasFocus).toBe(false);
+    expect(view.state.doc.toString()).toBe(a + '\n' + b);
+  });
+
   it('retains the single-transaction empty line removal and embed selection', () => {
     const embed = '![[missing-note]]';
     const view = mount(embed + '\n');
