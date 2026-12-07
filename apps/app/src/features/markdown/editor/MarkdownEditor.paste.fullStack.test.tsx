@@ -839,8 +839,10 @@ describe('E. asynchronous asset import — lifecycle', () => {
     const fake = fakeAssets();
     const { container } = render(<MarkdownEditor pageId="page" markdown="Start" pasteAssets={fake.assets} />);
     const root = rootOf(container);
-    act(() => root.dispatch({ selection: { anchor: 5 } }));
     for (let i = 0; i < 2; i += 1) {
+      // Each paste is a separate caret-origin insertion, not a file replacement
+      // over the semantic block selected by the preceding paste.
+      act(() => root.dispatch({ selection: { anchor: 5 } }));
       act(() => {
         root.contentDOM.dispatchEvent(pasteEvent({ files: [png()], text: '' }));
       });
