@@ -8,6 +8,7 @@ import { buildSwitchableEditorExtensions } from '../buildEditorExtensions';
 import { createEditorView } from '../createEditorView';
 import { completionPopupDOM } from '../completionPopup/completionTooltipSpace';
 import { embedObjectSelectionField } from './embedObjectSelection';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 
 const wiki = '[[Backlog/Bugs#Heading 3]]';
 const page = { kind: 'page' as const, path: 'Backlog/Bugs', title: 'Bugs', breadcrumb: 'Backlog' };
@@ -97,10 +98,17 @@ describe('embed completion through the production root editor', () => {
       expect(view.state.field(embedObjectSelectionField)).toBeNull();
       expect(view.dom.querySelector('[data-embed-from]')).toBeNull();
     } else {
-      expect(view.state.field(embedObjectSelectionField)).toEqual({ from, to });
+      // Completion normalizes these occurrences to standalone root blocks.
+      // The new canonical owner must select the same exact source and
+      // widget, while explicitly clearing the legacy object field.
+      expect(view.state.field(embedObjectSelectionField)).toBeNull();
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(view.state.selection.ranges).toHaveLength(1);
+      expect(view.state.selection.main.from).toBe(from);
+      expect(view.state.selection.main.to).toBe(to);
       await vi.waitFor(() => {
-        expect(view.dom.classList.contains('cm-embed-object-selection-active')).toBe(true);
-        expect(view.dom.querySelector('[data-embed-from]')?.classList.contains('cm-embed-object-selected')).toBe(true);
+        expect(view.dom.dataset.semanticBlockSelection).toBe('active');
+        expect(view.dom.querySelector('[data-embed-from]')?.classList.contains('cm-block-range-selected')).toBe(true);
       });
     }
     expect(undo(view)).toBe(true);
