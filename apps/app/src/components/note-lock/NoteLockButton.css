@@ -1,0 +1,62 @@
+.button.note-lock-button {
+  color: var(--foreground-tertiary);
+  flex-shrink: 0;
+}
+.button.note-lock-button:not(:disabled):hover {
+  color: var(--foreground-primary);
+}
+.note-lock-button svg { overflow: visible; }
+.note-lock-button__body { transform-origin: 8px 13.5px; }
+.note-lock-button--locking {
+  animation: note-lock-appear 100ms ease-out both;
+}
+.note-lock-button--locking .note-lock-button__shackle {
+  animation: note-lock-close 300ms ease-out both;
+}
+.note-lock-button--locking .note-lock-button__body {
+  animation: note-lock-body 300ms ease-out both;
+}
+.button.note-lock-button--unlocking:disabled {
+  opacity: 1;
+  animation: note-lock-exit 950ms linear both;
+  pointer-events: none;
+}
+.note-lock-button--unlocking .note-lock-button__shackle {
+  animation: note-lock-open 300ms ease-out both;
+}
+.note-lock-button--unlocking .note-lock-button__body {
+  animation: note-lock-body 300ms ease-out both;
+}
+@keyframes note-lock-appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes note-lock-close {
+  0% { transform: translateY(-1.6px); }
+  36% { transform: translateY(.65px); }
+  60% { transform: translateY(-.35px); }
+  100% { transform: translateY(0); }
+}
+@keyframes note-lock-open {
+  0% { transform: translateY(0); }
+  24% { transform: translateY(.85px); }
+  53% { transform: translateY(-2.3px); }
+  73% { transform: translateY(-1.1px); }
+  100% { transform: translateY(-1.6px); }
+}
+@keyframes note-lock-body {
+  0%, 100% { transform: scale(1); }
+  24% { transform: scale(1.035, .96); }
+  53% { transform: scale(.985, 1.025); }
+}
+@keyframes note-lock-exit {
+  0%, 84.21% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-lock-button--locking,
+  .note-lock-button--locking .note-lock-button__shackle,
+  .note-lock-button--locking .note-lock-button__body,
+  .note-lock-button--unlocking .note-lock-button__shackle,
+  .note-lock-button--unlocking .note-lock-button__body {
+    animation: none;
+  }
+  .note-lock-button--unlocking .note-lock-button__shackle { transform: translateY(-1.6px); }
+}

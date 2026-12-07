@@ -75,6 +75,7 @@ import KeyEsc from './svg/key-esc.svg?react';
 import Keyboard from './svg/keyboard.svg?react';
 import MagnifyingGlass from './svg/magnifying-glass.svg?react';
 import Lock from './svg/lock.svg?react';
+import Unlock from './svg/unlock.svg?react';
 import Minus from './svg/minus.svg?react';
 import MoreHorizontal from './svg/more-horizontal.svg?react';
 import MoreVertical from './svg/more-vertical.svg?react';
@@ -214,6 +215,7 @@ export const iconRegistry = {
   layout: Layout,
   link: Link,
   lock: Lock,
+  unlock: Unlock,
   magnifyingGlass: MagnifyingGlass,
   minus: Minus,
   moreHorizontal: MoreHorizontal,

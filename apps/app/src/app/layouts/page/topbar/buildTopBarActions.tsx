@@ -61,7 +61,9 @@ function buildMenuForType(
   isTemplate: boolean = false,
   isEffectivelyArchived: boolean = false,
   referencesHidden: boolean = false,
-  surface: ResourceActionSurface = 'topbar'
+  surface: ResourceActionSurface = 'topbar',
+  isLocked = false,
+  canToggleLock = false
 ): readonly TopBarMenuItemConfig[] {
   switch (type) {
     case 'note':
@@ -75,6 +77,8 @@ function buildMenuForType(
           isTemplate,
           isEffectivelyArchived,
           referencesHidden,
+          isLocked,
+          canToggleLock,
         },
         surface
       );
@@ -89,6 +93,8 @@ function buildMenuForType(
           isDeletable,
           isEffectivelyArchived,
           referencesHidden,
+          isLocked,
+          canToggleLock,
         },
         surface
       );
@@ -150,6 +156,7 @@ export interface BuildTopBarActionsOptions {
    * `isFavoritable` check; Daily Notes do not support favoriting.
    */
   onToggleFavorite?: () => void;
+  onToggleLock?: () => void;
   /**
    * ADR-052: the References section is not currently on screen (explicitly or automatically hidden) — names
    * the `toggle-references` item. Pages only; ignored for a folder.
@@ -218,7 +225,9 @@ function resolveTopBarMenu(
         options.membershipSelector.isInTemplatesFolder(resource.parentId),
         isEffectivelyArchived,
         options.referencesHidden,
-        surface
+        surface,
+        resource.metadata.locked === true,
+        Boolean(options.onToggleLock)
       )
     : buildResourceActionMenu(
         'folder',
@@ -266,10 +275,12 @@ function resolveTopBarMenu(
       isFavorite,
       // An archived resource keeps its favorite flag (it returns to Favorites on restore) but has no
       // star to change it from.
-      onToggleFavorite: isFavoritable && !isEffectivelyArchived ? options.onToggleFavorite : undefined,
+      onToggleFavorite: isFavoritable && !isEffectivelyArchived && !(isPage(resource) && resource.metadata.locked) ? options.onToggleFavorite : undefined,
       onRevealInFinder,
       onCopyPath,
       onToggleReferences: options.onToggleReferences,
+      isLocked: isPage(resource) && resource.metadata.locked === true,
+      onToggleLock: isPage(resource) && !isEffectivelyArchived ? options.onToggleLock : undefined,
     },
   };
 }

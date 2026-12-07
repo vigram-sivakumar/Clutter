@@ -90,6 +90,10 @@ export function DailyNotes({
       void archivePageWithUndo({ vault, pageOperations, effectivePageState, toast }, pageId, {
         offerUndo: workspace.activePageId !== pageId,
       }),
+    onToggleNoteLock: (pageId) => {
+      const page = vault.getPage(pageId);
+      if (page) void pageOperations.setNoteLocked(pageId, !page.metadata.locked).catch(error => toast.fail('Could not change note lock', error));
+    },
     onChangeNoteIcon: (pageId, emoji) =>
       void pageOperations.updateMetadata(pageId, { icon: emoji }),
     onCreateTemplate: (pageId) => requestCreateTemplate?.(pageId),

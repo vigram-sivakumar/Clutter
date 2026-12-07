@@ -138,6 +138,11 @@ export function buildResourceMenuOptions(
       onArchive: () => ops.archivePage(id),
       onRestore: () => ops.restorePage(id),
       onDelete: () => ops.deletePage(id),
+      onToggleLock: () => {
+        const live = vault.getPage(id);
+        if (!live) return;
+        void pageOperations.setNoteLocked(id, !live.metadata.locked).catch(error => ops.fail?.('Could not change note lock', error));
+      },
       onDuplicate: () => ops.duplicatePage(id),
       onCreateTemplate: ops.createTemplate ? () => ops.createTemplate?.(id) : undefined,
       onToggleFavorite: () =>

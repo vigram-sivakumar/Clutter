@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { Button } from '@components/button/Button';
+import { NoteLockButton } from '@components/note-lock/NoteLockButton';
 import { OverflowMenu } from '@components/menu/OverflowMenu';
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import type {
@@ -153,6 +154,8 @@ export interface ResourceTopBarActionsProps {
    * it to its own no-op renderer instead).
    */
   onToggleFavorite?: () => void;
+  isLocked?: boolean;
+  onToggleLock?: () => void;
 }
 
 /**
@@ -183,6 +186,8 @@ export function ResourceTopBarActions({
   onCreateFolder,
   isFavorite,
   onToggleFavorite,
+  isLocked = false,
+  onToggleLock,
 }: ResourceTopBarActionsProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const dispatch = useResourceMenuDispatch({
@@ -207,6 +212,7 @@ export function ResourceTopBarActions({
           <AppIcon icon={isFavorite ? 'favouriteFilled' : 'favouriteOutline'} />
         </Button>
       )}
+      {onToggleLock && <NoteLockButton locked={isLocked} onUnlock={onToggleLock} size="medium" />}
       {/* A menu with no items would be a button that opens nothing — so there is no button. */}
       {menu.length > 0 && (
         <OverflowMenu
