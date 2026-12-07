@@ -266,7 +266,7 @@ describe('PageHost: the Assets collection plugs into the standard collection arc
     render(<AppLayout application={setup([image(), pdf()])} />);
     await flush();
 
-    expect(document.querySelectorAll('.collection-grid > .collection-card:not(.collection-card--empty)')).toHaveLength(2);
+    expect(document.querySelectorAll('.collection-grid > .collection-card')).toHaveLength(2);
     expect(document.querySelector('.collection-list, .collection-table')).toBeNull();
   });
 
@@ -313,13 +313,13 @@ describe('PageHost: the Assets collection plugs into the standard collection arc
 
     const grid = document.querySelector('.collection-grid');
     expect(grid).not.toBeNull();
-    const cards = [...grid!.querySelectorAll('.collection-card:not(.collection-card--empty)')];
+    const cards = [...grid!.querySelectorAll('.collection-card')];
     expect(cards).toHaveLength(2);
     for (const card of cards) {
       expect(card).toHaveClass('collection-card');
     }
     // Not a note card: no page content, so no content section and no note-specific preview machinery.
-    expect(grid!.querySelector('.collection-card__content:not(.collection-card--empty *)')).toBeNull();
+    expect(grid!.querySelector('.collection-card__content')).toBeNull();
     expect(document.querySelector('.note-page-canvas')).toBeNull();
   });
 
@@ -348,7 +348,7 @@ describe('PageHost: the Assets collection plugs into the standard collection arc
     await flush();
     await pick('Card');
 
-    fireEvent.click(document.querySelector('.collection-card:not(.collection-card--empty)')!);
+    fireEvent.click(document.querySelector('.collection-card')!);
 
     await waitFor(() => expect(document.querySelector('.pdf-overlay .pdf-viewer')).not.toBeNull());
   });

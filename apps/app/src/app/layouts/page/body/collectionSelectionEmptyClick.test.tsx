@@ -143,12 +143,12 @@ describe('clicking empty space in the notes and folders body', () => {
       expect(checkedNames()).toEqual(['Select Alpha']);
     });
 
-    it('keeps the selection for a press on a control: the Create card or row, and on an item itself', () => {
+    it('keeps the selection for a press on a control: the Create row, and on an item itself', () => {
       const onCreate = vi.fn();
       const { container } = draw(viewMode, onCreate);
       fireEvent.click(box('Alpha'));
 
-      for (const control of container.querySelectorAll('.collection-card--empty, .collection-entry--new, .collection-table-row--new-item')) {
+      for (const control of container.querySelectorAll('.collection-entry--new, .collection-table-row--new-item')) {
         click(control);
       }
       click(rowOf('Beta'));

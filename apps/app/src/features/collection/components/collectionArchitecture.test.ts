@@ -158,9 +158,9 @@ describe('every collection reaches the generic components through mappers, not c
     }
     // Upload is a contextual label for the existing shared affordances, not a
     // second header control or file-picker implementation.
-    expect(body).toContain("import { CreateCard, createNewItem } from './collectionCreate'");
+    expect(body).toContain("import { createNewItem } from './collectionCreate'");
     expect(body).toContain("createNewItem(onCreate, emptyCreateLabel ?? 'Upload')");
-    expect(body).toContain("label={emptyCreateLabel ?? 'Upload'}");
+    expect(body).not.toContain('CreateCard');
     expect(body).not.toMatch(/<Upload\b|\bonUpload\b|\buploadAssets\b/);
   });
 
@@ -192,7 +192,7 @@ describe('every collection reaches the generic components through mappers, not c
     const creation = read('app/layouts/page/body/collectionCreate.tsx');
     expect(creation).toContain('label: string');
     expect(creation).toContain('{ label, onClick: onCreate }');
-    expect(creation).toContain('aria-label={label}');
+    expect(creation).not.toContain('CreateCard');
     expect(creation).not.toMatch(/CREATE_LABEL|New note|New template|Upload|onCreateNote|onUpload|onCreateAsset/);
 
     for (const file of GENERIC) {
@@ -205,7 +205,7 @@ describe('every collection reaches the generic components through mappers, not c
     const headers = pageHost.match(/onAdd: onCreate,/g) ?? [];
     // The notes bodies take it as a prop; the Assets page (top level and a folder inside Assets/) hands it to renderAssetsBody.
     const noteBodies = pageHost.match(/onCreate=\{onCreate\}/g) ?? [];
-    const assetBodies = pageHost.match(/\n\s+onCreate,\n\s+onCreateFolder/g) ?? [];
+    const assetBodies = pageHost.match(/renderAssetsBody\(\{[^}]*\bonCreate,\s*\}\)/g) ?? [];
 
     // folder + Workspace/Favorites/Tag + Assets
     expect(headers).toHaveLength(3);

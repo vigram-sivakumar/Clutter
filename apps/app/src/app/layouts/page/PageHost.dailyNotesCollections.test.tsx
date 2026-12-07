@@ -153,7 +153,7 @@ async function renderDailyNote(isoDate: string): Promise<Application> {
 
 /** The folder cards on the page, by the year / month name they start with (the card also carries counts). */
 function folderCardNames(): string[] {
-  return Array.from(document.querySelectorAll('.collection-grid--fixed-rows > .collection-card:not(.collection-card--empty)')).map(
+  return Array.from(document.querySelectorAll('.collection-grid--fixed-rows > .collection-card')).map(
     (card) => (card.textContent ?? '').match(/^(\d{4}|[A-Za-z]+)/)?.[1] ?? ''
   );
 }
@@ -197,7 +197,7 @@ describe('Daily Notes collection pages (flag on)', () => {
   it('an ordinary folder is unchanged: its "+" and notes section are still there', async () => {
     await renderFolder(`${ROOT}/Projects`);
 
-    // Projects holds a note and no subfolders: a section offers Create only once it has an item, so no create-folder card.
+    // Projects holds a note and no subfolders; no creation card is drawn.
     expect(hasCreateFolderCard()).toBe(false);
     expect(hasHeaderPlus()).toBe(true);
     expect(noteRows()).toBe(1);
@@ -316,7 +316,7 @@ describe('Daily Notes collection pages (flag off)', () => {
     const before = folderCardNames();
     expect(before.length).toBeGreaterThan(0);
 
-    fireEvent.click(document.querySelector('.collection-grid--fixed-rows > .collection-card:not(.collection-card--empty)')!);
+    fireEvent.click(document.querySelector('.collection-grid--fixed-rows > .collection-card')!);
     await flush();
 
     await waitFor(() => expect(folderCardNames()).toEqual(before));

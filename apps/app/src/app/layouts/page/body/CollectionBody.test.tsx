@@ -258,17 +258,14 @@ describe('CollectionBody — Card mode (viewMode="card")', () => {
       expect(container.querySelector('.note-page-canvas h1')?.textContent).toBe('Heading');
     });
 
-    it('only the trailing empty card has no canvas; a note card always has one', () => {
+    it('renders only the note card, with its canvas', () => {
       const container = render(
         <CollectionBody notes={[entry()]} viewMode="card" onCreate={() => {}} previewResolvers={resolvers} />
       ).container;
 
       const cards = [...container.querySelectorAll('.collection-card')];
-      expect(cards).toHaveLength(2);
-      expect(cards[0]).not.toHaveClass('collection-card--empty');
+      expect(cards).toHaveLength(1);
       expect(cards[0]!.querySelector('.note-page-canvas')).toBeInTheDocument();
-      expect(cards[1]).toHaveClass('collection-card--empty');
-      expect(cards[1]!.querySelector('.note-page-canvas')).toBeNull();
     });
 
     it('does not affect List or Table', () => {
@@ -297,27 +294,19 @@ describe('CollectionBody — Card mode (viewMode="card")', () => {
     expect(container.querySelector('.note-page-canvas h1')?.textContent).toBe('Live heading');
   });
 
-  it('appends a Create card after the notes, and it fires onCreate (an empty collection shows the empty state instead)', () => {
+  it('shows existing note cards only, while empty collections retain their action', () => {
     const onCreate = vi.fn();
-    const empty = render(<CollectionBody notes={[]} viewMode="card" onCreate={onCreate} />);
-    expect(empty.queryByLabelText('New note')).not.toBeInTheDocument();
+    const empty = render(<CollectionBody notes={[]} viewMode="card" onCreate={onCreate} emptyCreateLabel="New note" />);
     expect(empty.getByRole('status')).toBeInTheDocument();
+    fireEvent.click(empty.getByText('New note'));
+    expect(onCreate).toHaveBeenCalledOnce();
     cleanup();
 
-    const { getByLabelText } = render(
-      <CollectionBody notes={[noteEntry()]} viewMode="card" onCreate={onCreate} />
+    const { container, queryByLabelText } = render(
+      <CollectionBody notes={[noteEntry()]} viewMode="card" onCreate={onCreate} emptyCreateLabel="New note" />
     );
-    const newCard = getByLabelText('New note');
-    expect(newCard).toBeInTheDocument();
-    expect(newCard).toHaveClass('collection-card--empty');
-    expect((newCard as HTMLElement).style.aspectRatio).toBe('4 / 5');
-    // Same shell and shape as every other card, but empty: just a centred "+" — no header, no canvas.
-    expect(newCard.querySelector('.collection-card__header')).not.toBeInTheDocument();
-    expect(newCard.querySelector('.note-page-canvas')).not.toBeInTheDocument();
-    expect(newCard.querySelector('.app-icon svg')).toBeInTheDocument();
-
-    fireEvent.click(newCard);
-    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(container.querySelectorAll('.collection-card')).toHaveLength(1);
+    expect(queryByLabelText('New note')).toBeNull();
   });
 
   it('List and Table modes never render a card or a preview', () => {
@@ -608,7 +597,7 @@ describe('CollectionBody — foldersInGivenOrder', () => {
 });
 
 describe('CollectionBody — no create actions when none are given', () => {
-  it('shows neither the create-folder card nor a Create row without onCreateFolder / onCreate', () => {
+  it('shows neither the create-folder card nor a Create row without onCreate', () => {
     const { container, queryByText } = render(
       <CollectionBody folders={[folderEntry()]} notes={[noteEntry()]} viewMode="list" />
     );

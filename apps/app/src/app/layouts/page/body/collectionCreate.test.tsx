@@ -26,6 +26,7 @@ afterAll(() => vi.unstubAllGlobals());
 afterEach(cleanup);
 
 const LAYOUTS = ['list', 'table', 'card'] as const;
+const ROW_LAYOUTS = ['list', 'table'] as const;
 
 const photo = (): Asset =>
   localAsset({ id: 'img', kind: 'image', name: 'house.png', path: '/vault/Assets/house.png', parentId: 'assets' });
@@ -38,7 +39,7 @@ const AFFORDANCE = {
 };
 
 describe('Create — notes (a note collection)', () => {
-  it.each(LAYOUTS)('%s ends with a contextual "New note" affordance that calls the bound handler', (layout) => {
+  it.each(ROW_LAYOUTS)('%s ends with a contextual "New note" affordance that calls the bound handler', (layout) => {
     const onCreate = vi.fn();
     const { container } = render(
       <CollectionBody notes={[noteEntry()]} viewMode={layout} visible={noteVisible()} onCreate={onCreate} />
@@ -46,7 +47,7 @@ describe('Create — notes (a note collection)', () => {
 
     const affordance = AFFORDANCE[layout](container)!;
     expect(affordance, layout).not.toBeNull();
-    expect(layout === 'card' ? affordance.getAttribute('aria-label') : affordance.textContent).toBe('New note');
+    expect(affordance.textContent).toBe('New note');
 
     fireEvent.click(affordance);
     expect(onCreate).toHaveBeenCalledTimes(1);
@@ -60,21 +61,21 @@ describe('Create — notes (a note collection)', () => {
 });
 
 describe('Create — templates', () => {
-  it.each(LAYOUTS)('%s uses the supplied New template label and handler', (layout) => {
+  it.each(ROW_LAYOUTS)('%s uses the supplied New template label and handler', (layout) => {
     const onCreate = vi.fn();
     const { container } = render(
       <CollectionBody notes={[noteEntry()]} viewMode={layout} visible={noteVisible()} onCreate={onCreate} emptyCreateLabel="New template" />
     );
     const affordance = AFFORDANCE[layout](container)!;
     expect(affordance).not.toBeNull();
-    expect(layout === 'card' ? affordance.getAttribute('aria-label') : affordance.textContent).toBe('New template');
+    expect(affordance.textContent).toBe('New template');
     fireEvent.click(affordance);
     expect(onCreate).toHaveBeenCalledOnce();
   });
 });
 
 describe('Create — assets', () => {
-  it.each(LAYOUTS)('%s ends with an "Upload" affordance, calling the bound handler', (layout) => {
+  it.each(ROW_LAYOUTS)('%s ends with an "Upload" affordance, calling the bound handler', (layout) => {
     const onCreate = vi.fn();
     const { container } = render(
       <AssetsCollectionBody
@@ -89,7 +90,7 @@ describe('Create — assets', () => {
 
     const affordance = AFFORDANCE[layout](container)!;
     expect(affordance, layout).not.toBeNull();
-    expect(layout === 'card' ? affordance.getAttribute('aria-label') : affordance.textContent).toBe('Upload');
+    expect(affordance.textContent).toBe('Upload');
 
     fireEvent.click(affordance);
     expect(onCreate).toHaveBeenCalledTimes(1);
@@ -130,7 +131,6 @@ describe('Create — a completely empty collection', () => {
         viewMode="table"
         visible={noteVisible()}
         onCreate={vi.fn()}
-        onCreateFolder={vi.fn()}
       />
     );
 
@@ -168,28 +168,26 @@ describe('Create — a completely empty collection', () => {
     expect(container.querySelector('.collection-empty-state button svg, .collection-empty-state button img')).not.toBeNull();
   });
 
-  it('each section offers Create only once it has an item: folders get the create-folder card only when a folder exists', () => {
-    const onCreateFolder = vi.fn();
-    const none = render(
-      <CollectionBody notes={[noteEntry()]} viewMode="table" visible={noteVisible()} onCreateFolder={onCreateFolder} />
-    );
-    expect(none.queryByLabelText('New folder')).toBeNull();
-    none.unmount();
-
-    const some = render(
-      <CollectionBody
-        folders={[{ ...noteEntry({ id: 'f', title: 'Folder' }), type: 'folder' }]}
-        notes={[noteEntry()]}
-        viewMode="table"
-        visible={noteVisible()}
-        onCreateFolder={onCreateFolder}
-      />
-    );
-    fireEvent.click(some.getByLabelText('New folder'));
-    expect(onCreateFolder).toHaveBeenCalledTimes(1);
+  it('folder sections have exactly one card per real folder in every layout', () => {
+    for (const layout of LAYOUTS) {
+      const { container, queryByLabelText, unmount } = render(
+        <CollectionBody folders={[{ ...noteEntry({ id: 'f', title: 'Folder' }), type: 'folder' }]} notes={[noteEntry()]} viewMode={layout} visible={noteVisible()} onCreate={vi.fn()} />
+      );
+      expect(container.querySelectorAll('.collection-grid--fixed-rows > .collection-card')).toHaveLength(1);
+      expect(queryByLabelText('New folder')).toBeNull();
+      unmount();
+    }
   });
 
-  it.each(LAYOUTS)('notes, %s: Create appears once there is a note, and not before', (layout) => {
+  it.each(['New note', 'New template'])('card mode has no trailing %s action', (label) => {
+    const onCreate = vi.fn();
+    const { container, queryByLabelText } = render(<CollectionBody notes={[noteEntry()]} viewMode="card" onCreate={onCreate} emptyCreateLabel={label} />);
+    expect(container.querySelectorAll('.collection-card')).toHaveLength(1);
+    expect(queryByLabelText(label)).toBeNull();
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
+  it.each(ROW_LAYOUTS)('notes, %s: Create appears once there is a note, and not before', (layout) => {
     const withNote = render(<CollectionBody notes={[noteEntry()]} viewMode={layout} visible={noteVisible()} onCreate={vi.fn()} />);
     expect(AFFORDANCE[layout](withNote.container), layout).not.toBeNull();
     withNote.unmount();

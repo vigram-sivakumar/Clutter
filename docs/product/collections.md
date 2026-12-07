@@ -40,3 +40,16 @@ Only supported column labels and their visible direction indicator form an intri
 ### Asset card default properties (2026-12-07)
 
 Asset cards default to Name and File size (with the filename-derived format); Created remains opt-in and Last edited remains feature-flagged off. The shared collection definition owns the defaults, including Assets subfolders. Explicit saved visibility overrides are honoured; both properties remain optional in Card layout. Table and List defaults and legacy snapshot migration are unchanged. Updated source assertions; automated and visual verification pending.
+
+### Card creation affordance amendment (owner approved, 7 December 2026)
+
+Baseline `e373dab4ae94bfb17980157674a6d2e7ec397a40`. Card grids display existing notes, folders, templates and assets only. Remove trailing Add/Upload cards without replacing them with another control. Header New/Upload, Add options (including New folder and From template), empty-state action, List/Table trailing creation rows, capabilities and existing creation handlers stay unchanged. CollectionBody and AssetsCollectionBody no longer receive the folder creation handler (the header still owns it). Retire CreateCard, the CollectionCard isEmpty variant and its CSS. Existing card geometry, selection, drag/drop, context menus, sorting, membership and persisted views are unchanged. The default-template menu row also uses AppIcon with the existing image identity, matching the manually accepted picker contract. UI/Features only; rules 4, 6, 7, ADR-048; no domain, Gate, indexing or durability changes.
+
+| Contract | Evidence required | Status |
+| --- | --- | --- |
+| Real items only in card grids | Note/template/asset card counts, no trailing controls; real folder count in every layout | Source-reviewed tests, unexecuted |
+| Creation retained | Header New/Upload and New folder, List/Table rows, empty state action use original handlers | Existing integration and component coverage retained, amended only for removed cards; unexecuted |
+| Ordinary card interactions | Selection, drag/drop, context menu, normal ring and media layout unchanged | Existing tests retained; native verification outstanding |
+| Shared template identity | Same AppIcon resolver and fallback as other template rows | Source reviewed; runtime pending |
+
+Isolated candidate on existing owner-approved testing branch; no full regression or runtime checks executed. Previous manual acceptance covered the image-picker checkpoint only, not this card amendment. Before merge: portable checks, applicable native and manual verification of the new candidate. No main integration.

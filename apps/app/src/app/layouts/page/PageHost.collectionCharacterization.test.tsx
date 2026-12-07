@@ -181,12 +181,12 @@ function newMenuRows(): string[] {
 }
 
 describe('CURRENT BEHAVIOR — header actions and create affordances, by collection kind', () => {
-  it('an ordinary folder: a New plus with a menu of New folder / From template, a create-folder card, Table by default', async () => {
+  it('an ordinary folder: a New plus with a menu of New folder / From template, no create-folder card, Table by default', async () => {
     await renderFolder(PROJECTS);
 
     expect(newButton()).not.toBeNull();
     expect(newMenuRows()).toEqual(['New folder', 'From template', 'Select template']);
-    expect(hasCreateFolderCard()).toBe(true);
+    expect(hasCreateFolderCard()).toBe(false);
     expect(hasTable()).toBe(true);
   });
 
@@ -217,7 +217,7 @@ describe('CURRENT BEHAVIOR — header actions and create affordances, by collect
     expect(newButton()).toBeNull();
     expect(document.querySelector('button[aria-label="New template"]')).not.toBeNull();
     expect(newMenuRows()).toEqual(['New folder']);
-    expect(hasCreateFolderCard()).toBe(true);
+    expect(hasCreateFolderCard()).toBe(false);
     expect(hasTable()).toBe(true);
   });
 
@@ -253,7 +253,7 @@ describe('CURRENT BEHAVIOR — a persisted layout applies per folder, to Inbox l
     await renderFolder(INBOX, 'card');
 
     expect(hasTable()).toBe(false);
-    expect(document.querySelectorAll('.collection-card:not(.collection-card--empty)').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('.collection-card').length).toBeGreaterThan(0);
     expect(noteRows()).toBe(0);
   });
 });
@@ -263,17 +263,17 @@ describe('FIXED BY THE COLLECTION DEFINITION — Templates lists the subfolders 
   // card, so a folder created there never appeared. Templates is now an ordinary folder hierarchy that can
   // create notes and folders (and is not offered "From template").
   const folderCards = () =>
-    document.querySelectorAll('.collection-grid--fixed-rows > .collection-card:not(.collection-card--empty)');
+    document.querySelectorAll('.collection-grid--fixed-rows > .collection-card');
 
-  it('Templates list their subfolders next to the create-folder card', async () => {
+  it('Templates list their real subfolders without an Add card', async () => {
     await renderFolder(TEMPLATES);
 
-    expect(hasCreateFolderCard()).toBe(true);
+    expect(hasCreateFolderCard()).toBe(false);
     expect(folderCards()).toHaveLength(1);
     expect(bodyHasText('Meetings')).toBe(true);
   });
 
-  it('an ordinary folder lists its subfolders next to the same create-folder card — Templates now behaves the same', async () => {
+  it('an ordinary folder lists its real subfolders, like Templates', async () => {
     await renderFolder(PROJECTS);
 
     expect(folderCards()).toHaveLength(1);
@@ -322,7 +322,7 @@ describe('FIXED BY THE ARCHIVE MIGRATION — the Archive has no Card', () => {
 
     expect(hasTable()).toBe(true);
     expect(bodyHasText('Old note')).toBe(true);
-    expect(document.querySelectorAll('.collection-card:not(.collection-card--empty)')).toHaveLength(0);
+    expect(document.querySelectorAll('.collection-card')).toHaveLength(0);
   });
 
   it('a persisted List layout on the Archive is honoured', async () => {
@@ -336,7 +336,7 @@ describe('FIXED BY THE ARCHIVE MIGRATION — the Archive has no Card', () => {
     await renderFolder(PROJECTS, 'card');
 
     expect(noteRows()).toBe(0);
-    expect(document.querySelectorAll('.collection-card:not(.collection-card--empty)').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('.collection-card').length).toBeGreaterThan(0);
   });
 });
 
@@ -440,7 +440,7 @@ describe('CURRENT BEHAVIOR — one Create capability per collection (header and 
     expect(openDraft).toHaveBeenLastCalledWith({ folderId: INBOX });
   });
 
-  it('every layout of an ordinary folder ends with the generic Create affordance', async () => {
+  it('List and Table retain Create rows, Card uses the header only', async () => {
     for (const layout of ['list', 'table', 'card'] as const) {
       await renderFolder(PROJECTS, layout);
 
@@ -450,7 +450,9 @@ describe('CURRENT BEHAVIOR — one Create capability per collection (header and 
           : layout === 'table'
             ? document.querySelector('.collection-table-row--new-item')
             : document.querySelector('.collection-grid:not(.collection-grid--fixed-rows) > .collection-card--empty');
-      expect(found, layout).not.toBeNull();
+      if (layout === 'card') expect(found).toBeNull();
+      else expect(found, layout).not.toBeNull();
+      expect(newButton()).not.toBeNull();
       cleanup();
     }
   });

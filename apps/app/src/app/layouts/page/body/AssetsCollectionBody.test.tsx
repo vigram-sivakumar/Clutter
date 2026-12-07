@@ -75,7 +75,7 @@ function renderAssets(
 const ITEM_SELECTOR: Record<CollectionLayout, string> = {
   list: '.collection-entry',
   table: '.collection-table-row',
-  card: '.collection-card:not(.collection-card--empty)',
+  card: '.collection-card',
 };
 const LAYOUTS: CollectionLayout[] = ['list', 'table', 'card'];
 
@@ -339,7 +339,7 @@ describe('AssetsCollectionBody — which layout renders', () => {
   it('defaults to the collection\'s own default layout (Card, from its definition) when no layout is given', () => {
     const { container } = renderAssets({ resources: resources() });
 
-    expect(container.querySelector('.collection-card:not(.collection-card--empty)')).not.toBeNull();
+    expect(container.querySelector('.collection-card')).not.toBeNull();
     expect(container.querySelector('.collection-list')).toBeNull();
   });
 });
@@ -429,7 +429,7 @@ describe('AssetsCollectionBody — Name property (the card title)', () => {
   it('hides each card title in Card layout when the Name property is off', () => {
     const { container } = renderAssets({ resources: [makeResource()], viewMode: 'card', visible: hidden });
 
-    expect(container.querySelector('.collection-card:not(.collection-card--empty)')).not.toBeNull();
+    expect(container.querySelector('.collection-card')).not.toBeNull();
     expect(container.querySelector('.card-title-section')).toBeNull();
   });
 
@@ -448,14 +448,14 @@ describe('AssetsCollectionBody — Name property (the card title)', () => {
   it('shows the default name without inventing unavailable size metadata', () => {
     const { container } = renderAssets({ resources: [makeResource()], viewMode: 'card', visible: undefined });
 
-    expect(container.querySelector('.collection-card:not(.collection-card--empty)')).not.toBeNull();
+    expect(container.querySelector('.collection-card')).not.toBeNull();
     expect(container.querySelector('.card-title-section__title')).toHaveTextContent('house');
     expect(container.querySelector('.card-title-section__description')).toBeNull();
   });
 
   it('F2 does not start a rename while the card title is hidden', () => {
     const { container } = renderAssets({ resources: [makeResource()], viewMode: 'card', visible: hidden });
-    const card = container.querySelector<HTMLElement>('.collection-card:not(.collection-card--empty)')!;
+    const card = container.querySelector<HTMLElement>('.collection-card')!;
 
     card.focus();
     fireEvent.keyDown(card, { key: 'F2' });
@@ -646,22 +646,12 @@ describe('AssetsCollectionBody — Card grid', () => {
 });
 
 describe('AssetsCollectionBody — Create affordance', () => {
-  it('ends the Card grid with an empty "+"-style Create card that calls onCreate — after every asset', () => {
+  it('renders exactly the asset cards, with no trailing Upload card even when creation is available', () => {
     const onCreate = vi.fn();
-    const { container, getByLabelText } = renderAssets({ resources: [makeResource(), makeResource({ id: 'r2', name: 'b.png' })], viewMode: 'card', onCreate });
-
-    const grid = container.querySelector('.collection-grid')!;
-    expect(grid.lastElementChild).toHaveClass('collection-card--empty');
-    expect((grid.lastElementChild as HTMLElement).style.aspectRatio).toBe('4 / 3');
-    expect((grid.lastElementChild as HTMLElement).style.alignSelf).toBe('stretch');
-    expect(grid.querySelectorAll('.collection-card:not(.collection-card--empty)')).toHaveLength(2);
-
-    // The same empty card as every other collection's: a plain "+" (no custom icon), named for assistive tech.
-    expect(grid.lastElementChild!.querySelector('.app-icon svg')).not.toBeNull();
-    expect(grid.lastElementChild!.querySelector('.collection-card__header')).toBeNull();
-
-    fireEvent.click(getByLabelText('Upload'));
-    expect(onCreate).toHaveBeenCalledTimes(1);
+    const { container, queryByLabelText } = renderAssets({ resources: [makeResource(), makeResource({ id: 'r2', name: 'b.png' })], viewMode: 'card', onCreate });
+    expect(container.querySelectorAll('.collection-grid > .collection-card')).toHaveLength(2);
+    expect(queryByLabelText('Upload')).toBeNull();
+    expect(onCreate).not.toHaveBeenCalled();
   });
 
   it('List and Table end with the contextual "Upload" row, which calls the same handler', () => {
@@ -791,7 +781,7 @@ describe('AssetsCollectionBody — right-click menu', () => {
       folderMenu: () => ({ menu: buildResourceActionMenu('folder', { status: 'active' }, 'context'), handlers: {} }),
     });
 
-    const event = contextmenu(container.querySelector('.collection-grid--fixed-rows > .collection-card:not(.collection-card--empty)')!);
+    const event = contextmenu(container.querySelector('.collection-grid--fixed-rows > .collection-card')!);
 
     expect(event.defaultPrevented).toBe(true);
     expect(screen.getByRole('menu')).toBeInTheDocument();

@@ -230,18 +230,12 @@ describe('shared border colour contract', () => {
     }
   });
 
-  it('shares the normal border for empty cards without changing their transparent surface', () => {
+  it('keeps ordinary card rings without the retired Add card variant', () => {
     const cards = readFileSync(join(src, 'features/collection/components/card/CollectionCard.css'), 'utf8');
+    expect(cards).not.toContain('.collection-card--empty');
     const entry = readFileSync(join(src, 'features/collection/components/entry/CollectionEntry.css'), 'utf8');
-    const empty = cards.match(/\.collection-card--empty\s*\{([^}]+)\}/)?.[1];
-    expect(empty).toContain('background: transparent;');
-    expect(empty).not.toMatch(/border(?:-color)?:/);
     expect(cards).toMatch(/\.collection-card\s*\{[^}]*padding:\s*1px;/);
     expect(cards).toMatch(/\.collection-card\s*\{[^}]*box-shadow:\s*var\(--ring-outer\),\s*var\(--shadow-sm\);/);
-    expect(empty).toContain('box-shadow: var(--border-inset-subtle);');
-    expect(cards).toMatch(/\.collection-card--empty::after\s*\{[^}]*box-shadow:\s*none;/);
-    expect(empty).not.toContain('--shadow-sm');
-    expect(cards.match(/\.collection-card--empty:hover\s*\{([^}]+)\}/)?.[1]).not.toContain('box-shadow:');
     expect(cards).toMatch(/\.collection-card::after\s*\{[^}]*box-shadow:\s*var\(--ring-inner\)/);
     expect(entry).not.toMatch(/\.collection-entry--folder-card/);
     expect(readFileSync(join(site, 'site.css'), 'utf8')).toMatch(/\.components li\s*\{[^}]*border-top:\s*1px solid var\(--border-subtle\)/);
