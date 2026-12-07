@@ -71,7 +71,7 @@ function AssetCards() {
   return (
     <>
       {IDS.map((id) => (
-        <CollectionCard key={id} media={<span>{id}</span>} selectionPlacement="top-right" onClick={onOpen} selection={selectionFor(id, `Asset ${id}`)} />
+        <CollectionCard key={id} media={<span>{id}</span>} selectionPlacement="top-left" onClick={onOpen} selection={selectionFor(id, `Asset ${id}`)} />
       ))}
     </>
   );
@@ -339,11 +339,13 @@ describe('selected styling', () => {
     expect(rules).toMatch(/\.collection-entry--checked \.collection-entry__leading-hover[^{]*\{\s*visibility: visible;/);
   });
 
-  it('fills the unchecked checkbox circle itself, with no box around it (CSS contract)', () => {
-    const rules = css('entry/CollectionEntry.css');
-
-    expect(rules).toMatch(/\.collection-entry__selection-checkbox \[aria-checked='false'\] circle\s*\{\s*fill: var\(--surface-primary\);/);
-    expect(rules.match(/\.collection-entry__selection-checkbox\s*\{[^}]*\}/)![0]).not.toMatch(/background|border|box-shadow|filter/);
+  it('lets the shared Checkbox own opt-in opaque fill on its actual rounded glyph', () => {
+    const entry = css('entry/CollectionEntry.css');
+    const checkbox = readFileSync(join(COMPONENTS, '../../../components/checkbox/Checkbox.css'), 'utf8');
+    expect(entry).not.toMatch(/\.collection-entry__selection-checkbox [^{]*circle/);
+    expect(entry.match(/\.collection-entry__selection-checkbox\s*\{[^}]*\}/)![0]).not.toMatch(/background|border|box-shadow|filter/);
+    expect(checkbox).toMatch(/\.checkbox--filled:not\(\.checkbox--checked\)\s*\{\s*color:\s*var\(--foreground-secondary\);/);
+    expect(checkbox).toMatch(/\.checkbox--filled:not\(\.checkbox--checked\) \[data-icon='checkboxUnchecked'\] rect\s*\{\s*fill:\s*var\(--surface-primary\);/);
   });
 
   it('marks every checked card with the same selection border without changing its size', () => {
