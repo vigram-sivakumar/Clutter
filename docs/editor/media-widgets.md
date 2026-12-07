@@ -12,3 +12,8 @@ Embed object selection and insertion effects remain in root CM6 source/history. 
 ### Passive embedded-document chrome (2026-12-07)
 
 Owner-approved: distinguish the existing `.cm-note-embed__content` presentation boundary from ordinary Read Mode. Suppress note/image/PDF/invalid media action groups, PDF pagination, resize handles, fenced-code copy/actions and table control tracks/handles anywhere within that boundary, while retaining content, labels, rendered task markers, and the outer card's own header controls. Scope hover/focus/menu reveal to the card's direct header only. The existing fold-toggle hide remains in force; code-header button clearance is reserved only outside embedded content. Standalone read-only page viewing affordances retain their existing policy. The existing outer capture-phase pointer routing and permanent read-only transaction protection remain authoritative; no new editor state, mutation path, or blanket inert attribute that would remove rendered text from accessibility. CSS scope assertions and existing real nested-card interaction tests cover the intended contract; no suite/native execution at this checkpoint. Check multi-page PDF, code header truncation, nested note depth and outer header actions in native WebKit.
+
+
+### Embed title and path parity (2026-12-07)
+
+Approved 15px/24px document-body titles and 13px/20px UI-body paths/source hints, regular weight. The existing shared header stylesheet owns typography for note, invalid and embedded PDF titles; keep the standalone PDF viewer unchanged. Preserve existing colours, padding, controls and selection. Source-only candidate; typography assertions updated, regression/native verification deferred.
