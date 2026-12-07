@@ -115,7 +115,7 @@ describe('blockSeparatorDecoration — lists', () => {
     destroyView(view);
   });
 
-  it('nested bullet list entry is tight and dedent uses normal spacing', () => {
+  it('keeps nested bullet entry tight and dedent normal', () => {
     const view = mountView('- Parent item\n  - Nested item 1\n  - Nested item 2\n- Parent item 2');
     expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.normal]);
     destroyView(view);
@@ -287,7 +287,7 @@ describe('blockSeparatorDecoration — list marker family', () => {
     destroyView(view);
   });
 
-  it('nested bullet list entry is tight and dedent uses normal spacing', () => {
+  it('12. preserves tight nested entry and normal dedent within a list family', () => {
     const view = mountView('- Parent item\n  - Nested item 1\n  - Nested item 2\n- Parent item 2');
     expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.normal]);
     destroyView(view);
@@ -545,7 +545,7 @@ describe('blockSeparatorDecoration — list item body content before a genuine n
     destroyView(view);
   });
 
-  it('nested bullet list entry is tight and dedent uses normal spacing', () => {
+  it('unordered list dedent uses 12px', () => {
     const view = mountView('- Parent item\n  - Nested item 1\n  - Nested item 2\n- Parent item 2');
     expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.normal]);
     destroyView(view);
