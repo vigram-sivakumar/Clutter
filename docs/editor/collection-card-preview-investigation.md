@@ -1205,3 +1205,7 @@ Owner approved reducing the responsive maximum from eight to seven columns. The 
 ### Shared card metadata truncation (2026-12-07)
 
 Fix the metadata line formatting context in CardTitleSection: plain-text items previously used inline-flex, so their anonymous flex children did not participate in the line-box ellipsis behavior. Use block items and stretch each across the bounded metadata column, retaining max/min width, hidden overflow, nowrap and text-overflow ellipsis. Each enabled metadata value truncates independently without wrapping or changing the card height; full strings remain in the DOM. Shared by asset, note and folder card headers. Titles, descriptions, typography, spacing and all other layouts remain unchanged. Source contract assertion added; browser/native visual and regression verification pending.
+
+### Asset gallery minimum width and upload tile alignment (2026-12-07)
+
+Owner approved 140px minimum width (previously 120px), keeping seven columns maximum, 12px spacing and a fixed 4:3 media slot. The shared CreateCard supports opt-in stretchToRow: the asset upload tile keeps its 4:3 preferred shape even in a row by itself, but may stretch to the tallest asset in its own grid row when metadata increases card height. The plus stays centered; real assets retain natural heights and note/folder creation tiles are unchanged. Source assertions updated. Native grid layout and regression verification pending.
