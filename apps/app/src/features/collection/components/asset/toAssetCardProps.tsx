@@ -10,8 +10,8 @@ import type { ReactNode } from 'react';
 import { toAssetEntry } from './toAssetEntry';
 import { AssetPreview } from './AssetPreview';
 
-/** A compact media gallery: at least 120px per card, up to seven columns. */
-export const ASSET_GRID: CollectionGridColumns = { min: 120, max: 7 };
+/** A compact media gallery: at least 140px per card, up to seven columns. */
+export const ASSET_GRID: CollectionGridColumns = { min: 140, max: 7 };
 
 /** The preview's fixed landscape shape; card height grows with visible details. */
 export const ASSET_MEDIA_ASPECT_RATIO = '4 / 3';
