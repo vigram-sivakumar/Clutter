@@ -76,6 +76,7 @@
   z-index: calc(var(--z-overlay) - 1);
   box-sizing: border-box;
   border: 1px solid var(--border-accent);
+  border-radius: var(--radius-sm);
   background: var(--surface-selected-accent);
   pointer-events: none;
 }
