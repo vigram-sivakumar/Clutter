@@ -14,7 +14,10 @@ import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { embedObjectSelectionField, selectEmbedObject } from '../embed/embedObjectSelection';
 import { tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
-import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
+import { selectNewMarkdownTable, tableSelectionHistory, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
+import { markdownLanguageExtension } from '../markdownLanguage';
+import { semanticBlockSelection } from './semanticBlockSelection';
+import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
 import { DEFAULT_IMAGE_UI_STATE, setImageUiState } from '../image/imageUiState';
 
@@ -364,6 +367,37 @@ describe('atomic entrypoint interaction parity', () => {
     expect(redo(view)).toBe(true);
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(undoDepth(view.state)).toBe(1);
+  });
+  it('restores root creation history independently of the table controller and projection', () => {
+    const view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({
+        doc: '',
+        extensions: [history(), tableRootSelectionSnap(), semanticBlockSelection(),
+          markdownLanguageExtension(), tableSelectionHistory, selectNewMarkdownTable],
+      }),
+    });
+    views.push(view);
+    const table = '| A | B |\\n| --- | --- |\\n| 1 | 2 |';
+    expect(view.plugin(tableCellEditor)).toBeNull();
+    view.dispatch({ changes: { from: 0, insert: table }, selection: { anchor: table.length }, userEvent: 'input.paste' });
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(undoDepth(view.state)).toBe(1);
+    // History must restore the admitted block even after a later caret move.
+    view.dispatch({ selection: { anchor: table.length } });
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    for (let cycle = 0; cycle < 2; cycle++) {
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe('');
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(redo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(table);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(table);
+      expect(undoDepth(view.state)).toBe(1);
+      expect(redoDepth(view.state)).toBe(0);
+    }
+    expect(view.plugin(tableCellEditor)).toBeNull();
   });
   it('selects a newly pasted table at document scope rather than selecting its cells', () => {
     const view = mount('');
