@@ -10,7 +10,7 @@ import { localAsset } from '@core/vault/testing/localAsset';
 import type { PropertyId } from '@core/properties/collectionProperties';
 import { CollectionCard } from '@features/collection/components/card/CollectionCard';
 
-import { ASSET_CARD_ASPECT_RATIO, ASSET_GRID, toAssetCardProps, type AssetCardOptions } from './toAssetCardProps';
+import { ASSET_MEDIA_ASPECT_RATIO, ASSET_GRID, toAssetCardProps, type AssetCardOptions } from './toAssetCardProps';
 
 vi.mock('@features/pdf/usePdfDocument', () => ({
   usePdfDocument: vi.fn(() => ({ status: 'loading' as const })),
@@ -43,8 +43,23 @@ describe('toAssetCardProps', () => {
     const card = container.firstElementChild!;
 
     expect(card).toHaveClass('collection-card');
-    expect((card as HTMLElement).style.aspectRatio).toBe(ASSET_CARD_ASPECT_RATIO);
+    expect((card as HTMLElement).style.aspectRatio).toBe('');
+    expect(card).toHaveClass('collection-card--fixed-media');
+    expect(card.querySelector<HTMLElement>('.collection-card__media')!.style.aspectRatio).toBe(ASSET_MEDIA_ASPECT_RATIO);
+    expect(ASSET_MEDIA_ASPECT_RATIO).toBe('4 / 3');
     expect(ASSET_GRID).toEqual({ min: 120, max: 8 });
+  });
+
+  it('keeps the same preview ratio with no properties, name only, and all properties', () => {
+    const asset = localAsset(image({ metadata: METADATA }));
+    for (const visible of [[], ['name'], ALL] as PropertyId[][]) {
+      const { container, unmount } = renderCard(asset, { url: 'x', visible });
+      const root = container.firstElementChild as HTMLElement;
+      expect(root.style.aspectRatio).toBe('');
+      expect(root.querySelector<HTMLElement>('.collection-card__media')!.style.aspectRatio).toBe('4 / 3');
+      expect(Boolean(root.querySelector('.collection-card__main'))).toBe(visible.length > 0);
+      unmount();
+    }
   });
 
   it('shows the asset name (extension-free) and no kind/type label — the header is just the icon and name', () => {
@@ -114,7 +129,7 @@ describe('toAssetCardProps', () => {
     expect(container.querySelector('.note-page-canvas, .card-title-section__description')).toBeNull();
   });
 
-  it('puts the media first (filling the card) and the header (icon + name) under it — no content, nothing laid over the media', () => {
+  it('puts the fixed-ratio media first and the header (icon + name) under it — no content, nothing laid over the media', () => {
     const { container } = renderCard(localAsset(image()), { url: 'x' });
 
     const card = container.firstElementChild as HTMLElement;
