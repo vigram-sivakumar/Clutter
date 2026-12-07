@@ -19,6 +19,7 @@ import type { PageReference, PageReferences as ReferencesData } from './getPageR
 import { References, ReferenceEntry, ReferenceGroup } from './Reference';
 import {
   createReferencePreviewExtensions,
+  createReferenceCellPreviewExtensions,
   ReferencePreview,
   type ReferencePreviewContext,
 } from './ReferencePreview';
@@ -103,6 +104,10 @@ export function PageReferences({
     createReferencePreviewExtensions(() => previewContext.current)
   );
 
+  const [cellPreviewExtensions] = useState(() =>
+    createReferenceCellPreviewExtensions(() => previewContext.current)
+  );
+
   if (!isVisible) {
     return null;
   }
@@ -151,12 +156,12 @@ export function PageReferences({
     </ReferenceEntry>
   );
 
-  const pageEntry = ({ page, snapshot, task, lineFrom, ranges, line, excerpt }: PageReference) =>
+  const pageEntry = ({ page, snapshot, task, lineFrom, ranges, line, excerpt, cell }: PageReference) =>
     task ? taskEntry(task, ranges) : (
       <ReferenceEntry
         key={JSON.stringify(['note', page.id, lineFrom])}
         preview={line === null ? undefined : (
-          <ReferencePreview markdown={line} extensions={previewExtensions} presentationRevision={presentationRevision} />
+          <ReferencePreview markdown={line} extensions={cell ? cellPreviewExtensions : previewExtensions} presentationRevision={presentationRevision} />
         )}
         onOpen={() => openSource(page.id, ranges, snapshot)}
       >
