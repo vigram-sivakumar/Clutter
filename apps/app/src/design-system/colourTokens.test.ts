@@ -71,8 +71,8 @@ describe('shared surface colour contract', () => {
       const expected = {
         primary: ['var(--neutral-0)', 'var(--neutral-900)'],
         secondary: ['var(--neutral-50)', 'var(--neutral-875)'],
-        tertiary: ['var(--neutral-75)', 'var(--neutral-800)'],
-        raised: ['var(--neutral-25)', 'var(--neutral-850)'],
+        tertiary: ['var(--neutral-75)', 'var(--neutral-850)'],
+        raised: ['var(--neutral-25)', 'var(--neutral-890)'],
         brand: ['var(--accent)', 'var(--accent)'],
         danger: ['#cf3544', '#d43b4d'],
         layer: ['rgba(255, 255, 255, 0.035)', 'rgba(40, 40, 40, 0.04)'],
@@ -111,6 +111,7 @@ describe('shared surface colour contract', () => {
       ['800', '#272727'],
       ['850', '#222222'],
       ['875', '#1e1e1e'],
+      ['890', '#1c1c1c'],
       ['900', '#1a1a1a'],
       ['950', '#141414'],
     ];
@@ -155,9 +156,7 @@ describe('shared surface colour contract', () => {
       for (const [, mode, body] of readFileSync(themePath, 'utf8').matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)) {
         const roles = Object.fromEntries([...body!.matchAll(/--((?:foreground|surface)-(?:primary|secondary|tertiary|raised)):\s*var\(--neutral-(\d+)\);/g)].map(([, role, step]) => [role, step]));
         const hex = (role: string) => tokens[roles[role]!]!;
-        const surfaceOrder = mode === 'dark'
-          ? ['primary', 'secondary', 'raised', 'tertiary']
-          : ['primary', 'raised', 'secondary', 'tertiary'];
+        const surfaceOrder = ['primary', 'raised', 'secondary', 'tertiary'];
         const surface = surfaceOrder.map(role => hex('surface-' + role));
         const foreground = ['primary', 'secondary', 'tertiary'].map(role => hex('foreground-' + role));
         for (let i = 1; i < surface.length; i++) {

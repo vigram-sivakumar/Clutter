@@ -263,7 +263,7 @@ describe('CollectionCard.css', () => {
   it('uses the shared opaque card surface in both themes', () => {
     const tokens = readFileSync(join(__dirname, '../../../../design-system/theme.css'), 'utf8');
     expect(tokens).toMatch(/\[data-theme='light'\]\s*\{[^}]*--surface-raised:\s*var\(--neutral-25\);/i);
-    expect(tokens).toMatch(/\[data-theme='dark'\]\s*\{[^}]*--surface-raised:\s*var\(--neutral-850\);/i);
+    expect(tokens).toMatch(/\[data-theme='dark'\]\s*\{[^}]*--surface-raised:\s*var\(--neutral-890\);/i);
     expect(css).toMatch(/\.collection-card\s*\{[^}]*background:\s*var\(--surface-raised\)/);
   });
 

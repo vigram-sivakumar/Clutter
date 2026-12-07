@@ -298,3 +298,8 @@ Independent arithmetic: max adjacent OKLab distance 0.09353; adjacent surface li
 #### Dark surface hierarchy refinement — 2026-12-07
 
 Owner approved retaining a darker document page than the sidebar while reducing their separation. Dark primary remains neutral-900 (#1a1a1a); secondary/sidebar becomes neutral-875 (#1e1e1e); raised becomes neutral-850 (#222222); tertiary remains neutral-800 (#272727). Page-to-sidebar difference reduces from 8 to 4 RGB levels. Adjacent perceptual lightness intervals are approximately 0.0172, 0.0169 and 0.0208. The light theme, primitive palette, foreground roles and all other semantic tokens remain unchanged. App, public site, first-paint fallback and exact test contracts aligned; dark order is primary → secondary → raised → tertiary, light order unchanged. All existing solid foreground/surface contrast pairs remain unchanged as a set. Native visual acceptance and targeted Vitest execution pending. No full regression or main merge.
+
+
+#### Consistent surface order across themes — 2026-12-07
+
+Owner approved a common primary → raised → secondary → tertiary progression in both themes. Dark primary/page remains neutral-900 (#1a1a1a), secondary/sidebar remains neutral-875 (#1e1e1e), raised uses the new purposeful neutral-890 (#1c1c1c), and tertiary uses neutral-850 (#222222). Adjacent dark RGB differences are 2, 2 and 4. Light theme, foregrounds, startup fallback and other primitives are unchanged. App/site mappings and tests are aligned. The smaller raised-surface distinction requires manual visual verification with existing borders and shadows. Targeted test execution remains pending; no full regression or main merge.
