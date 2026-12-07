@@ -9,7 +9,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 
-import { isTokenEngaged } from '../semanticToken/tokenEngagement';
+import { concealedMediaProjection, pendingMediaSource } from '../blockRangeSelection';
 import {
   ImageWidget,
   type CurrentImageSource,
@@ -107,6 +107,11 @@ function currentImageSrcSource(
  * an `eq()`-equal widget instance, which CM6 reuses without touching the
  * DOM, rather than tearing down and recreating it.
  */
+function imageSourceMatch(state: EditorState, node: { name: string; from: number; to: number }) {
+  return node.name === 'Image' && node.to <= state.doc.lineAt(node.from).to
+    ? scanImage(state.sliceDoc(node.from, node.to)) : null;
+}
+
 function buildDecorations(
   view: EditorView,
   getOnImageClick: () => OnImageClick | undefined,
@@ -122,28 +127,13 @@ function buildDecorations(
       from,
       to,
       enter: (node) => {
-        if (node.name !== 'Image') {
-          return;
-        }
-
-        if (node.to > view.state.doc.lineAt(node.from).to) {
-          // Mirrors wikiLinkLivePreview.ts's identical guard: a
-          // Decoration.replace()/widget from a ViewPlugin may never cross
-          // a line break. Native Image nodes don't cross lines in
-          // practice, but this is belt-and-suspenders against the CM6
-          // invariant rather than an assumption.
-          return;
-        }
-
+        const match = imageSourceMatch(view.state, node);
+        if (!match) return;
         const raw = view.state.sliceDoc(node.from, node.to);
-        const match = scanImage(raw);
-        if (!match) {
-          return;
-        }
 
         const ui = getImageUiState(view.state, node.from, node.to);
 
-        if (ui.pendingFirstLeave && !ui.revealed && isTokenEngaged(view.state, node)) {
+        if (pendingMediaSource(view.state, node, ui)) {
           // Still being typed/pasted for the first time — no widget at
           // all yet, plain editable raw text. See this function's own doc
           // comment. `pendingFirstLeave` (not a bare `isTokenEngaged`
@@ -297,5 +287,11 @@ export function imageLivePreview(
   // itself: CM6 nests mark/widget decorations by facet precedence, not by
   // range containment alone, so an enclosing shared-traversal mark (e.g.
   // Image nested inside **bold**) must not out-rank this widget.
-  return Prec.high([imageUiStateField, plugin, atomic]);
+  return Prec.high([imageUiStateField, plugin, atomic,
+    concealedMediaProjection.of((state, node) => {
+      if (!imageSourceMatch(state, node)) return false;
+      const ui = getImageUiState(state, node.from, node.to);
+      return !ui.revealed && !pendingMediaSource(state, node, ui);
+    }),
+  ]);
 }
