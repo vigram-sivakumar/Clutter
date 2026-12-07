@@ -1,4 +1,4 @@
-import { selectAtomicBlock, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode, semanticExitPosition, selectAtomicBlock, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { syntaxTree } from '@codemirror/language';
 import { isStandaloneEmbed } from './embedBlockBoundaries';
 import { isExactMediaSourceRange } from '../mediaPresentation/embedRemovalRange';
@@ -56,7 +56,15 @@ export const embedObjectSelectionField = StateField.define<EmbedObjectSelection 
 export function selectEmbedObject(view: EditorView, from: number, to: number, gesture?: MouseEvent): void {
   if (view.state.readOnly) return;
   if (selectAtomicBlock(view, from, to, gesture)) return;
-  view.dispatch({ effects: embedObjectSelectionChanged.of({ from, to }) });
+  // A genuinely noncanonical occurrence can still use exact-object
+  // selection. Never retain an overlapping semantic document range.
+  const active = inSemanticBlockMode(view.state);
+  view.dispatch({
+    ...(active ? { selection: EditorSelection.cursor(semanticExitPosition(view.state) ?? view.state.selection.main.head) } : {}),
+    effects: active
+      ? [setSemanticBlockMode.of(false), embedObjectSelectionChanged.of({ from, to })]
+      : [embedObjectSelectionChanged.of({ from, to })],
+  });
   view.focus();
   syncEmbedObjectSelection(view);
 }
