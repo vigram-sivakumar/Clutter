@@ -62,7 +62,7 @@
   width: calc(100% - 1px);
   max-width: 100%;
   border-radius: var(--md-block-radius);
-  background: var(--surface-secondary);
+  background: var(--surface-raised);
   /* Shared card hairline, as for expanded note embeds and fenced code. */
   box-shadow: var(--border-inset-subtle);
 }

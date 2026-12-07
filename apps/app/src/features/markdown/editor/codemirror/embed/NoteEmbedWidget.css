@@ -29,7 +29,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: var(--surface-secondary);
+  background: var(--surface-raised);
   box-shadow: var(--border-inset-subtle);
   pointer-events: none;
   z-index: -1;
