@@ -122,6 +122,7 @@ function setup(folders: Folder[] = []) {
     documentRegistry,
     pageOperations,
     effectivePageState,
+    coordinator,
     // Sessions with no Vault page are, by definition, the unsaved draft(s)
     // — the single-draft invariant says this is never above 1.
     draftCount: () =>
@@ -354,6 +355,64 @@ describe('draft image identity', () => {
     expect(page.metadata.iconImage).toBe('Attachments/logo.png');
     expect(await ctx.fileSystem.readFile(page.path)).toContain('iconImage: Attachments/logo.png');
     expect(ctx.pageOperations.getDraft(id)).toBeUndefined();
+  });
+
+  it.each([
+    [{ icon: '🚀' }, { iconImage: 'Attachments/logo.png' }, null, 'Attachments/logo.png'],
+    [{ iconImage: 'Attachments/logo.png' }, { icon: '🚀' }, '🚀', null],
+  ] as const)('applies both explicit identity fields when two metadata promotions race', async (first, second, emoji, image) => {
+    const projects = makeFolder('icon-projects', `${ROOT}/Icon Projects`, null);
+    const ctx = setup([projects]);
+    const id = await ctx.pageOperations.openDraft({ folderId: projects.id });
+    await Promise.all([
+      ctx.pageOperations.updateMetadata(id, first),
+      ctx.pageOperations.updateMetadata(id, second),
+    ]);
+    const page = ctx.vault.getPage(id)!;
+    expect(page.metadata.icon).toBe(emoji);
+    expect(page.metadata.iconImage ?? null).toBe(image);
+    const content = await ctx.fileSystem.readFile(page.path);
+    if (emoji) {
+      expect(content).toContain('icon: 🚀');
+      expect(content).not.toContain('iconImage:');
+    } else {
+      expect(content).toContain('iconImage: Attachments/logo.png');
+      expect(content).not.toMatch(/^icon:/m);
+    }
+    expect([...ctx.vault.pages()].filter(p => p.id === id)).toHaveLength(1);
+  });
+
+  it('keeps the first persisted body when an icon-only promotion is queued behind it', async () => {
+    const ctx = setup();
+    const id = await ctx.pageOperations.openDraft({ folderId: null });
+    const path = ROOT + '/Promoted.md';
+    const winner = ctx.coordinator.enqueue(id, {
+      kind: 'create', path, parentId: null, content: `---\nid: ${id}\n---\nNew body`,
+    });
+    const icon = ctx.pageOperations.updateMetadata(id, { iconImage: 'Attachments/logo.png' });
+    await Promise.all([winner, icon]);
+    expect(ctx.vault.getPage(id)?.source.markdown).toBe('New body');
+    expect(ctx.vault.getPage(id)?.metadata.iconImage).toBe('Attachments/logo.png');
+    expect(await ctx.fileSystem.readFile(path)).toContain('New body');
+  });
+
+  it('refuses a guarded upload queued behind another promotion without changing its source', async () => {
+    const ctx = setup();
+    const id = await ctx.pageOperations.openDraft({ folderId: null });
+    const path = ROOT + '/Promoted.md';
+    const winner = ctx.coordinator.enqueue(id, {
+      kind: 'create', path, parentId: null, content: `---\nid: ${id}\nicon: 🚀\n---\nNew body`,
+    });
+    const upload = ctx.pageOperations.updateMetadata(id, { iconImage: 'Attachments/logo.png' }, {
+      expectedIdentity: { icon: null, iconImage: null },
+      referenceGuard: { paths: [ROOT + '/Attachments/logo.png'], assertCurrent: () => {} },
+    });
+    await expect(upload).rejects.toThrow('note changed');
+    expect((await winner).status).toBe('saved');
+    expect(ctx.vault.getPage(id)?.metadata.icon).toBe('🚀');
+    expect(ctx.vault.getPage(id)?.metadata.iconImage ?? null).toBeNull();
+    expect(ctx.vault.getPage(id)?.source.markdown).toBe('New body');
+    expect(await ctx.fileSystem.readFile(path)).not.toContain('iconImage:');
   });
 
   it('does not promote an empty draft on remove, promotes on image selection, and replaces it with emoji', async () => {

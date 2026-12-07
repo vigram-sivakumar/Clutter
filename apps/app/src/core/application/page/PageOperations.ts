@@ -2598,7 +2598,16 @@ export class PageOperations {
         }
       },
     } : referenceGuard;
-    await this.persistDraft(pageId, descriptor, body, metadataPatch, unownedFrontmatter, guardedDraft);
+    // The serialized create intentionally omits cleared identity fields. If
+    // another promotion wins, carry the original explicit metadata intent
+    // (including nulls) rather than recovering it from that document.
+    const metadataOnExisting = patch.icon !== undefined || patch.iconImage !== undefined
+      ? (current: Page) => {
+          this.assertEditable(pageId, options);
+          return this.withEditedKeysCanonicalized(current, patch);
+        }
+      : undefined;
+    await this.persistDraft(pageId, descriptor, body, metadataPatch, unownedFrontmatter, guardedDraft, metadataOnExisting);
   }
 
   /**
@@ -3234,7 +3243,8 @@ export class PageOperations {
     metadataPatch?: Partial<EditablePageMetadata>,
     /** Raw frontmatter lines of custom properties, for a draft whose first change is a property — written in the same create. */
     unownedLines?: readonly string[],
-    referenceGuard?: ReferenceMutationGuard
+    referenceGuard?: ReferenceMutationGuard,
+    metadataOnExisting?: (current: Page) => Partial<PageMetadata>
   ): Promise<Page> {
     const destination = descriptor.deterministicPath
       ? {
@@ -3275,6 +3285,7 @@ export class PageOperations {
       parentId: destination.parentId,
       content,
       ...(referenceGuard && { referenceGuard }),
+      ...(metadataOnExisting && { metadataOnExisting }),
     });
 
     if (result.status !== 'saved') {

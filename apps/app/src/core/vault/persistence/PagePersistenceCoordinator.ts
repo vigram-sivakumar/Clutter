@@ -118,6 +118,8 @@ export type PersistenceOperation =
       readonly parentId: string | null;
       readonly content: string;
       readonly referenceGuard?: ReferenceMutationGuard;
+      /** Explicit metadata-only promotion intent, if the id is already created when dequeued. */
+      readonly metadataOnExisting?: (current: Page) => Partial<PageMetadata>;
     }
   | { readonly kind: 'archive'; readonly editProof?: StructuralEditProof }
   // `conflict: 'inbox'` is the answer to a RestoreConflictError (the original path is taken by
@@ -1044,12 +1046,7 @@ export class PagePersistenceCoordinator {
 
   private async runCreate(
     pageId: string,
-    operation: {
-      readonly kind: 'create';
-      readonly path: string;
-      readonly parentId: string | null;
-      readonly content: string;
-    }
+    operation: Extract<PersistenceOperation, { kind: 'create' }>
   ): Promise<PersistenceResult> {
     // Dequeue-time existence check (ADR-017 §4 concurrency correction): a
     // second 'create' enqueued for the same id — possible once persistence
@@ -1063,6 +1060,13 @@ export class PagePersistenceCoordinator {
     const existing = this.vault.getPage(pageId);
 
     if (existing) {
+      if (operation.metadataOnExisting) {
+        const patch = operation.metadataOnExisting(existing);
+        return this.writeParseRebuildReplace(
+          { ...existing, metadata: { ...existing.metadata, ...patch } },
+          existing.source.markdown
+        );
+      }
       // 'create's content is always a full serialized document (frontmatter
       // + body, per PageCreator/PageFactory) — not the body-only markdown
       // writeParseRebuildReplace (shared with 'save') expects. Parse it
