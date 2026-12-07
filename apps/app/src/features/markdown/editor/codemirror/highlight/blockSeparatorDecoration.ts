@@ -304,7 +304,7 @@ const blockSeparatorField = StateField.define<DecorationSet>({
 /**
  * The single, unified spacing system for the editor: resolves every
  * boundary — between physical lines, and between a same-line `Image`/
- * `Embed` and its flanking text — to a height (12/6/0, see
+ * `Embed` and its flanking text — to a configured height (see
  * `separatorScope.ts`), and emits exactly one `Decoration.widget` when
  * that height is non-zero. Replaces the previous global
  * `.cm-line { padding-block: 3px }` rule entirely (see
