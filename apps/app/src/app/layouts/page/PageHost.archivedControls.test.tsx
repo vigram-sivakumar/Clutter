@@ -146,7 +146,7 @@ function buildFolder(id: string, path: string, status: 'active' | 'archived', fa
 const titleRoot = () => document.querySelector<HTMLElement>('.page-title')!;
 const editableControlsInTitle = () =>
   titleRoot().querySelectorAll('[contenteditable], [role="textbox"], input, textarea');
-const changeEmoji = () => document.querySelector('button[aria-label="Change emoji"]');
+const changeIcon = () => document.querySelector('button[aria-label="Change icon"], button[aria-label="Change emoji"]');
 const star = () =>
   document.querySelector('button[aria-label="Add to favorites"], button[aria-label="Remove from favorites"]');
 const staticEmoji = () => document.querySelector('.page-header-controls__emoji--static');
@@ -161,11 +161,11 @@ async function openNote(frontmatter: Record<string, unknown>, folders: Folder[] 
 }
 
 describe('an active note keeps its standalone controls', () => {
-  it('editable title, a Change emoji button, a favorite star', async () => {
+  it('editable title, a Change icon button, a favorite star', async () => {
     await openNote({});
 
     expect(editableControlsInTitle().length).toBeGreaterThan(0);
-    expect(changeEmoji()).not.toBeNull();
+    expect(changeIcon()).toHaveAttribute('aria-label', 'Change icon');
     expect(staticEmoji()).toBeNull();
     expect(star()).not.toBeNull();
   });
@@ -177,7 +177,7 @@ describe('an archived note', () => {
 
     expect(titleRoot().textContent).toContain('Note');
     expect(editableControlsInTitle()).toHaveLength(0);
-    expect(changeEmoji()).toBeNull();
+    expect(changeIcon()).toBeNull();
     expect(staticEmoji()?.textContent).toContain('🍄');
     expect(star()).toBeNull();
   });
@@ -195,7 +195,7 @@ describe('a note inside an archived folder (its own status still active)', () =>
     await openNote({}, [archived], 'folder-1');
 
     expect(editableControlsInTitle()).toHaveLength(0);
-    expect(changeEmoji()).toBeNull();
+    expect(changeIcon()).toBeNull();
     expect(star()).toBeNull();
   });
 });
@@ -235,11 +235,11 @@ describe('a folder', () => {
     await flush();
   };
 
-  it('active: editable title, Change emoji, favorite star and an Add control', async () => {
+  it('active: editable title, Change icon, favorite star and an Add control', async () => {
     await openFolder([buildFolder('f1', `${ROOT}/Projects`, 'active')], 'f1');
 
     expect(editableControlsInTitle().length).toBeGreaterThan(0);
-    expect(changeEmoji()).not.toBeNull();
+    expect(changeIcon()).toHaveAttribute('aria-label', 'Change icon');
     expect(star()).not.toBeNull();
     expect(document.querySelector('button[aria-label="New"], [aria-label="Add"]')).not.toBeNull();
   });
@@ -248,7 +248,7 @@ describe('a folder', () => {
     await openFolder([buildFolder('f1', `${ROOT}/Archive/Projects`, 'archived', true)], 'f1');
 
     expect(editableControlsInTitle()).toHaveLength(0);
-    expect(changeEmoji()).toBeNull();
+    expect(changeIcon()).toBeNull();
     expect(staticEmoji()?.textContent).toContain('📁');
     expect(star()).toBeNull();
     expect(document.querySelector('button[aria-label="New"], [aria-label="Add"]')).toBeNull();
@@ -560,7 +560,7 @@ describe('Phase 8 — an archived folder shows its children, frozen', () => {
 
     expect(editableControlsInTitle()).toHaveLength(0);
     expect(star()).toBeNull();
-    expect(changeEmoji()).toBeNull();
+    expect(changeIcon()).toBeNull();
     expect(document.querySelector('button[aria-label="New"], [aria-label="Add"]')).toBeNull();
     expect(document.querySelector('.collection__content button[aria-label="Add cover image"], .collection__content button[aria-label="Change cover image"]')).toBeNull();
   });

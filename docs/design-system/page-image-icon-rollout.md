@@ -135,3 +135,17 @@ Baseline `f7261ee84440bebea4f8cb78e78203a4d19c0453`; GitHub Actions run 47882207
 | Frozen media ownership | Same manifest URL substitution, missing media invalidates capture; no live fetch or new lookup owner | Existing snapshotMedia coverage retained; new transport checks source reviewed |
 
 Isolated strict TypeScript reproduction of the union and adapter shape: original TS2322 reproduced, corrected shape passed with local tsc. This is not a full repository compile. New runtime tests unexecuted locally; exact candidate CI full regression, native and manual acceptance remain required. No main promotion.
+
+### Full regression recovery — approved UI contract and optional metadata assertions
+
+Baseline `3aca31ce6ce5d6ff1a179aceab1887a93209abe1`; run 47883789451 attempt 2: 19,209/19,222 tests passed, 13 failed in six files. Both native builds/Rust suites and security audit passed; architecture audit reported zero violations. Post-migration verification correction only; no production changes, public API, write path, admission, rendering, state or durability change. Frozen spec §§5–7, 12; rules 2, 4, 6, 7, 12; approved 7 December appearance amendment and shared picker/identity rollout above. PageMetadata/FolderMetadata explicitly permit absent or null iconImage; PageRebuilder/FolderBuilder preserve absence and FrontmatterSerializer omits null keys. Clear-intent remains explicit at the facade; test the actual absent-image semantic and durable absence rather than requiring an optional field to exist with null.
+
+| Failing group | Contract and correction | Retained / additional assertions |
+| --- | --- | --- |
+| Daily Note (6), archived controls (2) | Shared header control exposes Change icon with image capability, not old Change emoji label. | Existing full create/change/remove/reopen/date/other-properties checks; archived negative selector checks both names, active positive asserts new label. |
+| SpaceAvatar badge (1) | Shared AppThumbnail is the approved wrapper; badge remains sibling. | Assert wrapper, real nested image URL, initial fallback while loading, visible loaded image, fallback removal and retained badge. Initial and emoji checks retained. |
+| Opacity contract (1) | Owner explicitly replaced avatar hover dimming with shared visual-only scale. | Check each consumer's trigger and visual hooks, no former hover dimming, shared 180ms/0.94 transform and reduced-motion opt-out. All unrelated opacity assertions retained. |
+| Asset identity (2) | Optional iconImage absence is canonical after serialisation/reparse; explicit selection must still clear the counterpart. | Retain guarded path rewrite, fallback, indexed import, original bytes, stale-choice assertions; require existing page/folder, current emoji, absent image and persisted absence of both cleared keys. |
+| Collection architecture (1) | Legacy creation callback ban must match actual identifiers, not onUploadIcon/onUploadPageIcon. | Retain all header/body shared-handler counts and exact legacy identifiers/direct action ban; no exception for a second collection creation path. |
+
+All thirteen failures traced to contract-aligned assertion migration, not a demonstrated production defect. Exact CI regression is still required: source-reviewed test-only candidate, no test weakening/skips, no local runtime execution, no main merge. Real WebKit/manual acceptance remains outstanding.

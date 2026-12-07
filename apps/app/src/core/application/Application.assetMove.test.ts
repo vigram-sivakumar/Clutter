@@ -629,9 +629,14 @@ describe('image identities at the relocation mutation boundary', () => {
     expect(await text(f.path + '/.folder.md')).toContain('iconImage: Docs/logo.png');
     // A deliberate subsequent selection still normalizes both identity fields.
     await application.pageOperations.updateMetadata(p.id, { icon: '⭐' });
-    expect(vault.getPage(p.id)?.metadata).toMatchObject({ icon: '⭐', iconImage: null });
+    expect(vault.getPage(p.id)?.metadata.icon).toBe('⭐');
+    expect(vault.getPage(p.id)!.metadata.iconImage ?? null).toBeNull();
+    expect(await text(p.path)).toContain('icon: ⭐');
+    expect(await text(p.path)).not.toContain('iconImage:');
     await application.folderOperations.updateMetadata(f.id, { icon: null });
-    expect(vault.getFolder(f.id)?.metadata.iconImage).toBeNull();
+    expect(vault.getFolder(f.id)!.metadata.icon).toBeNull();
+    expect(vault.getFolder(f.id)!.metadata.iconImage ?? null).toBeNull();
+    expect(await text(f.path + '/.folder.md')).not.toMatch(/^icon(?:Image)?:/m);
   });
 
   it('does not overwrite an emoji chosen after move planning', async () => {
@@ -687,9 +692,14 @@ describe('resource image icon upload', () => {
     expect(await text('/external/logo.png')).toBe('image-bytes');
     expect(await text(p.path)).toContain('iconImage:');
     await application.pageOperations.updateMetadata(p.id, { icon: '⭐' });
-    expect(vault.getPage(p.id)?.metadata.iconImage).toBeNull();
+    expect(vault.getPage(p.id)!.metadata.icon).toBe('⭐');
+    expect(vault.getPage(p.id)!.metadata.iconImage ?? null).toBeNull();
+    expect(await text(p.path)).toContain('icon: ⭐');
+    expect(await text(p.path)).not.toContain('iconImage:');
     await application.folderOperations.updateMetadata(f.id, { icon: null });
-    expect(vault.getFolder(f.id)?.metadata.iconImage).toBeNull();
+    expect(vault.getFolder(f.id)!.metadata.icon).toBeNull();
+    expect(vault.getFolder(f.id)!.metadata.iconImage ?? null).toBeNull();
+    expect(await text(f.path + '/.folder.md')).not.toMatch(/^icon(?:Image)?:/m);
   });
 
   it('refuses a page icon whose registered asset is archived before the metadata mutation', async () => {

@@ -211,7 +211,9 @@ describe('every collection reaches the generic components through mappers, not c
     expect(headers).toHaveLength(3);
     expect(noteBodies).toHaveLength(2);
     expect(assetBodies).toHaveLength(2);
-    expect(pageHost).not.toMatch(/onCreateNote|onUpload|actions\.(createNote|upload)/);
+    // Match the obsolete collection creation callback identifiers exactly.
+    // Resource identity upload is a separate capability (onUploadIcon).
+    expect(pageHost).not.toMatch(/\b(?:onCreateNote|onUpload)\b|actions\.(?:createNote|upload)\b/);
   });
 
   it('CollectionViewMenu has exactly one consumer outside tests — the shared CollectionHeaderActions', () => {

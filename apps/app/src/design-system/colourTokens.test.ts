@@ -830,13 +830,23 @@ describe('shared theme-independent opacity contract', () => {
     expect(read('components/drag-ghost/DragGhost.css')).toMatch(/\[data-drag-source='true'\]\s*\{[^}]*opacity:\s*var\(--opacity-low\);[^}]*pointer-events:\s*none/);
     expect(read('components/calendar/components/header/Header.css')).toMatch(/\.calendar-year\s*\{[^}]*opacity:\s*var\(--opacity-low\)/);
     expect(read('features/tags/sidebar/Tag.css')).toMatch(/\.tag__favorite-icon\s*\{[^}]*opacity:\s*var\(--opacity-low\)/);
+    // Owner-approved 7 December amendment: editable identity visuals scale
+    // instead of dimming; the enclosing click target must not be animated.
     for (const path of [
-      'components/space-details/SpaceDetails.css',
-      'features/settings/space-page/SpacePage.css',
-      'app/layouts/page/header/PageHeaderControls.css',
+      'components/space-details/SpaceDetails',
+      'features/settings/space-page/SpacePage',
+      'app/layouts/page/header/PageHeaderControls',
     ]) {
-      expect(read(path)).toMatch(/:hover[^{}]*\{[^}]*opacity:\s*var\(--opacity-high\)/);
+      expect(read(path + '.tsx')).toContain('icon-picker-trigger');
+      expect(read(path + '.tsx')).toContain('icon-picker-trigger__visual');
+      expect(read(path + '.css')).not.toMatch(/:hover[^{}]*\{[^}]*opacity:\s*var\(--opacity-high\)/);
     }
+    const picker = read('components/icon-picker/IconPicker.css');
+    expect(picker).toMatch(/\.icon-picker-trigger\s+\.icon-picker-trigger__visual\s*\{[^}]*transition:\s*transform 180ms ease/);
+    expect(picker).toMatch(/\.icon-picker-trigger:hover\s+\.icon-picker-trigger__visual\s*\{[^}]*transform:\s*scale\(0\.94\)/);
+    expect(picker).not.toMatch(/\.icon-picker-trigger:hover\s*\{[^}]*transform:/);
+    expect(picker).not.toMatch(/:hover[^{}]*\{[^}]*opacity:/);
+    expect(picker).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?transition:\s*none;[\s\S]*?transform:\s*none;/);
     for (const path of [
       'components/button/Button.css', 'components/entry/Entry.css',
       'components/checkbox/Checkbox.css', 'components/switch/Switch.css',

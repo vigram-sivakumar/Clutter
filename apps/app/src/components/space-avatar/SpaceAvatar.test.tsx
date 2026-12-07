@@ -181,8 +181,20 @@ describe('SpaceAvatar: badge', () => {
       expect(badge).toHaveAttribute('role', 'img');
       expect(badge).toHaveAttribute('aria-label', 'Folder not found');
       expect(badge!.querySelector('svg')).not.toBeNull();
-      const kind = avatar.type === 'initial' ? '.space__initial' : avatar.type === 'emoji' ? '.emoji-icon' : 'img';
-      expect(container.querySelector(`.space__badged > ${kind}, .space__badged > .app-icon ${kind}`)).not.toBeNull();
+      if (avatar.type === 'image') {
+        const thumbnail = container.querySelector('.space__badged > .app-thumbnail.space__avatar');
+        expect(thumbnail).not.toBeNull();
+        const image = thumbnail!.querySelector('img')!;
+        expect(image).toHaveAttribute('src', avatar.src);
+        expect(thumbnail!.querySelector('.space__initial')).toHaveTextContent('V');
+        fireEvent.load(image);
+        expect(image).toBeVisible();
+        expect(thumbnail!.querySelector('.space__initial')).toBeNull();
+        expect(badge).toBeVisible();
+      } else {
+        const kind = avatar.type === 'initial' ? '.space__initial' : '.emoji-icon';
+        expect(container.querySelector(`.space__badged > ${kind}, .space__badged > .app-icon ${kind}`)).not.toBeNull();
+      }
       unmount();
     }
   });

@@ -103,7 +103,7 @@ async function openSavedDailyNote(frontmatter: Record<string, unknown> = {}) {
 
 const moreActions = () =>
   within(document.querySelector<HTMLElement>('.page-header-controls')!).getByRole('button', { name: 'More actions' });
-const emojiButton = () => screen.queryByRole('button', { name: 'Change emoji' });
+const iconButton = () => screen.queryByRole('button', { name: 'Change icon' });
 const savedFrontmatter = async (fileSystem: InMemoryVaultFileSystem) =>
   new FrontmatterParser().parse(await fileSystem.readFile(PATH)).frontmatter;
 
@@ -113,7 +113,7 @@ describe('Daily Note page title — emoji', () => {
     render(<AppLayout application={application} />);
     await flush();
 
-    expect(emojiButton()).toHaveTextContent('🍄');
+    expect(iconButton()).toHaveTextContent('🍄');
     expect(titleRoot().textContent).toMatch(/15 January/);
   });
 
@@ -122,7 +122,7 @@ describe('Daily Note page title — emoji', () => {
     render(<AppLayout application={application} />);
     await flush();
 
-    expect(emojiButton()).toBeNull();
+    expect(iconButton()).toBeNull();
     fireEvent.click(moreActions());
     expect(screen.getByText('Change icon')).toBeInTheDocument();
   });
@@ -137,7 +137,7 @@ describe('Daily Note page title — emoji', () => {
     fireEvent.click(screen.getByRole('button', { name: 'grinning face' }));
     await flush();
 
-    expect(emojiButton()).toHaveTextContent('😀');
+    expect(iconButton()).toHaveTextContent('😀');
     const frontmatter = await savedFrontmatter(fileSystem);
     expect(frontmatter.icon).toBe('😀');
     expect(frontmatter.description).toBe('Standup notes');
@@ -156,11 +156,11 @@ describe('Daily Note page title — emoji', () => {
     render(<AppLayout application={application} />);
     await flush();
 
-    fireEvent.click(emojiButton()!);
+    fireEvent.click(iconButton()!);
     fireEvent.click(screen.getByRole('button', { name: 'grinning face' }));
     await flush();
 
-    expect(emojiButton()).toHaveTextContent('😀');
+    expect(iconButton()).toHaveTextContent('😀');
     expect((await savedFrontmatter(fileSystem)).icon).toBe('😀');
   });
 
@@ -169,11 +169,11 @@ describe('Daily Note page title — emoji', () => {
     render(<AppLayout application={application} />);
     await flush();
 
-    fireEvent.click(emojiButton()!);
+    fireEvent.click(iconButton()!);
     fireEvent.click(screen.getByRole('button', { name: 'Remove icon' }));
     await flush();
 
-    expect(emojiButton()).toBeNull();
+    expect(iconButton()).toBeNull();
     const frontmatter = await savedFrontmatter(fileSystem);
     expect(frontmatter.icon).toBeUndefined();
     expect(frontmatter.description).toBe('Standup notes');
@@ -190,13 +190,13 @@ describe('Daily Note page title — emoji', () => {
       await application.pageOperations.open(other.id);
     });
     await flush();
-    expect(emojiButton()).toBeNull();
+    expect(iconButton()).toBeNull();
 
     await act(async () => {
       await application.pageOperations.open(page.id);
     });
     await flush();
-    expect(emojiButton()).toHaveTextContent('🍄');
+    expect(iconButton()).toHaveTextContent('🍄');
 
   });
 
@@ -217,6 +217,6 @@ describe('Daily Note page title — emoji', () => {
     render(<AppLayout application={restarted} />);
     await flush();
 
-    expect(emojiButton()).toHaveTextContent('😀');
+    expect(iconButton()).toHaveTextContent('😀');
   });
 });
