@@ -229,6 +229,22 @@ export function toggleSemanticBlock(state: EditorState, position: number): Edito
   return selectionForBlocks(state, next, next.includes(target) ? target : next[next.length - 1]);
 }
 
+/** The canonical source-ownership check, shared by pointer, keyboard
+ * and widget admission. No widening into a containing paragraph/list.
+ * Whitespace may belong to the same physical line, not a separator. */
+export function atomicBlockOwnsSource(state: EditorState, block: SemanticBlockRange,
+  source: { from: number; to: number }): boolean {
+  return ['Embed', 'Image', 'Table', 'FencedCode'].includes(block.kind) &&
+    Number.isInteger(source.from) && Number.isInteger(source.to) &&
+    source.from < source.to && block.from <= source.from && block.to >= source.to &&
+    /^[ \t]*$/.test(state.sliceDoc(block.from, source.from)) &&
+    /^[ \t]*$/.test(state.sliceDoc(source.to, block.to));
+}
+
+export function atomicBlockForSource(state: EditorState, source: { from: number; to: number }): SemanticBlockRange | null {
+  return semanticBlocks(state)?.find(block => atomicBlockOwnsSource(state, block, source)) ?? null;
+}
+
 /** Translate a widget or insertion producer's exact source ranges to
  * canonical root units. Never widen a nested object to its parent item,
  * or a mixed inline image to its enclosing paragraph. */
@@ -239,10 +255,7 @@ export function selectionForAtomicSources(state: EditorState,
   if (!blocks) return null;
   const units: SemanticBlockRange[] = [];
   for (const source of sources) {
-    const unit = blocks.find(block => ['Embed', 'Image', 'Table', 'FencedCode'].includes(block.kind) &&
-      block.from <= source.from && block.to >= source.to &&
-      /^[ \t]*$/.test(state.sliceDoc(block.from, source.from)) &&
-      /^[ \t]*$/.test(state.sliceDoc(source.to, block.to)));
+    const unit = blocks.find(block => atomicBlockOwnsSource(state, block, source));
     if (!unit) return null;
     units.push(unit);
   }
