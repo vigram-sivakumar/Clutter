@@ -16,11 +16,11 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
       if (!data || event.defaultPrevented) return false;
       const assets = getPasteAssets();
       const result = classifyPaste(data, { state: view.state, canEmbed: assets !== undefined });
-      // The table/asset producers target one range and the asset path
-      // may import asynchronously. Never reinterpret disjoint blocks or
-      // start an asset import from a structural selection. Plain Markdown
-      // remains on the existing native path with structural validation.
-      if (inSemanticBlockMode(view.state) && result.strategy !== 'default' && result.strategy !== 'empty') {
+      // The table producer validates a single replacement target. Asset
+      // import can outlive the selected source revision; don't launch it
+      // from semantic mode. Plain Markdown stays on the native path.
+      if (inSemanticBlockMode(view.state) && (result.strategy === 'files' || result.strategy === 'richHtml' ||
+          (result.strategy === 'tableCreate' && view.state.selection.ranges.length > 1))) {
         event.preventDefault();
         return true;
       }
