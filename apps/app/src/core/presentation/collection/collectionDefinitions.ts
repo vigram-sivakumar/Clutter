@@ -214,7 +214,7 @@ export const TAG_COLLECTION: CollectionDefinition = {
 };
 
 /**
- * Assets open as cards showing only their media — not even the name; the Table adds the file size, the List is the
+ * Assets open as cards showing media, name and file size; the Table also shows name and size, the List is the
  * Title. Other file facts are opt-in. The Asset card is the one layout where the name can be hidden — everywhere else
  * it is required.
  */
@@ -226,7 +226,7 @@ export const ASSETS_COLLECTION: CollectionDefinition = {
     return isAssetEditedDateEnabled() ? [] : ['updated'];
   },
   defaultVisible: ['name'],
-  defaultVisibleByLayout: { table: ['name', 'size'], card: [] },
+  defaultVisibleByLayout: { table: ['name', 'size'], card: ['name', 'size'] },
   layouts: ALL_LAYOUTS,
   defaultLayout: 'card',
   defaultSort: DEFAULT_SORT,
