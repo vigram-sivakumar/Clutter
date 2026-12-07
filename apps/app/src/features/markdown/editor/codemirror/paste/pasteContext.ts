@@ -1,6 +1,7 @@
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 
 /**
  * The Markdown block a paste lands in, when that block changes what the pasted content may become:
@@ -17,6 +18,9 @@ const CONTEXT_BY_NODE: Readonly<Record<string, PasteContext>> = {
 };
 
 export function pasteContextAt(state: EditorState, pos: number): PasteContext | null {
+  // A whole-block selection is a top-level replacement target, not an
+  // insertion inside the selected code/list/quote.
+  if (inSemanticBlockMode(state)) return null;
   for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
     const context = CONTEXT_BY_NODE[node.name];
     if (context) {
