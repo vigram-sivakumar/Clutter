@@ -24,12 +24,36 @@ See [CM6 research §§6, 12–15](cm6-capability-research.md), [editor decision 
 
 The initial source-range resolver is deliberately read-only and independent of DOM. It consumes the current CM6 Markdown tree only when complete, identifies outer constructs and top-level list items, preserves physical line indentation and trailing horizontal whitespace when the node occupies its own lines, keeps separators outside individual units, and does not infer a unit for blank gaps. A range from one unit to another includes intervening source and preserves direction. Reject ambiguous same-line overlapping ranges and incomplete/unknown syntax; reject folded intervals rather than targeting hidden source. No persisted block IDs.
 
-The source candidate is isolated from normal editor wiring until the pointer/key/paint/clipboard integration is established. Exact pinned package declarations remain unavailable in this environment, and there is no local repository checkout or macOS WKWebView. No regression tests will be invoked during this batch. Source review and new portable tests are not an execution pass.
+The initial source-only candidate has since been wired into the editable root editor; the production wiring is on this isolated testing branch only. Exact pinned package declarations remain unavailable in this environment, and there is no local repository checkout or macOS WKWebView. No regression tests will be invoked during this batch. Source review and new portable tests are not an execution pass.
 
-## Remaining integration gates
+## Original integration gates (historical; see status below)
 
 - Native mouse selection style or a bounded dedicated lane (no visible handle), exact keyboard entry/exit and focus/cancellation.
 - Measured semantic paint preserving widget ownership and native text drawing.
 - Existing root clipboard and validated structural mutation commands; full native edit admission, undo and redo.
 - Disjoint selection requires a canonical multi-range policy compatible with table and embed guards. Do not simply enable CM6 multiple selections for structural edits.
 - Verify all applicable portable/editor/native gates before claiming completion. Drag-to-reorder and its handle are explicitly excluded.
+
+## 2026-12-07 — editable root and atomic widget migration
+
+Owner-approved scope: all standalone note/image/PDF/invalid embeds, standalone Markdown images, tables, and fenced code participate in shared document-level selection. Clicking the unused area of these blocks selects the block rather than a root caret. Clicking actual code text remains native editing; empty prose/list areas keep their existing caret semantics. Existing image/PDF/note open/expand, resize, menus, explicit source editing, table cell/row/column/range/clipboard and native table scrolling remain separate. No visible handle or drag-to-reorder. The existing semantic selection lane remains available for ordinary source blocks.
+
+Implementation evidence (not verification):
+- `677cd48`: root extension wiring, parser-derived contiguous/disjoint native ranges, keyboard/drag selection, measured paint, copy/cut/Markdown paste, guarded delete/duplicate/move, history and tests.
+- `aabc1b3`–`59f8355`: exact atomic-source admission, common embed widget selection and modifier entry points, adjacent table arming, existing embed insertion/blank-line removal/history effects translated into the native range in the same transaction. Enter and media navigation preserve the established editable-line contract.
+- `84dfb60`: table frame and creation selection routed to document scope; table grid selection remains owned by the controller. Projection reads every native range, not just the primary range.
+- `229122b`: bounded empty-area hit testing via rendered media geometry and actual code text rectangles. Preserve code editing, controls, nested roots and scrollbars.
+- `1279e65`: clear native selection on exit; if no safe editable line exists, unfocus the parked source position rather than insert a line merely to dismiss selection. Preserve existing table creation fallback when root resolution cannot be proven.
+- `19fb5bf`: new production-wiring tests for exact embed insertion, source-only removal, explicit table selection, mixed inline image rejection, disjoint atomic selection, table two-step deletion, atomic blank-line deletion/Enter and newly pasted table selection.
+
+| Contract | Candidate disposition | Outstanding evidence |
+| --- | --- | --- |
+| Embed atomicity and insertion | Canonical standalone root ranges use shared mode; legacy selection field clears on successful handoff. Existing insertion producers still supply occurrence effects, not a new parser. | Real autocomplete stages/undo/redo, asset import and multi-embed paste, empty-line deletion both directions, adjacent media navigation, caret absence, source reveal and menu actions. |
+| Table root versus grid ownership | Frame click, adjacent arm and table insertion use root selection when the exact unit resolves. Grid Cmd+A, axis/cell editing, safe root snapping and table commands stay separate. | Table-only/terminal source, whitespace and scrollbar hit boundaries, creation/undo/redo, root focus versus grid focus, legacy test expectation migration. |
+| Fenced code and geometry | Empty card pixels select; text and editable blank-line entry remain native. Folded units are rejected by the existing fold guard. | WKWebView actual rectangles, wrapping, scroll, empty code lines, control clicks, selection layer order, light/dark. |
+| Ordinary editing / read-only / nested | No new whitespace click rules for prose/list/quote, no nested read-only editor mutation, source guards remain. | Native double/triple click, IME, completion focus, nested note controls and source admission. |
+| Shared mutations and clipboard | Root selection operations edit source only; grid and media menu owners retain their own validated paths. | Mixed and disjoint operations, history and external revisions; rich HTML/async asset paste while already in semantic mode still restricted. |
+
+**Retirement status:** migration of canonical standalone root objects is implemented, but legacy embed-object/table-arm definitions and fallback paths are intentionally retained. A nested standalone object whose parser owner is a larger list/quote, mixed inline media, a folded or incomplete parse, and isolated consumers without the root extension may not be safely representable by the current outer-block resolver. Do not widen such a selection to its parent or remove the fallback blindly. Full retirement requires resolving those cases, reconciling all existing tests that assert legacy state/paint or old table frame behavior with the exact approved UX changes, and verifying all affected runtime contracts. No existing test was deleted or weakened. This remains a candidate, not full migration acceptance.
+
+**Execution:** no local checkout, pinned-package compile or native WebKit verification was available. No regression suites were manually started, per owner batching instruction. No new main promotion. No zero-regression claim. All required checks remain outstanding before acceptance.
