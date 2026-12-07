@@ -151,6 +151,19 @@ describe('atomic widget migration on the editable root', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
+  it('clears semantic intent before entering an exact noncanonical legacy object selection', () => {
+    const embed = '![[Nested]]', doc = 'Before\n\n- Parent\n  ' + embed + '\n\nAfter';
+    const view = mount(doc);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 1, 1))).toBe(true);
+    const from = doc.indexOf(embed), to = from + embed.length;
+    selectEmbedObject(view, from, to);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(view.state.field(embedObjectSelectionField, false)).toEqual({ from, to });
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
   it('does not widen a mixed inline image to the entire paragraph', () => {
     const image = '![alt](https://example.test/image.png)';
     const view = mount('Before ' + image + ' after');
@@ -224,6 +237,29 @@ describe('atomic entrypoint interaction parity', () => {
     button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
     expect(open).toHaveBeenCalledTimes(2);
     expect(view.state.doc.toString()).toBe(source + '\n\nAfter');
+  });
+
+  it('keeps read-only wiki image double-click and ordinary image single-click viewing actions', () => {
+    const open = vi.fn();
+    const options: Partial<BuildEditorExtensionsOptions> = {
+      onImageClick: () => open,
+      resolveEmbedImage: () => () => ({
+        status: 'image', url: 'https://example.test/image.png', copyUrl: 'image.png', alt: 'Image',
+      }),
+    };
+    const wiki = mount('![[image.png]]', true, true, document.body, options);
+    const wikiButton = wiki.contentDOM.querySelector<HTMLButtonElement>('.cm-image-button')!;
+    expect(wikiButton).not.toBeNull();
+    wikiButton.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    expect(open).not.toHaveBeenCalled();
+    wikiButton.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2 }));
+    expect(open).toHaveBeenCalledTimes(1);
+    const markdown = mount('![alt](https://example.test/image.png)', true, true, document.body, options);
+    markdown.contentDOM.querySelector<HTMLButtonElement>('.cm-image-button')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(inSemanticBlockMode(wiki.state)).toBe(false);
+    expect(inSemanticBlockMode(markdown.state)).toBe(false);
   });
 
   it('first Backspace arms the whole table, second deletes only the selected source', () => {
