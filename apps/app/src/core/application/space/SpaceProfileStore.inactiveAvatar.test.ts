@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
+const { fetchAsset } = vi.hoisted(() => ({ fetchAsset: vi.fn() }));
+vi.mock('../../vault/providers/fetchRemoteAsset', () => ({ fetchRemoteAsset: fetchAsset }));
+
 import { InMemoryVaultFileSystem } from '../../vault/testing/InMemoryVaultFileSystem';
 import { flushWorkspaceStateWrites } from '../../vault/initialize/workspaceStateFile';
 import { readSpaceProfile, setSpaceProfileAvatar, SpaceProfileNotUnderstoodError } from './SpaceProfileStore';
@@ -52,6 +55,21 @@ describe('setSpaceProfileAvatar — a Space that is not open', () => {
     const src = (profile.avatar as { src: string }).src;
     expect(fileSystem.getFileSync(`${ROOT}/${src}`)).toBe('PNG-BYTES');
     expect((await disk(fileSystem)).space.avatar).toEqual(profile.avatar);
+  });
+
+  it('saves a remote avatar privately in the inactive Space, and a failed replacement preserves it', async () => {
+    const fileSystem = setup();
+    const bytes = new Uint8Array([137, 80, 78, 71]);
+    fetchAsset.mockResolvedValueOnce({ bytes, contentType: 'image/png' });
+    const profile = await setSpaceProfileAvatar(fileSystem, ROOT, { type: 'image', sourcePath: 'https://example.com/logo' });
+    if (profile.avatar?.type !== 'image') throw new Error('Expected image avatar');
+    const path = ROOT + '/' + profile.avatar.src;
+    expect(profile.avatar.src.startsWith('.clutter/media/avatar-')).toBe(true);
+    expect(await fileSystem.readBinaryFile(path)).toEqual(bytes);
+    fetchAsset.mockRejectedValueOnce(new Error('offline'));
+    await expect(setSpaceProfileAvatar(fileSystem, ROOT, { type: 'image', sourcePath: 'https://example.com/other' })).rejects.toThrow('offline');
+    expect((await disk(fileSystem)).space.avatar).toEqual(profile.avatar);
+    expect(await fileSystem.exists(path)).toBe(true);
   });
 
   it('names a colliding asset collision-free and leaves the existing one untouched', async () => {

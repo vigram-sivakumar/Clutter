@@ -61,6 +61,34 @@ describe('Application.saveRemoteImageToVault — real vault', () => {
     featureFlags.remoteAssetsInCatalog = false;
   });
 
+  it('imports an explicit icon URL as a registered attachment without rewriting unrelated covers or links', async () => {
+    const { application, vault, fileSystem } = await setup(files());
+    await application.pageOperations.updateMetadata('page-a', { icon: '⭐' });
+    await application.setResourceIconFromUpload('page', 'page-a', URL_);
+    const page = vault.getPage('page-a')!;
+    expect(page.metadata.icon).toBeNull();
+    expect(page.metadata.iconImage).toMatch(/^Attachments\/.*\.jpg$/);
+    expect(vault.getResourceByPath(ROOT + '/' + page.metadata.iconImage)?.kind).toBe('image');
+    expect(await fileSystem.readFile(ROOT + '/A.md')).toContain('iconImage: ' + page.metadata.iconImage);
+    expect(page.metadata.cover).toBe(URL_);
+    expect(page.source.markdown).toContain(URL_);
+
+    await application.setResourceIconFromUpload('folder', 'folder-c', URL_);
+    const folder = vault.getFolder('folder-c')!;
+    expect(folder.metadata.iconImage).toMatch(/^Attachments\/.*\.jpg$/);
+    expect(folder.metadata.cover).toBe(URL_);
+    expect(vault.getResourceByPath(ROOT + '/' + folder.metadata.iconImage)?.kind).toBe('image');
+  });
+
+  it('rejects a PDF response to an icon URL without replacing the current emoji', async () => {
+    const { application, vault } = await setup(files());
+    await application.pageOperations.updateMetadata('page-a', { icon: '⭐' });
+    appFetchMock.mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'application/pdf' } }));
+    await expect(application.setResourceIconFromUpload('page', 'page-a', URL_)).rejects.toThrow('supported image');
+    expect(vault.getPage('page-a')?.metadata.icon).toBe('⭐');
+    expect(vault.getPage('page-a')?.metadata.iconImage ?? null).toBeNull();
+  });
+
   it('saves once, registers the file in the Vault, and rewrites covers + body images; links and hidden covers stay', async () => {
     const { application, vault, fileSystem } = await setup(files());
 

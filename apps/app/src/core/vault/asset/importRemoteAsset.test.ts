@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { InMemoryVaultFileSystem } from '../testing/InMemoryVaultFileSystem';
-import { MAX_REMOTE_ASSET_BYTES, importRemoteAsset, remoteAssetStem } from './importRemoteAsset';
+import { MAX_REMOTE_ASSET_BYTES, importRemoteAsset, remoteAssetStem, validateFetchedRemoteAsset } from './importRemoteAsset';
 
 const ROOT = '/vault';
 const bytes = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
@@ -202,4 +202,11 @@ describe('importRemoteAsset — validation (nothing is written on failure)', () 
     ).rejects.toThrow(/404/);
     expect(await fileSystem.exists(`${ROOT}/Assets`)).toBe(false);
   });
+});
+
+it('shares remote validation while keeping icon ingress image-only', () => {
+  const pdf = { bytes, contentType: 'application/pdf' };
+  expect(validateFetchedRemoteAsset('https://example.com/logo.png', pdf).extension).toBe('.pdf');
+  expect(() => validateFetchedRemoteAsset('https://example.com/logo.png', pdf, true)).toThrow('supported image');
+  expect(validateFetchedRemoteAsset('https://example.com/logo', { bytes, contentType: 'image/png' }, true)).toEqual({ bytes, extension: '.png' });
 });

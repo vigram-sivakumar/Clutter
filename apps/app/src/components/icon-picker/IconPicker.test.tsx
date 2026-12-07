@@ -58,6 +58,80 @@ describe('IconPicker', () => {
     expect(screen.getByPlaceholderText('Search emoji')).toBeVisible();
   });
 
+  describe('Image URL draft', () => {
+    const source = 'https://example.com/logo.png';
+    const created: HTMLImageElement[] = [];
+    const OriginalImage = window.Image;
+
+    beforeEach(() => {
+      created.length = 0;
+      vi.stubGlobal('Image', function(this: unknown) {
+        const image = new OriginalImage();
+        created.push(image);
+        return image;
+      });
+    });
+    afterEach(() => vi.stubGlobal('Image', OriginalImage));
+
+    function showImage() {
+      render(<Harness />);
+      fireEvent.click(screen.getByText('Image'));
+      return screen.getByPlaceholderText('Paste image URL');
+    }
+
+    it('keeps URL editing local and validates only on the primary Save action', () => {
+      const field = showImage();
+      const save = screen.getByRole('button', { name: 'Save' });
+      expect(save).toHaveClass('button--primary');
+      expect(save).toBeDisabled();
+      expect(screen.getByText('or')).toBeVisible();
+      fireEvent.change(field, { target: { value: source } });
+      expect(created).toHaveLength(0);
+      expect(handlers.onUploadImage).not.toHaveBeenCalled();
+      fireEvent.click(save);
+      expect(created).toHaveLength(1);
+      expect(handlers.onUploadImage).not.toHaveBeenCalled();
+      fireEvent.load(created[0]!);
+      expect(handlers.onUploadImage).toHaveBeenCalledExactlyOnceWith(source);
+      expect(openDialog).not.toHaveBeenCalled();
+    });
+
+    it('Cancel discards an entered URL and any pending probe', () => {
+      const field = showImage();
+      fireEvent.change(field, { target: { value: source } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(handlers.onClose).toHaveBeenCalledOnce();
+      expect(field).toHaveValue('');
+      fireEvent.load(created[0]!);
+      expect(handlers.onUploadImage).not.toHaveBeenCalled();
+      expect(handlers.onRemove).not.toHaveBeenCalled();
+    });
+
+    it('an invalid or unloadable address leaves the existing selection alone', () => {
+      const field = showImage();
+      fireEvent.change(field, { target: { value: 'file:///tmp/logo.png' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid web address');
+      expect(created).toHaveLength(0);
+      fireEvent.change(field, { target: { value: source } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.error(created[0]!);
+      expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t load this image');
+      expect(handlers.onUploadImage).not.toHaveBeenCalled();
+    });
+
+    it('a native upload wins over a pending URL check and needs no Save', async () => {
+      openDialog.mockResolvedValue('/outside/logo.png');
+      const field = showImage();
+      fireEvent.change(field, { target: { value: source } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await act(async () => screen.getByRole('button', { name: 'Upload' }).click());
+      fireEvent.load(created[0]!);
+      expect(handlers.onUploadImage).toHaveBeenCalledExactlyOnceWith('/outside/logo.png');
+    });
+  });
+
   it('reports a selected emoji', () => {
     render(<Harness />);
     fireEvent.click(screen.getAllByRole('button', { name: /grinning face/i })[0]!);

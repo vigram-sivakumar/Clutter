@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
+const { fetchAsset } = vi.hoisted(() => ({ fetchAsset: vi.fn() }));
+vi.mock('../vault/providers/fetchRemoteAsset', () => ({ fetchRemoteAsset: fetchAsset }));
+
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn().mockResolvedValue(undefined),
   isTauri: vi.fn().mockReturnValue(false),
@@ -63,6 +66,18 @@ describe('Application.applySpaceProfile', () => {
     expect(profile.avatar).toEqual({ type: 'emoji', emoji: '🌿' });
     const file = JSON.parse(await fileSystem.readFile(`${ROOT}/.clutter/workspace.json`));
     expect(file.space).toEqual({ version: 1, id: profile.id, avatar: { type: 'emoji', emoji: '🌿' } });
+  });
+
+  it('downloads a URL avatar into the same private managed media as a local upload', async () => {
+    const { application, fileSystem } = await createApplication();
+    const bytes = new Uint8Array([137, 80, 78, 71]);
+    fetchAsset.mockResolvedValueOnce({ bytes, contentType: 'image/png' });
+    const profile = await application.applySpaceProfile({ avatar: { type: 'image', sourcePath: 'https://example.com/logo' } });
+    expect(profile.avatar?.type).toBe('image');
+    if (profile.avatar?.type !== 'image') throw new Error('Expected image avatar');
+    expect(profile.avatar.src.startsWith('.clutter/media/avatar-')).toBe(true);
+    expect(profile.avatar.src.endsWith('.png')).toBe(true);
+    expect(await fileSystem.readBinaryFile(ROOT + '/' + profile.avatar.src)).toEqual(bytes);
   });
 
   it('copies an image into the Space and stores a Space-relative reference, not the original path', async () => {

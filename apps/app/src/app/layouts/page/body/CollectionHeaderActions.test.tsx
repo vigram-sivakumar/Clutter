@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { noteEntry } from '@features/collection/testing/collectionEntry';
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
@@ -325,6 +326,25 @@ describe('CollectionHeaderActions', () => {
       expect(menuRows()[2]!.querySelector('.entry__meta .pill.pill--small')?.textContent).toBe('Default');
       // Only the divider ahead of the Default template section.
       expect(document.querySelectorAll('.menu [role="separator"]')).toHaveLength(1);
+    });
+
+    it('keeps the selected default template image reference in the shared icon slot', () => {
+      const entry = { ...noteEntry({ id: 'a', title: 'Meeting' }), iconImage: 'Attachments/logo.png' };
+      // The common identity provider is normally supplied by AppLayout.
+      const { unmount } = render(
+        <IdentityImageContext.Provider value={reference => 'asset://' + reference}>
+          <CollectionHeaderActions
+            menu={{ view: resolveCollectionView(FOLDER_COLLECTION), onLayoutChange: vi.fn(), onPropertyChange: vi.fn(), onSortChange: vi.fn() }}
+            onAdd={vi.fn()}
+            fromTemplate={{ getTemplates: () => [entry], onCreateTemplate: vi.fn() }}
+            defaultTemplate={{ currentId: 'a', onChange: vi.fn(), onEdit: vi.fn() }}
+          />
+        </IdentityImageContext.Provider>
+      );
+      fireEvent.click(screenLabel());
+      expect(menuRows().find(row => row.textContent === 'MeetingDefault')?.querySelector('img')?.getAttribute('src')).toBe('asset://Attachments/logo.png');
+      unmount();
+      function screenLabel() { return document.querySelector('button[aria-label="Add options"]')!; }
     });
 
     it('a default that no longer resolves falls back to Select template', () => {
