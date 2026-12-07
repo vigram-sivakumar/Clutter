@@ -2,7 +2,7 @@ import { codeFolding, ensureSyntaxTree, foldEffect } from '@codemirror/language'
 import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { semanticBlocks, semanticBlockSpan, selectedSemanticBlocks } from './semanticBlockRanges';
+import { semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, atomicBlockForSource } from './semanticBlockRanges';
 
 function parsed(doc: string): EditorState {
   const state = EditorState.create({
@@ -55,6 +55,18 @@ describe('semantic block source ranges (portable candidate)', () => {
       '```js\nconst x = 1;\n```',
       '![[Note]]',
     ]);
+  });
+
+  it('distinguishes exact atomic ownership from a containing text block or invalid source', () => {
+    const embed = '![[Note]]', source = 'Before\n\n' + embed + '  \n\nAfter';
+    const state = parsed(source);
+    const from = source.indexOf(embed), to = from + embed.length;
+    expect(atomicBlockForSource(state, { from, to })).toMatchObject({ kind: 'Embed', from, to: to + 2 });
+    expect(atomicBlockForSource(state, { from: from + 1, to })).toBeNull();
+    expect(atomicBlockForSource(state, { from, to: from })).toBeNull();
+    const image = '![alt](https://example.test/image.png)';
+    const mixed = parsed('Before ' + image + ' after');
+    expect(atomicBlockForSource(mixed, { from: 7, to: 7 + image.length })).toBeNull();
   });
 
   it('preserves reverse direction, exact Unicode and intervening separators', () => {
