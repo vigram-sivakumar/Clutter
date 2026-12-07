@@ -1209,3 +1209,7 @@ Fix the metadata line formatting context in CardTitleSection: plain-text items p
 ### Asset gallery minimum width and upload tile alignment (2026-12-07)
 
 Owner approved 140px minimum width (previously 120px), keeping seven columns maximum, 12px spacing and a fixed 4:3 media slot. The shared CreateCard supports opt-in stretchToRow: the asset upload tile keeps its 4:3 preferred shape even in a row by itself, but may stretch to the tallest asset in its own grid row when metadata increases card height. The plus stays centered; real assets retain natural heights and note/folder creation tiles are unchanged. Source assertions updated. Native grid layout and regression verification pending.
+
+### Asset gallery width and upload tile alignment (2026-12-07)
+
+Owner approved a 140px minimum width; keep seven columns, 12px gap, 4:3 media and natural property footer. The existing CreateCard opts into row stretching in the asset gallery, retaining its preferred 4:3 shape for a row without other assets. Note and folder creation cards are unchanged. Native grid layout and automated tests remain unverified.
