@@ -4,6 +4,8 @@ import { findEmbedAt } from './embedEngagement';
 import type { EditorState, StateEffect } from '@codemirror/state';
 import { DEFAULT_IMAGE_UI_STATE, setImageUiState, getImageUiState, embedCompletionPresentation } from '../image/imageUiState';
 import { selectInsertedEmbeds, embedObjectSelectionField, type EmbedObjectRange } from './embedObjectSelection';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { isStandaloneEmbed } from './embedBlockBoundaries';
 
 /** One insertion policy for autocomplete and imported files. Only actual parsed embeds qualify;
@@ -48,7 +50,9 @@ export const embedCompletionHistory = invertedEffects.of(tr => {
   }
   const ui = getImageUiState(tr.startState, node.from, node.to);
   const selected = tr.startState.field(embedObjectSelectionField, false);
-  const mode = selected?.from === node.from && selected.to === node.to
+  const nativeSelected = inSemanticBlockMode(tr.startState) && selectedSemanticBlocks(tr.startState)?.some(unit =>
+    unit.kind === 'Embed' && unit.from <= node.from && unit.to >= node.to);
+  const mode = nativeSelected || (selected?.from === node.from && selected.to === node.to)
     ? 'selected' : ui.revealed ? 'revealed' : ui.pendingFirstLeave ? 'raw' : 'rest';
   return [embedCompletionPresentation.of({ from: node.from, to: node.to, mode })];
 });
