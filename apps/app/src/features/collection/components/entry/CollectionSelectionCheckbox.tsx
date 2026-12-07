@@ -20,8 +20,8 @@ export interface CollectionItemSelection {
   readonly label: string;
 }
 
-/** The one selection checkbox every layout draws in its leading slot. A click on it is its own — it never opens the item. */
-export function CollectionSelectionCheckbox({ selection }: { selection: CollectionItemSelection }) {
+/** One selection checkbox for both leading slots and media overlays. A click on it never opens the item. */
+export function CollectionSelectionCheckbox({ selection, filled = false }: { selection: CollectionItemSelection; filled?: boolean }) {
   return (
     <span className="collection-entry__selection-checkbox" onClickCapture={(event) => {
       // The visible checkbox is the same item selection target as the row; Shift must not become a plain toggle.
@@ -30,7 +30,7 @@ export function CollectionSelectionCheckbox({ selection }: { selection: Collecti
         event.stopPropagation();
       }
     }}>
-      <Checkbox isChecked={selection.checked} ariaLabel={selection.label} onCheckedChange={selection.onToggle} />
+      <Checkbox isChecked={selection.checked} filled={filled} ariaLabel={selection.label} onCheckedChange={selection.onToggle} />
     </span>
   );
 }
