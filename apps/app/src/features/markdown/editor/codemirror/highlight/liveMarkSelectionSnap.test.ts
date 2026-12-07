@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { EditorState, type TransactionSpec } from '@codemirror/state';
+import { Annotation, EditorState, StateEffect, type TransactionSpec } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
@@ -80,6 +80,27 @@ describe('liveMarkSelectionSnap — click boundary correction, shared across eve
 
       expect(view.state.selection.main.head).toBe(5);
     });
+  });
+
+  it('preserves pointer origin, forwarded effects and annotations when correcting a hidden marker', () => {
+    const text = '# Heading\n\nOther';
+    const view = mountView(text, text.indexOf('Other'));
+    const origin = Annotation.define<string>();
+    const effect = StateEffect.define<string>();
+    const tr = view.state.update({
+      selection: { anchor: 2 },
+      userEvent: 'select.pointer',
+      annotations: origin.of('drag'),
+      effects: effect.of('preserve'),
+      scrollIntoView: true,
+    });
+    expect(tr.selection?.main.head).toBe(0);
+    expect(tr.isUserEvent('select.pointer')).toBe(true);
+    expect(tr.annotation(origin)).toBe('drag');
+    expect(tr.effects.some(e => e.is(effect) && e.value === 'preserve')).toBe(true);
+    expect(tr.scrollIntoView).toBe(true);
+    expect(tr.docChanged).toBe(false);
+    view.destroy();
   });
 
   it('does not affect a plain (non-pointer) selection dispatch — matches the existing, deliberately-unaffected behavior', () => {
