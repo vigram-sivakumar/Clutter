@@ -4,6 +4,7 @@ import { semanticCompletionExtensions } from '../completion';
 import type { GetWikiLinkSuggestions } from '../wikilink/wikiLinkSuggestion';
 import type { GetHeadingSuggestions } from '../completionPopup/headingCompletion';
 import type { GetTagSuggestions } from '../tag/tagSuggestion';
+import { inSemanticBlockMode, selectAtomicBlock } from '../semanticBlockSelection/semanticBlockMode';
 import { tableDeletionSelectionChanged, tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import type { PasteAssets } from '../paste/assetPaste';
@@ -181,7 +182,7 @@ export class TableCellEditor {
         if (target.offsetHeight > target.clientHeight + target.clientTop &&
             event.clientY >= rect.top + target.clientTop + target.clientHeight) return;
       }
-      if (this.dismissTableSpace(Number(widget.dataset.tableFrom))) {
+      if (this.selectBlock(Number(widget.dataset.tableFrom), event)) {
         event.preventDefault();
         event.stopPropagation();
         return;
@@ -347,10 +348,13 @@ export class TableCellEditor {
   }
 
   /** Explicit block selection, not an incidental root-focus gesture. */
-  selectBlock(tableFrom: number): boolean {
+  selectBlock(tableFrom: number, gesture?: MouseEvent): boolean {
     if (this.root.state.readOnly) return false;
     try {
+      const table = this.snapshot(tableFrom);
       this.cancelDrag();
+      this.close();
+      if (selectAtomicBlock(this.root, table.from, table.to, gesture)) return true;
       return this.select(tableFrom, { kind: 'table', cell: { row: 0, col: 0 } });
     } catch (error) {
       if (!(error instanceof TableEngineError)) throw error;
@@ -710,7 +714,7 @@ export class TableCellEditor {
       this.root.dispatch(tr);
       const mark = tr.effects.find(effect => effect.is(tableSelectionTransition));
       const after = mark?.is(tableSelectionTransition) ? mark.value.after : null;
-      if (after) this.select(after.tableFrom, after.interaction);
+      if (after && !inSemanticBlockMode(this.root.state)) this.select(after.tableFrom, after.interaction);
       return true;
     } catch (error) {
       if (!(error instanceof TableEngineError)) throw error;
@@ -1000,7 +1004,12 @@ export class TableCellEditor {
             effect.value.before === null && effect.value.after?.interaction.kind === 'table')
         : undefined;
       const mark = created?.is(tableSelectionTransition) ? created.value.after : restoredSelection(tr);
-      if (mark !== undefined) this.pendingHistory = mark;
+      if (inSemanticBlockMode(tr.state)) {
+        // Root source ranges own the whole-block selection. Never restore
+        // an overlapping grid bookmark on insertion or semantic redo.
+        this.pendingHistory = undefined;
+        if (this.interactionTable !== null) this.close();
+      } else if (mark !== undefined) this.pendingHistory = mark;
       if (!tr.docChanged) continue;
       if (!this.forwarding) {
         const dragging = this.drag.inProgress;
