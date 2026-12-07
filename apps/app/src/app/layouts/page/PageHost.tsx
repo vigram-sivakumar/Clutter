@@ -47,6 +47,7 @@ import { duplicateAndOpenPage } from '@features/notes/helpers/duplicateAndOpenPa
 import { createFolderInZone } from '@features/notes/helpers/createFolderInZone';
 import { createNoteForTag } from '@features/tags/helpers/createNoteForTag';
 import { createAndOpenFolder } from '@features/notes/helpers/createAndOpenFolder';
+import { createResourceIconUpload } from '@features/notes/helpers/ResourceIconUploadContext';
 import { NewFolderDialog } from '@features/notes/shortcuts/NewFolderDialog';
 import { ASSETS_DIRECTORY_NAME } from '@core/vault/initialize/ensureAssetsDirectory';
 import type { Asset } from '@core/vault/models/Asset';
@@ -1652,10 +1653,7 @@ export function PageHost({
   // above — the page header's More-actions "Change icon" entry point (unset)
   // and the emoji button's own IconPicker (already set) both funnel
   // here, exactly one write path either way.
-  const uploadResourceIcon = (kind: 'page' | 'folder', id: string, path: string) => {
-    void application.setResourceIconFromUpload(kind, id, path)
-      .catch((error: unknown) => toast.fail('Couldn’t change the icon', error));
-  };
+  const uploadResourceIcon = createResourceIconUpload(application, (title, error) => toast.fail(title, error));
   const onUploadPageIcon = (path: string) => {
     if (activePageId) uploadResourceIcon('page', activePageId, path);
   };
