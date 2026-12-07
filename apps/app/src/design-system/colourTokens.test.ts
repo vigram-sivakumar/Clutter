@@ -70,9 +70,9 @@ describe('shared surface colour contract', () => {
       const css = readFileSync(path, 'utf8');
       const expected = {
         primary: ['var(--neutral-0)', 'var(--neutral-900)'],
-        secondary: ['var(--neutral-50)', 'var(--neutral-850)'],
+        secondary: ['var(--neutral-50)', 'var(--neutral-875)'],
         tertiary: ['var(--neutral-75)', 'var(--neutral-800)'],
-        raised: ['var(--neutral-25)', 'var(--neutral-875)'],
+        raised: ['var(--neutral-25)', 'var(--neutral-850)'],
         brand: ['var(--accent)', 'var(--accent)'],
         danger: ['#cf3544', '#d43b4d'],
         layer: ['rgba(255, 255, 255, 0.035)', 'rgba(40, 40, 40, 0.04)'],
@@ -155,7 +155,10 @@ describe('shared surface colour contract', () => {
       for (const [, mode, body] of readFileSync(themePath, 'utf8').matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)) {
         const roles = Object.fromEntries([...body!.matchAll(/--((?:foreground|surface)-(?:primary|secondary|tertiary|raised)):\s*var\(--neutral-(\d+)\);/g)].map(([, role, step]) => [role, step]));
         const hex = (role: string) => tokens[roles[role]!]!;
-        const surface = ['primary', 'raised', 'secondary', 'tertiary'].map(role => hex('surface-' + role));
+        const surfaceOrder = mode === 'dark'
+          ? ['primary', 'secondary', 'raised', 'tertiary']
+          : ['primary', 'raised', 'secondary', 'tertiary'];
+        const surface = surfaceOrder.map(role => hex('surface-' + role));
         const foreground = ['primary', 'secondary', 'tertiary'].map(role => hex('foreground-' + role));
         for (let i = 1; i < surface.length; i++) {
           const delta = lab(surface[i]!)[0] - lab(surface[i - 1]!)[0];
@@ -177,7 +180,7 @@ describe('shared surface colour contract', () => {
   it('matches the startup backgrounds to the secondary surface', () => {
     const html = readFileSync(join(src, '../index.html'), 'utf8');
     const css = readFileSync(join(src, 'design-system/tokens.css'), 'utf8');
-    for (const [theme, step] of [['dark', '850'], ['light', '50']]) {
+    for (const [theme, step] of [['dark', '875'], ['light', '50']]) {
       const hex = css.match(new RegExp('--neutral-' + step + ':\\s*(#[\\da-f]{6});'))?.[1];
       expect(hex).toBeDefined();
       expect(html).toMatch(new RegExp("html\\[data-theme='" + theme + "'\\]\\s*\\{\\s*background:\\s*" + hex + ';'));
