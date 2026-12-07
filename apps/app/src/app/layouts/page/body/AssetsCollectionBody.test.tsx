@@ -628,12 +628,12 @@ describe('AssetsCollectionBody — the file-fact Properties govern List and Tabl
 });
 
 describe('AssetsCollectionBody — Card grid', () => {
-  it('uses the asset grid — up to 8 columns, at least 120px each, compact gap — and the 4:3 preview shape with natural card heights, set through the generic grid and card props', () => {
+  it('uses the asset grid — up to 7 columns, at least 120px each, compact gap — and the 4:3 preview shape with natural card heights, set through the generic grid and card props', () => {
     const { container } = renderAssets({ resources: [makeResource()], viewMode: 'card' });
 
     const grid = container.querySelector<HTMLElement>('.collection-grid')!;
     expect(grid.style.getPropertyValue('--collection-grid-min')).toBe('120px');
-    expect(grid.style.getPropertyValue('--collection-grid-max')).toBe('8');
+    expect(grid.style.getPropertyValue('--collection-grid-max')).toBe('7');
     expect(grid).toHaveClass('collection-grid--compact');
     expect(grid.style.alignItems).toBe('start');
     expect(container.querySelector<HTMLElement>('.collection-card')!.style.aspectRatio).toBe('');
