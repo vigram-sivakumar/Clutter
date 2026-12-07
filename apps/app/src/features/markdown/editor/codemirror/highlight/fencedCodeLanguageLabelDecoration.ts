@@ -12,7 +12,7 @@ import type { SyntaxNodeRef } from '@lezer/common';
 
 import { friendlyLanguageLabel } from '../fencedCode/fencedCodeLanguageLabel';
 import { FencedCodeLanguageLabelWidget } from '../fencedCode/FencedCodeLanguageLabelWidget';
-import { isTokenEngaged } from '../semanticToken/tokenEngagement';
+import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
 
 /**
  * Friendly-name rendering for a fenced code block's `CodeInfo` (the raw
@@ -68,7 +68,7 @@ function buildDecorations(view: EditorView): DecorationSet {
           return;
         }
 
-        if (isTokenEngaged(view.state, { from: node.from, to: node.to })) {
+        if (isFencedCodeEngaged(view.state, node)) {
           return;
         }
 
