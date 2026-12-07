@@ -281,6 +281,31 @@ describe('canonical document typography consumers', () => {
   const editor = 'features/markdown/editor/MarkdownEditor.css';
   const preview = 'features/collection/components/note/preview/NotePageCanvas.css';
 
+  it('shares document-body title and UI-body path metrics across embed headers', () => {
+    const header = 'features/markdown/editor/codemirror/mediaPresentation/invalidEmbedCard.css';
+    const rules = [...cssRules(header)];
+    for (const selector of [
+      '.cm-editor .cm-invalid-embed__title',
+      '.cm-editor .cm-note-embed__title',
+      '.cm-editor .cm-pdf-embed-controls .pdf-viewer__title',
+    ]) {
+      expect(fontSizes(header, selector)).toEqual(['var(--text-md-body)']);
+      const rule = rules.find(({ selectors, declarations }) =>
+        selectors.split(',').some(item => item.trim() === selector) && declarations.includes('font-size:'));
+      expect(rule?.declarations).toContain('line-height: var(--lh-md-body);');
+      expect(rule?.declarations).toContain('letter-spacing: var(--ls-md-body);');
+      expect(rule?.declarations).toContain('font-weight: var(--fw-regular);');
+    }
+    for (const selector of ['.cm-editor .cm-invalid-embed__source', '.cm-editor .cm-note-embed__path']) {
+      expect(fontSizes(header, selector)).toEqual(['var(--text-ui-body)']);
+      const rule = rules.find(({ selectors }) => selectors.split(',').some(item => item.trim() === selector));
+      expect(rule?.declarations).toContain('line-height: var(--lh-ui-body);');
+      expect(rule?.declarations).toContain('font-weight: var(--fw-regular);');
+      expect(rule?.declarations).toContain('color: var(--foreground-tertiary);');
+    }
+    expect(fontSizes('features/pdf/PdfViewer.css', '.pdf-viewer__title')).toEqual(['var(--text-ui-body)']);
+  });
+
   it('uses body text in all document content projections and caption for supporting labels', () => {
     const bodyRules = [
       ['features/markdown/editor/codemirror/table/tableDragGhost.css', '.cm-table-drag-ghost-cell'],
