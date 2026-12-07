@@ -58,6 +58,16 @@ describe('CollectionGrid', () => {
     expect((other.firstElementChild as HTMLElement).style.getPropertyValue('--collection-grid-max')).toBe('4');
   });
 
+  it('uses the default gap unless compact spacing is explicitly requested', () => {
+    const { container, rerender } = render(<CollectionGrid columns={{ min: 120, max: 8 }}><div /></CollectionGrid>);
+    expect(container.firstElementChild).not.toHaveClass('collection-grid--compact');
+    rerender(<CollectionGrid columns={{ min: 120, max: 8 }} gap="compact"><div /></CollectionGrid>);
+    expect(container.firstElementChild).toHaveClass('collection-grid--compact');
+    const css = readFileSync(join(__dirname, 'CollectionGrid.css'), 'utf8');
+    expect(css).toMatch(/\.collection-grid\s*\{[^}]*--collection-grid-gap:\s*var\(--space-16\);/);
+    expect(css).toMatch(/\.collection-grid--compact\s*\{\s*--collection-grid-gap:\s*var\(--space-12\);/);
+  });
+
   it('fixes the row height only when asked', () => {
     const { container, rerender } = render(
       <CollectionGrid columns={{ min: 200, max: 5 }}>
