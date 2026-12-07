@@ -70,7 +70,9 @@ describe('semantic block mode and operation contracts (portable candidate)', () 
     const active = select(parsed('One\n\nTwo\n\nThree'), 6);
     const duplicate = planSemanticBlockOperation(active, 'duplicate');
     expect(duplicate?.newDoc.toString()).toBe('One\n\nTwo\n\nTwo\n\nThree');
-    expect(duplicate && inSemanticBlockMode(duplicate.state)).toBe(false);
+    expect(duplicate && inSemanticBlockMode(duplicate.state)).toBe(true);
+    expect(duplicate?.state.selection.main.from).toBe(10);
+    expect(duplicate?.state.selection.main.to).toBe(13);
     const deletion = planSemanticBlockOperation(active, 'delete');
     expect(deletion?.newDoc.toString()).toBe('One\n\n\n\nThree');
   });
@@ -99,7 +101,10 @@ describe('disjoint and structural commands', () => {
     toggle(3);
     expect(state.selection.ranges.length).toBe(2);
     expect(planSemanticBlockOperation(state, 'delete')?.newDoc.toString()).toBe('\n\nB\n\n');
-    expect(planSemanticBlockOperation(state, 'duplicate')?.newDoc.toString()).toBe('A\n\nA\n\nB\n\nC\n\nC');
+    const duplicate = planSemanticBlockOperation(state, 'duplicate');
+    expect(duplicate?.newDoc.toString()).toBe('A\n\nA\n\nB\n\nC\n\nC');
+    expect(duplicate && inSemanticBlockMode(duplicate.state)).toBe(true);
+    expect(duplicate?.state.selection.ranges.map(range => [range.from, range.to])).toEqual([[3, 4], [12, 13]]);
   });
 
   it('moves a selected run by one adjacent unit without reordering its members', () => {
