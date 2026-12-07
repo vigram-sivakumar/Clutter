@@ -75,7 +75,7 @@ function pageTitles(store: CollectionViewConfigStore, parentId: string): string[
       entryOrder={entryOrder}
     />
   );
-  const titles = [...container.querySelectorAll('.collection-entry')].map((el) => el.textContent ?? '');
+  const titles = [...container.querySelectorAll('.card-title-section__title, .collection-entry__title')].map((el) => el.textContent ?? '');
   cleanup();
   return titles;
 }
