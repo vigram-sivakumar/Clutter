@@ -214,17 +214,36 @@ describe('toAssetCardProps', () => {
     expect(header.querySelector('.card-title-section__heading')).toBeNull();
   });
 
-  it('preserves selection when name and metadata are hidden, without revealing the name', () => {
+  it('keeps the preview full-height and selection in the corner when all properties are hidden', () => {
     const selection = { id: 'img', checked: false, active: false, label: 'Select house', onToggle: vi.fn() };
-    const { container, queryByText } = render(<CollectionCard
-      {...toAssetCardProps(localAsset(image()), { url: 'x', visible: [] })}
-      selection={selection} />);
-    const checkbox = container.querySelector('.card-title-section__leading [role="checkbox"]')!;
+    const onClick = vi.fn();
+    const props = toAssetCardProps(localAsset(image()), { url: 'x', visible: [], onClick });
+    const { container, queryByText, rerender } = render(<CollectionCard {...props} selection={selection} />);
+    const card = container.firstElementChild!;
+    const checkbox = card.querySelector(':scope > .collection-card__selection [role="checkbox"]')!;
     expect(checkbox).toHaveAttribute('aria-label', 'Select house');
+    expect(card.querySelector('.collection-card__main')).toBeNull();
+    expect(card.querySelector('.collection-card__media img')).not.toBeNull();
     expect(queryByText('house')).toBeNull();
-    expect(container.querySelector('.collection-card__selection')).toBeNull();
     fireEvent.click(checkbox);
     expect(selection.onToggle).toHaveBeenCalledTimes(1);
+    expect(onClick).not.toHaveBeenCalled();
+    rerender(<CollectionCard {...props} selection={{ ...selection, checked: true, active: true }} />);
+    expect(checkbox).toHaveAttribute('aria-checked', 'true');
+    expect(card.querySelector('.collection-card__main')).toBeNull();
+    expect(card.querySelectorAll('[role="checkbox"]')).toHaveLength(1);
+  });
+
+  it('keeps enabled asset properties in the footer and the single checkbox in the corner', () => {
+    const selection = { id: 'img', checked: false, active: false, label: 'Select house', onToggle: vi.fn() };
+    const { container } = render(<CollectionCard
+      {...toAssetCardProps(localAsset(image({ metadata: METADATA })), { url: 'x', visible: ALL })}
+      selection={selection} />);
+    expect(container.querySelector('.collection-card__header .card-title-section__title')).toHaveTextContent('house');
+    expect(container.querySelector('.collection-card__header .card-title-section__description')).toHaveTextContent('12 KB');
+    expect(container.querySelector('.collection-card__header [role="checkbox"]')).toBeNull();
+    expect(container.querySelector('.card-title-section__leading svg')).not.toBeNull();
+    expect(container.querySelectorAll('.collection-card__selection [role="checkbox"]')).toHaveLength(1);
   });
 
   it('with the title and every metadata line off, nothing is laid over the media', () => {
