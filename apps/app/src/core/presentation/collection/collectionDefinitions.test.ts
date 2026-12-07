@@ -86,9 +86,9 @@ describe('membership — which global properties each collection offers (order i
     }
   });
 
-  it('assets retain Name, File size, Created and the flagged Last edited implementation — and start as: Card nothing at all, List the name, Table the name and the file size', () => {
+  it('assets retain Name, File size, Created and the flagged Last edited implementation — and start as: Card and Table name and file size, List the name', () => {
     expect([...ASSETS_COLLECTION.properties].sort()).toEqual(['created', 'name', 'size', 'updated']);
-    expect(defaultVisibleFor(ASSETS_COLLECTION, 'card')).toEqual([]);
+    expect(defaultVisibleFor(ASSETS_COLLECTION, 'card')).toEqual(['name', 'size']);
     expect(defaultVisibleFor(ASSETS_COLLECTION, 'list')).toEqual(['name']);
     expect(defaultVisibleFor(ASSETS_COLLECTION, 'table')).toEqual(['name', 'size']);
   });
