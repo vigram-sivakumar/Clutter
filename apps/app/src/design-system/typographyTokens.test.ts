@@ -584,7 +584,7 @@ describe('tag hash typography', () => {
     const editor = [...cssRules('features/markdown/editor/MarkdownEditor.css')];
     const preview = [...cssRules('features/collection/components/note/preview/NotePageCanvas.css')];
     const find = (rules: typeof editor, selector: string) => rules.find(rule => rule.selectors.trim() === selector)?.declarations;
-    expect(find(editor, '.cm-editor .tok-tag .tok-tag-prefix:not(.tok-tag-prefix--emoji)')).toMatch(/^\s*font-family:\s*var\(--font-mono\);\s*$/);
+    expect(find(editor, '.cm-editor .tok-tag .tok-tag-prefix:not(.tok-tag-prefix--emoji)')).toMatch(/^\s*font-family:\s*var\(--font-mono\);\s*letter-spacing:\s*0;\s*$/);
     for (const selector of ['.cm-editor .tok-tag', '.cm-editor .tok-tag .tok-tag-prefix', '.cm-editor .tok-tag .tok-tag-prefix--emoji']) {
       const rule = find(editor, selector);
       expect(rule).toBeDefined();
