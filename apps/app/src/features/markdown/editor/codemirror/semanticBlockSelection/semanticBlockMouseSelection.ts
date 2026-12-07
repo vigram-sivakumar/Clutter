@@ -1,6 +1,6 @@
 import { completionStatus } from '@codemirror/autocomplete';
 import { forceParsing } from '@codemirror/language';
-import { ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view';
+import { BlockType, ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view';
 import { hasOpenOverlay } from '../../../../../components/overlay/hooks/useEscape';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { edgeScroll, findVerticalScrollAncestor, visibleScrollBounds } from '../selectionDragScroll';
@@ -23,7 +23,7 @@ interface SurfaceHit {
 function blockBounds(view: EditorView, unit: SemanticBlockRange): { top: number; bottom: number } {
   const owned = (line: ReturnType<EditorView['lineBlockAt']>) => {
     if (ATOMIC.has(unit.kind) && Array.isArray(line.type)) {
-      return line.type.find(part => part.from < unit.to && part.to > unit.from) ?? line;
+      return line.type.find(part => part.type !== BlockType.Text && part.from < unit.to && part.to > unit.from) ?? line;
     }
     return textBlock(line);
   };
@@ -105,6 +105,12 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const page = view.dom.closest('.page__content');
     const host = view.dom.parentElement;
     const body = view.dom.closest('.page__body');
+    if (target === page && page instanceof HTMLElement) {
+      const rect = page.getBoundingClientRect();
+      // A native scrollbar is not blank document space.
+      if (event.clientX >= rect.left + page.clientLeft + page.clientWidth ||
+          event.clientY >= rect.top + page.clientTop + page.clientHeight) return null;
+    }
     const inRoot = root === view.dom;
     if (!inRoot) {
       // The full page background can be used only when this editor is
@@ -124,6 +130,9 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
           !target.matches('.cm-block-separator, .cm-lineWrapping')) return null;
     }
 
+    // Complete the incremental parse only for an eligible inert target,
+    // not for ordinary text, controls, or another editor's pointer events.
+    if (!semanticBlocks(view.state)) forceParsing(view, view.state.doc.length, 100);
     const y = event.clientY - view.documentTop;
     const blocks = semanticBlocks(view.state);
     if (!blocks?.length) return null;
@@ -145,12 +154,6 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     if (event.button !== 0 || event.detail > 1 || event.defaultPrevented || event.altKey ||
         view.state.readOnly || view.composing || !view.dom.isConnected ||
         hasOpenOverlay() || completionStatus(view.state) !== null) return;
-    // Complete the existing incremental parse once at gesture entry;
-    // a viewport-limited tree is not a permanent selection failure.
-    const target = event.target;
-    if (!(target instanceof Element) || !(view.dom.contains(target) ||
-        view.dom.closest('.page__content')?.contains(target) || target === view.dom.parentElement)) return;
-    if (!semanticBlocks(view.state)) forceParsing(view, view.state.doc.length, 100);
     const hit = this.hit(event);
     if (!hit) return;
     const active = inSemanticBlockMode(view.state);
@@ -180,7 +183,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       const selection = blockSelectionForSweep(view, origin, y - view.documentTop);
       if (!selection) return;
       if (!inSemanticBlockMode(view.state) || !view.state.selection.eq(selection)) {
-        applySemanticSelection(view, selection);
+        applySemanticSelection(view, selection, false);
       }
     };
     const tick = () => {
@@ -217,7 +220,9 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       if (next.button !== 0) return;
       const dragged = this.dragging;
       if (dragged) { y = next.clientY; selectAt(); }
+      const emptySweep = dragged && !blockSelectionForSweep(view, origin, y - view.documentTop);
       this.cancel();
+      if (emptySweep && inSemanticBlockMode(view.state)) leaveSemanticBlockMode(view);
       next.preventDefault(); next.stopPropagation();
       if (dragged || view.state.doc !== initialDoc || view.state.readOnly) return;
       if (hit.clickSelect && hit.block) {
