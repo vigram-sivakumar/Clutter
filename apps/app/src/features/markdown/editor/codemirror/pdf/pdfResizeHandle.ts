@@ -169,6 +169,7 @@ export function attachPdfResizeHandle(
       // width, mirroring the right corner's further-right convention.
       const deltaX = side === 'left' ? -rawDeltaX : rawDeltaX;
       const width = clampMediaWidth(view, startWidth + deltaX);
+      container.removeAttribute('data-media-width-default');
       container.style.width = `${width}px`;
 
       // Live visual preview — see the class doc comment's "Live visual
