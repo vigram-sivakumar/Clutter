@@ -2,6 +2,7 @@ import type { SyntaxNode } from '@lezer/common';
 import type { Page } from '@core/vault/models';
 import { tagParser } from '../vault/ingest/tag/tagParser';
 import { getTagOccurrenceRanges, type SourceRange } from './getTagOccurrenceRanges';
+import { tableCellForRange } from './tableCellContext';
 
 /** One selected tag context, keyed by original source bounds, never display text.
  * Ordinary contexts remain physical lines; a recognised table cell carries
@@ -25,19 +26,10 @@ export function groupTagLineContexts(markdown: string, tags: Page['analysis']['t
     const lineStart = markdown.lastIndexOf('\n', occurrence.from - 1) + 1;
     const nextNewline = markdown.indexOf('\n', occurrence.to);
     const lineEnd = nextNewline === -1 ? markdown.length : nextNewline;
-    let cell: SyntaxNode | undefined;
-    let node: SyntaxNode | null = tree?.resolveInner(occurrence.from, 1) ?? null;
-    // Match the actual authoritative occurrence, not a repeated string.
-    if (node?.name === 'Tag' && node.from === occurrence.from && node.to === occurrence.to) {
-      for (node = node.parent; node; node = node.parent) {
-        if (node.name === 'TableCell' &&
-            (node.parent?.name === 'TableHeader' || node.parent?.name === 'TableRow') &&
-            node.parent.parent?.name === 'Table') {
-          cell = node;
-          break;
-        }
-      }
-    }
+    // Match the actual authoritative tag occurrence, not a repeated string.
+    const node = tree?.resolveInner(occurrence.from, 1);
+    const cell = node?.name === 'Tag' && node.from === occurrence.from && node.to === occurrence.to
+      ? tableCellForRange(tree, occurrence) : undefined;
 
     const key = cell ? `cell:${cell.from}:${cell.to}` : `line:${lineStart}`;
     let context = contexts.get(key);
