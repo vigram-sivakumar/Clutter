@@ -5,8 +5,9 @@ import { EditorState } from '@codemirror/state';
 import { BlockType, EditorView, runScopeHandlers } from '@codemirror/view';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock } from './semanticBlockMode';
+import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
 import { canPaintSemanticBlocks } from './semanticBlockPaint';
-import { blockSelectionForSweep, isCodeEditingArea } from './semanticBlockMouseSelection';
+import { blockSelectionForSweep } from './semanticBlockMouseSelection';
 import { semanticBlockSpan, selectedSemanticBlocks } from './semanticBlockRanges';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { embedObjectSelectionField, selectEmbedObject } from '../embed/embedObjectSelection';
@@ -366,27 +367,88 @@ describe('progressive Select All at the root', () => {
   });
 });
 
-describe('editable fenced code hit geometry', () => {
-  it('preserves short and blank code lines as editable while excluding outer padding and header chrome', () => {
-    const line = document.createElement('div');
-    line.className = 'cm-line cm-code-block-line';
-    line.style.paddingLeft = '40px';
-    line.style.paddingRight = '12px';
-    document.body.append(line);
-    fixtures.push(line);
-    vi.spyOn(line, 'getBoundingClientRect').mockReturnValue({
-      left: 100, right: 800, top: 100, bottom: 120, width: 700, height: 20,
-      x: 100, y: 100, toJSON: () => ({}),
-    });
-    expect(isCodeEditingArea(line, 145, 110)).toBe(true);
-    expect(isCodeEditingArea(line, 700, 110)).toBe(true);
-    expect(isCodeEditingArea(line, 120, 110)).toBe(false);
-    expect(isCodeEditingArea(line, 795, 110)).toBe(false);
-    expect(isCodeEditingArea(line, 150, 121)).toBe(false);
-    line.classList.add('cm-code-block-line--first');
-    expect(isCodeEditingArea(line, 150, 110)).toBe(false);
-    line.classList.add('cm-code-block-line--editing-fence');
-    expect(isCodeEditingArea(line, 150, 110)).toBe(true);
+describe('native fenced code editing after semantic selection', () => {
+  it.each(['let x = 1;', '', '    indented'])('does not intercept an editable code-line click: %s', code => {
+    const fence = '```js\n' + code + '\n```';
+    const source = 'Before\n\n' + fence + '\n\nAfter';
+    const view = mount(source);
+    const from = source.indexOf(fence);
+    const to = from + fence.length;
+    const caret = from + 6 + Math.min(2, code.length);
+    const line = Array.from(view.contentDOM.querySelectorAll<HTMLElement>('.cm-code-block-line'))
+      .find(element => !element.classList.contains('cm-code-block-line--first') &&
+        !element.classList.contains('cm-code-block-line--last'))!;
+    expect(line).toBeTruthy();
+    // Capture-only listener registered after the actual selection owner.
+    // Stop before CM6's DOM hit testing (jsdom has no layout), but observe
+    // whether the block gesture owner took or declined this press.
+    for (const all of [false, true]) {
+      expect(applySemanticSelection(view, all
+        ? semanticBlockSpan(view.state, 0, source.length - 1)
+        : semanticBlockSpan(view.state, from, from))).toBe(true);
+      expect(isFencedCodeEngaged(view.state, { from, to })).toBe(false);
+      let reached = false;
+      const observe = (event: MouseEvent) => {
+        reached = true;
+        expect(event.defaultPrevented).toBe(false);
+        event.stopPropagation();
+      };
+      document.addEventListener('mousedown', observe, { capture: true, once: true });
+      line.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true,
+        button: 0, buttons: 1, detail: 1, clientX: 500, clientY: 110 }));
+      document.removeEventListener('mousedown', observe, true);
+      expect(reached).toBe(true);
+      expect(document.querySelector('.cm-semantic-block-marquee')).toBeNull();
+      // CM6's actual pointer transaction is the only editor selection owner.
+      view.dispatch({ selection: { anchor: caret }, userEvent: 'select.pointer' });
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(view.state.selection.main.empty).toBe(true);
+      expect(view.state.selection.main.head).toBe(caret);
+      expect(isFencedCodeEngaged(view.state, { from, to })).toBe(true);
+      expect(view.dom.dataset.semanticBlockPaint).toBe('native');
+    }
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+});
+
+describe('shared two-step deletion for canonical blocks', () => {
+  const press = (view: EditorView, key: string) => {
+    view.focus();
+    return runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }), 'editor');
+  };
+  const blocks = [
+    ['Embed', '![[Missing]]'],
+    ['Image', '![alt](https://example.test/a.png)'],
+    ['Table', '| A | B |\n| --- | --- |\n| x | y |'],
+    ['FencedCode', '```js\nlet x = 1;\n```'],
+  ];
+  it.each(blocks)('arms and deletes %s from either boundary using the root selection', (kind, block) => {
+    for (const direction of [-1, 1]) {
+      const source = 'Before\n' + block + '\nAfter';
+      const view = mount(source);
+      const from = 'Before\n'.length, to = from + block.length;
+      view.dispatch({ selection: { anchor: direction < 0 ? to + 1 : from - 1 } });
+      expect(press(view, direction < 0 ? 'Backspace' : 'Delete')).toBe(true);
+      expect(view.state.doc.toString()).toBe(source);
+      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual([kind]);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(undoDepth(view.state)).toBe(0);
+      expect(press(view, direction < 0 ? 'Delete' : 'Backspace')).toBe(true);
+      expect(view.state.doc.toString()).toBe('Before\n\nAfter');
+      expect(undoDepth(view.state)).toBe(1);
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(source);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+    }
+  });
+  it('keeps ordinary deletion inside code as text editing', () => {
+    const view = mount('```js\nabc\n```');
+    view.dispatch({ selection: { anchor: 8 } });
+    // Native text deletion is deliberately not claimed by the block keymap.
+    press(view, 'Backspace');
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.main.empty).toBe(true);
   });
 });
 
