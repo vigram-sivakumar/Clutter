@@ -6,7 +6,7 @@
   --surface-primary: var(--neutral-0);
   --surface-secondary: var(--neutral-50);
   --surface-tertiary: var(--neutral-200);
-  --surface-raised: #fbfbfb;
+  --surface-raised: #fafafa;
   --accent: #3472db;
   --surface-brand: var(--accent);
 
@@ -22,17 +22,17 @@
   --foreground-code: #b63f4e;
 
   /* Border */
-  --border-subtle: rgba(0, 0, 0, 0.07);
-  --border-medium: rgba(0, 0, 0, 0.10);
-  --border-strong: rgba(0, 0, 0, 0.14);
+  --border-subtle: rgba(0, 0, 0, 0.06);
+  --border-medium: rgba(0, 0, 0, 0.08);
+  --border-strong: rgba(0, 0, 0, 0.12);
   --border-inset-subtle: inset 0 0 0 1px var(--border-subtle);
   --border-inset-medium: inset 0 0 0 1px var(--border-medium);
   --border-inset-strong: inset 0 0 0 1px var(--border-strong);
   --border-accent: var(--accent);
 
   /* Elevated surfaces only: exterior boundary and three inner highlights; independent of elevation. */
-  --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.05);
-  --ring-inner-subtle: inset 0 0 0 1px rgba(255, 255, 255, 0.50);
+  --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.04);
+  --ring-inner-subtle: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
   --ring-inner-medium: inset 0 0 0 1px rgba(255, 255, 255, 0.88);
   --ring-inner-strong: inset 0 0 0 1px rgba(255, 255, 255, 1);
 
@@ -72,24 +72,9 @@
   );
 
   /* Elevation and surface finish (boundary remains independent). */
-  --shadow-xs:
-    0px 1px 1px 0px rgba(0, 0, 0, .04),
-    0px 3px 3px 0px rgba(0, 0, 0, .04),
-    0px 6px 4px 0px rgba(0, 0, 0, .02),
-    0px 11px 4px 0px rgba(0, 0, 0, .01),
-    0px 17px 5px 0px rgba(0, 0, 0, 0);
-  --shadow-sm:
-    0px 2px 4px 0px rgba(0, 0, 0, .07),
-    0px 8px 8px 0px rgba(0, 0, 0, .06),
-    0px 18px 11px 0px rgba(0, 0, 0, .04),
-    0px 32px 13px 0px rgba(0, 0, 0, .01),
-    0px 51px 14px 0px rgba(0, 0, 0, 0);
-  --shadow-md:
-    0px 4px 9px 0px rgba(0, 0, 0, .07),
-    0px 16px 16px 0px rgba(0, 0, 0, .06),
-    0px 36px 22px 0px rgba(0, 0, 0, .04),
-    0px 65px 26px 0px rgba(0, 0, 0, .01),
-    0px 101px 28px 0px rgba(0, 0, 0, 0);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.025), 0 3px 6px rgba(0, 0, 0, 0.035);
+  --shadow-sm: 0px 2px 4px 0px rgba(0, 0, 0, 0.07), 0px 8px 8px 0px rgba(0, 0, 0, 0.06), 0px 18px 11px 0px rgba(0, 0, 0, 0.04), 0px 32px 13px 0px rgba(0, 0, 0, 0.01), 0px 51px 14px 0px rgba(0, 0, 0, 0);
+  --shadow-md: 0px 4px 9px 0px rgba(0, 0, 0, 0.07), 0px 16px 16px 0px rgba(0, 0, 0, 0.06), 0px 36px 22px 0px rgba(0, 0, 0, 0.04), 0px 65px 26px 0px rgba(0, 0, 0, 0.01), 0px 101px 28px 0px rgba(0, 0, 0, 0);
   --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.03), 0 16px 32px rgba(0, 0, 0, 0.05);
   --shadow-doc:
     0px 3px 6px -4px rgba(0, 0, 0, 0.035),
@@ -103,7 +88,7 @@
     --surface-primary: var(--neutral-900);
     --surface-secondary: var(--neutral-800);
     --surface-tertiary: var(--neutral-700);
-    --surface-raised: #1d1d1d;
+    --surface-raised: var(--neutral-850);
     /* Previous dark accent: #6aa7f5. */
     --accent: #73a5f6;
     --surface-brand: var(--accent);
@@ -120,9 +105,9 @@
     --foreground-code: #d95662;
 
     /* Border */
-    --border-subtle: rgba(255, 255, 255, 0.04);
-    --border-medium: rgba(255, 255, 255, 0.06);
-    --border-strong: rgba(255, 255, 255, 0.08);
+    --border-subtle: rgba(255, 255, 255, 0.06);
+    --border-medium: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.12);
     --border-inset-subtle: inset 0 0 0 1px var(--border-subtle);
     --border-inset-medium: inset 0 0 0 1px var(--border-medium);
     --border-inset-strong: inset 0 0 0 1px var(--border-strong);
@@ -130,9 +115,9 @@
 
     /* One outer edge; three inner strengths. Elevation remains independent. */
     --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.12);
-    --ring-inner-subtle: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
-    --ring-inner-medium: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-    --ring-inner-strong: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --ring-inner-subtle: inset 0 0 0 1px var(--border-subtle);
+    --ring-inner-medium: inset 0 0 0 1px var(--border-medium);
+    --ring-inner-strong: inset 0 0 0 1px var(--border-strong);
 
     /* Global decoration */
     --underline-neutral: rgba(255, 255, 255, 0.15);
