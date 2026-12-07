@@ -230,6 +230,57 @@ describe('native pointer range promotion at rendered root atoms', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
+  it.each(['\x60\x60\x60\n\n\x60\x60\x60', '\x60\x60\x60js\nlet x = 1;\n\x60\x60\x60'])(
+    'promotes a drag from concealed fence markers across the table above and keeps promotion on subsequent moves', fence => {
+      const task = '- [ ] Task with text';
+      const table = '| A | B |\n| --- | --- |\n|   |   |';
+      const doc = task + '\n\n' + table + '\n\n' + fence;
+      const view = mount(doc);
+      const fenceFrom = doc.indexOf(fence), tableFrom = doc.indexOf(table);
+      // At-rest fence: the opening marker is replaced. The shared marker
+      // filter must retain pointer provenance when snapping this anchor.
+      view.dispatch({ selection: { anchor: 4 } });
+      const first = view.state.update({
+        selection: { anchor: fenceFrom + 1, head: tableFrom + table.length },
+        userEvent: 'select.pointer',
+      });
+      expect(first.isUserEvent('select.pointer')).toBe(true);
+      view.dispatch(first);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table', 'FencedCode']);
+      expect(view.state.selection.main.anchor).toBe(doc.length);
+      expect(view.state.selection.main.head).toBe(tableFrom);
+      // The next raw pointer update still carries the original anchor,
+      // even though semantic paint conceals the fence markers.
+      pointer(view, fenceFrom + 1, 5);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['ListItem', 'Table', 'FencedCode']);
+      expect(view.state.selection.main.anchor).toBe(doc.length);
+      expect(view.state.selection.main.head).toBe(0);
+      expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+      // Return to the fence without the table: text mode, not a sticky
+      // block selection. No source mutation or undo entry.
+      pointer(view, fenceFrom + 1, fenceFrom + 4);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(view.dom.dataset.semanticBlockPaint).toBe('native');
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(undoDepth(view.state)).toBe(0);
+    });
+
+  it('preserves promotion when dragging from prose through a table into an at-rest fence', () => {
+    const fence = '\x60\x60\x60\n\n\x60\x60\x60';
+    const table = '| A | B |\n| --- | --- |\n|   |   |';
+    const doc = 'Before\n\n' + table + '\n\n' + fence;
+    const view = mount(doc);
+    const from = doc.indexOf(fence);
+    pointer(view, 2, from + 1);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Table', 'FencedCode']);
+    expect(view.state.selection.main.from).toBe(0);
+    expect(view.state.selection.main.to).toBe(doc.length);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
   it('does not promote a raw, unsupported resource reference', () => {
     const doc = 'Before\n\n![[Raw.file]]\n\nAfter';
     const view = mount(doc, false, true, document.body, {
