@@ -80,6 +80,8 @@ export function applyMediaWidth(
   observerHolder.current?.disconnect();
   observerHolder.current = null;
 
+  // Expose the actual width policy to paint, not a second layout owner.
+  target.toggleAttribute('data-media-width-default', width === 11);
   if (width === 11) {
     target.style.removeProperty('width');
     resizeHeightTarget?.style.removeProperty('height');
