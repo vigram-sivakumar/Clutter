@@ -582,10 +582,10 @@ describe('CollectionViewMenu — Sort by follows the collection', () => {
     expect(sortLabels()).toEqual(['Name', 'Type', 'Description', 'Archived date']);
   });
 
-  it('assets: Name and their file facts — File size, Created, Last edited — with the same active-row direction toggle', () => {
+  it('assets: Name and their file facts — File size, Created — with the same active-row direction toggle', () => {
     const { getByText, onSortChange } = renderMenu({ definition: ASSETS_COLLECTION, layout: 'card' });
 
-    expect(sortLabels()).toEqual(['Name', 'File size', 'Created', 'Last edited']);
+    expect(sortLabels()).toEqual(['Name', 'File size', 'Created']);
     openSortSubmenu(getByText);
     // Nothing note-specific is offered.
     for (const absent of ['Description', 'Cover image', 'Archived date']) {
@@ -612,22 +612,22 @@ describe('CollectionViewMenu — Sort by follows the collection', () => {
 });
 
 describe('CollectionViewMenu — assets properties', () => {
-  it('Card: Name, File size, Created, Last edited — in that order, and nothing note-specific', () => {
+  it('Card: Name, File size, Created — in that order, and nothing note-specific', () => {
     const { getByText, queryByText } = renderMenu({ definition: ASSETS_COLLECTION, layout: 'card' });
 
     openPropertiesSubmenu(getByText);
-    expect(menuLabels()).toEqual(['Name', 'File size', 'Created', 'Last edited']);
+    expect(menuLabels()).toEqual(['Name', 'File size', 'Created']);
     for (const absent of ['Description', 'Cover image', 'Content preview']) {
       expect(queryByText(absent)).not.toBeInTheDocument();
     }
   });
 
-  it('List and Table: the same four, with Name locked — the card\'s toggles plus the always-there name', () => {
+  it('List and Table: the same three, with Name locked — the card\'s toggles plus the always-there name', () => {
     for (const layout of ['list', 'table'] as const) {
       const { getByText } = renderMenu({ definition: ASSETS_COLLECTION, layout });
       openPropertiesSubmenu(getByText);
 
-      expect(menuLabels(), layout).toEqual(['Name', 'File size', 'Created', 'Last edited']);
+      expect(menuLabels(), layout).toEqual(['Name', 'File size', 'Created']);
       cleanup();
     }
   });
@@ -636,7 +636,6 @@ describe('CollectionViewMenu — assets properties', () => {
     for (const [label, id] of [
       ['File size', 'size'],
       ['Created', 'created'],
-      ['Last edited', 'updated'],
     ] as const) {
       const { getByText, onPropertyChange } = renderMenu({ definition: ASSETS_COLLECTION, layout: 'card' });
       openPropertiesSubmenu(getByText);
