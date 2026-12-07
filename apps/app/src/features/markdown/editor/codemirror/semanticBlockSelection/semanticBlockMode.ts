@@ -3,7 +3,8 @@ import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
-import { semanticBlockSpan, semanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, toggleSemanticBlock } from './semanticBlockRanges';
+import { ensureSyntaxTree } from '@codemirror/language';
+import { atomicBlockForSource, semanticBlockSpan, semanticBlocks, selectedSemanticBlocks, toggleSemanticBlock } from './semanticBlockRanges';
 
 /** Intent only. The selected ranges and their direction live exclusively
  * in EditorState.selection, never in this field. */
@@ -125,15 +126,19 @@ export function leaveSemanticBlockMode(view: EditorView, scrollIntoView = false)
 export function selectAtomicBlock(view: EditorView, from: number, to: number,
   gesture?: Pick<MouseEvent, 'metaKey' | 'ctrlKey' | 'shiftKey'>): boolean {
   if (view.state.field(semanticBlockMode, false) === undefined || view.state.readOnly || view.composing) return false;
-  const atomic = selectionForAtomicSources(view.state, [{ from, to }]);
-  if (!atomic) return false;
+  if (!ensureSyntaxTree(view.state, view.state.doc.length, 100)) return false;
+  const block = atomicBlockForSource(view.state, { from, to });
+  if (!block) return false; // genuinely noncanonical: existing owner retains its contract
   const active = inSemanticBlockMode(view.state);
   const selection = active && (gesture?.metaKey || gesture?.ctrlKey)
-    ? toggleSemanticBlock(view.state, atomic.main.from)
+    ? toggleSemanticBlock(view.state, block.from)
     : active && gesture?.shiftKey
-      ? semanticBlockSpan(view.state, view.state.selection.main.anchor, atomic.main.from)
-      : atomic;
-  if (!selection) return true; // last-member toggle or protected fold
+      ? semanticBlockSpan(view.state, view.state.selection.main.anchor, block.from)
+      : semanticBlockSpan(view.state, block.from, block.from);
+  if (!selection) return true; // canonical ownership claimed; never bypass a fold guard
   view.focus();
-  return applySemanticSelection(view, selection);
+  applySemanticSelection(view, selection);
+  // A later filter or host admission may reject the proposal. A canonical
+  // occurrence still belongs to this owner; don't resurrect legacy state.
+  return true;
 }
