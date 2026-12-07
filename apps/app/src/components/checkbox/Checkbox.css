@@ -24,19 +24,19 @@
 }
 
 /* Fill the actual unchecked glyph, not its larger interaction slot.
- * Unfilled checkboxes acquire the same raised surface on enabled hover. */
+ * Unfilled checkboxes acquire the same tertiary surface on enabled hover. */
 .checkbox--filled:not(.checkbox--checked) {
   color: var(--foreground-secondary);
 }
 .checkbox--filled:not(.checkbox--checked) [data-icon='checkboxUnchecked'] rect {
-  fill: var(--surface-raised);
+  fill: var(--surface-tertiary);
 }
 
 .checkbox:not(.checkbox--filled):not(.checkbox--checked):not(:disabled):hover {
   color: var(--foreground-secondary);
 }
 .checkbox:not(.checkbox--filled):not(.checkbox--checked):not(:disabled):hover [data-icon='checkboxUnchecked'] rect {
-  fill: var(--surface-raised);
+  fill: var(--surface-tertiary);
 }
 
 /* Match the primary button's brand hover recipe; the checkmark stays unchanged. */

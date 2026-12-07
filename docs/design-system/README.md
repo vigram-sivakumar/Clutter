@@ -346,3 +346,7 @@ Owner-approved azure-to-cobalt ramp of eleven brand primitives in tokens.css, mi
 ### Checkbox glyph surface and hover — 2026-12-08
 
 Owner-approved shared Checkbox refinement: unchecked filled glyph uses surface-raised; unfilled unchecked glyph remains transparent at rest and acquires the same raised fill and secondary stroke on enabled hover. Checked rest colour, checkmark, size, hit area, disabled behaviour and keyboard focus remain unchanged; checked hover reuses the primary-button brand mix with state-base and state-hover-strength. Filled unchecked glyph remains raised on hover. No new tokens or editor task-widget changes. Existing collection contract updated; automated and native verification pending.
+
+### Checkbox fill contrast refinement — 2026-12-08
+
+Owner-approved replacement of surface-raised with surface-tertiary for both the filled unchecked glyph and the unfilled unchecked hover glyph. Preserve secondary stroke feedback, checked brand hover recipe, geometry and disabled behaviour. Updated the collection contract; automated and native visual verification pending. No main promotion.
