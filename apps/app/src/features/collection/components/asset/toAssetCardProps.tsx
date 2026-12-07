@@ -13,8 +13,8 @@ import { AssetPreview } from './AssetPreview';
 /** A compact media gallery: at least 120px per card, up to eight columns. */
 export const ASSET_GRID: CollectionGridColumns = { min: 120, max: 8 };
 
-/** An asset card's fixed shape (width / height): the preview over a short title section. */
-export const ASSET_CARD_ASPECT_RATIO = '4 / 5';
+/** The preview's fixed landscape shape; card height grows with visible details. */
+export const ASSET_MEDIA_ASPECT_RATIO = '4 / 3';
 
 /** What the mapper returns: card props, plus the `data-*` hooks the body's F2-to-rename handler looks up. */
 export type AssetCardProps = CollectionCardProps & {
@@ -41,8 +41,7 @@ export interface AssetCardOptions {
 }
 
 /**
- * An asset as a card: the preview as the card's media, filling everything the
- * header leaves, and under it the title section — the name, the file's size on
+ * An asset as a card: a fixed-ratio preview, and under it the natural-height title section — the name, the file's size on
  * the line below it, then Created and Edited, each one plain line ("Created
  * 2 Sept, 15:30"). There is no content or divider. A vault file's card carries
  * `data-resource-id` for the F2-to-rename handler. The asset-specific part is
@@ -61,7 +60,7 @@ export function toAssetCardProps(
     .map((line) => `${line.label} ${line.value}`);
 
   return {
-    aspectRatio: ASSET_CARD_ASPECT_RATIO,
+    mediaAspectRatio: ASSET_MEDIA_ASPECT_RATIO,
     media: <AssetPreview kind={asset.kind} url={url} />,
     selectionPlacement: 'top-left',
     header:
