@@ -134,6 +134,24 @@ describe('CollectionCard — shape and state', () => {
     expect(card(container).style.aspectRatio).toBe('3 / 4');
   });
 
+  it('fixes only the media ratio while leaving the card and properties at natural height', () => {
+    const { container, rerender } = render(<CollectionCard media="preview" mediaAspectRatio="4 / 3" />);
+    const root = card(container);
+    const media = root.querySelector<HTMLElement>('.collection-card__media')!;
+    expect(root).toHaveClass('collection-card--fixed-media');
+    expect(root.style.aspectRatio).toBe('');
+    expect(media.style.aspectRatio).toBe('4 / 3');
+    expect(root.querySelector('.collection-card__main')).toBeNull();
+    rerender(<CollectionCard media="preview" mediaAspectRatio="4 / 3" header="properties" />);
+    expect(media.style.aspectRatio).toBe('4 / 3');
+    expect(root.style.aspectRatio).toBe('');
+    expect(root.querySelector('.collection-card__header')).toHaveTextContent('properties');
+    rerender(<CollectionCard media="preview" header="properties" aspectRatio="4 / 5" />);
+    expect(root).not.toHaveClass('collection-card--fixed-media');
+    expect(media.style.aspectRatio).toBe('');
+    expect(root.style.aspectRatio).toBe('4 / 5');
+  });
+
   it('keeps a caller style alongside the aspect ratio', () => {
     const { container } = render(<CollectionCard header="h" aspectRatio="4 / 5" style={{ opacity: 0.5 }} />);
 
@@ -301,6 +319,11 @@ describe('CollectionCard layout contract', () => {
     expect(rule).toMatch(/flex:\s*1 1 56px/);
     expect(rule).not.toMatch(/\bpadding/);
     expect(css).not.toContain('--collection-card-media-height');
+  });
+
+  it('keeps fixed-ratio media from flexing and the card from stretching to row height', () => {
+    expect(css).toMatch(/\.collection-card--fixed-media\s*\{\s*align-self:\s*start;/);
+    expect(css).toMatch(/\.collection-card--fixed-media > \.collection-card__media\s*\{\s*flex:\s*none;\s*width:\s*100%;/);
   });
 
   it('keeps the separator inside the padded main section with no spacing of its own', () => {
