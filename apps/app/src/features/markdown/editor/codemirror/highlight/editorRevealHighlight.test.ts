@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
-import { clearRevealHighlight, editorRevealHighlight, setRevealHighlight } from './editorRevealHighlight';
+import { clearRevealHighlight, editorRevealHighlight, getRevealState, setRevealHighlight } from './editorRevealHighlight';
 import { mergeRevealSurfaceBounds } from './revealSurfaceGeometry';
+import { markdownLanguageExtension } from '../markdownLanguage';
+import { tableWidgetDecoration } from '../table/tableWidgetField';
 
 function mountView(doc: string): EditorView {
   const parent = document.createElement('div');
@@ -262,5 +264,35 @@ describe('paint-only reveal geometry', () => {
     expect(view.state.selection.eq(initial)).toBe(true);
     expect(view.state.doc.toString()).toBe('first\nsecond');
     view.destroy();
+  });
+});
+
+
+describe('cell-aware reveal', () => {
+  it('paints exactly the matching cells, deduplicates occurrences and fades without selection or source changes', () => {
+    vi.useFakeTimers();
+    const doc = '| H | H | H |\n| --- | --- | --- |\n| #x #x | #x | other |\n\nplain #x';
+    const parent = document.createElement('div');
+    document.body.appendChild(parent);
+    const view = new EditorView({ state: EditorState.create({
+      doc, extensions: [markdownLanguageExtension(), editorRevealHighlight(), tableWidgetDecoration()],
+    }), parent });
+    try {
+      const original = view.state.selection;
+      const ranges = [...doc.matchAll(/#x/g)].map(match => ({ from: match.index!, to: match.index! + 2 }));
+      view.dispatch({ effects: setRevealHighlight.of(ranges) });
+      expect(getRevealState(view.state)?.cells).toEqual([{ tableFrom: 0, row: 1, col: 0 }, { tableFrom: 0, row: 1, col: 1 }]);
+      expect([...view.dom.querySelectorAll('[data-reveal-cell="visible"] > [data-cell]')].map(node => node.getAttribute('data-cell'))).toEqual(['1,0', '1,1']);
+      expect(view.dom.querySelectorAll('.cm-reveal-line--visible')).toHaveLength(1);
+      vi.advanceTimersByTime(2500);
+      expect(view.dom.querySelectorAll('[data-reveal-cell="fading"]')).toHaveLength(2);
+      vi.advanceTimersByTime(400);
+      expect(view.dom.querySelector('[data-reveal-cell]')).toBeNull();
+      expect(view.state.selection.eq(original)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+    } finally {
+      view.destroy();
+      parent.remove();
+    }
   });
 });
