@@ -47,7 +47,7 @@ describe('toAssetCardProps', () => {
     expect(card).toHaveClass('collection-card--fixed-media');
     expect(card.querySelector<HTMLElement>('.collection-card__media')!.style.aspectRatio).toBe(ASSET_MEDIA_ASPECT_RATIO);
     expect(ASSET_MEDIA_ASPECT_RATIO).toBe('4 / 3');
-    expect(ASSET_GRID).toEqual({ min: 120, max: 7 });
+    expect(ASSET_GRID).toEqual({ min: 140, max: 7 });
   });
 
   it('keeps the same preview ratio with no properties, name only, and all properties', () => {
