@@ -9,6 +9,8 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import { revealSurfaceMarkers } from './revealSurfaceGeometry';
+import { resolveRevealTargets, type RevealCell } from './revealTableCell';
+import type { EditorState } from '@codemirror/state';
 
 /**
  * The generic "you've landed here" cue behind every navigate-to-content-
@@ -86,8 +88,11 @@ const REVEAL_FADE_MS = 400;
  * `RevealHighlightLifecycle` below) — never at the same instant the fade
  * starts.
  */
-interface RevealState {
+export interface RevealState {
+  readonly ranges: readonly RevealRange[];
   readonly lines: readonly number[];
+  readonly cells: readonly RevealCell[];
+  readonly firstCell?: RevealCell;
   readonly visible: boolean;
 }
 
@@ -105,15 +110,6 @@ function revealLineMark(visible: boolean): Decoration {
  * line hit by more than one occurrence is only ever decorated once) and
  * sorted ascending (`Decoration.set`'s own ordering requirement).
  */
-function linesFor(doc: { length: number; lineAt(pos: number): { from: number } }, ranges: readonly RevealRange[]): readonly number[] {
-  const lines = new Set<number>();
-  for (const range of ranges) {
-    const clamped = Math.min(Math.max(range.from, 0), doc.length);
-    lines.add(doc.lineAt(clamped).from);
-  }
-  return [...lines].sort((a, b) => a - b);
-}
-
 function decorationsFor(state: RevealState | null): DecorationSet {
   if (!state || state.lines.length === 0) {
     return Decoration.none;
@@ -127,18 +123,15 @@ const revealStateField = StateField.define<RevealState | null>({
   update(value, tr) {
     let next = value;
     if (next && tr.docChanged) {
-      const mappedLines = next.lines.map((line) => {
-        const mapped = tr.changes.mapPos(line, -1);
-        return tr.state.doc.lineAt(Math.min(Math.max(mapped, 0), tr.state.doc.length)).from;
-      });
-      // Re-dedupe/re-sort: a doc change can map two previously-distinct
-      // lines onto the same one (or change their relative order is not
-      // actually possible for a `mapPos`, but dedup still matters).
-      next = { ...next, lines: [...new Set(mappedLines)].sort((a, b) => a - b) };
+      const ranges = next.ranges.map(range => ({
+        from: tr.changes.mapPos(range.from, 1),
+        to: tr.changes.mapPos(range.to, -1),
+      })).filter(range => range.to > range.from);
+      next = ranges.length ? { ...next, ranges, ...resolveRevealTargets(tr.state, ranges) } : null;
     }
     for (const effect of tr.effects) {
       if (effect.is(setRevealHighlight)) {
-        next = { lines: linesFor(tr.state.doc, effect.value), visible: true };
+        next = { ranges: effect.value, ...resolveRevealTargets(tr.state, effect.value), visible: true };
       } else if (effect.is(startRevealFadeOut)) {
         next = next ? { ...next, visible: false } : null;
       } else if (effect.is(clearRevealHighlight)) {
@@ -241,6 +234,10 @@ const revealClearOnInteraction = EditorView.domEventHandlers({
     return false;
   },
 });
+
+export function getRevealState(state: EditorState): RevealState | null {
+  return state.field(revealStateField, false) ?? null;
+}
 
 export function editorRevealHighlight(): Extension {
   // Installed before the fenced-code background and after drawSelection:
