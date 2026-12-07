@@ -110,7 +110,7 @@ describe('resolveCollectionView — order and membership', () => {
     const view = resolveCollectionView(ASSETS_COLLECTION, { propertyOverrides: { archived: true, description: true, cover: true } });
 
     expect(view.available).toEqual(['name', 'size', 'created']);
-    expect(view.visible).toEqual([]);
+    expect(view.visible).toEqual(['name', 'size']);
   });
 
   it('Sort by is the sortable subset of the available properties — the same list, filtered', () => {
@@ -131,7 +131,7 @@ describe('resolveCollectionView — defaults and overrides', () => {
 
     const assets = resolveCollectionView(ASSETS_COLLECTION);
     expect(assets.layout).toBe('card');
-    expect(assets.visible).toEqual([]);
+    expect(assets.visible).toEqual(['name', 'size']);
   });
 
   it('each layout has its own default: notes List/Table/Card, assets List/Table/Card', () => {
@@ -221,7 +221,8 @@ describe('resolveCollectionView — required properties', () => {
   it('the Asset card is the exception: Name is optional there (hideable), required in List and Table', () => {
     const card = resolveCollectionView(ASSETS_COLLECTION, { layout: 'card', propertyOverrides: { name: false } });
     expect(card.locked).toEqual([]);
-    expect(card.visible).toEqual([]);
+    expect(card.visible).toEqual(['size']);
+    expect(resolveCollectionView(ASSETS_COLLECTION, { layoutPropertyOverrides: { card: { name: false, size: false } } }).visible).toEqual([]);
 
     for (const layout of ['list', 'table'] as const) {
       const view = resolveCollectionView(ASSETS_COLLECTION, { layout, propertyOverrides: { name: false } });
@@ -265,9 +266,10 @@ describe('setPropertyVisibility — what a toggle writes', () => {
     expect(setPropertyVisibility(FOLDER_COLLECTION, 'card', { cover: false }, 'name', false)).toEqual({ cover: false });
   });
 
-  it('the Asset card can show Name (it starts hidden); the Asset table cannot hide it', () => {
-    expect(setPropertyVisibility(ASSETS_COLLECTION, 'card', undefined, 'name', true)).toEqual({ name: true });
-    expect(setPropertyVisibility(ASSETS_COLLECTION, 'card', undefined, 'name', false)).toBeUndefined();
+  it('the Asset card can hide Name (it starts shown); the Asset table cannot hide it', () => {
+    expect(setPropertyVisibility(ASSETS_COLLECTION, 'card', undefined, 'name', true)).toBeUndefined();
+    expect(setPropertyVisibility(ASSETS_COLLECTION, 'card', undefined, 'name', false)).toEqual({ name: false });
+    expect(setPropertyVisibility(ASSETS_COLLECTION, 'card', undefined, 'size', false)).toEqual({ size: false });
     expect(setPropertyVisibility(ASSETS_COLLECTION, 'table', undefined, 'name', false)).toBeUndefined();
   });
 
