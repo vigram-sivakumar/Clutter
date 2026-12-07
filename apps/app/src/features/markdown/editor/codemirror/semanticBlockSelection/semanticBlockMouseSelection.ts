@@ -49,7 +49,7 @@ export function blockSelectionForSweep(view: EditorView, origin: number, current
     return high >= bounds.top && low < bounds.bottom && bounds.bottom > bounds.top;
   });
   if (!hits.length) return null;
-  const first = hits[0], last = hits[hits.length - 1];
+  const first = hits[0]!, last = hits[hits.length - 1]!;
   return current >= origin
     ? semanticBlockSpan(view.state, first.from, last.from)
     : semanticBlockSpan(view.state, last.from, first.from);
