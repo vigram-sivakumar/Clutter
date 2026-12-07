@@ -86,7 +86,7 @@ it('renders a custom image identity, keeps the fallback until load, and redraws 
   const note: WikiLinkResolution = { status: 'resolved', pageId: 'p', displayLabel: 'Plan', activate: () => {}, icon: 'note', emoji: null, iconUrl: 'asset://logo.png' };
   const widget = new WikiLinkWidget('Plan', null, note);
   const dom = widget.toDOM();
-  const frame = dom.querySelector('.app-thumbnail--shape-outline')!;
+  const frame = dom.querySelector('.app-thumbnail--borderless')!;
   expect(frame.querySelector('svg')).not.toBeNull();
   const image = frame.querySelector('img')!;
   expect(image.getAttribute('src')).toBe('asset://logo.png');

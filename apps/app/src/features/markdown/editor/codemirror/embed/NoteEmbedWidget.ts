@@ -455,7 +455,7 @@ export class NoteEmbedWidget extends WidgetType {
     if (resolution.iconUrl) {
       iconWrap.append(createAppThumbnail({
         src: resolution.iconUrl,
-        outline: 'shape',
+        border: false,
         showFallbackWhileLoading: true,
         ...(resolution.emoji && { fallbackEmoji: { text: resolution.emoji, className: 'cm-note-embed__icon-wrap--emoji' } }),
         fallback: frame => {

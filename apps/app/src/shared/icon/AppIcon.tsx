@@ -64,5 +64,5 @@ export function AppIcon({
 function IdentityImage({ reference, size, radius, fallback }: { reference: string; size: number; radius?: number; fallback: ReactNode }) {
   const resolve = useContext(IdentityImageContext);
   const src = resolve(reference);
-  return src ? <AppThumbnail src={src} size={size} radius={radius} outline="shape" fallback={fallback} showFallbackWhileLoading /> : <>{fallback}</>;
+  return src ? <AppThumbnail src={src} size={size} radius={radius} border={false} fallback={fallback} showFallbackWhileLoading /> : <>{fallback}</>;
 }

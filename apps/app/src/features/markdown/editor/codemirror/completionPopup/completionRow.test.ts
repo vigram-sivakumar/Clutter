@@ -58,7 +58,7 @@ describe('buildCompletionRow', () => {
   });
 
   it('prefers the existing emoji while an identity image loads or fails', () => {
-    const row = buildCompletionRow({ iconSvg: ICON, emoji: '🚀', thumbnail: 'app://logo.png', shapeOutline: true, title: 'Plan' }, mountView());
+    const row = buildCompletionRow({ iconSvg: ICON, emoji: '🚀', thumbnail: 'app://logo.png', identityThumbnail: true, title: 'Plan' }, mountView());
     expect(row.querySelector('.completion-row__emoji')?.textContent).toBe('🚀');
     expect(row.querySelector('svg')).toBeNull();
     row.querySelector('img')!.dispatchEvent(new Event('error'));

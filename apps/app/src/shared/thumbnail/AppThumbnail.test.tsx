@@ -9,7 +9,7 @@ afterEach(cleanup);
 
 describe('shared image identity', () => {
   it('uses the same frame, size, radius and border contract in React and DOM', () => {
-    const props = { src: 'app://image.png', size: 40, radius: 10, border: false, outline: 'shape' as const };
+    const props = { src: 'app://image.png', size: 40, radius: 10, border: false };
     const { container } = render(<AppThumbnail {...props} />);
     const react = container.querySelector<HTMLElement>('.app-thumbnail')!;
     const dom = createAppThumbnail(props);
@@ -18,7 +18,7 @@ describe('shared image identity', () => {
     expect(react.style.getPropertyValue('--thumbnail-size')).toBe(dom.style.getPropertyValue('--thumbnail-size'));
     expect(react.style.getPropertyValue('--thumbnail-radius')).toBe(dom.style.getPropertyValue('--thumbnail-radius'));
     for (const frame of [react, dom]) {
-      expect(frame).toHaveClass('app-thumbnail--borderless', 'app-thumbnail--shape-outline');
+      expect(frame).toHaveClass('app-thumbnail--borderless');
       const img = frame.querySelector('img')!;
       expect(img).toHaveAttribute('alt', '');
       expect(img).toHaveAttribute('draggable', 'false');
@@ -50,7 +50,7 @@ describe('shared image identity', () => {
   });
 
   it('prefers the existing emoji to the default glyph and removes it on load', () => {
-    const options = { src: 'app://logo.png', outline: 'shape' as const, showFallbackWhileLoading: true,
+    const options = { src: 'app://logo.png', border: false, showFallbackWhileLoading: true,
       fallbackEmoji: { text: '🚀', className: 'test-emoji' },
       fallback: (frame: HTMLElement) => { frame.textContent = 'default'; } };
     const loaded = createAppThumbnail(options);

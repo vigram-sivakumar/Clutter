@@ -49,7 +49,7 @@ function sectionedWikiLinkRow(suggestion: WikiLinkSuggestion): Pick<WikiLinkComp
       row: {
         iconSvg: systemIconSvg(suggestion.icon ?? 'folder'),
         emoji: suggestion.emoji,
-        ...(suggestion.iconUrl && { thumbnail: suggestion.iconUrl, shapeOutline: true }),
+        ...(suggestion.iconUrl && { thumbnail: suggestion.iconUrl, identityThumbnail: true }),
         title: suggestion.title,
         path: suggestion.breadcrumb,
       },
@@ -66,7 +66,7 @@ function sectionedWikiLinkRow(suggestion: WikiLinkSuggestion): Pick<WikiLinkComp
       row: {
         iconSvg: isToday(suggestion.title) ? COMPLETION_ICONS.calendarDot : COMPLETION_ICONS.calendarNote,
         title: formatDailyNoteTitle(suggestion.title),
-        ...(suggestion.iconUrl && { thumbnail: suggestion.iconUrl, shapeOutline: true }),
+        ...(suggestion.iconUrl && { thumbnail: suggestion.iconUrl, identityThumbnail: true }),
       },
       section: COMPLETION_SECTIONS.dailyNotes,
     };
@@ -75,7 +75,7 @@ function sectionedWikiLinkRow(suggestion: WikiLinkSuggestion): Pick<WikiLinkComp
   const row: CompletionRowSpec = {
     iconSvg: COMPLETION_ICONS.note,
     emoji: suggestion.emoji,
-        ...(suggestion.iconUrl && { thumbnail: suggestion.iconUrl, shapeOutline: true }),
+        ...(suggestion.iconUrl && { thumbnail: suggestion.iconUrl, identityThumbnail: true }),
     title: suggestion.title,
     // A page found by an alias shows which one — the text that becomes the link's display name.
     titleSuffix: suggestion.alias,

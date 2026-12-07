@@ -146,7 +146,7 @@ export class WikiLinkWidget extends WidgetType {
       // An image link shows its own picture; the icon stands in if the file fails to load.
       iconWrap.append(createAppThumbnail({
         src: (iconUrl || previewUrl)!,
-        ...(iconUrl && { outline: 'shape' as const, showFallbackWhileLoading: true }),
+        ...(iconUrl && { border: false, showFallbackWhileLoading: true }),
         ...(iconUrl && emoji && { fallbackEmoji: { text: emoji, className: 'tok-wikilink__emoji' } }),
         fallback: (frame) => {
           frame.innerHTML = iconMarkup;

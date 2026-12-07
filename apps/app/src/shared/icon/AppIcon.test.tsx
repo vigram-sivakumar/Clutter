@@ -84,14 +84,14 @@ describe('notePencil', () => {
 
 
 describe('AppIcon image identity', () => {
-  it('uses the shared alpha-outline thumbnail and preserves the original icon slot', () => {
+  it('uses the shared borderless thumbnail and preserves the original icon slot', () => {
     const { container } = render(
       <IdentityImageContext.Provider value={reference => 'loadable:' + reference}>
         <AppIcon icon="note" iconImage="Assets/logo.png" className="note__icon" />
       </IdentityImageContext.Provider>
     );
     const frame = container.querySelector('.note__icon .app-thumbnail')!;
-    expect(frame).toHaveClass('app-thumbnail--shape-outline');
+    expect(frame).toHaveClass('app-thumbnail--borderless');
     expect(frame.querySelector('svg')).not.toBeNull();
     const img = frame.querySelector('img')!;
     expect(img).toHaveAttribute('src', 'loadable:Assets/logo.png');
