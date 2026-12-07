@@ -121,7 +121,7 @@ export function propertyOverridesPatch(
 }
 
 export function availableProperties(definition: CollectionDefinition): readonly PropertyId[] {
-  return PROPERTY_IDS.filter((id) => definition.properties.includes(id));
+  return PROPERTY_IDS.filter((id) => definition.properties.includes(id) && !definition.hiddenProperties?.includes(id));
 }
 
 export function resolveCollectionView(
@@ -204,7 +204,7 @@ export function setPropertyVisibility(
   id: PropertyId,
   visible: boolean
 ): PropertyOverrides | undefined {
-  if (!definition.properties.includes(id) || requiredProperties(definition, layout).includes(id)) {
+  if (!availableProperties(definition).includes(id) || requiredProperties(definition, layout).includes(id)) {
     return overrides;
   }
 
