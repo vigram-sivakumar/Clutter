@@ -1163,12 +1163,10 @@ export function PageHost({
     assets: readonly Asset[];
     folders: readonly CollectionEntryModel[];
     onCreate?: () => void;
-    onCreateFolder?: () => void;
   }) => (
     <AssetsCollectionBody
       assets={props.assets}
       folders={props.folders}
-      onCreateFolder={props.onCreateFolder}
       viewMode={collectionView.layout}
       visible={collectionView.visible}
       sort={collectionView.sort}
@@ -2404,7 +2402,6 @@ export function PageHost({
                 assets: assetsOfPage(folder.id),
                 folders: model.folders,
                 onCreate,
-                onCreateFolder: onCreateSubfolder,
               })
             ) : isArchiveView ? (
               <ArchiveCollectionBody
@@ -2442,7 +2439,6 @@ export function PageHost({
                 sort={collectionView.sort}
                 sortIsExplicit={collectionView.explicitSort !== undefined}
                 tableSortAction={tableSortAction}
-                onCreateFolder={onCreateSubfolder}
                 onCreate={onCreate}
                 emptyCreateLabel={
                   collectionDefinition.kind === 'templates'
@@ -2534,7 +2530,6 @@ export function PageHost({
             assets: assetsOfPage(null),
             folders: assetFolders,
             onCreate,
-            onCreateFolder,
           })}
         />
         {folderCreationDialog}
@@ -2917,7 +2912,6 @@ export function PageHost({
               sort={collectionView.sort}
               sortIsExplicit={collectionView.explicitSort !== undefined}
               tableSortAction={tableSortAction}
-              onCreateFolder={onCreateFolder}
               onCreate={onCreate}
               emptyCreateLabel="New note"
               emptyMessage={collectionDefinition.emptyMessage}

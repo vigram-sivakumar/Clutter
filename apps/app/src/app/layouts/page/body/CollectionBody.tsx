@@ -9,7 +9,6 @@ import { CollectionDataTable } from '@features/collection/components/table/Colle
 import { toNoteListItem } from '@features/collection/components/note/toNoteListItem';
 import { toNoteTableRow } from '@features/collection/components/note/toNoteTableRow';
 import {
-  NOTE_CARD_ASPECT_RATIO,
   NOTE_GRID,
   toNoteCardProps,
 } from '@features/collection/components/note/toNoteCardProps';
@@ -28,7 +27,7 @@ import { resolveCollectionView } from '@core/presentation/collection/resolveColl
 import './CollectionBody.css';
 
 import { shouldShowHeaderSeparator, useHeaderSeparatorMode } from '../headerSeparator';
-import { CreateCard, createNewItem } from './collectionCreate';
+import { createNewItem } from './collectionCreate';
 import { renderFolderGrid } from './collectionFolders';
 import { useCollectionMoveDrag, type CollectionMoveDrag } from './useCollectionMoveDrag';
 import { useCollectionItemContextMenu, type CollectionItemMenuResolver } from './useCollectionItemContextMenu';
@@ -83,17 +82,6 @@ export interface CollectionBodyProps {
   /** Whether the effective sort is a saved user choice. */
   sortIsExplicit?: boolean;
   tableSortAction?: PropertyTableSortAction;
-  /**
-   * Present only when this page supports creating a folder here (see
-   * PageHost.tsx's own call sites — an ordinary folder or the Workspace-
-   * root view; absent everywhere else, e.g. reserved folders and
-   * ArchiveCollectionBody's separate rendering). Its presence is what
-   * renders the permanent "Create folder" card as the folders grid's
-   * last item, and is also what keeps the grid mounted when there are
-   * zero folders — every other caller keeps today's exact behavior
-   * (no grid at all when folders is empty).
-   */
-  onCreateFolder?: () => void;
   /**
    * The collection's creation handler, shared across layouts; presence is the capability gate.
    * A collection with nothing in it shows the empty state instead, with no trailing row or card.
@@ -262,7 +250,6 @@ export function CollectionBody({
   sort: suppliedSort,
   sortIsExplicit = suppliedSort !== undefined,
   tableSortAction,
-  onCreateFolder,
   onCreate,
   emptyCreateLabel,
   emptyMessage,
@@ -331,7 +318,7 @@ export function CollectionBody({
       })
     : undefined;
 
-  // A section offers Create only once it has at least one item: the notes' Create row or card is for
+  // A List/Table section offers a Create row only once it has at least one note; it is for
   // adding to notes that are there, and an empty section gets nothing (a collection with no items at
   // all gets the empty state and its call to action instead).
   const createInNotes = sortedNotes.length > 0 ? onCreate : undefined;
@@ -370,7 +357,6 @@ export function CollectionBody({
             data-drag-ghost-size={undefined}
           />
         ))}
-        {createInNotes && <CreateCard onCreate={createInNotes} label={emptyCreateLabel ?? 'New note'} aspectRatio={NOTE_CARD_ASPECT_RATIO} />}
       </CollectionGrid>
     ) : renderNoteList(sortedNotes, visible, {
       onCreate: createInNotes,
@@ -392,8 +378,7 @@ export function CollectionBody({
         <CollectionEmptyState message={emptyMessage} action={createAction} />
       ) : (
         <>
-          {/* The folders' Create card is likewise only for adding to folders that are there. */}
-          {sortedFolders.length > 0 && renderFolderGrid(sortedFolders, onCreateFolder, entryProps, selectionFor)}
+          {sortedFolders.length > 0 && renderFolderGrid(sortedFolders, entryProps, selectionFor)}
           {showNotes && noteSection}
         </>
       )}

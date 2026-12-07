@@ -207,11 +207,7 @@ export function CollectionHeaderActions({
                         <MenuItem
                           onClick={openDefaultPicker}
                           leading={
-                            currentDefault.emoji ? (
-                              <span>{currentDefault.emoji}</span>
-                            ) : (
-                              <AppIcon icon="template" />
-                            )
+                            <AppIcon icon="template" emoji={currentDefault.emoji} iconImage={currentDefault.iconImage} />
                           }
                           trailing={<Pill size="small">Default</Pill>}
                           hideTrailingOnHover={false}

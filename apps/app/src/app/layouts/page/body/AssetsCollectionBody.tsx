@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { SystemIcon } from '@shared/icon';
 
-import { CreateCard, createNewItem } from './collectionCreate';
+import { createNewItem } from './collectionCreate';
 import { renderFolderGrid } from './collectionFolders';
 import type { CollectionEntryModel } from '@features/collection/page/CollectionEntryModel';
 import { useMarqueeSelection } from '@features/collection/selection/useMarqueeSelection';
@@ -20,7 +20,6 @@ import { toAssetListItem } from '@features/collection/components/asset/toAssetLi
 import { toAssetTableRow } from '@features/collection/components/asset/toAssetTableRow';
 import { buildPropertyTableColumns, type PropertyTableSortAction } from '@features/collection/properties/tableColumns';
 import {
-  ASSET_MEDIA_ASPECT_RATIO,
   ASSET_GRID,
   toAssetCardProps,
 } from '@features/collection/components/asset/toAssetCardProps';
@@ -38,8 +37,6 @@ export interface AssetsCollectionBodyProps {
    * drawn as a folders section at the top. Each is itself an Assets page.
    */
   readonly folders?: readonly CollectionEntryModel[];
-  /** Creates a folder here. The folders' "+" card is drawn only once there is at least one folder. */
-  readonly onCreateFolder?: () => void;
   /** The collection's assets (`MembershipSelector.getAllAssets`): vault files and the remote images Clutter uses. */
   readonly assets: readonly Asset[];
   /**
@@ -106,7 +103,6 @@ const DEFAULT_VIEW = resolveCollectionView(ASSETS_COLLECTION);
 
 export function AssetsCollectionBody({
   folders = [],
-  onCreateFolder,
   assets: unsorted,
   viewMode = DEFAULT_VIEW.layout,
   visible = DEFAULT_VIEW.visible,
@@ -198,7 +194,6 @@ export function AssetsCollectionBody({
             {...assetContextMenu.entryProps(asset)}
           />
         ))}
-        {onCreate && <CreateCard onCreate={onCreate} label={emptyCreateLabel ?? 'Upload'} aspectRatio={ASSET_MEDIA_ASPECT_RATIO} stretchToRow />}
       </CollectionGrid>
     );
   } else if (viewMode === 'table') {
@@ -255,7 +250,6 @@ export function AssetsCollectionBody({
         <>
           {folders.length > 0 && renderFolderGrid(
             sortedFolders,
-            onCreateFolder,
             (entry) => ({ ...folderContextMenu.entryProps(entry), 'data-assets-drop-folder': entry.id }),
             (entry) => selection.selectionFor(entry.id, entry.values.name)
           )}

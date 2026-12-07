@@ -24,12 +24,6 @@ export interface CollectionCardProps
   isSelected?: boolean;
 
   /**
-   * An empty slot-card (the "add something" card): a quieter surface, with its `children` centred
-   * in the card — typically just a plus icon.
-   */
-  isEmpty?: boolean;
-
-  /**
    * Makes the card selectable: the leading slot swaps on hover/focus, while
    * checked, or throughout selection mode. No layout shift.
    */
@@ -55,7 +49,6 @@ export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(fu
     children,
     aspectRatio,
     isSelected = false,
-    isEmpty = false,
     selection,
     selectionPlacement = 'leading',
     onClick,
@@ -93,7 +86,6 @@ export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(fu
         'collection-card',
         media != null && mediaAspectRatio !== undefined && 'collection-card--fixed-media',
         isSelected && 'collection-card--selected',
-        isEmpty && 'collection-card--empty',
         selection?.checked && 'collection-card--checked',
         selection?.active && 'collection-card--selecting',
         className,
