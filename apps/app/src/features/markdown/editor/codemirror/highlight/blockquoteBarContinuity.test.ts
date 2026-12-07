@@ -117,7 +117,11 @@ describe('quote bar: the CSS (MarkdownEditor.css)', () => {
     expect(line).toContain('padding-inline: 0');
     expect(line).not.toMatch(/border-radius|border-(?:start|end|top|bottom)-[a-z-]*radius/);
     const code = /\.cm-editor \.cm-code-block-line \{([^}]+)\}/.exec(css)?.[1];
-    expect(code).toContain('border-radius: var(--md-block-radius)');
+    expect(code).toBeDefined();
+    expect(code).not.toMatch(/border-radius|border-(?:start|end|top|bottom)-[a-z-]*radius/);
+    // The measured block painter owns the radius, not each code line.
+    const fence = /\.cm-editor \.cm-fenced-code-bg::before \{([^}]+)\}/.exec(css)?.[1];
+    expect(fence).toContain('border-radius: var(--md-block-radius)');
     const reveal = /\.cm-editor \.cm-reveal-line:not\(\.cm-quote-line\) \{([^}]+)\}/.exec(css)?.[1];
     expect(reveal).toContain('border-radius: var(--md-block-radius)');
   });
