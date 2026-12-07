@@ -5,6 +5,7 @@ import { hasOpenOverlay } from '../../../../../components/overlay/hooks/useEscap
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { edgeScroll, findVerticalScrollAncestor, visibleScrollBounds } from '../selectionDragScroll';
 import { textBlock } from '../fencedCode/fencedCodeBlockGeometry';
+import { concealedMediaSource } from '../blockRangeSelection';
 import { focusEditorAtPoint } from '../editorBottomClick';
 import { applySemanticSelection, inSemanticBlockMode, leaveSemanticBlockMode } from './semanticBlockMode';
 import { semanticBlockSpan, semanticBlocks, selectionForAtomicSources, toggleSemanticBlock, type SemanticBlockRange } from './semanticBlockRanges';
@@ -85,14 +86,9 @@ function isUnusedLineArea(view: EditorView, line: HTMLElement, event: MouseEvent
 function mediaBlockInLine(view: EditorView, line: HTMLElement): SemanticBlockRange | null {
   const media = line.querySelector<HTMLElement>(
     ':scope > .cm-media-block[data-block-range-from][data-block-range-to]');
-  if (!media || (media.dataset.embedFrom === undefined &&
-      media.dataset.imageSourceRevealed !== 'false') ||
-      media.dataset.sourceRevealed === 'true' ||
-      media.dataset.imageSourceRevealed === 'true') return null;
-  const from = Number(media.dataset.blockRangeFrom), to = Number(media.dataset.blockRangeTo);
-  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from ||
-      to > view.state.doc.length) return null;
-  const selection = selectionForAtomicSources(view.state, [{ from, to }]);
+  const source = media && concealedMediaSource(view, media);
+  if (!source) return null;
+  const selection = selectionForAtomicSources(view.state, [source]);
   if (!selection) return null;
   return semanticBlocks(view.state)?.find(block =>
     (block.kind === 'Embed' || block.kind === 'Image') &&
