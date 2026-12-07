@@ -75,3 +75,8 @@ The isolated browser fixture is not the full app or native acceptance. A bare CS
 ## Shared block radius — owner-approved paint refinement (2026-12-06)
 
 The table perimeter and the existing single structural selection overlay use `--md-block-radius` (8px); cell/range/row/column selection and drag ghost continue to use the existing 2px accent border. The inner root-range tint follows the table radius; only the four outer corner cells round their background paint (including the header-only case). No clipping is added to the table, cells or wrapper, preserving protruding handles, scrollport clearance, quick-add tracks, pointer geometry and source transactions. The drag ghost retains its existing opacity/shadow and clips only its own content, with the inner corner derived from the shared radius minus its border. No new selection state or engine work. Native WebKit checks of header fills, header-only/one-column tables, edge selections, scroll, resize and drag handles remain pending; CSS contract tests added, not executed.
+
+
+### Extra-small table corners (2026-12-07)
+
+Supersedes the table portion of the previous shared-radius entry: table and cell/range/row/column blue selection outline use `--md-block-radius-xs` (4px), as does the semantic table halo. Corner-cell paint and drag-ghost inner clipping derive from that same token minus their existing border thickness. Other Markdown blocks retain the regular radius; quick-add and other controls are unchanged. No drag/reorder behaviour change. Source-only candidate, no tests executed.
