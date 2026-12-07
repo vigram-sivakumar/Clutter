@@ -356,7 +356,7 @@ describe('Reference.css preview rules', () => {
 
 
 describe('reference cell preview', () => {
-  it('uses inline table presentation for an escaped alias and embed rather than raw pipes or another table', () => {
+  it('uses inline table presentation for an escaped alias and unresolved embed, without another table', () => {
     const cellExtensions = createReferenceCellPreviewExtensions(() => ({}));
     const markdown = String.raw`See **bold** [[Target\|Alias]] and ![[Other]]`;
     const { container } = render(<ReferencePreview markdown={markdown} extensions={cellExtensions} />);
@@ -364,7 +364,9 @@ describe('reference cell preview', () => {
     expect(cell).not.toBeNull();
     expect(cell.querySelectorAll('.tok-wikilink')).toHaveLength(2);
     expect(cell.textContent).toContain('Alias');
-    expect(cell.textContent).not.toContain('[[');
+    expect(cell.textContent).toContain('[[Other]]');
+    expect(cell.textContent).not.toContain('![[Other]]');
+    expect(cell.textContent).not.toContain('Target\\|Alias');
     expect(container.querySelector('table')).toBeNull();
     expect(viewOf().state.readOnly).toBe(true);
   });
