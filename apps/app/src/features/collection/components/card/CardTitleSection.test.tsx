@@ -58,6 +58,20 @@ describe('CardTitleSection', () => {
     expect(screen.getByText('Q4 goals')).toHaveClass('card-title-section__description');
   });
 
+  it('renders grouped description values with the shared caption style and no leading inset without an icon', () => {
+    const { container, rerender } = render(<CardTitleSection title="Plan" description={['PNG', '68 KB']} metadata={['Created today']} />);
+    const description = container.querySelector('.card-title-section__description')!;
+    expect(description).toHaveClass('card-title-section__description--parts');
+    expect([...description.querySelectorAll('.card-title-section__description-part')].map(part => part.textContent)).toEqual(['PNG', '68 KB']);
+    expect(root(container)).not.toHaveClass('card-title-section--with-leading');
+    const css = readFileSync(join(__dirname, 'CardTitleSection.css'), 'utf8');
+    expect(css).toMatch(/\.card-title-section__description--parts\s*\{[^}]*gap:\s*var\(--space-8\);/);
+    expect(css).toMatch(/\.card-title-section__description-part\s*\{[^}]*text-overflow:\s*ellipsis;/);
+    rerender(<CardTitleSection title="Plan" icon="note" description="Q4 goals" />);
+    expect(root(container)).toHaveClass('card-title-section--with-leading');
+    expect(container.querySelector('.card-title-section__description')).toHaveTextContent('Q4 goals');
+  });
+
   it('renders each metadata entry as its own item, one plain string each', () => {
     const { container } = render(<CardTitleSection title="Plan" metadata={['Edited today', 'Created 2 Sept']} />);
 
