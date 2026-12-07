@@ -184,7 +184,7 @@ export function AssetsCollectionBody({
   let layout: ReactNode;
   if (viewMode === 'card' && resolveResourceUrl) {
     layout = (
-      <CollectionGrid columns={ASSET_GRID} onKeyDown={handleKeyDown}>
+      <CollectionGrid columns={ASSET_GRID} gap="compact" onKeyDown={handleKeyDown}>
         {assets.map((asset) => (
           <CollectionCard
             key={asset.id}
