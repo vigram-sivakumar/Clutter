@@ -313,3 +313,8 @@ Owner-approved eight global roles: subtle (black 6% light / white 6% dark), stro
 #### Markdown versus page separators — 2026-12-07
 
 Owner clarified that document separators mean the page header and reference dividers, which remain subtle. Markdown horizontal rules (all styles, including labelled variants and static collection preview) share the opaque structural border with Markdown tables: neutral-150 light, neutral-700 dark. No new token, geometry or interaction changes. Source assertions aligned; automated and native checks pending.
+
+
+#### Markdown horizontal rule contrast — 2026-12-07
+
+Owner approved a dedicated scoped Markdown divider colour: light neutral-300 (#B4B4B4), dark neutral-600 (#515151). The shared Markdown stylesheet is imported by the editor and static note preview; all horizontal-rule variants consume the same local custom property. Existing structural table borders and subtle page header/reference separators remain unchanged. No new global border token or geometry changes. Native visual verification and automated regression pending.

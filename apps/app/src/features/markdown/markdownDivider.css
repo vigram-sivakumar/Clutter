@@ -1,0 +1,11 @@
+/* Shared Markdown horizontal-rule paint; scoped to the editor and read-only canvas.
+ * Keep table and page-header/reference separator colours independent. */
+.cm-editor,
+.note-page-canvas {
+  --md-divider-color: var(--neutral-600);
+}
+
+[data-theme='light'] .cm-editor,
+[data-theme='light'] .note-page-canvas {
+  --md-divider-color: var(--neutral-300);
+}

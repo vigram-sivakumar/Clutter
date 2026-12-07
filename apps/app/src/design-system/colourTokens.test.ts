@@ -561,8 +561,8 @@ describe('shared horizontal rule and embed surface contract', () => {
     expect(editor).toMatch(/\.cm-editor \.cm-fenced-code-bg::before\s*\{[^}]*background:\s*var\(--surface-raised\);/);
     expect(note).toMatch(/\.cm-media-block\.cm-note-embed::before\s*\{[^}]*background:\s*var\(--surface-raised\);/);
     expect(pdf).toMatch(/background:\s*var\(--surface-raised\);/);
-    expect(editor).toMatch(/\.cm-editor \.cm-hr-labeled__rule\s*\{[^}]*background:\s*var\(--border-structural\)/);
-    expect(preview).toContain('border-top: 1px solid var(--border-structural);');
+    expect(editor).toMatch(/\.cm-editor \.cm-hr-labeled__rule\s*\{[^}]*background:\s*var\(--md-divider-color\)/);
+    expect(preview).toContain('border-top: 1px solid var(--md-divider-color);');
     expect(preview).toContain('border: 1px solid var(--border-structural);');
     expect(table).toContain('--cm-table-border-color: var(--border-structural);');
     expect(table).toContain('--cm-table-fade-surface: var(--surface-secondary);');
@@ -1027,10 +1027,20 @@ describe('consolidated border roles', () => {
       .filter(path => retired.test(readFileSync(path, 'utf8')));
     expect(remaining).toEqual([]);
   });
-  it('uses structural colour for Markdown horizontal rules and subtle colour for page separators', () => {
+  it('shares a scoped Markdown divider colour across editor and preview while keeping table and page separators independent', () => {
+    const divider = readFileSync(join(src, 'features/markdown/markdownDivider.css'), 'utf8');
+    expect(divider).toMatch(/\.cm-editor,\s*\.note-page-canvas\s*\{[^}]*--md-divider-color:\s*var\(--neutral-600\)/);
+    expect(divider).toMatch(/\[data-theme='light'\] \.cm-editor,\s*\[data-theme='light'\] \.note-page-canvas\s*\{[^}]*--md-divider-color:\s*var\(--neutral-300\)/);
+    const canvas = readFileSync(join(src, 'features/collection/components/note/preview/NotePageCanvas.css'), 'utf8');
+    expect(canvas).toContain("@import '../../../../markdown/markdownDivider.css';");
+    expect(canvas).toContain('border-top: 1px solid var(--md-divider-color);');
+    expect(canvas).toContain('border: 1px solid var(--border-structural);');
     const editor = readFileSync(join(src, 'features/markdown/editor/MarkdownEditor.css'), 'utf8');
-    expect(editor).toMatch(/\.cm-editor \.cm-hr-line::after\s*\{[^}]*background:\s*var\(--border-structural\)/);
+    expect(editor).toMatch(/\.cm-editor \.cm-hr-line::after\s*\{[^}]*background:\s*var\(--md-divider-color\)/);
+    expect(editor).toContain("@import '../markdownDivider.css';");
     expect(editor).not.toContain('var(--border-subtle)');
+    expect(editor).not.toContain('var(--border-structural)');
+    expect(editor.match(/var\(--md-divider-color\)/g)).toHaveLength(10);
     const reference = readFileSync(join(src, 'app/layouts/page/reference/Reference.css'), 'utf8');
     expect(reference).toContain('background-color: var(--border-subtle);');
     for (const path of [join(src, 'app/layouts/page/PageDivider.css'), join(site, 'page-divider.css')]) {

@@ -1,3 +1,5 @@
+@import '../../../../markdown/markdownDivider.css';
+
 /* Browser-only scaled Markdown painter styles. Shared viewport geometry is
  * owned by NotePreviewViewport.css. */
 
@@ -342,7 +344,7 @@
 .note-page-canvas .markdown-blocks__rule::after {
   content: '';
   flex: 1;
-  border-top: 1px solid var(--border-structural);
+  border-top: 1px solid var(--md-divider-color);
 }
 .note-page-canvas
   .markdown-blocks__rule:not(:has(.markdown-blocks__rule-label))::after {
