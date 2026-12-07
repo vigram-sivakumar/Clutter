@@ -22,3 +22,8 @@ Approved 15px/24px document-body titles and 13px/20px UI-body paths/source hints
 ### Semantic selection paint parity (2026-12-07)
 
 Supersedes mixed native text-range paint for canonical root media on pointer drag: existing semantic selection filter promotes a range touching a concealed media block to full canonical units. Rendering owners expose shared admission through the query facet; no independent widget selection data. Remove resting note/invalid surface fill only while the semantic halo is active, so the shared selection tint does not stack over a translucent card surface. Full halo follows existing overhang and one-pixel invalid caret reserve, with existing radius. Preserve unselected appearance, navigation reveal, ordinary read-only and legacy noncanonical behavior. Manual/native verification and regressions deferred.
+
+
+### Root media paint and fallback parity (2026-12-07)
+
+See the current candidate contract in `semantic-block-selection.md`. Default image/PDF width marker comes from the existing shared width owner (removed during live resize); selection paint compensates the reserved pixel by existing alignment. Full-width image halo aligns without changing actual image size/crop. Legacy exact-object fallback at the editable root and semantic range use the same halo rule; isolated consumers and read-only/nested geometry are retained. Image/PDF selection reads the live source end and image double-click does not redispatch selection. Candidate only; native and portable verification pending.
