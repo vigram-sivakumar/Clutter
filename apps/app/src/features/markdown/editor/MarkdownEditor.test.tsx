@@ -90,7 +90,11 @@ describe('MarkdownEditor page-bottom clicks', () => {
   it('routes bare editor padding to the same final-line command', () => {
     const { container } = render(<MarkdownEditor pageId="bottom-inside" markdown="Hello" />);
     const view = EditorView.findFromDOM(container as unknown as HTMLElement)!;
-    expect(fireEvent.mouseDown(view.contentDOM, { button: 0, clientX: 20, clientY: below(view) })).toBe(false);
+    const point = { button: 0, clientX: 20, clientY: below(view) };
+    expect(fireEvent.mouseDown(view.contentDOM, point)).toBe(false);
+    // A pending structural gesture must not edit before click-versus-drag is resolved.
+    expect(view.state.doc.toString()).toBe('Hello');
+    fireEvent.mouseUp(document, point);
     expect(view.state.doc.toString()).toBe('Hello\n');
     expect(view.state.selection.main.head).toBe(6);
     expect(document.activeElement).toBe(view.contentDOM);
