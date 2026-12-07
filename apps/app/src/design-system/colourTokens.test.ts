@@ -200,7 +200,7 @@ describe('shared surface colour contract', () => {
 
 describe('shared border colour contract', () => {
   it('retires obsolete border colours and inset recipes throughout app and public-site sources', () => {
-    const retiredBorder = /--(?:border-(?:active|focus|light)|shadow-inset-[\w-]+|ring-(?:subtle|strong|raised|inner)(?![\w-])|rim-(?:outer|inner))\b/;
+    const retiredBorder = /--(?:border-(?:active|focus|light)|shadow-inset-[\w-]+|ring-(?:subtle|strong|raised)(?![\w-])|rim-(?:outer|inner))\b/;
     const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
       .filter((path) => retiredBorder.test(readFileSync(path, 'utf8')))
       .map((path) => relative(src, path));

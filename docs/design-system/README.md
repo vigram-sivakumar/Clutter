@@ -328,3 +328,8 @@ Owner retained low/medium/high opacity names and values, and approved low (30%) 
 ### 2026-12-07 — Elevation consolidation and document shadow
 
 Owner approved retiring shadow-xs and replacing the old shadow-sm recipe with the former app XS values, preserving existing card, tab, embed and button-group elevation exactly. Alerts and URL property actions now use the same compact recipe. Align the public-site SM recipe with the app, including the previously divergent light value. Keep shadow-md and shadow-lg unchanged pending a separate hierarchy review. Keep the dedicated shadow-doc name and the exact light recipe; dark now uses identical two-layer geometry with 12% and 8% black opacity, respectively. Inner/outer rings, border treatments, geometry and interaction are unchanged. Update source contracts for four elevation roles and XS retirement; native visual verification and automated tests remain pending. No full regression or main merge.
+
+
+#### Main integration verification — 2026-12-07
+
+GitHub Actions run 47837066128, attempt 2, at 7c6db3a: both native jobs and dependency advisory audit passed; portable Vitest reported 19,117 passed and one failed (1,011 of 1,012 files passed). Architecture audit reported zero violations. The sole failed assertion incorrectly classified the approved `--ring-inner` token as obsolete. Corrected that pattern while retaining the separate retirement check for the suffixed inner-ring variants; standalone pattern checks cover eight approved and fourteen retired token names. Owner explicitly authorised fast-forward integration without another full regression. No claim is made that the corrected revision has passed a complete regression; no runtime CSS or application code changed in this correction.
