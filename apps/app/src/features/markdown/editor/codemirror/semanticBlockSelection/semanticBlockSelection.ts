@@ -3,7 +3,7 @@ import { invertedEffects } from '@codemirror/commands';
 import { EditorSelection, EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView, keymap, type Command, type KeyBinding } from '@codemirror/view';
 import { hasOpenOverlay } from '../../../../../components/overlay/hooks/useEscape';
-import { embedObjectSelectionField } from '../embed/embedObjectSelection';
+import { embedObjectSelectionChanged, embedObjectSelectionField } from '../embed/embedObjectSelection';
 import { tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import {
   allSemanticSelection, applySemanticSelection, enterSemanticBlockMode,
@@ -12,7 +12,8 @@ import {
 import { planSemanticBlockOperation, preservesUnselectedBlocks, runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticBlockPaint } from './semanticBlockPaint';
 import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
-import { semanticBlocks } from './semanticBlockRanges';
+import { semanticBlocks, selectedSemanticBlocks, selectionForAtomicSources } from './semanticBlockRanges';
+import { embedCompletionPresentation } from '../image/imageUiState';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 
@@ -54,6 +55,15 @@ function move(direction: -1 | 1, extend: boolean): Command {
  */
 function enterText(view: Parameters<Command>[0], enterTable = true): boolean {
   const main = view.state.selection.main;
+  const selected = selectedSemanticBlocks(view.state);
+  if (enterTable && selected?.length && selected.every(unit => unit.kind === 'Embed' || unit.kind === 'Image')) {
+    // Preserve the accepted embed Enter contract: always insert a fresh
+    // editable line below the final selected object, even at EOF.
+    const end = selected[selected.length - 1].to;
+    view.dispatch({ changes: { from: end, insert: '\n' }, selection: EditorSelection.cursor(end + 1),
+      effects: setSemanticBlockMode.of(false), userEvent: 'input.semanticBlock.enter', scrollIntoView: true });
+    return true;
+  }
   const table = tableAtCaret(view.state, main.head);
   if (enterTable && table && main.from === table.from && main.to === table.to) {
     leaveSemanticBlockMode(view);
@@ -108,6 +118,8 @@ const bindings: readonly KeyBinding[] = [
     return true;
   }) },
   { key: 'Enter', run: whenActive(view => enterText(view)) },
+  { key: 'Shift-Enter', run: whenActive(view =>
+    selectedSemanticBlocks(view.state)?.every(unit => unit.kind === 'Embed' || unit.kind === 'Image') ?? false) },
   { key: 'Mod-Shift-ArrowUp', run: whenActive(view => runSemanticBlockOperation(view, 'moveUp')) },
   { key: 'Mod-Shift-ArrowDown', run: whenActive(view => runSemanticBlockOperation(view, 'moveDown')) },
   { key: 'Backspace', run: whenActive(view => runSemanticBlockOperation(view, 'delete')) },
@@ -131,6 +143,22 @@ export function semanticBlockSelection(): Extension {
       tr.effects.some(effect => effect.is(setSemanticBlockMode)))
       ? [setSemanticBlockMode.of(inSemanticBlockMode(tr.startState))] : []),
     EditorState.transactionFilter.of(tr => {
+      // Existing autocomplete, asset import and blank-line boundary
+      // deletion producers carry post-change embed ranges. Translate
+      // their exact provenance into the native selection in the same
+      // transaction, after the existing normalization filters.
+      const inserted = tr.effects.find(effect => effect.is(embedObjectSelectionChanged));
+      const restored = tr.effects.find(effect => effect.is(embedCompletionPresentation));
+      const sources = inserted?.is(embedObjectSelectionChanged) && inserted.value
+        ? inserted.value.members ?? [inserted.value]
+        : restored?.is(embedCompletionPresentation) && restored.value.mode === 'selected' &&
+          (tr.isUserEvent('undo') || tr.isUserEvent('redo')) ? [restored.value] : null;
+      if (sources) {
+        const selection = selectionForAtomicSources(tr.state, sources);
+        if (selection) return [tr, { selection, effects: setSemanticBlockMode.of(true), sequential: true }];
+        // Preserve the existing object owner for a nested or otherwise
+        // ambiguous source until that contract is explicitly migrated.
+      }
       if (!tr.docChanged || !inSemanticBlockMode(tr.startState)) return tr;
       if (tr.isUserEvent('delete.cut')) return planSemanticBlockOperation(tr.startState, 'delete') ?? [];
       if (tr.isUserEvent('input.semanticBlock') || tr.isUserEvent('delete.semanticBlock')) return tr;
