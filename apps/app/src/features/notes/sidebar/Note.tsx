@@ -4,7 +4,7 @@ import { OverflowMenu } from '@components/menu/OverflowMenu';
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { MoveDestinationPicker } from '@components/move-destination-picker/MoveDestinationPicker';
 import { useMoveDestinationTrigger } from '@components/move-destination-picker/useMoveDestinationTrigger';
-import { ChangeIconPicker } from '@components/change-icon-picker/ChangeIconPicker';
+import { IconPicker } from '@components/icon-picker/IconPicker';
 import { useChangeIconTrigger } from '@components/change-icon-picker/useChangeIconTrigger';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
 import { AppIcon } from '@shared/icon';
@@ -62,7 +62,7 @@ interface NoteProps extends Omit<EntryProps, 'children'> {
 
   /**
    * Present when `menuItems` includes a `change-icon` item — selecting it
-   * from this row's overflow menu opens ChangeIconPicker anchored on this
+   * from this row's overflow menu opens IconPicker anchored on this
    * row's own trigger button, instead of forwarding to onMenuSelect.
    */
   onChangeIcon?: (emoji: string | null) => void;
@@ -173,7 +173,7 @@ export function Note({
         />
       )}
       {onChangeIcon !== undefined && (
-        <ChangeIconPicker
+        <IconPicker
           anchorRef={moveTrigger.triggerRef}
           open={changeIconTrigger.open}
           onClose={changeIconTrigger.close}

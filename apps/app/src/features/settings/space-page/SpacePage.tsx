@@ -3,7 +3,7 @@ import { Button } from '@components/button/Button';
 import { Confirmation } from '@components/confirmation/Confirmation';
 import { Dialog } from '@components/dialog/Dialog';
 import { Input } from '@components/input/Input';
-import { SpaceAvatarPicker } from '@components/space-avatar-picker/SpaceAvatarPicker';
+import { IconPicker } from '@components/icon-picker/IconPicker';
 import { AppIcon } from '@shared/icon';
 import { isValidSpaceFolderName } from '@core/vault/ingest/spaceFolderName';
 import { Pill } from '@components/property-list/Pill';
@@ -218,13 +218,14 @@ export function SpacePage({
           {avatar}
         </div>
         {canChangeAvatar && (
-          <SpaceAvatarPicker
+          <IconPicker
+            removeLabel="Remove avatar"
             anchorRef={avatarRef}
             open={avatarPickerOpen}
             onClose={() => setAvatarPickerOpen(false)}
-            hasAvatar={hasAvatar}
+            hasIcon={hasAvatar}
             alignment="start"
-            onSelectEmoji={(emoji) => void changeAvatar({ type: 'emoji', emoji })}
+            onSelect={(emoji) => void changeAvatar({ type: 'emoji', emoji })}
             onUploadImage={(src) => void changeAvatar({ type: 'image', src })}
             onRemove={() => void changeAvatar(undefined)}
           />

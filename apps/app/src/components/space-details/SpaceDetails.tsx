@@ -6,7 +6,7 @@ import {
   SpaceAvatar,
   type SpaceAvatarChoice,
 } from '@components/space-avatar/SpaceAvatar';
-import { SpaceAvatarPicker } from '@components/space-avatar-picker/SpaceAvatarPicker';
+import { IconPicker } from '@components/icon-picker/IconPicker';
 import { isValidSpaceFolderName } from '@core/vault/ingest/spaceFolderName';
 import { VaultPath } from '@core/vault/ingest/VaultPath';
 import {
@@ -348,12 +348,13 @@ export function SpaceDetails({
                     avatarInitial
                   )}
                 </div>
-                <SpaceAvatarPicker
+                <IconPicker
+            removeLabel="Remove avatar"
                   anchorRef={avatarRef}
                   open={avatarPickerOpen}
                   onClose={() => setAvatarPickerOpen(false)}
-                  hasAvatar={draft.avatar !== undefined}
-                  onSelectEmoji={(emoji) => {
+                  hasIcon={draft.avatar !== undefined}
+                  onSelect={(emoji) => {
                     onAvatarChange({ type: 'emoji', emoji });
                     setAvatarPickerOpen(false);
                   }}

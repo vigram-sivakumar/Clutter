@@ -2,7 +2,7 @@ import type { PropertiesControl } from './propertiesControl';
 import type { CoverCredit } from '@core/vault/models/PageMetadata';
 import { useRef, useState, type ReactNode } from 'react';
 import { Button } from '@components/button/Button';
-import { ChangeIconPicker } from '@components/change-icon-picker/ChangeIconPicker';
+import { IconPicker } from '@components/icon-picker/IconPicker';
 import { AppIcon } from '@shared/icon';
 import type { SystemIcon } from '@shared/icon';
 import { PageHeaderMoreActionsMenu } from './PageHeaderMoreActionsMenu';
@@ -98,7 +98,7 @@ export function PageHeaderControls({
 }: PageHeaderControlsProps) {
   // The one already-set-emoji entry point — "Clicking the visible emoji
   // opens the picker directly, without opening More Actions first." Same
-  // ChangeIconPicker (Popover + EmojiTray) every sidebar row already uses
+  // IconPicker (Popover + EmojiTray) every sidebar row already uses
   // (Folder.tsx/Note.tsx/Tag.tsx) — not a second implementation, just a
   // new anchor. Kept independent of PageHeaderMoreActionsMenu's own
   // in-place Emoji view below, which only ever exists to *set* a first
@@ -135,7 +135,7 @@ export function PageHeaderControls({
             >
             <AppIcon emoji={emoji} />
           </Button>
-          <ChangeIconPicker
+          <IconPicker
             anchorRef={emojiButtonRef}
             open={emojiPickerOpen}
             onClose={() => setEmojiPickerOpen(false)}

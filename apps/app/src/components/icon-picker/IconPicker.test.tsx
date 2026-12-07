@@ -6,14 +6,14 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EmojiTray } from '@components/emoji-tray/EmojiTray';
-import { SpaceAvatarPicker } from './SpaceAvatarPicker';
+import { IconPicker } from './IconPicker';
 
 const openDialog = vi.hoisted(() => vi.fn());
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: openDialog }));
 
 const handlers = {
   onClose: vi.fn(),
-  onSelectEmoji: vi.fn(),
+  onSelect: vi.fn(),
   onUploadImage: vi.fn(),
   onRemove: vi.fn(),
 };
@@ -23,7 +23,7 @@ function Harness({ hasAvatar = false }: { hasAvatar?: boolean }) {
   return (
     <>
       <button ref={ref}>anchor</button>
-      <SpaceAvatarPicker anchorRef={ref} open hasAvatar={hasAvatar} {...handlers} />
+      <IconPicker anchorRef={ref} open hasIcon={hasAvatar} removeLabel="Remove avatar" {...handlers} />
     </>
   );
 }
@@ -36,7 +36,7 @@ class ResizeObserverMock {
 
 afterEach(cleanup);
 
-describe('SpaceAvatarPicker', () => {
+describe('IconPicker', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -59,7 +59,7 @@ describe('SpaceAvatarPicker', () => {
   it('reports a selected emoji', () => {
     render(<Harness />);
     fireEvent.click(screen.getAllByRole('button', { name: /grinning face/i })[0]!);
-    expect(handlers.onSelectEmoji).toHaveBeenCalledWith('😀');
+    expect(handlers.onSelect).toHaveBeenCalledWith('😀');
   });
 
   it('reports an uploaded image path, and offers no vault assets', async () => {
@@ -91,5 +91,18 @@ describe('EmojiTray remove button', () => {
   it('stays by default for every other caller', () => {
     render(<EmojiTray onSelect={() => {}} />);
     expect(screen.getByRole('button', { name: 'Remove icon' })).toBeInTheDocument();
+  });
+});
+
+describe('IconPicker without image capability', () => {
+  it('retains the emoji-only picker without offering an upload action', () => {
+    function EmojiOnly() {
+      const ref = useRef<HTMLButtonElement>(null);
+      return <><button ref={ref}>anchor</button><IconPicker anchorRef={ref} open hasIcon={false} onClose={() => {}} onSelect={handlers.onSelect} /></>;
+    }
+    render(<EmojiOnly />);
+    expect(screen.getByPlaceholderText('Search emoji')).toBeVisible();
+    expect(screen.queryByText('Image')).toBeNull();
+    expect(screen.queryByText('Upload')).toBeNull();
   });
 });

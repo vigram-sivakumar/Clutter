@@ -34,3 +34,22 @@
   inset: 0;
   visibility: hidden;
 }
+
+/* Reserve one pixel within the nominal slot to avoid clipping the cutout
+   at row/header ancestors. The shape outline replaces the inset box edge. */
+.app-thumbnail--shape-outline {
+  overflow: visible;
+}
+.app-thumbnail--shape-outline > .app-thumbnail__image {
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  border-radius: max(0px, calc(var(--thumbnail-radius, var(--radius-sm)) - 1px));
+  filter:
+    drop-shadow(1px 0 0 var(--surface-primary))
+    drop-shadow(-1px 0 0 var(--surface-primary))
+    drop-shadow(0 1px 0 var(--surface-primary))
+    drop-shadow(0 -1px 0 var(--surface-primary));
+}
+.app-thumbnail--shape-outline[data-thumbnail-state='loaded']::after {
+  content: none;
+}

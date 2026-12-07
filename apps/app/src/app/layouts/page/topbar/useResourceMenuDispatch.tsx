@@ -2,7 +2,7 @@ import { useState, type RefObject } from 'react';
 
 import { Confirmation } from '@components/confirmation/Confirmation';
 import { useConfirmationSurface } from '@components/confirmation/useConfirmationSurface';
-import { ChangeIconPicker } from '@components/change-icon-picker/ChangeIconPicker';
+import { IconPicker } from '@components/icon-picker/IconPicker';
 import { Dialog } from '@components/dialog/Dialog';
 import { MoveDestinationPicker } from '@components/move-destination-picker/MoveDestinationPicker';
 import { useMoveDestinationTrigger } from '@components/move-destination-picker/useMoveDestinationTrigger';
@@ -176,7 +176,7 @@ export function ResourceMenuDialogs({
         />
       )}
       {changeIcon && (
-        <ChangeIconPicker
+        <IconPicker
           anchorRef={anchorRef}
           open={dispatch.iconOpen}
           onClose={dispatch.closeIcon}

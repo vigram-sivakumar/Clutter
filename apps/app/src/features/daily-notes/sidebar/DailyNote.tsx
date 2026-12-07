@@ -2,7 +2,7 @@ import { DateLabel } from '@components/date-label/DateLabel';
 import { Entry, type EntryProps } from '@components/entry/Entry';
 import { OverflowMenu } from '@components/menu/OverflowMenu';
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
-import { ChangeIconPicker } from '@components/change-icon-picker/ChangeIconPicker';
+import { IconPicker } from '@components/icon-picker/IconPicker';
 import { useChangeIconTrigger } from '@components/change-icon-picker/useChangeIconTrigger';
 import { AppIcon } from '@shared/icon';
 import { formatDate } from '@shared/helpers/time';
@@ -91,7 +91,7 @@ export function DailyNote({
         </span>
       </Entry>
       {onChangeIcon !== undefined && (
-        <ChangeIconPicker
+        <IconPicker
           anchorRef={changeIconTrigger.triggerRef}
           open={changeIconTrigger.open}
           onClose={changeIconTrigger.close}

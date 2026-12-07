@@ -4,7 +4,7 @@ import { AppIcon } from '@shared/icon';
 import { Input } from '@components/input/Input';
 import { Button } from '@components/button/Button';
 import { RoundIconButton } from '@components/button/RoundIconButton';
-import { ChangeIconPicker } from '@components/change-icon-picker/ChangeIconPicker';
+import { IconPicker } from '@components/icon-picker/IconPicker';
 import { useOverlay } from '@components/overlay/hooks/useOverlay';
 import { useRejectShakeField } from '@components/property-list/useRejectShake';
 import type { NewTagNameCheck } from '@core/application/tags/TagOperations';
@@ -140,7 +140,7 @@ export function NewTagContent({ onClose, validateName, onSubmit }: NewTagContent
         </Button>
       </div>
 
-      <ChangeIconPicker
+      <IconPicker
         anchorRef={emojiPicker.anchorRef}
         open={emojiPicker.open}
         onClose={emojiPicker.hide}

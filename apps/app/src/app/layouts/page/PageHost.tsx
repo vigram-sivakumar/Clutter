@@ -1641,7 +1641,7 @@ export function PageHost({
 
   // Same shared-across-draft-and-persisted reasoning as onSetCoverImage
   // above — the page header's More-actions "Change icon" entry point (unset)
-  // and the emoji button's own ChangeIconPicker (already set) both funnel
+  // and the emoji button's own IconPicker (already set) both funnel
   // here, exactly one write path either way.
   const onSelectEmoji = (emoji: string): void => {
     if (!activePageId) {
@@ -2090,7 +2090,7 @@ export function PageHost({
       );
     // The More-actions "Change icon" entry point's persistence — same
     // FolderOperations.updateMetadata write path sidebar Folder.tsx's own
-    // ChangeIconPicker already uses (icon: null clears it, same as
+    // IconPicker already uses (icon: null clears it, same as
     // cover's own null-to-clear convention above).
     const onSelectFolderEmoji = (emoji: string): void =>
       void application.folderOperations.updateMetadata(folder.id, {

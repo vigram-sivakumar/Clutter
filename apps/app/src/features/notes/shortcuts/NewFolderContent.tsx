@@ -4,7 +4,7 @@ import { AppIcon } from '@shared/icon';
 import { Input } from '@components/input/Input';
 import { Button } from '@components/button/Button';
 import { RoundIconButton } from '@components/button/RoundIconButton';
-import { ChangeIconPicker } from '@components/change-icon-picker/ChangeIconPicker';
+import { IconPicker } from '@components/icon-picker/IconPicker';
 import { useRejectShake } from '@components/property-list/useRejectShake';
 import { useOverlay } from '@components/overlay/hooks/useOverlay';
 import { getFolderTitlePlaceholder } from '@core/presentation/PageDisplayPlaceholders';
@@ -226,7 +226,7 @@ export function NewFolderContent({
       </div>
 
       {withIcon && (
-      <ChangeIconPicker
+      <IconPicker
         anchorRef={emojiPicker.anchorRef}
         open={emojiPicker.open}
         onClose={emojiPicker.hide}

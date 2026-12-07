@@ -4,7 +4,7 @@ import { Entry, EntryProps } from '@components/entry/Entry';
 import { EditableText } from '@components/editable-text/EditableText';
 import { OverflowMenu } from '@components/menu/OverflowMenu';
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
-import { ChangeIconPicker } from '@components/change-icon-picker/ChangeIconPicker';
+import { IconPicker } from '@components/icon-picker/IconPicker';
 import { useChangeIconTrigger } from '@components/change-icon-picker/useChangeIconTrigger';
 import { AppIcon } from '@shared/icon';
 import { TagLeading } from './TagLeading';
@@ -138,7 +138,7 @@ export function Tag({
         )}
       </Entry>
       {onChangeIcon !== undefined && (
-        <ChangeIconPicker
+        <IconPicker
           anchorRef={triggerRef}
           open={changeIconTrigger.open}
           onClose={changeIconTrigger.close}

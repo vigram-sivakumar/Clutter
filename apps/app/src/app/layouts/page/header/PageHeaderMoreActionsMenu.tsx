@@ -4,7 +4,7 @@ import { Button } from '@components/button/Button';
 import { Overlay } from '@components/overlay/Overlay';
 import { Menu } from '@components/menu/Menu';
 import { MenuItem } from '@components/menu/MenuItem';
-import { EmojiTray } from '@components/emoji-tray/EmojiTray';
+import { IconPickerContent } from '@components/icon-picker/IconPicker';
 import { ImagePicker } from '@app/layouts/page/cover/image-picker/ImagePicker';
 import { AppIcon } from '@shared/icon';
 import type { PropertiesControl } from './propertiesControl';
@@ -98,7 +98,7 @@ type MenuView = 'root' | 'emoji' | 'cover';
  *
  * `EmojiTray` and `ImagePicker` are each already a complete, self-styled
  * surface (own background/border-radius/box-shadow/padding — see either
- * component's own CSS), the same as `ChangeIconPicker`
+ * component's own CSS), the same as `IconPicker`
  * (Popover+EmojiTray) and ResourceTopBarActions' own Popover+ImagePicker
  * already treat them elsewhere. `Menu` is *also* a complete, self-styled
  * surface (`Menu.css`'s own background/padding/fixed width) — rendering
@@ -127,7 +127,7 @@ type MenuView = 'root' | 'emoji' | 'cover';
  * actions" for the cover view. EmojiTray has no such control of its own
  * — there's deliberately no substitute added here either, so leaving the
  * emoji view is via Escape/backdrop click (`Overlay`'s own `onClose`),
- * same as `ChangeIconPicker`'s existing standalone usage already works.
+ * same as `IconPicker`'s existing standalone usage already works.
  *
  * Description's own item (`onEditDescription`) opens the description
  * editor — this is the ONLY surface it's offered from (final UX decision:
@@ -353,7 +353,7 @@ export function PageHeaderMoreActionsMenu({
         )}
 
         {view === 'emoji' && (
-          <EmojiTray
+          <IconPickerContent
             hasIcon={Boolean(emoji)}
             onSelect={(selected) => {
               onSelectEmoji?.(selected);
