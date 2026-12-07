@@ -4,13 +4,13 @@ import { semanticCompletionExtensions } from '../completion';
 import type { GetWikiLinkSuggestions } from '../wikilink/wikiLinkSuggestion';
 import type { GetHeadingSuggestions } from '../completionPopup/headingCompletion';
 import type { GetTagSuggestions } from '../tag/tagSuggestion';
-import { inSemanticBlockMode, selectAtomicBlock } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode, selectAtomicBlock, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { tableDeletionSelectionChanged, tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import type { PasteAssets } from '../paste/assetPaste';
 import { drawSelection, EditorView, keymap, tooltips, ViewPlugin } from '@codemirror/view';
 import { completionPopupDOM } from '../completionPopup/completionTooltipSpace';
-import { isolateHistory, undo, redo, undoDepth, redoDepth } from '@codemirror/commands';
+import { isolateHistory, undo, redo, undoDepth, redoDepth, selectAll } from '@codemirror/commands';
 import { editorDefaultKeymap } from '../editorDefaultKeymap';
 import { cspNonceExtension } from '../cspNonce';
 import { editorTheme } from '../editorTheme';
@@ -345,6 +345,22 @@ export class TableCellEditor {
       if (!(error instanceof TableEngineError)) throw error;
       return false;
     }
+  }
+
+  /** Select All in a live cell first selects its native editable text.
+   * An already-complete or empty cell advances directly to the root
+   * table block. Isolated grid-only consumers keep their original
+   * grid scope; the production editable root owns document blocks. */
+  private selectCellScope(view: EditorView, tableFrom: number, cell: CellAddress): boolean {
+    if (view !== this.nested || view.composing || this.root.state.readOnly) return false;
+    if (completionStatus(view.state) !== null) return true;
+    if (this.root.state.field(semanticBlockMode, false) === undefined) {
+      return this.select(tableFrom, { kind: 'table', cell });
+    }
+    const { doc, selection } = view.state;
+    const complete = selection.ranges.length === 1 && selection.main.from === 0 && selection.main.to === doc.length;
+    if (doc.length && !complete) return selectAll(view);
+    return this.selectBlock(tableFrom);
   }
 
   /** Explicit block selection, not an incidental root-focus gesture. */
@@ -765,7 +781,13 @@ export class TableCellEditor {
         consume(); this.stepHistory(!event.shiftKey); return;
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
-        consume(); this.select(tableFrom, { kind: 'table', cell }); return;
+        consume();
+        if (this.root.state.field(semanticBlockMode, false) === undefined) {
+          this.select(tableFrom, { kind: 'table', cell });
+        } else {
+          this.selectBlock(tableFrom);
+        }
+        return;
       }
       if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.altKey) {
         consume(); this.navigateEnter(event.shiftKey); return;
@@ -932,8 +954,8 @@ export class TableCellEditor {
           // away from the cell in that case.
           { key: 'Enter', run: view => completionStatus(view.state) === 'active' || this.navigateEnter(false) },
           { key: 'Shift-Enter', run: insertCellLineBreak },
-          { key: 'Mod-a', run: () => this.select(tableFrom, { kind: 'table', cell }) },
-          { key: 'Ctrl-a', run: () => this.select(tableFrom, { kind: 'table', cell }) },
+          { key: 'Mod-a', run: view => this.selectCellScope(view, tableFrom, cell) },
+          { key: 'Ctrl-a', run: view => this.selectCellScope(view, tableFrom, cell) },
           { key: 'Escape', run: () => this.exitEdit() },
           { key: 'ArrowLeft', run: () => this.navigateEditingArrow('left') },
           { key: 'ArrowRight', run: () => this.navigateEditingArrow('right') },
