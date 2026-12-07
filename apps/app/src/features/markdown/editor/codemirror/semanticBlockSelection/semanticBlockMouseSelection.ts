@@ -7,8 +7,8 @@ import { edgeScroll, findVerticalScrollAncestor, visibleScrollBounds } from '../
 import { textBlock } from '../fencedCode/fencedCodeBlockGeometry';
 import { concealedMediaSource } from '../blockRangeSelection';
 import { focusEditorAtPoint } from '../editorBottomClick';
-import { applySemanticSelection, inSemanticBlockMode, leaveSemanticBlockMode } from './semanticBlockMode';
-import { semanticBlockSpan, semanticBlocks, atomicBlockForSource, toggleSemanticBlock, type SemanticBlockRange } from './semanticBlockRanges';
+import { applySemanticSelection, inSemanticBlockMode, leaveSemanticBlockMode, toggleSemanticSelection } from './semanticBlockMode';
+import { semanticBlockSpan, semanticBlocks, atomicBlockForSource, type SemanticBlockRange } from './semanticBlockRanges';
 
 const ATOMIC = new Set(['Table', 'Embed', 'Image']);
 const CONTROLS = 'button, a, input, textarea, select, [role="button"], [data-cell], td, th, .cm-media-control, .cm-pdf-control, .cm-fold-toggle, .cm-table-widget, .cm-media-block';
@@ -117,6 +117,8 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
           event.clientY >= rect.top + page.clientTop + page.clientHeight) return null;
     }
     const inRoot = root === view.dom;
+    const modifyingBlocks = inSemanticBlockMode(view.state) &&
+      (event.metaKey || event.ctrlKey || event.shiftKey);
     let ownedLine: HTMLElement | null = null;
     let mediaBlock: SemanticBlockRange | null = null;
     if (!inRoot) {
@@ -134,10 +136,10 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
         // object. Its entire real line (including empty space and fence
         // syntax) belongs to CM6's caret and text drag. Never classify a
         // code-line press using glyph/padding geometry.
-        if (ownedLine.classList.contains('cm-code-block-line')) return null;
+        if (!modifyingBlocks && ownedLine.classList.contains('cm-code-block-line')) return null;
         mediaBlock = mediaBlockInLine(view, ownedLine);
         if (!mediaBlock && ownedLine.querySelector(':scope > .cm-media-block')) return null;
-        if (!mediaBlock && !isBlankSourceLine(view, ownedLine)) return null;
+        if (!mediaBlock && !modifyingBlocks && !isBlankSourceLine(view, ownedLine)) return null;
       } else if (target !== view.dom && target !== view.scrollDOM && target !== view.contentDOM &&
           !target.matches('.cm-block-separator, .cm-lineWrapping')) return null;
     }
@@ -196,10 +198,9 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const toggle = event.metaKey || event.ctrlKey;
     if (toggle || event.shiftKey) {
       if (!active || !hit?.block || (toggle && event.shiftKey)) return;
-      const selection = toggle ? toggleSemanticBlock(view.state, hit.block.from)
-        : semanticBlockSpan(view.state, view.state.selection.main.anchor, hit.block.from);
       event.preventDefault(); event.stopPropagation();
-      if (selection) applySemanticSelection(view, selection);
+      if (toggle) toggleSemanticSelection(view, hit.block.from);
+      else applySemanticSelection(view, semanticBlockSpan(view.state, view.state.selection.main.anchor, hit.block.from));
       return;
     }
     this.cancel();
