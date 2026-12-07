@@ -99,22 +99,6 @@ function mediaBlockInLine(view: EditorView, line: HTMLElement): SemanticBlockRan
     block.from === selection.main.from && block.to === selection.main.to) ?? null;
 }
 
-/** The editable column of a code line is a caret surface, not an atomic
- * widget. In particular, a short or empty code line must remain
- * editable. Read the actual existing CSS padding rather than treating
- * every pixel beyond the last glyph as a whole-block click target. */
-export function isCodeEditingArea(line: HTMLElement, x: number, y: number): boolean {
-  if (!line.classList.contains('cm-code-block-line')) return false;
-  const header = line.classList.contains('cm-code-block-line--first');
-  const footer = line.classList.contains('cm-code-block-line--last');
-  if ((header || footer) && !line.classList.contains('cm-code-block-line--editing-fence')) return false;
-  const rect = line.getBoundingClientRect();
-  const style = line.ownerDocument.defaultView?.getComputedStyle(line);
-  const left = rect.left + (parseFloat(style?.paddingLeft ?? '') || 0);
-  const right = rect.right - (parseFloat(style?.paddingRight ?? '') || 0);
-  return x >= left && x <= right && y >= rect.top && y < rect.bottom;
-}
-
 /**
  * One root gesture owner. The page's blank space lies outside contentDOM
  * and its existing mousedown route otherwise places a caret (or appends a
@@ -149,7 +133,6 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
           event.clientY >= rect.top + page.clientTop + page.clientHeight) return null;
     }
     const inRoot = root === view.dom;
-    let editingCodeArea = false;
     let ownedLine: HTMLElement | null = null;
     let mediaBlock: SemanticBlockRange | null = null;
     if (!inRoot) {
@@ -163,17 +146,13 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     } else {
       ownedLine = target.closest<HTMLElement>('.cm-line');
       if (ownedLine) {
-        // Only the real line's direct rendered media child provides
-        // atomic click provenance. No Y-only lookup for click targets.
+        // Fenced code is native editable Markdown, not a concealed
+        // object. Its entire real line (including empty space and fence
+        // syntax) belongs to CM6's caret and text drag. Never classify a
+        // code-line press using glyph/padding geometry.
+        if (ownedLine.classList.contains('cm-code-block-line')) return null;
         mediaBlock = mediaBlockInLine(view, ownedLine);
         if (!mediaBlock && ownedLine.querySelector(':scope > .cm-media-block')) return null;
-        editingCodeArea = isCodeEditingArea(ownedLine, event.clientX, event.clientY);
-        // A real syntax token inside the editable code column belongs
-        // to CM6, even if WebKit reports an incomplete text rectangle.
-        if (editingCodeArea && target !== ownedLine) return null;
-        // Keep a genuine text hit native. An unused part of the code
-        // column may still start a marquee, but on a plain click it
-        // returns to caret placement instead of atomic selection.
         if (!mediaBlock && !isUnusedLineArea(view, ownedLine, event)) return null;
       } else if (target !== view.dom && target !== view.scrollDOM && target !== view.contentDOM &&
           !target.matches('.cm-block-separator, .cm-lineWrapping')) return null;
@@ -192,14 +171,12 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       return y >= bounds.top && y < bounds.bottom;
     }) ?? null;
     // Dragging may begin anywhere in the eligible page background.
-    // Clicking is deliberately narrower: only the actual media line
-    // or fenced-code chrome owns a block click. Table frame/cell
-    // gestures remain with the table controller.
-    const codeBlock = ownedLine?.classList.contains('cm-code-block-line') &&
-      alignedBlock?.kind === 'FencedCode' && !editingCodeArea ? alignedBlock : null;
+    // Clicking is deliberately narrower: only the actual concealed
+    // media line owns an atomic click. Table frame/cell gestures remain
+    // with the table controller; fenced code stays native.
     const block = mediaBlock ?? (ownedLine && alignedBlock &&
       !ATOMIC.has(alignedBlock.kind) ? alignedBlock : null);
-    const clickSelect = !!(mediaBlock || codeBlock);
+    const clickSelect = !!mediaBlock;
     // An outer click aligned with hidden atomic source must not park
     // a caret in it, either. Treat that space as selection dismissal.
     const clickFocus = (inRoot || target === host || target === body) &&
