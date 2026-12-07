@@ -23,7 +23,8 @@ import {
 } from '../mediaPresentation/mediaLayoutStyle';
 import type { ImagePresentation } from '../mediaPresentation/mediaPresentationModel';
 import { attachImageResizeHandle } from './imageResizeHandle';
-import { selectAtomicBlock } from '../semanticBlockSelection/semanticBlockMode';
+import { selectAtomicBlock, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { atomicBlockForSource } from '../semanticBlockSelection/semanticBlockRanges';
 import { selectEmbedObject } from '../embed/embedObjectSelection';
 
 // Temporary icons only (per this change's own scope) — plain inline SVG
@@ -601,22 +602,26 @@ export class ImageWidget extends WidgetType {
       // Markdown images retain their direct open action. Canonical editable
       // image blocks use the same click-to-select/double-click-to-open
       // contract as wiki-style asset embeds.
-      if (event.detail === 0 || view.state.readOnly) {
+      if (event.detail === 0 || (view.state.readOnly && !this.isEmbed)) {
         this.getOnImageClick()?.(this.url, this.alt, this.copyUrl);
         return;
       }
       if (this.isEmbed) {
-        selectEmbedObject(view, this.pos, this.to, event);
-      } else if (this.ui.revealed || !selectAtomicBlock(view, this.pos, this.to, event)) {
+        selectEmbedObject(view, this.pos, getCurrentTo(), event);
+      } else if (this.ui.revealed || !selectAtomicBlock(view, this.pos, getCurrentTo(), event)) {
         this.getOnImageClick()?.(this.url, this.alt, this.copyUrl);
       }
     });
     imageButton.addEventListener('dblclick', (event) => {
       event.preventDefault();
       event.stopPropagation();
-      // Only canonical concealed editable images defer opening to here.
-      if (view.state.readOnly || this.ui.revealed) return;
-      if (this.isEmbed || selectAtomicBlock(view, this.pos, this.to)) {
+      // Wiki images retain double-click opening in Read Mode. For
+      // ordinary Markdown, only the canonical concealed editable block
+      // defers opening. Checking ownership must not dispatch selection a
+      // second time, or undo a modifier selection on double-click.
+      if (this.isEmbed || (!view.state.readOnly && !this.ui.revealed &&
+          view.state.field(semanticBlockMode, false) !== undefined &&
+          atomicBlockForSource(view.state, { from: this.pos, to: getCurrentTo() }))) {
         this.getOnImageClick()?.(this.url, this.alt, this.copyUrl);
       }
     });
