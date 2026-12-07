@@ -5,12 +5,12 @@
 }
 .tabs--filled {
   --group-radius: var(--radius-lg);
-  --group-padding: var(--group-padding);
+  --group-padding: var(--space-2);
   --tab-selected-surface: var(--surface-selected);
   border-radius: var(--group-radius);
   border: 0;
   background: var(--surface-layer);
-  padding: var(--space-2);
+  padding: var(--group-padding);
 }
 
 .tabs--filled .tab {

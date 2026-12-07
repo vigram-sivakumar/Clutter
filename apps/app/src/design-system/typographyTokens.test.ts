@@ -635,7 +635,7 @@ describe('shared Markdown block radius', () => {
     expect(read(base + 'codemirror/table/tableDragGhost.css')).toContain('border-radius: max(0px, calc(var(--md-block-radius-xs) - 2px));');
     const table = read(base + 'codemirror/table/tableWidget.css');
     expect(table).toContain('border-radius: var(--md-block-radius-xs);');
-    expect(read(base + 'codemirror/blockRangeSelection.css')).toMatch(/\.cm-table-inner::after\s*\{[^}]*border-radius: var\(--md-block-radius-xs\);/);
+    expect(read(base + 'codemirror/blockRangeSelection.css')).toMatch(/\.cm-table-inner::after\s*\{[^}]*border-radius: calc\(var\(--md-block-radius-xs\) \+ var\(--md-block-object-selection-inline\)\) \/ calc\(var\(--md-block-radius-xs\) \+ var\(--md-block-selection-block\)\);/);
     for (const corner of ['start-start', 'start-end', 'end-start', 'end-end']) {
       expect(table).toContain('border-' + corner + '-radius: max(0px, calc(var(--md-block-radius-xs) - var(--cm-table-border-thickness)));');
     }

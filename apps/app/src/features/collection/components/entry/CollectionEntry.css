@@ -199,14 +199,14 @@ pointer — is prevented where it starts: a host must not hand focus back to a c
 closes (see TaskTitleActions). */
 .collection-entry__actions {
   --group-radius: var(--radius-md);
-  --group-padding: var(--group-padding);
+  --group-padding: var(--space-2);
   z-index: var(--collection-actions-layer, auto);
   display: none;
   flex: none;
   align-items: center;
   gap: var(--space-2);
   background: var(--surface-raised);
-  padding: var(--space-2);
+  padding: var(--group-padding);
   border-radius: var(--group-radius);
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
   margin-block: -4px;

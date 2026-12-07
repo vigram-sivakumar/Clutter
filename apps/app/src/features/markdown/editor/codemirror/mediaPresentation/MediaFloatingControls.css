@@ -55,8 +55,11 @@
    they need — a second, redundant pill chrome behind them there isn't
    wanted. */
 .cm-media-controls {
+  --group-radius: var(--radius-md);
+  --group-padding: var(--space-2);
+  border-radius: var(--group-radius);
   background: var(--surface-primary);
-  padding: var(--space-2);
+  padding: var(--group-padding);
   gap: var(--btn-gap-xs);
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
 }
@@ -78,6 +81,10 @@
     background 150ms ease,
     color 150ms ease;
 }
+.cm-media-controls > .cm-media-control {
+  border-radius: max(0px, calc(var(--group-radius) - var(--group-padding)));
+}
+
 .cm-media-control:hover,
 .cm-invalid-embed__control:hover {
   background: var(--surface-hover);

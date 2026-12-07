@@ -41,7 +41,7 @@
   z-index: 2;
 
   background: var(--surface-primary);
-  border-radius: var(--border-radius);
+  border-radius: inherit;
   padding-bottom: 1px;
 }
 

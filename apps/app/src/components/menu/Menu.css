@@ -1,6 +1,6 @@
 .menu {
   --group-radius: var(--radius-xxl);
-  --group-padding: var(--group-padding);
+  --group-padding: var(--space-6);
   gap: var(--space-1);
   display: flex;
   flex-direction: column;
@@ -14,7 +14,7 @@
   background: var(--surface-secondary);
   border-radius: var(--group-radius);
 
-  padding: var(--space-6);
+  padding: var(--group-padding);
 
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-md);
 }

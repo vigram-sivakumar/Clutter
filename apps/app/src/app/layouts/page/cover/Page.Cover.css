@@ -154,7 +154,7 @@
    kebab button owned on its own before Save Position existed. */
 .page__cover__actions {
   --group-radius: var(--radius-md);
-  --group-padding: var(--group-padding);
+  --group-padding: 3px;
   position: absolute;
   top: 8px;
   right: 8px;
@@ -163,7 +163,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 3px; /* Former 2px padding + 1px border. */
+  padding: var(--group-padding); /* Former 2px padding + 1px border. */
   border-radius: var(--group-radius);
 
   opacity: 0;

@@ -187,13 +187,13 @@
    padding, small radius, a thin inset border and a medium shadow. */
 .property-list__url-actions {
   --group-radius: var(--radius-sm);
-  --group-padding: var(--group-padding);
+  --group-padding: var(--space-2);
   display: flex;
   align-items: center;
   gap: var(--space-2);
   flex-shrink: 0;
 
-  padding: var(--space-2);
+  padding: var(--group-padding);
   border-radius: var(--group-radius);
   background: var(--surface-layer);
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
