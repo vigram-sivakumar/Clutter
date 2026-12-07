@@ -18,6 +18,7 @@ import {
 
 import {
   createReferencePreviewExtensions,
+  createReferenceCellPreviewExtensions,
   ReferencePreview,
 } from './ReferencePreview';
 
@@ -350,5 +351,21 @@ describe('Reference.css preview rules', () => {
   it('never puts a margin on an editor line or the preview (CLAUDE.md hard rule)', () => {
     expect(css).not.toMatch(/\.cm-line[^{]*\{[^}]*margin/);
     expect(rule).not.toMatch(/margin/);
+  });
+});
+
+
+describe('reference cell preview', () => {
+  it('uses inline table presentation for an escaped alias and embed rather than raw pipes or another table', () => {
+    const cellExtensions = createReferenceCellPreviewExtensions(() => ({}));
+    const markdown = String.raw`See **bold** [[Target\|Alias]] and ![[Other]]`;
+    const { container } = render(<ReferencePreview markdown={markdown} extensions={cellExtensions} />);
+    const cell = container.querySelector('.reference-cell-preview')!;
+    expect(cell).not.toBeNull();
+    expect(cell.querySelectorAll('.tok-wikilink')).toHaveLength(2);
+    expect(cell.textContent).toContain('Alias');
+    expect(cell.textContent).not.toContain('[[');
+    expect(container.querySelector('table')).toBeNull();
+    expect(viewOf().state.readOnly).toBe(true);
   });
 });
