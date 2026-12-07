@@ -21,6 +21,7 @@ function ThumbnailImage({ src, fallback, showFallbackWhileLoading = false, loadi
           alt=""
           draggable={false}
           loading={loading}
+          // Keep the loading image hidden even before styles are attached (including CSS-free test hosts).
           style={status === 'loading' ? { visibility: 'hidden' } : undefined}
           onLoad={() => setStatus('loaded')}
           onError={() => setStatus('failed')}

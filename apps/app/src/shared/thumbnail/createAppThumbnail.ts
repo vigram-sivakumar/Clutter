@@ -44,9 +44,7 @@ export function createAppThumbnail({ src, fallback, fallbackEmoji, showFallbackW
   image.className = 'app-thumbnail__image';
   image.alt = '';
   image.draggable = false;
-  image.addEventListener('load', () => {
-    loaded();
-  }, { once: true });
+  image.addEventListener('load', loaded, { once: true });
   image.addEventListener('error', () => {
     if (image.parentElement === frame) fail();
   }, { once: true });

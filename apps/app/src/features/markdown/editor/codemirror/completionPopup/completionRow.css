@@ -107,7 +107,6 @@
   color: var(--foreground-tertiary);
 }
 
-
 /* The Show more / Show less toggle row — tertiary foreground for its text and icon. */
 .completion-row--muted,
 .completion-row--muted .completion-row__title,

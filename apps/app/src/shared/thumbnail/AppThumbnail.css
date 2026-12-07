@@ -17,6 +17,8 @@
   height: 100%;
   object-fit: cover;
   border-radius: inherit;
+  /* Decorative image; the enclosing row, link or avatar owns hit testing. */
+  pointer-events: none;
 }
 
 /* Paint the inset edge above the actual image, not behind the replaced element. */

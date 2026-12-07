@@ -106,7 +106,7 @@ describe('Note — sidebar Move wiring', () => {
 });
 
 describe('Note — sidebar Change icon wiring', () => {
-  it("selecting 'Change icon' opens ChangeIconPicker, not a plain menu handler", () => {
+  it("selecting 'Change icon' opens IconPicker, not a plain menu handler", () => {
     const onMenuSelect = vi.fn();
     const onChangeIcon = vi.fn();
     render(<NoteHarness onMenuSelect={onMenuSelect} onChangeIcon={onChangeIcon} />);

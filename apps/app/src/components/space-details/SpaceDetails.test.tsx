@@ -11,7 +11,7 @@ import {
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The Overlay inside SpaceAvatarPicker measures itself with ResizeObserver, which jsdom lacks.
+// The Overlay inside IconPicker measures itself with ResizeObserver, which jsdom lacks.
 vi.stubGlobal(
   'ResizeObserver',
   class {

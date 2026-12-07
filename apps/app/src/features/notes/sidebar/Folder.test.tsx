@@ -101,7 +101,7 @@ describe('Folder — sidebar Move wiring', () => {
 });
 
 describe('Folder — sidebar Change icon wiring', () => {
-  it("selecting 'Change icon' opens ChangeIconPicker, not a plain menu handler", () => {
+  it("selecting 'Change icon' opens IconPicker, not a plain menu handler", () => {
     const onMenuSelect = vi.fn();
     const onChangeIcon = vi.fn();
     render(<FolderHarness onMenuSelect={onMenuSelect} onChangeIcon={onChangeIcon} />);

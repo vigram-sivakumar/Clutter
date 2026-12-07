@@ -79,7 +79,7 @@ function openMenu() {
 }
 
 describe('Tag — sidebar Change icon wiring', () => {
-  it("selecting 'Change icon' opens ChangeIconPicker", () => {
+  it("selecting 'Change icon' opens IconPicker", () => {
     const onChangeIcon = vi.fn();
     render(<TagHarness onChangeIcon={onChangeIcon} />);
 
