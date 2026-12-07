@@ -1,4 +1,4 @@
-import { StateEffect, StateField, type EditorState } from '@codemirror/state';
+import { StateEffect, StateField, Transaction, type EditorState } from '@codemirror/state';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { concealedMediaSources } from '../blockRangeSelection';
@@ -17,7 +17,8 @@ export const semanticBlockMode = StateField.define<boolean>({
     for (const effect of tr.effects) {
       if (effect.is(setSemanticBlockMode)) active = effect.value;
     }
-    return active && !tr.state.readOnly && selectedSemanticBlocks(tr.state) !== null;
+    return active && !tr.state.readOnly && !!ensureSyntaxTree(tr.state, tr.newDoc.length, 100) &&
+      selectedSemanticBlocks(tr.state) !== null;
   },
   provide: field => EditorView.editorAttributes.from(field, active => ({
     'data-semantic-block-selection': active ? 'active' : 'inactive',
@@ -29,7 +30,7 @@ export function inSemanticBlockMode(state: EditorState): boolean {
 }
 
 /** All entry and extension commands use the exact same source resolver. */
-export function applySemanticSelection(view: EditorView, selection: EditorSelection | null, scrollIntoView = true): boolean {
+export function applySemanticSelection(view: EditorView, selection: EditorSelection | null, scrollIntoView = true, recordSelectionHistory = true): boolean {
   if (!selection || view.state.readOnly || view.composing) return false;
   // Let the existing table/token selection filters inspect the exact
   // proposed selection before publishing it. Never enter semantic
@@ -38,6 +39,7 @@ export function applySemanticSelection(view: EditorView, selection: EditorSelect
     selection,
     effects: setSemanticBlockMode.of(true),
     userEvent: 'select.semanticBlock',
+    annotations: recordSelectionHistory ? undefined : Transaction.addToHistory.of(false),
     scrollIntoView,
   });
   if (!tr.state.selection.eq(selection) || !inSemanticBlockMode(tr.state)) return false;
