@@ -35,10 +35,30 @@
   --md-local-card-overhang: var(--md-block-card-overhang);
 }
 
-/* Invalid embeds reserve one pixel at the end of their layout box. */
+/* Default image/PDF boxes reserve the same one-pixel caret clearance
+ * as invalid cards. Allocate it according to their existing alignment;
+ * custom widths and live resize never acquire this compensation.
+ * The image itself retains its measured width/height and crop. */
 .cm-editor[data-semantic-block-paint]
-  > .cm-scroller > .cm-content > .cm-line > .cm-invalid-embed {
+  > .cm-scroller > .cm-content > .cm-line
+  > :is(.cm-invalid-embed, .cm-image-container[data-media-width-default], .cm-pdf-embed-container[data-media-width-default]) {
   --md-local-card-end-reserve: 1px;
+}
+.cm-editor[data-semantic-block-paint]
+  > .cm-scroller > .cm-content > .cm-line
+  > :is(.cm-image-container, .cm-pdf-embed-container)[data-media-width-default][data-align='center'] {
+  --md-local-card-start-reserve: 0.5px;
+  --md-local-card-end-reserve: 0.5px;
+}
+.cm-editor[data-semantic-block-paint]
+  > .cm-scroller > .cm-content > .cm-line
+  > :is(.cm-image-container, .cm-pdf-embed-container)[data-media-width-default][data-align='right'] {
+  --md-local-card-start-reserve: 1px;
+  --md-local-card-end-reserve: 0px;
+}
+.cm-editor[data-semantic-block-paint]
+  > .cm-scroller > .cm-content > .cm-line > .cm-image-container[data-media-width-default] {
+  --md-local-card-overhang: var(--md-block-card-overhang);
 }
 
 .cm-editor[data-semantic-block-paint]
@@ -46,7 +66,7 @@
   > .cm-media-block:is(.cm-note-embed, .cm-invalid-embed, .cm-pdf-embed-container)::before,
 .cm-editor[data-semantic-block-paint]
   > .cm-scroller > .cm-fenced-code-bg-layer .cm-fenced-code-bg::before {
-  inset-inline-start: calc(-1 * var(--md-block-card-overhang));
+  inset-inline-start: calc(-1 * (var(--md-block-card-overhang) + var(--md-local-card-start-reserve, 0px)));
   inset-inline-end: calc(-1 * (var(--md-block-card-overhang) + var(--md-local-card-end-reserve, 0px)));
 }
 
