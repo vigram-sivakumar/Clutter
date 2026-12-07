@@ -478,14 +478,14 @@ describe('shared horizontal rule and embed surface contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('shares the strong border across horizontal rules, secondary surface for code and table fade, and raised surface for resolved embeds', () => {
+  it('shares the strong border across horizontal rules, raised surface for code and resolved embeds, and secondary surface for table fade', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     const editor = read('features/markdown/editor/MarkdownEditor.css');
     const preview = read('features/collection/components/note/preview/NotePageCanvas.css');
     const note = read('features/markdown/editor/codemirror/embed/NoteEmbedWidget.css');
     const pdf = read('features/markdown/editor/codemirror/pdf/PdfEmbedWidget.css');
     const table = read('features/markdown/editor/codemirror/table/tableWidget.css');
-    expect(editor).toMatch(/\.cm-editor \.cm-fenced-code-bg::before\s*\{[^}]*background:\s*var\(--surface-secondary\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
+    expect(editor).toMatch(/\.cm-editor \.cm-fenced-code-bg::before\s*\{[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
     expect(note).toMatch(/\.cm-media-block\.cm-note-embed::before\s*\{[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
     expect(pdf).toMatch(/background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
     expect(editor).toMatch(/\.cm-editor \.cm-hr-labeled__rule\s*\{[^}]*background:\s*var\(--border-strong\)/);

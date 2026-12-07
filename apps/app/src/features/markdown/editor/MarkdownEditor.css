@@ -658,7 +658,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: var(--surface-secondary);
+  background: var(--surface-raised);
   border-radius: var(--md-block-radius);
   pointer-events: none;
   box-shadow: var(--border-inset-subtle);
