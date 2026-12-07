@@ -202,6 +202,56 @@ describe('empty page drag ownership', () => {
     target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0,
       buttons, clientX: x, clientY: y, detail: 1 }));
 
+  it.each([
+    'One', 'A long paragraph with wrapped text', '# Heading',
+    '- Bullet', '1. Numbered', '- [ ] Task', '> Quote', '- [ ]',
+  ])('leaves the entire non-empty editable source line to native text selection: %s', source => {
+    const view = mount(source + '\n\nAfter');
+    const line = view.contentDOM.querySelector<HTMLElement>('.cm-line')!;
+    expect(line).not.toBeNull();
+    expect(view.state.doc.lineAt(view.posAtDOM(line, 0)).text).toBe(source);
+    // Observe the actual document capture owner before jsdom would need
+    // native layout to compute a caret. Both ordinary and selected states
+    // must decline a press anywhere on a non-empty text line.
+    for (const selected of [false, true]) {
+      if (selected) expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+      for (const x of [10, 500, 950]) {
+        let reached = false;
+        const observe = (event: MouseEvent) => {
+          reached = true;
+          expect(event.defaultPrevented).toBe(false);
+          event.stopPropagation();
+        };
+        document.addEventListener('mousedown', observe, { capture: true, once: true });
+        mouse(line, 'mousedown', x, 105, 1);
+        document.removeEventListener('mousedown', observe, true);
+        expect(reached).toBe(true);
+        expect(document.querySelector('.cm-semantic-block-marquee')).toBeNull();
+      }
+    }
+    expect(view.state.doc.toString()).toBe(source + '\n\nAfter');
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('clicks a blank line into text mode but drags from that line into block mode', () => {
+    const { view } = pageFixture();
+    const line = Array.from(view.contentDOM.querySelectorAll<HTMLElement>('.cm-line'))
+      .find(element => view.posAtDOM(element, 0) === 4)!;
+    expect(line).toBeTruthy();
+    vi.spyOn(view, 'posAtCoords').mockReturnValue(4);
+    expect(mouse(line, 'mousedown', 500, 125, 1)).toBe(false);
+    mouse(document, 'mouseup', 500, 125, 0);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(view.state.selection.main.head).toBe(4);
+    expect(mouse(line, 'mousedown', 500, 125, 1)).toBe(false);
+    mouse(document, 'mousemove', 500, 150, 1);
+    mouse(document, 'mouseup', 500, 150, 0);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Two']);
+    expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
   it('captures either body gutter, selects whole blocks, never writes or adds history', () => {
     const { view, body } = pageFixture();
     expect(mouse(body, 'mousedown', 900, 105, 1)).toBe(false);
