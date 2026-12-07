@@ -163,13 +163,14 @@ describe('Collection View → Collection View', () => {
     expect(parentOf('Beta')).toBe(ids.Inner);
   });
 
-  it('no target — and no move — for a note, a folder dropped on itself, the gap between cards, or empty space', async () => {
+  it('no inside target for self, gaps or notes; same-parent notes offer an insertion only', async () => {
     await drag(card(ids.Alpha!), centre(card(ids.Alpha!)), { release: false }); // itself
     expect(feedback()).toHaveLength(0);
     act(() => void fireEvent.pointerMove(document, { pointerId: 1, clientX: 550, clientY: centre(card(ids.Alpha!)).y + 30 })); // the gap below it
     expect(feedback()).toHaveLength(0);
     act(() => void fireEvent.pointerMove(document, { pointerId: 1, clientX: 550, clientY: centre(card(ids.N1!)).y })); // a note
-    expect(feedback()).toHaveLength(0);
+    expect(feedback()).toHaveLength(1);
+    expect(feedback()[0]).toHaveAttribute('data-drop-feedback', 'insert');
     act(() => void fireEvent.pointerMove(document, { pointerId: 1, clientX: 900, clientY: 700 })); // empty space
     expect(feedback()).toHaveLength(0);
     act(() => void fireEvent.pointerUp(document, { pointerId: 1, clientX: 900, clientY: 700 }));
