@@ -1,7 +1,7 @@
 import { StateEffect, StateField, type EditorState } from '@codemirror/state';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { semanticBlockSpan, semanticBlocks, selectedSemanticBlocks } from './semanticBlockRanges';
+import { semanticBlockSpan, semanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, toggleSemanticBlock } from './semanticBlockRanges';
 
 /** Intent only. The selected ranges and their direction live exclusively
  * in EditorState.selection, never in this field. */
@@ -92,4 +92,23 @@ export function leaveSemanticBlockMode(view: EditorView): boolean {
     userEvent: 'select.semanticBlock.exit',
   });
   return true;
+}
+
+/** Shared widget entry point. A widget supplies source provenance, not
+ * independent selection state. Modifier gestures use the same resolver
+ * as the root selection lane. */
+export function selectAtomicBlock(view: EditorView, from: number, to: number,
+  gesture?: Pick<MouseEvent, 'metaKey' | 'ctrlKey' | 'shiftKey'>): boolean {
+  if (view.state.field(semanticBlockMode, false) === undefined || view.state.readOnly || view.composing) return false;
+  const atomic = selectionForAtomicSources(view.state, [{ from, to }]);
+  if (!atomic) return false;
+  const active = inSemanticBlockMode(view.state);
+  const selection = active && (gesture?.metaKey || gesture?.ctrlKey)
+    ? toggleSemanticBlock(view.state, atomic.main.from)
+    : active && gesture?.shiftKey
+      ? semanticBlockSpan(view.state, view.state.selection.main.anchor, atomic.main.from)
+      : atomic;
+  if (!selection) return true; // last-member toggle or protected fold
+  view.focus();
+  return applySemanticSelection(view, selection);
 }
