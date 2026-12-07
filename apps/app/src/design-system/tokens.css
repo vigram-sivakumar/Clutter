@@ -101,6 +101,13 @@
   --md-badge-padding: 0.15em 0.4em;
   --md-block-radius: var(--radius-md);
 
+  /* Shared semantic block surfaces. Keep the card overhang derived from
+     the text selection edge and the smaller object halo. */
+  --md-block-selection-inline: var(--space-6);
+  --md-block-selection-block: var(--space-2);
+  --md-block-object-selection-inline: var(--space-2);
+  --md-block-card-overhang: max(0px, calc(var(--md-block-selection-inline) - var(--md-block-object-selection-inline)));
+
   /* Content width — the shared side-inset every page body (editor,
      collection, title section) centers within; --editor-width-max/
      --collection-width-max are the per-body-type caps layered on top. */
