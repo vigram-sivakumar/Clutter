@@ -198,7 +198,7 @@ export function SpacePage({
         {/* The same way the Space details dialog changes it: click the avatar, pick an emoji or an image. */}
         <div
           ref={avatarRef}
-          className={['space-page__avatar', canChangeAvatar && 'space-page__avatar--editable', missing && 'space-page__avatar--static'].filter(Boolean).join(' ')}
+          className={['space-page__avatar', canChangeAvatar && 'space-page__avatar--editable icon-picker-trigger', missing && 'space-page__avatar--static'].filter(Boolean).join(' ')}
           {...(canChangeAvatar
             ? {
                 role: 'button',
@@ -215,7 +215,7 @@ export function SpacePage({
               }
             : {})}
         >
-          {avatar}
+          <span className="icon-picker-trigger__visual">{avatar}</span>
         </div>
         {canChangeAvatar && (
           <IconPicker

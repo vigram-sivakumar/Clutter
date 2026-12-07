@@ -32,11 +32,6 @@
   align-items: center;
   justify-content: center;
 }
-.page-header-controls__emoji:not(.page-header-controls__emoji--static):hover
-  .app-icon {
-  opacity: var(--opacity-high);
-  transition: opacity 120ms ease;
-}
 
 /* The system-icon slot — same footprint as .page-header-controls__emoji
    above so a system-reserved page's header doesn't jump when compared to

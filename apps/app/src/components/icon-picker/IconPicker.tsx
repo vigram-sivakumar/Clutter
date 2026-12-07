@@ -45,7 +45,7 @@ export function IconPickerContent({
           <EmojiTray showRemove={false} onSelect={onSelect} />
         </div>
         <div className="icon-picker__panel" hidden={tab !== 'image'}>
-          <ImagePickerUpload onSubmit={onUploadImage} extensions={allowUnindexedImages ? undefined : supportedResourceFileExtensions().filter(ext => ext !== 'pdf')} />
+          <ImagePickerUpload buttonVariant="filled" onSubmit={onUploadImage} extensions={allowUnindexedImages ? undefined : supportedResourceFileExtensions().filter(ext => ext !== 'pdf')} />
         </div>
       </div>
     </div>

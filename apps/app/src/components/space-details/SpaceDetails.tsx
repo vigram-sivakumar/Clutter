@@ -325,7 +325,7 @@ export function SpaceDetails({
             (draft.avatar || avatarInitial) && (
               <>
                 <div
-                  className="space-details__avatar-picker"
+                  className="space-details__avatar-picker icon-picker-trigger"
                   role="button"
                   tabIndex={0}
                   aria-label="Change avatar"
@@ -338,15 +338,17 @@ export function SpaceDetails({
                     }
                   }}
                 >
-                  {draft.avatar ? (
-                    <SpaceAvatar
-                      avatar={draft.avatar}
-                      folderName={folderName}
-                      resolveImageUrl={resolveImageUrl}
-                    />
-                  ) : (
-                    avatarInitial
-                  )}
+                  <span className="icon-picker-trigger__visual">
+                    {draft.avatar ? (
+                      <SpaceAvatar
+                        avatar={draft.avatar}
+                        folderName={folderName}
+                        resolveImageUrl={resolveImageUrl}
+                      />
+                    ) : (
+                      avatarInitial
+                    )}
+                  </span>
                 </div>
                 <IconPicker
             removeLabel="Remove avatar"

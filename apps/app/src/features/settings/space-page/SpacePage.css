@@ -23,7 +23,7 @@
   flex-shrink: 0;
   width: var(--space-64);
   height: var(--space-64);
-  cursor: pointer;
+  cursor: default;
 }
 /* A badged avatar (folder missing) is wrapped by SpaceAvatar; the wrapper must fill the box, or the percentage sizes
    below resolve against a shrink-to-fit wrapper and the avatar collapses. */
@@ -43,30 +43,21 @@
 .space-page__avatar .space__avatar.app-thumbnail--borderless {
   background: transparent;
 }
-.space-page__avatar:hover .space__avatar {
-  opacity: 1;
-  transition: opacity 220ms ease;
-}
 .space-page__avatar .space__initial {
   /* Avatar glyph metrics are independent of document typography. */
   font-size: 28px;
   line-height: 36px;
   border-radius: var(--radius-md);
   color: var(--foreground-tertiary);
-  border-radius: var(--radius-md);
   background: var(--surface-layer);
-  opacity: 1;
-  transition: opacity 220ms ease;
 }
 .space-page__avatar .emoji-icon {
   font-size: 36px;
-  opacity: 1;
-  transition: opacity 220ms ease;
 }
-.space-page__avatar:hover .emoji-icon,
-.space-page__avatar:hover .space__initial,
-.space-page__avatar:hover .space__avatar {
-  opacity: var(--opacity-high);
+.space-page__avatar > .icon-picker-trigger__visual {
+  display: flex;
+  width: 100%;
+  height: 100%;
 }
 .space-page__avatar--editable {
   cursor: pointer;
@@ -98,17 +89,12 @@
   align-items: center;
 }
 
-/* A missing Space's avatar can't be changed: no pointer, and none of the hover dimming that invites a click. */
+/* A missing Space's avatar can't be changed: no pointer or hover animation. */
 .space-page__avatar--static,
 .space-page__avatar--static .space__avatar,
 .space-page__avatar--static .space__initial,
 .space-page__avatar--static .emoji-icon {
   cursor: default;
-}
-.space-page__avatar--static:hover .emoji-icon,
-.space-page__avatar--static:hover .space__initial,
-.space-page__avatar--static:hover .space__avatar {
-  opacity: 1;
 }
 
 /* The Space's full path: one string on one line; the global `truncate` utility cuts it with an ellipsis when it is too long.

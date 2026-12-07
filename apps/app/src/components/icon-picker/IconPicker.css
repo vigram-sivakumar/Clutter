@@ -46,6 +46,18 @@
 .icon-picker .image-picker-upload {
   padding-block: 24px;
 }
-.icon-picker .image-picker-upload .button--primary {
-  background: var(--surface-tertiary);
+
+/* Animate only the visual; the clickable area and overlay anchor stay fixed. */
+.icon-picker-trigger .icon-picker-trigger__visual {
+  transition: transform 180ms ease;
+}
+.icon-picker-trigger:hover .icon-picker-trigger__visual {
+  transform: scale(0.94);
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-picker-trigger .icon-picker-trigger__visual,
+  .icon-picker-trigger:hover .icon-picker-trigger__visual {
+    transition: none;
+    transform: none;
+  }
 }

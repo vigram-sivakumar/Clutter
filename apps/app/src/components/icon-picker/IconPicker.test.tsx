@@ -50,6 +50,8 @@ describe('IconPicker', () => {
 
     fireEvent.click(screen.getByText('Image'));
     expect(screen.getByText('Upload')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Upload' })).toHaveClass('button--filled');
+    expect(screen.getByRole('button', { name: 'Upload' })).not.toHaveClass('button--primary');
     expect(screen.getByPlaceholderText('Search emoji')).not.toBeVisible();
 
     fireEvent.click(screen.getByText('Emoji'));

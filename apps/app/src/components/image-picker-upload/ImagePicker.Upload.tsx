@@ -5,9 +5,10 @@ import './ImagePicker.Upload.css';
 interface ImagePickerUploadProps {
   onSubmit: (filePath: string) => void;
   extensions?: readonly string[];
+  buttonVariant?: 'primary' | 'filled';
 }
 
-export function ImagePickerUpload({ onSubmit, extensions = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif'] }: ImagePickerUploadProps) {
+export function ImagePickerUpload({ onSubmit, extensions = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif'], buttonVariant = 'primary' }: ImagePickerUploadProps) {
   const handleSelect = async () => {
     const filePath = await open({
       multiple: false,
@@ -27,7 +28,7 @@ export function ImagePickerUpload({ onSubmit, extensions = ['png', 'jpg', 'jpeg'
 
   return (
     <div className="image-picker-upload">
-      <Button variant="primary" onClick={handleSelect}>
+      <Button variant={buttonVariant} onClick={handleSelect}>
         Upload
       </Button>
       <span className="input__hint">Select an image from your computer</span>

@@ -48,11 +48,14 @@
   user-select: none;
   -webkit-user-select: none;
   cursor: pointer;
-
-  transition: opacity 120ms ease;
 }
-.space-details__avatar-picker:hover {
-  opacity: var(--opacity-high);
+.space-details__avatar-picker > .icon-picker-trigger__visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
 }
 /* AppIcon's wrapper is a fixed small box (slotSize isn't wired to CSS) that squeezes the svg to fit,
    so the avatar's icon needs its wrapper sized like the page header's big icon does. */

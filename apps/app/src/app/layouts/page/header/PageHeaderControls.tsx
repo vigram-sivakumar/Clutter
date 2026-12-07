@@ -132,7 +132,7 @@ export function PageHeaderControls({
       {hasIdentity && onSelectEmoji && (
         <>
           <Button
-            className="page-header-controls__emoji"
+            className="page-header-controls__emoji icon-picker-trigger"
             ref={emojiButtonRef}
             isIconOnly
             variant="ghost"
@@ -140,7 +140,7 @@ export function PageHeaderControls({
             aria-label={onUploadIcon ? 'Change icon' : 'Change emoji'}
             onClick={() => setEmojiPickerOpen(true)}
             >
-            <AppIcon emoji={emoji} iconImage={iconImage} icon={iconImage ? identityFallbackIcon ?? 'image' : undefined} size={64} thumbnailSize={72} thumbnailRadius={12} />
+            <AppIcon className="icon-picker-trigger__visual" emoji={emoji} iconImage={iconImage} icon={iconImage ? identityFallbackIcon ?? 'image' : undefined} size={64} thumbnailSize={72} thumbnailRadius={12} />
           </Button>
           <IconPicker
             anchorRef={emojiButtonRef}
