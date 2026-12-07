@@ -111,13 +111,23 @@
   overflow: hidden;
 }
 
-/* The card supplies its interaction state to the shared leading grid.
- * The checkbox occupies the icon's original space, not an overlay. */
+/* Both selection placements use the same visibility state. The default
+ * leading grid swaps the icon in place; the optional corner does not consume layout. */
 .collection-card:is(:hover, :focus-within, [data-context-menu-open='true']),
 .collection-card--checked,
 .collection-card--selecting {
   --collection-leading-rest-visibility: hidden;
   --collection-leading-hover-visibility: visible;
+}
+/* Media-first cards opt in to a corner checkbox, above the hover tint.
+ * The shared checkbox already fills its unchecked circle for image contrast. */
+.collection-card__selection {
+  position: absolute;
+  inset-block-start: var(--space-8);
+  inset-inline-end: var(--space-8);
+  display: flex;
+  z-index: 2;
+  visibility: var(--collection-leading-hover-visibility, hidden);
 }
 .collection-card__plain-heading {
   display: flex;
