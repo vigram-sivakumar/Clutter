@@ -105,6 +105,26 @@ function resolveExtension(url: string, contentType: string | null | undefined): 
   );
 }
 
+/** Shared byte/type/size validation before any remote media is written. Icon
+ * ingress additionally refuses PDFs, even when the URL ends in an image extension. */
+export function validateFetchedRemoteAsset(url: string, fetched: FetchedRemoteAsset, imagesOnly = false) {
+  const { bytes, contentType } = fetched;
+
+  if (bytes.byteLength === 0) {
+    throw new Error(`The download was empty: ${url}`);
+  }
+
+  if (bytes.byteLength > MAX_REMOTE_ASSET_BYTES) {
+    throw new Error(`The file is too large to save (over ${MAX_REMOTE_ASSET_BYTES / (1024 * 1024)} MB): ${url}`);
+  }
+
+  const extension = resolveExtension(url, contentType);
+  if (imagesOnly && classifySupportedResourceFile(`image${extension}`) !== 'image') {
+    throw new Error('Choose a supported image file');
+  }
+  return { bytes, extension };
+}
+
 /** Options for `importRemoteAsset`. */
 export interface ImportRemoteAssetOptions {
   /**
@@ -182,17 +202,7 @@ export async function importRemoteAsset(
     throw new Error('This vault cannot save remote files.');
   }
 
-  const { bytes, contentType } = await fetchRemoteAsset(url);
-
-  if (bytes.byteLength === 0) {
-    throw new Error(`The download was empty: ${url}`);
-  }
-
-  if (bytes.byteLength > MAX_REMOTE_ASSET_BYTES) {
-    throw new Error(`The file is too large to save (over ${MAX_REMOTE_ASSET_BYTES / (1024 * 1024)} MB): ${url}`);
-  }
-
-  const extension = resolveExtension(url, contentType);
+  const { bytes, extension } = validateFetchedRemoteAsset(url, await fetchRemoteAsset(url));
   const stem =
     (options.displayName ? sanitizeAssetDisplayName(options.displayName) : null) ?? remoteAssetStem(url);
   const assetsDir = `${vaultRoot}/${ASSETS_DIRECTORY_NAME}`;

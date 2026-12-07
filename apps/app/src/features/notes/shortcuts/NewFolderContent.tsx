@@ -51,7 +51,7 @@ export function renameLabels(noun: 'folder' | 'note' | 'file'): NewFolderContent
   };
 }
 
-/** The source path is a staged native picker choice, never persisted metadata. */
+/** The source is a staged native file path or web URL, never persisted metadata. */
 export type IconImageEdit =
   | { readonly kind: 'upload'; readonly path: string }
   | { readonly kind: 'clear' };

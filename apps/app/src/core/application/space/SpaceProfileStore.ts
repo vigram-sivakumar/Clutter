@@ -2,7 +2,7 @@ import {
   mergeAndWriteWorkspaceStateFile,
   readWorkspaceStateFileText,
 } from '../../vault/initialize/workspaceStateFile';
-import { copyManagedSpaceAvatar, removeReplacedManagedAvatar } from './managedSpaceAvatar';
+import { importManagedSpaceAvatar, removeReplacedManagedAvatar } from './managedSpaceAvatar';
 import type { VaultFileSystem } from '../../vault/providers/VaultFileSystem';
 import { UuidGenerator } from '../../shared/identity/UuidGenerator';
 
@@ -145,7 +145,7 @@ export async function clearSpaceProfileSettings(
   return true;
 }
 
-/** What `setSpaceProfileAvatar` is asked to make the avatar: an emoji, an image file outside the Space, or none. */
+/** What `setSpaceProfileAvatar` is asked to make the avatar: an emoji, an image file outside the Space or a web image URL, or none. */
 export type SpaceAvatarChange =
   | { readonly type: 'emoji'; readonly emoji: string }
   | { readonly type: 'image'; readonly sourcePath: string }
@@ -201,7 +201,7 @@ export async function setSpaceProfileAvatar(
   if (change?.type === 'emoji') {
     avatar = change;
   } else if (change?.type === 'image') {
-    const image = await copyManagedSpaceAvatar(fileSystem, rootPath, change.sourcePath);
+    const image = await importManagedSpaceAvatar(fileSystem, rootPath, change.sourcePath);
     createdAsset = `${rootPath}/${image.src}`;
     avatar = image;
   }
@@ -299,7 +299,7 @@ export class SpaceProfileStore {
     const result = this.avatarChangeQueue.then(async () => {
       const previous = this.current?.avatar;
       const avatar = change?.type === 'image'
-        ? await copyManagedSpaceAvatar(this.fileSystem, this.rootPath, change.sourcePath)
+        ? await importManagedSpaceAvatar(this.fileSystem, this.rootPath, change.sourcePath)
         : change ?? undefined;
       try {
         const next = await this.setAvatar(avatar);

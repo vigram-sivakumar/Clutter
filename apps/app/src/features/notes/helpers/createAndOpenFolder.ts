@@ -29,7 +29,8 @@ export async function createAndOpenFolder(
   metadata: {
     readonly icon?: string;
     readonly description?: string;
-    readonly imageUpload?: { readonly path: string; readonly importImage: (path: string) => Promise<ImportedIconAsset> };
+    /** Staged native file path or URL; the application imports it on confirmation. */
+    readonly imageUpload?: { readonly path: string; readonly importImage: (source: string) => Promise<ImportedIconAsset> };
   } = {}
 ): Promise<void> {
   if (!isAllowedFolderName(name)) {

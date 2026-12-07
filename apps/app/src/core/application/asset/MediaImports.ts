@@ -10,7 +10,8 @@ import type { FolderOperations } from '../folder/FolderOperations';
 import type { PageOperations } from '../page/PageOperations';
 import type { MembershipSelector } from '../membership/MembershipSelector';
 import { importAsset, importAssetBytes, pastedAssetFileName } from '../../vault/asset/importAsset';
-import { importRemoteAsset } from '../../vault/asset/importRemoteAsset';
+import { importRemoteAsset, remoteAssetStem, validateFetchedRemoteAsset } from '../../vault/asset/importRemoteAsset';
+import { parseWebUrl } from '@shared/helpers/parseWebUrl';
 import { fetchRemoteAsset } from '../../vault/providers/fetchRemoteAsset';
 import { ASSETS_DIRECTORY_NAME } from '../../vault/initialize/ensureAssetsDirectory';
 import { findRemoteImageDisplayName } from './remoteImageDisplayName';
@@ -132,8 +133,13 @@ export class MediaImports {
   }
 
   /** Capture the registered resource from the import lease, not a later lookup of a reusable pathname. */
-  public async importIconAsset(sourceAbsolutePath: string): Promise<ImportedIconAsset> {
-    const { value, resource } = await this.importAttachment(sourceAbsolutePath);
+  public async importIconAsset(source: string): Promise<ImportedIconAsset> {
+    const url = parseWebUrl(source);
+    // Fetch and validate before reserving paths. Use the same attachment
+    // allocator and registration admission as the local upload.
+    const { value, resource } = url
+      ? await this.importRemoteIconAttachment(url.href)
+      : await this.importAttachment(source);
     if (resource.kind !== 'image') throw new Error('The imported image is not available');
     return {
       reference: value.reference,
@@ -147,6 +153,14 @@ export class MediaImports {
         },
       },
     };
+  }
+
+  private async importRemoteIconAttachment(url: string) {
+    const { bytes, extension } = validateFetchedRemoteAsset(url, await fetchRemoteAsset(url), true);
+    const destination = await this.folderOperations.ensureReservedFolder('attachments');
+    return this.admitMediaImport(destination.path, async () => ({
+      reference: await importAssetBytes(this.fileSystem, this.getRootPath(), remoteAssetStem(url) + extension, bytes, destination.path),
+    }), destination.id);
   }
 
   /**

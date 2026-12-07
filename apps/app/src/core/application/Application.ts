@@ -1,3 +1,4 @@
+import { parseWebUrl } from '@shared/helpers/parseWebUrl';
 import { resolveIconImageResource } from './page/iconPatch';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { isFolderConfirmedMissing, probeSpaceFolder } from '../vault/providers/probeSpaceFolder';
@@ -1488,15 +1489,15 @@ export class Application {
 
   /** Prepare an indexed image before a new resource is created. This is the
    * same admitted import used by existing resource icon replacement. */
-  public importResourceIconAsset(sourceAbsolutePath: string): Promise<ImportedIconAsset> {
-    return this.trackWrite(() => this.importIndexedResourceIcon(sourceAbsolutePath));
+  public importResourceIconAsset(source: string): Promise<ImportedIconAsset> {
+    return this.trackWrite(() => this.importIndexedResourceIcon(source));
   }
 
-  private async importIndexedResourceIcon(sourceAbsolutePath: string): Promise<ImportedIconAsset> {
-    if (classifySupportedResourceFile(sourceAbsolutePath) !== 'image') {
+  private async importIndexedResourceIcon(source: string): Promise<ImportedIconAsset> {
+    if (!parseWebUrl(source) && classifySupportedResourceFile(source) !== 'image') {
       throw new Error('Choose a supported image file');
     }
-    const imported = await this.mediaImports.importIconAsset(sourceAbsolutePath);
+    const imported = await this.mediaImports.importIconAsset(source);
     imported.guard.assertCurrent();
     return imported;
   }
@@ -1504,7 +1505,7 @@ export class Application {
   /** One replacement ingress for existing resource icon pickers. Import through
    * the same managed Attachments path, then commit through the owning aggregate.
    * Never clear the old icon on failure. */
-  public setResourceIconFromUpload(kind: 'page' | 'folder', id: string, sourceAbsolutePath: string): Promise<void> {
+  public setResourceIconFromUpload(kind: 'page' | 'folder', id: string, source: string): Promise<void> {
     return this.trackWrite(async () => {
       const page = kind === 'page' ? this.effectivePageState.getPage(id) : undefined;
       const folder = kind === 'folder' ? this.vault.getFolder(id) : undefined;
@@ -1518,7 +1519,7 @@ export class Application {
         icon: page?.icon ?? folder?.metadata.icon ?? null,
         iconImage: page?.iconImage ?? folder?.metadata.iconImage ?? null,
       };
-      const { reference: iconImage, guard } = await this.importIndexedResourceIcon(sourceAbsolutePath);
+      const { reference: iconImage, guard } = await this.importIndexedResourceIcon(source);
       if (kind === 'page') {
         await this.pageOperations.updateMetadata(id, { iconImage }, { expectedIdentity, referenceGuard: guard });
       } else {
