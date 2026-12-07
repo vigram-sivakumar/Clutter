@@ -1,192 +1,193 @@
 import { completionStatus } from '@codemirror/autocomplete';
+import { forceParsing } from '@codemirror/language';
 import { ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view';
 import { hasOpenOverlay } from '../../../../../components/overlay/hooks/useEscape';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { edgeScroll, findVerticalScrollAncestor, visibleScrollBounds } from '../selectionDragScroll';
-import { docRelativeBase, fencedCodeVisualBounds, textBlock } from '../fencedCode/fencedCodeBlockGeometry';
-import { applySemanticSelection, inSemanticBlockMode, selectAtomicBlock } from './semanticBlockMode';
-import { semanticBlockSpan, semanticBlocks, toggleSemanticBlock } from './semanticBlockRanges';
+import { textBlock } from '../fencedCode/fencedCodeBlockGeometry';
+import { focusEditorAtPoint } from '../editorBottomClick';
+import { applySemanticSelection, inSemanticBlockMode, leaveSemanticBlockMode } from './semanticBlockMode';
+import { semanticBlockSpan, semanticBlocks, toggleSemanticBlock, type SemanticBlockRange } from './semanticBlockRanges';
+
+const ATOMIC = new Set(['Table', 'Embed', 'Image']);
+const CONTROLS = 'button, a, input, textarea, select, [role="button"], [data-cell], td, th, .cm-media-control, .cm-pdf-control, .cm-fold-toggle, .cm-table-widget, .cm-media-block';
+const DRAG_THRESHOLD = 5;
+
+interface SurfaceHit {
+  readonly block: SemanticBlockRange | null;
+  readonly clickSelect: boolean;
+  readonly clickFocus: boolean;
+}
+
+/** The actual root-owned visual extent, excluding separator widgets. */
+function blockBounds(view: EditorView, unit: SemanticBlockRange): { top: number; bottom: number } {
+  const owned = (line: ReturnType<EditorView['lineBlockAt']>) => {
+    if (ATOMIC.has(unit.kind) && Array.isArray(line.type)) {
+      return line.type.find(part => part.from < unit.to && part.to > unit.from) ?? line;
+    }
+    return textBlock(line);
+  };
+  return {
+    top: owned(view.lineBlockAt(unit.from)).top,
+    bottom: owned(view.lineBlockAt(unit.to - 1)).bottom,
+  };
+}
+
+/** A vertical sweep selects only intersected editor units, not titles,
+ * properties, whitespace below the last block or a second editor. The
+ * anchor is measured in document coordinates so scrolling cannot move it. */
+export function blockSelectionForSweep(view: EditorView, origin: number, current: number) {
+  const blocks = semanticBlocks(view.state);
+  if (!blocks?.length) return null;
+  const low = Math.min(origin, current), high = Math.max(origin, current);
+  const firstLine = view.lineBlockAtHeight(low);
+  const lastLine = view.lineBlockAtHeight(high);
+  const hits = blocks.filter(unit => {
+    if (unit.to < firstLine.from || unit.from > lastLine.to) return false;
+    const bounds = blockBounds(view, unit);
+    return high >= bounds.top && low < bounds.bottom && bounds.bottom > bounds.top;
+  });
+  if (!hits.length) return null;
+  const first = hits[0], last = hits[hits.length - 1];
+  return current >= origin
+    ? semanticBlockSpan(view.state, first.from, last.from)
+    : semanticBlockSpan(view.state, last.from, first.from);
+}
+
+/** Check actual painted text on this visual line. Text between words,
+ * code indentation, and wrapped text are still native text targets. */
+function isUnusedLineArea(view: EditorView, line: HTMLElement, event: MouseEvent): boolean {
+  const doc = line.ownerDocument;
+  const range = doc.createRange();
+  if (typeof range.getClientRects !== 'function') return false;
+  const walker = doc.createTreeWalker(line, 4); // NodeFilter.SHOW_TEXT
+  let left = Infinity, right = -Infinity;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const parent = node.parentElement;
+    if (!parent || parent.closest('button, [contenteditable="false"], .cm-widgetBuffer')) continue;
+    range.selectNodeContents(node);
+    for (const rect of Array.from(range.getClientRects())) {
+      if (rect.width <= 0 || event.clientY < rect.top || event.clientY > rect.bottom) continue;
+      left = Math.min(left, rect.left);
+      right = Math.max(right, rect.right);
+    }
+  }
+  if (right !== -Infinity) return event.clientX < left - 2 || event.clientX > right + 2;
+  const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+  const caret = pos === null ? null : view.coordsAtPos(pos);
+  return caret !== null && (event.clientX > caret.right + 12 || event.clientX < caret.left - 12);
+}
 
 /**
- * The selection lane lies outside CM6's contentDOM event domain, so
- * mouseSelectionStyle cannot own its initial event. A bounded pointer
- * gesture delivers native EditorSelection ranges, not a second
- * selection model. It never performs block reordering or text dragging.
+ * One root gesture owner. The page's blank space lies outside contentDOM
+ * and its existing mousedown route otherwise places a caret (or appends a
+ * blank line). Capture only inert page/root targets and delay that
+ * ordinary click until mouseup. A drag never calls the caret route.
+ *
+ * Mouse events are the shared WebKit/CM6 editing input path; no invisible
+ * gutter, pointer-capture element, drag handle, or reorder machinery.
  */
 export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
-  private readonly lane: HTMLElement;
   private gesture: AbortController | null = null;
+  private dragging = false;
 
   constructor(private readonly view: EditorView) {
-    const lane = view.dom.ownerDocument.createElement('div');
-    lane.className = 'cm-semantic-selection-lane';
-    lane.setAttribute('aria-hidden', 'true');
-    view.dom.appendChild(lane);
-    lane.addEventListener('pointerdown', this.begin);
-    view.dom.addEventListener('mousedown', this.onSurfaceMouseDown, true);
-    this.lane = lane;
+    // Resolve the page ancestor at event time: EditorView may construct
+    // its plugins before attaching its own DOM to the React host.
+    view.dom.ownerDocument.addEventListener('mousedown', this.begin, true);
   }
 
-  private positionAt(y: number, nearest: boolean): number | null {
-    const view = this.view;
+  private hit(event: MouseEvent): SurfaceHit | null {
+    const view = this.view, target = event.target;
+    if (!(target instanceof Element) || target.closest(CONTROLS)) return null;
+    const root = target.closest('.cm-editor');
+    if (root && root !== view.dom) return null;
+    const page = view.dom.closest('.page__content');
+    const host = view.dom.parentElement;
+    const body = view.dom.closest('.page__body');
+    const inRoot = root === view.dom;
+    if (!inRoot) {
+      // The full page background can be used only when this editor is
+      // its unique editable document root. Never capture another daily
+      // note, a collection, reference card, title input or property.
+      if (target !== host && (!page || !page.contains(target) ||
+          !(target === page || target === body || target.matches('.page__header, .page__properties')))) return null;
+      if (page && Array.from(page.querySelectorAll('.cm-editor[data-semantic-block-selection]'))
+          .some(editor => editor !== view.dom)) return null;
+    } else {
+      const line = target.closest<HTMLElement>('.cm-line');
+      if (line) {
+        // Do not steal a native text drag from a visible token, marker
+        // or any other interactive descendant.
+        if (!isUnusedLineArea(view, line, event)) return null;
+      } else if (target !== view.dom && target !== view.scrollDOM && target !== view.contentDOM &&
+          !target.matches('.cm-block-separator, .cm-lineWrapping')) return null;
+    }
+
+    const y = event.clientY - view.documentTop;
     const blocks = semanticBlocks(view.state);
     if (!blocks?.length) return null;
-    const rect = view.contentDOM.getBoundingClientRect();
-    const blockAtHeight = view.lineBlockAtHeight(y - view.documentTop);
-    // Resolve the height-map source interval, not text hidden behind
-    // a table/media widget or the DOM of a nested editor.
-    const candidates = blocks.filter(block => block.from <= blockAtHeight.to &&
-      block.to >= blockAtHeight.from);
-    for (const block of candidates) {
-      const first = view.lineBlockAt(block.from);
-      const last = view.lineBlockAt(block.to - 1);
-      const owned = (line: typeof first) => {
-        if (['Table', 'Embed', 'Image'].includes(block.kind) && Array.isArray(line.type)) {
-          return line.type.find(part => part.from < block.to && part.to > block.from) ?? line;
-        }
-        return textBlock(line);
-      };
-      const top = view.documentTop + owned(first).top;
-      const bottom = view.documentTop + owned(last).bottom;
-      if (y >= top && y < bottom) return block.from;
-    }
-    if (!nearest) return null;
-    if (y <= rect.top) return blocks[0].from;
-    if (y >= rect.bottom) return blocks[blocks.length - 1].from;
-    // In a separator gap, retain the nearest complete source unit.
-    const probe = view.posAndSideAtCoords({
-      x: rect.left + 1, y,
-    }, false).pos;
-    let best = blocks[0];
-    let distance = Infinity;
-    for (const block of blocks) {
-      const next = Math.min(Math.abs(probe - block.from), Math.abs(probe - block.to));
-      if (next < distance) { best = block; distance = next; }
-    }
-    return best.from;
-  }
-
-
-  /** The code card is editable: only pixels beyond the rendered code
-   * are a block-selection target. Use actual visual-line text rectangles
-   * (wrapping, proportional syntax tokens, zoom and scrolling), not
-   * character counts or a guessed monospace width. */
-  private isEmptyCodeArea(line: HTMLElement, event: MouseEvent): boolean {
-    const doc = line.ownerDocument;
-    const range = doc.createRange();
-    if (typeof range.getClientRects !== 'function') return false;
-    const walker = doc.createTreeWalker(line, 4); // NodeFilter.SHOW_TEXT
-    let hasTextAtY = false, right = -Infinity, left = Infinity;
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const parent = node.parentElement;
-      if (!parent || parent.closest('button, [contenteditable="false"], .cm-widgetBuffer')) continue;
-      range.selectNodeContents(node);
-      for (const rect of Array.from(range.getClientRects())) {
-        if (rect.width <= 0 || event.clientY < rect.top || event.clientY > rect.bottom) continue;
-        hasTextAtY = true;
-        right = Math.max(right, rect.right);
-        left = Math.min(left, rect.left);
-      }
-    }
-    // A click in the normal editable column of an empty physical line
-    // is still a caret target. Preserve that essential code-edit path.
-    if (!hasTextAtY) {
-      const position = this.view.posAtCoords({ x: event.clientX, y: event.clientY });
-      const caret = position === null ? null : this.view.coordsAtPos(position);
-      return caret !== null && event.clientX > caret.right + 12;
-    }
-    return event.clientX > right + 2 || event.clientX < left - 2;
-  }
-
-  private onSurfaceMouseDown = (event: MouseEvent): void => {
-    const view = this.view;
-    const target = event.target;
-    if (event.button !== 0 || event.detail > 1 || event.defaultPrevented || event.altKey ||
-        view.state.readOnly || view.composing || hasOpenOverlay() || completionStatus(view.state) !== null ||
-        !(target instanceof Element) || target.closest('.cm-editor') !== view.dom ||
-        target.closest('button, a, input, textarea, select, [role="button"], [data-cell], td, th, .cm-media-control, .cm-pdf-control, .cm-table-widget, .cm-media-block, .cm-semantic-selection-lane')) return;
-    const content = view.contentDOM.getBoundingClientRect();
-    if (event.clientX < content.left || event.clientX > content.right ||
-        event.clientY < content.top || event.clientY > content.bottom) return;
-    const blocks = semanticBlocks(view.state);
-    if (!blocks) return;
-    // A narrow media card may leave unused space in its owned physical
-    // line. Use widget provenance and real vertical geometry. Never
-    // intercept the widget's own controls, double-click or resize path.
-    for (const widget of Array.from(view.contentDOM.querySelectorAll<HTMLElement>(
-      '.cm-media-block[data-block-range-from][data-block-range-to], .cm-table-widget[data-block-range-from][data-block-range-to]'))) {
-      if (widget.closest('.cm-editor') !== view.dom) continue;
-      if (widget.dataset.sourceRevealed === 'true' || widget.dataset.imageSourceRevealed === 'true') continue;
-      const rect = widget.getBoundingClientRect();
-      if (event.clientY < rect.top || event.clientY >= rect.bottom ||
-          (event.clientX >= rect.left && event.clientX <= rect.right)) continue;
-      if (selectAtomicBlock(view, Number(widget.dataset.blockRangeFrom), Number(widget.dataset.blockRangeTo), event)) {
-        event.preventDefault(); event.stopPropagation(); return;
-      }
-    }
-    // No paragraph/list/quote hit testing. Only a top-level fenced
-    // card is eligible for this new empty-area interaction.
-    const line = target.closest<HTMLElement>('.cm-line.cm-code-block-line');
-    if (!line || !this.isEmptyCodeArea(line, event)) return;
-    const y = event.clientY - docRelativeBase(view).top;
+    const line = view.lineBlockAtHeight(y);
     const block = blocks.find(unit => {
-      if (unit.kind !== 'FencedCode') return false;
-      const bounds = fencedCodeVisualBounds(view, unit);
+      if (unit.to < line.from || unit.from > line.to) return false;
+      const bounds = blockBounds(view, unit);
       return y >= bounds.top && y < bounds.bottom;
-    });
-    if (block && selectAtomicBlock(view, block.from, block.to, event)) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-  };
+    }) ?? null;
+    // Single click on an atomic block's unused line/card area selects it.
+    // Ordinary prose single-click retains the existing caret contract.
+    const clickSelect = !!block && (ATOMIC.has(block.kind) || block.kind === 'FencedCode');
+    const clickFocus = inRoot || target === host || target === body;
+    return { block, clickSelect, clickFocus };
+  }
 
-  private begin = (event: PointerEvent) => {
+  private begin = (event: MouseEvent): void => {
     const view = this.view;
-    if (event.button !== 0 || !event.isPrimary || event.pointerType === 'touch' ||
-        event.altKey || view.state.readOnly || view.composing ||
+    if (event.button !== 0 || event.detail > 1 || event.defaultPrevented || event.altKey ||
+        view.state.readOnly || view.composing || !view.dom.isConnected ||
         hasOpenOverlay() || completionStatus(view.state) !== null) return;
-    this.cancel();
-    const position = this.positionAt(event.clientY, false);
-    if (position === null) return;
+    // Complete the existing incremental parse once at gesture entry;
+    // a viewport-limited tree is not a permanent selection failure.
+    const target = event.target;
+    if (!(target instanceof Element) || !(view.dom.contains(target) ||
+        view.dom.closest('.page__content')?.contains(target) || target === view.dom.parentElement)) return;
+    if (!semanticBlocks(view.state)) forceParsing(view, view.state.doc.length, 100);
+    const hit = this.hit(event);
+    if (!hit) return;
     const active = inSemanticBlockMode(view.state);
     const toggle = event.metaKey || event.ctrlKey;
-    if ((toggle || event.shiftKey) && !active) return;
-    if (toggle && event.shiftKey) return;
-    const anchor = active && event.shiftKey ? view.state.selection.main.anchor : position;
-    const selection = toggle ? toggleSemanticBlock(view.state, position) :
-      semanticBlockSpan(view.state, anchor, position);
-    if (!selection) return;
-
+    if (toggle || event.shiftKey) {
+      if (!active || !hit.block || (toggle && event.shiftKey)) return;
+      const selection = toggle ? toggleSemanticBlock(view.state, hit.block.from)
+        : semanticBlockSpan(view.state, view.state.selection.main.anchor, hit.block.from);
+      event.preventDefault(); event.stopPropagation();
+      if (selection) applySemanticSelection(view, selection);
+      return;
+    }
+    this.cancel();
     event.preventDefault();
     event.stopPropagation();
-    // The current cell owner must release its interaction before the
-    // root becomes the selection target. Do not edit any cell source.
-    view.plugin(tableCellEditor)?.close();
-    view.focus();
-    if (!applySemanticSelection(view, selection)) return;
-    if (toggle || event.shiftKey) return;
-
-    const doc = view.dom.ownerDocument;
-    const win = doc.defaultView;
+    const doc = view.dom.ownerDocument, win = doc.defaultView;
     if (!win) return;
     const abort = new AbortController();
     this.gesture = abort;
-    const id = event.pointerId;
     const originX = event.clientX, originY = event.clientY;
-    let x = originX, y = originY, moved = false, frame = 0;
+    const origin = originY - view.documentTop;
+    const initialDoc = view.state.doc;
+    let y = originY, frame = 0;
     const scrollport = findVerticalScrollAncestor(view.scrollDOM);
     const options = { capture: true, signal: abort.signal };
-    const hit = (cy: number) => {
-      const head = this.positionAt(cy, true);
-      if (head === null) return;
-      const range = semanticBlockSpan(view.state, anchor, head);
-      if (range && !view.state.selection.eq(range)) applySemanticSelection(view, range);
+    const selectAt = () => {
+      const selection = blockSelectionForSweep(view, origin, y - view.documentTop);
+      if (!selection) return;
+      if (!inSemanticBlockMode(view.state) || !view.state.selection.eq(selection)) {
+        applySemanticSelection(view, selection);
+      }
     };
     const tick = () => {
       if (abort.signal.aborted) return;
       if (!view.dom.isConnected || view.state.readOnly || view.composing ||
-          !inSemanticBlockMode(view.state)) { this.cancel(); return; }
-      if (moved && scrollport) {
+          view.state.doc !== initialDoc || hasOpenOverlay()) { this.cancel(); return; }
+      if (this.dragging && scrollport) {
         const bounds = visibleScrollBounds(scrollport.getBoundingClientRect(),
           scrollport.clientWidth, scrollport.clientHeight, win.innerWidth, win.innerHeight);
         if (bounds) {
@@ -194,50 +195,58 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
           if (dy) {
             const before = scrollport.scrollTop;
             scrollport.scrollTop += dy;
-            if (before !== scrollport.scrollTop) {
-              hit(Math.max(bounds.top + 1, Math.min(bounds.bottom - 1, y)));
-            }
+            if (scrollport.scrollTop !== before) selectAt();
           }
         }
       }
-      if (!abort.signal.aborted) frame = win.requestAnimationFrame(tick);
+      frame = win.requestAnimationFrame(tick);
     };
-    try { this.lane.setPointerCapture?.(id); } catch { /* synthetic pointer */ }
-    frame = win.requestAnimationFrame(tick);
-    abort.signal.addEventListener('abort', () => {
-      win.cancelAnimationFrame(frame);
-      try {
-        if (this.lane.hasPointerCapture?.(id)) this.lane.releasePointerCapture(id);
-      } catch { /* pointer already ended */ }
-    }, { once: true });
-    doc.addEventListener('pointermove', next => {
-      if (next.pointerId !== id) return;
+    doc.addEventListener('mousemove', next => {
       if (!(next.buttons & 1)) { this.cancel(); return; }
-      x = next.clientX; y = next.clientY;
-      moved ||= Math.hypot(x - originX, y - originY) >= 5;
-      if (moved) hit(y);
-      next.preventDefault();
+      y = next.clientY;
+      if (!this.dragging && Math.hypot(next.clientX - originX, y - originY) >= DRAG_THRESHOLD) {
+        this.dragging = true;
+        view.plugin(tableCellEditor)?.close();
+        view.focus();
+        frame = win.requestAnimationFrame(tick);
+      }
+      if (this.dragging) selectAt();
+      next.preventDefault(); next.stopPropagation();
     }, options);
-    const finish = (next: PointerEvent) => { if (next.pointerId === id) this.cancel(); };
-    doc.addEventListener('pointerup', finish, options);
-    doc.addEventListener('pointercancel', finish, options);
+    doc.addEventListener('mouseup', next => {
+      if (next.button !== 0) return;
+      const dragged = this.dragging;
+      if (dragged) { y = next.clientY; selectAt(); }
+      this.cancel();
+      next.preventDefault(); next.stopPropagation();
+      if (dragged || view.state.doc !== initialDoc || view.state.readOnly) return;
+      if (hit.clickSelect && hit.block) {
+        view.plugin(tableCellEditor)?.close();
+        view.focus();
+        applySemanticSelection(view, semanticBlockSpan(view.state, hit.block.from, hit.block.from));
+      } else if (hit.clickFocus) {
+        if (inSemanticBlockMode(view.state)) leaveSemanticBlockMode(view);
+        focusEditorAtPoint(view, originX, originY);
+      }
+    }, options);
+    // Do not let a mouse gesture outlive a native window/focus transition.
     win.addEventListener('blur', () => this.cancel(), { signal: abort.signal });
+    abort.signal.addEventListener('abort', () => win.cancelAnimationFrame(frame), { once: true });
   };
 
   private cancel(): void {
     this.gesture?.abort();
     this.gesture = null;
+    this.dragging = false;
   }
 
   update(update: ViewUpdate): void {
     if (update.docChanged || update.state.readOnly || update.view.composing ||
-        (update.selectionSet && !inSemanticBlockMode(update.state))) this.cancel();
+        (this.dragging && update.selectionSet && !inSemanticBlockMode(update.state))) this.cancel();
   }
 
   destroy(): void {
     this.cancel();
-    this.view.dom.removeEventListener('mousedown', this.onSurfaceMouseDown, true);
-    this.lane.removeEventListener('pointerdown', this.begin);
-    this.lane.remove();
+    this.view.dom.ownerDocument.removeEventListener('mousedown', this.begin, true);
   }
 });
