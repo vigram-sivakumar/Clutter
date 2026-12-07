@@ -97,7 +97,7 @@ import { WelcomeContentService, type WelcomeContentServiceDeps } from './welcome
 import { bundledWelcomeManifest } from './welcome-content/welcomeContentManifest';
 import type { CoverCredit } from '../vault/models/PageMetadata';
 import type { SaveToVaultResult } from './asset/saveRemoteImage';
-import { MediaImports } from './asset/MediaImports';
+import { MediaImports, type ImportedIconAsset } from './asset/MediaImports';
 import { InFlightPaths } from '../vault/providers/InFlightPaths';
 import { attachDevTools } from '@devtools/index';
 
@@ -1488,17 +1488,17 @@ export class Application {
 
   /** Prepare an indexed image before a new resource is created. This is the
    * same admitted import used by existing resource icon replacement. */
-  public importResourceIconAsset(sourceAbsolutePath: string): Promise<string> {
+  public importResourceIconAsset(sourceAbsolutePath: string): Promise<ImportedIconAsset> {
     return this.trackWrite(() => this.importIndexedResourceIcon(sourceAbsolutePath));
   }
 
-  private async importIndexedResourceIcon(sourceAbsolutePath: string): Promise<string> {
+  private async importIndexedResourceIcon(sourceAbsolutePath: string): Promise<ImportedIconAsset> {
     if (classifySupportedResourceFile(sourceAbsolutePath) !== 'image') {
       throw new Error('Choose a supported image file');
     }
-    const iconImage = await this.mediaImports.importCoverAsset(sourceAbsolutePath);
-    if (!this.resolveIconImageForDisplay(iconImage)) throw new Error('The imported image is not available');
-    return iconImage;
+    const imported = await this.mediaImports.importIconAsset(sourceAbsolutePath);
+    imported.guard.assertCurrent();
+    return imported;
   }
 
   /** One replacement ingress for existing resource icon pickers. Import through
@@ -1518,11 +1518,11 @@ export class Application {
         icon: page?.icon ?? folder?.metadata.icon ?? null,
         iconImage: page?.iconImage ?? folder?.metadata.iconImage ?? null,
       };
-      const iconImage = await this.importIndexedResourceIcon(sourceAbsolutePath);
+      const { reference: iconImage, guard } = await this.importIndexedResourceIcon(sourceAbsolutePath);
       if (kind === 'page') {
-        await this.pageOperations.updateMetadata(id, { iconImage }, { expectedIdentity });
+        await this.pageOperations.updateMetadata(id, { iconImage }, { expectedIdentity, referenceGuard: guard });
       } else {
-        await this.folderOperations.updateMetadata(id, { iconImage }, { expectedIdentity });
+        await this.folderOperations.updateMetadata(id, { iconImage }, { expectedIdentity, guard });
       }
     });
   }

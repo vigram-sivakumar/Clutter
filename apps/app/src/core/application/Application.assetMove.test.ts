@@ -692,6 +692,38 @@ describe('resource image icon upload', () => {
     expect(vault.getFolder(f.id)?.metadata.iconImage).toBeNull();
   });
 
+  it('refuses a page icon whose registered asset is archived before the metadata mutation', async () => {
+    const p = note('icon-note', 'Body');
+    const { application, vault, fileSystem, text } = await openSpace({ pages: [p] });
+    fileSystem.seedFile('/external/logo.png', 'image-bytes');
+    await application.pageOperations.updateMetadata(p.id, { icon: '⭐' });
+    const update = application.pageOperations.updateMetadata.bind(application.pageOperations);
+    vi.spyOn(application.pageOperations, 'updateMetadata').mockImplementationOnce(async (id, patch, options) => {
+      const asset = vault.getResourceByPath(ROOT + '/' + patch.iconImage)!;
+      await application.resourceOperations.archiveResource(asset.id);
+      return update(id, patch, options);
+    });
+    await expect(application.setResourceIconFromUpload('page', p.id, '/external/logo.png')).rejects.toThrow('location is no longer current');
+    expect(vault.getPage(p.id)?.metadata.icon).toBe('⭐');
+    expect(await text(p.path)).not.toContain('iconImage:');
+  });
+
+  it('refuses a folder icon whose imported asset is archived before its metadata mutation', async () => {
+    const f = folder('icon-folder', 'Icon folder');
+    const { application, vault, fileSystem } = await openSpace({ folders: [f] });
+    fileSystem.seedFile('/external/logo.png', 'image-bytes');
+    await application.folderOperations.updateMetadata(f.id, { icon: '📁' });
+    const update = application.folderOperations.updateMetadata.bind(application.folderOperations);
+    vi.spyOn(application.folderOperations, 'updateMetadata').mockImplementationOnce(async (id, patch, options) => {
+      const asset = vault.getResourceByPath(ROOT + '/' + patch.iconImage)!;
+      await application.resourceOperations.archiveResource(asset.id);
+      return update(id, patch, options);
+    });
+    await expect(application.setResourceIconFromUpload('folder', f.id, '/external/logo.png')).rejects.toThrow('location is no longer current');
+    expect(vault.getFolder(f.id)?.metadata.icon).toBe('📁');
+    expect(vault.getFolder(f.id)?.metadata.iconImage ?? null).toBeNull();
+  });
+
   it('refuses unsupported files before importing or replacing an existing icon', async () => {
     const p = note('icon-note', 'Body');
     const { application, vault, fileSystem } = await openSpace({ pages: [p] });

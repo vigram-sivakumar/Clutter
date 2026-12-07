@@ -134,8 +134,8 @@ describe('ActiveSpaceSettingsDialog: the persistent Settings shell', () => {
     Reflect.set(application, 'rootPath', root);
     application.attachVault(vault, new PageCreator(new UuidGenerator(), new PageFactory()), new DailyNoteService());
     const id = await application.folderOperations.create('Projects', null);
-    const reference = await application.importResourceIconAsset('/outside/logo.svg');
-    await application.folderOperations.updateMetadata(id, { iconImage: reference });
+    const { reference, guard } = await application.importResourceIconAsset('/outside/logo.svg');
+    await application.folderOperations.updateMetadata(id, { iconImage: reference }, { guard });
     const spaces = spacesApi(root, { [root]: 'Alpha' });
     const { rerender } = render(<Page spaces={spaces} application={application} />);
     fireEvent.click(within(document.querySelector('.settings-sidebar') as HTMLElement).getByText('Notes'));

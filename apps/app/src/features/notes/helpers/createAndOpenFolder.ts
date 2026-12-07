@@ -1,3 +1,4 @@
+import type { ImportedIconAsset } from '@core/application/asset/MediaImports';
 import type { FolderOperations } from '@core/application/folder/FolderOperations';
 
 /**
@@ -28,7 +29,7 @@ export async function createAndOpenFolder(
   metadata: {
     readonly icon?: string;
     readonly description?: string;
-    readonly imageUpload?: { readonly path: string; readonly importImage: (path: string) => Promise<string> };
+    readonly imageUpload?: { readonly path: string; readonly importImage: (path: string) => Promise<ImportedIconAsset> };
   } = {}
 ): Promise<void> {
   if (!isAllowedFolderName(name)) {
@@ -37,15 +38,18 @@ export async function createAndOpenFolder(
   const { icon, description, imageUpload } = metadata;
   // Do not create a folder that cannot receive its selected icon. Selection
   // and cancellation themselves never reach this import boundary.
-  const iconImage = imageUpload ? await imageUpload.importImage(imageUpload.path) : undefined;
+  const imported = imageUpload ? await imageUpload.importImage(imageUpload.path) : undefined;
+  const iconImage = imported?.reference;
+  imported?.guard.assertCurrent();
   const parentId = typeof parent === 'function' ? await parent() : parent;
+  imported?.guard.assertCurrent();
   const id = await folderOperations.create(name, parentId);
 
   if (icon !== undefined || iconImage !== undefined || description !== undefined) {
     await folderOperations.updateMetadata(id, {
       ...(iconImage !== undefined ? { iconImage } : icon !== undefined ? { icon } : {}),
       ...(description !== undefined ? { description } : {}),
-    });
+    }, imported && { guard: imported.guard, expectedIdentity: { icon: null, iconImage: null } });
   }
 
   await folderOperations.open(id);

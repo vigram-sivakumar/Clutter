@@ -2586,7 +2586,19 @@ export class PageOperations {
     // `unownedLines`, in the same create.
     const { unownedFrontmatter, ...metadataPatch } = patch;
 
-    await this.persistDraft(pageId, descriptor, body, metadataPatch, unownedFrontmatter);
+    // An upload that loses a promotion race must never merge its stale full
+    // draft body. The admitted create refuses instead of overwriting the winner.
+    const referenceGuard = options.referenceGuard;
+    const guardedDraft = referenceGuard && options.expectedIdentity ? {
+      ...referenceGuard,
+      assertCurrent: () => {
+        referenceGuard.assertCurrent();
+        if (this.vault.getPage(pageId) || !this.draftFor(pageId)) {
+          throw new Error('The note changed while the image was being imported; choose the icon again');
+        }
+      },
+    } : referenceGuard;
+    await this.persistDraft(pageId, descriptor, body, metadataPatch, unownedFrontmatter, guardedDraft);
   }
 
   /**
@@ -3221,7 +3233,8 @@ export class PageOperations {
     body: string,
     metadataPatch?: Partial<EditablePageMetadata>,
     /** Raw frontmatter lines of custom properties, for a draft whose first change is a property — written in the same create. */
-    unownedLines?: readonly string[]
+    unownedLines?: readonly string[],
+    referenceGuard?: ReferenceMutationGuard
   ): Promise<Page> {
     const destination = descriptor.deterministicPath
       ? {
@@ -3261,6 +3274,7 @@ export class PageOperations {
       path: destination.path,
       parentId: destination.parentId,
       content,
+      ...(referenceGuard && { referenceGuard }),
     });
 
     if (result.status !== 'saved') {

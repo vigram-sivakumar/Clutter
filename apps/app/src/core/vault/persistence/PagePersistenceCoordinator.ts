@@ -117,6 +117,7 @@ export type PersistenceOperation =
       readonly path: string;
       readonly parentId: string | null;
       readonly content: string;
+      readonly referenceGuard?: ReferenceMutationGuard;
     }
   | { readonly kind: 'archive'; readonly editProof?: StructuralEditProof }
   // `conflict: 'inbox'` is the answer to a RestoreConflictError (the original path is taken by
@@ -557,7 +558,7 @@ export class PagePersistenceCoordinator {
               // For guarded body transforms, inspect the admitted source
               // before the one asynchronous dependency validation below.
               current.operation.referenceGuard.assertCurrent();
-            } else if (current.operation.kind === 'save' || current.operation.kind === 'update-folder-metadata') {
+            } else if (current.operation.kind === 'save' || current.operation.kind === 'update-folder-metadata' || current.operation.kind === 'create') {
               const validation = this.validateReferenceGuard(current.operation.referenceGuard);
               if (validation) await validation;
             }
@@ -625,7 +626,7 @@ export class PagePersistenceCoordinator {
     const plan = (source?: string, destination?: Destination): AdmissionPlan => ({
       operation,
       paths: [...(source ? [source] : []), ...(destination ? [destination.path] : []),
-        ...(source && (operation.kind === 'save' || operation.kind === 'update-folder-metadata') ? operation.referenceGuard?.paths ?? [] : [])],
+        ...(source && (operation.kind === 'save' || operation.kind === 'update-folder-metadata' || operation.kind === 'create') ? operation.referenceGuard?.paths ?? [] : [])],
       destination,
     });
     const ensure = (dependency: ReservedFolderId | 'assets-fallback'): AdmissionPlan =>
@@ -648,7 +649,7 @@ export class PagePersistenceCoordinator {
         }
         const path = operation.parentId === null ? operation.path :
           `${resolveFolderPathOrRoot(this.vault, operation.parentId)}/${VaultPath.filename(operation.path)}`;
-        return { operation: { ...operation, path }, paths: [path] };
+        return { operation: { ...operation, path }, paths: [path, ...(operation.kind === 'create' ? operation.referenceGuard?.paths ?? [] : [])] };
       }
       case 'ensure-reserved-folder':
         return plan(`${this.vault.root}/${reservedFolderRelativePath(operation.reservedFolderId)}`);

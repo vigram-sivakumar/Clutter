@@ -328,6 +328,18 @@ describe('a new note declares no properties and no cover until they are explicit
 
 
 describe('draft image identity', () => {
+  it('does not promote a draft when its imported asset dependency is no longer current', async () => {
+    const projects = makeFolder('icon-projects', `${ROOT}/Icon Projects`, null);
+    const ctx = setup([projects]);
+    const id = await ctx.pageOperations.openDraft({ folderId: projects.id });
+    const guard = { paths: [ROOT + '/Attachments/logo.png'], assertCurrent: () => { throw new Error('asset moved'); } };
+    await expect(ctx.pageOperations.updateMetadata(id, { iconImage: 'Attachments/logo.png' }, {
+      expectedIdentity: { icon: null, iconImage: null }, referenceGuard: guard,
+    })).rejects.toThrow('asset moved');
+    expect(ctx.vault.getPage(id)).toBeUndefined();
+    expect(ctx.pageOperations.getDraft(id)).toBeDefined();
+  });
+
   it('does not promote an empty draft on remove, promotes on image selection, and replaces it with emoji', async () => {
     const projects = makeFolder('icon-projects', `${ROOT}/Icon Projects`, null);
     const ctx = setup([projects]);

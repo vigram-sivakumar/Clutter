@@ -1,3 +1,4 @@
+import type { ReferenceMutationGuard } from '../../vault/persistence/PagePersistenceCoordinator';
 import type { Vault } from '../../vault/models/Vault';
 import type { Page } from '../../vault/models/Page';
 import type { VaultResource } from '../../vault/models/VaultResource';
@@ -15,6 +16,12 @@ import { ASSETS_DIRECTORY_NAME } from '../../vault/initialize/ensureAssetsDirect
 import { findRemoteImageDisplayName } from './remoteImageDisplayName';
 import { rewriteRemoteAssetReferences } from './rewriteRemoteAssetReferences';
 import { saveRemoteImage, type SaveToVaultResult } from './saveRemoteImage';
+
+/** The registered image and its admitted dependency proof travel together until the metadata write. */
+export interface ImportedIconAsset {
+  readonly reference: string;
+  readonly guard: ReferenceMutationGuard;
+}
 
 /** Owns media allocation, registration and remote-reference replacement. Space lifecycle
  * admission and draining are supplied by the composition root. */
@@ -111,8 +118,33 @@ export class MediaImports {
   }
 
   private async runImportCoverAsset(sourceAbsolutePath: string): Promise<string> {
+    const { value } = await this.importAttachment(sourceAbsolutePath);
+    return value.reference;
+  }
+
+  private async importAttachment(sourceAbsolutePath: string) {
     const destination = await this.folderOperations.ensureReservedFolder('attachments');
-    return this.runImportAsset(sourceAbsolutePath, destination.path, destination.id);
+    return this.admitMediaImport(destination.path, async () => ({
+      reference: await importAsset(this.fileSystem, this.getRootPath(), sourceAbsolutePath, destination.path),
+    }), destination.id);
+  }
+
+  /** Capture the registered resource from the import lease, not a later lookup of a reusable pathname. */
+  public async importIconAsset(sourceAbsolutePath: string): Promise<ImportedIconAsset> {
+    const { value, resource } = await this.importAttachment(sourceAbsolutePath);
+    if (resource.kind !== 'image') throw new Error('The imported image is not available');
+    return {
+      reference: value.reference,
+      guard: {
+        paths: [resource.path],
+        assertCurrent: () => {
+          const current = this.vault.getResource(resource.id);
+          if (!current || current.kind !== 'image' || current.path !== resource.path || this.vault.isResourceEffectivelyArchived(current)) {
+            throw new Error('The imported image location is no longer current');
+          }
+        },
+      },
+    };
   }
 
   /**
