@@ -1,4 +1,5 @@
 import { EditorView } from '@codemirror/view';
+import { syntaxTree } from '@codemirror/language';
 import { Facet, type EditorState, type Extension } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { isTokenEngaged } from './semanticToken/tokenEngagement';
@@ -13,6 +14,28 @@ export const concealedMediaProjection = Facet.define<(state: EditorState, node: 
 
 export function pendingMediaSource(state: EditorState, node: { from: number; to: number }, ui: ImageUiState): boolean {
   return ui.pendingFirstLeave && !ui.revealed && isTokenEngaged(state, node);
+}
+
+/** Renderer-owned, source-backed admission. Query only the requested
+ * interval; no viewport DOM or additional selection state is required.
+ * A hit includes either boundary because a caret there must not appear
+ * inside a replacement. Consumers decide whether a whole canonical unit
+ * or only the precise occurrence is required. */
+export function concealedMediaSources(state: EditorState, from: number, to: number): readonly { from: number; to: number }[] {
+  const predicates = state.facet(concealedMediaProjection);
+  if (!predicates.length) return [];
+  const matches: { from: number; to: number }[] = [];
+  syntaxTree(state).iterate({
+    from: Math.max(0, from - 1), to: Math.min(state.doc.length, to + 1),
+    enter(node) {
+      if ((node.name !== 'Image' && node.name !== 'Embed') || node.to < from || node.from > to) return;
+      if (predicates.some(projects => projects(state, node.node))) {
+        matches.push({ from: node.from, to: node.to });
+        return false;
+      }
+    },
+  });
+  return matches;
 }
 
 /** Exact live provenance of a concealed media occurrence, shared by
