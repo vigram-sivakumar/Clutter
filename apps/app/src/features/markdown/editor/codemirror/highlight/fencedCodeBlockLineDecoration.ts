@@ -10,7 +10,7 @@ import {
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 
-import { isTokenEngaged } from '../semanticToken/tokenEngagement';
+import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
 
 /**
  * Line-level presentation of a fenced code block via Decoration.line:
@@ -193,6 +193,7 @@ function buildFencedCodeLineDecorations(view: EditorView): DecorationSet {
           // one line) has no code-content line at all, so it's correctly
           // never active either.
           const isActive =
+            isFencedCodeEngaged(view.state, owner) &&
             !isFirst &&
             !isLast &&
             line.from === caretLine.from &&
@@ -205,7 +206,7 @@ function buildFencedCodeLineDecorations(view: EditorView): DecorationSet {
           const isEditingFence =
             isFirst &&
             line.from === caretLine.from &&
-            isTokenEngaged(view.state, { from: owner.from, to: owner.to });
+            isFencedCodeEngaged(view.state, owner);
           builder.add(
             line.from,
             line.from,
