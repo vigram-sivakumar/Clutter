@@ -14,9 +14,9 @@ import {
 import { planSemanticBlockOperation, preservesUnselectedBlocks, runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticBlockPaint } from './semanticBlockPaint';
 import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
-import { semanticBlockSpan, semanticBlocks, selectedSemanticBlocks, selectionForAtomicSources } from './semanticBlockRanges';
+import { semanticBlockSpan, semanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, type SemanticBlockRange } from './semanticBlockRanges';
 import { embedCompletionPresentation } from '../image/imageUiState';
-import { concealedMediaSource } from '../blockRangeSelection';
+import { concealedMediaSource, concealedMediaProjection } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { newMarkdownTableSource, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
@@ -255,6 +255,35 @@ function deleteAtBlockBoundary(direction: -1 | 1): Command {
   };
 }
 
+/** A pointer endpoint at the near edge already touches an atom.
+ * Use canonical root ownership, not raw node names or viewport DOM. */
+function renderedAtomic(state: EditorState, block: SemanticBlockRange): boolean {
+  if (block.kind === 'Table') return !!tableAtCaret(state, block.from);
+  if (block.kind !== 'Image' && block.kind !== 'Embed') return false;
+  let rendered = false;
+  syntaxTree(state).iterate({ from: block.from, to: block.to, enter(node) {
+    if (node.name !== block.kind || node.from < block.from || node.to > block.to ||
+        !/^[ \t]*$/.test(state.sliceDoc(block.from, node.from)) ||
+        !/^[ \t]*$/.test(state.sliceDoc(node.to, block.to))) return;
+    rendered = state.facet(concealedMediaProjection).some(projects => projects(state, node.node));
+    return false;
+  } });
+  return rendered;
+}
+
+function pointerBlockPromotion(state: EditorState, selection: EditorSelection): EditorSelection | null | undefined {
+  const { main, ranges } = selection;
+  if (state.readOnly || ranges.length !== 1 || main.empty) return undefined;
+  const blocks = semanticBlocks(state);
+  if (!blocks) return undefined;
+  const touched = blocks.filter(block => block.from <= main.to && block.to >= main.from);
+  if (!touched.some(block => renderedAtomic(state, block))) return undefined;
+  const first = touched[0], last = touched[touched.length - 1];
+  return main.anchor <= main.head
+    ? semanticBlockSpan(state, first.from, last.from)
+    : semanticBlockSpan(state, last.from, first.from);
+}
+
 const bindings: readonly KeyBinding[] = [
   { key: 'Escape', run: escape },
   { key: 'ArrowLeft', run: whenActive(view => navigateSelectedMedia(view, -1)) },
@@ -290,6 +319,15 @@ export function semanticBlockSelection(): Extension {
       tr.effects.some(effect => effect.is(setSemanticBlockMode)))
       ? [setSemanticBlockMode.of(inSemanticBlockMode(tr.startState))] : []),
     EditorState.transactionFilter.of(tr => {
+      // CM6 retains the original text drag anchor and recomputes the raw
+      // range on each move. Publish snapped ranges and intent atomically.
+      // Reversing past the last atom returns to native selection naturally.
+      if (!tr.docChanged && tr.selection && tr.isUserEvent('select.pointer') &&
+          !tr.effects.some(effect => effect.is(setSemanticBlockMode))) {
+        const promoted = pointerBlockPromotion(tr.startState, tr.selection);
+        if (promoted === null) return []; // protected fold: refuse unsafe widening
+        if (promoted) return [tr, { selection: promoted, effects: setSemanticBlockMode.of(true), sequential: true }];
+      }
       // Existing autocomplete, asset import and blank-line boundary
       // deletion producers carry post-change embed ranges. Translate
       // their exact provenance into the native selection in the same
