@@ -23,6 +23,15 @@ describe('automatic table sizing stylesheet', () => {
     expect(wrapper).toContain('max-width: 100%');
   });
 
+  it('shares the rich-block overhang through the editable root projection wrapper only', () => {
+    const root = rule('.cm-editor[data-semantic-block-paint] > .cm-scroller > .cm-content > .cm-table-widget > .cm-table-wrapper--auto-widths');
+    expect(root).toContain('width: calc(100% + 2 * var(--md-block-card-overhang))');
+    expect(root).toContain('max-width: calc(100% + 2 * var(--md-block-card-overhang))');
+    expect(root).toContain('margin-inline: calc(-1 * var(--md-block-card-overhang))');
+    expect(rule('.cm-editor .cm-table-wrapper')).toContain('width: 100%');
+    expect(rule('.cm-editor .cm-table-widget')).not.toContain('margin-inline');
+  });
+
   it('paints overflow gradients without layout or pointer ownership', () => {
     const fade = rule('.cm-editor .cm-table-wrapper::after');
     expect(fade).toContain('position: absolute');
