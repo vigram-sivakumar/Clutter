@@ -4,9 +4,10 @@ import { semanticCompletionExtensions } from '../completion';
 import type { GetWikiLinkSuggestions } from '../wikilink/wikiLinkSuggestion';
 import type { GetHeadingSuggestions } from '../completionPopup/headingCompletion';
 import type { GetTagSuggestions } from '../tag/tagSuggestion';
-import { inSemanticBlockMode, selectAtomicBlock, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { applySemanticSelection, inSemanticBlockMode, selectAtomicBlock, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { tableDeletionSelectionChanged, tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
+import { selectionForAtomicSources } from '../semanticBlockSelection/semanticBlockRanges';
 import type { PasteAssets } from '../paste/assetPaste';
 import { drawSelection, EditorView, keymap, tooltips, ViewPlugin } from '@codemirror/view';
 import { completionPopupDOM } from '../completionPopup/completionTooltipSpace';
@@ -29,7 +30,7 @@ import { cellLineBreaks, insertCellLineBreak, logicalCellText, tableCellTranspor
 import { readTable, TableEngineError } from './tableModel';
 import { createTableTransaction, validatedRootEdit } from './tableTransaction';
 import type { TableCommand } from './tableCommands';
-import { bookmark, restoredSelection, tableSelectionTransition, type SelectionBookmark } from './tableSelectionHistory';
+import { bookmark, restoredSelectionTransition, tableSelectionTransition, type SelectionBookmark } from './tableSelectionHistory';
 import { arrowInteraction, extendInteraction, focusCell, isValidCell, noInteraction, selectionBounds, tabInteraction,
   type Direction, type TableInteraction } from './tableInteraction';
 import { clearSelectedCommand, pasteSelectedCommand, readGrid, readScalarCell, selectedGrid, writeGrid, type Grid } from './tableClipboard';
@@ -63,7 +64,7 @@ export class TableCellEditor {
   // only the mapped address of the mounted nested document.
   private interaction: TableInteraction = noInteraction;
   private interactionTable: number | null = null;
-  private pendingHistory: SelectionBookmark | null | undefined;
+  private pendingHistory: { mark: SelectionBookmark | null; owner: 'grid' | 'semantic' } | undefined;
   private historyFocus: SelectionBookmark | null = null;
   private handleMenu: { selection: TableHandleMenuSelection; notify: OnTableHandleMenuChange } | null = null;
 
@@ -765,12 +766,26 @@ export class TableCellEditor {
   /** Run after CM6 reconciles its block widgets, not during plugin update.
    * Creation and history store only intent; the current root source validates it. */
   restoreHistory(): void {
-    const mark = this.pendingHistory;
-    if (mark === undefined) return;
+    const pending = this.pendingHistory;
+    if (pending === undefined) return;
     this.pendingHistory = undefined;
     this.close();
+    const { mark, owner } = pending;
     if (!mark) { this.root.focus(); return; }
     try {
+      if (owner === 'semantic') {
+        // Resolve the actual current table through the same source owner
+        // as frame selection. Never mount cells or record another edit.
+        const snapshot = this.snapshot(mark.tableFrom);
+        const selection = selectionForAtomicSources(this.root.state, [snapshot]);
+        if (selection) {
+          this.root.focus();
+          if (!inSemanticBlockMode(this.root.state) || !this.root.state.selection.eq(selection)) {
+            applySemanticSelection(this.root, selection, false, false);
+          }
+        }
+        return; // invalid/protected source must not fall back to grid intent
+      }
       if (this.select(mark.tableFrom, mark.interaction, true)) {
         // select() establishes the same focus repair used by explicit cell selection.
         return;
@@ -1036,13 +1051,18 @@ export class TableCellEditor {
         ? tr.effects.find(effect => effect.is(tableSelectionTransition) &&
             effect.value.before === null && effect.value.after?.interaction.kind === 'table')
         : undefined;
-      const mark = created?.is(tableSelectionTransition) ? created.value.after : restoredSelection(tr);
-      if (inSemanticBlockMode(tr.state)) {
+      const replay = restoredSelectionTransition(tr);
+      const mark = created?.is(tableSelectionTransition) ? created.value.after : replay?.after;
+      if (replay?.creation === 'semantic' && mark) {
+        // Verify the replayed native range against explicit creation intent.
+        this.pendingHistory = { mark, owner: 'semantic' };
+        if (this.interactionTable !== null) this.close();
+      } else if (inSemanticBlockMode(tr.state)) {
         // Root source ranges own the whole-block selection. Never restore
         // an overlapping grid bookmark on insertion or semantic redo.
         this.pendingHistory = undefined;
         if (this.interactionTable !== null) this.close();
-      } else if (mark !== undefined) this.pendingHistory = mark;
+      } else if (mark !== undefined) this.pendingHistory = { mark, owner: 'grid' };
       if (!tr.docChanged) continue;
       if (!this.forwarding) {
         const dragging = this.drag.inProgress;
