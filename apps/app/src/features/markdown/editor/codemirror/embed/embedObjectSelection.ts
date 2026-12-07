@@ -318,7 +318,12 @@ export function embedObjectSelectionKeymap(): Extension {
       // Any new pointer interaction ends the previous object selection.
       // If the click lands on another embed, that widget's click handler
       // selects it again after this capture-phase clear.
-      private readonly onPointerDown = () => {
+      private readonly onPointerDown = (event: PointerEvent) => {
+        // Layout separators are inert on click. A successful root sweep
+        // clears legacy object intent through the semantic-mode effect.
+        const target = event.target;
+        if (target instanceof Element && target.closest('.cm-block-separator') &&
+            target.closest('.cm-editor') === this.view.dom) return;
         this.clear();
       };
 
