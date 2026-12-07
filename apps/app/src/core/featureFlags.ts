@@ -28,6 +28,8 @@ export const featureFlags = {
    * image overlay are untouched, so turning it on restores everything with nothing else to wire.
    */
   remoteAssetsInCatalog: false,
+  /** Asset file modification date in collection Properties and Sort by. Off hides only the presentation; file facts and saved intent remain. */
+  assetEditedDate: false,
   /**
    * Atomic vault saves (ADR-063): every text write into a vault replaces the file whole through the native writer
    * instead of the fs plugin's truncating in-place write. **On in every build, development and packaged
@@ -50,6 +52,10 @@ export function isAtomicWritesEnabled(): boolean {
 
 export function isAllowMovingAssetsSettingEnabled(): boolean {
   return featureFlags.allowMovingAssetsSetting;
+}
+
+export function isAssetEditedDateEnabled(): boolean {
+  return featureFlags.assetEditedDate;
 }
 
 export function isRemoteAssetsInCatalogEnabled(): boolean {
