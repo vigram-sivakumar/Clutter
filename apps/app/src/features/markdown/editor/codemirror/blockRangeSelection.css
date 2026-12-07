@@ -37,3 +37,24 @@
   border-radius: inherit;
   z-index: 5;
 }
+
+/* Semantic root selection uses the shared surface geometry. Ordinary
+ * native text selection, isolated legacy object arming and nested cell
+ * selection retain their existing paint. A card extends its permanent
+ * surface by the derived overhang; images and table grids instead follow
+ * their actual rendered bounds. One overlay only, no extra tint. */
+.cm-editor[data-semantic-block-paint='semantic']
+  > .cm-scroller > .cm-content > .cm-line > .cm-media-block.cm-block-range-selected::after {
+  inset-block: calc(-1 * var(--md-block-selection-block));
+  inset-inline-start: calc(-1 * (var(--md-block-object-selection-inline) + var(--md-local-card-overhang, 0px)));
+  inset-inline-end: calc(-1 * (var(--md-block-object-selection-inline) + var(--md-local-card-overhang, 0px) + var(--md-local-card-end-reserve, 0px)));
+  border-radius: var(--md-block-radius);
+}
+
+.cm-editor[data-semantic-block-paint='semantic']
+  > .cm-scroller > .cm-content > .cm-table-widget.cm-block-range-selected
+  > .cm-table-wrapper > .cm-table-scroll > .cm-table-layout > .cm-table-inner::after {
+  inset-block: calc(-1 * var(--md-block-selection-block));
+  inset-inline: calc(-1 * var(--md-block-object-selection-inline));
+  border-radius: var(--md-block-radius);
+}
