@@ -378,7 +378,7 @@ describe('atomic entrypoint interaction parity', () => {
       }),
     });
     views.push(view);
-    const table = '| A | B |\\n| --- | --- |\\n| 1 | 2 |';
+    const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
     expect(view.plugin(tableCellEditor)).toBeNull();
     view.dispatch({ changes: { from: 0, insert: table }, selection: { anchor: table.length }, userEvent: 'input.paste' });
     expect(inSemanticBlockMode(view.state)).toBe(true);
