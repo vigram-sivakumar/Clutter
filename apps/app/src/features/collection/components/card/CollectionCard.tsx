@@ -8,6 +8,8 @@ export interface CollectionCardProps
   extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'title' | 'onClick'> {
   /** Edge-to-edge media above the details. Fills available height. */
   media?: ReactNode;
+  /** Fix the media's width-to-height ratio independently of the natural-height details. */
+  mediaAspectRatio?: number | string;
   /** Padded details at natural height. A render function receives selection
    * for its existing leading slot; a plain header gets a selection-only slot. */
   header?: ReactNode | ((selection: CollectionItemSelection | undefined) => ReactNode);
@@ -47,6 +49,7 @@ export interface CollectionCardProps
 export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(function CollectionCard(
   {
     media,
+    mediaAspectRatio,
     header,
     divider = false,
     children,
@@ -88,6 +91,7 @@ export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(fu
       data-selection-id={selection?.id}
       className={[
         'collection-card',
+        media != null && mediaAspectRatio !== undefined && 'collection-card--fixed-media',
         isSelected && 'collection-card--selected',
         isEmpty && 'collection-card--empty',
         selection?.checked && 'collection-card--checked',
@@ -98,7 +102,11 @@ export const CollectionCard = forwardRef<HTMLDivElement, CollectionCardProps>(fu
         .join(' ')}
       style={cardStyle}
     >
-      {media && <div className="collection-card__media">{media}</div>}
+      {media && (
+        <div className="collection-card__media" style={mediaAspectRatio === undefined ? undefined : { aspectRatio: String(mediaAspectRatio) }}>
+          {media}
+        </div>
+      )}
       {selectionPlacement === 'top-left' && selection && (
         <div className="collection-card__selection">
           <CollectionSelectionCheckbox selection={selection} filled />
