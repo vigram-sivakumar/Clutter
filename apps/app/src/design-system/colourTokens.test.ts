@@ -280,6 +280,7 @@ describe('shared accent foreground contract', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     expect(read('components/switch/Switch.css')).toMatch(/\.switch--checked \.switch__thumb\s*\{[^}]*background:\s*var\(--neutral-0\)/);
     const handles = read('features/markdown/editor/codemirror/table/tableHandleOverlay.css');
+    expect(handles).toMatch(/\.cm-table-column-handle,\s*\.cm-table-row-handle\s*\{\s*background:\s*var\(--surface-brand\);/);
     for (const axis of ['column', 'row']) {
       expect(handles).toMatch(new RegExp('\\.cm-table-' + axis + '-handle-icon\\s*\\{[^}]*color:\\s*var\\(--foreground-on-brand\\);\\s*background:\\s*var\\(--border-accent\\)'));
     }

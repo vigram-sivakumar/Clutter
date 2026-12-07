@@ -350,3 +350,7 @@ Owner-approved shared Checkbox refinement: unchecked filled glyph uses surface-r
 ### Checkbox fill contrast refinement — 2026-12-08
 
 Owner-approved replacement of surface-raised with surface-tertiary for both the filled unchecked glyph and the unfilled unchecked hover glyph. Preserve secondary stroke feedback, checked brand hover recipe, geometry and disabled behaviour. Updated the collection contract; automated and native visual verification pending. No main promotion.
+
+### Table handle brand bars — 2026-12-08
+
+Owner-approved brand colour for the compact row and column bars revealed on cell hover. Use surface-brand instead of foreground-tertiary; preserve the expanded three-dot handle, selection outline, ring, sizing, visibility, hit targets and drag behaviour. Updated the shared colour contract. Automated and native verification pending; no main promotion.

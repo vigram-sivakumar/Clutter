@@ -85,7 +85,7 @@
  * never matters for hit-testing. */
 .cm-table-column-handle,
 .cm-table-row-handle {
-  background: var(--foreground-tertiary);
+  background: var(--surface-brand);
   border-radius: 2px;
   pointer-events: none;
   visibility: hidden;
@@ -98,7 +98,7 @@
   width: 16px;
   height: 2px;
   /* Lets the icon's `fill="currentColor"` resolve to something visible
-   * against this bar's own `background: var(--foreground-tertiary)`
+   * against this bar's own `background: var(--surface-brand)`
    * (shared rule, above) — doesn't touch the bar's own fill. */
   color: var(--border-strong);
   /* A `box-shadow` ring, not a `border` — keeps the bar's own box-model
