@@ -30,7 +30,7 @@ function ownsRootInput(view: EditorView): boolean {
 const escape: Command = view => {
   if (!ownsRootInput(view)) return false;
   return inSemanticBlockMode(view.state)
-    ? leaveSemanticBlockMode(view)
+    ? enterText(view, false)
     : enterSemanticBlockMode(view);
 };
 
@@ -52,17 +52,39 @@ function move(direction: -1 | 1, extend: boolean): Command {
  * With only atomic media and no editable position, retain a native
  * range rather than exposing hidden Markdown implicitly.
  */
-function enterText(view: Parameters<Command>[0]): boolean {
+function enterText(view: Parameters<Command>[0], enterTable = true): boolean {
   const main = view.state.selection.main;
   const table = tableAtCaret(view.state, main.head);
-  if (table && main.from === table.from && main.to === table.to) {
+  if (enterTable && table && main.from === table.from && main.to === table.to) {
     leaveSemanticBlockMode(view);
     view.plugin(tableCellEditor)?.enterCell(table.from, { row: 0, col: 0 }, 'start');
     return true;
   }
   const units = semanticBlocks(view.state);
   const unit = units?.find(block => main.head === block.from || main.head === block.to);
-  if (!unit || ['Table', 'Embed', 'Image'].includes(unit.kind)) return leaveSemanticBlockMode(view);
+  if (!unit || ['Table', 'Embed', 'Image'].includes(unit.kind)) {
+    // Prefer the nearest actual line outside the entire selected span.
+    // No implicit source reveal and no invented blank line.
+    const before = view.state.doc.lineAt(main.from).number - 1;
+    const after = view.state.doc.lineAt(main.to).number + 1;
+    const ordered = main.head >= main.anchor ? [after, before] : [before, after];
+    for (const number of ordered) {
+      if (number < 1 || number > view.state.doc.lines) continue;
+      const line = view.state.doc.line(number);
+      const owner = units?.find(block => block.from <= line.to && block.to >= line.from);
+      if (owner && ['Table', 'Embed', 'Image'].includes(owner.kind)) continue;
+      if (owner && view.contentDOM.querySelectorAll('[data-block-range-from][data-block-range-to]').length) {
+        // A nonblank adjacent mixed-media line needs an explicit caret
+        // gesture from the existing widget owner.
+        if (line.text.trim()) continue;
+      }
+      const anchor = number === before ? line.to : line.from;
+      view.dispatch({ selection: EditorSelection.cursor(anchor), effects: setSemanticBlockMode.of(false),
+        scrollIntoView: true, userEvent: 'select.semanticBlock.exit' });
+      return true;
+    }
+    return leaveSemanticBlockMode(view);
+  }
   // A mixed inline-media paragraph may end at an object. Let the
   // existing owner handle the next explicit caret gesture instead.
   const touchesWidget = Array.from(view.contentDOM.querySelectorAll<HTMLElement>('[data-block-range-from][data-block-range-to]'))
@@ -85,7 +107,7 @@ const bindings: readonly KeyBinding[] = [
     applySemanticSelection(view, allSemanticSelection(view.state));
     return true;
   }) },
-  { key: 'Enter', run: whenActive(enterText) },
+  { key: 'Enter', run: whenActive(view => enterText(view)) },
   { key: 'Mod-Shift-ArrowUp', run: whenActive(view => runSemanticBlockOperation(view, 'moveUp')) },
   { key: 'Mod-Shift-ArrowDown', run: whenActive(view => runSemanticBlockOperation(view, 'moveDown')) },
   { key: 'Backspace', run: whenActive(view => runSemanticBlockOperation(view, 'delete')) },
@@ -95,8 +117,8 @@ const bindings: readonly KeyBinding[] = [
 
 /**
  * Explicitly mountable candidate. Keep this root-editable extension out
- * of the shared read-only rendering list. Native copy/paste and existing
- * clipboard routing are unchanged. Cut is declined when the same
+ * of the shared read-only rendering list. Native copy/paste retain their
+ * existing owners with block-specific source validation. Cut is declined when the same
  * structural deletion plan would be rejected; successful cut remains
  * the existing CM6 clipboard owner, not a new writer.
  */
