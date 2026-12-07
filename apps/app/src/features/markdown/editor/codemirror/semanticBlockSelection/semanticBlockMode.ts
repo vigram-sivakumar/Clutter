@@ -1,6 +1,8 @@
 import { StateEffect, StateField, type EditorState } from '@codemirror/state';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import { concealedMediaSources } from '../blockRangeSelection';
+import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { semanticBlockSpan, semanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, toggleSemanticBlock } from './semanticBlockRanges';
 
 /** Intent only. The selected ranges and their direction live exclusively
@@ -78,33 +80,40 @@ export function allSemanticSelection(state: EditorState): EditorSelection | null
   return semanticBlockSpan(state, blocks[0].from, blocks[blocks.length - 1].from);
 }
 
-/** Clear semantic paint and return to a real caret position. If an
- * atomic-only document has no editable line, park an unfocused cursor
- * at the source boundary rather than show a caret on hidden Markdown.
- * No source edits merely to dismiss selection. */
-export function leaveSemanticBlockMode(view: EditorView): boolean {
-  if (!inSemanticBlockMode(view.state)) return false;
-  const state = view.state, main = state.selection.main;
-  const blocks = semanticBlocks(state);
-  const atomic = new Set(['Table', 'Embed', 'Image']);
-  const owner = blocks?.find(unit => main.head >= unit.from && main.head <= unit.to);
-  let position: number | null = main.head;
-  if (owner && atomic.has(owner.kind)) {
-    position = null;
-    const before = state.doc.lineAt(main.from).number - 1;
-    const after = state.doc.lineAt(main.to).number + 1;
-    for (const number of main.anchor <= main.head ? [after, before] : [before, after]) {
-      if (number < 1 || number > state.doc.lines) continue;
-      const line = state.doc.line(number);
-      if (blocks?.some(unit => atomic.has(unit.kind) && unit.from <= line.to && unit.to >= line.from)) continue;
-      position = number === before ? line.to : line.from;
-      break;
-    }
+/** A caret is valid at an ordinary source edge, including editable
+ * revealed media, but not on a replaced media/table occurrence.
+ * Query the actual target rather than any widget elsewhere in the note. */
+function safeTextPosition(state: EditorState, position: number): boolean {
+  return !tableAtCaret(state, position) && !concealedMediaSources(state, position, position).length;
+}
+
+/** Common exit policy for Enter, Escape, blur and background dismissal.
+ * Keep the original direction and immediate adjacent-line preference.
+ * Never create a line just to dismiss a selection. */
+export function semanticExitPosition(state: EditorState): number | null {
+  const main = state.selection.main;
+  if (safeTextPosition(state, main.head)) return main.head;
+  const before = state.doc.lineAt(main.from).number - 1;
+  const after = state.doc.lineAt(main.to).number + 1;
+  for (const number of main.anchor <= main.head ? [after, before] : [before, after]) {
+    if (number < 1 || number > state.doc.lines) continue;
+    const line = state.doc.line(number);
+    const position = number === before ? line.to : line.from;
+    if (safeTextPosition(state, position)) return position;
   }
+  return null;
+}
+
+/** Clear semantic paint and return to a real caret, or park an
+ * unfocused position if there is no safe adjacent editable edge. */
+export function leaveSemanticBlockMode(view: EditorView, scrollIntoView = false): boolean {
+  if (!inSemanticBlockMode(view.state)) return false;
+  const position = semanticExitPosition(view.state);
   view.dispatch({
-    selection: EditorSelection.cursor(position ?? main.head),
+    selection: EditorSelection.cursor(position ?? view.state.selection.main.head),
     effects: setSemanticBlockMode.of(false),
     userEvent: 'select.semanticBlock.exit',
+    scrollIntoView: scrollIntoView && position !== null,
   });
   if (position === null && view.hasFocus) view.contentDOM.blur();
   return true;
