@@ -6,7 +6,7 @@ import { BlockType, EditorView, runScopeHandlers } from '@codemirror/view';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock } from './semanticBlockMode';
 import { canPaintSemanticBlocks } from './semanticBlockPaint';
-import { blockSelectionForSweep } from './semanticBlockMouseSelection';
+import { blockSelectionForSweep, isCodeEditingArea } from './semanticBlockMouseSelection';
 import { semanticBlockSpan, selectedSemanticBlocks } from './semanticBlockRanges';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { embedObjectSelectionField, selectEmbedObject } from '../embed/embedObjectSelection';
@@ -300,5 +300,92 @@ describe('semantic selection paint across media', () => {
     expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
     view.dispatch({ selection: { anchor: 1, head: 4 }, userEvent: 'select.pointer' });
     expect(view.dom.dataset.semanticBlockPaint).toBe('native');
+  });
+});
+
+describe('progressive Select All at the root', () => {
+  const selectAllKey = (view: EditorView) => {
+    view.focus();
+    const mac = /Mac|iPhone|iPad/i.test(navigator.platform);
+    return runScopeHandlers(view, new KeyboardEvent('keydown', {
+      key: 'a', code: 'KeyA', keyCode: 65, metaKey: mac, ctrlKey: !mac,
+      bubbles: true, cancelable: true,
+    }), 'editor');
+  };
+
+  it.each([{ anchor: 7 }, { anchor: 7, head: 9 }])(
+    'selects the active line text before switching to all blocks', selection => {
+      const view = mount('First\n\nSecond\n\nThird');
+      view.dispatch({ selection });
+      expect(selectAllKey(view)).toBe(true);
+      expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('Second');
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(selectAllKey(view)).toBe(true);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(selectedSemanticBlocks(view.state)).toHaveLength(3);
+      const all = view.state.selection;
+      expect(selectAllKey(view)).toBe(true);
+      expect(view.state.selection.eq(all)).toBe(true);
+      expect(view.state.doc.toString()).toBe('First\n\nSecond\n\nThird');
+      expect(undoDepth(view.state)).toBe(0);
+    });
+
+  it('skips the local text stage on an empty line', () => {
+    const view = mount('First\n\nSecond');
+    view.dispatch({ selection: { anchor: 6 } });
+    expect(selectAllKey(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)).toHaveLength(2);
+  });
+
+  it('selects code content without fences, then the fence block, then all editor blocks', () => {
+    const code = 'let x = 1;\nlet y = 2;';
+    const fence = '```js\n' + code + '\n```';
+    const source = 'Before\n\n' + fence + '\n\nAfter';
+    const view = mount(source);
+    view.dispatch({ selection: { anchor: source.indexOf(code) + 2 } });
+    expect(selectAllKey(view)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(code);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(selectAllKey(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(fence);
+    expect(selectAllKey(view)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'FencedCode', 'Paragraph']);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('skips code text when the fence is empty', () => {
+    const fence = '```js\n\n```';
+    const source = 'Before\n\n' + fence + '\n\nAfter';
+    const view = mount(source);
+    view.dispatch({ selection: { anchor: source.indexOf(fence) + 6 } });
+    expect(selectAllKey(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['FencedCode']);
+  });
+});
+
+describe('editable fenced code hit geometry', () => {
+  it('preserves short and blank code lines as editable while excluding outer padding and header chrome', () => {
+    const line = document.createElement('div');
+    line.className = 'cm-line cm-code-block-line';
+    line.style.paddingLeft = '40px';
+    line.style.paddingRight = '12px';
+    document.body.append(line);
+    fixtures.push(line);
+    vi.spyOn(line, 'getBoundingClientRect').mockReturnValue({
+      left: 100, right: 800, top: 100, bottom: 120, width: 700, height: 20,
+      x: 100, y: 100, toJSON: () => ({}),
+    });
+    expect(isCodeEditingArea(line, 145, 110)).toBe(true);
+    expect(isCodeEditingArea(line, 700, 110)).toBe(true);
+    expect(isCodeEditingArea(line, 120, 110)).toBe(false);
+    expect(isCodeEditingArea(line, 795, 110)).toBe(false);
+    expect(isCodeEditingArea(line, 150, 121)).toBe(false);
+    line.classList.add('cm-code-block-line--first');
+    expect(isCodeEditingArea(line, 150, 110)).toBe(false);
+    line.classList.add('cm-code-block-line--editing-fence');
+    expect(isCodeEditingArea(line, 150, 110)).toBe(true);
   });
 });
