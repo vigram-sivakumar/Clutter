@@ -8,6 +8,7 @@ import { refreshInlinePresentation } from '../highlight/refreshEditorPresentatio
 import { tableDeletionSelectionChanged, tableDeletionSelectionField } from './tableDeletionSelection';
 import type { OnTableHandleMenuChange } from './tableHandleMenuSync';
 import { findAllTables, tableIntersectsSelectionRange } from './tableGeometry';
+import { getRevealState } from '../highlight/editorRevealHighlight';
 
 function buildDecorations(state: EditorState, editable: boolean, onMenu: () => OnTableHandleMenuChange | undefined, presentationRefresh?: object): DecorationSet {
   // Block replacements must cover the complete document, including tables
@@ -21,7 +22,7 @@ function buildDecorations(state: EditorState, editable: boolean, onMenu: () => O
     const selected = (editable && state.field(tableDeletionSelectionField, false) === table.from) ||
       state.selection.ranges.some(range => tableIntersectsSelectionRange(range, { ...table, to: snapshot.to }));
     ranges.push(Decoration.replace({
-      widget: new TableProjection(snapshot, selected, editable, onMenu, presentationRefresh),
+      widget: new TableProjection(snapshot, selected, editable, onMenu, presentationRefresh, getRevealState(state)),
       block: true,
     }).range(table.from, snapshot.to));
   }
@@ -37,7 +38,7 @@ export function tableWidgetDecoration(
     create: state => buildDecorations(state, editable, onMenu),
     update(value, tr) {
       const refresh = tr.effects.some(effect => effect.is(refreshInlinePresentation));
-      return refresh || tr.docChanged || tr.selection || tr.effects.some(effect => effect.is(tableDeletionSelectionChanged))
+      return refresh || tr.docChanged || tr.selection || getRevealState(tr.startState) !== getRevealState(tr.state) || tr.effects.some(effect => effect.is(tableDeletionSelectionChanged))
         ? buildDecorations(tr.state, editable, onMenu, refresh ? {} : undefined) : value;
     },
     provide: field => [
