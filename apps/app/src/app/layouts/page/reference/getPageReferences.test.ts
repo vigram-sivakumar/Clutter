@@ -765,3 +765,26 @@ describe('live reference sources (ADR-081)', () => {
     expect(getPageReferences(vault, TARGET.id).notes).toHaveLength(1);
   });
 });
+
+
+describe('table-cell reference context', () => {
+  it('groups repeats in one cell but separates adjacent and identical cells, including header cells', () => {
+    const link = '[[Projects/Target]]';
+    const markdown = ['| Header ' + link + ' | Other |', '| --- | --- |',
+      '| A ' + link + ' and ' + link + ' | B ' + link + ' |',
+      '| ' + link + ' | ' + link + ' |'].join('\n');
+    const notes = getPageReferences(makeVault([TARGET, page('table', 'Table.md', markdown)]), 'target').notes;
+    expect(notes.map(note => note.line)).toEqual(['Header ' + link, 'A ' + link + ' and ' + link, 'B ' + link, link, link]);
+    expect(notes.map(note => note.ranges.length)).toEqual([1, 2, 1, 1, 1]);
+    expect(notes.every(note => note.cell)).toBe(true);
+    expect(new Set(notes.map(note => note.lineFrom)).size).toBe(5);
+    expect(notes.flatMap(note => note.ranges).every(range => markdown.slice(range.from, range.to) === link)).toBe(true);
+  });
+
+  it('does not treat an ordinary pipe-delimited paragraph as a table', () => {
+    const markdown = 'before | [[Projects/Target]] | after';
+    const [note] = getPageReferences(makeVault([TARGET, page('n', 'N.md', markdown)]), 'target').notes;
+    expect(note!.line).toBe(markdown);
+    expect(note!.cell).toBeUndefined();
+  });
+});
