@@ -875,7 +875,9 @@
  * inset (Copy, then Actions — left to right, see both rules above), not
  * stacked, so the reserved width doesn't need to grow per button.
  */
-.cm-editor .cm-code-block-line:has(.cm-code-block-copy) {
+/* The embedded document never shows independent code controls, so it
+ * must not reserve their header space either. */
+.cm-editor .cm-code-block-line:has(.cm-code-block-copy):not(.cm-note-embed__content *) {
   padding-inline-end: var(--space-64);
 }
 
