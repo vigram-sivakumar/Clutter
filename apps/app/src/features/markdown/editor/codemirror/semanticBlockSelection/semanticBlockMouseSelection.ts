@@ -85,10 +85,11 @@ function mediaBlockInLine(view: EditorView, line: HTMLElement): SemanticBlockRan
 }
 
 /**
- * One root gesture owner. The page's blank space lies outside contentDOM
- * and its existing mousedown route otherwise places a caret (or appends a
- * blank line). Capture only inert page/root targets and delay that
- * ordinary click until mouseup. A drag never calls the caret route.
+ * One root marquee lifecycle. Capture inert page/root targets and delay
+ * their ordinary click until mouseup. On a native text-origin press,
+ * observe coordinates only: CM6 still owns the mouse gesture, selection,
+ * and scrolling. Show the same marquee when its pointer transaction
+ * promotes into semantic mode, and remove it on reversal.
  *
  * Mouse events are the shared WebKit/CM6 editing input path; no invisible
  * gutter, pointer-capture element, drag handle, or reorder machinery.
@@ -96,6 +97,7 @@ function mediaBlockInLine(view: EditorView, line: HTMLElement): SemanticBlockRan
 export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
   private gesture: AbortController | null = null;
   private dragging = false;
+  private nativePointerPaint: (() => void) | null = null;
 
   constructor(private readonly view: EditorView) {
     // Resolve the page ancestor at event time: EditorView may construct
@@ -169,17 +171,31 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     return { block, clickSelect, clickFocus };
   }
 
+  /** A native text press is only observed, never intercepted. Match the
+   * editable root line, excluding nested editors, widget/control targets,
+   * and modifier gestures owned by other CM6 features. */
+  private observesNativeText(event: MouseEvent): boolean {
+    const target = event.target;
+    const view = this.view;
+    if (!(target instanceof Element) || target.closest(CONTROLS) ||
+        target.closest('.cm-editor') !== view.dom ||
+        event.shiftKey || event.metaKey || event.ctrlKey) return false;
+    const line = target.closest('.cm-line');
+    return !!line && view.contentDOM.contains(line);
+  }
+
   private begin = (event: MouseEvent): void => {
     const view = this.view;
     if (event.button !== 0 || event.detail > 1 || event.defaultPrevented || event.altKey ||
         view.state.readOnly || view.composing || !view.dom.isConnected ||
         hasOpenOverlay() || completionStatus(view.state) !== null) return;
     const hit = this.hit(event);
-    if (!hit) return;
+    const native = !hit && this.observesNativeText(event);
+    if (!hit && !native) return;
     const active = inSemanticBlockMode(view.state);
     const toggle = event.metaKey || event.ctrlKey;
     if (toggle || event.shiftKey) {
-      if (!active || !hit.block || (toggle && event.shiftKey)) return;
+      if (!active || !hit?.block || (toggle && event.shiftKey)) return;
       const selection = toggle ? toggleSemanticBlock(view.state, hit.block.from)
         : semanticBlockSpan(view.state, view.state.selection.main.anchor, hit.block.from);
       event.preventDefault(); event.stopPropagation();
@@ -187,8 +203,10 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       return;
     }
     this.cancel();
-    event.preventDefault();
-    event.stopPropagation();
+    if (!native) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
     const doc = view.dom.ownerDocument, win = doc.defaultView;
     if (!win) return;
     const abort = new AbortController();
@@ -220,6 +238,23 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       marquee.style.top = `${top}px`;
       marquee.style.width = `${Math.max(1, right - left)}px`;
       marquee.style.height = `${Math.max(1, bottom - top)}px`;
+      marquee.style.visibility = 'visible';
+    };
+    const showMarquee = () => {
+      if (marquee) return;
+      marquee = doc.createElement('div');
+      marquee.className = 'cm-semantic-block-marquee';
+      marquee.setAttribute('aria-hidden', 'true');
+      // No unpositioned flash when first created from a CM6 update.
+      marquee.style.visibility = 'hidden';
+      doc.body.appendChild(marquee);
+      frame = win.requestAnimationFrame(tick);
+    };
+    const hideMarquee = () => {
+      win.cancelAnimationFrame(frame);
+      frame = 0;
+      marquee?.remove();
+      marquee = null;
     };
     const selectAt = () => {
       const selection = blockSelectionForSweep(view, origin, y - view.documentTop);
@@ -229,10 +264,13 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       }
     };
     const tick = () => {
-      if (abort.signal.aborted) return;
+      frame = 0;
+      if (abort.signal.aborted || !marquee) return;
       if (!view.dom.isConnected || view.state.readOnly || view.composing ||
           view.state.doc !== initialDoc || hasOpenOverlay()) { this.cancel(); return; }
-      if (this.dragging && scrollport) {
+      // A promoted native drag uses CM6's existing autoscroll; never
+      // start a second scroll/selection owner for the same gesture.
+      if (!native && this.dragging && scrollport) {
         const bounds = visibleScrollBounds(scrollport.getBoundingClientRect(),
           scrollport.clientWidth, scrollport.clientHeight, win.innerWidth, win.innerHeight);
         if (bounds) {
@@ -245,60 +283,87 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
         }
       }
       drawMarquee();
-      frame = win.requestAnimationFrame(tick);
+      if (marquee && !abort.signal.aborted) frame = win.requestAnimationFrame(tick);
     };
-    doc.addEventListener('mousemove', next => {
-      if (!(next.buttons & 1)) { this.cancel(); return; }
-      x = next.clientX; y = next.clientY;
-      if (!this.dragging && Math.hypot(x - originX, y - originY) >= DRAG_THRESHOLD) {
-        this.dragging = true;
-        view.plugin(tableCellEditor)?.close();
-        view.focus();
-        marquee = doc.createElement('div');
-        marquee.className = 'cm-semantic-block-marquee';
-        marquee.setAttribute('aria-hidden', 'true');
-        doc.body.appendChild(marquee);
-        frame = win.requestAnimationFrame(tick);
-      }
-      if (this.dragging) { drawMarquee(); selectAt(); }
-      next.preventDefault(); next.stopPropagation();
-    }, options);
-    doc.addEventListener('mouseup', next => {
-      if (next.button !== 0) return;
-      const dragged = this.dragging;
-      if (dragged) { y = next.clientY; selectAt(); }
-      const emptySweep = dragged && !blockSelectionForSweep(view, origin, y - view.documentTop);
-      this.cancel();
-      if (emptySweep && inSemanticBlockMode(view.state)) leaveSemanticBlockMode(view);
-      next.preventDefault(); next.stopPropagation();
-      if (dragged || view.state.doc !== initialDoc || view.state.readOnly) return;
-      if (hit.clickSelect && hit.block) {
-        view.plugin(tableCellEditor)?.close();
-        view.focus();
-        applySemanticSelection(view, semanticBlockSpan(view.state, hit.block.from, hit.block.from));
-      } else {
-        if (inSemanticBlockMode(view.state)) leaveSemanticBlockMode(view);
-        if (hit.clickFocus) focusEditorAtPoint(view, originX, originY);
-      }
-    }, options);
+    if (native) {
+      let moved = false;
+      this.nativePointerPaint = () => {
+        if (moved && inSemanticBlockMode(view.state)) showMarquee();
+        else hideMarquee();
+      };
+      doc.addEventListener('mousemove', next => {
+        if (!(next.buttons & 1)) { this.cancel(); return; }
+        x = next.clientX; y = next.clientY;
+        moved ||= x !== originX || y !== originY;
+        // The selection transaction runs later in the native CM6 event
+        // path. update() observes that result; this listener never
+        // prevents, stops, focuses, scrolls or dispatches.
+      }, options);
+      doc.addEventListener('mouseup', next => {
+        if (next.button === 0) this.cancel();
+      }, options);
+      doc.addEventListener('dragstart', () => this.cancel(), options);
+    } else {
+      // hit is guaranteed for the actively owned structural gesture.
+      if (!hit) { this.cancel(); return; }
+      doc.addEventListener('mousemove', next => {
+        if (!(next.buttons & 1)) { this.cancel(); return; }
+        x = next.clientX; y = next.clientY;
+        if (!this.dragging && Math.hypot(x - originX, y - originY) >= DRAG_THRESHOLD) {
+          this.dragging = true;
+          view.plugin(tableCellEditor)?.close();
+          view.focus();
+          showMarquee();
+        }
+        if (this.dragging) { drawMarquee(); selectAt(); }
+        next.preventDefault(); next.stopPropagation();
+      }, options);
+      doc.addEventListener('mouseup', next => {
+        if (next.button !== 0) return;
+        const dragged = this.dragging;
+        if (dragged) { y = next.clientY; selectAt(); }
+        const emptySweep = dragged && !blockSelectionForSweep(view, origin, y - view.documentTop);
+        this.cancel();
+        if (emptySweep && inSemanticBlockMode(view.state)) leaveSemanticBlockMode(view);
+        next.preventDefault(); next.stopPropagation();
+        if (dragged || view.state.doc !== initialDoc || view.state.readOnly) return;
+        if (hit.clickSelect && hit.block) {
+          view.plugin(tableCellEditor)?.close();
+          view.focus();
+          applySemanticSelection(view, semanticBlockSpan(view.state, hit.block.from, hit.block.from));
+        } else {
+          if (inSemanticBlockMode(view.state)) leaveSemanticBlockMode(view);
+          if (hit.clickFocus) focusEditorAtPoint(view, originX, originY);
+        }
+      }, options);
+    }
     // Do not let a mouse gesture outlive a native window/focus transition.
     win.addEventListener('blur', () => this.cancel(), { signal: abort.signal });
-    abort.signal.addEventListener('abort', () => {
-      win.cancelAnimationFrame(frame);
-      marquee?.remove();
-      marquee = null;
-    }, { once: true });
+    abort.signal.addEventListener('abort', hideMarquee, { once: true });
   };
 
   private cancel(): void {
     this.gesture?.abort();
     this.gesture = null;
     this.dragging = false;
+    this.nativePointerPaint = null;
   }
 
   update(update: ViewUpdate): void {
     if (update.docChanged || update.state.readOnly || update.view.composing ||
-        (this.dragging && update.selectionSet && !inSemanticBlockMode(update.state))) this.cancel();
+        (update.focusChanged && !update.view.hasFocus) ||
+        (this.dragging && update.selectionSet && !inSemanticBlockMode(update.state))) {
+      this.cancel();
+      return;
+    }
+    if (this.nativePointerPaint && update.selectionSet) {
+      // Only actual pointer selection changes may create this paint.
+      // Keyboard/programmatic changes end the observed mouse gesture.
+      // Layout reads wait for the shared animation frame.
+      if (update.transactions.some(tr => tr.selection && tr.isUserEvent('select.pointer'))) {
+        this.nativePointerPaint();
+      } else this.cancel();
+    }
   }
 
   destroy(): void {
