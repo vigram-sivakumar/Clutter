@@ -139,8 +139,12 @@ export function toggleSemanticSelection(view: EditorView, position: number): boo
  * as the root selection lane. */
 export function selectAtomicBlock(view: EditorView, from: number, to: number,
   gesture?: Pick<MouseEvent, 'metaKey' | 'ctrlKey' | 'shiftKey'>): boolean {
-  if (view.state.field(semanticBlockMode, false) === undefined || view.state.readOnly || view.composing) return false;
-  if (!ensureSyntaxTree(view.state, view.state.doc.length, 100)) return false;
+  if (view.state.field(semanticBlockMode, false) === undefined || view.state.readOnly) return false;
+  // The root owns this gesture even if it cannot safely resolve a block
+  // right now. Never arm a legacy deletion target during composition or
+  // while the parser has not established the source's ownership.
+  if (view.composing || !ensureSyntaxTree(view.state, view.state.doc.length, 100) ||
+      !semanticBlocks(view.state)) return true;
   const block = atomicBlockForSource(view.state, { from, to });
   if (!block) return false; // genuinely noncanonical: existing owner retains its contract
   const active = inSemanticBlockMode(view.state);
