@@ -2,6 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { history, undo, redo, undoDepth, redoDepth, historyKeymap, isolateHistory } from '@codemirror/commands';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { installTableHeaderSync, writeTableHeaderRow, writeTableHeaderColumn } from '@shared/helpers/tableHeaderPreference';
 import { buildTableShortcutMarkdown, insertTableOnShortcutSpace } from '../enter/tableCreateSpaceShortcut';
 import { resolveTableHandleMenuAnchor, type OnTableHandleMenuChange } from './tableHandleMenuSync';
@@ -535,20 +537,48 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     expect(selected(external)).toEqual([]);
   });
 
-  it('uses the range outline for Select All from editing and partial selection', () => {
+  it('progressively selects cell text, the root table block, then all document blocks', () => {
     const view = mount(doc, false);
-    const wrapper = view.dom.querySelector('.cm-table-wrapper')!;
-    const overlay = wrapper.querySelector('.cm-table-selection-overlay')!;
+    const controller = view.plugin(tableCellEditor)!;
     clickCell(findCell(view, 'Vik'));
-    key(view.plugin(tableCellEditor)!.nested!.contentDOM, 'a', false, true);
-    expect(selected(view)).toEqual(['0,0','0,1','1,0','1,1']);
-    expect(wrapper.classList.contains('cm-table-wrapper-selected')).toBe(true);
-    expect(overlay.classList.contains('cm-table-selection-overlay-visible')).toBe(true);
-    expect(document.activeElement).toBe(host(view, 1, 0));
-    key(host(view, 1, 0), 'ArrowUp');
-    expect(selected(view)).toEqual(['0,0']);
-    expect(wrapper.classList.contains('cm-table-wrapper-selected')).toBe(false);
+    const nested = controller.nested!;
+    nested.dispatch({ selection: { anchor: 1 } });
+    key(nested.contentDOM, 'a', false, true);
+    expect(controller.nested).toBe(nested);
+    expect(nested.state.selection.main.from).toBe(0);
+    expect(nested.state.selection.main.to).toBe(nested.state.doc.length);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    key(nested.contentDOM, 'a', false, true);
+    expect(controller.nested).toBeNull();
+    expect(document.activeElement).toBe(view.contentDOM);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(TABLE);
+    view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'a', code: 'KeyA', keyCode: 65,
+      metaKey: /Mac|iPhone|iPad/i.test(navigator.platform),
+      ctrlKey: !/Mac|iPhone|iPad/i.test(navigator.platform),
+      bubbles: true, cancelable: true,
+    }));
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Table', 'Paragraph']);
     expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('skips the text stage for an empty cell or an already selected cell', () => {
+    const source = 'Before\n\n| A | B |\n| --- | --- |\n|   | X |\n\nAfter';
+    const view = mount(source, false);
+    const controller = view.plugin(tableCellEditor)!;
+    const from = source.indexOf('| A');
+    expect(controller.enterCell(from, { row: 1, col: 0 }, 'start')).toBe(true);
+    expect(controller.nested!.state.doc.length).toBe(0);
+    key(controller.nested!.contentDOM, 'a', false, true);
+    expect(controller.nested).toBeNull();
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+    expect(controller.enterCell(from, { row: 1, col: 1 }, 'start')).toBe(true);
+    key(controller.nested!.contentDOM, 'Escape');
+    key(host(view, 1, 1), 'a', false, true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+    expect(view.state.doc.toString()).toBe(source);
   });
 
   it('uses the range outline for a full cell range without changing the range semantics', () => {
