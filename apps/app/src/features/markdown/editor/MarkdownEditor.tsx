@@ -35,7 +35,8 @@ import type { TableColumnAlignment } from './codemirror/table/tableAlignment';
 import { TableHandleMenu, type TableHandleMenuAnchor } from './codemirror/table/TableHandleMenu';
 import { resolveTableHandleMenuAnchor, type OnTableHandleMenuChange, type TableHandleMenuSelection } from './codemirror/table/tableHandleMenuSync';
 import { removeEmbedAtWidget } from './codemirror/mediaPresentation/embedRemovalRange';
-import { setRevealHighlight } from './codemirror/highlight/editorRevealHighlight';
+import { getRevealState, setRevealHighlight } from './codemirror/highlight/editorRevealHighlight';
+import { revealCellElement } from './codemirror/highlight/revealTableCell';
 import { ImageOptionsMenu } from './codemirror/image/ImageOptionsMenu';
 import type { OnImageClick, OnOpenImageMenu } from './codemirror/image/ImageWidget';
 import type { OnOpenPdfMenu, OnPdfEmbedClick } from './codemirror/pdf/PdfEmbedWidget';
@@ -1182,6 +1183,54 @@ export const MarkdownEditor = forwardRef<
       clampedRanges.map((range) => range.from)
     );
 
+    view.dispatch({ effects: setRevealHighlight.of(clampedRanges) });
+    const reveal = getRevealState(view.state);
+    const firstCell = reveal?.firstCell;
+    if (firstCell) {
+      // The table is a block replacement: coordsAtPos of a raw row only
+      // identifies the widget, not its physical cell. Scroll the real cell
+      // within both the horizontal table scrollport and the page.
+      const scrollCell = (remaining: number): void => {
+        const current = getRevealState(view.state);
+        if (viewRef.current !== view || !current?.visible || current.ranges !== reveal.ranges) return;
+        const cell = revealCellElement(view, firstCell);
+        if (!cell) {
+          if (remaining > 0) view.dom.ownerDocument.defaultView?.requestAnimationFrame(() => scrollCell(remaining - 1));
+          return;
+        }
+        const scroll = cell.closest<HTMLElement>('.cm-table-scroll');
+        const ancestor = scrollAncestorRef.current;
+        const rect = cell.getBoundingClientRect();
+        const viewport = ancestor?.getBoundingClientRect();
+        const horizontal = scroll?.getBoundingClientRect();
+        const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
+        if (scroll && horizontal && (rect.left < horizontal.left || rect.right > horizontal.right)) {
+          const left = Math.max(0, scroll.scrollLeft + rect.left - horizontal.left);
+          if (typeof scroll.scrollTo === 'function') scroll.scrollTo({ left, behavior });
+          else scroll.scrollLeft = left;
+        }
+        if (ancestor && viewport && (rect.top < viewport.top || rect.bottom > viewport.bottom)) {
+          const top = Math.max(0, ancestor.scrollTop + (rect.top + rect.bottom - viewport.top - viewport.bottom) / 2);
+          if (typeof ancestor.scrollTo === 'function') ancestor.scrollTo({ top, behavior });
+          else ancestor.scrollTop = top;
+        }
+      };
+      if (!revealCellElement(view, firstCell)) {
+        // Materialise the block first when it is outside the CM6 viewport.
+        // A bounded retry waits for its real DOM rather than guessing a row
+        // height. Subsequent reveals or edits invalidate this request.
+        const ancestor = scrollAncestorRef.current;
+        if (ancestor) {
+          const block = view.lineBlockAt(firstCell.tableFrom);
+          const viewport = ancestor.getBoundingClientRect();
+          ancestor.scrollTop = Math.max(0, ancestor.scrollTop + view.documentTop + block.top - viewport.top);
+        }
+      }
+      scrollCell(90);
+      if (!readOnly) view.focus();
+      return;
+    }
+
     const firstLine = view.state.doc.lineAt(clampedRanges[0]!.from);
 
     const scrollAncestor = scrollAncestorRef.current;
@@ -1231,8 +1280,6 @@ export const MarkdownEditor = forwardRef<
         // the animation; writing a stale value here would only fight it.
       }
     }
-
-    view.dispatch({ effects: setRevealHighlight.of(clampedRanges) });
 
     if (!readOnly) {
       view.focus();
