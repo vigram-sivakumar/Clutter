@@ -10,3 +10,14 @@
   border-radius: var(--md-block-radius);
   pointer-events: none;
 }
+
+/* Transient viewport marquee, matching the collection marquee's existing
+ * accent tokens and overlay stacking. Never part of CM6 line geometry. */
+.cm-semantic-block-marquee {
+  position: fixed;
+  z-index: calc(var(--z-overlay) - 1);
+  box-sizing: border-box;
+  border: 1px solid var(--border-accent);
+  background: var(--surface-selected-accent);
+  pointer-events: none;
+}
