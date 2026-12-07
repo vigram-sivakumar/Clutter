@@ -62,6 +62,8 @@ export interface PageMetadata {
   readonly coverPositionSide: number;
   readonly description: string | null;
   readonly favorite: boolean;
+  /** Local accidental-edit protection, independent of archive state. Absent means unlocked. */
+  readonly locked?: boolean;
 
   readonly status: PageStatus;
   readonly archivedAt: string | null;

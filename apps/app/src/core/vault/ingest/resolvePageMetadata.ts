@@ -22,6 +22,7 @@ export function resolvePageMetadata(frontmatter: PageFrontmatter): PageMetadata 
     coverPositionSide: frontmatter.coverPositionSide ?? 50,
     description: frontmatter.description ?? null,
     favorite: frontmatter.favorite ?? false,
+    ...(frontmatter.locked === true && { locked: true }),
     status: frontmatter.status ?? 'active',
     archivedAt: frontmatter.archivedAt ?? null,
     originalPath: frontmatter.originalPath ?? null,

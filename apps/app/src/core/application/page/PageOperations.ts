@@ -806,7 +806,53 @@ export class PageOperations {
   public readonly isStructuralEditBlocked = (id: string): boolean => this.coordinator.isStructuralEditBlocked(id);
   public readonly subscribeStructuralEdits = (listener: () => void): (() => void) => this.coordinator.subscribeStructuralEdits(listener);
 
+  private readonly lockingPages = new Set<string>();
+
+  /** Live eligibility, also used by the editor before React applies its next read-only state. */
+  public isNoteLocked(pageId: string): boolean {
+    return this.lockingPages.has(pageId) || this.vault.getPage(pageId)?.metadata.locked === true;
+  }
+
+  /**
+   * The sole lock writer. Drain existing edits before admission, refuse new edits
+   * while the lock write is in flight, and recheck readiness within the Gate.
+   * No drafts, no archive transition, no second metadata write path.
+   */
+  public async setNoteLocked(pageId: string, locked: boolean): Promise<void> {
+    const page = this.vault.getPage(pageId);
+    if (!page || this.vault.isPageEffectivelyArchived(page) || this.isStructuralEditBlocked(pageId)) {
+      throw new Error('Only a saved, active note can be locked or unlocked.');
+    }
+    if (this.lockingPages.has(pageId)) throw new Error('A lock change is already in progress.');
+    if (Boolean(page.metadata.locked) === locked) return;
+    if (locked) await this.flushPagesBeforeArchive([pageId]);
+    if (this.lockingPages.has(pageId)) throw new Error('A lock change is already in progress.');
+    this.lockingPages.add(pageId);
+    try {
+      const result = await this.enqueueGate(pageId, {
+        kind: 'save',
+        metadataTransform: current => {
+          if (this.vault.isPageEffectivelyArchived(current) || this.isStructuralEditBlocked(pageId)) {
+            throw new Error('The note is no longer active.');
+          }
+          if (locked) this.assertPagesReadyForArchive([pageId]);
+          if (Boolean(current.metadata.locked) === locked) return null;
+          const spellings = current.metadata.frontmatterKeySpellings;
+          if (spellings && 'locked' in spellings) {
+            const { locked: _previousSpelling, ...remaining } = spellings;
+            return { locked, frontmatterKeySpellings: remaining };
+          }
+          return { locked };
+        },
+      });
+      if (result.status === 'abandoned') throw new Error('The note lock change was not saved.');
+    } finally {
+      this.lockingPages.delete(pageId);
+    }
+  }
+
   private assertEditable(pageId: string, options: EditOptions = {}): void {
+    if (this.isNoteLocked(pageId)) throw new Error('Unlock the note before editing.');
     if (this.isStructuralEditBlocked(pageId)) throw new Error('Cannot edit while the item is being archived or deleted.');
     const page = this.vault.getPage(pageId);
 
@@ -2544,6 +2590,7 @@ export class PageOperations {
         kind: 'save',
         ...(options.referenceGuard && { referenceGuard: options.referenceGuard }),
         metadataTransform: current => {
+          this.assertEditable(pageId, options);
           if (this.vault.isPageEffectivelyArchived(current) && !options.allowArchived) {
             throw new Error(`Cannot edit archived page: ${pageId}. Restore it before editing.`);
           }
@@ -2890,6 +2937,7 @@ export class PageOperations {
     const result = await this.enqueueGate(pageId, {
       kind: 'save',
       metadataTransform: current => {
+        this.assertEditable(pageId);
         if (this.vault.isPageEffectivelyArchived(current)) {
           throw new Error(`Cannot edit archived page: ${pageId}. Restore it before editing.`);
         }
