@@ -176,9 +176,31 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const originX = event.clientX, originY = event.clientY;
     const origin = originY - view.documentTop;
     const initialDoc = view.state.doc;
-    let y = originY, frame = 0;
+    let x = originX, y = originY, frame = 0;
+    let marquee: HTMLElement | null = null;
     const scrollport = findVerticalScrollAncestor(view.scrollDOM);
     const options = { capture: true, signal: abort.signal };
+    const page = view.dom.closest<HTMLElement>('.page__content');
+    const drawMarquee = () => {
+      if (!marquee) return;
+      // The origin follows the document as the page scrolls, while
+      // the pointer remains in viewport coordinates. Clip only paint;
+      // the existing document sweep is still the selection authority.
+      const scope = page ?? scrollport;
+      const bounds = scope ? visibleScrollBounds(scope.getBoundingClientRect(),
+        scope.clientWidth, scope.clientHeight, win.innerWidth, win.innerHeight) : null;
+      const clip = bounds ?? { left: 0, top: 0, right: win.innerWidth, bottom: win.innerHeight };
+      const startY = origin + view.documentTop;
+      const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+      const left = clamp(Math.min(originX, x), clip.left, clip.right);
+      const right = clamp(Math.max(originX, x), clip.left, clip.right);
+      const top = clamp(Math.min(startY, y), clip.top, clip.bottom);
+      const bottom = clamp(Math.max(startY, y), clip.top, clip.bottom);
+      marquee.style.left = `${left}px`;
+      marquee.style.top = `${top}px`;
+      marquee.style.width = `${Math.max(1, right - left)}px`;
+      marquee.style.height = `${Math.max(1, bottom - top)}px`;
+    };
     const selectAt = () => {
       const selection = blockSelectionForSweep(view, origin, y - view.documentTop);
       if (!selection) return;
@@ -202,18 +224,23 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
           }
         }
       }
+      drawMarquee();
       frame = win.requestAnimationFrame(tick);
     };
     doc.addEventListener('mousemove', next => {
       if (!(next.buttons & 1)) { this.cancel(); return; }
-      y = next.clientY;
-      if (!this.dragging && Math.hypot(next.clientX - originX, y - originY) >= DRAG_THRESHOLD) {
+      x = next.clientX; y = next.clientY;
+      if (!this.dragging && Math.hypot(x - originX, y - originY) >= DRAG_THRESHOLD) {
         this.dragging = true;
         view.plugin(tableCellEditor)?.close();
         view.focus();
+        marquee = doc.createElement('div');
+        marquee.className = 'cm-semantic-block-marquee';
+        marquee.setAttribute('aria-hidden', 'true');
+        doc.body.appendChild(marquee);
         frame = win.requestAnimationFrame(tick);
       }
-      if (this.dragging) selectAt();
+      if (this.dragging) { drawMarquee(); selectAt(); }
       next.preventDefault(); next.stopPropagation();
     }, options);
     doc.addEventListener('mouseup', next => {
@@ -236,7 +263,11 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     }, options);
     // Do not let a mouse gesture outlive a native window/focus transition.
     win.addEventListener('blur', () => this.cancel(), { signal: abort.signal });
-    abort.signal.addEventListener('abort', () => win.cancelAnimationFrame(frame), { once: true });
+    abort.signal.addEventListener('abort', () => {
+      win.cancelAnimationFrame(frame);
+      marquee?.remove();
+      marquee = null;
+    }, { once: true });
   };
 
   private cancel(): void {
