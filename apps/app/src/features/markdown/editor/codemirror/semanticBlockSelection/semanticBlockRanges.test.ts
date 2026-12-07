@@ -32,6 +32,20 @@ describe('semantic block source ranges (portable candidate)', () => {
     expect(sourceUnits(state)).toEqual(['- parent\n  - child', '- sibling', 'After']);
   });
 
+  it('keeps detached standalone media after the final task independent of lazy list ancestry', () => {
+    const task = '- [ ] Finish the auto update [[Test]]';
+    const state = parsed(task + '\n![[Features]]\n![[Test]]\n\nAfter');
+    expect(sourceUnits(state)).toEqual([task, '![[Features]]', '![[Test]]', 'After']);
+    const selection = semanticBlockSpan(state, 0, task.length - 1);
+    expect(selection?.main.to).toBe(task.length);
+    expect(state.sliceDoc(selection!.main.from, selection!.main.to)).toBe(task);
+  });
+
+  it('retains genuinely indented descendants and media under their parent item', () => {
+    const source = '- Parent\n  ![[Nested]]\n  - Child';
+    expect(sourceUnits(parsed(source + '\n- Sibling'))).toEqual([source, '- Sibling']);
+  });
+
   it('recognizes complete tables, fenced code and outer standalone embeds', () => {
     const doc = '# Heading\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n```js\nconst x = 1;\n```\n\n![[Note]]';
     const state = parsed(doc);
