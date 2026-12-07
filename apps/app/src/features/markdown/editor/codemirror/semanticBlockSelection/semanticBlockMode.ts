@@ -79,18 +79,35 @@ export function allSemanticSelection(state: EditorState): EditorSelection | null
   return semanticBlockSpan(state, blocks[0].from, blocks[blocks.length - 1].from);
 }
 
-/** Escape returns to ordinary native range selection, not a guessed
- * collapsed caret on a table or embed boundary. A subsequent normal
- * caret gesture is handled by the existing owner. */
+/** Clear semantic paint and return to a real caret position. If an
+ * atomic-only document has no editable line, park an unfocused cursor
+ * at the source boundary rather than show a caret on hidden Markdown.
+ * No source edits merely to dismiss selection. */
 export function leaveSemanticBlockMode(view: EditorView): boolean {
   if (!inSemanticBlockMode(view.state)) return false;
-  // Leave at most the primary native range, never a parked multi-caret.
-  const { main, ranges } = view.state.selection;
+  const state = view.state, main = state.selection.main;
+  const blocks = semanticBlocks(state);
+  const atomic = new Set(['Table', 'Embed', 'Image']);
+  const owner = blocks?.find(unit => main.head >= unit.from && main.head <= unit.to);
+  let position: number | null = main.head;
+  if (owner && atomic.has(owner.kind)) {
+    position = null;
+    const before = state.doc.lineAt(main.from).number - 1;
+    const after = state.doc.lineAt(main.to).number + 1;
+    for (const number of main.anchor <= main.head ? [after, before] : [before, after]) {
+      if (number < 1 || number > state.doc.lines) continue;
+      const line = state.doc.line(number);
+      if (blocks?.some(unit => atomic.has(unit.kind) && unit.from <= line.to && unit.to >= line.from)) continue;
+      position = number === before ? line.to : line.from;
+      break;
+    }
+  }
   view.dispatch({
-    ...(ranges.length > 1 ? { selection: EditorSelection.create([main]) } : {}),
+    selection: EditorSelection.cursor(position ?? main.head),
     effects: setSemanticBlockMode.of(false),
     userEvent: 'select.semanticBlock.exit',
   });
+  if (position === null && view.hasFocus) view.contentDOM.blur();
   return true;
 }
 
