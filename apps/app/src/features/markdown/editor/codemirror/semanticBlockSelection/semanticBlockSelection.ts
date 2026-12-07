@@ -16,7 +16,7 @@ import { semanticBlockPaint } from './semanticBlockPaint';
 import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
 import { semanticBlockSpan, semanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, type SemanticBlockRange } from './semanticBlockRanges';
 import { embedCompletionPresentation } from '../image/imageUiState';
-import { concealedMediaSource, concealedMediaProjection } from '../blockRangeSelection';
+import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { newMarkdownTableSource, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
@@ -77,41 +77,7 @@ function enterText(view: Parameters<Command>[0], enterTable = true): boolean {
     view.plugin(tableCellEditor)?.enterCell(table.from, { row: 0, col: 0 }, 'start');
     return true;
   }
-  const units = semanticBlocks(view.state);
-  const unit = units?.find(block => main.head === block.from || main.head === block.to);
-  if (!unit || ['Table', 'Embed', 'Image'].includes(unit.kind)) {
-    // Prefer the nearest actual line outside the entire selected span.
-    // No implicit source reveal and no invented blank line.
-    const before = view.state.doc.lineAt(main.from).number - 1;
-    const after = view.state.doc.lineAt(main.to).number + 1;
-    const ordered = main.head >= main.anchor ? [after, before] : [before, after];
-    for (const number of ordered) {
-      if (number < 1 || number > view.state.doc.lines) continue;
-      const line = view.state.doc.line(number);
-      const owner = units?.find(block => block.from <= line.to && block.to >= line.from);
-      if (owner && ['Table', 'Embed', 'Image'].includes(owner.kind)) continue;
-      if (owner && view.contentDOM.querySelectorAll('[data-block-range-from][data-block-range-to]').length) {
-        // A nonblank adjacent mixed-media line needs an explicit caret
-        // gesture from the existing widget owner.
-        if (line.text.trim()) continue;
-      }
-      const anchor = number === before ? line.to : line.from;
-      view.dispatch({ selection: EditorSelection.cursor(anchor), effects: setSemanticBlockMode.of(false),
-        scrollIntoView: true, userEvent: 'select.semanticBlock.exit' });
-      return true;
-    }
-    return leaveSemanticBlockMode(view);
-  }
-  // A mixed inline-media paragraph may end at an object. Let the
-  // existing owner handle the next explicit caret gesture instead.
-  const touchesWidget = Array.from(view.contentDOM.querySelectorAll<HTMLElement>('[data-block-range-from][data-block-range-to]'))
-    .some(element => element.closest('.cm-editor') === view.dom &&
-      Number(element.dataset.blockRangeFrom) <= main.head && Number(element.dataset.blockRangeTo) >= main.head);
-  if (touchesWidget) return leaveSemanticBlockMode(view);
-  view.dispatch({ selection: EditorSelection.cursor(main.head),
-    effects: setSemanticBlockMode.of(false), scrollIntoView: true,
-    userEvent: 'select.semanticBlock.exit' });
-  return true;
+  return leaveSemanticBlockMode(view, true);
 }
 
 
@@ -220,12 +186,10 @@ function deleteAtBlockBoundary(direction: -1 | 1): Command {
     if (block.kind === 'Table' && line.number === 1 && !line.length) return false;
     if (block.kind === 'Table' && !tableAtCaret(current, block.from)) return false;
     if (block.kind === 'Embed' || block.kind === 'Image') {
-      // Only a concealed, rendered occurrence is atomic. The live
-      // widget supplies exact provenance, including Markdown images.
-      const rendered = Array.from(view.contentDOM.querySelectorAll<HTMLElement>(
-        '.cm-media-block[data-block-range-from][data-block-range-to]'))
-        .map(element => concealedMediaSource(view, element))
-        .find(source => source && source.from >= block.from && source.to <= block.to &&
+      // The same renderer admission used by pointer promotion resolves
+      // exact source, including occurrences outside the viewport.
+      const rendered = concealedMediaSources(current, block.from, block.to)
+        .find(source => source.from >= block.from && source.to <= block.to &&
           /^[ \t]*$/.test(current.sliceDoc(block.from, source.from)) &&
           /^[ \t]*$/.test(current.sliceDoc(source.to, block.to)));
       if (!rendered) return false;
@@ -260,15 +224,10 @@ function deleteAtBlockBoundary(direction: -1 | 1): Command {
 function renderedAtomic(state: EditorState, block: SemanticBlockRange): boolean {
   if (block.kind === 'Table') return !!tableAtCaret(state, block.from);
   if (block.kind !== 'Image' && block.kind !== 'Embed') return false;
-  let rendered = false;
-  syntaxTree(state).iterate({ from: block.from, to: block.to, enter(node) {
-    if (node.name !== block.kind || node.from < block.from || node.to > block.to ||
-        !/^[ \t]*$/.test(state.sliceDoc(block.from, node.from)) ||
-        !/^[ \t]*$/.test(state.sliceDoc(node.to, block.to))) return;
-    rendered = state.facet(concealedMediaProjection).some(projects => projects(state, node.node));
-    return false;
-  } });
-  return rendered;
+  return concealedMediaSources(state, block.from, block.to).some(source =>
+    source.from >= block.from && source.to <= block.to &&
+    /^[ \t]*$/.test(state.sliceDoc(block.from, source.from)) &&
+    /^[ \t]*$/.test(state.sliceDoc(source.to, block.to)));
 }
 
 function pointerBlockPromotion(state: EditorState, selection: EditorSelection): EditorSelection | null | undefined {
@@ -392,7 +351,7 @@ export function semanticBlockSelection(): Extension {
         return true;
       },
       blur(_event, view) {
-        // Only clear semantic intent, never write or relocate the root caret.
+        // Clear semantic intent through the shared safe-caret exit; no source edit.
         leaveSemanticBlockMode(view);
         return false;
       },
