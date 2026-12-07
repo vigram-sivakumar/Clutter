@@ -662,9 +662,9 @@ describe('KNOWN DEFECT — configure and rendering disagree about what a layout 
     expect(headers).not.toContain('File size');
     table.unmount();
 
-    // Asset card: the size is the unlabelled line under the title; the dates are "Created …", "Edited …".
+    // Asset card: the format and size share the unlabelled line under the title; the dates are "Created …", "Edited …".
     const card = renderAssets([asset('house.png', facts)], 'card', on);
-    expect(card.container.querySelector('.card-title-section__description')?.textContent).toBe('12 KB');
+    expect([...card.container.querySelectorAll('.card-title-section__description-part')].map(part => part.textContent)).toEqual(['PNG', '12 KB']);
     expect([...card.container.querySelectorAll('.card-title-section__metadata-item')].map((n) => n.textContent!.split(' ')[0])).toEqual([
       'Created',
       'Edited',
