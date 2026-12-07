@@ -1,5 +1,5 @@
 import { completionStatus } from '@codemirror/autocomplete';
-import { invertedEffects, selectAll } from '@codemirror/commands';
+import { invertedEffects } from '@codemirror/commands';
 import { forceParsing, syntaxTree } from '@codemirror/language';
 import { resolveFencedCodeTextRange } from '../fencedCode/fencedCodeInfoRange';
 import { EditorSelection, EditorState, Prec, type Extension } from '@codemirror/state';
@@ -142,8 +142,9 @@ function navigateSelectedMedia(view: Parameters<Command>[0], direction: -1 | 1):
 }
 
 /** Expand from actual selection coverage, never a keypress counter.
- * Ordinary root text remains native on the first press; fenced code
- * has an additional inner content scope. The existing source resolver
+ * Ordinary text starts at the active document line (including visual
+ * wraps), then expands directly to all document blocks. Fenced code
+ * has its own inner content scope. The existing source resolver
  * and fold/atomic guards remain the authority for every block stage. */
 const progressiveSelectAll: Command = view => {
   if (!ownsRootInput(view)) return false;
@@ -179,7 +180,17 @@ const progressiveSelectAll: Command = view => {
     applySemanticSelection(view, selectionForAtomicSources(state, [fence]), false);
     return true;
   }
-  return selectAll(view);
+  const line = state.doc.lineAt(main.head);
+  const withinLine = ranges.length === 1 && main.from >= line.from && main.to <= line.to;
+  // Do not shrink an existing multi-line/multi-range text selection.
+  // An empty or already selected line has no larger local text scope.
+  if (!withinLine || line.from === line.to ||
+      (main.from === line.from && main.to === line.to)) {
+    applySemanticSelection(view, allSemanticSelection(state), false);
+    return true;
+  }
+  view.dispatch({ selection: EditorSelection.single(line.from, line.to), userEvent: 'select' });
+  return true;
 };
 
 const bindings: readonly KeyBinding[] = [
