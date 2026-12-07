@@ -78,7 +78,7 @@ export function nextSemanticSelection(
 export function allSemanticSelection(state: EditorState): EditorSelection | null {
   const blocks = semanticBlocks(state);
   if (!blocks?.length) return null;
-  return semanticBlockSpan(state, blocks[0].from, blocks[blocks.length - 1].from);
+  return semanticBlockSpan(state, blocks[0]!.from, blocks[blocks.length - 1]!.from);
 }
 
 /** A caret is valid at an ordinary source edge, including editable
@@ -126,7 +126,7 @@ export function leaveSemanticBlockMode(view: EditorView, scrollIntoView = false)
 export function toggleSemanticSelection(view: EditorView, position: number): boolean {
   const selected = selectedSemanticBlocks(view.state);
   if (!inSemanticBlockMode(view.state) || !selected?.length) return false;
-  if (selected.length === 1 && position >= selected[0].from && position <= selected[0].to) {
+  if (selected.length === 1 && position >= selected[0]!.from && position <= selected[0]!.to) {
     return leaveSemanticBlockMode(view);
   }
   const selection = toggleSemanticBlock(view.state, position);
