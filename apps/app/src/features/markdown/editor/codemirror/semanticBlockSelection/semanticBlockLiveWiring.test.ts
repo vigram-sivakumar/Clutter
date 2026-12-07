@@ -4,8 +4,11 @@ import { history, undo, redo, undoDepth } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
-import { inSemanticBlockMode, applySemanticSelection } from './semanticBlockMode';
-import { semanticBlockSpan } from './semanticBlockRanges';
+import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock } from './semanticBlockMode';
+import { semanticBlockSpan, selectedSemanticBlocks } from './semanticBlockRanges';
+import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
+import { embedObjectSelectionField, selectEmbedObject } from '../embed/embedObjectSelection';
+import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
 
 const required: Omit<BuildEditorExtensionsOptions, 'readOnly' | 'hostPageId'> = {
@@ -70,5 +73,57 @@ describe('semantic block selection production wiring', () => {
     expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
     view.dispatch({ changes: { from: 5, to: 8, insert: 'Safe' }, userEvent: 'input.paste' });
     expect(view.state.doc.toString()).toBe('One\n\nSafe\n\nThree');
+  });
+});
+
+describe('atomic widget migration on the editable root', () => {
+  it('selects an inserted standalone embed as an actual native range in its insertion transaction', () => {
+    const view = mount('');
+    const source = '![[missing-note]]';
+    const changes = { from: 0, insert: source };
+    const scratch = view.state.update({ changes }).state;
+    view.dispatch({ changes, selection: { anchor: source.length },
+      effects: insertedEmbedEffects(scratch, 0, source.length), userEvent: 'input.complete' });
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.main.empty).toBe(false);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(source);
+    expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
+    expect(undoDepth(view.state)).toBe(1);
+  });
+  it('selects a rendered embed through its original widget entry point, then deletes only its reference', () => {
+    const source = '![[missing-note]]';
+    const view = mount(source + '\n\nUnrelated');
+    selectEmbedObject(view, 0, source.length);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe('\n\nUnrelated');
+  });
+  it('uses the shared root owner for explicit whole-table selection, without mounting a nested cell', () => {
+    const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+    const view = mount(table + '\n\nAfter');
+    const controller = view.plugin(tableCellEditor)!;
+    expect(controller.selectBlock(0)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.main.from).toBe(0);
+    expect(view.state.selection.main.to).toBe(table.length);
+    expect(controller.nested).toBeNull();
+  });
+  it('does not widen a mixed inline image to the entire paragraph', () => {
+    const image = '![alt](https://example.test/image.png)';
+    const view = mount('Before ' + image + ' after');
+    expect(selectAtomicBlock(view, 7, 7 + image.length)).toBe(false);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.main.empty).toBe(true);
+  });
+  it('allows disjoint standalone embeds and a fenced code block to share native selection', () => {
+    const embed = '![[missing-note]]', fence = '```js\nconst x = 1\n```';
+    const source = embed + '\n\nBetween\n\n' + fence;
+    const view = mount(source);
+    expect(selectAtomicBlock(view, 0, embed.length)).toBe(true);
+    expect(selectAtomicBlock(view, source.indexOf(fence), source.length,
+      { metaKey: true, ctrlKey: false, shiftKey: false })).toBe(true);
+    expect(view.state.selection.ranges.length).toBe(2);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Embed', 'FencedCode']);
   });
 });
