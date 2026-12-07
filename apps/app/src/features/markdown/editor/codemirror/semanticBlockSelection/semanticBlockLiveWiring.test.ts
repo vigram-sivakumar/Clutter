@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { history, undo, redo, undoDepth } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
-import { foldEffect } from '@codemirror/language';
+import { codeFolding, foldEffect } from '@codemirror/language';
 import { BlockType, EditorView, runScopeHandlers } from '@codemirror/view';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock, semanticExitPosition, toggleSemanticSelection } from './semanticBlockMode';
@@ -33,7 +33,7 @@ function mount(doc: string, readOnly = false, admit = true, parent: HTMLElement 
   const view = new EditorView({
     parent,
     state: EditorState.create({
-      doc, extensions: [history(), EditorState.allowMultipleSelections.of(true),
+      doc, extensions: [history(), EditorState.allowMultipleSelections.of(true), ...(readOnly ? [] : [codeFolding()]),
         buildEditorExtensions({ ...required, ...options, readOnly, hostPageId: 'semantic-test' })],
     }),
     dispatchTransactions(transactions, view) {
