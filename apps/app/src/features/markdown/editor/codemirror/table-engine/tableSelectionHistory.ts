@@ -39,7 +39,7 @@ export const tableSelectionHistory = invertedEffects.of(tr => tr.effects.flatMap
     // CM history replays without transaction filters. Its native selection
     // may not be the admitted post-insertion range. Keep the creation owner
     // in the same bookmark, and preserve it across every undo/redo.
-    ...(effect.value.creation === 'table' && tr.effects.some(e => e.is(setSemanticBlockMode) && e.value)
+    ...(effect.value.creation === 'table' && tr.isUserEvent('input') && tr.effects.some(e => e.is(setSemanticBlockMode) && e.value)
       ? { creation: 'semantic' as const } : {}),
     before: effect.value.after, after: effect.value.before,
   })] : []
