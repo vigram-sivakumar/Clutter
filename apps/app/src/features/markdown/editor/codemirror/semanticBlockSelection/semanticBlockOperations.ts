@@ -86,7 +86,7 @@ function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
   if (!tr.docChanged || !ensureSyntaxTree(tr.state, tr.newDoc.length, 50)) return null;
   const next = semanticBlocks(tr.state);
   if (!next || next.length !== expected.length ||
-      next.some((unit, index) => !matches(state, expected[index], tr.state, unit)) ||
+      next.some((unit, index) => !matches(state, expected[index]!, tr.state, unit)) ||
       !inSemanticBlockMode(tr.state)) return null;
   return tr;
 }
@@ -154,12 +154,12 @@ export function planSemanticBlockOperation(
     }
   }
   if (next.length !== expected.length ||
-      next.some((block, index) => !matches(state, expected[index], tr.state, block))) return null;
+      next.some((block, index) => !matches(state, expected[index]!, tr.state, block))) return null;
   if (operation === 'duplicate') {
     const copies = selectedSemanticBlocks(tr.state);
     if (!inSemanticBlockMode(tr.state) || !copies ||
         copies.length !== copiedIndices.length ||
-        copies.some((unit, index) => unit !== next[copiedIndices[index]])) return null;
+        copies.some((unit, index) => unit !== next[copiedIndices[index]!])) return null;
   }
   // Outside the explicit edit, only the existing shared structural
   // normalizers may change source. Their behavior is covered by their
