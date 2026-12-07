@@ -345,7 +345,11 @@ describe('selected styling', () => {
     expect(entry).not.toMatch(/\.collection-entry__selection-checkbox [^{]*circle/);
     expect(entry.match(/\.collection-entry__selection-checkbox\s*\{[^}]*\}/)![0]).not.toMatch(/background|border|box-shadow|filter/);
     expect(checkbox).toMatch(/\.checkbox--filled:not\(\.checkbox--checked\)\s*\{\s*color:\s*var\(--foreground-secondary\);/);
-    expect(checkbox).toMatch(/\.checkbox--filled:not\(\.checkbox--checked\) \[data-icon='checkboxUnchecked'\] rect\s*\{\s*fill:\s*var\(--surface-primary\);/);
+    expect(checkbox).toMatch(/\.checkbox--filled:not\(\.checkbox--checked\) \[data-icon='checkboxUnchecked'\] rect\s*\{\s*fill:\s*var\(--surface-raised\);/);
+    expect(checkbox).toMatch(/\.checkbox:not\(\.checkbox--filled\):not\(\.checkbox--checked\):not\(:disabled\):hover\s*\{\s*color:\s*var\(--foreground-secondary\);/);
+    expect(checkbox).toMatch(/\.checkbox:not\(\.checkbox--filled\):not\(\.checkbox--checked\):not\(:disabled\):hover \[data-icon='checkboxUnchecked'\] rect\s*\{\s*fill:\s*var\(--surface-raised\);/);
+    expect(checkbox).toMatch(/\.checkbox--checked\s*\{\s*color:\s*var\(--accent\);/);
+    expect(checkbox).toMatch(/\.checkbox--checked:not\(:disabled\):hover\s*\{\s*color:\s*color-mix\(\s*in srgb,\s*var\(--surface-brand\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)\s*\);/);
   });
 
   it('marks every checked card with the same selection border without changing its size', () => {
