@@ -1813,6 +1813,7 @@ export function PageHost({
       toast.fail(
         `Couldn’t add ${names.length === 1 ? names[0] : `${names.length} pasted files`}`
       ),
+    onSelectionBlocked: () => toast.show({ text: 'Click into the note before pasting this content' }),
     onSkipped: (names: readonly string[], reason: 'unsupported' | 'target') => {
       const what =
         names.length === 1 ? names[0] : `${names.length} pasted files`;
