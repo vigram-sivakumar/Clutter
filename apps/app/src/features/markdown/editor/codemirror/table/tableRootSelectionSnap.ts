@@ -159,6 +159,19 @@ export function tableRootSelectionSnap(): Extension {
       return tr;
     }
 
+    // Semantic multi-range selection must not bypass the table invariant
+    // on secondary ranges. Keep ordinary single/main-range behavior
+    // unchanged; the semantic caller rejects any altered proposal.
+    if (tr.isUserEvent('select.semanticBlock') && tr.selection.ranges.length > 1) {
+      const ranges = tr.selection.ranges.map(range => {
+        const anchor = snapPosition(tr.state, range.anchor, range.empty);
+        const head = snapPosition(tr.state, range.head, range.empty);
+        return anchor === range.anchor && head === range.head ? range : EditorSelection.range(anchor, head);
+      });
+      const selection = EditorSelection.create(ranges, tr.selection.mainIndex);
+      return selection.eq(tr.selection) ? tr : [tr, { selection, sequential: true }];
+    }
+
     const range = tr.selection.main;
     const collapsed = range.anchor === range.head;
     // Pointer selection is block-atomic. If a drag ends within a widget,
