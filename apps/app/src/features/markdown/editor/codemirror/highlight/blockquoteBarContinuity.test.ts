@@ -117,9 +117,9 @@ describe('quote bar: the CSS (MarkdownEditor.css)', () => {
     expect(line).toContain('padding-inline: 0');
     expect(line).not.toMatch(/border-radius|border-(?:start|end|top|bottom)-[a-z-]*radius/);
     const code = /\.cm-editor \.cm-code-block-line \{([^}]+)\}/.exec(css)?.[1];
-    expect(code).toContain('border-radius: var(--radius-md)');
+    expect(code).toContain('border-radius: var(--md-block-radius)');
     const reveal = /\.cm-editor \.cm-reveal-line:not\(\.cm-quote-line\) \{([^}]+)\}/.exec(css)?.[1];
-    expect(reveal).toContain('border-radius: var(--radius-md)');
+    expect(reveal).toContain('border-radius: var(--md-block-radius)');
   });
 
   it('squares the joined ends so the bar reads as one straight piece', () => {
