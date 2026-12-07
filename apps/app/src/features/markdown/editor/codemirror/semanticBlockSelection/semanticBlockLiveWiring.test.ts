@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { history, undo, redo, undoDepth } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
-import { EditorView, runScopeHandlers } from '@codemirror/view';
+import { BlockType, EditorView, runScopeHandlers } from '@codemirror/view';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock } from './semanticBlockMode';
+import { blockSelectionForSweep } from './semanticBlockMouseSelection';
 import { semanticBlockSpan, selectedSemanticBlocks } from './semanticBlockRanges';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { embedObjectSelectionField, selectEmbedObject } from '../embed/embedObjectSelection';
@@ -20,10 +21,11 @@ const required: Omit<BuildEditorExtensionsOptions, 'readOnly' | 'hostPageId'> = 
   resolveTag: () => undefined, resolveDate: () => undefined,
 };
 const views: EditorView[] = [];
-afterEach(() => { for (const view of views.splice(0)) view.destroy(); });
-function mount(doc: string, readOnly = false, admit = true) {
+const fixtures: HTMLElement[] = [];
+afterEach(() => { for (const view of views.splice(0)) view.destroy(); for (const fixture of fixtures.splice(0)) fixture.remove(); vi.restoreAllMocks(); });
+function mount(doc: string, readOnly = false, admit = true, parent: HTMLElement = document.body) {
   const view = new EditorView({
-    parent: document.body,
+    parent,
     state: EditorState.create({
       doc, extensions: [history(), EditorState.allowMultipleSelections.of(true),
         buildEditorExtensions({ ...required, readOnly, hostPageId: 'semantic-test' })],
@@ -36,12 +38,13 @@ function mount(doc: string, readOnly = false, admit = true) {
   return view;
 }
 describe('semantic block selection production wiring', () => {
-  it('installs one selection-only lane for editable root, none for read-only', () => {
+  it('installs semantic mode only on editable root without an artificial lane', () => {
     const root = mount('One\n\nTwo');
     const readonly = mount('One', true);
-    expect(root.dom.querySelectorAll(':scope > .cm-semantic-selection-lane')).toHaveLength(1);
+    expect(root.dom.dataset.semanticBlockSelection).toBe('inactive');
+    expect(root.dom.querySelector('.cm-semantic-selection-lane')).toBeNull();
     expect(readonly.dom.querySelector('.cm-semantic-selection-lane')).toBeNull();
-    expect(readonly.dom.querySelector('[data-semantic-block-selection]')).toBeNull();
+    expect(readonly.dom.dataset.semanticBlockSelection).toBeUndefined();
     expect(inSemanticBlockMode(readonly.state)).toBe(false);
   });
   it('uses one root history event and restores selected source on undo', () => {
@@ -166,5 +169,79 @@ describe('atomic entrypoint interaction parity', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
     expect(view.plugin(tableCellEditor)?.nested).toBeNull();
+  });
+});
+
+describe('empty page drag ownership', () => {
+  function pageFixture() {
+    const page = document.createElement('div');
+    page.className = 'page__content';
+    const body = document.createElement('main');
+    body.className = 'page__body';
+    const host = document.createElement('div');
+    host.className = 'markdown__editor';
+    page.append(body); body.append(host);
+    document.body.append(page); fixtures.push(page);
+    const view = mount('One\n\nTwo\n\nThree', false, true, host);
+    // jsdom has no layout. Stub only the public CM6 geometry at this
+    // boundary; gesture handling and all selection transactions are real.
+    vi.spyOn(view, 'documentTop', 'get').mockReturnValue(100);
+    const source = [{ from: 0, to: 3, top: 0 }, { from: 4, to: 4, top: 20 },
+      { from: 5, to: 8, top: 40 }, { from: 9, to: 9, top: 60 }, { from: 10, to: 15, top: 80 }];
+    const block = (i: number) => ({ ...source[i], bottom: source[i].top + 20, height: 20,
+      length: source[i].to - source[i].from, type: BlockType.Text }) as ReturnType<EditorView['lineBlockAt']>;
+    vi.spyOn(view, 'lineBlockAt').mockImplementation(pos => block(Math.max(0,
+      source.findIndex(item => pos >= item.from && pos <= item.to))));
+    vi.spyOn(view, 'lineBlockAtHeight').mockImplementation(y =>
+      block(Math.max(0, Math.min(source.length - 1, Math.floor(y / 20)))));
+    return { view, body };
+  }
+  const mouse = (target: EventTarget, type: string, x: number, y: number, buttons: number) =>
+    target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0,
+      buttons, clientX: x, clientY: y, detail: 1 }));
+
+  it('captures either body gutter, selects whole blocks, never writes or adds history', () => {
+    const { view, body } = pageFixture();
+    expect(mouse(body, 'mousedown', 900, 105, 1)).toBe(false);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    mouse(document, 'mousemove', 900, 150, 1);
+    mouse(document, 'mouseup', 900, 150, 0);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['One', 'Two']);
+    expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
+    expect(undoDepth(view.state)).toBe(0);
+    mouse(body, 'mousedown', 10, 185, 1);
+    mouse(document, 'mousemove', 10, 105, 1);
+    mouse(document, 'mouseup', 10, 105, 0);
+    expect(view.state.selection.main.anchor).toBe(15);
+    expect(view.state.selection.main.head).toBe(0);
+  });
+
+  it('does not select a phantom block when dragging only below the document', () => {
+    const { view, body } = pageFixture();
+    expect(blockSelectionForSweep(view, 120, 160)).toBeNull();
+    mouse(body, 'mousedown', 900, 220, 1);
+    mouse(document, 'mousemove', 900, 260, 1);
+    mouse(document, 'mouseup', 900, 260, 0);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
+  });
+
+  it('can drag from below the document back across its last two blocks', () => {
+    const { view, body } = pageFixture();
+    mouse(body, 'mousedown', 900, 220, 1);
+    mouse(document, 'mousemove', 900, 145, 1);
+    mouse(document, 'mouseup', 900, 145, 0);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Two', 'Three']);
+    expect(view.state.selection.main.anchor).toBe(15);
+    expect(view.state.selection.main.head).toBe(5);
+  });
+
+  it('does not capture unrelated controls on the page', () => {
+    const { view, body } = pageFixture();
+    const button = document.createElement('button');
+    body.append(button);
+    expect(mouse(button, 'mousedown', 900, 105, 1)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
   });
 });
