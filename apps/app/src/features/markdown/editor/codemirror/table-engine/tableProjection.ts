@@ -10,6 +10,7 @@ import { attachTableHandleOverlay } from '../table/tableHandleOverlay';
 import { createTableSelectionOverlay, positionRangeSelectionOverlay, VISIBLE_CLASS } from '../table/tableSelectionOverlay';
 import type { selectionBounds } from './tableInteraction';
 import type { OnTableHandleMenuChange } from '../table/tableHandleMenuSync';
+import type { RevealState } from '../highlight/editorRevealHighlight';
 
 // The mounted DOM can outlive an individual WidgetType during reconciliation.
 const dragDisposers = new WeakMap<HTMLElement, () => void>();
@@ -151,14 +152,14 @@ function attachOverflowFades(wrapper: HTMLElement, scroll: HTMLElement, table: H
 export class TableProjection extends WidgetType {
   constructor(readonly snapshot: TableSnapshot, readonly selected: boolean, readonly cellEditing = false,
     readonly getOnTableHandleMenuChange: () => OnTableHandleMenuChange | undefined = () => undefined,
-    readonly presentationRefresh?: object) {
+    readonly presentationRefresh?: object, readonly reveal?: RevealState | null) {
     super();
   }
 
   override eq(other: TableProjection): boolean {
     return other.snapshot.from === this.snapshot.from && other.snapshot.source === this.snapshot.source &&
       other.selected === this.selected && other.cellEditing === this.cellEditing &&
-      other.presentationRefresh === this.presentationRefresh;
+      other.presentationRefresh === this.presentationRefresh && other.reveal === this.reveal;
   }
 
   private attachHandles(root: HTMLElement, view: EditorView): void {
@@ -201,6 +202,7 @@ export class TableProjection extends WidgetType {
     const sizing = attachTableColumnSizing(wrapper, table, () => selectionOutlines.get(root)?.measure());
     columnSizing.set(root, sizing);
     this.paint(root, view);
+    this.paintReveal(root);
     overflowDisposers.set(root, attachOverflowFades(wrapper, scroll, table, sizing.resize));
     if (this.cellEditing) {
       selectionOutlines.set(root, attachSelectionOutline(wrapper, scroll, table));
@@ -247,9 +249,21 @@ export class TableProjection extends WidgetType {
     } else {
       this.paint(root, _view, previous.snapshot);
     }
+    this.paintReveal(root);
     if (handlesChanged) this.attachHandles(root, _view);
     if (this.cellEditing) _view.plugin(tableCellEditor)?.paintWidget(root);
     return true;
+  }
+
+  private paintReveal(root: HTMLElement): void {
+    const targets = new Set(this.reveal?.cells.filter(cell => cell.tableFrom === this.snapshot.from)
+      .map(cell => cell.row + ',' + cell.col));
+    root.querySelectorAll<HTMLElement>('[data-cell]').forEach(host => {
+      const cell = host.parentElement;
+      if (!cell) return;
+      if (targets.has(host.dataset.cell!)) cell.dataset.revealCell = this.reveal?.visible ? 'visible' : 'fading';
+      else delete cell.dataset.revealCell;
+    });
   }
 
   private paint(root: HTMLElement, view: EditorView, previous?: TableSnapshot): void {
