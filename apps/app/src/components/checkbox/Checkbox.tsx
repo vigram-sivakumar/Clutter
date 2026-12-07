@@ -4,6 +4,8 @@ import './Checkbox.css';
 export interface CheckboxProps {
   isChecked?: boolean;
   disabled?: boolean;
+  /** An opaque, theme-aware unchecked glyph for use over imagery. */
+  filled?: boolean;
   /** The checkbox's accessible name, for one with no visible label beside it. */
   ariaLabel?: string;
   onCheckedChange?: (checked: boolean) => void;
@@ -12,11 +14,13 @@ export interface CheckboxProps {
 export function Checkbox({
   isChecked = false,
   disabled = false,
+  filled = false,
   ariaLabel,
   onCheckedChange,
 }: CheckboxProps) {
   const className = [
     'checkbox',
+    filled && 'checkbox--filled',
     isChecked && 'checkbox--checked',
     disabled && 'checkbox--disabled',
   ]
