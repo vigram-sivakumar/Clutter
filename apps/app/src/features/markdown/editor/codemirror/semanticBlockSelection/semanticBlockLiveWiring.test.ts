@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { history, undo, redo, undoDepth } from '@codemirror/commands';
+import { history, undo, redo, undoDepth, redoDepth } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
 import { codeFolding, foldEffect } from '@codemirror/language';
 import { BlockType, EditorView, runScopeHandlers } from '@codemirror/view';
@@ -351,6 +351,19 @@ describe('atomic entrypoint interaction parity', () => {
     expect(redo(view)).toBe(true);
     expect(view.state.doc.toString()).toContain('| Sam | Designer |');
     expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+    expect(view.plugin(tableCellEditor)?.nested).toBeNull();
+    expect(undoDepth(view.state)).toBe(1);
+    expect(redoDepth(view.state)).toBe(0);
+    // The owner is history intent, not the selection/focus at the time
+    // of undo. Dismissing selection must not downgrade creation to a grid.
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('');
+    expect(redo(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(undoDepth(view.state)).toBe(1);
   });
   it('selects a newly pasted table at document scope rather than selecting its cells', () => {
     const view = mount('');
@@ -359,6 +372,14 @@ describe('atomic entrypoint interaction parity', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
     expect(view.plugin(tableCellEditor)?.nested).toBeNull();
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('');
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(table);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+    expect(undoDepth(view.state)).toBe(1);
   });
 });
 
