@@ -8,7 +8,6 @@ import {
   isIndentedPastColumn,
   resolveLineIndentContext,
 } from '../indent/markdownIndentContext';
-import { taskMarkerOfListItem } from '../task/taskEngagement';
 import { isPendingBreak } from './hardBreakMarkerDecoration';
 import { isPresentedQuoteNode } from './quotePresentation';
 
@@ -18,22 +17,25 @@ import { isPresentedQuoteNode } from './quotePresentation';
  * number changes every rule that uses it. Edit the values, never the rules, to retune spacing.
  */
 export const SEPARATOR = {
-  /** Ordinary spacing between document-level blocks (and a heading's exit). */
+  /** Ordinary spacing between independent blocks and on list dedent. */
   normal: 12,
-  /** Inside a List / Blockquote, and between unordered-family list items. */
+  /** Inside a List / Blockquote and between adjacent list marker families. */
   tight: 6,
+  /** After smaller document-level headings. */
+  compact: 8,
   /** Inside an atomic block or across an explicit hard break. */
   none: 0,
   /** Above and below a document-level horizontal rule (every rule variant, labeled or not). */
   horizontalRule: 24,
   /** Owed above a heading's first line, by level (Setext 1/2 share h1/h2). */
-  heading: { h1: 36, h2: 30, h3: 24, h4: 18, h5: 18, h6: 18 },
+  heading: { h1: 40, h2: 36, h3: 28, h4: 20, h5: 20, h6: 20 },
 } as const;
 
 /** Every height the system can produce — derived from {@link SEPARATOR}, never listed by hand. */
 export type SeparatorHeight =
   | typeof SEPARATOR.normal
   | typeof SEPARATOR.tight
+  | typeof SEPARATOR.compact
   | typeof SEPARATOR.none
   | typeof SEPARATOR.horizontalRule
   | (typeof SEPARATOR.heading)[keyof typeof SEPARATOR.heading];
@@ -42,11 +44,8 @@ export type SeparatorHeight =
  * Node names that group their own content tightly (6px) rather than at
  * normal document-level spacing (12px).
  */
-const GROUPING_NODE_NAMES = new Set([
-  'BulletList',
-  'OrderedList',
-  ...QUOTE_NODE_NAMES,
-]);
+const LIST_NODE_NAMES = new Set(['BulletList', 'OrderedList']);
+const GROUPING_NODE_NAMES = new Set([...LIST_NODE_NAMES, ...QUOTE_NODE_NAMES]);
 
 /**
  * Node names whose own interior gets zero spacing from this system —
@@ -76,7 +75,7 @@ const ATOMIC_NODE_NAMES = new Set(['Table', 'FencedCode', 'CodeBlock']);
  * headings (see that file's own doc comment): the editor already renders
  * and engages them identically to ATX, so excluding them from this rule
  * would be an inconsistency, not a simplification. Levels 4–6 share one
- * height (18) per the product requirement — there is no level 7+ in
+ * height (20) per the product requirement — there is no level 7+ in
  * CommonMark, so this map is exhaustive.
  */
 const HEADING_ENTRY_HEIGHT_BY_NODE_NAME: ReadonlyMap<string, SeparatorHeight> =
@@ -125,27 +124,6 @@ function scopeChain(state: EditorState, pos: number): SyntaxNode[] {
 
 function sameNode(a: SyntaxNode, b: SyntaxNode): boolean {
   return a.name === b.name && a.from === b.from && a.to === b.to;
-}
-
-/**
- * Whether `pos`'s own nearest `ListItem` ancestor is a task item — reusing
- * `taskMarkerOfListItem` (the existing, shared owner of "is this ListItem a
- * task" facts, per its own doc comment) rather than re-deriving that
- * distinction from the raw `ListMark`/marker text here. A Task's `-` marker
- * still parses as an ordinary `BulletList`/`ListItem` exactly like any other
- * unordered item — this is what lets a genuinely-grouped (6px) boundary
- * between two `ListItem`s of the *same* `BulletList` distinguish a task
- * from a plain item for separator spacing, even though the shared-ancestor
- * check above them can't see that distinction on its own.
- */
-function enclosingListItemIsTask(state: EditorState, pos: number): boolean {
-  let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1);
-  for (; node; node = node.parent) {
-    if (node.name === 'ListItem') {
-      return taskMarkerOfListItem(node, state) !== null;
-    }
-  }
-  return false;
 }
 
 /**
@@ -302,118 +280,47 @@ function continuesAcrossHardBreak(
 }
 
 /**
- * Node names that make up the "unordered list" visual family — every
- * marker variant (`-`/`+`/`*`) parses as a plain `BulletList` node (the
- * Lezer grammar carries no marker-specific node name), so this is
- * intentionally a single-entry set today. `OrderedList` is deliberately
- * excluded — extending this rule to ordered-list delimiter changes
- * (`.` vs `)`) is a separate, not-yet-made product decision; nothing in
- * this file should pre-empt it.
+ * Shared visual family for bullet, task and ordered lists. Only real
+ * marker lines or blank lines participate across distinct list instances.
+ * Body content (including an embed) and lazy continuations must not
+ * bridge to another list. Same-instance grouping is resolved separately.
  */
-const UNORDERED_LIST_FAMILY_NODE_NAMES = new Set(['BulletList']);
-
-/**
- * The unordered-list-family membership of `pos`, or `null` if `pos`
- * doesn't belong to that family at all. Two distinct ways to belong:
- *
- * 1. `pos` resolves inside an actual `BulletList` ancestor — the
- *    ordinary case, covering every non-blank line of any bullet list
- *    regardless of which marker it uses.
- * 2. `pos` sits on a **genuinely blank** physical line (`line.text.trim()
- *    === ''`, the same gate `markdownIndentContext.ts` already uses for
- *    "is this line blank at all") that is directly flanked, in its
- *    immediately enclosing node's own child list, by a `BulletList`
- *    immediately before *and* a `BulletList` immediately after. Lezer
- *    never emits a node for a blank line, so `childBefore`/`childAfter`
- *    of the enclosing node (typically `Document`, but also correctly a
- *    `Blockquote`/`ListItem` for a nested case) skip straight past any
- *    number of consecutive blank lines to the real siblings on each
- *    side — which is exactly what lets one blank line or ten resolve
- *    identically here, with no separate multi-blank-line handling.
- *
- * The blank-line branch is deliberately gated on the physical line being
- * blank, not merely on "no `BulletList` ancestor found" — that
- * distinction is what keeps `- A\n# Heading\n+ B` and `- A\nParagraph\n+ B`
- * from bridging: the `Heading`/`Paragraph` line is real, non-blank
- * content, so `pos` never reaches the blank-line branch for it at all —
- * it resolves to `null` outright, exactly like any other non-list
- * content, and the boundary falls through to the heading-entry/default
- * rules instead of the family rule.
- */
-function unorderedListFamilyMembership(
-  state: EditorState,
-  pos: number
-): SyntaxNode | null {
+function listFamilyMembership(state: EditorState, pos: number): SyntaxNode | null {
   const node = syntaxTree(state).resolveInner(pos, 1);
-  for (
-    let ancestor: SyntaxNode | null = node;
-    ancestor;
-    ancestor = ancestor.parent
-  ) {
-    if (UNORDERED_LIST_FAMILY_NODE_NAMES.has(ancestor.name)) {
-      // A lazy-continuation line (see isGenuinelyGrouped's own doc
-      // comment) structurally resolves inside the ancestor's own last
-      // item without being a real member of it visually — excluded here
-      // the same way resolveBoundaryHeight's own rule 1 excludes it, so
-      // this family rule can't grant 6px for a boundary rule 1 already
-      // correctly declined. `pos` is passed as its own `prevPos` here —
-      // this is a single-position "does pos belong here at all" question
-      // with no other side to compare against, so isGenuinelyGrouped's
-      // marker-line rule 2 must fall back to evaluating `pos` against
-      // itself, which trivially satisfies its own new flow-continuity
-      // check (a marker line always "follows" itself) and leaves this
-      // call's original single-position semantics unchanged.
-      return isGenuinelyGrouped(state, pos, pos, ancestor) ? ancestor : null;
+  const blank = state.doc.lineAt(pos).text.trim() === '';
+  for (let ancestor: SyntaxNode | null = node; ancestor; ancestor = ancestor.parent) {
+    if (LIST_NODE_NAMES.has(ancestor.name)) {
+      return (blank || isOwnMarkerLine(state, pos, ancestor)) &&
+        isGenuinelyGrouped(state, pos, pos, ancestor) ? ancestor : null;
     }
   }
-
-  if (state.doc.lineAt(pos).text.trim() !== '') {
-    return null;
-  }
-
+  if (!blank) return null;
   const before = node.childBefore(pos);
   const after = node.childAfter(pos);
-  if (
-    before &&
-    after &&
-    UNORDERED_LIST_FAMILY_NODE_NAMES.has(before.name) &&
-    UNORDERED_LIST_FAMILY_NODE_NAMES.has(after.name)
-  ) {
-    return before;
-  }
-  return null;
+  return before && after && LIST_NODE_NAMES.has(before.name) &&
+    LIST_NODE_NAMES.has(after.name) ? before : null;
 }
 
-/**
- * The 6px "adjacent unordered-list family" height for a boundary between
- * two *separate* `BulletList` instances (different marker, so the parser
- * correctly keeps them as distinct nodes — see this module's own doc
- * comment on why that's the right parse) — or across a run of genuinely
- * blank physical lines bridging two such instances. Returns `null` when
- * either side isn't part of the family at all, so the caller can fall
- * through to its own next rule undisturbed.
- *
- * This is a visual-grouping rule *layered on top of*, not a replacement
- * for, {@link resolveBoundaryHeight}'s existing shared-instance check:
- * that check already returns 6 for two positions inside the *same*
- * `BulletList` (including same-marker lists spanning a loose blank
- * line, which stay one node and never reach this function at all); this
- * function only ever matters for the cross-instance case that check
- * cannot see, because `sameNode` compares node identity, not name.
- * `resolveBoundaryHeight` itself is what guarantees "never reach this
- * function" for a same-instance pair — it only calls this once its own
- * shared-ancestor search has come up completely empty, never merely
- * declined (see its own doc comment) — so this function is never asked
- * to arbitrate a pair its caller already has a real answer for.
- */
-function unorderedListFamilyHeight(
+/** A real marker-to-marker exit from a deeper list nesting level. Use
+ * parser ancestry, not raw indentation (which also includes quote syntax,
+ * continuation alignment and marker widths). Blank boundaries retain their
+ * existing grouping, and leaving a list for quote/prose is not a list dedent. */
+function listDedent(
   state: EditorState,
   prevPos: number,
-  pos: number
-): SeparatorHeight | null {
-  const prevFamily = unorderedListFamilyMembership(state, prevPos);
-  const family = unorderedListFamilyMembership(state, pos);
-  return prevFamily && family ? SEPARATOR.tight : null;
+  pos: number,
+  prevChain: readonly SyntaxNode[],
+  chain: readonly SyntaxNode[]
+): boolean {
+  const previousLists = prevChain.filter(node => LIST_NODE_NAMES.has(node.name));
+  const nextLists = chain.filter(node => LIST_NODE_NAMES.has(node.name));
+  const previous = previousLists[0];
+  const next = nextLists[0];
+  return previous !== undefined && next !== undefined &&
+    previousLists.length > nextLists.length &&
+    state.doc.lineAt(prevPos).number !== state.doc.lineAt(pos).number &&
+    isOwnMarkerLine(state, prevPos, previous) &&
+    isOwnMarkerLine(state, pos, next);
 }
 
 /**
@@ -495,96 +402,29 @@ function horizontalRuleHeight(
   ) as SeparatorHeight;
 }
 
+/** Smaller document-level headings have a compact exit. An entered
+ * heading or horizontal rule takes precedence, and grouped or atomic
+ * interiors retain their existing spacing. */
+function headingExitHeight(state: EditorState, prevPos: number, pos: number): SeparatorHeight {
+  const previousLine = state.doc.lineAt(prevPos);
+  if (previousLine.number === state.doc.lineAt(pos).number) return SEPARATOR.normal;
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(prevPos, 1); node; node = node.parent) {
+    if (node.name === 'ATXHeading4' || node.name === 'ATXHeading5' || node.name === 'ATXHeading6') {
+      if (node.parent?.name === 'Document' && previousLine.number === state.doc.lineAt(node.to).number) {
+        return SEPARATOR.compact;
+      }
+    }
+  }
+  return SEPARATOR.normal;
+}
+
 /**
- * The spacing for a boundary between two document positions, `prevPos`
- * (the earlier side) and `pos` (the later side). Used identically for
- * two kinds of boundaries — between two physical lines, and between a
- * same-line `Image`/`Embed` and the text flanking it — because the rule
- * only depends on syntax-tree scope, never on whether the two positions
- * happen to be on the same physical line or different ones.
- *
- * Finds the *nearest common* grouping/atomic ancestor of the two
- * positions by walking `pos`'s own chain (innermost first) and returning
- * the first entry that also appears anywhere in `prevPos`'s chain:
- *
- * - Both positions inside the *same* List/Blockquote/Table/FencedCode (at
- *   any nesting depth — a parent item and its own nested list share the
- *   *outer* list as their nearest common ancestor, which is what keeps a
- *   nested list visually grouped with its parent rather than jumping to
- *   12px) → 6 (List/Blockquote) or 0 (Table/FencedCode) — **except** a
- *   shared List/Blockquote ancestor that `pos`'s line only reaches via
- *   CommonMark's lazy-continuation rule (a plain, non-indented,
- *   non-blank-line-separated line immediately following a list item
- *   structurally nests inside that item's own trailing paragraph even
- *   though it reads as unrelated top-level content) is *not* treated as
- *   genuine grouping — see {@link isGenuinelyGrouped} — and the search
- *   continues outward instead of stopping here. Ordinary physical lines
- *   within a quote keep the same 6px gap as lists, independent of paragraph
- *   membership (owner-approved 2026-12-03). The bar bridges the separator
- *   through the existing paint rule; explicit hard breaks are handled first.
- * - One position inside a construct the other isn't in at all (crossing
- *   the construct's own boundary in either direction) → no common
- *   ancestor found → 12, which is exactly "spacing before/after the
- *   whole construct" — the same rule that produces normal spacing
- *   between two ordinary paragraphs, with nothing extra required for the
- *   entering/exiting case specifically.
- * - Neither position is inside any grouping/atomic construct at all, and
- *   `pos` is not entering a heading either (ordinary paragraph-to-
- *   paragraph text, including multiple physical lines of one `Paragraph`
- *   node, and blank lines) → 12, unconditionally — this is what keeps
- *   spacing based on physical lines rather than Markdown's own
- *   `Paragraph` grouping, and is why filling a blank line never changes
- *   anything: the line count doesn't change, so the comparison never has
- *   a different answer just because the parser now sees one `Paragraph`
- *   instead of two.
- *
- * **Precedence (checked in this exact order, each one short-circuiting
- * the rest):**
- *
- * 1. A shared List/Blockquote/Table/FencedCode ancestor → 6 or 0 — except
- *    a shared `BulletList` ancestor where one side's own nearest `ListItem`
- *    is a task item ({@link enclosingListItemIsTask}) and the other's
- *    isn't: a Task's `-` marker still parses as an ordinary `ListItem`, but
- *    Clutter treats Task as its own block type, distinct from a plain
- *    unordered item, for separator spacing specifically — so that
- *    unordered/task boundary gets 12 instead of 6, the same as any other
- *    entering/exiting-a-different-construct boundary. Two task items, or
- *    two plain items, are unaffected (still 6).
- * 2. Otherwise, {@link unorderedListFamilyHeight}: are both sides
- *    members of the unordered-list visual family (a `BulletList`
- *    ancestor, or a blank line bridging two of them) even though they're
- *    *different* `BulletList` instances (rule 1 already covers the
- *    same-instance case)? → 6.
- * 3. Otherwise, {@link headingEntryHeight}: is `pos` entering a heading's
- *    own first line? → 36/30/24/18 by level.
- * 4. Otherwise → 12.
- *
- * Rule 1 outranking rule 2 is deliberate, not an oversight: it's what
- * makes a heading that is itself a child of the *same* List/Blockquote
- * item as the preceding line stay at that construct's own 6px grouping
- * height instead of jumping to its heading-hierarchy height —
- * `- Item\n  # Heading` groups tightly (6px) with its list item, the
- * same as any other block content nested one level under that item,
- * rather than getting the 36px a document-level `# Heading` would. A
- * heading only ever gets its hierarchy height when it's genuinely
- * entering top-level (or matching-scope) document flow, never when
- * List/Blockquote grouping already governs the boundary. This also keeps
- * heading detection subordinate to the atomic rule: a line inside
- * `Table`/`FencedCode` that merely *resembles* a heading (e.g. a `#`
- * inside a fenced code block) is never even reachable by rule 3, because
- * rule 1 already returned 0 for that boundary — {@link headingEntryHeight}
- * is a fallback path, never consulted for a boundary rule 1 fully
- * resolved.
- *
- * Rule 2 outranking rule 3/4 is what makes `- A\n+ B` resolve to 6
- * (adjacent `BulletList` instances, different markers) while
- * `- A\n# Heading\n+ B` and `- A\nParagraph\n+ B` do *not* bridge across
- * the heading/paragraph — {@link unorderedListFamilyMembership}'s
- * blank-line branch is gated on the physical line genuinely being blank,
- * so a real content line (heading or paragraph) sitting between two
- * bullet lists is never treated as part of the family, and those two
- * boundaries fall through to rules 3/4 exactly as they did before this
- * rule existed.
+ * Shared resolver for physical-line and inline media boundaries.
+ * Precedence: hard break; shared atomic scope; genuine shared grouping
+ * (including marker-to-marker dedent); document-level rule; adjacent
+ * list family where no shared scope has declined; heading entry; compact
+ * heading exit; normal. Keep the physical-line and blank-line model,
+ * lazy-continuation rejection and nested quote/atomic ownership intact.
  */
 export function resolveBoundaryHeight(
   state: EditorState,
@@ -604,7 +444,7 @@ export function resolveBoundaryHeight(
 
   // Tracks whether *any* shared List/Blockquote/Table/FencedCode ancestor
   // was found at all, independent of whether it was actually granted 6/0
-  // or declined by isGenuinelyGrouped — {@link unorderedListFamilyHeight}
+  // or declined by isGenuinelyGrouped — the adjacent-list family
   // is only ever consulted below when this stays false, per its own doc
   // comment ("this function only ever matters for the cross-instance case
   // [rule 1] cannot see"). A pair that *does* share an ancestor, even one
@@ -621,14 +461,8 @@ export function resolveBoundaryHeight(
         return SEPARATOR.none;
       }
       if (isGenuinelyGrouped(state, prevPos, pos, node)) {
-        if (
-          node.name === 'BulletList' &&
-          enclosingListItemIsTask(state, prevPos) !==
-            enclosingListItemIsTask(state, pos)
-        ) {
-          return SEPARATOR.normal;
-        }
-        return SEPARATOR.tight;
+        return listDedent(state, prevPos, pos, prevChain, chain)
+          ? SEPARATOR.normal : SEPARATOR.tight;
       }
       // Shares this ancestor only via CommonMark's lazy-continuation quirk
       // (see isGenuinelyGrouped's own doc comment) — not a genuine grouping
@@ -644,11 +478,10 @@ export function resolveBoundaryHeight(
     return ruleHeight;
   }
 
-  const familyHeight = sharedAncestorFound
-    ? null
-    : unorderedListFamilyHeight(state, prevPos, pos);
-  if (familyHeight !== null) {
-    return familyHeight;
+  if (!sharedAncestorFound &&
+      listFamilyMembership(state, prevPos) && listFamilyMembership(state, pos)) {
+    return listDedent(state, prevPos, pos, prevChain, chain)
+      ? SEPARATOR.normal : SEPARATOR.tight;
   }
 
   const headingHeight = headingEntryHeight(state, pos);
@@ -656,5 +489,5 @@ export function resolveBoundaryHeight(
     return headingHeight;
   }
 
-  return SEPARATOR.normal;
+  return headingExitHeight(state, prevPos, pos);
 }
