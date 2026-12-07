@@ -14,7 +14,7 @@ import {
 import { planSemanticBlockOperation, preservesUnselectedBlocks, runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticBlockPaint } from './semanticBlockPaint';
 import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
-import { semanticBlockSpan, semanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, type SemanticBlockRange } from './semanticBlockRanges';
+import { semanticBlockSpan, semanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, atomicBlockOwnsSource, type SemanticBlockRange } from './semanticBlockRanges';
 import { embedCompletionPresentation } from '../image/imageUiState';
 import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
@@ -189,9 +189,7 @@ function deleteAtBlockBoundary(direction: -1 | 1): Command {
       // The same renderer admission used by pointer promotion resolves
       // exact source, including occurrences outside the viewport.
       const rendered = concealedMediaSources(current, block.from, block.to)
-        .find(source => source.from >= block.from && source.to <= block.to &&
-          /^[ \t]*$/.test(current.sliceDoc(block.from, source.from)) &&
-          /^[ \t]*$/.test(current.sliceDoc(source.to, block.to)));
+        .find(source => atomicBlockOwnsSource(current, block, source));
       if (!rendered) return false;
       if (/^[ \t]*$/.test(line.text)) {
         // Preserve the existing blank-line removal + selection contract
@@ -224,10 +222,8 @@ function deleteAtBlockBoundary(direction: -1 | 1): Command {
 function renderedAtomic(state: EditorState, block: SemanticBlockRange): boolean {
   if (block.kind === 'Table') return !!tableAtCaret(state, block.from);
   if (block.kind !== 'Image' && block.kind !== 'Embed') return false;
-  return concealedMediaSources(state, block.from, block.to).some(source =>
-    source.from >= block.from && source.to <= block.to &&
-    /^[ \t]*$/.test(state.sliceDoc(block.from, source.from)) &&
-    /^[ \t]*$/.test(state.sliceDoc(source.to, block.to)));
+  return concealedMediaSources(state, block.from, block.to)
+    .some(source => atomicBlockOwnsSource(state, block, source));
 }
 
 function pointerBlockPromotion(state: EditorState, selection: EditorSelection): EditorSelection | null | undefined {
