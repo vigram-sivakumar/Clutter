@@ -14,6 +14,7 @@ import { embedObjectSelectionField, selectEmbedObject } from '../embed/embedObje
 import { tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
+import { DEFAULT_IMAGE_UI_STATE, setImageUiState } from '../image/imageUiState';
 
 const required: Omit<BuildEditorExtensionsOptions, 'readOnly' | 'hostPageId'> = {
   resolveWikiLink: () => undefined, resolveEmbedImage: () => undefined,
@@ -25,12 +26,13 @@ const required: Omit<BuildEditorExtensionsOptions, 'readOnly' | 'hostPageId'> = 
 const views: EditorView[] = [];
 const fixtures: HTMLElement[] = [];
 afterEach(() => { for (const view of views.splice(0)) view.destroy(); for (const fixture of fixtures.splice(0)) fixture.remove(); vi.restoreAllMocks(); });
-function mount(doc: string, readOnly = false, admit = true, parent: HTMLElement = document.body) {
+function mount(doc: string, readOnly = false, admit = true, parent: HTMLElement = document.body,
+  options: Partial<BuildEditorExtensionsOptions> = {}) {
   const view = new EditorView({
     parent,
     state: EditorState.create({
       doc, extensions: [history(), EditorState.allowMultipleSelections.of(true),
-        buildEditorExtensions({ ...required, readOnly, hostPageId: 'semantic-test' })],
+        buildEditorExtensions({ ...required, ...options, readOnly, hostPageId: 'semantic-test' })],
     }),
     dispatchTransactions(transactions, view) {
       if (admit || !transactions.some(tr => tr.docChanged)) view.update(transactions);
@@ -171,6 +173,101 @@ describe('atomic entrypoint interaction parity', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
     expect(view.plugin(tableCellEditor)?.nested).toBeNull();
+  });
+});
+
+describe('native pointer range promotion at rendered root atoms', () => {
+  const media: Partial<BuildEditorExtensionsOptions> = {
+    resolveEmbedImage: () => () => ({ status: 'unresolved', alt: '' }),
+    resolveEmbedPdf: () => path => path.endsWith('.pdf')
+      ? { status: 'unresolved', title: 'Missing PDF' } : { status: 'non-pdf' },
+  };
+  const pointer = (view: EditorView, anchor: number, head: number) =>
+    view.dispatch({ selection: { anchor, head }, userEvent: 'select.pointer' });
+
+  it.each([
+    ['Embed', '![[Missing]]'],
+    ['Embed', '![[Missing.pdf]]'],
+    ['Embed', '![[Missing.unknown]]'],
+    ['Image', '![alt](https://example.test/image.png)'],
+    ['Table', '| A | B |\n| --- | --- |\n| 1 | 2 |'],
+  ])('promotes on the near edge, spans full blocks, and reverses to native text: %s', (kind, atom) => {
+    const before = 'Before text', after = 'After text';
+    const doc = before + '\n\n' + atom + '\n\n' + after;
+    const view = mount(doc, false, true, document.body, media);
+    const start = before.length + 2, end = start + atom.length, afterStart = end + 2;
+    const forwardAnchor = 2, reverseAnchor = afterStart + 4;
+    expect(view.contentDOM.querySelector(kind === 'Table' ? '.cm-table-widget' : '.cm-media-block')).not.toBeNull();
+
+    pointer(view, forwardAnchor, before.length);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    pointer(view, forwardAnchor, start);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+    expect(view.state.selection.main.anchor).toBe(0);
+    expect(view.state.selection.main.head).toBe(end);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', kind]);
+    pointer(view, forwardAnchor, afterStart + 2);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', kind, 'Paragraph']);
+    pointer(view, forwardAnchor, before.length - 1);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.dom.dataset.semanticBlockPaint).toBe('native');
+    expect(view.state.selection.main.anchor).toBe(forwardAnchor);
+    expect(view.state.selection.main.head).toBe(before.length - 1);
+
+    pointer(view, reverseAnchor, end);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.main.anchor).toBe(doc.length);
+    expect(view.state.selection.main.head).toBe(start);
+    pointer(view, reverseAnchor, 3);
+    expect(view.state.selection.main.anchor).toBe(doc.length);
+    expect(view.state.selection.main.head).toBe(0);
+    pointer(view, reverseAnchor, afterStart + 1);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.main.anchor).toBe(reverseAnchor);
+    expect(view.state.selection.main.head).toBe(afterStart + 1);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('does not promote a raw, unsupported resource reference', () => {
+    const doc = 'Before\n\n![[Raw.file]]\n\nAfter';
+    const view = mount(doc, false, true, document.body, {
+      resolveEmbedImage: () => () => ({ status: 'non-image' }),
+      resolveEmbedPdf: () => () => ({ status: 'non-pdf' }),
+    });
+    expect(view.contentDOM.querySelector('.cm-media-block')).toBeNull();
+    pointer(view, 2, doc.length - 2);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+
+  it('keeps explicit source editing, ordinary text ranges and read-only selection native', () => {
+    const atom = '![[Missing]]', doc = 'Before\n\n' + atom + '\n\nAfter';
+    const from = 'Before\n\n'.length, to = from + atom.length;
+    const view = mount(doc, false, true, document.body, media);
+    view.dispatch({ selection: { anchor: from + 2 }, effects: setImageUiState.of({
+      pos: from, to, state: { ...DEFAULT_IMAGE_UI_STATE, revealed: true },
+    }) });
+    pointer(view, from + 2, from + 5);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.main.anchor).toBe(from + 2);
+    expect(view.state.selection.main.head).toBe(from + 5);
+    const readOnly = mount(doc, true, true, document.body, media);
+    pointer(readOnly, 2, doc.length - 2);
+    expect(inSemanticBlockMode(readOnly.state)).toBe(false);
+    const prose = mount('Before\n\nAfter');
+    pointer(prose, 1, 10);
+    expect(inSemanticBlockMode(prose.state)).toBe(false);
+  });
+
+  it('keeps non-pointer selection and collapsed pointer clicks on their existing paths', () => {
+    const doc = 'Before\n\n![[Missing]]\n\nAfter';
+    const view = mount(doc, false, true, document.body, media);
+    view.dispatch({ selection: { anchor: 2, head: doc.length - 2 }, userEvent: 'select' });
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    pointer(view, 2, 2);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.main.empty).toBe(true);
   });
 });
 
