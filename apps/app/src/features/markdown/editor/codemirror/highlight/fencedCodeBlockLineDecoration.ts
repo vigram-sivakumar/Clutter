@@ -10,6 +10,7 @@ import {
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
 
 /**
@@ -193,7 +194,7 @@ function buildFencedCodeLineDecorations(view: EditorView): DecorationSet {
           // one line) has no code-content line at all, so it's correctly
           // never active either.
           const isActive =
-            isFencedCodeEngaged(view.state, owner) &&
+            !inSemanticBlockMode(view.state) &&
             !isFirst &&
             !isLast &&
             line.from === caretLine.from &&
