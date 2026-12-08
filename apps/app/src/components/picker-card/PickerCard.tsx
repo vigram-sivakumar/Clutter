@@ -18,6 +18,7 @@ export interface PickerCardProps {
   readonly sectionLimit?: number;
   /** Pass false for a single section that needs the cap but no heading. Default true. */
   readonly showSectionTitles?: boolean;
+  readonly autoHighlightFirst?: boolean;
   readonly onSelect: (item: PickerListItem) => void;
   readonly onCreate?: (name: string) => void;
 }
@@ -37,6 +38,7 @@ export function PickerCard({
   leadingIcon,
   sectionLimit,
   showSectionTitles,
+  autoHighlightFirst,
   onSelect,
   onCreate,
 }: PickerCardProps) {
@@ -55,6 +57,7 @@ export function PickerCard({
         showPath
         sectionLimit={sectionLimit}
         showSectionTitles={showSectionTitles}
+        autoHighlightFirst={autoHighlightFirst}
         onSelect={onSelect}
         onCreate={onCreate}
       />

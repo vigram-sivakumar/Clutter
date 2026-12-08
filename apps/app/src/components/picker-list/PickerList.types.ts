@@ -95,6 +95,8 @@ export interface PickerListProps {
    * its rows a Show more cap, with no heading above them. Dividers between sections are unaffected.
    */
   showSectionTitles?: boolean;
+  /** Defaults to true. False starts with no active row and requires deliberate keyboard or pointer navigation. */
+  autoHighlightFirst?: boolean;
   onSelect: (item: PickerListItem) => void;
   onCreate?: (name: string) => void;
 }

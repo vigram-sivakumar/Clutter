@@ -242,6 +242,11 @@ describe('Recovery picker lifecycle', () => {
     fireEvent.click(moveButton()!);
     await waitFor(() => expect(picker()).not.toBeNull());
     await waitFor(() => expect(notice()).toBeNull());
+    expect(picker()!.querySelector('.entry-force-hover')).toBeNull();
+    const search = within(picker()!).getByPlaceholderText('Search folders');
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(picker()).not.toBeNull();
+    expect(application.vault.getPage(page.id)?.parentId).toBe(assets.id);
     expect(within(picker()!).getByText('Inbox', { exact: true })).toBeInTheDocument();
     expect(within(picker()!).getByText('Projects', { exact: true })).toBeInTheDocument();
     expect(within(picker()!).queryByText('Assets', { exact: true })).not.toBeInTheDocument();

@@ -19,6 +19,8 @@ export interface MoveDestinationPickerProps {
   open: boolean;
   onClose: () => void;
   items: PickerListItem[];
+  /** False requires the user to explicitly highlight or choose a destination. Defaults to true. */
+  autoHighlightFirst?: boolean;
   /** `null` when the selected item is the vault root (ROOT_DESTINATION_ID). */
   onSelect: (destinationFolderId: string | null) => void;
   /**
@@ -83,6 +85,7 @@ export function MoveDestinationPicker({
   items,
   onSelect,
   onCreateFolder,
+  autoHighlightFirst,
   side,
   alignment,
 }: MoveDestinationPickerProps) {
@@ -99,6 +102,7 @@ export function MoveDestinationPicker({
         leadingIcon="folder"
         sectionLimit={5}
         showSectionTitles={hasPinnedRows}
+        autoHighlightFirst={autoHighlightFirst}
         onSelect={(item) =>
           onSelect(item.id === ROOT_DESTINATION_ID ? null : item.id)
         }

@@ -76,6 +76,7 @@ export function useMisplacedContentToast(
   }
   return createElement(MoveDestinationPicker, {
     open: true,
+    autoHighlightFirst: false,
     items,
     onClose: () => setPicker(null),
     onSelect: (id: string | null) => {

@@ -26,6 +26,7 @@ export function PickerList({
   showPath = false,
   sectionLimit,
   showSectionTitles = true,
+  autoHighlightFirst = true,
   onSelect,
   onCreate,
 }: PickerListProps) {
@@ -42,14 +43,9 @@ export function PickerList({
   // on mount, which would fight this picker's own requirement to focus
   // the search input instead (see the focus effect below).
   //
-  // `preferredActiveId: null` — this picker has no "selected" folder to
-  // prefer (you're always picking a *new* destination), just "always
-  // highlight the first navigable row" — the hook's own generic
-  // preferred-or-first-navigable-item resolution already gives exactly
-  // that for free, including across search-filtering, once there's no
-  // actual id to prefer. This replaced this file's own hand-rolled
-  // `useEffect` doing the identical thing (see below).
-  const keyboard = useMenuKeyboard(listRef, { preferredActiveId: null });
+  // Opt in to the shared first-row resolution by default; sensitive flows
+  // can omit the preference so Enter never selects a folder implicitly.
+  const keyboard = useMenuKeyboard(listRef, { preferredActiveId: autoHighlightFirst ? null : undefined });
   // Every folder starts collapsed — an id lands here only once the user
   // actually expands it. Local to this component instance (not
   // Workspace.isFolderExpanded, the sidebar tree's persisted expansion
@@ -269,7 +265,10 @@ export function PickerList({
       <Search
         ref={searchRef}
         value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          if (!autoHighlightFirst) keyboard.setActiveId(undefined);
+        }}
         onKeyDown={handleSearchKeyDown}
         // Mirrors <Menu>'s own aria-activedescendant (on its container) —
         // here on the input, since the input (not the list) holds real

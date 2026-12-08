@@ -226,6 +226,29 @@ describe('PickerList', () => {
       expect(projectRow?.className).toContain('entry-force-hover');
     });
 
+    it('can opt out of automatic highlighting without losing keyboard selection', () => {
+      const onSelect = vi.fn();
+      const { container } = render(<PickerList items={items} onSelect={onSelect} autoHighlightFirst={false} />);
+      const search = screen.getByPlaceholderText('Search folders');
+
+      expect(container.querySelector('.entry-force-hover')).toBeNull();
+      expect(search.getAttribute('aria-activedescendant')).toBeNull();
+      fireEvent.keyDown(search, { key: 'Enter' });
+      expect(onSelect).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(search, { key: 'ArrowDown' });
+      expect(search.getAttribute('aria-activedescendant')).toBe('folder-project');
+      fireEvent.change(search, { target: { value: 'Finance' } });
+      expect(container.querySelector('.entry-force-hover')).toBeNull();
+      fireEvent.keyDown(search, { key: 'Enter' });
+      expect(onSelect).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(search, { key: 'ArrowDown' });
+      expect(search.getAttribute('aria-activedescendant')).toBe('folder-finance');
+      fireEvent.keyDown(search, { key: 'Enter' });
+      expect(onSelect).toHaveBeenCalledWith(items[1]);
+    });
+
     it('ArrowDown moves the highlight to the next visible folder', () => {
       render(<PickerList items={items} onSelect={vi.fn()} />);
       const search = screen.getByPlaceholderText('Search folders');
