@@ -212,8 +212,8 @@ export function Settings({ templates, noteLocation, spaceSettings, space, onClos
               {isAllowMovingAssetsSettingEnabled() && <AllowMovingAssetsSetting source={spaceSettings} />}
             </SettingsGroup>
             <SettingsGroup title="Automatic recovery">
-              <AutoRecoverMisplacedContentSetting source={spaceSettings} kind="note" />
               <AutoRecoverMisplacedContentSetting source={spaceSettings} kind="asset" />
+              <AutoRecoverMisplacedContentSetting source={spaceSettings} kind="note" />
             </SettingsGroup>
           </>
         )}
