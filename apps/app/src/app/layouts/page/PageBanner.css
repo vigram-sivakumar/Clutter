@@ -1,6 +1,5 @@
 .page-banner {
   box-sizing: border-box;
-  background: var(--surface-tertiary);
   flex-shrink: 0;
 }
 
@@ -20,8 +19,14 @@
   border-radius: 0;
 }
 
+.page-banner--neutral {
+  background: var(--surface-tertiary);
+  color: var(--foreground-secondary);
+}
+
 .page-banner--danger {
   background: var(--surface-danger);
+  color: var(--foreground-on-danger);
 }
 
 .page-banner__content {
