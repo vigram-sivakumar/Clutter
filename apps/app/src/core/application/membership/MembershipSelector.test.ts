@@ -1327,6 +1327,12 @@ describe('Assets misplaced note count', () => {
       note('document-note', folders[3]!),
       note('ordinary-note', folders[6]!),
     ], [makeResource({ parentId: 'images', path: ROOT + '/Assets/Images/Cover.png' })]);
+    expect(new Set(membershipSelector.getMisplacedAssetNoteIds('assets'))).toEqual(new Set(['root-note', 'image-note', 'nested-note', 'document-note']));
+    expect(new Set(membershipSelector.getMisplacedAssetNoteIds('images'))).toEqual(new Set(['image-note', 'nested-note']));
+    expect(membershipSelector.getMisplacedAssetNoteIds('ordinary-assets')).toEqual([]);
+    expect(membershipSelector.isMisplacedAssetNote('images', 'nested-note')).toBe(true);
+    expect(membershipSelector.isMisplacedAssetNote('images', 'document-note')).toBe(false);
+    expect(membershipSelector.isMisplacedAssetNote('ordinary-assets', 'ordinary-note')).toBe(false);
     expect(membershipSelector.countMisplacedAssetNotes('assets')).toBe(4);
     expect(membershipSelector.countMisplacedAssetNotes('images')).toBe(2);
     expect(membershipSelector.countMisplacedAssetNotes('nested')).toBe(1);

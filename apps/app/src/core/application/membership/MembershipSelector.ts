@@ -252,15 +252,26 @@ export class MembershipSelector {
     return this.query.getRootFolders().find((folder) => this.isAssetsStorageFolder(folder));
   }
 
-  /** Count durable Markdown pages in an open Assets subtree. No scan, writes or draft promotion. */
-  public countMisplacedAssetNotes(folderId: string): number {
+  /** The durable Markdown pages in a managed Assets subtree; shared by the notice and recovery. */
+  public getMisplacedAssetNoteIds(folderId: string): string[] {
     const folder = this.vault.getFolder(folderId);
-    if (!folder || !this.isAssetsFolder(folder)) return 0;
-    let count = 0;
+    if (!folder || !this.isAssetsFolder(folder)) return [];
+    const ids: string[] = [];
     for (const page of this.vault.pages()) {
-      if (VaultPath.isDescendantOf(page.path, folder.path)) count++;
+      if (VaultPath.isDescendantOf(page.path, folder.path)) ids.push(page.id);
     }
-    return count;
+    return ids;
+  }
+
+  /** Recheck scope before moving a captured note: it may already have left Assets. */
+  public isMisplacedAssetNote(folderId: string, pageId: string): boolean {
+    const folder = this.vault.getFolder(folderId);
+    const page = this.vault.getPage(pageId);
+    return Boolean(folder && page && this.isAssetsFolder(folder) && VaultPath.isDescendantOf(page.path, folder.path));
+  }
+
+  public countMisplacedAssetNotes(folderId: string): number {
+    return this.getMisplacedAssetNoteIds(folderId).length;
   }
 
   /**

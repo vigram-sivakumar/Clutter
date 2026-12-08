@@ -777,7 +777,7 @@ describe('Page — the existing show / hide cover controls', () => {
 describe('Page — banner contract', () => {
   const notice: PageBannerConfig = {
     message: '2 notes found in Assets',
-    actions: <Button size="small" variant="outline" disabled>Review</Button>,
+    actions: <Button size="small" variant="outline">Move to Inbox</Button>,
   };
   const restore = vi.fn();
   const danger: PageBannerConfig = {
@@ -803,15 +803,15 @@ describe('Page — banner contract', () => {
     expect(document.querySelector('.topbar .page-banner')).toBeNull();
     const content = banner.querySelector(':scope > .page-banner__content')!;
     expect(content.querySelector(':scope > .page-banner__message')?.textContent).toBe(notice.message);
-    expect(content.querySelector(':scope > .page-banner__actions > button')?.textContent).toBe('Review');
-    expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(content.querySelector(':scope > .page-banner__actions > button')?.textContent).toBe('Move to Inbox');
+    expect((screen.getByRole('button', { name: 'Move to Inbox' }) as HTMLButtonElement).disabled).toBe(false);
     expect(title().classList.contains('page-title-section--banner-no-above-cover')).toBe(layout === 'full-width');
 
     rerender(<Page title="Assets folder" body={<div />} banner={danger} {...cover} />);
     expect(getBanner()).toBe(banner);
     expect(getBanner()?.classList.contains('page-banner--danger')).toBe(true);
     expect(getBanner()?.classList.contains('page-banner--' + layout)).toBe(true);
-    expect(screen.queryByRole('button', { name: 'Review' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Move to Inbox' })).toBeNull();
     restore.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
     expect(restore).toHaveBeenCalledOnce();
