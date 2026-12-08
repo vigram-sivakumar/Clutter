@@ -14,6 +14,11 @@
   width: 72px;
 }
 
+/* The eager thumbnail still loads, without a visible or focusable host. */
+.page-header-controls__emoji[hidden] {
+  display: none;
+}
+
 .page-header-controls__emoji .app-icon {
   height: fit-content;
   width: fit-content;

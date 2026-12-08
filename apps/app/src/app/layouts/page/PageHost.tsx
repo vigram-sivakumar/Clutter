@@ -2354,7 +2354,6 @@ export function PageHost({
               : (folder.metadata.icon ?? undefined)
           }
           iconImage={folderSystemLocationId ? undefined : folder.metadata.iconImage ?? undefined}
-          identityFallbackIcon="folder"
           icon={folderSystemIcon}
           showMoreActions={isFolderUserEditable}
           onSelectEmoji={
@@ -3583,7 +3582,6 @@ export function PageHost({
         // about it stops it carrying an emoji.
         emoji={page.metadata.icon ?? undefined}
         iconImage={page.metadata.iconImage ?? undefined}
-        identityFallbackIcon={page.type === 'daily-note' ? 'calendarNote' : 'note'}
         onSelectEmoji={!isPageReadOnly ? onSelectEmoji : undefined}
         onUploadIcon={!isPageReadOnly ? onUploadPageIcon : undefined}
         onRemoveEmoji={!isPageReadOnly ? onRemoveEmoji : undefined}

@@ -6,9 +6,11 @@ import { shouldShowHeaderSeparator, useHeaderSeparatorMode, useHeaderSeparatorSt
 import type { PageHeaderControlsProps } from './header/PageHeaderControls';
 import type { CoverCredit } from '@core/vault/models/PageMetadata';
 import { useShortcutHandler } from '@app/shortcuts/ShortcutsProvider';
-import { useImperativeHandle, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useContext, useImperativeHandle, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import type { EditableTextHandle } from '@components/editable-text/EditableText.types';
 import type { SystemIcon } from '@shared/icon';
+import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
+import { useThumbnailLoadState } from '@shared/thumbnail';
 import type { CoverLayout } from '@core/vault/models/PageMetadata';
 import './Page.css';
 import { PageCover } from './cover/Page.Cover';
@@ -90,7 +92,6 @@ type PageProps = {
   /** Forwarded to PageTitleSection's own `emoji`/`icon`/`showMoreActions` — see that component's doc comment for the three page-header-controls configurations (user-owned, system-reserved, Daily Notes). PageHost decides which applies per page type; Page itself just forwards whatever it's given. */
   emoji?: string;
   iconImage?: string;
-  identityFallbackIcon?: SystemIcon;
   icon?: SystemIcon;
   showMoreActions?: boolean;
   /** Forwarded to PageTitleSection's own More-actions menu — see PageHeaderControls' doc comments. Presence gates the Emoji/Cover image menu items (undefined omits the corresponding item entirely, e.g. an archived page gets none). */
@@ -283,7 +284,6 @@ export function Page({
   tabs,
   emoji,
   iconImage,
-  identityFallbackIcon,
   icon,
   showMoreActions,
   onSelectEmoji,
@@ -340,6 +340,11 @@ export function Page({
   // The cover's image failed to load, so it is collapsed out of view: the title controls treat the page as having no
   // cover (offering "Cover image" and its picker) until it is replaced, removed, or loads. Nothing is written to the note.
   const [coverLoadFailed, setCoverLoadFailed] = useState(false);
+  // A custom image contributes header geometry only when its actual thumbnail
+  // loads. Unresolved/failed references remain metadata, not visual icons.
+  const resolveIdentityImage = useContext(IdentityImageContext);
+  const iconImageLoad = useThumbnailLoadState(iconImage ? resolveIdentityImage(iconImage) ?? '' : '');
+  const hasVisibleIdentity = iconImage ? iconImageLoad.status === 'loaded' : Boolean(emoji);
   // One rule for every note page (notes and daily notes both render through here, and opt in): the preference, and whether the Properties
   // section — its rows, or only its "Add a property" row — is on screen, which is exactly whether `properties` was given.
   const headerSeparatorMode = useHeaderSeparatorMode();
@@ -399,7 +404,7 @@ export function Page({
       coverPositionAbove={coverPositionAbove}
       coverPositionSide={coverPositionSide}
       onSavePosition={onSaveCoverPosition}
-      hasEmoji={Boolean(emoji || iconImage)}
+      hasEmoji={hasVisibleIdentity}
     />
   );
 
@@ -534,8 +539,7 @@ export function Page({
               headerControls={headerControls}
               tabs={tabs}
               emoji={emoji}
-              iconImage={iconImage}
-              identityFallbackIcon={identityFallbackIcon}
+              iconImage={iconImage ? iconImageLoad : undefined}
               icon={icon}
               showMoreActions={showMoreActions}
               onSelectEmoji={onSelectEmoji}

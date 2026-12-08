@@ -20,9 +20,10 @@ export interface PageHeaderMoreActionsMenuProps {
   /** Controlled open state (with `onOpenChange`); omitted, the menu keeps its own. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** The page's current emoji, if any — gates whether the root view offers "Change icon" at all (only when unset; a set emoji's own button is the entry point instead, see PageHeaderControls). */
+  /** The configured identity is distinct from a visible icon trigger. */
   emoji?: string;
   hasImageIcon?: boolean;
+  imageIconVisible?: boolean;
   /**
    * Presence gates the entire Emoji capability, the same "handler presence
    * decides whether the menu item exists" convention
@@ -144,6 +145,7 @@ export function PageHeaderMoreActionsMenu({
   onOpenChange,
   emoji,
   hasImageIcon = false,
+  imageIconVisible = hasImageIcon,
   onSelectEmoji,
   onUploadIcon,
   onRemoveEmoji,
@@ -221,14 +223,20 @@ export function PageHeaderMoreActionsMenu({
   // comment for why an effect-based reset would flash the stale view for
   // one frame before correcting itself.
   const [wasOpen, setWasOpen] = useState(open);
+  const [openedWithUnavailableImage, setOpenedWithUnavailableImage] = useState(open && hasImageIcon && !imageIconVisible);
   if (open !== wasOpen) {
     setWasOpen(open);
+    setOpenedWithUnavailableImage(open && hasImageIcon && !imageIconVisible);
     if (open && view !== 'root') {
       setView('root');
     }
   }
 
-  const showEmojiItem = Boolean(onSelectEmoji) && !emoji && !hasImageIcon;
+  // A hidden/broken image has no direct picker trigger. Keep the recovery
+  // entry for the current open session even if the thumbnail finishes loading
+  // while the user is choosing a replacement or removing the icon.
+  const hasVisibleIdentity = hasImageIcon ? imageIconVisible : Boolean(emoji);
+  const showEmojiItem = Boolean(onSelectEmoji) && (!hasVisibleIdentity || (open && openedWithUnavailableImage));
   // Same "omit once set, the thumbnail itself becomes the entry point"
   // convention as Emoji above, mirrored for Cover image now that
   // PageHeaderControls renders its own cover thumbnail button. Only
@@ -359,7 +367,7 @@ export function PageHeaderMoreActionsMenu({
         {view === 'emoji' && (
           <IconPickerContent
             onCancel={() => setOpen(false)}
-            hasIcon={Boolean(emoji)}
+            hasIcon={Boolean(emoji || hasImageIcon)}
             onSelect={(selected) => {
               onSelectEmoji?.(selected);
               setOpen(false);

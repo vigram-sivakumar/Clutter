@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Button } from '@components/button/Button';
 import { IconPicker } from '@components/icon-picker/IconPicker';
 import { AppIcon } from '@shared/icon';
+import { AppThumbnail, type ThumbnailLoadState } from '@shared/thumbnail';
 import type { SystemIcon } from '@shared/icon';
 import { PageHeaderMoreActionsMenu } from './PageHeaderMoreActionsMenu';
 import './PageHeaderControls.css';
@@ -25,8 +26,8 @@ export interface PageHeaderControlsProps {
    * two are mutually exclusive, never both passed for the same page.
    */
   emoji?: string;
-  iconImage?: string;
-  identityFallbackIcon?: SystemIcon;
+  /** Present for a configured image even when its reference cannot resolve. */
+  iconImage?: ThumbnailLoadState;
   /**
    * A fixed system icon (Assets, Templates, Tasks, Favorites, Archive,
    * Workspace, ...) — always shown, and never interactive (there's
@@ -85,7 +86,6 @@ export interface PageHeaderControlsProps {
 export function PageHeaderControls({
   emoji,
   iconImage,
-  identityFallbackIcon,
   icon,
   showMoreActions = true,
   onSelectEmoji,
@@ -107,11 +107,18 @@ export function PageHeaderControls({
   // IconPicker (Popover + EmojiTray) every sidebar row already uses
   // (Folder.tsx/Note.tsx/Tag.tsx) — not a second implementation, just a
   // new anchor. Kept independent of PageHeaderMoreActionsMenu's own
-  // in-place Emoji view below, which only ever exists to *set* a first
-  // emoji, never to change an existing one.
-  const hasIdentity = Boolean(emoji || iconImage);
+  // in-place Emoji view below, which also recovers unavailable images.
+  const hasVisibleIdentity = iconImage ? iconImage.status === 'loaded' : Boolean(emoji);
+  // An eager image must remain mounted while loading, but the hidden host
+  // occupies no layout space and cannot receive focus or pointer input.
+  const mountIdentity = hasVisibleIdentity || iconImage?.status === 'loading';
+  const visualClass = onSelectEmoji ? 'icon-picker-trigger__visual' : undefined;
+  const identityVisual = iconImage
+    ? <AppThumbnail loadState={iconImage} size={72} radius={12} border={false} className={visualClass} />
+    : <AppIcon emoji={emoji} size={64} className={visualClass} />;
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const emojiButtonRef = useRef<HTMLButtonElement>(null);
+  if (!hasVisibleIdentity && emojiPickerOpen) setEmojiPickerOpen(false);
 
   // Which of the row's two menus is open, if either — one state, so opening one closes the other.
   const [openMenu, setOpenMenu] = useState<HeaderMenuId | null>(null);
@@ -123,16 +130,17 @@ export function PageHeaderControls({
   return (
     // data-menu-open keeps both hover-revealed buttons visible while either menu is open (PageHeaderControls.css).
     <div className="page-header-controls" data-menu-open={openMenu !== null ? '' : undefined}>
-      {hasIdentity && !onSelectEmoji && (
+      {mountIdentity && !onSelectEmoji && (
         // Nothing here can change the icon (an archived page, say): it is shown, not offered.
-        <span className="page-header-controls__emoji page-header-controls__emoji--static">
-          <AppIcon emoji={emoji} iconImage={iconImage} icon={iconImage ? identityFallbackIcon ?? 'image' : undefined} size={64} thumbnailSize={72} thumbnailRadius={12} />
+        <span className="page-header-controls__emoji page-header-controls__emoji--static" hidden={!hasVisibleIdentity}>
+          {identityVisual}
         </span>
       )}
-      {hasIdentity && onSelectEmoji && (
+      {mountIdentity && onSelectEmoji && (
         <>
           <Button
             className="page-header-controls__emoji icon-picker-trigger"
+            hidden={!hasVisibleIdentity}
             ref={emojiButtonRef}
             isIconOnly
             variant="ghost"
@@ -140,11 +148,11 @@ export function PageHeaderControls({
             aria-label={onUploadIcon ? 'Change icon' : 'Change emoji'}
             onClick={() => setEmojiPickerOpen(true)}
             >
-            <AppIcon className="icon-picker-trigger__visual" emoji={emoji} iconImage={iconImage} icon={iconImage ? identityFallbackIcon ?? 'image' : undefined} size={64} thumbnailSize={72} thumbnailRadius={12} />
+            {identityVisual}
           </Button>
           <IconPicker
             anchorRef={emojiButtonRef}
-            open={emojiPickerOpen}
+            open={emojiPickerOpen && hasVisibleIdentity}
             onClose={() => setEmojiPickerOpen(false)}
             hasIcon
             side="bottom"
@@ -179,6 +187,7 @@ export function PageHeaderControls({
           {...menuState('more')}
           emoji={emoji}
           hasImageIcon={Boolean(iconImage)}
+          imageIconVisible={iconImage?.status === 'loaded'}
           onSelectEmoji={onSelectEmoji}
           onUploadIcon={onUploadIcon}
           onRemoveEmoji={onRemoveEmoji}

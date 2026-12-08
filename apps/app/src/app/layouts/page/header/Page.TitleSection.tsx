@@ -4,6 +4,7 @@ import type { CoverCredit } from '@core/vault/models/PageMetadata';
 import type { HTMLAttributes, ReactNode } from 'react';
 import { PageHeaderControls, type PageHeaderControlsProps } from './PageHeaderControls';
 import type { SystemIcon } from '@shared/icon';
+import type { ThumbnailLoadState } from '@shared/thumbnail';
 import './Page.TitleSection.css';
 
 interface PageTitleSectionProps extends Omit<
@@ -29,8 +30,7 @@ interface PageTitleSectionProps extends Omit<
    * by only ever forwarding whatever configuration it's given.
    */
   emoji?: string;
-  iconImage?: string;
-  identityFallbackIcon?: SystemIcon;
+  iconImage?: ThumbnailLoadState;
   /** A fixed system icon (Assets, Archive, Favorites, ...) — see PageHeaderControls' own doc comment. */
   icon?: SystemIcon;
   /** Whether the More actions button renders at all — see PageHeaderControls' own doc comment. Defaults to `true`. */
@@ -69,7 +69,6 @@ export function PageTitleSection({
   description,
   emoji,
   iconImage,
-  identityFallbackIcon,
   icon,
   showMoreActions,
   onSelectEmoji,
@@ -99,7 +98,6 @@ export function PageTitleSection({
       <PageHeaderControls
         emoji={emoji}
         iconImage={iconImage}
-        identityFallbackIcon={identityFallbackIcon}
         icon={icon}
         showMoreActions={showMoreActions}
         onSelectEmoji={onSelectEmoji}
