@@ -210,3 +210,37 @@
   background: none;
   box-shadow: none;
 }
+
+/* Missing notes reuse the normal embed card and expose an explicit action. */
+.cm-note-embed--missing {
+  cursor: default;
+}
+.cm-note-embed__missing-hint {
+  color: var(--foreground-tertiary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  padding: 0 var(--space-8) var(--space-12);
+}
+.cm-note-embed__create {
+  flex: none;
+  background: transparent;
+  color: var(--foreground-secondary);
+  border: 0;
+  box-shadow: var(--border-inset-strong);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-6);
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  cursor: pointer;
+}
+.cm-note-embed__create:not(:disabled):hover {
+  background: var(--surface-hover);
+  color: var(--foreground-primary);
+}
+.cm-note-embed__create:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+.cm-note-embed--nested > .cm-note-embed__missing-hint {
+  padding: 0;
+}

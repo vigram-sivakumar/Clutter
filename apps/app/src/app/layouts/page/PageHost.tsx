@@ -120,6 +120,7 @@ import {
 import { openPageAtHeading } from '@app/layouts/page/headingReveal';
 import { createWikiLinkSuggester } from '@app/layouts/page/wikiLinkSuggestions';
 import { spaceName } from '@app/spaces/spaceRegistry';
+import { createReferencedPage } from './resolveWikiLink';
 import { createEmbedSuggester } from '@app/layouts/page/embedSuggestions';
 import { createHeadingSuggester } from '@app/layouts/page/headingSuggestions';
 import { createEmbedImageResolver } from '@app/layouts/page/resolveEmbedImage';
@@ -752,13 +753,17 @@ export function PageHost({
   // Resource embed autocomplete only, this milestone — no resolver for a
   // renderer to call yet (resolveResourceEmbed.ts exists but isn't wired
   // through as an injected prop until a rendering milestone needs it).
+  const createEmbedNote = (path: string) =>
+    createReferencedPage(vault, application.folderOperations, application.pageOperations, path, false)
+      .catch(error => { reportLinkedNoteFailure(error); throw error; });
   const getEmbedSuggestions = createEmbedSuggester(
     vault,
     application.membershipSelector,
     (path) => application.resolveResourceImageUrl(path),
     undefined,
     application.effectivePageState,
-    (reference) => application.resolveIconImageForDisplay(reference)
+    (reference) => application.resolveIconImageForDisplay(reference),
+    path => { void createEmbedNote(path).catch(() => {}); }
   );
   // Same per-render, stateless-glue composition as resolveWikiLink above —
   // ADR-032's heading-suggestion counterpart, scoped to whichever page the
@@ -803,7 +808,8 @@ export function PageHost({
   const resolvePageEmbed = createPageEmbedResolver(
     vault,
     application.effectivePageState,
-    (reference) => application.resolveIconImageForDisplay(reference)
+    (reference) => application.resolveIconImageForDisplay(reference),
+    createEmbedNote
   );
   // A note embed's own open-source-note action is `onOpenPage` above, the same one a wiki link uses.
   // Same per-render, stateless-glue composition as resolveEmbedImage above —

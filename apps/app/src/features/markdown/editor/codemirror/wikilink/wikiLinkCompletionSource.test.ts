@@ -260,7 +260,7 @@ describe('wikiLinkCompletionSource — reactivating inside an already-closed Wik
     expect(getSuggestions).not.toHaveBeenCalled();
   });
 
-  it('still offers completions for the reference of an at-rest link that has no alias at all, querying only the visible filename', () => {
+  it('still offers completions for the reference of an at-rest link that has no alias at all, querying the full qualified path', () => {
     // "x [[Projects/Page]] y" — no "|", so the whole path is the reference
     // zone, but the query must be scoped to the filename segment "Page",
     // not the folder-qualified path — searching by filename is the point
@@ -275,7 +275,7 @@ describe('wikiLinkCompletionSource — reactivating inside an already-closed Wik
 
     const result = call(source, contextAt(view, 5)); // inside "Projects"
 
-    expect(getSuggestions).toHaveBeenCalledWith('Page');
+    expect(getSuggestions).toHaveBeenCalledWith('Projects/Page');
     expect(result).not.toBeNull();
     expect(result?.to).toBe(17); // right before the closing "]]"
   });
@@ -352,7 +352,7 @@ describe('wikiLinkCompletionSource — reactivating inside an already-closed Wik
     }
   );
 
-  it('nested reference paths work when reactivating an existing reference, querying only the visible filename', () => {
+  it('nested reference paths work when reactivating an existing reference, querying the full qualified path', () => {
     const view = mountView('x [[Projects/Project A/Note|My note]] y');
     const getSuggestions: GetWikiLinkSuggestions = vi.fn(() => [
       { kind: 'page' as const, path: 'Projects/Project A/Note', title: 'Note', breadcrumb: 'Projects/Project A' },
@@ -365,7 +365,7 @@ describe('wikiLinkCompletionSource — reactivating inside an already-closed Wik
     // Concealment hides up to the LAST unescaped "/", so the query is just
     // "Note" — never the folder segments, even though this reference has
     // two levels of nesting.
-    expect(getSuggestions).toHaveBeenCalledWith('Note');
+    expect(getSuggestions).toHaveBeenCalledWith('Projects/Project A/Note');
     const option = result?.options[0];
     if (typeof option?.apply === 'function') {
       option.apply(view, option, result?.from ?? 0, result?.to ?? 0);
@@ -600,12 +600,12 @@ describe('WikiLink completion — raw table transport context', () => {
     view.destroy();
   });
 
-  it('replaces just the raw reference, queries the filename and preserves the existing alias bytes', () => {
+  it('replaces just the raw reference, queries the full path and preserves the existing alias bytes', () => {
     const view = mountView(raw('[[Old/No|Custom\\|Alias]]'));
     const getSuggestions = vi.fn(suggest);
     const source = wikiLinkCompletionSource(() => getSuggestions, undefined, 'table');
     const zone = call(source, contextAt(view, 8))!;
-    expect(getSuggestions).toHaveBeenCalledWith('No');
+    expect(getSuggestions).toHaveBeenCalledWith('Old/No');
     expect(view.state.sliceDoc(zone.from, zone.to)).toBe('Old/No');
     expect(call(source, contextAt(view, view.state.doc.length - 3))).toBeNull();
     apply(view, 8, source);

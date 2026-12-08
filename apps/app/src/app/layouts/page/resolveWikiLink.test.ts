@@ -12,7 +12,7 @@ import type { FolderOperations } from '@core/application/folder/FolderOperations
 import { formatDateDisplay } from '@shared/helpers/time';
 import { writeDateFormatChoice } from '@shared/helpers/time/dateFormatPreference';
 
-import { createWikiLinkResolver } from './resolveWikiLink';
+import { createWikiLinkResolver, createReferencedPage } from './resolveWikiLink';
 import { createPageEmbedResolver } from './resolvePageEmbed';
 import { createWikiLinkSuggester } from './wikiLinkSuggestions';
 import { createEmbedSuggester } from './embedSuggestions';
@@ -926,4 +926,19 @@ describe('current reference presentation (ADR-081)', () => {
     expect(suggest('Alpha')[0]).toMatchObject({ title: 'Alpha', path: 'Projects/Alpha' });
     expect(suggestEmbed('Alpha')[0]).toMatchObject({ title: 'Alpha', path: 'Projects/Alpha' });
   });
+});
+
+
+it('shared creation makes the full folder chain once without navigation for note embeds', async () => {
+  const vault = makeVault([]);
+  const open = vi.fn(), createPage = vi.fn(), createFolder = vi.fn();
+  const pages = fakePageOperations(vault, { open, create: createPage });
+  const folders = fakeFolderOperations(vault, { create: createFolder });
+  await createReferencedPage(vault, folders, pages, 'New/Child/Plan', false);
+  await createReferencedPage(vault, folders, pages, 'New/Child/Plan', false);
+  expect(vault.getPageByPath('/vault/New/Child/Plan.md')).toBeDefined();
+  expect(createFolder).toHaveBeenCalledTimes(2);
+  expect(createPage).toHaveBeenCalledTimes(1);
+  expect(createPage).toHaveBeenCalledWith(expect.objectContaining({ title: 'Plan', activate: false }));
+  expect(open).not.toHaveBeenCalled();
 });

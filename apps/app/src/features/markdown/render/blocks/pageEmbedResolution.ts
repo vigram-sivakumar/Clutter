@@ -48,7 +48,7 @@ export type PageEmbedResolution =
       readonly iconUrl?: string;
     }
   | { readonly status: 'ambiguous'; readonly displayLabel: string }
-  | { readonly status: 'unresolved'; readonly displayLabel: string }
+  | { readonly status: 'unresolved'; readonly displayLabel: string; readonly creatable?: boolean; readonly create?: () => Promise<void> }
   | { readonly status: 'unresolved-heading'; readonly pageId: string; readonly displayLabel: string };
 
 export type ResolvePageEmbed = (path: string) => PageEmbedResolution;

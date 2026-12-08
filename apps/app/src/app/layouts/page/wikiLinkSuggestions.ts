@@ -64,29 +64,20 @@ export function createWikiLinkSuggester(
       return ranked;
     }
 
-    // Mirrors PickerList's own rule exactly (PickerList.tsx's
-    // `showCreate`): a Create option is offered only when the search
-    // produces zero matches, never alongside real results.
-    const path = trimmed;
-    // Nothing to offer for a path a link may not create (inside the Daily Notes folder).
-    if (!canCreateReferencedPage(vault, path)) {
-      return [];
-    }
-    const suggestion: WikiLinkSuggestion = {
-      kind: 'create',
-      path,
-      create: () => {
-        // Autocomplete acceptance is insertion-only — never navigates to
-        // the newly created page (docs/decisions/editor-decision-log.md's
-        // "autocomplete acceptance is insertion-only" invariant).
-        void createReferencedPage(vault, folderOperations, pageOperations, path, false).catch((error: unknown) =>
-          onCreateFailed ? onCreateFailed(error) : console.error('Creating the linked note failed', error)
-        );
-      },
-    };
-
-    return [suggestion];
+    return createReferenceSuggestion(vault, trimmed, path => {
+      void createReferencedPage(vault, folderOperations, pageOperations, path, false).catch((error: unknown) =>
+        onCreateFailed ? onCreateFailed(error) : console.error('Creating the linked note failed', error)
+      );
+    });
   };
+}
+
+/** Shared explicit note creation row. Never writes during discovery. */
+export function createReferenceSuggestion(vault: Vault, query: string, create: (path: string) => void): Extract<WikiLinkSuggestion, { kind: 'create' }>[] {
+  const path = query.trim();
+  return path && canCreateReferencedPage(vault, path)
+    ? [{ kind: 'create', path, create: () => create(path) }]
+    : [];
 }
 
 /** When a page was last edited (epoch ms) — the file's own time (ADR-057), else its creation; 0 when unknown. */
@@ -100,7 +91,7 @@ type ReferenceTarget = Exclude<WikiLinkSuggestion, { kind: 'create' }>;
 
 /**
  * The common discovery policy for [[ and ![[. Only link mode includes folders;
- * Create belongs to the WikiLink caller. Empty queries show recent pages and
+ * Create belongs to the caller. Empty queries show recent pages and
  * resources, excluding managed attachments; typed queries search all eligible
  * targets by the existing title/alias relevance or qualified path rule.
  * No new index, filesystem reads or write path.

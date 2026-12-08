@@ -1,5 +1,5 @@
 import type { HeadingSuggestion } from '../completionPopup/headingCompletion';
-import type { WikiLinkAssetSuggestion, WikiLinkPageSuggestion } from '../wikilink/wikiLinkSuggestion';
+import type { WikiLinkAssetSuggestion, WikiLinkPageSuggestion, WikiLinkCreateSuggestion } from '../wikilink/wikiLinkSuggestion';
 
 /**
  * The injected Embed autocomplete contract — the resource-scoped
@@ -9,14 +9,7 @@ import type { WikiLinkAssetSuggestion, WikiLinkPageSuggestion } from '../wikilin
  * `MembershipSelector` itself, it only calls a function the app layer
  * supplies.
  *
- * Three suggestion kinds: `'page'` (a note or Daily Note), `'resource'` (image/PDF targets) and
- * `'heading'` (ADR-032 — a heading within an already-typed page target,
- * `![[Page#`; the one shared `HeadingSuggestion`, also what `[[Page#` offers). There is no `create-resource` Gate operation kind (per the
- * approved Resource mutation scope — see `ResourceOperations.ts`), so
- * unlike a WikiLink referencing a not-yet-created page, an Embed can
- * never offer "create a new resource at this path" as a completion
- * option — and a heading can't be "created" ahead of typing it either, so
- * neither kind has a create variant.
+ * Existing notes, resources, headings and explicit new-note creation. Assets and headings are never created by completion.
  */
 export interface EmbedResourceSuggestion extends Omit<WikiLinkAssetSuggestion, 'kind' | 'assetKind'> {
   readonly kind: 'resource';
@@ -27,7 +20,7 @@ export interface EmbedResourceSuggestion extends Omit<WikiLinkAssetSuggestion, '
 export type EmbedPageSuggestion = WikiLinkPageSuggestion;
 
 /** What `![[query` can offer as a target: a note or an asset. */
-export type EmbedTargetSuggestion = EmbedPageSuggestion | EmbedResourceSuggestion;
+export type EmbedTargetSuggestion = EmbedPageSuggestion | EmbedResourceSuggestion | WikiLinkCreateSuggestion;
 
 export type EmbedSuggestion = EmbedTargetSuggestion | HeadingSuggestion;
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { Vault } from '@core/vault/models/Vault';
 import { VaultProjectionBuilder } from '@core/vault/knowledge/VaultProjectionBuilder';
@@ -147,7 +147,7 @@ describe('createEmbedSuggester — duplicate filenames', () => {
     const result = suggest('logo');
 
     expect(result).toHaveLength(3);
-    expect(result.map((r) => r.breadcrumb).sort()).toEqual(['Assets', 'Projects/A', 'Projects/B']);
+    expect(result.map((r) => 'breadcrumb' in r ? r.breadcrumb : undefined).sort()).toEqual(['Assets', 'Projects/A', 'Projects/B']);
     // Insertion must always use the actual vault-relative path, never a
     // display-only shorthand — each suggestion's own `path` is exactly
     // what gets inserted (embedCompletionSource.ts's apply()).
@@ -163,7 +163,8 @@ describe('createEmbedSuggester — duplicate filenames', () => {
     const vault = makeVault(resources);
     const suggest = createEmbedSuggester(vault, fakeMembershipSelector(resources));
 
-    expect(suggest('')[0]?.breadcrumb).toBeNull();
+    const first = suggest('')[0];
+    expect(first && 'breadcrumb' in first ? first.breadcrumb : undefined).toBeNull();
   });
 });
 
@@ -175,7 +176,7 @@ describe('createEmbedSuggester — suggestion shape', () => {
 
     const result = suggest('')[0];
 
-    expect(result?.title).toBe('hero');
+    expect(result && 'title' in result ? result.title : undefined).toBe('hero');
     expect(result?.path).toBe('Projects/hero.png');
   });
 
@@ -369,6 +370,21 @@ describe('managed attachment suggestion presentation', () => {
   it('shows the attachment breadcrumb when another filename matches case-insensitively', () => {
     const resources = [makeResource('a', `${ROOT}/Attachments/shot.png`), makeResource('b', `${ROOT}/Assets/SHOT.png`)];
     const suggest = createEmbedSuggester(makeVault(resources), fakeMembershipSelector(resources));
-    expect(suggest('shot').map((item) => item.breadcrumb).sort()).toEqual(['Assets', 'Attachments']);
+    expect(suggest('shot').map((item) => 'breadcrumb' in item ? item.breadcrumb : undefined).sort()).toEqual(['Assets', 'Attachments']);
+  });
+});
+
+
+describe('create missing note embeds', () => {
+  it('offers the exact path without creating on discovery', () => {
+    const create = vi.fn();
+    const suggest = createEmbedSuggester(makeVault([]), fakeMembershipSelector([]), undefined, undefined, undefined, undefined, create);
+    const found = suggest('New/Child/Plan');
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ kind: 'create', path: 'New/Child/Plan' });
+    expect(create).not.toHaveBeenCalled();
+    if (found[0]?.kind === 'create') found[0].create();
+    expect(create).toHaveBeenCalledWith('New/Child/Plan');
+    for (const path of ['', 'New/', 'New/missing.png', 'New/manual.pdf', 'New/file.zip', '../Plan', 'Daily Notes/New']) expect(suggest(path)).toEqual([]);
   });
 });

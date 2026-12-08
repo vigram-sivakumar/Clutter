@@ -342,7 +342,8 @@ export class NoteEmbedWidget extends WidgetType {
      * note) is not nested and looks like any other top-level embed.
      */
     readonly isNested: boolean = false,
-    readonly failureReason: NoteEmbedFailureReason = 'unresolved'
+    readonly failureReason: NoteEmbedFailureReason = 'unresolved',
+    readonly missingNote?: { readonly title: string; readonly getCreate?: () => (() => Promise<void>) | undefined }
   ) {
     super();
   }
@@ -383,6 +384,8 @@ export class NoteEmbedWidget extends WidgetType {
       this.to !== other.to ||
       this.isNested !== other.isNested ||
       this.failureReason !== other.failureReason ||
+      this.missingNote?.title !== other.missingNote?.title ||
+      !!this.missingNote?.getCreate !== !!other.missingNote?.getCreate ||
       this.ui.revealed !== other.ui.revealed ||
       this.ui.broken !== other.ui.broken
     ) {
@@ -418,7 +421,7 @@ export class NoteEmbedWidget extends WidgetType {
     if (!this.ui.revealed) container.dataset.embedFrom = String(this.pos);
 
     if (this.resolution === null) {
-      return this.renderBroken(container, view);
+      return this.missingNote ? this.renderMissing(container, view) : this.renderBroken(container, view);
     }
     // Captured as a local — `this.resolution` is `readonly`, but TS can't
     // carry the null-check narrowing above into the click closures below
@@ -714,6 +717,73 @@ export class NoteEmbedWidget extends WidgetType {
    * matching Image/PDF's own broken-card requirement — only Remove and Edit
    * source.
    */
+  /** A well-formed missing note is not an invalid asset. Creation is explicit and editable-host only. */
+  private renderMissing(container: HTMLElement, view: EditorView): HTMLElement {
+    container.classList.add('cm-note-embed', 'cm-note-embed--missing');
+    container.classList.toggle('cm-note-embed--nested', this.isNested);
+    container.contentEditable = 'false';
+    const header = document.createElement('div');
+    header.className = 'cm-note-embed__header';
+    const icon = document.createElement('span');
+    icon.className = 'cm-note-embed__icon-wrap';
+    icon.innerHTML = PAGE_IDENTITY_ICON_BY_KIND.note;
+    icon.querySelector('svg')?.classList.add('cm-note-embed__icon');
+    const text = document.createElement('div');
+    text.className = 'cm-note-embed__text';
+    const title = document.createElement('span');
+    title.className = 'cm-note-embed__title';
+    title.textContent = this.missingNote!.title;
+    title.title = this.path;
+    text.append(title);
+    const folder = embedFolderPath(this.path);
+    if (folder) {
+      const path = document.createElement('span');
+      path.className = 'cm-note-embed__path';
+      path.textContent = folder;
+      path.title = folder;
+      text.append(path);
+    }
+    header.append(icon, text);
+    if (this.missingNote?.getCreate && !view.state.readOnly && !this.isNested) {
+      const create = document.createElement('button');
+      create.type = 'button';
+      create.className = 'cm-note-embed__create cm-note-embed-control--mutating';
+      create.textContent = 'Create';
+      create.setAttribute('aria-label', 'Create note');
+      create.addEventListener('pointerdown', event => event.stopPropagation());
+      create.addEventListener('mousedown', event => { event.preventDefault(); event.stopPropagation(); });
+      create.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (view.state.readOnly || create.disabled) return;
+        const action = this.missingNote?.getCreate?.();
+        if (!action) return;
+        create.disabled = true;
+        create.textContent = 'Creating…';
+        // The host reports write failures; restore the control for retry if the target has not resolved.
+        void action().catch(() => {}).finally(() => {
+          create.disabled = false;
+          create.textContent = 'Create';
+        });
+      });
+      header.append(create);
+    }
+    const hint = document.createElement('div');
+    hint.className = 'cm-note-embed__missing-hint';
+    hint.textContent = 'Note doesn’t exist yet';
+    container.append(header, hint);
+    container.addEventListener('mousedown', event => {
+      if (event.target instanceof Element && !event.target.closest('button')) event.preventDefault();
+    });
+    container.addEventListener('pointerdown', event => {
+      if (!(event.target instanceof Element) || event.button !== 0 || event.defaultPrevented || event.target.closest('button')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      selectEmbedObject(view, this.pos, this.to, event);
+    });
+    return container;
+  }
+
   private renderBroken(container: HTMLElement, view: EditorView): HTMLElement {
     renderInvalidEmbedCard(container, {
       icon: systemIconSvg(this.failureReason === 'cycle' ? 'refresh' : 'note'),

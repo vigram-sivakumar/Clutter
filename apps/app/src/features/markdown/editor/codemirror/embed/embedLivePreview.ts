@@ -555,19 +555,28 @@ function buildDecorations(
               // `renderBroken`, reusing the exact shared `invalidEmbedCard.ts`
               // component with a note-specific icon/title) rather than
               // falling through to the generic broken-image rendering below.
+              const missingNote = pageResolution?.status === 'unresolved' && pageResolution.creatable
+                ? { title: pageResolution.displayLabel, ...(!view.state.readOnly && ancestry.depth === 0 && pageResolution.create && {
+                    getCreate: () => {
+                      const current = getResolvePageEmbed?.()?.(match.path);
+                      return current?.status === 'unresolved' ? current.create : undefined;
+                    },
+                  }) }
+                : undefined;
               const widget = new NoteEmbedWidget(
                 null,
                 match.path,
                 [],
-                { ...baseUi, broken: true },
+                { ...baseUi, broken: !missingNote },
                 node.from,
                 node.to,
                 getOnOpenPage ?? (() => undefined),
                 getOnOpenNoteEmbedMenu ?? (() => undefined),
                 getFoldStateStore ?? (() => undefined),
                 hostPageId,
-                false,
-                ancestryCheck && !ancestryCheck.ok ? ancestryCheck.reason : 'unresolved'
+                !!missingNote && ancestry.depth > 0,
+                ancestryCheck && !ancestryCheck.ok ? ancestryCheck.reason : 'unresolved',
+                missingNote
               );
               if (baseUi.revealed) {
                 ranges.push(...markerRanges);

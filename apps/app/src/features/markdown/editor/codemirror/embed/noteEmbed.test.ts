@@ -1921,3 +1921,20 @@ it('keeps the existing emoji when a note embed image identity loads or fails wit
   expect(frame.querySelector('img')).toBeNull();
   expect(view.state.doc.toString()).toBe(doc);
 });
+
+
+it('renders a creatable missing note as a normal card, creates only on click, and hides the action in read-only views', () => {
+  const create = vi.fn(async () => {});
+  const resolve: ResolvePageEmbed = () => ({ status: 'unresolved', displayLabel: 'Plan', creatable: true, create });
+  const view = mountView('![[New/Plan]]', resolve);
+  const card = view.dom.querySelector('.cm-note-embed--missing')!;
+  expect(card).not.toBeNull();
+  expect(card.textContent).toContain('Plan');
+  expect(view.dom.querySelector('.cm-invalid-embed')).toBeNull();
+  expect(create).not.toHaveBeenCalled();
+  (card.querySelector('button[aria-label="Create note"]') as HTMLButtonElement).click();
+  expect(create).toHaveBeenCalledTimes(1);
+  const readonlyView = mountView('![[New/Plan]]', resolve, { extensions: [EditorState.readOnly.of(true), EditorView.editable.of(false)] });
+  expect(readonlyView.dom.querySelector('.cm-note-embed--missing')).not.toBeNull();
+  expect(readonlyView.dom.querySelector('button[aria-label="Create note"]')).toBeNull();
+});

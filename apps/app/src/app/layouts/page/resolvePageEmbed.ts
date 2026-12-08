@@ -11,7 +11,7 @@ import {
 import { splitTargetFragment } from '@core/vault/ingest/grammar/targetFragment';
 import type { PageEmbedResolution, ResolvePageEmbed } from '@features/markdown/render/blocks/pageEmbedResolution';
 
-import { findPagesByAlias, findArchivedReferenceTarget } from './resolveWikiLink';
+import { findPagesByAlias, findArchivedReferenceTarget, canCreateReferencedPage } from './resolveWikiLink';
 import { resolvePageIdentityIcon } from './resolvePageIdentityIcon';
 
 /**
@@ -52,7 +52,7 @@ import { resolvePageIdentityIcon } from './resolvePageIdentityIcon';
  * `extractHeadingOccurrences` — no new Vault Ingest export, no second
  * heading parser.
  */
-export function createPageEmbedResolver(vault: Vault, effectivePageState?: Pick<EffectivePageState, 'getPage'>, resolveIconImage?: (reference: string) => string | null): ResolvePageEmbed {
+export function createPageEmbedResolver(vault: Vault, effectivePageState?: Pick<EffectivePageState, 'getPage'>, resolveIconImage?: (reference: string) => string | null, createNote?: (path: string) => Promise<void>): ResolvePageEmbed {
   function resolvedTo(page: Page, headingQuery: string | null): PageEmbedResolution {
     // Without an effective reader, resolve the same target against the installed durable page.
     // Snapshot admission compares this result with the effective one; normal editors always inject the reader.
@@ -131,7 +131,8 @@ export function createPageEmbedResolver(vault: Vault, effectivePageState?: Pick<
       return resolvedTo(archived.page, headingQuery);
     }
 
-    return { status: 'unresolved', displayLabel: VaultPath.pageName(pagePath) };
+    const creatable = headingQuery === null && !VaultPath.extension(pagePath) && canCreateReferencedPage(vault, pagePath) && archived === undefined;
+    return { status: 'unresolved', displayLabel: VaultPath.pageName(pagePath), ...(creatable && { creatable: true, ...(createNote && { create: () => createNote(pagePath) }) }) };
   };
 }
 

@@ -4,9 +4,10 @@ import type { EditorView } from '@codemirror/view';
 
 import { findEmbedAt } from './embedEngagement';
 import { isStandaloneEmbed, normalizeEmbedInsertion } from './embedBlockBoundaries';
+import { wikiLinkRow } from '../wikilink/wikiLinkCompletionRow';
 import { embedPageRow, embedResourceRow, type EmbedCompletion } from './embedCompletionRow';
 import { serializeEmbed } from './embedSerialize';
-import { lastUnescapedSlashOffset, splitAtFirstUnescapedPipe } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
+import { splitAtFirstUnescapedPipe } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
 import { referencePathVisibility } from '../completionPopup/completionRow';
 import { headingCompletionResult, type GetHeadingSuggestions } from '../completionPopup/headingCompletion';
 import { isTabCompletion } from '../completionPopup/completionAcceptance';
@@ -39,7 +40,7 @@ export const EMBED_TRIGGER_PATTERN = /!\[\[[^\]|\n]*$/;
  * Final acceptance renders/selects every standalone embed. Tab instead keeps source editable.
  * A new editable line is created only by the existing navigation/Enter commands.
  */
-function applyEmbedInsert(insert: string, view: EditorView, from: number, to: number): void {
+function applyEmbedInsert(insert: string, view: EditorView, from: number, to: number): boolean {
   const state = view.state;
   const existing = findEmbedAt(state, from);
   const original = state.changes({ from, to, insert });
@@ -66,9 +67,9 @@ function applyEmbedInsert(insert: string, view: EditorView, from: number, to: nu
       : [];
     const expected = changes.apply(state.doc);
     view.dispatch({ changes, selection: { anchor: caret }, effects, scrollIntoView: true });
-    if (view.state !== state && view.state.doc.eq(expected)) closeCompletion(view);
-    syncEmbedObjectSelection(view);
-    return;
+    const accepted = view.state !== state && view.state.doc.eq(expected);
+    if (accepted) { closeCompletion(view); syncEmbedObjectSelection(view); }
+    return accepted;
   }
 
   // The target is a real parsed node only in its allowed grammar context.
@@ -76,8 +77,9 @@ function applyEmbedInsert(insert: string, view: EditorView, from: number, to: nu
   const scratch = state.update({ changes, selection: { anchor: embedEnd } });
   const node = findEmbedAt(scratch.state, embedStart);
   if (!node || !isStandaloneEmbed(scratch.state, node)) {
+    const expected = changes.apply(state.doc);
     view.dispatch({ changes, selection: { anchor: embedEnd }, userEvent: 'input.complete' });
-    return;
+    return view.state !== state && view.state.doc.eq(expected);
   }
 
   const effects = insertedEmbedEffects(scratch.state, node.from, node.to);
@@ -87,7 +89,9 @@ function applyEmbedInsert(insert: string, view: EditorView, from: number, to: nu
     effects.push(embedCompletionPresentation.of({ from: node.from, to: node.to, mode: 'selected' }));
   }
   view.dispatch({ changes, selection: { anchor: embedEnd }, effects, scrollIntoView: true, userEvent: 'input.complete' });
-  syncEmbedObjectSelection(view);
+  const accepted = view.state !== state && view.state.doc.eq(changes.apply(state.doc));
+  if (accepted) syncEmbedObjectSelection(view);
+  return accepted;
 }
 
 function toCompletion(
@@ -96,11 +100,12 @@ function toCompletion(
   showPath: boolean
 ): EmbedCompletion {
   const completion: EmbedCompletion = {
-    label: suggestion.kind === 'page' && suggestion.alias ? `${suggestion.title} (${suggestion.alias})` : suggestion.title,
+    label: suggestion.kind === 'create' ? `Create "${suggestion.path}"` : suggestion.kind === 'page' && suggestion.alias ? `${suggestion.title} (${suggestion.alias})` : suggestion.title,
     suggestion,
-    ...(suggestion.kind === 'page' ? embedPageRow(suggestion, showPath) : embedResourceRow(suggestion, showPath)),
+    ...(suggestion.kind === 'create' ? wikiLinkRow(suggestion, showPath) : suggestion.kind === 'page' ? embedPageRow(suggestion, showPath) : embedResourceRow(suggestion, showPath)),
     apply(view, _completion, from, to) {
-      applyEmbedInsert(insertText(suggestion.path), view, from, to);
+      const accepted = applyEmbedInsert(insertText(suggestion.path), view, from, to);
+      if (accepted && suggestion.kind === 'create') suggestion.create();
     },
   };
 
@@ -180,7 +185,7 @@ function buildResult(
  *   inserts the full `![[path]]` in the fresh case, or just the bare path
  *   in the reference-zone-edit case — there is no "commit as reference,
  *   keep editing the display name" flow for this milestone.
- * - No `create` suggestion kind: see embedSuggestion.ts's own doc comment.
+ * - Create runs only after accepted source insertion.
  *
 /**
  * ADR-032: once the typed target contains `#`, suggestions switch from
@@ -226,19 +231,8 @@ export function embedCompletionSource(
       if (headingResult !== undefined) {
         return headingResult;
       }
-      // Same reasoning as wikiLinkCompletionSource.ts: the FULL current
-      // reference text, not just the prefix up to the cursor, and scoped
-      // to the visible segment only (past the last folder slash) — one
-      // shared definition (lastUnescapedSlashOffset) of "where the visible
-      // part starts," not a second one. The *replace range* stays the
-      // full zone regardless, so accepting a suggestion overwrites the
-      // entire reference, folder included.
-      const refText = context.state.sliceDoc(zone.from, zone.to);
-      const slashOffset = lastUnescapedSlashOffset(refText);
-      const visibleFrom = slashOffset === null ? zone.from : zone.from + slashOffset + 1;
-      const query = splitAtFirstUnescapedPipe(context.state.sliceDoc(visibleFrom, zone.to)).reference;
-
-      return buildResult(zone.from, zone.to, query, allowedSuggestions, (path) => path);
+      // Keep the full qualified path; Create must never lose the folder prefix.
+      return buildResult(zone.from, zone.to, zoneReference, allowedSuggestions, (path) => path);
     }
 
     // `embedReferenceZoneAt` returning `null` covers two cases the

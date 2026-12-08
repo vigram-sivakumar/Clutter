@@ -110,3 +110,8 @@ Before promotion main was independently at `7c2f2e315da76f790befd0b124fb2393b7b7
 ## Host identity exclusion for embeds — owner-approved 2 December 2026
 
 Embed autocomplete does not offer the current host note, including a matching alias, canonical qualified path or a heading within that note. WikiLink autocomplete continues to offer it and its headings. The existing live page resolver provides identity; the Embed completion source filters only page/heading options before section presentation. Images/PDFs, other pages, ordering, serialization, progressive Tab and final Enter/click acceptance, read-only gating, insertion effects and root history are unchanged. Indirect cycles remain a render-time ancestry check, not a new graph or index. See [circular embed handling](embed-block-boundaries.md#circular-embed-handling--2-december-2026).
+
+
+## Explicit missing note creation — owner-approved 8 December 2026
+
+Supersedes the former embed-only prohibition on Create and filename-only reactivation query. Both WikiLink and note embed offer Create for eligible missing notes and preserve the full qualified path. Creation uses the existing note and folder operations only after actual accepted insertion; a missing note embed also offers a direct, in-place Create action. Existing asset, folder, heading, alias, read-only and passive rendering policies otherwise remain unchanged. No automatic creation from typing, paste or rendering. No regression or native verification executed.

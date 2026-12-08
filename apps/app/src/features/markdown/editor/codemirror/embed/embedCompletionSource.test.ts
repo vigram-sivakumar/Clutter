@@ -155,7 +155,7 @@ describe('embedCompletionSource — reactivating inside an already-closed Embed'
     expect(result?.to).toBe(13);
   });
 
-  it('still offers completions for a folder-qualified at-rest embed, querying only the visible filename segment', () => {
+  it('still offers completions for a folder-qualified at-rest embed, querying the full qualified path', () => {
     // "x ![[Projects/hero.png]] y" — reference zone is "Projects/hero.png"
     // (indices 5..22); the visible (post-folder) segment is "hero.png".
     const view = mountView('x ![[Projects/hero.png]] y');
@@ -166,7 +166,7 @@ describe('embedCompletionSource — reactivating inside an already-closed Embed'
 
     const result = call(source, contextAt(view, 7)); // inside "Projects"
 
-    expect(getSuggestions).toHaveBeenCalledWith('hero.png');
+    expect(getSuggestions).toHaveBeenCalledWith('Projects/hero.png');
     expect(result?.to).toBe(22); // right before the closing "]]", folder included
   });
 
@@ -677,5 +677,33 @@ describe('Embed host exclusion in fresh and closed reference zones', () => {
     const result = call(source, new CompletionContext(state, doc.endsWith(']]') ? doc.length - 2 : doc.length, false));
     expect(result).toBeNull();
     expect(headings).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('explicit creation of note embeds', () => {
+  it.each(['![[New/Child/Plan', '![[New/Child/Plan]]'])('preserves the full path in %s and creates only on acceptance', doc => {
+    const view = mountView(doc);
+    const create = vi.fn();
+    const suggest: GetEmbedSuggestions = query => [{ kind: 'create', path: query, create }];
+    const result = call(embedCompletionSource(() => suggest), contextAt(view, doc.endsWith(']]') ? doc.length - 2 : doc.length))!;
+    expect(result.options[0]?.label).toBe('Create "New/Child/Plan"');
+    expect(create).not.toHaveBeenCalled();
+    const option = result.options[0]!;
+    if (typeof option.apply === 'function') option.apply(view, option, result.from, result.to ?? view.state.doc.length);
+    expect(view.state.doc.toString()).toBe('![[New/Child/Plan]]');
+    expect(create).toHaveBeenCalledTimes(1);
+    view.destroy();
+  });
+  it('never creates after a refused document change', () => {
+    const doc = '![[New/Plan';
+    const view = new EditorView({ state: EditorState.create({ doc, extensions: [markdownLanguageExtension(), EditorState.transactionFilter.of(tr => tr.docChanged ? [] : tr)] }) });
+    const create = vi.fn();
+    const result = call(embedCompletionSource(() => () => [{ kind: 'create', path: 'New/Plan', create }]), contextAt(view, doc.length))!;
+    const option = result.options[0]!;
+    if (typeof option.apply === 'function') option.apply(view, option, result.from, result.to ?? doc.length);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(create).not.toHaveBeenCalled();
+    view.destroy();
   });
 });

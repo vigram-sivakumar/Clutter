@@ -95,7 +95,7 @@ describe('createPageEmbedResolver', () => {
     const vault = makeVault([page]);
     const resolve = createPageEmbedResolver(vault, makeEffectivePageState(() => undefined));
 
-    expect(resolve('Projects/Alpha')).toEqual({ status: 'unresolved', displayLabel: 'Alpha' });
+    expect(resolve('Projects/Alpha')).toEqual({ status: 'unresolved', displayLabel: 'Alpha', creatable: true });
   });
 
   it('resolves via alias when no literal path matches', () => {
@@ -130,7 +130,7 @@ describe('createPageEmbedResolver', () => {
     const effectivePageState = makeEffectivePageState(() => undefined);
 
     const resolve = createPageEmbedResolver(vault, effectivePageState);
-    expect(resolve('Nonexistent Note')).toEqual({ status: 'unresolved', displayLabel: 'Nonexistent Note' });
+    expect(resolve('Nonexistent Note')).toEqual({ status: 'unresolved', displayLabel: 'Nonexistent Note', creatable: true });
   });
 
   it('never calls DocumentSession/DocumentRegistry directly — only EffectivePageState.getPage', () => {
@@ -333,4 +333,18 @@ describe('createPageEmbedResolver', () => {
       expect(result).toMatchObject({ emoji: '🔥' });
     });
   });
+});
+
+
+it('exposes a missing-note action without running it and keeps passive resolution inert', async () => {
+  const vault = makeVault([]);
+  const create = vi.fn(async (_path: string) => {});
+  const resolve = createPageEmbedResolver(vault, undefined, undefined, create);
+  const result = resolve('New/Child/Plan');
+  expect(result).toMatchObject({ status: 'unresolved', creatable: true, displayLabel: 'Plan' });
+  expect(create).not.toHaveBeenCalled();
+  if (result.status === 'unresolved') await result.create?.();
+  expect(create).toHaveBeenCalledWith('New/Child/Plan');
+  expect(createPageEmbedResolver(vault)('New/Child/Plan')).toEqual({ status: 'unresolved', creatable: true, displayLabel: 'Plan' });
+  for (const path of ['New/', '../Plan', 'New/Plan#Heading', 'New/image.png', 'Daily Notes/Plan']) expect(resolve(path)).not.toHaveProperty('create');
 });

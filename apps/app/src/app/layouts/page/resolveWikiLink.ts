@@ -491,6 +491,9 @@ export function canCreateReferencedPage(vault: Vault, path: string): boolean {
   }
 
   const name = path.trim();
+  if (!VaultPath.hasCanonicalRelativeSegments(name) || name.split('/').some(segment => !segment.trim() || segment !== segment.trim() || /[\\\u0000-\u001f]/.test(segment))) return false;
+  const first = name.split('/')[0]?.toLowerCase();
+  if (first === '.clutter' || first === 'archive' || first === 'assets' || first === 'attachments') return false;
   if (!name.includes('/') && (RESERVED_FOLDER_NAMES.has(name) || name === ASSETS_DIRECTORY_NAME)) {
     return false;
   }
@@ -533,6 +536,7 @@ export async function createReferencedPage(
   }
 
   const title = VaultPath.filename(destination);
+  if (vault.getPageByPathCaseInsensitive(targetPath)) throw new Error('A note already exists with different casing at this path');
   const parentDirectory = VaultPath.parentDirectory(destination);
   const folderId = parentDirectory
     ? await ensureFolderChain(vault, folderOperations, parentDirectory)
@@ -551,6 +555,7 @@ export async function createReferencedPage(
   }
 
   // Awaited, so a failed create reaches whoever asked for it instead of being dropped.
+  if (vault.getPageByPathCaseInsensitive(targetPath)) throw new Error('A note already exists with different casing at this path');
   await pageOperations.create({ folderId, title, activate });
 }
 
@@ -583,6 +588,7 @@ async function ensureFolderChain(
       continue;
     }
 
+    if (vault.getFolderByPathCaseInsensitive(folderPath)) throw new Error('A folder already exists with different casing at this path');
     const createdId = await folderOperations.create(segment, parentId);
     const created = vault.getFolder(createdId);
 
@@ -594,6 +600,7 @@ async function ensureFolderChain(
       throw new Error(`Folder not found immediately after creation: ${createdId}`);
     }
 
+    if (created.path !== folderPath) throw new Error('Could not create the exact referenced folder path');
     parentId = created.id;
     parentPath = created.path;
   }

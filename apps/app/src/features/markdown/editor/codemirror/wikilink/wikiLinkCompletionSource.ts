@@ -9,7 +9,7 @@ import { findWikiLinkAt } from './wikiLinkEngagement';
 import { referencePathVisibility } from '../completionPopup/completionRow';
 import { wikiLinkRow, type WikiLinkCompletion } from './wikiLinkCompletionRow';
 import { serializeWikiLink } from './wikiLinkSerialize';
-import { lastUnescapedSlashOffset, scanWikiLinkSource, splitAtFirstUnescapedPipe, type WikiLinkSourceContext } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
+import { scanWikiLinkSource, splitAtFirstUnescapedPipe, type WikiLinkSourceContext } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
 import type { GetWikiLinkSuggestions, WikiLinkSuggestion } from './wikiLinkSuggestion';
 
 /**
@@ -251,36 +251,8 @@ export function wikiLinkCompletionSource(
         return zoneHeadingResult;
       }
 
-      // The FULL current reference text, not just the prefix up to the
-      // cursor: unlike the fresh-link case below (composed strictly
-      // left-to-right, where "up to the cursor" is the entire query by
-      // definition), this reference already exists in full regardless of
-      // where the cursor happens to sit within it. Using only the prefix
-      // meant editing anywhere before the end — most visibly, deleting the
-      // reference's own first character, which leaves the cursor exactly
-      // at `zone.from` with an empty prefix — silently produced an empty
-      // query and no suggestions, even though the reference still had
-      // real content just past the cursor. Cursor position must not
-      // determine whether autocomplete can activate.
-      //
-      // Scoped to the filename segment only — a query should match what a
-      // user is actually typing to search for a page by name ("Note"), not
-      // the folder-qualified canonical path ("Projects/Project A/Note")
-      // sitting in front of it, independent of the editor's own rendering
-      // (the full path is real, visible, editable source once engaged —
-      // see wikiLinkLivePreview.ts). Uses the same `lastUnescapedSlashOffset`
-      // split — one definition of "where the filename segment starts", not
-      // two. The *replace range* below stays the full zone regardless:
-      // accepting a suggestion must still overwrite the entire canonical
-      // reference, folder included, with the picked suggestion's own full path.
-      const refText = context.state.sliceDoc(zone.from, zone.to);
-      const slashOffset = lastUnescapedSlashOffset(refText);
-      const visibleFrom = slashOffset === null ? zone.from : zone.from + slashOffset + 1;
-      // Scan the complete suffix (including its separator) so table
-      // escapes are decoded in their original context, not as prose.
-      const query = tableMatch
-        ? (scanWikiLinkSource('[[' + context.state.sliceDoc(visibleFrom, existing.to), 0, sourceContext)?.path ?? tableMatch.path)
-        : splitAtFirstUnescapedPipe(context.state.sliceDoc(visibleFrom, zone.to)).reference;
+      // Preserve the whole qualified target for discovery and explicit creation.
+      const query = zoneReference;
 
       // An alias match adds `|alias` only when the link has no display
       // text yet — an existing one is the user's, and stays untouched.
