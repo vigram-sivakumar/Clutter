@@ -143,7 +143,14 @@ async function plan(
 
   // What an embed (`![[…]]`), a link (`[[…]]`) and an image (`![](…)`) can hold in the new path.
   const assertWritable = (move: Move, kind: 'embed' | 'link' | 'image', where: string) => {
-    const ok = kind === 'image' ? !/[\s()<>]/.test(move.to) : isRepresentableLinkTarget(move.to);
+    // Ordinary internal spaces are supported by the existing image grammar
+    // (including collision suffixes). Keep the other refusal boundaries and
+    // reject a destination that the reference extractor cannot round-trip.
+    const ok = kind === 'image'
+      ? !/[^\S ]|[()<>]/.test(move.to)
+        && move.to.trim() === move.to
+        && imageExtractor.extract('![](' + move.to + ')')[0] === move.to
+      : isRepresentableLinkTarget(move.to);
 
     if (!ok) {
       throw new AssetMoveRefusedError('unrepresentable-path', subject, `${where}: “${move.to}”`);

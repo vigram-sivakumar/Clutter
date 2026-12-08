@@ -5,7 +5,7 @@
   grid-template-rows: auto 1fr;
   min-width: 0;
   box-sizing: border-box;
-  background: var(--surface-elevated);
+  background: var(--surface-raised);
   border-radius: var(--alert-expanded-radius);
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
   overflow: hidden;

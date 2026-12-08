@@ -44,7 +44,7 @@ describe('shared foreground colour contract', () => {
     expect(collection).not.toMatch(/--surface-brand|--foreground-on-brand/);
     expect(collection).toMatch(/\.collection-header-actions__group\s*\{[^}]*height:\s*var\(--height-xl\);[^}]*border-radius:\s*var\(--group-radius\);[^}]*padding:\s*var\(--group-padding\);[^}]*background:\s*var\(--surface-raised\);[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\),\s*var\(--shadow-sm\)/);
     expect(collection).toMatch(/\.collection-header-actions__add-button-divider\s*\{[^}]*background:\s*var\(--border-strong\)/);
-    expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-layer\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
+    expect(read('components/button/Button.css')).toMatch(/\.button--outline-fill\s*\{[^}]*background:\s*var\(--surface-tertiary\);[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
     expect(read('components/button/Button.css')).toMatch(/\.button--outline\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*var\(--border-inset-strong\);/);
     expect(read('components/button/Button.css')).not.toContain('var(--ring-outer)');
     expect(read('components/button/Button.css')).toContain('.button.button--outline-fill:not(:disabled):hover');
@@ -85,9 +85,10 @@ describe('shared surface colour contract', () => {
       };
       const declarations = [...css.matchAll(/--surface-([\w-]+):\s*([^;]+);/g)];
       expect([...new Set(declarations.map((match) => match[1]))].sort()).toEqual(Object.keys(expected).sort());
+      const normalize = (value: string) => value.replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').trim();
       for (const [name, values] of Object.entries(expected)) {
         expect(declarations.filter((match) => match[1] === name)
-          .map((match) => match[2]?.replace(/\s+/g, ' ').trim()).sort()).toEqual(values);
+          .map((match) => normalize(match[2]!)).sort()).toEqual(values.map(normalize).sort());
       }
     }
   });
@@ -189,7 +190,7 @@ describe('shared surface colour contract', () => {
 
   it('keeps permanent filled surfaces separate from table hover and focus feedback', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
-    expect(read('components/button/Button.css')).toMatch(/\.button--filled\s*\{[^}]*background:\s*var\(--surface-layer\)/);
+    expect(read('components/button/Button.css')).toMatch(/\.button--filled\s*\{[^}]*background:\s*color-mix\(\s*in srgb,\s*var\(--surface-tertiary\) 98%,\s*rgb\(var\(--state-base\)\) 2%\s*\)/);
     expect(read('components/alert/Alert.css')).toContain('background: var(--surface-raised);');
     expect(read('components/shortcut-key/ShortcutKey.css')).toContain('background: var(--surface-layer);');
     expect(read('features/markdown/editor/codemirror/table/tableWidget.css')).toMatch(
@@ -610,7 +611,7 @@ describe('shared horizontal rule and embed surface contract', () => {
     expect(table).toContain('--cm-table-border-color: var(--border-structural);');
     expect(table).toContain('--cm-table-fade-surface: var(--surface-secondary);');
     // The existing background painters share one scoped elevation rule.
-    const elevation = editor.match(/\.cm-editor \.cm-fenced-code-bg:not\(\.cm-note-embed__content \*\)::before,\s*\.cm-editor \.cm-media-block\.cm-note-embed:not\(\.cm-note-embed--nested\):not\(\.cm-note-embed__content \*\)::before,\s*\.cm-editor \.cm-pdf-embed-container:not\(\.cm-note-embed__content \*\)\s*\{([^}]+)\}/)?.[1];
+    const elevation = editor.replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').match(/\.cm-editor \.cm-fenced-code-bg:not\(\.cm-note-embed__content \*\)::before,\s*\.cm-editor \.cm-media-block\.cm-note-embed:not\(\.cm-note-embed--nested\):not\(\.cm-note-embed__content \*\)::before,\s*\.cm-editor \.cm-pdf-embed-container:not\(\.cm-note-embed__content \*\)\s*\{([^}]+)\}/)?.[1];
     expect(elevation).toContain('box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);');
     expect(editor).toMatch(/\.cm-note-embed__content \.cm-fenced-code-bg::before\s*\{[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
     expect(pdf).toMatch(/\.cm-note-embed__content \.cm-pdf-embed-container\s*\{[^}]*box-shadow:\s*var\(--border-inset-subtle\);/);
@@ -647,7 +648,7 @@ describe('shared pill surface contract', () => {
     expect(editor).toMatch(/\.cm-editor \.tok-tag:hover\s*\{\s*background:\s*color-mix\(\s*in srgb,\s*var\(--surface-accent-subtle\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)\s*\);\s*\}/);
     const pill = readFileSync(join(src, 'components/property-list/Pill.css'), 'utf8');
     const avatar = readFileSync(join(src, 'components/space-avatar/SpaceAvatar.css'), 'utf8');
-    expect(pill).toMatch(/\.pill\s*\{[^}]*--pill-surface:\s*var\(--surface-tertiary\);[^}]*background-color:\s*var\(--pill-surface\)/);
+    expect(pill).toMatch(/\.pill\s*\{[^}]*--pill-base:\s*var\(--surface-tertiary\);[^}]*--pill-surface:\s*color-mix\(\s*in srgb,\s*var\(--surface-tertiary\) 98%,\s*rgb\(var\(--state-base\)\) 2%\s*\);[^}]*background-color:\s*var\(--pill-surface\)/);
     expect(pill).toMatch(/\.pill\[role='button'\]:hover\s*\{[^}]*--pill-surface:\s*color-mix\(\s*in srgb,\s*var\(--pill-base\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)\s*\)/);
     expect(pill).toMatch(/\.entry-force-hover:not\(\.entry-disabled\) \.pill\s*\{[^}]*background:\s*color-mix\(\s*in srgb,\s*var\(--pill-surface\),\s*rgb\(var\(--state-base\)\) 6%\s*\)/);
     expect(pill).toMatch(/\.pill\.pill--accent-subtle\s*\{[^}]*--pill-base:\s*var\(--surface-accent-subtle\);[^}]*color:\s*var\(--foreground-accent\)/);
@@ -726,7 +727,10 @@ describe('shared danger colour contract', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       for (const [, theme, body] of css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)) {
-        const hex = body!.match(/--surface-danger:\s*#([0-9a-f]{6});/)?.[1];
+        const primitive = body!.match(/--surface-danger:\s*var\(--(red-\d+)\);/)?.[1];
+        expect(primitive).toBeDefined();
+        const tokens = readFileSync(path === join(src, 'design-system/theme.css') ? join(src, 'design-system/tokens.css') : join(site, 'tokens.css'), 'utf8');
+        const hex = tokens.match(new RegExp('--' + primitive + ':\\s*#([0-9a-f]{6});'))?.[1];
         expect(hex).toBeDefined();
         const rgb = hex!.match(/../g)!.map((v) => parseInt(v, 16));
         const strength = Number(body!.match(/--state-hover-strength:\s*([\d.]+)%/)?.[1]) / 100;
@@ -1010,7 +1014,7 @@ describe('raised surface elevation and finish', () => {
 
   it('preserves the shared alert boundary and keeps drag ghosts without inset borders', () => {
     const alert = readFileSync(join(src, 'components/alert/Alert.css'), 'utf8');
-    expect(alert).toMatch(/\.alert\s*\{[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\), var\(--shadow-xs\)/);
+    expect(alert).toMatch(/\.alert\s*\{[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\), var\(--shadow-sm\)/);
     const sidebar = readFileSync(join(src, 'app/layouts/sidebar/Sidebar.tsx'), 'utf8');
     expect(sidebar).toMatch(/<Alert[\s\S]*?title="New update available"/);
     for (const path of ['components/drag-ghost/DragGhost.css', 'features/markdown/editor/codemirror/table/tableDragGhost.css']) {

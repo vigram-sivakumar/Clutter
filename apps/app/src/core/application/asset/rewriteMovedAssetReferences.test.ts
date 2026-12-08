@@ -141,6 +141,17 @@ describe('planMovedAssetReferences + commit: what is rewritten', () => {
     expect(writes.body[0]!.after).toBe('See ![the logo](Docs/logo.png "Our logo") and ![other](https://example.com/x.png)');
   });
 
+  it('rewrites an image to a collision-suffixed path with spaces, preserving alt text and title', async () => {
+    const destination = 'Docs/My Photos/logo 1.png';
+    const { planned, writes } = plan({
+      resources: [logo],
+      pages: [note('a', 'See ![the logo](Assets/logo.png "Our logo") and ![[Assets/logo.png]]')],
+    }, [step(logo, destination)]);
+    const result = await (await planned).commit();
+    expect(writes.body).toEqual([{ id: 'a', after: 'See ![the logo](Docs/My Photos/logo 1.png "Our logo") and ![[Docs/My Photos/logo 1.png]]' }]);
+    expect(result).toMatchObject({ complete: true, updated: 1, failed: [] });
+  });
+
   it('points a note cover at the new path (a hidden cover is still a cover), and leaves its text alone when it has no reference', async () => {
     const { planned, writes } = plan({ resources: [logo], pages: [note('a', 'No embeds', { cover: 'Assets/logo.png' })] });
 
@@ -320,7 +331,11 @@ describe('planMovedAssetReferences: refused before anything moves', () => {
   });
 
   it.each([
-    ['a space in a Markdown image path', 'Has ![x](Assets/logo.png)', 'Docs/my logo.png'],
+    ['a tab in a Markdown image path', 'Has ![x](Assets/logo.png)', 'Docs/my\tlogo.png'],
+    ['a newline in a Markdown image path', 'Has ![x](Assets/logo.png)', 'Docs/my\nlogo.png'],
+    ['a closing parenthesis in a Markdown image path', 'Has ![x](Assets/logo.png)', 'Docs/my)logo.png'],
+    ['an angle bracket in a Markdown image path', 'Has ![x](Assets/logo.png)', 'Docs/my>logo.png'],
+    ['trailing whitespace in a Markdown image path', 'Has ![x](Assets/logo.png)', 'Docs/logo.png '],
     ['a bracket in a wikilink path', 'Has ![[Assets/logo.png]]', 'Docs/lo]go.png'],
     ['a pipe in a wikilink path', 'Has ![[Assets/logo.png]]', 'Docs/lo|go.png'],
   ])('refuses a destination the reference could not hold: %s', async (_label, body, destination) => {

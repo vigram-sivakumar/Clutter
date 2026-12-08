@@ -247,3 +247,8 @@ Owner approves migration of folder tiles to the existing `CollectionCard` and `C
 ### Embed header typography — 2026-12-07
 
 Owner-approved after reviewing the embeds between document paragraphs: note, invalid-media status and embedded PDF titles share Markdown body (15px/24px, regular, document-body tracking). Note folder paths and invalid source hints use UI body (13px/20px, regular, UI tracking). Preserve existing foreground colours (note/invalid title primary, path tertiary, PDF title secondary), shared inline layout, truncation and control geometry. The same shared rule applies expanded, collapsed, nested and read-only; the standalone PDF viewer toolbar remains UI body. No new typography tokens. This supersedes previous compact embed title/path sizes only. CSS contract assertions updated; no tests executed; native narrow-width, collapse and nested visual checks pending.
+
+
+### 8 December 2026 — existing pill geometry
+
+Regression assertions follow the owner-authored 22px default pill height and unchanged 20px small variant, without changing font roles. The label remains a block-level flex child to preserve single-line ellipsis; the outer pill retains vertical centering. Card-overhang checks tolerate formatting whitespace without changing the expression.

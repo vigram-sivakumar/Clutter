@@ -6,7 +6,7 @@ const editorCss = readFileSync(new URL('../editor/MarkdownEditor.css', import.me
 describe('rich preview style ownership', () => {
   it('keeps inline styles scoped to the card canvas and preserves shared tokens', () => {
     for (const [selector, token] of [
-      ['rich-markdown-link', '--accent'],
+      ['rich-markdown-link', '--foreground-accent'],
       ['rich-markdown-link-title', '--underline-accent'],
       ['rich-markdown-wikilink', '--foreground-primary'],
       ['rich-markdown-tag', '--surface-selected-accent'],

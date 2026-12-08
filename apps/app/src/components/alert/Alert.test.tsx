@@ -1,7 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from '@components/button/Button';
 import { Alert } from './Alert';
+
+afterEach(cleanup);
 
 describe('Alert', () => {
   it('uses the automatic hover/focus presentation without manual toggles', () => {

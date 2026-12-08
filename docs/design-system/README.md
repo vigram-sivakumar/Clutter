@@ -402,3 +402,8 @@ Base `f397bf411bca077feaef05041512db163bd2b05d`. App only; do not edit website a
 
 
 See [Toast usage](toast.md) for notification semantics, action hierarchy, concentric geometry and dismissal rules.
+
+
+### 8 December 2026 — regression alignment
+
+Preserve the owner's existing filled button and neutral pill mix (98% tertiary, 2% state base), outline-filled tertiary background and alert SM shadow. Correct the misspelled tertiary token and undefined elevated token (use the existing raised surface); remove the unused XS declarations after the alert's return to SM. CSS assertion normalization ignores only formatting whitespace. The danger contrast guard resolves the red primitive instead of assuming a literal hex; the 4.5:1 threshold is unchanged. The app's dark tertiary change to neutral-800 remains in conflict with the 0.025 OKLab spacing guard, so neither is changed without owner approval.

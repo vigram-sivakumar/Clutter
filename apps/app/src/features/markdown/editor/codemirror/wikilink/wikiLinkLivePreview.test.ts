@@ -489,7 +489,7 @@ describe('wikiLinkLivePreview', () => {
       expect(result?.from).toBe('x '.length);
     });
 
-    it('reactivates against an already-closed reference: queries the whole visible (post-folder) segment regardless of cursor position within it, and replaces the whole canonical reference on accept — established, unmodified wikiLinkCompletionSource.ts behavior, unaffected by the engaged-state display change', () => {
+    it('reactivates against an already-closed reference: queries the complete qualified path regardless of cursor position', () => {
       const doc = 'x [[Projects/Project A]] y';
       const parent = document.createElement('div');
       document.body.appendChild(parent);
@@ -503,15 +503,12 @@ describe('wikiLinkLivePreview', () => {
       };
       const source: CompletionSource = wikiLinkCompletionSource(() => getSuggestions);
       const refFrom = 'x [['.length;
-      // Mid-reference cursor position — the query is still the whole
-      // visible segment ("Project A"), not a cursor-scoped prefix; this is
-      // the existing, deliberate design (see wikiLinkCompletionSource.ts's
-      // own doc comment on why cursor position must not determine the
-      // query for an already-closed reference).
+      // Use the complete qualified path, not a cursor-scoped prefix or
+      // filename alone, so an unresolved reference can be created in its folder.
       const context = new CompletionContext(view.state, refFrom + 'Projects/Proj'.length, false);
       source(context);
 
-      expect(queried).toBe('Project A');
+      expect(queried).toBe('Projects/Project A');
     });
   });
 

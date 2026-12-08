@@ -14,7 +14,7 @@ describe('radius composition', () => {
     ['components/tabs/Tabs.css', '.tabs--filled', 'var(--radius-lg)', 'var(--space-2)'],
     ['features/markdown/editor/codemirror/mediaPresentation/MediaFloatingControls.css', '.cm-media-controls', 'var(--radius-md)', 'var(--space-2)'],
   ])('derives nested radii in %s', (path, parent, radius, padding) => {
-    const css = read(path);
+    const css = read(path).replace(/\/\*[\s\S]*?\*\//g, '');
     const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, selector]) => selector?.trim() === parent)?.[2];
     expect(rule).toContain('--group-radius: ' + radius + ';');
     expect(rule).toContain('--group-padding: ' + padding + ';');

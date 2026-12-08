@@ -63,9 +63,7 @@
 /* The pill's text. Block-level, so `text-overflow` applies (a bare text node in the pill's flex box never
    gets an ellipsis); `min-width: 0` lets it shrink below its text. */
 .pill__label {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

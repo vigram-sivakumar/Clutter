@@ -598,11 +598,14 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
       expect(onOpenPage).toHaveBeenCalledWith('page-other');
     });
 
-    it('the pointer cursor covers the card, its editor and its text lines', () => {
+    it('the pointer cursor covers the resolved card, while missing notes keep the default body cursor', () => {
       const css = readFileSync(join(__dirname, 'NoteEmbedWidget.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
       const rules = [...css.matchAll(/([^{}]+)\{([^}]*cursor\s*:\s*(\w+)[^}]*)\}/g)].map((m) => [m[1]!.replace(/\s+/g, ' ').trim(), m[3]!]);
 
-      expect(rules).toEqual([['.cm-note-embed, .cm-note-embed .cm-editor, .cm-note-embed .cm-line', 'pointer']]);
+      expect(rules).toEqual([
+        ['.cm-note-embed, .cm-note-embed .cm-editor, .cm-note-embed .cm-line', 'pointer'],
+        ['.cm-note-embed--missing', 'default'],
+      ]);
     });
   });
 

@@ -76,7 +76,7 @@
   background: transparent;
 }
 .button--outline-fill {
-  background: var(--surface-teritary);
+  background: var(--surface-tertiary);
 
   box-shadow: var(--border-inset-subtle);
 }

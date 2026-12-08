@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { readShowAssetsInFolders, writeShowAssetsInFolders } from '@shared/helpers/showAssetsInFoldersPreference';
@@ -83,17 +83,24 @@ describe('Settings — Assets page', () => {
     expect(row.querySelector('.entry__leading svg')).not.toBeNull();
   });
 
-  it('opens its own page, with one untitled group holding the setting', () => {
+  it('opens its own page with the sidebar preference and automatic recovery groups', () => {
     render(<Settings />);
     fireEvent.click(screen.getByText('Assets'));
 
     expect(screen.getByRole('heading', { name: 'Assets' })).toBeInTheDocument();
-    expect(document.querySelectorAll('.settings-group')).toHaveLength(1);
-    expect(document.querySelector('.settings-group__title')).toBeNull();
-    expect(document.querySelector('.settings-group__header')).toBeNull();
-    expect(document.querySelectorAll('.settings-group__divider')).toHaveLength(0);
-    expect(document.querySelector('.settings-group__entries')?.children).toHaveLength(1);
-    expect(toggle()).toBeInTheDocument();
+    const groups = document.querySelectorAll<HTMLElement>('.settings-group');
+    expect(groups).toHaveLength(2);
+    expect(groups[0]!.querySelector('.settings-group__title')).toBeNull();
+    expect(groups[0]!.querySelector('.settings-group__header')).toBeNull();
+    expect(groups[0]!.querySelectorAll('.settings-group__divider')).toHaveLength(0);
+    expect(groups[0]!.querySelector('.settings-group__entries')?.children).toHaveLength(1);
+    expect(within(groups[0]!).getByRole('switch', { name: 'Show assets in folders' })).toBeInTheDocument();
+    expect(within(groups[1]!).getByText('Automatic recovery')).toBeInTheDocument();
+    expect(groups[1]!.querySelectorAll('.settings-group__divider')).toHaveLength(1);
+    expect(within(groups[1]!).getAllByRole('switch')).toEqual([
+      within(groups[1]!).getByRole('switch', { name: 'Move assets found in regular folders to Assets' }),
+      within(groups[1]!).getByRole('switch', { name: 'Move notes found in Assets to Inbox' }),
+    ]);
   });
 
   it('is not on the other pages', () => {

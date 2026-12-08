@@ -76,6 +76,7 @@ function setup() {
     new PageRebuilder(),
     moveService
   );
+  const folderOperations = makeFolderOperations(vault, workspace, coordinator);
   const pageOperations = new PageOperations(
     vault,
     workspace,
@@ -84,7 +85,7 @@ function setup() {
     coordinator,
     new PagePathResolver(vault),
     new PageCreator(new UuidGenerator(), new PageFactory()),
-    makeFolderOperations(vault, workspace, coordinator),
+    folderOperations,
     new DailyNoteService(),
     () => {}
   );
@@ -96,7 +97,7 @@ function setup() {
     documentRegistry
   );
 
-  return { vault, query, workspace, documentRegistry, pageOperations, effectivePageState };
+  return { vault, query, workspace, documentRegistry, pageOperations, effectivePageState, folderOperations, fileSystem };
 }
 
 describe('EffectivePageState: draft-only entries', () => {
@@ -140,10 +141,18 @@ describe('EffectivePageState: draft-only entries', () => {
   });
 
   it('a draft not targeting the queried folder is excluded', async () => {
+    const { pageOperations, effectivePageState, folderOperations, fileSystem } = setup();
+    await fileSystem.createDirectory(ROOT);
+    const folderId = await folderOperations.create('Other', null);
+    const draftId = await pageOperations.openDraft({ folderId });
+
+    expect(effectivePageState.getChildPages(null)).toEqual([]);
+    expect(effectivePageState.getChildPages(folderId).map((page) => page.id)).toContain(draftId);
+  });
+
+  it('refuses a draft targeting a nonexistent folder without adding an entry', async () => {
     const { pageOperations, effectivePageState } = setup();
-
-    await pageOperations.openDraft({ folderId: 'some-other-folder' });
-
+    await expect(pageOperations.openDraft({ folderId: 'some-other-folder' })).rejects.toThrow('Folder not found');
     expect(effectivePageState.getChildPages(null)).toEqual([]);
   });
 });

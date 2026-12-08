@@ -73,7 +73,7 @@ describe('application typography usage contract', () => {
     expect(fontSizes(path, '.pill.pill--editing')).toEqual([]);
     const rules = [...cssRules(path)];
     const declarations = (selector: string) => rules.find((rule) => rule.selectors.trim() === selector)?.declarations;
-    expect(declarations('.pill')).toContain('--pill-height: 24px;');
+    expect(declarations('.pill')).toContain('--pill-height: 22px;');
     expect(declarations('.pill')).toContain('height: var(--pill-height);');
     expect(declarations('.pill')).toContain('line-height: var(--lh-ui-body);');
     expect(declarations('.pill')).toContain('padding-inline: 6px;');
@@ -689,7 +689,7 @@ describe('semantic block surface geometry', () => {
     expect(tokens).toContain('--md-block-selection-inline: var(--space-6);');
     expect(tokens).toContain('--md-block-selection-block: var(--space-2);');
     expect(tokens).toContain('--md-block-object-selection-inline: var(--space-2);');
-    expect(tokens).toContain('--md-block-card-overhang: max(0px, calc(var(--md-block-selection-inline) - var(--md-block-object-selection-inline)));');
+    expect(tokens.replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')')).toContain('--md-block-card-overhang: max(0px, calc(var(--md-block-selection-inline) - var(--md-block-object-selection-inline)));');
     expect(read(paint)).toContain('inset-inline: calc(-1 * var(--md-block-selection-inline));');
     expect(read(paint)).toContain('inset-block: calc(-1 * var(--md-block-selection-block));');
   });

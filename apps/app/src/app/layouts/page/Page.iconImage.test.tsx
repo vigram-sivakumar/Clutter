@@ -18,7 +18,12 @@ const resolve = (reference: string) => reference === 'missing.png' ? null : 'ass
 const image = () => document.querySelector<HTMLImageElement>('.page-header-controls__emoji .app-thumbnail__image');
 const host = () => document.querySelector<HTMLElement>('.page-header-controls__emoji');
 const cover = () => document.querySelector('.page__cover');
-const openMore = () => fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+const headerMore = () => screen.queryAllByRole('button', { name: 'More actions' }).find((button) => button.classList.contains('page-header-controls__menu')) ?? null;
+const openMore = () => {
+  const button = headerMore();
+  expect(button).not.toBeNull();
+  fireEvent.click(button!);
+};
 
 function renderPage(overrides: Partial<Parameters<typeof Page>[0]> = {}) {
   const props = {
@@ -50,8 +55,9 @@ describe('page image identity — actual thumbnail readiness', () => {
     expect(host()).not.toHaveAttribute('hidden');
     expect(screen.getByRole('button', { name: 'Change icon' })).toBeVisible();
     expect(cover()).toHaveAttribute('data-emoji-overlap', 'true');
+    expect(cover()?.querySelector('.page__cover__menu')).not.toBeNull();
     expect(host()?.querySelector('svg, .emoji-icon')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    expect(headerMore()).toBeNull();
   });
 
   it('collapses a failed image, preserves its metadata until explicit removal, and offers the recovery picker', () => {
@@ -129,7 +135,7 @@ describe('page image identity — actual thumbnail readiness', () => {
     expect(host()).toHaveAttribute('hidden');
     fireEvent.error(image()!);
     expect(host()).toBeNull();
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    expect(headerMore()).toBeNull();
     update({ iconImage: 'second.png' });
     fireEvent.load(image()!);
     expect(host()).toHaveClass('page-header-controls__emoji--static');
