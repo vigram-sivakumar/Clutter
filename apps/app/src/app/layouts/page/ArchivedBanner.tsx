@@ -2,7 +2,7 @@ import { Button } from '@components/button/Button';
 import { formatAbsoluteDate } from '@shared/helpers/time/dateDisplay';
 import { toISODate } from '@shared/helpers/time/helpers/toISODate';
 import { AppIcon } from '@shared/icon';
-import { PageBanner } from './PageBanner';
+import { PageBanner, type PageBannerVariant } from './PageBanner';
 import './ArchivedBanner.css';
 
 /**
@@ -31,7 +31,7 @@ interface ArchivedBannerProps {
   /** Omitted when the resource isn't restorable itself (archived along with a folder above it). */
   readonly onRestore?: () => void;
   /** Inset for a top cover; full-width for a right-side cover or no cover. */
-  readonly variant?: 'inset' | 'full-width';
+  readonly variant?: PageBannerVariant;
 }
 
 /** The archived-state notice on an effectively archived Note, Daily Note or Folder. */

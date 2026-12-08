@@ -2206,6 +2206,9 @@ export function PageHost({
     // What Create DOES here is the collection's: a note in a note folder; for a folder inside Assets/ —
     // an Assets page — the file picker, importing into this folder.
     const isAssetsFolderPage = collectionDefinition.kind === 'assets';
+    const misplacedAssetNoteCount = isAssetsFolderPage && !isFolderArchived
+      ? application.membershipSelector.countMisplacedAssetNotes(folder.id)
+      : 0;
     // A user folder's default template — only while it still resolves to a template; otherwise (unset,
     // deleted, archived) the folder's blank note is made, never a different template.
     const defaultTemplateId =
@@ -2401,9 +2404,9 @@ export function PageHost({
           onSaveCoverPosition={onSaveFolderCoverPosition}
           coverKey={folder.id}
           coverEditable={!isFolderReadOnly}
-          banner={isAssetsFolderPage && !isFolderArchived ? (
-            <AssetsNotesBanner count={application.membershipSelector.countMisplacedAssetNotes(folder.id)} />
-          ) : undefined}
+          banner={misplacedAssetNoteCount > 0
+            ? variant => <AssetsNotesBanner count={misplacedAssetNoteCount} variant={variant} />
+            : undefined}
           fileDrop={
             isAssetsFolderPage && onCreate
               ? assetsFileDrop(folder.path)
@@ -2501,6 +2504,9 @@ export function PageHost({
     // The folders in Assets/ — each opens as an Assets page of its own.
     const assetsStorageFolder =
       application.membershipSelector.getAssetsStorageFolder();
+    const misplacedAssetNoteCount = assetsStorageFolder
+      ? application.membershipSelector.countMisplacedAssetNotes(assetsStorageFolder.id)
+      : 0;
     const assetFolders = assetsStorageFolder
       ? toCollectionPageModel(
           assetsStorageFolder,
@@ -2526,7 +2532,9 @@ export function PageHost({
           onNavigateBack={() => application.navigation.back()}
           onNavigateForward={() => application.navigation.forward()}
           fileDrop={onCreate ? assetsFileDrop() : undefined}
-          banner={<AssetsNotesBanner root count={assetsStorageFolder ? application.membershipSelector.countMisplacedAssetNotes(assetsStorageFolder.id) : 0} />}
+          banner={misplacedAssetNoteCount > 0
+            ? variant => <AssetsNotesBanner root count={misplacedAssetNoteCount} variant={variant} />
+            : undefined}
           title={getSystemLocationPresentation('assets').label}
           titleEditable={false}
           breadcrumbs={

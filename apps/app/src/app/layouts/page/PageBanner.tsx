@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import './PageBanner.css';
 
+export type PageBannerVariant = 'inset' | 'full-width';
+
 interface PageBannerProps {
   readonly message: string;
   readonly action?: ReactNode;
-  readonly variant?: 'inset' | 'full-width';
+  readonly variant?: PageBannerVariant;
   readonly tone?: 'neutral' | 'danger';
   readonly className?: string;
   readonly messageClassName?: string;

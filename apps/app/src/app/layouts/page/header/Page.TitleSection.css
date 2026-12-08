@@ -9,9 +9,9 @@
   gap: var(--space-12);
 }
 
-/* Archived pages without an above-title cover: the banner supplies top
-   breathing room; Page passes this modifier from `archived` + `coverLayout`. */
-.page-title-section--archived-no-above-cover {
+/* A page banner supplies top breathing room when the layout is not Above.
+   Page owns the same spacing rule for every banner kind. */
+.page-title-section--banner-no-above-cover {
   padding-top: 0;
 }
 
