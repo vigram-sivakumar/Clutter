@@ -37,6 +37,12 @@
   overflow-wrap: anywhere;
 }
 
+.alert__title-text {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
+
 .alert__controls {
   display: flex;
   flex: 0 0 auto;
@@ -109,22 +115,14 @@
   cursor: pointer;
 }
 
-.alert__expand:hover .alert__expand-icon {
-  color: var(--foreground-primary);
+.alert__expand .alert__title {
+  text-align: center;
 }
 
-.alert__expand .alert__title {
+.alert__expand .alert__title-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.alert__expand-icon {
-  display: flex;
-  flex: 0 0 var(--height-xs);
-  height: var(--height-xs);
-  align-items: center;
-  justify-content: center;
 }
 
 @media (prefers-reduced-motion: reduce) {

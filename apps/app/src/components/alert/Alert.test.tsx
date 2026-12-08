@@ -17,7 +17,8 @@ describe('Alert', () => {
     const expand = screen.getByRole('button', { name: 'Expand: New update available' });
     expect(expand).toHaveAttribute('aria-expanded', 'false');
     expect(expand).toHaveFocus();
-    expect(expand.querySelector('[data-icon="arrowRight"]')).not.toBeNull();
+    expect(expand.querySelector('[data-icon]')).toBeNull();
+    expect(expand).toHaveTextContent('New update available');
     expect(screen.queryByRole('button', { name: 'Restart now' })).toBeNull();
     fireEvent.mouseEnter(expand);
     expect(expand).toHaveAttribute('aria-expanded', 'false');
