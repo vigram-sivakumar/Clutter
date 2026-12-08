@@ -30,14 +30,8 @@
 }
 
 .topbar--trailing {
-  gap: 0px;
+  gap: var(--space-4);
   color: var(--foreground-tertiary);
-}
-
-/* A pill leading the actions (the "Editing template" pill) keeps a gap from
-   the first button; the group itself stays gap-free for the buttons. */
-.topbar--trailing > .pill {
-  margin-right: var(--space-6);
 }
 
 .button-group {
