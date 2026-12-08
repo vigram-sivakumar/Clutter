@@ -9,13 +9,17 @@ describe('rich preview style ownership', () => {
       ['rich-markdown-link', '--foreground-accent'],
       ['rich-markdown-link-title', '--underline-accent'],
       ['rich-markdown-wikilink', '--foreground-primary'],
-      ['rich-markdown-tag', '--surface-selected-accent'],
+      ['rich-markdown-tag', '--surface-accent-subtle'],
+      ['rich-markdown-tag', '--foreground-accent'],
       ['rich-markdown-code', '--surface-layer'],
       ['rich-markdown-date', '--foreground-tertiary'],
     ]) {
       const rule = css.match(new RegExp('\\.note-page-canvas \\.' + selector + '\\s*\\{([^}]+)\\}'));
       expect(rule?.[1]).toContain(token);
     }
+    const editorTag = editorCss.match(/\.cm-editor \.tok-tag\s*\{([^}]+)\}/)?.[1];
+    expect(editorTag).toContain('background: var(--surface-accent-subtle);');
+    expect(editorTag).toContain('color: var(--foreground-accent);');
     expect(css).not.toMatch(/(^|\n)s\s*\{/);
     expect(css).not.toContain('compact-markdown');
     expect(editorCss).not.toContain('compact-markdown');
