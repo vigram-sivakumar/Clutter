@@ -21,7 +21,7 @@ Horizontal Toast: 6px block padding, 12px inline padding, 6px inline-end padding
 
 ## Lifecycle and accessibility
 
-Ordinary messages last five seconds; those with actions last eight seconds. Hover and focus pause the timer. A danger Toast is announced as an alert; neutral is a status. Do not steal editor focus. Respect reduced motion. Essential recovery remains available without a timer. Each position has independent priority, dismissal and timers; one Toast per position, no queue. The shared host stacks the centre above the right Toast when the maximum footprints could overlap. Do not use a permanent Toast without a clear owner and resolution path.
+Ordinary messages last five seconds; those with actions last eight seconds. Hover and focus pause the timer. A danger Toast is announced as an alert; neutral is a status. Do not steal editor focus. Respect reduced motion. Essential recovery remains available without a timer. Each position has independent priority, dismissal and timers; one Toast per position, no queue. Bottom-right placement is inset 24px from the right and bottom window edges. The shared host preserves these insets and stacks the centre above the right Toast when the maximum footprints could overlap. Do not use a permanent Toast without a clear owner and resolution path.
 
 ## Content and layout
 

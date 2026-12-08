@@ -39,8 +39,9 @@
 
 .toast--bottom-right {
   --toast-translate-x: 0px;
-  right: var(--space-16);
-  bottom: var(--space-16);
+  right: var(--space-24);
+  bottom: var(--space-24);
+  max-width: min(480px, calc(100vw - 2 * var(--space-24)));
 }
 
 /* Match the block inset at the trailing edge when a button is present. */
@@ -137,18 +138,19 @@
 }
 @media (max-width: 1504px) {
   .toast-host:has(> .toast--bottom-center):has(> .toast--bottom-right) {
-    inset: auto var(--space-16) var(--space-16);
+    inset: auto var(--space-24) var(--space-24);
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: var(--space-8);
-    max-height: calc(100vh - 32px);
+    max-height: calc(100vh - 2 * var(--space-24));
   }
   .toast-host:has(> .toast--bottom-center):has(> .toast--bottom-right) > .toast {
     position: relative;
     inset: auto;
     --toast-translate-x: 0px;
-    max-height: calc((100vh - 40px) / 2);
+    max-width: min(480px, 100%);
+    max-height: calc((100vh - 2 * var(--space-24) - var(--space-8)) / 2);
   }
   .toast-host:has(> .toast--bottom-center):has(> .toast--bottom-right) > .toast--bottom-right {
     align-self: flex-end;
