@@ -423,9 +423,15 @@ export function PageCover({
     const secondary = primary && primary !== remove && canEditAfterFailure ? remove : undefined;
     const id = toast.show({
       text,
-      persistent: true,
-      ...(primary ? { action: primary } : {}),
-      ...(secondary ? { secondaryAction: secondary } : {}),
+      isDismissable: false,
+      ...(primary ? {
+        actions: (
+          <>
+            <Button size="small" isLink onClick={primary.onAction}>{primary.label}</Button>
+            {secondary && <Button size="small" isLink onClick={secondary.onAction}>{secondary.label}</Button>}
+          </>
+        ),
+      } : {}),
     });
 
     return () => {

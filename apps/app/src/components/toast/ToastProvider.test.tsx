@@ -1,3 +1,4 @@
+import { toastLinkAction } from './toastLinkAction';
 // @vitest-environment jsdom
 
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -62,7 +63,7 @@ describe('ToastProvider', () => {
 
   it('does not let a routine toast replace an actionable toast', () => {
     mount();
-    act(() => void api.show({ text: 'Note archived', action: { label: 'Undo', onAction: () => {} } }));
+    act(() => void api.show({ text: 'Note archived', actions: toastLinkAction('Undo', () => {}) }));
     act(() => void api.show({ text: 'Link copied' }));
 
     expect(screen.getByRole('status').textContent).toContain('Note archived');
@@ -72,7 +73,7 @@ describe('ToastProvider', () => {
   it('lets an error replace an actionable toast, and an actionable toast replace a routine one', () => {
     mount();
     act(() => void api.show({ text: 'Link copied' }));
-    act(() => void api.show({ text: 'Note archived', action: { label: 'Undo', onAction: () => {} } }));
+    act(() => void api.show({ text: 'Note archived', actions: toastLinkAction('Undo', () => {}) }));
     expect(screen.getByRole('status').textContent).toContain('Note archived');
 
     act(() => void api.fail('Couldn’t restore this note'));
@@ -124,12 +125,21 @@ describe('ToastProvider', () => {
   it('runs an action and dismisses the toast', () => {
     mount();
     const onAction = vi.fn();
-    act(() => void api.show({ text: 'Note archived', action: { label: 'Undo', onAction } }));
+    act(() => void api.show({ text: 'Note archived', actions: toastLinkAction('Undo', onAction) }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
 
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('does not dismiss a replacement toast produced by an action', () => {
+    mount();
+    act(() => void api.show({ text: 'First', actions: toastLinkAction('Open', () => {
+      api.show({ text: 'Replacement', tone: 'error' });
+    }) }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(screen.getByRole('alert').textContent).toBe('Replacement');
   });
 
   it('shows nothing and does not throw outside a provider', () => {
@@ -144,7 +154,7 @@ describe('ToastProvider', () => {
     expect(() => outside?.dismiss(1)).not.toThrow();
   });
 
-  it('passes a second action through, only alongside a first one, and keeps a persistent toast until its owner dismisses it', () => {
+  it('passes multiple action slot children through and keeps a non-dismissable toast until its owner dismisses it', () => {
     mount();
     const retry = vi.fn();
     const remove = vi.fn();
@@ -152,9 +162,13 @@ describe('ToastProvider', () => {
     act(() => {
       id = api.show({
         text: 'Unable to load cover image',
-        persistent: true,
-        action: { label: 'Retry', onAction: retry },
-        secondaryAction: { label: 'Remove', onAction: remove },
+        isDismissable: false,
+        actions: (dismiss) => (
+          <>
+            {toastLinkAction('Retry', retry)(dismiss)}
+            {toastLinkAction('Remove', remove)(dismiss)}
+          </>
+        ),
       });
     });
 
@@ -166,7 +180,7 @@ describe('ToastProvider', () => {
     expect(screen.queryByRole('status')).toBeNull();
 
     act(() => {
-      api.show({ text: 'No first action', secondaryAction: { label: 'Remove', onAction: remove } });
+      api.show({ text: 'No action', actions: null });
     });
     expect(screen.queryByRole('button')).toBeNull();
   });

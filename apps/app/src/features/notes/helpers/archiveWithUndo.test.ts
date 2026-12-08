@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ToastApi, ToastInput } from '@components/toast/ToastProvider';
 import { archivedMessage, createArchiveActions } from './archiveWithUndo';
@@ -51,7 +52,7 @@ function setup(liveName?: string) {
 
   /** Presses the Undo of the last toast shown and lets its restore settle. */
   const undo = async () => {
-    shown.at(-1)?.action?.onAction();
+    (shown.at(-1)?.actions as (dismiss: () => void) => ReactElement<{ onClick: () => void; children: string }>)(() => {}).props.onClick();
     await new Promise((resolve) => setTimeout(resolve, 0));
   };
 
@@ -67,7 +68,7 @@ describe('createArchiveActions', () => {
     expect(pageOperations.archive).toHaveBeenCalledWith('p1');
     expect(shown).toHaveLength(1);
     expect(shown[0]?.text).toBe('Meeting notes archived');
-    expect(shown[0]?.action?.label).toBe('Undo');
+    expect((shown[0]?.actions as (dismiss: () => void) => ReactElement<{ onClick: () => void; children: string }>)(() => {}).props.children).toBe('Undo');
   });
 
   it('names the note as displayed before archive even if the durable name has not caught up', async () => {

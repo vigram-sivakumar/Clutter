@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Toast, type ToastMessage } from './Toast';
+import { Toast, hasToastActions, type ToastMessage } from './Toast';
 
 export interface ToastInput {
   /** Plain text, or text with a name in typographic double quotes (see `ToastMessage.text`). */
@@ -8,13 +8,11 @@ export interface ToastInput {
   readonly tone?: ToastMessage['tone'];
   /** Window-relative placement; defaults to bottom-center. */
   readonly position?: ToastMessage['position'];
-  /** An offered follow-up ("Undo", "Open"). A toast with one is not replaced by a routine confirmation. */
-  readonly action?: ToastMessage['action'];
-  /** A second follow-up beside `action` ("Retry" and "Remove"). */
-  readonly secondaryAction?: ToastMessage['secondaryAction'];
+  /** Action slot; actionable messages keep their existing priority and longer duration. */
+  readonly actions?: ToastMessage['actions'];
   readonly durationMs?: number;
-  /** Never dismisses itself: it stays until `dismiss(id)` or its action. For a state that lasts until it is fixed. */
-  readonly persistent?: boolean;
+  /** Defaults to true; false stays until the owner dismisses it. */
+  readonly isDismissable?: boolean;
 }
 
 export interface ToastApi {
@@ -33,11 +31,11 @@ export interface ToastApi {
  * Importance of what is on screen: an error beats an offered action, which beats a routine confirmation.
  * A toast replaces the current one unless it ranks lower.
  */
-function rank(input: Pick<ToastInput, 'tone' | 'action'>): number {
+function rank(input: Pick<ToastInput, 'tone' | 'actions'>): number {
   if (input.tone === 'error' || input.tone === 'danger') {
     return 2;
   }
-  return input.action ? 1 : 0;
+  return hasToastActions(input.actions) ? 1 : 0;
 }
 
 const noop: ToastApi = {
@@ -83,10 +81,9 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
       text: input.text,
       tone: input.tone ?? 'default',
       ...(input.position ? { position: input.position } : {}),
-      ...(input.action ? { action: input.action } : {}),
-      ...(input.action && input.secondaryAction ? { secondaryAction: input.secondaryAction } : {}),
+      ...(hasToastActions(input.actions) ? { actions: input.actions } : {}),
       ...(input.durationMs !== undefined ? { durationMs: input.durationMs } : {}),
-      ...(input.persistent ? { persistent: true } : {}),
+      ...(input.isDismissable === false ? { isDismissable: false } : {}),
     });
     return id;
   }, []);
@@ -109,16 +106,10 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
   );
 
   const api = useMemo<ToastApi>(() => ({ show, fail, dismiss }), [show, fail, dismiss]);
-  const dismissCurrent = useCallback(() => {
-    if (current.current) {
-      dismiss(current.current.id);
-    }
-  }, [dismiss]);
-
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <Toast toast={toast} onDismiss={dismissCurrent} />
+      <Toast toast={toast} onDismiss={dismiss} />
     </ToastContext.Provider>
   );
 }

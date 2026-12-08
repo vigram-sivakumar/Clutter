@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ToastApi } from '@components/toast/ToastProvider';
 import { runSelectionBatch, type SelectionBatchItem } from './selectionBatchFeedback';
@@ -14,7 +15,7 @@ describe('selection batch feedback', () => {
     expect(toast.fail).not.toHaveBeenCalled();
     const input = (toast.show.mock.calls as unknown[][])[0]![0] as Parameters<ToastApi['show']>[0];
     expect(input.text).toBe('12 items archived');
-    input.action!.onAction();
+    (input.actions as (dismiss: () => void) => ReactElement<{ onClick: () => void; children: string }>)(() => {}).props.onClick();
     await vi.waitFor(() => expect(items.every((entry) => entry.run.mock.calls.some(([action]) => action === 'restore'))).toBe(true));
     expect(toast.show).toHaveBeenCalledTimes(1);
   });
@@ -27,7 +28,7 @@ describe('selection batch feedback', () => {
     expect(toast.show).toHaveBeenCalledTimes(1);
     const input = (toast.show.mock.calls as unknown[][])[0]![0] as Parameters<ToastApi['show']>[0];
     expect(input.text).toBe('Couldn’t archive 1 of 2 items');
-    input.action!.onAction();
+    (input.actions as (dismiss: () => void) => ReactElement<{ onClick: () => void; children: string }>)(() => {}).props.onClick();
     await vi.waitFor(() => expect(good.run).toHaveBeenCalledWith('restore', undefined));
     expect(bad.run).toHaveBeenCalledTimes(1);
   });

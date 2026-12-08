@@ -6,7 +6,7 @@ import { AppIcon } from '@shared/icon';
 export interface AlertProps {
   title: string;
   description?: string;
-  actionsSlot?: ReactNode;
+  actions?: ReactNode;
   isDismissible?: boolean;
   isCollapsed?: boolean;
   onDismiss?: () => void;
@@ -16,7 +16,7 @@ export interface AlertProps {
 export function Alert({
   title,
   description,
-  actionsSlot,
+  actions,
   isDismissible = false,
   isCollapsed = false,
   onDismiss,
@@ -46,7 +46,7 @@ export function Alert({
       <div className="alert__details">
         {description && <div className="alert__description">{description}</div>}
         <span className="alert__border" />
-        {actionsSlot && <div className="alert__actions">{actionsSlot}</div>}
+        {actions && <div className="alert__actions">{actions}</div>}
       </div>
     </section>
   );

@@ -1,3 +1,4 @@
+import { toastLinkAction } from '@components/toast/toastLinkAction';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Application } from '@core/application/Application';
 import { useWorkspace } from '@app/hooks/useWorkspace';
@@ -103,7 +104,7 @@ export function AppStatusProvider({ application, children }: { application: Appl
     if (firstElsewhereId === undefined) return;
     const id = toast.show({
       tone: 'danger',
-      persistent: true,
+      isDismissable: false,
       text: (
         <>
           Couldn’t save changes in {elsewhereCount === 1 ? (
@@ -115,7 +116,7 @@ export function AppStatusProvider({ application, children }: { application: Appl
           )}
         </>
       ),
-      action: { label: 'Open', onAction: () => void pageOperations.open(firstElsewhereId) },
+      actions: toastLinkAction('Open', () => void pageOperations.open(firstElsewhereId)),
     });
 
     return () => {
@@ -149,7 +150,7 @@ export function AppStatusProvider({ application, children }: { application: Appl
   useEffect(() => {
     if (recoveryElsewhereCount === 0) return;
     const id = toast.show({
-      persistent: true,
+      isDismissable: false,
       text:
         // Same template as the failed-save toast: the message, then "in", then the name last.
         <>
@@ -162,7 +163,7 @@ export function AppStatusProvider({ application, children }: { application: Appl
             `${recoveryElsewhereCount} other notes`
           )}
         </>,
-      action: { label: 'Review', onAction: () => setReviewOpen(true) },
+      actions: toastLinkAction('Review', () => setReviewOpen(true)),
     });
 
     return () => {

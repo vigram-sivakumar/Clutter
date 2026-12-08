@@ -1,3 +1,4 @@
+import { toastLinkAction } from '@components/toast/toastLinkAction';
 /**
  * TEMPORARY — a gallery of the crash-recovery UI, for CSS work. Open /recovery-ui.html on the dev server (HMR applies).
  * It renders the real components with the real CSS and fake data; nothing here touches a vault. Delete this file and
@@ -104,21 +105,21 @@ function Gallery() {
         <button
           type="button"
           style={{ marginRight: 8, padding: '6px 10px' }}
-          onClick={() => setPersistentId(toast.show({ tone: 'danger', persistent: true, text: <>Couldn’t save changes in “<span className="toast__name">Launch plan</span>”</>, action: { label: 'Open', onAction: () => {} } }))}
+          onClick={() => setPersistentId(toast.show({ tone: 'danger', isDismissable: false, text: <>Couldn’t save changes in “<span className="toast__name">Launch plan</span>”</>, actions: toastLinkAction('Open', () => {}) }))}
         >
           Danger, persistent, with Open (other note failed)
         </button>
         <button
           type="button"
           style={{ marginRight: 8, padding: '6px 10px' }}
-          onClick={() => setPersistentId(toast.show({ tone: 'danger', persistent: true, text: <>Couldn’t save changes in “<span className="toast__name">Quarterly planning notes for the whole product and design organisation, second draft</span>”</>, action: { label: 'Open', onAction: () => {} } }))}
+          onClick={() => setPersistentId(toast.show({ tone: 'danger', isDismissable: false, text: <>Couldn’t save changes in “<span className="toast__name">Quarterly planning notes for the whole product and design organisation, second draft</span>”</>, actions: toastLinkAction('Open', () => {}) }))}
         >
           Long title
         </button>
         <button
           type="button"
           style={{ marginRight: 8, padding: '6px 10px' }}
-          onClick={() => setPersistentId(toast.show({ persistent: true, text: <>Unsaved changes found in “<span className="toast__name">Launch plan</span>”</>, action: { label: 'Review', onAction: () => {} } }))}
+          onClick={() => setPersistentId(toast.show({ isDismissable: false, text: <>Unsaved changes found in “<span className="toast__name">Launch plan</span>”</>, actions: toastLinkAction('Review', () => {}) }))}
         >
           Recovered work in another note (persistent)
         </button>

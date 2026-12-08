@@ -1,3 +1,5 @@
+import { toastLinkAction } from './toastLinkAction';
+import { Button } from '@components/button/Button';
 // @vitest-environment jsdom
 
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -56,7 +58,7 @@ describe('Toast', () => {
     const onAction = vi.fn();
     render(
       <Toast
-        toast={{ id: 1, text: 'Restored to Inbox', tone: 'default', action: { label: 'Open', onAction } }}
+        toast={{ id: 1, text: 'Restored to Inbox', tone: 'default', actions: toastLinkAction('Open', onAction) }}
         onDismiss={onDismiss}
       />
     );
@@ -91,7 +93,7 @@ describe('Toast', () => {
     render(<Toast toast={{ id: 2, text: 'Error', tone: 'error' }} onDismiss={error} />);
     render(
       <Toast
-        toast={{ id: 3, text: 'Action', tone: 'default', action: { label: 'Undo', onAction: () => {} } }}
+        toast={{ id: 3, text: 'Action', tone: 'default', actions: toastLinkAction('Undo', () => {}) }}
         onDismiss={actionable}
       />
     );
@@ -135,7 +137,7 @@ describe('Toast', () => {
     const onDismiss = vi.fn();
     render(
       <Toast
-        toast={{ id: 1, text: 'Note archived', tone: 'default', action: { label: 'Undo', onAction: () => {} } }}
+        toast={{ id: 1, text: 'Note archived', tone: 'default', actions: toastLinkAction('Undo', () => {}) }}
         onDismiss={onDismiss}
         durationMs={1000}
       />
@@ -210,7 +212,7 @@ describe('Toast', () => {
       const onAction = vi.fn();
       render(
         <Toast
-          toast={{ id: 1, text: 'Note archived', tone: 'default', action: { label: 'Undo', onAction } }}
+          toast={{ id: 1, text: 'Note archived', tone: 'default', actions: toastLinkAction('Undo', onAction) }}
           onDismiss={() => {}}
         />
       );
@@ -231,9 +233,13 @@ describe('Toast', () => {
             id: 1,
             text: 'Unable to load cover image',
             tone: 'default',
-            action: { label: 'Retry', onAction: first },
-            secondaryAction: { label: 'Remove', onAction: second },
-            ...(persistent ? { persistent: true } : {}),
+            actions: (dismiss) => (
+              <>
+                {toastLinkAction('Retry', first)(dismiss)}
+                {toastLinkAction('Remove', second)(dismiss)}
+              </>
+            ),
+            isDismissable: !persistent,
           }}
           onDismiss={onDismiss}
         />
@@ -273,10 +279,10 @@ describe('Toast', () => {
       expect(onDismiss).toHaveBeenCalledTimes(1);
     });
 
-    it('is not shown without a first action', () => {
+    it('does not render controls for an empty action slot', () => {
       render(
         <Toast
-          toast={{ id: 1, text: 'x', tone: 'default', secondaryAction: { label: 'Remove', onAction: vi.fn() } }}
+          toast={{ id: 1, text: 'x', tone: 'default', actions: null }}
           onDismiss={vi.fn()}
         />
       );
@@ -284,4 +290,18 @@ describe('Toast', () => {
       expect(screen.queryByRole('button')).toBeNull();
     });
   });
+});
+
+// Slot content owns its styling and event handling.
+it('renders an arbitrary outline action without auto-dismiss on its click', () => {
+  const onDismiss = vi.fn();
+  const onClick = vi.fn();
+  const { unmount } = render(<Toast toast={{ id: 1, text: 'Move files', tone: 'default', actions: <Button variant="outline" size="small" onClick={onClick}>Move</Button> }} onDismiss={onDismiss} />);
+  try {
+    const action = screen.getByRole('button', { name: 'Move' });
+    expect(action.classList.contains('button--outline')).toBe(true);
+    fireEvent.click(action);
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(onDismiss).not.toHaveBeenCalled();
+  } finally { unmount(); }
 });

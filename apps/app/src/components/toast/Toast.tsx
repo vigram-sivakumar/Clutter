@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Button } from '@components/button/Button';
 import './Toast.css';
 
-export interface ToastAction {
-  readonly label: string;
-  readonly onAction: () => void;
+/** Action content, or a render callback with a dismiss function scoped to this toast.
+ * The callback's dismiss function is a no-op for a non-dismissable toast. Its owner
+ * can always dismiss it through the API when the condition is resolved.
+ */
+export type ToastActions = ReactNode | ((dismiss: () => void) => ReactNode);
+
+export function hasToastActions(actions: ToastActions): boolean {
+  return actions !== undefined && actions !== null && actions !== false && actions !== true;
 }
 
 export type ToastPosition = 'bottom-center' | 'bottom-right';
@@ -23,22 +27,16 @@ export interface ToastMessage {
   readonly tone: 'default' | 'error' | 'danger';
   /** Window-relative placement; defaults to bottom-center. */
   readonly position?: ToastPosition;
-  /** An optional follow-up the toast offers ("Open", "Undo"); pressing it also dismisses the toast. */
-  readonly action?: ToastAction;
-  /**
-   * A second follow-up beside `action` ("Retry" and "Remove"). Offered only together with `action`, behaves the same
-   * way (a persistent toast is dismissed by its owner, never by an action).
-   */
-  readonly secondaryAction?: ToastAction;
-  /** Overrides the default duration for this toast. */
+  /** Optional action slot; callers own the controls and their behaviour. */
+  readonly actions?: ToastActions;
   readonly durationMs?: number;
-  /** Stays until it is dismissed by the caller (`ToastApi.dismiss`) or its action is pressed; never times out. */
-  readonly persistent?: boolean;
+  /** Defaults to true. False disables the timer and the slot's dismiss function. */
+  readonly isDismissable?: boolean;
 }
 
 interface ToastProps {
   readonly toast: ToastMessage | null;
-  readonly onDismiss: () => void;
+  readonly onDismiss: (id: number) => void;
   readonly durationMs?: number;
 }
 
@@ -46,8 +44,8 @@ interface ToastProps {
 const SIMPLE_DURATION_MS = 4000;
 const LONG_DURATION_MS = 8000;
 
-export function defaultToastDuration(toast: Pick<ToastMessage, 'action'>): number {
-  return toast.action ? LONG_DURATION_MS : SIMPLE_DURATION_MS;
+export function defaultToastDuration(toast: Pick<ToastMessage, 'actions'>): number {
+  return hasToastActions(toast.actions) ? LONG_DURATION_MS : SIMPLE_DURATION_MS;
 }
 
 /** Longest an exit animation is waited for before the toast is removed anyway (the token is 120ms). */
@@ -90,12 +88,12 @@ export function Toast({ toast, onDismiss, durationMs }: ToastProps) {
   }, [id]);
 
   useEffect(() => {
-    if (id === undefined || paused || toast?.persistent) {
+    if (id === undefined || paused || toast?.isDismissable === false) {
       return;
     }
-    const timer = window.setTimeout(onDismiss, duration);
+    const timer = window.setTimeout(() => onDismiss(id), duration);
     return () => window.clearTimeout(timer);
-  }, [id, paused, duration, onDismiss, toast?.persistent]);
+  }, [id, paused, duration, onDismiss, toast?.isDismissable]);
 
   // Leaving: wait for the exit animation to end, then remove the toast. With no animation running there is
   // nothing to wait for.
@@ -128,7 +126,12 @@ export function Toast({ toast, onDismiss, durationMs }: ToastProps) {
     return null;
   }
 
-  const { action } = visible;
+  const actions = typeof visible.actions === 'function'
+    ? visible.actions(() => {
+        if (!leaving && visible.isDismissable !== false) onDismiss(visible.id);
+      })
+    : visible.actions;
+  const hasActions = hasToastActions(actions);
   const isError = visible.tone === 'error' || visible.tone === 'danger';
 
   // Portaled to <body>, like Overlay, so it sits above overlays and dialogs instead of losing the DOM-order
@@ -136,7 +139,7 @@ export function Toast({ toast, onDismiss, durationMs }: ToastProps) {
   return createPortal(
     <div
       ref={ref}
-      className={`toast toast--${visible.position ?? 'bottom-center'} toast--${visible.tone}${action ? ' toast--with-action' : ''}${leaving ? ' toast--leaving' : ''}`}
+      className={`toast toast--${visible.position ?? 'bottom-center'} toast--${visible.tone}${hasActions ? ' toast--with-action' : ''}${leaving ? ' toast--leaving' : ''}`}
       role={isError ? 'alert' : 'status'}
       aria-live={isError ? 'assertive' : 'polite'}
       aria-hidden={leaving || undefined}
@@ -150,26 +153,7 @@ export function Toast({ toast, onDismiss, durationMs }: ToastProps) {
       }}
     >
       <div className="toast__message">{visible.text}</div>
-      {action && (
-        <div className="toast__actions">
-          {[action, visible.secondaryAction].map((offered) =>
-            offered ? (
-              <Button
-                key={offered.label}
-                size="small"
-                isLink
-                onClick={() => {
-                  offered.onAction();
-                  // A persistent toast is dismissed by its owner, when what it reports is resolved, never by its action.
-                  if (!visible.persistent) onDismiss();
-                }}
-              >
-                {offered.label}
-              </Button>
-            ) : null
-          )}
-        </div>
-      )}
+      {hasActions && <div className="toast__actions">{actions}</div>}
     </div>,
     document.body
   );

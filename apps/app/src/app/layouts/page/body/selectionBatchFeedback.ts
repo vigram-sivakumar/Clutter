@@ -1,3 +1,4 @@
+import { toastLinkAction } from '@components/toast/toastLinkAction';
 import type { Application } from '@core/application/Application';
 import type { ToastApi } from '@components/toast/ToastProvider';
 import { buildNoteFolderMoveActions } from '@features/notes/helpers/buildMoveDropActions';
@@ -99,21 +100,20 @@ export async function runSelectionBatch(
     }
   }
   const failed = items.length - completed.length;
-  const undo = action === 'archive' && completed.length > 0 ? {
-    label: 'Undo',
-    onAction: () => { void runSelectionBatch(toast, 'restore', [...completed].reverse()); },
-  } : undefined;
+  const undo = action === 'archive' && completed.length > 0
+    ? toastLinkAction('Undo', () => { void runSelectionBatch(toast, 'restore', [...completed].reverse()); })
+    : undefined;
   if (failed) {
     const message = failureText(action, failed, items.length) +
       (action === 'restore' ? '. Restore the remaining items individually from Archive' : '');
     if (undo) {
       if (errors.length) console.error(message, errors);
-      toast.show({ text: message, tone: 'error', action: undo });
+      toast.show({ text: message, tone: 'error', actions: undo });
     } else {
       toast.fail(message, errors.length ? errors : undefined);
     }
   } else if (undo) {
-    toast.show({ text: `${completed.length} item${completed.length === 1 ? '' : 's'} archived`, action: undo });
+    toast.show({ text: `${completed.length} item${completed.length === 1 ? '' : 's'} archived`, actions: undo });
   }
   // Successful restore, move, delete and favorites are visible in the collection and remain silent.
 }

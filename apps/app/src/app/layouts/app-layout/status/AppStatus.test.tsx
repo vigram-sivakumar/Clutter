@@ -2,7 +2,7 @@
 
 import '@testing-library/jest-dom/vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -147,13 +147,13 @@ describe('application-wide status', () => {
 
     fake.setFailure('b', 'retry-scheduled');
 
-    expect(show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'danger', persistent: true }));
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'danger', isDismissable: false }));
     expect(toastText(0)).toBe('Couldn’t save changes in “Note b”');
     expect(toastHtml(0)).toContain('“<span class="toast__name" title="Note b">Note b</span>”');
     expect(toastHtml(0)).not.toContain('<strong');
     expect(screen.getByTestId('topbar')).toBeEmptyDOMElement();
-    const [input] = show.mock.calls[0] as unknown as [{ action: { onAction: () => void } }];
-    input.action.onAction();
+    const [input] = show.mock.calls[0] as unknown as [{ actions: (dismiss: () => void) => ReactElement<{ onClick: () => void; children: string }> }];
+    input.actions(() => {}).props.onClick();
     expect(fake.pageOperations.open).toHaveBeenCalledWith('b');
   });
 
@@ -251,14 +251,14 @@ describe('recovered work', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Unsaved changes found' })).toBeNull();
     expect(screen.queryByTestId('recovery-notice')).toBeNull();
-    expect(show).toHaveBeenLastCalledWith(expect.objectContaining({ persistent: true }));
+    expect(show).toHaveBeenLastCalledWith(expect.objectContaining({ isDismissable: false }));
     expect(toastText(show.mock.calls.length - 1)).toBe('Unsaved changes found in 2 other notes');
 
     // Another view: the toast is not dismissed; its Review action brings the dialog back.
     fake.navigate(null);
     expect(dismiss).not.toHaveBeenCalled();
-    const [input] = show.mock.calls.at(-1) as unknown as [{ action: { onAction: () => void } }];
-    act(() => input.action.onAction());
+    const [input] = show.mock.calls.at(-1) as unknown as [{ actions: (dismiss: () => void) => ReactElement<{ onClick: () => void; children: string }> }];
+    act(() => input.actions(() => {}).props.onClick());
     expect(screen.getByRole('dialog', { name: 'Unsaved changes found' })).toBeInTheDocument();
   });
 

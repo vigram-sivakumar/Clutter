@@ -1,3 +1,4 @@
+import { toastLinkAction } from '@components/toast/toastLinkAction';
 import { ASSETS_NOTE_CREATION_MESSAGE, AssetsNoteCreationError } from '@core/vault/initialize/ReservedResources';
 import { useTagDisplayStyle } from '@shared/helpers/TagDisplayStyleContext';
 import type { TagContextReveal } from '@features/collection/page/CollectionPageModel';
@@ -1494,10 +1495,7 @@ export function PageHost({
         if (outcome.status === 'restored' && outcome.movedToInbox) {
           toast.show({
             text: 'Restored to Inbox',
-            action: {
-              label: 'Open',
-              onAction: () => void application.pageOperations.open(pageId),
-            },
+            actions: toastLinkAction('Open', () => void application.pageOperations.open(pageId)),
           });
         }
       })

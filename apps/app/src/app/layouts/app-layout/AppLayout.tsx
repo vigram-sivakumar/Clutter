@@ -1,3 +1,4 @@
+import { toastLinkAction } from '@components/toast/toastLinkAction';
 import { ResourceIconUploadContext, createResourceIconUpload } from '@features/notes/helpers/ResourceIconUploadContext';
 import { TagDisplayStyleContext } from '@shared/helpers/TagDisplayStyleContext';
 import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
@@ -405,7 +406,7 @@ export function AppLayout({
         const saved = application.vault.getResourceByPath(result.assetPath);
         toast.show({
           text: feedback.text,
-          ...(saved && { action: { label: 'Open', onAction: () => openVaultResourceOverlay(saved) } }),
+          ...(saved && { actions: toastLinkAction('Open', () => openVaultResourceOverlay(saved)) }),
         });
       })
       .catch((error: unknown) => toast.fail('Couldn’t save the image to Assets', error));
