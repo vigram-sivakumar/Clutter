@@ -11,8 +11,8 @@
    centered, with inline padding only. Hosts choose a variant rather than
    overriding its typography; editing retains the chosen size. */
 .pill {
-  --pill-base: var(--neutral-800);
-  --pill-surface: var(--neutral-800);
+  --pill-base: var(--surface-tertiary);
+  --pill-surface: var(--surface-tertiary);
   --pill-height: 22px;
   position: relative;
   display: inline-flex;
@@ -35,6 +35,8 @@
   line-height: var(--lh-ui-body);
   white-space: nowrap;
   font-size: var(--text-ui-body);
+
+  -webkit-font-smoothing: auto;
 }
 
 /* Accent variants share geometry and interaction, not separate components. */

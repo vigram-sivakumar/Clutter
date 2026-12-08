@@ -34,7 +34,7 @@ Neutrals    charcoal / gray
   /* Surface */
   --surface-primary: var(--neutral-900);
   --surface-secondary: var(--neutral-875);
-  --surface-tertiary: var(--neutral-850);
+  --surface-tertiary: var(--neutral-800);
   --surface-raised: var(--neutral-890);
   --surface-brand: var(--accent);
 
@@ -61,7 +61,6 @@ Neutrals    charcoal / gray
   /* Elevated surface rims, independent of elevation. */
   --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.12);
   --ring-inner: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-
 
   /* Global decoration */
   --underline-neutral: rgba(255, 255, 255, 0.15);
@@ -108,8 +107,7 @@ Neutrals    charcoal / gray
     0 4px 9px rgba(0, 0, 0, 0.12), 0 16px 16px rgba(0, 0, 0, 0.1),
     0 36px 22px rgba(0, 0, 0, 0.06), 0 65px 26px rgba(0, 0, 0, 0.02);
   --shadow-doc:
-    0 3px 6px -4px rgba(0, 0, 0, 0.12),
-    0 8px 16px -10px rgba(0, 0, 0, 0.08);
+    0 3px 6px -4px rgba(0, 0, 0, 0.12), 0 8px 16px -10px rgba(0, 0, 0, 0.08);
 }
 
 /* ─── Light mode ───────────────────────────────────────────────────────── */
@@ -149,7 +147,6 @@ Neutrals    charcoal / gray
   /* Elevated surface rims, independent of elevation. */
   --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.04);
   --ring-inner: inset 0 0 0 1px #ffffff;
-
 
   /* Global decoration */
   --underline-neutral: rgb(
