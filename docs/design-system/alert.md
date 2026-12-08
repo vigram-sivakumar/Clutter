@@ -5,10 +5,10 @@ Alert is a persistent contextual notice embedded in the sidebar, not a transient
 ## Geometry
 
 - Fill available sidebar width; 12px padding on all sides and 12px between major groups. When a description is present, group it with the header using a 4px gap; the divider and actions retain their 12px separation.
-- Header: 8px gap, 24px minimum height, left-aligned 13px title and Small icon controls.
-- Details: 12px caption, 12px gap; show the 1px rounded border-subtle divider only if actions are present.
+- Header: 8px gap, 24px minimum height, centred 13px title and Small icon controls.
+- Details: centred 12px caption, 12px gap; show the 1px rounded border-subtle divider only if actions are present.
 - Actions: shared Medium Buttons (28px), 6px between buttons; preserve caller-supplied emphasis, including the primary Restart now action.
-- Expanded card uses radius-xl (12px); collapsed card uses radius-xs (4px). Header and footer Buttons retain their shared size radii (Small 6px, Medium 8px); do not force concentric corners to zero at the 12px inset. The collapsed expand button occupies the whole card and inherits its radius. Toast geometry is independent.
+- Expanded card radius is derived from radius-md (8px) plus the 12px inset, yielding 20px. Expanded header and footer Buttons use the concentric radius (8px). The collapsed card uses radius-xl (12px); its full-card expand button inherits the radius. Animate the card radius between states using the shared interaction duration and easing, except when reduced motion is requested. Reserve equal space on both sides of the title to keep it centred with trailing controls. Toast geometry is independent.
 - Both states use surface-raised, ring-inner, ring-outer and shadow-xs. No separate CSS border, no background change on hover or expansion.
 
 Keep the layout independent of hover and keep collapsed details hidden from keyboard navigation and assistive technology. Minimise is temporary component state, not dismissal or a saved preference.
