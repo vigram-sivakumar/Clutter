@@ -3,9 +3,16 @@ import { useState, type RefObject } from 'react';
 import { Button } from '@components/button/Button';
 import { EmojiTray } from '@components/emoji-tray/EmojiTray';
 import { Popover } from '@components/popover/Popover';
-import type { OverlayAlignment, OverlaySide } from '@components/overlay/Overlay.types';
+import type {
+  OverlayAlignment,
+  OverlaySide,
+} from '@components/overlay/Overlay.types';
 import { Tab, Tabs } from '@components/tabs/Tabs';
-import { ImageUrlField, ImageUrlFeedback, useImageUrlDraft } from '@components/image-picker-link/ImageUrlField';
+import {
+  ImageUrlField,
+  ImageUrlFeedback,
+  useImageUrlDraft,
+} from '@components/image-picker-link/ImageUrlField';
 import { ImagePickerUpload } from '@components/image-picker-upload/ImagePicker.Upload';
 import './IconPicker.css';
 
@@ -26,28 +33,61 @@ export interface IconPickerContentProps {
 /** One content owner, including hosts that already own an Overlay. Image
  * capability is opt-in by handler; emoji-only surfaces keep their UI. */
 export function IconPickerContent({
-  hasIcon, onSelect, onUploadImage, onCancel, onRemove, removeLabel = 'Remove icon', allowUnindexedImages = false,
+  hasIcon,
+  onSelect,
+  onUploadImage,
+  onCancel,
+  onRemove,
+  removeLabel = 'Remove icon',
+  allowUnindexedImages = false,
 }: IconPickerContentProps) {
   const [tab, setTab] = useState<IconTab>('emoji');
-  const url = useImageUrlDraft(source => { onUploadImage?.(source); });
-  const cancel = () => { url.reset(); onCancel?.(); };
+  const url = useImageUrlDraft((source) => {
+    onUploadImage?.(source);
+  });
+  const cancel = () => {
+    url.reset();
+    onCancel?.();
+  };
   if (!onUploadImage) {
-    return <EmojiTray hasIcon={hasIcon} onSelect={onSelect} onRemove={onRemove} />;
+    return (
+      <EmojiTray hasIcon={hasIcon} onSelect={onSelect} onRemove={onRemove} />
+    );
   }
   return (
     <div className="icon-picker" data-tab={tab}>
       <div className="icon-picker__tabs">
-        <Tabs value={tab} variant="flat" onValueChange={(next) => { url.reset(); setTab(next as IconTab); }}>
+        <Tabs
+          value={tab}
+          variant="flat"
+          onValueChange={(next) => {
+            url.reset();
+            setTab(next as IconTab);
+          }}
+        >
           <Tab value="emoji">Emoji</Tab>
           <Tab value="image">Image</Tab>
         </Tabs>
-        <Button aria-label={removeLabel} disabled={!hasIcon || !onRemove} onClick={() => { url.reset(); onRemove?.(); }}>
+        <Button
+          aria-label={removeLabel}
+          disabled={!hasIcon || !onRemove}
+          onClick={() => {
+            url.reset();
+            onRemove?.();
+          }}
+        >
           Remove
         </Button>
       </div>
       <div className="icon-picker__panels">
         <div className="icon-picker__panel" hidden={tab !== 'emoji'}>
-          <EmojiTray showRemove={false} onSelect={emoji => { url.reset(); onSelect(emoji); }} />
+          <EmojiTray
+            showRemove={false}
+            onSelect={(emoji) => {
+              url.reset();
+              onSelect(emoji);
+            }}
+          />
         </div>
         <div className="icon-picker__panel" hidden={tab !== 'image'}>
           <div className="icon-picker__image">
@@ -56,10 +96,31 @@ export function IconPickerContent({
               {url.error && <ImageUrlFeedback error={url.error} />}
             </div>
             <span className="input__hint">or</span>
-            <ImagePickerUpload buttonVariant="filled" onSubmit={source => { url.reset(); onUploadImage(source); }} extensions={allowUnindexedImages ? undefined : supportedResourceFileExtensions().filter(ext => ext !== 'pdf')} />
+            <ImagePickerUpload
+              buttonVariant="filled"
+              onSubmit={(source) => {
+                url.reset();
+                onUploadImage(source);
+              }}
+              extensions={
+                allowUnindexedImages
+                  ? undefined
+                  : supportedResourceFileExtensions().filter(
+                      (ext) => ext !== 'pdf'
+                    )
+              }
+            />
+            <span className="icon-picker__footer-divider" />
             <div className="icon-picker__footer">
-              <Button variant="outline" size="small" onClick={cancel}>Cancel</Button>
-              <Button variant="primary" size="small" onClick={url.submit} disabled={!url.link.trim() || url.checking}>
+              <Button variant="ghost" size="small" onClick={cancel}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="small"
+                onClick={url.submit}
+                disabled={!url.link.trim() || url.checking}
+              >
                 {url.checking ? 'Saving…' : 'Save'}
               </Button>
             </div>
@@ -78,12 +139,23 @@ export interface IconPickerProps extends IconPickerContentProps {
   alignment?: OverlayAlignment;
 }
 
-export function IconPicker({ anchorRef, open, onClose, side, alignment, ...content }: IconPickerProps) {
+export function IconPicker({
+  anchorRef,
+  open,
+  onClose,
+  side,
+  alignment,
+  ...content
+}: IconPickerProps) {
   return (
-    <Popover anchorRef={anchorRef} open={open} onClose={onClose}
+    <Popover
+      anchorRef={anchorRef}
+      open={open}
+      onClose={onClose}
       side={side ?? (content.onUploadImage ? 'bottom' : undefined)}
       alignment={alignment ?? (content.onUploadImage ? 'center' : undefined)}
-      size={content.onUploadImage ? 'fit-content' : undefined}>
+      size={content.onUploadImage ? 'fit-content' : undefined}
+    >
       <IconPickerContent {...content} onCancel={onClose} />
     </Popover>
   );
