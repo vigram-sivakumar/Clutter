@@ -11,9 +11,9 @@
    centered, with inline padding only. Hosts choose a variant rather than
    overriding its typography; editing retains the chosen size. */
 .pill {
-  --pill-base: var(--surface-tertiary);
-  --pill-surface: var(--surface-tertiary);
-  --pill-height: 24px;
+  --pill-base: var(--neutral-800);
+  --pill-surface: var(--neutral-800);
+  --pill-height: 22px;
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -36,6 +36,7 @@
   white-space: nowrap;
   font-size: var(--text-ui-body);
 }
+
 /* Accent variants share geometry and interaction, not separate components. */
 .pill.pill--accent-subtle {
   --pill-base: var(--surface-selected-accent);
@@ -56,7 +57,9 @@
 /* The pill's text. Block-level, so `text-overflow` applies (a bare text node in the pill's flex box never
    gets an ellipsis); `min-width: 0` lets it shrink below its text. */
 .pill__label {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
