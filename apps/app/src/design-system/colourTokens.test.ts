@@ -22,7 +22,7 @@ describe('shared foreground colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('keeps exactly nine approved solid foreground roles in each theme', () => {
+  it('keeps exactly eight approved solid foreground roles in each theme', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const themes = [...css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)];
@@ -31,8 +31,8 @@ describe('shared foreground colour contract', () => {
         const values = Object.fromEntries([...body!.matchAll(/--foreground-([\w-]+):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual(theme === 'dark'
-          ? { primary: 'var(--neutral-75)', secondary: 'var(--neutral-250)', tertiary: 'var(--neutral-400)', 'on-brand': 'var(--neutral-900)', accent: 'var(--brand-400)', code: '#d95662', danger: '#ec4c5a', 'on-danger': 'white', 'on-calendar': 'white' }
-          : { primary: 'var(--neutral-875)', secondary: 'var(--neutral-650)', tertiary: 'var(--neutral-500)', 'on-brand': 'var(--neutral-0)', accent: 'var(--brand-700)', code: '#b63f4e', danger: '#c93648', 'on-danger': 'white', 'on-calendar': 'white' });
+          ? { primary: 'var(--neutral-75)', secondary: 'var(--neutral-250)', tertiary: 'var(--neutral-400)', 'on-brand': 'var(--neutral-900)', accent: 'var(--brand-400)', code: 'var(--red-450)', danger: 'var(--red-400)', 'on-danger': 'white' }
+          : { primary: 'var(--neutral-875)', secondary: 'var(--neutral-650)', tertiary: 'var(--neutral-500)', 'on-brand': 'var(--neutral-0)', accent: 'var(--brand-700)', code: 'var(--red-750)', danger: 'var(--red-700)', 'on-danger': 'white' });
       }
     }
   });
@@ -75,7 +75,7 @@ describe('shared surface colour contract', () => {
         ...(path === join(src, 'design-system/theme.css') ? { 'accent-subtle': ['color-mix(in srgb, var(--surface-brand) 20%, transparent)', 'color-mix(in srgb, var(--surface-brand) 22%, transparent)'] } : {}),
         raised: ['var(--neutral-25)', 'var(--neutral-890)'],
         brand: ['var(--accent)', 'var(--accent)'],
-        danger: ['#cf3544', '#d43b4d'],
+        danger: ['var(--red-500)', 'var(--red-600)'],
         layer: ['rgba(255, 255, 255, 0.035)', 'rgba(40, 40, 40, 0.04)'],
         highlight: ['rgba(255, 210, 0, 0.26)', 'rgba(255, 230, 0, 0.42)'],
         hover: ['rgb(var(--state-base) / var(--state-hover-strength))', 'rgb(var(--state-base) / var(--state-hover-strength))'],
@@ -275,6 +275,28 @@ describe('shared brand primitive contract', () => {
   });
 });
 
+
+
+describe('shared red primitive contract', () => {
+  it('keeps the same ordered red palette in app and public site', () => {
+    const expected = [['50','#fff1f2'],['100','#ffe0e3'],['200','#fbc2c9'],['300','#f58b96'],['400','#ec4c5a'],['450','#d95662'],['500','#d43b4d'],['600','#cf3544'],['700','#c93648'],['750','#b63f4e'],['800','#a52a3a'],['900','#711b2a'],['950','#45101b']];
+    for (const path of [join(src, 'design-system/tokens.css'), join(site, 'tokens.css')]) {
+      const css = readFileSync(path, 'utf8');
+      expect([...css.matchAll(/--red-(\d+):\s*([^;]+);/g)].map(([, step, hex]) => [step, hex])).toEqual(expected);
+    }
+  });
+
+  it('keeps app-owned red semantic roles on primitives and out of raw colour declarations', () => {
+    for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
+      const css = readFileSync(path, 'utf8');
+      expect([...css.matchAll(/--(?:surface-danger|foreground-danger|foreground-code|calendar-accent):\s*([^;]+);/g)]).toHaveLength(8);
+      expect(css).not.toMatch(/--(?:surface-danger|foreground-danger|foreground-code|calendar-accent):\s*#/);
+    }
+    expect(readFileSync(join(src, 'components/date-label/DateLabel.css'), 'utf8')).toContain('background: var(--calendar-accent)');
+    expect(readFileSync(join(src, 'shared/icon/svg/calendar-dot.svg'), 'utf8')).toContain('fill="var(--calendar-accent, currentColor)"');
+    expect(readFileSync(join(src, 'design-system/TagColors.ts'), 'utf8')).toContain("border: 'var(--red-500)'");
+  });
+});
 
 describe('shared accent foreground contract', () => {
   it('uses a white checked switch thumb and the on-brand foreground for table handles and checkbox glyphs', () => {
@@ -742,34 +764,37 @@ describe('component-local selected tab surface contract', () => {
 
 describe('calendar colour and content indicator contract', () => {
   it('retires redundant calendar aliases from app and public-site sources', () => {
-    const obsolete = /--calendar-(?:on-accent-foreground|surface|foreground|muted-foreground|today-foreground|weekday-foreground|hover-surface|selected-surface|selected-foreground|today-selected-surface|today-selected-foreground)\b/;
+    const obsolete = /--(?:foreground-on-calendar|calendar-(?:on-accent-foreground|surface|foreground|muted-foreground|today-foreground|weekday-foreground|hover-surface|selected-surface|selected-foreground|today-selected-surface|today-selected-foreground))\b/;
     const remaining = [...sourceFiles(src), ...sourceFiles(site), join(src, '../index.html')]
       .filter((path) => obsolete.test(readFileSync(path, 'utf8')))
       .map((path) => relative(src, path));
     expect(remaining).toEqual([]);
   });
 
-  it('retains the distinct calendar red and its white on-colour in both themes', () => {
+  it('maps calendar red independently to shared red primitives by theme', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const themes = [...css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)];
       expect(themes.map((match) => match[1]).sort()).toEqual(['dark', 'light']);
-      for (const [, , body] of themes) {
-        expect(body).toContain('--calendar-accent: #f32035;');
-        expect(body).toContain('--foreground-on-calendar: white;');
+      for (const [, theme, body] of themes) {
+        expect(body).toContain(`--calendar-accent: var(--red-${theme === 'dark' ? 400 : 700});`);
+        expect(body).not.toContain('--foreground-on-calendar:');
       }
     }
   });
 
-  it('uses shared state surfaces without overriding selected today and keeps a 4px content dot', () => {
+  it('uses brand fill for every selected date, retains neutral hover and press, and keeps a 4px content dot', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     const css = read('components/calendar/components/date/Date.css');
     expect(css).toMatch(/\.calendar-cell:hover:not\(:disabled\):not\(\.calendar-cell--selected\)\s*\{[^}]*background:\s*var\(--surface-hover\)/);
     expect(css).toMatch(/\.calendar-cell:active:not\(:disabled\):not\(\.calendar-cell--selected\)\s*\{[^}]*background:\s*var\(--surface-selected\)/);
-    expect(css).toMatch(/\.calendar-cell--selected\s*\{[^}]*background:\s*var\(--surface-selected\)/);
-    expect(css).toMatch(/\.calendar-cell--today\.calendar-cell--selected\s*\{[^}]*background:\s*var\(--calendar-accent\);[^}]*color:\s*var\(--foreground-on-calendar\)/);
+    expect(css).toMatch(/\.calendar-cell--selected\s*\{[^}]*background:\s*var\(--surface-brand\);[^}]*color:\s*var\(--foreground-on-brand\)/);
+    expect(css).toMatch(/\.calendar-cell--today\s*\{[^}]*color:\s*var\(--calendar-accent\);[^}]*font-weight:\s*var\(--fw-semibold\)/);
+    expect(css.indexOf('.calendar-cell--outside-month {')).toBeLessThan(css.indexOf('.calendar-cell--today {'));
+    expect(css.indexOf('.calendar-cell--today {')).toBeLessThan(css.indexOf('.calendar-cell--selected {'));
+    expect(css).not.toMatch(/background:\s*var\(--calendar-accent\)|\.calendar-cell--today\.calendar-cell--selected/);
     expect(css).toMatch(/\.calendar-cell__dot\s*\{[^}]*width:\s*4px;[^}]*height:\s*4px;[^}]*background:\s*var\(--foreground-tertiary\);[^}]*border-radius:\s*50%/);
-    expect(css).toMatch(/\.calendar-cell--today\.calendar-cell--selected \.calendar-cell__dot\s*\{[^}]*background:\s*var\(--foreground-on-calendar\);[^}]*opacity:\s*var\(--opacity-medium\)/);
+    expect(css).toMatch(/\.calendar-cell--selected \.calendar-cell__dot\s*\{[^}]*background:\s*var\(--foreground-on-brand\);[^}]*opacity:\s*var\(--opacity-medium\)/);
     expect(css).toMatch(/\.calendar-cell__indicator\s*\{[^}]*bottom:\s*3px;[^}]*left:\s*50%;[^}]*transform:\s*translateX\(-50%\)/);
     expect(css).toMatch(/\.calendar-cell--outside-month\s*\{[^}]*color:\s*var\(--foreground-tertiary\)/);
     expect(read('features/tasks/helpers/renderTasksByDate.css')).toMatch(/background:\s*var\(--surface-brand\);\s*color:\s*var\(--foreground-on-brand\)/);

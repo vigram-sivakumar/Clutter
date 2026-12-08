@@ -35,6 +35,21 @@
   --brand-900: #15284e;
   --brand-950: #101d39;
 
+  /* Red: cherry to deep wine, ordered by perceptual lightness. */
+  --red-50: #fff1f2;
+  --red-100: #ffe0e3;
+  --red-200: #fbc2c9;
+  --red-300: #f58b96;
+  --red-400: #ec4c5a;
+  --red-450: #d95662;
+  --red-500: #d43b4d;
+  --red-600: #cf3544;
+  --red-700: #c93648;
+  --red-750: #b63f4e;
+  --red-800: #a52a3a;
+  --red-900: #711b2a;
+  --red-950: #45101b;
+
   /* Opacity */
   --opacity-low: 30%;
   --opacity-medium: 50%;

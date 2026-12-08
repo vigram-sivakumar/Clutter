@@ -23,23 +23,17 @@
     background-color 120ms ease,
     color 120ms ease;
 }
-.calendar-cell--today,
-.calendar-cell--today.calendar-cell--outside-month {
-  color: var(--calendar-accent);
-  font-weight: var(--fw-semibold);
-}
 .calendar-cell--outside-month {
   color: var(--foreground-tertiary);
 }
-.calendar-cell--selected {
-  background: var(--surface-selected);
-  color: var(--foreground-primary);
-  font-weight: var(--fw-medium);
+.calendar-cell--today {
+  color: var(--calendar-accent);
+  font-weight: var(--fw-semibold);
 }
-
-.calendar-cell--today.calendar-cell--selected {
-  background: var(--calendar-accent);
-  color: var(--foreground-on-calendar);
+.calendar-cell--selected {
+  background: var(--surface-brand);
+  color: var(--foreground-on-brand);
+  font-weight: var(--fw-medium);
 }
 
 .calendar-cell:hover:not(:disabled):not(.calendar-cell--selected) {
@@ -57,8 +51,8 @@
   transform: translateX(-50%);
 }
 
-.calendar-cell--today.calendar-cell--selected .calendar-cell__dot {
-  background: var(--foreground-on-calendar);
+.calendar-cell--selected .calendar-cell__dot {
+  background: var(--foreground-on-brand);
   opacity: var(--opacity-medium);
 }
 .calendar-cell__dot {
