@@ -9,7 +9,7 @@
   gap: var(--space-12);
 }
 
-/* A page banner supplies top breathing room when the layout is not Above.
+/* A page banner supplies top breathing room when there is no visible Above cover.
    Page owns the same spacing rule for every banner kind. */
 .page-title-section--banner-no-above-cover {
   padding-top: 0;

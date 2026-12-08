@@ -1,25 +1,28 @@
 import type { ReactNode } from 'react';
 import './PageBanner.css';
 
-export type PageBannerVariant = 'inset' | 'full-width';
-
-interface PageBannerProps {
+/** The feature supplies meaning and action contents, never page geometry. */
+export interface PageBannerConfig {
   readonly message: string;
-  readonly action?: ReactNode;
-  readonly variant?: PageBannerVariant;
-  readonly tone?: 'neutral' | 'danger';
-  readonly className?: string;
-  readonly messageClassName?: string;
+  readonly variant?: 'neutral' | 'danger';
+  readonly actions?: ReactNode;
 }
 
-/** Shared page-content banner geometry; callers own the condition and action. */
-export function PageBanner({
-  message, action, variant = 'full-width', tone = 'neutral', className, messageClassName,
-}: PageBannerProps) {
+interface PageBannerProps extends PageBannerConfig {
+  /** Owned by Page, not part of the feature-facing configuration. */
+  readonly layout: 'inset' | 'full-width';
+}
+
+/** One banner for every page; the content row never participates in cover overlap. */
+export function PageBanner({ message, variant = 'neutral', actions, layout }: PageBannerProps) {
   return (
-    <div className={['page-banner', `page-banner--${variant}`, `page-banner--${tone}`, className].filter(Boolean).join(' ')}>
-      <span className={['page-banner__message', messageClassName].filter(Boolean).join(' ')}>{message}</span>
-      {action}
+    <div className={`page-banner page-banner--${layout} page-banner--${variant}`}>
+      <div className="page-banner__content">
+        <span className="page-banner__message">{message}</span>
+        {actions != null && actions !== false && (
+          <div className="page-banner__actions">{actions}</div>
+        )}
+      </div>
     </div>
   );
 }

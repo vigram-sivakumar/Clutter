@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { AssetsNotesBanner } from './AssetsNotesBanner';
+import { Button } from '@components/button/Button';
+import type { PageBannerConfig } from './PageBanner';
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -667,79 +668,6 @@ describe('Page — responsive cover suppression', () => {
   });
 });
 
-describe('Page — archived banner', () => {
-  const archived = { archivedAt: '2026-10-08T00:00:00', onRestore: vi.fn() };
-  const banner = () => document.querySelector('.page__content > .archived-banner');
-
-  it('renders inside .page__content as its first child, not in the top bar', () => {
-    render(<Page title="Note" body={<div />} archived={archived} />);
-
-    expect(banner()).not.toBeNull();
-    expect(document.querySelector('.page__content')!.firstElementChild).toBe(banner());
-    expect(document.querySelector('.topbar .archived-banner')).toBeNull();
-  });
-
-  it('renders nothing when the resource is not archived', () => {
-    render(<Page title="Note" body={<div />} />);
-
-    expect(banner()).toBeNull();
-  });
-
-  it('is full-width with no cover', () => {
-    render(<Page title="Note" body={<div />} archived={archived} />);
-
-    expect(banner()!.classList.contains('archived-banner--full-width')).toBe(true);
-  });
-
-  it('is full-width with a Side cover', () => {
-    render(<Page title="Note" body={<div />} archived={archived} coverImage="c.png" coverLayout="side" />);
-
-    expect(banner()!.classList.contains('archived-banner--full-width')).toBe(true);
-  });
-
-  it('is inset with an Above cover', () => {
-    render(<Page title="Note" body={<div />} archived={archived} coverImage="c.png" coverLayout="above" />);
-
-    expect(banner()!.classList.contains('archived-banner--inset')).toBe(true);
-  });
-
-  it('is full-width when the Above cover is hidden, or the layout is Above with no image', () => {
-    const { unmount } = render(
-      <Page title="Note" body={<div />} archived={archived} coverImage="c.png" coverLayout="above" coverHidden />
-    );
-    expect(banner()!.classList.contains('archived-banner--full-width')).toBe(true);
-    unmount();
-
-    render(<Page title="Note" body={<div />} archived={archived} coverLayout="above" />);
-    expect(banner()!.classList.contains('archived-banner--full-width')).toBe(true);
-  });
-
-  const titleSection = () => document.querySelector('.page-title-section');
-
-  it('drops the title section top padding when archived without an above cover', () => {
-    const { unmount } = render(<Page title="Note" body={<div />} archived={archived} />);
-    expect(titleSection()?.classList.contains('page-title-section--banner-no-above-cover')).toBe(true);
-    unmount();
-
-    render(
-      <Page title="Note" body={<div />} archived={archived} coverImage="c.png" coverLayout="side" />
-    );
-    expect(titleSection()?.classList.contains('page-title-section--banner-no-above-cover')).toBe(true);
-  });
-
-  it('keeps the title section top padding when archived with an above cover layout', () => {
-    render(
-      <Page title="Note" body={<div />} archived={archived} coverImage="c.png" coverLayout="above" />
-    );
-    expect(titleSection()?.classList.contains('page-title-section--banner-no-above-cover')).toBe(false);
-  });
-
-  it('keeps the title section top padding when the page is not archived', () => {
-    render(<Page title="Note" body={<div />} coverLayout="side" />);
-    expect(titleSection()?.classList.contains('page-title-section--banner-no-above-cover')).toBe(false);
-  });
-});
-
 describe('Page — ⇧⌘C Toggle cover image', () => {
   const press = (init: KeyboardEventInit = {}) =>
     window.dispatchEvent(
@@ -846,43 +774,62 @@ describe('Page — the existing show / hide cover controls', () => {
 });
 
 
-describe('Page — Assets misplaced notes banner', () => {
-  it('uses the page content slot and keeps Review disabled for the first checkpoint', () => {
-    const { rerender } = render(<Page title="Assets" banner={variant => <AssetsNotesBanner root count={2} variant={variant} />} body={<div />} />);
-    const banner = document.querySelector('.page__content > .assets-notes-banner');
-    expect(banner).toBe(document.querySelector('.page__content')!.firstElementChild);
-    expect(screen.getByText('2 notes found in Assets')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(true);
-    rerender(<Page title="Images" banner={variant => <AssetsNotesBanner count={1} variant={variant} />} body={<div />} />);
-    expect(screen.getByText('1 note found in this folder')).toBeTruthy();
-    rerender(<Page title="Images" banner={undefined} body={<div />} />);
-    expect(document.querySelector('.assets-notes-banner')).toBeNull();
-    rerender(<Page title="Ordinary note" body={<div />} />);
-    expect(document.querySelector('.assets-notes-banner')).toBeNull();
-  });
-});
+describe('Page — banner contract', () => {
+  const notice: PageBannerConfig = {
+    message: '2 notes found in Assets',
+    actions: <Button size="small" variant="outline" disabled>Review</Button>,
+  };
+  const restore = vi.fn();
+  const danger: PageBannerConfig = {
+    message: 'This has been archived',
+    variant: 'danger',
+    actions: <Button size="small" variant="outline" onClick={restore}>Restore</Button>,
+  };
+  const getBanner = () => document.querySelector('.page__content > .page-banner');
+  const title = () => document.querySelector('.page-title-section')!;
 
-
-describe('Page — shared banner placement', () => {
-  const notice = (variant: import('./PageBanner').PageBannerVariant) => <AssetsNotesBanner count={1} variant={variant} />;
   it.each([
-    { coverLayout: 'side' as const, coverImage: undefined, coverHidden: false, variant: 'full-width' },
-    { coverLayout: 'side' as const, coverImage: 'c.png', coverHidden: false, variant: 'full-width' },
-    { coverLayout: 'above' as const, coverImage: 'c.png', coverHidden: false, variant: 'inset' },
-    { coverLayout: 'above' as const, coverImage: 'c.png', coverHidden: true, variant: 'full-width' },
-    { coverLayout: 'above' as const, coverImage: undefined, coverHidden: false, variant: 'full-width' },
-  ])('uses archive-equivalent geometry for $coverLayout/$coverImage/$coverHidden', ({ variant, ...cover }) => {
+    { coverLayout: 'side' as const, coverImage: undefined, coverHidden: false, layout: 'full-width' },
+    { coverLayout: 'side' as const, coverImage: 'c.png', coverHidden: false, layout: 'full-width' },
+    { coverLayout: 'above' as const, coverImage: 'c.png', coverHidden: false, layout: 'inset' },
+    { coverLayout: 'above' as const, coverImage: 'c.png', coverHidden: true, layout: 'full-width' },
+    { coverLayout: 'above' as const, coverImage: undefined, coverHidden: false, layout: 'full-width' },
+  ])('shares geometry for both variants: $coverLayout/$coverImage/$coverHidden', ({ layout, ...cover }) => {
     const { rerender } = render(<Page title="Assets folder" body={<div />} banner={notice} {...cover} />);
-    const banner = document.querySelector('.page__content > .assets-notes-banner')!;
-    expect(banner.classList.contains('page-banner--' + variant)).toBe(true);
+    const banner = getBanner()!;
+    expect(banner.classList.contains('page-banner--' + layout)).toBe(true);
+    expect(banner.classList.contains('page-banner--neutral')).toBe(true);
     expect(document.querySelector('.page__content')!.firstElementChild).toBe(banner);
-    const title = () => document.querySelector('.page-title-section')!;
-    expect(title().classList.contains('page-title-section--banner-no-above-cover')).toBe(cover.coverLayout !== 'above');
-    rerender(<Page title="Assets folder" body={<div />} banner={notice} archived={{ archivedAt: null }} {...cover} />);
-    expect(document.querySelector('.assets-notes-banner')).toBeNull();
-    expect(document.querySelector('.page__content > .archived-banner')?.classList.contains('page-banner--' + variant)).toBe(true);
+    expect(document.querySelector('.topbar .page-banner')).toBeNull();
+    const content = banner.querySelector(':scope > .page-banner__content')!;
+    expect(content.querySelector(':scope > .page-banner__message')?.textContent).toBe(notice.message);
+    expect(content.querySelector(':scope > .page-banner__actions > button')?.textContent).toBe('Review');
+    expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(title().classList.contains('page-title-section--banner-no-above-cover')).toBe(layout === 'full-width');
+
+    rerender(<Page title="Assets folder" body={<div />} banner={danger} {...cover} />);
+    expect(getBanner()).toBe(banner);
+    expect(getBanner()?.classList.contains('page-banner--danger')).toBe(true);
+    expect(getBanner()?.classList.contains('page-banner--' + layout)).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Review' })).toBeNull();
+    restore.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    expect(restore).toHaveBeenCalledOnce();
+
     rerender(<Page title="Assets folder" body={<div />} {...cover} />);
-    expect(document.querySelector('.page-banner')).toBeNull();
+    expect(getBanner()).toBeNull();
     expect(title().classList.contains('page-title-section--banner-no-above-cover')).toBe(false);
+  });
+
+  it('supports a message alone and an arbitrary action slot', () => {
+    const { rerender } = render(<Page title="Note" banner={{ message: 'Read-only' }} />);
+    expect(getBanner()?.querySelector('.page-banner__actions')).toBeNull();
+    rerender(<Page title="Note" banner={{
+      message: 'Changes detected',
+      actions: <><Button size="small" variant="outline">Review</Button><Button size="small" variant="ghost">Dismiss</Button></>,
+    }} />);
+    expect(getBanner()?.querySelectorAll('.page-banner__actions > button')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Review' }).classList.contains('button--outline')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Dismiss' }).classList.contains('button--ghost')).toBe(true);
   });
 });

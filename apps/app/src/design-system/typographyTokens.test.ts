@@ -191,7 +191,7 @@ describe('application line-height roles', () => {
   });
 
   it('uses paired UI roles in shell, recovery, cover picker and shortcut surfaces', () => {
-    for (const path of ["app/StartupFrame.css","app/devLab/DevLab.css","app/layouts/app-layout/status/RecoveryDialog.css","app/layouts/page/PageBanner.css","app/layouts/page/ArchivedBanner.css","app/layouts/page/breadcrumb/Breadcrumb.css","app/layouts/page/cover/image-picker/ImagePicker.Asset.css","app/layouts/page/cover/image-picker/ImagePicker.Link.css","app/layouts/page/cover/image-picker/ImagePicker.Unsplash.css","app/layouts/page/cover/image-picker/ImagePicker.css","app/layouts/page/header/Page.Description.css","app/layouts/page/topbar/SaveFailureNotice.css","app/shortcuts/ShortcutsDialog.css"]) {
+    for (const path of ["app/StartupFrame.css","app/devLab/DevLab.css","app/layouts/app-layout/status/RecoveryDialog.css","app/layouts/page/PageBanner.css","app/layouts/page/breadcrumb/Breadcrumb.css","app/layouts/page/cover/image-picker/ImagePicker.Asset.css","app/layouts/page/cover/image-picker/ImagePicker.Link.css","app/layouts/page/cover/image-picker/ImagePicker.Unsplash.css","app/layouts/page/cover/image-picker/ImagePicker.css","app/layouts/page/header/Page.Description.css","app/layouts/page/topbar/SaveFailureNotice.css","app/shortcuts/ShortcutsDialog.css"]) {
       for (const { declarations } of cssRules(path)) {
         const role = declarations.match(/font-size:\s*var\(--text-ui-(title|body|control|caption)\);/)?.[1];
         if (!role) continue;

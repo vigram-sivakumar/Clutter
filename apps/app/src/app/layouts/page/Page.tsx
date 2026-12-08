@@ -15,8 +15,7 @@ import type { CoverLayout } from '@core/vault/models/PageMetadata';
 import './Page.css';
 import { PageCover } from './cover/Page.Cover';
 import { useCoverSuppressed } from './CoverSuppressedContext';
-import { ArchivedBanner } from './ArchivedBanner';
-import type { PageBannerVariant } from './PageBanner';
+import { PageBanner, type PageBannerConfig } from './PageBanner';
 import { PageTopBar } from './topbar/Page.TopBar';
 import { PageTitleSection } from './header/Page.TitleSection';
 import { PageTitle } from './header/Page.Title';
@@ -73,10 +72,8 @@ type PageProps = {
   breadcrumbs?: ReactNode;
   menu?: ReactNode;
   actions?: ReactNode;
-  /** Present for an effectively archived resource: renders the archived banner at the top of `.page__content`. */
-  archived?: { archivedAt: string | null | undefined; onRestore?: () => void };
-  /** A visible collection notice; Page supplies the cover-aware layout. Omit when absent. */
-  banner?: (variant: PageBannerVariant) => ReactNode;
+  /** Visible notice, if any. Page alone owns placement and cover geometry. */
+  banner?: PageBannerConfig;
   /**
    * Trailing slot beside the page title itself (PageTitleSection's own
    * `actions` prop) — distinct from `actions` above, which reaches
@@ -281,7 +278,6 @@ export function Page({
   breadcrumbs,
   menu,
   actions,
-  archived,
   banner,
   titleActions,
   headerControls,
@@ -385,9 +381,8 @@ export function Page({
     (coverHidden ? onShowCoverImage : onHideCoverImage)?.();
   });
 
-  // All page banners use the same cover-aware placement, with Archive taking precedence.
-  const bannerVariant: PageBannerVariant = coverImage && !coverHidden && coverLayout === 'above' ? 'inset' : 'full-width';
-  const hasBanner = Boolean(archived || banner);
+  // All banners use the same layout; a hidden or failed top cover does not overlap.
+  const hasAboveCover = Boolean(coverImage && !coverHidden && !coverLoadFailed && coverLayout === 'above');
   const cover = coverImage && (
     <PageCover
       key={coverKey}
@@ -492,18 +487,12 @@ export function Page({
           onNavigateForward={onNavigateForward}
         />
         <div className="page__content">
-          {archived ? (
-            <ArchivedBanner
-              archivedAt={archived.archivedAt}
-              onRestore={archived.onRestore}
-              variant={bannerVariant}
-            />
-          ) : banner?.(bannerVariant)}
+          {banner && <PageBanner {...banner} layout={hasAboveCover ? 'inset' : 'full-width'} />}
           {coverLayout === 'above' && cover}
           <header className="page__header">
             <PageTitleSection
               className={
-                hasBanner && coverLayout !== 'above'
+                banner && !hasAboveCover
                   ? 'page-title-section--banner-no-above-cover'
                   : undefined
               }

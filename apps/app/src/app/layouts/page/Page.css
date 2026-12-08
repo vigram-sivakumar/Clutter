@@ -83,7 +83,8 @@
 
   position: relative;
 
-  gap: var(--space-32);
+  --page-content-gap: var(--space-32);
+  gap: var(--page-content-gap);
 }
 
 .page__header,

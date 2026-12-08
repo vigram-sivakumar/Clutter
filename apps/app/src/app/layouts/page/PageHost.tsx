@@ -212,7 +212,9 @@ import { buildMoveDropActions, buildNoteFolderMoveActions } from '@features/note
 import { settleMove } from '@features/notes/sidebar/executeDrop';
 import { RestoreNeedsDestinationError } from '@core/vault/persistence/PagePersistenceCoordinator';
 import type { RestoreDestinationRequest } from '@app/layouts/page/restoreDestination';
-import { AssetsNotesBanner } from './AssetsNotesBanner';
+import type { PageBannerConfig } from './PageBanner';
+import { toISODate } from '@shared/helpers/time/helpers/toISODate';
+import { formatAbsoluteDate as formatArchivedAbsoluteDate } from '@shared/helpers/time/dateDisplay';
 import { AssetsCollectionBody } from '@app/layouts/page/body/AssetsCollectionBody';
 import {
   TasksCollectionBody,
@@ -356,6 +358,49 @@ interface PageHostProps {
 const TASK_COLLECTION_VIEWS: ReadonlySet<string> = new Set<TasksCollectionView>(
   ['tasks-all', 'tasks-unscheduled', 'tasks-inbox']
 );
+
+/**
+ * `8 October 2026` for a recorded archive instant (`archivedAt`), in the local calendar day. Absent
+ * or unparseable → `undefined`: a date is never invented for something archived only by location.
+ */
+function formatArchivedDate(
+  archivedAt: string | null | undefined
+): string | undefined {
+  if (!archivedAt) {
+    return undefined;
+  }
+
+  const date = new Date(archivedAt);
+  if (Number.isNaN(date.getTime())) {
+    return undefined;
+  }
+
+  // The local calendar day of the recorded instant.
+  return formatArchivedAbsoluteDate(toISODate(date));
+}
+
+/** Feature-owned copy and actions; Page owns all banner rendering and layout. */
+function archivedBannerConfig(archivedAt: string | null | undefined, onRestore?: () => void): PageBannerConfig {
+  const date = formatArchivedDate(archivedAt);
+  return {
+    message: date ? `This has been archived on ${date}` : 'This has been archived',
+    variant: 'danger',
+    actions: onRestore ? (
+      <Button size="small" variant="outline" leading={<AppIcon icon="arrowDownRight" />} onClick={onRestore}>
+        Restore
+      </Button>
+    ) : undefined,
+  };
+}
+
+function assetsNotesBannerConfig(count: number, root = false): PageBannerConfig | undefined {
+  if (count === 0) return undefined;
+  return {
+    message: `${count} ${count === 1 ? 'note' : 'notes'} found in ${root ? 'Assets' : 'this folder'}`,
+    variant: 'neutral',
+    actions: <Button size="small" variant="outline" disabled>Review</Button>,
+  };
+}
 
 /**
  * The note-open half of `MarkdownEditor`'s focus policy (the other half —
@@ -1375,7 +1420,7 @@ export function PageHost({
   // item's right-click menu (any listed note) run the very same code; `onArchive` etc. are the open
   // page's.
   const archivePage = (pageId: string): void => {
-    // The open note stays on screen under its ArchivedBanner (which has its own Restore); any other, archived
+    // The open note stays on screen under its page banner (which has its own Restore); any other, archived
     // from a list's right-click menu, leaves the list — that one offers Undo.
     void archiveActions.archivePage(pageId, {
       offerUndo: pageId !== activePageId,
@@ -2320,16 +2365,9 @@ export function PageHost({
           }
           breadcrumbs={<Breadcrumbs items={breadcrumbs} />}
           actions={topBar.actions}
-          archived={
-            isFolderArchived
-              ? {
-                  archivedAt: folder.metadata.archivedAt,
-                  onRestore: application.membershipSelector.isRestorable(folder)
-                    ? onRestoreFolder
-                    : undefined,
-                }
-              : undefined
-          }
+          banner={isFolderArchived
+            ? archivedBannerConfig(folder.metadata.archivedAt, application.membershipSelector.isRestorable(folder) ? onRestoreFolder : undefined)
+            : assetsNotesBannerConfig(misplacedAssetNoteCount)}
           titleActions={renderCollectionHeaderActions({
             onAdd: onCreate,
             onAddFolder: onCreateSubfolder,
@@ -2404,9 +2442,6 @@ export function PageHost({
           onSaveCoverPosition={onSaveFolderCoverPosition}
           coverKey={folder.id}
           coverEditable={!isFolderReadOnly}
-          banner={misplacedAssetNoteCount > 0
-            ? variant => <AssetsNotesBanner count={misplacedAssetNoteCount} variant={variant} />
-            : undefined}
           fileDrop={
             isAssetsFolderPage && onCreate
               ? assetsFileDrop(folder.path)
@@ -2532,9 +2567,7 @@ export function PageHost({
           onNavigateBack={() => application.navigation.back()}
           onNavigateForward={() => application.navigation.forward()}
           fileDrop={onCreate ? assetsFileDrop() : undefined}
-          banner={misplacedAssetNoteCount > 0
-            ? variant => <AssetsNotesBanner root count={misplacedAssetNoteCount} variant={variant} />
-            : undefined}
+          banner={assetsNotesBannerConfig(misplacedAssetNoteCount, true)}
           title={getSystemLocationPresentation('assets').label}
           titleEditable={false}
           breadcrumbs={
@@ -3583,16 +3616,9 @@ export function PageHost({
             <Breadcrumbs items={breadcrumbs} />
           )
         }
-        archived={
-          isPageArchived
-            ? {
-                archivedAt: page.metadata.archivedAt,
-                onRestore: application.membershipSelector.isRestorable(page)
-                  ? onRestore
-                  : undefined,
-              }
-            : undefined
-        }
+        banner={isPageArchived
+          ? archivedBannerConfig(page.metadata.archivedAt, application.membershipSelector.isRestorable(page) ? onRestore : undefined)
+          : undefined}
         actions={
           <>
             {application.membershipSelector.isInTemplatesFolder(
