@@ -8,7 +8,7 @@ Alert is a persistent contextual notice embedded in the sidebar, not a transient
 - Header: 8px gap, 24px minimum height, left-aligned 13px title and Small icon controls.
 - Details: 12px caption, 12px gap; show the 1px rounded border-subtle divider only if actions are present.
 - Actions: shared Medium Buttons (28px), 6px between buttons; preserve caller-supplied emphasis, including the primary Restart now action.
-- Concentric radius: retain radius-xl (12px) for the compact sidebar card. Header and footer button corner radii use max(0px, outer radius minus the actual 12px inset), resolving to 0px. This is scoped to Alert, not the shared Button or Toast. The collapsed expand button occupies the whole card and inherits its radius.
+- Expanded card uses radius-xl (12px); collapsed card uses radius-xs (4px). Header and footer Buttons retain their shared size radii (Small 6px, Medium 8px); do not force concentric corners to zero at the 12px inset. The collapsed expand button occupies the whole card and inherits its radius. Toast geometry is independent.
 - Both states use surface-raised, ring-inner, ring-outer and shadow-xs. No separate CSS border, no background change on hover or expansion.
 
 Keep the layout independent of hover and keep collapsed details hidden from keyboard navigation and assistive technology. Minimise is temporary component state, not dismissal or a saved preference.

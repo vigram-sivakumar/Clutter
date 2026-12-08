@@ -80,15 +80,10 @@
   min-width: 0;
 }
 
-/* Preserve the compact sidebar card radius; the 12px inset resolves to square inner corners. */
-.alert__controls .button,
-.alert__actions .button {
-  border-radius: max(0px, calc(var(--alert-radius) - var(--alert-padding)));
-}
-
 /* The entire collapsed card is a native button. Its padding is the card's
    padding, not an additional inset. Hover never changes the layout. */
 .alert--collapsed {
+  --alert-radius: var(--radius-xs);
   padding: 0;
   gap: 0;
 }
