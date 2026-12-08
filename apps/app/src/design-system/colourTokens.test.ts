@@ -164,7 +164,15 @@ describe('shared surface colour contract', () => {
         for (let i = 1; i < surface.length; i++) {
           const delta = lab(surface[i]!)[0] - lab(surface[i - 1]!)[0];
           expect(mode === 'dark' ? delta : -delta).toBeGreaterThan(0);
-          expect(Math.abs(delta)).toBeLessThanOrEqual(0.025);
+          // Owner-approved exception: the app's dark secondary (#1e1e1e)
+          // to tertiary (#272727) gap is intentionally more pronounced.
+          const isDarkAppSecondaryToTertiary =
+            themePath === join(src, 'design-system/theme.css') &&
+            mode === 'dark' &&
+            surfaceOrder[i - 1] === 'secondary' &&
+            surfaceOrder[i] === 'tertiary';
+          const maximumGap = isDarkAppSecondaryToTertiary ? 0.038 : 0.025;
+          expect(Math.abs(delta)).toBeLessThanOrEqual(maximumGap);
         }
         for (let i = 1; i < foreground.length; i++) {
           const delta = lab(foreground[i]!)[0] - lab(foreground[i - 1]!)[0];
