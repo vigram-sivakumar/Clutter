@@ -38,14 +38,14 @@ describe('wikiLinkRow', () => {
   it('splits a create suggestion on the LAST "/" into name and folder, and puts it in no section', () => {
     const { row, section } = wikiLinkRow({ kind: 'create', path: 'Projects/Project A/Note', create: () => {} });
 
-    expect(row).toMatchObject({ title: 'Create "Note"', path: 'Projects/Project A' });
+    expect(row).toMatchObject({ title: 'Create “Note”', path: 'Projects/Project A' });
     expect(section).toBeUndefined();
   });
 
   it('gives a create suggestion with no "/" the whole text as its name and no folder', () => {
     const { row } = wikiLinkRow({ kind: 'create', path: 'Note', create: () => {} });
 
-    expect(row).toMatchObject({ title: 'Create "Note"', path: null });
+    expect(row).toMatchObject({ title: 'Create “Note”', path: null });
   });
 });
 

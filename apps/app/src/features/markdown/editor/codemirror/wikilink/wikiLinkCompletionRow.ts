@@ -38,7 +38,7 @@ function sectionedWikiLinkRow(suggestion: WikiLinkSuggestion): Pick<WikiLinkComp
     return {
       row: {
         iconSvg: COMPLETION_ICONS.plus,
-        title: `Create "${slash === -1 ? suggestion.path : suggestion.path.slice(slash + 1)}"`,
+        title: `Create “${slash === -1 ? suggestion.path : suggestion.path.slice(slash + 1)}”`,
         path: slash === -1 ? null : suggestion.path.slice(0, slash),
       },
     };

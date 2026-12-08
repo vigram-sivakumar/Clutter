@@ -15,7 +15,7 @@ import { getSystemLocationIconForFolder, SYSTEM_LOCATION_PRESENTATION } from '@c
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
 import { classifySupportedResourceFile } from '@core/vault/ingest/SupportedResourceKind';
 import { ASSETS_DIRECTORY_NAME } from '@core/vault/initialize/ensureAssetsDirectory';
-import { ASSETS_NOTE_CREATION_MESSAGE, isAssetsRelativePath, RESERVED_FOLDER_NAMES } from '@core/vault/initialize/ReservedResources';
+import { AssetsNoteCreationError, isAssetsRelativePath, RESERVED_FOLDER_NAMES } from '@core/vault/initialize/ReservedResources';
 import {
   folderLinkPath,
   isFolderLinkSyntax,
@@ -541,7 +541,7 @@ async function createReferencedPageOnce(
     return;
   }
 
-  if (isAssetsRelativePath(path)) throw new Error(ASSETS_NOTE_CREATION_MESSAGE);
+  if (isAssetsRelativePath(path)) throw new AssetsNoteCreationError();
   if (!canCreateReferencedPage(vault, path)) {
     return;
   }

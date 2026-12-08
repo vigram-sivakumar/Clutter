@@ -215,32 +215,22 @@
 .cm-note-embed--missing {
   cursor: default;
 }
+.cm-note-embed__missing-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: 0 var(--space-8) var(--space-12);
+}
 .cm-note-embed__missing-hint {
+  min-width: 0;
   color: var(--foreground-tertiary);
   font-size: var(--text-ui-caption);
   line-height: var(--lh-ui-caption);
-  padding: 0 var(--space-8) var(--space-12);
 }
 .cm-note-embed__create {
   flex: none;
-  background: transparent;
-  color: var(--foreground-secondary);
-  border: 0;
-  box-shadow: var(--border-inset-strong);
-  border-radius: var(--radius-sm);
-  padding: var(--space-3) var(--space-6);
-  font-size: var(--text-ui-caption);
-  line-height: var(--lh-ui-caption);
-  cursor: pointer;
 }
-.cm-note-embed__create:not(:disabled):hover {
-  background: var(--surface-hover);
-  color: var(--foreground-primary);
-}
-.cm-note-embed__create:disabled {
-  opacity: var(--opacity-disabled);
-  cursor: default;
-}
-.cm-note-embed--nested > .cm-note-embed__missing-hint {
+.cm-note-embed--nested > .cm-note-embed__missing-body {
   padding: 0;
 }

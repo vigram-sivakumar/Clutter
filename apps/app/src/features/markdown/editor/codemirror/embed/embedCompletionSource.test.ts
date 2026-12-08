@@ -687,7 +687,7 @@ describe('explicit creation of note embeds', () => {
     const create = vi.fn();
     const suggest: GetEmbedSuggestions = query => [{ kind: 'create', path: query, create }];
     const result = call(embedCompletionSource(() => suggest), contextAt(view, doc.endsWith(']]') ? doc.length - 2 : doc.length))!;
-    expect(result.options[0]?.label).toBe('Create "New/Child/Plan"');
+    expect(result.options[0]?.label).toBe('Create “New/Child/Plan”');
     expect(create).not.toHaveBeenCalled();
     const option = result.options[0]!;
     if (typeof option.apply === 'function') option.apply(view, option, result.from, result.to ?? view.state.doc.length);
@@ -713,11 +713,11 @@ it('browses an existing Assets folder without completing an embed or creating a 
   const view = mountView(doc);
   const found: GetEmbedSuggestions = () => Object.assign(
     [{ kind: 'folder' as const, path: 'Assets/Images/', title: 'Images', breadcrumb: 'Assets' }],
-    { notice: 'Notes cannot be created in Assets.' }
+    { notice: 'Notes cannot be created in Assets' }
   );
   const result = call(embedCompletionSource(() => found), contextAt(view, doc.length))!;
   const option = result.options[0]!;
-  expect(option).toMatchObject({ notice: 'Notes cannot be created in Assets.' });
+  expect(option).toMatchObject({ notice: 'Notes cannot be created in Assets' });
   if (typeof option.apply === 'function') option.apply(view, option, result.from, result.to ?? doc.length);
   expect(view.state.doc.toString()).toBe('![[Assets/Images/');
   view.destroy();

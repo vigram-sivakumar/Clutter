@@ -1,20 +1,13 @@
 import { forwardRef } from 'react';
 import type { ReactNode, ButtonHTMLAttributes } from 'react';
-import './Button.css';
+import { buttonClassName, type ButtonVariant, type ButtonSize, type ButtonInteraction } from './buttonClassName';
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   children?: ReactNode;
 
-  variant?:
-    | 'filled'
-    | 'outline'
-    | 'ghost'
-    | 'outline-fill'
-    | 'primary'
-    | 'danger'
-    | 'outline-danger';
-  size?: 'large' | 'medium' | 'small' | 'xs';
-  interaction?: 'default' | 'subtle';
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  interaction?: ButtonInteraction;
 
   isActive?: boolean;
   isIconOnly?: boolean;
@@ -55,24 +48,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     const hasTrailingOnly = !isIconOnly && Boolean(trailing) && !leading;
     const hasNoIcon = !isIconOnly && !leading && !trailing;
 
-    /** Button classes */
-    const Class = [
-      'button',
-      `button--${variant}`,
-      `button--${size}`,
-      `button--${interaction}`,
-      className,
-
-      isActive && 'button--active',
-      disabled && 'button--disabled',
-      isIconOnly && 'button--icon',
-      isLink && 'button--link',
-      hasLeadingOnly && 'button--has-leading',
-      hasTrailingOnly && 'button--has-trailing',
-      hasNoIcon && 'button--no-icon',
-    ]
-      .filter(Boolean)
-      .join(' ');
+    const Class = buttonClassName({ variant, size, interaction, className, isActive, disabled, isIconOnly, isLink, hasLeadingOnly, hasTrailingOnly, hasNoIcon });
 
     return (
       <button

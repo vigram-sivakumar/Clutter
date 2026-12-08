@@ -36,21 +36,29 @@ export function completionPopupTheme(): Extension {
       borderRadius: 'var(--radius-xxl)',
     },
     '.cm-tooltip-autocomplete > .completion-notice': {
-      padding: 'var(--space-8) var(--space-12)',
+      boxSizing: 'border-box',
+      display: 'flex',
+      alignItems: 'center',
+      minHeight: 'calc(max(var(--height-lg), var(--lh-ui-control) + 2 * var(--space-6)) + var(--space-8))',
+      padding: 'var(--space-6) calc(var(--space-8) + var(--space-6))',
       color: 'var(--foreground-tertiary)',
       fontSize: 'var(--text-ui-caption)',
       lineHeight: 'var(--lh-ui-caption)',
       borderTop: '1px solid var(--border-subtle)',
       pointerEvents: 'none',
     },
-    '.cm-tooltip-autocomplete[data-notice-only] > ul': {
-      height: '0',
-      padding: '0',
-      overflow: 'hidden',
-      visibility: 'hidden',
+    // An empty-result notice is rendered in the real list in the same paint
+    // as the popup. No late hide/show or height-changing DOM measurement.
+    '.cm-tooltip-autocomplete .completion-notice-only': {
+      alignItems: 'center',
+      minHeight: 'max(var(--height-lg), calc(var(--lh-ui-control) + 2 * var(--space-6)))',
+      fontSize: 'var(--text-ui-caption)',
+      lineHeight: 'var(--lh-ui-caption)',
+      pointerEvents: 'none',
     },
-    '.cm-tooltip-autocomplete[data-notice-only] > .completion-notice': {
-      borderTop: '0',
+    '.cm-tooltip-autocomplete ul > li:has(.completion-notice-only)': {
+      background: 'transparent !important',
+      pointerEvents: 'none',
     },
     // A popup of only compact rows (tags) is the small dialog width: the names are short.
     '.cm-tooltip.cm-tooltip-autocomplete > ul:has(.completion-row--compact)': {

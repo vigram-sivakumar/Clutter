@@ -1,3 +1,4 @@
+import { createTextButton } from '@components/button/createTextButton';
 import { createAppThumbnail } from '@shared/thumbnail/createAppThumbnail';
 import { markBlockRange } from '../blockRangeSelection';
 import { EditorSelection } from '@codemirror/state';
@@ -746,11 +747,14 @@ export class NoteEmbedWidget extends WidgetType {
     }
     header.append(icon, text);
     const editable = !view.state.readOnly && view.state.facet(EditorView.editable) && !this.isNested;
+    const body = document.createElement('div');
+    body.className = 'cm-note-embed__missing-body';
+    const hint = document.createElement('span');
+    hint.className = 'cm-note-embed__missing-hint';
+    hint.textContent = 'Note doesn’t exist yet';
+    body.append(hint);
     if (editable && this.missingNote?.getCreate) {
-      const create = document.createElement('button');
-      create.type = 'button';
-      create.className = 'cm-note-embed__create cm-note-embed-control--mutating';
-      create.textContent = 'Create';
+      const { button: create, label } = createTextButton('Create', { variant: 'outline', size: 'small', className: 'cm-note-embed__create cm-note-embed-control--mutating' });
       create.setAttribute('aria-label', 'Create note');
       create.addEventListener('pointerdown', event => event.stopPropagation());
       create.addEventListener('mousedown', event => { event.preventDefault(); event.stopPropagation(); });
@@ -761,14 +765,14 @@ export class NoteEmbedWidget extends WidgetType {
         const action = this.missingNote?.getCreate?.();
         if (!action) return;
         create.disabled = true;
-        create.textContent = 'Creating…';
+        label.textContent = 'Creating…';
         // The host reports write failures; restore the control for retry if the target has not resolved.
         void action().catch(() => {}).finally(() => {
           create.disabled = false;
-          create.textContent = 'Create';
+          label.textContent = 'Create';
         });
       });
-      header.append(create);
+      body.append(create);
     }
     if (editable) {
       const controls = document.createElement('div');
@@ -779,10 +783,7 @@ export class NoteEmbedWidget extends WidgetType {
       );
       header.append(controls);
     }
-    const hint = document.createElement('div');
-    hint.className = 'cm-note-embed__missing-hint';
-    hint.textContent = 'Note doesn’t exist yet';
-    container.append(header, hint);
+    container.append(header, body);
     container.addEventListener('mousedown', event => {
       if (event.target instanceof Element && !event.target.closest('button')) event.preventDefault();
     });

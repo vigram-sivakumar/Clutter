@@ -1,4 +1,4 @@
-import { closeCompletion, type CompletionResult, type CompletionSource } from '@codemirror/autocomplete';
+import { closeCompletion, startCompletion, type CompletionResult, type CompletionSource } from '@codemirror/autocomplete';
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
@@ -93,7 +93,7 @@ function toCompletion(
   const completion: WikiLinkCompletion = {
     label:
       suggestion.kind === 'create'
-        ? `Create "${suggestion.path}"`
+        ? `Create “${suggestion.path}”`
         : alias !== null
           ? `${suggestion.title} (${alias})`
           : suggestion.title,
@@ -102,6 +102,10 @@ function toCompletion(
     apply(view, _completion, from, to) {
       const accepted = applyWikiLinkInsert(view, insertText(suggestion.path, alias), from, to, sourceContext);
 
+      if (accepted && suggestion.kind === 'folder' && isTabCompletion(view)) {
+        // Tab is progressive for folders: query the accepted slash-qualified path now.
+        startCompletion(view);
+      }
       if (accepted && suggestion.kind === 'create') {
         suggestion.create();
       }

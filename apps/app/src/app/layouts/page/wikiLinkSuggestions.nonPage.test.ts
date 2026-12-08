@@ -449,12 +449,12 @@ describe('Assets reference browsing', () => {
     const embed = createEmbedSuggester(vault, selector, undefined, undefined, undefined, undefined, create);
     for (const source of [suggest, embed]) {
       const items = source('Assets/Images/');
-      expect(items.notice).toBe('Notes cannot be created in Assets.');
+      expect(items.notice).toBe('Notes cannot be created in Assets');
       expect(items.map(item => item.path)).toEqual(expect.arrayContaining(['Assets/Images/Icons/', 'Assets/Images/cover.png']));
       expect(items.some(item => item.kind === 'create')).toBe(false);
       const missing = source('assets/Images/Missing/Note');
       expect(missing).toHaveLength(0);
-      expect(missing.notice).toBe('Notes cannot be created in Assets.');
+      expect(missing.notice).toBe('Notes cannot be created in Assets');
     }
     expect(embed('Assets/').some(item => item.path === 'Projects/Assets/other.png')).toBe(false);
     expect(suggest('Projects/Assets/New').some(item => item.kind === 'create')).toBe(true);

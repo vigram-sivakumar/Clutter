@@ -644,9 +644,9 @@ describe('WikiLink completion — raw table transport context', () => {
 it('uses an inert notice for an empty restricted result, never a create completion', () => {
   const doc = '[[Assets/Missing';
   const view = mountView(doc);
-  const result = call(wikiLinkCompletionSource(() => () => Object.assign([], { notice: 'Notes cannot be created in Assets.' })), contextAt(view, doc.length))!;
+  const result = call(wikiLinkCompletionSource(() => () => Object.assign([], { notice: 'Notes cannot be created in Assets' })), contextAt(view, doc.length))!;
   const option = result.options[0]!;
-  expect(option).toMatchObject({ noticeOnly: true, label: 'Notes cannot be created in Assets.' });
+  expect(option).toMatchObject({ noticeOnly: true, label: 'Notes cannot be created in Assets' });
   if (typeof option.apply === 'function') option.apply(view, option, result.from, result.to ?? doc.length);
   expect(view.state.doc.toString()).toBe(doc);
   view.destroy();

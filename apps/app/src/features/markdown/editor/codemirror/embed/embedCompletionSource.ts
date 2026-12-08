@@ -101,7 +101,7 @@ function toCompletion(
   showPath: boolean
 ): EmbedCompletion {
   const completion: EmbedCompletion = {
-    label: suggestion.kind === 'create' ? `Create "${suggestion.path}"` : suggestion.kind === 'page' && suggestion.alias ? `${suggestion.title} (${suggestion.alias})` : suggestion.title,
+    label: suggestion.kind === 'create' ? `Create “${suggestion.path}”` : suggestion.kind === 'page' && suggestion.alias ? `${suggestion.title} (${suggestion.alias})` : suggestion.title,
     suggestion,
     ...(suggestion.kind === 'create' || suggestion.kind === 'folder' ? wikiLinkRow(suggestion, showPath) : suggestion.kind === 'page' ? embedPageRow(suggestion, showPath) : embedResourceRow(suggestion, showPath)),
     apply(view, _completion, from, to) {

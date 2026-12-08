@@ -29,7 +29,7 @@ function mount(doc: string, pos = doc.length, wiki: WikiLinkSuggestion[] = [proj
       EditorState.readOnly.of(readOnly), history(), markdownLanguageExtension(),
       embedObjectSelectionField, imageUiStateField, embedCompletionHistory, embedBlockBoundaryNormalization(), markdownIndentKeymap(),
       semanticCompletionExtensions({
-        getWikiLinkSuggestions: () => () => wiki,
+        getWikiLinkSuggestions: () => query => wiki.filter(item => !query.includes('/') || item.path.startsWith(query)),
         getEmbedSuggestions: () => () => [project, other],
         getHeadingSuggestions: () => (path, query) => path === project.path ? headings.filter(h => h.heading.toLowerCase().includes(query.toLowerCase())) : [],
         getTagSuggestions: () => () => ['Design', 'Development'],
@@ -132,7 +132,7 @@ describe('shared Tab acceptance', () => {
     const create = vi.fn();
     const view = mount('[[New', 5, [{ kind: 'create', path: 'New', create }]);
     startCompletion(view);
-    await ready(view, 'Create "New"');
+    await ready(view, 'Create “New”');
     expect(press(view, 'Tab')).toBe(true);
     expect(view.state.doc.toString()).toBe('[[New]]');
     expect(view.state.selection.main.head).toBe(5);
@@ -167,5 +167,19 @@ describe('shared Tab acceptance', () => {
     expect(view.state.doc.toString()).toBe('![[Work/Projects#Setup]]');
     expect(getImageUiState(view.state, 0).pendingFirstLeave).toBe(false);
     expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 0, to: view.state.doc.length });
+  });
+});
+
+describe('progressive folder acceptance', () => {
+  it('Tab continues into the selected folder immediately, without retyping the slash', async () => {
+    const folder: WikiLinkSuggestion = { kind: 'folder', path: 'Work/', title: 'Work', breadcrumb: null };
+    const view = mount('[[Wo', 4, [folder, project, other]);
+    startCompletion(view);
+    await ready(view, 'Work');
+    expect(press(view, 'Tab')).toBe(true);
+    expect(view.state.doc.toString()).toBe('[[Work/]]');
+    expect(view.state.selection.main.head).toBe('[[Work/'.length);
+    await ready(view, 'Projects');
+    expect(currentCompletions(view.state).map(option => option.label)).toContain('Other');
   });
 });

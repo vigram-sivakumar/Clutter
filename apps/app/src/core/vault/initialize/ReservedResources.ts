@@ -218,7 +218,14 @@ export type MovePickerZone = MoveZone;
 
 /** Creation policy for the managed root Assets hierarchy (case-insensitive
  * to avoid aliasing it on case-insensitive filesystems). Not a scan filter. */
-export const ASSETS_NOTE_CREATION_MESSAGE = 'Notes cannot be created in Assets.';
+export const ASSETS_NOTE_CREATION_MESSAGE = 'Notes cannot be created in Assets';
+
+export class AssetsNoteCreationError extends Error {
+  constructor() {
+    super(ASSETS_NOTE_CREATION_MESSAGE);
+    this.name = 'AssetsNoteCreationError';
+  }
+}
 
 export function isAssetsRelativePath(relativePath: string): boolean {
   const first = VaultPath.normalizeForMatch(relativePath.trim()).split('/')[0];
@@ -232,7 +239,7 @@ export function isAssetsStoragePath(vaultRoot: string, absolutePath: string): bo
 }
 
 export function assertNoteCreationAllowed(vaultRoot: string, absolutePath: string): void {
-  if (isAssetsStoragePath(vaultRoot, absolutePath)) throw new Error(ASSETS_NOTE_CREATION_MESSAGE);
+  if (isAssetsStoragePath(vaultRoot, absolutePath)) throw new AssetsNoteCreationError();
 }
 
 export function moveZoneOfPath(vaultRoot: string, path: string): MoveZone {

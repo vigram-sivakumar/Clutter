@@ -4234,7 +4234,7 @@ describe('Assets note creation boundary', () => {
     const root = makeFolder('assets-root', `${ROOT}/Assets`);
     const child = { ...makeFolder('asset-child', `${ROOT}/Assets/Images`), parentId: root.id };
     const { pageOperations, coordinator, vault, fileSystem } = setup(buildPage(), undefined, [makeArchiveFolder(), root, child]);
-    const message = 'Notes cannot be created in Assets.';
+    const message = 'Notes cannot be created in Assets';
     await expect(pageOperations.create({ folderId: child.id, title: 'New', activate: false })).rejects.toThrow(message);
     await expect(pageOperations.openDraft({ folderId: child.id })).rejects.toThrow(message);
     const path = `${ROOT}/Assets/Images/New.md`;

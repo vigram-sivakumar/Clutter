@@ -614,7 +614,7 @@ describe('Assets is not a note creation destination', () => {
     expect(result.status).toBe('unresolved');
     result.activate();
     await flush();
-    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ message: 'Notes cannot be created in Assets.' }));
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ message: 'Notes cannot be created in Assets' }));
     expect(folderCreate).not.toHaveBeenCalled();
     expect(pageCreate).not.toHaveBeenCalled();
   });

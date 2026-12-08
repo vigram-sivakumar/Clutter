@@ -272,7 +272,7 @@ describe('the short popups have no toggle', () => {
   it('does not cap the Create row', async () => {
     const view = await open('See [[Nope', { wiki: [{ kind: 'create', path: 'Nope', create: () => {} } as never] });
 
-    expect(rows(view)).toEqual(['Create "Nope"']);
+    expect(rows(view)).toEqual(['Create “Nope”']);
   });
 });
 

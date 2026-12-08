@@ -8,6 +8,7 @@ import type { Completion, CompletionResult, CompletionSource } from '@codemirror
 import { Prec, StateEffect, StateField } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 
+import { hasCompletionNotice } from './completionNotice';
 import { COMPLETION_ICONS } from './completionIcons';
 import type { RowCompletion } from './completionRow';
 
@@ -164,7 +165,23 @@ const NONE: ReadonlySet<string> = new Set();
 export function limitCompletionSections(source: CompletionSource): CompletionSource {
   return (context) => {
     const expanded = context.state.field(expandedSections, false) ?? NONE;
-    const limit = (result: CompletionResult | null) => (result ? limitSections(result, expanded) : null);
+    const limit = (result: CompletionResult | null): CompletionResult | null => {
+      if (!result) return null;
+      const limited = limitSections(result, expanded);
+      if (!hasCompletionNotice(limited.options)) return limited;
+      // CM6 can refresh a synchronous result in the typing transaction. Re-run
+      // the original provider (including its path and eligibility rules), rather
+      // than invalidating the whole popup between successive restricted queries.
+      return {
+        ...limited,
+        update: limitedUpdate,
+      };
+      function limitedUpdate(_current: CompletionResult, _from: number, _to: number, nextContext: Parameters<CompletionSource>[0]): CompletionResult | null {
+        const next = source(nextContext);
+        if (!next || next instanceof Promise || !hasCompletionNotice(next.options)) return null;
+        return { ...limitSections(next, nextContext.state.field(expandedSections, false) ?? NONE), update: limitedUpdate };
+      }
+    };
     const result = source(context);
     return result instanceof Promise ? result.then(limit) : limit(result);
   };

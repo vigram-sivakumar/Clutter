@@ -1,3 +1,4 @@
+import { renderNoticeOnly } from './completionNotice';
 import { selectedCompletionIndex, setSelectedCompletion } from '@codemirror/autocomplete';
 import type { Completion, CompletionSection } from '@codemirror/autocomplete';
 import type { EditorState } from '@codemirror/state';
@@ -153,7 +154,7 @@ export interface RowCompletion extends Completion {
  * a completion with no `row` (none in this editor) is left to CM6's own label.
  */
 export function renderCompletionRow(completion: Completion, _state: EditorState, view: EditorView): HTMLElement | null {
-  return 'row' in completion ? buildCompletionRow((completion as RowCompletion).row, view) : null;
+  return renderNoticeOnly(completion) ?? ('row' in completion ? buildCompletionRow((completion as RowCompletion).row, view) : null);
 }
 
 /**
