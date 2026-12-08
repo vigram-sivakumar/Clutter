@@ -85,7 +85,7 @@
  * never matters for hit-testing. */
 .cm-table-column-handle,
 .cm-table-row-handle {
-  background: var(--surface-brand);
+  background: var(--accent-muted);
   border-radius: 2px;
   pointer-events: none;
   visibility: hidden;
@@ -94,11 +94,19 @@
 .cm-table-row-handle.cm-table-handle-visible {
   visibility: visible;
 }
+/* Resting bars yield to the active cell outline. Direct hover and axis
+ * selection restore its full-strength accent, matching the expanded icon. */
+.cm-table-column-handle-hit:hover ~ .cm-table-column-handle,
+.cm-table-row-handle-hit:hover ~ .cm-table-row-handle,
+.cm-table-column-selected .cm-table-column-handle,
+.cm-table-row-selected .cm-table-row-handle {
+  background: var(--border-accent);
+}
 .cm-table-column-handle {
   width: 16px;
   height: 2px;
   /* Lets the icon's `fill="currentColor"` resolve to something visible
-   * against this bar's own `background: var(--surface-brand)`
+   * against the bar's accent background
    * (shared rule, above) — doesn't touch the bar's own fill. */
   color: var(--border-strong);
   /* A `box-shadow` ring, not a `border` — keeps the bar's own box-model

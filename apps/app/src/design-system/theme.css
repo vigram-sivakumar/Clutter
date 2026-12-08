@@ -30,6 +30,7 @@ Neutrals    charcoal / gray
   color-scheme: dark;
 
   --accent: var(--brand-400);
+  --accent-muted: var(--brand-700);
 
   /* Surface */
   --surface-primary: var(--neutral-900);
@@ -118,6 +119,7 @@ Neutrals    charcoal / gray
   color-scheme: light;
 
   --accent: var(--brand-600);
+  --accent-muted: var(--brand-300);
 
   /* Surface */
   --surface-primary: var(--neutral-0);
