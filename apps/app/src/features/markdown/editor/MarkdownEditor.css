@@ -20,144 +20,38 @@
   outline: none;
 }
 
-/*
- * The editable surface never draws a focus ring either. CodeMirror's own `.cm-content { outline: none }` is
- * injected at runtime as a <style> tag; where that cannot be relied on (a packaged build's CSP), the platform's
- * default focus ring would otherwise show around the whole content while the editor has focus.
- */
+/* Suppress native focus outlines even when CM6's injected theme is unavailable. */
 .markdown__editor .cm-content,
 .markdown__editor .cm-content:focus,
 .markdown__editor .cm-content:focus-visible {
   outline: none;
 }
 
-/*
- * `overflow: visible`, not CM6's own `auto` default — `.cm-scroller` is
- * never actually the scrolling element in this app's layout. `EditorView.
- * lineWrapping` (createEditorView.ts) lets the editor's content grow to
- * its full height, and the page shell's own container (`Page.tsx`'s
- * `.page__content`, `overflow-y: auto`) is what actually scrolls —
- * confirmed by direct measurement: scrolling a long document leaves
- * `.cm-scroller.scrollTop` at `0` throughout while `.page__content.
- * scrollTop` moves (see `editorHistoryCache.ts`'s `domScrollTop` doc
- * comment for the original finding, and `MarkdownEditor.tsx`'s
- * `findScrollableAncestor`, which already depends on this). Horizontal
- * scrolling is never supported either way — every line wraps
- * (`lineWrapping` again), including inside fenced code, so `.cm-scroller`
- * never needs to clip or scroll on that axis.
- *
- * With `auto`, `.cm-scroller` still established a clipping box on its
- * padding edge regardless of whether either axis ever actually
- * overflowed — CSS `overflow` clips descendants at the element's own box
- * even when nothing needs to scroll. That silently clipped anything a
- * descendant painted outside its own layout box, most visibly a fenced
- * code block's `box-shadow` (`.cm-code-block`, below): the block spans
- * `.cm-scroller`'s full inline width with no horizontal slack, so the
- * shadow's blur was cut on the left/right the instant it exceeded the
- * ~0px gap there, while surviving downward wherever trailing document
- * content happened to leave the scroller's own bottom edge further away.
- * `visible` removes that clipping boundary at its source — no spacer DOM,
- * padding reservation, or shadow-specific workaround needed.
- */
+/* The page shell owns scrolling. Visible overflow prevents CM6 from clipping card shadows; do not introduce a second scroll container. */
 .markdown__editor .cm-scroller {
   overflow: visible;
 }
 
 .markdown__editor .cm-content {
   padding: 0;
-  /* Not `inherit`: CM6's own baseTheme() sets `.cm-scroller { font-family:
-   * monospace }` via a StyleModule injected at EditorView construction
-   * time, which wins over this statically-bundled stylesheet regardless of
-   * source order (see editorTheme.ts's doc comment for the same finding
-   * against .cm-activeLine) — `.cm-content` is a child of `.cm-scroller`,
-   * so `inherit` here resolved to that forced monospace, not the app's
-   * font. Setting the token directly bypasses the inherited value. */
+  /* Explicit sans-serif overrides CM6's default monospace scroller font. */
   font-family: var(--font-sans);
   font-size: var(--text-md-body);
   line-height: var(--lh-md-body);
   letter-spacing: var(--ls-md-body);
 
-  /* `.cm-content` is a flex item of `.cm-scroller` (`flex: 2 1 auto`, set
-   * by CM6 itself). Flex items default to `min-width: auto`, which floors
-   * an item at its content's max-content width — it will never shrink
-   * below that no matter how narrow `.cm-scroller` gets. When a line
-   * contains an unbreakable run (e.g. the broken-image hint's
-   * `white-space: nowrap` URL text), that run's full width becomes
-   * `.cm-content`'s permanent floor, overflowing `.cm-scroller` at narrow
-   * viewports and simultaneously preventing that hint's own
-   * `text-overflow: ellipsis` from ever engaging (it's never handed a
-   * width smaller than its content to truncate against). Confirmed by
-   * live measurement: without this rule, `.cm-content` was stuck at
-   * 357.48px regardless of viewport width, `.cm-scroller` overflowed by
-   * that same delta below a 478px window, and the hint's `clientWidth`
-   * equalled its `scrollWidth` (never actually truncated). Setting
-   * `min-width: 0` here removes the flex-item floor and lets `.cm-content`
-   * shrink to `.cm-scroller`'s actual available width, which in turn lets
-   * the hint's existing `text-overflow: ellipsis` do its job. */
+  /* Allow the content flex item to shrink; otherwise long unbroken widgets force the entire editor wider. */
   min-width: 0;
 }
 
-/*
- * No `padding-block` here (deliberately removed — see the earlier
- * architecture investigation this replaces). All spacing between lines
- * is owned entirely by `highlight/blockSeparatorDecoration.ts`'s
- * `Decoration.widget` separators (`.cm-block-separator`, styled inline
- * per-instance by that widget, not here) — a widget never touches this
- * rule or any other `.cm-line` CSS property, which is what lets it
- * coexist with constructs like `.cm-code-block-line`'s own padding with
- * no collision, unlike an earlier per-line-padding-class version of this
- * system.
- */
-/* Ordinary text lines own layout, not a rounded paint surface.
-   Rounding here clips any background at the page's start edge (quote bar).
-   Actual painted surfaces own their own radius below. */
+/* Block separators own vertical spacing; ordinary lines have no padding. */
+/* Do not round ordinary lines: that clips quote bars. */
 .markdown__editor .cm-line {
   padding-block: 0;
   padding-inline: 0;
 }
 
-/*
- * IndentTokenWidget.ts / leadingIndentDecoration.ts's `indentCharDecoration()`
- * — the rendered box for one leading-indentation *character* (one space
- * or one tab; `width` is set inline per instance by the widget, 5px or
- * 20px, since the two kinds differ). An element that `Decoration.replace()`s
- * the character's real text, rather than a mark wrapping it: CM6's own
- * `coordsAtPos` (caret placement) and `posAtCoords` (mouse hit-testing)
- * both measure a replaced range via this element's own box
- * (`getClientRects()`), so this box is the single source of truth for
- * indentation's visual+interactive geometry in both directions — there
- * is no second, real-glyph-based coordinate system for either to
- * disagree with (see IndentTokenWidget.ts's doc comment for the full
- * mechanism).
- *
- * Vertical geometry — `height: auto` + a real (invisible) character +
- * `line-height: normal` + `vertical-align: text-top` — replaces the
- * previous `height: 1em`, which measurably undershot: direct measurement
- * in the real app (16px/1.5-line-height config) found `1em` gives a 16px
- * box while the line's own real-text cursor measures 19px
- * (`coordsAtPos`-reported, not just the line's full 24px line-height —
- * text's own glyph-metric cursor height is smaller than the full line
- * box, matching browsers' own ascent/descent-based cursor sizing, not
- * CSS `line-height`). That 3px shortfall is exactly what produced the
- * reported vertical caret jump moving between indentation and text.
- *
- * The fix does not hardcode either number. An *empty* `inline-block`
- * with `height: auto` collapses to 0 (CSS2.1 §10.6.7) — that's why
- * `1em` existed at all — but `IndentTokenWidget.toDOM()`'s invisible
- * (`color: transparent`, clipped by `overflow: hidden` + the fixed
- * `width`) non-breaking space gives the box the SAME font-metric-driven
- * natural height real text gets, automatically tracking whatever
- * `--text-md-body`/`--lh-md-body` (or a future font/size change) the
- * line actually uses — confirmed directly: with this content and
- * `line-height: normal` (not the line's inherited 24px line height, which
- * overshoots to the full 24px line box), the resulting box height was
- * measured at exactly 19px, matching the real-text cursor's height to
- * the pixel. `vertical-align: text-top` (confirmed empirically to
- * coincide with `text-bottom` here, since the box's height already
- * equals the reference span it's aligned against) then positions that
- * box at exactly the same top/bottom the real-text cursor uses — also
- * measured to the pixel, not assumed from the keyword's name alone.
- */
+/* IndentTokenWidget supplies an invisible character for natural glyph height. Keep its box aligned with the real-text caret. */
 .cm-indent-token {
   display: inline-block;
   height: auto;
@@ -168,12 +62,7 @@
   color: transparent;
 }
 
-/*
- * Heading highlighting PoC (markdownHighlightStyle.ts). Scoped to
- * `.cm-editor` — CM6's own always-present root class — rather than
- * `.markdown-editor` above, since nothing in the DOM currently applies
- * that class; not fixed here as out of scope for this change.
- */
+/* Heading typography */
 .cm-editor .tok-heading1,
 .cm-editor .tok-heading2,
 .cm-editor .tok-heading3,
@@ -220,21 +109,14 @@
   letter-spacing: var(--ls-md-heading-6);
 }
 
-/*
- * Emphasis highlighting (markdownHighlightStyle.ts, tags.emphasis/
- * tags.strong). `***bold italic***` nests one construct's node inside the
- * other's, so both classes land on the innermost span via CM6's own
- * ancestor-class accumulation — no combined `.tok-emphasis.tok-strong`
- * selector needed, `font-style` and `font-weight` apply independently.
- */
+/* CM6 composes emphasis and strong classes on the same span. */
 .cm-editor .tok-emphasis {
   font-family: var(--font-italic);
   letter-spacing: 0;
   font-size: calc(1em * var(--font-italic-scale));
   -webkit-font-smoothing: var(--font-italic-smoothing);
   font-weight: var(--font-italic-weight);
-  /* The scaled glyphs must not make the line taller: `line-height` inherits as a number (1.5), so it would scale with
-     the font and grow every line that holds italics. Zero adds nothing to the line box; the line keeps its own height. */
+  /* Scaled italic glyphs must not enlarge the surrounding line box. */
   line-height: 0;
   font-style: italic;
 }
@@ -264,13 +146,7 @@
   font-weight: 700;
 }
 
-/*
- * Strikethrough (strikethroughMarkerDecoration.ts, tags.strikethrough) and
- * inline code (inlineCodeMarkerDecoration.ts, tags.monospace) — same
- * pattern as emphasis/strong above: the HighlightStyle class styles the
- * always-visible content, marker hiding/reveal is handled entirely by the
- * decoration layer, not CSS.
- */
+/* Inline formatting; marker concealment is owned by decorations. */
 .cm-editor .tok-strike {
   text-decoration: line-through;
 }
@@ -282,87 +158,7 @@
     var(--surface-highlight) 2px 0 0;
 }
 
-/*
- * Inline marker DOM (docs/editor/dom-geometry.md §7, first
- * slice — Emphasis/StrongEmphasis/Strikethrough/Highlight/InlineCode;
- * later extended to Link/Autolink, and — via `liveMarkDecoration.ts`,
- * `wikiLinkLivePreview.ts`, `imageLivePreview.ts`, `embedLivePreview.ts`,
- * and blockquote/list's own decorations — to headings, WikiLink, images,
- * embeds, blockquote, and list markers too, per the marker-color
- * unification pass). Every marker span carries the universal `cm-marker`
- * hook plus its own construct-specific class — one global color rule here,
- * no enumerated per-construct selector list (the exact pattern the retired
- * `.tok-mark`-based rule, since removed, used to require).
- *
- * **`cm-marker--concealed` is now an empty placeholder widget's own class,
- * not a CSS-suppressed real marker (2026-08-27) — see docs/editor-
- * architecture-decisions.md's `Decoration.replace()`-with-widget entry for
- * the full investigation, including the two rejected CSS-only techniques
- * that used to live on this exact rule (near-zero `font-size`, then
- * `transform: scaleX()`).** Neither could get both axes right at once: a
- * CSS technique can only ever *style* the marker's real glyphs, and a real
- * multi-character text run's width and height are governed by the same
- * font metrics, so shrinking one CSS-visible dimension kept breaking the
- * other (near-zero `font-size` → `height: 0`, breaking `drawSelection()`'s
- * selection-rectangle geometry; `transform: scaleX()` → paints small but
- * still reserves its full original layout width, causing progressively
- * more horizontal indentation the more/longer markers a line has, since
- * `transform` never touches the layout box, only paint). Concealment now
- * happens at the decoration layer instead: `inlineLivePreviewParticipants.ts`'s
- * `delimitedInlineRenderer` replaces the marker's source range with
- * `ConcealedMarkerWidget` (`Decoration.replace({widget})`) — a *new*,
- * empty DOM element, not the marker's own text. An empty element's box is
- * authored independently of any glyph's font metrics, so `width: 0` and a
- * normal `height` below are two ordinary, uncontested declarations rather
- * than competing demands on one shrunk text run.
- *
- * Blockquote's marker is unrelated and unaffected — it keeps its normal
- * font size and uses `color: transparent`, because a *reserved* real-
- * character width is exactly what its own migration needed (gutter
- * alignment); an inline marker has no gutter to reserve, and
- * `color: transparent` here would visibly widen the gap around every
- * collapsed construct with an invisible-but-occupied `**`/`~~`/etc —
- * confirmed by measurement (19.5px reserved width) when that alternative
- * was considered for this rule.
- *
- * `height: 1em` (not an explicit pixel value): the widget has no text
- * content of its own, so — unlike a real glyph, whose box height comes
- * from the font regardless of any explicit `height` — an empty
- * `inline-block` with `height` left at `auto` collapses to `0` (CSS2.1
- * §10.6.7: "if it has no in-flow content, the height is zero"), which
- * would silently reintroduce the exact zero-height `drawSelection()` bug
- * this rule exists to prevent. `1em` resolves against whatever `font-size`
- * this element inherits from its actual rendering context — deliberately
- * not set explicitly here, so a marker nested inside a heading (larger
- * `tok-heading1`-`tok-heading6` font-size, see below) or any other sized
- * context automatically gets a proportionally correct height, with zero
- * per-context CSS needed. This does not need to equal the *line's* full
- * `line-height` (`--lh-body`/`--lh-heading-*`) exactly — CM6's
- * `drawSelection()` takes the min/max across every rect it queries on a
- * line, so as long as this box's height is non-zero and in the same
- * ballpark as the surrounding real text's glyph height (not wildly
- * larger, which risks the same inflation this replaces), the line's
- * neighboring real content already establishes the correct bounding
- * rectangle — verified directly in the real app (see the doc entry).
- *
- * `width: 0` is a real, uncontested layout width — not a transform, so
- * sibling content never has a phantom reserved gap to shift around,
- * regardless of how many concealed markers precede it on the line (this
- * is the fix for the progressive-indentation regression the `scaleX()`
- * predecessor had).
- *
- * `display: inline-block` is required for `height` to apply at all — a
- * plain `inline` element's box height is derived from its content model
- * and line-height, not a settable property, and this element deliberately
- * has no content to derive it from.
- *
- * Engaged (no `--concealed` modifier, and no widget at all — a fully
- * different code path, `revealedMarkerRanges`): the marker renders as its
- * own real, source-backed text, at normal size, in `--foreground-tertiary`
- * via the `cm-marker` rule below — see `revealedMarkerRanges` in
- * `inlineLivePreviewParticipants.ts` for why engaged is the one state an
- * inline marker's real text is present in the DOM at all for this family.
- */
+/* ConcealedMarkerWidget needs zero width and nonzero glyph-relative height for CM6 selection geometry. Revealed markers use the shared tertiary colour. */
 .cm-editor .cm-marker {
   color: var(--foreground-tertiary);
 }
@@ -373,68 +169,8 @@
   height: 1em;
 }
 
-/*
- * Blockquote left rule (blockquoteLineDecoration.ts) — the visible "line
- * in front" of quoted content, matching how real Markdown editors mark a
- * blockquote. A block-level `Decoration.line` class, deliberately
- * independent of `blockquoteMarkerDecoration.ts`'s marker-concealment
- * work: this rule renders unconditionally, regardless of whether the `>`
- * marker is currently hidden or revealed — it's presentation of the
- * block, not a Live-Preview reveal-on-engagement construct.
- *
- * Deliberately depth-*un*aware (2026-08-26 milestone reset — a prior
- * version rendered N bars for an N-deep `>>>` quote via per-level
- * `Decoration.widget`s and a `--quote-depth`/`--quote-level`-driven
- * layout; reverted, still visible in git history). Current rule: exactly
- * one bar per physical quote line, at any nesting depth — `>>>>>>>> text`
- * looks identical to `> text`. Nested-depth visual representation is out
- * of scope for this milestone.
- *
- * The bar is painted with background layers, not a generated child or a
- * border. Native WKWebView A/B measurements (2026-12-03) isolated the
- * generated ::before box as the trigger for the first-character jump:
- * the same retained marker moved from x=0 to x=28 and back, with identical
- * computed padding and text-indent; suppressing that box kept x=0.
- * A solid middle and two half-circle caps preserve the standalone pill,
- * full wrapped-line height and flat joins without adding a layout box.
- * The owning line's data-quote-join attribute disables the appropriate cap.
- * Nested quotes still have one bar; the spacer bridge uses the same paint.
- */
-/*
- * Hanging indent (2026-08-28, reinstated) — `padding-left` reserves
- * `--quote-depth` marker-widths of space, and negative `text-indent`
- * pulls only the line's own *first* visual row back out of exactly that
- * much of it (per the CSS spec, `text-indent` never applies to
- * soft-wrapped continuation rows) — so the marker sits in the reserved
- * gutter on the first row, and every wrapped/continuation row lands at
- * the same real content column as the first row's own text, not back at
- * the line's outer left edge.
- *
- * This corrects a real, previously-flagged regression: the 2026-08-27 DOM
- * structure direction removed the equivalent `padding-inline-start`/
- * `text-indent` pairing this file had before, on the theory that the real
- * `.cm-quote-marker` character's own rendered width would reserve enough
- * space on its own — true for a marker's own (first) line, but a
- * `Decoration.mark`'s inline box contributes nothing to *later*,
- * browser-soft-wrapped rows of the same `.cm-line`, which is exactly why
- * removing this rule broke wrapped-quote alignment (confirmed live,
- * screenshot-driven bug report). Re-added, now correctly scoped: this is
- * a per-line multiplier, not a re-introduction of the retired in-flow
- * gutter widget (`QuoteIndentWidget`, still gone) or any manual DOM/JS
- * positioning — `--quote-depth` is computed once, from the syntax tree,
- * by `blockquoteLineDecoration.ts`; the pixel value is pure CSS
- * arithmetic from there.
- *
- * `--quote-depth * var(--md-marker-width)` is exact, not an estimate: unlike
- * an ordered-list marker (real, variable-width text — no safe way to
- * learn its pixel width without a DOM measurement CM6 doesn't allow
- * mid-decoration-build, per the list-block research), a blockquote
- * marker's own box is CSS-forced to exactly `var(--md-marker-width)`
- * regardless of its text (`.cm-quote-marker`'s own `display: inline-block;
- * width: var(--md-marker-width)` below), with the shared marker-text gap.
- * No JS pixel measurement, coordsAtPos or per-frame recomputation.
- * The independently painted bar does not consume any of the gutter.
- */
+/* Quote bars use background layers, not pseudo-elements: WKWebView can shift the first character when a generated box is present. */
+/* Quote depth reserves marker slots; negative indent aligns wrapped content with the first row. */
 .cm-editor .cm-quote-line {
   position: relative;
   padding-left: calc(
@@ -446,34 +182,8 @@
   );
 }
 
-/*
- * List hanging indent (`list/listLineDecoration.ts`, 2026-09-28) — the
- * list-side equivalent of `.cm-quote-line` immediately above, same
- * `padding-left` + negative `text-indent` pairing, for the identical
- * reason: `text-indent` never applies to a browser-soft-wrapped
- * continuation row (per spec), only to a line's own first visual row, so
- * this reserves the gutter for every row and then pulls only the first
- * row's own text back out of it — landing the marker in the gutter and
- * every wrapped row at the same content column the first row's text
- * starts at.
- *
- * Unlike `.cm-quote-line`'s `--quote-depth * var(--md-marker-width)`
- * (a pure depth multiplier, safe only because a quote marker's box is
- * CSS-forced to one constant width regardless of nesting), `--list-indent-px`
- * is a real, per-line pixel value computed in JS
- * (`listLineDecoration.ts`'s `ownListItemIndentPx`) from the owning list
- * item's own leading-whitespace width plus its own marker's real
- * footprint — necessary because an ordered marker's footprint is not a
- * constant (`.cm-ordered-list-marker`'s `min-width` grows for 2+ digit
- * numbers, by an amount that isn't predictable from digit count alone;
- * see `list/listMarkerWidth.ts`'s own doc comment for the live
- * measurement that ruled out a CSS-only formula). `var(..., 0px)`
- * fallback: only lines carrying the class ever set the custom property,
- * so this is defensive, not load-bearing.
- */
-/* A later document line of an item (a Shift+Enter continuation) carries `--list-line-consumed-px`: its own
- * leading spaces are drawn as indent tokens in the marker column, so only those are pulled back, which lands
- * its text on the item's content column. The marker line does not set it and keeps the whole gutter. */
+/* List indentation uses the measured source marker footprint from listLineDecoration.ts. */
+/* Continuation lines pull back only the source indentation they already consume. */
 .cm-editor .cm-list-line {
   padding-left: var(--list-indent-px, 0px);
   text-indent: calc(
@@ -481,24 +191,16 @@
   );
 }
 
-/*
- * The bar also continues through the spacer between two quote lines. Between two paragraphs of one quote
- * (a new empty quoted line after text, a blank quoted line, a list inside a quote) `blockSeparatorDecoration.ts`
- * puts a 6px block widget between the two `.cm-line` elements as its own sibling in `.cm-content`, so without
- * this the bar reads as broken there. `quote line + separator + quote line` can only be one quote: two separate
- * quotes always have a plain, undecorated line between them (a blank line), so this never joins them.
- */
+/* Bridge the separator between consecutive quote lines. */
 .cm-editor .cm-quote-line,
 .cm-editor .cm-quote-line + .cm-block-separator:has(+ .cm-quote-line) {
   --quote-bar-width: var(--space-4);
-  /* The former border radius was clamped to half the 4px width. */
+  /* Clamp the cap to half the bar width. */
   --quote-bar-cap: min(var(--radius-sm), calc(var(--quote-bar-width) / 2));
   --quote-bar-top-cap: var(--quote-bar-cap);
   --quote-bar-bottom-cap: var(--quote-bar-cap);
   --quote-bar-side: left;
-  /* All three layers share the same full-height paint area. The circular
-     caps overlap the straight body, avoiding seams at separately sized
-     background boundaries. Joined ends extend the body to the edge. */
+  /* Overlap circular caps with the straight body to prevent seams. */
   background-image:
     linear-gradient(
       to bottom,
@@ -529,32 +231,7 @@
   --quote-bar-side: right;
 }
 
-/*
- * The marker span — wraps the real `QuoteMark` character(s) (+ its own
- * trailing separator space, if present) via `Decoration.mark`, never
- * `Decoration.replace`. Default state: rendered normally, exactly like
- * ordinary text — this is what the DOM looks like while the line is
- * engaged (caret on it).
- *
- * Color (marker-color unification): `blockquoteMarkerDecoration.ts` now
- * carries `cm-marker` alongside this class, so the tint comes from the
- * shared `.cm-marker` rule above, not a rule declared here — this class
- * supplies only geometry (`display`/`width`/`text-align`/`text-indent`).
- *
- * `text-indent: 0` (2026-08-28, added alongside the hanging-indent
- * reinstatement above): `text-indent` is an inherited property, and
- * because this element is itself `display: inline-block` — establishing
- * its own block-like formatting context for its own single line of
- * content — it would otherwise inherit `.cm-quote-line`'s new negative
- * `text-indent` a *second* time and apply it to its own "> " text,
- * shifting the marker glyph left by the same reserved amount instead of
- * leaving it flush in its box. The block-level hanging indent is already
- * fully determined by this element's own box position (`padding-left`,
- * set by `.cm-quote-line` above); resetting the inherited value here only
- * stops it from being applied a second time to content inside this box —
- * the identical fix `.cm-list-marker` already needed for the same reason
- * during the (since-reset) list rendering work.
- */
+/* Keep real quote source text; reset inherited negative indent inside its marker box. */
 .cm-editor .cm-quote-marker {
   display: inline-block;
   width: var(--md-marker-width);
@@ -564,39 +241,17 @@
   text-indent: 0;
 }
 
-/*
- * Concealed state — added only when the line is *not* engaged. The
- * character is still real, present text (unlike every other
- * marker-hiding construct in this codebase, which uses
- * `Decoration.replace({})` to remove the DOM node entirely — see
- * blockquoteMarkerDecoration.ts's own doc comment for why blockquote is
- * the deliberate exception). `color: transparent` rather than
- * `visibility: hidden`/`display: none`: both of those would also pull it
- * out of native click hit-testing, which is one of the two things this
- * choice is explicitly trading away — kept as `color: transparent` so
- * the tradeoff is visible and testable, not silently masked by a
- * different hiding mechanism that happens to dodge the symptom too.
- */
+/* Transparent text preserves source width and native hit testing. */
 .cm-editor .cm-quote-marker--concealed {
   color: transparent;
 }
 
-/*
- * The content span — wraps a physical quote line's own text, the
- * `marker span → content span` sibling structure the DOM agreement calls
- * for. No rules yet: a styling hook for future per-construct work (e.g.
- * depth-based coloring), not required for current rendering.
- */
+/* Quote content inherits its surrounding colour. */
 .cm-editor .cm-quote {
   color: inherit;
 }
 
-/*
- * A bar that runs into the previous or next quote line is square at that end. Driven by `data-quote-join` on the line
- * itself (`blockquoteLineDecoration.ts`), not by a sibling selector such as `:has(+ .cm-quote-line)`: when the next
- * line stops being a quote line this line's own attribute changes and the end rounds at once, whereas WebKit does not
- * reliably restyle a line because only its sibling changed.
- */
+/* Line-owned join attributes update rounded ends reliably in WebKit; sibling-only invalidation is unreliable. */
 .cm-editor .cm-quote-line[data-quote-join~='prev'] {
   --quote-bar-top-cap: 0px;
 }
@@ -611,51 +266,9 @@
   --quote-bar-bottom-cap: 0px;
 }
 
-/*
- * Fenced code — wrapper-free architecture (2026-09-16 migration; see
- * `docs/decisions/editor-decision-log.md`'s Architecture-B investigation
- * and migration entries). `fencedCodeBlockWrapper.ts`/`EditorView.blockWrappers`
- * has been deleted outright, in three phases: Phase 1 made every one of the
- * wrapper's remaining responsibilities work correctly with `.cm-code-block`
- * carrying **zero** visual-affecting CSS, proving nothing actually depended
- * on the wrapper DOM element existing; Phase 2 deleted the extension/file;
- * Phase 3 removed the separator/tiling workarounds (`blockSeparatorDecoration.ts`'s
- * own `nearestFencedCode`-driven special case, the `node.to - 1` wrapper
- * arithmetic) that existed only to route around it. `FencedCode` is now an
- * ordinary construct with no bespoke boundary handling anywhere.
- *
- * The permanent background, outer radius and inset boundary belong to
- * fencedCodeBackgroundLayer's measured card rectangle, behind selection.
- * Individual line decorations own typography, padding, counter scope and
- * the caret's square active-row overlay only. No per-line radius or
- * border/shadow is needed, including in folded and adjacent blocks.
- *
- * **`counter-reset` needs no shared ancestor.** CSS counters propagate
- * through *document order* among the elements that declare them, not
- * through DOM nesting — a `counter-reset` on `.cm-code-block-line--first`
- * is visible to every later sibling's `counter-increment` until the *next*
- * `counter-reset`, which the following block's own `--first` line already
- * supplies. No wrapper is needed for this to work correctly, including for
- * two directly adjacent (zero-blank-line) fenced blocks.
- *
- * `--code-gutter-digits` is set as an inline `style` on every owned line
- * individually now (`fencedCodeBlockLineDecoration.ts`'s own
- * `gutterDigitsFor`), not inherited down from one wrapper-level attribute —
- * CSS custom properties need no ancestor to exist at all, only to be set
- * on the element(s) that read them.
- */
+/* Fenced code: measured card paint, flat document lines and per-block CSS counters. See fencedCodeBackgroundLayer.ts and fencedCodeBlockLineDecoration.ts. */
 
-/*
- * The fenced-code card's background fill — `fencedCodeBackgroundLayer.ts`'s
- * `RectangleMarker`s, one per visible `FencedCode` block, not one per line.
- * Fully opaque: unlike the translucent background this replaces, there is
- * no selection-visibility tradeoff to make here, since this layer is
- * positioned (by `layer()`'s own ordering, not a z-index declared anywhere
- * in this file) behind `drawSelection()`'s selection highlight rather than
- * in front of it. `pointer-events: none` since this is decorative fill
- * only — CM6's own `.cm-layer` base rule doesn't set this by default (only
- * `user-select: none`), so it's set explicitly rather than assumed.
- */
+/* Measured card background is behind drawSelection and must not intercept input. */
 .cm-editor .cm-fenced-code-bg {
   pointer-events: none;
 }
@@ -687,19 +300,6 @@
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
 }
 
-/*
- * Collapsed state: `fencedCodeBackgroundLayer.ts`'s own `buildMarkers`
- * adds this modifier class using `findFold` (the codebase's one
- * fold-state authority, `fold/foldSemantics.ts`) as the sole source of
- * truth — never a DOM probe for `.cm-foldPlaceholder` (a `:has()` on this
- * marker element can't see it anyway: the placeholder is a sibling
- * inside `.cm-code-block-line`, not a descendant of this layer's own
- * rectangle). The marker's own height already shrinks to the single
- * remaining visible line for a folded block
- * (`fencedCodeVisualBounds`/`fencedCodeBlockGeometry.ts`), so both
- * collapsed and expanded cards share the same surface finish.
- */
-
 .cm-editor .cm-code-block-line {
   position: relative;
   font-family:
@@ -718,39 +318,10 @@
   padding-inline-start: calc(
     var(--space-8) + var(--code-gutter-width) + var(--md-marker-text-gap)
   );
-  /* No max-height/overflow here — reverted 2026-09-12, root cause
-     architectural (CM6's `posAtCoords` has no concept of a second,
-     independent scroll offset). See `docs/decisions/editor-decision-log.md`'s
-     "Fenced code max-height" entry before ever reintroducing
-     `overflow-y`/`overflow-x`/`max-height` on any element in this layout
-     path. */
+  /* Do not add independent scrolling or max-height to fenced code: CM6 coordinate mapping depends on the page scroll owner. */
 }
 
-/*
- * The line number itself — a `::before` pseudo-element, not a per-line
- * decoration widget (`counter()` already gives per-block-reset,
- * blank-line-inclusive, one-per-logical-line numbering for free, with zero
- * JS per line). Positioned inside the padding the previous rule's own
- * gutter reservation carves out — `position: absolute` here never affects
- * layout/flow the way `margin` would, and `.cm-code-block-line`'s own
- * `position: relative` (declared above) is what scopes it to this exact
- * line's box, the same mechanism the language label and Copy button
- * already rely on. `user-select`/`pointer-events: none` keep the number
- * out of clipboard copies and click-to-position hit-testing.
- *
- * **Scoped to `:not(--first):not(--last)` — the block's own fence-marker
- * lines are deliberately never numbered.** `--first`/`--last` mark the
- * physical lines containing the `FencedCode` node's own opening/closing
- * ``` marks (the language-label row and the otherwise-empty closing-fence
- * row) — real document lines this feature's line-ownership already
- * tracks, but not *code* lines a user would ever count as "line 1" of
- * their snippet. Excluding them from both `counter-increment` and this
- * `::before` keeps the visible numbering starting at 1 on the first real
- * content line — while the gutter's own reserved padding (previous rule)
- * still applies to every line, first/last included, so the card's left
- * edge stays flush across the label row, the numbered body, and the
- * closing row.
- */
+/* Number only code content, never the opening or closing fence. */
 .cm-editor
   .cm-code-block-line:not(.cm-code-block-line--first):not(
     .cm-code-block-line--last
@@ -758,12 +329,7 @@
   counter-increment: cm-code-block-line;
 }
 
-/*
- * `counter-reset` lives here, on `--first` specifically, not on a shared
- * block-level ancestor — see this rule-group's own top-of-section doc
- * comment for why that's sufficient (CSS counters propagate through
- * document order among flat siblings, not through DOM nesting).
- */
+/* Reset the counter on each opening fence, including adjacent blocks. */
 .cm-editor .cm-code-block-line--first {
   counter-reset: cm-code-block-line;
 }
@@ -783,18 +349,7 @@
   pointer-events: none;
 }
 
-/*
- * Current-line highlight (2026-09-11) — the one line containing the caret,
- * only while the caret is inside *this* fenced block
- * (`fencedCodeBlockLineDecoration.ts` computes `--active` from
- * `selection.main.head`'s own nearest `FencedCode` ancestor, head-only —
- * not every line touched by a multi-line selection, which the selection
- * layer already highlights on its own). Deliberately no separate gutter
- * background token: this rule paints the *entire* line box, which already
- * includes the gutter's reserved `padding-inline-start` region above (the
- * gutter isn't a separate element), so the highlight extends continuously
- * from the line number through the code content in one paint.
- */
+/* The active code line includes the gutter in its selection surface. */
 .cm-editor .cm-code-block-line.cm-code-block-line--active {
   background: var(--surface-selected);
 }
@@ -808,37 +363,14 @@
   color: var(--foreground-primary);
 }
 
-/*
- * `--first`/`--last` never carry a gutter number (excluded from
- * `counter-increment`/the `::before` number above — they're the
- * fence-marker lines, not code content, see that rule's own comment), so
- * the base rule's wide `padding-inline-start` gutter reservation is dead
- * space on exactly these two lines — reverted back to the plain
- * `--space-12` every other side already uses. Same specificity as the
- * base rule (one class each) and declared after it, so source order alone
- * is what makes this win — consistent with how this file already lets
- * `padding-inline-start` override part of a shorthand elsewhere.
- */
+/* Fence rows have no line-number gutter. */
 .cm-editor .cm-code-block-line--first,
 .cm-editor .cm-code-block-line--last {
   padding-inline-start: var(--space-12);
   padding-block: var(--space-6);
 }
 
-/*
- * The header's icon — the same `code.svg` the shared icon set has, in the same box as an embed header's icon
- * (`--md-marker-width` x `--md-marker-height`, a `--icon-md` glyph centred in it, tertiary colour, followed by
- * `--md-marker-text-gap`), at the shared content origin (the card paint extends outside that origin)
- * and with the text after it starting where an embed's title starts.
- *
- * A `::before` on the block's first line: that line exists for every fenced block — with or without a language,
- * expanded or folded (a fold only hides the later lines) — so no widget or decoration is involved, the document
- * and its positions are untouched, and the icon stays while the raw fence is shown for editing (the text keeps
- * its place, so engaging the block does not shift it). `position: absolute` takes no part in layout, like the
- * line numbers below; the room for it is `padding` on the line, never `margin`, per this codebase's permanent
- * fenced-code layout rule. `pointer-events`/`user-select: none` keep it out of hit-testing and clipboard copies.
- * A mask of the SVG file itself (like the wavy rule's mask) so the shape is `code.svg`'s and the colour a token.
- */
+/* Opening-fence icon uses the shared SVG mask and marker slot; it is decorative and does not enter text flow. */
 .cm-editor .cm-code-block-line--first {
   padding-inline-start: calc(
     var(--space-6) + var(--md-marker-width) + var(--md-marker-text-gap)
@@ -862,13 +394,7 @@
   user-select: none;
 }
 
-/*
- * While the opening fence itself is being edited (`.cm-code-block-line--editing-fence`, set by
- * `fencedCodeBlockLineDecoration.ts` when the caret is on that line and the raw fence is showing) the header is
- * Markdown, not a rendered header: the icon steps aside and the line goes back to the padding it had before the
- * icon, so the raw fence sits where it always did. Writing code in the body, or a caret on the closing fence,
- * never sets the class, so the icon stays; a collapsed block keeps it too unless its own fence is being edited.
- */
+/* When editing the raw opening fence, hide the icon and restore source padding. */
 .cm-editor .cm-code-block-line--first.cm-code-block-line--editing-fence {
   padding-inline-start: var(--space-12);
 }
@@ -885,16 +411,7 @@
   padding-block: 0;
 }
 
-/*
- * Reserves room for Copy and Actions (now the only two persistent controls
- * — Format moved into the Actions menu in the wrapper-removal migration,
- * see this file's own doc comment on `.cm-code-block-copy` above) in the
- * block's first line so a long raw fence/info string doesn't render
- * underneath them. Kept unconditional so nothing shifts when they toggle
- * visibility in the folded state. Both sit side by side inside the same
- * inset (Copy, then Actions — left to right, see both rules above), not
- * stacked, so the reserved width doesn't need to grow per button.
- */
+/* Reserve header space for Copy and Actions even when hidden. */
 /* The embedded document never shows independent code controls, so it
  * must not reserve their header space either. */
 .cm-editor
@@ -902,25 +419,7 @@
   padding-inline-end: var(--space-64);
 }
 
-/*
- * Friendly language label (`fencedCodeLanguageLabelDecoration.ts`,
- * `FencedCodeLanguageLabelWidget`) — the at-rest replacement for a fenced
- * code block's raw `CodeInfo` text (`js` → `JavaScript`, the canonical
- * `LanguageDescription.name` — see `fencedCode/fencedCodeLanguages.ts`'s
- * own doc comment). Plain, quiet text — not a pill/badge — matching the
- * restrained, text-only style every other marker-adjacent label in this
- * editor already uses.
- *
- * **Left-aligned, in normal inline flow (2026-09-10 correction) — no
- * `position`, no offset.** The widget already replaces `CodeInfo` at its
- * own real document position (`fencedCodeLanguageLabelDecoration.ts`
- * never moved) — right where the user originally typed the language, just
- * after the (concealed) opening fence. The previous version pulled it out
- * to the top-right via `position: absolute` to sit next to the Copy
- * button; this reverts that positioning only, leaving the widget's own
- * insertion point and the fence-conceal/reveal behavior around it
- * untouched.
- */
+/* The language widget stays in normal inline flow at the source position. */
 .cm-editor .cm-code-block-language {
   color: var(--syntax-code-label);
   font-size: var(--text-ui-caption);
@@ -928,29 +427,7 @@
   letter-spacing: var(--ls-md-body);
 }
 
-/*
- * Copy-to-clipboard control (`fencedCodeCopyButtonDecoration.ts`,
- * `FencedCodeCopyButtonWidget`) — reuses `.cm-media-control`'s existing
- * icon-button chrome (`mediaPresentation/MediaFloatingControls.css`)
- * unchanged; this rule only pulls it out of its inline insertion point
- * (`Decoration.widget`, positioned right after the language text/opening
- * fence on the document's own first physical line) into the card's visual
- * top-right area, via `position: absolute` scoped to the owning
- * `.cm-code-block-line`'s own `position: relative` above. Sits one
- * button-width in from the edge, immediately left of Actions.
- *
- * **Hidden by default, in both expanded and collapsed state — revealed by
- * the same shared `.cm-fenced-code-hovering` class the fold toggle above
- * uses (2026-09-17, superseding the previous "persistently visible while
- * expanded" decision).** `fencedCodeHoverMouseHandlers.ts` applies that
- * class to Copy/Actions/the fold toggle together, from one hover
- * detection against the owning `FencedCode` node's full range — not
- * three independent mechanisms, and not a per-state (expanded vs.
- * collapsed) special case: for a collapsed block, "hover the one
- * remaining visible line" and "hover the block" are already the same
- * event by construction, so the identical class covers both without
- * distinguishing them.
- */
+/* Copy shares the media control chrome; it is positioned beside Actions. */
 .cm-editor .cm-code-block-copy {
   position: absolute;
   top: var(--space-6);
@@ -964,15 +441,7 @@
   color: var(--foreground-primary);
 }
 
-/*
- * "More actions" control (`fencedCodeActionsButtonDecoration.ts`,
- * `FencedCodeActionsButtonWidget`) — same `.cm-media-control` chrome,
- * same shared-hover-class treatment as Copy above. Sits at the card's
- * actual top-right corner (`right: var(--space-6)`, no added offset) —
- * Copy sits one button-width further left. Every fenced block gets this
- * button, regardless of language: Format code, Change Language, Download
- * code, and Remove all live inside its menu (`FencedCodeActionsMenu.tsx`).
- */
+/* Actions sits at the card's top-right corner. */
 .cm-editor .cm-code-block-actions {
   position: absolute;
   top: var(--space-6);
@@ -982,18 +451,7 @@
   transition: opacity 120ms ease;
 }
 
-/*
- * Reveal, uniform across expanded and collapsed: the shared hover class
- * (see both rules above); keyboard focus landing anywhere on the opening
- * line (Tab reaches these controls one at a time, always via that line,
- * so `:focus-within` scoped to it — not `:has(.cm-foldPlaceholder)`,
- * unconditional — covers keyboard access without needing hover at all);
- * or, for Actions specifically, its own menu being open
- * (`--menu-open`/`--active`, toggled by `MarkdownEditor.tsx`'s
- * `setFencedCodeMenuButtonOpen` — needed because `FencedCodeActionsMenu`'s
- * `Overlay` is a portal outside this line's own DOM subtree, so neither
- * `:focus-within` nor the hover class survives focus moving into it).
- */
+/* Reveal controls on block hover, keyboard focus or while their portalled menu is open. */
 .cm-editor .cm-code-block-copy.cm-fenced-code-hovering,
 .cm-editor .cm-code-block-line--first:focus-within .cm-code-block-copy,
 .cm-editor .cm-code-block-copy.cm-code-block-copy--menu-open,
@@ -1004,14 +462,7 @@
   pointer-events: auto;
 }
 
-/*
- * Source-backed list marks share a start-aligned inline box and reset the
- * inherited hanging indent. Fixed markers reserve slot + gap; ordered
- * numbers can grow to fit their source text. listMarkerWidth.ts owns the
- * matching width calculation. No inner optical padding or flex centring.
- * The class cm-list-marker is a shared presentation hook for ordered
- * and emoji marks; bullet glyph painting uses its own hook below.
- */
+/* Source-backed markers retain their geometry; listMarkerWidth.ts owns matching width calculations. */
 .cm-editor .cm-list-marker,
 .cm-editor .cm-bullet-list-marker {
   display: inline-block;
@@ -1034,41 +485,7 @@
   min-width: var(--md-list-marker-width);
 }
 
-/*
- * The task checklist checkbox (`taskCheckboxDecoration.ts`,
- * `TaskCheckboxWidget.ts`, 2026-09-01) — a real `Decoration.replace`
- * widget standing in for the raw `[ ]`/`[x]`/`[X]` `TaskMarker` text
- * (unlike bullets/ordered markers above, which stay real, unreplaced
- * source text; see that file's own doc comment for why: a 3-character
- * source range collapsing to one visual glyph has no established
- * transparent-text-plus-`::before` treatment). Styled to match the
- * project's `Checkbox` component (`apps/app/src/components/checkbox/Checkbox.tsx`)
- * exactly — same colors and hover/focus behavior — by reusing the SVG icons
- * and CSS design tokens (`--accent`, `--foreground-tertiary`) rather
- * than inventing a new visual.
- *
- * Button element (not just the span) — allows proper semantic HTML
- * (`type="button"`) and native keyboard/focus affordances. `display:
- * inline-flex` aligns the SVG vertically; its horizontal position is start. `width`/`height` both set to `--md-marker-width`
- * to align with every other list marker in the editor (bullets, ordered
- * numbers) — the checkbox occupies the same box as those markers, so they
- * all have consistent column alignment across mixed-list lines. `aspect-ratio: 1`
- * ensures square geometry regardless of rounding in `--md-marker-width` calculations.
- * `padding: 0`, `margin: 0`, `border: none`, `background: transparent`:
- * explicit reset for browser default button styling.
- *
- * `color: var(--foreground-tertiary)` on unchecked, `color: var(--accent)`
- * on checked (managed by `TaskCheckboxWidget.ts`'s SVG rendering and
- * `aria-checked` state) — the SVG uses `fill="currentColor"`, so the
- * checkbox's color changes based on the button's own `color` style, same
- * pattern the Checkbox component uses.
- *
- * Reusing `--md-marker-width`, `--accent`, and other CSS variables from
- * the design system ensures this widget remains visually synchronized with
- * the app's existing checkboxes and list markers if those variables are ever
- * updated. `transition` matches the Checkbox component's own smooth color
- * transitions for state changes.
- */
+/* TaskCheckboxWidget replaces the source task marker; match shared checkbox appearance and marker geometry. */
 .cm-editor .cm-task-checkbox {
   display: inline-flex;
   align-items: center;
@@ -1099,48 +516,12 @@
   color: var(--accent);
 }
 
-/* Dim completed task content. Superseded from a
- * `.cm-line:has(.cm-task-checkbox[aria-checked='true'])` line-level rule
- * to `cm-task-completed`, a single ancestor `Decoration.mark` applied by
- * `taskCompletedContentDecoration.ts` over the checked `Task` node's
- * whole content range — plain text and the WikiLink/Tag/Date widget
- * family alike sit *inside* this one mark; none of them additionally
- * carry the class on their own root (a widget-level composition of this
- * class via `isNodeOnCompletedTask` used to exist in each widget's own
- * renderer, per docs/decisions/editor-decision-log.md's "Inline
- * formatting composition at the token level" — **removed 2026-09-13**:
- * it doubled up the class on two nested elements for one occurrence,
- * which compounds non-idempotent styling like this rule's `color`/`opacity`
- * in a way plain specificity can't resolve; `cm-task-completed` is now
- * exclusively this ancestor mark, for every construct).
- *
- * Because of that, `color` alone would only dim plain text for free
- * (`color` is inherited) — it would silently lose to `.tok-wikilink`/
- * `.tok-tag`/`.tok-date`'s own explicit `color` declarations, which sit on
- * the widget's own root `<span>`, a descendant of the mark, not the mark
- * itself. The `span:not(.tok-code)` descendant selector exists to reach
- * those roots deliberately: two classes beat their one-class `color` rule
- * on specificity, so the dimming actually shows up on the widget family
- * too, without either widget needing its own `cm-task-completed`.
- * `.tok-code` is carved out because inline code already has its own
- * background/foreground pairing that a flat `color` override would break
- * inside a completed task; `opacity` dims it instead, uniformly, without
- * touching either color. */
+/* The completed-content mark dims descendants as well as plain text, including inline widgets. */
 .cm-editor .cm-task-completed,
 .cm-editor .cm-task-completed span {
   color: var(--foreground-tertiary);
   text-decoration-color: var(--foreground-tertiary);
 }
-
-/* use the below if you want code block accent color */
-
-/* .cm-editor .cm-task-completed,
-.cm-editor .cm-task-completed span:not(.tok-code) {
-  color: var(--foreground-tertiary);
-}
-.cm-editor .cm-task-completed .tok-code {
-  opacity: var(--opacity-high);
-} */
 
 .cm-editor .cm-task-checkbox:disabled {
   opacity: var(--opacity-disabled);
@@ -1153,12 +534,7 @@
   flex-shrink: 0;
 }
 
-/*
- * Keep the real bullet source text and its caret/selection geometry.
- * The generated glyph is still needed for * -> •, Preserve bullet style,
- * and the separately sized optical glyph. It is not a centring wrapper.
- * Paint from the start of the same box without changing its footprint.
- */
+/* Paint the optical bullet over transparent source text without altering caret or selection geometry. */
 .cm-editor .cm-bullet-list-marker--glyph {
   position: relative;
   color: transparent;
@@ -1181,15 +557,7 @@
   font-weight: 900;
 }
 
-/*
- * Preserve bullet style off (`data-markdown-bullet-style="dot"` on the root,
- * `preserveBulletStylePreference.ts`): `-` and `+` paint the same dot `*`
- * always paints — the `--dot` rule above, same weight and offsets — instead of
- * themselves. Presentation only: the real, transparent marker text is untouched,
- * so the source keeps its `-`/`+`, and the box, padding and hanging-indent
- * geometry are unchanged (the `::before` is absolutely positioned inside the
- * same marker box).
- */
+/* Preserve source syntax when the dot-style preference changes glyph paint. */
 :root[data-markdown-bullet-style='dot']
   .cm-editor
   .cm-bullet-list-marker--dash::before,
@@ -1200,21 +568,7 @@
   font-weight: 900;
 }
 
-/*
- * Resting horizontal rule (horizontalRuleDecoration.ts) — `font-size`/
- * `line-height: 0` remove the line's own text-metric height (its raw
- * `---`/`***`/`___` text is replaced to nothing when not engaged). The
- * divider isn't painted with `border-top`: a border sits flush at the box's top edge,
- * which can't be centered by padding alone. Instead, `padding` (real block
- * layout CM re-measures normally — not a raw `height` override, which
- * risks drifting from CM's own layout/coordinate measurements) supplies
- * the ~24px resting height, and the `::after` pseudo-element — outside the
- * editable text flow, so it can't interfere with cursor placement — paints
- * the 1px line centered within it. When engaged, the raw marker text
- * reveals again and this class no longer applies at all (see
- * horizontalRuleDecoration.ts), so none of this resting styling carries
- * over.
- */
+/* Collapsed dividers use real padding for CM6 line measurement and an absolutely centred decorative rule. */
 .cm-editor .cm-hr-line {
   position: relative;
   font-size: 0;
@@ -1233,25 +587,7 @@
   transform: translateY(-50%);
 }
 
-/*
- * Resting wavy horizontal rule (`~---~`, horizontalRuleDecoration.ts +
- * wavyHorizontalRuleSyntax.ts) — the same ~24px collapsed-line box as
- * `.cm-hr-line` above (kept as its own self-contained class rather than
- * composed with it, so each variant's rule stays independently readable),
- * with the wave painted via `mask-image` instead of a flat `background`:
- * the mask's shape comes from the exact WavyDivider tile geometry (16×6,
- * `M0 3 C4 3, 4 1, 8 1 S12 3, 16 3`, 1.2px round-capped stroke), repeated
- * seamlessly with `mask-repeat: repeat-x`, but the *color* that shows
- * through it is a real CSS value (`background-color: var(--surface-tertiary)`)
- * — masks don't inherit `currentColor`/custom properties from the
- * embedding page into the mask source itself, so token/theme reactivity
- * has to come from what's being masked, not from the SVG. The SVG's own
- * stroke is opaque white purely so the default luminance-mode mask treats
- * it as "visible" (white = full luminance) against a transparent (0
- * luminance) background — that white never actually reaches the screen.
- * Same absolute-`::after`-outside-the-text-flow technique as `.cm-hr-line`
- * for centering without affecting the 24px box height.
- */
+/* Wavy divider */
 .cm-editor .cm-hr-line-wavy {
   position: relative;
   font-size: 0;
@@ -1278,23 +614,7 @@
   mask-position: left center;
 }
 
-/*
- * Resting double horizontal rule (`=---=`, horizontalRuleDecoration.ts +
- * doubleHorizontalRuleSyntax.ts) — same ~24px collapsed-line box and
- * single-`::after`-pseudo convention as `.cm-hr-line`/`.cm-hr-line-wavy`
- * above. The two 1px lines are one box's `border-top`/`border-bottom`
- * rather than two separate pseudo-elements (there's only one `::after`
- * available per line decoration); `box-sizing: border-box` makes the 5px
- * `height` include those borders, so the transparent gap between them is
- * exactly `height` minus the two 1px borders — 3px, a small gap balanced
- * against the two 1px rules without competing with the wavy variant's 6px
- * footprint. Centered the same way as the other two variants: `top: 50%`
- * + `translateY(-50%)` against this same border box, so the midpoint
- * between the two borders lands on the line's vertical center — without
- * `border-box`, the ambient `content-box` sizing would center the
- * *content* box instead and visibly bias the pair upward by half the
- * combined border width.
- */
+/* Double divider */
 .cm-editor .cm-hr-line-double {
   position: relative;
   font-size: 0;
@@ -1315,21 +635,7 @@
   transform: translateY(-50%);
 }
 
-/*
- * Resting dotted horizontal rule (`.---.`, horizontalRuleDecoration.ts +
- * dottedHorizontalRuleSyntax.ts) — same ~24px collapsed-line box and
- * single-`::after`-pseudo `mask-image` technique as `.cm-hr-line-wavy`
- * above (rather than a CSS `border-top: dotted` line, whose dot size/
- * spacing/roundness isn't controlled and varies by browser): the mask's
- * shape is a single 2px-diameter circle in a 6px-wide tile, repeated with
- * `mask-repeat: repeat-x` for small, evenly spaced, subtle dots — kept
- * deliberately smaller than the wavy variant's 16px tile so the dots read
- * as dots rather than a dashed line. Same reasoning as `.cm-hr-line-wavy`
- * for why the *color* comes from `background-color` rather than the SVG's
- * own (opaque-white-for-luminance-masking-only) stroke, and why centering
- * uses `top: 50%` + `translateY(-50%)` against this pseudo-element's own
- * (dot-diameter-sized) height.
- */
+/* Dotted divider */
 .cm-editor .cm-hr-line-dotted {
   position: relative;
   font-size: 0;
@@ -1356,79 +662,7 @@
   mask-position: left center;
 }
 
-/*
- * Resting *labeled* dividers (`---Text---`, `~---Text---~`, `=---Text---=`,
- * `.---Text---.`, `horizontalRuleDecoration.ts` + `DividerLabelWidget.ts`)
- * — unlike the unlabeled variants above, these render a real `DOM` widget
- * rather than a pure-CSS `::after` line, because they carry real, dynamic
- * label text that CSS alone can't paint. `.cm-hr-labeled-line` is the
- * `Decoration.line` class (deliberately *not* `font-size: 0`/
- * `line-height: 0` like `.cm-hr-line` — this line has real text content to
- * lay out at normal metrics); `padding: 0` matches `.cm-line`'s own
- * baseline exactly, so a labeled divider's block height is the label
- * text's ordinary ~24px line-height, same as any other line, no extra
- * padding added. `.cm-hr-labeled` is the widget's own root: `inline-flex`,
- * not `flex` — a `flex` span *blockifies* (CSS Display 3), which would
- * force CM6's `cm-widgetBuffer` cursor-anchor `<img>`s either side of the
- * widget onto their own separate line boxes instead of sharing this one,
- * stacking three ~24px boxes into a 72px line (confirmed exactly this way
- * via a live DOM inspection before switching to `inline-flex`). Two equal-
- * `flex: 1 1 auto` rule segments around a centered, non-growing label
- * mean the label sits centered between the two rule sections by
- * construction, with `gap` giving it breathing room from each rule rather
- * than touching it.
- *
- * `height`/`vertical-align: top` on `.cm-hr-labeled` are both load-bearing
- * for vertical centering, not decorative: an inline-flex box's own height
- * is intrinsic (tallest child — here the label text, ~16px), and its
- * default `vertical-align: baseline` positions that intrinsic box against
- * the surrounding text's baseline, not the geometric center of the 24px
- * line box — confirmed by direct measurement (widget top sat 7px below
- * the line's top with only 1px left below it, nowhere near centered,
- * despite `align-items: center` correctly centering the rule/text
- * children *relative to each other* inside that undersized box). Setting
- * `height` to the exact same line-height the line box itself uses
- * (`--lh-md-body` — the same token used by `.cm-content`, so this tracks
- * future line-height changes automatically rather than hardcoding `24px`)
- * makes the widget's own box exactly as tall as the line; `vertical-align:
- * top` then aligns that box's top edge to the line box's own top edge
- * (the correct anchor once the two heights are equal, since a `top`-
- * aligned box of full line-height cannot be positioned anywhere else
- * within the line). With the box now spanning the full 24px,
- * `align-items: center` centers the rule/text children within the real
- * 24px, not the previous undersized intrinsic box.
- *
- * `contain: inline-size` is load-bearing for long labels, not an
- * optimization hint — without it, an extremely long label blew out
- * horizontal scrolling for the *entire* editor, not just its own line.
- * Root cause, confirmed by direct measurement: CM6's `.cm-content` is a
- * flex item (of `.cm-scroller`'s row layout) whose own `min-width`
- * defaults to `auto`, which resolves to the *min-content* size of its
- * descendants — and a `white-space: nowrap` label's min-content size is
- * its full, un-truncated text width, no matter what `max-width`/
- * `overflow: hidden`/`text-overflow` are set on it (those only govern
- * *rendering* once a definite width exists; percentages and overflow
- * clipping are both ignored during an intrinsic min-content query, and
- * `min-width: 0` on the label itself only overrides shrink behavior
- * inside its *own* immediate flex container, `.cm-hr-labeled` — it does
- * not zero out that container's own min-content contribution one level
- * further up, to `.cm-content`). The label's full text width was
- * therefore bubbling all the way up to `.cm-content`'s own auto
- * min-width, forcing the *entire document* — every line, not just the
- * labeled one — to a multi-thousand-pixel width (confirmed: every
- * `.cm-line`, including plain paragraph lines, reported the identical
- * inflated width). `contain: inline-size` (CSS Containment, applied to
- * `.cm-hr-labeled` — the widget root, not the label span) makes this
- * element opaque to that query: ancestors computing intrinsic size treat
- * its contribution as sized by its own specified/auto size, never by its
- * descendants' actual content. This does not disturb real, definite-width
- * layout at all (confirmed: short labels still size to their own content
- * with no forced stretching, long labels still cap at `max-width: 60%`
- * with ellipsis, rule segments still flex into whatever's left) — it only
- * suppresses the *intrinsic-size query* CM6 performs to size
- * `.cm-content` itself, which is exactly, and only, the thing that was
- * wrong.
- */
+/* Labelled dividers must stay inline-flex for CM6 cursor buffers. Full line height and top alignment centre the label; inline-size containment prevents long labels expanding the editor. */
 .cm-editor .cm-hr-labeled-line {
   padding: 0;
 }
@@ -1443,26 +677,7 @@
   contain: inline-size;
 }
 
-/*
- * `flex: 0 1 auto` + `min-width: 0` + `max-width: 60%`: the label normally
- * sizes to its own content (`flex-basis: auto`, no `flex-grow`), but two
- * escape hatches keep a long label from ever pushing the divider's total
- * width past the line — `max-width: 60%` (relative to `.cm-hr-labeled`'s
- * own 100%-of-line width, so it's responsive to the editor's actual
- * width, not a fixed pixel cap) hard-clamps it to roughly 60% of the
- * divider even when both rule segments have already shrunk to `0`, and
- * `flex-shrink: 1` (plus `min-width: 0`, overriding the flex item default
- * `min-width: auto` which would otherwise floor the item at its own
- * content width and defeat both the shrink *and* the `overflow`/
- * `text-overflow` below) lets it shrink further still if even 60% would
- * overflow an extremely narrow editor. `white-space: nowrap` +
- * `overflow: hidden` + `text-overflow: ellipsis` then visually truncate
- * whatever doesn't fit inside whichever of those two caps ends up
- * binding — purely a rendered-`textContent` clipping effect on this one
- * span; the underlying Markdown source (`state.doc`) is never touched,
- * exactly like the collapsed-line CSS techniques above never touch the
- * source they visually hide.
- */
+/* Shrink and truncate long labels without affecting document width or source text. */
 .cm-editor .cm-hr-labeled__text {
   flex: 0 1 auto;
   min-width: 0;
@@ -1476,18 +691,14 @@
   letter-spacing: var(--ls-md-body);
 }
 
-/*
- * Straight kind's rule segment: a plain 1px bar, the same visual weight as
- * `.cm-hr-line::after` above, just as a real flex child instead of a
- * pseudo-element.
- */
+/* Straight divider segment */
 .cm-editor .cm-hr-labeled__rule {
   flex: 1 1 auto;
   height: 1px;
   background: var(--md-divider-color);
 }
 
-/* Wavy kind's rule segment — identical mask technique to `.cm-hr-line-wavy::after` above, applied to the real flex child instead of a pseudo-element. */
+/* Wavy divider segment */
 .cm-editor .cm-hr-labeled--wavy .cm-hr-labeled__rule {
   height: 6px;
   background: none;
@@ -1502,7 +713,7 @@
   mask-position: left center;
 }
 
-/* Double kind's rule segment — identical border-pair technique to `.cm-hr-line-double::after` above, applied to the real flex child instead of a pseudo-element. */
+/* Double divider segment */
 .cm-editor .cm-hr-labeled--double .cm-hr-labeled__rule {
   height: 6px;
   box-sizing: border-box;
@@ -1511,7 +722,7 @@
   border-bottom: 1px solid var(--md-divider-color);
 }
 
-/* Dotted kind's rule segment — identical mask technique to `.cm-hr-line-dotted::after` above, applied to the real flex child instead of a pseudo-element. */
+/* Dotted divider segment */
 .cm-editor .cm-hr-labeled--dotted .cm-hr-labeled__rule {
   height: 2px;
   background: none;
@@ -1546,91 +757,14 @@
   cursor: pointer;
   text-indent: 0;
   padding-inline: var(--space-3);
-  text-indent: 0;
 }
 
-/* `.tok-wikilink` is a plain, fragmentable inline element — deliberately
- * *not* `inline-flex`/`inline-block` (2026-09-27 change; see
- * `WikiLinkWidget.ts`'s own doc comment and `STRIKETHROUGH_PROTECTED_NODE_NAMES`
- * in `inlineLivePreviewParticipants.ts`), so a long WikiLink title wraps
- * across lines with surrounding prose the same way `.tok-link` already
- * does, instead of the whole widget jumping to the next line as one
- * unbreakable unit. `.tok-wikilink__icon-wrap` below keeps its own
- * `inline-flex` — that's fine to stay atomic, since it's a small fixed-size
- * icon glyph that was never meant to fragment — but the outer element it
- * sits inside must not be, since it can carry an arbitrarily long title.
- * Losing atomicity here does *not* reopen the ancestor-`.tok-strike`
- * propagation issue that atomicity used to (incidentally) block: struck
- * WikiLinks get their strikethrough from a self-composed `tok-strike` class
- * on this element's own root (via `collectActiveInlineClasses`,
- * `wikiLinkLivePreview.ts`), and `Strikethrough`'s own renderer excludes
- * `WikiLink` from ever wrapping it in an *ancestor* `.tok-strike` span in
- * the first place (`STRIKETHROUGH_PROTECTED_NODE_NAMES`) — the same
- * sibling-not-descendant structure `.tok-link` uses, not CSS atomicity.
- *
- * `align-items`/`gap` (flex-only properties) that used to live on this rule
- * are gone with the flex layout; `.tok-wikilink__icon-wrap`'s own
- * `vertical-align`/`margin-inline-end` (below) now do that alignment and
- * spacing job instead, scoped to the one piece that still needs it.
- *
- * A `.tok-strike .tok-wikilink` descendant-selector rule and a completed-task
- * descendant-selector rule used to live here too — both superseded by
- * inline-formatting composition at the token level (see
- * docs/decisions/editor-decision-log.md, "Inline formatting composition at
- * the token level"): WikiLink/Tag/Date's own widgets now carry
- * `collectActiveInlineClasses`'s enclosing delimited-mark content classes
- * (including `tok-strike`) directly on their own root element, so the
- * plain, unqualified `.tok-strike` rule already applies with no ancestor
- * selector at all, correct at any nesting depth/order/combination by
- * construction.
- *
- * The completed-task rule specifically —
- * `.cm-line:has(.cm-task-checkbox[aria-checked='true']) .tok-wikilink` —
- * removed for the same "compose directly" reason at the time
- * (`isNodeOnCompletedTask` in `taskEngagement.ts` made `cm-task-completed`
- * exactly as tree-derivable as `collectActiveInlineClasses`'s own classes,
- * via `Task`'s own children per `@lezer/markdown`'s `TaskList` extension).
- * That direct composition was itself later removed (2026-09-13): putting
- * `cm-task-completed` on both the widget's own root *and*
- * `taskCompletedContentDecoration.ts`'s ancestor mark double-applied it
- * for one occurrence, breaking non-idempotent styling (`color`/`opacity`,
- * unlike this file's `text-decoration-line` cases, which are idempotent
- * under double application). The completed-task case is now handled by
- * that ancestor mark's own `span:not(.tok-code)` descendant-selector rule
- * (below, near `.cm-task-completed`'s definition) reaching the widget's
- * root from the outside — a deliberate return to a descendant selector,
- * not a regression, since `color` (unlike `text-decoration-line`) needs
- * one to beat the widget's own explicit `color` on specificity anyway.
- *
- * Verified live across `~~[[Page]]~~`/`~~**[[Page]]**~~`/
- * `**~~[[Page]]~~**`/`~~==**[[Page]]**==~~` (Strikethrough composition)
- * and `- [x] ~~**[[Page]]**~~` (completed-task dimming), and the
- * equivalent Tag/Date cases. */
+/* WikiLinks stay fragmentable inline text so long titles wrap and composed strikethrough works. */
 
-/* A WikiLink's own identity icon — emoji if assigned, else its page type's
- * default icon (`WikiLinkWidget.ts`'s own `PAGE_IDENTITY_ICON_BY_KIND`
- * usage) — the same emoji-or-default pairing `.cm-note-embed__icon-wrap`
- * renders for a note embed's header, via the identical shared
- * `resolution.icon`/`resolution.emoji` data. Sized in `em` (unlike the note
- * embed header's fixed marker slot) since this sits inline within running
- * text at the surrounding font size, not a fixed-height block header.
- * **Corrected 2026-09-27**: every status — resolved, unresolved, ambiguous —
- * renders this same icon-wrap now (`WikiLinkWidget.ts`'s own `toDOM`),
- * using the generic default `'note'` icon when there's no real resolved
- * page to derive a type-specific one from; this rule is no longer
- * resolved-only. */
-/* `vertical-align`/`margin-inline-end` take over the alignment/spacing job
- * `.tok-wikilink`'s own `align-items`/`gap` used to do before that element
- * stopped being a flex container (see its own rule's comment, above) —
- * this icon-wrap is now the only atomic inline-level box in a WikiLink, so
- * it's the one that needs a line-box `vertical-align` to sit correctly
- * against the surrounding text baseline. `flex: none` (a flex-*child*
- * property) is gone with it: this box is no longer inside a flex container,
- * only a flex container itself for centering its own glyph. */
+/* Identity icons use the shared marker slot; only the icon box is atomic. */
+
 .tok-wikilink__icon-wrap {
-  /* No `position: relative`: nothing inside is positioned against this box, and in WKWebView a relatively
-   * positioned icon left its old paint behind when text before the link was deleted, while the DOM geometry
-   * was already correct. */
+  /* Avoid relative positioning here: WKWebView can leave stale icon paint after preceding text is deleted. */
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1640,13 +774,7 @@
   height: 1lh;
 }
 
-/* Emoji icon-wraps keep the SAME `1em`×`1em` layout box as the SVG icon-wrap
- * above — no `font-size` override here — so both icon kinds occupy identical
- * space and land on the same `align-items: center` midpoint (verified live:
- * a smaller, `font-size`-shrunk box still centers correctly, but its bottom
- * edge then falls short of the title text's baseline, since geometric
- * centering isn't baseline-aware). Only the glyph itself is sized down, via
- * `.tok-wikilink__emoji` below. */
+/* Scale the emoji glyph, not its wrapper. */
 .tok-wikilink__emoji {
   transform: scale(0.9);
   line-height: 1lh;
@@ -1673,25 +801,13 @@
   padding-right: var(--space-4);
 }
 
-/* Markdown [label](url), bare URL, and Autolink — click activates/navigates
- * (link/linkMouseHandlers.ts, link/urlMouseHandlers.ts), so cursor: pointer
- * like tok-wikilink/tok-tag. Owns color only, deliberately no
- * text-decoration of its own — mirrors `.tok-wikilink` exactly: `color` is
- * an inherited property that reaches `.tok-link-title` for free, while
- * `.tok-strike` (composed onto this element when struck, see
- * `linkContentDecorations`'s own doc comment) needs this element's
- * text-decoration-line to be otherwise unclaimed so its own
- * `line-through` applies with no shorthand conflict. */
+/* External links inherit colour into the title; keep underline on the child so the root can own strikethrough. */
 .cm-editor .tok-link {
   color: var(--foreground-accent);
   cursor: pointer;
 }
 
-/* Same shape as `.tok-wikilink__title` (thickness, offset) — the link's
- * own `--underline-accent` token (a 50%-transparent mix of
- * `--accent`) in place of wiki's `--underline-neutral`. Owns
- * the underline exclusively so `.tok-link`'s own composed `tok-strike`
- * (above) never has to share a `text-decoration-line` with it. */
+/* Title owns the underline independently of strikethrough. */
 .cm-editor .tok-link-title {
   text-decoration: underline;
   text-decoration-thickness: var(--md-underline-thickness);
@@ -1699,18 +815,7 @@
   text-underline-offset: var(--md-underline-offset);
 }
 
-/* Underline is no longer declared here (removed 2026-09-27): before the
- * icon/DOM-structure fix, above, an unresolved WikiLink had no
- * `.tok-wikilink__title` child to carry it (its content was direct text on
- * this element), so this rule declared the underline itself. Now every
- * status shares the identical icon+title structure, and `.tok-wikilink__title`
- * already declares the exact same underline unconditionally — repeating it
- * here would leave two overlapping decorating boxes on the same text
- * (ancestor-propagated + the title's own), the same class of WKWebView
- * compositing risk this file's own struck-link investigation already found
- * and fixed elsewhere (see the `.tok-strike`/`STRIKETHROUGH_PROTECTED_NODE_NAMES`
- * entries above). Opacity is the only status-specific rule left, applied to
- * the whole (now icon-inclusive) element. */
+/* Unresolved WikiLinks retain the same structure and only change opacity. */
 .tok-wikilink[data-wikilink-status='unresolved'] {
   opacity: var(--opacity-medium);
 }
@@ -1756,7 +861,7 @@
 .cm-editor .tok-date {
   font-weight: inherit;
   color: var(--foreground-tertiary);
-  /* background-color: var(--surface-tertiary); */
+
   border-radius: var(--radius-sm);
   padding-block: 0.15em;
   cursor: pointer;
@@ -1769,33 +874,8 @@
   opacity: var(--opacity-medium);
   cursor: default;
 }
-/* .cm-editor .tok-date:hover {
-  background: var(--surface-tertiary);
-  box-shadow:
-    var(--surface-tertiary) -2px 0 0,
-    var(--surface-tertiary) 2px 0 0;
-} */
 
-/*
- * The inline fold toggle (`codemirror/fold/FoldToggleWidget.ts`) —
- * replaces `@codemirror/language`'s own `foldGutter()` column entirely
- * (see `createEditorView.ts`'s own doc comment on that removal). The old
- * `.ͼ2 .cm-gutters` sub-pixel-rounding fix that used to live here is gone
- * along with `foldGutter()` itself: with no `gutter()`/`gutters()` mounted
- * anywhere in this editor any more (fenced-code line numbers were always
- * plain CSS counters, never a real gutter — see
- * docs/decisions/editor-decision-log.md's Locked entry on that), there is
- * no `.cm-gutters` element left for that fix to apply to.
- *
- * A real `<button>`, always present in the DOM for every foldable line —
- * `opacity`/`pointer-events` (never `display`) drive visibility, so the
- * toggle never affects layout/line-height by appearing or disappearing,
- * matching the same hover-reveal technique this file's own fenced-code
- * Copy/Format/Actions buttons already establish (`.cm-code-block:hover
- * .cm-code-block-copy`, above). Placed by CM6 as an ordinary child of the
- * real `.cm-line` it belongs to — this rule targets the button's own class
- * only, never `.cm-line` itself, per this file's permanent CSS rule.
- */
+/* Fold controls are absolute, out of text flow; visibility changes must not change line geometry. */
 .cm-fold-toggle {
   display: inline-flex;
   position: absolute;
@@ -1811,27 +891,12 @@
   vertical-align: -2px;
   cursor: pointer;
   opacity: 0;
-  pointer-events: pointer;
 }
 .cm-fold-toggle svg {
   width: var(--icon-md);
   height: var(--icon-md);
 }
-/*
- * Heading-specific fold toggle typography (`FoldToggleWidget.ts`'s
- * `headingFoldClass`, `foldToggleDecoration.ts`'s
- * `HEADING_FOLD_CLASS_BY_NODE_NAME`) — `line-height` only, reusing the
- * exact same `--lh-md-heading-1`..`-6` variables `.tok-heading1`-
- * `.tok-heading6` already reference above (no duplicate values, no new
- * tokens). `.cm-fold-toggle` is `position: absolute`, so it never
- * inherits a heading's line-height from its real DOM ancestors the way
- * ordinary inline content does; without this, its own `height: 1lh`
- * (above) always resolved against the body line-height regardless of
- * which heading level it was anchored to. Scoped to headings only, per
- * this change's own narrow scope — every other fold owner (list item,
- * fenced code, indented paragraph) has no `cm-fold-heading-*` class and
- * is unaffected.
- */
+/* Heading folds use heading line height for their 1lh control height. */
 .cm-fold-toggle.cm-fold-heading-1 {
   line-height: var(--lh-md-heading-1);
 }
@@ -1854,25 +919,7 @@
 .cm-fold-toggle:focus-visible {
   opacity: 1;
 }
-/*
- * A fenced code block's own fold toggle reveals on hovering *any* line of
- * the block, not only its opening line where the toggle itself lives
- * (2026-09-17, superseding the previous "always visible" behavior from
- * the wrapper-removal migration). `.cm-line:hover` above only ever
- * reveals a toggle on hovering its own exact line — sufficient for
- * headings/lists (unaffected, still covered by that rule alone), not for
- * fenced code, which needs the *whole block* (every owned line) to count.
- *
- * `.cm-fenced-code-hovering` is the *shared* hover-reveal class —
- * `fencedCodeHoverMouseHandlers.ts` (`codemirror/fencedCode/`) applies it
- * identically to this toggle, Copy, and Actions (see those rules below)
- * from one `EditorView.domEventHandlers`/`posAtCoords` resolution against
- * the owning `FencedCode` node's own full range, not three independent
- * detectors — never a wrapper, never a `.cm-line` class, and never CSS
- * alone (no combinator lets an *earlier* sibling react to a *later*
- * sibling's hover without a shared ancestor to scope a `:has()` query
- * against, which a wrapper would be).
- */
+/* The shared fenced-code hover class reveals the toggle across the whole block. */
 .cm-fold-toggle.cm-fenced-code-hovering {
   opacity: 1;
 }
@@ -1887,21 +934,7 @@
   border-left-color: var(--foreground-primary);
 }
 
-/*
- * Hides the root editor's own caret while a `TableSelection` (row/column/
- * range) is active — a table, not a Markdown line, is the current
- * selected object in that state (`tableSelectionCaretVisibility.ts`, which
- * toggles the `cm-table-selection-active` class this rule reads). More
- * specific than `drawSelection()`'s own base-theme rule
- * (`&.cm-focused > .cm-scroller > .cm-cursorLayer { display: block }`,
- * confirmed directly against the installed `@codemirror/view` source) —
- * both classes chained on the same `.cm-editor` element outweigh CM6's own
- * two-class rule, so this wins without `!important` and without touching
- * `drawSelection()` or any other CM6 internal. Root stays genuinely
- * focused throughout (required for `tableSelectionClearKeymap()` to keep
- * receiving Backspace/Delete) — only the cursor's own paint layer is
- * hidden, never `state.selection` itself.
- */
+/* Hide only the root drawn caret during table selection. Preserve editor focus and selection; specificity overrides CM6's cursor layer rule. */
 .cm-editor.cm-focused.cm-table-selection-active
   > .cm-scroller
   > .cm-cursorLayer {
