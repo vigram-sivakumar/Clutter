@@ -18,10 +18,10 @@ import type { GetTagSuggestions } from './tagSuggestion';
  * the canonical hyphen form for a tag it creates, never `_`, even when
  * completing an existing suggestion.
  */
-function toCompletion(name: string, create = false): RowCompletion {
+function toCompletion(name: string, create = false, display = name): RowCompletion {
   return {
-    label: create ? `Create "#${name}"` : `#${name}`,
-    row: create ? tagCreateRow(name) : tagRow(name),
+    label: create ? `Create "#${display}"` : `#${display}`,
+    row: create ? tagCreateRow(display) : tagRow(display),
     // The create row stands alone; existing tags are one "Tags" section, capped like any other.
     ...(create ? {} : { section: COMPLETION_SECTIONS.tags }),
     apply(view, _completion, from, to) {
@@ -46,7 +46,8 @@ function toCompletion(name: string, create = false): RowCompletion {
  * anywhere inside an existing tag, not just fresh typing.
  */
 export function tagCompletionSource(
-  getSuggestions: () => GetTagSuggestions | undefined
+  getSuggestions: () => GetTagSuggestions | undefined,
+  displayLabel: (name: string) => string = name => name
 ): CompletionSource {
   return (context) => {
     const suggestions = getSuggestions();
@@ -70,7 +71,7 @@ export function tagCompletionSource(
     const result: CompletionResult = {
       from: trigger.from,
       to: trigger.to,
-      options: items.length > 0 ? items.map((name) => toCompletion(name)) : [toCompletion(trigger.query, true)],
+      options: items.length > 0 ? items.map((name) => toCompletion(name, false, displayLabel(name))) : [toCompletion(trigger.query, true, displayLabel(trigger.query))],
       // Suggestions are already filtered by the injected suggester's own
       // substring match — see wikiLinkCompletionSource.ts's identical
       // reasoning for why a second, competing CM6 fuzzy re-filter on top

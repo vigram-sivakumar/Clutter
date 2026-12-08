@@ -1,5 +1,5 @@
 import type { Vault } from '@core/vault/models/Vault';
-import { formatTagDisplayLabel } from '@core/vault/models/Tag';
+import { formatTagDisplayLabel, type TagDisplayStyle } from '@core/vault/models/Tag';
 import type { NavigationRouter } from '@core/application/navigation/NavigationRouter';
 import type { ResolveTag } from '@features/markdown/editor/MarkdownEditor';
 import { readShowTagEmojis } from '@shared/helpers/showTagEmojisPreference';
@@ -37,7 +37,7 @@ export function createTagResolver(
    * `requireExisting: true` for an archived note: its tags stay clickable only while the tag currently exists
    * in the tag model (a tag whose every use is archived is not an active tag). Default: always opens.
    */
-  { requireExisting = false }: { readonly requireExisting?: boolean } = {}
+  { requireExisting = false, tagDisplayStyle = 'original' }: { readonly requireExisting?: boolean; readonly tagDisplayStyle?: TagDisplayStyle } = {}
 ): ResolveTag {
   return (name) => {
     // getTagByName resolves any spelling of the tag's identity in O(1).
@@ -45,7 +45,7 @@ export function createTagResolver(
 
     return {
       status: 'resolved',
-      displayLabel: formatTagDisplayLabel(preferred?.name ?? name),
+      displayLabel: formatTagDisplayLabel(preferred?.name ?? name, tagDisplayStyle),
       // The tag's assigned emoji, unless the Show tag emojis setting is off (read each time a tag is resolved, so
       // the editor, rebuilding its decorations on a change, follows it).
       ...(readShowTagEmojis() && preferred?.icon ? { icon: preferred.icon } : {}),

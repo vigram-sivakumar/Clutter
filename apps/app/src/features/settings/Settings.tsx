@@ -25,6 +25,7 @@ import {
 import type { SpaceSettingsSource } from './space-settings/SpaceSettingsSource';
 import { isAllowMovingAssetsSettingEnabled } from '@core/featureFlags';
 import { AllowMovingAssetsSetting } from './allow-moving-assets-setting/AllowMovingAssetsSetting';
+import { TagDisplayStyleSetting } from './tag-display-style-setting/TagDisplayStyleSetting';
 import { ShowTagEmojisSetting } from './show-tag-emojis-setting/ShowTagEmojisSetting';
 import { AutoDeleteUnusedTagsSetting } from './auto-delete-unused-tags-setting/AutoDeleteUnusedTagsSetting';
 import { AutoDeleteArchivedSetting } from './auto-delete-archived-setting/AutoDeleteArchivedSetting';
@@ -195,6 +196,7 @@ export function Settings({ templates, noteLocation, spaceSettings, space, onClos
           <>
             <SettingsGroup title="Tag display">
               <ShowTagEmojisSetting />
+              <TagDisplayStyleSetting source={spaceSettings} />
             </SettingsGroup>
             <SettingsGroup>
               <AutoDeleteUnusedTagsSetting source={spaceSettings} />

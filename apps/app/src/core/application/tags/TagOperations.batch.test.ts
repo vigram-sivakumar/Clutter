@@ -764,6 +764,14 @@ describe('TagOperations.checkNewTagName / declare with an icon', () => {
 });
 
 describe('TagOperations.countUnusedTags / deleteUnusedTags', () => {
+  it('protects pinned definitions even at zero usage', async () => {
+    const t = setup({ a: 'plain' }, { ideas: { name: 'ideas' }, keep: { name: 'keep', favorite: true } });
+    expect(t.tagOperations.getUnusedTagNames()).toEqual(['ideas']);
+    expect(t.tagOperations.countUnusedTags()).toBe(1);
+    expect(await t.tagOperations.deleteUnusedTags()).toBe(1);
+    expect(t.definitionsOnDisk()).toEqual({ keep: { name: 'keep', favorite: true } });
+  });
+
   it('counts and removes only declared tags with zero usage, returning how many', async () => {
     const t = setup(
       { a: 'uses #design and #implicit', b: '---\nid: b\ntags:\n  - fm\n---\nx' },

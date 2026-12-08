@@ -18,3 +18,7 @@ The Tags sidebar's Tidy up menu offers a Style group (lowercase, Sentence case, 
 ## Consequences
 
 No new persistence, subsystem or write path. Profiling, not speculation, decides any further optimization (a note needing both frontmatter and body changes is written twice, as in rename).
+
+## Amendment — persistent tag display preference (2026-12-08)
+
+Owner-approved UI change: remove one-time restyle from the Tags sidebar. Tag style is a Space-profile presentation setting (Original by default, lowercase, Sentence case, Title Case), applied by the existing display-label formatter without changing source spelling or tag identity. Preserve legacy explicit batch restyle internals and tests until a separately reviewed retirement. Completion display is formatted independently of its existing insertion payload. Settings reset removes the preference; existing files without a choice preserve their current spelling. Native visual and regression verification pending.

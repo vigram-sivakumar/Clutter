@@ -3,15 +3,15 @@ import { collectionViewKeyForTag } from '@core/application/collection/collection
 import type { NavigationRouter } from '@core/application/navigation/NavigationRouter';
 import type { TagExpansionStore } from '@core/application/tags/TagExpansionStore';
 import type { TagBatchResult, TagOperations } from '@core/application/tags/TagOperations';
-import { formatTagDisplayLabel, normalizeTagName } from '@core/vault/models/Tag';
+import { formatTagDisplayLabel, normalizeTagName, type TagDisplayStyle } from '@core/vault/models/Tag';
 import type { Workspace } from '@core/workspace/Workspace';
 
 /**
  * The Delete confirmation's title and body, shared by the tag page and the Tags sidebar row. The
  * title names the tag the way the app displays it everywhere else (`-`/`_` read as spaces, no `#`).
  */
-export function getTagDeleteConfirmationTitle(tagName: string): string {
-  return `Delete ${formatTagDisplayLabel(tagName)}?`;
+export function getTagDeleteConfirmationTitle(tagName: string, style: TagDisplayStyle = 'original'): string {
+  return `Delete ${formatTagDisplayLabel(tagName, style)}?`;
 }
 
 export const TAG_DELETE_CONFIRMATION_MESSAGE =

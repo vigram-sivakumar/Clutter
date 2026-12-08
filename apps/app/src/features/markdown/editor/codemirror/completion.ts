@@ -15,6 +15,7 @@ import { embedCompletionSource } from './embed/embedCompletionSource';
 import type { GetEmbedSuggestions } from './embed/embedSuggestion';
 import type { GetHeadingSuggestions } from './completionPopup/headingCompletion';
 import { tagCompletionSource } from './tag/tagCompletionSource';
+import type { ResolveTag } from './tag/tagResolution';
 import type { GetTagSuggestions } from './tag/tagSuggestion';
 import { wikiLinkCompletionSource } from './wikilink/wikiLinkCompletionSource';
 import { wikiLinkAutocomplete } from './wikilink/wikiLinkAutocomplete';
@@ -63,7 +64,8 @@ export function semanticCompletion(
   getHeadingSuggestions: () =>
     GetHeadingSuggestions | undefined = () => undefined,
   wikiLinkContext: WikiLinkSourceContext = 'prose',
-  canEmbedPage?: (path: string) => boolean
+  canEmbedPage?: (path: string) => boolean,
+  resolveTag?: () => ResolveTag | undefined
 ): Extension {
   return [
     autocompletion({
@@ -82,7 +84,7 @@ export function semanticCompletion(
         limitCompletionSections(embedCompletionSource(getEmbedSuggestions, getHeadingSuggestions, canEmbedPage)),
         limitCompletionSections(wikiLinkCompletionSource(getWikiLinkSuggestions, getHeadingSuggestions, wikiLinkContext)),
         outsideReference(dateCompletionSource()),
-        outsideReference(limitCompletionSections(tagCompletionSource(getTagSuggestions))),
+        outsideReference(limitCompletionSections(tagCompletionSource(getTagSuggestions, name => resolveTag?.()?.(name).displayLabel ?? name))),
       ],
       icons: false,
       defaultKeymap: true,
@@ -105,6 +107,7 @@ export function semanticCompletionExtensions(
   options: {
     readonly getWikiLinkSuggestions?: () => GetWikiLinkSuggestions | undefined;
     readonly getTagSuggestions?: () => GetTagSuggestions | undefined;
+    readonly resolveTag?: () => ResolveTag | undefined;
     readonly getEmbedSuggestions?: () => GetEmbedSuggestions | undefined;
     readonly getHeadingSuggestions?: () => GetHeadingSuggestions | undefined;
     readonly canEmbedPage?: (path: string) => boolean;
@@ -124,7 +127,8 @@ export function semanticCompletionExtensions(
       context === 'prose' ? options.getEmbedSuggestions : undefined,
       options.getHeadingSuggestions,
       context,
-      options.canEmbedPage
+      options.canEmbedPage,
+      options.resolveTag
     ),
   ];
 }

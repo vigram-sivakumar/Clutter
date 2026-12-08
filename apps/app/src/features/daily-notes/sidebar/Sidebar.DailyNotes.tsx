@@ -1,3 +1,4 @@
+import { useTagDisplayStyle } from '@shared/helpers/TagDisplayStyleContext';
 import { useContext } from 'react';
 import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { useRef, useState } from 'react';
@@ -133,7 +134,8 @@ export function DailyNotes({
     effectivePageState,
     { openSystemFolder: openSystemFolderThrough(navigation), resolveIconImage }
   );
-  const resolveTag = createTagResolver(navigation, effectivePageState);
+  const tagDisplayStyle = useTagDisplayStyle();
+  const resolveTag = createTagResolver(navigation, effectivePageState, { tagDisplayStyle });
   const resolveEmbed = createPageEmbedResolver(vault, effectivePageState, resolveIconImage);
 
   return (

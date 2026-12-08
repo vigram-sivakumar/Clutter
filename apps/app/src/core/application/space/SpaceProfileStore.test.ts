@@ -146,3 +146,17 @@ describe('SpaceProfileStore', () => {
     expect(await readSpaceProfile(moved, '/elsewhere/renamed')).toEqual(written);
   });
 });
+
+
+describe('Space tag display style', () => {
+  it('persists the choice, resets to original, and ignores invalid values', async () => {
+    const fs = withFile('{"space":{"version":1,"id":"s"}}');
+    const store = await SpaceProfileStore.load(fs, ROOT);
+    expect(store.profile?.tagDisplayStyle).toBeUndefined();
+    await store.setTagDisplayStyle('title');
+    expect((await SpaceProfileStore.load(fs, ROOT)).profile?.tagDisplayStyle).toBe('title');
+    await store.resetSettings();
+    expect((await SpaceProfileStore.load(fs, ROOT)).profile).toEqual({ id: 's' });
+    expect(parseSpaceProfile('{"space":{"id":"s","tagDisplayStyle":"invalid"}}')).toEqual({ id: 's' });
+  });
+});

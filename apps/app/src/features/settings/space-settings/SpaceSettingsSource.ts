@@ -1,3 +1,5 @@
+import type { TagDisplayStyle } from '@core/vault/models/Tag';
+
 /**
  * What the Settings pages need from the open Space for the settings that belong to a Space (saved in its
  * `.clutter/workspace.json`, so they follow the Space when its folder is moved or copied): supplied by whoever
@@ -17,6 +19,9 @@ export interface SpaceSettingsSource {
   /** Whether assets and asset folders may be moved out of Assets into ordinary folders. Off until turned on. */
   getAllowMovingAssetsToFolders(): boolean;
   setAllowMovingAssetsToFolders(enabled: boolean): void;
+  /** Presentation only, persisted with the Space. */
+  getTagDisplayStyle(): TagDisplayStyle;
+  setTagDisplayStyle(style: TagDisplayStyle): void;
   /** Called when any value changes, here or anywhere else. */
   subscribe(listener: () => void): () => void;
 }
@@ -24,4 +29,5 @@ export interface SpaceSettingsSource {
 /** The values a Space has before anything is chosen; what the controls show when no Space is supplied. */
 export const DEFAULT_SPACE_SETTINGS = { coverPosition: 'side', autoDeleteArchived: false, autoDeleteUnusedTags: false,
   allowMovingAssetsToFolders: false,
+  tagDisplayStyle: 'original',
 } as const;

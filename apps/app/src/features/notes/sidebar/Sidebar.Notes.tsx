@@ -1,3 +1,4 @@
+import { useTagDisplayStyle } from '@shared/helpers/TagDisplayStyleContext';
 import { useContext } from 'react';
 import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -266,7 +267,8 @@ export function Notes({
     effectivePageState,
     { openSystemFolder: openSystemFolderThrough(navigation), resolveIconImage }
   );
-  const resolveTag = createTagResolver(navigation, effectivePageState);
+  const tagDisplayStyle = useTagDisplayStyle();
+  const resolveTag = createTagResolver(navigation, effectivePageState, { tagDisplayStyle });
   const resolveEmbed = createPageEmbedResolver(vault, effectivePageState, resolveIconImage);
 
   // Single owner of "which row's overflow menu/rename session is open" —

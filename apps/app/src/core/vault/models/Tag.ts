@@ -87,8 +87,9 @@ export function normalizeTagName(name: string): string {
  * presentation-only: never applied to what's read from or written back to
  * Markdown, only to what's rendered on screen.
  */
-export function formatTagDisplayLabel(name: string): string {
-  return name.replace(/[-_]+/g, ' ');
+export function formatTagDisplayLabel(name: string, style: TagDisplayStyle = 'original'): string {
+  const label = name.replace(/[-_]+/g, ' ');
+  return style === 'original' ? label : applyTagStyle(label, style);
 }
 
 /**
@@ -116,6 +117,9 @@ export function serializeTagName(displayLabel: string): string {
  * `serializeTagName(normalizeTagName(x))`, lower-case, as before).
  */
 export type TagStyle = 'lowercase' | 'sentence' | 'title';
+
+/** Persisted presentation preference; does not change tag identity or source spelling. */
+export type TagDisplayStyle = 'original' | TagStyle;
 
 /**
  * Re-cases `name` in `style`, touching nothing but letter case: separators

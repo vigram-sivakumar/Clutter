@@ -26,6 +26,8 @@ function makeSpace(initial: { cover?: 'side' | 'above'; autoDelete?: boolean } =
     getAutoDeleteArchived: () => autoDelete,
     getAllowMovingAssetsToFolders: () => false,
     setAllowMovingAssetsToFolders: vi.fn(),
+    getTagDisplayStyle: () => 'original',
+    setTagDisplayStyle: vi.fn(),
     getAutoDeleteUnusedTags: () => false,
     setAutoDeleteUnusedTags: vi.fn(),
     setAutoDeleteArchived: vi.fn((enabled) => {

@@ -19,6 +19,7 @@ import { createTagResolver } from './resolveTag';
  */
 export function createSpaceSnapshotSource(application: Application): SnapshotSource {
   const { vault, effectivePageState: effective } = application;
+  const tagDisplayStyle = () => application.spaceProfile?.tagDisplayStyle ?? 'original';
   const resourceUrl = (path: string) => application.resolveResourceImageUrl(path);
   const shared = {
     resolveEmbedImage: () => createEmbedImageResolver(vault, resourceUrl),
@@ -38,7 +39,7 @@ export function createSpaceSnapshotSource(application: Application): SnapshotSou
           resolveIconImage: reference => application.resolveIconImageForDisplay(reference),
         }),
       resolvePageEmbed: () => createPageEmbedResolver(vault, live ? effective : undefined, reference => application.resolveIconImageForDisplay(reference)),
-      resolveTag: () => createTagResolver(application.navigation, live ? effective : vault),
+      resolveTag: () => createTagResolver(application.navigation, live ? effective : vault, { tagDisplayStyle: tagDisplayStyle() }),
     };
   }
   const live = resolvers(true);
@@ -46,7 +47,7 @@ export function createSpaceSnapshotSource(application: Application): SnapshotSou
   let resourceVersion = 0;
   const source = createEffectiveSnapshotSource(effective, vault, (root, signal) => prepareSnapshot(root, signal, {
     effective: live, durable,
-    readEnvironment: readSnapshotEnvironment,
+    readEnvironment: () => ({ ...readSnapshotEnvironment(), tagDisplayStyle: tagDisplayStyle() }),
     readBuild: readSnapshotBuildIdentity,
     isPageDurable: id => {
       const installed = vault.getPage(id);
@@ -62,6 +63,13 @@ export function createSpaceSnapshotSource(application: Application): SnapshotSou
     subscribe(listener) {
       const stopEffective = source.subscribe(listener);
       const stopAppearance = subscribeSnapshotEnvironment(listener);
+      let style = tagDisplayStyle();
+      const stopTagStyle = application.spaceProfileStore.subscribe(() => {
+        const next = tagDisplayStyle();
+        if (next === style) return;
+        style = next;
+        listener();
+      });
       // Only existing accepted resource transitions, not filesystem events.
       // The extra notification follows the resource epoch update even if
       // EffectivePageState already notified for the same Vault event.
@@ -71,7 +79,7 @@ export function createSpaceSnapshotSource(application: Application): SnapshotSou
           listener();
         }
       });
-      return () => { stopResources(); stopAppearance(); stopEffective(); };
+      return () => { stopResources(); stopTagStyle(); stopAppearance(); stopEffective(); };
     },
   };
 }

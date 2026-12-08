@@ -74,6 +74,8 @@ function buildSettingsSources(application: Application): SettingsSources {
       getAllowMovingAssetsToFolders: () => application.allowMovingAssetsToFolders,
       setAllowMovingAssetsToFolders: (enabled) => void application.setAllowMovingAssetsToFolders(enabled),
       getAutoDeleteUnusedTags: () => application.autoDeleteUnusedTags,
+      getTagDisplayStyle: () => application.spaceProfile?.tagDisplayStyle ?? 'original',
+      setTagDisplayStyle: style => void application.spaceProfileStore.setTagDisplayStyle(style),
       // Through the Application, which also tidies up straight away when it is turned on.
       setAutoDeleteUnusedTags: (enabled) => void application.setAutoDeleteUnusedTags(enabled),
       subscribe: (listener: () => void) => application.spaceProfileStore.subscribe(listener),

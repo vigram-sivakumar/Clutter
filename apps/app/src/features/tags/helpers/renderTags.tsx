@@ -12,6 +12,7 @@ import { groupTagsByFavorite } from './groupTagsByFavorite';
 import {
   formatTagDisplayLabel,
   normalizeTagName,
+  type TagDisplayStyle,
   type Tag as TagModel,
 } from '@core/vault/models/Tag';
 import {
@@ -55,6 +56,7 @@ export interface TagRowActions {
 }
 
 interface RenderTagsOptions {
+  tagDisplayStyle?: TagDisplayStyle;
   unusedNames?: ReadonlySet<string>;
   onTidy?(): void;
   onOpenTag(name: string): void;
@@ -191,7 +193,7 @@ function renderTagRow(
   return (
     <Fragment key={tag.name}>
       <Tag
-        title={formatTagDisplayLabel(tag.name)}
+        title={formatTagDisplayLabel(tag.name, isEditing ? 'original' : options.tagDisplayStyle)}
         emoji={tag.icon}
         count={tag.usageCount}
         isFavorite={isFavorite}
@@ -329,8 +331,8 @@ export function renderTags(
   options: RenderTagsOptions
 ) {
   const { favorites, others } = groupTagsByFavorite(tags);
-  const unused = others.filter(tag => options.unusedNames?.has(normalizeTagName(tag.name)));
-  const used = others.filter(tag => !options.unusedNames?.has(normalizeTagName(tag.name)));
+  const unused = options.onTidy ? others.filter(tag => options.unusedNames?.has(normalizeTagName(tag.name))) : [];
+  const used = options.onTidy ? others.filter(tag => !options.unusedNames?.has(normalizeTagName(tag.name))) : others;
   const { workspace } = options;
   // "Others" only has a header (so can only be collapsed) while something is
   // pinned; with no header, a collapsed state stored earlier must never hide
@@ -359,7 +361,7 @@ export function renderTags(
       >
         {favorites.map((tag) => renderTagRow(tag, true, options))}
       </FavoritesSection>
-      <Section
+      {used.length > 0 && <Section
         hasHeader={othersHaveHeader}
         title="Others"
         isCollapsible
@@ -374,7 +376,7 @@ export function renderTags(
         }
       >
         {used.map((tag) => renderTagRow(tag, false, options))}
-      </Section>
+      </Section>}
       {unused.length > 0 && options.onTidy && (
         <Section>
           <TidyTagsDivider onClick={options.onTidy} />

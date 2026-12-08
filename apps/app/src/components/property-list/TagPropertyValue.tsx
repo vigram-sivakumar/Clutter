@@ -1,3 +1,4 @@
+import { useTagDisplayStyle } from '@shared/helpers/TagDisplayStyleContext';
 import { useMemo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 
@@ -60,6 +61,7 @@ export function TagPropertyValue(props: TagPropertyValueProps) {
   // The Show tag emojis setting: off, no pill gets an emoji (the lookup is simply not used), so each keeps its `#`. Read
   // here, so a change in Settings reaches an open editor at once.
   const showTagEmojis = useShowTagEmojis();
+  const tagDisplayStyle = useTagDisplayStyle();
   const getTagIcon = showTagEmojis ? props.getTagIcon : undefined;
 
   if (!props.editable) {
@@ -76,7 +78,7 @@ export function TagPropertyValue(props: TagPropertyValueProps) {
               removeLabel={`Remove tag ${tag}`}
             >
               {tagPrefix(getTagIcon?.(tag))}
-              {formatTagDisplayLabel(tag)}
+              {formatTagDisplayLabel(tag, tagDisplayStyle)}
             </Pill>
           ))}
         </span>
@@ -178,6 +180,7 @@ function TagPropertyEditor({
   onCommit,
 }: TagPropertyEditorProps) {
   const editor = usePillListEditor();
+  const tagDisplayStyle = useTagDisplayStyle();
   const { draft, setDraft, isFocused, isDismissed, keyboard, idScope } = editor;
   const { shakeClassName, shake } = useRejectShake();
   // The pill being edited in place, by index, or null.
@@ -302,7 +305,7 @@ function TagPropertyEditor({
             removeLabel={`Remove tag ${tag}`}
           >
             {tagPrefix(getTagIcon?.(tag))}
-            {formatTagDisplayLabel(tag)}
+            {formatTagDisplayLabel(tag, tagDisplayStyle)}
           </Pill>
         )
       )}
@@ -312,7 +315,7 @@ function TagPropertyEditor({
           <MenuItem key={id} id={id} tabIndex={-1} onClick={() => addTag(tag)}>
             <span className="property-list__tag-suggestion">
               <span className="pill__prefix">#</span>
-              {formatTagDisplayLabel(tag)}
+              {formatTagDisplayLabel(tag, tagDisplayStyle)}
             </span>
           </MenuItem>
         );

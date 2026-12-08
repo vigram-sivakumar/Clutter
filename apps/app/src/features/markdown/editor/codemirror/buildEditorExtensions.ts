@@ -364,7 +364,7 @@ function buildModeExtensions(options: BuildEditorExtensionsOptions, selectableRo
     formatShortcutsKeymap(),
     taskCheckboxMouseHandlers(() => onTaskCheckboxToggled?.()),
     semanticCompletionExtensions({
-      getWikiLinkSuggestions, getTagSuggestions, getEmbedSuggestions, getHeadingSuggestions,
+      getWikiLinkSuggestions, getTagSuggestions, getEmbedSuggestions, getHeadingSuggestions, resolveTag,
       // Only Embed excludes its own host; WikiLink may link to the same page.
       // Resolve the durable identity through the existing live resolver, not the display title.
       canEmbedPage: (path) => {

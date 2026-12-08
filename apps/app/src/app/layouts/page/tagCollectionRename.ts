@@ -1,7 +1,7 @@
 import type { NavigationRouter } from '@core/application/navigation/NavigationRouter';
 import type { TagOperations, TagBatchResult } from '@core/application/tags/TagOperations';
 import type { FilteredView } from '@core/workspace/Workspace';
-import { formatTagDisplayLabel, serializeTagName } from '@core/vault/models/Tag';
+import { formatTagDisplayLabel, serializeTagName, type TagDisplayStyle } from '@core/vault/models/Tag';
 
 export interface CollectionPageTitleProps {
   readonly title: string;
@@ -18,10 +18,11 @@ export interface CollectionPageTitleProps {
  */
 export function getCollectionPageTitleProps(
   view: FilteredView,
-  rawTitle: string
+  rawTitle: string,
+  style: TagDisplayStyle = 'original'
 ): CollectionPageTitleProps {
   if (view.kind === 'tag') {
-    return { title: formatTagDisplayLabel(rawTitle), titleEditable: true };
+    return { title: formatTagDisplayLabel(rawTitle, style), titleEditable: true };
   }
 
   return { title: rawTitle, titleEditable: false };
@@ -58,9 +59,12 @@ export function createTagCollectionRenameHandler(
   currentTagName: string,
   /** Told the name when it is refused only because another tag already has it (not for an empty or malformed one). */
   onNameTaken?: (name: string) => void,
-  onIncomplete?: (result: TagBatchResult) => void
+  onIncomplete?: (result: TagBatchResult) => void,
+  style: TagDisplayStyle = 'original'
 ): (value: string) => void | boolean {
   return (value) => {
+    // Accept an unchanged rendered label without rewriting its stored casing.
+    if (style !== 'original' && value.trim() === formatTagDisplayLabel(currentTagName, style)) return true;
     if (!tagOperations.canRename(currentTagName, value)) {
       if (tagOperations.isNameTaken(currentTagName, value)) {
         onNameTaken?.(value.trim());

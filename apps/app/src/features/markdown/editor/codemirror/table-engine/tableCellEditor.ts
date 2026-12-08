@@ -929,7 +929,7 @@ export class TableCellEditor {
         inlinePreviewExtensions(integration?.resolvers, false, 'table'),
         inlineTokenMouseExtensions(integration?.resolvers, 'table', tokenMouseOptions),
         formatShortcutsKeymap(),
-        semanticCompletionExtensions(integration ?? {}, 'table', [
+        semanticCompletionExtensions({ ...integration, resolveTag: integration?.resolvers?.resolveTag }, 'table', [
           // The shared WikiLink pipe-accept command gets first refusal;
           // ordinary pipe typing still follows the mapped input route.
           // Own the physical pipe key before native contenteditable input.

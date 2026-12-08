@@ -20,6 +20,8 @@ function makeSpace(initial = false) {
     getAutoDeleteArchived: () => autoDelete,
     getAllowMovingAssetsToFolders: () => false,
     setAllowMovingAssetsToFolders: vi.fn(),
+    getTagDisplayStyle: () => 'original',
+    setTagDisplayStyle: vi.fn(),
     getAutoDeleteUnusedTags: () => false,
     setAutoDeleteUnusedTags: vi.fn(),
     setAutoDeleteArchived: vi.fn((enabled) => {

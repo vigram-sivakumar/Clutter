@@ -1,4 +1,5 @@
 import { ResourceIconUploadContext, createResourceIconUpload } from '@features/notes/helpers/ResourceIconUploadContext';
+import { TagDisplayStyleContext } from '@shared/helpers/TagDisplayStyleContext';
 import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
 import { AppStatusProvider } from './status/AppStatus';
@@ -107,6 +108,7 @@ export function AppLayout({
   onRestartUpdate,
 }: AppLayoutProps) {
   const toast = useToast();
+  const tagDisplayStyle = useSyncExternalStore(application.spaceProfileStore.subscribe, () => application.spaceProfile?.tagDisplayStyle ?? 'original');
   // Single vault subscription for sibling Sidebar + PageHost re-renders.
   useVault(application.vault);
   // ADR-020, M3: EffectivePageState notifies on draft open/close/promotion
@@ -507,6 +509,7 @@ export function AppLayout({
 
   return (
     <AppStatusProvider application={application}>
+    <TagDisplayStyleContext.Provider value={tagDisplayStyle}>
     <IdentityImageContext.Provider value={(reference) => application.resolveIconImageForDisplay(reference)}>
     <ResourceIconUploadContext.Provider value={createResourceIconUpload(application, (title, error) => toast.fail(title, error))}>
     <CreateTemplateProvider application={application}>
@@ -751,6 +754,7 @@ export function AppLayout({
     </CreateTemplateProvider>
     </ResourceIconUploadContext.Provider>
     </IdentityImageContext.Provider>
+    </TagDisplayStyleContext.Provider>
     </AppStatusProvider>
   );
 }

@@ -93,16 +93,17 @@ function makePage(id: string, tagNames: readonly string[]): Page {
   };
 }
 
-function makeVault(pages: Page[]): Vault {
+function makeVault(pages: Page[], definitions: ReadonlyMap<string, import('@core/vault/models/Tag').TagMetadataEntry> = new Map()): Vault {
   return new Vault(
     '/vault',
     pages,
     [],
-    new TagBuilder().build(pages),
+    new TagBuilder().build(pages, definitions),
     [],
     [],
     new KnowledgeGraph([]),
-    new VaultProjectionBuilder()
+    new VaultProjectionBuilder(),
+    definitions
   );
 }
 
@@ -123,6 +124,7 @@ function fakeTagOperations(
     isNameTaken: (oldName: string, newName: string) =>
       newName.trim() !== '' && !newName.includes(':') && !canRename(oldName, newName),
     countUnusedTags: () => 0,
+    getUnusedTagNames: () => [],
     deleteUnusedTags: vi.fn(() => Promise.resolve(0)),
   } as unknown as TagOperations;
 }
@@ -167,7 +169,7 @@ function startRenaming() {
 }
 
 describe('Sidebar Tags — empty catalogue', () => {
-  it('shows a titled hint and New only, restores ordinary tag rows when populated, and closes Tidy up when empty again', () => {
+  it('shows a titled hint and New only, restores ordinary tag rows when populated, and hides Tidy when every tag is used', () => {
     const props = {
       navigation: fakeNavigation(),
       tagOperations: fakeTagOperations(() => Promise.resolve()),
@@ -189,20 +191,15 @@ describe('Sidebar Tags — empty catalogue', () => {
     expect(screen.getByText('design')).toBeInTheDocument();
     expect(screen.queryByText('No tags yet')).toBeNull();
     expect(screen.queryByText('Type # followed by a tag name in any note')).toBeNull();
-    fireEvent.click(screen.getByText('Tidy up'));
-    expect(screen.getByText('Remove unused')).toBeInTheDocument();
-    expect(screen.getByText('Remove unused').closest('.entry')).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText('Sentence case').closest('.entry')).not.toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('button', { name: 'Tidy unused tags' })).toBeNull();
 
     rerender(<Tags {...props} vault={empty} />);
     expect(screen.getByText('No tags yet')).toBeInTheDocument();
-    expect(screen.queryByText('Tidy up')).toBeNull();
-    expect(screen.queryByText('Remove unused')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tidy unused tags' })).toBeNull();
 
     rerender(<Tags {...props} vault={populated} />);
     expect(screen.getByText('design')).toBeInTheDocument();
-    expect(screen.getByText('Tidy up')).toBeInTheDocument();
-    expect(screen.queryByText('Remove unused')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tidy unused tags' })).toBeNull();
   });
 });
 
@@ -450,6 +447,7 @@ describe('Sidebar Tags — invalid-character rename, real TagOperations (no mock
     const tagOperations = {
       updateMetadata: vi.fn(() => Promise.resolve()),
       countUnusedTags: () => 0,
+    getUnusedTagNames: () => [],
       // Delegates to the exact same regex TagOperations.ts itself uses,
       // proving the wiring reacts correctly to a real rejection — the
       // character-grammar rule's own correctness is TagOperations.test.ts's
@@ -481,6 +479,7 @@ describe('Sidebar Tags — invalid-character rename, real TagOperations (no mock
     const tagOperations = {
       updateMetadata: vi.fn(() => Promise.resolve()),
       countUnusedTags: () => 0,
+    getUnusedTagNames: () => [],
       canRename: (_oldName: string, newName: string) => {
         const trimmed = newName.trim();
         if (!trimmed) return false;
@@ -613,5 +612,31 @@ describe('Sidebar Tags — overflow → Delete', () => {
     await waitFor(() => expect(t.deleteTag).toHaveBeenCalled());
     expect(t.deleteKey).not.toHaveBeenCalled();
     expect(t.removeTag).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('Contextual Tidy', () => {
+  it('places the action between used and unused rows, keeps pinned zero-use rows above it, and confirms directly', () => {
+    const vault = makeVault([makePage('p1', ['design'])], new Map([
+      ['ideas', { name: 'ideas' }],
+      ['reading', { name: 'reading', favorite: true }],
+    ]));
+    const operations = fakeTagOperations(() => Promise.resolve());
+    vi.spyOn(operations, 'getUnusedTagNames').mockReturnValue(['ideas']);
+    render(<Tags vault={vault} navigation={fakeNavigation()} tagOperations={operations} {...extraPanelProps()} />);
+    const action = screen.getByRole('button', { name: 'Tidy unused tags' });
+    expect(action).toHaveTextContent('Tidy');
+    expect(screen.queryByText('Unused')).toBeNull();
+    expect(screen.getByText('reading').compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('design').compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(action.compareDocumentPosition(screen.getByText('ideas')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(action);
+    expect(screen.getByText('This will permanently remove 1 unused tag')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(operations.deleteUnusedTags).not.toHaveBeenCalled();
+    fireEvent.click(action);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(operations.deleteUnusedTags).toHaveBeenCalledWith(expect.objectContaining({ isStillReferenced: expect.any(Function) }));
   });
 });

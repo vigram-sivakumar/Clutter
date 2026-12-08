@@ -118,3 +118,13 @@ describe('applyTagStyle', () => {
     }
   });
 });
+
+
+describe('tag display style', () => {
+  it('changes only the displayed label', () => {
+    expect(formatTagDisplayLabel('DESIGN_system', 'original')).toBe('DESIGN system');
+    expect(formatTagDisplayLabel('DESIGN_system', 'lowercase')).toBe('design system');
+    expect(formatTagDisplayLabel('DESIGN_system', 'sentence')).toBe('Design system');
+    expect(formatTagDisplayLabel('DESIGN_system', 'title')).toBe('Design System');
+  });
+});

@@ -1,3 +1,4 @@
+import { useTagDisplayStyle } from '@shared/helpers/TagDisplayStyleContext';
 import type { TagContextReveal } from '@features/collection/page/CollectionPageModel';
 import { Button } from '@components/button/Button';
 import { AppIcon } from '@shared/icon';
@@ -395,6 +396,7 @@ export function PageHost({
   onRevealHandled,
 }: PageHostProps) {
   const toast = useToast();
+  const tagDisplayStyle = useTagDisplayStyle();
   const [tidyOpen, setTidyOpen] = useState(false);
   const [tidying, setTidying] = useState(false);
   const [tidyError, setTidyError] = useState<string>();
@@ -855,7 +857,7 @@ export function PageHost({
     ? (url: string): void => coverImageActions.saveToVault(url)
     : undefined;
   // Same per-render, stateless-glue composition as resolveWikiLink above.
-  const resolveTag = createTagResolver(application.navigation, application.effectivePageState);
+  const resolveTag = createTagResolver(application.navigation, application.effectivePageState, { tagDisplayStyle });
   // Same per-render, stateless-glue composition as resolveWikiLink above.
   const getTagSuggestions = createTagSuggester(application.effectivePageState);
   // Same per-render, stateless-glue composition as resolveWikiLink above.
@@ -934,6 +936,7 @@ export function PageHost({
   // One versioned projection feeds the menu, header and section.
   const effectivePageState = application.effectivePageState;
   const effectiveVersion = effectivePageState.getSnapshot();
+  const presentationRevision = useMemo(() => ({ effectiveVersion, tagDisplayStyle }), [effectiveVersion, tagDisplayStyle]);
   const pageReferences = useMemo(
     () => activePageId
       ? getPageReferences(vault, activePageId, effectivePageState)
@@ -2752,7 +2755,7 @@ export function PageHost({
     // titleEditable + onTitleCommit) Folder rename already established,
     // not a topbar menu item (no existing precedent for that shape here).
     // Workspace-root/Favorites remain non-editable, unchanged.
-    const titleProps = getCollectionPageTitleProps(view, model.title);
+    const titleProps = getCollectionPageTitleProps(view, model.title, tagDisplayStyle);
     const onTitleCommit =
       view.kind === 'tag'
         ? createTagCollectionRenameHandler(
@@ -2760,7 +2763,8 @@ export function PageHost({
             application.navigation,
             view.tagName,
             (name) => showNameTaken(toast, name),
-            (result) => reportTagBatch(toast, result, 'rename')
+            (result) => reportTagBatch(toast, result, 'rename'),
+            tagDisplayStyle
           )
         : undefined;
     // Page-header-controls configuration: every filtered view that reaches
@@ -2856,7 +2860,7 @@ export function PageHost({
                       ),
                 }}
                 deleteConfirmationTitle={getTagDeleteConfirmationTitle(
-                  view.tagName
+                  view.tagName, tagDisplayStyle
                 )}
                 deleteConfirmationMessage={TAG_DELETE_CONFIRMATION_MESSAGE}
               />
@@ -2962,6 +2966,7 @@ export function PageHost({
         (isArchived
           ? createTagResolver(application.navigation, application.effectivePageState, {
               requireExisting: true,
+              tagDisplayStyle,
             })
           : resolveTag)(name).activate(),
       getTagIcon: (name) => application.effectivePageState.getTagByName(name)?.icon,
@@ -3326,7 +3331,7 @@ export function PageHost({
                 pasteAssets={pasteAssets}
                 resolveTag={resolveTag}
                 // One current projection revision refreshes external presentation facts.
-                presentationRevision={effectiveVersion}
+                presentationRevision={presentationRevision}
                 getTagSuggestions={getTagSuggestions}
                 resolveDate={resolveDate}
                 onOpenImageOverlay={onOpenImageOverlay}
@@ -3449,6 +3454,7 @@ export function PageHost({
   const editorResolveTag = isPageReadOnly
     ? createTagResolver(application.navigation, application.effectivePageState, {
         requireExisting: true,
+              tagDisplayStyle,
       })
     : resolveTag;
   const editorResolveDate = isPageReadOnly
@@ -3673,7 +3679,7 @@ export function PageHost({
                 resolveImageSrc={resolveImageSrc}
                 pasteAssets={pasteAssets}
                 resolveTag={editorResolveTag}
-                presentationRevision={effectiveVersion}
+                presentationRevision={presentationRevision}
                 getTagSuggestions={getTagSuggestions}
                 resolveDate={editorResolveDate}
                 onOpenImageOverlay={editorOpenImageOverlay}
@@ -3730,7 +3736,7 @@ export function PageHost({
             <PageReferences
               key={page.id}
               references={pageReferences}
-              presentationRevision={effectiveVersion}
+              presentationRevision={presentationRevision}
               vaultRoot={vault.root}
               count={referencesCount}
               isVisible={!referencesHidden}

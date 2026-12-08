@@ -1,3 +1,4 @@
+import type { TagDisplayStyle } from '../../vault/models/Tag';
 import {
   mergeAndWriteWorkspaceStateFile,
   readWorkspaceStateFileText,
@@ -39,6 +40,8 @@ export interface SpaceProfile {
    * the default — nothing is removed unless this was turned on.
    */
   readonly autoDeleteUnusedTags?: true;
+  /** Presentation only; absent means original casing. */
+  readonly tagDisplayStyle?: Exclude<TagDisplayStyle, 'original'>;
   /**
    * Whether assets and asset folders may be moved out of Assets into the Space's ordinary folders. Present only when on;
    * absent is off, the default: they move only within Assets.
@@ -67,7 +70,7 @@ export function parseSpaceProfile(contents: string): SpaceProfile | null {
     if (typeof file !== 'object' || file === null || Array.isArray(file)) return null;
     const raw = (file as Record<string, unknown>)[SPACE_KEY];
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
-    const { version, id, avatar, defaultNoteFolderId, defaultCoverPosition, autoDeleteArchived, autoDeleteUnusedTags, allowMovingAssetsToFolders } = raw as {
+    const { version, id, avatar, defaultNoteFolderId, defaultCoverPosition, autoDeleteArchived, autoDeleteUnusedTags, allowMovingAssetsToFolders, tagDisplayStyle } = raw as {
       version?: unknown;
       id?: unknown;
       avatar?: unknown;
@@ -75,6 +78,7 @@ export function parseSpaceProfile(contents: string): SpaceProfile | null {
       defaultCoverPosition?: unknown;
       autoDeleteArchived?: unknown;
       autoDeleteUnusedTags?: unknown;
+      tagDisplayStyle?: unknown;
       allowMovingAssetsToFolders?: unknown;
     };
     if (typeof version === 'number' && version > CURRENT_VERSION) return null;
@@ -91,6 +95,7 @@ export function parseSpaceProfile(contents: string): SpaceProfile | null {
       ...(autoDeleteArchived === true && { autoDeleteArchived: true as const }),
       // Same rule: only a literal `true` turns the cleanup on; anything else is the default, off.
       ...(autoDeleteUnusedTags === true && { autoDeleteUnusedTags: true as const }),
+      ...((tagDisplayStyle === 'lowercase' || tagDisplayStyle === 'sentence' || tagDisplayStyle === 'title') && { tagDisplayStyle }),
       ...(allowMovingAssetsToFolders === true && { allowMovingAssetsToFolders: true as const }),
     };
   } catch {
@@ -108,6 +113,7 @@ function withoutSettings(profile: SpaceProfile): SpaceProfile {
     defaultCoverPosition: _defaultCoverPosition,
     autoDeleteArchived: _autoDeleteArchived,
     autoDeleteUnusedTags: _autoDeleteUnusedTags,
+    tagDisplayStyle: _tagDisplayStyle,
     allowMovingAssetsToFolders: _allowMovingAssetsToFolders,
     ...rest
   } = profile;
@@ -120,6 +126,7 @@ function hasSettings(profile: SpaceProfile): boolean {
     profile.defaultCoverPosition !== undefined ||
     profile.autoDeleteArchived !== undefined ||
     profile.autoDeleteUnusedTags !== undefined ||
+    profile.tagDisplayStyle !== undefined ||
     profile.allowMovingAssetsToFolders !== undefined
   );
 }
@@ -399,6 +406,12 @@ export class SpaceProfileStore {
    * Lets this Space's assets and asset folders be moved out of Assets into its ordinary folders, or not. Off removes the
    * value, which is also what a Space that never chose has.
    */
+  setTagDisplayStyle(style: TagDisplayStyle): Promise<void> {
+    if ((this.current?.tagDisplayStyle ?? 'original') === style) return Promise.resolve();
+    const { tagDisplayStyle: _previous, ...rest } = this.current ?? { id: new UuidGenerator().generate() };
+    return this.persistSetting(style === 'original' ? rest : { ...rest, tagDisplayStyle: style });
+  }
+
   setAllowMovingAssetsToFolders(enabled: boolean): Promise<void> {
     if (enabled === (this.current?.allowMovingAssetsToFolders === true)) {
       return Promise.resolve();

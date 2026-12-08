@@ -1,4 +1,5 @@
 import { useContext } from 'react';
+import { useTagDisplayStyle } from '@shared/helpers/TagDisplayStyleContext';
 import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { useState } from 'react';
 
@@ -92,6 +93,7 @@ export function Tags({
   // Delete is confirmed here — the same shared surface the tag page's Delete uses.
   const confirmation = useConfirmationSurface();
   const toast = useToast();
+  const tagDisplayStyle = useTagDisplayStyle();
   // Forces a re-render when a tag's expansion is toggled — the store is
   // the source of truth (and what actually persists), this hook is purely
   // the view-layer subscription, same shape as useWorkspace/
@@ -142,7 +144,7 @@ export function Tags({
     effectivePageState,
     { openSystemFolder: openSystemFolderThrough(navigation), resolveIconImage }
   );
-  const resolveTag = createTagResolver(navigation, effectivePageState);
+  const resolveTag = createTagResolver(navigation, effectivePageState, { tagDisplayStyle });
   const resolveEmbed = createPageEmbedResolver(vault, effectivePageState, resolveIconImage);
 
   // Independent "which note row's menu/rename session is open" state for
@@ -208,6 +210,7 @@ export function Tags({
       }
     >
       {renderTags(tags, {
+        tagDisplayStyle,
         unusedNames,
         onTidy: requestTidy,
         onOpenTag: (name) => navigation.openTag(name),

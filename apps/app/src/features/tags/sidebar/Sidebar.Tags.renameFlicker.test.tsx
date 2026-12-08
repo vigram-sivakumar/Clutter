@@ -148,6 +148,7 @@ function tagOperations(rename: (oldName: string, newName: string) => Promise<voi
     rename: async (oldName: string, newName: string) => { await rename(oldName, newName); return { attemptedPageCount: 0, updatedPageIds: [], skipped: [], failed: [], complete: true }; },
     canRename: (_old: string, next: string) => next.trim() !== '',
     countUnusedTags: () => 0,
+    getUnusedTagNames: () => [],
     deleteUnusedTags: vi.fn(() => Promise.resolve(0)),
   } as unknown as TagOperations;
 }
