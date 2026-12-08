@@ -63,6 +63,8 @@ describe('ToastProvider', () => {
     }));
     const root = screen.getByRole('status');
     expect(root).toHaveClass('toast--vertical');
+    expect(screen.getByRole('button', { name: 'Move' })).toHaveClass('button--medium');
+    expect(screen.getByRole('button', { name: 'Move' })).not.toHaveClass('button--small');
     expect(root.querySelector('.toast__title')).toHaveTextContent('Misplaced assets');
     expect(root.querySelector('.toast__children')).toHaveTextContent('Three files');
     const divider = root.querySelector('.toast__footer-divider');
@@ -72,6 +74,8 @@ describe('ToastProvider', () => {
     expect(root.querySelector('.toast__footer-divider')).toBeNull();
     act(() => void api.show({ title: 'Horizontal', hasFooterDivider: true, actions: toastButtonAction('Open', () => {}) }));
     expect(root.querySelector('.toast__footer-divider')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open' })).toHaveClass('button--small');
+    expect(screen.getByRole('button', { name: 'Open' })).not.toHaveClass('button--medium');
   });
 
   it('does not let a routine toast replace an error', () => {

@@ -6,7 +6,8 @@ import './Toast.css';
  * The callback's dismiss function is a no-op for a non-dismissable toast. Its owner
  * can always dismiss it through the API when the condition is resolved.
  */
-export type ToastActions = ReactNode | ((dismiss: () => void) => ReactNode);
+export type ToastActionSize = 'small' | 'medium';
+export type ToastActions = ReactNode | ((dismiss: () => void, size: ToastActionSize) => ReactNode);
 
 export function hasToastActions(actions: ToastActions): boolean {
   return actions !== undefined && actions !== null && actions !== false && actions !== true;
@@ -34,7 +35,7 @@ export interface ToastMessage {
   readonly type: 'neutral' | 'danger';
   /** Window-relative placement; defaults to bottom-center. */
   readonly position?: ToastPosition;
-  /** Optional action slot; callers own the controls and their behaviour. */
+  /** Shared Buttons only: small for horizontal, medium for vertical. Render callbacks receive the correct size. */
   readonly actions?: ToastActions;
   readonly durationMs?: number;
   /** Defaults to true. False disables the timer and the slot's dismiss function. */
@@ -138,7 +139,7 @@ export function Toast({ toast, onDismiss, durationMs, inHost = false }: ToastPro
   const actions = typeof visible.actions === 'function'
     ? visible.actions(() => {
         if (!leaving && visible.isDismissable !== false) onDismiss(visible.id);
-      })
+      }, visible.layout === 'vertical' ? 'medium' : 'small')
     : visible.actions;
   const hasActions = hasToastActions(actions);
   const isError = visible.type === 'danger';

@@ -9,11 +9,11 @@ Toast is a non-modal floating feedback surface. Prefer a contextual Banner or an
 
 ## Actions
 
-Use shared small Buttons (24px) in the `actions` slot, not link styling. A single optional reversal (Undo) is ghost; a routine next step (Open, Review, Retry) is outline. For two alternatives, put the quieter action first and the recommended one last: ghost + outline, or outline + primary for an important affirmative decision. Use at most one strongly emphasized action. Primary is exceptional, not the default.
+Use shared Buttons in the `actions` slot, not link styling. **Horizontal: Small (24px). Vertical: Medium (28px). Never use Small for a vertical footer.** A single optional reversal (Undo) is ghost; a routine next step (Open, Review, Retry) is outline. For two alternatives, put the quieter action first and the recommended one last: ghost + outline, or outline + primary for an important affirmative decision. Use at most one strongly emphasized action. Primary is exceptional, not the default.
 
 Destructive intent is independent of emphasis: danger is filled, outline-danger is outlined, ghost-danger is low-emphasis red text. Reserve them for genuinely destructive consequences, not ordinary cover metadata removal. Permanent deletion belongs in a confirmation dialog. Ghost-danger is available but intentionally not assigned to existing actions.
 
-Use `toastButtonAction` for a common action that dismisses a dismissable toast; it defaults to outline. A render callback receives a dismiss function scoped to the current toast. For unresolved conditions use `isDismissable: false` and dismiss by handle only when the condition is resolved. Keep actions functional even if the Toast changes.
+Use `toastButtonAction` for a common action that dismisses a dismissable toast; it defaults to outline. A render callback receives a dismiss function scoped to the current toast and the required Button `size` as its second argument; forward that size to each Button. `toastButtonAction` does this automatically. A static ReactNode slot must specify the correct size explicitly. For unresolved conditions use `isDismissable: false` and dismiss by handle only when the condition is resolved. Keep actions functional even if the Toast changes.
 
 ## Geometry
 
@@ -25,4 +25,4 @@ Ordinary messages last five seconds; those with actions last eight seconds. Hove
 
 ## Content and layout
 
-Use `title` for the concise message and optional `children` for supporting content; the caller owns internal child spacing. Horizontal remains the default. Vertical uses a 320px bounded width, 12px content padding, 4px title-to-children gap and 12px between content and footer. With actions, bottom and trailing insets are 6px to preserve concentric corners. `hasFooterDivider` defaults to false; in vertical layout with actions it inserts a real 1px rounded span before the footer, using the normal 12px layout gap on both sides. No border or pseudo-element. Omit the divider if no footer is present. Recovery banners are unchanged pending local review.
+Use `title` for the concise message and optional `children` for supporting content; the caller owns internal child spacing. Horizontal remains the default. Vertical uses a 320px bounded width, 12px padding on all four sides, 12px layout gap, 4px title-to-children gap and 6px between Medium Buttons. The outer radius is derived from the Medium Button radius (8px) plus the uniform inset (12px), giving 20px. The nested radius resolves to 8px using the shared outer-minus-inset rule; do not introduce a new radius token. `hasFooterDivider` defaults to false; in vertical layout with actions it inserts a real 1px rounded span before the footer, using the normal 12px layout gap on both sides. No border or pseudo-element. Omit the divider if no footer is present. Recovery banners are unchanged pending local review.

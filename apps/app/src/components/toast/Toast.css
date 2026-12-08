@@ -90,23 +90,20 @@
   border-radius: max(0px, calc(var(--toast-radius) - var(--toast-padding-block)));
 }
 
-/* Rich content uses a bounded, natural-height column. Keep the same concentric
-   6px trailing/bottom inset for actions, and 12px around the title/body. */
+/* Vertical uses medium Buttons (8px radius) and a uniform 12px inset.
+   Derive the outer radius from the inner radius plus the inset (20px).
+   The shared nested-button rule then resolves back to 8px. */
 .toast--vertical {
+  --toast-padding-block: var(--space-12);
+  --toast-radius: calc(var(--radius-md) + var(--toast-padding-block));
   width: min(320px, calc(100vw - 32px));
   max-height: calc(100vh - 72px);
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
-  padding: var(--space-12);
-  gap: var(--space-12);
-}
-.toast--vertical.toast--with-action {
-  padding-inline-end: var(--toast-padding-block);
-  padding-block-end: var(--toast-padding-block);
-}
-.toast--vertical.toast--with-action .toast__content {
-  margin-inline-end: var(--toast-padding-block);
+  padding: var(--toast-padding-block);
+  gap: var(--toast-padding-block);
+  min-height: 0;
 }
 .toast--vertical .toast__content {
   min-height: 0;
@@ -125,6 +122,7 @@
 }
 .toast--vertical .toast__actions {
   flex: 0 0 auto;
+  gap: var(--space-6);
 }
 
 /* At wide widths both placements are independent and fixed. At widths where

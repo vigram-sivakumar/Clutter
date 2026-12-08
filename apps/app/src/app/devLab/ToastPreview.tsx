@@ -26,22 +26,22 @@ const samples: readonly { label: string; input: ToastInput }[] = [
   } },
   { label: 'Retry + Remove', input: {
     title: 'Unable to load cover image', isDismissable: false,
-    actions: <><Button size="small" variant="ghost" onClick={noop}>Remove</Button><Button size="small" variant="outline" onClick={noop}>Retry</Button></>,
+    actions: (_dismiss, size) => <><Button size={size} variant="ghost" onClick={noop}>Remove</Button><Button size={size} variant="outline" onClick={noop}>Retry</Button></>,
   } },
   { label: 'Change + Remove', input: {
     title: 'Unable to load cover image', isDismissable: false,
-    actions: <><Button size="small" variant="ghost" onClick={noop}>Remove</Button><Button size="small" variant="outline" onClick={noop}>Change</Button></>,
+    actions: (_dismiss, size) => <><Button size={size} variant="ghost" onClick={noop}>Remove</Button><Button size={size} variant="outline" onClick={noop}>Change</Button></>,
   } },
   { label: 'Persistent without actions', input: { title: 'Unable to load cover image', isDismissable: false } },
   { label: 'Outline + Primary (example)', input: {
     title: 'Unsaved changes found', isDismissable: false,
-    actions: (dismiss) => <><Button size="small" variant="outline" onClick={dismiss}>Later</Button><Button size="small" variant="primary" onClick={noop}>Review</Button></>,
+    actions: (dismiss, size) => <><Button size={size} variant="outline" onClick={dismiss}>Later</Button><Button size={size} variant="primary" onClick={noop}>Review</Button></>,
   } },
   { label: 'Title + children', input: { title: 'Misplaced assets', children: '3 assets were found outside the Assets folder.', isDismissable: false, actions: toastButtonAction('Move to Assets', noop) } },
   { label: 'Children without actions', input: { title: 'Unsaved changes found', children: 'Review the recovered note before continuing.' } },
   { label: 'Outline action (new slot)', input: {
     title: '3 assets found in this folder', isDismissable: false,
-    actions: <Button size="small" variant="outline" onClick={noop}>Move to Assets</Button>,
+    actions: (_dismiss, size) => <Button size={size} variant="outline" onClick={noop}>Move to Assets</Button>,
   } },
 ];
 
