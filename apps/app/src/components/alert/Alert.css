@@ -1,30 +1,24 @@
 .alert {
   --alert-padding: var(--space-12);
-  --alert-radius: calc(var(--radius-md) + var(--alert-padding));
-  display: flex;
-  flex-direction: column;
+  --alert-expanded-radius: calc(var(--radius-md) + var(--alert-padding));
+  display: grid;
+  grid-template-rows: auto 1fr;
   min-width: 0;
   box-sizing: border-box;
-  padding: var(--alert-padding);
-  gap: var(--alert-padding);
   background: var(--surface-raised);
-  border-radius: var(--alert-radius);
+  border-radius: var(--alert-expanded-radius);
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-xs);
-  transition: border-radius var(--duration-interaction) var(--easing-interaction);
+  overflow: hidden;
 }
 
-/* Title and description form one content group; keep the footer separation. */
-.alert:not(.alert--collapsed):has(> .alert__details > .alert__description) {
-  gap: var(--space-4);
-}
-
-.alert__header,
-.alert__expand {
+.alert__header {
   display: flex;
   align-items: center;
   gap: var(--space-8);
+  box-sizing: content-box;
   min-width: 0;
   min-height: var(--height-xs);
+  padding: var(--alert-padding) var(--alert-padding) 0;
 }
 
 .alert__title {
@@ -33,38 +27,37 @@
   color: var(--foreground-primary);
   font-size: var(--text-ui-body);
   line-height: var(--lh-ui-body);
-  text-align: start;
+  text-align: center;
   overflow-wrap: anywhere;
 }
 
-.alert__title-text {
-  display: inline-block;
-  max-width: 100%;
-  vertical-align: top;
-}
-
-.alert__controls {
-  display: flex;
+.alert__dismiss {
   flex: 0 0 auto;
-  align-items: center;
-  gap: var(--space-4);
 }
 
 .alert__details {
-  display: flex;
   min-width: 0;
-  flex-direction: column;
-  gap: var(--alert-padding);
+  min-height: 0;
+  overflow: hidden;
 }
-.alert__details[hidden] {
-  display: none;
+
+.alert__details-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--alert-padding);
+  padding: var(--alert-padding);
+}
+
+.alert__details-content:has(> .alert__description) {
+  padding-block-start: var(--space-4);
 }
 
 .alert__description {
   color: var(--foreground-tertiary);
   font-size: var(--text-ui-caption);
   line-height: var(--lh-ui-caption);
-  text-align: start;
+  text-align: center;
   overflow-wrap: anywhere;
 }
 
@@ -87,46 +80,63 @@
   min-width: 0;
 }
 
-/* Expanded controls are concentric with the 20px card at its 12px inset. */
-.alert__controls .button,
+/* The expanded surface and its controls retain concentric corners. */
+.alert__dismiss,
 .alert__actions .button {
-  border-radius: max(0px, calc(var(--alert-radius) - var(--alert-padding)));
+  border-radius: max(0px, calc(var(--alert-expanded-radius) - var(--alert-padding)));
 }
 
-/* The entire collapsed card is a native button. Its padding is the card's
-   padding, not an additional inset. Hover never changes the layout. */
+.alert:not(:has(> .alert__details)) .alert__header {
+  padding-block-end: var(--alert-padding);
+}
+
+/* CSS-only expansion: hovering or keyboard focus opens the notice;
+   leaving both returns it to the compact 30px header. */
 .alert--collapsed {
-  --alert-radius: var(--radius-xl);
-  padding: 0;
-  gap: 0;
+  transition:
+    grid-template-rows 220ms var(--easing-interaction),
+    border-radius 220ms var(--easing-interaction);
 }
 
-.alert__expand {
-  width: 100%;
-  box-sizing: border-box;
+.alert--collapsed .alert__header {
+  transition:
+    padding-block 220ms var(--easing-interaction),
+    min-height 220ms var(--easing-interaction);
+}
+
+.alert--collapsed:not(:hover):not(:focus-within) {
+  grid-template-rows: auto 0fr;
+  border-radius: var(--radius-xl);
+}
+
+.alert--collapsed:not(:hover):not(:focus-within) .alert__header {
   min-height: var(--height-lg);
   padding-block: 0;
-  padding-inline: var(--alert-padding);
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  color: var(--foreground-secondary);
-  font: inherit;
-  cursor: pointer;
 }
 
-.alert__expand .alert__title {
-  text-align: center;
-}
-
-.alert__expand .alert__title-text {
+.alert--collapsed:not(:hover):not(:focus-within) .alert__title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.alert--collapsed:not(:hover):not(:focus-within) .alert__dismiss {
+  display: none;
+}
+
+.alert--collapsed .alert__details {
+  transition: opacity 220ms var(--easing-interaction), visibility 220ms;
+}
+
+.alert--collapsed:not(:hover):not(:focus-within) .alert__details {
+  opacity: 0;
+  visibility: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .alert {
+  .alert--collapsed,
+  .alert--collapsed .alert__header,
+  .alert--collapsed .alert__details {
     transition: none;
   }
 }
