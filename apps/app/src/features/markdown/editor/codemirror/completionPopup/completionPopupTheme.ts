@@ -35,28 +35,17 @@ export function completionPopupTheme(): Extension {
       paddingInline: 'var(--space-8)',
       borderRadius: 'var(--radius-xxl)',
     },
+    // The notice is a normal completion item, with interaction disabled.
+    // Match the list's outer inset, not a separate caption/header style.
     '.cm-tooltip-autocomplete > .completion-notice': {
-      boxSizing: 'border-box',
-      display: 'flex',
-      alignItems: 'center',
-      minHeight: 'calc(max(var(--height-lg), var(--lh-ui-control) + 2 * var(--space-6)) + var(--space-8))',
-      padding: 'var(--space-6) calc(var(--space-8) + var(--space-6))',
-      color: 'var(--foreground-tertiary)',
-      fontSize: 'var(--text-ui-caption)',
-      lineHeight: 'var(--lh-ui-caption)',
-      borderTop: '1px solid var(--border-subtle)',
-      pointerEvents: 'none',
+      width: 'auto',
+      margin: 'var(--space-8) var(--space-8) 0',
     },
-    // An empty-result notice is rendered in the real list in the same paint
-    // as the popup. No late hide/show or height-changing DOM measurement.
-    '.cm-tooltip-autocomplete .completion-notice-only': {
-      alignItems: 'center',
-      minHeight: 'max(var(--height-lg), calc(var(--lh-ui-control) + 2 * var(--space-6)))',
-      fontSize: 'var(--text-ui-caption)',
-      lineHeight: 'var(--lh-ui-caption)',
+    '.cm-tooltip-autocomplete .completion-row--static': {
       pointerEvents: 'none',
+      cursor: 'default',
     },
-    '.cm-tooltip-autocomplete ul > li:has(.completion-notice-only)': {
+    '.cm-tooltip-autocomplete ul > li:has(.completion-row--static)': {
       background: 'transparent !important',
       pointerEvents: 'none',
     },

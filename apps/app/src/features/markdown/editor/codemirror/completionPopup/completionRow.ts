@@ -1,4 +1,3 @@
-import { renderNoticeOnly } from './completionNotice';
 import { selectedCompletionIndex, setSelectedCompletion } from '@codemirror/autocomplete';
 import type { Completion, CompletionSection } from '@codemirror/autocomplete';
 import type { EditorState } from '@codemirror/state';
@@ -34,6 +33,8 @@ export interface CompletionRowSpec {
   readonly compact?: boolean;
   /** A secondary row (the Show more / Show less toggle): tertiary foreground for its text and icon. */
   readonly muted?: boolean;
+  /** Static informational item: use the same row geometry and optional icon, without selection. */
+  readonly interactive?: boolean;
 }
 
 /**
@@ -54,7 +55,10 @@ export function buildCompletionRow(spec: CompletionRowSpec, view: EditorView): H
   if (spec.muted) {
     row.classList.add('completion-row--muted');
   }
-  row.addEventListener('mouseenter', () => {
+  if (spec.interactive === false) {
+    row.classList.add('completion-row--static');
+    row.setAttribute('role', 'status');
+  } else row.addEventListener('mouseenter', () => {
     const index = Number(row.parentElement?.id.split('-').pop());
     if (Number.isNaN(index) || selectedCompletionIndex(view.state) === index) {
       return;
@@ -154,7 +158,7 @@ export interface RowCompletion extends Completion {
  * a completion with no `row` (none in this editor) is left to CM6's own label.
  */
 export function renderCompletionRow(completion: Completion, _state: EditorState, view: EditorView): HTMLElement | null {
-  return renderNoticeOnly(completion) ?? ('row' in completion ? buildCompletionRow((completion as RowCompletion).row, view) : null);
+  return 'row' in completion ? buildCompletionRow((completion as RowCompletion).row, view) : null;
 }
 
 /**

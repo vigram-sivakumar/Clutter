@@ -1,6 +1,8 @@
 import { acceptCompletion, completionStatus } from '@codemirror/autocomplete';
 import { Prec, type Extension } from '@codemirror/state';
 import { keymap, type EditorView } from '@codemirror/view';
+import { currentCompletions, closeCompletion } from '@codemirror/autocomplete';
+import { isNoticeOnly } from './completionNotice';
 
 // Command-local intent only. CM6 still owns selection, the result range,
 // timing guard and application. Its apply callback is synchronous; this
@@ -16,6 +18,10 @@ export function completionTabKeymap(): Extension {
     key: 'Tab',
     run(view) {
       if (view.composing || view.state.readOnly || completionStatus(view.state) !== 'active') return false;
+      if (isNoticeOnly(currentCompletions(view.state))) {
+        closeCompletion(view);
+        return false;
+      }
       tabAcceptance.add(view);
       try {
         acceptCompletion(view);

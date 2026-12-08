@@ -123,3 +123,7 @@ Inside the managed Assets hierarchy, both reference autocompletes retain existin
 ### Autocomplete and missing-note presentation refinement — 8 December 2026
 
 A restricted Assets query keeps its notice across synchronous result updates using CodeMirror's CompletionResult.update. A notice-only result renders in the existing list rather than hiding the list after measurement, preserving ordinary entry geometry. Mixed results retain the notice in a separate non-selectable footer. Tab acceptance of an existing WikiLink folder immediately queries its completed path; ordinary target acceptance remains unchanged. Missing-note Create uses the shared Button text-only class contract and stays visible alongside the explanatory body copy; header controls retain their existing hover/focus behavior. Standalone messages use sentence case without a terminal period, typographic punctuation, and typed creation refusal classification. Native UI and regression checks remain pending.
+
+### Static autocomplete notices — 8 December 2026
+
+The Assets restriction uses the shared completion item renderer and its normal control font, height, inset and optional icon slot. A reusable `interactive: false` row state suppresses hover selection; notice-only acceptance is inert and normal editing/navigation keys are not owned by the message. Mixed results render the same static item before the selectable results, not as a separately styled section title. Synchronous restricted-query updates remain in place. Native visual and regression verification remain pending.
