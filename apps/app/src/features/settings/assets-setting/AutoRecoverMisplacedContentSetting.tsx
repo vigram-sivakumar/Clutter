@@ -11,7 +11,7 @@ export function AutoRecoverMisplacedContentSetting({ source, kind }: { source?: 
     source?.subscribe ?? noopSubscribe,
     () => (note ? source?.getAutoRecoverMisplacedNotes() : source?.getAutoRecoverMisplacedAssets()) ?? false
   );
-  const title = note ? 'Move notes to Inbox' : 'Move files to Assets';
+  const title = note ? 'Move notes found in Assets to Inbox' : 'Move assets found in regular folders to Assets';
   return (
     <SettingsEntry
       title={title}
