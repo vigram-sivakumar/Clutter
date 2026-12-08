@@ -163,6 +163,8 @@ const observer = ViewPlugin.fromClass(class {
     const mouse = event instanceof MouseEvent ? event : null;
     this.record(event.type, {
       target: elementKind(event.target),
+      trusted: event.isTrusted,
+      detail: event instanceof UIEvent ? event.detail : undefined,
       media: !!element?.closest('.cm-media-block'),
       table: !!element?.closest('.cm-table-widget'),
       ...(mouse ? { x: mouse.clientX, y: mouse.clientY, buttons: mouse.buttons, shift: mouse.shiftKey,

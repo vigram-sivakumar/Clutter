@@ -61,80 +61,112 @@ describe('native editor block selection scroll diagnostic', () => {
     });
     console.log('SCROLL_DIAGNOSTIC_ENV ' + JSON.stringify(initial));
     const samples: unknown[] = [];
-    for (const edge of ['bottom', 'top', 'middle', 'top', 'bottom'] as const) {
-      // Clear semantic intent by selecting text through the existing root.
-      // Then position the page as a fixture operation, never a proposed fix.
+    const prepare = async (edge: string) => {
       await browser.execute(() => {
-        const editor = document.querySelector<HTMLElement>('.cm-editor[data-semantic-block-selection]');
+        const editor = document.querySelector<HTMLElement>('.page__content .cm-editor[data-semantic-block-selection]');
         const content = editor?.querySelector<HTMLElement>('.cm-content');
-        if (!content) throw new Error('Missing root editor');
+        if (!content || !editor) throw new Error('Missing root editor');
         content.focus({ preventScroll: true });
-        content.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        // Escape from an ordinary caret enters block mode; reset only active selection.
+        if (editor.dataset.semanticBlockSelection === 'active') {
+          content.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        }
       });
-      await browser.pause(200);
+      await browser.waitUntil(() => browser.execute(() =>
+        document.querySelector<HTMLElement>('.page__content .cm-editor[data-semantic-block-selection]')?.dataset.semanticBlockSelection === 'inactive'
+      ), { timeout: 3000, timeoutMsg: 'Could not reset previous semantic selection' });
       await browser.execute((which: string) => {
-        const page = document.querySelector<HTMLElement>('.page__content');
-        const image = document.querySelector<HTMLElement>('.cm-image-button');
-        if (!page || !image) throw new Error('Image not rendered');
+        const page = document.querySelector<HTMLElement>('.page__content')!;
+        const image = page.querySelector<HTMLElement>('.cm-image-button')!;
+        if (!image) throw new Error('Image not rendered');
         const p = page.getBoundingClientRect(), r = image.getBoundingClientRect();
-        const target = which === 'top' ? p.top + 35 - r.bottom :
-          which === 'bottom' ? p.bottom - 35 - r.top :
+        const target = which === 'top' ? p.top + 75 - r.bottom :
+          which === 'bottom' ? p.bottom - 100 - r.top :
           (p.top + p.bottom - r.top - r.bottom) / 2;
         page.scrollTop -= target;
       }, edge);
-      await browser.pause(250);
-      const point = await browser.execute(() => {
+      await browser.pause(300);
+      return browser.execute(() => {
         const page = document.querySelector<HTMLElement>('.page__content')!;
-        const button = document.querySelector<HTMLElement>('.cm-image-button')!;
+        const button = page.querySelector<HTMLElement>('.cm-image-button')!;
+        const media = button.closest<HTMLElement>('[data-block-range-from][data-block-range-to]');
+        if (!media) throw new Error('Image has no canonical source provenance');
+        const from = Number(media.dataset.blockRangeFrom), to = Number(media.dataset.blockRangeTo);
+        if (!Number.isInteger(from) || !Number.isInteger(to) || from >= to) throw new Error('Invalid image source span');
         const p = page.getBoundingClientRect(), r = button.getBoundingClientRect();
-        const y = Math.round((Math.max(p.top + 8, r.top) + Math.min(p.bottom - 8, r.bottom)) / 2);
-        const x = Math.round((r.left + r.right) / 2);
+        const low = Math.max(p.top + 8, r.top + 2), high = Math.min(p.bottom - 50, r.bottom - 2);
+        if (high <= low) throw new Error('No unobscured image area');
+        const y = Math.round((low + high) / 2), x = Math.round((r.left + r.right) / 2);
         const hit = document.elementFromPoint(x, y);
         if (!hit || !button.contains(hit)) throw new Error('No visible image hit target at ' + x + ',' + y);
-        return { x, y, before: page.scrollTop, rect: [r.top, r.bottom], viewport: [p.top, p.bottom] };
+        (window as TraceWindow).__clutterEditorScrollTrace = [];
+        return { x, y, from, to, before: page.scrollTop, rect: [r.top, r.bottom],
+          viewport: [p.top, p.bottom], hit: hit.tagName };
       });
-      let input = 'webdriver-pointer';
+    };
+    const collect = async (edge: string, input: string, point: Awaited<ReturnType<typeof prepare>>) => {
+      await browser.pause(350);
+      const observed = await browser.execute(() => {
+        const page = document.querySelector<HTMLElement>('.page__content')!;
+        const editor = page.querySelector<HTMLElement>('.cm-editor[data-semantic-block-selection]')!;
+        const win = window as TraceWindow;
+        const trace = win.__clutterEditorScrollTrace ?? [];
+        win.__clutterEditorScrollTrace = [];
+        return { after: page.scrollTop, mode: editor.dataset.semanticBlockSelection,
+          nativeCollapsed: document.getSelection()?.isCollapsed, trace };
+      });
+      const { trace, ...result } = observed;
+      const events = trace.map(line => JSON.parse(line));
+      const semantic = events.filter(e => e.event === 'update' &&
+        e.transactions?.some((tr: { userEvent?: string }) => tr.userEvent === 'select.semanticBlock'));
+      const last = semantic.at(-1);
+      const selected = result.mode === 'active' && result.nativeCollapsed === false &&
+        last?.ranges?.length === 1 &&
+        Math.min(...last.ranges[0]) === point.from && Math.max(...last.ranges[0]) === point.to;
+      const sample = { edge, input, ...point, ...result, selected, delta: result.after - point.before,
+        trustedPointer: events.some(e => ['pointerdown','mousedown','click'].includes(e.event) && e.trusted === true),
+        nativeCalls: events.filter(e => e.event === 'native-selection-call').map(e => e.method),
+        jsScrollWrites: events.filter(e => e.event === 'js-scroll-write').length };
+      console.log('SCROLL_DIAGNOSTIC_SAMPLE ' + JSON.stringify(sample));
+      for (const line of trace) console.log('SCROLL_DIAGNOSTIC_TRACE ' + line);
+      samples.push(sample);
+      return selected;
+    };
+    let valid = 0;
+    for (const edge of ['middle', 'bottom', 'top', 'top', 'bottom'] as const) {
+      let point = await prepare(edge);
       try {
         await browser.performActions([{ type: 'pointer', id: 'scroll-probe', parameters: { pointerType: 'mouse' }, actions: [
-          { type: 'pointerMove', duration: 0, x: point.x, y: point.y, origin: 'viewport' },
-          { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 },
+          { type: 'pointerMove', duration: 100, x: point.x, y: point.y, origin: 'viewport' },
+          { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 100 }, { type: 'pointerUp', button: 0 },
         ] }]);
-        await browser.releaseActions();
       } catch (error) {
-        // Some embedded driver builds lack W3C pointer actions. Explicitly
-        // label fallback; it exercises actual app listeners and native
-        // selection APIs, but not OS pointer delivery.
-        input = 'synthetic-dom-pointer';
         console.log('SCROLL_DIAGNOSTIC_POINTER_LIMIT ' + String(error));
-        await browser.execute(({ x, y }) => {
-          const target = document.elementFromPoint(x, y);
-          if (!target?.closest('.cm-image-button')) throw new Error('Fallback target changed');
-          for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
-            target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true,
-              clientX: x, clientY: y, button: 0, buttons: type.endsWith('down') ? 1 : 0, detail: 1 }));
-          }
-        }, { x: point.x, y: point.y });
+      } finally {
+        try { await browser.releaseActions(); } catch (error) {
+          console.log('SCROLL_DIAGNOSTIC_RELEASE_LIMIT ' + String(error));
+        }
       }
-      await browser.pause(350);
-      const result = await browser.execute(() => {
-        const page = document.querySelector<HTMLElement>('.page__content')!;
-        const editor = document.querySelector<HTMLElement>('.cm-editor[data-semantic-block-selection]')!;
-        return { after: page.scrollTop, mode: editor.dataset.semanticBlockSelection,
-          nativeCollapsed: document.getSelection()?.isCollapsed };
-      });
-      const sample = { edge, input, ...point, ...result, delta: result.after - point.before };
-      samples.push(sample);
-      console.log('SCROLL_DIAGNOSTIC_SAMPLE ' + JSON.stringify(sample));
-      // A no-jump run is still evidence; selecting no block is not.
-      if (result.mode !== 'active') throw new Error('Fixture click did not select an actual semantic block');
-      const trace = await browser.execute(() => {
-        const win = window as TraceWindow;
-        const lines = win.__clutterEditorScrollTrace ?? [];
-        win.__clutterEditorScrollTrace = [];
-        return lines;
-      });
-      for (const line of trace) console.log('SCROLL_DIAGNOSTIC_TRACE ' + line);
+      if (await collect(edge, 'webdriver-pointer', point)) { valid++; continue; }
+      // A successful WebDriver response does not prove actual delivery.
+      // Fallback uses real app listeners and WKWebView selection APIs,
+      // but is NOT trusted/OS-level pointer evidence.
+      point = await prepare(edge);
+      await browser.execute(({ x, y }) => {
+        const target = document.elementFromPoint(x, y);
+        if (!target?.closest('.cm-image-button')) throw new Error('Fallback target changed');
+        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+          const init = { bubbles: true, cancelable: true, composed: true,
+            clientX: x, clientY: y, button: 0, buttons: type.endsWith('down') ? 1 : 0, detail: 1 };
+          const event = type.startsWith('pointer') && typeof PointerEvent !== 'undefined'
+            ? new PointerEvent(type, { ...init, pointerId: 1, pointerType: 'mouse', isPrimary: true })
+            : new MouseEvent(type, init);
+          target.dispatchEvent(event);
+        }
+      }, { x: point.x, y: point.y });
+      if (await collect(edge, 'synthetic-dom-pointer', point)) valid++;
     }
+    if (valid !== 5) throw new Error('Incomplete diagnostic: ' + valid + '/5 verified source selections');
     console.log('SCROLL_DIAGNOSTIC_COMPLETE ' + JSON.stringify(samples));
   });
 });
