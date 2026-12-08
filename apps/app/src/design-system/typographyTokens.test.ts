@@ -441,12 +441,11 @@ describe('shared Markdown marker geometry', () => {
     expect(tokens).toContain('--md-marker-width: 20px;');
     expect(tokens).toContain('--md-marker-height: var(--lh-md-body);');
     expect(tokens).toContain('--md-marker-text-gap: var(--space-8);');
-    expect(tokens).toContain('--md-inline-icon-gap: var(--space-4);');
     expect(tokens).toMatch(/--md-list-marker-width:\s*calc\(\s*var\(--md-marker-width\)\s*\+\s*var\(--md-marker-text-gap\)\s*\);/);
     expect(tokens).not.toContain('--md-base-space:');
     const css = read('features/markdown/editor/MarkdownEditor.css');
     expect(css).toMatch(/margin-right:\s*calc\(\s*var\(--md-marker-text-gap\)\s*-\s*var\(--task-marker-space-width,\s*0px\)\s*\);/);
-    expect(css).toContain('margin-inline-end: var(--md-inline-icon-gap);');
+    expect(css).toContain('margin-inline-end: var(--space-4);');
     expect(css).toContain('left: calc(-1 * var(--md-list-marker-width));');
     expect(css).toContain('background-position: var(--quote-bar-side) top;');
     expect(css).toContain('background-size: var(--quote-bar-width) 100%;');
@@ -578,6 +577,7 @@ describe('stable editor header and inline badge geometry', () => {
     expect(tag?.declarations).toContain('line-height: normal;');
     expect(tag?.declarations).not.toContain('line-height: var(--lh-md-body);');
     expect(tag?.declarations).toContain('padding: var(--md-badge-padding);');
+    expect(read('features/markdown/editor/MarkdownEditor.css')).toMatch(/\.cm-editor\s*\{\s*--md-badge-padding:\s*0\.15em 0\.4em;/);
     expect(tag?.declarations).toContain('box-decoration-break: clone;');
     expect(tag?.declarations).toContain('-webkit-box-decoration-break: clone;');
     expect(tag?.declarations).toContain('background: var(--surface-accent-subtle);');

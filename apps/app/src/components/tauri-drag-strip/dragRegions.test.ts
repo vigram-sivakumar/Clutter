@@ -29,13 +29,12 @@ describe('window drag regions', () => {
     expect(page.indexOf('<TauriDragStrip />')).toBeLessThan(page.indexOf('<PageHost'));
   });
 
-  it('has one height for every strip: a shared token, not a literal in each place', () => {
+  it('has one height for every strip: the shared spacing primitive, not a literal in each place', () => {
     const tokens = stripComments(src('design-system/tokens.css'));
-    expect(tokens).toMatch(/--tauri-drag-strip-height:\s*var\(--space-48\);/);
     expect(tokens).toMatch(/--space-48:\s*48px;/);
 
     const stripCss = stripComments(src('components/tauri-drag-strip/TauriDragStrip.css'));
-    expect(stripCss).toMatch(/height: var\(--tauri-drag-strip-height\);/);
+    expect(stripCss).toMatch(/height: var\(--space-48\);/);
     expect(stripCss).toMatch(/top: 0px;/);
     // No z-index: it must never sit above the cover, the document or any control.
     expect(stripCss).not.toMatch(/z-index/);
@@ -51,7 +50,7 @@ describe('window drag regions', () => {
     const stripCss = stripComments(src('components/tauri-drag-strip/TauriDragStrip.css'));
     const block = stripCss.slice(stripCss.indexOf('.tauri-drag-strip {'), stripCss.indexOf('}'));
     expect(block).toMatch(/position: absolute;/);
-    expect(block).toMatch(/height: var\(--tauri-drag-strip-height\);/);
+    expect(block).toMatch(/height: var\(--space-48\);/);
     expect(block).not.toMatch(/margin|padding|float|position: (?:static|relative|sticky)/);
 
     // No reservation for it anywhere in the page area: the page keeps its own inset and the cover its own
@@ -85,7 +84,7 @@ describe('window drag regions', () => {
       app: { windows: { minWidth: number; minHeight: number }[] };
     };
     const { minWidth } = config.app.windows[0]!;
-    const dialogWidth = Number(/--dialog-width-lg:\s*(\d+)px/.exec(src('design-system/tokens.css'))![1]);
+    const dialogWidth = Number(/\.dialog--large\s*\{[^}]*\bwidth:\s*(\d+)px/.exec(stripComments(src('components/dialog/Dialog.css')))![1]);
     expect((minWidth - dialogWidth) / 2).toBeGreaterThanOrEqual(64);
   });
 

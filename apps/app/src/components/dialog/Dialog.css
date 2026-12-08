@@ -7,5 +7,5 @@
 }
 
 .dialog--large {
-  width: var(--dialog-width-lg);
+  width: 420px;
 }

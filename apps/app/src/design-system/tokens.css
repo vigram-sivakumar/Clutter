@@ -69,10 +69,6 @@
   --layout-transition-expand-easing: cubic-bezier(0.45, 0, 0.15, 1);
   --layout-transition-collapse-easing: cubic-bezier(0.45, 0, 0.15, 1);
 
-  /* Sliding / layout highlights — slower, ease-out–biased (tab thumb, etc.) */
-  --duration-tab-slide: 320ms;
-  --easing-tab-slide: cubic-bezier(0.32, 0.72, 0, 1);
-
   /* Spacing scale (single source of truth) */
   --space-0: 0px;
   --space-1: 1px;
@@ -102,6 +98,7 @@
   --radius-lg: var(--space-10);
   --radius-xl: var(--space-12);
   --radius-xxl: var(--space-16);
+  --badge-radius: var(--radius-xs);
 
   /* Height */
   --height-xs: var(--space-20);
@@ -120,7 +117,6 @@
   --md-marker-width: 20px;
   --md-marker-height: var(--lh-md-body);
   --md-marker-text-gap: var(--space-8);
-  --md-inline-icon-gap: var(--space-4);
   /* Source-backed list marks include their separator in the layout box.
      The visual slot occupies only the first marker-width of that box. */
   --md-list-marker-width: calc(
@@ -129,8 +125,6 @@
   --md-underline-offset: 20%;
   --md-underline-thickness: 0.05em;
 
-  --md-badge-radius: var(--radius-xs);
-  --md-badge-padding: 0.15em 0.4em;
   --md-block-radius: var(--radius-md);
   --md-block-radius-xs: var(--radius-xs);
 
@@ -174,18 +168,9 @@
   --btn-gap-sm: var(--space-4);
   --btn-gap-xs: var(--space-2); /* Use it for icon-only ghost variant buttons */
 
-  /* Menu width */
-  --menu-width-sm: 180px;
-  --menu-width-md: 220px;
-
   /* Dialog width */
   --dialog-width-sm: 240px;
   --dialog-width-md: 320px; /* Default */
-  --dialog-width-lg: 420px;
-
-  /* Window drag strip (TauriDragStrip): the band along the top of the app, the sidebar, the side cover and
-     overlay backdrops that moves the native window. An absolute overlay — it never takes layout space. */
-  --tauri-drag-strip-height: var(--space-48);
 
   /* Z-index */
   --z-overlay: 1000;
@@ -203,11 +188,6 @@
   --font-sans:
     ui-sans-serif, -apple-system, 'system-ui', 'Segoe UI', Helvetica, Arial,
     sans-serif;
-
-  /* Bundled (font.css) but not applied anywhere yet. */
-  --font-hanken:
-    'Hanken Grotesk', ui-sans-serif, -apple-system, 'system-ui', 'Segoe UI',
-    Helvetica, Arial, sans-serif;
 
   /* Markdown italic text (editor and note preview). Swap the family here to change italics only. */
   --font-italic: 'EB Garamond', var(--font-sans);
@@ -263,7 +243,7 @@
   --ls-ui: 0;
 
   /* Font weight */
-  --fw-thin: 300;
+  --fw-light: 300;
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-semibold: 600; /* Use it for label & caption */

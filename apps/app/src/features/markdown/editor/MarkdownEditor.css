@@ -1,5 +1,10 @@
 @import '../markdownDivider.css';
 
+/* Shared padding for inline code and tag badges, scoped to editor instances. */
+.cm-editor {
+  --md-badge-padding: 0.15em 0.4em;
+}
+
 .markdown__editor {
   width: var(--content-width);
   max-width: var(--editor-width-max);
@@ -1527,7 +1532,7 @@
   font-size: 0.85em;
   font-weight: var(--fw-medium);
   padding: var(--md-badge-padding);
-  border-radius: var(--md-badge-radius);
+  border-radius: var(--badge-radius);
   color: var(--foreground-code);
   background: var(--surface-layer);
   box-shadow: var(--border-inset-subtle);
@@ -1630,7 +1635,7 @@
   align-items: center;
   justify-content: center;
   vertical-align: top;
-  margin-inline-end: var(--md-inline-icon-gap);
+  margin-inline-end: var(--space-4);
   width: var(--md-marker-width);
   height: 1lh;
 }
@@ -1713,7 +1718,7 @@
 .cm-editor .tok-tag {
   color: var(--accent);
   background: var(--surface-accent-subtle);
-  border-radius: var(--md-badge-radius);
+  border-radius: var(--badge-radius);
   padding: var(--md-badge-padding);
   font-size: 0.9em;
   box-decoration-break: clone;

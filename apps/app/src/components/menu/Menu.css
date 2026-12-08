@@ -31,11 +31,11 @@
 }
 
 .menu--small {
-  width: var(--menu-width-sm);
+  width: 180px;
 }
 
 .menu--medium {
-  width: var(--menu-width-md);
+  width: 220px;
 }
 
 .menu:focus-visible {

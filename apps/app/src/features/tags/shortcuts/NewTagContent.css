@@ -47,7 +47,7 @@
    deliberate, scoped color NewTaskContent.css uses. */
 .new-tag__error {
   font-size: var(--text-ui-caption);
-  font-weight: var(--fw-thin);
+  font-weight: var(--fw-light);
   line-height: var(--lh-ui-caption);
   color: #e5484d;
 }

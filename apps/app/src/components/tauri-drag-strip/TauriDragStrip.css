@@ -3,6 +3,6 @@
   top: 0px;
   left: 0;
   right: 0;
-  height: var(--tauri-drag-strip-height);
+  height: var(--space-48);
   pointer-events: auto;
 }
