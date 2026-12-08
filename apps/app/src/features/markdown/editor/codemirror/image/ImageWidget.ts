@@ -598,11 +598,11 @@ export class ImageWidget extends WidgetType {
     imageButton.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
-      // Keyboard activation, standalone Read Mode and unsupported mixed
-      // Markdown images retain their direct open action. Canonical editable
-      // image blocks use the same click-to-select/double-click-to-open
+      // Keyboard activation, passive read-only previews and unsupported mixed
+      // Markdown images retain their direct open action. Canonical selectable
+      // root image blocks use the same click-to-select/double-click-to-open
       // contract as wiki-style asset embeds.
-      if (event.detail === 0 || (view.state.readOnly && !this.isEmbed)) {
+      if (event.detail === 0 || (view.state.readOnly && view.state.field(semanticBlockMode, false) === undefined && !this.isEmbed)) {
         this.getOnImageClick()?.(this.url, this.alt, this.copyUrl);
         return;
       }
@@ -619,7 +619,7 @@ export class ImageWidget extends WidgetType {
       // ordinary Markdown, only the canonical concealed editable block
       // defers opening. Checking ownership must not dispatch selection a
       // second time, or undo a modifier selection on double-click.
-      if (this.isEmbed || (!view.state.readOnly && !this.ui.revealed &&
+      if (this.isEmbed || (!this.ui.revealed &&
           view.state.field(semanticBlockMode, false) !== undefined &&
           atomicBlockForSource(view.state, { from: this.pos, to: getCurrentTo() }))) {
         this.getOnImageClick()?.(this.url, this.alt, this.copyUrl);

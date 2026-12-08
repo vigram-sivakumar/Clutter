@@ -284,7 +284,7 @@ function buildRenderingExtensions(options: Omit<BuildEditorExtensionsOptions, 'r
 }
 
 /** Only these groups are reconfigured when a live editor changes mode. */
-function buildModeExtensions(options: BuildEditorExtensionsOptions): EditorModeParts {
+function buildModeExtensions(options: BuildEditorExtensionsOptions, selectableRoot = !options.readOnly): EditorModeParts {
   const {
     resolveWikiLink,
     getWikiLinkSuggestions,
@@ -319,11 +319,13 @@ function buildModeExtensions(options: BuildEditorExtensionsOptions): EditorModeP
     tableDeletionSelectionField,
   ];
 
-  if (readOnly) return { before: [], table, after: [tableRootSelectionSnap()] };
+  if (readOnly) return selectableRoot
+    ? { before: [tableRootSelectionSnap(), semanticBlockSelection(false), EditorView.contentAttributes.of({ tabindex: '0' })], table, after: [] }
+    : { before: [], table, after: [tableRootSelectionSnap()] };
 
   const before: Extension[] = [
     tableRootSelectionSnap(),
-    // Editable root only. Selection/clipboard guards run after structural
+    // Root selection and editable clipboard guards run after structural
     // normalization and before the existing final table endpoint filter.
     semanticBlockSelection(),
     markdownEnterKeymap(),
@@ -402,7 +404,7 @@ export function buildSwitchableEditorExtensions(
   trailingWhenEditable: readonly Extension[] = []
 ): Extension[] {
   const rendering = buildRenderingExtensions(options);
-  const parts = buildModeExtensions({ ...options, readOnly });
+  const parts = buildModeExtensions({ ...options, readOnly }, true);
 
   return [
     editingBeforeCompartment.of(parts.before),
@@ -425,7 +427,7 @@ export function switchEditorMode(
   readOnly: boolean,
   trailingWhenEditable: readonly Extension[] = []
 ): void {
-  const parts = buildModeExtensions({ ...options, readOnly });
+  const parts = buildModeExtensions({ ...options, readOnly }, true);
 
   view.dispatch({
     effects: [

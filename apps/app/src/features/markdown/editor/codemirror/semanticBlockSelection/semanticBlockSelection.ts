@@ -21,11 +21,11 @@ import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { newMarkdownTableSource, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 
-/** Only the editable root content may enter/operate this mode. A
+/** Only a selectable root's content may enter/operate this mode. A
  * completion, overlay, embed object, table-arm or nested cell retains
  * its own input and Escape semantics. */
 function ownsRootInput(view: EditorView): boolean {
-  return !view.state.readOnly && !view.composing &&
+  return view.state.field(semanticBlockMode, false) !== undefined && !view.composing &&
     view.dom.ownerDocument.activeElement === view.contentDOM &&
     completionStatus(view.state) === null && !hasOpenOverlay() &&
     view.state.field(embedObjectSelectionField, false) == null &&
@@ -61,7 +61,7 @@ function move(direction: -1 | 1, extend: boolean): Command {
 function enterText(view: Parameters<Command>[0], enterTable = true): boolean {
   const main = view.state.selection.main;
   const selected = selectedSemanticBlocks(view.state);
-  if (enterTable && selected?.length && selected.every(unit => unit.kind === 'Embed' || unit.kind === 'Image')) {
+  if (!view.state.readOnly && enterTable && selected?.length && selected.every(unit => unit.kind === 'Embed' || unit.kind === 'Image')) {
     // Preserve the accepted embed Enter contract: always insert a fresh
     // editable line below the final selected object, even at EOF.
     const end = selected[selected.length - 1]!.to;
@@ -70,7 +70,7 @@ function enterText(view: Parameters<Command>[0], enterTable = true): boolean {
     return true;
   }
   const table = tableAtCaret(view.state, main.head);
-  if (enterTable && view.state.selection.ranges.length === 1 && table && main.from === table.from && main.to === table.to) {
+  if (!view.state.readOnly && enterTable && view.state.selection.ranges.length === 1 && table && main.from === table.from && main.to === table.to) {
     leaveSemanticBlockMode(view);
     view.plugin(tableCellEditor)?.enterCell(table.from, { row: 0, col: 0 }, 'start');
     return true;
@@ -137,7 +137,7 @@ const progressiveSelectAll: Command = view => {
  * for canonical rendered blocks. */
 function deleteAtBlockBoundary(direction: -1 | 1): Command {
   return view => {
-    if (!ownsRootInput(view)) return false;
+    if (view.state.readOnly || !ownsRootInput(view)) return false;
     if (inSemanticBlockMode(view.state)) return runSemanticBlockOperation(view, 'delete');
     const state = view.state;
     const { main, ranges } = state.selection;
@@ -199,7 +199,7 @@ function renderedAtomic(state: EditorState, block: SemanticBlockRange): boolean 
 
 function pointerBlockPromotion(state: EditorState, selection: EditorSelection): EditorSelection | null | undefined {
   const { main, ranges } = selection;
-  if (state.readOnly || ranges.length !== 1 || main.empty) return undefined;
+  if (ranges.length !== 1 || main.empty) return undefined;
   const blocks = semanticBlocks(state);
   if (!blocks) return undefined;
   const touched = blocks.filter(block => block.from <= main.to && block.to >= main.from);
@@ -210,7 +210,7 @@ function pointerBlockPromotion(state: EditorState, selection: EditorSelection): 
     : semanticBlockSpan(state, last.from, first.from);
 }
 
-const bindings: readonly KeyBinding[] = [
+const selectionBindings: readonly KeyBinding[] = [
   { key: 'Escape', run: escape },
   { key: 'ArrowLeft', run: move(-1, false) },
   { key: 'ArrowRight', run: move(1, false) },
@@ -219,6 +219,9 @@ const bindings: readonly KeyBinding[] = [
   { key: 'Shift-ArrowUp', run: move(-1, true) },
   { key: 'Shift-ArrowDown', run: move(1, true) },
   { key: 'Mod-a', run: progressiveSelectAll },
+];
+
+const mutationBindings: readonly KeyBinding[] = [
   { key: 'Enter', run: whenActive(view => enterText(view)) },
   { key: 'Shift-Enter', run: whenActive(view =>
     selectedSemanticBlocks(view.state)?.every(unit => unit.kind === 'Embed' || unit.kind === 'Image') ?? false) },
@@ -230,18 +233,18 @@ const bindings: readonly KeyBinding[] = [
 ];
 
 /**
- * Explicitly mountable candidate. Keep this root-editable extension out
- * of the shared read-only rendering list. Native copy/paste retain their
+ * Top-level selectable editors share the same mode, ranges, paint and pointer handling.
+ * Permanently passive previews never mount this extension. Native copy/paste retain their
  * existing owners with block-specific source validation. Cut is declined when the same
  * structural deletion plan would be rejected; successful cut remains
  * the existing CM6 clipboard owner, not a new writer.
  */
-export function semanticBlockSelection(): Extension {
+export function semanticBlockSelection(editable = true): Extension {
   return [
     semanticBlockMode,
     semanticBlockPaint(),
     semanticBlockMouseSelection,
-    semanticBlockHistory,
+    ...(editable ? [semanticBlockHistory] : []),
     EditorState.transactionFilter.of(tr => {
       // CM6 retains the original text drag anchor and recomputes the raw
       // range on each move. Publish snapped ranges and intent atomically.
@@ -252,6 +255,8 @@ export function semanticBlockSelection(): Extension {
         if (promoted === null) return []; // protected fold: refuse unsafe widening
         if (promoted) return [tr, { selection: promoted, effects: setSemanticBlockMode.of(true), sequential: true }];
       }
+      // Read-only roots share selection promotion, never mutation normalization.
+      if (!editable || tr.startState.readOnly) return tr;
       // Existing autocomplete, asset import and blank-line boundary
       // deletion producers carry post-change embed ranges. Translate
       // their exact provenance into the native selection in the same
@@ -303,10 +308,16 @@ export function semanticBlockSelection(): Extension {
       return tr.newSelection.ranges.length > 1 && !tr.isUserEvent('undo') && !tr.isUserEvent('redo')
         ? [tr, { selection: EditorSelection.create([tr.newSelection.main]), sequential: true }] : tr;
     }),
-    Prec.highest(keymap.of(bindings)),
+    Prec.highest(keymap.of(editable ? [...selectionBindings, ...mutationBindings] : selectionBindings)),
     EditorView.domEventHandlers({
       cut(event, view) {
+        if (view.state.readOnly) { event.preventDefault(); return true; }
         if (!inSemanticBlockMode(view.state) || planSemanticBlockOperation(view.state, 'delete')) return false;
+        event.preventDefault();
+        return true;
+      },
+      paste(event, view) {
+        if (!view.state.readOnly) return false;
         event.preventDefault();
         return true;
       },

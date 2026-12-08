@@ -54,8 +54,8 @@ export const embedObjectSelectionField = StateField.define<EmbedObjectSelection 
 
 /** Select a rendered ![[...]] object without placing a caret in its hidden source. */
 export function selectEmbedObject(view: EditorView, from: number, to: number, gesture?: MouseEvent): void {
-  if (view.state.readOnly) return;
   if (selectAtomicBlock(view, from, to, gesture)) return;
+  if (view.state.readOnly) return;
   // A genuinely noncanonical occurrence can still use exact-object
   // selection. Never retain an overlapping semantic document range.
   const active = inSemanticBlockMode(view.state);

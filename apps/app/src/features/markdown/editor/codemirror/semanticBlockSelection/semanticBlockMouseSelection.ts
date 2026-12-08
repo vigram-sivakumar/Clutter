@@ -194,7 +194,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
   private begin = (event: MouseEvent): void => {
     const view = this.view;
     if (event.button !== 0 || event.defaultPrevented || event.altKey ||
-        view.state.readOnly || view.composing || !view.dom.isConnected ||
+        view.composing || !view.dom.isConnected ||
         hasOpenOverlay() || completionStatus(view.state) !== null) return;
     // Only a single press owns inert/background sweep entry. A double
     // or triple text press remains native but may later drag into block
@@ -223,6 +223,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const originX = event.clientX, originY = event.clientY;
     const origin = originY - view.documentTop;
     const initialDoc = view.state.doc;
+    const initialReadOnly = view.state.readOnly;
     let x = originX, y = originY, frame = 0;
     let marquee: HTMLElement | null = null;
     const scrollport = findVerticalScrollAncestor(view.scrollDOM);
@@ -275,7 +276,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const tick = () => {
       frame = 0;
       if (abort.signal.aborted || !marquee) return;
-      if (!view.dom.isConnected || view.state.readOnly || view.composing ||
+      if (!view.dom.isConnected || view.state.readOnly !== initialReadOnly || view.composing ||
           view.state.doc !== initialDoc || hasOpenOverlay()) { this.cancel(); return; }
       // A promoted native drag uses CM6's existing autoscroll; never
       // start a second scroll/selection owner for the same gesture.
@@ -335,14 +336,21 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
         this.cancel();
         if (emptySweep && inSemanticBlockMode(view.state)) leaveSemanticBlockMode(view);
         next.preventDefault(); next.stopPropagation();
-        if (dragged || hit.inertClick || view.state.doc !== initialDoc || view.state.readOnly) return;
+        if (dragged || hit.inertClick || view.state.doc !== initialDoc || view.state.readOnly !== initialReadOnly) return;
         if (hit.clickSelect && hit.block) {
           view.plugin(tableCellEditor)?.close();
           view.focus();
           applySemanticSelection(view, semanticBlockSpan(view.state, hit.block.from, hit.block.from));
         } else {
           if (inSemanticBlockMode(view.state)) leaveSemanticBlockMode(view);
-          if (hit.clickFocus) focusEditorAtPoint(view, originX, originY);
+          if (hit.clickFocus) {
+            if (view.state.readOnly) {
+              // Read mode must never append a line just to place focus.
+              const pos = view.posAtCoords({ x: originX, y: originY }, false);
+              view.dispatch({ selection: { anchor: pos }, userEvent: 'select.pointer' });
+              view.focus();
+            } else focusEditorAtPoint(view, originX, originY);
+          }
         }
       }, options);
     }
@@ -359,7 +367,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
   }
 
   update(update: ViewUpdate): void {
-    if (update.docChanged || update.state.readOnly || update.view.composing ||
+    if (update.docChanged || update.startState.readOnly !== update.state.readOnly || update.view.composing ||
         (update.focusChanged && !update.view.hasFocus) ||
         (this.dragging && update.selectionSet && !inSemanticBlockMode(update.state))) {
       this.cancel();
