@@ -5,7 +5,7 @@
 }
 
 .app-icon {
-  width: var(--icon-wrapper-sm);
+  width: var(--icon-wrapper);
   aspect-ratio: 1;
   display: inline-flex;
   justify-content: center;

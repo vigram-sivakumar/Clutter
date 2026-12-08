@@ -40,7 +40,7 @@
    Keep the trigger in the tab order; reveal it on hover, keyboard focus or while open. */
 .property-list__name .entry__leading {
   display: grid;
-  grid-template-columns: var(--icon-wrapper-sm);
+  grid-template-columns: var(--icon-wrapper);
 }
 .property-list__name .property__icon,
 .property-list__name .property__menu-button {

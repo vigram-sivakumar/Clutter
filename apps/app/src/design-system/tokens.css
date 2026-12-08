@@ -164,8 +164,7 @@
   --icon-sm: var(--space-12);
   /* Keep aligned with shared/icon/iconDefaults.ts (AppIcon.css.test.ts enforces parity). */
   --icon-stroke: 1.1px;
-  --icon-wrapper-sm: var(--space-20);
-  --icon-wrapper-md: var(--space-24);
+  --icon-wrapper: var(--space-20);
 
   /* Gap between buttons */
   --btn-gap-lg: var(--space-8); /* Use it for secondary buttons group */

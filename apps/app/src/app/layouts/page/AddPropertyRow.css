@@ -1,7 +1,7 @@
 /* Align the medium footer button's centre with the smaller property icon slot.
    The wrapper is also the type menu's anchor. */
 .property-list__add-row {
-  margin-inline-start: calc((var(--icon-wrapper-sm) - var(--height-md)) / 2);
+  margin-inline-start: calc((var(--icon-wrapper) - var(--height-md)) / 2);
 
   /* As tall as a property row (the list's --height-lg), with the button
      centred in it, so swapping between this and the placeholder row while

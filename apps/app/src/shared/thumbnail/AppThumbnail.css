@@ -4,8 +4,8 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: var(--thumbnail-size, var(--icon-wrapper-sm));
-  height: var(--thumbnail-size, var(--icon-wrapper-sm));
+  width: var(--thumbnail-size, var(--icon-wrapper));
+  height: var(--thumbnail-size, var(--icon-wrapper));
   border-radius: var(--thumbnail-radius, var(--radius-sm));
   overflow: hidden;
   user-select: none;

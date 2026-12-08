@@ -1607,7 +1607,7 @@
  * usage) — the same emoji-or-default pairing `.cm-note-embed__icon-wrap`
  * renders for a note embed's header, via the identical shared
  * `resolution.icon`/`resolution.emoji` data. Sized in `em` (unlike the note
- * embed's fixed `--icon-wrapper-md`) since this sits inline within running
+ * embed header's fixed marker slot) since this sits inline within running
  * text at the surrounding font size, not a fixed-height block header.
  * **Corrected 2026-09-27**: every status — resolved, unresolved, ambiguous —
  * renders this same icon-wrap now (`WikiLinkWidget.ts`'s own `toDOM`),
