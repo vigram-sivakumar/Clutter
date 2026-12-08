@@ -35,19 +35,22 @@ export function completionPopupTheme(): Extension {
       paddingInline: 'var(--space-8)',
       borderRadius: 'var(--radius-xxl)',
     },
-    // The notice is a normal completion item, with interaction disabled.
-    // Match the list's outer inset, not a separate caption/header style.
-    '.cm-tooltip-autocomplete > .completion-notice': {
-      width: 'auto',
-      margin: 'var(--space-8) var(--space-8) 0',
+    // The notice always owns the same inset and row container, including
+    // when the result list contains only CM6's inert transport option.
+    '.cm-tooltip.cm-tooltip-autocomplete > .completion-notice': {
+      width: 'var(--dialog-width-md)',
+      boxSizing: 'border-box',
+      padding: 'var(--space-8)',
+    },
+    '.cm-tooltip.cm-tooltip-autocomplete > .completion-notice + ul': {
+      paddingBlockStart: '0',
+    },
+    '.cm-tooltip.cm-tooltip-autocomplete[data-notice-only] > ul': {
+      display: 'none',
     },
     '.cm-tooltip-autocomplete .completion-row--static': {
       pointerEvents: 'none',
       cursor: 'default',
-    },
-    '.cm-tooltip-autocomplete ul > li:has(.completion-row--static)': {
-      background: 'transparent !important',
-      pointerEvents: 'none',
     },
     // A popup of only compact rows (tags) is the small dialog width: the names are short.
     '.cm-tooltip.cm-tooltip-autocomplete > ul:has(.completion-row--compact)': {

@@ -127,3 +127,7 @@ A restricted Assets query keeps its notice across synchronous result updates usi
 ### Static autocomplete notices — 8 December 2026
 
 The Assets restriction uses the shared completion item renderer and its normal control font, height, inset and optional icon slot. A reusable `interactive: false` row state suppresses hover selection; notice-only acceptance is inert and normal editing/navigation keys are not owned by the message. Mixed results render the same static item before the selectable results, not as a separately styled section title. Synchronous restricted-query updates remain in place. Native visual and regression verification remain pending.
+
+### Static notice geometry — 8 December 2026
+
+Supersedes the separate list-row rendering for notice-only results. Both mixed and empty restricted results use one persistent non-interactive completion item in the same fixed-width padded notice container. CodeMirror's empty-result transport has no rendered row and its list is hidden when there are no selectable results. The item and parent are retained across result transitions, without additional alignment offsets or typography overrides. Normal popup positioning remains owned by CodeMirror. Native geometry and regression verification remain pending.

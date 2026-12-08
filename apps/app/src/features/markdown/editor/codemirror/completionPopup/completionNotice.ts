@@ -2,7 +2,7 @@ import { closeCompletion, completionStatus, currentCompletions, type Completion 
 import { Prec } from '@codemirror/state';
 import { keymap, ViewPlugin, type EditorView } from '@codemirror/view';
 import { completionPopupDOM } from './completionTooltipSpace';
-import { buildCompletionRow, type CompletionRowSpec, type RowCompletion } from './completionRow';
+import { buildCompletionRow, type CompletionRowSpec } from './completionRow';
 
 export interface NoticedCompletion extends Completion {
   readonly notice?: string;
@@ -28,25 +28,28 @@ export function noticeRowSpec(notice: string): CompletionRowSpec {
 export function withCompletionNotice(notice: string | undefined, options: readonly Completion[]): readonly Completion[] {
   if (!notice) return options;
   if (options.length) return options.map(option => ({ ...option, notice }));
-  const placeholder: NoticedCompletion & RowCompletion = {
-    label: notice, notice, noticeOnly: true, row: noticeRowSpec(notice), apply: () => {},
+  const placeholder: NoticedCompletion = {
+    label: notice, notice, noticeOnly: true, apply: () => {},
   };
   return [placeholder];
 }
 
-/** The mixed-results notice uses exactly the same item renderer as the
- * notice-only result, outside CM6's selectable result list. */
+/** One persistent static item, in one padded container, regardless of whether
+ * CM6 has selectable results. The empty-result transport option is never
+ * rendered as a second notice. Only the result list's visibility changes. */
 export function syncCompletionNotice(popup: HTMLElement, options: readonly Completion[], view: EditorView): void {
   const notice = (options as readonly NoticedCompletion[]).find(option => option.notice)?.notice;
-  let item = popup.querySelector<HTMLElement>(':scope > .completion-notice');
-  if (!notice || isNoticeOnly(options)) {
-    item?.remove();
+  const container = popup.querySelector<HTMLElement>(':scope > .completion-notice');
+  popup.toggleAttribute('data-notice-only', !!notice && isNoticeOnly(options));
+  if (!notice) {
+    container?.remove();
     return;
   }
-  if (item?.textContent === notice) return;
-  const next = buildCompletionRow(noticeRowSpec(notice), view);
-  next.classList.add('completion-notice');
-  if (item) item.replaceWith(next);
+  if (container?.textContent === notice) return;
+  const next = document.createElement('div');
+  next.className = 'completion-notice';
+  next.append(buildCompletionRow(noticeRowSpec(notice), view));
+  if (container) container.replaceWith(next);
   else popup.prepend(next);
 }
 
