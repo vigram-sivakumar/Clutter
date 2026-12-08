@@ -1,5 +1,4 @@
 import { Entry, type EntryProps } from '@components/entry/Entry';
-import { NoteLockButton } from '@components/note-lock/NoteLockButton';
 import { EditableText } from '@components/editable-text/EditableText';
 import { OverflowMenu } from '@components/menu/OverflowMenu';
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
@@ -70,7 +69,6 @@ interface NoteProps extends Omit<EntryProps, 'children'> {
   onChangeIcon?: (emoji: string | null) => void;
   onUploadIcon?: (filePath: string) => void;
   locked?: boolean;
-  onUnlock?: () => void;
 }
 
 export function Note({
@@ -95,7 +93,6 @@ export function Note({
   onChangeIcon,
   onUploadIcon,
   locked = false,
-  onUnlock,
   // Pulled out (not left in ...entryProps) so it can be combined with
   // this row's own hover-forcing reasons below, rather than one silently
   // overwriting the other via the {...entryProps} spread order — same
@@ -110,7 +107,6 @@ export function Note({
     <>
       <Entry
         {...entryProps}
-        persistentTrailing={onUnlock ? <NoteLockButton locked={locked} onUnlock={onUnlock} /> : entryProps.persistentTrailing}
         // Forces every hover-driven affordance (background, revealed
         // actions) to stay visible while this row's menu is open — the
         // trigger button that controls the menu lives in .entry__actions,

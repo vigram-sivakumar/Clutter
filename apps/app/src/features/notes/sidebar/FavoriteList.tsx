@@ -89,7 +89,7 @@ export function FavoriteList({
       const menuItems = rowActions
         ? buildResourceActionMenu(
             'note',
-            { isFavorite: true, isTemplate: item.isTemplate, status: 'active', isLocked: item.locked === true, canToggleLock: Boolean(rowActions.onToggleNoteLock) },
+            { isFavorite: true, isTemplate: item.isTemplate, status: 'active', isLocked: item.locked === true },
             'favorites'
           )
         : undefined;
@@ -103,7 +103,6 @@ export function FavoriteList({
           emoji={item.emoji}
           iconImage={item.iconImage}
           locked={item.locked === true}
-          onUnlock={rowActions?.onToggleNoteLock && (() => rowActions.onToggleNoteLock!(item.id))}
           selected={workspace.activePageId === item.id}
           // A row mid-rename must not also navigate on click.
           onClick={isEditing ? undefined : () => onOpenPage(item.id)}

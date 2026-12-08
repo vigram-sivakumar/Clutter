@@ -3,7 +3,7 @@ import type { NoteRowActions } from '../sidebar/FolderTree';
 
 type SharedPageActions = Pick<
   NoteRowActions,
-  'onArchiveNote' | 'onRevealPageInFinder' | 'onCopyPagePath' | 'onCreateTemplate' | 'onToggleNoteLock'
+  'onArchiveNote' | 'onRevealPageInFinder' | 'onCopyPagePath' | 'onCreateTemplate'
 >;
 
 /**
@@ -17,7 +17,6 @@ export function buildPageSharedMenuHandlers(
 ): ResourceActionHandlers {
   return {
     'create-template': () => rowActions.onCreateTemplate(pageId),
-    ...(rowActions.onToggleNoteLock && { 'toggle-lock': () => rowActions.onToggleNoteLock!(pageId) }),
     archive: () => rowActions.onArchiveNote(pageId),
     'reveal-in-finder': () => rowActions.onRevealPageInFinder(pageId),
     'copy-path-at-vault': () => rowActions.onCopyPagePath(pageId, 'at-vault'),

@@ -550,3 +550,16 @@ describe('ResourceTopBarActions: the More actions trigger while its menu is open
   });
 });
 
+
+describe('static note lock indicator', () => {
+  it('appears only when locked, unlocks on click, and disappears immediately when unlocked', () => {
+    const onToggleLock = vi.fn();
+    const { rerender } = render(<ResourceTopBarActions menu={[]} isLocked={false} onToggleLock={onToggleLock} />);
+    expect(screen.queryByRole('button', { name: 'Unlock note' })).not.toBeInTheDocument();
+    rerender(<ResourceTopBarActions menu={[]} isLocked onToggleLock={onToggleLock} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock note' }));
+    expect(onToggleLock).toHaveBeenCalledTimes(1);
+    rerender(<ResourceTopBarActions menu={[]} isLocked={false} onToggleLock={onToggleLock} />);
+    expect(screen.queryByRole('button', { name: 'Unlock note' })).not.toBeInTheDocument();
+  });
+});

@@ -227,7 +227,7 @@ function resolveTopBarMenu(
         options.referencesHidden,
         surface,
         resource.metadata.locked === true,
-        Boolean(options.onToggleLock)
+        surface === 'topbar' && Boolean(options.onToggleLock)
       )
     : buildResourceActionMenu(
         'folder',
@@ -280,8 +280,7 @@ function resolveTopBarMenu(
       onCopyPath,
       onToggleReferences: options.onToggleReferences,
       isLocked: isPage(resource) && resource.metadata.locked === true,
-      lockResourceId: isPage(resource) ? resource.id : undefined,
-      onToggleLock: isPage(resource) && !isEffectivelyArchived ? options.onToggleLock : undefined,
+      onToggleLock: surface === 'topbar' && isPage(resource) && !isEffectivelyArchived ? options.onToggleLock : undefined,
     },
   };
 }

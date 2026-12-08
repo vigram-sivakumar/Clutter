@@ -716,3 +716,30 @@ describe('cover-image kind: the right-click menu of a page cover', () => {
     expect(ids(menu([]))).toEqual([]);
   });
 });
+
+describe('note locking is exclusive to the page topbar', () => {
+  it.each(['note', 'daily-note'] as const)('%s exposes lock and unlock only on the topbar', kind => {
+    for (const isLocked of [false, true]) {
+      const context = { status: 'active' as const, canToggleLock: true, isLocked };
+      expect(buildResourceActionMenu(kind, context, 'topbar').find(item => item.id === 'toggle-lock')).toMatchObject({
+        label: isLocked ? 'Unlock note' : 'Lock note',
+        icon: 'lock',
+      });
+      for (const surface of ['sidebar', 'favorites', 'context', 'overlay', 'assets-collection'] as const) {
+        expect(ids(buildResourceActionMenu(kind, context, surface))).not.toContain('toggle-lock');
+      }
+    }
+  });
+
+  it('does not offer locking for drafts or archived notes', () => {
+    expect(ids(buildResourceActionMenu('note', { isDraft: true, canToggleLock: true }, 'topbar'))).not.toContain('toggle-lock');
+    expect(ids(buildResourceActionMenu('note', { status: 'archived', canToggleLock: true }, 'topbar'))).not.toContain('toggle-lock');
+  });
+
+  it('continues suppressing editing actions for locked sidebar and collection notes', () => {
+    for (const surface of ['sidebar', 'favorites', 'context'] as const) {
+      const items = ids(buildResourceActionMenu('note', { status: 'active', isLocked: true }, surface));
+      for (const id of ['rename', 'change-icon', 'toggle-favorite', 'duplicate']) expect(items).not.toContain(id);
+    }
+  });
+});

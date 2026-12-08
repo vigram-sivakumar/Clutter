@@ -154,7 +154,6 @@ export interface NoteRowActions {
    * rather than looking it up separately.
    */
   onToggleFavoriteNote(pageId: string, isFavorite: boolean): void;
-  onToggleNoteLock?(pageId: string): void;
   /** PageOperations.updateMetadata({ icon }) — sidebar Change icon action. */
   onChangeNoteIcon(pageId: string, emoji: string | null): void;
   /** Opens the Create template dialog for this page — a copy as a new Template; the page itself is untouched. */
@@ -490,7 +489,6 @@ export function PageEntry({
       emoji={entry.icon}
       iconImage={entry.iconImage}
       locked={entry.locked === true}
-      onUnlock={rowActions?.onToggleNoteLock && (() => rowActions.onToggleNoteLock!(entry.id))}
       level={level}
       className={drag?.isSource ? 'entry--drag-source' : undefined}
       onPointerDown={drag?.onPointerDown}
@@ -546,7 +544,6 @@ export function PageEntry({
                   isFavorite: entry.favorite,
                   isTemplate: entry.isTemplate,
                   isLocked: entry.locked === true,
-                  canToggleLock: Boolean(rowActions.onToggleNoteLock),
                   status: 'active',
                 },
                 'sidebar'

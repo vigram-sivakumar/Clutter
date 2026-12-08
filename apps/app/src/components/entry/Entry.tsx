@@ -28,8 +28,6 @@ export interface EntryProps extends HTMLAttributes<HTMLDivElement> {
 
   leading?: ReactNode;
   trailing?: ReactNode;
-  /** An independently visible trailing control, not swapped out by hover actions. */
-  persistentTrailing?: ReactNode;
   hideTrailingOnHover?: boolean;
   actions?: ReactNode;
 
@@ -61,7 +59,6 @@ export const Entry = forwardRef<HTMLDivElement, EntryProps>(function Entry(
     leading,
     children,
     trailing,
-    persistentTrailing,
     hideTrailingOnHover = true,
     actions,
 
@@ -171,10 +168,9 @@ export const Entry = forwardRef<HTMLDivElement, EntryProps>(function Entry(
 
         <div className="entry__content">{children}</div>
 
-        {(trailing || persistentTrailing || actions) && (
+        {(trailing || actions) && (
           <div className="entry__trailing">
             {trailing && <div className="entry__meta">{trailing}</div>}
-            {persistentTrailing && <div className="entry__persistent">{persistentTrailing}</div>}
             {actions && <div className="entry__actions">{actions}</div>}
           </div>
         )}

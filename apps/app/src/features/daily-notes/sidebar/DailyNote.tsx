@@ -1,6 +1,5 @@
 import { DateLabel } from '@components/date-label/DateLabel';
 import { Entry, type EntryProps } from '@components/entry/Entry';
-import { NoteLockButton } from '@components/note-lock/NoteLockButton';
 import { OverflowMenu } from '@components/menu/OverflowMenu';
 import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import { IconPicker } from '@components/icon-picker/IconPicker';
@@ -37,7 +36,6 @@ interface DailyNoteProps extends Omit<EntryProps, 'children'> {
   onChangeIcon?: (emoji: string | null) => void;
   onUploadIcon?: (filePath: string) => void;
   locked?: boolean;
-  onUnlock?: () => void;
 }
 
 export function DailyNote({
@@ -55,7 +53,6 @@ export function DailyNote({
   onChangeIcon,
   onUploadIcon,
   locked = false,
-  onUnlock,
   ...entryProps
 }: DailyNoteProps) {
   const day = date ? Number(formatDate(date, 'date')) : undefined;
@@ -65,7 +62,6 @@ export function DailyNote({
     <>
       <Entry
         {...entryProps}
-        persistentTrailing={onUnlock ? <NoteLockButton locked={locked} onUnlock={onUnlock} /> : entryProps.persistentTrailing}
         // Forces every hover-driven affordance (background, revealed
         // actions) to stay visible while this row's menu is open — the
         // trigger button that controls the menu lives in .entry__actions,

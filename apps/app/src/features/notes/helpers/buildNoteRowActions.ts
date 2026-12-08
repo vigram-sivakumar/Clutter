@@ -106,10 +106,6 @@ export function buildNoteRowActions(deps: BuildNoteRowActionsDeps): NoteRowActio
       void pageOperations
         .duplicate(pageId)
         .catch((error: unknown) => toast.fail('Couldn’t duplicate this note', error)),
-    onToggleNoteLock: (pageId) => {
-      const page = vault.getPage(pageId);
-      if (page) void pageOperations.setNoteLocked(pageId, !page.metadata.locked).catch(error => toast.fail('Could not change note lock', error));
-    },
     onToggleFavoriteNote: (pageId, isFavorite) =>
       void pageOperations.updateMetadata(pageId, { favorite: !isFavorite }),
     onCreateTemplate: (pageId) => onRequestCreateTemplate?.(pageId),

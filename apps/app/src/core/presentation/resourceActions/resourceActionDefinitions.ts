@@ -115,7 +115,7 @@ const TOGGLE_LOCK: ResourceActionDefinition = activeOnly({
   group: 'view',
   order: 20,
   label: (context) => context.isLocked ? 'Unlock note' : 'Lock note',
-  icon: (context) => context.isLocked ? 'unlock' : 'lock',
+  icon: 'lock',
   availability: (context) => context.isDraft || !context.canToggleLock ? 'hidden' : 'enabled',
 });
 

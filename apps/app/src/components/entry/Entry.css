@@ -103,12 +103,7 @@
 
   overflow: hidden;
 }
-.entry__persistent {
-  display: flex;
-  align-items: center;
-}
-.entry__persistent:empty { display: none; }
-.entry__trailing:has(.entry__actions):not(:has(.entry__meta, .entry__persistent > *)) {
+.entry__trailing:has(.entry__actions):not(:has(.entry__meta)) {
   display: none;
 }
 /* Keyboard focus: the app's own focus ring (the one Collection cards and rows use), not WebKit's native one. Drawn

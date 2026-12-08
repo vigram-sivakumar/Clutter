@@ -94,7 +94,6 @@ export interface DailyNoteRowActions {
    * renders an archived Daily Note), so there is no dispatch target for it.
    */
   onArchiveNote(pageId: string): void;
-  onToggleNoteLock?(pageId: string): void;
   /** Sets (or, with `null`, clears) the Daily Note's emoji — the same `icon` metadata write a Note's uses. */
   onChangeNoteIcon(pageId: string, emoji: string | null): void;
   /** Opens the Create template dialog for this Daily Note — a generic-named copy as a new Template; the note itself is untouched. */
@@ -492,7 +491,6 @@ export const DailyNotesList = forwardRef<
             emoji={entry.icon}
             iconImage={entry.iconImage}
             locked={entry.locked === true}
-            onUnlock={rowActions?.onToggleNoteLock && !entry.isVirtual ? () => rowActions.onToggleNoteLock!(entry.id) : undefined}
             // The Show emoji preference hides the drawn emoji only: the note's `icon` and the row's Change icon picker
             // (which still offers Remove for it) are untouched.
             showEmoji={showEmoji}
@@ -508,7 +506,7 @@ export const DailyNotesList = forwardRef<
               rowActions && !entry.isVirtual
                 ? buildResourceActionMenu(
                     'daily-note',
-                    { isDraft: entry.isDraft, status: 'active', isLocked: entry.locked === true, canToggleLock: Boolean(rowActions.onToggleNoteLock) },
+                    { isDraft: entry.isDraft, status: 'active', isLocked: entry.locked === true },
                     'sidebar'
                   )
                 : undefined
