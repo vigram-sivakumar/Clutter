@@ -4,12 +4,13 @@ import type { SyntaxNode } from '@lezer/common';
 
 import { scanEmbed } from '../../../../../core/vault/ingest/grammar/embedScanner';
 import type { EmbedObjectRange } from './embedObjectSelection';
+import { scanImage } from '../image/imageScanner';
 import { lineOwnsListIndent, firstNonWhitespaceOffset } from '../list/listLineOwnership';
 import { listItemMarker, isListItemNode } from '../list/listMarkerDecoration';
 import { isQuoteNodeName, quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
 import { scanTaskLine } from '@core/vault/ingest/grammar/taskLineScanner';
 
-/** A block widget may replace an Embed only when it owns the physical source
+/** A block widget may replace an Embed or Image only when it owns the physical source
  * line. Horizontal whitespace at either edge is not another inline object.
  * This is a presentation/admission rule, not a second Markdown grammar. */
 export function isStandaloneEmbed(state: EditorState, node: EmbedObjectRange): boolean {
@@ -151,7 +152,11 @@ function planStructuredLine(state: EditorState, line: Line, nodes: readonly Embe
     trimHorizontal(state.sliceDoc(policy.markerEnd, first.from)) === '' &&
     suffixes.length === 0;
   if (markerOnly) {
-    const targets = nodes.map(node => scanEmbed(state.sliceDoc(node.from, node.to), 0)?.path.trim() ?? '');
+    const targets = nodes.map(node => {
+      const raw = state.sliceDoc(node.from, node.to);
+      const image = scanImage(raw);
+      return raw.startsWith('![[') ? scanEmbed(raw, 0)?.path.trim() ?? '' : image?.alt.trim() || image?.url || '';
+    });
     if (targets.some(target => !target)) return [];
     title += ' ' + targets.join(', ');
   }
@@ -195,7 +200,7 @@ function planQuoteLine(state: EditorState, line: Line, nodes: readonly EmbedObje
  * tree. One policy for every insertion producer. No rewrite on open,
  * external sync, selection or history; protected syntax remains owned
  * by its existing grammar and command paths. */
-export function planEmbedBlockBoundaries(state: EditorState, changed: ChangeSet): ChangeSet {
+export function planEmbedBlockBoundaries(state: EditorState, changed: ChangeSet, spaceExit?: number): ChangeSet {
   const lines = new Set<number>();
   changed.iterChangedRanges((_fromA, _toA, fromB, toB) => {
     const first = state.doc.lineAt(fromB).number;
@@ -206,6 +211,14 @@ export function planEmbedBlockBoundaries(state: EditorState, changed: ChangeSet)
       // mixed occurrence is a possible boundary edit; the actual grammar
       // tree below alone admits it. Incomplete typing and already isolated
       // embeds must not trigger synchronous parser fallback.
+      // Native Image syntax shares this owner. The prefilter is only
+      // an inexpensive candidate check; the full grammar and scanner
+      // below determine completeness and protected ancestry.
+      if (line.text.includes('![') && line.text.includes('](') && line.text.includes(')')) {
+        lines.add(n);
+      }
+      if (spaceExit !== undefined && spaceExit > line.from && spaceExit <= line.to &&
+          line.text.includes('![')) lines.add(n);
       for (let from = line.text.indexOf('![['); from >= 0; from = line.text.indexOf('![[', from + 3)) {
         const match = scanEmbed(line.text, from);
         if (match?.path.trim() &&
@@ -250,11 +263,20 @@ export function planEmbedBlockBoundaries(state: EditorState, changed: ChangeSet)
     tree.iterate({
       from: line.from, to: line.to,
       enter(node) {
-        if (node.name !== 'Embed' || node.from < line.from || node.to > line.to) return;
-        const match = scanEmbed(state.sliceDoc(node.from, node.to), 0);
-        if (!match?.path.trim() || isStandaloneEmbed(state, node)) return false;
+        if ((node.name !== 'Embed' && node.name !== 'Image') || node.from < line.from || node.to > line.to) return;
+        const raw = state.sliceDoc(node.from, node.to);
+        const complete = node.name === 'Embed' ? !!scanEmbed(raw, 0)?.path.trim() : !!scanImage(raw);
+        if (!complete) return false;
         const context = linePolicy(state, node.node, line);
         if (!context) return false;
+        if (isStandaloneEmbed(state, node)) {
+          // A single typed Space immediately after complete, isolated
+          // media is a request to continue below, not trailing whitespace.
+          // Existing files, paste, and protected constructs are untouched.
+          if (context.kind === 'prose' && spaceExit === node.to + 1 &&
+              /^[ \t]+$/.test(state.sliceDoc(node.to, line.to))) split(node.to, line.to);
+          return false;
+        }
         // Different structural owners cannot share one title/prefix
         // rewrite on the same physical line.
         if (policy && JSON.stringify(policy) !== JSON.stringify(context)) {
@@ -323,7 +345,18 @@ export function embedBlockBoundaryNormalization(): Extension {
     if (!tr.docChanged || tr.startState.readOnly ||
         tr.isUserEvent('input.type.compose') ||
         !(tr.isUserEvent('input') || tr.isUserEvent('delete'))) return tr;
-    const changes = planEmbedBlockBoundaries(tr.state, tr.changes);
+    let spaceExit: number | undefined;
+    if (tr.isUserEvent('input.type') && tr.startState.selection.ranges.length === 1 &&
+        tr.startState.selection.main.empty && tr.newSelection.main.empty) {
+      let count = 0;
+      tr.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
+        count++;
+        if (fromA === toA && fromA === tr.startState.selection.main.head &&
+            inserted.toString() === ' ' && tr.newSelection.main.head === toB) spaceExit = toB;
+      });
+      if (count !== 1) spaceExit = undefined;
+    }
+    const changes = planEmbedBlockBoundaries(tr.state, tr.changes, spaceExit);
     return changes.empty ? tr : [tr, { changes, sequential: true }];
   });
 }

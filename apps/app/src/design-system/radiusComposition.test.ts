@@ -42,7 +42,8 @@ describe('radius composition', () => {
   it('derives expanded editor object selection corners from the actual outsets', () => {
     const css = read('features/markdown/editor/codemirror/blockRangeSelection.css');
     expect(css).toContain('calc(var(--md-block-radius) + var(--md-block-object-selection-inline)) / calc(var(--md-block-radius) + var(--md-block-selection-block))');
-    expect(css).toContain('var(--image-halo-start-radius) var(--image-halo-end-radius)');
+    expect(css).not.toContain('--image-halo-start-radius');
+    expect(css).not.toContain('--image-halo-end-radius');
     expect(css).toContain('calc(var(--md-block-radius-xs) + var(--md-block-object-selection-inline)) / calc(var(--md-block-radius-xs) + var(--md-block-selection-block))');
     expect(css).toContain('border-radius: inherit;');
   });

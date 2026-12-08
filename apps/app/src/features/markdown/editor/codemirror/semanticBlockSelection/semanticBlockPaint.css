@@ -38,7 +38,8 @@
 /* Default image/PDF boxes reserve the same one-pixel caret clearance
  * as invalid cards. Allocate it according to their existing alignment;
  * custom widths and live resize never acquire this compensation.
- * The image itself retains its measured width/height and crop. */
+ * The measured root retains caret clearance; the visible image uses
+ * the same overhang as cards. */
 .cm-editor[data-semantic-block-paint]
   > .cm-scroller > .cm-content > .cm-line
   > :is(.cm-invalid-embed, .cm-image-container[data-media-width-default], .cm-pdf-embed-container[data-media-width-default]) {
@@ -59,6 +60,36 @@
 .cm-editor[data-semantic-block-paint]
   > .cm-scroller > .cm-content > .cm-line > .cm-image-container[data-media-width-default] {
   --md-local-card-overhang: var(--md-block-card-overhang);
+  --md-image-visual-start: calc(var(--md-local-card-overhang) + var(--md-local-card-start-reserve, 0px));
+  --md-image-visual-end: calc(var(--md-local-card-overhang) + var(--md-local-card-end-reserve, 0px));
+}
+
+/* Expand the actual visible image, not its CM6-owned source box.
+ * Only default widths participate; the source box keeps its caret pixel.
+ * The image button owns both crop and hit testing. */
+.cm-editor[data-semantic-block-paint]
+  > .cm-scroller > .cm-content > .cm-line
+  > .cm-image-container[data-media-width-default] > .cm-image-button {
+  position: relative;
+  inset-inline-start: calc(-1 * var(--md-image-visual-start));
+  width: calc(100% + var(--md-image-visual-start) + var(--md-image-visual-end));
+  max-width: none;
+}
+
+.cm-editor[data-semantic-block-paint]
+  > .cm-scroller > .cm-content > .cm-line
+  > .cm-image-container[data-media-width-default] > .cm-media-controls {
+  inset-inline-end: calc(var(--space-6) - var(--md-image-visual-end));
+}
+.cm-editor[data-semantic-block-paint]
+  > .cm-scroller > .cm-content > .cm-line
+  > .cm-image-container[data-media-width-default] > .cm-media-resize-handle--corner-left {
+  inset-inline-start: calc(var(--space-2) - var(--md-image-visual-start));
+}
+.cm-editor[data-semantic-block-paint]
+  > .cm-scroller > .cm-content > .cm-line
+  > .cm-image-container[data-media-width-default] > .cm-media-resize-handle--corner-right {
+  inset-inline-end: calc(var(--space-2) - var(--md-image-visual-end));
 }
 
 .cm-editor[data-semantic-block-paint]

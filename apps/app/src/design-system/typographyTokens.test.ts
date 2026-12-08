@@ -701,6 +701,12 @@ describe('semantic block surface geometry', () => {
     expect(card?.selectors).toContain('.cm-media-block:is(.cm-note-embed, .cm-invalid-embed, .cm-pdf-embed-container)::before');
     expect(card?.declarations).toContain('inset-inline-start: calc(-1 * (var(--md-block-card-overhang) + var(--md-local-card-start-reserve, 0px)));');
     for (const rule of rules) {
+      if (rule.selectors.includes('[data-media-width-default] > .cm-image-button')) {
+        expect(rule.declarations).toContain('width: calc(100% + var(--md-image-visual-start) + var(--md-image-visual-end));');
+        expect(rule.declarations).toContain('inset-inline-start: calc(-1 * var(--md-image-visual-start));');
+        expect(rule.declarations).not.toMatch(/(?:^|;)\s*(?:margin|padding|height)\s*:/);
+        continue;
+      }
       expect(rule.declarations).not.toMatch(/(?:^|;)\s*(?:margin(?:-[\w-]+)?|padding(?:-[\w-]+)?|width|height|max-width)\s*:/);
     }
     expect(read(object)).toContain('var(--md-local-card-overhang, 0px)');
