@@ -356,7 +356,7 @@ describe('selected styling', () => {
     const entry = css('entry/CollectionEntry.css');
     const card = css('card/CollectionCard.css');
     expect(entry).not.toMatch(/\.collection-entry--folder-card/);
-    expect(card).toMatch(/\.collection-card\s*\{[^}]*padding: 1px;/);
+    expect(card).toMatch(/\.collection-card\s*\{[^}]*--collection-card-edge-inset: 1px;[^}]*padding: var\(--collection-card-edge-inset\);/);
     expect(card).toMatch(/\.collection-card\s*\{[^}]*box-shadow: var\(--ring-outer\), var\(--shadow-sm\);/);
     expect(card).toMatch(/\.collection-card::after\s*\{[^}]*box-shadow: var\(--ring-inner\)/);
     expect(card).toMatch(/\.collection-card--checked,[^{]*\{[^}]*outline: 2px solid var\(--border-accent\);\s*outline-offset: -2px;/);

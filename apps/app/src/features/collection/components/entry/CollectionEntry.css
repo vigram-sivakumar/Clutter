@@ -200,6 +200,7 @@ closes (see TaskTitleActions). */
 .collection-entry__actions {
   --group-radius: var(--radius-md);
   --group-padding: var(--space-2);
+  --collection-action-radius: max(0px, calc(var(--group-radius) - var(--group-padding)));
   z-index: var(--collection-actions-layer, auto);
   display: none;
   flex: none;
@@ -212,9 +213,6 @@ closes (see TaskTitleActions). */
   margin-block: -4px;
 }
 
-.collection-entry__actions > .button {
-  border-radius: max(0px, calc(var(--group-radius) - var(--group-padding)));
-}
 .collection-entry:hover .collection-entry__actions,
 .collection-entry:focus-within .collection-entry__actions,
 :hover > .collection-entry--layout-cell .collection-entry__actions,

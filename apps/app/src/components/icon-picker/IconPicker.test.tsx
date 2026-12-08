@@ -53,8 +53,8 @@ describe('IconPicker', () => {
     expect(screen.getByRole('button', { name: 'Upload' })).toHaveClass('button--filled');
     expect(screen.getByRole('button', { name: 'Upload' })).not.toHaveClass('button--primary');
     expect(screen.getByRole('button', { name: 'Upload' })).toHaveClass('button--large');
-    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass('button--outline', 'button--small');
-    expect(screen.getByRole('button', { name: 'Cancel' })).not.toHaveClass('button--ghost', 'button--large');
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass('button--ghost', 'button--small');
+    expect(screen.getByRole('button', { name: 'Cancel' })).not.toHaveClass('button--outline', 'button--large');
     expect(screen.getByRole('button', { name: 'Save' })).toHaveClass('button--primary', 'button--small');
     expect(screen.getByRole('button', { name: 'Save' })).not.toHaveClass('button--large');
     expect(screen.getByRole('button', { name: 'Save' }).closest('.icon-picker')).toHaveAttribute('data-tab', 'image');

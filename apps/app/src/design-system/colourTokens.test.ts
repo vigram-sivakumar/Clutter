@@ -22,7 +22,7 @@ describe('shared foreground colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('keeps exactly eight approved solid foreground roles in each theme', () => {
+  it('keeps exactly nine approved solid foreground roles in each theme', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const themes = [...css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)];
@@ -31,8 +31,8 @@ describe('shared foreground colour contract', () => {
         const values = Object.fromEntries([...body!.matchAll(/--foreground-([\w-]+):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual(theme === 'dark'
-          ? { primary: 'var(--neutral-75)', secondary: 'var(--neutral-250)', tertiary: 'var(--neutral-400)', 'on-brand': 'var(--neutral-900)', code: '#d95662', danger: '#ec4c5a', 'on-danger': 'white', 'on-calendar': 'white' }
-          : { primary: 'var(--neutral-875)', secondary: 'var(--neutral-650)', tertiary: 'var(--neutral-500)', 'on-brand': 'var(--neutral-0)', code: '#b63f4e', danger: '#c93648', 'on-danger': 'white', 'on-calendar': 'white' });
+          ? { primary: 'var(--neutral-75)', secondary: 'var(--neutral-250)', tertiary: 'var(--neutral-400)', 'on-brand': 'var(--neutral-900)', accent: 'var(--brand-400)', code: '#d95662', danger: '#ec4c5a', 'on-danger': 'white', 'on-calendar': 'white' }
+          : { primary: 'var(--neutral-875)', secondary: 'var(--neutral-650)', tertiary: 'var(--neutral-500)', 'on-brand': 'var(--neutral-0)', accent: 'var(--brand-700)', code: '#b63f4e', danger: '#c93648', 'on-danger': 'white', 'on-calendar': 'white' });
       }
     }
   });
@@ -235,7 +235,7 @@ describe('shared border colour contract', () => {
     const cards = readFileSync(join(src, 'features/collection/components/card/CollectionCard.css'), 'utf8');
     expect(cards).not.toContain('.collection-card--empty');
     const entry = readFileSync(join(src, 'features/collection/components/entry/CollectionEntry.css'), 'utf8');
-    expect(cards).toMatch(/\.collection-card\s*\{[^}]*padding:\s*1px;/);
+    expect(cards).toMatch(/\.collection-card\s*\{[^}]*--collection-card-edge-inset:\s*1px;[^}]*padding:\s*var\(--collection-card-edge-inset\);/);
     expect(cards).toMatch(/\.collection-card\s*\{[^}]*box-shadow:\s*var\(--ring-outer\),\s*var\(--shadow-sm\);/);
     expect(cards).toMatch(/\.collection-card::after\s*\{[^}]*box-shadow:\s*var\(--ring-inner\)/);
     expect(entry).not.toMatch(/\.collection-entry--folder-card/);

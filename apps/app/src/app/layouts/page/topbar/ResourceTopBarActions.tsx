@@ -224,7 +224,7 @@ export function ResourceTopBarActions({
         <Pill
           variant="neutral"
           onNavigate={onToggleLock}
-          aria-label="Locked — unlock note"
+          label="Locked — unlock note"
         >
           <AppIcon icon="lock" />
           Locked

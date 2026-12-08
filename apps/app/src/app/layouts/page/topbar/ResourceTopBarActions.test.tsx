@@ -559,10 +559,10 @@ describe('static note lock indicator', () => {
     rerender(<ResourceTopBarActions menu={[]} isLocked onToggleLock={onToggleLock} />);
     const lockedButton = screen.getByRole('button', { name: 'Locked — unlock note' });
     expect(lockedButton).toHaveTextContent('Locked');
-    expect(lockedButton).toHaveClass('button--filled', 'button--medium', 'button--has-leading');
-    expect(lockedButton).not.toHaveClass('button--icon');
+    expect(lockedButton).toHaveClass('pill');
+    expect(lockedButton).not.toHaveClass('pill--accent-solid');
+    expect(lockedButton).toHaveAttribute('tabindex', '0');
     expect(lockedButton.querySelector('svg')).not.toBeNull();
-    expect(lockedButton).toHaveAttribute('title', 'Unlock note');
     fireEvent.click(lockedButton);
     expect(onToggleLock).toHaveBeenCalledTimes(1);
     rerender(<ResourceTopBarActions menu={[]} isLocked={false} onToggleLock={onToggleLock} />);

@@ -15,12 +15,17 @@ describe('radius composition', () => {
     ['features/markdown/editor/codemirror/mediaPresentation/MediaFloatingControls.css', '.cm-media-controls', 'var(--radius-md)', 'var(--space-2)'],
   ])('derives nested radii in %s', (path, parent, radius, padding) => {
     const css = read(path);
-    const rule = css.split(parent + ' {')[1]?.split('}')[0];
+    const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, selector]) => selector?.trim() === parent)?.[2];
     expect(rule).toContain('--group-radius: ' + radius + ';');
     expect(rule).toContain('--group-padding: ' + padding + ';');
     expect(rule).toContain('border-radius: var(--group-radius);');
     expect(rule).toContain('padding: var(--group-padding);');
-    expect(css).toContain('border-radius: max(0px, calc(var(--group-radius) - var(--group-padding)));');
+    if (parent === '.collection-entry__actions') {
+      expect(rule).toContain('--collection-action-radius: max(0px, calc(var(--group-radius) - var(--group-padding)));');
+      expect(read('features/tasks/page/TaskTitleActions.tsx')).toContain("borderRadius: 'var(--collection-action-radius)'");
+    } else {
+      expect(css).toContain('border-radius: max(0px, calc(var(--group-radius) - var(--group-padding)));');
+    }
     expect(css).not.toContain('--group-padding: var(--group-padding);');
   });
 
