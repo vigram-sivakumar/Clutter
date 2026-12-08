@@ -39,12 +39,12 @@ describe('showNameTaken', () => {
     expect(textOf(shown[0]!)).toBe('The name “Paragraph” is already taken');
   });
 
-  it('is an error toast, and puts the name in the shared `toast__name` span so a long name is cut with an ellipsis', () => {
+  it('is a neutral validation toast, and puts the name in the shared `toast__name` span so a long name is cut with an ellipsis', () => {
     const { api, shown } = fakeToast();
 
     showNameTaken(api, 'A very long name');
 
-    expect(shown[0]!.tone).toBe('error');
+    expect(shown[0]!.type).toBe('neutral');
     const { container } = render(<div>{shown[0]!.text}</div>);
     expect(container.querySelector('.toast__name')?.textContent).toBe('A very long name');
   });

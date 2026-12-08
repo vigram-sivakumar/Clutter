@@ -1535,7 +1535,7 @@ function AppShellContent() {
   const { notice, dismissNotice } = spaces;
   useEffect(() => {
     if (notice) {
-      toast.show({ tone: 'error', text: notice.text });
+      toast.show({ type: 'danger', text: notice.text });
       dismissNotice();
     }
   }, [notice, dismissNotice, toast]);

@@ -1,4 +1,4 @@
-import { toastLinkAction } from './toastLinkAction';
+import { toastButtonAction } from './toastButtonAction';
 import { Button } from '@components/button/Button';
 // @vitest-environment jsdom
 
@@ -20,9 +20,9 @@ describe('Toast', () => {
 
   it('defaults to bottom-center and supports bottom-right without changing the message', () => {
     const onDismiss = vi.fn();
-    const { rerender } = render(<Toast toast={{ id: 1, text: 'Saved', tone: 'default' }} onDismiss={onDismiss} />);
+    const { rerender } = render(<Toast toast={{ id: 1, text: 'Saved', type: 'neutral' }} onDismiss={onDismiss} />);
     expect(screen.getByRole('status').classList.contains('toast--bottom-center')).toBe(true);
-    rerender(<Toast toast={{ id: 2, text: 'Saved', tone: 'default', position: 'bottom-right' }} onDismiss={onDismiss} />);
+    rerender(<Toast toast={{ id: 2, text: 'Saved', type: 'neutral', position: 'bottom-right' }} onDismiss={onDismiss} />);
     expect(screen.getByRole('status').classList.contains('toast--bottom-right')).toBe(true);
     expect(screen.getByRole('status').classList.contains('toast--bottom-center')).toBe(false);
   });
@@ -31,7 +31,7 @@ describe('Toast', () => {
     const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({ animationName: 'toast-exit' } as CSSStyleDeclaration);
     try {
       const onDismiss = vi.fn();
-      const { rerender } = render(<Toast toast={{ id: 1, text: 'Saved', tone: 'default', position: 'bottom-right' }} onDismiss={onDismiss} />);
+      const { rerender } = render(<Toast toast={{ id: 1, text: 'Saved', type: 'neutral', position: 'bottom-right' }} onDismiss={onDismiss} />);
       rerender(<Toast toast={null} onDismiss={onDismiss} />);
       const leaving = screen.getByText('Saved').closest('.toast') as HTMLElement;
       expect(leaving.classList.contains('toast--bottom-right')).toBe(true);
@@ -45,7 +45,7 @@ describe('Toast', () => {
 
   it('shows the message and dismisses after the duration', () => {
     const onDismiss = vi.fn();
-    render(<Toast toast={{ id: 1, text: 'Saved to vault', tone: 'default' }} onDismiss={onDismiss} durationMs={1000} />);
+    render(<Toast toast={{ id: 1, text: 'Saved to vault', type: 'neutral' }} onDismiss={onDismiss} durationMs={1000} />);
     expect(screen.getByRole('status').textContent).toBe('Saved to vault');
     act(() => {
       vi.advanceTimersByTime(1000);
@@ -58,7 +58,7 @@ describe('Toast', () => {
     const onAction = vi.fn();
     render(
       <Toast
-        toast={{ id: 1, text: 'Restored to Inbox', tone: 'default', actions: toastLinkAction('Open', onAction) }}
+        toast={{ id: 1, text: 'Restored to Inbox', type: 'neutral', actions: toastButtonAction('Open', onAction) }}
         onDismiss={onDismiss}
       />
     );
@@ -70,17 +70,17 @@ describe('Toast', () => {
   });
 
   it('renders no button without an action', () => {
-    render(<Toast toast={{ id: 1, text: 'Saved to vault', tone: 'default' }} onDismiss={() => {}} />);
+    render(<Toast toast={{ id: 1, text: 'Saved to vault', type: 'neutral' }} onDismiss={() => {}} />);
 
     expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('announces an error as an alert and anything else as a status', () => {
-    const { rerender } = render(<Toast toast={{ id: 1, text: 'Couldn’t save', tone: 'error' }} onDismiss={() => {}} />);
+    const { rerender } = render(<Toast toast={{ id: 1, text: 'Couldn’t save', type: 'danger' }} onDismiss={() => {}} />);
     expect(screen.getByRole('alert').textContent).toBe('Couldn’t save');
     expect(screen.queryByRole('status')).toBeNull();
 
-    rerender(<Toast toast={{ id: 2, text: 'Link copied', tone: 'default' }} onDismiss={() => {}} />);
+    rerender(<Toast toast={{ id: 2, text: 'Link copied', type: 'neutral' }} onDismiss={() => {}} />);
     expect(screen.getByRole('status').textContent).toBe('Link copied');
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -89,31 +89,31 @@ describe('Toast', () => {
     const plain = vi.fn();
     const error = vi.fn();
     const actionable = vi.fn();
-    render(<Toast toast={{ id: 1, text: 'Plain', tone: 'default' }} onDismiss={plain} />);
-    render(<Toast toast={{ id: 2, text: 'Error', tone: 'error' }} onDismiss={error} />);
+    render(<Toast toast={{ id: 1, text: 'Plain', type: 'neutral' }} onDismiss={plain} />);
+    render(<Toast toast={{ id: 2, text: 'Error', type: 'danger' }} onDismiss={error} />);
     render(
       <Toast
-        toast={{ id: 3, text: 'Action', tone: 'default', actions: toastLinkAction('Undo', () => {}) }}
+        toast={{ id: 3, text: 'Action', type: 'neutral', actions: toastButtonAction('Undo', () => {}) }}
         onDismiss={actionable}
       />
     );
 
     act(() => {
-      vi.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(5000);
     });
     expect(plain).toHaveBeenCalledTimes(1);
     expect(error).toHaveBeenCalledTimes(1);
     expect(actionable).not.toHaveBeenCalled();
 
     act(() => {
-      vi.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(3000);
     });
     expect(actionable).toHaveBeenCalledTimes(1);
   });
 
   it('waits while the pointer is over it, then runs its full duration again', () => {
     const onDismiss = vi.fn();
-    render(<Toast toast={{ id: 1, text: 'Saved', tone: 'default' }} onDismiss={onDismiss} durationMs={1000} />);
+    render(<Toast toast={{ id: 1, text: 'Saved', type: 'neutral' }} onDismiss={onDismiss} durationMs={1000} />);
     const toast = screen.getByRole('status');
 
     fireEvent.mouseEnter(toast);
@@ -137,7 +137,7 @@ describe('Toast', () => {
     const onDismiss = vi.fn();
     render(
       <Toast
-        toast={{ id: 1, text: 'Note archived', tone: 'default', actions: toastLinkAction('Undo', () => {}) }}
+        toast={{ id: 1, text: 'Note archived', type: 'neutral', actions: toastButtonAction('Undo', () => {}) }}
         onDismiss={onDismiss}
         durationMs={1000}
       />
@@ -161,7 +161,7 @@ describe('Toast', () => {
 
     it('keeps the toast in the DOM through its exit animation, then removes it', () => {
       vi.spyOn(window, 'getComputedStyle').mockReturnValue({ animationName: 'toast-exit' } as CSSStyleDeclaration);
-      const first = { id: 1, text: 'Saved', tone: 'default' as const };
+      const first = { id: 1, text: 'Saved', type: 'neutral' as const };
       const { rerender } = render(<Toast toast={first} onDismiss={() => {}} />);
 
       rerender(<Toast toast={null} onDismiss={() => {}} />);
@@ -176,7 +176,7 @@ describe('Toast', () => {
 
     it('still removes the toast if the animation end never fires', () => {
       vi.spyOn(window, 'getComputedStyle').mockReturnValue({ animationName: 'toast-exit' } as CSSStyleDeclaration);
-      const { rerender } = render(<Toast toast={{ id: 1, text: 'Saved', tone: 'default' }} onDismiss={() => {}} />);
+      const { rerender } = render(<Toast toast={{ id: 1, text: 'Saved', type: 'neutral' }} onDismiss={() => {}} />);
 
       rerender(<Toast toast={null} onDismiss={() => {}} />);
       expect(screen.getByText('Saved')).toBeTruthy();
@@ -189,7 +189,7 @@ describe('Toast', () => {
 
     it('removes the toast at once when nothing animates (reduced motion)', () => {
       vi.spyOn(window, 'getComputedStyle').mockReturnValue({ animationName: 'none' } as CSSStyleDeclaration);
-      const { rerender } = render(<Toast toast={{ id: 1, text: 'Saved', tone: 'default' }} onDismiss={() => {}} />);
+      const { rerender } = render(<Toast toast={{ id: 1, text: 'Saved', type: 'neutral' }} onDismiss={() => {}} />);
 
       rerender(<Toast toast={null} onDismiss={() => {}} />);
 
@@ -198,10 +198,10 @@ describe('Toast', () => {
 
     it('swaps a replacing toast in place: no exit, no second element', () => {
       vi.spyOn(window, 'getComputedStyle').mockReturnValue({ animationName: 'toast-exit' } as CSSStyleDeclaration);
-      const { rerender } = render(<Toast toast={{ id: 1, text: 'First', tone: 'default' }} onDismiss={() => {}} />);
+      const { rerender } = render(<Toast toast={{ id: 1, text: 'First', type: 'neutral' }} onDismiss={() => {}} />);
       const element = screen.getByText('First').closest('.toast');
 
-      rerender(<Toast toast={{ id: 2, text: 'Second', tone: 'default' }} onDismiss={() => {}} />);
+      rerender(<Toast toast={{ id: 2, text: 'Second', type: 'neutral' }} onDismiss={() => {}} />);
 
       expect(screen.getAllByRole('status')).toHaveLength(1);
       expect(screen.getByText('Second').closest('.toast')).toBe(element);
@@ -212,7 +212,7 @@ describe('Toast', () => {
       const onAction = vi.fn();
       render(
         <Toast
-          toast={{ id: 1, text: 'Note archived', tone: 'default', actions: toastLinkAction('Undo', onAction) }}
+          toast={{ id: 1, text: 'Note archived', type: 'neutral', actions: toastButtonAction('Undo', onAction) }}
           onDismiss={() => {}}
         />
       );
@@ -232,11 +232,11 @@ describe('Toast', () => {
           toast={{
             id: 1,
             text: 'Unable to load cover image',
-            tone: 'default',
+            type: 'neutral',
             actions: (dismiss) => (
               <>
-                {toastLinkAction('Retry', first)(dismiss)}
-                {toastLinkAction('Remove', second)(dismiss)}
+                {toastButtonAction('Retry', first)(dismiss)}
+                {toastButtonAction('Remove', second)(dismiss)}
               </>
             ),
             isDismissable: !persistent,
@@ -282,7 +282,7 @@ describe('Toast', () => {
     it('does not render controls for an empty action slot', () => {
       render(
         <Toast
-          toast={{ id: 1, text: 'x', tone: 'default', actions: null }}
+          toast={{ id: 1, text: 'x', type: 'neutral', actions: null }}
           onDismiss={vi.fn()}
         />
       );
@@ -296,7 +296,7 @@ describe('Toast', () => {
 it('renders an arbitrary outline action without auto-dismiss on its click', () => {
   const onDismiss = vi.fn();
   const onClick = vi.fn();
-  const { unmount } = render(<Toast toast={{ id: 1, text: 'Move files', tone: 'default', actions: <Button variant="outline" size="small" onClick={onClick}>Move</Button> }} onDismiss={onDismiss} />);
+  const { unmount } = render(<Toast toast={{ id: 1, text: 'Move files', type: 'neutral', actions: <Button variant="outline" size="small" onClick={onClick}>Move</Button> }} onDismiss={onDismiss} />);
   try {
     const action = screen.getByRole('button', { name: 'Move' });
     expect(action.classList.contains('button--outline')).toBe(true);

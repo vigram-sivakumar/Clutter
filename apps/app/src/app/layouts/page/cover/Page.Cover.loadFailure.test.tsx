@@ -76,8 +76,8 @@ describe('a cover image that fails to load', () => {
 
     expect(image()).toHaveStyle({ visibility: 'hidden' });
     expect(toast()).toHaveTextContent('Unable to load cover image');
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toHaveClass('button--outline');
+    expect(screen.getByRole('button', { name: 'Remove' })).toHaveClass('button--ghost');
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
   });
 

@@ -108,6 +108,12 @@
   /* font-weight: var(--fw-medium); */
 }
 
+/* Low-emphasis destructive action; never use red just to make an ordinary Remove more visible. */
+.button--ghost-danger {
+  background: transparent;
+  color: var(--foreground-danger);
+}
+
 /* State */
 .button:not(:disabled):hover {
   background: var(--surface-hover);
@@ -157,6 +163,9 @@
     rgb(var(--state-base)) var(--state-hover-strength)
   );
 }
+.button--ghost-danger:not(:disabled):hover {
+  background: color-mix(in srgb, var(--foreground-danger) 12%, transparent);
+}
 .button--outline-danger:not(:disabled):hover {
   background: color-mix(in srgb, var(--foreground-danger) 12%, transparent);
   box-shadow: inset 0 0 0 1px
@@ -182,7 +191,8 @@
   text-decoration-color: var(--underline-accent);
 }
 .button.button--link.button--danger,
-.button.button--link.button--outline-danger {
+.button.button--link.button--outline-danger,
+.button.button--link.button--ghost-danger {
   color: var(--foreground-danger);
   text-decoration-color: color-mix(
     in srgb,
@@ -200,7 +210,8 @@
   filter: brightness(1.15);
 }
 .button.button--link.button--danger:not(:disabled):hover,
-.button.button--link.button--outline-danger:not(:disabled):hover {
+.button.button--link.button--outline-danger:not(:disabled):hover,
+.button.button--link.button--ghost-danger:not(:disabled):hover {
   color: var(--foreground-danger);
   filter: brightness(1.15);
 }

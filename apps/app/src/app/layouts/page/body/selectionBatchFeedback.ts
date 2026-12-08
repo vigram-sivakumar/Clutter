@@ -1,4 +1,4 @@
-import { toastLinkAction } from '@components/toast/toastLinkAction';
+import { toastButtonAction } from '@components/toast/toastButtonAction';
 import type { Application } from '@core/application/Application';
 import type { ToastApi } from '@components/toast/ToastProvider';
 import { buildNoteFolderMoveActions } from '@features/notes/helpers/buildMoveDropActions';
@@ -101,14 +101,14 @@ export async function runSelectionBatch(
   }
   const failed = items.length - completed.length;
   const undo = action === 'archive' && completed.length > 0
-    ? toastLinkAction('Undo', () => { void runSelectionBatch(toast, 'restore', [...completed].reverse()); })
+    ? toastButtonAction('Undo', () => { void runSelectionBatch(toast, 'restore', [...completed].reverse()); }, 'ghost')
     : undefined;
   if (failed) {
     const message = failureText(action, failed, items.length) +
       (action === 'restore' ? '. Restore the remaining items individually from Archive' : '');
     if (undo) {
       if (errors.length) console.error(message, errors);
-      toast.show({ text: message, tone: 'error', actions: undo });
+      toast.show({ text: message, type: 'danger', actions: undo });
     } else {
       toast.fail(message, errors.length ? errors : undefined);
     }

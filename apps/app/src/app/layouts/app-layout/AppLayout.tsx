@@ -1,4 +1,4 @@
-import { toastLinkAction } from '@components/toast/toastLinkAction';
+import { toastButtonAction } from '@components/toast/toastButtonAction';
 import { ResourceIconUploadContext, createResourceIconUpload } from '@features/notes/helpers/ResourceIconUploadContext';
 import { TagDisplayStyleContext } from '@shared/helpers/TagDisplayStyleContext';
 import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
@@ -362,7 +362,7 @@ export function AppLayout({
     () =>
       application.subscribeAssetMoveFeedback((feedback) =>
         toast.show({
-          tone: 'error',
+          type: feedback.kind === 'refused' ? 'neutral' : 'danger',
           text:
             feedback.kind === 'refused'
               ? feedback.message
@@ -377,7 +377,7 @@ export function AppLayout({
   useEffect(
     () =>
       application.subscribeSettingsWriteError(() =>
-        toast.show({ tone: 'error', text: 'Couldn’t save this setting. It will be lost when you quit.' })
+        toast.show({ type: 'danger', text: 'Couldn’t save this setting. It will be lost when you quit.' })
       ),
     [application, toast]
   );
@@ -406,7 +406,7 @@ export function AppLayout({
         const saved = application.vault.getResourceByPath(result.assetPath);
         toast.show({
           text: feedback.text,
-          ...(saved && { actions: toastLinkAction('Open', () => openVaultResourceOverlay(saved)) }),
+          ...(saved && { actions: toastButtonAction('Open', () => openVaultResourceOverlay(saved)) }),
         });
       })
       .catch((error: unknown) => toast.fail('Couldn’t save the image to Assets', error));

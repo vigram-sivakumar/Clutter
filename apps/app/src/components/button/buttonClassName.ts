@@ -1,6 +1,6 @@
 import './Button.css';
 
-export type ButtonVariant = 'filled' | 'outline' | 'ghost' | 'outline-fill' | 'primary' | 'danger' | 'outline-danger';
+export type ButtonVariant = 'filled' | 'outline' | 'ghost' | 'outline-fill' | 'primary' | 'danger' | 'outline-danger' | 'ghost-danger';
 export type ButtonSize = 'large' | 'medium' | 'small' | 'xs';
 export type ButtonInteraction = 'default' | 'subtle';
 

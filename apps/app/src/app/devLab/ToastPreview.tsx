@@ -1,38 +1,42 @@
 import { useRef, useState } from 'react';
 import { Button } from '@components/button/Button';
 import { ToastProvider, useToast, type ToastInput } from '@components/toast/ToastProvider';
-import { toastLinkAction } from '@components/toast/toastLinkAction';
+import { toastButtonAction } from '@components/toast/toastButtonAction';
 import type { ToastPosition } from '@components/toast/Toast';
 
 const noop = () => {};
 const samples: readonly { label: string; input: ToastInput }[] = [
-  { label: 'Default', input: { text: 'Link copied' } },
-  { label: 'Error', input: { text: 'Couldn’t save changes', tone: 'error' } },
-  { label: 'Danger', input: { text: 'Couldn’t save changes', tone: 'danger' } },
-  { label: 'Undo', input: { text: 'Meeting notes archived', actions: toastLinkAction('Undo', noop) } },
-  { label: 'Open', input: { text: 'Restored to Inbox', actions: toastLinkAction('Open', noop) } },
-  { label: 'Error + Undo', input: { text: 'Couldn’t archive 1 of 2 items', tone: 'error', actions: toastLinkAction('Undo', noop) } },
+  { label: 'Neutral', input: { text: 'Link copied' } },
+  { label: 'Neutral restriction', input: { text: 'Unsupported file type. Only images and PDFs are supported' } },
+  { label: 'Danger', input: { text: 'Couldn’t save changes', type: 'danger' } },
+  { label: 'Undo', input: { text: 'Meeting notes archived', actions: toastButtonAction('Undo', noop, 'ghost') } },
+  { label: 'Open', input: { text: 'Restored to Inbox', actions: toastButtonAction('Open', noop) } },
+  { label: 'Danger + Undo', input: { text: 'Couldn’t archive 1 of 2 items', type: 'danger', actions: toastButtonAction('Undo', noop, 'ghost') } },
   { label: 'Persistent danger + Open', input: {
     text: <>Couldn’t save changes in “<span className="toast__name">Launch plan</span>”</>,
-    tone: 'danger', isDismissable: false, actions: toastLinkAction('Open', noop),
+    type: 'danger', isDismissable: false, actions: toastButtonAction('Open', noop),
   } },
   { label: 'Persistent + Review', input: {
     text: <>Unsaved changes found in “<span className="toast__name">Launch plan</span>”</>,
-    isDismissable: false, actions: toastLinkAction('Review', noop),
+    isDismissable: false, actions: toastButtonAction('Review', noop),
   } },
   { label: 'Long note name', input: {
     text: <>Couldn’t save changes in “<span className="toast__name">Quarterly planning notes for the whole product and design organisation, second draft</span>”</>,
-    tone: 'danger', isDismissable: false, actions: toastLinkAction('Open', noop),
+    type: 'danger', isDismissable: false, actions: toastButtonAction('Open', noop),
   } },
   { label: 'Retry + Remove', input: {
     text: 'Unable to load cover image', isDismissable: false,
-    actions: <><Button size="small" isLink onClick={noop}>Retry</Button><Button size="small" isLink onClick={noop}>Remove</Button></>,
+    actions: <><Button size="small" variant="ghost" onClick={noop}>Remove</Button><Button size="small" variant="outline" onClick={noop}>Retry</Button></>,
   } },
   { label: 'Change + Remove', input: {
     text: 'Unable to load cover image', isDismissable: false,
-    actions: <><Button size="small" isLink onClick={noop}>Change</Button><Button size="small" isLink onClick={noop}>Remove</Button></>,
+    actions: <><Button size="small" variant="ghost" onClick={noop}>Remove</Button><Button size="small" variant="outline" onClick={noop}>Change</Button></>,
   } },
   { label: 'Persistent without actions', input: { text: 'Unable to load cover image', isDismissable: false } },
+  { label: 'Outline + Primary (example)', input: {
+    text: 'Unsaved changes found', isDismissable: false,
+    actions: (dismiss) => <><Button size="small" variant="outline" onClick={dismiss}>Later</Button><Button size="small" variant="primary" onClick={noop}>Review</Button></>,
+  } },
   { label: 'Outline action (new slot)', input: {
     text: '3 assets found in this folder', isDismissable: false,
     actions: <Button size="small" variant="outline" onClick={noop}>Move to Assets</Button>,

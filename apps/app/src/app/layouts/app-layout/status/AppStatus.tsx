@@ -1,4 +1,4 @@
-import { toastLinkAction } from '@components/toast/toastLinkAction';
+import { toastButtonAction } from '@components/toast/toastButtonAction';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Application } from '@core/application/Application';
 import { useWorkspace } from '@app/hooks/useWorkspace';
@@ -103,7 +103,7 @@ export function AppStatusProvider({ application, children }: { application: Appl
   useEffect(() => {
     if (firstElsewhereId === undefined) return;
     const id = toast.show({
-      tone: 'danger',
+      type: 'danger',
       isDismissable: false,
       text: (
         <>
@@ -116,7 +116,7 @@ export function AppStatusProvider({ application, children }: { application: Appl
           )}
         </>
       ),
-      actions: toastLinkAction('Open', () => void pageOperations.open(firstElsewhereId)),
+      actions: toastButtonAction('Open', () => void pageOperations.open(firstElsewhereId)),
     });
 
     return () => {
@@ -163,7 +163,7 @@ export function AppStatusProvider({ application, children }: { application: Appl
             `${recoveryElsewhereCount} other notes`
           )}
         </>,
-      actions: toastLinkAction('Review', () => setReviewOpen(true)),
+      actions: toastButtonAction('Review', () => setReviewOpen(true)),
     });
 
     return () => {

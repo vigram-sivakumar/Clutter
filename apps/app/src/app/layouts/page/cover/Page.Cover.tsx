@@ -427,8 +427,8 @@ export function PageCover({
       ...(primary ? {
         actions: (
           <>
-            <Button size="small" isLink onClick={primary.onAction}>{primary.label}</Button>
-            {secondary && <Button size="small" isLink onClick={secondary.onAction}>{secondary.label}</Button>}
+            {secondary && <Button size="small" variant="ghost" onClick={secondary.onAction}>{secondary.label}</Button>}
+            <Button size="small" variant="outline" onClick={primary.onAction}>{primary.label}</Button>
           </>
         ),
       } : {}),

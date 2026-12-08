@@ -23,8 +23,8 @@ export interface ToastMessage {
    * `<span className="toast__name">` between the quotes so it is cut with an ellipsis and the quotes stay.
    */
   readonly text: ReactNode;
-  /** `danger` is an error in the danger colour; it is announced as an alert like `error`. */
-  readonly tone: 'default' | 'error' | 'danger';
+  /** Neutral for feedback or expected restrictions; danger for failed operations or risk to work. */
+  readonly type: 'neutral' | 'danger';
   /** Window-relative placement; defaults to bottom-center. */
   readonly position?: ToastPosition;
   /** Optional action slot; callers own the controls and their behaviour. */
@@ -41,7 +41,7 @@ interface ToastProps {
 }
 
 /** A toast is read at a glance; only an offered action needs extra time to reach. */
-const SIMPLE_DURATION_MS = 4000;
+const SIMPLE_DURATION_MS = 5000;
 const LONG_DURATION_MS = 8000;
 
 export function defaultToastDuration(toast: Pick<ToastMessage, 'actions'>): number {
@@ -132,14 +132,14 @@ export function Toast({ toast, onDismiss, durationMs }: ToastProps) {
       })
     : visible.actions;
   const hasActions = hasToastActions(actions);
-  const isError = visible.tone === 'error' || visible.tone === 'danger';
+  const isError = visible.type === 'danger';
 
   // Portaled to <body>, like Overlay, so it sits above overlays and dialogs instead of losing the DOM-order
   // tiebreak to a later-mounted one.
   return createPortal(
     <div
       ref={ref}
-      className={`toast toast--${visible.position ?? 'bottom-center'} toast--${visible.tone}${hasActions ? ' toast--with-action' : ''}${leaving ? ' toast--leaving' : ''}`}
+      className={`toast toast--${visible.position ?? 'bottom-center'} toast--${visible.type}${hasActions ? ' toast--with-action' : ''}${leaving ? ' toast--leaving' : ''}`}
       role={isError ? 'alert' : 'status'}
       aria-live={isError ? 'assertive' : 'polite'}
       aria-hidden={leaving || undefined}

@@ -1,4 +1,4 @@
-import { toastLinkAction } from '@components/toast/toastLinkAction';
+import { toastButtonAction } from '@components/toast/toastButtonAction';
 import type { FolderOperations } from '@core/application/folder/FolderOperations';
 import type { EffectivePageState } from '@core/application/page/EffectivePageState';
 import type { PageOperations } from '@core/application/page/PageOperations';
@@ -89,7 +89,7 @@ async function run(
 
   toast.show({
     text: archivedMessage(noun, name()),
-    actions: toastLinkAction('Undo', () => {
+    actions: toastButtonAction('Undo', () => {
         void restore()
           .then((restored) => {
             if (!restored) {
@@ -99,7 +99,7 @@ async function run(
           .catch((error: unknown) => {
             toast.fail(`Couldn’t undo. Restore this ${noun} from the Archive`, error);
           });
-    }),
+    }, 'ghost'),
   });
 }
 

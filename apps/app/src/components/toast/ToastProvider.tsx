@@ -4,8 +4,8 @@ import { Toast, hasToastActions, type ToastMessage } from './Toast';
 export interface ToastInput {
   /** Plain text, or text with a name in typographic double quotes (see `ToastMessage.text`). */
   readonly text: ToastMessage['text'];
-  /** Default `default`. An `error` or `danger` is announced as an alert and outranks everything else. */
-  readonly tone?: ToastMessage['tone'];
+  /** Default neutral. Danger indicates failed operations or risk to work and has priority. */
+  readonly type?: ToastMessage['type'];
   /** Window-relative placement; defaults to bottom-center. */
   readonly position?: ToastMessage['position'];
   /** Action slot; actionable messages keep their existing priority and longer duration. */
@@ -31,8 +31,8 @@ export interface ToastApi {
  * Importance of what is on screen: an error beats an offered action, which beats a routine confirmation.
  * A toast replaces the current one unless it ranks lower.
  */
-function rank(input: Pick<ToastInput, 'tone' | 'actions'>): number {
-  if (input.tone === 'error' || input.tone === 'danger') {
+function rank(input: Pick<ToastInput, 'type' | 'actions'>): number {
+  if (input.type === 'danger') {
     return 2;
   }
   return hasToastActions(input.actions) ? 1 : 0;
@@ -79,7 +79,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
     setToast({
       id,
       text: input.text,
-      tone: input.tone ?? 'default',
+      type: input.type ?? 'neutral',
       ...(input.position ? { position: input.position } : {}),
       ...(hasToastActions(input.actions) ? { actions: input.actions } : {}),
       ...(input.durationMs !== undefined ? { durationMs: input.durationMs } : {}),
@@ -100,7 +100,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
       if (error !== undefined) {
         console.error(text, error);
       }
-      return show({ tone: 'error', text });
+      return show({ type: 'danger', text });
     },
     [show]
   );

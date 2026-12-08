@@ -147,7 +147,7 @@ describe('application-wide status', () => {
 
     fake.setFailure('b', 'retry-scheduled');
 
-    expect(show).toHaveBeenCalledWith(expect.objectContaining({ tone: 'danger', isDismissable: false }));
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({ type: 'danger', isDismissable: false }));
     expect(toastText(0)).toBe('Couldn’t save changes in “Note b”');
     expect(toastHtml(0)).toContain('“<span class="toast__name" title="Note b">Note b</span>”');
     expect(toastHtml(0)).not.toContain('<strong');
