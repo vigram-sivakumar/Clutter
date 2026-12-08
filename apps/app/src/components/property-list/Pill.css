@@ -41,9 +41,9 @@
 
 /* Accent variants share geometry and interaction, not separate components. */
 .pill.pill--accent-subtle {
-  --pill-base: var(--surface-selected-accent);
+  --pill-base: var(--surface-accent-subtle);
   --pill-surface: var(--pill-base);
-  color: var(--foreground-accent);
+  color: var(--accent);
 }
 .pill.pill--accent-solid {
   --pill-base: var(--surface-brand);

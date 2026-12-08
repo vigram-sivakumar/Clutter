@@ -65,13 +65,14 @@ describe('shared surface colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('keeps exactly twelve shared surface roles and preserves independent theme values', () => {
+  it('keeps shared surface roles and independent theme values, including app badge fill', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const expected = {
         primary: ['var(--neutral-0)', 'var(--neutral-900)'],
         secondary: ['var(--neutral-50)', 'var(--neutral-875)'],
-        tertiary: ['var(--neutral-75)', 'var(--neutral-850)'],
+        tertiary: ['var(--neutral-75)', path === join(src, 'design-system/theme.css') ? 'var(--neutral-800)' : 'var(--neutral-850)'],
+        ...(path === join(src, 'design-system/theme.css') ? { 'accent-subtle': ['color-mix(in srgb, var(--surface-brand) 20%, transparent)', 'color-mix(in srgb, var(--surface-brand) 22%, transparent)'] } : {}),
         raised: ['var(--neutral-25)', 'var(--neutral-890)'],
         brand: ['var(--accent)', 'var(--accent)'],
         danger: ['#cf3544', '#d43b4d'],
@@ -502,8 +503,8 @@ describe('shared tag and date colour contract', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     const editor = read('features/markdown/editor/MarkdownEditor.css');
     const preview = read('features/collection/components/note/preview/NotePageCanvas.css');
-    expect(editor).toMatch(/\.cm-editor \.tok-tag\s*\{[^}]*color:\s*var\(--foreground-accent\);[^}]*background:\s*var\(--surface-selected-accent\)/);
-    expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-tag\s*\{[^}]*background:\s*var\(--surface-selected-accent\);[^}]*color:\s*var\(--foreground-accent\)/);
+    expect(editor).toMatch(/\.cm-editor \.tok-tag\s*\{[^}]*color:\s*var\(--accent\);[^}]*background:\s*var\(--surface-accent-subtle\)/);
+    expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-tag\s*\{[^}]*background:\s*var\(--surface-accent-subtle\);[^}]*color:\s*var\(--accent\)/);
     const dateRule = editor.match(/\.cm-editor \.tok-date\s*\{([^}]+)\}/)?.[1]?.replace(/\/\*[\s\S]*?\*\//g, '');
     expect(dateRule).toContain('color: var(--foreground-tertiary);');
     expect(dateRule).not.toMatch(/(?:^|;)\s*background(?:-color)?\s*:/);
@@ -617,13 +618,13 @@ describe('shared pill surface contract', () => {
 
   it('shares the accent tag base and hover strength and preserves the composable Entry hover treatment', () => {
     const editor = readFileSync(join(src, 'features/markdown/editor/MarkdownEditor.css'), 'utf8');
-    expect(editor).toMatch(/\.cm-editor \.tok-tag:hover\s*\{\s*background:\s*color-mix\(\s*in srgb,\s*var\(--surface-selected-accent\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)\s*\);\s*\}/);
+    expect(editor).toMatch(/\.cm-editor \.tok-tag:hover\s*\{\s*background:\s*color-mix\(\s*in srgb,\s*var\(--surface-accent-subtle\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)\s*\);\s*\}/);
     const pill = readFileSync(join(src, 'components/property-list/Pill.css'), 'utf8');
     const avatar = readFileSync(join(src, 'components/space-avatar/SpaceAvatar.css'), 'utf8');
     expect(pill).toMatch(/\.pill\s*\{[^}]*--pill-surface:\s*var\(--surface-tertiary\);[^}]*background-color:\s*var\(--pill-surface\)/);
     expect(pill).toMatch(/\.pill\[role='button'\]:hover\s*\{[^}]*--pill-surface:\s*color-mix\(\s*in srgb,\s*var\(--pill-base\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)\s*\)/);
     expect(pill).toMatch(/\.entry-force-hover:not\(\.entry-disabled\) \.pill\s*\{[^}]*background:\s*color-mix\(\s*in srgb,\s*var\(--pill-surface\),\s*rgb\(var\(--state-base\)\) 6%\s*\)/);
-    expect(pill).toMatch(/\.pill\.pill--accent-subtle\s*\{[^}]*--pill-base:\s*var\(--surface-selected-accent\);[^}]*color:\s*var\(--foreground-accent\)/);
+    expect(pill).toMatch(/\.pill\.pill--accent-subtle\s*\{[^}]*--pill-base:\s*var\(--surface-accent-subtle\);[^}]*color:\s*var\(--accent\)/);
     expect(pill).toMatch(/\.pill\.pill--accent-solid\s*\{[^}]*--pill-base:\s*var\(--surface-brand\);[^}]*color:\s*var\(--foreground-on-brand\)/);
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');

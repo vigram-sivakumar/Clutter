@@ -1711,8 +1711,8 @@
 }
 
 .cm-editor .tok-tag {
-  color: var(--foreground-accent);
-  background: var(--surface-selected-accent);
+  color: var(--accent);
+  background: var(--surface-accent-subtle);
   border-radius: var(--md-badge-radius);
   padding: var(--md-badge-padding);
   font-size: 0.9em;
@@ -1728,7 +1728,7 @@
 .cm-editor .tok-tag:hover {
   background: color-mix(
     in srgb,
-    var(--surface-selected-accent),
+    var(--surface-accent-subtle),
     rgb(var(--state-base)) var(--state-hover-strength)
   );
 }

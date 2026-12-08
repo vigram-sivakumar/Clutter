@@ -18,10 +18,10 @@ type PillClickAction =
 type PillProps = {
   /** The pill's content (a tag's `#` prefix and label, or a plain value). */
   children: ReactNode;
-  /** Default: 24px box, body typography (14/20). Small: 20px box, secondary typography (12/16). */
+  /** Default: 22px box, body typography (13/20). Small: 20px box, secondary typography (12/16). */
   size?: 'default' | 'small';
   /** Visual emphasis only; neutral preserves the existing treatment. */
-  variant?: 'neutral' | 'neutral-dark' | 'accent-solid';
+  variant?: 'neutral' | 'accent-subtle' | 'accent-solid';
   /** Accessible name of the pill-as-button; used only when it is clickable. */
   label?: string;
   /** Adds a dismiss button, shown while the pill is hovered, which fires this. */
