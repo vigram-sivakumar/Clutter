@@ -1,9 +1,13 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Toast, hasToastActions, type ToastMessage } from './Toast';
+import { createPortal } from 'react-dom';
+import { Toast, hasToastActions, type ToastMessage, type ToastPosition } from './Toast';
 
 export interface ToastInput {
-  /** Plain text, or text with a name in typographic double quotes (see `ToastMessage.text`). */
-  readonly text: ToastMessage['text'];
+  /** Plain text or formatted title (see ToastMessage.title). */
+  readonly title: ToastMessage['title'];
+  readonly children?: ToastMessage['children'];
+  readonly layout?: ToastMessage['layout'];
+  readonly hasFooterDivider?: boolean;
   /** Default neutral. Danger indicates failed operations or risk to work and has priority. */
   readonly type?: ToastMessage['type'];
   /** Window-relative placement; defaults to bottom-center. */
@@ -18,7 +22,7 @@ export interface ToastInput {
 export interface ToastApi {
   /**
    * Shows `input` and returns its handle, or `null` when it was not shown because an error or an
-   * actionable toast is on screen and `input` is a routine confirmation.
+   * actionable toast is on screen in the requested position and `input` is a routine confirmation.
    */
   show(input: ToastInput): number | null;
   /** Reports a failure: an error toast, plus `error` to the console so the diagnostics are kept. */
@@ -57,41 +61,53 @@ export function useToast(): ToastApi {
 }
 
 /**
- * The app's single toast host: at most one toast is visible, and there is no queue. A routine
- * confirmation that arrives while an error or an actionable toast is showing is dropped rather than
- * deferred — shown seconds later it would describe something no longer relevant. An equal or higher
- * priority toast replaces the current one.
+ * One host, two independent positions, one toast per position and no queue.
+ * Within a position an equal or higher priority replaces the current toast; a lower one is dropped.
+ * Handles are globally unique, so dismissing one position cannot affect the other.
  */
 export function ToastProvider({ children }: { readonly children: ReactNode }) {
-  const [toast, setToast] = useState<ToastMessage | null>(null);
-  const current = useRef<{ readonly id: number; readonly rank: number } | null>(null);
+  const [toasts, setToasts] = useState<Record<ToastPosition, ToastMessage | null>>({
+    'bottom-center': null, 'bottom-right': null,
+  });
+  const current = useRef<Record<ToastPosition, { readonly id: number; readonly rank: number } | null>>({
+    'bottom-center': null, 'bottom-right': null,
+  });
   const lastId = useRef(0);
 
   const show = useCallback((input: ToastInput): number | null => {
+    const position = input.position ?? 'bottom-center';
     const incoming = rank(input);
+    const previous = current.current[position];
 
-    if (current.current && incoming < current.current.rank) {
+    if (previous && incoming < previous.rank) {
       return null;
     }
 
     const id = ++lastId.current;
-    current.current = { id, rank: incoming };
-    setToast({
+    current.current[position] = { id, rank: incoming };
+    const message: ToastMessage = {
       id,
-      text: input.text,
+      title: input.title,
       type: input.type ?? 'neutral',
-      ...(input.position ? { position: input.position } : {}),
+      position,
+      ...(input.children !== undefined ? { children: input.children } : {}),
+      ...(input.layout ? { layout: input.layout } : {}),
+      ...(input.hasFooterDivider ? { hasFooterDivider: true } : {}),
       ...(hasToastActions(input.actions) ? { actions: input.actions } : {}),
       ...(input.durationMs !== undefined ? { durationMs: input.durationMs } : {}),
       ...(input.isDismissable === false ? { isDismissable: false } : {}),
-    });
+    };
+    setToasts((previous) => ({ ...previous, [position]: message }));
     return id;
   }, []);
 
   const dismiss = useCallback((id: number): void => {
-    if (current.current?.id === id) {
-      current.current = null;
-      setToast(null);
+    for (const position of ['bottom-center', 'bottom-right'] as const) {
+      if (current.current[position]?.id === id) {
+        current.current[position] = null;
+        setToasts((previous) => ({ ...previous, [position]: null }));
+        return;
+      }
     }
   }, []);
 
@@ -100,7 +116,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
       if (error !== undefined) {
         console.error(text, error);
       }
-      return show({ type: 'danger', text });
+      return show({ type: 'danger', title: text });
     },
     [show]
   );
@@ -109,7 +125,13 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <Toast toast={toast} onDismiss={dismiss} />
+      {createPortal(
+        <div className="toast-host">
+          <Toast toast={toasts['bottom-center']} onDismiss={dismiss} inHost />
+          <Toast toast={toasts['bottom-right']} onDismiss={dismiss} inHost />
+        </div>,
+        document.body
+      )}
     </ToastContext.Provider>
   );
 }

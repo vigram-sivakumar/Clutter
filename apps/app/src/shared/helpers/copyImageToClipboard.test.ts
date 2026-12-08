@@ -147,7 +147,7 @@ describe('copyImageWithFeedback', () => {
 
     await copyImageWithFeedback(async () => ({ bytes: PNG }), 'Image copied', n);
 
-    expect(n.show).toHaveBeenCalledWith({ text: 'Image copied' });
+    expect(n.show).toHaveBeenCalledWith({ title: 'Image copied' });
     expect(n.fail).not.toHaveBeenCalled();
   });
 

@@ -19,7 +19,7 @@ function fakeToast() {
   return { api, shown };
 }
 
-const textOf = (input: ToastInput) => render(<div>{input.text}</div>).container.textContent;
+const textOf = (input: ToastInput) => render(<div>{input.title}</div>).container.textContent;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -45,7 +45,7 @@ describe('showNameTaken', () => {
     showNameTaken(api, 'A very long name');
 
     expect(shown[0]!.type).toBe('neutral');
-    const { container } = render(<div>{shown[0]!.text}</div>);
+    const { container } = render(<div>{shown[0]!.title}</div>);
     expect(container.querySelector('.toast__name')?.textContent).toBe('A very long name');
   });
 

@@ -21,6 +21,8 @@ Horizontal Toast: 6px block padding, 12px inline padding, 6px inline-end padding
 
 ## Lifecycle and accessibility
 
-Ordinary messages last five seconds; those with actions last eight seconds. Hover and focus pause the timer. A danger Toast is announced as an alert; neutral is a status. Do not steal editor focus. Respect reduced motion. Essential recovery remains available without a timer. Existing single-host priority and contextual ownership remain unchanged in this phase; independent placement lifecycles must be implemented before the recovery banners are migrated. Do not use a permanent Toast without a clear owner and resolution path.
+Ordinary messages last five seconds; those with actions last eight seconds. Hover and focus pause the timer. A danger Toast is announced as an alert; neutral is a status. Do not steal editor focus. Respect reduced motion. Essential recovery remains available without a timer. Each position has independent priority, dismissal and timers; one Toast per position, no queue. The shared host stacks the centre above the right Toast when the maximum footprints could overlap. Do not use a permanent Toast without a clear owner and resolution path.
 
-This phase preserves the existing title/text API, horizontal layout, and recovery banners. Rich content and independent placement lifecycles are separate follow-up work.
+## Content and layout
+
+Use `title` for the concise message and optional `children` for supporting content; the caller owns internal child spacing. Horizontal remains the default. Vertical uses a 320px bounded width, 12px content padding, 4px title-to-children gap and 12px between content and footer. With actions, bottom and trailing insets are 6px to preserve concentric corners. `hasFooterDivider` defaults to false; in vertical layout with actions it inserts a real 1px rounded span before the footer, using the normal 12px layout gap on both sides. No border or pseudo-element. Omit the divider if no footer is present. Recovery banners are unchanged pending local review.

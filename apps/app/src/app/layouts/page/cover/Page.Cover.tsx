@@ -422,7 +422,7 @@ export function PageCover({
     const primary = remote ? retry : canChangeAfterFailure ? change : canEditAfterFailure ? remove : undefined;
     const secondary = primary && primary !== remove && canEditAfterFailure ? remove : undefined;
     const id = toast.show({
-      text,
+      title: text,
       isDismissable: false,
       ...(primary ? {
         actions: (

@@ -787,7 +787,7 @@ export function PageHost({
   // A link to a note that doesn't exist yet creates it when clicked (or accepted from autocomplete): say so when that fails.
   const reportLinkedNoteFailure = (error: unknown): void =>
     void (error instanceof AssetsNoteCreationError
-      ? toast.show({ text: ASSETS_NOTE_CREATION_MESSAGE })
+      ? toast.show({ title: ASSETS_NOTE_CREATION_MESSAGE })
       : toast.fail('Couldn’t create the note', error));
   // Composed once per render from the currently-attached Vault/PageOperations
   // — cheap, stateless glue (resolveWikiLink.ts), not worth memoizing.
@@ -1494,7 +1494,7 @@ export function PageHost({
       .then((outcome) => {
         if (outcome.status === 'restored' && outcome.movedToInbox) {
           toast.show({
-            text: 'Restored to Inbox',
+            title: 'Restored to Inbox',
             actions: toastButtonAction('Open', () => void application.pageOperations.open(pageId)),
           });
         }
@@ -1902,12 +1902,12 @@ export function PageHost({
       toast.fail(
         `Couldn’t add ${names.length === 1 ? names[0] : `${names.length} pasted files`}`
       ),
-    onSelectionBlocked: () => toast.show({ text: 'Click into the note before pasting this content' }),
+    onSelectionBlocked: () => toast.show({ title: 'Click into the note before pasting this content' }),
     onSkipped: (names: readonly string[], reason: 'unsupported' | 'target') => {
       const what =
         names.length === 1 ? names[0] : `${names.length} pasted files`;
       toast.show({
-        text:
+        title:
           reason === 'unsupported'
             ? 'Unsupported file type. Only images and PDFs are supported'
             : `${what} not added. Files can’t be pasted here`,
@@ -1915,7 +1915,7 @@ export function PageHost({
     },
     onNotInserted: (stored: number, reason: 'closed' | 'readOnly') =>
       toast.show({
-        text: `${stored === 1 ? 'Pasted file' : `${stored} pasted files`} saved to this Space, but not added to the note${reason === 'readOnly' ? ' because it’s read-only' : ''}`,
+        title: `${stored === 1 ? 'Pasted file' : `${stored} pasted files`} saved to this Space, but not added to the note${reason === 'readOnly' ? ' because it’s read-only' : ''}`,
       }),
   };
 

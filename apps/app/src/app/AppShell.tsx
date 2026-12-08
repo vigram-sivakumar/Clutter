@@ -1535,7 +1535,7 @@ function AppShellContent() {
   const { notice, dismissNotice } = spaces;
   useEffect(() => {
     if (notice) {
-      toast.show({ type: 'danger', text: notice.text });
+      toast.show({ type: 'danger', title: notice.text });
       dismissNotice();
     }
   }, [notice, dismissNotice, toast]);
@@ -1667,7 +1667,7 @@ function AppShellContent() {
           updateVersion={sparkleEnabled ? sparkleUpdateVersion : previewUpdateAlert ? '0.0.19 (preview)' : undefined}
           onRestartUpdate={() => {
             if (sparkleEnabled) void sparkleAction('restart').catch(reportSparkleFailure);
-             else if (previewUpdateAlert) toast.show({ text: 'Update preview — no installation started' });
+             else if (previewUpdateAlert) toast.show({ title: 'Update preview — no installation started' });
           }}
         />
         </SnapshotConsumerContext.Provider>

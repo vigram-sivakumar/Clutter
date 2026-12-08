@@ -5,6 +5,7 @@
   /* Never wider than this, or than the window; a long name inside is truncated (see `.toast__name`). */
   max-width: min(480px, calc(100vw - 32px));
   z-index: var(--z-toast);
+  pointer-events: auto;
 
   display: flex;
   align-items: center;
@@ -48,8 +49,18 @@
 }
 
 /* Keep essential message copy readable; only the deliberately shortened name may ellipsize. */
-.toast__message {
+.toast__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+.toast__title { min-width: 0; }
+.toast__children {
+  min-width: 0;
+  color: var(--foreground-secondary);
+  font-weight: var(--fw-regular);
   overflow-wrap: anywhere;
 }
 /* A name inside the quotes is truncated with an ellipsis when it is long; the words and quotes around it never are. */
@@ -61,7 +72,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.toast--danger {
+.toast--danger .toast__title {
   color: var(--foreground-danger);
 }
 .toast__actions {
@@ -69,7 +80,8 @@
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 100%;
   gap: var(--space-4);
 }
@@ -78,6 +90,72 @@
   border-radius: max(0px, calc(var(--toast-radius) - var(--toast-padding-block)));
 }
 
+/* Rich content uses a bounded, natural-height column. Keep the same concentric
+   6px trailing/bottom inset for actions, and 12px around the title/body. */
+.toast--vertical {
+  width: min(320px, calc(100vw - 32px));
+  max-height: calc(100vh - 72px);
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: var(--space-12);
+  gap: var(--space-12);
+}
+.toast--vertical.toast--with-action {
+  padding-inline-end: var(--toast-padding-block);
+  padding-block-end: var(--toast-padding-block);
+}
+.toast--vertical.toast--with-action .toast__content {
+  margin-inline-end: var(--toast-padding-block);
+}
+.toast--vertical .toast__content {
+  min-height: 0;
+  overflow-y: auto;
+}
+.toast--vertical .toast__title {
+  font-size: var(--text-ui-body);
+  line-height: var(--lh-ui-body);
+}
+.toast__footer-divider {
+  display: block;
+  flex: 0 0 1px;
+  height: 1px;
+  background: var(--border-subtle);
+  border-radius: var(--radius-xs);
+}
+.toast--vertical .toast__actions {
+  flex: 0 0 auto;
+}
+
+/* At wide widths both placements are independent and fixed. At widths where
+   their maximum footprints may collide, stack them with the centre above the
+   right toast. Keep the exiting toast in layout until its animation finishes.
+   The host never intercepts clicks outside the actual notifications. */
+.toast-host {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-toast);
+  pointer-events: none;
+}
+@media (max-width: 1504px) {
+  .toast-host:has(> .toast--bottom-center):has(> .toast--bottom-right) {
+    inset: auto var(--space-16) var(--space-16);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-8);
+    max-height: calc(100vh - 32px);
+  }
+  .toast-host:has(> .toast--bottom-center):has(> .toast--bottom-right) > .toast {
+    position: relative;
+    inset: auto;
+    --toast-translate-x: 0px;
+    max-height: calc((100vh - 40px) / 2);
+  }
+  .toast-host:has(> .toast--bottom-center):has(> .toast--bottom-right) > .toast--bottom-right {
+    align-self: flex-end;
+  }
+}
 @media (max-width: 360px) {
   .toast--with-action {
     flex-wrap: wrap;

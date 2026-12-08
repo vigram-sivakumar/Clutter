@@ -276,7 +276,7 @@ describe('Sidebar Tags — rename commit rejection wiring', () => {
   });
 
   describe('saying why a rename was refused', () => {
-    const toastTexts = () => Array.from(document.querySelectorAll('.toast__message')).map((el) => el.textContent);
+    const toastTexts = () => Array.from(document.querySelectorAll('.toast__title')).map((el) => el.textContent);
 
     function renderTags() {
       resetNameTakenToast();

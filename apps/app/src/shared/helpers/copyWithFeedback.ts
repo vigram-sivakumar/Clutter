@@ -2,7 +2,7 @@ import { copyTextToClipboard } from './copyTextToClipboard';
 
 /** What a copy reports through — the toast API satisfies it, and `shared` stays free of UI imports. */
 export interface CopyNotifier {
-  show(input: { readonly text: string }): unknown;
+  show(input: { readonly title: string }): unknown;
   fail(text: string, error?: unknown): unknown;
 }
 
@@ -23,5 +23,5 @@ export async function copyWithFeedback(text: string, message: string, notifier?:
     return;
   }
 
-  notifier?.show({ text: message });
+  notifier?.show({ title: message });
 }

@@ -13,6 +13,7 @@ export function hasToastActions(actions: ToastActions): boolean {
 }
 
 export type ToastPosition = 'bottom-center' | 'bottom-right';
+export type ToastLayout = 'horizontal' | 'vertical';
 
 export interface ToastMessage {
   /** Changes per toast, so a new toast restarts the dismiss timer even when its text repeats. */
@@ -22,7 +23,13 @@ export interface ToastMessage {
    * everywhere else in Clutter, never straight ones and never bold. When the name can be long, set it in a
    * `<span className="toast__name">` between the quotes so it is cut with an ellipsis and the quotes stay.
    */
-  readonly text: ReactNode;
+  readonly title: ReactNode;
+  /** Optional explanation or compact custom content. Internal spacing belongs to the caller. */
+  readonly children?: ReactNode;
+  /** Horizontal is the default; use vertical for richer contextual messages. */
+  readonly layout?: ToastLayout;
+  /** Optional separator before the vertical action footer. */
+  readonly hasFooterDivider?: boolean;
   /** Neutral for feedback or expected restrictions; danger for failed operations or risk to work. */
   readonly type: 'neutral' | 'danger';
   /** Window-relative placement; defaults to bottom-center. */
@@ -38,6 +45,8 @@ interface ToastProps {
   readonly toast: ToastMessage | null;
   readonly onDismiss: (id: number) => void;
   readonly durationMs?: number;
+  /** The provider owns a shared portal; standalone Toasts retain their own portal. */
+  readonly inHost?: boolean;
 }
 
 /** A toast is read at a glance; only an offered action needs extra time to reach. */
@@ -60,7 +69,7 @@ const EXIT_FALLBACK_MS = 600;
  * replaces the one on screen changes in place — no exit, no second entrance — so notifications never overlap
  * or flicker. Where there is no animation (reduced motion, or no CSS) it leaves at once.
  */
-export function Toast({ toast, onDismiss, durationMs }: ToastProps) {
+export function Toast({ toast, onDismiss, durationMs, inHost = false }: ToastProps) {
   const id = toast?.id;
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -133,13 +142,14 @@ export function Toast({ toast, onDismiss, durationMs }: ToastProps) {
     : visible.actions;
   const hasActions = hasToastActions(actions);
   const isError = visible.type === 'danger';
+  const hasChildren = hasToastActions(visible.children);
 
   // Portaled to <body>, like Overlay, so it sits above overlays and dialogs instead of losing the DOM-order
   // tiebreak to a later-mounted one.
-  return createPortal(
+  const element = (
     <div
       ref={ref}
-      className={`toast toast--${visible.position ?? 'bottom-center'} toast--${visible.type}${hasActions ? ' toast--with-action' : ''}${leaving ? ' toast--leaving' : ''}`}
+      className={`toast toast--${visible.position ?? 'bottom-center'} toast--${visible.type} toast--${visible.layout ?? 'horizontal'}${hasActions ? ' toast--with-action' : ''}${leaving ? ' toast--leaving' : ''}`}
       role={isError ? 'alert' : 'status'}
       aria-live={isError ? 'assertive' : 'polite'}
       aria-hidden={leaving || undefined}
@@ -152,9 +162,15 @@ export function Toast({ toast, onDismiss, durationMs }: ToastProps) {
         }
       }}
     >
-      <div className="toast__message">{visible.text}</div>
+      <div className="toast__content">
+        <div className="toast__title">{visible.title}</div>
+        {hasChildren && <div className="toast__children">{visible.children}</div>}
+      </div>
+      {hasActions && visible.layout === 'vertical' && visible.hasFooterDivider && (
+        <span className="toast__footer-divider" aria-hidden="true" />
+      )}
       {hasActions && <div className="toast__actions">{actions}</div>}
-    </div>,
-    document.body
+    </div>
   );
+  return inHost ? element : createPortal(element, document.body);
 }

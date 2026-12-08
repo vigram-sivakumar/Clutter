@@ -183,7 +183,7 @@ describe('the archive toast names the archived note', () => {
     expect(application.vault.getPage(untitled.id)!.name).toBe('Untitled');
     const shown: string[] = [];
     const toast = {
-      show: (input: { text: string }) => (shown.push(input.text), 1),
+      show: (input: { title: string }) => (shown.push(input.title), 1),
       fail: () => 1,
       dismiss: () => {},
     };

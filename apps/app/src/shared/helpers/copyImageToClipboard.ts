@@ -124,5 +124,5 @@ export async function copyImageWithFeedback(
     return;
   }
 
-  notifier?.show({ text: message });
+  notifier?.show({ title: message });
 }

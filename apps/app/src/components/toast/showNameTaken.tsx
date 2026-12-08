@@ -23,7 +23,7 @@ export function showNameTaken(toast: ToastApi, name: string): void {
   lastShown = { name: refused, at: now };
   toast.show({
     type: 'neutral',
-    text: (
+    title: (
       <>
         The name “<span className="toast__name" title={refused}>{refused}</span>” is already taken
       </>

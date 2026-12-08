@@ -33,7 +33,7 @@ function setup(canRename: boolean) {
     onStartRename: () => {},
     onRenameEnd: () => {},
   });
-  const texts = () => shown.map((input) => render(<div>{input.text}</div>).container.textContent);
+  const texts = () => shown.map((input) => render(<div>{input.title}</div>).container.textContent);
   return { actions, texts, updateDraftTitle };
 }
 

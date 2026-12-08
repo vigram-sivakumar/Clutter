@@ -105,7 +105,7 @@ export function AppStatusProvider({ application, children }: { application: Appl
     const id = toast.show({
       type: 'danger',
       isDismissable: false,
-      text: (
+      title: (
         <>
           Couldn’t save changes in {elsewhereCount === 1 ? (
             <>
@@ -151,7 +151,7 @@ export function AppStatusProvider({ application, children }: { application: Appl
     if (recoveryElsewhereCount === 0) return;
     const id = toast.show({
       isDismissable: false,
-      text:
+      title:
         // Same template as the failed-save toast: the message, then "in", then the name last.
         <>
           Unsaved changes found in{' '}

@@ -88,7 +88,7 @@ async function run(
   }
 
   toast.show({
-    text: archivedMessage(noun, name()),
+    title: archivedMessage(noun, name()),
     actions: toastButtonAction('Undo', () => {
         void restore()
           .then((restored) => {

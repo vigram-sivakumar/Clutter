@@ -5,7 +5,7 @@ function notifier() {
   const shown: string[] = [];
   const failed: Array<{ text: string; error?: unknown }> = [];
   const value: CopyNotifier = {
-    show: ({ text }) => void shown.push(text),
+    show: ({ title }) => void shown.push(title),
     fail: (text, error) => void failed.push({ text, error }),
   };
   return { value, shown, failed };

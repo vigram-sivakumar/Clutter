@@ -91,7 +91,7 @@ async function openBeta() {
 }
 
 const titleField = () => document.querySelector<HTMLElement>('.page-title [contenteditable]')!;
-const toastTexts = () => Array.from(document.querySelectorAll('.toast__message')).map((el) => el.textContent);
+const toastTexts = () => Array.from(document.querySelectorAll('.toast__title')).map((el) => el.textContent);
 const takenToasts = () => toastTexts().filter((text) => text?.includes('is already taken'));
 const saveNotice = () => screen.queryByTestId('save-failure-notice');
 

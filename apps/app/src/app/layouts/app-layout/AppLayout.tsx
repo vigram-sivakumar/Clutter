@@ -363,7 +363,7 @@ export function AppLayout({
       application.subscribeAssetMoveFeedback((feedback) =>
         toast.show({
           type: feedback.kind === 'refused' ? 'neutral' : 'danger',
-          text:
+          title:
             feedback.kind === 'refused'
               ? feedback.message
               : `Moved, but ${feedback.summary.failed.length} ${feedback.summary.failed.length === 1 ? 'reference' : 'references'} still point to the old location`,
@@ -377,7 +377,7 @@ export function AppLayout({
   useEffect(
     () =>
       application.subscribeSettingsWriteError(() =>
-        toast.show({ type: 'danger', text: 'Couldn’t save this setting. It will be lost when you quit.' })
+        toast.show({ type: 'danger', title: 'Couldn’t save this setting. It will be lost when you quit.' })
       ),
     [application, toast]
   );
@@ -405,7 +405,7 @@ export function AppLayout({
         }
         const saved = application.vault.getResourceByPath(result.assetPath);
         toast.show({
-          text: feedback.text,
+          title: feedback.text,
           ...(saved && { actions: toastButtonAction('Open', () => openVaultResourceOverlay(saved)) }),
         });
       })

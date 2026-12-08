@@ -93,33 +93,33 @@ function Gallery() {
       </Row>
 
       <Row title="Toasts" note="Fixed at the bottom centre of the window. The persistent one stays until the Dismiss button (its owner) removes it; its action does not.">
-        <button type="button" style={{ marginRight: 8, padding: '6px 10px' }} onClick={() => toast.show({ text: 'Link copied' })}>
+        <button type="button" style={{ marginRight: 8, padding: '6px 10px' }} onClick={() => toast.show({ title: 'Link copied' })}>
           Default
         </button>
-        <button type="button" style={{ marginRight: 8, padding: '6px 10px' }} onClick={() => toast.show({ type: 'danger', text: 'Couldn’t save changes' })}>
+        <button type="button" style={{ marginRight: 8, padding: '6px 10px' }} onClick={() => toast.show({ type: 'danger', title: 'Couldn’t save changes' })}>
           Error (existing)
         </button>
-        <button type="button" style={{ marginRight: 8, padding: '6px 10px' }} onClick={() => toast.show({ type: 'danger', text: 'Couldn’t save changes' })}>
+        <button type="button" style={{ marginRight: 8, padding: '6px 10px' }} onClick={() => toast.show({ type: 'danger', title: 'Couldn’t save changes' })}>
           Danger
         </button>
         <button
           type="button"
           style={{ marginRight: 8, padding: '6px 10px' }}
-          onClick={() => setPersistentId(toast.show({ type: 'danger', isDismissable: false, text: <>Couldn’t save changes in “<span className="toast__name">Launch plan</span>”</>, actions: toastButtonAction('Open', () => {}) }))}
+          onClick={() => setPersistentId(toast.show({ type: 'danger', isDismissable: false, title: <>Couldn’t save changes in “<span className="toast__name">Launch plan</span>”</>, actions: toastButtonAction('Open', () => {}) }))}
         >
           Danger, persistent, with Open (other note failed)
         </button>
         <button
           type="button"
           style={{ marginRight: 8, padding: '6px 10px' }}
-          onClick={() => setPersistentId(toast.show({ type: 'danger', isDismissable: false, text: <>Couldn’t save changes in “<span className="toast__name">Quarterly planning notes for the whole product and design organisation, second draft</span>”</>, actions: toastButtonAction('Open', () => {}) }))}
+          onClick={() => setPersistentId(toast.show({ type: 'danger', isDismissable: false, title: <>Couldn’t save changes in “<span className="toast__name">Quarterly planning notes for the whole product and design organisation, second draft</span>”</>, actions: toastButtonAction('Open', () => {}) }))}
         >
           Long title
         </button>
         <button
           type="button"
           style={{ marginRight: 8, padding: '6px 10px' }}
-          onClick={() => setPersistentId(toast.show({ isDismissable: false, text: <>Unsaved changes found in “<span className="toast__name">Launch plan</span>”</>, actions: toastButtonAction('Review', () => {}) }))}
+          onClick={() => setPersistentId(toast.show({ isDismissable: false, title: <>Unsaved changes found in “<span className="toast__name">Launch plan</span>”</>, actions: toastButtonAction('Review', () => {}) }))}
         >
           Recovered work in another note (persistent)
         </button>

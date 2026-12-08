@@ -116,8 +116,8 @@ afterEach(cleanup);
 
 /** The text of the nth toast.show call, rendered. */
 function toastHtml(call: number): string {
-  const [input] = show.mock.calls[call] as unknown as [{ text: ReactNode }];
-  return renderToStaticMarkup(<>{input.text}</>);
+  const [input] = show.mock.calls[call] as unknown as [{ title: ReactNode }];
+  return renderToStaticMarkup(<>{input.title}</>);
 }
 const toastText = (call: number) => toastHtml(call).replace(/<[^>]+>/g, '');
 

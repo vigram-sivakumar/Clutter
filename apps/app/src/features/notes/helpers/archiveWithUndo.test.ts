@@ -67,14 +67,14 @@ describe('createArchiveActions', () => {
 
     expect(pageOperations.archive).toHaveBeenCalledWith('p1');
     expect(shown).toHaveLength(1);
-    expect(shown[0]?.text).toBe('Meeting notes archived');
+    expect(shown[0]?.title).toBe('Meeting notes archived');
     expect((shown[0]?.actions as (dismiss: () => void) => ReactElement<{ onClick: () => void; children: string }>)(() => {}).props.children).toBe('Undo');
   });
 
   it('names the note as displayed before archive even if the durable name has not caught up', async () => {
     const { actions, shown } = setup('Current committed name');
     await actions.archivePage('p1');
-    expect(shown[0]?.text).toBe('Current committed name archived');
+    expect(shown[0]?.title).toBe('Current committed name archived');
   });
 
   it('names a folder and a file in their own messages', async () => {
@@ -83,7 +83,7 @@ describe('createArchiveActions', () => {
     await actions.archiveFolder('f1');
     await actions.archiveResource('r1');
 
-    expect(shown.map((toast) => toast.text)).toEqual(['Work archived', 'diagram.png archived']);
+    expect(shown.map((toast) => toast.title)).toEqual(['Work archived', 'diagram.png archived']);
   });
 
   it('reports a failed archive as an error, offers no Undo, and does not reject', async () => {
@@ -172,7 +172,7 @@ describe('createArchiveActions', () => {
     await actions.archiveResource('r9');
     await actions.archivePage('p3'); // a daily note shows its date
 
-    expect(shown.map((toast) => toast.text)).toEqual([
+    expect(shown.map((toast) => toast.title)).toEqual([
       'Note archived',
       'Note archived',
       'Note archived',
@@ -180,7 +180,7 @@ describe('createArchiveActions', () => {
       'File archived',
       expect.stringMatching(/^\S.+ archived$/),
     ]);
-    expect(shown.map((toast) => toast.text).join('|')).not.toMatch(/undefined|“|”|"/);
+    expect(shown.map((toast) => toast.title).join('|')).not.toMatch(/undefined|“|”|"/);
   });
 
   it('cuts a very long name with an ellipsis', async () => {
@@ -188,7 +188,7 @@ describe('createArchiveActions', () => {
 
     await actions.archivePage('p4');
 
-    expect(shown[0]?.text).toBe(`${'A'.repeat(40)}… archived`);
+    expect(shown[0]?.title).toBe(`${'A'.repeat(40)}… archived`);
   });
 });
 
