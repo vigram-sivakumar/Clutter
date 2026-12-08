@@ -190,7 +190,7 @@ describe('shared surface colour contract', () => {
   it('keeps permanent filled surfaces separate from table hover and focus feedback', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     expect(read('components/button/Button.css')).toMatch(/\.button--filled\s*\{[^}]*background:\s*var\(--surface-layer\)/);
-    expect(read('components/alert/Alert.css')).toContain('background: var(--surface-layer);');
+    expect(read('components/alert/Alert.css')).toContain('background: var(--surface-raised);');
     expect(read('components/shortcut-key/ShortcutKey.css')).toContain('background: var(--surface-layer);');
     expect(read('features/markdown/editor/codemirror/table/tableWidget.css')).toMatch(
       /\.cm-table-quick-add:hover,\s*\.cm-editor \.cm-table-quick-add:focus-visible\s*\{[^}]*background:\s*var\(--surface-hover\)/,
@@ -1010,7 +1010,7 @@ describe('raised surface elevation and finish', () => {
 
   it('preserves the shared alert boundary and keeps drag ghosts without inset borders', () => {
     const alert = readFileSync(join(src, 'components/alert/Alert.css'), 'utf8');
-    expect(alert).toMatch(/\.alert\s*\{[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\), var\(--shadow-sm\)/);
+    expect(alert).toMatch(/\.alert\s*\{[^}]*box-shadow:\s*var\(--ring-inner\),\s*var\(--ring-outer\), var\(--shadow-xs\)/);
     const sidebar = readFileSync(join(src, 'app/layouts/sidebar/Sidebar.tsx'), 'utf8');
     expect(sidebar).toMatch(/<Alert[\s\S]*?title="New update available"/);
     for (const path of ['components/drag-ghost/DragGhost.css', 'features/markdown/editor/codemirror/table/tableDragGhost.css']) {

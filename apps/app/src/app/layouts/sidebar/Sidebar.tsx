@@ -464,7 +464,6 @@ export function Sidebar({
             <Alert
               title="New update available"
               description={`Version ${updateVersion}`}
-              isCollapsed
               actions={
                 <Button variant="primary" size="medium" onClick={onRestartUpdate}>
                   Restart now

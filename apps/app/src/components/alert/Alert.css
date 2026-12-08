@@ -1,117 +1,119 @@
 .alert {
+  --alert-padding: var(--space-12);
+  --alert-radius: calc(var(--radius-md) + var(--alert-padding));
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--alert-padding);
+  gap: var(--alert-padding);
   background: var(--surface-raised);
-  border-radius: var(--radius-xl);
+  border-radius: var(--alert-radius);
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-xs);
-  overflow: hidden;
 }
 
-.alert__header {
+.alert__header,
+.alert__expand {
   display: flex;
   align-items: center;
-  gap: var(--space-12);
-  padding-left: var(--space-12);
-  padding-right: var(--space-6);
-  height: var(--height-lg);
-}
-
-.alert__content {
-  display: flex;
-  flex: 1;
+  gap: var(--space-8);
   min-width: 0;
-  flex-direction: column;
+  min-height: var(--height-sm);
 }
 
 .alert__title {
+  flex: 1;
+  min-width: 0;
   color: var(--foreground-primary);
   font-size: var(--text-ui-body);
   line-height: var(--lh-ui-body);
-  text-align: center;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.alert__controls {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.alert__details {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--alert-padding);
+}
+.alert__details[hidden] {
+  display: none;
 }
 
 .alert__description {
-  padding: 0 var(--space-12) var(--space-6);
   color: var(--foreground-tertiary);
   font-size: var(--text-ui-caption);
   line-height: var(--lh-ui-caption);
-  text-align: center;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
-.alert__dismiss {
-  flex: 0 0 auto;
-  background: transparent;
-}
-
-.alert__border {
-  flex: 0 0 auto;
+.alert__divider {
+  flex: 0 0 1px;
   height: 1px;
-  margin: 0 var(--space-12);
   background: var(--border-subtle);
+  border-radius: var(--radius-xs);
 }
 
 .alert__actions {
   display: flex;
   align-items: center;
-  gap: var(--space-8);
-  padding: var(--space-12);
+  flex-wrap: wrap;
+  gap: var(--space-6);
 }
 
 .alert__actions .button {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
-.alert__details {
-  display: flex;
-  min-height: 0;
-  flex-direction: column;
+/* Both header controls and footer actions sit 12px inside the 20px card. */
+.alert__controls .button,
+.alert__actions .button {
+  border-radius: max(0px, calc(var(--alert-radius) - var(--alert-padding)));
 }
 
-/* Collapsed alerts reveal their details on hover or keyboard focus. */
+/* The entire collapsed card is a native button. Its padding is the card's
+   padding, not an additional inset. Hover never changes the layout. */
 .alert--collapsed {
-  display: grid;
-  grid-template-rows: auto 0fr;
-  transition: grid-template-rows 220ms var(--easing-interaction);
+  padding: 0;
+  gap: 0;
 }
 
-.alert--collapsed .alert__title {
+.alert__expand {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--alert-padding);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--foreground-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.alert__expand:hover .alert__expand-icon {
+  color: var(--foreground-primary);
+}
+
+.alert__expand .alert__title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.alert--collapsed .alert__details {
-  min-height: 0;
-  overflow: hidden;
-  opacity: 0;
-  transition: opacity 220ms var(--easing-interaction);
-}
-
-.alert--collapsed .alert__dismiss {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 220ms var(--easing-interaction);
-}
-
-.alert--collapsed:hover,
-.alert--collapsed:focus-within {
-  grid-template-rows: auto 1fr;
-}
-
-.alert--collapsed:hover .alert__title,
-.alert--collapsed:focus-within .alert__title {
-  overflow: visible;
-  text-overflow: clip;
-  white-space: normal;
-}
-
-.alert--collapsed:hover .alert__details,
-.alert--collapsed:focus-within .alert__details {
-  opacity: 1;
-}
-
-.alert--collapsed:hover .alert__dismiss,
-.alert--collapsed:focus-within .alert__dismiss {
-  opacity: 1;
-  pointer-events: auto;
+.alert__expand-icon {
+  display: flex;
+  flex: 0 0 var(--height-sm);
+  height: var(--height-sm);
+  align-items: center;
+  justify-content: center;
 }
