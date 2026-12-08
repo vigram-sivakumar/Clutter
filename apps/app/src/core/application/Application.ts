@@ -1259,9 +1259,22 @@ export class Application {
     };
   }
 
-  /** Shared, admitted recovery for a banner subtree or a startup pass. */
-  public recoverMisplacedContent(folderId: string, kind: 'note' | 'asset'): Promise<{ failed: number; errors: unknown[] }> {
-    return this.trackWrite(async () => {
+  private misplacedRecoveryQueue: Promise<void> = Promise.resolve();
+
+  private isAutomaticRecoveryEnabled(kind: 'note' | 'asset'): boolean {
+    return kind === 'note'
+      ? this.spaceProfile?.autoRecoverMisplacedNotes === true
+      : this.spaceProfile?.autoRecoverMisplacedAssets === true && !this.allowMovingAssetsToFolders;
+  }
+
+  /** Shared, admitted recovery for a banner subtree or an automatic pass.
+   * Serialize the passes so a settings change and a banner cannot race a move.
+   */
+  public recoverMisplacedContent(folderId: string, kind: 'note' | 'asset', automatic = false): Promise<{ failed: number; errors: unknown[] }> {
+    const previous = this.misplacedRecoveryQueue;
+    const run = this.trackWrite(async () => {
+      await previous;
+      if (automatic && !this.isAutomaticRecoveryEnabled(kind)) return { failed: 0, errors: [] };
       const selector = this.membershipSelector;
       const ids = kind === 'note'
         ? selector.getMisplacedAssetNoteIds(folderId)
@@ -1273,6 +1286,7 @@ export class Application {
         : await this.resourceOperations.ensureAssetsStorageFolder();
       let failed = 0;
       for (const id of ids) {
+        if (automatic && !this.isAutomaticRecoveryEnabled(kind)) break;
         if (kind === 'note' ? !selector.isMisplacedAssetNote(folderId, id) : !selector.isMisplacedWorkspaceAsset(folderId, id)) continue;
         try {
           if (kind === 'note') {
@@ -1290,24 +1304,39 @@ export class Application {
       }
       return { failed, errors };
     });
+    this.misplacedRecoveryQueue = run.then(() => undefined, () => undefined);
+    return run;
   }
 
-  /** Opt-in per Space, using the banner eligibility rules once at open. */
-  public async runMisplacedContentRecoveryOnOpen(): Promise<void> {
+  /** Enabling a preference runs only that direction immediately; disabling never starts a move. */
+  public async setAutomaticMisplacedRecovery(kind: 'note' | 'asset', enabled: boolean): Promise<void> {
+    const wasEnabled = kind === 'note'
+      ? this.spaceProfile?.autoRecoverMisplacedNotes === true
+      : this.spaceProfile?.autoRecoverMisplacedAssets === true;
+    if (kind === 'note') await this.spaceProfileStore.setAutoRecoverMisplacedNotes(enabled);
+    else await this.spaceProfileStore.setAutoRecoverMisplacedAssets(enabled);
+    if (enabled && !wasEnabled && this.isAutomaticRecoveryEnabled(kind)) {
+      await this.runMisplacedContentRecoveryOnOpen(kind);
+    }
+  }
+
+  /** Opt-in per Space: run at open, or for one direction just enabled in Settings. */
+  public async runMisplacedContentRecoveryOnOpen(only?: 'note' | 'asset'): Promise<void> {
     const recover = async (folderId: string, kind: 'note' | 'asset') => {
       try {
-        const result = await this.recoverMisplacedContent(folderId, kind);
-        if (result.failed) console.error('Startup recovery: some items could not be moved', result.errors);
+        const result = await this.recoverMisplacedContent(folderId, kind, true);
+        if (result.failed) console.error('Automatic recovery: some items could not be moved', result.errors);
       } catch (error) {
-        console.error('Startup recovery failed', error);
+        console.error('Automatic recovery failed', error);
       }
     };
-    if (this.spaceProfile?.autoRecoverMisplacedNotes === true) {
+    if ((!only || only === 'note') && this.isAutomaticRecoveryEnabled('note')) {
       const assets = this.membershipSelector.getAssetsStorageFolder();
       if (assets) await recover(assets.id, 'note');
     }
-    if (this.spaceProfile?.autoRecoverMisplacedAssets === true && !this.allowMovingAssetsToFolders) {
+    if ((!only || only === 'asset') && this.isAutomaticRecoveryEnabled('asset')) {
       for (const folder of this.membershipSelector.getWorkspaceFolders()) {
+        if (!this.isAutomaticRecoveryEnabled('asset')) break;
         await recover(folder.id, 'asset');
       }
     }

@@ -15,7 +15,7 @@ export function AutoRecoverMisplacedContentSetting({ source, kind }: { source?: 
   return (
     <SettingsEntry
       title={title}
-      description={note ? 'Recover notes found in Assets when the Space opens' : 'Recover assets found in regular folders when the Space opens'}
+      description={note ? 'Recover notes from Assets now and when the Space opens' : 'Recover files from regular folders now and when the Space opens'}
       trailing={
         <Switch aria-label={title} isChecked={enabled}
           onCheckedChange={checked => note ? source?.setAutoRecoverMisplacedNotes(checked) : source?.setAutoRecoverMisplacedAssets(checked)} />

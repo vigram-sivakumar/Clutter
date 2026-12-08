@@ -820,3 +820,29 @@ describe('startup misplaced content recovery', () => {
     expect(vault.getResource(misplaced.id)?.path).toBe(misplaced.path);
   });
 });
+
+describe('recovery when enabling a preference', () => {
+  it('immediately recovers only the enabled direction', async () => {
+    const misplaced = image('misplaced.png', docs);
+    const page = note('misplaced', '', { parent: sub });
+    const { application, vault } = await openSpace({ pages: [page], resources: [misplaced] });
+    await application.setAutomaticMisplacedRecovery('note', false);
+    expect(vault.getPage(page.id)?.path).toBe(page.path);
+    await application.setAutomaticMisplacedRecovery('note', true);
+    expect(vault.getPage(page.id)?.path).toBe(ROOT + '/Inbox/misplaced.md');
+    expect(vault.getResource(misplaced.id)?.path).toBe(misplaced.path);
+    await application.setAutomaticMisplacedRecovery('asset', true);
+    expect(vault.getResource(misplaced.id)?.path).toBe(ROOT + '/Assets/misplaced.png');
+  });
+
+  it('serializes overlapping manual and automatic recovery', async () => {
+    const misplaced = image('misplaced.png', docs);
+    const { application, vault } = await openSpace({ resources: [misplaced] });
+    const [manual] = await Promise.all([
+      application.recoverMisplacedContent(docs.id, 'asset'),
+      application.setAutomaticMisplacedRecovery('asset', true),
+    ]);
+    expect(manual.failed).toBe(0);
+    expect(vault.getResource(misplaced.id)?.path).toBe(ROOT + '/Assets/misplaced.png');
+  });
+});
