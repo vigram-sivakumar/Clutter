@@ -757,3 +757,40 @@ describe('resource image icon upload', () => {
     expect(vault.getFolder(f.id)?.metadata.icon).toBe('📁');
   });
 });
+
+describe('recovery into Assets while permission to leave is off', () => {
+  it('rewrites references to the actual collision-free destination through the ordinary move', async () => {
+    const misplaced = image('logo.png', docs, 'misplaced');
+    const existing = image('logo.png', assets, 'existing');
+    const { application, vault, text, feedback } = await openSpace({
+      resources: [misplaced, existing],
+      pages: [
+        note('embed', '![[Docs/logo.png|Logo]] and ![alt](Docs/logo.png)'),
+        note('cover', 'Body', { cover: 'Docs/logo.png' }),
+      ],
+      folders: [folder('proj', 'Proj', null, 'Docs/logo.png')],
+    });
+    expect(application.allowMovingAssetsToFolders).toBe(false);
+    const summary = await application.resourceOperations.moveResource('misplaced', 'assets');
+    const moved = vault.getResource('misplaced')!;
+    const target = moved.path.slice(ROOT.length + 1);
+    expect(target).toMatch(/^Assets\/logo \d+\.png$/);
+    expect(vault.getResource('existing')!.path).toBe(existing.path);
+    expect(await text(ROOT + '/embed.md')).toContain(`![[${target}|Logo]] and ![alt](${target})`);
+    expect(vault.getPage('cover')!.metadata.cover).toBe(target);
+    expect(vault.getFolder('proj')!.metadata.cover).toBe(target);
+    expect(summary?.complete).toBe(true);
+    expect(feedback).toEqual([]);
+  });
+
+  it('refuses unsafe reference spellings before moving an externally misplaced asset', async () => {
+    const misplaced = image('logo.png', docs);
+    const { application, vault, text } = await openSpace({
+      resources: [misplaced], pages: [note('a', '![[./Docs/logo.png]]')],
+    });
+    const before = await text(ROOT + '/a.md');
+    await expect(application.resourceOperations.moveResource(misplaced.id, 'assets')).rejects.toBeInstanceOf(AssetMoveRefusedError);
+    expect(vault.getResource(misplaced.id)!.path).toBe(misplaced.path);
+    expect(await text(ROOT + '/a.md')).toBe(before);
+  });
+});

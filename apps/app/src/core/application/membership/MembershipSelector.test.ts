@@ -1342,3 +1342,26 @@ describe('Assets misplaced note count', () => {
     expect(membershipSelector.countMisplacedAssetNotes('missing')).toBe(0);
   });
 });
+
+
+describe('Misplaced workspace assets', () => {
+  it('selects indexed local assets only in the requested ordinary subtree, independently of the sidebar preference', () => {
+    const folders = [
+      makeFolder({ id: 'docs', name: 'Docs', path: ROOT + '/Docs' }),
+      makeFolder({ id: 'nested', name: 'Nested', path: ROOT + '/Docs/Nested', parentId: 'docs' }),
+      makeFolder({ id: 'other', name: 'Other', path: ROOT + '/Other' }),
+      makeFolder({ id: 'assets', name: 'Assets', path: ROOT + '/Assets' }),
+      makeFolder({ id: 'attachments', name: 'Attachments', path: ROOT + '/Attachments' }),
+      makeFolder({ id: 'archive', name: 'Archive', path: ROOT + '/Archive' }),
+    ];
+    const resources = folders.map(folder => makeResource({ id: folder.id + '-file', path: folder.path + '/Cover.png', parentId: folder.id }));
+    const { membershipSelector } = setup(folders, [], resources);
+    expect(new Set(membershipSelector.getMisplacedWorkspaceAssetIds('docs'))).toEqual(new Set(['docs-file', 'nested-file']));
+    expect(membershipSelector.getMisplacedWorkspaceAssetIds('nested')).toEqual(['nested-file']);
+    for (const id of ['assets', 'attachments', 'archive', 'missing']) {
+      expect(membershipSelector.countMisplacedWorkspaceAssets(id)).toBe(0);
+    }
+    expect(membershipSelector.isMisplacedWorkspaceAsset('docs', 'other-file')).toBe(false);
+    expect(membershipSelector.isMisplacedWorkspaceAsset('docs', 'nested-file')).toBe(true);
+  });
+});

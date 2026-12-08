@@ -8,7 +8,7 @@ export function ShowAssetsInFoldersSetting() {
   return (
     <SettingsEntry
       title="Show assets in folders"
-      description="Show asset files alongside notes in regular folders"
+      description="Show asset files alongside notes in regular folders in the sidebar"
       trailing={
         <Switch
           aria-label="Show assets in folders"

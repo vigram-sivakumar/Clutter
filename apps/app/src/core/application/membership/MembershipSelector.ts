@@ -274,6 +274,37 @@ export class MembershipSelector {
     return this.getMisplacedAssetNoteIds(folderId).length;
   }
 
+  /** Indexed local resources in an ordinary workspace subtree, when assets must stay in Assets. */
+  private misplacedWorkspaceAssetFolder(folderId: string): Folder | undefined {
+    if (this.assetMovesMayLeaveAssets || !this.isNoteDestinationFolder(folderId)) return undefined;
+    return this.vault.getFolder(folderId);
+  }
+
+  private isMisplacedWorkspaceAssetIn(folder: Folder, resource: VaultResource): boolean {
+    return VaultPath.isDescendantOf(resource.path, folder.path) &&
+      moveZoneOfPath(this.vault.root, resource.path) === 'workspace' &&
+      !isManagedAttachmentPath(this.vault.root, resource.path) &&
+      !this.isResourceArchived(resource);
+  }
+
+  public getMisplacedWorkspaceAssetIds(folderId: string): string[] {
+    const folder = this.misplacedWorkspaceAssetFolder(folderId);
+    if (!folder) return [];
+    return Array.from(this.vault.resources())
+      .filter(resource => this.isMisplacedWorkspaceAssetIn(folder, resource))
+      .map(resource => resource.id);
+  }
+
+  public isMisplacedWorkspaceAsset(folderId: string, resourceId: string): boolean {
+    const folder = this.misplacedWorkspaceAssetFolder(folderId);
+    const resource = this.vault.getResource(resourceId);
+    return Boolean(folder && resource && this.isMisplacedWorkspaceAssetIn(folder, resource));
+  }
+
+  public countMisplacedWorkspaceAssets(folderId: string): number {
+    return this.getMisplacedWorkspaceAssetIds(folderId).length;
+  }
+
   /**
    * Whether `folder` is the Assets storage folder or lies anywhere inside it — a folder the Assets
    * collection owns: it opens as an Assets page of its own files and subfolders.

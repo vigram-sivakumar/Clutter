@@ -394,14 +394,14 @@ function archivedBannerConfig(archivedAt: string | null | undefined, onRestore?:
   };
 }
 
-function assetsNotesBannerConfig(count: number, onMove: () => void, moving: boolean, root = false): PageBannerConfig | undefined {
+function misplacedContentBannerConfig(count: number, kind: 'note' | 'asset', onMove: () => void, moving: boolean, root = false): PageBannerConfig | undefined {
   if (count === 0) return undefined;
   return {
-    message: `${count} ${count === 1 ? 'note' : 'notes'} found in ${root ? 'Assets' : 'this folder'}`,
+    message: `${count} ${kind}${count === 1 ? '' : 's'} found in ${root ? 'Assets' : 'this folder'}`,
     variant: 'neutral',
     actions: (
       <Button size="small" variant="outline" leading={<AppIcon icon="arrowDownRight" />} disabled={moving} onClick={onMove}>
-        Move to Inbox
+        {kind === 'note' ? 'Move to Inbox' : 'Move to Assets'}
       </Button>
     ),
   };
@@ -449,34 +449,39 @@ export function PageHost({
   onRevealHandled,
 }: PageHostProps) {
   const toast = useToast();
-  // A single in-flight recovery across Assets root and its subfolders. The
-  // ref closes the double-click window; state only controls button availability.
-  const recoveringAssetNotes = useRef(false);
-  const [movingAssetNotes, setMovingAssetNotes] = useState(false);
-  async function moveMisplacedAssetNotesToInbox(folderId: string): Promise<void> {
-    if (recoveringAssetNotes.current) return;
+  // One in-flight recovery for either direction across folder navigation.
+  const recoveringMisplacedContent = useRef(false);
+  const [movingMisplacedContent, setMovingMisplacedContent] = useState(false);
+  async function recoverMisplacedContent(folderId: string, kind: 'note' | 'asset'): Promise<void> {
+    if (recoveringMisplacedContent.current) return;
     const selector = application.membershipSelector;
-    const ids = selector.getMisplacedAssetNoteIds(folderId);
+    const ids = kind === 'note'
+      ? selector.getMisplacedAssetNoteIds(folderId)
+      : selector.getMisplacedWorkspaceAssetIds(folderId);
     if (ids.length === 0) return;
-    recoveringAssetNotes.current = true;
-    setMovingAssetNotes(true);
+    recoveringMisplacedContent.current = true;
+    setMovingMisplacedContent(true);
     try {
-      const inbox = await application.folderOperations.ensureReservedFolder('inbox');
+      const destination = kind === 'note'
+        ? await application.folderOperations.ensureReservedFolder('inbox')
+        : await application.resourceOperations.ensureAssetsStorageFolder();
       await runSelectionBatch(toast, 'move', ids.map<SelectionBatchItem>(id => {
-        const item = buildSelectionBatchItem(application, 'page', id);
+        const item = buildSelectionBatchItem(application, kind === 'note' ? 'page' : 'asset', id);
         return {
-          // A note externally moved or removed during the batch no longer
-          // needs recovery. Never pull it back from another workspace folder.
-          run: (action, destination) => selector.isMisplacedAssetNote(folderId, id)
-            ? item.run(action, destination)
+          // Recheck each captured identity before dispatch; do not move content
+          // that has already left the requested subtree.
+          run: (action, target) => (kind === 'note'
+            ? selector.isMisplacedAssetNote(folderId, id)
+            : selector.isMisplacedWorkspaceAsset(folderId, id))
+            ? item.run(action, target)
             : Promise.resolve(true),
         };
-      }), inbox.id);
+      }), destination.id);
     } catch (error) {
-      toast.fail('Couldn’t move notes to Inbox', error);
+      toast.fail(kind === 'note' ? 'Couldn’t move notes to Inbox' : 'Couldn’t move assets to Assets', error);
     } finally {
-      recoveringAssetNotes.current = false;
-      setMovingAssetNotes(false);
+      recoveringMisplacedContent.current = false;
+      setMovingMisplacedContent(false);
     }
   }
   const tagDisplayStyle = useTagDisplayStyle();
@@ -2286,8 +2291,11 @@ export function PageHost({
     // What Create DOES here is the collection's: a note in a note folder; for a folder inside Assets/ —
     // an Assets page — the file picker, importing into this folder.
     const isAssetsFolderPage = collectionDefinition.kind === 'assets';
-    const misplacedAssetNoteCount = isAssetsFolderPage && !isFolderArchived
+    const misplacedAssetNoteCount = isAssetsFolderPage && !isFolderReadOnly
       ? application.membershipSelector.countMisplacedAssetNotes(folder.id)
+      : 0;
+    const misplacedWorkspaceAssetCount = collectionDefinition.kind === 'folder' && !isFolderReadOnly
+      ? application.membershipSelector.countMisplacedWorkspaceAssets(folder.id)
       : 0;
     // A user folder's default template — only while it still resolves to a template; otherwise (unset,
     // deleted, archived) the folder's blank note is made, never a different template.
@@ -2402,7 +2410,9 @@ export function PageHost({
           actions={topBar.actions}
           banner={isFolderArchived
             ? archivedBannerConfig(folder.metadata.archivedAt, application.membershipSelector.isRestorable(folder) ? onRestoreFolder : undefined)
-            : assetsNotesBannerConfig(misplacedAssetNoteCount, () => void moveMisplacedAssetNotesToInbox(folder.id), movingAssetNotes)}
+            : isAssetsFolderPage
+              ? misplacedContentBannerConfig(misplacedAssetNoteCount, 'note', () => void recoverMisplacedContent(folder.id, 'note'), movingMisplacedContent)
+              : misplacedContentBannerConfig(misplacedWorkspaceAssetCount, 'asset', () => void recoverMisplacedContent(folder.id, 'asset'), movingMisplacedContent)}
           titleActions={renderCollectionHeaderActions({
             onAdd: onCreate,
             onAddFolder: onCreateSubfolder,
@@ -2602,7 +2612,7 @@ export function PageHost({
           onNavigateBack={() => application.navigation.back()}
           onNavigateForward={() => application.navigation.forward()}
           fileDrop={onCreate ? assetsFileDrop() : undefined}
-          banner={assetsStorageFolder ? assetsNotesBannerConfig(misplacedAssetNoteCount, () => void moveMisplacedAssetNotesToInbox(assetsStorageFolder.id), movingAssetNotes, true) : undefined}
+          banner={assetsStorageFolder ? misplacedContentBannerConfig(misplacedAssetNoteCount, 'note', () => void recoverMisplacedContent(assetsStorageFolder.id, 'note'), movingMisplacedContent, true) : undefined}
           title={getSystemLocationPresentation('assets').label}
           titleEditable={false}
           breadcrumbs={

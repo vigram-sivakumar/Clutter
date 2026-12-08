@@ -3,6 +3,7 @@ import {
   type AssetMoveFeedback,
   type AssetMoveReferenceSummary,
 } from '../../vault/persistence/AssetMovePolicy';
+import type { Folder } from '../../vault/models/Folder';
 import type { PagePersistenceCoordinator } from '../../vault/persistence/PagePersistenceCoordinator';
 
 /**
@@ -40,6 +41,11 @@ export class ResourceOperations {
   public assetMoveFeedback?: (feedback: AssetMoveFeedback) => void;
 
   constructor(private readonly coordinator: PagePersistenceCoordinator) {}
+
+  /** The managed library destination, materialized by the existing persistence Gate on demand. */
+  public ensureAssetsStorageFolder(): Promise<Folder> {
+    return this.coordinator.ensureAssetsStorageFolder();
+  }
 
   /**
    * Renames a VaultResource in place. `name` is passed through unchanged

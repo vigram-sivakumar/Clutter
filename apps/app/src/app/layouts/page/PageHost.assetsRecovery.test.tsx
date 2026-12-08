@@ -187,3 +187,33 @@ describe('Assets misplaced note recovery', () => {
     await waitFor(() => expect(banner()).toBeNull());
   });
 });
+
+describe('Misplaced workspace asset recovery', () => {
+  it('moves only the opened subtree, creates Assets lazily, leaves notes and attachments alone', async () => {
+    const docs = buildFolder('docs', ROOT + '/Docs', 'active');
+    const nested = { ...buildFolder('nested', ROOT + '/Docs/Nested', 'active'), parentId: docs.id };
+    const other = buildFolder('other', ROOT + '/Other', 'active');
+    const attachments = buildFolder('attachments', ROOT + '/Attachments', 'active');
+    const resources: VaultResource[] = [docs, nested, other, attachments].map(folder => ({
+      id: folder.id + '-asset', kind: 'image', name: 'Image.png',
+      path: folder.path + '/Image.png', parentId: folder.id,
+    }));
+    const note = { ...buildPage(docs.path + '/Note.md', 'note'), parentId: docs.id };
+    const application = makeApplication([note], [docs, nested, other, attachments], resources);
+    expect(application.membershipSelector.getAssetsStorageFolder()).toBeUndefined();
+    await application.folderOperations.open(docs.id);
+    render(<AppLayout application={application} />);
+    await flush();
+    expect(banner()?.textContent).toContain('2 assets found in this folder');
+    expect(moveButton()?.textContent).toBe('Move to Assets');
+    fireEvent.click(moveButton()!);
+    await waitFor(() => expect(banner()).toBeNull());
+    const assets = application.membershipSelector.getAssetsStorageFolder()!;
+    const moved = resources.slice(0, 2).map(resource => application.vault.getResource(resource.id)!);
+    expect(moved.map(resource => resource.parentId)).toEqual([assets.id, assets.id]);
+    expect(new Set(moved.map(resource => resource.path)).size).toBe(2);
+    expect(application.vault.getResource('other-asset')?.path).toBe(resources[2]!.path);
+    expect(application.vault.getResource('attachments-asset')?.path).toBe(resources[3]!.path);
+    expect(application.vault.getPage(note.id)?.path).toBe(note.path);
+  });
+});

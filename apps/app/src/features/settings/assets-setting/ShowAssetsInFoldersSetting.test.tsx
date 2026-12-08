@@ -34,7 +34,7 @@ describe('ShowAssetsInFoldersSetting', () => {
   it('shows the entry copy and a switch that is on by default, with nothing saved', () => {
     render(<ShowAssetsInFoldersSetting />);
     expect(screen.getByText('Show assets in folders', { selector: '.settings-entry__title' })).toBeInTheDocument();
-    expect(screen.getByText('Show asset files alongside notes in regular folders')).toBeInTheDocument();
+    expect(screen.getByText('Show asset files alongside notes in regular folders in the sidebar')).toBeInTheDocument();
     expect(toggle()).toHaveAttribute('aria-checked', 'true');
     expect(localStorage.getItem(KEY)).toBeNull();
     expect(readShowAssetsInFolders()).toBe(true);

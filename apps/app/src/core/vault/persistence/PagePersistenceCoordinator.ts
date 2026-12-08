@@ -613,9 +613,14 @@ export class PagePersistenceCoordinator {
       await this.ensureReservedFolderForOperation(dependency);
       return;
     }
+    await this.ensureAssetsStorageFolder();
+  }
+
+  /** Shared lazy materialization, admitted on the same physical path as restore fallback. */
+  public async ensureAssetsStorageFolder(): Promise<Folder> {
     const release = await this.inFlight.acquire([`${this.vault.root}/${ASSETS_DIRECTORY_NAME}`]);
     try {
-      await ensureAssetsFolder(this.vault, this.fileSystem);
+      return await ensureAssetsFolder(this.vault, this.fileSystem);
     } finally {
       release();
     }
@@ -2180,12 +2185,12 @@ export class PagePersistenceCoordinator {
       };
     }
 
-    // Out of Assets (or back in, once it has been out): what points at the file is found and checked BEFORE it moves,
-    // and a move that cannot keep them pointing at it is refused here, with nothing changed.
+    // The destination policy is checked at admission. Reference protection is
+    // independent of permission to leave Assets: recovery INTO Assets must
+    // also preserve references when that permission is off.
     const policy = this.moveService.assetMovePolicy;
     const steps =
       destination.path !== resource.path &&
-      policy.allowOutsideAssets() &&
       leavesOrEntersWorkspace(this.vault.root, resource.path, destination.path)
         ? [{ resource, newPath: destination.path }]
         : undefined;
