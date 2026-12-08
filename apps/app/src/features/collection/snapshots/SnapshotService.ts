@@ -6,12 +6,13 @@ import type { SnapshotDisplay, SnapshotDisplayResource } from './SnapshotDisplay
 
 export type SnapshotState =
   | { readonly status: 'empty' }
-  | { readonly status: 'pending' }
+  | { readonly status: 'pending'; readonly revalidating?: true }
   | { readonly status: 'ready'; readonly image: SnapshotImage; readonly display?: SnapshotDisplay; readonly requiresVisibleValidation?: boolean }
   | { readonly status: 'failed' };
 
 const EMPTY: SnapshotState = { status: 'empty' };
 const PENDING: SnapshotState = { status: 'pending' };
+const REVALIDATING: SnapshotState = { status: 'pending', revalidating: true };
 const FAILED: SnapshotState = { status: 'failed' };
 const MEMORY_LIMIT = 32 * 1024 * 1024;
 const TRACK_LIMIT = 256;
@@ -31,6 +32,9 @@ interface Record {
   retryAt?: number;
   skipCacheRead?: boolean;
   hasLocalMedia?: boolean;
+  fingerprint?: string;
+  /** Previously ready pixels, hidden until the new serial proof succeeds. */
+  reuse?: { image: SnapshotImage; fingerprint: string };
   display?: SnapshotDisplayResource;
   preload?: { bytes: number; token: object };
 }
@@ -79,7 +83,8 @@ export class SnapshotService {
         if (!record || record.request !== request) return;
         record.queued = false;
         try {
-          record.display = this.options.createDisplay?.(image);
+          if (record.reuse?.image !== image) record.display = this.options.createDisplay?.(image);
+          record.reuse = undefined;
         } catch {
           record.skipCacheRead = true;
           this.markFailed(record);
@@ -155,6 +160,7 @@ export class SnapshotService {
       }
       return this.admit(previous);
     }
+    if (previous && previous.root.markdown === root.markdown && this.beginMediaValidation(previous, root, priority)) return previous.queued;
     if (previous) this.drop(pageId);
     if (!this.makeRoom(priority)) return false;
     const record: Record = {
@@ -204,8 +210,28 @@ export class SnapshotService {
   private refreshReadyMedia(pageId: string): void {
     const record = this.records.get(pageId);
     if (record?.state.status !== 'ready' || !record.hasLocalMedia) return;
+    const root = this.options.source.getRoot(pageId);
+    if (root?.markdown.trim() && root.markdown === record.root.markdown &&
+        this.beginMediaValidation(record, root, 'visible')) return;
     this.drop(pageId);
     this.request(pageId, 'visible');
+  }
+
+  /** Reuse the bounded queue. Retain the display privately, but do not
+   * publish it while the exact current media proof is outstanding. */
+  private beginMediaValidation(record: Record, root: SnapshotRoot, priority: SnapshotPriority): boolean {
+    if (record.state.status !== 'ready' || !record.hasLocalMedia || !record.fingerprint) return false;
+    record.reuse = { image: record.state.image, fingerprint: record.fingerprint };
+    record.root = root;
+    record.request = { pageId: root.pageId, fingerprint: String(++this.serial) };
+    record.prepared = undefined;
+    record.state = REVALIDATING;
+    record.priority = priority;
+    record.queued = false;
+    record.used = ++this.clock;
+    this.admit(record);
+    this.notify();
+    return true;
   }
 
   /** A valid PNG header does not prove the display decoder accepted the
@@ -230,6 +256,7 @@ export class SnapshotService {
 
   private markFailed(record: Record): void {
     this.disposeDisplay(record);
+    record.reuse = undefined;
     record.queued = false;
     record.state = FAILED;
     record.failureCount = Math.min(record.failureCount + 1, 6);
@@ -337,6 +364,19 @@ export class SnapshotService {
     record.prepared = { validate: prepared.validate };
     record.hasLocalMedia = !!prepared.job.frozenMedia?.length;
     assertCurrent();
+    record.fingerprint = prepared.fingerprint;
+    if (record.reuse) {
+      if (record.reuse.fingerprint === prepared.fingerprint && record.hasLocalMedia && prepared.verifyMedia) {
+        await prepared.verifyMedia(signal);
+        assertCurrent();
+        return record.reuse.image;
+      }
+      record.reuse = undefined;
+      this.disposeDisplay(record);
+      record.state = PENDING;
+      this.notify();
+      assertCurrent();
+    }
     const key: SnapshotCacheKey = {
       pageId: request.pageId, theme: prepared.job.theme, fingerprint: prepared.fingerprint,
     };
@@ -387,6 +427,8 @@ export class SnapshotService {
     for (const record of stale) {
       const pageId = record.root.pageId;
       const next = this.options.source.getRoot(pageId);
+      if (next?.markdown.trim() && next.markdown === record.root.markdown &&
+          this.beginMediaValidation(record, next, this.visible.has(pageId) ? 'visible' : 'background')) continue;
       this.drop(pageId);
       if (next?.markdown.trim()) {
         // Accepted external bytes already match installed durable source.
@@ -471,13 +513,13 @@ export class SnapshotService {
   }
 
   private trimMemory(): void {
-    const ready = [...this.records.values()].filter(r => r.state.status === 'ready')
+    const retainedImage = (r: Record) => r.state.status === 'ready' ? r.state.image : r.reuse?.image;
+    const ready = [...this.records.values()].filter(r => retainedImage(r))
       .sort((a, b) => a.used - b.used);
-    let bytes = ready.reduce((sum, r) => sum + (r.state.status === 'ready' ? r.state.image.png.byteLength : 0), 0);
+    let bytes = ready.reduce((sum, r) => sum + (retainedImage(r)?.png.byteLength ?? 0), 0);
     for (const record of ready) {
       if (bytes <= MEMORY_LIMIT) break;
-      if (record.state.status !== 'ready') continue;
-      bytes -= record.state.image.png.byteLength;
+      bytes -= retainedImage(record)?.png.byteLength ?? 0;
       this.drop(record.root.pageId);
     }
   }

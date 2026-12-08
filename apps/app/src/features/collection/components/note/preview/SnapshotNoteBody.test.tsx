@@ -222,6 +222,26 @@ describe('snapshot note body', () => {
     expect(container.querySelector('img')).not.toBeNull();
   });
 
+  it('hides unverified media and immediately reveals the reused URL after proof and decode', () => {
+    const f = fixture();
+    const media = ready();
+    if (media.status !== 'ready') throw new Error('Missing test raster');
+    f.publish({ ...media, requiresVisibleValidation: true });
+    const { container } = render(<SnapshotConsumerContext.Provider value={f.service}>
+      <SnapshotNoteBody pageId="a" markdown="Body" />
+    </SnapshotConsumerContext.Provider>);
+    f.visible(true);
+    fireEvent.load(container.querySelector('img')!);
+    f.publish({ status: 'pending', revalidating: true });
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('[data-snapshot-revalidating="true"]')).not.toBeNull();
+    f.publish({ ...media, requiresVisibleValidation: true });
+    fireEvent.load(container.querySelector('img')!);
+    expect(container.querySelector('.snapshot-note-body__skeleton')).toBeNull();
+    expect(container.querySelector('img')).not.toHaveClass('snapshot-note-body__image--fading');
+    expect(container.querySelector('img')).toHaveAttribute('src', media.display?.url);
+  });
+
   it('cancels the hold and fade on invalidation and offscreen transitions without showing old pixels', () => {
     const f = fixture();
     const { container, unmount } = render(<SnapshotConsumerContext.Provider value={f.service}>

@@ -67,9 +67,7 @@ export async function prepareSnapshot(
   const fingerprint = await fingerprintSnapshot(job, build.identity, [
     environmentKey,
     ...frozen.identity,
-    // Resource epoch rejects accepted resource changes during this job.
-    // Not a persistent content identity: the digest above owns that.
-    ...(media ? ['resource-epoch:' + resources] : []),
+    // Resource epoch guards currentness in validate(), not visual identity.
   ]);
   assertLive();
   return {

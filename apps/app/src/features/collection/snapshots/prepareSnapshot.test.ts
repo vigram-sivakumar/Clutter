@@ -9,6 +9,7 @@ function fixture() {
   let liveLabel = 'Target';
   let liveTag = 'work';
   let resourceVersion = 0;
+  let mediaByte = 1;
   let durablePage = true;
   let buildId = 'build-a';
   let persistent = true;
@@ -39,7 +40,7 @@ function fixture() {
     readBuild: async () => ({ identity: buildId, persistent }),
     isPageDurable: (id: string) => id !== 'Target' || durablePage,
     resourceVersion: () => resourceVersion,
-    readMedia: async () => ({ mime: 'image/png', bytes: new Uint8Array([1, 2, 3]) }),
+    readMedia: async () => ({ mime: 'image/png', bytes: new Uint8Array([mediaByte, 2, 3]) }),
   };
   return {
     prepare: (markdown = root.markdown) => prepareSnapshot({ ...root, markdown }, new AbortController().signal, options),
@@ -50,6 +51,7 @@ function fixture() {
     recase: () => { liveTag = 'Work'; },
     editDependency: () => { durablePage = false; },
     changeResource: () => { resourceVersion++; },
+    changeMedia: () => { mediaByte++; resourceVersion++; },
   };
 }
 
@@ -92,6 +94,11 @@ describe('prepareSnapshot — actual semantic identity and disk admission', () =
     expect(a.validate()).toEqual({ current: true, durable: false });
     f.changeResource();
     expect(a.validate().current).toBe(false);
+    const b = await f.prepare('![Photo](photo.png)');
+    expect(b.fingerprint).toBe(a.fingerprint);
+    f.changeMedia();
+    expect(b.validate().current).toBe(false);
+    expect((await f.prepare('![Photo](photo.png)')).fingerprint).not.toBe(b.fingerprint);
   });
 
   it('retains observed remote or missing image references as memory-only and revalidates accepted resource changes', async () => {

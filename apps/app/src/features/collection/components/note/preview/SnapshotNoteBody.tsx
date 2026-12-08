@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, 
 import { SnapshotConsumerContext, type SnapshotConsumer } from '../../../snapshots/SnapshotConsumerContext';
 import type { SnapshotImage } from '../../../snapshots/SnapshotScheduler';
 import type { SnapshotDisplay } from '../../../snapshots/SnapshotDisplay';
+import type { SnapshotState } from '../../../snapshots/SnapshotService';
 import type { NotePreviewPresentation } from './notePreviewPresentation';
 import './NotePreviewViewport.css';
 import { CollectionImage } from '../../media/CollectionImage';
@@ -52,8 +53,9 @@ function SnapshotBody({ pageId, hasBody, service, coverUrl, coverPositionAbove, 
     : visible !== false && service ? service.getState(pageId) : { status: 'pending' as const };
   // Local media must pass the existing returning-lease revalidation before
   // any old pixels can be presented. Acquire the lease before paint.
-  const state = observed.status === 'ready' && observed.requiresVisibleValidation &&
-    (visible !== true || leasedService !== service) ? { status: 'pending' as const } : observed;
+  const state: SnapshotState = observed.status === 'ready' && observed.requiresVisibleValidation &&
+    (visible !== true || leasedService !== service) ? { status: 'pending', revalidating: true } : observed;
+  const revalidating = state.status === 'pending' && state.revalidating === true;
   useLayoutEffect(() => {
     if (!visible || !service || !hasBody) {
       setLeasedService(undefined);
@@ -77,13 +79,13 @@ function SnapshotBody({ pageId, hasBody, service, coverUrl, coverPositionAbove, 
   return (
     <div ref={viewport} className={['note-page-canvas', 'snapshot-note-body', className].filter(Boolean).join(' ')}
       style={{ paddingInline: inset }} aria-hidden="true" data-snapshot-state={state.status}
-      data-snapshot-visible={visible === true}>
+      data-snapshot-visible={visible === true} data-snapshot-revalidating={revalidating}>
       {coverUrl && <div className="snapshot-note-body__cover">
         <CollectionImage src={coverUrl} positionY={coverPositionAbove ?? 50} />
       </div>}
       {hasBody && <SnapshotRaster image={state.status === 'ready' ? state.image : undefined}
         display={state.status === 'ready' ? state.display : undefined}
-        visible={visible === true} onFailure={reportFailure} />}
+        visible={visible === true} revalidating={revalidating} onFailure={reportFailure} />}
     </div>
   );
 }
@@ -95,8 +97,8 @@ const crossfadeStyle = { '--snapshot-crossfade-duration': `${CROSSFADE_MS}ms` } 
 /** A card borrows a stable, Space-owned URL. Only a real visible
  * snapshot miss starts the minimum hold; a ready cached raster which
  * needs browser decoding waits for pixels, not an artificial timer. */
-function SnapshotRaster({ image, display, visible, onFailure }: {
-  image: SnapshotImage | undefined; display: SnapshotDisplay | undefined; visible: boolean;
+function SnapshotRaster({ image, display, visible, revalidating, onFailure }: {
+  image: SnapshotImage | undefined; display: SnapshotDisplay | undefined; visible: boolean; revalidating: boolean;
   onFailure: (image: SnapshotImage) => void;
 }) {
   const [decoded, setDecoded] = useState<SnapshotDisplay>();
@@ -118,7 +120,8 @@ function SnapshotRaster({ image, display, visible, onFailure }: {
   useLayoutEffect(() => {
     if (!visible) waitingSince.current = undefined;
     if (!current) {
-      if (visible) waitingSince.current ??= performance.now();
+      if (revalidating) waitingSince.current = undefined;
+      else if (visible) waitingSince.current ??= performance.now();
       return;
     }
     if (decoded !== current) {
@@ -142,7 +145,7 @@ function SnapshotRaster({ image, display, visible, onFailure }: {
     }
     const timer = setTimeout(reveal, remaining);
     return () => clearTimeout(timer);
-  }, [current, decoded, shown, visible]);
+  }, [current, decoded, shown, visible, revalidating]);
 
   useLayoutEffect(() => {
     if (!fading || !current) return;

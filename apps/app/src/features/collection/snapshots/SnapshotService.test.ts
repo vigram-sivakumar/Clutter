@@ -15,6 +15,9 @@ function deferred<T>() {
 function fixture(localMedia = false, createDisplay?: (image: SnapshotImage) => SnapshotDisplayResource) {
   let root: SnapshotRoot | undefined = { pageId: 'a', source: {}, markdown: 'saved' };
   let dependency = 0;
+  let mediaVersion = 0;
+  let resourceEpoch = 0;
+  const verifyMedia = vi.fn(async () => {});
   let durable = true;
   const listeners = new Set<() => void>();
   const emit = () => listeners.forEach(fn => fn());
@@ -25,13 +28,19 @@ function fixture(localMedia = false, createDisplay?: (image: SnapshotImage) => S
     subscribe: fn => { listeners.add(fn); return () => { listeners.delete(fn); }; },
     async prepare(previous): Promise<PreparedSnapshot> {
       const observed = dependency;
+      const observedResource = resourceEpoch;
+      const observedMedia = mediaVersion;
       return {
         job: { pageId: previous.pageId, markdown: previous.markdown, theme: 'dark',
           ...(localMedia ? { frozenMedia: [{ url: 'asset://localhost/photo.png', mime: 'image/png', sha256: 'a'.repeat(64) }] } : {}),
         } as SnapshotRenderJob,
-        fingerprint: 'a'.repeat(64),
+        fingerprint: localMedia ? (observedMedia + observed).toString(16).padStart(64, '0') : 'a'.repeat(64),
+        ...(localMedia ? { verifyMedia: async () => {
+          await verifyMedia();
+          if (observedMedia !== mediaVersion) throw new Error('Media changed during proof');
+        } } : {}),
         validate: () => ({
-          current: source.isRootCurrent(previous) && dependency === observed,
+          current: source.isRootCurrent(previous) && dependency === observed && (!localMedia || observedResource === resourceEpoch),
           durable: durable && !localMedia,
         }),
       };
@@ -42,7 +51,9 @@ function fixture(localMedia = false, createDisplay?: (image: SnapshotImage) => S
   const resetRenderer = vi.fn(async () => {});
   const service = new SnapshotService({ source, cache, capture, resetRenderer, createDisplay });
   return {
-    service, cache, capture, resetRenderer,
+    service, cache, capture, resetRenderer, verifyMedia,
+    changeMedia() { mediaVersion++; },
+    observeResource() { resourceEpoch++; emit(); },
     setBody(markdown: string, saved = false) { root = { pageId: 'a', source: {}, markdown }; durable = saved; emit(); },
     setDependency(saved: boolean) { dependency++; durable = saved; emit(); },
     delete() { root = undefined; emit(); },
@@ -256,6 +267,7 @@ describe('SnapshotService — derived state and persistence admission', () => {
       const replacement = { ...image, png: new Uint8Array([9]) };
       media.capture.mockResolvedValue(replacement);
       // No source notification: model a same-stat edit missed by the watcher.
+      media.changeMedia();
       media.service.refreshVisibleMedia();
       media.service.refreshVisibleMedia();
       expect(media.service.getState('a').status).toBe('pending');
@@ -281,21 +293,52 @@ describe('SnapshotService — derived state and persistence admission', () => {
       expect(media.service.getState('a').status).toBe('ready');
       const releaseA = media.service.retainVisible('a');
       const releaseB = media.service.retainVisible('a');
-      expect(media.service.getState('a').status).toBe('pending');
+      expect(media.service.getState('a')).toEqual({ status: 'pending', revalidating: true });
       await vi.advanceTimersByTimeAsync(1);
-      expect(media.capture).toHaveBeenCalledTimes(2);
+      expect(media.capture).toHaveBeenCalledTimes(1);
       releaseA();
       const releaseC = media.service.retainVisible('a');
       await vi.advanceTimersByTimeAsync(1);
-      expect(media.capture).toHaveBeenCalledTimes(2);
+      expect(media.capture).toHaveBeenCalledTimes(1);
       releaseB(); releaseC();
       const releaseAgain = media.service.retainVisible('a');
       await vi.advanceTimersByTimeAsync(1);
-      expect(media.capture).toHaveBeenCalledTimes(3);
+      expect(media.capture).toHaveBeenCalledTimes(1);
+      expect(media.verifyMedia).toHaveBeenCalledTimes(3);
       releaseAgain();
     } finally {
       await media.service.close();
     }
+  });
+
+  it('retains the exact display across unchanged foreground and resource observations, but never publishes before proof', async () => {
+    const display = { presentation: { url: 'blob:media' }, preload: vi.fn(async () => {}), releaseDecoded: vi.fn(), dispose: vi.fn() };
+    const createDisplay = vi.fn(() => display);
+    const media = fixture(true, createDisplay);
+    try {
+      const release = media.service.retainVisible('a');
+      media.service.request('a', 'visible');
+      await vi.advanceTimersByTimeAsync(1);
+      const original = media.service.getState('a');
+      media.service.refreshVisibleMedia();
+      media.service.refreshVisibleMedia();
+      expect(media.service.getState('a')).toEqual({ status: 'pending', revalidating: true });
+      await vi.advanceTimersByTimeAsync(1);
+      expect(media.service.getState('a')).toEqual(original);
+      media.observeResource();
+      expect(media.service.getState('a')).toEqual({ status: 'pending', revalidating: true });
+      await vi.advanceTimersByTimeAsync(1);
+      expect(media.service.getState('a')).toEqual(original);
+      expect(media.capture).toHaveBeenCalledTimes(1);
+      expect(createDisplay).toHaveBeenCalledTimes(1);
+      expect(display.dispose).not.toHaveBeenCalled();
+      media.verifyMedia.mockRejectedValueOnce(new Error('Unavailable'));
+      media.service.refreshVisibleMedia();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(media.service.getState('a')).toEqual({ status: 'failed' });
+      expect(display.dispose).toHaveBeenCalledTimes(1);
+      release();
+    } finally { await media.service.close(); }
   });
 
   it('does not recapture non-media snapshots on foreground or preview re-entry', async () => {
