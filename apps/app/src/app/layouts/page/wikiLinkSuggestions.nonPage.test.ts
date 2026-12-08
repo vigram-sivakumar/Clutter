@@ -436,3 +436,28 @@ describe('shared WikiLink and Embed target discovery', () => {
     expect(embed('my project notes')).toEqual([expect.objectContaining({ path: 'My Project Notes' })]);
   });
 });
+
+describe('Assets reference browsing', () => {
+  it('offers existing folders and files, with a non-action notice instead of any creation row', () => {
+    const { vault, selector, suggest, writes } = setup([], [
+      folder('Assets'),
+      { ...folder('Assets/Images'), parentId: 'folder:Assets' },
+      { ...folder('Assets/Images/Icons'), parentId: 'folder:Assets/Images' },
+      folder('Projects/Assets'),
+    ], [resource('Assets/Images/cover.png'), resource('Projects/Assets/other.png')]);
+    const create = vi.fn();
+    const embed = createEmbedSuggester(vault, selector, undefined, undefined, undefined, undefined, create);
+    for (const source of [suggest, embed]) {
+      const items = source('Assets/Images/');
+      expect(items.notice).toBe('Notes cannot be created in Assets.');
+      expect(items.map(item => item.path)).toEqual(expect.arrayContaining(['Assets/Images/Icons/', 'Assets/Images/cover.png']));
+      expect(items.some(item => item.kind === 'create')).toBe(false);
+      const missing = source('assets/Images/Missing/Note');
+      expect(missing).toHaveLength(0);
+      expect(missing.notice).toBe('Notes cannot be created in Assets.');
+    }
+    expect(embed('Assets/').some(item => item.path === 'Projects/Assets/other.png')).toBe(false);
+    expect(suggest('Projects/Assets/New').some(item => item.kind === 'create')).toBe(true);
+    for (const write of [...Object.values(writes), create]) expect(write).not.toHaveBeenCalled();
+  });
+});

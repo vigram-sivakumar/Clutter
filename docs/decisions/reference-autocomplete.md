@@ -115,3 +115,7 @@ Embed autocomplete does not offer the current host note, including a matching al
 ## Explicit missing note creation — owner-approved 8 December 2026
 
 Supersedes the former embed-only prohibition on Create and filename-only reactivation query. Both WikiLink and note embed offer Create for eligible missing notes and preserve the full qualified path. Creation uses the existing note and folder operations only after actual accepted insertion; a missing note embed also offers a direct, in-place Create action. Existing asset, folder, heading, alias, read-only and passive rendering policies otherwise remain unchanged. No automatic creation from typing, paste or rendering. No regression or native verification executed.
+
+### Assets reference creation restriction — 8 December 2026
+
+Inside the managed Assets hierarchy, both reference autocompletes retain existing matching targets, show the shared non-action notice “Notes cannot be created in Assets.” and omit Create. WikiLinks can link existing folders; embed folder choices browse their path without creating or completing a folder embed. Unresolved activation cannot create a note or any parent directories in Assets. The shared domain and Gate policy, not the popup, owns enforcement. The ordinary Assets folder creation UI remains unchanged. No scan/sync change or recovery banner. Regression and native UI verification pending.

@@ -707,3 +707,18 @@ describe('explicit creation of note embeds', () => {
     view.destroy();
   });
 });
+
+it('browses an existing Assets folder without completing an embed or creating a file', () => {
+  const doc = '![[Assets/Im';
+  const view = mountView(doc);
+  const found: GetEmbedSuggestions = () => Object.assign(
+    [{ kind: 'folder' as const, path: 'Assets/Images/', title: 'Images', breadcrumb: 'Assets' }],
+    { notice: 'Notes cannot be created in Assets.' }
+  );
+  const result = call(embedCompletionSource(() => found), contextAt(view, doc.length))!;
+  const option = result.options[0]!;
+  expect(option).toMatchObject({ notice: 'Notes cannot be created in Assets.' });
+  if (typeof option.apply === 'function') option.apply(view, option, result.from, result.to ?? doc.length);
+  expect(view.state.doc.toString()).toBe('![[Assets/Images/');
+  view.destroy();
+});

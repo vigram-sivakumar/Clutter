@@ -348,3 +348,12 @@ it('exposes a missing-note action without running it and keeps passive resolutio
   expect(createPageEmbedResolver(vault)('New/Child/Plan')).toEqual({ status: 'unresolved', creatable: true, displayLabel: 'Plan' });
   for (const path of ['New/', '../Plan', 'New/Plan#Heading', 'New/image.png', 'Daily Notes/Plan']) expect(resolve(path)).not.toHaveProperty('create');
 });
+
+it('does not expose a Create action for a missing note under Assets', () => {
+  const create = vi.fn(async (_path: string) => {});
+  const resolve = createPageEmbedResolver(makeVault([]), undefined, undefined, create);
+  for (const path of ['Assets/Plan', 'Assets/Images/Plan', 'assets/Images/Plan']) {
+    expect(resolve(path)).toEqual({ status: 'unresolved', displayLabel: 'Plan' });
+  }
+  expect(create).not.toHaveBeenCalled();
+});

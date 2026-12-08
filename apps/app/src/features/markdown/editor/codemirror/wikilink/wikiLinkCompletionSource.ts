@@ -6,6 +6,7 @@ import { headingCompletionResult, type GetHeadingSuggestions } from '../completi
 import { isTabCompletion } from '../completionPopup/completionAcceptance';
 import { trailingSpaceChange } from '../completionPopup/trailingSpace';
 import { findWikiLinkAt } from './wikiLinkEngagement';
+import { withCompletionNotice } from '../completionPopup/completionNotice';
 import { referencePathVisibility } from '../completionPopup/completionRow';
 import { wikiLinkRow, type WikiLinkCompletion } from './wikiLinkCompletionRow';
 import { serializeWikiLink } from './wikiLinkSerialize';
@@ -158,14 +159,14 @@ function buildResult(
   sourceContext: WikiLinkSourceContext
 ): CompletionResult | null {
   const items = suggestions(query);
-  if (items.length === 0) {
+  if (items.length === 0 && !items.notice) {
     return null;
   }
   const showPaths = referencePathVisibility(items, query);
   return {
     from,
     to,
-    options: items.map((suggestion, index) => toCompletion(suggestion, insertText, showPaths[index]!, sourceContext)),
+    options: withCompletionNotice(items.notice, items.map((suggestion, index) => toCompletion(suggestion, insertText, showPaths[index]!, sourceContext))),
     // Suggestions are already filtered by wikiLinkSuggestions.ts's own
     // substring match — CM6's own fuzzy re-filter/re-rank on top would
     // be a second, competing matching algorithm over the same list.

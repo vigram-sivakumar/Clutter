@@ -488,7 +488,7 @@ describe('canCreateReferencedPage — what a link never creates a note for', () 
   });
 
   it('still allows ordinary notes, including a note inside a reserved folder and a dotted name', () => {
-    for (const path of ['Projects/Plan', 'Inbox/Idea', 'v1.2 plan', 'Assets/notes']) {
+    for (const path of ['Projects/Plan', 'Inbox/Idea', 'v1.2 plan', 'Projects/Assets/notes']) {
       expect(canCreateReferencedPage(vault, path), path).toBe(true);
     }
   });
@@ -602,5 +602,28 @@ describe('bare WikiLink Inbox fallback', () => {
   it('keeps an explicit folder-qualified path exact', () => {
     const { resolve } = setup([makePage('Inbox/My Note')], []);
     expect(resolve('Projects/My Note', null).status).toBe('unresolved');
+  });
+});
+
+describe('Assets is not a note creation destination', () => {
+  it.each(['Assets/New', 'Assets/Images/New', 'assets/Missing/Plan'])('refuses %s before any folder or note creation', async path => {
+    const failed = vi.fn();
+    const { vault, resolve, folderCreate, pageCreate } = setup([], [], [], { onCreateFailed: failed });
+    expect(canCreateReferencedPage(vault, path)).toBe(false);
+    const result = resolve(path, null);
+    expect(result.status).toBe('unresolved');
+    result.activate();
+    await flush();
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ message: 'Notes cannot be created in Assets.' }));
+    expect(folderCreate).not.toHaveBeenCalled();
+    expect(pageCreate).not.toHaveBeenCalled();
+  });
+  it('still opens an existing external note in Assets', () => {
+    const { resolve, openPage, pageCreate } = setup([makePage('Assets/Existing')], [makeFolder('Assets')]);
+    const result = resolve('Assets/Existing', null);
+    expect(result.status).toBe('resolved');
+    result.activate();
+    expect(openPage).toHaveBeenCalledTimes(1);
+    expect(pageCreate).not.toHaveBeenCalled();
   });
 });

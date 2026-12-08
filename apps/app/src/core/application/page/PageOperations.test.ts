@@ -4228,3 +4228,26 @@ describe('PageOperations: archive integrity at the domain (Phase 10)', () => {
     });
   });
 });
+
+describe('Assets note creation boundary', () => {
+  it('refuses eager creation, draft creation, deterministic creation and a direct Gate write', async () => {
+    const root = makeFolder('assets-root', `${ROOT}/Assets`);
+    const child = { ...makeFolder('asset-child', `${ROOT}/Assets/Images`), parentId: root.id };
+    const { pageOperations, coordinator, vault, fileSystem } = setup(buildPage(), undefined, [makeArchiveFolder(), root, child]);
+    const message = 'Notes cannot be created in Assets.';
+    await expect(pageOperations.create({ folderId: child.id, title: 'New', activate: false })).rejects.toThrow(message);
+    await expect(pageOperations.openDraft({ folderId: child.id })).rejects.toThrow(message);
+    const path = `${ROOT}/Assets/Images/New.md`;
+    await expect(pageOperations.ensureAtPath(path, { type: 'note' })).rejects.toThrow(message);
+    await expect(coordinator.enqueue('direct-create', { kind: 'create', path, parentId: child.id, content: 'Body' })).rejects.toThrow(message);
+    expect(vault.getPageByPath(path)).toBeUndefined();
+    expect((fileSystem as InMemoryVaultFileSystem).hasFileSync(path)).toBe(false);
+  });
+  it('still creates notes in an ordinary nested folder named Assets', async () => {
+    const parent = makeFolder('project-root', `${ROOT}/Projects`);
+    const child = { ...makeFolder('ordinary-assets', `${ROOT}/Projects/Assets`), parentId: parent.id };
+    const { pageOperations, vault } = setup(buildPage(), undefined, [makeArchiveFolder(), parent, child]);
+    const id = await pageOperations.create({ folderId: child.id, title: 'New', activate: false });
+    expect(vault.getPage(id)?.path).toBe(`${ROOT}/Projects/Assets/New.md`);
+  });
+});

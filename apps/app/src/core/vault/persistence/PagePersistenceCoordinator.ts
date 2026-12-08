@@ -29,6 +29,7 @@ import { ASSETS_DIRECTORY_NAME } from '../initialize/ensureAssetsDirectory';
 import { resolveFolderPathOrRoot } from './resolveFolderPathOrRoot';
 import { leavesOrEntersWorkspace, type AssetMoveReferenceSummary, type AssetMoveStep, type AssetMovePlan } from './AssetMovePolicy';
 import {
+  assertNoteCreationAllowed,
   isDailyNotesFolderOrDescendant,
   moveZoneOfPath,
   reservedFolderRelativePath,
@@ -1091,6 +1092,7 @@ export class PagePersistenceCoordinator {
       return this.writeParseRebuildReplace(target, body);
     }
 
+    assertNoteCreationAllowed(this.vault.root, operation.path);
     await this.fileSystem.writeFile(operation.path, operation.content, 'create');
 
     // Reuses the same parse pipeline VaultScanner/DocumentLoader use during

@@ -15,7 +15,7 @@ import { getSystemLocationIconForFolder, SYSTEM_LOCATION_PRESENTATION } from '@c
 import { DailyNotePath } from '@core/vault/ingest/DailyNotePath';
 import { classifySupportedResourceFile } from '@core/vault/ingest/SupportedResourceKind';
 import { ASSETS_DIRECTORY_NAME } from '@core/vault/initialize/ensureAssetsDirectory';
-import { RESERVED_FOLDER_NAMES } from '@core/vault/initialize/ReservedResources';
+import { ASSETS_NOTE_CREATION_MESSAGE, isAssetsRelativePath, RESERVED_FOLDER_NAMES } from '@core/vault/initialize/ReservedResources';
 import {
   folderLinkPath,
   isFolderLinkSyntax,
@@ -491,6 +491,7 @@ export function canCreateReferencedPage(vault: Vault, path: string): boolean {
   }
 
   const name = path.trim();
+  if (isAssetsRelativePath(name)) return false;
   if (name !== path || !VaultPath.hasCanonicalRelativeSegments(name) || name.split('/').some(segment => !segment.trim() || segment !== segment.trim() || /[\\\u0000-\u001f]/.test(segment))) return false;
   const first = name.split('/')[0]?.toLowerCase();
   if (first === '.clutter' || first === 'archive') return false;
@@ -540,6 +541,7 @@ async function createReferencedPageOnce(
     return;
   }
 
+  if (isAssetsRelativePath(path)) throw new Error(ASSETS_NOTE_CREATION_MESSAGE);
   if (!canCreateReferencedPage(vault, path)) {
     return;
   }

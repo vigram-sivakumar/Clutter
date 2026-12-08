@@ -1,5 +1,5 @@
 import type { HeadingSuggestion } from '../completionPopup/headingCompletion';
-import type { WikiLinkAssetSuggestion, WikiLinkPageSuggestion, WikiLinkCreateSuggestion } from '../wikilink/wikiLinkSuggestion';
+import type { WikiLinkAssetSuggestion, WikiLinkPageSuggestion, WikiLinkCreateSuggestion, WikiLinkFolderSuggestion, ReferenceSuggestionList } from '../wikilink/wikiLinkSuggestion';
 
 /**
  * The injected Embed autocomplete contract — the resource-scoped
@@ -20,7 +20,7 @@ export interface EmbedResourceSuggestion extends Omit<WikiLinkAssetSuggestion, '
 export type EmbedPageSuggestion = WikiLinkPageSuggestion;
 
 /** What `![[query` can offer as a target: a note or an asset. */
-export type EmbedTargetSuggestion = EmbedPageSuggestion | EmbedResourceSuggestion | WikiLinkCreateSuggestion;
+export type EmbedTargetSuggestion = EmbedPageSuggestion | EmbedResourceSuggestion | WikiLinkCreateSuggestion | WikiLinkFolderSuggestion;
 
 export type EmbedSuggestion = EmbedTargetSuggestion | HeadingSuggestion;
 
@@ -34,4 +34,4 @@ export type EmbedSuggestion = EmbedTargetSuggestion | HeadingSuggestion;
  */
 export type GetEmbedSuggestions = (
   query: string
-) => readonly EmbedTargetSuggestion[];
+) => ReferenceSuggestionList<EmbedTargetSuggestion>;

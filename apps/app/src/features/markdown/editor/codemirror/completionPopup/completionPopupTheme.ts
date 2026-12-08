@@ -35,6 +35,23 @@ export function completionPopupTheme(): Extension {
       paddingInline: 'var(--space-8)',
       borderRadius: 'var(--radius-xxl)',
     },
+    '.cm-tooltip-autocomplete > .completion-notice': {
+      padding: 'var(--space-8) var(--space-12)',
+      color: 'var(--foreground-tertiary)',
+      fontSize: 'var(--text-ui-caption)',
+      lineHeight: 'var(--lh-ui-caption)',
+      borderTop: '1px solid var(--border-subtle)',
+      pointerEvents: 'none',
+    },
+    '.cm-tooltip-autocomplete[data-notice-only] > ul': {
+      height: '0',
+      padding: '0',
+      overflow: 'hidden',
+      visibility: 'hidden',
+    },
+    '.cm-tooltip-autocomplete[data-notice-only] > .completion-notice': {
+      borderTop: '0',
+    },
     // A popup of only compact rows (tags) is the small dialog width: the names are short.
     '.cm-tooltip.cm-tooltip-autocomplete > ul:has(.completion-row--compact)': {
       width: 'var(--dialog-width-sm)',

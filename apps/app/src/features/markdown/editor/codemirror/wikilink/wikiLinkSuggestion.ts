@@ -81,4 +81,6 @@ export type WikiLinkSuggestion =
   | WikiLinkCreateSuggestion;
 
 /** `query` is the raw text typed after `[[`, never including the brackets themselves. */
-export type GetWikiLinkSuggestions = (query: string) => readonly WikiLinkSuggestion[];
+export type ReferenceSuggestionList<T> = readonly T[] & { readonly notice?: string };
+
+export type GetWikiLinkSuggestions = (query: string) => ReferenceSuggestionList<WikiLinkSuggestion>;

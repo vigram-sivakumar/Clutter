@@ -1,3 +1,4 @@
+import { ASSETS_NOTE_CREATION_MESSAGE } from '@core/vault/initialize/ReservedResources';
 import { useTagDisplayStyle } from '@shared/helpers/TagDisplayStyleContext';
 import type { TagContextReveal } from '@features/collection/page/CollectionPageModel';
 import { Button } from '@components/button/Button';
@@ -715,7 +716,7 @@ export function PageHost({
 
   // A link to a note that doesn't exist yet creates it when clicked (or accepted from autocomplete): say so when that fails.
   const reportLinkedNoteFailure = (error: unknown): void =>
-    void toast.fail('Couldn’t create the note', error);
+    void toast.fail(error instanceof Error && error.message === ASSETS_NOTE_CREATION_MESSAGE ? ASSETS_NOTE_CREATION_MESSAGE : 'Couldn’t create the note', error);
   // Composed once per render from the currently-attached Vault/PageOperations
   // — cheap, stateless glue (resolveWikiLink.ts), not worth memoizing.
   const resolveWikiLink = createWikiLinkResolver(

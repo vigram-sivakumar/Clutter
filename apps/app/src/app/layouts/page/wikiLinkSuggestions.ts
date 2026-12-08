@@ -1,5 +1,5 @@
 import { resourceSuggestionBreadcrumb } from './resourceSuggestionBreadcrumb';
-import { isManagedAttachmentPath, isTaskInboxPath } from '@core/vault/initialize/ReservedResources';
+import { ASSETS_NOTE_CREATION_MESSAGE, isAssetsRelativePath, isManagedAttachmentPath, isTaskInboxPath } from '@core/vault/initialize/ReservedResources';
 import type { Vault } from '@core/vault/models/Vault';
 import type { Page } from '@core/vault/models/Page';
 import type { EffectivePageState } from '@core/application/page/EffectivePageState';
@@ -60,6 +60,7 @@ export function createWikiLinkSuggester(
       vault, trimmed, isArchived, membershipSelector, resolveResourceUrl, effectivePageState, true, spaceName, resolveIconImage
     );
 
+    if (isAssetsRelativePath(trimmed) && trimmed.includes('/')) return Object.assign(ranked, { notice: ASSETS_NOTE_CREATION_MESSAGE });
     if (ranked.length > 0 || !trimmed) {
       return ranked;
     }
@@ -121,6 +122,7 @@ export function discoverReferenceTargets(
     // admit a target outside the requested path. Preserve the existing Embed
     // substring semantics, including nested paths and partial filenames.
     if (byPath && !foldString(suggestion.path).includes(foldedPathQuery)) return;
+    if (byPath && isAssetsRelativePath(query) && !isAssetsRelativePath(suggestion.path)) return;
 
     entries.push({
       key: `${suggestion.kind}:${suggestion.path}`,

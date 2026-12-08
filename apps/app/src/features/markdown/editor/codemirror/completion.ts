@@ -6,6 +6,7 @@ import { completionTabKeymap } from './completionPopup/completionAcceptance';
 import { findWikiLinkAt } from './wikilink/wikiLinkEngagement';
 import { findEmbedAt } from './embed/embedEngagement';
 import { completionSectionLimit, limitCompletionSections } from './completionPopup/completionSectionLimit';
+import { completionNotice } from './completionPopup/completionNotice';
 import { completionScrollFade } from './completionPopup/completionScrollFade';
 import { renderCompletionRow } from './completionPopup/completionRow';
 import { completionTooltipSpaceExtension } from './completionPopup/completionTooltipSpace';
@@ -94,6 +95,7 @@ export function semanticCompletion(
     completionTooltipSpaceExtension(),
     completionPopupTheme(),
     completionScrollFade(),
+    completionNotice(),
     completionSectionLimit(),
     completionTabKeymap(),
   ];

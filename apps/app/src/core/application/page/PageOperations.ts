@@ -1,5 +1,5 @@
 import { normalizeIconPatch } from './iconPatch';
-import { isTaskInboxPath } from '../../vault/initialize/ReservedResources';
+import { assertNoteCreationAllowed, isTaskInboxPath } from '../../vault/initialize/ReservedResources';
 import { NameTakenError } from '../NameTakenError';
 import { AtomicExternalChangeError, classifySaveFailure, classifyWriteRefusal, isRetryableSaveFailure, type SaveFailureKind, type WriteRefusal } from '../../vault/atomicWrite/atomicWriteErrors';
 import type {
@@ -874,6 +874,7 @@ export class PageOperations {
     recordable: boolean
   ): Promise<string> {
     this.assertFolderAcceptsContent(descriptor.folderId);
+    assertNoteCreationAllowed(this.vault.root, descriptor.deterministicPath ?? resolveFolderPathOrRoot(this.vault, descriptor.folderId));
     const existing = this.draft;
 
     if (existing && !this.documentRegistry.get(existing.id)) {
@@ -3143,6 +3144,7 @@ export class PageOperations {
           if (!current) throw new Error(`Page not found: ${pageId}`);
           if (current.path !== page.path) continue;
           this.assertEditable(pageId);
+          assertNoteCreationAllowed(this.vault.root, current.path);
           // If the source carries an explicit id, it must still belong to
           // this page. Markerless notes retain their path-derived identity.
           const parser = new FrontmatterParser();
@@ -3294,6 +3296,7 @@ export class PageOperations {
     referenceGuard?: ReferenceMutationGuard,
     metadataOnExisting?: (current: Page) => Partial<PageMetadata>
   ): Promise<Page> {
+    if (descriptor.deterministicPath) assertNoteCreationAllowed(this.vault.root, descriptor.deterministicPath);
     const destination = descriptor.deterministicPath
       ? {
           path: descriptor.deterministicPath,

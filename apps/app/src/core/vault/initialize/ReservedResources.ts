@@ -216,6 +216,25 @@ export type MoveZone = 'workspace' | 'assets';
 /** The hierarchies that have their own Move picker root. */
 export type MovePickerZone = MoveZone;
 
+/** Creation policy for the managed root Assets hierarchy (case-insensitive
+ * to avoid aliasing it on case-insensitive filesystems). Not a scan filter. */
+export const ASSETS_NOTE_CREATION_MESSAGE = 'Notes cannot be created in Assets.';
+
+export function isAssetsRelativePath(relativePath: string): boolean {
+  const first = VaultPath.normalizeForMatch(relativePath.trim()).split('/')[0];
+  return VaultPath.equalsCaseInsensitive(first ?? '', ASSETS_DIRECTORY_NAME);
+}
+
+export function isAssetsStoragePath(vaultRoot: string, absolutePath: string): boolean {
+  const root = VaultPath.normalizeForMatch(vaultRoot);
+  const path = VaultPath.normalizeForMatch(absolutePath);
+  return VaultPath.isDescendantOf(path, root) && isAssetsRelativePath(VaultPath.relativeTo(path, root));
+}
+
+export function assertNoteCreationAllowed(vaultRoot: string, absolutePath: string): void {
+  if (isAssetsStoragePath(vaultRoot, absolutePath)) throw new Error(ASSETS_NOTE_CREATION_MESSAGE);
+}
+
 export function moveZoneOfPath(vaultRoot: string, path: string): MoveZone {
   const assets = `${vaultRoot}/${ASSETS_DIRECTORY_NAME}`;
 

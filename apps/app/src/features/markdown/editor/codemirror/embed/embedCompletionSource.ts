@@ -1,4 +1,4 @@
-import { closeCompletion, type CompletionResult, type CompletionSource } from '@codemirror/autocomplete';
+import { closeCompletion, startCompletion, type CompletionResult, type CompletionSource } from '@codemirror/autocomplete';
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
@@ -8,6 +8,7 @@ import { wikiLinkRow } from '../wikilink/wikiLinkCompletionRow';
 import { embedPageRow, embedResourceRow, type EmbedCompletion } from './embedCompletionRow';
 import { serializeEmbed } from './embedSerialize';
 import { splitAtFirstUnescapedPipe } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
+import { withCompletionNotice } from '../completionPopup/completionNotice';
 import { referencePathVisibility } from '../completionPopup/completionRow';
 import { headingCompletionResult, type GetHeadingSuggestions } from '../completionPopup/headingCompletion';
 import { isTabCompletion } from '../completionPopup/completionAcceptance';
@@ -102,8 +103,20 @@ function toCompletion(
   const completion: EmbedCompletion = {
     label: suggestion.kind === 'create' ? `Create "${suggestion.path}"` : suggestion.kind === 'page' && suggestion.alias ? `${suggestion.title} (${suggestion.alias})` : suggestion.title,
     suggestion,
-    ...(suggestion.kind === 'create' ? wikiLinkRow(suggestion, showPath) : suggestion.kind === 'page' ? embedPageRow(suggestion, showPath) : embedResourceRow(suggestion, showPath)),
+    ...(suggestion.kind === 'create' || suggestion.kind === 'folder' ? wikiLinkRow(suggestion, showPath) : suggestion.kind === 'page' ? embedPageRow(suggestion, showPath) : embedResourceRow(suggestion, showPath)),
     apply(view, _completion, from, to) {
+      if (suggestion.kind === 'folder') {
+        // Existing folder navigation is source-only. Never complete a folder as an embed.
+        if (view.state.readOnly) return;
+        const before = view.state;
+        const existing = findEmbedAt(before, from);
+        const insert = existing ? suggestion.path : serializeEmbed(suggestion.path).slice(0, -2);
+        const changes = before.changes({ from, to, insert });
+        const expected = changes.apply(before.doc);
+        view.dispatch({ changes, selection: { anchor: from + insert.length }, userEvent: 'input.type' });
+        if (view.state !== before && view.state.doc.eq(expected)) startCompletion(view);
+        return;
+      }
       const accepted = applyEmbedInsert(insertText(suggestion.path), view, from, to);
       if (accepted && suggestion.kind === 'create') suggestion.create();
     },
@@ -153,7 +166,7 @@ function buildResult(
   insertText: (path: string) => string
 ): CompletionResult | null {
   const items = suggestions(query);
-  if (items.length === 0) {
+  if (items.length === 0 && !items.notice) {
     return null;
   }
 
@@ -161,7 +174,7 @@ function buildResult(
   return {
     from,
     to,
-    options: items.map((suggestion, index) => toCompletion(suggestion, insertText, showPaths[index]!)),
+    options: withCompletionNotice(items.notice, items.map((suggestion, index) => toCompletion(suggestion, insertText, showPaths[index]!))),
     // Suggestions are already filtered by the app-layer suggester's own
     // substring match — same reasoning wikiLinkCompletionSource.ts's
     // buildResult already documents: CM6's own fuzzy re-filter/re-rank on
@@ -207,9 +220,10 @@ export function embedCompletionSource(
       return null;
     }
 
-    const allowedSuggestions: GetEmbedSuggestions = (query) => suggestions(query).filter(
-      item => item.kind !== 'page' || canEmbedPage(item.path)
-    );
+    const allowedSuggestions: GetEmbedSuggestions = (query) => {
+      const found = suggestions(query);
+      return Object.assign(found.filter(item => item.kind !== 'page' || canEmbedPage(item.path)), { notice: found.notice });
+    };
     const allowedHeadingSuggestions: GetHeadingSuggestions = (path, query) =>
       canEmbedPage(path) ? getHeadingSuggestions()?.(path, query) ?? [] : [];
 
