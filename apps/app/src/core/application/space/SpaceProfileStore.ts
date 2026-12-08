@@ -47,6 +47,8 @@ export interface SpaceProfile {
    * absent is off, the default: they move only within Assets.
    */
   readonly allowMovingAssetsToFolders?: true;
+  readonly autoRecoverMisplacedNotes?: true;
+  readonly autoRecoverMisplacedAssets?: true;
 }
 
 const SPACE_KEY = 'space';
@@ -70,7 +72,7 @@ export function parseSpaceProfile(contents: string): SpaceProfile | null {
     if (typeof file !== 'object' || file === null || Array.isArray(file)) return null;
     const raw = (file as Record<string, unknown>)[SPACE_KEY];
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
-    const { version, id, avatar, defaultNoteFolderId, defaultCoverPosition, autoDeleteArchived, autoDeleteUnusedTags, allowMovingAssetsToFolders, tagDisplayStyle } = raw as {
+    const { version, id, avatar, defaultNoteFolderId, defaultCoverPosition, autoDeleteArchived, autoDeleteUnusedTags, allowMovingAssetsToFolders, tagDisplayStyle, autoRecoverMisplacedNotes, autoRecoverMisplacedAssets } = raw as {
       version?: unknown;
       id?: unknown;
       avatar?: unknown;
@@ -80,6 +82,8 @@ export function parseSpaceProfile(contents: string): SpaceProfile | null {
       autoDeleteUnusedTags?: unknown;
       tagDisplayStyle?: unknown;
       allowMovingAssetsToFolders?: unknown;
+      autoRecoverMisplacedNotes?: unknown;
+      autoRecoverMisplacedAssets?: unknown;
     };
     if (typeof version === 'number' && version > CURRENT_VERSION) return null;
     if (typeof id !== 'string' || id === '') return null;
@@ -97,6 +101,8 @@ export function parseSpaceProfile(contents: string): SpaceProfile | null {
       ...(autoDeleteUnusedTags === true && { autoDeleteUnusedTags: true as const }),
       ...((tagDisplayStyle === 'lowercase' || tagDisplayStyle === 'sentence' || tagDisplayStyle === 'title') && { tagDisplayStyle }),
       ...(allowMovingAssetsToFolders === true && { allowMovingAssetsToFolders: true as const }),
+      ...(autoRecoverMisplacedNotes === true && { autoRecoverMisplacedNotes: true as const }),
+      ...(autoRecoverMisplacedAssets === true && { autoRecoverMisplacedAssets: true as const }),
     };
   } catch {
     return null;
@@ -115,6 +121,8 @@ function withoutSettings(profile: SpaceProfile): SpaceProfile {
     autoDeleteUnusedTags: _autoDeleteUnusedTags,
     tagDisplayStyle: _tagDisplayStyle,
     allowMovingAssetsToFolders: _allowMovingAssetsToFolders,
+    autoRecoverMisplacedNotes: _autoRecoverMisplacedNotes,
+    autoRecoverMisplacedAssets: _autoRecoverMisplacedAssets,
     ...rest
   } = profile;
   return rest;
@@ -127,7 +135,9 @@ function hasSettings(profile: SpaceProfile): boolean {
     profile.autoDeleteArchived !== undefined ||
     profile.autoDeleteUnusedTags !== undefined ||
     profile.tagDisplayStyle !== undefined ||
-    profile.allowMovingAssetsToFolders !== undefined
+    profile.allowMovingAssetsToFolders !== undefined ||
+    profile.autoRecoverMisplacedNotes !== undefined ||
+    profile.autoRecoverMisplacedAssets !== undefined
   );
 }
 
@@ -410,6 +420,20 @@ export class SpaceProfileStore {
     if ((this.current?.tagDisplayStyle ?? 'original') === style) return Promise.resolve();
     const { tagDisplayStyle: _previous, ...rest } = this.current ?? { id: new UuidGenerator().generate() };
     return this.persistSetting(style === 'original' ? rest : { ...rest, tagDisplayStyle: style });
+  }
+
+  setAutoRecoverMisplacedNotes(enabled: boolean): Promise<void> {
+    return this.setRecoverySetting('autoRecoverMisplacedNotes', enabled);
+  }
+
+  setAutoRecoverMisplacedAssets(enabled: boolean): Promise<void> {
+    return this.setRecoverySetting('autoRecoverMisplacedAssets', enabled);
+  }
+
+  private setRecoverySetting(key: 'autoRecoverMisplacedNotes' | 'autoRecoverMisplacedAssets', enabled: boolean): Promise<void> {
+    if (enabled === (this.current?.[key] === true)) return Promise.resolve();
+    const { [key]: _previous, ...rest } = this.current ?? { id: new UuidGenerator().generate() };
+    return this.persistSetting(enabled ? { ...rest, [key]: true as const } : rest);
   }
 
   setAllowMovingAssetsToFolders(enabled: boolean): Promise<void> {

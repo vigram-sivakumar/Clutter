@@ -29,6 +29,7 @@ import { TagDisplayStyleSetting } from './tag-display-style-setting/TagDisplaySt
 import { ShowTagEmojisSetting } from './show-tag-emojis-setting/ShowTagEmojisSetting';
 import { AutoDeleteUnusedTagsSetting } from './auto-delete-unused-tags-setting/AutoDeleteUnusedTagsSetting';
 import { AutoDeleteArchivedSetting } from './auto-delete-archived-setting/AutoDeleteArchivedSetting';
+import { AutoRecoverMisplacedContentSetting } from './assets-setting/AutoRecoverMisplacedContentSetting';
 import { ShowAssetsInFoldersSetting } from './assets-setting/ShowAssetsInFoldersSetting';
 import { CoverPositionSetting } from './cover-position-setting/CoverPositionSetting';
 import { FolderItemsSetting } from './folder-items-setting/FolderItemsSetting';
@@ -204,11 +205,17 @@ export function Settings({ templates, noteLocation, spaceSettings, space, onClos
           </>
         )}
         {pageId === 'assets' && (
-          <SettingsGroup>
-            <ShowAssetsInFoldersSetting />
-            {/* Hidden for now (core/featureFlags.ts): the setting only, not what it controls. */}
-            {isAllowMovingAssetsSettingEnabled() && <AllowMovingAssetsSetting source={spaceSettings} />}
-          </SettingsGroup>
+          <>
+            <SettingsGroup>
+              <ShowAssetsInFoldersSetting />
+              {/* Hidden for now (core/featureFlags.ts): the setting only, not what it controls. */}
+              {isAllowMovingAssetsSettingEnabled() && <AllowMovingAssetsSetting source={spaceSettings} />}
+            </SettingsGroup>
+            <SettingsGroup title="Automatic recovery">
+              <AutoRecoverMisplacedContentSetting source={spaceSettings} kind="note" />
+              <AutoRecoverMisplacedContentSetting source={spaceSettings} kind="asset" />
+            </SettingsGroup>
+          </>
         )}
         {pageId === 'templates' && (
           <SettingsGroup title="Template suggestions">

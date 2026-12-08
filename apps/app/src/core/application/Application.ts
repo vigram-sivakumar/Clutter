@@ -1098,6 +1098,7 @@ export class Application {
     await registerVaultAssetScope(this.rootPath);
     await this.fileSystemWatcher.start(this.rootPath);
 
+    await this.runMisplacedContentRecoveryOnOpen();
     await this.restoreLastSessionOrFallback(options.startup ?? 'last-opened-note');
 
     // Unsaved work an earlier session left behind is looked for before this session starts writing its own records
@@ -1256,6 +1257,60 @@ export class Application {
     return () => {
       this.assetMoveFeedbackListeners.delete(listener);
     };
+  }
+
+  /** Shared, admitted recovery for a banner subtree or a startup pass. */
+  public recoverMisplacedContent(folderId: string, kind: 'note' | 'asset'): Promise<{ failed: number; errors: unknown[] }> {
+    return this.trackWrite(async () => {
+      const selector = this.membershipSelector;
+      const ids = kind === 'note'
+        ? selector.getMisplacedAssetNoteIds(folderId)
+        : selector.getMisplacedWorkspaceAssetIds(folderId);
+      const errors: unknown[] = [];
+      if (ids.length === 0) return { failed: 0, errors };
+      const destination = kind === 'note'
+        ? await this.folderOperations.ensureReservedFolder('inbox')
+        : await this.resourceOperations.ensureAssetsStorageFolder();
+      let failed = 0;
+      for (const id of ids) {
+        if (kind === 'note' ? !selector.isMisplacedAssetNote(folderId, id) : !selector.isMisplacedWorkspaceAsset(folderId, id)) continue;
+        try {
+          if (kind === 'note') {
+            const from = this.vault.getPage(id)?.parentId ?? null;
+            await this.pageOperations.move(id, destination.id);
+            if (from !== destination.id) this.collectionViewConfigStore.forgetInLevelOrder(from, 'note', id);
+          } else {
+            const summary = await this.resourceOperations.moveResource(id, destination.id);
+            if (summary && !summary.complete) console.error('Recovery: asset moved with incomplete reference updates', summary);
+          }
+        } catch (error) {
+          failed++;
+          errors.push(error);
+        }
+      }
+      return { failed, errors };
+    });
+  }
+
+  /** Opt-in per Space, using the banner eligibility rules once at open. */
+  public async runMisplacedContentRecoveryOnOpen(): Promise<void> {
+    const recover = async (folderId: string, kind: 'note' | 'asset') => {
+      try {
+        const result = await this.recoverMisplacedContent(folderId, kind);
+        if (result.failed) console.error('Startup recovery: some items could not be moved', result.errors);
+      } catch (error) {
+        console.error('Startup recovery failed', error);
+      }
+    };
+    if (this.spaceProfile?.autoRecoverMisplacedNotes === true) {
+      const assets = this.membershipSelector.getAssetsStorageFolder();
+      if (assets) await recover(assets.id, 'note');
+    }
+    if (this.spaceProfile?.autoRecoverMisplacedAssets === true && !this.allowMovingAssetsToFolders) {
+      for (const folder of this.membershipSelector.getWorkspaceFolders()) {
+        await recover(folder.id, 'asset');
+      }
+    }
   }
 
   /** Whether this Space lets assets and asset folders move out of Assets into ordinary folders. Off unless the Space's own saved setting is on. */

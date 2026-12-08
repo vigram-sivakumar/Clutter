@@ -24,6 +24,10 @@ function makeSpace(initial = false) {
     setTagDisplayStyle: vi.fn(),
     getAutoDeleteUnusedTags: () => false,
     setAutoDeleteUnusedTags: vi.fn(),
+    getAutoRecoverMisplacedNotes: () => false,
+    setAutoRecoverMisplacedNotes: vi.fn(),
+    getAutoRecoverMisplacedAssets: () => false,
+    setAutoRecoverMisplacedAssets: vi.fn(),
     getAllowMovingAssetsToFolders: () => on,
     setAllowMovingAssetsToFolders: vi.fn((enabled) => {
       on = enabled;
@@ -75,7 +79,7 @@ describe('the "Allow moving assets to folders" setting, behind its feature flag'
       expect(
         screen.getByText('Allow assets and asset folders to be moved into regular folders in your Space')
       ).toBeInTheDocument();
-      expect(document.querySelectorAll('.settings-group')).toHaveLength(1);
+      expect(document.querySelectorAll('.settings-group')).toHaveLength(2);
       expect(within(document.querySelector('.settings-group') as HTMLElement).getAllByRole('switch')).toHaveLength(2);
 
       for (const page of ['Notes', 'Daily notes', 'Tags']) {

@@ -794,3 +794,29 @@ describe('recovery into Assets while permission to leave is off', () => {
     expect(await text(ROOT + '/a.md')).toBe(before);
   });
 });
+
+describe('startup misplaced content recovery', () => {
+  it('is opt-in and recovers each direction independently', async () => {
+    const misplaced = image('misplaced.png', docs);
+    const page = note('misplaced', '', { parent: sub });
+    const { application, vault } = await openSpace({ pages: [page], resources: [misplaced] });
+    await application.runMisplacedContentRecoveryOnOpen();
+    expect(vault.getPage(page.id)?.path).toBe(page.path);
+    expect(vault.getResource(misplaced.id)?.path).toBe(misplaced.path);
+    await application.spaceProfileStore.setAutoRecoverMisplacedNotes(true);
+    await application.runMisplacedContentRecoveryOnOpen();
+    expect(vault.getPage(page.id)?.path).toBe(ROOT + '/Inbox/misplaced.md');
+    expect(vault.getResource(misplaced.id)?.path).toBe(misplaced.path);
+    await application.spaceProfileStore.setAutoRecoverMisplacedAssets(true);
+    await application.runMisplacedContentRecoveryOnOpen();
+    expect(vault.getResource(misplaced.id)?.path).toBe(ROOT + '/Assets/misplaced.png');
+  });
+
+  it('leaves permitted workspace assets in place', async () => {
+    const misplaced = image('allowed.png', docs);
+    const { application, vault } = await openSpace({ resources: [misplaced], allow: true });
+    await application.spaceProfileStore.setAutoRecoverMisplacedAssets(true);
+    await application.runMisplacedContentRecoveryOnOpen();
+    expect(vault.getResource(misplaced.id)?.path).toBe(misplaced.path);
+  });
+});

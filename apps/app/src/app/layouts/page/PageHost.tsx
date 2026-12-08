@@ -213,7 +213,6 @@ import { settleMove } from '@features/notes/sidebar/executeDrop';
 import { RestoreNeedsDestinationError } from '@core/vault/persistence/PagePersistenceCoordinator';
 import type { RestoreDestinationRequest } from '@app/layouts/page/restoreDestination';
 import type { PageBannerConfig } from './PageBanner';
-import { buildSelectionBatchItem, runSelectionBatch, type SelectionBatchItem } from './body/selectionBatchFeedback';
 import { toISODate } from '@shared/helpers/time/helpers/toISODate';
 import { formatAbsoluteDate as formatArchivedAbsoluteDate } from '@shared/helpers/time/dateDisplay';
 import { AssetsCollectionBody } from '@app/layouts/page/body/AssetsCollectionBody';
@@ -454,29 +453,13 @@ export function PageHost({
   const [movingMisplacedContent, setMovingMisplacedContent] = useState(false);
   async function recoverMisplacedContent(folderId: string, kind: 'note' | 'asset'): Promise<void> {
     if (recoveringMisplacedContent.current) return;
-    const selector = application.membershipSelector;
-    const ids = kind === 'note'
-      ? selector.getMisplacedAssetNoteIds(folderId)
-      : selector.getMisplacedWorkspaceAssetIds(folderId);
-    if (ids.length === 0) return;
     recoveringMisplacedContent.current = true;
     setMovingMisplacedContent(true);
     try {
-      const destination = kind === 'note'
-        ? await application.folderOperations.ensureReservedFolder('inbox')
-        : await application.resourceOperations.ensureAssetsStorageFolder();
-      await runSelectionBatch(toast, 'move', ids.map<SelectionBatchItem>(id => {
-        const item = buildSelectionBatchItem(application, kind === 'note' ? 'page' : 'asset', id);
-        return {
-          // Recheck each captured identity before dispatch; do not move content
-          // that has already left the requested subtree.
-          run: (action, target) => (kind === 'note'
-            ? selector.isMisplacedAssetNote(folderId, id)
-            : selector.isMisplacedWorkspaceAsset(folderId, id))
-            ? item.run(action, target)
-            : Promise.resolve(true),
-        };
-      }), destination.id);
+      const result = await application.recoverMisplacedContent(folderId, kind);
+      if (result.failed) {
+        toast.fail(`Couldn’t move ${result.failed} ${kind}${result.failed === 1 ? '' : 's'} to ${kind === 'note' ? 'Inbox' : 'Assets'}`, result.errors);
+      }
     } catch (error) {
       toast.fail(kind === 'note' ? 'Couldn’t move notes to Inbox' : 'Couldn’t move assets to Assets', error);
     } finally {

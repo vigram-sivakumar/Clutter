@@ -99,11 +99,5 @@ export function forgetInLevelOrder(
   kind: 'folder' | 'note',
   id: string
 ): void {
-  const key = collectionViewKeyForSidebarLevel(parentId);
-  const order = store.get(key)?.sidebarOrder;
-  const remaining = order?.filter((entry) => entry !== sidebarOrderId(kind, id));
-
-  if (order && remaining && remaining.length !== order.length) {
-    store.update(key, { sidebarOrder: remaining.length > 0 ? remaining : undefined });
-  }
+  store.forgetInLevelOrder(parentId, kind, id);
 }

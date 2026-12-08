@@ -24,6 +24,10 @@ function makeSpace(initial: { cover?: 'side' | 'above'; autoDelete?: boolean } =
       notify();
     }),
     getAutoDeleteArchived: () => autoDelete,
+    getAutoRecoverMisplacedNotes: () => false,
+    setAutoRecoverMisplacedNotes: vi.fn(),
+    getAutoRecoverMisplacedAssets: () => false,
+    setAutoRecoverMisplacedAssets: vi.fn(),
     getAllowMovingAssetsToFolders: () => false,
     setAllowMovingAssetsToFolders: vi.fn(),
     getTagDisplayStyle: () => 'original',

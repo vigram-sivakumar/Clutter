@@ -81,3 +81,20 @@ describe('moving assets into folders, in the Space profile', () => {
     expect(await second.readFile(FILE)).toBe(secondBefore);
   });
 });
+
+describe('automatic recovery preferences', () => {
+  it('persists independent opt-in settings and clears both on reset', async () => {
+    const fs = withFile(profile({ autoRecoverMisplacedNotes: 'true', autoRecoverMisplacedAssets: false }));
+    const store = await reload(fs);
+    expect(store.profile?.autoRecoverMisplacedNotes).toBeUndefined();
+    expect(store.profile?.autoRecoverMisplacedAssets).toBeUndefined();
+    await store.setAutoRecoverMisplacedNotes(true);
+    await store.setAutoRecoverMisplacedAssets(true);
+    expect((await reload(fs)).profile).toMatchObject({ autoRecoverMisplacedNotes: true, autoRecoverMisplacedAssets: true });
+    await store.setAutoRecoverMisplacedNotes(false);
+    expect((await reload(fs)).profile?.autoRecoverMisplacedNotes).toBeUndefined();
+    expect((await reload(fs)).profile?.autoRecoverMisplacedAssets).toBe(true);
+    await store.resetSettings();
+    expect((await reload(fs)).profile?.autoRecoverMisplacedAssets).toBeUndefined();
+  });
+});

@@ -1,10 +1,11 @@
+import { collectionViewKeyForSidebarLevel } from './collectionViewKey';
 import {
   mergeAndWriteWorkspaceStateFile,
   readWorkspaceStateFileText,
 } from '../../vault/initialize/workspaceStateFile';
 import { isPropertyId, type PropertyId } from '../../properties/collectionProperties';
 import type { CollectionSort } from '../../properties/collectionSort';
-import { isSidebarSortKey, normalizeSidebarOrder, type SidebarSort } from '../../properties/sidebarSort';
+import { isSidebarSortKey, normalizeSidebarOrder, sidebarOrderId, type SidebarSort } from '../../properties/sidebarSort';
 import {
   isCollectionLayout,
   isCollectionGroupBy,
@@ -204,6 +205,16 @@ export class CollectionViewConfigStore {
    * handler, not an `await`-able flow, and a lost write on an abrupt
    * process kill is a rare, accepted edge case.
    */
+  /** Forget a moved item's old manual position without changing the level's sort. */
+  forgetInLevelOrder(parentId: string | null, kind: 'folder' | 'note', id: string): void {
+    const key = collectionViewKeyForSidebarLevel(parentId);
+    const order = this.get(key)?.sidebarOrder;
+    const remaining = order?.filter(entry => entry !== sidebarOrderId(kind, id));
+    if (order && remaining && remaining.length !== order.length) {
+      this.update(key, { sidebarOrder: remaining.length > 0 ? remaining : undefined });
+    }
+  }
+
   update(collectionKey: string, patch: Partial<CollectionViewConfig>): void {
     const existing = this.read(collectionKey);
     // Writing property intent retires the legacy snapshot: the caller converted it (against the
