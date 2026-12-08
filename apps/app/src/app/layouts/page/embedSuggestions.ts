@@ -23,11 +23,11 @@ export function createEmbedSuggester(
   return (query) => {
     const targets = discoverReferenceTargets(
     vault, query, isArchived, membershipSelector, resolveResourceUrl, effectivePageState, false, undefined, resolveIconImage
-  ).flatMap((suggestion): EmbedTargetSuggestion[] => {
-    if (suggestion.kind === 'folder') return [];
-    if (suggestion.kind === 'page') return [suggestion];
-    const { kind: _kind, assetKind, ...asset } = suggestion;
-    return [{ ...asset, kind: 'resource', resourceKind: assetKind }];
+    ).flatMap((suggestion): EmbedTargetSuggestion[] => {
+      if (suggestion.kind === 'folder') return [];
+      if (suggestion.kind === 'page') return [suggestion];
+      const { kind: _kind, assetKind, ...asset } = suggestion;
+      return [{ ...asset, kind: 'resource', resourceKind: assetKind }];
     });
     if (targets.length || !createNote) return targets;
     // An extension-bearing target remains a file, never a new note.

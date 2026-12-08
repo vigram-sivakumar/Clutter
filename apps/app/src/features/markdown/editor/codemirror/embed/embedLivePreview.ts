@@ -556,7 +556,7 @@ function buildDecorations(
               // component with a note-specific icon/title) rather than
               // falling through to the generic broken-image rendering below.
               const missingNote = pageResolution?.status === 'unresolved' && pageResolution.creatable
-                ? { title: pageResolution.displayLabel, ...(!view.state.readOnly && ancestry.depth === 0 && pageResolution.create && {
+                ? { title: pageResolution.displayLabel, ...(!view.state.readOnly && view.state.facet(EditorView.editable) && ancestry.depth === 0 && pageResolution.create && {
                     getCreate: () => {
                       const current = getResolvePageEmbed?.()?.(match.path);
                       return current?.status === 'unresolved' ? current.create : undefined;

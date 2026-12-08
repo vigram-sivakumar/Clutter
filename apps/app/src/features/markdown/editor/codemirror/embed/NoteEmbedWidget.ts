@@ -13,6 +13,7 @@ import { selectEmbedObject } from './embedObjectSelection';
 import { EXPAND_ICON, MORE_ICON } from '../mediaPresentation/embedControlIcons';
 import {
   EDIT_ICON,
+  TRASH_ICON,
   renderInvalidEmbedCard,
 } from '../mediaPresentation/invalidEmbedCard';
 import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
@@ -744,7 +745,8 @@ export class NoteEmbedWidget extends WidgetType {
       text.append(path);
     }
     header.append(icon, text);
-    if (this.missingNote?.getCreate && !view.state.readOnly && !this.isNested) {
+    const editable = !view.state.readOnly && view.state.facet(EditorView.editable) && !this.isNested;
+    if (editable && this.missingNote?.getCreate) {
       const create = document.createElement('button');
       create.type = 'button';
       create.className = 'cm-note-embed__create cm-note-embed-control--mutating';
@@ -755,7 +757,7 @@ export class NoteEmbedWidget extends WidgetType {
       create.addEventListener('click', event => {
         event.preventDefault();
         event.stopPropagation();
-        if (view.state.readOnly || create.disabled) return;
+        if (view.state.readOnly || !view.state.facet(EditorView.editable) || create.disabled) return;
         const action = this.missingNote?.getCreate?.();
         if (!action) return;
         create.disabled = true;
@@ -767,6 +769,15 @@ export class NoteEmbedWidget extends WidgetType {
         });
       });
       header.append(create);
+    }
+    if (editable) {
+      const controls = document.createElement('div');
+      controls.className = 'cm-note-embed__controls cm-note-embed-control--mutating';
+      controls.append(
+        this.makeButton(TRASH_ICON, 'Remove embed', () => removeEmbedAtWidget(view, container)),
+        this.makeButton(EDIT_ICON, this.ui.revealed ? 'Hide source' : 'Edit source', () => this.toggleMissingSource(view)),
+      );
+      header.append(controls);
     }
     const hint = document.createElement('div');
     hint.className = 'cm-note-embed__missing-hint';
@@ -782,6 +793,16 @@ export class NoteEmbedWidget extends WidgetType {
       selectEmbedObject(view, this.pos, this.to, event);
     });
     return container;
+  }
+
+  private toggleMissingSource(view: EditorView): void {
+    if (view.state.readOnly) return;
+    const revealing = !this.ui.revealed;
+    view.dispatch({
+      effects: setImageUiState.of({ pos: this.pos, to: this.to, state: { ...this.ui, revealed: revealing } }),
+      selection: revealing ? EditorSelection.cursor(this.to) : undefined,
+      scrollIntoView: revealing,
+    });
   }
 
   private renderBroken(container: HTMLElement, view: EditorView): HTMLElement {

@@ -491,9 +491,9 @@ export function canCreateReferencedPage(vault: Vault, path: string): boolean {
   }
 
   const name = path.trim();
-  if (!VaultPath.hasCanonicalRelativeSegments(name) || name.split('/').some(segment => !segment.trim() || segment !== segment.trim() || /[\\\u0000-\u001f]/.test(segment))) return false;
+  if (name !== path || !VaultPath.hasCanonicalRelativeSegments(name) || name.split('/').some(segment => !segment.trim() || segment !== segment.trim() || /[\\\u0000-\u001f]/.test(segment))) return false;
   const first = name.split('/')[0]?.toLowerCase();
-  if (first === '.clutter' || first === 'archive' || first === 'assets' || first === 'attachments') return false;
+  if (first === '.clutter' || first === 'archive') return false;
   if (!name.includes('/') && (RESERVED_FOLDER_NAMES.has(name) || name === ASSETS_DIRECTORY_NAME)) {
     return false;
   }
@@ -501,7 +501,26 @@ export function canCreateReferencedPage(vault: Vault, path: string): boolean {
   return !DailyNotePath.isWithinRoot(vault.root, `${vault.root}/${path}.md`);
 }
 
-export async function createReferencedPage(
+// Serialize explicit reference writes within a Space, including different notes sharing a missing parent.
+const referenceCreateQueue = new WeakMap<Vault, Promise<void>>();
+
+export function createReferencedPage(
+  vault: Vault,
+  folderOperations: FolderOperations,
+  pageOperations: PageOperations,
+  path: string,
+  activate = true
+): Promise<void> {
+  const previous = referenceCreateQueue.get(vault);
+  const run = () => createReferencedPageOnce(vault, folderOperations, pageOperations, path, activate);
+  const pending = previous ? previous.then(run, run) : run();
+  referenceCreateQueue.set(vault, pending);
+  const release = () => { if (referenceCreateQueue.get(vault) === pending) referenceCreateQueue.delete(vault); };
+  void pending.then(release, release);
+  return pending;
+}
+
+async function createReferencedPageOnce(
   vault: Vault,
   folderOperations: FolderOperations,
   pageOperations: PageOperations,
@@ -513,7 +532,7 @@ export async function createReferencedPage(
   const destination = path.includes('/') ? path : `Inbox/${path}`;
   const targetPath = `${vault.root}/${destination}.md`;
 
-  const existing = vault.getPageByPath(targetPath);
+  const existing = (!path.includes('/') ? vault.getPageByPath(`${vault.root}/${path}.md`) : undefined) ?? vault.getPageByPath(targetPath);
   if (existing) {
     if (activate) {
       void pageOperations.open(existing.id);

@@ -934,8 +934,10 @@ it('shared creation makes the full folder chain once without navigation for note
   const open = vi.fn(), createPage = vi.fn(), createFolder = vi.fn();
   const pages = fakePageOperations(vault, { open, create: createPage });
   const folders = fakeFolderOperations(vault, { create: createFolder });
-  await createReferencedPage(vault, folders, pages, 'New/Child/Plan', false);
-  await createReferencedPage(vault, folders, pages, 'New/Child/Plan', false);
+  await Promise.all([
+    createReferencedPage(vault, folders, pages, 'New/Child/Plan', false),
+    createReferencedPage(vault, folders, pages, 'New/Child/Plan', false),
+  ]);
   expect(vault.getPageByPath('/vault/New/Child/Plan.md')).toBeDefined();
   expect(createFolder).toHaveBeenCalledTimes(2);
   expect(createPage).toHaveBeenCalledTimes(1);

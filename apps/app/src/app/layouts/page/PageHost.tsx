@@ -750,9 +750,7 @@ export function PageHost({
     (reference) => application.resolveIconImageForDisplay(reference)
   );
   // Same per-render, stateless-glue composition as resolveWikiLink above.
-  // Resource embed autocomplete only, this milestone — no resolver for a
-  // renderer to call yet (resolveResourceEmbed.ts exists but isn't wired
-  // through as an injected prop until a rendering milestone needs it).
+  // Note and asset suggestions share discovery; creation stays explicit and in place.
   const createEmbedNote = (path: string) =>
     createReferencedPage(vault, application.folderOperations, application.pageOperations, path, false)
       .catch(error => { reportLinkedNoteFailure(error); throw error; });
