@@ -62,7 +62,11 @@
 
 /* Variant */
 .button--filled {
-  background: var(--surface-layer);
+  background: color-mix(
+    in srgb,
+    var(--surface-tertiary) 98%,
+    rgb(var(--state-base)) 2%
+  );
 }
 .button--outline {
   background: transparent;
@@ -72,7 +76,7 @@
   background: transparent;
 }
 .button--outline-fill {
-  background: var(--surface-layer);
+  background: var(--surface-teritary);
 
   box-shadow: var(--border-inset-subtle);
 }

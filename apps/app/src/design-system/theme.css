@@ -39,7 +39,11 @@ Neutrals    charcoal / gray
   --surface-raised: var(--neutral-890);
   --surface-brand: var(--accent);
   /* Persistent accent badges are independent of selection and reveal. */
-  --surface-accent-subtle: color-mix(in srgb, var(--surface-brand) 22%, transparent);
+  --surface-accent-subtle: color-mix(
+    in srgb,
+    var(--surface-brand) 22%,
+    transparent
+  );
 
   /* Translucent surface */
   --surface-layer: rgba(255, 255, 255, 0.035);
@@ -127,7 +131,11 @@ Neutrals    charcoal / gray
   --surface-tertiary: var(--neutral-75);
   --surface-raised: var(--neutral-25);
   --surface-brand: var(--accent);
-  --surface-accent-subtle: color-mix(in srgb, var(--surface-brand) 20%, transparent);
+  --surface-accent-subtle: color-mix(
+    in srgb,
+    var(--surface-brand) 20%,
+    transparent
+  );
 
   /* Translucent surface */
   --surface-layer: rgba(40, 40, 40, 0.04);

@@ -221,14 +221,16 @@ export function ResourceTopBarActions({
         </Button>
       )}
       {isLocked && onToggleLock && (
-        <Pill
-          variant="neutral"
-          onNavigate={onToggleLock}
-          label="Locked — unlock note"
+        <Button
+          variant="filled"
+          size="small"
+          leading={<AppIcon icon="lock" />}
+          onClick={onToggleLock}
+          aria-label="Locked — unlock note"
+          title="Unlock note"
         >
-          <AppIcon icon="lock" />
           Locked
-        </Pill>
+        </Button>
       )}
       {/* A menu with no items would be a button that opens nothing — so there is no button. */}
       {menu.length > 0 && (

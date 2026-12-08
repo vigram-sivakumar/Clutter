@@ -12,7 +12,11 @@
    overriding its typography; editing retains the chosen size. */
 .pill {
   --pill-base: var(--surface-tertiary);
-  --pill-surface: var(--surface-tertiary);
+  --pill-surface: color-mix(
+    in srgb,
+    var(--surface-tertiary) 98%,
+    rgb(var(--state-base)) 2%
+  );
   --pill-height: 22px;
   position: relative;
   display: inline-flex;
