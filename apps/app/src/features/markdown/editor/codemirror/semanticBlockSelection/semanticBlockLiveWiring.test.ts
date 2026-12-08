@@ -1124,3 +1124,77 @@ describe('read-only top-level semantic selection', () => {
     expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('Two');
   });
 });
+
+describe('bidirectional fence and atomic-origin pointer selection', () => {
+  it.each([false, true])('promotes across either fence boundary but not within one fence (readOnly=%s)', readOnly => {
+    const fence = '```js\nconst value = 1;\n```';
+    const doc = 'Before\n\n' + fence + '\n\nAfter\n\n' + fence;
+    const view = readOnly ? mountReadOnlyRoot(doc) : mount(doc);
+    const from = doc.indexOf(fence), to = from + fence.length;
+    const other = doc.lastIndexOf(fence);
+    const drag = (anchor: number, head: number) => view.dispatch({
+      selection: { anchor, head }, userEvent: 'select.pointer',
+    });
+    const expectKinds = (kinds: string[]) =>
+      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(kinds);
+    drag(2, from + 8);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expectKinds(['Paragraph', 'FencedCode']);
+    drag(2, 5);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    drag(from + 8, 2);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expectKinds(['Paragraph', 'FencedCode']);
+    expect(view.state.selection.main.anchor).toBe(to);
+    expect(view.state.selection.main.head).toBe(0);
+    drag(from + 8, from + 12);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    drag(from + 8, other + 8);
+    expectKinds(['FencedCode', 'Paragraph', 'FencedCode']);
+    drag(other + 8, from + 8);
+    expectKinds(['FencedCode', 'Paragraph', 'FencedCode']);
+    expect(view.state.selection.main.anchor).toBe(doc.length);
+    expect(view.state.selection.main.head).toBe(from);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each([false, true])('extends a drag originating on an embed to prose in both directions (readOnly=%s)', readOnly => {
+    const doc = 'Before\n\n![[Missing]]\n\nAfter';
+    const view = readOnly ? mountReadOnlyRoot(doc) : mount(doc);
+    const from = doc.indexOf('!'), to = from + '![[Missing]]'.length;
+    const widget = view.contentDOM.querySelector<HTMLElement>('.cm-media-block[data-block-range-from]')!;
+    expect(widget).not.toBeNull();
+    vi.spyOn(view, 'documentTop', 'get').mockReturnValue(100);
+    const spans = [{ from: 0, to: from - 2, top: 0, bottom: 20 },
+      { from, to, top: 40, bottom: 80 },
+      { from: to + 2, to: doc.length, top: 100, bottom: 120 }];
+    const info = (i: number) => ({ ...spans[i]!, height: spans[i]!.bottom - spans[i]!.top,
+      length: spans[i]!.to - spans[i]!.from, type: BlockType.Text }) as ReturnType<EditorView['lineBlockAt']>;
+    vi.spyOn(view, 'lineBlockAt').mockImplementation(pos =>
+      info(pos < from ? 0 : pos < to ? 1 : 2));
+    vi.spyOn(view, 'lineBlockAtHeight').mockImplementation(y => info(y < 40 ? 0 : y < 80 ? 1 : 2));
+    const pointer = (target: EventTarget, type: string, y: number, buttons: number) =>
+      target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true,
+        button: 0, buttons, clientX: 250, clientY: y, detail: 1 }));
+    pointer(widget, 'pointerdown', 160, 1);
+    pointer(document, 'pointermove', 210, 1);
+    expect(document.querySelector('.cm-semantic-block-marquee')).not.toBeNull();
+    pointer(document, 'pointerup', 210, 0);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Embed', 'Paragraph']);
+    expect(view.state.selection.main.from).toBe(from);
+    expect(view.state.selection.main.to).toBe(doc.length);
+    expect(document.querySelector('.cm-semantic-block-marquee')).toBeNull();
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+    widget.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    pointer(widget, 'pointerdown', 160, 1);
+    pointer(document, 'pointermove', 110, 1);
+    pointer(document, 'pointerup', 110, 0);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Embed']);
+    expect(view.state.selection.main.anchor).toBe(to);
+    expect(view.state.selection.main.head).toBe(0);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+});

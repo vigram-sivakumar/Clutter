@@ -319,8 +319,9 @@ function buildModeExtensions(options: BuildEditorExtensionsOptions, selectableRo
     tableDeletionSelectionField,
   ];
 
+  const rootPaste = pasteRouting(getPasteAssets ?? (() => undefined));
   if (readOnly) return selectableRoot
-    ? { before: [tableRootSelectionSnap(), semanticBlockSelection(false), pasteRouting(() => undefined), EditorView.contentAttributes.of({ tabindex: '0' })], table, after: [] }
+    ? { before: [tableRootSelectionSnap(), semanticBlockSelection(false), rootPaste, EditorView.contentAttributes.of({ tabindex: '0' })], table, after: [] }
     : { before: [], table, after: [tableRootSelectionSnap()] };
 
   const before: Extension[] = [
@@ -332,7 +333,7 @@ function buildModeExtensions(options: BuildEditorExtensionsOptions, selectableRo
     markdownIndentKeymap(),
     orderedListStructuralNormalization(),
     embedBlockBoundaryNormalization(),
-    pasteRouting(getPasteAssets ?? (() => undefined)),
+    rootPaste,
     externalPasteNormalization(),
     // Leading blank-line deletion takes precedence over whole-table arming.
     emptyLeadingLineDeletion(),

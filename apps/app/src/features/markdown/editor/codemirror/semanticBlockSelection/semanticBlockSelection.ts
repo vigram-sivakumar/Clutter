@@ -203,7 +203,12 @@ function pointerBlockPromotion(state: EditorState, selection: EditorSelection): 
   const blocks = semanticBlocks(state);
   if (!blocks) return undefined;
   const touched = blocks.filter(block => block.from <= main.to && block.to >= main.from);
-  if (!touched.some(block => renderedAtomic(state, block))) return undefined;
+  // Fences are text while both endpoints stay inside the same fence.
+  // Touching a fence from outside (or leaving it in either direction)
+  // promotes the entire canonical span, just like a rendered atom.
+  const crossesFence = touched.some(block => block.kind === 'FencedCode' &&
+    (main.from < block.from || main.to > block.to));
+  if (!crossesFence && !touched.some(block => renderedAtomic(state, block))) return undefined;
   const first = touched[0]!, last = touched[touched.length - 1]!;
   return main.anchor <= main.head
     ? semanticBlockSpan(state, first.from, last.from)
