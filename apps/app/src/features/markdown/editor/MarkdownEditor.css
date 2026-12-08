@@ -1683,7 +1683,7 @@
  * text-decoration-line to be otherwise unclaimed so its own
  * `line-through` applies with no shorthand conflict. */
 .cm-editor .tok-link {
-  color: var(--accent);
+  color: var(--foreground-accent);
   cursor: pointer;
 }
 
@@ -1716,7 +1716,7 @@
 }
 
 .cm-editor .tok-tag {
-  color: var(--accent);
+  color: var(--foreground-accent);
   background: var(--surface-accent-subtle);
   border-radius: var(--badge-radius);
   padding: var(--md-badge-padding);

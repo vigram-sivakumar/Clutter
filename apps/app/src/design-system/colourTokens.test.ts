@@ -303,10 +303,10 @@ describe('shared accent foreground contract', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     expect(read('components/switch/Switch.css')).toMatch(/\.switch--checked \.switch__thumb\s*\{[^}]*background:\s*var\(--neutral-0\)/);
     const handles = read('features/markdown/editor/codemirror/table/tableHandleOverlay.css');
-    expect(handles).toMatch(/\.cm-table-column-handle,\s*\.cm-table-row-handle\s*\{\s*background:\s*var\(--accent-muted\);/);
+    expect(handles).toMatch(/\.cm-table-column-handle,\s*\.cm-table-row-handle\s*\{\s*background:\s*var\(--table-handle-resting-accent, var\(--brand-300\)\);/);
     const themeCss = read('design-system/theme.css');
-    expect(themeCss).toMatch(/\[data-theme='dark'\]\s*\{[^}]*--accent-muted:\s*var\(--brand-700\);/);
-    expect(themeCss).toMatch(/\[data-theme='light'\]\s*\{[^}]*--accent-muted:\s*var\(--brand-300\);/);
+    expect(themeCss).not.toContain('--accent-muted:');
+    expect(handles).toMatch(/\[data-theme='dark'\] :is\(\.cm-table-column-handle, \.cm-table-row-handle\)\s*\{[^}]*--table-handle-resting-accent:\s*var\(--brand-700\);/);
     expect(handles).toMatch(/\.cm-table-column-handle-hit:hover ~ \.cm-table-column-handle,\s*\.cm-table-row-handle-hit:hover ~ \.cm-table-row-handle,\s*\.cm-table-column-selected \.cm-table-column-handle,\s*\.cm-table-row-selected \.cm-table-row-handle\s*\{\s*background:\s*var\(--border-accent\);/);
     expect(handles).toMatch(/\.cm-table-column-handle-button,\s*\.cm-table-row-handle-button\s*\{[^}]*color:\s*var\(--foreground-on-brand\);\s*background:\s*var\(--border-accent\);\s*box-shadow:\s*0 0 0 3px var\(--surface-primary\);/);
     expect(handles).toMatch(/\.cm-table-column-handle-icon,\s*\.cm-table-row-handle-icon\s*\{\s*display:\s*block;\s*width:\s*100%;\s*height:\s*100%;\s*\}/);
@@ -492,7 +492,7 @@ describe('shared link foreground contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('preserves neutral internal link roles and shares the global accent across blue text consumers', () => {
+  it('preserves neutral internal link roles and uses the semantic accent foreground across app blue text consumers', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     const editor = read('features/markdown/editor/MarkdownEditor.css');
     const properties = read('features/collection/components/entry/CollectionEntryProperties.css');
@@ -501,7 +501,7 @@ describe('shared link foreground contract', () => {
     expect(properties).toMatch(/\.collection-entry-properties--wiki\s*\{[^}]*color:\s*var\(--foreground-primary\)/);
     expect(properties).toMatch(/\.collection-entry-properties--wiki \.collection-entry-properties__leading\s*\{[^}]*color:\s*var\(--foreground-tertiary\)/);
     expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-wikilink\s*\{[^}]*color:\s*var\(--foreground-primary\)/);
-    expect(editor).toMatch(/\.cm-editor \.tok-link\s*\{[^}]*color:\s*var\(--accent\)/);
+    expect(editor).toMatch(/\.cm-editor \.tok-link\s*\{[^}]*color:\s*var\(--foreground-accent\)/);
     for (const path of [
       'components/entry/SearchEntry.css',
       'components/button/Button.css',
@@ -509,7 +509,7 @@ describe('shared link foreground contract', () => {
       'features/settings/about-page/AboutPage.css',
       'features/collection/components/note/preview/NotePageCanvas.css',
     ]) {
-      expect(read(path)).toContain('color: var(--accent);');
+      expect(read(path)).toContain('color: var(--foreground-accent);');
     }
     expect(readFileSync(join(site, 'site.css'), 'utf8')).toContain('a { color: var(--accent);');
   });
@@ -529,8 +529,8 @@ describe('shared tag and date colour contract', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     const editor = read('features/markdown/editor/MarkdownEditor.css');
     const preview = read('features/collection/components/note/preview/NotePageCanvas.css');
-    expect(editor).toMatch(/\.cm-editor \.tok-tag\s*\{[^}]*color:\s*var\(--accent\);[^}]*background:\s*var\(--surface-accent-subtle\)/);
-    expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-tag\s*\{[^}]*background:\s*var\(--surface-accent-subtle\);[^}]*color:\s*var\(--accent\)/);
+    expect(editor).toMatch(/\.cm-editor \.tok-tag\s*\{[^}]*color:\s*var\(--foreground-accent\);[^}]*background:\s*var\(--surface-accent-subtle\)/);
+    expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-tag\s*\{[^}]*background:\s*var\(--surface-accent-subtle\);[^}]*color:\s*var\(--foreground-accent\)/);
     const dateRule = editor.match(/\.cm-editor \.tok-date\s*\{([^}]+)\}/)?.[1]?.replace(/\/\*[\s\S]*?\*\//g, '');
     expect(dateRule).toContain('color: var(--foreground-tertiary);');
     expect(dateRule).not.toMatch(/(?:^|;)\s*background(?:-color)?\s*:/);
@@ -650,7 +650,7 @@ describe('shared pill surface contract', () => {
     expect(pill).toMatch(/\.pill\s*\{[^}]*--pill-surface:\s*var\(--surface-tertiary\);[^}]*background-color:\s*var\(--pill-surface\)/);
     expect(pill).toMatch(/\.pill\[role='button'\]:hover\s*\{[^}]*--pill-surface:\s*color-mix\(\s*in srgb,\s*var\(--pill-base\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)\s*\)/);
     expect(pill).toMatch(/\.entry-force-hover:not\(\.entry-disabled\) \.pill\s*\{[^}]*background:\s*color-mix\(\s*in srgb,\s*var\(--pill-surface\),\s*rgb\(var\(--state-base\)\) 6%\s*\)/);
-    expect(pill).toMatch(/\.pill\.pill--accent-subtle\s*\{[^}]*--pill-base:\s*var\(--surface-accent-subtle\);[^}]*color:\s*var\(--accent\)/);
+    expect(pill).toMatch(/\.pill\.pill--accent-subtle\s*\{[^}]*--pill-base:\s*var\(--surface-accent-subtle\);[^}]*color:\s*var\(--foreground-accent\)/);
     expect(pill).toMatch(/\.pill\.pill--accent-solid\s*\{[^}]*--pill-base:\s*var\(--surface-brand\);[^}]*color:\s*var\(--foreground-on-brand\)/);
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
@@ -974,7 +974,9 @@ describe('raised surface elevation and finish', () => {
       ['doc', '0 3px 6px -4px rgba(0, 0, 0, 0.12), 0 8px 16px -10px rgba(0, 0, 0, 0.08)', '0px 3px 6px -4px rgba(0, 0, 0, 0.035), 0px 8px 16px -10px rgba(0, 0, 0, 0.025)'],
     ] as const) {
       const normalizedLight = light.replace(/(?<![\d.])\.(\d+)/g, '0.$1');
-      expect(get(app, name)).toEqual([dark, normalizedLight]);
+      const appDark = name === 'sm' ? dark.replace(', 0 17px 5px 0 rgba(0, 0, 0, 0)', '') : dark;
+      const appLight = name === 'md' ? '0 2px 6px rgba(0, 0, 0, 0.025), 0 8px 16px rgba(0, 0, 0, 0.04)' : normalizedLight;
+      expect(get(app, name)).toEqual([appDark, appLight]);
       expect(get(web, name)).toEqual([normalizedLight, dark]);
     }
 

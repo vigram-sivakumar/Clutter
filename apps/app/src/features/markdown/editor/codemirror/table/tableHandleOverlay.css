@@ -83,9 +83,13 @@
 /* The visible bar — purely decorative, never itself a pointer-event target
  * (its `-hit` sibling above owns that), so paint order between the two
  * never matters for hit-testing. */
+[data-theme='dark'] :is(.cm-table-column-handle, .cm-table-row-handle) {
+  --table-handle-resting-accent: var(--brand-700);
+}
+
 .cm-table-column-handle,
 .cm-table-row-handle {
-  background: var(--accent-muted);
+  background: var(--table-handle-resting-accent, var(--brand-300));
   border-radius: 2px;
   pointer-events: none;
   visibility: hidden;

@@ -416,7 +416,7 @@
   font-size: 0.9em;
 }
 .note-page-canvas .rich-markdown-link {
-  color: var(--accent);
+  color: var(--foreground-accent);
 }
 .note-page-canvas .rich-markdown-link-title {
   text-decoration: underline;
@@ -432,7 +432,7 @@
 .note-page-canvas .rich-markdown-tag {
   padding-inline: 0.3em;
   background: var(--surface-accent-subtle);
-  color: var(--accent);
+  color: var(--foreground-accent);
   border-radius: var(--badge-radius);
   font-size: 0.9em;
   font-weight: var(--fw-medium);

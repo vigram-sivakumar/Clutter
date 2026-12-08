@@ -47,7 +47,7 @@
 .pill.pill--accent-subtle {
   --pill-base: var(--surface-accent-subtle);
   --pill-surface: var(--pill-base);
-  color: var(--accent);
+  color: var(--foreground-accent);
 }
 .pill.pill--accent-solid {
   --pill-base: var(--surface-brand);

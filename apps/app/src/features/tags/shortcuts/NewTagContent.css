@@ -49,7 +49,7 @@
   font-size: var(--text-ui-caption);
   font-weight: var(--fw-light);
   line-height: var(--lh-ui-caption);
-  color: #e5484d;
+  color: var(--foreground-danger);
 }
 
 .new-tag__emoji {
