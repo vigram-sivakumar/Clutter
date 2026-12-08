@@ -17,7 +17,7 @@ Use `toastButtonAction` for a common action that dismisses a dismissable toast; 
 
 ## Geometry
 
-Horizontal Toast: 6px block padding, 12px inline padding, 6px inline-end padding when actions exist, 12px message-to-actions gap, 4px between controls. Height follows content (28px for a single 16px line, 36px with a small Button). Outer radius uses radius-xl (12px); nested button radius is max(0px, outer radius minus 6px inset), yielding 6px. Shadows are paint-only and add no inset. Use existing theme tokens; no new colour or radius primitives. Wrap messages rather than clipping essential copy; truncate only explicitly shortened names. Keep action controls usable in narrow windows.
+Horizontal Toast: 6px block padding, 12px inline padding, 6px inline-end padding when actions exist, 12px message-to-actions gap, 4px between controls. Minimum height is the small Button height plus twice the block inset (36px), including message-only Toasts. Height grows for longer content. Outer radius uses radius-xl (12px); nested button radius is max(0px, outer radius minus 6px inset), yielding 6px. Shadows are paint-only and add no inset. Use existing theme tokens; no new colour or radius primitives. Wrap messages rather than clipping essential copy; truncate only explicitly shortened names. Keep action controls usable in narrow windows.
 
 ## Lifecycle and accessibility
 
