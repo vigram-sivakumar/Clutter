@@ -15,7 +15,7 @@
   padding: var(--toast-padding-block) var(--space-12);
   /* Match the height of a single small action even when the Toast has none. */
   min-height: calc(var(--height-sm) + 2 * var(--toast-padding-block));
-  gap: var(--space-12);
+  gap: var(--space-8);
 
   background: var(--surface-secondary);
   color: var(--foreground-secondary);
