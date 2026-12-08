@@ -2,6 +2,7 @@ import { Button } from '@components/button/Button';
 import { formatAbsoluteDate } from '@shared/helpers/time/dateDisplay';
 import { toISODate } from '@shared/helpers/time/helpers/toISODate';
 import { AppIcon } from '@shared/icon';
+import { PageBanner } from './PageBanner';
 import './ArchivedBanner.css';
 
 /**
@@ -42,14 +43,13 @@ export function ArchivedBanner({
   const archivedDate = formatArchivedDate(archivedAt);
 
   return (
-    <div className={`archived-banner archived-banner--${variant}`}>
-      <span className="archived-banner__message">
-        {archivedDate
-          ? `This has been archived on ${archivedDate}`
-          : 'This has been archived'}
-      </span>
-
-      {onRestore && (
+    <PageBanner
+      className={`archived-banner archived-banner--${variant}`}
+      variant={variant}
+      tone="danger"
+      message={archivedDate ? `This has been archived on ${archivedDate}` : 'This has been archived'}
+      messageClassName="archived-banner__message"
+      action={onRestore && (
         <Button
           className="archived-banner__button"
           size="small"
@@ -60,6 +60,6 @@ export function ArchivedBanner({
           Restore
         </Button>
       )}
-    </div>
+    />
   );
 }

@@ -1306,3 +1306,33 @@ describe('MembershipSelector.isNoteDestinationFolder (the Default note location)
     expect(membershipSelector.isNoteDestinationFolder('gone')).toBe(false);
   });
 });
+
+
+describe('Assets misplaced note count', () => {
+  it('counts durable notes in the selected subtree, not ordinary folders or media', () => {
+    const folders = [
+      makeFolder({ id: 'assets', name: 'Assets', path: ROOT + '/Assets' }),
+      makeFolder({ id: 'images', name: 'Images', path: ROOT + '/Assets/Images', parentId: 'assets' }),
+      makeFolder({ id: 'nested', name: 'Icons', path: ROOT + '/Assets/Images/Icons', parentId: 'images' }),
+      makeFolder({ id: 'documents', name: 'Documents', path: ROOT + '/Assets/Documents', parentId: 'assets' }),
+      makeFolder({ id: 'empty', name: 'Empty', path: ROOT + '/Assets/Empty', parentId: 'assets' }),
+      makeFolder({ id: 'projects', name: 'Projects', path: ROOT + '/Projects' }),
+      makeFolder({ id: 'ordinary-assets', name: 'Assets', path: ROOT + '/Projects/Assets', parentId: 'projects' }),
+    ];
+    const note = (id: string, folder: Folder) => makePage({ id, name: id, path: folder.path + '/' + id + '.md', parentId: folder.id });
+    const { membershipSelector } = setup(folders, [
+      note('root-note', folders[0]!),
+      note('image-note', folders[1]!),
+      note('nested-note', folders[2]!),
+      note('document-note', folders[3]!),
+      note('ordinary-note', folders[6]!),
+    ], [makeResource({ parentId: 'images', path: ROOT + '/Assets/Images/Cover.png' })]);
+    expect(membershipSelector.countMisplacedAssetNotes('assets')).toBe(4);
+    expect(membershipSelector.countMisplacedAssetNotes('images')).toBe(2);
+    expect(membershipSelector.countMisplacedAssetNotes('nested')).toBe(1);
+    expect(membershipSelector.countMisplacedAssetNotes('documents')).toBe(1);
+    expect(membershipSelector.countMisplacedAssetNotes('empty')).toBe(0);
+    expect(membershipSelector.countMisplacedAssetNotes('ordinary-assets')).toBe(0);
+    expect(membershipSelector.countMisplacedAssetNotes('missing')).toBe(0);
+  });
+});

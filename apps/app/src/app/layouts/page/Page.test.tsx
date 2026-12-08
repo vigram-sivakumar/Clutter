@@ -1,3 +1,4 @@
+import { AssetsNotesBanner } from './AssetsNotesBanner';
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -840,5 +841,22 @@ describe('Page — the existing show / hide cover controls', () => {
     fireEvent.click(document.querySelector('.page__cover [aria-label="More actions"]') as HTMLElement);
     fireEvent.click(screen.getByText('Hide'));
     expect(onHideCoverImage).toHaveBeenCalledOnce();
+  });
+});
+
+
+describe('Page — Assets misplaced notes banner', () => {
+  it('uses the page content slot and keeps Review disabled for the first checkpoint', () => {
+    const { rerender } = render(<Page title="Assets" banner={<AssetsNotesBanner root count={2} />} body={<div />} />);
+    const banner = document.querySelector('.page__content > .assets-notes-banner');
+    expect(banner).toBe(document.querySelector('.page__content')!.firstElementChild);
+    expect(screen.getByText('2 notes found in Assets')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Review' }) as HTMLButtonElement).disabled).toBe(true);
+    rerender(<Page title="Images" banner={<AssetsNotesBanner count={1} />} body={<div />} />);
+    expect(screen.getByText('1 note found in this folder')).toBeTruthy();
+    rerender(<Page title="Images" banner={<AssetsNotesBanner count={0} />} body={<div />} />);
+    expect(document.querySelector('.assets-notes-banner')).toBeNull();
+    rerender(<Page title="Ordinary note" body={<div />} />);
+    expect(document.querySelector('.assets-notes-banner')).toBeNull();
   });
 });

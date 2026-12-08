@@ -74,6 +74,8 @@ type PageProps = {
   actions?: ReactNode;
   /** Present for an effectively archived resource: renders the archived banner at the top of `.page__content`. */
   archived?: { archivedAt: string | null | undefined; onRestore?: () => void };
+  /** Collection-specific persistent notice in the same page-content slot. */
+  banner?: ReactNode;
   /**
    * Trailing slot beside the page title itself (PageTitleSection's own
    * `actions` prop) — distinct from `actions` above, which reaches
@@ -279,6 +281,7 @@ export function Page({
   menu,
   actions,
   archived,
+  banner,
   titleActions,
   headerControls,
   tabs,
@@ -492,6 +495,7 @@ export function Page({
               variant={coverImage && !coverHidden && coverLayout === 'above' ? 'inset' : 'full-width'}
             />
           )}
+          {banner}
           {coverLayout === 'above' && cover}
           <header className="page__header">
             <PageTitleSection

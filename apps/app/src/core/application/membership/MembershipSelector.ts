@@ -1,3 +1,4 @@
+import { VaultPath } from '../../vault/ingest/VaultPath';
 import { isTaskInboxPath } from '../../vault/initialize/ReservedResources';
 import type { Folder } from '../../vault/models/Folder';
 import type { Page } from '../../vault/models/Page';
@@ -249,6 +250,17 @@ export class MembershipSelector {
   /** The physical Assets/ storage folder, if the vault has one (it is created with the first import). */
   public getAssetsStorageFolder(): Folder | undefined {
     return this.query.getRootFolders().find((folder) => this.isAssetsStorageFolder(folder));
+  }
+
+  /** Count durable Markdown pages in an open Assets subtree. No scan, writes or draft promotion. */
+  public countMisplacedAssetNotes(folderId: string): number {
+    const folder = this.vault.getFolder(folderId);
+    if (!folder || !this.isAssetsFolder(folder)) return 0;
+    let count = 0;
+    for (const page of this.vault.pages()) {
+      if (VaultPath.isDescendantOf(page.path, folder.path)) count++;
+    }
+    return count;
   }
 
   /**

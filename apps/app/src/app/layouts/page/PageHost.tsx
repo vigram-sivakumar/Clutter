@@ -212,6 +212,7 @@ import { buildMoveDropActions, buildNoteFolderMoveActions } from '@features/note
 import { settleMove } from '@features/notes/sidebar/executeDrop';
 import { RestoreNeedsDestinationError } from '@core/vault/persistence/PagePersistenceCoordinator';
 import type { RestoreDestinationRequest } from '@app/layouts/page/restoreDestination';
+import { AssetsNotesBanner } from './AssetsNotesBanner';
 import { AssetsCollectionBody } from '@app/layouts/page/body/AssetsCollectionBody';
 import {
   TasksCollectionBody,
@@ -2400,6 +2401,9 @@ export function PageHost({
           onSaveCoverPosition={onSaveFolderCoverPosition}
           coverKey={folder.id}
           coverEditable={!isFolderReadOnly}
+          banner={isAssetsFolderPage && !isFolderArchived ? (
+            <AssetsNotesBanner count={application.membershipSelector.countMisplacedAssetNotes(folder.id)} />
+          ) : undefined}
           fileDrop={
             isAssetsFolderPage && onCreate
               ? assetsFileDrop(folder.path)
@@ -2522,6 +2526,7 @@ export function PageHost({
           onNavigateBack={() => application.navigation.back()}
           onNavigateForward={() => application.navigation.forward()}
           fileDrop={onCreate ? assetsFileDrop() : undefined}
+          banner={<AssetsNotesBanner root count={assetsStorageFolder ? application.membershipSelector.countMisplacedAssetNotes(assetsStorageFolder.id) : 0} />}
           title={getSystemLocationPresentation('assets').label}
           titleEditable={false}
           breadcrumbs={
