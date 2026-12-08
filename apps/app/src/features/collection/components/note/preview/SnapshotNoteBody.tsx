@@ -29,7 +29,6 @@ function SnapshotBody({ pageId, hasBody, service, coverUrl, coverPositionAbove, 
 } & NotePreviewPresentation) {
   const viewport = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState<boolean>();
-  const [leasedService, setLeasedService] = useState<SnapshotConsumer>();
   useEffect(() => {
     const element = viewport.current;
     if (!element) return;
@@ -47,23 +46,15 @@ function SnapshotBody({ pageId, hasBody, service, coverUrl, coverPositionAbove, 
   const subscribe = useCallback((listener: () => void) =>
     visible !== false && service ? service.subscribe(listener) : unsubscribeNoop, [service, visible]);
   const version = useSyncExternalStore(subscribe, visible !== false && service ? service.getSnapshot : noVersion);
-  // A current non-media raster is safe to read before the first
-  // IntersectionObserver callback. Do not manufacture an initial miss.
-  const observed = !hasBody ? { status: 'empty' as const }
-    : visible !== false && service ? service.getState(pageId) : { status: 'pending' as const };
-  // Local media must pass the existing returning-lease revalidation before
-  // any old pixels can be presented. Acquire the lease before paint.
-  const state: SnapshotState = observed.status === 'ready' && observed.requiresVisibleValidation &&
-    (visible !== true || leasedService !== service) ? { status: 'pending', revalidating: true } : observed;
+  // The service owns publication for all media. Read its current cached
+  // display even before the first visibility observation; leases request
+  // verification, not a separate presentation gate.
+  const state: SnapshotState = !hasBody ? { status: 'empty' }
+    : visible !== false && service ? service.getState(pageId) : { status: 'pending' };
   const revalidating = state.status === 'pending' && state.revalidating === true;
   useLayoutEffect(() => {
-    if (!visible || !service || !hasBody) {
-      setLeasedService(undefined);
-      return;
-    }
-    const release = service.retainVisible(pageId);
-    setLeasedService(service);
-    return release;
+    if (!visible || !service || !hasBody) return;
+    return service.retainVisible(pageId);
   }, [visible, service, hasBody, pageId]);
   const reportFailure = useCallback((image: SnapshotImage) => {
     service?.reportImageFailure(pageId, image);

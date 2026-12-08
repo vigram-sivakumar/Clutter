@@ -7,7 +7,7 @@ import type { SnapshotDisplay, SnapshotDisplayResource } from './SnapshotDisplay
 export type SnapshotState =
   | { readonly status: 'empty' }
   | { readonly status: 'pending'; readonly revalidating?: true }
-  | { readonly status: 'ready'; readonly image: SnapshotImage; readonly display?: SnapshotDisplay; readonly requiresVisibleValidation?: boolean }
+  | { readonly status: 'ready'; readonly image: SnapshotImage; readonly display?: SnapshotDisplay }
   | { readonly status: 'failed' };
 
 const EMPTY: SnapshotState = { status: 'empty' };
@@ -33,7 +33,8 @@ interface Record {
   skipCacheRead?: boolean;
   hasLocalMedia?: boolean;
   fingerprint?: string;
-  /** Previously ready pixels, hidden until the new serial proof succeeds. */
+  /** Previously verified pixels; routine rechecks may leave them visible.
+   * Known invalidation hides them until the new serial proof succeeds. */
   reuse?: { image: SnapshotImage; fingerprint: string };
   display?: SnapshotDisplayResource;
   preload?: { bytes: number; token: object };
@@ -92,7 +93,6 @@ export class SnapshotService {
         }
         record.state = { status: 'ready', image,
           ...(record.display ? { display: record.display.presentation } : {}),
-          ...(record.hasLocalMedia ? { requiresVisibleValidation: true } : {}),
         };
         record.retryAt = undefined;
         record.used = ++this.clock;
@@ -109,7 +109,7 @@ export class SnapshotService {
       onCapacity: () => this.refill(),
       onSettled: request => {
         const record = this.records.get(request.pageId);
-        if (record?.request === request && record.state.status === 'pending') {
+        if (record?.request === request && (record.state.status === 'pending' || record.reuse)) {
           record.queued = false;
           if (!this.current(request)) this.reconcile();
           else this.markFailed(record);
@@ -127,8 +127,8 @@ export class SnapshotService {
   };
   readonly getSnapshot = (): number => this.version;
 
-  /** Pure read suitable for a card/hover consumer. Never returns an image
-   * whose proof no longer matches, even before the notification is handled. */
+  /** Pure read suitable for card/hover. A routine missed-event recheck
+   * may retain the last verified raster; known invalidation never does. */
   getState(pageId: string): SnapshotState {
     if (this.closed) return EMPTY;
     const root = this.options.source.getRoot(pageId);
@@ -154,7 +154,7 @@ export class SnapshotService {
         previous.priority = priority;
       }
       // Failed work is retried only by the shared visible-demand backoff or an explicit retry.
-      if (previous.state.status !== 'pending') return true;
+      if (previous.state.status !== 'pending' && !previous.reuse) return true;
       if (previous.queued) {
         return this.scheduler.enqueue(previous.request, previous.priority);
       }
@@ -209,28 +209,33 @@ export class SnapshotService {
 
   private refreshReadyMedia(pageId: string): void {
     const record = this.records.get(pageId);
-    if (record?.state.status !== 'ready' || !record.hasLocalMedia) return;
+    if (record?.state.status !== 'ready' || !record.hasLocalMedia || record.reuse) return;
     const root = this.options.source.getRoot(pageId);
     if (root?.markdown.trim() && root.markdown === record.root.markdown &&
-        this.beginMediaValidation(record, root, 'visible')) return;
+        this.beginMediaValidation(record, root, 'visible', this.current(record.request))) return;
     this.drop(pageId);
     this.request(pageId, 'visible');
   }
 
-  /** Reuse the bounded queue. Retain the display privately, but do not
-   * publish it while the exact current media proof is outstanding. */
-  private beginMediaValidation(record: Record, root: SnapshotRoot, priority: SnapshotPriority): boolean {
-    if (record.state.status !== 'ready' || !record.hasLocalMedia || !record.fingerprint) return false;
+  /** Reuse the bounded queue. Only a routine recheck with a still-current
+   * prior proof keeps the existing display published. Source/resource
+   * invalidation continues to hide prior pixels immediately. */
+  private beginMediaValidation(record: Record, root: SnapshotRoot, priority: SnapshotPriority, keepVisible = false): boolean {
+    if (record.state.status !== 'ready' || record.reuse || !record.hasLocalMedia || !record.fingerprint) return false;
     record.reuse = { image: record.state.image, fingerprint: record.fingerprint };
     record.root = root;
     record.request = { pageId: root.pageId, fingerprint: String(++this.serial) };
-    record.prepared = undefined;
-    record.state = REVALIDATING;
+    if (!keepVisible) {
+      record.prepared = undefined;
+      record.state = REVALIDATING;
+    }
+    // Retain the old synchronous proof during routine rechecks so a known
+    // source, environment or resource change can still invalidate it.
     record.priority = priority;
     record.queued = false;
     record.used = ++this.clock;
     this.admit(record);
-    this.notify();
+    if (!keepVisible) this.notify();
     return true;
   }
 
@@ -242,6 +247,9 @@ export class SnapshotService {
         !this.current(record.request)) return;
     record.skipCacheRead = true;
     this.markFailed(record);
+    // A ready image can now have a queued/in-flight recheck. Cancel that
+    // work so it cannot publish after the decoder rejected the image.
+    this.scheduler.invalidate(pageId);
   }
 
   retry(pageId: string): boolean {
@@ -357,6 +365,7 @@ export class SnapshotService {
     assertCurrent();
     const prepared = await this.options.source.prepare(record.root, signal);
     try {
+    assertCurrent();
     if (prepared.job.pageId !== record.root.pageId || prepared.job.markdown !== record.root.markdown ||
         !/^[0-9a-f]{64}$/.test(prepared.fingerprint)) throw new Error('Invalid prepared snapshot identity');
     // Keep only the proof after this serial operation, not base64 transport
@@ -414,7 +423,7 @@ export class SnapshotService {
     if (this.closed) return;
     const rank = { visible: 0, edited: 1, background: 2 };
     const pending = [...this.records.values()]
-      .filter(r => !r.queued && r.state.status === 'pending' && this.current(r.request))
+      .filter(r => !r.queued && (r.state.status === 'pending' || !!r.reuse) && this.current(r.request))
       .sort((a, b) => rank[a.priority] - rank[b.priority]);
     for (const record of pending) if (!this.admit(record)) break;
   }

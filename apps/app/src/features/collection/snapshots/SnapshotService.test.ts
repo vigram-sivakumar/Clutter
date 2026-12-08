@@ -270,10 +270,10 @@ describe('SnapshotService — derived state and persistence admission', () => {
       media.changeMedia();
       media.service.refreshVisibleMedia();
       media.service.refreshVisibleMedia();
-      expect(media.service.getState('a').status).toBe('pending');
+      expect(media.service.getState('a')).toEqual({ status: 'ready', image });
       await vi.advanceTimersByTimeAsync(1);
       expect(media.capture).toHaveBeenCalledTimes(2);
-      expect(media.service.getState('a')).toEqual({ status: 'ready', image: replacement, requiresVisibleValidation: true });
+      expect(media.service.getState('a')).toEqual({ status: 'ready', image: replacement });
       expect(media.cache.read).not.toHaveBeenCalled();
       expect(media.cache.write).not.toHaveBeenCalled();
       release();
@@ -293,7 +293,7 @@ describe('SnapshotService — derived state and persistence admission', () => {
       expect(media.service.getState('a').status).toBe('ready');
       const releaseA = media.service.retainVisible('a');
       const releaseB = media.service.retainVisible('a');
-      expect(media.service.getState('a')).toEqual({ status: 'pending', revalidating: true });
+      expect(media.service.getState('a')).toEqual({ status: 'ready', image });
       await vi.advanceTimersByTimeAsync(1);
       expect(media.capture).toHaveBeenCalledTimes(1);
       releaseA();
@@ -311,7 +311,7 @@ describe('SnapshotService — derived state and persistence admission', () => {
     }
   });
 
-  it('retains the exact display across unchanged foreground and resource observations, but never publishes before proof', async () => {
+  it('retains the exact display during routine foreground checks, but hides it on known invalidation', async () => {
     const display = { presentation: { url: 'blob:media' }, preload: vi.fn(async () => {}), releaseDecoded: vi.fn(), dispose: vi.fn() };
     const createDisplay = vi.fn(() => display);
     const media = fixture(true, createDisplay);
@@ -322,7 +322,7 @@ describe('SnapshotService — derived state and persistence admission', () => {
       const original = media.service.getState('a');
       media.service.refreshVisibleMedia();
       media.service.refreshVisibleMedia();
-      expect(media.service.getState('a')).toEqual({ status: 'pending', revalidating: true });
+      expect(media.service.getState('a')).toEqual(original);
       await vi.advanceTimersByTimeAsync(1);
       expect(media.service.getState('a')).toEqual(original);
       media.observeResource();
@@ -339,6 +339,69 @@ describe('SnapshotService — derived state and persistence admission', () => {
       expect(display.dispose).toHaveBeenCalledTimes(1);
       release();
     } finally { await media.service.close(); }
+  });
+
+  it('invalidates immediately when a known body change interrupts a routine recheck', async () => {
+    const media = fixture(true);
+    const proof = deferred<void>();
+    try {
+      const release = media.service.retainVisible('a');
+      media.service.request('a', 'visible');
+      await vi.advanceTimersByTimeAsync(1);
+      const original = media.service.getState('a');
+      media.verifyMedia.mockReturnValueOnce(proof.promise);
+      media.service.refreshVisibleMedia();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(media.service.getState('a')).toEqual(original);
+      media.setBody('changed', true);
+      expect(media.service.getState('a').status).toBe('pending');
+      const replacement = { ...image, png: new Uint8Array([7]) };
+      media.capture.mockResolvedValue(replacement);
+      proof.resolve();
+      await vi.advanceTimersByTimeAsync(5);
+      expect(media.service.getState('a')).toEqual({ status: 'ready', image: replacement });
+      expect(media.capture).toHaveBeenCalledTimes(2);
+      release();
+    } finally { proof.resolve(); await media.service.close(); }
+  });
+
+  it('hides immediately when a known dependency change interrupts a routine recheck', async () => {
+    const media = fixture(true);
+    const proof = deferred<void>();
+    try {
+      const release = media.service.retainVisible('a');
+      media.service.request('a', 'visible');
+      await vi.advanceTimersByTimeAsync(1);
+      media.verifyMedia.mockReturnValueOnce(proof.promise);
+      media.service.refreshVisibleMedia();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(media.service.getState('a').status).toBe('ready');
+      media.setDependency(true);
+      expect(media.service.getState('a').status).toBe('pending');
+      proof.resolve();
+      await vi.advanceTimersByTimeAsync(5);
+      expect(media.capture).toHaveBeenCalledTimes(2);
+      release();
+    } finally { proof.resolve(); await media.service.close(); }
+  });
+
+  it('does not republish a decoder-rejected image from an in-flight routine check', async () => {
+    const media = fixture(true);
+    const proof = deferred<void>();
+    try {
+      const release = media.service.retainVisible('a');
+      media.service.request('a', 'visible');
+      await vi.advanceTimersByTimeAsync(1);
+      media.verifyMedia.mockReturnValueOnce(proof.promise);
+      media.service.refreshVisibleMedia();
+      await vi.advanceTimersByTimeAsync(1);
+      media.service.reportImageFailure('a', image);
+      expect(media.service.getState('a').status).toBe('failed');
+      proof.resolve();
+      await vi.advanceTimersByTimeAsync(5);
+      expect(media.service.getState('a').status).toBe('failed');
+      release();
+    } finally { proof.resolve(); await media.service.close(); }
   });
 
   it('does not recapture non-media snapshots on foreground or preview re-entry', async () => {

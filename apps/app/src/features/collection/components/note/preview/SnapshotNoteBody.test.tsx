@@ -208,25 +208,30 @@ describe('snapshot note body', () => {
     expect(f.revoke).not.toHaveBeenCalled();
   });
 
-  it('never paints a local-media raster before its returning visibility lease has revalidated it', () => {
+  it('uses the ready raster before its returning visibility lease and retains the same DOM image during routine checks', () => {
     const f = fixture();
     const media = ready();
     if (media.status !== 'ready') throw new Error('Missing test raster');
-    f.publish({ ...media, requiresVisibleValidation: true });
+    f.publish(media);
     const { container } = render(<SnapshotConsumerContext.Provider value={f.service}>
       <SnapshotNoteBody pageId="a" markdown="Body" />
     </SnapshotConsumerContext.Provider>);
-    expect(container.querySelector('img')).toBeNull();
+    const image = container.querySelector('img')!;
+    expect(image).toHaveAttribute('src', media.display?.url);
     f.visible(true);
+    fireEvent.load(image);
     expect(f.retainVisible).toHaveBeenCalledWith('a');
-    expect(container.querySelector('img')).not.toBeNull();
+    f.publish(media);
+    expect(container.querySelector('img')).toBe(image);
+    expect(container.querySelector('.snapshot-note-body__skeleton')).toBeNull();
+    expect(f.request).not.toHaveBeenCalled();
   });
 
-  it('hides unverified media and immediately reveals the reused URL after proof and decode', () => {
+  it('hides known-invalidated media and immediately reveals the reused URL after proof and decode', () => {
     const f = fixture();
     const media = ready();
     if (media.status !== 'ready') throw new Error('Missing test raster');
-    f.publish({ ...media, requiresVisibleValidation: true });
+    f.publish(media);
     const { container } = render(<SnapshotConsumerContext.Provider value={f.service}>
       <SnapshotNoteBody pageId="a" markdown="Body" />
     </SnapshotConsumerContext.Provider>);
@@ -235,7 +240,7 @@ describe('snapshot note body', () => {
     f.publish({ status: 'pending', revalidating: true });
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('[data-snapshot-revalidating="true"]')).not.toBeNull();
-    f.publish({ ...media, requiresVisibleValidation: true });
+    f.publish(media);
     fireEvent.load(container.querySelector('img')!);
     expect(container.querySelector('.snapshot-note-body__skeleton')).toBeNull();
     expect(container.querySelector('img')).not.toHaveClass('snapshot-note-body__image--fading');
