@@ -25,6 +25,7 @@ import {
 } from './codemirror/buildEditorExtensions';
 import { findVerticalScrollAncestor as findScrollableAncestor } from './codemirror/selectionDragScroll';
 import { caretBottomClearanceExtension } from './codemirror/caretBottomClearance';
+import { editorScrollTrace } from './codemirror/editorScrollTrace';
 import { editorBottomClick, focusEditorAtPoint } from './codemirror/editorBottomClick';
 import { editorExitUp } from './codemirror/editorExitUp';
 import { unfoldToReveal } from './codemirror/fold/unfoldToReveal';
@@ -1468,12 +1469,16 @@ export const MarkdownEditor = forwardRef<
       // Mode-dependent groups live in compartments (buildSwitchableEditorExtensions), so archiving or restoring
       // an open page re-configures THIS view instead of replacing it. Arrowing out of the top of the body into
       // the title is a caret movement: the exit-up keymap exists only while editable.
-      extensions: buildSwitchableEditorExtensions(extensionOptions, startReadOnly, [
-        editorExitUp(() => onExitUpRef.current),
-        // Main page editor only (embeds, references and table cells never install it).
-        caretBottomClearanceExtension(),
-        editorBottomClick,
-      ]),
+      extensions: [
+        ...buildSwitchableEditorExtensions(extensionOptions, startReadOnly, [
+          editorExitUp(() => onExitUpRef.current),
+          // Main page editor only (embeds, references and table cells never install it).
+          caretBottomClearanceExtension(),
+          editorBottomClick,
+        ]),
+        ...(import.meta.env.DEV && import.meta.env.VITE_CLUTTER_EDITOR_SCROLL_TRACE === '1'
+          ? [editorScrollTrace()] : []),
+      ],
       onDocChange: (nextMarkdown) => onEditRef.current?.(nextMarkdown),
       canEdit: () => canEditRef.current?.() ?? true,
       onMetadataHistoryStep: (change) => onMetadataHistoryStepRef.current?.(change),
