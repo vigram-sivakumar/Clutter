@@ -47,6 +47,7 @@ export function useMisplacedContentToast(
     const show = () => {
       if (!active) return;
       handle = toast.show({
+        position: 'bottom-right',
         isDismissable: false,
         title: `${count} ${kind}${count === 1 ? '' : 's'} found in ${assetsRoot ? 'Assets' : 'this folder'}`,
         actions: (_dismiss, size) => createElement(Button, {

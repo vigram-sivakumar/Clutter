@@ -130,7 +130,7 @@ function buildFolder(id: string, path: string, status: 'active' | 'archived', fa
   };
 }
 
-const notice = () => document.querySelector<HTMLElement>('.toast--bottom-center.toast--neutral');
+const notice = () => document.querySelector<HTMLElement>('.toast--bottom-right.toast--neutral');
 const moveButton = () => notice() ? within(notice()!).getByRole('button', { name: /^Move to (Inbox|Assets)$/ }) : null;
 const renderLayout = (application: Application) => render(<ToastProvider><AppLayout application={application} /></ToastProvider>);
 

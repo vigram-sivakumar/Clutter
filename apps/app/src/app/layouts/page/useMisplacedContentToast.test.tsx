@@ -43,6 +43,7 @@ describe('misplaced content Toast appearance', () => {
     expect(toast.show).toHaveBeenCalledTimes(1);
     expect(toast.show).toHaveBeenCalledWith(expect.objectContaining({
       title: '3 notes found in this folder',
+      position: 'bottom-right',
       isDismissable: false,
     }));
     hook.setCount(1);
