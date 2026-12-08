@@ -12,6 +12,11 @@
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-xs);
 }
 
+/* Title and description form one content group; keep the footer separation. */
+.alert:not(.alert--collapsed):has(> .alert__details > .alert__description) {
+  gap: var(--space-4);
+}
+
 .alert__header,
 .alert__expand {
   display: flex;

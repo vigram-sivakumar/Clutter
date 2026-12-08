@@ -4,7 +4,7 @@ Alert is a persistent contextual notice embedded in the sidebar, not a transient
 
 ## Geometry
 
-- Fill available sidebar width; 12px padding on all sides and 12px between major groups.
+- Fill available sidebar width; 12px padding on all sides and 12px between major groups. When a description is present, group it with the header using a 4px gap; the divider and actions retain their 12px separation.
 - Header: 8px gap, 24px minimum height, left-aligned 13px title and Small icon controls.
 - Details: 12px caption, 12px gap; show the 1px rounded border-subtle divider only if actions are present.
 - Actions: shared Medium Buttons (28px), 6px between buttons; preserve caller-supplied emphasis, including the primary Restart now action.
