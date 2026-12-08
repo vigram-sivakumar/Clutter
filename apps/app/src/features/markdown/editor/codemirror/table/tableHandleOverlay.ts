@@ -1,6 +1,7 @@
 
 import './tableHandleOverlay.css';
 import { createColumnDragGhost, createRowDragGhost, hideColumnSourceContent, hideRowSourceContent, type DragGhost } from './tableDragGhost';
+import type { CellAddress } from '../table-engine/tableCellTransaction';
 import type { OnTableHandleMenuChange } from './tableHandleMenuSync';
 import { OVERLAY_CLASS as SELECTION_OVERLAY_CLASS, VISIBLE_CLASS as SELECTION_OVERLAY_VISIBLE_CLASS } from './tableSelectionOverlay';
 
@@ -172,6 +173,7 @@ export interface EngineHandleAdapter {
   select(axis: 'row' | 'column', index: number): boolean;
   move(axis: 'row' | 'column', from: number, to: number): boolean;
   selected(axis: 'row' | 'column'): number | null;
+  activeCell(): CellAddress | null;
 }
 
 export function attachTableHandleOverlay(
@@ -253,12 +255,12 @@ export function attachTableHandleOverlay(
   }
 
   function selectedColumnFallback(): HandlePair | null {
-    const index = engine.selected('column');
+    const index = engine.activeCell()?.col ?? engine.selected('column');
     return index !== null ? columnHandlePair(index) : null;
   }
 
   function selectedRowFallback(): HandlePair | null {
-    const index = engine.selected('row');
+    const index = engine.activeCell()?.row ?? engine.selected('row');
     return index !== null ? rowHandlePair(index) : null;
   }
 
@@ -276,6 +278,13 @@ export function attachTableHandleOverlay(
 
   wrapper.addEventListener('pointermove', (event) => {
     if (dragHoverSuppressed) {
+      return;
+    }
+    // Keep the active cell's pair stable even if the pointer passes over another cell.
+    // In particular, moving onto its header handle must not switch the row to 0.
+    if (engine.activeCell()) {
+      setVisibleColumn(selectedColumnFallback());
+      setVisibleRow(selectedRowFallback());
       return;
     }
     const hovered = resolveHoveredCell(wrapper, event.target);

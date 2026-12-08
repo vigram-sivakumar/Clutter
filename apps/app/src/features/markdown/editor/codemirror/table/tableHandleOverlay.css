@@ -59,7 +59,7 @@
  * 16x12; not necessarily larger than the bar in every dimension (the row
  * hit's own 12px height is shorter than the row bar's own 16px), just
  * whatever's been tuned to feel right to point at. `pointer-events` stays
- * `none` until this is the currently-hovered column/row's own handle
+ * `none` until this is the active cell's or currently-hovered column/row's own handle
  * (`.cm-table-handle-visible`), so a handle that isn't currently shown can
  * never become an accidental dead zone over ordinary cells. */
 .cm-table-column-handle-hit,

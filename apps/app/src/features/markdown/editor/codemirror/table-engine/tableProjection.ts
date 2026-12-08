@@ -177,6 +177,7 @@ export class TableProjection extends WidgetType {
         select: (axis, index) => controller()?.selectAxis(from(), axis === 'row' ? { row: index, col: 0 } : { row: 0, col: index }, axis) ?? false,
         move: (axis, index, to) => controller()?.axisCommand(selection(axis, index),
           axis === 'row' ? { kind: 'moveRow', from: index, to } : { kind: 'moveColumn', from: index, to }) ?? false,
+        activeCell: () => controller()?.currentActiveCell(from()) ?? null,
         selected: axis => {
           const current = controller()?.currentAxisSelection();
           if (!current || current.tableFrom !== from()) return null;
