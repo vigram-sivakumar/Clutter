@@ -159,6 +159,7 @@ describe('Assets misplaced note recovery', () => {
     expect(notice()).toHaveClass('toast--horizontal');
     expect(moveButton()?.textContent).toBe('Move to Inbox');
     expect(moveButton()).toHaveClass('button--primary', 'button--small');
+    expect(moveButton()?.querySelector('[data-icon="arrowDownRight"]')).not.toBeNull();
     expect(within(notice()!).getAllByRole('button')).toHaveLength(1);
     expect(moveButton()).toBeEnabled();
     fireEvent.click(moveButton()!);
@@ -210,6 +211,7 @@ describe('Misplaced workspace asset recovery', () => {
     expect(notice()?.textContent).toContain('2 assets found in this folder');
     expect(moveButton()?.textContent).toBe('Move to Assets');
     expect(moveButton()).toHaveClass('button--primary', 'button--small');
+    expect(moveButton()?.querySelector('[data-icon="arrowDownRight"]')).not.toBeNull();
     fireEvent.click(moveButton()!);
     await waitFor(() => expect(application.membershipSelector.countMisplacedWorkspaceAssets(docs.id)).toBe(0));
     const assets = application.membershipSelector.getAssetsStorageFolder()!;

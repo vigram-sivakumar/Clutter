@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { createElement, useEffect, useRef, useState } from 'react';
 import type { Application } from '@core/application/Application';
 import { useToast } from '@components/toast/ToastProvider';
-import { toastButtonAction } from '@components/toast/toastButtonAction';
+import { Button } from '@components/button/Button';
+import { AppIcon } from '@shared/icon';
 
-/** Offer the ordinary transient Toast only for the open affected folder. */
+/** Offer a persistent recovery Toast only for the open affected folder. */
 export function useMisplacedContentToast(
   application: Application,
   folderId: string | undefined,
@@ -19,29 +20,36 @@ export function useMisplacedContentToast(
     : selector.countMisplacedWorkspaceAssets(folderId);
 
   useEffect(() => {
-    if (!folderId || count === 0 || moving) return;
+    if (!folderId || count === 0) return;
     const destination = kind === 'note' ? 'Inbox' : 'Assets';
     let active = true;
     const handle = toast.show({
+      isDismissable: false,
       title: `${count} ${kind}${count === 1 ? '' : 's'} found in ${assetsRoot ? 'Assets' : 'this folder'}`,
-      actions: toastButtonAction(`Move to ${destination}`, () => {
-        if (!active || movingRef.current) return;
-        movingRef.current = true;
-        setMoving(true);
-        void (async () => {
-          try {
-            const result = await application.recoverMisplacedContent(folderId, kind);
-            if (result.failed) {
-              toast.fail(`Couldn’t move ${result.failed} ${kind}${result.failed === 1 ? '' : 's'} to ${destination}`, result.errors);
+      actions: (_dismiss, size) => createElement(Button, {
+        size,
+        variant: 'primary',
+        leading: createElement(AppIcon, { icon: 'arrowDownRight' }),
+        disabled: moving,
+        onClick: () => {
+          if (!active || movingRef.current) return;
+          movingRef.current = true;
+          setMoving(true);
+          void (async () => {
+            try {
+              const result = await application.recoverMisplacedContent(folderId, kind);
+              if (result.failed) {
+                toast.fail(`Couldn’t move ${result.failed} ${kind}${result.failed === 1 ? '' : 's'} to ${destination}`, result.errors);
+              }
+            } catch (error) {
+              toast.fail(`Couldn’t move ${kind === 'note' ? 'notes' : 'assets'} to ${destination}`, error);
+            } finally {
+              movingRef.current = false;
+              setMoving(false);
             }
-          } catch (error) {
-            toast.fail(`Couldn’t move ${kind === 'note' ? 'notes' : 'assets'} to ${destination}`, error);
-          } finally {
-            movingRef.current = false;
-            setMoving(false);
-          }
-        })();
-      }, 'primary'),
+          })();
+        },
+      }, `Move to ${destination}`),
     });
     return () => {
       active = false;
