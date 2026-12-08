@@ -33,8 +33,6 @@ export interface MoveDestinationPickerProps {
   onCreateFolder?: (name: string) => Promise<string>;
   side?: OverlaySide;
   alignment?: OverlayAlignment;
-  /** Use the Toast layer for a picker anchored inside a floating notification. */
-  aboveToast?: boolean;
 }
 
 /**
@@ -85,14 +83,13 @@ export function MoveDestinationPicker({
   onCreateFolder,
   side,
   alignment,
-  aboveToast = false,
 }: MoveDestinationPickerProps) {
   const destinations = useMemo(() => flattenDestinations(items), [items]);
   // The "Folders" title only has a reason to exist when pinned root rows sit above it.
   const hasPinnedRows = destinations.some((item) => item.section === undefined);
 
   return (
-    <Popover anchorRef={anchorRef} open={open} onClose={onClose} side={side} alignment={alignment} className={aboveToast ? 'move-destination-picker--above-toast' : undefined}>
+    <Popover anchorRef={anchorRef} open={open} onClose={onClose} side={side} alignment={alignment}>
       <PickerCard
         title="Move to"
         onClose={onClose}

@@ -796,17 +796,6 @@ describe('recovery into Assets while permission to leave is off', () => {
 });
 
 describe('startup misplaced content recovery', () => {
-  it('recovers a misplaced asset into a selected Assets subfolder and rejects a workspace target', async () => {
-    const misplaced = image('custom-target.png', docs);
-    const { application, vault } = await openSpace({ resources: [misplaced] });
-    await expect(application.recoverMisplacedContent(docs.id, 'asset', false, docs.id)).rejects.toThrow('destination is no longer available');
-    expect(vault.getResource(misplaced.id)?.path).toBe(misplaced.path);
-    const result = await application.recoverMisplacedContent(docs.id, 'asset', false, sub.id);
-    expect(result.failed).toBe(0);
-    expect(vault.getResource(misplaced.id)?.parentId).toBe(sub.id);
-  });
-
-
   it('is opt-in and recovers each direction independently', async () => {
     const misplaced = image('misplaced.png', docs);
     const page = note('misplaced', '', { parent: sub });

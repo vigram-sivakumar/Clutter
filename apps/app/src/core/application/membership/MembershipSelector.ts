@@ -274,26 +274,6 @@ export class MembershipSelector {
     return this.getMisplacedAssetNoteIds(folderId).length;
   }
 
-  /** Recovery uses the same visible folder hierarchies as ordinary Move, without offering
-   * another misplaced destination. Inbox and Templates are valid note destinations. */
-  public isMisplacedRecoveryDestination(folderId: string, kind: 'note' | 'asset'): boolean {
-    if (this.isEffectivelyArchived(folderId)) return false;
-    let folder = this.vault.getFolder(folderId);
-    while (folder) {
-      if (!this.isVisibleFolder(folder)) return false;
-      if (folder.parentId === null) {
-        return kind === 'asset'
-          ? this.isAssetsStorageFolder(folder)
-          : this.isWorkspaceFolder(folder) || folder.id === this.getInboxFolder()?.id ||
-            folder.id === this.getTemplatesFolder()?.id;
-      }
-      // Only Inbox itself is a note destination, not an arbitrary child of it.
-      if (folder.parentId === this.getInboxFolder()?.id) return false;
-      folder = this.vault.getFolder(folder.parentId);
-    }
-    return false;
-  }
-
   /** Indexed local resources in an ordinary workspace subtree, when assets must stay in Assets. */
   private misplacedWorkspaceAssetFolder(folderId: string): Folder | undefined {
     if (this.assetMovesMayLeaveAssets || !this.isNoteDestinationFolder(folderId)) return undefined;

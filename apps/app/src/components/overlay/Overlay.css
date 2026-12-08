@@ -14,11 +14,6 @@
   --overlay-scrim-strong: rgba(20, 20, 20, 0.8);
 }
 
-/* A destination picker opened by a Toast must cover that Toast's hit area. */
-.overlay:has(.move-destination-picker--above-toast) {
-  z-index: calc(var(--z-toast) + 1);
-}
-
 .overlay__backdrop {
   position: absolute;
   inset: 0;
