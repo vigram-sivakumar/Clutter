@@ -6,6 +6,8 @@ export interface ToastInput {
   readonly text: ToastMessage['text'];
   /** Default `default`. An `error` or `danger` is announced as an alert and outranks everything else. */
   readonly tone?: ToastMessage['tone'];
+  /** Window-relative placement; defaults to bottom-center. */
+  readonly position?: ToastMessage['position'];
   /** An offered follow-up ("Undo", "Open"). A toast with one is not replaced by a routine confirmation. */
   readonly action?: ToastMessage['action'];
   /** A second follow-up beside `action` ("Retry" and "Remove"). */
@@ -80,6 +82,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
       id,
       text: input.text,
       tone: input.tone ?? 'default',
+      ...(input.position ? { position: input.position } : {}),
       ...(input.action ? { action: input.action } : {}),
       ...(input.action && input.secondaryAction ? { secondaryAction: input.secondaryAction } : {}),
       ...(input.durationMs !== undefined ? { durationMs: input.durationMs } : {}),

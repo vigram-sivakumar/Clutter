@@ -1,8 +1,7 @@
 .toast {
   position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: 40px;
+  --toast-translate-x: -50%;
+  transform: translateX(var(--toast-translate-x));
   /* Never wider than this, or than the window; a long name inside is truncated (see `.toast__name`). */
   max-width: min(480px, calc(100vw - 32px));
   z-index: var(--z-toast);
@@ -28,6 +27,17 @@
   animation: toast-enter var(--duration-interaction) var(--easing-interaction)
     both;
 }
+.toast--bottom-center {
+  left: 50%;
+  bottom: 40px;
+}
+
+.toast--bottom-right {
+  --toast-translate-x: 0px;
+  right: var(--space-16);
+  bottom: var(--space-16);
+}
+
 /* The message never wraps: if it is too long for the toast it is cut with an ellipsis. */
 .toast__message {
   min-width: 0;
@@ -67,28 +77,28 @@
   pointer-events: none;
 }
 
-/* The centering translateX is part of every frame: the animation replaces the element's transform. */
+/* Both positions use the same animation; keep the placement's horizontal offset in every frame. */
 @keyframes toast-enter {
   from {
     opacity: 0;
-    transform: translateX(-50%) translateY(var(--space-8));
+    transform: translateX(var(--toast-translate-x)) translateY(var(--space-8));
   }
 
   to {
     opacity: 1;
-    transform: translateX(-50%) translateY(0);
+    transform: translateX(var(--toast-translate-x)) translateY(0);
   }
 }
 
 @keyframes toast-exit {
   from {
     opacity: 1;
-    transform: translateX(-50%) translateY(0);
+    transform: translateX(var(--toast-translate-x)) translateY(0);
   }
 
   to {
     opacity: 0;
-    transform: translateX(-50%) translateY(var(--space-8));
+    transform: translateX(var(--toast-translate-x)) translateY(var(--space-8));
   }
 }
 

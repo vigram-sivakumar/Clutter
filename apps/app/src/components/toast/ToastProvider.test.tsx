@@ -36,6 +36,16 @@ describe('ToastProvider', () => {
     expect(screen.getByRole('status').textContent).toBe('Second');
   });
 
+  it('passes placement through show and defaults subsequent messages to bottom-center', () => {
+    mount();
+    act(() => void api.show({ text: 'Right', position: 'bottom-right' }));
+    expect(screen.getByRole('status').classList.contains('toast--bottom-right')).toBe(true);
+    act(() => void api.show({ text: 'Centre' }));
+    expect(screen.getByRole('status').classList.contains('toast--bottom-center')).toBe(true);
+    expect(screen.getByRole('status').classList.contains('toast--bottom-right')).toBe(false);
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+
   it('does not let a routine toast replace an error', () => {
     mount();
     act(() => void api.fail('Couldn’t archive this note'));

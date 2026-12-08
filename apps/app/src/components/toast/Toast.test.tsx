@@ -16,6 +16,31 @@ describe('Toast', () => {
     expect(container.innerHTML).toBe('');
   });
 
+  it('defaults to bottom-center and supports bottom-right without changing the message', () => {
+    const onDismiss = vi.fn();
+    const { rerender } = render(<Toast toast={{ id: 1, text: 'Saved', tone: 'default' }} onDismiss={onDismiss} />);
+    expect(screen.getByRole('status').classList.contains('toast--bottom-center')).toBe(true);
+    rerender(<Toast toast={{ id: 2, text: 'Saved', tone: 'default', position: 'bottom-right' }} onDismiss={onDismiss} />);
+    expect(screen.getByRole('status').classList.contains('toast--bottom-right')).toBe(true);
+    expect(screen.getByRole('status').classList.contains('toast--bottom-center')).toBe(false);
+  });
+
+  it('retains its position during exit', () => {
+    const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue({ animationName: 'toast-exit' } as CSSStyleDeclaration);
+    try {
+      const onDismiss = vi.fn();
+      const { rerender } = render(<Toast toast={{ id: 1, text: 'Saved', tone: 'default', position: 'bottom-right' }} onDismiss={onDismiss} />);
+      rerender(<Toast toast={null} onDismiss={onDismiss} />);
+      const leaving = screen.getByText('Saved').closest('.toast') as HTMLElement;
+      expect(leaving.classList.contains('toast--bottom-right')).toBe(true);
+      expect(leaving.classList.contains('toast--leaving')).toBe(true);
+      fireEvent.animationEnd(leaving);
+      expect(screen.queryByText('Saved')).toBeNull();
+    } finally {
+      style.mockRestore();
+    }
+  });
+
   it('shows the message and dismisses after the duration', () => {
     const onDismiss = vi.fn();
     render(<Toast toast={{ id: 1, text: 'Saved to vault', tone: 'default' }} onDismiss={onDismiss} durationMs={1000} />);

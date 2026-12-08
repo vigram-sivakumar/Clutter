@@ -8,6 +8,8 @@ export interface ToastAction {
   readonly onAction: () => void;
 }
 
+export type ToastPosition = 'bottom-center' | 'bottom-right';
+
 export interface ToastMessage {
   /** Changes per toast, so a new toast restarts the dismiss timer even when its text repeats. */
   readonly id: number;
@@ -19,6 +21,8 @@ export interface ToastMessage {
   readonly text: ReactNode;
   /** `danger` is an error in the danger colour; it is announced as an alert like `error`. */
   readonly tone: 'default' | 'error' | 'danger';
+  /** Window-relative placement; defaults to bottom-center. */
+  readonly position?: ToastPosition;
   /** An optional follow-up the toast offers ("Open", "Undo"); pressing it also dismisses the toast. */
   readonly action?: ToastAction;
   /**
@@ -132,7 +136,7 @@ export function Toast({ toast, onDismiss, durationMs }: ToastProps) {
   return createPortal(
     <div
       ref={ref}
-      className={`toast toast--${visible.tone}${action ? ' toast--with-action' : ''}${leaving ? ' toast--leaving' : ''}`}
+      className={`toast toast--${visible.position ?? 'bottom-center'} toast--${visible.tone}${action ? ' toast--with-action' : ''}${leaving ? ' toast--leaving' : ''}`}
       role={isError ? 'alert' : 'status'}
       aria-live={isError ? 'assertive' : 'polite'}
       aria-hidden={leaving || undefined}
