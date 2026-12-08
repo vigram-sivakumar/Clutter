@@ -11,11 +11,11 @@ export function AutoRecoverMisplacedContentSetting({ source, kind }: { source?: 
     source?.subscribe ?? noopSubscribe,
     () => (note ? source?.getAutoRecoverMisplacedNotes() : source?.getAutoRecoverMisplacedAssets()) ?? false
   );
-  const title = note ? 'Automatically move misplaced notes to Inbox' : 'Automatically move misplaced assets to Assets';
+  const title = note ? 'Move notes to Inbox' : 'Move files to Assets';
   return (
     <SettingsEntry
       title={title}
-      description={note ? 'Move notes found in Assets to Inbox when opening this Space' : 'Move assets found in regular folders to Assets when opening this Space, unless assets are allowed in those folders'}
+      description={note ? 'Recover notes found in Assets when the Space opens' : 'Recover assets found in regular folders when the Space opens'}
       trailing={
         <Switch aria-label={title} isChecked={enabled}
           onCheckedChange={checked => note ? source?.setAutoRecoverMisplacedNotes(checked) : source?.setAutoRecoverMisplacedAssets(checked)} />
