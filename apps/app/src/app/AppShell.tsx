@@ -396,6 +396,8 @@ function AppShellContent() {
   const confirmUnsavedClose = useCallback((count: number) => confirmUnsaved(count, 'close'), [confirmUnsaved]);
   // Sparkle is enabled only for direct-distribution builds, never for App Store or ordinary dev.
   const sparkleEnabled = import.meta.env.VITE_CLUTTER_SPARKLE_UPDATES === '1' && isTauri();
+  // Temporary UI preview on this design branch; never enabled in release builds or test mode.
+  const previewUpdateAlert = import.meta.env.DEV && import.meta.env.MODE === 'development' && !sparkleEnabled;
   const [sparkleUpdateVersion, setSparkleUpdateVersion] = useState<string>();
   const [sparkleRestartPhase, setSparkleRestartPhase] = useState<'installing' | 'restart_retry'>();
   const sparkleRestartBusyRef = useRef(false);
@@ -1662,9 +1664,10 @@ function AppShellContent() {
           application={application}
           narrowSidebarOverride={narrowSidebarOverride}
           onNarrowSidebarOverrideChange={setNarrowSidebarOverride}
-          updateVersion={sparkleEnabled ? sparkleUpdateVersion : undefined}
+          updateVersion={sparkleEnabled ? sparkleUpdateVersion : previewUpdateAlert ? '0.0.19 (preview)' : undefined}
           onRestartUpdate={() => {
             if (sparkleEnabled) void sparkleAction('restart').catch(reportSparkleFailure);
+             else if (previewUpdateAlert) toast.show({ text: 'Update preview — no installation started' });
           }}
         />
         </SnapshotConsumerContext.Provider>
