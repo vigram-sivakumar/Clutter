@@ -286,9 +286,9 @@ describe('shared accent foreground contract', () => {
     expect(themeCss).toMatch(/\[data-theme='dark'\]\s*\{[^}]*--accent-muted:\s*var\(--brand-700\);/);
     expect(themeCss).toMatch(/\[data-theme='light'\]\s*\{[^}]*--accent-muted:\s*var\(--brand-300\);/);
     expect(handles).toMatch(/\.cm-table-column-handle-hit:hover ~ \.cm-table-column-handle,\s*\.cm-table-row-handle-hit:hover ~ \.cm-table-row-handle,\s*\.cm-table-column-selected \.cm-table-column-handle,\s*\.cm-table-row-selected \.cm-table-row-handle\s*\{\s*background:\s*var\(--border-accent\);/);
-    for (const axis of ['column', 'row']) {
-      expect(handles).toMatch(new RegExp('\\.cm-table-' + axis + '-handle-icon\\s*\\{[^}]*color:\\s*var\\(--foreground-on-brand\\);\\s*background:\\s*var\\(--border-accent\\)'));
-    }
+    expect(handles).toMatch(/\.cm-table-column-handle-button,\s*\.cm-table-row-handle-button\s*\{[^}]*color:\s*var\(--foreground-on-brand\);\s*background:\s*var\(--border-accent\);\s*box-shadow:\s*0 0 0 3px var\(--surface-primary\);/);
+    expect(handles).toMatch(/\.cm-table-column-handle-icon,\s*\.cm-table-row-handle-icon\s*\{\s*display:\s*block;\s*width:\s*100%;\s*height:\s*100%;\s*\}/);
+    expect(handles).toMatch(/\.cm-table-drag-ghost :is\(\.cm-table-column-handle-button, \.cm-table-row-handle-button\)\s*\{[^}]*visibility:\s*visible;[^}]*scale\(1\)/);
     for (const path of [
       'shared/icon/svg/checkbox-checked.svg',
       'shared/icon/svg/checkbox-indeterminate.svg',

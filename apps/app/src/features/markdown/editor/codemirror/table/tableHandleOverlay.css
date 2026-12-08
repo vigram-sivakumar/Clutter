@@ -122,157 +122,60 @@
   box-shadow: 0 0 0 3px var(--surface-primary);
 }
 
-/* Centers on the bar's own box via `position: absolute` + `translate`,
- * not flex on the bar itself — the bar already qualifies as this wrapper's
- * containing block (any `position` other than `static` does, and the bar
- * is `position: absolute` from the shared rule above). */
-.cm-table-column-handle-button {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-}
-
-/*
- * Hidden by default, overriding the `visibility: visible` it would
- * otherwise just inherit from its own parent bar (`.cm-table-handle-visible`,
- * above) — the icon needs a *narrower* trigger than the bar: showing only
- * while the pointer is actually over the handle's own hit-box, or while
- * this column is the current selection — never merely because some other
- * cell in the column is hovered without being selected. Two rules below,
- * one per condition, both purely CSS:
- *
- * - Hover: `.cm-table-column-handle-hit:hover` (a preceding sibling, not an
- *   ancestor — hence the sibling combinator, not a descendant one). No JS
- *   state needed: the hit-box only ever has `pointer-events: auto` (and so
- *   can only ever match `:hover`) while the bar is already visible, which
- *   is exactly the same gating this needs.
- * - Selected: `.cm-table-column-selected` — `tableWidget.ts`'s own
- *   `buildRow()` already adds this class to every cell (header included)
- *   in the selected column; the handle lives in that same header cell, so
- *   this is a plain ancestor match, no new state of any kind.
- */
-/*
- * Scale in/out, not a plain visibility snap — `visibility` still gates
- * hit-testing/hover exactly as before (an invisible icon must never be
- * clickable), but `transition-behavior: allow-discrete` lets it join the
- * `transform` transition instead of flipping instantly: going *to* hidden,
- * the browser holds `visibility: visible` for the transition's full
- * duration (so the scale-down actually plays) and only flips at the very
- * end; going *to* visible, it flips at the very start. Declared once, here
- * — none of the states below need their own `transition`, only their own
- * end-state `transform`/`visibility`.
- */
-.cm-table-column-handle-icon {
-  width: 30px;
-  height: 12px;
-  visibility: hidden;
-  border-radius: var(--space-4);
-  color: var(--foreground-on-brand);
-  background: var(--border-accent);
-  box-shadow: 0 0 0 3px var(--surface-primary);
-  transform: scale(0);
-  transition:
-    transform 120ms ease,
-    visibility 120ms allow-discrete;
-}
-.cm-table-column-handle-hit:hover
-  ~ .cm-table-column-handle
-  .cm-table-column-handle-icon,
-.cm-table-column-selected .cm-table-column-handle-icon {
-  visibility: visible;
-  transform: scale(1);
-}
-/* The drag ghost clones only the bar (`tableDragGhost.ts`), never its own
- * `-hit` sibling — there is nothing there for the rule above to ever match
- * against, so without this the icon would stay hidden for a ghost's entire
- * lifetime. The ghost is a decorative, transient clone with no live hover
- * state of its own to gate on; it should simply always show the icon it
- * was cloned with — `scale(1)` too, or it would render at the base rule's
- * own `scale(0)` (this rule doesn't otherwise touch `transform` at all). */
-.cm-table-drag-ghost .cm-table-column-handle-icon {
-  visibility: visible;
-  transform: scale(1);
-}
-
-/*
- * While a drag is materialized (`tableHandleOverlay.ts`'s own
- * `cm-table-dragging-active`, set on `wrapper` for exactly that duration),
- * the source header's own icon must not keep painting just because this
- * column happens to be selected — `.cm-table-column-selected` stays on the
- * header cell the whole time (nothing re-renders until drop), and the
- * selected-column rule above gives the icon its own explicit `visibility`,
- * which would otherwise win over the bar's own inherited `hidden`. Scoped
- * to `th` specifically — the only place a *real* column handle ever lives
- * (`createColumnHandlePair`, that file) — so this never matches inside the
- * ghost (a plain sibling `<div>` of `.cm-table-scroll`, never inside any
- * real `<th>`/`<td>`) and so never needs `!important` to coexist with the
- * ghost's own always-visible rule above.
- */
-.cm-table-wrapper.cm-table-dragging-active th .cm-table-column-handle-icon {
-  visibility: hidden;
-  transform: scale(0);
-  transition: none;
-}
-
-/* Mirrors `.cm-table-column-handle-button` verbatim, for the row axis. */
+/* The expanded handle is an HTML box, not an SVG paint surface. This
+ * keeps its page-coloured cutout ring reliable in WebKit and lets the
+ * background, glyph and ring scale together. Both axes share the same
+ * recipe; only their width and orientation differ. The hit sibling
+ * remains the sole pointer target. */
+.cm-table-column-handle-button,
 .cm-table-row-handle-button {
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%);
-}
-
-/*
- * Same SVG glyph markup as `.cm-table-column-handle-icon` — byte-for-byte
- * identical `<circle>` geometry (`ROW_HANDLE_ICON_SVG`/`COLUMN_HANDLE_ICON_SVG`,
- * `tableHandleOverlay.ts`) — visually rotated 90deg here so the landscape
- * three-dot glyph reads as a portrait one, matching the row handle's own
- * vertical orientation. This element's own box/colors are styled
- * independently below, not kept in lockstep with the column icon's own.
- * Rotation is purely visual (`transform`, not a layout property): the
- * element's own box keeps its own width/height for centering purposes, so
- * `.cm-table-row-handle-button`'s `translate(-50%, -50%)` still centers it
- * correctly on the bar.
- */
-.cm-table-row-handle-icon {
-  width: 24px;
   height: 12px;
   visibility: hidden;
   border-radius: var(--space-4);
   color: var(--foreground-on-brand);
   background: var(--border-accent);
   box-shadow: 0 0 0 3px var(--surface-primary);
-  /* `rotate()` for orientation, `scale()` for the show/hide transition —
-   * combined in one `transform`, since setting it again anywhere below
-   * would replace, not add to, this value. Mirrors the column icon's own
-   * transition declaration verbatim otherwise. */
-  transform: rotate(90deg) scale(0);
+  transform: translate(-50%, -50%) rotate(var(--handle-rotation)) scale(0);
   transition:
     transform 120ms ease,
     visibility 120ms allow-discrete;
 }
-.cm-table-row-handle-hit:hover ~ .cm-table-row-handle .cm-table-row-handle-icon,
-.cm-table-row-selected .cm-table-row-handle-icon {
-  visibility: visible;
-  transform: rotate(90deg) scale(1);
+.cm-table-column-handle-button {
+  --handle-rotation: 0deg;
+  width: 30px;
 }
-/* Mirrors the column ghost's own always-visible override, verbatim. */
-.cm-table-drag-ghost .cm-table-row-handle-icon {
-  visibility: visible;
-  transform: rotate(90deg) scale(1);
+.cm-table-row-handle-button {
+  --handle-rotation: 90deg;
+  width: 24px;
+}
+.cm-table-column-handle-icon,
+.cm-table-row-handle-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-/*
- * Mirrors the column axis's own drag-time suppression rule — `tr` is this
- * axis's equivalent of `th`: the only place a *real* row handle ever lives
- * (`createRowHandlePair`, every row's own first cell, itself always inside
- * a `<tr>`) and, like `th`, never an ancestor of the ghost (a plain sibling
- * `<div>` of `.cm-table-scroll`).
- */
-.cm-table-wrapper.cm-table-dragging-active tr .cm-table-row-handle-icon {
+/* Expand only on direct handle hover, axis selection or the drag ghost.
+ * The existing visible-bar and hit-box ownership stays unchanged. */
+.cm-table-column-handle-hit:hover ~ .cm-table-column-handle .cm-table-column-handle-button,
+.cm-table-column-selected .cm-table-column-handle-button,
+.cm-table-row-handle-hit:hover ~ .cm-table-row-handle .cm-table-row-handle-button,
+.cm-table-row-selected .cm-table-row-handle-button,
+.cm-table-drag-ghost :is(.cm-table-column-handle-button, .cm-table-row-handle-button) {
+  visibility: visible;
+  transform: translate(-50%, -50%) rotate(var(--handle-rotation)) scale(1);
+}
+
+/* The real handles disappear during materialized drags; the cloned
+ * handle on the ghost retains the same expanded HTML surface. */
+.cm-table-wrapper.cm-table-dragging-active :is(th, td) :is(
+  .cm-table-column-handle-button, .cm-table-row-handle-button
+) {
   visibility: hidden;
-  transform: rotate(90deg) scale(0);
+  transform: translate(-50%, -50%) rotate(var(--handle-rotation)) scale(0);
   transition: none;
 }
 /* Suppress the actual live handle boxes and their shadows immediately.

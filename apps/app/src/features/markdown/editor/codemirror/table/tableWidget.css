@@ -478,7 +478,8 @@
 .cm-editor .cm-table-wrapper--auto-widths .cm-table-scroll {
   /* One reservation for all controls. The border-box expansion offsets
    * the inline padding, keeping the table aligned with its projection wrapper. */
-  --cm-table-handle-gutter: 8px;
+  /* 6px half-height + 3px ring + 1px edge offset: do not clip the expanded handle. */
+  --cm-table-handle-gutter: 10px;
   --cm-table-inline-clearance: calc(
     2 * var(--cm-table-handle-gutter) + var(--cm-table-add-column-space)
   );

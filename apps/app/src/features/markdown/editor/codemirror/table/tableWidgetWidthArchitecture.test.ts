@@ -51,6 +51,7 @@ describe('automatic table sizing stylesheet', () => {
     const scroll = rule('.cm-editor .cm-table-wrapper--auto-widths .cm-table-scroll');
     expect(scroll).toContain('overflow-x: auto');
     expect(scroll).toContain('box-sizing: border-box');
+    expect(scroll).toContain('--cm-table-handle-gutter: 10px;');
     expect(scroll).toContain('padding-inline-start: var(--cm-table-handle-gutter)');
     expect(scroll).toContain('padding-block-start: var(--cm-table-handle-gutter)');
     expect(scroll).not.toContain('margin-block-start');
