@@ -32,34 +32,34 @@ describe('misplaced content Toast appearance', () => {
     return { ...hook, setCount: (next: number) => { count = next; } };
   }
 
-  it('waits 1200ms, uses the latest count, and stays persistent', () => {
+  it('shows immediately, updates the count, and stays persistent', () => {
     const hook = setup();
-    act(() => { vi.advanceTimersByTime(600); });
-    hook.setCount(3);
-    hook.rerender({ folderId: 'folder-a' });
-    act(() => { vi.advanceTimersByTime(599); });
-    expect(toast.show).not.toHaveBeenCalled();
-    act(() => { vi.advanceTimersByTime(1); });
     expect(toast.show).toHaveBeenCalledTimes(1);
     expect(toast.show).toHaveBeenCalledWith(expect.objectContaining({
-      title: '3 notes found in this folder',
+      title: '2 notes found in this folder',
       position: 'bottom-right',
       isDismissable: false,
     }));
-    hook.setCount(1);
+    hook.setCount(3);
     hook.rerender({ folderId: 'folder-a' });
+    expect(toast.show).toHaveBeenCalledTimes(2);
+    expect(toast.show).toHaveBeenLastCalledWith(expect.objectContaining({
+      title: '3 notes found in this folder',
+    }));
+    hook.setCount(0);
+    hook.rerender({ folderId: 'folder-a' });
+    expect(toast.dismiss).toHaveBeenCalledWith(1);
+    expect(toast.show).toHaveBeenCalledTimes(2);
+    act(() => { vi.advanceTimersByTime(1200); });
     expect(toast.show).toHaveBeenCalledTimes(2);
   });
 
-  it('cancels on navigation and starts a fresh delay for the new folder', () => {
+  it('dismisses on navigation and shows immediately on return', () => {
     const hook = setup();
-    act(() => { vi.advanceTimersByTime(1000); });
-    hook.rerender({ folderId: 'folder-b' });
-    act(() => { vi.advanceTimersByTime(1199); });
-    expect(toast.show).not.toHaveBeenCalled();
-    act(() => { vi.advanceTimersByTime(1); });
     expect(toast.show).toHaveBeenCalledTimes(1);
     hook.rerender({ folderId: undefined });
     expect(toast.dismiss).toHaveBeenCalledWith(1);
+    hook.rerender({ folderId: 'folder-b' });
+    expect(toast.show).toHaveBeenCalledTimes(2);
   });
 });

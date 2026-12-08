@@ -155,10 +155,10 @@ describe('Assets misplaced note recovery', () => {
     await application.folderOperations.open(images.id);
     renderLayout(application);
     await flush();
-    await waitFor(() => expect(notice()?.textContent).toContain('2 notes found in this folder'), { timeout: 3000 });
+    await waitFor(() => expect(notice()?.textContent).toContain('2 notes found in this folder'));
     expect(notice()).toHaveClass('toast--horizontal');
     expect(moveButton()?.textContent).toBe('Move to Inbox');
-    expect(moveButton()).toHaveClass('button--primary', 'button--small');
+    expect(moveButton()).toHaveClass('button--filled', 'button--small');
     expect(moveButton()?.querySelector('[data-icon="arrowDownRight"]')).not.toBeNull();
     expect(within(notice()!).getAllByRole('button')).toHaveLength(1);
     expect(moveButton()).toBeEnabled();
@@ -181,7 +181,7 @@ describe('Assets misplaced note recovery', () => {
     application.navigation.openAssets();
     renderLayout(application);
     await flush();
-    await waitFor(() => expect(notice()?.textContent).toContain('3 notes found in Assets'), { timeout: 3000 });
+    await waitFor(() => expect(notice()?.textContent).toContain('3 notes found in Assets'));
     fireEvent.click(moveButton()!);
     await waitFor(() => {
       expect(document.querySelector('.toast--bottom-center.toast--danger')?.textContent).toContain('Couldn’t move 1 note to Inbox');
@@ -208,9 +208,9 @@ describe('Misplaced workspace asset recovery', () => {
     await application.folderOperations.open(docs.id);
     renderLayout(application);
     await flush();
-    await waitFor(() => expect(notice()?.textContent).toContain('2 assets found in this folder'), { timeout: 3000 });
+    await waitFor(() => expect(notice()?.textContent).toContain('2 assets found in this folder'));
     expect(moveButton()?.textContent).toBe('Move to Assets');
-    expect(moveButton()).toHaveClass('button--primary', 'button--small');
+    expect(moveButton()).toHaveClass('button--filled', 'button--small');
     expect(moveButton()?.querySelector('[data-icon="arrowDownRight"]')).not.toBeNull();
     fireEvent.click(moveButton()!);
     await waitFor(() => expect(application.membershipSelector.countMisplacedWorkspaceAssets(docs.id)).toBe(0));
