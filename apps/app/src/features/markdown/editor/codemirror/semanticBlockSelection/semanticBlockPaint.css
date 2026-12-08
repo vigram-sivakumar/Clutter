@@ -100,3 +100,10 @@
   background: var(--surface-selected-accent);
   pointer-events: none;
 }
+
+/* Read-only roots can receive keyboard focus for selection and copying,
+ * not a visible insertion caret. Keep native and semantic range paint. */
+.cm-editor[data-semantic-block-selection]:has(> .cm-scroller > .cm-content[contenteditable='false'])
+  > .cm-scroller > .cm-cursorLayer {
+  display: none;
+}

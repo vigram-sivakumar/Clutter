@@ -12,6 +12,9 @@ import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode
 export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Extension {
   return EditorView.domEventHandlers({
     paste(event, view) {
+      // A selectable read-only root still owns clipboard focus, but may
+      // not start a paste or asynchronous asset import.
+      if (view.state.readOnly) { event.preventDefault(); return true; }
       const data = event.clipboardData;
       if (!data || event.defaultPrevented) return false;
       const assets = getPasteAssets();

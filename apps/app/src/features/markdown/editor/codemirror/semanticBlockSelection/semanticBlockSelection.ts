@@ -316,11 +316,6 @@ export function semanticBlockSelection(editable = true): Extension {
         event.preventDefault();
         return true;
       },
-      paste(event, view) {
-        if (!view.state.readOnly) return false;
-        event.preventDefault();
-        return true;
-      },
       dragstart(event, view) {
         if (!inSemanticBlockMode(view.state)) return false;
         event.preventDefault();

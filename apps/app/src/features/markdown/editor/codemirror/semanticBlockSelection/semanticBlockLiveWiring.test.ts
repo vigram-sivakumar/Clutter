@@ -1094,6 +1094,23 @@ describe('read-only top-level semantic selection', () => {
     expect(view.state.doc.toString()).toBe(doc);
   });
 
+  it('supports progressive select-all and arrow selection without mutation bindings', () => {
+    const view = mountReadOnlyRoot('One\n\nTwo');
+    view.dispatch({ selection: { anchor: 1 } });
+    view.focus();
+    const press = (key: string, modifiers: KeyboardEventInit = {}) =>
+      runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers }), 'editor');
+    expect(press('Escape')).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(press('ArrowDown')).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('Two');
+    expect(press('ArrowUp', { shiftKey: true })).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.length).toBe(2);
+    expect(press('Escape')).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe('One\n\nTwo');
+  });
+
   it('retains the selection capability during live mode changes', () => {
     const view = mountReadOnlyRoot('One\n\nTwo');
     const options = { ...required, hostPageId: 'readonly-root' };

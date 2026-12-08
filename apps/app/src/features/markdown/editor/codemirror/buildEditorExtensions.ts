@@ -320,7 +320,7 @@ function buildModeExtensions(options: BuildEditorExtensionsOptions, selectableRo
   ];
 
   if (readOnly) return selectableRoot
-    ? { before: [tableRootSelectionSnap(), semanticBlockSelection(false), EditorView.contentAttributes.of({ tabindex: '0' })], table, after: [] }
+    ? { before: [tableRootSelectionSnap(), semanticBlockSelection(false), pasteRouting(() => undefined), EditorView.contentAttributes.of({ tabindex: '0' })], table, after: [] }
     : { before: [], table, after: [tableRootSelectionSnap()] };
 
   const before: Extension[] = [
