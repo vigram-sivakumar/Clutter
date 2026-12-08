@@ -9,6 +9,8 @@ on:
       - 'testing/**'
       # Owner-approved snapshot batch: full verification is manual at promotion.
       - '!testing/collection-card-presentation'
+      # Owner-approved: scroll diagnosis only until merge preparation.
+      - '!testing/editor-block-scroll'
   pull_request:
     branches: [main]
   workflow_dispatch:

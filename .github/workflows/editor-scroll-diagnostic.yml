@@ -1,0 +1,34 @@
+name: Editor scroll diagnostic
+on:
+  push:
+    branches: [testing/editor-block-scroll]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: editor-scroll-diagnostic-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native-scroll:
+    if: ${{ github.event.repository.private == false && github.ref == 'refs/heads/testing/editor-block-scroll' }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Native environment
+        run: |
+          git rev-parse HEAD
+          uname -m
+          test "$(uname -m)" = arm64
+          sw_vers
+          xcodebuild -version
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build isolated real app and capture editor scroll trace
+        run: bash packages/automation/editor-scroll/run-hosted.sh
