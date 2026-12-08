@@ -1,7 +1,7 @@
 .alert {
   display: flex;
   flex-direction: column;
-  background: var(--surface-layer);
+  background: var(--surface-raised);
   border-radius: var(--radius-xl);
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
   overflow: hidden;
@@ -71,7 +71,6 @@
 .alert--collapsed {
   display: grid;
   grid-template-rows: auto 0fr;
-  background: var(--surface-layer);
   transition:
     grid-template-rows 220ms var(--easing-interaction),
     background-color 220ms var(--easing-interaction);
