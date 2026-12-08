@@ -236,13 +236,7 @@ export function assertNoteCreationAllowed(vaultRoot: string, absolutePath: strin
 }
 
 export function moveZoneOfPath(vaultRoot: string, path: string): MoveZone {
-  const assets = `${vaultRoot}/${ASSETS_DIRECTORY_NAME}`;
-
-  if (path === assets || VaultPath.isDescendantOf(path, assets)) {
-    return 'assets';
-  }
-
-  return 'workspace';
+  return isAssetsStoragePath(vaultRoot, path) ? 'assets' : 'workspace';
 }
 
 /**
