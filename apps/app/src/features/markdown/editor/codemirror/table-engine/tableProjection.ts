@@ -1,4 +1,6 @@
 import { markBlockRange } from '../blockRangeSelection';
+import { selectAtomicBlock } from '../semanticBlockSelection/semanticBlockMode';
+import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import '../table/tableWidget.css';
 import plusIcon from '@shared/icon/svg/plus.svg?raw';
 import { tableCellEditor, tableEngineIntegration } from './tableCellEditor';
@@ -175,6 +177,7 @@ export class TableProjection extends WidgetType {
         select: (axis, index) => controller()?.selectAxis(from(), axis === 'row' ? { row: index, col: 0 } : { row: 0, col: index }, axis) ?? false,
         move: (axis, index, to) => controller()?.axisCommand(selection(axis, index),
           axis === 'row' ? { kind: 'moveRow', from: index, to } : { kind: 'moveColumn', from: index, to }) ?? false,
+        activeCell: () => controller()?.currentActiveCell(from()) ?? null,
         selected: axis => {
           const current = controller()?.currentAxisSelection();
           if (!current || current.tableFrom !== from()) return null;
@@ -224,6 +227,19 @@ export class TableProjection extends WidgetType {
         root.removeEventListener('pointerdown', pointerDown, true);
         root.removeEventListener('click', click, true);
         view.plugin(tableCellEditor)?.cancelDrag(root);
+      });
+    } else {
+      // Static top-level tables may select their Markdown as a block. A
+      // rendered link consumes its own press first; passive previews have
+      // no semantic mode and retain their original behavior.
+      root.addEventListener('mousedown', event => {
+        if (event.button !== 0 || event.defaultPrevented || !(event.target instanceof Element) ||
+            event.target.closest('button, a, input, textarea, [role="button"]')) return;
+        const from = Number(root.dataset.tableFrom);
+        const table = tableAtCaret(view.state, from);
+        if (!table || table.from !== from || !selectAtomicBlock(view, table.from, table.to, event)) return;
+        event.preventDefault();
+        event.stopPropagation();
       });
     }
     return root;

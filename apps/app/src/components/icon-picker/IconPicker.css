@@ -9,9 +9,9 @@
   box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-lg);
 }
 
-.icon-picker[data-tab='image'] {
+/* .icon-picker[data-tab='image'] {
   padding-bottom: var(--space-8);
-}
+} */
 
 .icon-picker__tabs {
   display: flex;
@@ -61,12 +61,17 @@
 .icon-picker__image .image-picker-upload {
   padding-inline: 0;
 }
+.icon-picker__footer-divider {
+  height: var(--space-1);
+  border-radius: var(--radius-xs);
+  background: var(--border-subtle);
+}
 .icon-picker__footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: var(--space-8);
-  border-top: 1px solid var(--border-subtle);
+  /* padding-top: var(--space-8); */
+  /* border-top: 1px solid var(--border-subtle); */
 }
 
 .icon-picker__footer > .button {

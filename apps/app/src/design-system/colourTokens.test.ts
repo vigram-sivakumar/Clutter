@@ -22,7 +22,7 @@ describe('shared foreground colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('keeps exactly eight approved solid foreground roles in each theme', () => {
+  it('keeps exactly nine approved solid foreground roles in each theme', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const themes = [...css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)];
@@ -31,8 +31,8 @@ describe('shared foreground colour contract', () => {
         const values = Object.fromEntries([...body!.matchAll(/--foreground-([\w-]+):\s*([^;]+);/g)]
           .map(([, role, value]) => [role, value?.trim()]));
         expect(values).toEqual(theme === 'dark'
-          ? { primary: 'var(--neutral-75)', secondary: 'var(--neutral-250)', tertiary: 'var(--neutral-400)', 'on-brand': 'var(--neutral-900)', code: '#d95662', danger: '#ec4c5a', 'on-danger': 'white', 'on-calendar': 'white' }
-          : { primary: 'var(--neutral-875)', secondary: 'var(--neutral-650)', tertiary: 'var(--neutral-500)', 'on-brand': 'var(--neutral-0)', code: '#b63f4e', danger: '#c93648', 'on-danger': 'white', 'on-calendar': 'white' });
+          ? { primary: 'var(--neutral-75)', secondary: 'var(--neutral-250)', tertiary: 'var(--neutral-400)', 'on-brand': 'var(--neutral-900)', accent: 'var(--brand-400)', code: '#d95662', danger: '#ec4c5a', 'on-danger': 'white', 'on-calendar': 'white' }
+          : { primary: 'var(--neutral-875)', secondary: 'var(--neutral-650)', tertiary: 'var(--neutral-500)', 'on-brand': 'var(--neutral-0)', accent: 'var(--brand-700)', code: '#b63f4e', danger: '#c93648', 'on-danger': 'white', 'on-calendar': 'white' });
       }
     }
   });
@@ -65,13 +65,14 @@ describe('shared surface colour contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('keeps exactly twelve shared surface roles and preserves independent theme values', () => {
+  it('keeps shared surface roles and independent theme values, including app badge fill', () => {
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
       const expected = {
         primary: ['var(--neutral-0)', 'var(--neutral-900)'],
         secondary: ['var(--neutral-50)', 'var(--neutral-875)'],
-        tertiary: ['var(--neutral-75)', 'var(--neutral-850)'],
+        tertiary: ['var(--neutral-75)', path === join(src, 'design-system/theme.css') ? 'var(--neutral-800)' : 'var(--neutral-850)'],
+        ...(path === join(src, 'design-system/theme.css') ? { 'accent-subtle': ['color-mix(in srgb, var(--surface-brand) 20%, transparent)', 'color-mix(in srgb, var(--surface-brand) 22%, transparent)'] } : {}),
         raised: ['var(--neutral-25)', 'var(--neutral-890)'],
         brand: ['var(--accent)', 'var(--accent)'],
         danger: ['#cf3544', '#d43b4d'],
@@ -79,8 +80,8 @@ describe('shared surface colour contract', () => {
         highlight: ['rgba(255, 210, 0, 0.26)', 'rgba(255, 230, 0, 0.42)'],
         hover: ['rgb(var(--state-base) / var(--state-hover-strength))', 'rgb(var(--state-base) / var(--state-hover-strength))'],
         selected: ['rgb(var(--state-base) / 6%)', 'rgb(var(--state-base) / 6%)'],
-        'selected-accent': ['color-mix( in srgb, var(--surface-brand) 12%, transparent )', 'color-mix( in srgb, var(--surface-brand) 12%, transparent )'],
-        selection: ['color-mix( in srgb, var(--surface-brand) 22%, transparent )', 'color-mix( in srgb, var(--surface-brand) 22%, transparent )'],
+        'selected-accent': Array(2).fill(`color-mix( in srgb, var(--surface-brand) ${path === join(src, 'design-system/theme.css') ? 10 : 12}%, transparent )`),
+        selection: Array(2).fill(`color-mix( in srgb, var(--surface-brand) ${path === join(src, 'design-system/theme.css') ? 38 : 22}%, transparent )`),
       };
       const declarations = [...css.matchAll(/--surface-([\w-]+):\s*([^;]+);/g)];
       expect([...new Set(declarations.map((match) => match[1]))].sort()).toEqual(Object.keys(expected).sort());
@@ -234,7 +235,7 @@ describe('shared border colour contract', () => {
     const cards = readFileSync(join(src, 'features/collection/components/card/CollectionCard.css'), 'utf8');
     expect(cards).not.toContain('.collection-card--empty');
     const entry = readFileSync(join(src, 'features/collection/components/entry/CollectionEntry.css'), 'utf8');
-    expect(cards).toMatch(/\.collection-card\s*\{[^}]*padding:\s*1px;/);
+    expect(cards).toMatch(/\.collection-card\s*\{[^}]*--collection-card-edge-inset:\s*1px;[^}]*padding:\s*var\(--collection-card-edge-inset\);/);
     expect(cards).toMatch(/\.collection-card\s*\{[^}]*box-shadow:\s*var\(--ring-outer\),\s*var\(--shadow-sm\);/);
     expect(cards).toMatch(/\.collection-card::after\s*\{[^}]*box-shadow:\s*var\(--ring-inner\)/);
     expect(entry).not.toMatch(/\.collection-entry--folder-card/);
@@ -280,10 +281,14 @@ describe('shared accent foreground contract', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     expect(read('components/switch/Switch.css')).toMatch(/\.switch--checked \.switch__thumb\s*\{[^}]*background:\s*var\(--neutral-0\)/);
     const handles = read('features/markdown/editor/codemirror/table/tableHandleOverlay.css');
-    expect(handles).toMatch(/\.cm-table-column-handle,\s*\.cm-table-row-handle\s*\{\s*background:\s*var\(--surface-brand\);/);
-    for (const axis of ['column', 'row']) {
-      expect(handles).toMatch(new RegExp('\\.cm-table-' + axis + '-handle-icon\\s*\\{[^}]*color:\\s*var\\(--foreground-on-brand\\);\\s*background:\\s*var\\(--border-accent\\)'));
-    }
+    expect(handles).toMatch(/\.cm-table-column-handle,\s*\.cm-table-row-handle\s*\{\s*background:\s*var\(--accent-muted\);/);
+    const themeCss = read('design-system/theme.css');
+    expect(themeCss).toMatch(/\[data-theme='dark'\]\s*\{[^}]*--accent-muted:\s*var\(--brand-700\);/);
+    expect(themeCss).toMatch(/\[data-theme='light'\]\s*\{[^}]*--accent-muted:\s*var\(--brand-300\);/);
+    expect(handles).toMatch(/\.cm-table-column-handle-hit:hover ~ \.cm-table-column-handle,\s*\.cm-table-row-handle-hit:hover ~ \.cm-table-row-handle,\s*\.cm-table-column-selected \.cm-table-column-handle,\s*\.cm-table-row-selected \.cm-table-row-handle\s*\{\s*background:\s*var\(--border-accent\);/);
+    expect(handles).toMatch(/\.cm-table-column-handle-button,\s*\.cm-table-row-handle-button\s*\{[^}]*color:\s*var\(--foreground-on-brand\);\s*background:\s*var\(--border-accent\);\s*box-shadow:\s*0 0 0 3px var\(--surface-primary\);/);
+    expect(handles).toMatch(/\.cm-table-column-handle-icon,\s*\.cm-table-row-handle-icon\s*\{\s*display:\s*block;\s*width:\s*100%;\s*height:\s*100%;\s*\}/);
+    expect(handles).toMatch(/\.cm-table-drag-ghost :is\(\.cm-table-column-handle-button, \.cm-table-row-handle-button\)\s*\{[^}]*visibility:\s*visible;[^}]*scale\(1\)/);
     for (const path of [
       'shared/icon/svg/checkbox-checked.svg',
       'shared/icon/svg/checkbox-indeterminate.svg',
@@ -441,7 +446,7 @@ describe('shared highlight colour contract', () => {
       const css = readFileSync(path, 'utf8');
       for (const [, , body] of css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)) {
         const value = body!.match(/--surface-selected-accent:\s*([^;]+);/)?.[1]?.replace(/\s+/g, ' ').trim();
-        expect(value).toBe('color-mix( in srgb, var(--surface-brand) 12%, transparent )');
+        expect(value).toBe(`color-mix( in srgb, var(--surface-brand) ${path === join(src, 'design-system/theme.css') ? 10 : 12}%, transparent )`);
       }
     }
     for (const path of [
@@ -502,8 +507,8 @@ describe('shared tag and date colour contract', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     const editor = read('features/markdown/editor/MarkdownEditor.css');
     const preview = read('features/collection/components/note/preview/NotePageCanvas.css');
-    expect(editor).toMatch(/\.cm-editor \.tok-tag\s*\{[^}]*color:\s*var\(--foreground-accent\);[^}]*background:\s*var\(--surface-selected-accent\)/);
-    expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-tag\s*\{[^}]*background:\s*var\(--surface-selected-accent\);[^}]*color:\s*var\(--foreground-accent\)/);
+    expect(editor).toMatch(/\.cm-editor \.tok-tag\s*\{[^}]*color:\s*var\(--accent\);[^}]*background:\s*var\(--surface-accent-subtle\)/);
+    expect(preview).toMatch(/\.note-page-canvas \.rich-markdown-tag\s*\{[^}]*background:\s*var\(--surface-accent-subtle\);[^}]*color:\s*var\(--accent\)/);
     const dateRule = editor.match(/\.cm-editor \.tok-date\s*\{([^}]+)\}/)?.[1]?.replace(/\/\*[\s\S]*?\*\//g, '');
     expect(dateRule).toContain('color: var(--foreground-tertiary);');
     expect(dateRule).not.toMatch(/(?:^|;)\s*background(?:-color)?\s*:/);
@@ -617,13 +622,13 @@ describe('shared pill surface contract', () => {
 
   it('shares the accent tag base and hover strength and preserves the composable Entry hover treatment', () => {
     const editor = readFileSync(join(src, 'features/markdown/editor/MarkdownEditor.css'), 'utf8');
-    expect(editor).toMatch(/\.cm-editor \.tok-tag:hover\s*\{\s*background:\s*color-mix\(\s*in srgb,\s*var\(--surface-selected-accent\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)\s*\);\s*\}/);
+    expect(editor).toMatch(/\.cm-editor \.tok-tag:hover\s*\{\s*background:\s*color-mix\(\s*in srgb,\s*var\(--surface-accent-subtle\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)\s*\);\s*\}/);
     const pill = readFileSync(join(src, 'components/property-list/Pill.css'), 'utf8');
     const avatar = readFileSync(join(src, 'components/space-avatar/SpaceAvatar.css'), 'utf8');
     expect(pill).toMatch(/\.pill\s*\{[^}]*--pill-surface:\s*var\(--surface-tertiary\);[^}]*background-color:\s*var\(--pill-surface\)/);
     expect(pill).toMatch(/\.pill\[role='button'\]:hover\s*\{[^}]*--pill-surface:\s*color-mix\(\s*in srgb,\s*var\(--pill-base\),\s*rgb\(var\(--state-base\)\) var\(--state-hover-strength\)\s*\)/);
     expect(pill).toMatch(/\.entry-force-hover:not\(\.entry-disabled\) \.pill\s*\{[^}]*background:\s*color-mix\(\s*in srgb,\s*var\(--pill-surface\),\s*rgb\(var\(--state-base\)\) 6%\s*\)/);
-    expect(pill).toMatch(/\.pill\.pill--accent-subtle\s*\{[^}]*--pill-base:\s*var\(--surface-selected-accent\);[^}]*color:\s*var\(--foreground-accent\)/);
+    expect(pill).toMatch(/\.pill\.pill--accent-subtle\s*\{[^}]*--pill-base:\s*var\(--surface-accent-subtle\);[^}]*color:\s*var\(--accent\)/);
     expect(pill).toMatch(/\.pill\.pill--accent-solid\s*\{[^}]*--pill-base:\s*var\(--surface-brand\);[^}]*color:\s*var\(--foreground-on-brand\)/);
     for (const path of [join(src, 'design-system/theme.css'), join(site, 'theme.css')]) {
       const css = readFileSync(path, 'utf8');
@@ -816,13 +821,18 @@ describe('document-range selection surface contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('uses the shared 22% selection surface for native text, drawn editor ranges and selected media', () => {
+  it('separates strong native and drawn text selection from subtle semantic blocks and media', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     expect(read('design-system/styles/base.css')).toMatch(/::selection\s*\{\s*background:\s*var\(--surface-selection\)/);
     const editorTheme = read('features/markdown/editor/codemirror/editorTheme.ts');
     expect(editorTheme).toMatch(/'\.cm-selectionBackground':\s*\{\s*background:\s*'var\(--surface-selection\)'/);
     expect(editorTheme).toMatch(/'&\.cm-focused > \.cm-scroller > \.cm-selectionLayer \.cm-selectionBackground':\s*\{\s*background:\s*'var\(--surface-selection\)'/);
-    expect(read('features/markdown/editor/codemirror/blockRangeSelection.css')).toMatch(/background:\s*var\(--surface-selection\);\s*opacity:\s*1;/);
+    const media = read('features/markdown/editor/codemirror/blockRangeSelection.css');
+    const blocks = read('features/markdown/editor/codemirror/semanticBlockSelection/semanticBlockPaint.css');
+    expect(media).toMatch(/background:\s*var\(--surface-selected-accent\);\s*opacity:\s*1;/);
+    expect(blocks).toMatch(/\.cm-semantic-block-bg::before\s*\{[^}]*background:\s*var\(--surface-selected-accent\);/);
+    expect(media).not.toContain('var(--surface-selection)');
+    expect(blocks).not.toContain('var(--surface-selection)');
     expect(read('features/collection/components/collectionTokens.css')).toContain('--collection-selected-surface: rgba(35, 131, 226, 0.15);');
   });
 });

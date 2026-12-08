@@ -6,6 +6,7 @@ import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { edgeScroll, findVerticalScrollAncestor, visibleScrollBounds } from '../selectionDragScroll';
 import { textBlock } from '../fencedCode/fencedCodeBlockGeometry';
 import { concealedMediaSource } from '../blockRangeSelection';
+import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { focusEditorAtPoint } from '../editorBottomClick';
 import { applySemanticSelection, inSemanticBlockMode, leaveSemanticBlockMode, toggleSemanticSelection } from './semanticBlockMode';
 import { semanticBlockSpan, semanticBlocks, atomicBlockForSource, type SemanticBlockRange } from './semanticBlockRanges';
@@ -96,11 +97,15 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
   private gesture: AbortController | null = null;
   private dragging = false;
   private nativePointerPaint: (() => void) | null = null;
+  private widgetPointer = false;
+  private suppressWidgetClick = false;
 
   constructor(private readonly view: EditorView) {
     // Resolve the page ancestor at event time: EditorView may construct
     // its plugins before attaching its own DOM to the React host.
     view.dom.ownerDocument.addEventListener('mousedown', this.begin, true);
+    view.dom.ownerDocument.addEventListener('pointerdown', this.beginWidget, true);
+    view.dom.ownerDocument.addEventListener('click', this.consumeWidgetClick, true);
   }
 
   private hit(event: MouseEvent): SurfaceHit | null {
@@ -191,15 +196,65 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     return !!line && view.contentDOM.contains(line);
   }
 
+  /** Observe a widget press before its own click/selection owner. Do not
+   * consume a press unless it turns into a drag; this preserves controls,
+   * modifier selection, table-cell editing and double-click navigation. */
+  private beginWidget = (event: PointerEvent): void => {
+    this.suppressWidgetClick = false;
+    if (event.button !== 0 || event.defaultPrevented || event.altKey ||
+        event.shiftKey || event.metaKey || event.ctrlKey ||
+        (event.pointerType && event.pointerType !== 'mouse') || event.detail > 1) return;
+    const target = event.target;
+    const view = this.view;
+    if (!(target instanceof Element)) return;
+    const control = target.closest('button, a, input, textarea, select, [role="button"], .cm-media-control, .cm-pdf-control, .cm-fold-toggle');
+    const media = target.closest<HTMLElement>('.cm-media-block[data-block-range-from][data-block-range-to]');
+    let block: SemanticBlockRange | null = null;
+    if (media && media.closest('.cm-editor') === view.dom) {
+      // The image itself is a button; its single/double click already
+      // selects/opens the atom. All other controls keep their own gesture.
+      if (control && !control.matches('.cm-image-button')) return;
+      const source = concealedMediaSource(view, media);
+      if (!source) return;
+      if (!semanticBlocks(view.state)) forceParsing(view, view.state.doc.length, 100);
+      block = atomicBlockForSource(view.state, source);
+    } else {
+      const table = target.closest<HTMLElement>('.cm-table-widget');
+      if (!table || table.closest('.cm-editor') !== view.dom || control ||
+          target.closest('[data-cell], td, th, .cm-table-handle, .cm-table-controls')) return;
+      // Frame gestures only: the existing table controller owns cells,
+      // handles and grid selection in edit mode.
+      if (!semanticBlocks(view.state)) forceParsing(view, view.state.doc.length, 100);
+      const from = Number(table.dataset.tableFrom);
+      const source = tableAtCaret(view.state, from);
+      if (source && source.from === from) block = atomicBlockForSource(view.state, source);
+    }
+    if (block) this.startGesture(event, { block, clickSelect: false, clickFocus: false }, true);
+  };
+
+  private consumeWidgetClick = (event: MouseEvent): void => {
+    if (!this.suppressWidgetClick) return;
+    this.suppressWidgetClick = false;
+    // Keyboard activation (detail 0) is independent of a pointer drag.
+    if (event.detail === 0) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+
   private begin = (event: MouseEvent): void => {
+    if (this.widgetPointer) return;
+    this.startGesture(event);
+  };
+
+  private startGesture(event: MouseEvent, widgetHit?: SurfaceHit, widgetPointer = false): void {
     const view = this.view;
     if (event.button !== 0 || event.defaultPrevented || event.altKey ||
-        view.state.readOnly || view.composing || !view.dom.isConnected ||
+        view.composing || !view.dom.isConnected ||
         hasOpenOverlay() || completionStatus(view.state) !== null) return;
     // Only a single press owns inert/background sweep entry. A double
     // or triple text press remains native but may later drag into block
     // mode and use the same passive marquee observer.
-    const hit = event.detail > 1 ? null : this.hit(event);
+    const hit = widgetHit ?? (event.detail > 1 ? null : this.hit(event));
     const native = !hit && this.observesNativeText(event);
     if (!hit && !native) return;
     const active = inSemanticBlockMode(view.state);
@@ -212,7 +267,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       return;
     }
     this.cancel();
-    if (!native) {
+    if (!native && !widgetPointer) {
       event.preventDefault();
       event.stopPropagation();
     }
@@ -220,9 +275,11 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     if (!win) return;
     const abort = new AbortController();
     this.gesture = abort;
+    this.widgetPointer = widgetPointer;
     const originX = event.clientX, originY = event.clientY;
     const origin = originY - view.documentTop;
     const initialDoc = view.state.doc;
+    const initialReadOnly = view.state.readOnly;
     let x = originX, y = originY, frame = 0;
     let marquee: HTMLElement | null = null;
     const scrollport = findVerticalScrollAncestor(view.scrollDOM);
@@ -275,7 +332,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const tick = () => {
       frame = 0;
       if (abort.signal.aborted || !marquee) return;
-      if (!view.dom.isConnected || view.state.readOnly || view.composing ||
+      if (!view.dom.isConnected || view.state.readOnly !== initialReadOnly || view.composing ||
           view.state.doc !== initialDoc || hasOpenOverlay()) { this.cancel(); return; }
       // A promoted native drag uses CM6's existing autoscroll; never
       // start a second scroll/selection owner for the same gesture.
@@ -315,7 +372,9 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     } else {
       // hit is guaranteed for the actively owned structural gesture.
       if (!hit) { this.cancel(); return; }
-      doc.addEventListener('mousemove', next => {
+      const moveEvent = widgetPointer ? 'pointermove' : 'mousemove';
+      const upEvent = widgetPointer ? 'pointerup' : 'mouseup';
+      doc.addEventListener(moveEvent, next => {
         if (!(next.buttons & 1)) { this.cancel(); return; }
         x = next.clientX; y = next.clientY;
         if (!this.dragging && Math.hypot(x - originX, y - originY) >= DRAG_THRESHOLD) {
@@ -325,41 +384,55 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
           showMarquee();
         }
         if (this.dragging) { drawMarquee(); selectAt(); }
-        next.preventDefault(); next.stopPropagation();
+        if (!widgetPointer || this.dragging) { next.preventDefault(); next.stopPropagation(); }
       }, options);
-      doc.addEventListener('mouseup', next => {
+      doc.addEventListener(upEvent, next => {
         if (next.button !== 0) return;
         const dragged = this.dragging;
         if (dragged) { y = next.clientY; selectAt(); }
         const emptySweep = dragged && !blockSelectionForSweep(view, origin, y - view.documentTop);
         this.cancel();
+        if (widgetPointer && !dragged) return; // existing widget owns its click
+        if (widgetPointer) this.suppressWidgetClick = true;
         if (emptySweep && inSemanticBlockMode(view.state)) leaveSemanticBlockMode(view);
         next.preventDefault(); next.stopPropagation();
-        if (dragged || hit.inertClick || view.state.doc !== initialDoc || view.state.readOnly) return;
+        if (dragged || hit.inertClick || view.state.doc !== initialDoc || view.state.readOnly !== initialReadOnly) return;
         if (hit.clickSelect && hit.block) {
           view.plugin(tableCellEditor)?.close();
           view.focus();
           applySemanticSelection(view, semanticBlockSpan(view.state, hit.block.from, hit.block.from));
         } else {
           if (inSemanticBlockMode(view.state)) leaveSemanticBlockMode(view);
-          if (hit.clickFocus) focusEditorAtPoint(view, originX, originY);
+          if (hit.clickFocus) {
+            if (view.state.readOnly) {
+              // Read mode must never append a line just to place focus.
+              const pos = view.posAtCoords({ x: originX, y: originY }, false);
+              view.dispatch({ selection: { anchor: pos }, userEvent: 'select.pointer' });
+              view.focus();
+            } else focusEditorAtPoint(view, originX, originY);
+          }
         }
       }, options);
+      if (widgetPointer) {
+        doc.addEventListener('pointercancel', () => this.cancel(), options);
+        doc.addEventListener('dragstart', next => next.preventDefault(), options);
+      }
     }
     // Do not let a mouse gesture outlive a native window/focus transition.
     win.addEventListener('blur', () => this.cancel(), { signal: abort.signal });
     abort.signal.addEventListener('abort', hideMarquee, { once: true });
-  };
+  }
 
   private cancel(): void {
     this.gesture?.abort();
     this.gesture = null;
     this.dragging = false;
+    this.widgetPointer = false;
     this.nativePointerPaint = null;
   }
 
   update(update: ViewUpdate): void {
-    if (update.docChanged || update.state.readOnly || update.view.composing ||
+    if (update.docChanged || update.startState.readOnly !== update.state.readOnly || update.view.composing ||
         (update.focusChanged && !update.view.hasFocus) ||
         (this.dragging && update.selectionSet && !inSemanticBlockMode(update.state))) {
       this.cancel();
@@ -378,5 +451,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
   destroy(): void {
     this.cancel();
     this.view.dom.ownerDocument.removeEventListener('mousedown', this.begin, true);
+    this.view.dom.ownerDocument.removeEventListener('pointerdown', this.beginWidget, true);
+    this.view.dom.ownerDocument.removeEventListener('click', this.consumeWidgetClick, true);
   }
 });

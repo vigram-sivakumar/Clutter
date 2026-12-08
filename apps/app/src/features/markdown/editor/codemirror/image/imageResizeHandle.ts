@@ -106,7 +106,12 @@ export function attachImageResizeHandle(
     const cursorClass = side === 'right' ? 'cm-image-resizing-nwse' : 'cm-image-resizing-nesw';
 
     const startBox = container.getBoundingClientRect();
-    const startWidth = startBox.width;
+    // Default full-width media has a paint-only overhang. Start the
+    // resize from the visible pixels, not the smaller caret-safe box.
+    const visualWidth = container.querySelector('.cm-image-button')?.getBoundingClientRect().width;
+    const startWidth = container.hasAttribute('data-media-width-default') && visualWidth
+      ? visualWidth : startBox.width;
+    let moved = false;
     const startHeight = startBox.height;
     const startX = event.clientX;
     const startY = event.clientY;
@@ -122,6 +127,7 @@ export function attachImageResizeHandle(
     document.body.classList.add(cursorClass);
 
     const onMove = (moveEvent: PointerEvent) => {
+      moved = true;
       const rawDeltaX = moveEvent.clientX - startX;
       // Left corner: dragging further left (negative delta) grows the
       // width, mirroring the right corner's further-right convention —
@@ -144,6 +150,7 @@ export function attachImageResizeHandle(
       handle.removeEventListener('pointercancel', onUp);
       document.body.classList.remove('cm-image-resizing-nwse', 'cm-image-resizing-nesw');
 
+      if (!moved) return;
       const finalBox = measureBox(container);
       const finalWidth = Math.max(1, Math.round(finalBox.width));
       const finalHeight = Math.max(1, Math.round(finalBox.height));

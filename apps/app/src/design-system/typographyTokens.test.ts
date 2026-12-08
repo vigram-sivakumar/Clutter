@@ -580,11 +580,11 @@ describe('stable editor header and inline badge geometry', () => {
     expect(tag?.declarations).toContain('padding: var(--md-badge-padding);');
     expect(tag?.declarations).toContain('box-decoration-break: clone;');
     expect(tag?.declarations).toContain('-webkit-box-decoration-break: clone;');
-    expect(tag?.declarations).toContain('background: var(--surface-tertiary);');
+    expect(tag?.declarations).toContain('background: var(--surface-accent-subtle);');
     expect(tag?.declarations).not.toMatch(/(?:^|;)\s*(?:display|height|position):/);
     const previewTag = [...cssRules('features/collection/components/note/preview/NotePageCanvas.css')].find(({ selectors }) => selectors.trim() === '.note-page-canvas .rich-markdown-tag');
     expect(previewTag?.declarations).toContain('font-size: 0.9em;');
-    expect(previewTag?.declarations).toContain('background: var(--surface-selected-accent);');
+    expect(previewTag?.declarations).toContain('background: var(--surface-accent-subtle);');
   });
 });
 
@@ -663,7 +663,7 @@ describe('semantic block surface geometry', () => {
   it('shares root fallback and semantic media halo and compensates only default media caret reserve', () => {
     const halo = [...cssRules(object)].find(rule => rule.selectors.includes('.cm-media-block.cm-embed-object-selected::after'));
     expect(halo?.selectors).toContain('.cm-media-block.cm-block-range-selected::after');
-    expect(halo?.declarations).toContain('background: var(--surface-selection);');
+    expect(halo?.declarations).toContain('background: var(--surface-selected-accent);');
     expect(halo?.declarations).toContain('opacity: 1;');
     expect(halo?.declarations).toContain('var(--md-local-card-start-reserve, 0px)');
     expect(halo?.declarations).toContain('var(--md-local-card-end-reserve, 0px)');
@@ -701,6 +701,12 @@ describe('semantic block surface geometry', () => {
     expect(card?.selectors).toContain('.cm-media-block:is(.cm-note-embed, .cm-invalid-embed, .cm-pdf-embed-container)::before');
     expect(card?.declarations).toContain('inset-inline-start: calc(-1 * (var(--md-block-card-overhang) + var(--md-local-card-start-reserve, 0px)));');
     for (const rule of rules) {
+      if (rule.selectors.includes('[data-media-width-default] > .cm-image-button')) {
+        expect(rule.declarations).toContain('width: calc(100% + var(--md-image-visual-start) + var(--md-image-visual-end));');
+        expect(rule.declarations).toContain('inset-inline-start: calc(-1 * var(--md-image-visual-start));');
+        expect(rule.declarations).not.toMatch(/(?:^|;)\s*(?:margin|padding|height)\s*:/);
+        continue;
+      }
       expect(rule.declarations).not.toMatch(/(?:^|;)\s*(?:margin(?:-[\w-]+)?|padding(?:-[\w-]+)?|width|height|max-width)\s*:/);
     }
     expect(read(object)).toContain('var(--md-local-card-overhang, 0px)');

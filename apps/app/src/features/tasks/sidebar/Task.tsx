@@ -26,6 +26,7 @@ interface TaskProps extends Omit<EntryProps, 'children'> {
   date?: string;
 
   isChecked: boolean;
+  readOnly?: boolean;
 
   onCheckedChange?: (checked: boolean) => void;
 
@@ -48,6 +49,7 @@ export function Task({
   isOverdue,
   date,
   isChecked,
+  readOnly = false,
   onCheckedChange,
   onChangeDueDate,
   onEdit,
@@ -86,7 +88,7 @@ export function Task({
         // row-owned overlays.
         forceHover={entryProps.forceHover || menuOpen || isDatePickerOpen}
         leading={
-          <Checkbox isChecked={isChecked} onCheckedChange={onCheckedChange} />
+          <Checkbox isChecked={isChecked} disabled={readOnly} onCheckedChange={onCheckedChange} />
         }
         trailing={
           dueDate && (

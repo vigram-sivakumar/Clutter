@@ -25,7 +25,8 @@
 // 7 = shared syntax-tree WikiLink extraction and table transport.
 // 8 = standalone embed boundary after a GFM table.
 // 9 = iconImage becomes an owned frontmatter key.
-export const PARSER_VERSION = 9;
+// 10 = locked becomes an owned note frontmatter key.
+export const PARSER_VERSION = 10;
 
 declare const __PARSE_DEPENDENCY_VERSIONS__: Record<string, string> | undefined;
 

@@ -31,7 +31,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: var(--surface-selection);
+  background: var(--surface-selected-accent);
   opacity: 1;
   pointer-events: none;
   border-radius: inherit;
@@ -65,7 +65,7 @@
   > .cm-scroller > .cm-content > .cm-line > .cm-media-block.cm-embed-object-selected::after,
 .cm-editor[data-semantic-block-paint='semantic']
   > .cm-scroller > .cm-content > .cm-line > .cm-media-block.cm-block-range-selected::after {
-  background: var(--surface-selection);
+  background: var(--surface-selected-accent);
   opacity: 1;
   z-index: 5;
   inset-block: calc(-1 * var(--md-block-selection-block));
@@ -76,15 +76,13 @@
   border-radius: calc(var(--md-block-radius) + var(--md-block-object-selection-inline)) / calc(var(--md-block-radius) + var(--md-block-selection-block));
 }
 
-/* Images retain their actual rendered bounds. Their default-width halo
- * adds the reserved horizontal clearance as well as the selection inset. */
+/* Default image pixels now follow the card overhang. The selection halo
+ * therefore has the same corner radius as every other full-width card. */
 .cm-editor[data-semantic-block-paint]
   > .cm-scroller > .cm-content > .cm-line > .cm-image-container.cm-embed-object-selected::after,
 .cm-editor[data-semantic-block-paint='semantic']
   > .cm-scroller > .cm-content > .cm-line > .cm-image-container.cm-block-range-selected::after {
-  --image-halo-start-radius: calc(var(--md-block-radius) + var(--md-block-object-selection-inline) + var(--md-local-card-overhang, 0px) + var(--md-local-card-start-reserve, 0px));
-  --image-halo-end-radius: calc(var(--md-block-radius) + var(--md-block-object-selection-inline) + var(--md-local-card-overhang, 0px) + var(--md-local-card-end-reserve, 0px));
-  border-radius: var(--image-halo-start-radius) var(--image-halo-end-radius) var(--image-halo-end-radius) var(--image-halo-start-radius) / calc(var(--md-block-radius) + var(--md-block-selection-block));
+  border-radius: calc(var(--md-block-radius) + var(--md-block-object-selection-inline)) / calc(var(--md-block-radius) + var(--md-block-selection-block));
 }
 
 .cm-editor[data-semantic-block-paint='semantic']

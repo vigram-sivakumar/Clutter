@@ -30,13 +30,16 @@ Neutrals    charcoal / gray
   color-scheme: dark;
 
   --accent: var(--brand-400);
+  --accent-muted: var(--brand-700);
 
   /* Surface */
   --surface-primary: var(--neutral-900);
   --surface-secondary: var(--neutral-875);
-  --surface-tertiary: var(--neutral-850);
+  --surface-tertiary: var(--neutral-800);
   --surface-raised: var(--neutral-890);
   --surface-brand: var(--accent);
+  /* Persistent accent badges are independent of selection and reveal. */
+  --surface-accent-subtle: color-mix(in srgb, var(--surface-brand) 22%, transparent);
 
   /* Translucent surface */
   --surface-layer: rgba(255, 255, 255, 0.035);
@@ -62,7 +65,6 @@ Neutrals    charcoal / gray
   --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.12);
   --ring-inner: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 
-
   /* Global decoration */
   --underline-neutral: rgba(255, 255, 255, 0.15);
   --underline-accent: color-mix(in srgb, var(--accent) 50%, transparent);
@@ -73,10 +75,10 @@ Neutrals    charcoal / gray
 
   --surface-hover: rgb(var(--state-base) / var(--state-hover-strength));
   --surface-selected: rgb(var(--state-base) / 6%);
-  /* Shared blue selection and transient reveal; distinct from the permanent yellow highlight. */
+  /* Subtle block selection, marquee and transient reveal; independent of text selection. */
   --surface-selected-accent: color-mix(
     in srgb,
-    var(--surface-brand) 12%,
+    var(--surface-brand) 10%,
     transparent
   );
 
@@ -89,10 +91,10 @@ Neutrals    charcoal / gray
   --calendar-accent: #f32035;
   --foreground-on-calendar: white;
 
-  /* Selection */
+  /* Text selection */
   --surface-selection: color-mix(
     in srgb,
-    var(--surface-brand) 22%,
+    var(--surface-brand) 38%,
     transparent
   );
 
@@ -108,8 +110,7 @@ Neutrals    charcoal / gray
     0 4px 9px rgba(0, 0, 0, 0.12), 0 16px 16px rgba(0, 0, 0, 0.1),
     0 36px 22px rgba(0, 0, 0, 0.06), 0 65px 26px rgba(0, 0, 0, 0.02);
   --shadow-doc:
-    0 3px 6px -4px rgba(0, 0, 0, 0.12),
-    0 8px 16px -10px rgba(0, 0, 0, 0.08);
+    0 3px 6px -4px rgba(0, 0, 0, 0.12), 0 8px 16px -10px rgba(0, 0, 0, 0.08);
 }
 
 /* ─── Light mode ───────────────────────────────────────────────────────── */
@@ -118,6 +119,7 @@ Neutrals    charcoal / gray
   color-scheme: light;
 
   --accent: var(--brand-600);
+  --accent-muted: var(--brand-300);
 
   /* Surface */
   --surface-primary: var(--neutral-0);
@@ -125,6 +127,7 @@ Neutrals    charcoal / gray
   --surface-tertiary: var(--neutral-75);
   --surface-raised: var(--neutral-25);
   --surface-brand: var(--accent);
+  --surface-accent-subtle: color-mix(in srgb, var(--surface-brand) 20%, transparent);
 
   /* Translucent surface */
   --surface-layer: rgba(40, 40, 40, 0.04);
@@ -150,7 +153,6 @@ Neutrals    charcoal / gray
   --ring-outer: 0 0 0 1px rgba(0, 0, 0, 0.04);
   --ring-inner: inset 0 0 0 1px #ffffff;
 
-
   /* Global decoration */
   --underline-neutral: rgb(
     from var(--foreground-tertiary) r g b / var(--opacity-low)
@@ -163,10 +165,10 @@ Neutrals    charcoal / gray
 
   --surface-hover: rgb(var(--state-base) / var(--state-hover-strength));
   --surface-selected: rgb(var(--state-base) / 6%);
-  /* Shared blue selection and transient reveal; distinct from the permanent yellow highlight. */
+  /* Subtle block selection, marquee and transient reveal; independent of text selection. */
   --surface-selected-accent: color-mix(
     in srgb,
-    var(--surface-brand) 12%,
+    var(--surface-brand) 10%,
     transparent
   );
 
@@ -179,10 +181,10 @@ Neutrals    charcoal / gray
   --calendar-accent: #f32035;
   --foreground-on-calendar: white;
 
-  /* Selection */
+  /* Text selection */
   --surface-selection: color-mix(
     in srgb,
-    var(--surface-brand) 22%,
+    var(--surface-brand) 38%,
     transparent
   );
 

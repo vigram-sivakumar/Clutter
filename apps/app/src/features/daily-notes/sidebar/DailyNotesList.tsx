@@ -490,6 +490,7 @@ export const DailyNotesList = forwardRef<
             isToday={isToday(entry.name)}
             emoji={entry.icon}
             iconImage={entry.iconImage}
+            locked={entry.locked === true}
             // The Show emoji preference hides the drawn emoji only: the note's `icon` and the row's Change icon picker
             // (which still offers Remove for it) are untouched.
             showEmoji={showEmoji}
@@ -505,7 +506,7 @@ export const DailyNotesList = forwardRef<
               rowActions && !entry.isVirtual
                 ? buildResourceActionMenu(
                     'daily-note',
-                    { isDraft: entry.isDraft, status: 'active' },
+                    { isDraft: entry.isDraft, status: 'active', isLocked: entry.locked === true },
                     'sidebar'
                   )
                 : undefined

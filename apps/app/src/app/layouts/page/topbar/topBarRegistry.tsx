@@ -27,6 +27,8 @@ export interface TopBarActionsOptions {
   isFavorite?: boolean;
   /** Forwarded straight to ResourceTopBarActions — see its matching prop. */
   onToggleFavorite?: () => void;
+  isLocked?: boolean;
+  onToggleLock?: () => void;
   /**
    * ADR-026: set only for a folder with descendants — gates 'archive'
    * behind ResourceTopBarActions' Confirmation surface instead of firing
@@ -83,6 +85,7 @@ const pageActionProps: TopBarPropsBuilder = (options) => ({
     duplicate: options?.onDuplicate,
     'create-template': options?.onCreateTemplate,
     'toggle-favorite': options?.onToggleFavorite,
+    'toggle-lock': options?.onToggleLock,
     'toggle-references': options?.onToggleReferences,
     'reveal-in-finder': options?.onRevealInFinder,
     'copy-path-at-vault': () => options?.onCopyPath?.('at-vault'),
@@ -95,6 +98,8 @@ const pageActionProps: TopBarPropsBuilder = (options) => ({
   onCreateFolder: options?.onCreateFolder,
   isFavorite: options?.isFavorite,
   onToggleFavorite: options?.onToggleFavorite,
+  isLocked: options?.isLocked,
+  onToggleLock: options?.onToggleLock,
 });
 
 // ADR-024: folder gains a real handler map (delete) — previously ignored

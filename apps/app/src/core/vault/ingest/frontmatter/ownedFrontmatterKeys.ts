@@ -21,6 +21,7 @@ export const OWNED_FRONTMATTER_KEYS: ReadonlySet<string> = new Set([
   'coverPositionSide',
   'description',
   'favorite',
+  'locked',
   'status',
   'archivedAt',
   'originalParentId',

@@ -17,7 +17,7 @@ export const semanticBlockMode = StateField.define<boolean>({
     for (const effect of tr.effects) {
       if (effect.is(setSemanticBlockMode)) active = effect.value;
     }
-    return active && !tr.state.readOnly && !!ensureSyntaxTree(tr.state, tr.newDoc.length, 100) &&
+    return active && !!ensureSyntaxTree(tr.state, tr.newDoc.length, 100) &&
       selectedSemanticBlocks(tr.state) !== null;
   },
   provide: field => EditorView.editorAttributes.from(field, active => ({
@@ -31,7 +31,7 @@ export function inSemanticBlockMode(state: EditorState): boolean {
 
 /** All entry and extension commands use the exact same source resolver. */
 export function applySemanticSelection(view: EditorView, selection: EditorSelection | null, scrollIntoView = true, recordSelectionHistory = true): boolean {
-  if (!selection || view.state.readOnly || view.composing) return false;
+  if (!selection || view.state.field(semanticBlockMode, false) === undefined || view.composing) return false;
   // Let the existing table/token selection filters inspect the exact
   // proposed selection before publishing it. Never enter semantic
   // mode with a different selection than the requested block span.
@@ -39,7 +39,7 @@ export function applySemanticSelection(view: EditorView, selection: EditorSelect
     selection,
     effects: setSemanticBlockMode.of(true),
     userEvent: 'select.semanticBlock',
-    annotations: recordSelectionHistory ? undefined : Transaction.addToHistory.of(false),
+    annotations: recordSelectionHistory && !view.state.readOnly ? undefined : Transaction.addToHistory.of(false),
     scrollIntoView,
   });
   if (!tr.state.selection.eq(selection) || !inSemanticBlockMode(tr.state)) return false;
@@ -141,7 +141,7 @@ export function toggleSemanticSelection(view: EditorView, position: number): boo
  * as the root selection lane. */
 export function selectAtomicBlock(view: EditorView, from: number, to: number,
   gesture?: Pick<MouseEvent, 'metaKey' | 'ctrlKey' | 'shiftKey'>): boolean {
-  if (view.state.field(semanticBlockMode, false) === undefined || view.state.readOnly) return false;
+  if (view.state.field(semanticBlockMode, false) === undefined) return false;
   // The root owns this gesture even if it cannot safely resolve a block
   // right now. Never arm a legacy deletion target during composition or
   // while the parser has not established the source's ownership.

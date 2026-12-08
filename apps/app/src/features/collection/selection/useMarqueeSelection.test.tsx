@@ -325,7 +325,7 @@ describe('the marquee rectangle', () => {
 
     expect(css).toMatch(/z-index: calc\(var\(--z-overlay\) - 1\)/);
     expect(css).toMatch(/pointer-events: none/);
-    expect(css).toMatch(/border: 1px solid var\(--border-accent\)/);
+    expect(css).toMatch(/border: 1px solid color-mix\(in srgb, var\(--border-accent\) 35%, transparent\)/);
     expect(css).toMatch(/background: var\(--surface-selected-accent\)/);
     expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/margin/);
   });

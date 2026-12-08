@@ -30,6 +30,7 @@ function toFavoriteItem(
     status: isPage ? undefined : 'active',
     // A page knows it is a Template (EffectivePage.isTemplate); a folder sits in a Move hierarchy.
     isTemplate: isPage && entry.isTemplate ? true : undefined,
+    ...(isPage && entry.locked && { locked: true }),
     moveZone: isPage ? undefined : assetsZoneOnly(getFolderMoveZone(entry.id)),
   };
 }

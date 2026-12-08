@@ -555,6 +555,13 @@ export class TableCellEditor {
     }
   }
 
+  /** Single-cell interaction owns both handles; ranges and axes retain their own semantics. */
+  currentActiveCell(tableFrom: number): CellAddress | null {
+    if (this.interactionTable !== tableFrom) return null;
+    const interaction = this.interaction;
+    return interaction.kind === 'editing' || interaction.kind === 'cell' ? interaction.cell : null;
+  }
+
   currentAxisSelection(): TableHandleMenuSelection | null {
     if (this.interactionTable === null) return null;
     const i = this.interaction;

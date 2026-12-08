@@ -47,6 +47,8 @@ export interface ResourceActionContext {
   /** Tags only: whether the tag is pinned (stored as its `favorite` metadata). */
   readonly isPinned?: boolean;
   readonly isTemplate?: boolean;
+  readonly isLocked?: boolean;
+  readonly canToggleLock?: boolean;
   /**
    * Notes and Daily Notes: the References section is not currently on screen — explicitly hidden, or
    * automatically hidden because the note has no references. Names what `toggle-references` will do

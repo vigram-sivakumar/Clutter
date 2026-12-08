@@ -216,6 +216,11 @@ export class FrontmatterParser {
             frontmatter.description = scalar;
           }
           break;
+        case 'locked':
+          if (typeof scalar === 'boolean') {
+            frontmatter.locked = scalar;
+          }
+          break;
         case 'favorite':
           if (typeof scalar === 'boolean') {
             frontmatter.favorite = scalar;

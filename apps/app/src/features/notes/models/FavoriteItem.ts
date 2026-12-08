@@ -17,6 +17,7 @@ export type FavoriteItem = {
   status?: FolderMetadata['status'];
   /** A note that lives in Templates — it has no Move and no Create template. Set only when true. */
   isTemplate?: boolean;
+  locked?: boolean;
   /** A folder inside Assets — its Move picker is rooted there. Set only when not the workspace. */
   moveZone?: 'assets';
 };

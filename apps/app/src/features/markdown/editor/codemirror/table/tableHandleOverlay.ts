@@ -1,6 +1,7 @@
 
 import './tableHandleOverlay.css';
 import { createColumnDragGhost, createRowDragGhost, hideColumnSourceContent, hideRowSourceContent, type DragGhost } from './tableDragGhost';
+import type { CellAddress } from '../table-engine/tableCellTransaction';
 import type { OnTableHandleMenuChange } from './tableHandleMenuSync';
 import { OVERLAY_CLASS as SELECTION_OVERLAY_CLASS, VISIBLE_CLASS as SELECTION_OVERLAY_VISIBLE_CLASS } from './tableSelectionOverlay';
 
@@ -89,12 +90,9 @@ const COLUMN_HANDLE_ICON_SVG =
   '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" class="cm-table-column-handle-icon"><circle cx="2.5" cy="8" r="1.75" fill="currentColor"/><circle cx="8" cy="8" r="1.75" fill="currentColor"/><circle cx="13.5" cy="8" r="1.75" fill="currentColor"/></svg>';
 
 /**
- * Same geometry/markup as `COLUMN_HANDLE_ICON_SVG` (the pill background and
- * the three dots are baked into this one SVG, not layered separately) —
- * never redrawn with new circle coordinates for the row axis. The row
- * handle is oriented vertically, so this one is visually rotated 90deg in
- * CSS (`.cm-table-row-handle-icon`, `tableHandleOverlay.css`) instead,
- * turning the same landscape pill/dots into a portrait one.
+ * Same three-dot geometry as `COLUMN_HANDLE_ICON_SVG`. The HTML button
+ * wrapper owns the pill background, ring, orientation and animation; the
+ * SVG is only the glyph.
  */
 const ROW_HANDLE_ICON_SVG =
   '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" class="cm-table-row-handle-icon"><circle cx="2.5" cy="8" r="1.75" fill="currentColor"/><circle cx="8" cy="8" r="1.75" fill="currentColor"/><circle cx="13.5" cy="8" r="1.75" fill="currentColor"/></svg>';
@@ -106,10 +104,8 @@ function createColumnHandlePair(cell: HTMLElement): void {
   visible.className = 'cm-table-column-handle';
   // The icon sits in its own small wrapper, absolutely positioned/centered
   // on the bar (`.cm-table-column-handle-button`, `tableHandleOverlay.css`)
-  // rather than flex-centered by the bar itself. No new visibility state of
-  // its own: the icon's own hover-gated visibility rule (that file, same
-  // rule) targets `.cm-table-column-handle-icon` directly regardless of
-  // this wrapper nesting.
+  // rather than flex-centered by the bar itself. The HTML wrapper owns
+  // the expanded paint and hover-gated animation; the SVG only draws dots.
   const button = document.createElement('div');
   button.className = 'cm-table-column-handle-button';
   button.innerHTML = COLUMN_HANDLE_ICON_SVG;
@@ -172,6 +168,7 @@ export interface EngineHandleAdapter {
   select(axis: 'row' | 'column', index: number): boolean;
   move(axis: 'row' | 'column', from: number, to: number): boolean;
   selected(axis: 'row' | 'column'): number | null;
+  activeCell(): CellAddress | null;
 }
 
 export function attachTableHandleOverlay(
@@ -253,12 +250,12 @@ export function attachTableHandleOverlay(
   }
 
   function selectedColumnFallback(): HandlePair | null {
-    const index = engine.selected('column');
+    const index = engine.activeCell()?.col ?? engine.selected('column');
     return index !== null ? columnHandlePair(index) : null;
   }
 
   function selectedRowFallback(): HandlePair | null {
-    const index = engine.selected('row');
+    const index = engine.activeCell()?.row ?? engine.selected('row');
     return index !== null ? rowHandlePair(index) : null;
   }
 
@@ -276,6 +273,13 @@ export function attachTableHandleOverlay(
 
   wrapper.addEventListener('pointermove', (event) => {
     if (dragHoverSuppressed) {
+      return;
+    }
+    // Keep the active cell's pair stable even if the pointer passes over another cell.
+    // In particular, moving onto its header handle must not switch the row to 0.
+    if (engine.activeCell()) {
+      setVisibleColumn(selectedColumnFallback());
+      setVisibleRow(selectedRowFallback());
       return;
     }
     const hovered = resolveHoveredCell(wrapper, event.target);

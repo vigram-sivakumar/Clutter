@@ -50,7 +50,7 @@ describe('standalone embed boundaries', () => {
   ],
   [
     "![alt](https://example.com/image.png) text",
-    "![alt](https://example.com/image.png) text"
+    "![alt](https://example.com/image.png)\ntext"
   ],
   [
     "![[Note]]\n![[Other]]",
@@ -248,4 +248,33 @@ describe('standalone embed boundaries', () => {
     expect(result.boundaries.mapPos(7, 1)).toBe(7);
     expect(result.boundaries.mapPos(7 + insert.length, -1)).toBe(7 + insert.length);
   });
+});
+
+describe('shared media source boundaries', () => {
+  const media = ['![[Note]]', '![[photo.png]]', '![[file.pdf]]', '![[missing]]', '![alt](https://example.com/a.png)', '![](Assets/a.png)'];
+  it.each(media)('moves a typed space after %s to a new source line', raw => {
+    const before = state(raw).update({ selection: { anchor: raw.length } }).state;
+    const tr = before.update({ changes: { from: raw.length, insert: ' ' },
+      selection: { anchor: raw.length + 1 }, userEvent: 'input.type' });
+    expect(tr.newDoc.toString()).toBe(raw + '\n');
+    expect(tr.newSelection.main.head).toBe(raw.length + 1);
+  });
+  it.each(media)('separates prose on both sides of %s', raw => {
+    const input = 'Before ' + raw + ' After';
+    for (const event of ['input.type', 'input.paste', 'input.drop']) {
+      expect(state().update({ changes: { from: 0, insert: input }, userEvent: event }).newDoc.toString())
+        .toBe('Before\n' + raw + '\nAfter');
+    }
+  });
+  it('separates adjacent mixed media without altering their source bytes', () => {
+    const input = '![[Note]] ![alt](https://example.com/a.png) ![[file.pdf]]';
+    expect(state().update({ changes: { from: 0, insert: input }, userEvent: 'input.paste' }).newDoc.toString())
+      .toBe('![[Note]]\n![alt](https://example.com/a.png)\n![[file.pdf]]');
+  });
+  it.each(['![]()', '![alt]()', '`![alt](url)`', '**![alt](url)**', '| A |\n| --- |\n| ![alt](url) |', '```\n![alt](url)\n```'])(
+    'preserves incomplete or protected image source: %s', raw => {
+      const before = state(raw).update({ selection: { anchor: raw.length } }).state;
+      expect(before.update({ changes: { from: raw.length, insert: ' ' },
+        selection: { anchor: raw.length + 1 }, userEvent: 'input.type' }).newDoc.toString()).toBe(raw + ' ');
+    });
 });

@@ -144,17 +144,19 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
   // (`buildTaskMenu`), over the operations this page supplies. Due date opens the calendar beside the row.
   const [datePickerTask, setDatePickerTask] = useState<T | null>(null);
   const datePickerAnchorRef = useRef<HTMLElement | null>(null);
+  const isLocked = (task: T) => 'sourceLocked' in task && task.sourceLocked === true;
   const contextMenu = useCollectionItemContextMenu<TaskEntry<T>>((entry) => {
     const { task } = entry;
+    const editable = !isLocked(task);
     const handlers = {
-      ...(onEditTask && { edit: () => onEditTask(task) }),
+      ...(editable && onEditTask && { edit: () => onEditTask(task) }),
       ...(task.sourcePageId !== inboxPageId && { 'open-in-note': () => onOpenTask(task) }),
-      'change-due-date': () => {
+      ...(editable && { 'change-due-date': () => {
         datePickerAnchorRef.current = document.querySelector<HTMLElement>(`[data-context-entry="${CSS.escape(entry.id)}"]`);
         setDatePickerTask(task);
-      },
-      ...(onDuplicateTask && { duplicate: () => onDuplicateTask(task) }),
-      ...(onDeleteTask && { delete: () => onDeleteTask(task) }),
+      } }),
+      ...(editable && onDuplicateTask && { duplicate: () => onDuplicateTask(task) }),
+      ...(editable && onDeleteTask && { delete: () => onDeleteTask(task) }),
     };
     return { menu: buildTaskMenu(handlers, task.dueDate, 'context'), handlers };
   });
@@ -215,13 +217,13 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
     </span>
   );
   const checkboxOf = ({ task }: TaskEntry<T>) => (
-    <Checkbox isChecked={task.completed} onCheckedChange={() => onToggleComplete(task)} />
+    <Checkbox isChecked={task.completed} disabled={isLocked(task)} onCheckedChange={() => onToggleComplete(task)} />
   );
 
   // The title (its own slot) and the actions drawn right after it (Edit and the due-date picker — never in an overflow menu), as
   // the title's sibling inside the entry's content.
   const titleSlotOf = (entry: TaskEntry<T>) => <span className="task-row-title">{titleOf(entry)}</span>;
-  const actionsOf = (entry: TaskEntry<T>) => (
+  const actionsOf = (entry: TaskEntry<T>) => !isLocked(entry.task) && (
     <TaskTitleActions
       dueDate={entry.task.dueDate}
       onEdit={onEditTask && (() => onEditTask(entry.task))}
@@ -236,6 +238,7 @@ export function TasksCollectionBody<T extends TaskOccurrence>({
     task.dueDate !== undefined && (
       <TaskDueDateButton
         date={task.dueDate}
+        readOnly={isLocked(task)}
         time={task.dueTime}
         isOverdue={view === 'tasks-all' && !task.completed && classifyDueDate(task.dueDate) === 'past'}
         onChange={(date) => onChangeDueDate(task, date)}

@@ -488,6 +488,7 @@ export function PageEntry({
       titleStyle={getPageDisplayLabelStyle(label)}
       emoji={entry.icon}
       iconImage={entry.iconImage}
+      locked={entry.locked === true}
       level={level}
       className={drag?.isSource ? 'entry--drag-source' : undefined}
       onPointerDown={drag?.onPointerDown}
@@ -542,6 +543,7 @@ export function PageEntry({
                   isDraft: entry.isDraft,
                   isFavorite: entry.favorite,
                   isTemplate: entry.isTemplate,
+                  isLocked: entry.locked === true,
                   status: 'active',
                 },
                 'sidebar'

@@ -4,7 +4,7 @@ import { history, undo, redo, undoDepth, redoDepth } from '@codemirror/commands'
 import { EditorState } from '@codemirror/state';
 import { codeFolding, foldEffect } from '@codemirror/language';
 import { BlockType, EditorView, runScopeHandlers } from '@codemirror/view';
-import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
+import { buildEditorExtensions, buildSwitchableEditorExtensions, switchEditorMode, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock, semanticExitPosition, toggleSemanticSelection } from './semanticBlockMode';
 import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
 import { canPaintSemanticBlocks } from './semanticBlockPaint';
@@ -16,6 +16,7 @@ import { tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { selectNewMarkdownTable, tableSelectionHistory, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { markdownLanguageExtension } from '../markdownLanguage';
+import { createEditorView } from '../createEditorView';
 import { semanticBlockSelection } from './semanticBlockSelection';
 import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
@@ -46,8 +47,16 @@ function mount(doc: string, readOnly = false, admit = true, parent: HTMLElement 
   views.push(view);
   return view;
 }
+function mountReadOnlyRoot(doc: string, options: Partial<BuildEditorExtensionsOptions> = {}) {
+  const view = createEditorView({
+    doc, parent: document.body, readOnly: true, enableFolding: true,
+    extensions: buildSwitchableEditorExtensions({ ...required, ...options, hostPageId: 'readonly-root' }, true),
+  });
+  views.push(view);
+  return view;
+}
 describe('semantic block selection production wiring', () => {
-  it('installs semantic mode only on editable root without an artificial lane', () => {
+  it('installs semantic mode on selectable roots, not passive previews, without an artificial lane', () => {
     const root = mount('One\n\nTwo');
     const readonly = mount('One', true);
     expect(root.dom.dataset.semanticBlockSelection).toBe('inactive');
@@ -55,6 +64,9 @@ describe('semantic block selection production wiring', () => {
     expect(readonly.dom.querySelector('.cm-semantic-selection-lane')).toBeNull();
     expect(readonly.dom.dataset.semanticBlockSelection).toBeUndefined();
     expect(inSemanticBlockMode(readonly.state)).toBe(false);
+    const selectable = mountReadOnlyRoot('One\n\nTwo');
+    expect(selectable.dom.dataset.semanticBlockSelection).toBe('inactive');
+    expect(selectable.contentDOM.tabIndex).toBe(0);
   });
   it('uses one root history event and restores selected source on undo', () => {
     const view = mount('One\n\nTwo\n\nThree');
@@ -1022,6 +1034,167 @@ describe('standalone media line click ownership', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(selectedSemanticBlocks(view.state)?.map(block => block.kind)).toEqual(['Embed']);
     expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+});
+
+describe('read-only top-level semantic selection', () => {
+  it('promotes pointer ranges across atomic embeds and selects without changing source', () => {
+    const doc = 'Before\n\n![[Missing]]\n\nAfter';
+    const view = mountReadOnlyRoot(doc);
+    expect(view.state.readOnly).toBe(true);
+    view.dispatch({ selection: { anchor: 2, head: doc.length - 2 }, userEvent: 'select.pointer' });
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Embed', 'Paragraph']);
+    const before = view.state.selection;
+    for (const operation of ['delete', 'duplicate', 'moveUp', 'moveDown'] as const) runSemanticBlockOperation(view, operation);
+    view.dispatch({ changes: { from: 0, insert: 'forbidden' }, userEvent: 'input.type' });
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(before)).toBe(true);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('selects a static table from its frame without a nested editor', () => {
+    const table = '| A | B |\n| --- | --- |\n| x | y |';
+    const view = mountReadOnlyRoot(table + '\n\nAfter');
+    const frame = view.contentDOM.querySelector('.cm-table-wrapper')!;
+    frame.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(table);
+    expect(view.plugin(tableCellEditor)).toBeNull();
+  });
+
+  it('keeps canonical image selection and double-click viewing in read-only roots', () => {
+    const doc = '![alt](https://example.test/image.png)';
+    const open = vi.fn();
+    const view = mountReadOnlyRoot(doc, { onImageClick: () => open });
+    const button = view.contentDOM.querySelector('.cm-image-button')!;
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(open).not.toHaveBeenCalled();
+    button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2 }));
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('copies exact Markdown using the native clipboard owner and refuses cut/paste', () => {
+    const doc = 'Before\n\n![[Missing]]\n\nAfter';
+    const view = mountReadOnlyRoot(doc);
+    view.focus();
+    expect(selectAtomicBlock(view, 8, 20)).toBe(true);
+    const setData = vi.fn();
+    const copy = new Event('copy', { bubbles: true, cancelable: true });
+    Object.defineProperty(copy, 'clipboardData', { value: { setData, clearData: vi.fn() } });
+    view.contentDOM.dispatchEvent(copy);
+    expect(setData).toHaveBeenCalledWith('text/plain', '![[Missing]]');
+    for (const type of ['cut', 'paste']) {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      view.contentDOM.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    }
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('supports progressive select-all and arrow selection without mutation bindings', () => {
+    const view = mountReadOnlyRoot('One\n\nTwo');
+    view.dispatch({ selection: { anchor: 1 } });
+    view.focus();
+    const press = (key: string, modifiers: KeyboardEventInit = {}) =>
+      runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers }), 'editor');
+    expect(press('Escape')).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(press('ArrowDown')).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('Two');
+    expect(press('ArrowUp', { shiftKey: true })).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.length).toBe(2);
+    expect(press('Escape')).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe('One\n\nTwo');
+  });
+
+  it('retains the selection capability during live mode changes', () => {
+    const view = mountReadOnlyRoot('One\n\nTwo');
+    const options = { ...required, hostPageId: 'readonly-root' };
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 1, 1))).toBe(true);
+    switchEditorMode(view, options, false);
+    expect(view.state.readOnly).toBe(false);
+    expect(view.dom.dataset.semanticBlockSelection).toBeDefined();
+    switchEditorMode(view, options, true);
+    expect(view.state.readOnly).toBe(true);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 6, 6))).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('Two');
+  });
+});
+
+describe('bidirectional fence and atomic-origin pointer selection', () => {
+  it.each([false, true])('promotes across either fence boundary but not within one fence (readOnly=%s)', readOnly => {
+    const fence = '```js\nconst value = 1;\n```';
+    const doc = 'Before\n\n' + fence + '\n\nAfter\n\n' + fence;
+    const view = readOnly ? mountReadOnlyRoot(doc) : mount(doc);
+    const from = doc.indexOf(fence), to = from + fence.length;
+    const other = doc.lastIndexOf(fence);
+    const drag = (anchor: number, head: number) => view.dispatch({
+      selection: { anchor, head }, userEvent: 'select.pointer',
+    });
+    const expectKinds = (kinds: string[]) =>
+      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(kinds);
+    drag(2, from + 8);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expectKinds(['Paragraph', 'FencedCode']);
+    drag(2, 5);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    drag(from + 8, 2);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expectKinds(['Paragraph', 'FencedCode']);
+    expect(view.state.selection.main.anchor).toBe(to);
+    expect(view.state.selection.main.head).toBe(0);
+    drag(from + 8, from + 12);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    drag(from + 8, other + 8);
+    expectKinds(['FencedCode', 'Paragraph', 'FencedCode']);
+    drag(other + 8, from + 8);
+    expectKinds(['FencedCode', 'Paragraph', 'FencedCode']);
+    expect(view.state.selection.main.anchor).toBe(doc.length);
+    expect(view.state.selection.main.head).toBe(from);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each([false, true])('extends a drag originating on an embed to prose in both directions (readOnly=%s)', readOnly => {
+    const doc = 'Before\n\n![[Missing]]\n\nAfter';
+    const view = readOnly ? mountReadOnlyRoot(doc) : mount(doc);
+    const from = doc.indexOf('!'), to = from + '![[Missing]]'.length;
+    const widget = view.contentDOM.querySelector<HTMLElement>('.cm-media-block[data-block-range-from]')!;
+    expect(widget).not.toBeNull();
+    vi.spyOn(view, 'documentTop', 'get').mockReturnValue(100);
+    const spans = [{ from: 0, to: from - 2, top: 0, bottom: 20 },
+      { from, to, top: 40, bottom: 80 },
+      { from: to + 2, to: doc.length, top: 100, bottom: 120 }];
+    const info = (i: number) => ({ ...spans[i]!, height: spans[i]!.bottom - spans[i]!.top,
+      length: spans[i]!.to - spans[i]!.from, type: BlockType.Text }) as ReturnType<EditorView['lineBlockAt']>;
+    vi.spyOn(view, 'lineBlockAt').mockImplementation(pos =>
+      info(pos < from ? 0 : pos < to ? 1 : 2));
+    vi.spyOn(view, 'lineBlockAtHeight').mockImplementation(y => info(y < 40 ? 0 : y < 80 ? 1 : 2));
+    const pointer = (target: EventTarget, type: string, y: number, buttons: number) =>
+      target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true,
+        button: 0, buttons, clientX: 250, clientY: y, detail: 1 }));
+    pointer(widget, 'pointerdown', 160, 1);
+    pointer(document, 'pointermove', 210, 1);
+    expect(document.querySelector('.cm-semantic-block-marquee')).not.toBeNull();
+    pointer(document, 'pointerup', 210, 0);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Embed', 'Paragraph']);
+    expect(view.state.selection.main.from).toBe(from);
+    expect(view.state.selection.main.to).toBe(doc.length);
+    expect(document.querySelector('.cm-semantic-block-marquee')).toBeNull();
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+    widget.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    pointer(widget, 'pointerdown', 160, 1);
+    pointer(document, 'pointermove', 110, 1);
+    pointer(document, 'pointerup', 110, 0);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Embed']);
+    expect(view.state.selection.main.anchor).toBe(to);
+    expect(view.state.selection.main.head).toBe(0);
+    expect(view.state.doc.toString()).toBe(doc);
     expect(undoDepth(view.state)).toBe(0);
   });
 });

@@ -22,6 +22,7 @@ const OWNED_WRITE_ORDER = [
   'created',
   'modified',
   'favorite',
+  'locked',
   'icon',
   'iconImage',
   'cover',
@@ -135,6 +136,7 @@ export class FrontmatterSerializer {
     const entries: [string, any][] = [
       ['id', page.id],
       ['favorite', page.metadata.favorite],
+      ['locked', page.metadata.locked || undefined],
       ['icon', page.metadata.icon],
       ['iconImage', page.metadata.iconImage],
       ['cover', page.metadata.cover],

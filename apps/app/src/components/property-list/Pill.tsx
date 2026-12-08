@@ -18,7 +18,7 @@ type PillClickAction =
 type PillProps = {
   /** The pill's content (a tag's `#` prefix and label, or a plain value). */
   children: ReactNode;
-  /** Default: 24px box, body typography (14/20). Small: 20px box, secondary typography (12/16). */
+  /** Default: 22px box, body typography (13/20). Small: 20px box, secondary typography (12/16). */
   size?: 'default' | 'small';
   /** Visual emphasis only; neutral preserves the existing treatment. */
   variant?: 'neutral' | 'accent-subtle' | 'accent-solid';
@@ -81,7 +81,13 @@ export function Pill({
 
   return (
     <span
-      className={['pill', size === 'small' && 'pill--small', variant !== 'neutral' && `pill--${variant}`].filter(Boolean).join(' ')}
+      className={[
+        'pill',
+        size === 'small' && 'pill--small',
+        variant !== 'neutral' && `pill--${variant}`,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       {...interactiveProps}
     >
       {/* The pill's text: the one part that truncates (Pill.css). */}

@@ -39,6 +39,7 @@ export function TaskTitleActions({
     setPickerOpen(false);
   };
   const dateLabel = dueDate === undefined ? 'Set due date' : 'Change due date';
+  const actionStyle = { borderRadius: 'var(--collection-action-radius)' };
 
   return (
     <>
@@ -59,6 +60,7 @@ export function TaskTitleActions({
         {onEdit && (
           <Button
             size="small"
+            style={actionStyle}
             variant="ghost"
             isIconOnly
             aria-label="Edit task"
@@ -75,6 +77,7 @@ export function TaskTitleActions({
         <Button
           ref={dateButtonRef}
           size="small"
+          style={actionStyle}
           variant="ghost"
           isIconOnly
           aria-label={dateLabel}

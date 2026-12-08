@@ -9,8 +9,12 @@ import type {
 } from '@components/overlay/Overlay.types';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
 import { AppIcon } from '@shared/icon';
-import { ResourceMenuDialogs, useResourceMenuDispatch } from './useResourceMenuDispatch';
+import {
+  ResourceMenuDialogs,
+  useResourceMenuDispatch,
+} from './useResourceMenuDispatch';
 import type { PageStatus } from '@core/vault/models/PageMetadata';
+import { Pill } from '@components/property-list/Pill';
 
 /**
  * A page's top-bar-relevant lifecycle state: its persisted `PageStatus`,
@@ -51,7 +55,12 @@ export interface ResourceRenameConfig {
   /** A cheap synchronous duplicate check, where the domain has one; the operation itself still validates. */
   canRename?(name: string): boolean;
   /** Saves through the resource's own operations; a rejection is shown in the dialog. */
-  onSubmit(name: string, icon: string | undefined, description: string | undefined, imageEdit?: import('@features/notes/shortcuts/NewFolderContent').IconImageEdit): Promise<void>;
+  onSubmit(
+    name: string,
+    icon: string | undefined,
+    description: string | undefined,
+    imageEdit?: import('@features/notes/shortcuts/NewFolderContent').IconImageEdit
+  ): Promise<void>;
 }
 
 /** What Change icon opens: the shared icon picker, for a resource whose menu has a `change-icon` item. */
@@ -153,6 +162,8 @@ export interface ResourceTopBarActionsProps {
    * it to its own no-op renderer instead).
    */
   onToggleFavorite?: () => void;
+  isLocked?: boolean;
+  onToggleLock?: () => void;
 }
 
 /**
@@ -183,6 +194,8 @@ export function ResourceTopBarActions({
   onCreateFolder,
   isFavorite,
   onToggleFavorite,
+  isLocked = false,
+  onToggleLock,
 }: ResourceTopBarActionsProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const dispatch = useResourceMenuDispatch({
@@ -206,6 +219,16 @@ export function ResourceTopBarActions({
         >
           <AppIcon icon={isFavorite ? 'favouriteFilled' : 'favouriteOutline'} />
         </Button>
+      )}
+      {isLocked && onToggleLock && (
+        <Pill
+          variant="neutral"
+          onNavigate={onToggleLock}
+          label="Locked — unlock note"
+        >
+          <AppIcon icon="lock" />
+          Locked
+        </Pill>
       )}
       {/* A menu with no items would be a button that opens nothing — so there is no button. */}
       {menu.length > 0 && (

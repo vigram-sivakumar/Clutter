@@ -30,7 +30,7 @@ export function isArchivedContext(context: ResourceActionContext): boolean {
 function activeOnly(definition: ResourceActionDefinition): ResourceActionDefinition {
   return {
     ...definition,
-    availability: (context) => (isArchivedContext(context) ? 'hidden' : (definition.availability?.(context) ?? 'enabled')),
+    availability: (context) => (isArchivedContext(context) || (context.isLocked && ['rename', 'change-icon', 'toggle-favorite', 'duplicate'].includes(definition.id)) ? 'hidden' : (definition.availability?.(context) ?? 'enabled')),
   };
 }
 
@@ -110,6 +110,15 @@ const CREATE_TEMPLATE: ResourceActionDefinition = activeOnly({
  * the references themselves. Always offered on an eligible note (not tied to whether it has any references);
  * the label reads whether the section is on screen. Hidden for an archived note, like Properties.
  */
+const TOGGLE_LOCK: ResourceActionDefinition = activeOnly({
+  id: 'toggle-lock',
+  group: 'view',
+  order: 20,
+  label: (context) => context.isLocked ? 'Unlock note' : 'Lock note',
+  icon: 'lock',
+  availability: (context) => context.isDraft || !context.canToggleLock ? 'hidden' : 'enabled',
+});
+
 const TOGGLE_REFERENCES: ResourceActionDefinition = activeOnly({
   id: 'toggle-references',
   group: 'view',
@@ -305,6 +314,7 @@ export const RESOURCE_ACTIONS: Readonly<Record<ResourceKind, readonly ResourceAc
     MOVE_TO,
     CREATE_TEMPLATE,
     TOGGLE_REFERENCES,
+    TOGGLE_LOCK,
     revealInFinder(),
     copyPath('page'),
     ARCHIVE,
@@ -313,7 +323,7 @@ export const RESOURCE_ACTIONS: Readonly<Record<ResourceKind, readonly ResourceAc
   ],
   // A Daily Note's title is its date: no rename, favorite, duplicate or move. It can carry an emoji
   // (the same frontmatter `icon` a Note's does).
-  'daily-note': [CHANGE_ICON, CREATE_TEMPLATE, TOGGLE_REFERENCES, revealInFinder(), copyPath('page'), ARCHIVE, RESTORE, DELETE],
+  'daily-note': [CHANGE_ICON, CREATE_TEMPLATE, TOGGLE_REFERENCES, TOGGLE_LOCK, revealInFinder(), copyPath('page'), ARCHIVE, RESTORE, DELETE],
   // Folders are never duplicable or templates. Sort by is a sidebar view preference (the topbar
   // surface profile omits it).
   folder: [

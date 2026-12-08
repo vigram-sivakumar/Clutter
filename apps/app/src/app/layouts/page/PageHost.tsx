@@ -2952,7 +2952,7 @@ export function PageHost({
     // but every write handler and the Add row are gone. A draft has no Vault page and is never archived.
     const vaultPage = vault.getPage(target.id);
     const isArchived = vaultPage
-      ? application.membershipSelector.isEntityEffectivelyArchived(vaultPage)
+      ? application.membershipSelector.isEntityEffectivelyArchived(vaultPage) || vaultPage.metadata.locked === true
       : false;
     const propertyItems = buildPageProperties(target, {
       isEffectivelyArchived: isArchived || application.pageOperations.isStructuralEditBlocked(target.id),
@@ -3421,7 +3421,7 @@ export function PageHost({
   // folder, is read-only — no title editing, no icon change, no day navigation.
   const isPageArchived =
     application.membershipSelector.isEntityEffectivelyArchived(page);
-  const isPageReadOnly = isPageArchived || structuralEditBlocked;
+  const isPageReadOnly = isPageArchived || structuralEditBlocked || page.metadata.locked === true;
   const isRenameable = isPageTitleEditable(page.type) && !isPageReadOnly;
   // An archived note is read-only throughout: its links and dates still open what EXISTS, but cannot
   // create a missing page or Daily Note, and its editor offers no way to change the document, the
@@ -3587,7 +3587,7 @@ export function PageHost({
         onRemoveEmoji={!isPageReadOnly ? onRemoveEmoji : undefined}
         // A Daily Note's calendar button sits in the controls row above its title (a visual placement experiment).
         headerControls={
-          page.type === 'daily-note' && !isPageReadOnly
+          page.type === 'daily-note' && !isPageArchived && !structuralEditBlocked
             ? (menu) => (
                 <DailyNoteNavControls
                   date={page.name}
@@ -3644,7 +3644,7 @@ export function PageHost({
                 canEdit={() => {
                   const current = vault.getPage(activePageId);
 
-                  return !application.pageOperations.isStructuralEditBlocked(activePageId) && (
+                  return !application.pageOperations.isStructuralEditBlocked(activePageId) && !application.pageOperations.isNoteLocked(activePageId) && (
                     !current || !application.membershipSelector.isEntityEffectivelyArchived(current)
                   );
                 }}

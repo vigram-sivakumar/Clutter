@@ -19,6 +19,7 @@ export interface PageFrontmatter {
   coverPositionSide?: number;
   description?: string;
   favorite?: boolean;
+  locked?: boolean;
   status?: PageStatus;
   archivedAt?: string | null;
   originalPath?: string | null;

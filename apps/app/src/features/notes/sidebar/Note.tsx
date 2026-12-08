@@ -68,6 +68,7 @@ interface NoteProps extends Omit<EntryProps, 'children'> {
    */
   onChangeIcon?: (emoji: string | null) => void;
   onUploadIcon?: (filePath: string) => void;
+  locked?: boolean;
 }
 
 export function Note({
@@ -91,6 +92,7 @@ export function Note({
   onCreateFolder,
   onChangeIcon,
   onUploadIcon,
+  locked = false,
   // Pulled out (not left in ...entryProps) so it can be combined with
   // this row's own hover-forcing reasons below, rather than one silently
   // overwriting the other via the {...entryProps} spread order — same
@@ -99,7 +101,7 @@ export function Note({
   ...entryProps
 }: NoteProps) {
   const moveTrigger = useMoveDestinationTrigger(moveDestinations);
-  const changeIconTrigger = useChangeIconTrigger(onChangeIcon !== undefined);
+  const changeIconTrigger = useChangeIconTrigger(!locked && onChangeIcon !== undefined);
 
   return (
     <>
@@ -138,7 +140,7 @@ export function Note({
           />
         }
       >
-        {isEditing ? (
+        {isEditing && !locked ? (
           <EditableText
             value={title ?? ''}
             placeholder={titlePlaceholder}
@@ -177,7 +179,7 @@ export function Note({
           alignment="start"
         />
       )}
-      {onChangeIcon !== undefined && (
+      {!locked && onChangeIcon !== undefined && (
         <IconPicker
           anchorRef={moveTrigger.triggerRef}
           open={changeIconTrigger.open}

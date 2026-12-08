@@ -24,6 +24,7 @@ function mountRootViewWithTable(doc: string): EditorView {
 function attach(wrapper: HTMLElement, _columnCount: number, column: number | null = null, row: number | null = null, view?: EditorView): void {
   const controller = view?.plugin(tableCellEditor);
   disposers.push(attachTableHandleOverlay(wrapper, 0, () => undefined, {
+    activeCell: () => controller?.currentActiveCell(0) ?? null,
     selected: axis => axis === 'row' ? row : column,
     select: (axis, index) => {
       row = axis === 'row' ? index : null; column = axis === 'column' ? index : null;
@@ -277,6 +278,35 @@ describe('attachTableHandleOverlay — hover show/hide wiring', () => {
 
     expect(mousedown.defaultPrevented).toBe(true);
     expect(reachedAncestor).toBe(false);
+  });
+});
+
+describe('active cell handles — real table engine wiring', () => {
+  it('keeps both active-cell handles visible during editing, selection and pointer movement, and clears them on close', () => {
+    const view = mountRootViewWithTable('| A | B | C |\n| --- | --- | --- |\n| d | e | f |\n| g | h | i |');
+    const controller = view.plugin(tableCellEditor)!;
+    const host = (row: number, col: number) => view.dom.querySelector<HTMLElement>(`[data-cell="${row},${col}"]`)!;
+    const assertHandles = (row: number, col: number) => {
+      const columns = view.dom.querySelectorAll('.cm-table-column-handle.cm-table-handle-visible');
+      const rows = view.dom.querySelectorAll('.cm-table-row-handle.cm-table-handle-visible');
+      expect(columns).toHaveLength(1);
+      expect(rows).toHaveLength(1);
+      expect(columns[0]!.parentElement).toBe(host(0, col).parentElement);
+      expect(rows[0]!.parentElement).toBe(host(row, 0).parentElement);
+    };
+    controller.activate(0, { row: 2, col: 1 }, host(2, 1));
+    assertHandles(2, 1);
+    host(0, 2).dispatchEvent(new Event('pointermove', { bubbles: true }));
+    assertHandles(2, 1);
+    view.dom.querySelector('.cm-table-wrapper')!.dispatchEvent(new Event('pointerleave'));
+    assertHandles(2, 1);
+    controller.nested!.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(controller.nested).toBeNull();
+    assertHandles(2, 1);
+    host(2, 1).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    assertHandles(2, 2);
+    controller.close();
+    expect(view.dom.querySelectorAll('.cm-table-column-handle.cm-table-handle-visible, .cm-table-row-handle.cm-table-handle-visible')).toHaveLength(0);
   });
 });
 

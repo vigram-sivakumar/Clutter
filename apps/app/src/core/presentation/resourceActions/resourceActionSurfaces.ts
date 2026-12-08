@@ -24,9 +24,8 @@ const archivedOnlyActionsExceptTag = (kind: ResourceKind): readonly string[] =>
   kind === 'tag' || kind === 'task' ? [] : ['restore', 'delete'];
 
 const SIDEBAR_PROFILE: ResourceActionSurfaceProfile = {
-  // Hide/Show references is a display preference of the open note's page, so it belongs to the page's
-  // own topbar only.
-  omit: ['toggle-references'],
+  // References visibility and note locking belong exclusively to the open note's topbar.
+  omit: ['toggle-references', 'toggle-lock'],
   omitWhen: archivedOnlyActionsExceptTag,
   unavailable: 'hide',
 };
@@ -48,7 +47,7 @@ const TOPBAR_PROFILE: ResourceActionSurfaceProfile = {
 const OVERLAY_PROFILE: ResourceActionSurfaceProfile = {
   // The image overlay, PDF embed and PDF viewer: an asset's More actions with no place to rename
   // it in.
-  omit: ['rename'],
+  omit: ['rename', 'toggle-lock'],
   // This surface IS where an archived file is opened (from the Archive), so its Restore and Delete
   // belong here — unlike the sidebar, which never lists an archived resource.
   omitWhen: () => [],
@@ -69,12 +68,11 @@ export const RESOURCE_ACTION_SURFACES: Readonly<
   topbar: TOPBAR_PROFILE,
   // A right-click menu on a Collection View item (a card, list row or table row) is the topbar's menu
   // for that item — the same actions, order, groups and disabled states — so it is the topbar profile,
-  // not a second list. Two differences: Hide/Show references is a display preference of the OPEN note's page
-  // (like the sidebar, which omits it for the same reason), so it is not offered for an item the user has not
-  // opened; and Rename and Change icon ARE offered — the topbar leaves them out only because the open page's
+  // not a second list. References visibility and locking belong to the open note's topbar only;
+  // Rename and Change icon ARE offered — the topbar leaves them out only because the open page's
   // title is editable inline and its header has the icon control, which an item in a collection has not.
-  context: { ...TOPBAR_PROFILE, omit: ['sort-by', 'toggle-pin', 'toggle-references'] },
+  context: { ...TOPBAR_PROFILE, omit: ['sort-by', 'toggle-pin', 'toggle-references', 'toggle-lock'] },
   // A vault file's right-click menu in an Assets collection: the viewer's actions (the overlay profile) plus Rename,
   // which the viewer leaves out only because it has no place to rename the file in — a collection item does.
-  'assets-collection': { ...OVERLAY_PROFILE, omit: [] },
+  'assets-collection': { ...OVERLAY_PROFILE, omit: ['toggle-lock'] },
 };
