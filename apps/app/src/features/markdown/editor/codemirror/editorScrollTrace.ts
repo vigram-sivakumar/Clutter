@@ -1,5 +1,6 @@
 import { Transaction, type Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
+import { observeInvocation } from './editorScrollTraceProbe';
 
 const LIMIT = 1200;
 type TraceWindow = Window & { __clutterEditorScrollTrace?: string[] };
@@ -24,6 +25,7 @@ const observer = ViewPlugin.fromClass(class {
   private lastTop: number | undefined;
   private frame = 0;
   private resize: ResizeObserver | undefined;
+  private readonly detachProbes: (() => void)[] = [];
 
   constructor(private readonly view: EditorView) {
     this.doc = view.dom.ownerDocument;
@@ -39,6 +41,7 @@ const observer = ViewPlugin.fromClass(class {
       this.frame = this.win.requestAnimationFrame(() => {
         this.frame = 0;
         this.record('mounted');
+        this.attachInvocationProbes();
         if (typeof ResizeObserver !== 'undefined') {
           this.resize = new ResizeObserver(entries => this.record('resize', {
             sizes: entries.map(entry => ({
@@ -62,6 +65,75 @@ const observer = ViewPlugin.fromClass(class {
     return target instanceof Node && (this.page() ?? this.view.dom).contains(target);
   }
 
+  /** Log the actual API invocations separately from the later scroll and
+   * selectionchange events. No geometry reads during the native calls:
+   * forcing layout between collapse and extend could perturb the result. */
+  private recordInvocation(event: string, details: Record<string, unknown>): void {
+    if (!this.win) return;
+    try {
+      this.emit({
+        ms: Math.round(this.win.performance.now() * 10) / 10,
+        view: this.id, event,
+        blockMode: this.view.dom.dataset.semanticBlockSelection,
+        stack: new Error().stack?.split('\n').slice(1, 9),
+        ...details,
+      });
+    } catch { /* diagnostics only */ }
+  }
+
+  private attachInvocationProbes(): void {
+    const installed: string[] = [];
+    const unavailable: string[] = [];
+    const attach = (target: object, key: string, label: string,
+      listener: (args: readonly unknown[]) => void) => {
+      const detach = observeInvocation(target, key, listener);
+      if (detach) { this.detachProbes.push(detach); installed.push(label); }
+      else unavailable.push(label);
+    };
+    const page = this.page();
+    if (page) {
+      for (const key of ['scrollTop', 'scrollTo', 'scrollBy', 'scroll']) {
+        attach(page, key, 'page.' + key, args => {
+          // Only scalar scroll arguments; never serialise arbitrary DOM objects.
+          const first = args[0];
+          this.recordInvocation('js-scroll-write', {
+            method: key,
+            value: typeof first === 'number' ? first : undefined,
+            top: typeof first === 'object' && first !== null && 'top' in first &&
+              typeof first.top === 'number' ? first.top : undefined,
+            second: typeof args[1] === 'number' ? args[1] : undefined,
+          });
+        });
+      }
+    }
+    const selection = this.doc.getSelection();
+    if (selection) {
+      for (const key of ['collapse', 'extend', 'setBaseAndExtent', 'setPosition', 'addRange', 'removeAllRanges']) {
+        attach(selection, key, 'selection.' + key, args => {
+          const node = args[0] instanceof Node ? args[0] :
+            args[0] instanceof Range ? args[0].startContainer : selection.focusNode;
+          if (!node || !this.view.dom.contains(node)) return;
+          this.recordInvocation('native-selection-call', {
+            method: key,
+            target: elementKind(node instanceof Element ? node : node.parentElement),
+            offset: typeof args[1] === 'number' ? args[1] : undefined,
+            headOffset: typeof args[3] === 'number' ? args[3] : undefined,
+          });
+        });
+      }
+    }
+    this.record('invocation-probes', { installed, unavailable });
+  }
+
+  private emit(data: Record<string, unknown>): void {
+    if (!this.win) return;
+    const line = JSON.stringify(data);
+    const buffer = this.win.__clutterEditorScrollTrace ??= [];
+    buffer.push(line);
+    if (buffer.length > LIMIT) buffer.splice(0, buffer.length - LIMIT);
+    console.info('EDITOR_SCROLL_TRACE ' + line);
+  }
+
   record(event: string, details: Record<string, unknown> = {}): void {
     if (!this.win) return;
     try {
@@ -70,7 +142,7 @@ const observer = ViewPlugin.fromClass(class {
       const delta = top !== undefined && this.lastTop !== undefined ? top - this.lastTop : 0;
       this.lastTop = top;
       const state = this.view.state;
-      const line = JSON.stringify({
+      this.emit({
         ms: Math.round(this.win.performance.now() * 10) / 10,
         view: this.id, event, top, delta,
         pageHeight: page?.clientHeight, scrollHeight: page?.scrollHeight,
@@ -80,10 +152,6 @@ const observer = ViewPlugin.fromClass(class {
         ranges: state.selection.ranges.map(range => [range.anchor, range.head]),
         ...details,
       });
-      const buffer = this.win.__clutterEditorScrollTrace ??= [];
-      buffer.push(line);
-      if (buffer.length > LIMIT) buffer.splice(0, buffer.length - LIMIT);
-      console.info('EDITOR_SCROLL_TRACE ' + line);
     } catch {
       // Instrumentation must not interfere with editor handling.
     }
@@ -135,6 +203,9 @@ const observer = ViewPlugin.fromClass(class {
 
   destroy(): void {
     this.abort.abort();
+    for (const detach of this.detachProbes.splice(0)) {
+      try { detach(); } catch { /* diagnostic teardown only */ }
+    }
     this.resize?.disconnect();
     if (this.frame) this.win?.cancelAnimationFrame(this.frame);
     this.record('destroyed');
