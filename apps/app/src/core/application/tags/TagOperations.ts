@@ -420,6 +420,11 @@ export class TagOperations {
     return this.unusedTags().length;
   }
 
+  /** Exact removable candidates for the sidebar; pinned definitions are retained. */
+  getUnusedTagNames(): readonly string[] {
+    return this.unusedTags().map(tag => tag.name);
+  }
+
   /**
    * Tidy up: deletes the definitions of every tag that no note uses, in one
    * write, and returns how many were removed. Notes are never touched, and a
@@ -447,8 +452,8 @@ export class TagOperations {
       );
       const next = new Map(definitions);
 
-      for (const key of definitions.keys()) {
-        if (unused.has(key)) {
+      for (const [key, definition] of definitions) {
+        if (unused.has(key) && !definition.favorite) {
           next.delete(key);
           removed += 1;
         }
@@ -604,7 +609,7 @@ export class TagOperations {
     const openKeys = new Set(this.effectivePageState.getOpenTagUses()
       .flatMap(use => use.names.map(normalizeTagName)));
     return Array.from(this.vault.tags()).filter(tag =>
-      tag.usageCount === 0 && !openKeys.has(normalizeTagName(tag.name)));
+      !tag.favorite && tag.usageCount === 0 && !openKeys.has(normalizeTagName(tag.name)));
   }
 
   private draftBlockers(matches: (name: string) => boolean): TagBatchResult['skipped'] {

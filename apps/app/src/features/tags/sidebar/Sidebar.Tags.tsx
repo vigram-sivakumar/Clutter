@@ -24,7 +24,7 @@ import {
 import { createPageEmbedResolver } from '@app/layouts/page/resolvePageEmbed';
 import { useRequestCreateTemplate } from '@app/layouts/createTemplate/CreateTemplateProvider';
 import { buildNoteRowActions } from '@features/notes/helpers/buildNoteRowActions';
-import { serializeTagName } from '@core/vault/models/Tag';
+import { normalizeTagName, serializeTagName } from '@core/vault/models/Tag';
 import { TagsShortcuts } from '@features/tags/shortcuts/TagsShortcuts';
 import { renderTags } from '../helpers/renderTags';
 import {
@@ -106,6 +106,20 @@ export function Tags({
     [...effectivePageState.tags()],
     pendingRenames
   );
+  const unusedKeys = new Set(tagOperations.getUnusedTagNames().map(normalizeTagName));
+  const unusedNames = new Set(tags.filter(tag => !tag.favorite && tag.usageCount === 0 && unusedKeys.has(normalizeTagName(tag.name))).map(tag => normalizeTagName(tag.name)));
+  const requestTidy = () => {
+    const count = unusedNames.size;
+    if (count === 0) return;
+    confirmation.request({
+      title: 'Tidy up unused tags',
+      message: `This will permanently remove ${count} unused ${count === 1 ? 'tag' : 'tags'}`,
+      confirmLabel: 'Remove',
+      onConfirm: () => void tagOperations.deleteUnusedTags({
+        isStillReferenced: key => !unusedNames.has(key),
+      }).catch(error => toast.fail('Couldn’t remove the unused tags', error)),
+    });
+  };
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   // Single owner of "which row's rename session is active" — same
   // editingId/onStartRename/onRenameEnd shape Sidebar.Notes.tsx already
@@ -190,24 +204,12 @@ export function Tags({
   return (
     <View
       navigation={
-        <TagsShortcuts
-          hasTags={tags.length > 0}
-          onRequestNewTag={onRequestNewTag}
-          unusedTagCount={tagOperations.countUnusedTags()}
-          onTidyUp={async () => {
-            await tagOperations.deleteUnusedTags();
-          }}
-          onRestyle={async (style) => {
-            reportTagBatch(
-              toast,
-              await tagOperations.restyle(style),
-              'restyle'
-            );
-          }}
-        />
+        <TagsShortcuts onRequestNewTag={onRequestNewTag} />
       }
     >
       {renderTags(tags, {
+        unusedNames,
+        onTidy: requestTidy,
         onOpenTag: (name) => navigation.openTag(name),
         onOpenNoteEntry,
         onOpenContextEntry,

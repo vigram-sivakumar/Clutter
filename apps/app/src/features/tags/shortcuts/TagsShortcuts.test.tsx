@@ -2,7 +2,7 @@
 
 import '@testing-library/jest-dom/vitest';
 import { useState, type ComponentProps } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TagsShortcuts } from './TagsShortcuts';
@@ -108,16 +108,8 @@ function setup(seed: Record<string, TagMetadataEntry> = {}) {
 
   render(
     <SidebarHost
-      hasTags={true}
       validateTagName={(input) => tagOperations.checkNewTagName(input)}
       onCreateTag={(name, icon) => tagOperations.declare(name, { icon })}
-      unusedTagCount={tagOperations.countUnusedTags()}
-      onTidyUp={async () => {
-        await tagOperations.deleteUnusedTags();
-      }}
-      onRestyle={async (style) => {
-        await tagOperations.restyle(style);
-      }}
     />
   );
 
@@ -388,187 +380,11 @@ describe('Tags sidebar — New tag', () => {
   });
 });
 
-describe('Tags sidebar — Tidy up', () => {
-  const UNUSED = { research: { name: 'research' }, ideas: { name: 'ideas', icon: '💡' } };
-  const confirmation = () => document.querySelector('.confirmation') as HTMLElement | null;
-  const tidyRow = () => screen.getByText('Tidy up').closest('.entry') as HTMLElement;
-
-  it('sits directly after New in the shortcuts', () => {
-    setup(UNUSED);
-
-    const rows = screen.getAllByText(/^(New|Tidy up)$/).map((element) => element.textContent);
-    expect(rows).toEqual(['New', 'Tidy up']);
-  });
-
-  it('opens a menu; Remove unused is disabled while no tag is unused and opens nothing', () => {
-    setup({ design: { name: 'design', icon: '🎨' } });
-
-    expect(tidyRow().getAttribute('aria-disabled')).not.toBe('true');
-    fireEvent.click(screen.getByText('Tidy up'));
-    const remove = screen.getByText('Remove unused').closest('.entry') as HTMLElement;
-    expect(remove.getAttribute('aria-disabled')).toBe('true');
-    fireEvent.click(screen.getByText('Remove unused'));
-
-    expect(confirmation()).toBeNull();
-  });
-
-  it('Remove unused opens the confirmation with the unused count', () => {
-    setup(UNUSED);
-
-    fireEvent.click(screen.getByText('Tidy up'));
-    fireEvent.click(screen.getByText('Remove unused'));
-
-    expect(confirmation()).not.toBeNull();
-    expect(screen.getByText('Tidy up unused tags')).toBeInTheDocument();
-    expect(screen.getByText('This will permanently remove 2 unused tags')).toBeInTheDocument();
-    expect(within(confirmation()!).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
-    expect(within(confirmation()!).getByRole('button', { name: 'Remove' })).toBeInTheDocument();
-  });
-
-  it('says "1 unused tag" for a single one', () => {
+describe('Tags sidebar — shortcut separation', () => {
+  it('keeps only New in navigation', () => {
     setup({ research: { name: 'research' } });
-    fireEvent.click(screen.getByText('Tidy up'));
-    fireEvent.click(screen.getByText('Remove unused'));
-
-    expect(screen.getByText('This will permanently remove 1 unused tag')).toBeInTheDocument();
-  });
-
-  it('Cancel changes nothing', async () => {
-    const t = setup(UNUSED);
-    fireEvent.click(screen.getByText('Tidy up'));
-    fireEvent.click(screen.getByText('Remove unused'));
-    fireEvent.click(within(confirmation()!).getByRole('button', { name: 'Cancel' }));
-
-    expect(confirmation()).toBeNull();
-    expect([...t.vault.tags()].map((tag) => tag.name)).toEqual(['design', 'ideas', 'research']);
-    expect(await t.definitions()).toEqual(UNUSED);
-  });
-
-  it('confirming removes only the unused definitions and keeps every used tag; no note is touched', async () => {
-    const t = setup({ ...UNUSED, design: { name: 'design', icon: '🎨', favorite: true } });
-    const before = await t.fileSystem.readFile(t.note.path);
-    const noteWrites: string[] = [];
-    const write = t.fileSystem.writeFile.bind(t.fileSystem);
-    t.fileSystem.writeFile = async (path, contents) => {
-      if (!path.includes('/.clutter/')) noteWrites.push(path);
-      return write(path, contents);
-    };
-
-    fireEvent.click(screen.getByText('Tidy up'));
-    fireEvent.click(screen.getByText('Remove unused'));
-    fireEvent.click(within(confirmation()!).getByRole('button', { name: 'Remove' }));
-    await waitFor(() => expect(confirmation()).toBeNull());
-    await waitFor(() => expect([...t.vault.tags()].map((tag) => tag.name)).toEqual(['design']));
-
-    // The used tag keeps its definition (icon, pin) — only 0-usage ones are gone.
-    expect(await t.definitions()).toEqual({ design: { name: 'design', icon: '🎨', favorite: true } });
-    expect([...t.vault.tags()][0]).toMatchObject({ name: 'design', icon: '🎨', favorite: true, usageCount: 1 });
-    expect(await t.fileSystem.readFile(t.note.path)).toBe(before);
-    expect(noteWrites).toEqual([]);
-  });
-});
-
-describe('Tags sidebar — Tidy up → Style (restyle existing tags)', () => {
-  const confirmation = () => document.querySelector('.confirmation') as HTMLElement | null;
-
-  function renderTidyUp() {
-    const onRestyle = vi.fn(async () => {});
-
-    render(
-      <TagsShortcuts
-        hasTags={true}
-        onRequestNewTag={() => {}}
-        unusedTagCount={0}
-        onTidyUp={async () => {}}
-        onRestyle={onRestyle as never}
-      />
-    );
-
-    return { onRestyle };
-  }
-
-  const open = () => fireEvent.click(screen.getByText('Tidy up'));
-
-  it('keeps the Tidy up row in the hover state (not selected) while its menu is open', () => {
-    renderTidyUp();
-    const row = screen.getByText('Tidy up').closest('.entry') as HTMLElement;
-    expect(row.classList.contains('entry-force-hover')).toBe(false);
-
-    open();
-    expect(row.classList.contains('entry-force-hover')).toBe(true);
-
-    open();
-    expect(row.classList.contains('entry-force-hover')).toBe(false);
-  });
-
-  it('has no separate Configure row', () => {
-    renderTidyUp();
-
-    expect(screen.queryByText('Configure')).toBeNull();
-    expect(screen.getAllByText(/^(New|Tidy up)$/).map((element) => element.textContent)).toEqual(['New', 'Tidy up']);
-  });
-
-  it('opens a menu of Remove unused, then a Style group of exactly the three styles', () => {
-    renderTidyUp();
-    open();
-
-    expect(screen.getByText('Style')).toBeInTheDocument();
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      'Remove unused',
-      'lowercase',
-      'Sentence case',
-      'Title Case',
-    ]);
-  });
-
-  it('every style is always selectable — nothing is pre-scanned to disable one', () => {
-    renderTidyUp();
-    open();
-
-    for (const label of ['lowercase', 'Sentence case', 'Title Case']) {
-      const row = screen.getByText(label).closest('.entry') as HTMLElement;
-      expect(row.getAttribute('aria-disabled')).not.toBe('true');
-    }
-    expect(screen.queryByText('Up to date')).toBeNull();
-  });
-
-  it('choosing a style asks for confirmation with the minimal copy, and does not restyle yet', () => {
-    const t = renderTidyUp();
-    open();
-    fireEvent.click(screen.getByText('Sentence case'));
-
-    expect(screen.getByText('Restyle tags to Sentence case?')).toBeInTheDocument();
-    expect(screen.getByText('This will update all existing tags to this style')).toBeInTheDocument();
-    expect(within(confirmation()!).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
-    expect(within(confirmation()!).getByRole('button', { name: 'Restyle' })).toBeInTheDocument();
-    expect(screen.queryByText(/notes?\b.*tags?|tags? in/)).toBeNull();
-    expect(t.onRestyle).not.toHaveBeenCalled();
-  });
-
-  it('confirming restyles in the chosen style; Cancel does nothing', async () => {
-    const t = renderTidyUp();
-
-    open();
-    fireEvent.click(screen.getByText('Sentence case'));
-    fireEvent.click(within(confirmation()!).getByRole('button', { name: 'Cancel' }));
-    expect(t.onRestyle).not.toHaveBeenCalled();
-
-    open();
-    fireEvent.click(screen.getByText('Title Case'));
-    fireEvent.click(within(confirmation()!).getByRole('button', { name: 'Restyle' }));
-
-    await waitFor(() => expect(t.onRestyle).toHaveBeenCalledTimes(1));
-    expect(t.onRestyle).toHaveBeenCalledWith('title');
-    expect(confirmation()).toBeNull();
-  });
-
-  it('opens the local restyle confirmation without opening the New tag dialog or changing tags', () => {
-    const t = renderTidyUp();
-    open();
-    fireEvent.click(screen.getByText('Title Case'));
-
-    expect(screen.getByText('Restyle tags to Title Case?')).toBeInTheDocument();
-    expect(screen.queryByText('New tag')).not.toBeInTheDocument();
-    expect(t.onRestyle).not.toHaveBeenCalled();
+    expect(screen.getByText('New')).toBeInTheDocument();
+    expect(screen.queryByText('Tidy')).toBeNull();
+    expect(screen.queryByText('Tidy up')).toBeNull();
   });
 });

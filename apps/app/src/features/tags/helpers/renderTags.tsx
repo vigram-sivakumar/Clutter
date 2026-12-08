@@ -1,6 +1,7 @@
 import { projectTagContext } from '@features/markdown/render/projectInlineText';
 import { Fragment } from 'react/jsx-runtime';
 import { Section } from '@app/layouts/sidebar/section/Section';
+import { TidyTagsDivider } from '../sidebar/TidyTagsDivider';
 import { EmptyEntry } from '@components/entry/EmptyEntry';
 import { FavoritesSection } from '@app/layouts/sidebar/section/FavoritesSection';
 import { Tag } from '../sidebar/Tag';
@@ -10,6 +11,7 @@ import { buildTagMenuHandlers } from './buildTagMenuHandlers';
 import { groupTagsByFavorite } from './groupTagsByFavorite';
 import {
   formatTagDisplayLabel,
+  normalizeTagName,
   type Tag as TagModel,
 } from '@core/vault/models/Tag';
 import {
@@ -53,6 +55,8 @@ export interface TagRowActions {
 }
 
 interface RenderTagsOptions {
+  unusedNames?: ReadonlySet<string>;
+  onTidy?(): void;
   onOpenTag(name: string): void;
   /**
    * Opens a note that belongs to this tag only through frontmatter
@@ -325,6 +329,8 @@ export function renderTags(
   options: RenderTagsOptions
 ) {
   const { favorites, others } = groupTagsByFavorite(tags);
+  const unused = others.filter(tag => options.unusedNames?.has(normalizeTagName(tag.name)));
+  const used = others.filter(tag => !options.unusedNames?.has(normalizeTagName(tag.name)));
   const { workspace } = options;
   // "Others" only has a header (so can only be collapsed) while something is
   // pinned; with no header, a collapsed state stored earlier must never hide
@@ -367,8 +373,14 @@ export function renderTags(
           workspace.setSectionExpanded(TAGS_OTHERS_SECTION_ID, expanded)
         }
       >
-        {others.map((tag) => renderTagRow(tag, false, options))}
+        {used.map((tag) => renderTagRow(tag, false, options))}
       </Section>
+      {unused.length > 0 && options.onTidy && (
+        <Section>
+          <TidyTagsDivider onClick={options.onTidy} />
+          {unused.map(tag => renderTagRow(tag, false, options))}
+        </Section>
+      )}
     </>
   );
 }
