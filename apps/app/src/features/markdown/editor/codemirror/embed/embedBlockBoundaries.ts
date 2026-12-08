@@ -349,7 +349,7 @@ export function embedBlockBoundaryNormalization(): Extension {
     if (tr.isUserEvent('input.type') && tr.startState.selection.ranges.length === 1 &&
         tr.startState.selection.main.empty && tr.newSelection.main.empty) {
       let count = 0;
-      tr.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
+      tr.changes.iterChanges((fromA, toA, _fromB, toB, inserted) => {
         count++;
         if (fromA === toA && fromA === tr.startState.selection.main.head &&
             inserted.toString() === ' ' && tr.newSelection.main.head === toB) spaceExit = toB;
