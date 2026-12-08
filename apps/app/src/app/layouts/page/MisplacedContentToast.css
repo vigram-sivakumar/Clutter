@@ -1,0 +1,32 @@
+.misplaced-recovery-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--space-4);
+}
+
+.misplaced-recovery-field label {
+  font-size: var(--text-ui-caption);
+  line-height: var(--lh-ui-caption);
+  color: var(--foreground-secondary);
+}
+
+.misplaced-recovery-field .misplaced-recovery-field__trigger {
+  width: 100%;
+  min-width: 0;
+  border-radius: var(--radius-md);
+}
+
+.misplaced-recovery-field__trigger .button__content {
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+.misplaced-recovery-field__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

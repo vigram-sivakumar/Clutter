@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppLayout } from '../app-layout/AppLayout';
+import { ToastProvider } from '@components/toast/ToastProvider';
 import { Application } from '@core/application/Application';
 import { Vault } from '@core/vault/models/Vault';
 import { VaultProjectionBuilder } from '@core/vault/knowledge/VaultProjectionBuilder';
@@ -129,8 +130,10 @@ function buildFolder(id: string, path: string, status: 'active' | 'archived', fa
   };
 }
 
-const banner = () => document.querySelector('.page__content > .page-banner--neutral');
-const moveButton = () => banner()?.querySelector('button') as HTMLButtonElement | null;
+const notice = () => document.querySelector<HTMLElement>('.toast--bottom-right');
+const moveButton = () => notice() ? within(notice()!).getByRole('button', { name: 'Move', exact: true }) : null;
+const laterButton = () => notice() ? within(notice()!).getByRole('button', { name: 'Later' }) : null;
+const renderLayout = (application: Application) => render(<ToastProvider><AppLayout application={application} /></ToastProvider>);
 
 function fixture() {
   const assets = buildFolder('assets', ROOT + '/Assets', 'active');
@@ -151,13 +154,14 @@ describe('Assets misplaced note recovery', () => {
     const { application, images, notes, ordinary } = fixture();
     expect(application.membershipSelector.getInboxFolder()).toBeUndefined();
     await application.folderOperations.open(images.id);
-    render(<AppLayout application={application} />);
+    renderLayout(application);
     await flush();
-    expect(banner()?.textContent).toContain('2 notes found in this folder');
-    expect(moveButton()?.textContent).toBe('Move to Inbox');
+    expect(notice()?.textContent).toContain('2 notes found in this folder');
+    expect(within(notice()!).getByRole('button', { name: 'Move to: Inbox' })).toBeEnabled();
+    expect(moveButton()?.textContent).toBe('Move');
     expect(moveButton()).toBeEnabled();
     fireEvent.click(moveButton()!);
-    await waitFor(() => expect(banner()).toBeNull());
+    await waitFor(() => expect(notice()).toBeNull());
     const inbox = application.membershipSelector.getInboxFolder()!;
     const moved = notes.slice(0, 2).map(note => application.vault.getPage(note.id)!);
     expect(moved.map(note => note.parentId)).toEqual([inbox.id, inbox.id]);
@@ -173,18 +177,18 @@ describe('Assets misplaced note recovery', () => {
     const move = vi.spyOn(application.pageOperations, 'move').mockImplementation((id, destination) =>
       id === notes[0]!.id ? Promise.reject(new Error('test failure')) : originalMove(id, destination));
     application.navigation.openAssets();
-    render(<AppLayout application={application} />);
+    renderLayout(application);
     await flush();
-    expect(banner()?.textContent).toContain('3 notes found in Assets');
+    expect(notice()?.textContent).toContain('3 notes found in Assets');
     fireEvent.click(moveButton()!);
     await waitFor(() => {
-      expect(banner()?.textContent).toContain('1 note found in Assets');
+      expect(notice()?.textContent).toContain('1 note found in Assets');
       expect(moveButton()).toBeEnabled();
     });
     expect(application.vault.getPage(notes[0]!.id)?.path).toBe(notes[0]!.path);
     move.mockRestore();
     fireEvent.click(moveButton()!);
-    await waitFor(() => expect(banner()).toBeNull());
+    await waitFor(() => expect(notice()).toBeNull());
   });
 });
 
@@ -202,12 +206,13 @@ describe('Misplaced workspace asset recovery', () => {
     const application = makeApplication([note], [docs, nested, other, attachments], resources);
     expect(application.membershipSelector.getAssetsStorageFolder()).toBeUndefined();
     await application.folderOperations.open(docs.id);
-    render(<AppLayout application={application} />);
+    renderLayout(application);
     await flush();
-    expect(banner()?.textContent).toContain('2 assets found in this folder');
-    expect(moveButton()?.textContent).toBe('Move to Assets');
+    expect(notice()?.textContent).toContain('2 assets found in this folder');
+    expect(within(notice()!).getByRole('button', { name: 'Move to: Assets' })).toBeEnabled();
+    expect(moveButton()?.textContent).toBe('Move');
     fireEvent.click(moveButton()!);
-    await waitFor(() => expect(banner()).toBeNull());
+    await waitFor(() => expect(notice()).toBeNull());
     const assets = application.membershipSelector.getAssetsStorageFolder()!;
     const moved = resources.slice(0, 2).map(resource => application.vault.getResource(resource.id)!);
     expect(moved.map(resource => resource.parentId)).toEqual([assets.id, assets.id]);
@@ -215,5 +220,46 @@ describe('Misplaced workspace asset recovery', () => {
     expect(application.vault.getResource('other-asset')?.path).toBe(resources[2]!.path);
     expect(application.vault.getResource('attachments-asset')?.path).toBe(resources[3]!.path);
     expect(application.vault.getPage(note.id)?.path).toBe(note.path);
+  });
+});
+
+describe('Contextual recovery destination and deferral', () => {
+  it('moves notes to an explicitly chosen ordinary folder instead of creating Inbox', async () => {
+    const assets = buildFolder('custom-assets', ROOT + '/Assets', 'active');
+    const projects = buildFolder('custom-projects', ROOT + '/Projects', 'active');
+    const page = { ...buildPage(assets.path + '/Custom.md', 'custom-note'), parentId: assets.id };
+    const application = makeApplication([page], [assets, projects]);
+    application.navigation.openAssets();
+    renderLayout(application);
+    await flush();
+    const field = within(notice()!).getByRole('button', { name: 'Move to: Inbox' });
+    fireEvent.click(field);
+    await waitFor(() => expect(document.querySelector('.move-destination-picker--above-toast')).not.toBeNull());
+    const picker = document.querySelector<HTMLElement>('.move-destination-picker--above-toast')!;
+    fireEvent.click(within(picker).getByText('Projects', { exact: true }));
+    await waitFor(() => expect(within(notice()!).getByRole('button', { name: 'Move to: Projects' })).toBeEnabled());
+    fireEvent.click(moveButton()!);
+    await waitFor(() => expect(notice()).toBeNull());
+    expect(application.vault.getPage(page.id)?.parentId).toBe(projects.id);
+    expect(application.membershipSelector.getInboxFolder()).toBeUndefined();
+  });
+
+  it('defers one folder for the session without hiding a different affected folder', async () => {
+    const assets = buildFolder('later-assets', ROOT + '/Assets', 'active');
+    const first = { ...buildFolder('later-first', assets.path + '/First', 'active'), parentId: assets.id };
+    const second = { ...buildFolder('later-second', assets.path + '/Second', 'active'), parentId: assets.id };
+    const notes = [first, second].map((folder, i) => ({ ...buildPage(folder.path + '/Later.md', 'later-note-' + i), parentId: folder.id }));
+    const application = makeApplication(notes, [assets, first, second]);
+    await application.folderOperations.open(first.id);
+    renderLayout(application);
+    await flush();
+    expect(notice()).not.toBeNull();
+    fireEvent.click(laterButton()!);
+    await waitFor(() => expect(notice()).toBeNull());
+    await act(async () => application.folderOperations.open(second.id));
+    await waitFor(() => expect(notice()).not.toBeNull());
+    await act(async () => application.folderOperations.open(first.id));
+    await waitFor(() => expect(notice()).toBeNull());
+    expect(application.vault.getPage(notes[0]!.id)?.parentId).toBe(first.id);
   });
 });

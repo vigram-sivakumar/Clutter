@@ -1,3 +1,4 @@
+import { useMisplacedContentToast } from './useMisplacedContentToast';
 import { toastButtonAction } from '@components/toast/toastButtonAction';
 import { ASSETS_NOTE_CREATION_MESSAGE, AssetsNoteCreationError } from '@core/vault/initialize/ReservedResources';
 import { useTagDisplayStyle } from '@shared/helpers/TagDisplayStyleContext';
@@ -394,19 +395,6 @@ function archivedBannerConfig(archivedAt: string | null | undefined, onRestore?:
   };
 }
 
-function misplacedContentBannerConfig(count: number, kind: 'note' | 'asset', onMove: () => void, moving: boolean, root = false): PageBannerConfig | undefined {
-  if (count === 0) return undefined;
-  return {
-    message: `${count} ${kind}${count === 1 ? '' : 's'} found in ${root ? 'Assets' : 'this folder'}`,
-    variant: 'neutral',
-    actions: (
-      <Button size="small" variant="outline" leading={<AppIcon icon="arrowDownRight" />} disabled={moving} onClick={onMove}>
-        {kind === 'note' ? 'Move to Inbox' : 'Move to Assets'}
-      </Button>
-    ),
-  };
-}
-
 /**
  * The note-open half of `MarkdownEditor`'s focus policy (the other half —
  * "a restorable cached session always wins" — lives entirely inside
@@ -449,25 +437,6 @@ export function PageHost({
   onRevealHandled,
 }: PageHostProps) {
   const toast = useToast();
-  // One in-flight recovery for either direction across folder navigation.
-  const recoveringMisplacedContent = useRef(false);
-  const [movingMisplacedContent, setMovingMisplacedContent] = useState(false);
-  async function recoverMisplacedContent(folderId: string, kind: 'note' | 'asset'): Promise<void> {
-    if (recoveringMisplacedContent.current) return;
-    recoveringMisplacedContent.current = true;
-    setMovingMisplacedContent(true);
-    try {
-      const result = await application.recoverMisplacedContent(folderId, kind);
-      if (result.failed) {
-        toast.fail(`Couldn’t move ${result.failed} ${kind}${result.failed === 1 ? '' : 's'} to ${kind === 'note' ? 'Inbox' : 'Assets'}`, result.errors);
-      }
-    } catch (error) {
-      toast.fail(kind === 'note' ? 'Couldn’t move notes to Inbox' : 'Couldn’t move assets to Assets', error);
-    } finally {
-      recoveringMisplacedContent.current = false;
-      setMovingMisplacedContent(false);
-    }
-  }
   const tagDisplayStyle = useTagDisplayStyle();
   const [tidyOpen, setTidyOpen] = useState(false);
   const [tidying, setTidying] = useState(false);
@@ -989,6 +958,14 @@ export function PageHost({
       return id !== null && application.pageOperations.isStructuralEditBlocked(id);
     }
   );
+  const recoveryFolder = activeCollectionFolder
+    ? (!structuralEditBlocked && !application.membershipSelector.isEntityEffectivelyArchived(activeCollectionFolder) &&
+       (collectionDefinition.kind === 'folder' || collectionDefinition.kind === 'assets') ? activeCollectionFolder : undefined)
+    : activeView?.type === 'filtered-view' && activeView.view.kind === 'assets'
+      ? application.membershipSelector.getAssetsStorageFolder()
+      : undefined;
+  useMisplacedContentToast(application, recoveryFolder?.id, collectionDefinition.kind === 'assets' ? 'note' : 'asset',
+    activeView?.type === 'filtered-view' && activeView.view.kind === 'assets');
   const page = useActivePage(vault, activePageId);
   // ADR-052: the open note's saved References choices. References are hidden unless the user chose
   // Show, so the menu label names what a click does. The count also trails the menu item.
@@ -2272,12 +2249,6 @@ export function PageHost({
     // What Create DOES here is the collection's: a note in a note folder; for a folder inside Assets/ —
     // an Assets page — the file picker, importing into this folder.
     const isAssetsFolderPage = collectionDefinition.kind === 'assets';
-    const misplacedAssetNoteCount = isAssetsFolderPage && !isFolderReadOnly
-      ? application.membershipSelector.countMisplacedAssetNotes(folder.id)
-      : 0;
-    const misplacedWorkspaceAssetCount = collectionDefinition.kind === 'folder' && !isFolderReadOnly
-      ? application.membershipSelector.countMisplacedWorkspaceAssets(folder.id)
-      : 0;
     // A user folder's default template — only while it still resolves to a template; otherwise (unset,
     // deleted, archived) the folder's blank note is made, never a different template.
     const defaultTemplateId =
@@ -2391,9 +2362,7 @@ export function PageHost({
           actions={topBar.actions}
           banner={isFolderArchived
             ? archivedBannerConfig(folder.metadata.archivedAt, application.membershipSelector.isRestorable(folder) ? onRestoreFolder : undefined)
-            : isAssetsFolderPage
-              ? misplacedContentBannerConfig(misplacedAssetNoteCount, 'note', () => void recoverMisplacedContent(folder.id, 'note'), movingMisplacedContent)
-              : misplacedContentBannerConfig(misplacedWorkspaceAssetCount, 'asset', () => void recoverMisplacedContent(folder.id, 'asset'), movingMisplacedContent)}
+            : undefined}
           titleActions={renderCollectionHeaderActions({
             onAdd: onCreate,
             onAddFolder: onCreateSubfolder,
@@ -2565,9 +2534,6 @@ export function PageHost({
     // The folders in Assets/ — each opens as an Assets page of its own.
     const assetsStorageFolder =
       application.membershipSelector.getAssetsStorageFolder();
-    const misplacedAssetNoteCount = assetsStorageFolder
-      ? application.membershipSelector.countMisplacedAssetNotes(assetsStorageFolder.id)
-      : 0;
     const assetFolders = assetsStorageFolder
       ? toCollectionPageModel(
           assetsStorageFolder,
@@ -2593,7 +2559,6 @@ export function PageHost({
           onNavigateBack={() => application.navigation.back()}
           onNavigateForward={() => application.navigation.forward()}
           fileDrop={onCreate ? assetsFileDrop() : undefined}
-          banner={assetsStorageFolder ? misplacedContentBannerConfig(misplacedAssetNoteCount, 'note', () => void recoverMisplacedContent(assetsStorageFolder.id, 'note'), movingMisplacedContent, true) : undefined}
           title={getSystemLocationPresentation('assets').label}
           titleEditable={false}
           breadcrumbs={
