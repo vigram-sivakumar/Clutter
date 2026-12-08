@@ -27,8 +27,6 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--foreground-primary);
-
   font-weight: var(--fw-medium);
 }
 .space-selector .app-icon {

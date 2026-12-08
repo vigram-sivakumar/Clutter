@@ -5,9 +5,9 @@
   grid-template-rows: auto 1fr;
   min-width: 0;
   box-sizing: border-box;
-  background: var(--surface-raised);
+  background: var(--surface-elevated);
   border-radius: var(--alert-expanded-radius);
-  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-xs);
+  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
   overflow: hidden;
 }
 
@@ -83,7 +83,10 @@
 /* The expanded surface and its controls retain concentric corners. */
 .alert__dismiss,
 .alert__actions .button {
-  border-radius: max(0px, calc(var(--alert-expanded-radius) - var(--alert-padding)));
+  border-radius: max(
+    0px,
+    calc(var(--alert-expanded-radius) - var(--alert-padding))
+  );
 }
 
 .alert:not(:has(> .alert__details)) .alert__header {
@@ -125,7 +128,9 @@
 }
 
 .alert--collapsed .alert__details {
-  transition: opacity 220ms var(--easing-interaction), visibility 220ms;
+  transition:
+    opacity 220ms var(--easing-interaction),
+    visibility 220ms;
 }
 
 .alert--collapsed:not(:hover):not(:focus-within) .alert__details {
