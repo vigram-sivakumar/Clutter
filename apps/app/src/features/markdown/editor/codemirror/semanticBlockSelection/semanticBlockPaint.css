@@ -17,7 +17,7 @@
   position: absolute;
   inset-block: calc(-1 * var(--md-block-selection-block));
   inset-inline: calc(-1 * var(--md-block-selection-inline));
-  background: var(--surface-selection);
+  background: var(--surface-selected-accent);
   border-radius: var(--md-block-radius);
   pointer-events: none;
 }

@@ -80,8 +80,8 @@ describe('shared surface colour contract', () => {
         highlight: ['rgba(255, 210, 0, 0.26)', 'rgba(255, 230, 0, 0.42)'],
         hover: ['rgb(var(--state-base) / var(--state-hover-strength))', 'rgb(var(--state-base) / var(--state-hover-strength))'],
         selected: ['rgb(var(--state-base) / 6%)', 'rgb(var(--state-base) / 6%)'],
-        'selected-accent': ['color-mix( in srgb, var(--surface-brand) 12%, transparent )', 'color-mix( in srgb, var(--surface-brand) 12%, transparent )'],
-        selection: ['color-mix( in srgb, var(--surface-brand) 22%, transparent )', 'color-mix( in srgb, var(--surface-brand) 22%, transparent )'],
+        'selected-accent': Array(2).fill(`color-mix( in srgb, var(--surface-brand) ${path === join(src, 'design-system/theme.css') ? 10 : 12}%, transparent )`),
+        selection: Array(2).fill(`color-mix( in srgb, var(--surface-brand) ${path === join(src, 'design-system/theme.css') ? 38 : 22}%, transparent )`),
       };
       const declarations = [...css.matchAll(/--surface-([\w-]+):\s*([^;]+);/g)];
       expect([...new Set(declarations.map((match) => match[1]))].sort()).toEqual(Object.keys(expected).sort());
@@ -442,7 +442,7 @@ describe('shared highlight colour contract', () => {
       const css = readFileSync(path, 'utf8');
       for (const [, , body] of css.matchAll(/color-scheme:\s*(light|dark);([^}]+)/g)) {
         const value = body!.match(/--surface-selected-accent:\s*([^;]+);/)?.[1]?.replace(/\s+/g, ' ').trim();
-        expect(value).toBe('color-mix( in srgb, var(--surface-brand) 12%, transparent )');
+        expect(value).toBe(`color-mix( in srgb, var(--surface-brand) ${path === join(src, 'design-system/theme.css') ? 10 : 12}%, transparent )`);
       }
     }
     for (const path of [
@@ -817,13 +817,18 @@ describe('document-range selection surface contract', () => {
     expect(remaining).toEqual([]);
   });
 
-  it('uses the shared 22% selection surface for native text, drawn editor ranges and selected media', () => {
+  it('separates strong native and drawn text selection from subtle semantic blocks and media', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     expect(read('design-system/styles/base.css')).toMatch(/::selection\s*\{\s*background:\s*var\(--surface-selection\)/);
     const editorTheme = read('features/markdown/editor/codemirror/editorTheme.ts');
     expect(editorTheme).toMatch(/'\.cm-selectionBackground':\s*\{\s*background:\s*'var\(--surface-selection\)'/);
     expect(editorTheme).toMatch(/'&\.cm-focused > \.cm-scroller > \.cm-selectionLayer \.cm-selectionBackground':\s*\{\s*background:\s*'var\(--surface-selection\)'/);
-    expect(read('features/markdown/editor/codemirror/blockRangeSelection.css')).toMatch(/background:\s*var\(--surface-selection\);\s*opacity:\s*1;/);
+    const media = read('features/markdown/editor/codemirror/blockRangeSelection.css');
+    const blocks = read('features/markdown/editor/codemirror/semanticBlockSelection/semanticBlockPaint.css');
+    expect(media).toMatch(/background:\s*var\(--surface-selected-accent\);\s*opacity:\s*1;/);
+    expect(blocks).toMatch(/\.cm-semantic-block-bg::before\s*\{[^}]*background:\s*var\(--surface-selected-accent\);/);
+    expect(media).not.toContain('var(--surface-selection)');
+    expect(blocks).not.toContain('var(--surface-selection)');
     expect(read('features/collection/components/collectionTokens.css')).toContain('--collection-selected-surface: rgba(35, 131, 226, 0.15);');
   });
 });

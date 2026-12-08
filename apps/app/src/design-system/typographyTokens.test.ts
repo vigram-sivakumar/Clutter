@@ -663,7 +663,7 @@ describe('semantic block surface geometry', () => {
   it('shares root fallback and semantic media halo and compensates only default media caret reserve', () => {
     const halo = [...cssRules(object)].find(rule => rule.selectors.includes('.cm-media-block.cm-embed-object-selected::after'));
     expect(halo?.selectors).toContain('.cm-media-block.cm-block-range-selected::after');
-    expect(halo?.declarations).toContain('background: var(--surface-selection);');
+    expect(halo?.declarations).toContain('background: var(--surface-selected-accent);');
     expect(halo?.declarations).toContain('opacity: 1;');
     expect(halo?.declarations).toContain('var(--md-local-card-start-reserve, 0px)');
     expect(halo?.declarations).toContain('var(--md-local-card-end-reserve, 0px)');

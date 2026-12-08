@@ -74,10 +74,10 @@ Neutrals    charcoal / gray
 
   --surface-hover: rgb(var(--state-base) / var(--state-hover-strength));
   --surface-selected: rgb(var(--state-base) / 6%);
-  /* Shared blue selection and transient reveal; distinct from the permanent yellow highlight. */
+  /* Subtle block selection, marquee and transient reveal; independent of text selection. */
   --surface-selected-accent: color-mix(
     in srgb,
-    var(--surface-brand) 12%,
+    var(--surface-brand) 10%,
     transparent
   );
 
@@ -90,10 +90,10 @@ Neutrals    charcoal / gray
   --calendar-accent: #f32035;
   --foreground-on-calendar: white;
 
-  /* Selection */
+  /* Text selection */
   --surface-selection: color-mix(
     in srgb,
-    var(--surface-brand) 22%,
+    var(--surface-brand) 38%,
     transparent
   );
 
@@ -163,10 +163,10 @@ Neutrals    charcoal / gray
 
   --surface-hover: rgb(var(--state-base) / var(--state-hover-strength));
   --surface-selected: rgb(var(--state-base) / 6%);
-  /* Shared blue selection and transient reveal; distinct from the permanent yellow highlight. */
+  /* Subtle block selection, marquee and transient reveal; independent of text selection. */
   --surface-selected-accent: color-mix(
     in srgb,
-    var(--surface-brand) 12%,
+    var(--surface-brand) 10%,
     transparent
   );
 
@@ -179,10 +179,10 @@ Neutrals    charcoal / gray
   --calendar-accent: #f32035;
   --foreground-on-calendar: white;
 
-  /* Selection */
+  /* Text selection */
   --surface-selection: color-mix(
     in srgb,
-    var(--surface-brand) 22%,
+    var(--surface-brand) 38%,
     transparent
   );
 
