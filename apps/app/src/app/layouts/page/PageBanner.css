@@ -43,8 +43,8 @@
 .page-banner__message {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: var(--text-ui-caption);
-  line-height: var(--lh-ui-caption);
+  font-size: var(--text-ui-body);
+  line-height: var(--lh-ui-body);
 }
 
 .page-banner__actions {
