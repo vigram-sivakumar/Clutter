@@ -1,6 +1,6 @@
 .alert {
   --alert-padding: var(--space-12);
-  --alert-radius: calc(var(--radius-md) + var(--alert-padding));
+  --alert-radius: var(--radius-xl);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -75,7 +75,7 @@
   min-width: 0;
 }
 
-/* Both header controls and footer actions sit 12px inside the 20px card. */
+/* Preserve the compact sidebar card radius; the 12px inset resolves to square inner corners. */
 .alert__controls .button,
 .alert__actions .button {
   border-radius: max(0px, calc(var(--alert-radius) - var(--alert-padding)));
