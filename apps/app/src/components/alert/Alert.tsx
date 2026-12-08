@@ -66,7 +66,7 @@ export function Alert({
                   ref={toggleRef}
                   variant="ghost"
                   isIconOnly
-                  size="small"
+                  size="xs"
                   interaction="subtle"
                   aria-label="Minimise"
                   aria-expanded={true}
@@ -77,7 +77,7 @@ export function Alert({
                 </Button>
               )}
               {isDismissible && onDismiss && (
-                <Button variant="ghost" isIconOnly size="small" interaction="subtle" aria-label="Dismiss" onClick={onDismiss}>
+                <Button variant="ghost" isIconOnly size="xs" interaction="subtle" aria-label="Dismiss" onClick={onDismiss}>
                   <AppIcon icon="dismiss" />
                 </Button>
               )}

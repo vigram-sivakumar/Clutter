@@ -20,21 +20,11 @@
 
 .alert__header,
 .alert__expand {
-  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-8);
   min-width: 0;
-  min-height: var(--height-sm);
-}
-
-/* Reserve equal space on either side so the title stays centred on the card,
-   not just in the remaining space next to the trailing controls. */
-.alert__header:has(.alert__controls) {
-  padding-inline: calc(var(--height-sm) + var(--space-8));
-}
-.alert__header:has(.alert__controls > .button + .button) {
-  padding-inline: calc(2 * var(--height-sm) + var(--space-4) + var(--space-8));
+  min-height: var(--height-xs);
 }
 
 .alert__title {
@@ -43,13 +33,11 @@
   color: var(--foreground-primary);
   font-size: var(--text-ui-body);
   line-height: var(--lh-ui-body);
-  text-align: center;
+  text-align: start;
   overflow-wrap: anywhere;
 }
 
 .alert__controls {
-  position: absolute;
-  inset-inline-end: 0;
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -70,7 +58,7 @@
   color: var(--foreground-tertiary);
   font-size: var(--text-ui-caption);
   line-height: var(--lh-ui-caption);
-  text-align: center;
+  text-align: start;
   overflow-wrap: anywhere;
 }
 
@@ -110,8 +98,9 @@
 .alert__expand {
   width: 100%;
   box-sizing: border-box;
-  padding-block: var(--alert-padding);
-  padding-inline: calc(var(--alert-padding) + var(--height-sm) + var(--space-8));
+  min-height: var(--height-lg);
+  padding-block: 0;
+  padding-inline: var(--alert-padding);
   border: 0;
   border-radius: inherit;
   background: transparent;
@@ -131,11 +120,9 @@
 }
 
 .alert__expand-icon {
-  position: absolute;
-  inset-inline-end: var(--alert-padding);
   display: flex;
-  width: var(--height-sm);
-  height: var(--height-sm);
+  flex: 0 0 var(--height-xs);
+  height: var(--height-xs);
   align-items: center;
   justify-content: center;
 }

@@ -9,6 +9,7 @@ describe('Alert', () => {
     render(<Alert title="New update available" description="Version 0.0.19" actions={<Button variant="primary" size="medium" onClick={onRestart}>Restart now</Button>} />);
     const minimise = screen.getByRole('button', { name: 'Minimise' });
     expect(minimise).toHaveAttribute('aria-expanded', 'true');
+    expect(minimise).toHaveClass('button--xs');
     expect(screen.getByText('Version 0.0.19')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Restart now' })).toHaveClass('button--primary', 'button--medium');
     minimise.focus();
@@ -30,7 +31,9 @@ describe('Alert', () => {
     const onDismiss = vi.fn();
     const { container } = render(<Alert title="Notice" description="Details" isDismissible onDismiss={onDismiss} />);
     expect(container.querySelector('.alert__divider')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' });
+    expect(dismiss).toHaveClass('button--xs');
+    fireEvent.click(dismiss);
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 });
