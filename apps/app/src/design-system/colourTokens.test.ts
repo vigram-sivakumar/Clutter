@@ -783,20 +783,21 @@ describe('calendar colour and content indicator contract', () => {
     }
   });
 
-  it('uses calendar fill only for selected today, brand fill otherwise, and preserves neutral hover, press and 4px dots', () => {
+  it('uses calendar fill only for selected today, neutral fill otherwise, and preserves neutral hover, press and 4px dots', () => {
     const read = (path: string) => readFileSync(join(src, path), 'utf8');
     const css = read('components/calendar/components/date/Date.css');
     expect(css).toMatch(/\.calendar-cell:hover:not\(:disabled\):not\(\.calendar-cell--selected\)\s*\{[^}]*background:\s*var\(--surface-hover\)/);
     expect(css).toMatch(/\.calendar-cell:active:not\(:disabled\):not\(\.calendar-cell--selected\)\s*\{[^}]*background:\s*var\(--surface-selected\)/);
-    expect(css).toMatch(/\.calendar-cell--selected\s*\{[^}]*background:\s*var\(--surface-brand\);[^}]*color:\s*var\(--foreground-on-brand\)/);
+    expect(css).toMatch(/\.calendar-cell--selected\s*\{[^}]*background:\s*var\(--surface-selected\);[^}]*color:\s*var\(--foreground-primary\)/);
+    expect(css).not.toMatch(/var\(--(?:surface-brand|foreground-on-brand|surface-accent-subtle|surface-selected-accent)\)/);
     expect(css).toMatch(/\.calendar-cell--today\s*\{[^}]*color:\s*var\(--calendar-accent\);[^}]*font-weight:\s*var\(--fw-semibold\)/);
     expect(css.indexOf('.calendar-cell--outside-month {')).toBeLessThan(css.indexOf('.calendar-cell--today {'));
     expect(css.indexOf('.calendar-cell--today {')).toBeLessThan(css.indexOf('.calendar-cell--selected {'));
     expect(css).toMatch(/\.calendar-cell--today\.calendar-cell--selected\s*\{[^}]*background:\s*var\(--calendar-accent\);[^}]*color:\s*var\(--foreground-on-calendar\)/);
     expect(css.match(/background:\s*var\(--calendar-accent\)/g)).toHaveLength(1);
     expect(css).toMatch(/\.calendar-cell__dot\s*\{[^}]*width:\s*4px;[^}]*height:\s*4px;[^}]*background:\s*var\(--foreground-tertiary\);[^}]*border-radius:\s*50%/);
-    expect(css).toMatch(/\.calendar-cell--selected \.calendar-cell__dot\s*\{[^}]*background:\s*var\(--foreground-on-brand\);[^}]*opacity:\s*var\(--opacity-medium\)/);
-    expect(css).toMatch(/\.calendar-cell--today\.calendar-cell--selected \.calendar-cell__dot\s*\{[^}]*background:\s*var\(--foreground-on-calendar\)/);
+    expect(css).not.toMatch(/^\.calendar-cell--selected \.calendar-cell__dot\s*\{/m);
+    expect(css).toMatch(/\.calendar-cell--today\.calendar-cell--selected \.calendar-cell__dot\s*\{[^}]*background:\s*var\(--foreground-on-calendar\);[^}]*opacity:\s*var\(--opacity-medium\)/);
     expect(css).toMatch(/\.calendar-cell__indicator\s*\{[^}]*bottom:\s*3px;[^}]*left:\s*50%;[^}]*transform:\s*translateX\(-50%\)/);
     expect(css).toMatch(/\.calendar-cell--outside-month\s*\{[^}]*color:\s*var\(--foreground-tertiary\)/);
     expect(read('features/tasks/helpers/renderTasksByDate.css')).toMatch(/background:\s*var\(--surface-brand\);\s*color:\s*var\(--foreground-on-brand\)/);
