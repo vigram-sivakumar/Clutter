@@ -555,11 +555,17 @@ describe('static note lock indicator', () => {
   it('appears only when locked, unlocks on click, and disappears immediately when unlocked', () => {
     const onToggleLock = vi.fn();
     const { rerender } = render(<ResourceTopBarActions menu={[]} isLocked={false} onToggleLock={onToggleLock} />);
-    expect(screen.queryByRole('button', { name: 'Unlock note' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Locked — unlock note' })).not.toBeInTheDocument();
     rerender(<ResourceTopBarActions menu={[]} isLocked onToggleLock={onToggleLock} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Unlock note' }));
+    const lockedButton = screen.getByRole('button', { name: 'Locked — unlock note' });
+    expect(lockedButton).toHaveTextContent('Locked');
+    expect(lockedButton).toHaveClass('button--filled', 'button--medium', 'button--has-leading');
+    expect(lockedButton).not.toHaveClass('button--icon');
+    expect(lockedButton.querySelector('svg')).not.toBeNull();
+    expect(lockedButton).toHaveAttribute('title', 'Unlock note');
+    fireEvent.click(lockedButton);
     expect(onToggleLock).toHaveBeenCalledTimes(1);
     rerender(<ResourceTopBarActions menu={[]} isLocked={false} onToggleLock={onToggleLock} />);
-    expect(screen.queryByRole('button', { name: 'Unlock note' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Locked — unlock note' })).not.toBeInTheDocument();
   });
 });
