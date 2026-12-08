@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { history, undo, redo, undoDepth, redoDepth } from '@codemirror/commands';
-import { EditorState } from '@codemirror/state';
+import { EditorState, StateEffect, Transaction } from '@codemirror/state';
 import { codeFolding, foldEffect } from '@codemirror/language';
 import { BlockType, EditorView, runScopeHandlers } from '@codemirror/view';
 import { buildEditorExtensions, buildSwitchableEditorExtensions, switchEditorMode, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
@@ -55,6 +55,17 @@ function mountReadOnlyRoot(doc: string, options: Partial<BuildEditorExtensionsOp
   views.push(view);
   return view;
 }
+/** Observe the actual admitted root transactions, not geometry in jsdom. */
+function observeSemanticScroll(view: EditorView): boolean[] {
+  const requests: boolean[] = [];
+  view.dispatch({ effects: StateEffect.appendConfig.of(EditorView.updateListener.of(update => {
+    for (const tr of update.transactions) {
+      if (tr.annotation(Transaction.userEvent) === 'select.semanticBlock') requests.push(tr.scrollIntoView);
+    }
+  })) });
+  return requests;
+}
+
 describe('semantic block selection production wiring', () => {
   it('installs semantic mode on selectable roots, not passive previews, without an artificial lane', () => {
     const root = mount('One\n\nTwo');
@@ -154,15 +165,64 @@ describe('atomic widget migration on the editable root', () => {
     expect(view.state.selection.main.to).toBe(table.length);
     expect(controller.nested).toBeNull();
   });
+  it('selects a canonical embed by pointer without requesting scroll, and reveals on keyboard navigation', () => {
+    const embed = '![[Missing]]';
+    const doc = 'Before\n\n' + embed + '\n\nAfter';
+    const view = mount(doc);
+    const requests = observeSemanticScroll(view);
+    const from = doc.indexOf(embed);
+    const widget = view.contentDOM.querySelector<HTMLElement>('.cm-media-block[data-block-range-from]')!;
+    expect(widget).not.toBeNull();
+    widget.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, detail: 1 }));
+    // Missing widgets may own either pointerdown or click. Only deliver
+    // the latter when the pointerdown did not already select the block.
+    if (!inSemanticBlockMode(view.state)) {
+      widget.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, detail: 1 }));
+    }
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.main.from).toBe(from);
+    expect(view.state.selection.main.to).toBe(from + embed.length);
+    expect(requests).toEqual([false]);
+    expect(view.hasFocus).toBe(true);
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('After');
+    expect(requests).toEqual([false, true]);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('keeps modifier-based atomic selection in place while keyboard entry reveals', () => {
+    const embed = '![[Missing]]';
+    const doc = embed + '\n\nText\n\n' + embed;
+    const view = mount(doc);
+    const requests = observeSemanticScroll(view);
+    const last = doc.lastIndexOf(embed);
+    expect(selectAtomicBlock(view, 0, embed.length)).toBe(true);
+    expect(requests).toEqual([true]);
+    expect(selectAtomicBlock(view, last, doc.length, { metaKey: true, ctrlKey: false, shiftKey: false })).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.length).toBe(2);
+    expect(requests).toEqual([true, false]);
+    expect(selectAtomicBlock(view, last, doc.length, { metaKey: true, ctrlKey: false, shiftKey: false })).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.length).toBe(1);
+    expect(requests).toEqual([true, false, false]);
+    expect(selectAtomicBlock(view, last, doc.length, { metaKey: false, ctrlKey: false, shiftKey: true })).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.length).toBe(3);
+    expect(requests).toEqual([true, false, false, false]);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
   it('extends root block selection to a table via Shift-click on its frame', () => {
     const table = '| A | B |\n| --- | --- |\n| x | y |';
     const source = 'Before\n\n' + table + '\n\nAfter';
     const view = mount(source);
     view.focus();
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const requests = observeSemanticScroll(view);
     const frame = view.dom.querySelector('.cm-table-wrapper')!;
     const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, shiftKey: true });
     frame.dispatchEvent(event);
+    expect(requests).toEqual([false]);
     expect(event.defaultPrevented).toBe(true);
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Table']);
     expect(view.state.selection.main.from).toBe(0);
@@ -263,7 +323,9 @@ describe('atomic entrypoint interaction parity', () => {
     const view = mount(source + '\n\nAfter', false, true, document.body, { onImageClick: () => open });
     const button = view.contentDOM.querySelector<HTMLButtonElement>('.cm-image-button')!;
     expect(button).not.toBeNull();
+    const requests = observeSemanticScroll(view);
     button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    expect(requests).toEqual([false]);
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(open).not.toHaveBeenCalled();
     button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2 }));
@@ -1019,8 +1081,10 @@ describe('standalone media line click ownership', () => {
     mouse(body, 'mousedown', 950, 150, 1);
     mouse(document, 'mouseup', 950, 150, 0);
     expect(inSemanticBlockMode(view.state)).toBe(false);
+    const requests = observeSemanticScroll(view);
     mouse(line, 'mousedown', 500, 150, 1);
     mouse(document, 'mouseup', 500, 150, 0);
+    expect(requests).toEqual([false]);
     expect(selectedSemanticBlocks(view.state)?.map(block => block.kind)).toEqual(['Embed']);
     expect(view.state.selection.main.from).toBe(from);
     expect(view.state.selection.main.to).toBe(to);
@@ -1057,8 +1121,10 @@ describe('read-only top-level semantic selection', () => {
   it('selects a static table from its frame without a nested editor', () => {
     const table = '| A | B |\n| --- | --- |\n| x | y |';
     const view = mountReadOnlyRoot(table + '\n\nAfter');
+    const requests = observeSemanticScroll(view);
     const frame = view.contentDOM.querySelector('.cm-table-wrapper')!;
     frame.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    expect(requests).toEqual([false]);
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(table);
     expect(view.plugin(tableCellEditor)).toBeNull();

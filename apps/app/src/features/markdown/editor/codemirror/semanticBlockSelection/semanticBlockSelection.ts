@@ -46,7 +46,7 @@ function whenActive(command: Command): Command {
 function move(direction: -1 | 1, extend: boolean): Command {
   return whenActive(view => {
     // Up/down always traverse canonical blocks, regardless of kind.
-    applySemanticSelection(view, nextSemanticSelection(view.state, direction, extend));
+    applySemanticSelection(view, nextSemanticSelection(view.state, direction, extend), 'reveal');
     // At a boundary/fold, stay in mode instead of falling through to
     // ordinary arrow movement and silently losing the selected unit.
     return true;
@@ -91,14 +91,14 @@ const progressiveSelectAll: Command = view => {
   const { main, ranges } = state.selection;
   if (inSemanticBlockMode(state)) {
     const all = allSemanticSelection(state);
-    if (all && !state.selection.eq(all)) applySemanticSelection(view, all, false);
+    if (all && !state.selection.eq(all)) applySemanticSelection(view, all, 'preserve');
     return true;
   }
   if (!state.doc.length) return true;
   // A fully selected root takes priority over the caret's containing
   // scope. A reverse range is equally complete.
   if (ranges.length === 1 && main.from === 0 && main.to === state.doc.length) {
-    applySemanticSelection(view, allSemanticSelection(state), false);
+    applySemanticSelection(view, allSemanticSelection(state), 'preserve');
     return true;
   }
   const fence = ranges.length === 1 && semanticBlocks(state)?.find(block =>
@@ -115,7 +115,7 @@ const progressiveSelectAll: Command = view => {
       return true;
     }
     // Empty fence or complete code content: go straight to the block.
-    applySemanticSelection(view, selectionForAtomicSources(state, [fence]), false);
+    applySemanticSelection(view, selectionForAtomicSources(state, [fence]), 'preserve');
     return true;
   }
   const line = state.doc.lineAt(main.head);
@@ -124,7 +124,7 @@ const progressiveSelectAll: Command = view => {
   // An empty or already selected line has no larger local text scope.
   if (!withinLine || line.from === line.to ||
       (main.from === line.from && main.to === line.to)) {
-    applySemanticSelection(view, allSemanticSelection(state), false);
+    applySemanticSelection(view, allSemanticSelection(state), 'preserve');
     return true;
   }
   view.dispatch({ selection: EditorSelection.single(line.from, line.to), userEvent: 'select' });
@@ -183,7 +183,7 @@ function deleteAtBlockBoundary(direction: -1 | 1): Command {
     // All canonical kinds converge on the same exact source selection
     // and second-press validated delete command. A protected fold is
     // consumed rather than falling through to destructive text merging.
-    applySemanticSelection(view, semanticBlockSpan(current, block.from, block.from));
+    applySemanticSelection(view, semanticBlockSpan(current, block.from, block.from), 'reveal');
     return true;
   };
 }

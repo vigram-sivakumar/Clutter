@@ -29,8 +29,12 @@ export function inSemanticBlockMode(state: EditorState): boolean {
   return state.field(semanticBlockMode, false) === true && selectedSemanticBlocks(state) !== null;
 }
 
-/** All entry and extension commands use the exact same source resolver. */
-export function applySemanticSelection(view: EditorView, selection: EditorSelection | null, scrollIntoView = true, recordSelectionHistory = true): boolean {
+/** Selection and scrolling are independent. Pointer selection, marquee,
+ * select-all and history repair preserve the viewport; keyboard navigation
+ * explicitly requests reveal through CM6's existing scroll owner. */
+type SemanticSelectionScroll = 'preserve' | 'reveal';
+
+export function applySemanticSelection(view: EditorView, selection: EditorSelection | null, scroll: SemanticSelectionScroll = 'preserve', recordSelectionHistory = true): boolean {
   if (!selection || view.state.field(semanticBlockMode, false) === undefined || view.composing) return false;
   // Let the existing table/token selection filters inspect the exact
   // proposed selection before publishing it. Never enter semantic
@@ -40,7 +44,7 @@ export function applySemanticSelection(view: EditorView, selection: EditorSelect
     effects: setSemanticBlockMode.of(true),
     userEvent: 'select.semanticBlock',
     annotations: recordSelectionHistory && !view.state.readOnly ? undefined : Transaction.addToHistory.of(false),
-    scrollIntoView,
+    scrollIntoView: scroll === 'reveal',
   });
   if (!tr.state.selection.eq(selection) || !inSemanticBlockMode(tr.state)) return false;
   view.dispatch(tr);
@@ -52,7 +56,7 @@ export function applySemanticSelection(view: EditorView, selection: EditorSelect
 export function enterSemanticBlockMode(view: EditorView): boolean {
   const { ranges, main } = view.state.selection;
   return ranges.length === 1 && main.empty &&
-    applySemanticSelection(view, semanticBlockSpan(view.state, main.head, main.head));
+    applySemanticSelection(view, semanticBlockSpan(view.state, main.head, main.head), 'reveal');
 }
 
 /** Fixed anchor for Shift navigation; ordinary navigation selects the
@@ -132,7 +136,7 @@ export function toggleSemanticSelection(view: EditorView, position: number): boo
     return leaveSemanticBlockMode(view);
   }
   const selection = toggleSemanticBlock(view.state, position);
-  if (selection) applySemanticSelection(view, selection);
+  if (selection) applySemanticSelection(view, selection, 'preserve');
   return true;
 }
 
@@ -158,7 +162,9 @@ export function selectAtomicBlock(view: EditorView, from: number, to: number,
     : semanticBlockSpan(view.state, block.from, block.from);
   if (!selection) return true; // canonical ownership claimed; never bypass a fold guard
   view.focus();
-  applySemanticSelection(view, selection);
+  // A widget pointer gesture selects in place. Calls without a gesture
+  // are keyboard commands (boundary deletion/navigation) and retain reveal.
+  applySemanticSelection(view, selection, gesture ? 'preserve' : 'reveal');
   // A later filter or host admission may reject the proposal. A canonical
   // occurrence still belongs to this owner; don't resurrect legacy state.
   return true;

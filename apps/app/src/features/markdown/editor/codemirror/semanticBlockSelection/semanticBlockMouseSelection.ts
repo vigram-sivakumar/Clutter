@@ -263,7 +263,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       if (!active || !hit?.block || (toggle && event.shiftKey)) return;
       event.preventDefault(); event.stopPropagation();
       if (toggle) toggleSemanticSelection(view, hit.block.from);
-      else applySemanticSelection(view, semanticBlockSpan(view.state, view.state.selection.main.anchor, hit.block.from));
+      else applySemanticSelection(view, semanticBlockSpan(view.state, view.state.selection.main.anchor, hit.block.from), 'preserve');
       return;
     }
     this.cancel();
@@ -326,7 +326,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       const selection = blockSelectionForSweep(view, origin, y - view.documentTop);
       if (!selection) return;
       if (!inSemanticBlockMode(view.state) || !view.state.selection.eq(selection)) {
-        applySemanticSelection(view, selection, false);
+        applySemanticSelection(view, selection, 'preserve');
       }
     };
     const tick = () => {
@@ -400,7 +400,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
         if (hit.clickSelect && hit.block) {
           view.plugin(tableCellEditor)?.close();
           view.focus();
-          applySemanticSelection(view, semanticBlockSpan(view.state, hit.block.from, hit.block.from));
+          applySemanticSelection(view, semanticBlockSpan(view.state, hit.block.from, hit.block.from), 'preserve');
         } else {
           if (inSemanticBlockMode(view.state)) leaveSemanticBlockMode(view);
           if (hit.clickFocus) {

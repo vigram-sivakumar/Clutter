@@ -37,7 +37,7 @@ export const semanticBlockHistory = [
     const view = update.view;
     view.focus();
     if (!inSemanticBlockMode(view.state) || !view.state.selection.eq(selection)) {
-      applySemanticSelection(view, selection, false, false);
+      applySemanticSelection(view, selection, 'preserve', false);
     }
   }),
 ];
