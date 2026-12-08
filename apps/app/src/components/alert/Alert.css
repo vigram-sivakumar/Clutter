@@ -3,7 +3,7 @@
   flex-direction: column;
   background: var(--surface-raised);
   border-radius: var(--radius-xl);
-  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
+  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-xs);
   overflow: hidden;
 }
 
