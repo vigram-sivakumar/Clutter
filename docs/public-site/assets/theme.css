@@ -60,6 +60,7 @@
 
   /* Calendar */
   --calendar-accent: var(--red-700);
+  --foreground-on-calendar: var(--neutral-0);
 
   /* Selection */
   --surface-selection: color-mix(
@@ -139,6 +140,7 @@
 
     /* Calendar */
     --calendar-accent: var(--red-400);
+    --foreground-on-calendar: var(--neutral-900);
 
     /* Selection */
     --surface-selection: color-mix(

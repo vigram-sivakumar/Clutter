@@ -36,6 +36,11 @@
   font-weight: var(--fw-medium);
 }
 
+.calendar-cell--today.calendar-cell--selected {
+  background: var(--calendar-accent);
+  color: var(--foreground-on-calendar);
+}
+
 .calendar-cell:hover:not(:disabled):not(.calendar-cell--selected) {
   background: var(--surface-hover);
 }
@@ -54,6 +59,9 @@
 .calendar-cell--selected .calendar-cell__dot {
   background: var(--foreground-on-brand);
   opacity: var(--opacity-medium);
+}
+.calendar-cell--today.calendar-cell--selected .calendar-cell__dot {
+  background: var(--foreground-on-calendar);
 }
 .calendar-cell__dot {
   display: block;

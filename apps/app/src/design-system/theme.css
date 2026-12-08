@@ -93,6 +93,7 @@ Neutrals    charcoal / gray
 
   /* Calendar */
   --calendar-accent: var(--red-400);
+  --foreground-on-calendar: var(--neutral-900);
 
   /* Text selection */
   --surface-selection: color-mix(
@@ -186,6 +187,7 @@ Neutrals    charcoal / gray
 
   /* Calendar */
   --calendar-accent: var(--red-700);
+  --foreground-on-calendar: var(--neutral-0);
 
   /* Text selection */
   --surface-selection: color-mix(
