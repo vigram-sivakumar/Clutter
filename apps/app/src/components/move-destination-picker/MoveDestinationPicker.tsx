@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { RefObject } from 'react';
 
+import { Overlay } from '@components/overlay/Overlay';
 import { Popover } from '@components/popover/Popover';
 import { PickerCard } from '@components/picker-card/PickerCard';
 import {
@@ -13,7 +14,8 @@ import type {
 } from '@components/overlay/Overlay.types';
 
 export interface MoveDestinationPickerProps {
-  anchorRef: RefObject<HTMLElement>;
+  /** Omit the anchor for a centered picker when the triggering surface disappears. */
+  anchorRef?: RefObject<HTMLElement>;
   open: boolean;
   onClose: () => void;
   items: PickerListItem[];
@@ -88,8 +90,7 @@ export function MoveDestinationPicker({
   // The "Folders" title only has a reason to exist when pinned root rows sit above it.
   const hasPinnedRows = destinations.some((item) => item.section === undefined);
 
-  return (
-    <Popover anchorRef={anchorRef} open={open} onClose={onClose} side={side} alignment={alignment}>
+  const card = (
       <PickerCard
         title="Move to"
         onClose={onClose}
@@ -107,6 +108,14 @@ export function MoveDestinationPicker({
             : undefined
         }
       />
+  );
+  return anchorRef ? (
+    <Popover anchorRef={anchorRef} open={open} onClose={onClose} side={side} alignment={alignment}>
+      {card}
     </Popover>
+  ) : (
+    <Overlay open={open} onClose={onClose} position="centered" top={Math.round(window.innerHeight * 0.2)} backdrop="tinted">
+      {card}
+    </Overlay>
   );
 }

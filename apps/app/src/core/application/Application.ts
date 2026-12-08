@@ -1267,10 +1267,10 @@ export class Application {
       : this.spaceProfile?.autoRecoverMisplacedAssets === true && !this.allowMovingAssetsToFolders;
   }
 
-  /** Shared, admitted recovery for a banner subtree or an automatic pass.
-   * Serialize the passes so a settings change and a banner cannot race a move.
+  /** Shared, admitted recovery for a selected subtree or an automatic pass.
+   * Serialize the passes so a settings change and a manual recovery cannot race a move.
    */
-  public recoverMisplacedContent(folderId: string, kind: 'note' | 'asset', automatic = false): Promise<{ failed: number; errors: unknown[] }> {
+  public recoverMisplacedContent(folderId: string, kind: 'note' | 'asset', automatic = false, destinationFolderId?: string): Promise<{ failed: number; errors: unknown[] }> {
     const previous = this.misplacedRecoveryQueue;
     const run = this.trackWrite(async () => {
       await previous;
@@ -1281,14 +1281,24 @@ export class Application {
         : selector.getMisplacedWorkspaceAssetIds(folderId);
       const errors: unknown[] = [];
       if (ids.length === 0) return { failed: 0, errors };
-      const destination = kind === 'note'
-        ? await this.folderOperations.ensureReservedFolder('inbox')
-        : await this.resourceOperations.ensureAssetsStorageFolder();
+      const requestedId = automatic ? undefined : destinationFolderId;
+      // Validate again after waiting for the shared queue; the picker is not a write boundary.
+      if (requestedId !== undefined && !selector.isMisplacedRecoveryDestination(requestedId, kind)) {
+        throw new Error('The selected recovery destination is no longer available.');
+      }
+      const destination = requestedId !== undefined
+        ? this.vault.getFolder(requestedId)!
+        : kind === 'note'
+          ? await this.folderOperations.ensureReservedFolder('inbox')
+          : await this.resourceOperations.ensureAssetsStorageFolder();
       let failed = 0;
       for (const id of ids) {
         if (automatic && !this.isAutomaticRecoveryEnabled(kind)) break;
         if (kind === 'note' ? !selector.isMisplacedAssetNote(folderId, id) : !selector.isMisplacedWorkspaceAsset(folderId, id)) continue;
         try {
+          if (requestedId !== undefined && !selector.isMisplacedRecoveryDestination(requestedId, kind)) {
+            throw new Error('The selected recovery destination is no longer available.');
+          }
           if (kind === 'note') {
             const from = this.vault.getPage(id)?.parentId ?? null;
             await this.pageOperations.move(id, destination.id);

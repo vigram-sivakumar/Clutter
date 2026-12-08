@@ -274,6 +274,20 @@ export class MembershipSelector {
     return this.getMisplacedAssetNoteIds(folderId).length;
   }
 
+  /** Valid recovery destinations, checked by the picker and again at the write boundary. */
+  public isMisplacedRecoveryDestination(folderId: string, kind: 'note' | 'asset'): boolean {
+    if (this.isEffectivelyArchived(folderId)) return false;
+    if (kind === 'note' && this.isNoteDestinationFolder(folderId)) return true;
+    const rootId = kind === 'asset' ? this.getAssetsStorageFolder()?.id : this.getTemplatesFolder()?.id;
+    const inboxId = kind === 'note' ? this.getInboxFolder()?.id : undefined;
+    let folder = this.vault.getFolder(folderId);
+    while (folder && this.isVisibleFolder(folder)) {
+      if (folder.id === rootId || (folder.id === folderId && folder.id === inboxId)) return true;
+      folder = folder.parentId === null ? undefined : this.vault.getFolder(folder.parentId);
+    }
+    return false;
+  }
+
   /** Indexed local resources in an ordinary workspace subtree, when assets must stay in Assets. */
   private misplacedWorkspaceAssetFolder(folderId: string): Folder | undefined {
     if (this.assetMovesMayLeaveAssets || !this.isNoteDestinationFolder(folderId)) return undefined;

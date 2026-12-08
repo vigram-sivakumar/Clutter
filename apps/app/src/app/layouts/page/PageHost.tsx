@@ -964,7 +964,7 @@ export function PageHost({
     : activeView?.type === 'filtered-view' && activeView.view.kind === 'assets'
       ? application.membershipSelector.getAssetsStorageFolder()
       : undefined;
-  useMisplacedContentToast(application, recoveryFolder?.id, collectionDefinition.kind === 'assets' ? 'note' : 'asset',
+  const misplacedContentPicker = useMisplacedContentToast(application, recoveryFolder?.id, collectionDefinition.kind === 'assets' ? 'note' : 'asset',
     activeView?.type === 'filtered-view' && activeView.view.kind === 'assets');
   const page = useActivePage(vault, activePageId);
   // ADR-052: the open note's saved References choices. References are hidden unless the user chose
@@ -2506,6 +2506,7 @@ export function PageHost({
           }
         />
         {folderCreationDialog}
+        {misplacedContentPicker}
       </>
     );
   }
@@ -2579,6 +2580,7 @@ export function PageHost({
           })}
         />
         {folderCreationDialog}
+        {misplacedContentPicker}
       </>
     );
   }

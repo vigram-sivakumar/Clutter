@@ -131,7 +131,13 @@ function buildFolder(id: string, path: string, status: 'active' | 'archived', fa
 }
 
 const notice = () => document.querySelector<HTMLElement>('.toast--bottom-right.toast--neutral');
-const moveButton = () => notice() ? within(notice()!).getByRole('button', { name: /^Move to (Inbox|Assets)$/ }) : null;
+const moveButton = () => notice() ? within(notice()!).getByRole('button', { name: 'Move to', exact: true }) : null;
+const picker = () => document.querySelector<HTMLElement>('.picker-card');
+async function chooseDestination(label: string) {
+  fireEvent.click(moveButton()!);
+  await waitFor(() => expect(picker()).not.toBeNull());
+  fireEvent.click(within(picker()!).getByText(label, { exact: true }));
+}
 const renderLayout = (application: Application) => render(<ToastProvider><AppLayout application={application} /></ToastProvider>);
 
 function fixture() {
@@ -157,12 +163,12 @@ describe('Assets misplaced note recovery', () => {
     await flush();
     await waitFor(() => expect(notice()?.textContent).toContain('2 notes found in this folder'));
     expect(notice()).toHaveClass('toast--horizontal');
-    expect(moveButton()?.textContent).toBe('Move to Inbox');
-    expect(moveButton()).toHaveClass('button--filled', 'button--small');
+    expect(moveButton()?.textContent).toBe('Move to');
+    expect(moveButton()).toHaveClass('button--primary', 'button--small');
     expect(moveButton()?.querySelector('[data-icon="arrowDownRight"]')).not.toBeNull();
     expect(within(notice()!).getAllByRole('button')).toHaveLength(1);
     expect(moveButton()).toBeEnabled();
-    fireEvent.click(moveButton()!);
+    await chooseDestination('Inbox');
     await waitFor(() => expect(application.membershipSelector.countMisplacedAssetNotes(images.id)).toBe(0));
     const inbox = application.membershipSelector.getInboxFolder()!;
     const moved = notes.slice(0, 2).map(note => application.vault.getPage(note.id)!);
@@ -182,7 +188,7 @@ describe('Assets misplaced note recovery', () => {
     renderLayout(application);
     await flush();
     await waitFor(() => expect(notice()?.textContent).toContain('3 notes found in Assets'));
-    fireEvent.click(moveButton()!);
+    await chooseDestination('Inbox');
     await waitFor(() => {
       expect(document.querySelector('.toast--bottom-center.toast--danger')?.textContent).toContain('Couldn’t move 1 note to Inbox');
       expect(application.membershipSelector.countMisplacedAssetNotes('assets')).toBe(1);
@@ -209,10 +215,10 @@ describe('Misplaced workspace asset recovery', () => {
     renderLayout(application);
     await flush();
     await waitFor(() => expect(notice()?.textContent).toContain('2 assets found in this folder'));
-    expect(moveButton()?.textContent).toBe('Move to Assets');
-    expect(moveButton()).toHaveClass('button--filled', 'button--small');
+    expect(moveButton()?.textContent).toBe('Move to');
+    expect(moveButton()).toHaveClass('button--primary', 'button--small');
     expect(moveButton()?.querySelector('[data-icon="arrowDownRight"]')).not.toBeNull();
-    fireEvent.click(moveButton()!);
+    await chooseDestination('Assets');
     await waitFor(() => expect(application.membershipSelector.countMisplacedWorkspaceAssets(docs.id)).toBe(0));
     const assets = application.membershipSelector.getAssetsStorageFolder()!;
     const moved = resources.slice(0, 2).map(resource => application.vault.getResource(resource.id)!);
@@ -221,5 +227,31 @@ describe('Misplaced workspace asset recovery', () => {
     expect(application.vault.getResource('other-asset')?.path).toBe(resources[2]!.path);
     expect(application.vault.getResource('attachments-asset')?.path).toBe(resources[3]!.path);
     expect(application.vault.getPage(note.id)?.path).toBe(note.path);
+  });
+});
+
+describe('Recovery picker lifecycle', () => {
+  it('hides the Toast while choosing, restores it on cancel, and moves to a selected valid folder', async () => {
+    const assets = buildFolder('picker-assets', ROOT + '/Assets', 'active');
+    const projects = buildFolder('picker-projects', ROOT + '/Projects', 'active');
+    const page = { ...buildPage(assets.path + '/Note.md', 'picker-note'), parentId: assets.id };
+    const application = makeApplication([page], [assets, projects]);
+    application.navigation.openAssets();
+    renderLayout(application);
+    await waitFor(() => expect(moveButton()).toBeEnabled());
+    fireEvent.click(moveButton()!);
+    await waitFor(() => expect(picker()).not.toBeNull());
+    await waitFor(() => expect(notice()).toBeNull());
+    expect(within(picker()!).getByText('Inbox', { exact: true })).toBeInTheDocument();
+    expect(within(picker()!).getByText('Projects', { exact: true })).toBeInTheDocument();
+    expect(within(picker()!).queryByText('Assets', { exact: true })).not.toBeInTheDocument();
+    fireEvent.click(within(picker()!).getByRole('button', { name: 'Dismiss' }));
+    await waitFor(() => expect(picker()).toBeNull());
+    await waitFor(() => expect(moveButton()).toBeEnabled());
+    expect(application.vault.getPage(page.id)?.parentId).toBe(assets.id);
+    await chooseDestination('Projects');
+    await waitFor(() => expect(application.vault.getPage(page.id)?.parentId).toBe(projects.id));
+    await waitFor(() => expect(notice()).toBeNull());
+    expect(application.membershipSelector.getInboxFolder()).toBeUndefined();
   });
 });
