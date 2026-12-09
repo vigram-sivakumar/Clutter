@@ -1,5 +1,6 @@
 import type { EditorState } from '@codemirror/state';
 import { captureClipboard } from '@shared/helpers/clipboardSnapshot';
+import { describeClipboard, traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 
 import { type ClipboardGrid, readClipboardGrid } from '../table-engine/tableClipboard';
 import { TableEngineError } from '../table-engine/tableModel';
@@ -82,12 +83,16 @@ export function classifyPaste(data: DataTransfer, env: PasteEnvironment): PasteC
   const fallback = nothing ? 'empty' : 'default';
 
   const names = (list: readonly File[]): string[] => list.map((file) => file.name || 'file');
-  const result = (decision: PasteDecision, skipped: SkippedFiles | null = null): PasteClassification => ({
-    ...decision,
-    table,
-    context,
-    skipped: env.canEmbed && files.length > 0 ? skipped : null,
-  });
+  const result = (decision: PasteDecision, skipped: SkippedFiles | null = null): PasteClassification => {
+    traceClipboard('root.classify', () => ({
+      ...describeClipboard(clipboard), strategy: decision.strategy, context,
+      readOnly: state.readOnly, selectionRanges: state.selection.ranges.length,
+      selectionEmpty: state.selection.main.empty, rejectedGrid, hasHtmlTable,
+      grid: table ? { source: table.source, rows: table.grid.length, columns: table.grid[0]?.length ?? 0 } : null,
+      skippedCount: skipped?.names.length ?? 0,
+    }));
+    return { ...decision, table, context, skipped: env.canEmbed && files.length > 0 ? skipped : null };
+  };
 
   if (state.readOnly) {
     return result({ strategy: 'default' });

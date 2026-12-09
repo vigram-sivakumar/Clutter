@@ -72,3 +72,18 @@ For each input form (plain text, Markdown, HTML, HTML tables, quoted/unquoted TS
 ## Current verification
 
 Remote commit only; no automated tests or native app run. Phase 1 deliberately preserves old classification behavior, including known Notion failures. Remaining scope is substantial; this ledger is the checkpoint, not a completion claim.
+
+
+## Phase 2 — diagnostic checkpoint (2026-12-09)
+
+Implemented an opt-in development-only metadata trace at the existing root classifier/router, CM6 text input/output filters, table projection clipboard owner, single-line EditableText adapter and shared asynchronous text writer. No extra DOM event listeners, keyboard bindings, platform clipboard reads, persistent payload storage or telemetry. It records lengths, bounded tab/pipe/blank line shape, recognised MIME names, aggregate HTML table markers, file category counts, selected strategy, context, table admission, and native fallback. It does not record text/HTML values, URI values, file names, file bytes or arbitrary custom MIME names. Image write and native form controls still require separate verification; a native filter invocation can also represent drag/drop, not necessarily clipboard copy/paste. Root asynchronous completion is not inferred from event consumption.
+
+### Capture procedure (development app only)
+
+1. Pull this branch and launch the local development app. Open Web Inspector's Console.
+2. Execute `sessionStorage.setItem('clutter:clipboard-diagnostics', '1')` (no reload required).
+3. Clear the console; paste the selected Notion cells, the selected table block, and the combined text separately at a fresh root caret. Also test ordinary rich text, code, link and a selected cell. Repeat from native Edit-menu Paste if useful.
+4. Filter the console for `[clipboard]`; expand/copy the diagnostic objects or save the console output. Inspect and redact any unrelated console messages before sharing. Do not share raw clipboard contents unless intentionally choosing a harmless synthetic fixture.
+5. Disable with `sessionStorage.removeItem('clutter:clipboard-diagnostics')`. Reload is not needed. This feature should be removed after evidence reconciliation.
+
+Diagnostic implementation complete; actual platform evidence pending. Existing normalization and routing semantics intentionally unchanged. No regression execution. Next: ordered representation decoder and bounded structural recognition, informed by these traces; continue with synthetic fixtures in parallel rather than making the global architecture dependent on one exporter.

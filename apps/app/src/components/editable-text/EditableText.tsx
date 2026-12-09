@@ -1,3 +1,4 @@
+import { describeClipboardText, traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import {
   forwardRef,
   useEffect,
@@ -361,9 +362,9 @@ export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(
 
       // Enter commits in every EditableText, so a field never holds a line break: inserting one
       // would create <div> lines that `textContent` then silently drops. Collapse them to a space.
-      const text = event.clipboardData
-        .getData('text/plain')
-        .replace(/\s*[\r\n]+\s*/g, ' ');
+      const plain = event.clipboardData.getData('text/plain');
+      const text = plain.replace(/\s*[\r\n]+\s*/g, ' ');
+      traceClipboard('field.paste', () => ({ input: describeClipboardText(plain), outputLength: text.length }));
 
       document.execCommand('insertText', false, text);
     }

@@ -4,6 +4,7 @@ import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { embedPasted, type PasteAssets } from './assetPaste';
 import { classifyPaste } from './pasteClassification';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 
 /** The root document owns ordinary paste. Table cell and range events
  * are consumed by the engine's projection before they reach this handler.
@@ -14,7 +15,10 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
     paste(event, view) {
       // A selectable read-only root still owns clipboard focus, but may
       // not start a paste or asynchronous asset import.
-      if (view.state.readOnly) { event.preventDefault(); return true; }
+      if (view.state.readOnly) {
+        traceClipboard('root.route', () => ({ outcome: 'read-only' }));
+        event.preventDefault(); return true;
+      }
       const data = event.clipboardData;
       if (!data || event.defaultPrevented) return false;
       const assets = getPasteAssets();
@@ -26,13 +30,17 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
           (result.strategy === 'tableCreate' && view.state.selection.ranges.length > 1))) {
         event.preventDefault();
         assets?.onSelectionBlocked?.();
+        traceClipboard('root.route', () => ({ strategy: result.strategy, outcome: 'selection-blocked' }));
         return true;
       }
       if (result.skipped) assets?.onSkipped?.(result.skipped.names, result.skipped.reason);
       let handled = false;
       switch (result.strategy) {
         case 'tableCreate':
-          if (result.table) view.plugin(tableCellEditor)?.pasteNewTable(result.table.grid);
+          if (result.table) {
+            const accepted = view.plugin(tableCellEditor)?.pasteNewTable(result.table.grid) === true;
+            traceClipboard('root.tableCreate', () => ({ accepted }));
+          }
           // A declined table transaction must never fall through to a
           // different source writer.
           handled = true;
@@ -48,6 +56,7 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
           break;
       }
       if (handled) event.preventDefault();
+      traceClipboard('root.route', () => ({ strategy: result.strategy, outcome: handled ? 'consumed' : 'native-fallback' }));
       return handled;
     },
   });
