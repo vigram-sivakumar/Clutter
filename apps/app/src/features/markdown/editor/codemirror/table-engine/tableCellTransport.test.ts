@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ChangeSet, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { logicalCellText, mapCellEditingChanges, projectCellEditingSource, tableCellTransport } from './tableCellTransport';
-import { externalPasteNormalization, normalizeExternalPaste } from '../paste/externalPaste';
+import { externalPasteNormalization } from '../paste/externalPaste';
+import { normalizeExternalPaste } from '../paste/clipboardMarkdown';
 
 const slash = String.fromCharCode(92);
 const stored = (n: number) => slash.repeat(2 * n + 1) + '|';

@@ -4,7 +4,7 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { normalizeExternalPaste } from './externalPaste';
+import { normalizeExternalPaste } from './clipboardMarkdown';
 import { htmlToPieces } from './htmlToMarkdown';
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { recognizeTsvAt, readStandaloneTsv, standaloneMarkdownTable } from './clipboardTextTables';
-import { normalizeExternalPaste } from './externalPaste';
+import { normalizeExternalPaste } from './clipboardMarkdown';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { readTable } from '../table-engine/tableModel';
 

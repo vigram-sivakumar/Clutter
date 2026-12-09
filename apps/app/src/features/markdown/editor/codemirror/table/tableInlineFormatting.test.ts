@@ -6,7 +6,7 @@ import { history, undo } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { normalizeExternalPaste } from '../paste/externalPaste';
+import { normalizeExternalPaste } from '../paste/clipboardMarkdown';
 import { renderInlineMarkdown } from './renderInlineMarkdown';
 import { tableCellEditor, type TableCellEditor } from '../table-engine/tableCellEditor';
 import { tableWidgetDecoration } from './tableWidgetField';

@@ -172,3 +172,8 @@ Reconciled default-branch search hits for readGrid/readClipboardGrid/readHtmlGri
 Extract grid shape validation (clipboardGrid) from speculative TSV/Markdown decoding so HTML conversion and table output/command planning depend only on the common grid contract. Extract host dispatch acceptance (clipboardTransaction) from the root-only rich insertion planner; selected text cut, root insertion and table grid commands now use one acceptance boundary. Selected-cut dispatch rechecks editability through this common helper after the primary write; refusal remains a safe copy. Existing direct imports and the root admission test are migrated; no compatibility wrapper or new DOM event owner. Add ownership assertions protecting these dependency directions. Preserve the existing grid size rules, format policy, history annotations and native clipboard fallback.
 
 This is a source-level checkpoint, not completed Phase 7B. Remaining: separate pure Markdown normalization from native CM6 wiring, decouple feedback from asset execution, reconcile redundant cell resource admission/decoder work, audit URI-list-only and unsupported MIME behavior and target refusal parity. Candidate tree and selected-file source inspection only; no compile, full regression or native clipboard execution. No merge to main.
+
+
+### Phase 7B — pure Markdown boundary
+
+Move pure text normalization and block detection to clipboardMarkdown. Native CM6 filters remain in externalPaste; decoder, rich and asset execution, and pure tests import the pure module directly. No re-export, parallel implementation or policy change. Ownership guard prohibits decoder dependencies on view and clipboard execution adapters. Source inspection only, no compile/regression/native execution.
