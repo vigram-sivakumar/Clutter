@@ -625,13 +625,9 @@ export const MarkdownEditor = forwardRef<
   // focus-restoration effect (`useOverlayFocus`) ran after the cell's own
   // `mousedown` handler had already moved focus into its nested editor,
   // and called `.focus()` back on this menu's own (by then stale) anchor
-  // handle, stealing focus right back off the cell. Menu-item clicks and
-  // Escape (`closeTableHandleMenu`, below) are deliberately NOT covered by
-  // this — those still want focus back on the trigger handle, the same as
-  // every other menu in the app; only a close driven by `TableSelection`
-  // itself going `null` externally (a cell click, an outside click) needs
-  // suppression, since in both cases focus has already gone (or is about
-  // to go) somewhere real that this menu must not fight with.
+  // handle, stealing focus right back off the cell. Explicit dismissal and menu actions likewise suppress
+  // generic restoration: the table engine owns the selected cell host,
+  // so the overlay must not compete with that ownership.
   const tableHandleMenuSuppressReturnFocusRef = useRef(false);
 
   const onOpenTableHandleMenuRef = useRef<OnTableHandleMenuChange>((params) => {
@@ -642,6 +638,9 @@ export const MarkdownEditor = forwardRef<
   });
 
   const closeTableHandleMenu = () => {
+    // The table engine restores its selected cell host. The overlay must
+    // not issue a second restoration to the decorative handle.
+    if (tableHandleMenu) tableHandleMenuSuppressReturnFocusRef.current = true;
     viewRef.current?.plugin(tableCellEditor)?.dismissHandleMenu();
     setTableHandleMenu(null);
   };

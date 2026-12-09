@@ -1006,6 +1006,31 @@ describe('Overlay — focus is handed back by how it was dismissed', () => {
     expect(screen.getByText('trigger')).toHaveFocus();
   });
 
+  it('does not steal a newer focus owner during keyboard dismissal', () => {
+    fireEvent.keyDown(document, { key: 'ArrowDown' });
+    render(<Harness />);
+    const field = screen.getByLabelText('field');
+    field.focus();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByText('content')).toBeNull();
+    expect(field).toHaveFocus();
+  });
+
+  it('does not refocus an already-focused explicit text return target', () => {
+    fireEvent.pointerDown(document.body);
+    render(<Harness returnToInput />);
+    const field = screen.getByLabelText('field');
+    field.focus();
+    const focus = vi.spyOn(field, 'focus');
+    try {
+      const backdrop = document.querySelector('.overlay__backdrop')!;
+      fireEvent.pointerDown(backdrop);
+      fireEvent.click(backdrop);
+      expect(field).toHaveFocus();
+      expect(focus).not.toHaveBeenCalled();
+    } finally { focus.mockRestore(); }
+  });
+
   it('opened with the mouse, Escape does not push focus onto the trigger (no ring around a button that was only clicked)', () => {
     fireEvent.pointerDown(document.body);
     render(<Harness />);

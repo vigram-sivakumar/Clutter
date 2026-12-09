@@ -66,6 +66,17 @@ export class TableCellEditor {
   private interactionTable: number | null = null;
   private pendingHistory: SelectionBookmark | null | undefined;
   private historyFocus: SelectionBookmark | null = null;
+  private focusRevision = 0;
+
+  // Body/root focus can be transient during WebKit reconciliation. Any
+  // other actual focus acquisition invalidates earlier deferred repairs,
+  // even if that new owner blurs again before the microtask runs.
+  private noteFocusAcquisition = (event: FocusEvent): void => {
+    const target = event.composedPath()[0];
+    if (target !== this.root.contentDOM && target !== this.root.dom.ownerDocument.body) {
+      this.focusRevision++;
+    }
+  };
   private handleMenu: { selection: TableHandleMenuSelection; notify: OnTableHandleMenuChange } | null = null;
 
   private readonly drag = new TableDragSelection((widget, anchor, head) => {
@@ -98,6 +109,7 @@ export class TableCellEditor {
     root.dom.ownerDocument.addEventListener('keydown', this.historyKey, true);
     root.dom.ownerDocument.addEventListener('beforeinput', this.nativeHistory, true);
     root.contentDOM.addEventListener('focus', this.repairRootFocus);
+    root.dom.ownerDocument.addEventListener('focusin', this.noteFocusAcquisition, true);
   }
 
   /** A root selection must always exist in CM6, even while a widget owns
@@ -105,10 +117,11 @@ export class TableCellEditor {
    * move to real text or neutral widget focus rather than selecting it.
    * Defer until after CM6's focus/selection update and widget reconciliation. */
   repairRootFocus = (): void => {
-    if (this.root.dom.ownerDocument.activeElement !== this.root.contentDOM) return;
+    if (this.root.root.activeElement !== this.root.contentDOM) return;
+    const revision = this.focusRevision;
     queueMicrotask(() => {
-      if (!this.root.dom.isConnected || this.root.state.readOnly ||
-          this.root.dom.ownerDocument.activeElement !== this.root.contentDOM) return;
+      if (revision !== this.focusRevision || !this.root.dom.isConnected || this.root.state.readOnly ||
+          this.root.root.activeElement !== this.root.contentDOM) return;
       const range = this.root.state.selection.main;
       if (!range.empty) return;
       const table = tableAtCaret(this.root.state, range.head);
@@ -157,10 +170,19 @@ export class TableCellEditor {
    * focus during WebKit reconciliation. Repair only our own selection,
    * and never take focus from an unrelated control. */
   private repairSelectionFocus(mark: SelectionBookmark): void {
+    const doc = this.root.dom.ownerDocument;
+    const active = this.root.root.activeElement;
+    // Do not schedule a new repair for a background source update while
+    // another control owns focus. A selected cell may be remapped shortly.
+    if (active !== doc.body && active !== this.root.contentDOM &&
+        !(active instanceof Element && this.root.dom.contains(active) &&
+          active.closest('[data-cell]'))) return;
+    const revision = this.focusRevision;
     queueMicrotask(() => {
-      if (this.historyFocus !== mark || !this.root.dom.isConnected) return;
-      const doc = this.root.dom.ownerDocument;
-      if (doc.activeElement !== doc.body && doc.activeElement !== this.root.contentDOM) return;
+      if (revision !== this.focusRevision || this.historyFocus !== mark ||
+          !this.root.dom.isConnected || this.root.state.readOnly) return;
+      const active = this.root.root.activeElement;
+      if (active !== doc.body && active !== this.root.contentDOM) return;
       const cell = focusCell(mark.interaction);
       if (cell) this.hostAt(mark.tableFrom, cell)?.focus({ preventScroll: true });
     });
@@ -1142,6 +1164,8 @@ export class TableCellEditor {
     this.root.dom.ownerDocument.removeEventListener('keydown', this.historyKey, true);
     this.root.dom.ownerDocument.removeEventListener('beforeinput', this.nativeHistory, true);
     this.root.contentDOM.removeEventListener('focus', this.repairRootFocus);
+    this.root.dom.ownerDocument.removeEventListener('focusin', this.noteFocusAcquisition, true);
+    this.focusRevision++;
     this.historyFocus = null;
     this.nested?.destroy(); this.nested = null; this.active = null;
     this.interaction = noInteraction; this.interactionTable = null; this.pendingHistory = undefined;

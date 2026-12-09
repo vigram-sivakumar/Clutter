@@ -1290,6 +1290,41 @@ describe('engine staged structural commands (M8 candidate)', () => {
     expect(view.dom.querySelectorAll('tr')).toHaveLength(4);
   });
 
+  it('does not replay deferred cell focus after a newer control acquires and releases it', async () => {
+    const view = mountHistory();
+    const controller = view.plugin(tableCellEditor)!;
+    clickCell(findCell(view, 'Vik'));
+    controller.nested!.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    const selected = host(view, 1, 0);
+    expect(document.activeElement).toBe(selected);
+    const input = document.body.appendChild(document.createElement('input'));
+    try {
+      input.focus();
+      input.blur();
+      expect(document.activeElement).toBe(document.body);
+      await Promise.resolve();
+      expect(document.activeElement).toBe(document.body);
+      expect(select(view)).toEqual(['1,0']);
+    } finally { input.remove(); }
+  });
+
+  it('does not schedule cell focus repair from a background source edit', async () => {
+    const source = 'Before\n\n' + TABLE + '\n\nAfter';
+    const view = mountHistory(source);
+    clickCell(findCell(view, 'Vik'));
+    view.plugin(tableCellEditor)!.nested!.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await Promise.resolve();
+    const input = document.body.appendChild(document.createElement('input'));
+    try {
+      input.focus();
+      view.dispatch({ changes: { from: 0, insert: 'Prefix\n\n' } });
+      input.blur();
+      await Promise.resolve();
+      expect(document.activeElement).toBe(document.body);
+      expect(select(view)).toEqual(['1,0']);
+    } finally { input.remove(); }
+  });
+
   it('keeps an explicit cell selection through an unrelated prefix edit', async () => {
     const source = 'Before\n\n' + TABLE + '\n\nAfter';
     const view = mountHistory(source);

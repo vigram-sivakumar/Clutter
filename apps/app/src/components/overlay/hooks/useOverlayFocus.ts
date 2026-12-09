@@ -58,9 +58,11 @@ export function useOverlayFocus({
   // How the overlay was OPENED (the input just before it): a menu opened with the mouse hands nothing back to
   // its trigger when it closes, so no keyboard-style focus ring is drawn around a button the user only clicked.
   const openedByRef = useRef<InputModality>('keyboard');
+  const openingFocusRef = useRef<Element | null>(null);
   useEffect(() => {
     if (open) {
       openedByRef.current = lastInputModality;
+      openingFocusRef.current = document.activeElement;
     }
   }, [open]);
 
@@ -74,8 +76,16 @@ export function useOverlayFocus({
         // opened AND closed from the keyboard (where the focus indicator is the right feedback).
         const isTextEntry = target?.matches?.('input, textarea, [contenteditable="true"]') ?? false;
         const keyboardInteraction = openedByRef.current === 'keyboard' && lastInputModality === 'keyboard';
-        if (target && (keyboardInteraction || isTextEntry)) {
-          target.focus();
+        if (target?.isConnected && (keyboardInteraction || isTextEntry)) {
+          const doc = target.ownerDocument;
+          const active = doc.activeElement;
+          // Closing removes the portal before this effect. A newly focused,
+          // connected control is a newer ownership decision, not lost focus.
+          // Preserve explicit return when focus stayed at its opening owner
+          // or fell back to the document.
+          const newerOwner = active !== null && active !== doc.body &&
+            active !== doc.documentElement && active !== openingFocusRef.current;
+          if (active !== target && !newerOwner) target.focus();
         }
       }
     }
