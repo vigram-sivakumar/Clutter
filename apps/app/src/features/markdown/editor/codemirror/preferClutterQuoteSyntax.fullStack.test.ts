@@ -15,6 +15,7 @@ import { writePreferClutterQuoteSyntax } from '@shared/helpers/preferClutterQuot
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from './buildEditorExtensions';
 import { createEditorView } from './createEditorView';
 import { markdownLanguageExtension } from './markdownLanguage';
+import { inSemanticBlockMode } from './semanticBlockSelection/semanticBlockMode';
 
 /**
  * The *Prefer Clutter quote syntax* typing preference through the real editor stack: the space that completes a
@@ -252,6 +253,11 @@ describe('with the setting on: pasted and programmatic content', () => {
     const view = mount('|');
     pasteText(view, '>');
     expect(view.state.doc.toString()).toBe('>');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    // A pasted complete structural block is selected. Return to editing
+    // before testing the subsequent ordinary space keystroke.
+    view.dispatch({ selection: EditorSelection.cursor(1), userEvent: 'select.pointer' });
+    expect(inSemanticBlockMode(view.state)).toBe(false);
     type(view, ' ');
     expect(view.state.doc.toString()).toBe('" ');
   });

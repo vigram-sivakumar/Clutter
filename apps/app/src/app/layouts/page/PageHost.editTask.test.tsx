@@ -368,7 +368,8 @@ describe('PageHost: Task Inbox collection', () => {
     expect(body).toHaveTextContent('Captured');
     expect(body).not.toHaveTextContent('Elsewhere');
     expect(document.querySelector('[role="tablist"]')).toBeNull();
-    expect(document.querySelector('.collection__bottom-spacer')).not.toBeNull();
+    expect(body.closest('.page__content')).not.toBeNull();
+    expect(document.querySelector('.collection__bottom-spacer')).toBeNull();
     fireEvent.click(rowOf('Captured'));
     await flush();
     expect(document.body).toHaveTextContent('Save changes');

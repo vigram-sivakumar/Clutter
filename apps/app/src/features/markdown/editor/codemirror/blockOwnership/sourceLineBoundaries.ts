@@ -28,7 +28,11 @@ export function sourceLineBoundaries(state: EditorState, owner: SyntaxNode): Sou
 
   function visit(node: SyntaxNode): void {
     if (node.from >= node.to) return;
-    if (node.name === 'Paragraph' || node.name === 'Task') {
+    // List containers may themselves include lazily parsed, detached
+    // prose. Descend to actual protected syntax instead of marking the
+    // entire nested list's parser extent as an indivisible join.
+    if (node.name === 'Paragraph' || node.name === 'Task' || node.name === 'ListItem' ||
+        node.name === 'BulletList' || node.name === 'OrderedList' || node.name === 'EmojiList') {
       for (let child = node.firstChild; child; child = child.nextSibling) visit(child);
       return;
     }

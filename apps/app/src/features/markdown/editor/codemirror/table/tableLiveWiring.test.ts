@@ -625,7 +625,7 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
       ctrlKey: !/Mac|iPhone|iPad/i.test(navigator.platform),
       bubbles: true, cancelable: true,
     }));
-    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Table', 'Paragraph']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', 'Table', 'BlankLine', 'Paragraph']);
     expect(view.state.doc.toString()).toBe(doc);
   });
 
@@ -2702,7 +2702,8 @@ describe('table live wiring — editable top-level table', () => {
     expect(view.dom.querySelector('.cm-table-wrapper-selected')).not.toBeNull();
     expect(view.state.doc.toString()).toBe(doc);
     press('Delete');
-    expect(view.state.doc.toString()).toBe('\n');
+    expect(view.state.doc.toString()).toBe('');
+    expect(view.state.selection.main.head).toBe(0);
     expect(view.dom.querySelector('.cm-table-widget')).toBeNull();
   });
 

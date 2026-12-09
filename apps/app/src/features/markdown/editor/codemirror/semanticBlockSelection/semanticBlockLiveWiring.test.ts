@@ -413,7 +413,7 @@ describe('atomic entrypoint interaction parity', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(view.state.field(tableDeletionSelectionField, false)).toBeNull();
     expect(press(view, 'Delete')).toBe(true);
-    expect(view.state.doc.toString()).toBe('\nAfter');
+    expect(view.state.doc.toString()).toBe('After');
   });
   it('uses the same safe text exit for Escape even with unrelated rendered widgets', () => {
     const embed = '![[Missing]]', doc = 'Before\n' + embed + '\nAfter\n\n![[Other]]';
@@ -1185,7 +1185,7 @@ describe('shared two-step deletion for canonical blocks', () => {
       expect(inSemanticBlockMode(view.state)).toBe(true);
       expect(undoDepth(view.state)).toBe(0);
       expect(press(view, direction < 0 ? 'Delete' : 'Backspace')).toBe(true);
-      expect(view.state.doc.toString()).toBe('Before\n\nAfter');
+      expect(view.state.doc.toString()).toBe('Before\nAfter');
       expect(undoDepth(view.state)).toBe(1);
       expect(undo(view)).toBe(true);
       expect(view.state.doc.toString()).toBe(source);

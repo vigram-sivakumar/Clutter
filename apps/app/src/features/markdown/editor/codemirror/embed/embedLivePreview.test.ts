@@ -17,6 +17,9 @@ import { blockRangeSelection } from '../blockRangeSelection';
 import { embedCompletionSource } from './embedCompletionSource';
 import { embedAutocomplete } from './embedAutocomplete';
 import { pasteRouting } from '../paste/pasteRouting';
+import { semanticBlockSelection } from '../semanticBlockSelection/semanticBlockSelection';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { embedObjectSelectionField } from './embedObjectSelection';
 import { StateEffect } from '@codemirror/state';
 import type { OnImageClick, OnOpenImageMenu, OpenImageMenuParams } from '../image/ImageWidget';
@@ -996,10 +999,13 @@ describe('imported media selection', () => {
       'Attachments/a.png': imageResolution('app://vault/Attachments/a.png', 'Attachments/a.png', 'a'),
       'Attachments/b.png': imageResolution('app://vault/Attachments/b.png', 'Attachments/b.png', 'b'),
     }));
-    view.dispatch({ effects: StateEffect.appendConfig.of(pasteRouting(() => ({
-      importFile: async (file) => 'Attachments/' + file.name,
-      onFailed: vi.fn(),
-    }))) });
+    view.dispatch({ effects: StateEffect.appendConfig.of([
+      semanticBlockSelection(),
+      pasteRouting(() => ({
+        importFile: async (file) => 'Attachments/' + file.name,
+        onFailed: vi.fn(),
+      })),
+    ]) });
     const files = ['a.png', 'b.png'].map((name, index) => {
       const file = new File([new Uint8Array([index + 1])], name, { type: 'image/png' });
       Object.defineProperty(file, 'arrayBuffer', { value: async () => new Uint8Array([index + 1]).buffer });
@@ -1013,13 +1019,16 @@ describe('imported media selection', () => {
     const expected = '![[Attachments/a.png]]\n![[Attachments/b.png]]';
     expect(view.state.doc.toString()).toBe(expected);
     expect(view.dom.querySelectorAll('img.tok-image')).toHaveLength(2);
-    expect(view.dom.querySelectorAll('.cm-embed-object-selected')).toHaveLength(2);
-    expect(view.dom.classList.contains('cm-embed-object-selection-active')).toBe(true);
-    expect(view.state.field(embedObjectSelectionField)).not.toBeNull();
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Embed', 'Embed']);
+    expect(view.dom.querySelectorAll('.cm-block-range-selected')).toHaveLength(2);
+    expect(view.state.field(embedObjectSelectionField)).toBeNull();
     undo(view);
     expect(view.state.doc.toString()).toBe('');
     redo(view);
     expect(view.state.doc.toString()).toBe(expected);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Embed', 'Embed']);
     view.destroy();
   });
 });

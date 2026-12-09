@@ -290,11 +290,20 @@ export function semanticBlockSelection(editable = true): Extension {
         }];
         return tr;
       }
+      // The existing bottom-click command may append exactly one newline
+      // outside the selected blocks, then enter the new editable line.
+      // Admit only its exact non-replacing edit, not arbitrary typing.
+      const bottomAppend = tr.isUserEvent('input.editor.bottom') &&
+        tr.newDoc.length === tr.startState.doc.length + 1 &&
+        tr.newDoc.sliceString(0, tr.startState.doc.length) === tr.startState.doc.toString() &&
+        tr.newDoc.sliceString(tr.startState.doc.length) === '\n' &&
+        tr.newSelection.ranges.length === 1 && tr.newSelection.main.empty &&
+        tr.newSelection.main.head === tr.newDoc.length;
       // Semantic operations already run through the normalizers above.
       // Capture exact final intent in the same isolated native history
       // event; the operation planner still validates the resulting source.
       if (tr.docChanged && inSemanticBlockMode(tr.startState) &&
-          (tr.isUserEvent('input.semanticBlock') || tr.isUserEvent('delete.semanticBlock'))) {
+          (tr.isUserEvent('input.semanticBlock') || tr.isUserEvent('delete.semanticBlock') || bottomAppend)) {
         const after = inSemanticBlockMode(tr.state) ? tr.newSelection : null;
         return [tr, { effects: semanticSelectionTransition.of({
           before: tr.startState.selection, after,

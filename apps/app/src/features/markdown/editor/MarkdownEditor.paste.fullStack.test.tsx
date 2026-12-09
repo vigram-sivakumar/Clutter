@@ -291,7 +291,7 @@ describe('real spreadsheet clipboard formats through the single engine', () => {
   it.each([
     ['Excel', EXCEL_HTML, ['Name', 'Role', 'City'], ['Sam', 'UX', '']],
     ['Google Sheets', GOOGLE_SHEETS_HTML, ['Name', 'Role'], ['Sam', 'UX']],
-    ['browser selection', BROWSER_TABLE_HTML, ['Name', 'Link'], ['Sam', 'site']],
+    ['browser selection', BROWSER_TABLE_HTML, ['Name', 'Link'], ['**Sam**', '[site](https://example.com)']],
     ['Word', WORD_TABLE_HTML, ['Name', 'Role'], ['Sam', 'UX']],
   ] as const)('creates a table from %s HTML and undoes it in one step', async (_name, html, header, body) => {
     const o = await paste({ markdown: '' }, { html });
@@ -328,10 +328,10 @@ describe('A. table range selection — which handler takes the paste', () => {
     expect((await paste(SELECTED, { internal: internalTable([['x1', 'y1'], ['x2', 'y2']]), text: TSV })).doc).toBe(FILLED);
   });
 
-  it('[intentional] an HTML table whose cells hold links or bold fills the selected cells too (pasteAssets yields to tablePaste); the cells receive the plain text', async () => {
+  it('[intentional] an HTML table whose cells hold links or bold fills the selected cells too (pasteAssets yields to tablePaste); the cells preserve inline Markdown', async () => {
     const o = await paste(SELECTED, { html: htmlTable([['<a href="https://e.com">x1</a>', '<b>y1</b>'], ['x2', 'y2']]), text: TSV });
 
-    expect(o.doc).toBe(FILLED);
+    expect(o.doc).toBe(FILLED.replace('| x1 | y1 |', '| [x1](https://e.com) | **y1** |'));
     expect(o.stored).toEqual([]);
     expect(o.userEvents).toEqual(['input.table']);
   });

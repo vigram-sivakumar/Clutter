@@ -8,11 +8,9 @@ import { describe, expect, it } from 'vitest';
  * The collection-page scrolling contract, checked against the source: every
  * scrollable collection page scrolls in the shell's `.page__content` (no
  * page-specific scroll container) and every collection body — a `PageBody`
- * with `collection__content` — ends with exactly one shared
- * `collection__bottom-spacer`, the trailing scroll space that lets the last
- * item scroll clear of the page's bottom fade. A body that ends straight
- * after its last item is the bug this guards against (it once hid the Tasks
- * page's last rows under the fade).
+ * with `collection__content` — contributes its intrinsic height. Shared
+ * page scroller padding provides trailing clearance for the last item,
+ * without a per-body spacer or an independent vertical scrollport.
  */
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 
@@ -45,10 +43,10 @@ describe('collection-page scrolling contract', () => {
   });
 
   it.each(bodies.map(({ file, code }) => [file, code] as const))(
-    '%s renders its collection__content body with exactly one collection__bottom-spacer',
+    '%s renders its collection__content body without a local bottom spacer',
     (_file, code) => {
       expect(count(code, 'className="collection__content"')).toBe(1);
-      expect(count(code, 'className="collection__bottom-spacer"')).toBe(1);
+      expect(count(code, 'className="collection__bottom-spacer"')).toBe(0);
     }
   );
 
@@ -56,5 +54,10 @@ describe('collection-page scrolling contract', () => {
     const pageCss = readFileSync(join(SRC, 'app/layouts/page/Page.css'), 'utf8');
 
     expect(pageCss).toMatch(/\.page__content\s*\{[^}]*overflow-y:\s*auto/);
+    expect(pageCss).toMatch(/\.page__content\s*\{[^}]*padding-bottom:\s*calc\(25vh\s*\+\s*var\(--space-128\)\)/);
+    const collectionCss = readFileSync(join(SRC, 'app/layouts/page/body/CollectionBody.css'), 'utf8');
+    const body = collectionCss.match(/\.collection__content\s*\{([^}]*)\}/)?.[1];
+    expect(body).toMatch(/height:\s*auto/);
+    expect(body).toMatch(/flex:\s*1 0 auto/);
   });
 });

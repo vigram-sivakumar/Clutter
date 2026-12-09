@@ -133,7 +133,8 @@ describe('table engine clipboard', () => {
     expect(selectedPasteGrid(data)).toEqual([['**Internal**', 'Two']]);
   });
   it('rejects malformed internal payload before any changes', () => {
-    expect(() => decodedGrid(clipboard({ [CLUTTER_TABLE_MIME]: '{"kind":"clutter-table-range","rows":[[42]]}' }), true)).toThrow();
+    const input = decodeClipboardRepresentations(clipboard({ [CLUTTER_TABLE_MIME]: '{"kind":"clutter-table-range","rows":[[42]]}', 'text/plain': 'fallback' }));
+    expect(chooseCellRepresentation(input, { editing: false, readOnly: false })).toEqual({ kind: 'empty', reason: 'invalid-grid' });
   });
   it('pastes at the top-left without touching the rest of the selection', () => {
     const command = pasteSelectedCommand(model, selected, [['new']])!;

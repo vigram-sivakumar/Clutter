@@ -81,7 +81,7 @@ describe('normalizeExternalPaste', () => {
       normalizeExternalPaste(
         '| a | b |\n|---|---|\n| 1 | 2 |\n\n| c |\n|---|\n| 3 |'
       )
-    ).toBe('| a | b |\n|---|---|\n| 1 | 2 |\n| c |\n|---|\n| 3 |');
+    ).toBe('| a | b |\n|---|---|\n| 1 | 2 |\n\n| c |\n|---|\n| 3 |');
   });
 
   it('keeps the blank line wherever removing it would change the meaning', () => {

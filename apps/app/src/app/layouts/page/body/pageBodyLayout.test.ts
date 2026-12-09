@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * The page body's sizing contract: `.page__body` contains its content (so trailing space inside it is real
- * scroll space), the editor-to-References gap comes from the body's `gap`, and a Markdown page ends with one
- * `.markdown__bottom-spacer` rather than the editor padding it replaced. Source-level, like
+ * The page body's sizing contract: `.page__body` contains its content,
+ * the editor-to-References gap comes from the body's `gap`, and the shared
+ * scroller alone owns trailing clearance. Source-level, like
  * collectionScrollContract.test.ts: jsdom has no layout.
  */
 const read = (path: string) =>
@@ -43,24 +43,19 @@ describe('page body layout', () => {
     ).not.toMatch(/padding-bottom/);
   });
 
-  it('defines the Markdown spacer as in-flow, full-width, non-shrinking trailing space with no margin', () => {
-    const spacer = rule(read('Page.Body.css'), '.markdown__bottom-spacer');
-    expect(spacer).toMatch(/height\s*:\s*30vh/);
-    expect(spacer).toMatch(/width\s*:\s*100%/);
-    expect(spacer).toMatch(/flex-shrink\s*:\s*0/);
-    expect(spacer).not.toMatch(/margin|position/);
+  it('defines shared trailing clearance on the scroll container, not the body or a spacer', () => {
+    expect(rule(pageCss, '.page__content')).toMatch(/padding-bottom\s*:\s*calc\(25vh\s*\+\s*var\(--space-128\)\)/);
+    expect(body).not.toMatch(/padding-bottom/);
+    expect(read('Page.Body.css')).not.toMatch(/markdown__bottom-spacer/);
   });
 
   it('is separate from the collection spacer', () => {
     expect(read('CollectionBody.css')).not.toMatch(/markdown__bottom-spacer/);
   });
 
-  it('renders the Markdown spacer after the editor and References in both Markdown page branches', () => {
+  it('does not render a local spacer in either Markdown page branch', () => {
     const src = readFileSync(join(__dirname, '../PageHost.tsx'), 'utf8');
-    const spacer = 'className="markdown__bottom-spacer"';
-    expect(src.split(spacer).length - 1).toBe(2);
-    const afterRefs = src.slice(src.indexOf('<PageReferences'));
-    expect(afterRefs.indexOf(spacer)).toBeGreaterThan(afterRefs.indexOf('/>'));
-    expect(afterRefs.indexOf(spacer)).toBeLessThan(afterRefs.indexOf('</>'));
+    expect(src).not.toContain('className="markdown__bottom-spacer"');
+    expect(src).toContain('<PageReferences');
   });
 });

@@ -49,6 +49,10 @@ export function pastedBlockSelection(tr: Transaction): EditorSelection | null {
     const contentEnd = whitespaceOnly ? range.to : range.from + inserted.trimEnd().length;
     const touched = blocks.filter(block => {
       if (block.kind !== 'BlankLine') return block.from < range.to && block.to > range.from;
+      // The validated standalone-grid writer synthesizes its surrounding
+      // separators. They are not clipboard members (unlike explicit blank
+      // lines in native Markdown paste).
+      if (tr.isUserEvent('input.paste.table')) return false;
       if (block.from < range.from || block.to > range.to) return block.from < range.to && block.to > range.from;
       if (block.from === block.to && retainedBlanks.has(block.from)) return false;
       // A complete blank line before the last inserted content byte
