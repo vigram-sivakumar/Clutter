@@ -19,7 +19,7 @@ import { urlPasteChoiceField } from '../link/urlPaste/urlPasteChoiceState';
 import { urlPasteAnchorDecoration } from '../link/urlPaste/urlPasteAnchorDecoration';
 import type { OnOpenUrlPasteMenu } from '../link/urlPaste/UrlPasteAnchorWidget';
 import { formatShortcutsKeymap } from '../format/formatShortcutsKeymap';
-import { markdownLanguageExtension } from '../markdownLanguage';
+import { tableCellMarkdownLanguageExtension } from '../markdownLanguage';
 import type { ParticipantResolvers } from '../highlight/inlineLivePreviewParticipants';
 import { inlinePreviewExtensions, inlineTokenMouseExtensions } from '../highlight/inlineLivePreviewRegion';
 import { refreshInlinePresentation } from '../highlight/refreshEditorPresentation';
@@ -1003,7 +1003,7 @@ export class TableCellEditor {
         closeBrackets(),
         // Same inline participants and WikiLink widget as the main editor.
         // No block styling or Markdown block keymap in a single cell.
-        markdownLanguageExtension(),
+        tableCellMarkdownLanguageExtension(),
         urlPasteChoiceField,
         urlPasteAnchorDecoration(() => integration?.getOnOpenUrlPasteMenu?.()),
         inlinePreviewExtensions(integration?.resolvers, false, 'table'),

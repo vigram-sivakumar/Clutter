@@ -22,6 +22,23 @@ describe('renderInlineMarkdown', () => {
     expect(renderInlineMarkdown('hello')).toBe('hello');
   });
 
+  it.each(['- Item', '* Item', '+ Item', '1. Item', '1) Item',
+    '> Quote', '" Quote', '# Heading', '- [ ] Task', '🍎 Item',
+    '---', '~~~ code', '    Indented'])('keeps structural syntax literal: %s', source => {
+    expect(paint(source).textContent).toBe(source);
+    const html = document.createElement('span');
+    html.innerHTML = renderInlineMarkdown(source);
+    expect(html.textContent).toBe(source);
+  });
+
+  it('keeps inline formatting and explicit breaks within literal marker text', () => {
+    const host = paint('- **Bold**<br>> *Italic*');
+    expect(host.textContent).toBe('- Bold> Italic');
+    expect(host.querySelector('strong')?.textContent).toBe('Bold');
+    expect(host.querySelector('em')?.textContent).toBe('Italic');
+    expect(host.querySelectorAll('br')).toHaveLength(1);
+  });
+
   it('escapes HTML-significant characters in plain text', () => {
     expect(renderInlineMarkdown('a < b & c')).toBe('a &lt; b &amp; c');
   });

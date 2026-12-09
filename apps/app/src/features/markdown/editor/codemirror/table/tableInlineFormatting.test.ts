@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { history, undo } from '@codemirror/commands';
-import { ensureSyntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { normalizeExternalPaste } from '../paste/clipboardMarkdown';
@@ -70,6 +70,17 @@ describe('formatting commands inside a table cell', () => {
 
     expect(root.state.doc.toString()).toBe(TABLE.replace('alpha', `${marker}alpha${marker}`));
   });
+
+  it.each(['- Item', '* Item', '+ Item', '1. Item', '> Quote', '" Quote', '# Heading', '- [ ] Task'])(
+    'uses literal block markers in the active cell: %s', source => {
+      const root = mountRoot(TABLE.replace('alpha', source));
+      const controller = activate(root, source);
+      const state = controller.nested!.state;
+      ensureSyntaxTree(state, state.doc.length, 1000);
+      expect(state.doc.toString()).toBe(source);
+      expect(syntaxTree(state).topNode.firstChild?.name).toBe('Paragraph');
+      expect(syntaxTree(state).toString()).not.toMatch(/ListItem|ListMark|QuoteMark|HeaderMark/);
+    });
 
   it('toggles a marker back off, and works in a header cell', () => {
     const root = mountRoot(TABLE);

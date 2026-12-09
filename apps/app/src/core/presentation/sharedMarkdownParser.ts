@@ -1,6 +1,6 @@
 import { parser as baseMarkdownParser, type MarkdownParser } from '@lezer/markdown';
 
-import { markdownGrammarFor } from '../vault/ingest/grammar/markdownGrammarExtensions';
+import { markdownGrammarFor, tableCellMarkdownGrammar } from '../vault/ingest/grammar/markdownGrammarExtensions';
 import { readEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
 
 /**
@@ -26,11 +26,8 @@ export const sharedMarkdownParser: Pick<MarkdownParser, 'parse'> = {
     (readEnableEmojiLists() ? parserWithEmojiLists : parserWithoutEmojiLists).parse(...args),
 };
 
-/** Inline cell source must not be admitted as an independent HTML block.
- * Root grammar remains unchanged; use the same configured inline rules. */
-const cellParserWithEmojiLists = parserWithEmojiLists.configure({ remove: ['HTMLBlock'] });
-const cellParserWithoutEmojiLists = parserWithoutEmojiLists.configure({ remove: ['HTMLBlock'] });
-export const sharedTableCellParser: Pick<MarkdownParser, 'parse'> = {
-  parse: (...args: Parameters<MarkdownParser['parse']>) =>
-    (readEnableEmojiLists() ? cellParserWithEmojiLists : cellParserWithoutEmojiLists).parse(...args),
-};
+/** The active CM6 cell and inactive/clipboard projections consume
+ * exactly the same inline-only grammar, independent of emoji-list
+ * preference. The document parser retains all root block semantics. */
+export const sharedTableCellParser: Pick<MarkdownParser, 'parse'> =
+  baseMarkdownParser.configure(tableCellMarkdownGrammar);

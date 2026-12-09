@@ -36,8 +36,7 @@ import { wikiLinkSyntax } from './wikiLinkSyntax';
  * four is a nested item, and an indented line directly after a paragraph is that paragraph's lazy continuation.
  * This one shared array still keeps the editor and the compact renderer from disagreeing about any of it.
  */
-function buildMarkdownGrammarExtensions(emojiLists: boolean): MarkdownExtension {
-  return [
+const sharedInlineGrammar: MarkdownExtension = [
   Autolink,
   // Fill the authority-adjacent query/fragment gap before native Autolink.
   webUrlSuffixSyntax,
@@ -51,9 +50,6 @@ function buildMarkdownGrammarExtensions(emojiLists: boolean): MarkdownExtension 
   // orders it after Autolink; placed here only for readability.
   bareDomainSyntax,
   Strikethrough,
-  TaskList,
-  Table,
-  tableLazyAbsorptionGuard,
   wikiLinkSyntax,
   embedSyntax,
   imageSpacedDestinationSyntax,
@@ -61,6 +57,24 @@ function buildMarkdownGrammarExtensions(emojiLists: boolean): MarkdownExtension 
   dateSyntax,
   taskCompletionMetadataSyntax,
   highlightSyntax,
+];
+
+/** Table cells support the same inline syntax, but never parse a
+ * cell's own contents as a heading, list, quote, code block or table.
+ * Native block parser names are the public Lezer Markdown config API.
+ * Custom block extensions are never installed in this context. */
+export const tableCellMarkdownGrammar: MarkdownExtension = [
+  sharedInlineGrammar,
+  { remove: ['LinkReference', 'IndentedCode', 'FencedCode', 'Blockquote',
+    'HorizontalRule', 'BulletList', 'OrderedList', 'ATXHeading', 'HTMLBlock', 'SetextHeading'] },
+];
+
+function buildMarkdownGrammarExtensions(emojiLists: boolean): MarkdownExtension {
+  return [
+  sharedInlineGrammar,
+  TaskList,
+  Table,
+  tableLazyAbsorptionGuard,
   wavyHorizontalRuleSyntax,
   doubleHorizontalRuleSyntax,
   dottedHorizontalRuleSyntax,
