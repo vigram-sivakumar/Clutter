@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
@@ -8,6 +8,7 @@ import { markdownLanguageExtension } from '../markdownLanguage';
 import type { ResolveTag } from '../tag/tagResolution';
 import { createInlineLivePreviewParticipants, type ParticipantResolvers } from './inlineLivePreviewParticipants';
 import { inlineLivePreviewRegion } from './inlineLivePreviewRegion';
+import { refreshInlinePresentation } from './refreshEditorPresentation';
 
 /**
  * Tests for the single authoritative inline visibility mechanism, per the
@@ -1926,5 +1927,36 @@ describe('inlineLivePreviewRegion', () => {
       expect(linkActiveOuter!.classList.contains('tok-strike')).toBe(false);
       expect(linkActiveOuter!.closest('.tok-strong')).not.toBeNull();
     });
+  });
+});
+
+describe('inline projection invalidation', () => {
+  it.each([false, true])('skips equivalent selection inputs and preserves refresh and engagement (readOnly=%s)', readOnly => {
+    const doc = 'before **bold** after';
+    const participants = new Map(createInlineLivePreviewParticipants(noResolvers));
+    const render = vi.fn(participants.get('StrongEmphasis')!);
+    participants.set('StrongEmphasis', render);
+    const view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({
+        doc, extensions: [EditorState.readOnly.of(readOnly), markdownLanguageExtension(), inlineLivePreviewRegion(participants)],
+      }),
+    });
+    try {
+      expect(render).toHaveBeenCalled();
+      render.mockClear();
+      view.dispatch({ selection: { anchor: 0 } });
+      expect(render).not.toHaveBeenCalled();
+      view.dispatch({ selection: { anchor: doc.indexOf('bold') } });
+      expect(visibleText(view)).toBe(readOnly ? 'before bold after' : doc);
+      expect(render).not.toHaveBeenCalled();
+      view.dispatch({ selection: { anchor: doc.length } });
+      expect(visibleText(view)).toBe('before bold after');
+      expect(render).toHaveBeenCalledTimes(readOnly ? 0 : 1);
+      render.mockClear();
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      expect(render).toHaveBeenCalled();
+      expect(view.state.doc.toString()).toBe(doc);
+    } finally { view.destroy(); }
   });
 });
