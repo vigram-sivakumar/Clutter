@@ -109,3 +109,8 @@ Replace the BR replacement widgets and their custom caret geometry with real phy
 ### 9 December 2026 — multiline presentation and HTML clipboard parity
 
 Static cells reserve the last empty line using a source-free CSS anchor. Both editing and static projection use a shared cell-scoped parser with HTMLBlock admission disabled. HTML table clipboard and rich-document conversion share a cell converter that retains BRs, block boundaries and inline formatting. Scalar and recognised TSV import encode physical newlines as BRs. Root grammar, transaction validation and history unchanged. Automated and native verification pending.
+
+
+### 9 December 2026 — bounded multiline Markdown clipboard recovery
+
+External plain-text paste can recover an explicitly delimited incomplete table row when a closing continuation restores its exact header width (reported Notion export). Newlines inside that row become BR tags, and the whole candidate must pass the existing table grammar. This runs before ordinary blank-line compaction, excludes fenced code, keeps complete and ambiguous rows untouched, and is not a file-load migration. Valid Obsidian source is kept verbatim. Regression fixtures capture the supplied examples; execution remains pending.

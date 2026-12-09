@@ -2,6 +2,7 @@ import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
 import { pasteContextAt } from './pasteContext';
+import { recoverMultilineMarkdownTable } from './tableMarkdownImport';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 
 /**
@@ -243,7 +244,12 @@ export function normalizeExternalPaste(input: string, options: NormalizeExternal
   let blanks = 0;
   let previous: string | null = null;
 
-  for (const line of lines) {
+  for (let index = 0; index < lines.length; index++) {
+    if (!fence && !html) {
+      const recovery = recoverMultilineMarkdownTable(lines, index);
+      if (recovery) lines.splice(index, recovery.consumed, ...recovery.lines);
+    }
+    const line = lines[index]!;
     if (fence) {
       out.push(line);
       previous = line;
