@@ -9,6 +9,7 @@ import {
   resolveLineIndentContext,
 } from '../indent/markdownIndentContext';
 import { isPendingBreak } from './hardBreakMarkerDecoration';
+import { parsedHardBreakEndingLine } from '../blockOwnership/parsedHardBreak';
 import { isPresentedQuoteNode } from './quotePresentation';
 
 /**
@@ -247,7 +248,7 @@ function continuesAcrossHardBreak(
 ): boolean {
   const prevLine = state.doc.lineAt(prevPos);
   const line = state.doc.lineAt(pos);
-  if (prevLine.from === line.from) {
+  if (line.number !== prevLine.number + 1) {
     return false;
   }
   // Right after Shift+Enter the new line is still empty, so the parser ends the paragraph at the backslash
@@ -261,22 +262,7 @@ function continuesAcrossHardBreak(
   if (!paragraph || !next || !sameNode(paragraph, next)) {
     return false;
   }
-  let found = false;
-  syntaxTree(state).iterate({
-    from: prevLine.from,
-    to: prevLine.to,
-    enter: (node) => {
-      if (
-        node.name === 'HardBreak' &&
-        node.from >= prevLine.from &&
-        node.from <= prevLine.to
-      ) {
-        found = true;
-      }
-      return !found;
-    },
-  });
-  return found;
+  return parsedHardBreakEndingLine(state, prevLine) !== null;
 }
 
 /**

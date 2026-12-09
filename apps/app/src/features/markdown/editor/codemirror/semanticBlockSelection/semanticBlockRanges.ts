@@ -1,8 +1,7 @@
 import { ensureSyntaxTree, foldedRanges, syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import { EditorSelection, type EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import { lastOwnedListLine } from '../list/listLineOwnership';
-import { sourceLineBoundaries, type SourceLineBoundaries } from '../blockOwnership/sourceLineBoundaries';
+import { ownedListEndLine, sourceLineBoundaries, type SourceLineBoundaries } from '../blockOwnership/sourceLineBoundaries';
 
 /**
  * Canonical source-range resolver. Root Markdown remains the sole
@@ -87,8 +86,7 @@ export function semanticBlocks(state: EditorState): readonly SemanticBlockRange[
     // continuation/descendants and any protected cross-line syntax.
     // Its detached trailing prose no longer inherits list ownership
     // simply because CommonMark's lazy continuation admits it.
-    let owned = lastOwnedListLine(state, node);
-    while (owned < last && facts.joinedAfter.has(owned)) owned++;
+    const owned = ownedListEndLine(state, node, facts);
     if (!push({ from: unit.from, to: state.doc.line(owned).to, kind: 'ListItem' })) return false;
     return appendText(owned + 1, last, facts);
   }

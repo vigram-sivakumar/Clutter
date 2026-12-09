@@ -70,6 +70,14 @@ describe('semantic block source ranges (portable candidate)', () => {
     expect(sourceUnits(parsed([quote, heading, code].join('\n\n')))).toEqual([quote, heading, code]);
   });
 
+  it('keeps source ownership stable across pending-break caret changes', () => {
+    const doc = 'First' + String.fromCharCode(92) + '\n';
+    const state = parsed(doc);
+    const next = state.update({ selection: { anchor: doc.length } }).state;
+    expect(sourceUnits(state)).toEqual(sourceUnits(next));
+    expect(sourceUnits(next)).toEqual([doc.slice(0, -1)]);
+  });
+
   it('includes nested list content once under its top-level item', () => {
     const state = parsed('- parent\n  - child\n- sibling\n\nAfter');
     expect(sourceUnits(state)).toEqual(['- parent\n  - child', '- sibling', 'After']);
