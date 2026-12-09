@@ -90,6 +90,15 @@ describe('paste handler ownership', () => {
     }
   });
 
+  it('keeps clipboard refusal feedback independent of asset resolution', () => {
+    const feedback = files.find(file => file.path === 'codemirror/paste/clipboardFeedback.ts')!.code;
+    expect(feedback).not.toMatch(/assetPaste|@codemirror\/view/);
+    for (const path of ['codemirror/paste/pasteRouting.ts', 'codemirror/table-engine/tableCellEditor.ts']) {
+      const code = files.find(file => file.path === path)!.code;
+      expect(code).toMatch(/import \{ reportClipboardRejection \} from ['"][^'"]*clipboardFeedback['"]/);
+    }
+  });
+
   it('execution strategies consume decoded content, never reread clipboard data', () => {
     for (const path of ['codemirror/table-engine/tableCreatePaste.ts', 'codemirror/paste/assetPaste.ts']) {
       const code = files.find((file) => file.path === path)!.code;

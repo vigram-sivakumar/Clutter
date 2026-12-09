@@ -177,3 +177,8 @@ This is a source-level checkpoint, not completed Phase 7B. Remaining: separate p
 ### Phase 7B — pure Markdown boundary
 
 Move pure text normalization and block detection to clipboardMarkdown. Native CM6 filters remain in externalPaste; decoder, rich and asset execution, and pure tests import the pure module directly. No re-export, parallel implementation or policy change. Ownership guard prohibits decoder dependencies on view and clipboard execution adapters. Source inspection only, no compile/regression/native execution.
+
+
+### Phase 7B — feedback boundary
+
+Move rejection feedback into clipboardFeedback; asset, root and table owners share a narrow callback contract. Asset resolution imports the representation plan type directly from policy. Existing optional callbacks and fallback behaviour retained, no new notices or handlers. Ownership guard protects the feedback dependency. Source-only, no execution.

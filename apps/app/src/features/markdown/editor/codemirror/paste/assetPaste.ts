@@ -3,15 +3,16 @@ import { serializeEmbed } from '../embed/embedSerialize';
 import { insertRootPaste } from './rootPasteTransaction';
 import { captureAssetPasteTarget, type AssetPasteRefusal } from './assetPasteLifetime';
 import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
-import { clipboardLimits, ClipboardResourceError, type ClipboardRejection } from '@shared/helpers/clipboardLimits';
+import { clipboardLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
 
 import { findEnclosingTable } from '../table/tableGeometry';
 import { decodeDataImage, type HtmlPiece } from './htmlToMarkdown';
 import { normalizeExternalPaste } from './clipboardMarkdown';
-import type { AssetPasteInput } from './pasteClassification';
+import type { AssetPasteInput } from './clipboardRepresentationPolicy';
+import { reportClipboardRejection, type ClipboardFeedback } from './clipboardFeedback';
 
 /** What the editor needs from the app to keep a pasted file: store it, and say what could not be stored. */
-export interface PasteAssets {
+export interface PasteAssets extends ClipboardFeedback {
   /** Stores one pasted image/PDF and returns its local media reference. Rejects when it can't. */
   readonly importFile: (file: { name: string; type: string }, bytes: Uint8Array) => Promise<string>;
   /** Called once with the names of files that were not stored — the rest of the paste is still inserted. */
@@ -24,16 +25,6 @@ export interface PasteAssets {
   readonly onNotInserted?: (stored: number, reason: AssetPasteRefusal) => void;
   /** Called once per paste with the names of files deliberately left out (see `skippedFiles.ts`): `unsupported` types, or a `target` (a table) that takes no files. Not a failure — nothing was attempted. */
   readonly onSkipped?: (names: readonly string[], reason: 'unsupported' | 'target') => void;
-  /** The root selection cannot safely accept this paste strategy. */
-  readonly onSelectionBlocked?: () => void;
-  /** Explicit admission failure, independent of the selected target. */
-  readonly onRejected?: (reason: ClipboardRejection) => void;
-}
-
-export function reportClipboardRejection(assets: PasteAssets | undefined, reason: ClipboardRejection): void {
-  traceClipboard('clipboard.reject', () => ({ reason }));
-  if (assets?.onRejected) assets.onRejected(reason);
-  else assets?.onSelectionBlocked?.();
 }
 
 const REMOTE_IMAGE = /^https?:\/\//i;
