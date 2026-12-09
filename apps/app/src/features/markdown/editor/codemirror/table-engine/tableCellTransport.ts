@@ -4,6 +4,7 @@ import { sharedTableCellParser } from '@core/presentation/sharedMarkdownParser';
 import { tableCellBreakRanges } from '../../../render/inlineSpan';
 import { encodeWikiLinkTableSource } from '@core/vault/ingest/grammar/wikiLinkScanner';
 import { recordClipboardText } from '@shared/helpers/clipboardProvenance';
+import { selectedTextCut } from '../paste/selectedTextCut';
 
 import { projectTableCellSource as projection, logicalCellText } from '@core/vault/ingest/grammar/tableCellSourceProjection';
 export { logicalCellText };
@@ -213,21 +214,25 @@ function normalizeInput(tr: Transaction): TransactionSpec | readonly Transaction
   return [tr, { changes: correction, selection, sequential: true }];
 }
 
+/** Text selection exports the editing projection, not storage-level
+ * BR tags. Decode pipe transport against the full cell so a selection
+ * inside a slash run cannot export hidden storage bytes. */
+function serializeCellClipboardText(text: string, state: EditorState): string {
+  const p = projection(state.doc.toString());
+  const range = state.selection.main;
+  if (p.canonical && !range.empty && text === state.sliceDoc(range.from, range.to)) {
+    return p.logical.slice(floor(p, range.from), ceil(p, range.to));
+  }
+  return logicalCellText(text);
+}
+
 export function tableCellTransport(): Extension {
   return [
     transportRanges,
     EditorState.transactionFilter.of(normalizeInput),
+    selectedTextCut(serializeCellClipboardText),
     EditorView.clipboardOutputFilter.of((text, state) => {
-      const p = projection(state.doc.toString());
-      const range = state.selection.main;
-      // A copied logical slash can be only part of a transported run.
-      // Decode against the entire cell, not an isolated raw substring.
-      if (p.canonical && !range.empty && text === state.sliceDoc(range.from, range.to)) {
-        const logical = p.logical.slice(floor(p, range.from), ceil(p, range.to)).replace(/\n/g, '<br>');
-        recordClipboardText(logical, 'source');
-        return logical;
-      }
-      const logical = logicalCellText(text).replace(/\n/g, '<br>');
+      const logical = serializeCellClipboardText(text, state);
       recordClipboardText(logical, 'source');
       return logical;
     }),

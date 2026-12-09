@@ -1058,6 +1058,20 @@ describe('engine staged clipboard and root history (M7 candidate)', () => {
     expect(view.state.doc.toString()).toBe(cleared);
     expect(selected(view)).toEqual(['1,0','1,1']);
   });
+  it('does not clear selected cells when the primary clipboard write throws', () => {
+    const view = mount(doc, false);
+    view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+    selectRange(view);
+    const event = new Event('cut', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: {
+      setData() { throw new Error('denied'); },
+    } });
+    host(view, 1, 0).dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(selected(view)).toEqual(['1,0', '1,1']);
+    expect(undoDepth(view.state)).toBe(0);
+  });
   it('pastes an expanding TSV grid from the geometric top-left of a reverse range, retaining selection', () => {
     const view = mount(doc, false);
     view.dispatch({ effects: StateEffect.appendConfig.of(history()) });

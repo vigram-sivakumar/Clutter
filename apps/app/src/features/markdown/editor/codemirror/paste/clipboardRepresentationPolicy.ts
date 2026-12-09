@@ -124,7 +124,12 @@ export type CellClipboardDecision =
 export function chooseCellRepresentation(input: ClipboardRepresentations,
   target: { readonly editing: boolean; readonly readOnly: boolean }): CellClipboardDecision {
   if (target.readOnly) return { kind: 'empty', reason: 'read-only' };
-  const decoded = input.grid('cell');
+  const { snapshot } = input;
+  // Source-only same-session copy is a scalar even if the copied
+  // text contains tabs and newlines. Actual grid flavors still win.
+  const knownSource = !snapshot.html && !snapshot.internalTable && !snapshot.files.length &&
+    !snapshot.uriList && matchingClipboardTextKind(snapshot.text) === 'source';
+  const decoded = knownSource ? null : input.grid('cell');
   const grid = decoded?.grid;
   if (grid && (!target.editing || grid.length > 1 || (grid[0]?.length ?? 0) > 1)) {
     return { kind: 'grid', grid };
