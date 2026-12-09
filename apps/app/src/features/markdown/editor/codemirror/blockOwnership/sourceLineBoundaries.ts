@@ -1,7 +1,7 @@
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import { isStandaloneEmbed } from '../embed/embedBlockBoundaries';
+import { isStandaloneEmbed } from './standaloneMediaSource';
 import { lastOwnedListLine } from '../list/listLineOwnership';
 import { parsedHardBreakLine } from './parsedHardBreak';
 
