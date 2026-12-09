@@ -4,6 +4,7 @@ import { history, undo, redo, undoDepth, redoDepth, historyKeymap, isolateHistor
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
+import { clearClipboardTextEvidence } from '@shared/helpers/clipboardProvenance';
 import { installTableHeaderSync, writeTableHeaderRow, writeTableHeaderColumn } from '@shared/helpers/tableHeaderPreference';
 import { buildTableShortcutMarkdown, insertTableOnShortcutSpace } from '../enter/tableCreateSpaceShortcut';
 import { resolveTableHandleMenuAnchor, type OnTableHandleMenuChange } from './tableHandleMenuSync';
@@ -999,7 +1000,7 @@ describe('engine staged clipboard and root history (M7 candidate)', () => {
     target.dispatchEvent(new KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true, cancelable: true }));
   const fire = (target: Element, type: string, values: Record<string, string> = {}) => {
     const event = new Event(type, { bubbles: true, cancelable: true });
-    const data = { getData: (mime: string) => values[mime] ?? '', setData: (mime: string, value: string) => { values[mime] = value; }, files: [], types: Object.keys(values) };
+    const data = { getData: (mime: string) => values[mime] ?? '', setData: (mime: string, value: string) => { values[mime] = value; }, clearData: () => { for (const mime of Object.keys(values)) delete values[mime]; }, files: [], types: Object.keys(values) };
     Object.defineProperty(event, 'clipboardData', { value: data });
     target.dispatchEvent(event);
     return { event, values };
@@ -1072,7 +1073,7 @@ describe('engine staged clipboard and root history (M7 candidate)', () => {
     expect(selected(view)).toEqual(['1,0', '1,1']);
     expect(undoDepth(view.state)).toBe(0);
   });
-  it('pastes an expanding TSV grid from the geometric top-left of a reverse range, retaining selection', () => {
+  it('pastes an expanding TSV grid from the geometric top-left of a reverse range, selecting the pasted rectangle', () => {
     const view = mount(doc, false);
     view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
     selectRange(view);
@@ -1080,12 +1081,13 @@ describe('engine staged clipboard and root history (M7 candidate)', () => {
     expect(paste.event.defaultPrevented).toBe(true);
     const expanded = view.state.doc.toString();
     expect(expanded).toContain('| A | B | C |\n| D | E | F |');
-    expect(selected(view)).toEqual(['1,0','1,1']);
+    expect(selected(view)).toEqual(['1,0','1,1','1,2','2,0','2,1','2,2']);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(doc);
     expect(selected(view)).toEqual(['1,0','1,1']);
     expect(redo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(expanded);
+    expect(selected(view)).toEqual(['1,0','1,1','1,2','2,0','2,1','2,2']);
   });
   it('pastes plain text at the editing caret and escapes raw pipes without changing neighbours', () => {
     const view = mount(doc, false);
@@ -1196,8 +1198,71 @@ describe('engine staged clipboard and root history (M7 candidate)', () => {
     fire(nested.contentDOM, 'paste', { 'text/plain': 'One\tTwo' });
     expect(view.state.doc.toString()).toBe(doc.replace('Vik', 'One').replace('Designer', 'Two'));
     expect(nested.dom.isConnected).toBe(false);
-    expect(selected(view)).toEqual(['1,0']);
+    expect(selected(view)).toEqual(['1,0','1,1']);
   });
+  it('copies a real semantic table block and pastes its structured cells into a populated cell with expansion and one-step history', () => {
+    const copied = '| **Name** | Role |\n| :--- | ---: |\n| First<br><br>Last | a\\|b |';
+    const original = mount(copied, false);
+    original.focus();
+    expect(original.plugin(tableCellEditor)!.selectBlock(0)).toBe(true);
+    expect(inSemanticBlockMode(original.state)).toBe(true);
+    const { values } = fire(original.contentDOM, 'copy');
+    expect(values['text/plain']).toBe(copied);
+    try {
+      const view = mount(doc, false);
+      view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+      clickCell(host(view, 1, 1).parentElement!);
+      const nested = view.plugin(tableCellEditor)!.nested!;
+      nested.dispatch({ selection: { anchor: 2 } });
+      const event = fire(nested.contentDOM, 'paste', values).event;
+      expect(event.defaultPrevented).toBe(true);
+      const expected = 'Before\n\n| Name | Role |  |\n| --- | --- | --- |\n| Vik | **Name** | Role |\n|  | First<br><br>Last | a\\|b |\n\nAfter';
+      expect(view.state.doc.toString()).toBe(expected);
+      expect(nested.dom.isConnected).toBe(false);
+      expect(selected(view)).toEqual(['1,1','1,2','2,1','2,2']);
+      expect(undoDepth(view.state)).toBe(1);
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(selected(view)).toEqual(['1,1']);
+      expect(redo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(expected);
+      expect(selected(view)).toEqual(['1,1','1,2','2,1','2,2']);
+    } finally { clearClipboardTextEvidence(); }
+  });
+
+  it('pastes an exact source table into a blank paragraph and over a whole table block, preserving source alignment', () => {
+    const copied = '| A | B |\n| :--- | ---: |\n| **X** | Y<br>Z |';
+    const blank = mount('', false);
+    blank.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+    blank.focus();
+    expect(fire(blank.contentDOM, 'paste', { 'text/plain': copied }).event.defaultPrevented).toBe(true);
+    expect(blank.state.doc.toString()).toBe(copied);
+    expect(inSemanticBlockMode(blank.state)).toBe(true);
+    expect(blank.state.sliceDoc(blank.state.selection.main.from, blank.state.selection.main.to)).toBe(copied);
+    expect(undoDepth(blank.state)).toBe(1);
+    expect(undo(blank)).toBe(true);
+    expect(blank.state.doc.toString()).toBe('');
+    expect(redo(blank)).toBe(true);
+    expect(blank.state.doc.toString()).toBe(copied);
+
+    const view = mount(doc, false);
+    view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+    view.focus();
+    expect(view.plugin(tableCellEditor)!.selectBlock(doc.indexOf(TABLE))).toBe(true);
+    const prior = view.state.selection;
+    expect(fire(view.contentDOM, 'paste', { 'text/plain': copied }).event.defaultPrevented).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc.replace(TABLE, copied));
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(copied);
+    expect(view.plugin(tableCellEditor)!.nested).toBeNull();
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(prior)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc.replace(TABLE, copied));
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+
   it('rejects malformed internal data and preserves the selected host and source', () => {
     const view = mount(doc, false);
     selectRange(view);

@@ -40,7 +40,7 @@ export function writeGrid(data: ClipboardWriter, grid: Grid, renderCell: (markdo
   return writeClipboardEventText(data, text, 'grid', [['text/html', html], [CLUTTER_TABLE_MIME, internal]]);
 }
 
-export function pasteSelectedCommand(model: TableModel, interaction: TableInteraction, grid: Grid): TableCommand | null {
+export function pasteSelectedCommand(model: TableModel, interaction: TableInteraction, grid: Grid): Extract<TableCommand, { kind: 'paste' }> | null {
   const bounds = selectionBounds(interaction, { rows: model.rows.length + 1, cols: model.header.length });
   const at = interaction.kind === 'editing' ? interaction.cell : bounds && { row: bounds.top, col: bounds.left };
   if (!at) return null;
@@ -48,4 +48,17 @@ export function pasteSelectedCommand(model: TableModel, interaction: TableIntera
   const width = normalized[0]!.length;
   checkSize(Math.max(model.rows.length + 1, at.row + normalized.length), Math.max(model.header.length, at.col + width));
   return { kind: 'paste', ...at, grid: normalized };
+}
+
+/** The admitted multi-cell paste rectangle becomes the actual grid selection.
+ * Its coordinates come from the same command that writes the table; the
+ * previous selection remains the undo bookmark. Ordinary scalar replacement
+ * keeps the previous caret-free selection contract. */
+export function pastedGridInteraction(previous: TableInteraction, command: Extract<TableCommand, { kind: 'paste' }>, wholeTable = false): TableInteraction {
+  const anchor = { row: command.row, col: command.col };
+  const head = { row: command.row + command.grid.length - 1, col: command.col + command.grid[0]!.length - 1 };
+  if (anchor.row === head.row && anchor.col === head.col) {
+    return previous.kind === 'editing' || wholeTable ? { kind: 'cell', cell: anchor } : previous;
+  }
+  return { kind: 'range', anchor, head };
 }

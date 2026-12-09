@@ -1,4 +1,4 @@
-import { TableEngineError, serializeTable, readTable, modelsEqual, type TableModel } from '../table-engine/tableModel';
+import { TableEngineError, TableGridLimitError, serializeTable, readTable, modelsEqual, type TableModel, type TableSnapshot } from '../table-engine/tableModel';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { recoverMultilineMarkdownTable } from './tableMarkdownImport';
 import { rectangular } from './clipboardGrid';
@@ -206,22 +206,34 @@ export function readStandaloneTsv(text: string, allowLeadingEmptyColumn = false)
   return parseTsv(text).map(row => row.map(cell => externalCell(cell)));
 }
 
-/** Exact standalone pipe source may be a richer representation than
- * HTML that merely wraps its characters in paragraphs. Preserve the
- * original Markdown and its alignment row, including admitted repairs. */
-export function standaloneMarkdownTable(text: string): boolean {
-  const source = text.replace(/\r\n?/g, '\n').trim();
+/** A standalone Markdown table has one source-backed model, not a
+ * delimiter row disguised as cell data. Recognise the complete payload
+ * using the same grammar and bounded multiline recovery as root paste.
+ * Keep original source for document paste; grid targets use only cells. */
+export function readStandaloneMarkdownTable(text: string): { table: TableSnapshot; exact: boolean } | null {
+  if (text.length > clipboardLimits.text) throw new ClipboardResourceError();
+  const normalized = text.replace(/\r\n?/g, '\n');
+  const source = normalized.replace(/^(?:[ \t]*\n)+|(?:\n[ \t]*)+$/g, '');
   const lines = source.split('\n');
-  if (!/^\|.*\|[ \t]*$/.test(lines[0] ?? '') ||
-      !/^\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$/.test(lines[1] ?? '')) return false;
-  const recovered = recoverMultilineMarkdownTable(lines, 0);
-  if (recovered && recovered.consumed !== lines.length) return false;
+  // A cheap format guard only; the shared parser decides real cell boundaries.
+  if (!lines[0]?.includes('|') || !lines[1] || !/^[ \t|:-]+$/.test(lines[1]) || !lines[1].includes('-')) return null;
+  const canonicalPipeShape = /^\|.*\|[ \t]*$/.test(lines[0]) &&
+    /^\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$/.test(lines[1]);
+  const recovered = canonicalPipeShape ? recoverMultilineMarkdownTable(lines, 0) : null;
+  if (recovered && recovered.consumed !== lines.length) return null;
   const candidate = recovered ? recovered.lines.join('\n') : source;
   try {
-    const table = readTable(candidate, 0, value => sharedMarkdownParser.parse(value));
-    return table.to === candidate.length;
+    const table = readTable(candidate, 0, value => sharedMarkdownParser.parse(value), MAX_CELLS);
+    if (table.to !== candidate.length) return null;
+    return { table, exact: candidate === source && (normalized === source || normalized === source + '\n') };
   } catch (error) {
-    if (error instanceof TableEngineError) return false;
+    if (error instanceof TableGridLimitError) throw new ClipboardResourceError();
+    if (error instanceof TableEngineError) return null;
     throw error;
   }
+}
+
+/** Existing root wrapper arbitration also recognises admitted repairs. */
+export function standaloneMarkdownTable(text: string): boolean {
+  return readStandaloneMarkdownTable(text) !== null;
 }

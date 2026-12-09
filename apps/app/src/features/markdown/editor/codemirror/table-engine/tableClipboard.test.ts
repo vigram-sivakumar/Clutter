@@ -5,13 +5,13 @@ import { EditorState, type Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { history, undo, redo, undoDepth } from '@codemirror/commands';
 import { markdownGrammarFor } from '@core/vault/ingest/grammar/markdownGrammarExtensions';
-import { clearSelectedCommand, pasteSelectedCommand, selectedGrid, toTsv, writeGrid } from './tableClipboard';
+import { clearSelectedCommand, pasteSelectedCommand, pastedGridInteraction, selectedGrid, toTsv, writeGrid } from './tableClipboard';
 import { CLUTTER_TABLE_MIME } from '@shared/helpers/clipboardSnapshot';
 import { externalCell, parseTsv } from '../paste/clipboardTextTables';
 import { decodeClipboardRepresentations } from '../paste/clipboardRepresentations';
 import { chooseCellRepresentation } from '../paste/clipboardRepresentationPolicy';
 import { createTableTransaction } from './tableTransaction';
-import { readTable } from './tableModel';
+import { readTable, TableGridLimitError } from './tableModel';
 import { externalPasteNormalization } from '../paste/externalPaste';
 import { normalizeExternalPaste } from '../paste/clipboardMarkdown';
 import type { TableInteraction } from './tableInteraction';
@@ -159,5 +159,27 @@ describe('table engine clipboard', () => {
     expect(redo(target)).toBe(true);
     expect(redo(target)).toBe(true);
     expect(state.doc.toString()).toBe(pasted);
+  });
+});
+
+
+describe('pasted rectangle selection', () => {
+  it('selects only the pasted rectangle when the existing selection is larger, without changing the prior bookmark', () => {
+    const prior: TableInteraction = { kind: 'range', anchor: { row: 2, col: 2 }, head: { row: 1, col: 0 } };
+    const command = pasteSelectedCommand(model, prior, [['x', 'y']])!;
+    expect(pastedGridInteraction(prior, command)).toEqual({ kind: 'range', anchor: { row: 1, col: 0 }, head: { row: 1, col: 1 } });
+    const tr = createTableTransaction(EditorState.create({ doc }), 0, command, parse)!;
+    expect(readTable(tr.newDoc.toString(), 0, parse).model.rows).toEqual([['x', 'y', 'three'], ['four', '', 'six']]);
+    expect(prior).toEqual({ kind: 'range', anchor: { row: 2, col: 2 }, head: { row: 1, col: 0 } });
+  });
+  it('preserves scalar selection behaviour but explicitly selects a pasted one-cell table', () => {
+    const command = pasteSelectedCommand(model, selected, [['only']])!;
+    expect(pastedGridInteraction(selected, command)).toEqual(selected);
+    expect(pastedGridInteraction(selected, command, true)).toEqual({ kind: 'cell', cell: { row: 1, col: 0 } });
+  });
+  it('bounds the rectangular projection before padding overflow rows for clipboard admission', () => {
+    const ragged = '| A |\n| --- |\n| a | b | c |';
+    expect(() => readTable(ragged, 0, parse, 5)).toThrow(TableGridLimitError);
+    expect(readTable(ragged, 0, parse, 6).model.rows).toEqual([['a', 'b', 'c']]);
   });
 });

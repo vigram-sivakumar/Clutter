@@ -66,7 +66,7 @@ export function recoverMultilineMarkdownTable(lines: readonly string[], start: n
   if (!repaired || chars > clipboardLimits.recoveryChars) return null;
   const candidate = output.join('\n');
   try {
-    const parsed = readTable(candidate, 0, source => sharedMarkdownParser.parse(source));
+    const parsed = readTable(candidate, 0, source => sharedMarkdownParser.parse(source), clipboardLimits.gridCells);
     if (parsed.to !== candidate.length || parsed.model.header.length !== width - 1 ||
         parsed.model.rows.length !== output.length - 2) return null;
   } catch (error) {

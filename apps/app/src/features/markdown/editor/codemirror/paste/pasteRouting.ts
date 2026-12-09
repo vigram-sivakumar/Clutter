@@ -38,7 +38,10 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
       switch (result.strategy) {
         case 'tableCreate':
           if (result.table) {
-            const accepted = view.plugin(tableCellEditor)?.pasteNewTable(result.table.grid) === true;
+            const controller = view.plugin(tableCellEditor);
+            const accepted = (result.table.markdown !== undefined
+              ? controller?.pasteNewTable(result.table.grid, result.table.markdown)
+              : controller?.pasteNewTable(result.table.grid)) === true;
             traceClipboard('root.tableCreate', () => ({ accepted }));
             if (!accepted) assets?.onSelectionBlocked?.();
           }

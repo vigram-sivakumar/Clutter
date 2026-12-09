@@ -1,14 +1,16 @@
 import { captureClipboard, CLUTTER_TABLE_MIME, type ClipboardSnapshot } from '@shared/helpers/clipboardSnapshot';
 import { encodeWikiLinkTableSource } from '@core/vault/ingest/grammar/wikiLinkScanner';
 import { TableEngineError } from '../table-engine/tableModel';
-import { externalCell, readStandaloneTsv, standaloneMarkdownTable } from './clipboardTextTables';
+import { externalCell, readStandaloneTsv, readStandaloneMarkdownTable } from './clipboardTextTables';
 import { rectangular } from './clipboardGrid';
 import { decodeClipboardHtml, type ClipboardHtml } from './htmlToMarkdown';
 import { isBlockMarkdown } from './clipboardMarkdown';
 import { clipboardLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
 
 export interface ClipboardGrid {
-  readonly source: 'internal' | 'html' | 'text';
+  readonly source: 'internal' | 'html' | 'text' | 'markdown';
+  /** Exact source for a new document table, including delimiter alignment. */
+  readonly markdown?: string;
   readonly grid: string[][];
 }
 export type ClipboardScalar = { readonly source: 'html' | 'text'; readonly markdown: string };
@@ -39,7 +41,7 @@ export interface ClipboardRepresentations {
   readonly html: ClipboardHtml;
   markdownTable(): boolean;
   uriText(): string | null;
-  grid(target: 'document' | 'cell'): ClipboardGrid | null;
+  grid(target: 'document' | 'cell', allowTsv?: boolean, allowMarkdown?: boolean): ClipboardGrid | null;
   scalar(trim?: boolean): ClipboardScalar | null;
 }
 
@@ -56,12 +58,13 @@ export function representationsFromSnapshot(snapshot: ClipboardSnapshot): Clipbo
   let internal: ClipboardGrid | null | undefined;
   let standalone: string[][] | null | undefined;
   let cellGrid: string[][] | null | undefined;
-  let markdown: boolean | undefined;
+  let markdown: ReturnType<typeof readStandaloneMarkdownTable> | undefined;
+  const markdownSource = () => markdown === undefined ? (markdown = readStandaloneMarkdownTable(snapshot.text)) : markdown;
   let uri: string | null | undefined;
   const representation: ClipboardRepresentations = {
     snapshot,
     get html() { return html ??= decodeClipboardHtml(snapshot.html); },
-    markdownTable() { return markdown ??= standaloneMarkdownTable(snapshot.text); },
+    markdownTable() { return markdownSource() !== null; },
     uriText() {
       if (uri !== undefined) return uri;
       const lines = snapshot.uriList.split(/\r\n?|\n/).filter(line => line !== '' && !line.startsWith('#'));
@@ -75,12 +78,23 @@ export function representationsFromSnapshot(snapshot: ClipboardSnapshot): Clipbo
       }) ? lines.join('\n') : null;
       return uri;
     },
-    grid(target) {
+    grid(target, allowTsv = true, allowMarkdown = true) {
       if (internal === undefined) internal = internalGrid(snapshot.getData(CLUTTER_TABLE_MIME));
       if (internal) return internal;
       const htmlGrid = representation.html.standaloneGrid();
       if (htmlGrid) return { source: 'html', grid: htmlGrid };
-      if (!snapshot.text.includes('\t')) return null;
+      // Exact table source is structured at a cell destination even if
+      // the native copy filter recorded it as ordinary source. At a root
+      // destination keep source/alignment and retain independent HTML/files
+      // precedence, and the prior native repair path for malformed tables.
+      if (allowMarkdown && (target === 'cell' || (!snapshot.files.length && !representation.html.hasIndependentStructure))) {
+        const parsed = markdownSource();
+        if (parsed && (target === 'cell' || parsed.exact)) {
+          const { model } = parsed.table;
+          return { source: 'markdown', grid: rectangular([model.header, ...model.rows]), markdown: parsed.table.source };
+        }
+      }
+      if (!allowTsv || !snapshot.text.includes('\t')) return null;
       // A cell event has one target; do not run document admission
       // before trying the cell policy. A previously admitted document
       // grid can still be reused by callers inspecting both policies.

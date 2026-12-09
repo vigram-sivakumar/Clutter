@@ -71,10 +71,9 @@ function chooseAdmittedDocument(input: ClipboardRepresentations,
   // merely because its literal text contains tabs. This is bounded
   // same-session compatibility, not authenticated provenance. Never
   // override a real alternate representation or a file.
-  if (!snapshot.html && !snapshot.internalTable && !snapshot.files.length &&
-      !snapshot.uriList && matchingClipboardTextKind(snapshot.text) === 'source') {
-    return result({ strategy: 'default' }, 'native-text');
-  }
+  const knownSource = !snapshot.html && !snapshot.internalTable && !snapshot.files.length &&
+    !snapshot.uriList && matchingClipboardTextKind(snapshot.text) === 'source';
+  if (knownSource && context !== null) return result({ strategy: 'default' }, 'native-text');
 
   const files = snapshot.files;
   const supported = files.filter(file => SUPPORTED_TYPE.test(file.type));
@@ -82,7 +81,7 @@ function chooseAdmittedDocument(input: ClipboardRepresentations,
   const names = (list: readonly File[]) => list.map(file => file.name || 'file');
   const unsupportedNotice = unsupported.length ? { names: names(unsupported), reason: 'unsupported' as const } : null;
 
-  try { table = input.grid('document'); }
+  try { table = input.grid('document', !knownSource, context === null); }
   catch (error) {
     if (!(error instanceof TableEngineError)) throw error;
     if (context === null) return result({ strategy: 'empty' }, 'invalid-grid', { names: names(files), reason: 'target' });
@@ -90,9 +89,11 @@ function chooseAdmittedDocument(input: ClipboardRepresentations,
   // An exact internal or standalone HTML grid needs no alternate
   // representation analysis.
   if (table && context === null && table.source !== 'text') {
-    return result({ strategy: 'tableCreate' }, table.source === 'internal' ? 'internal-grid' : 'html-grid',
+    return result({ strategy: 'tableCreate' }, table.source === 'internal' ? 'internal-grid' :
+      table.source === 'markdown' ? 'markdown-source' : 'html-grid',
       supported.length ? { names: names(files), reason: 'target' } : unsupportedNotice);
   }
+  if (knownSource) return result({ strategy: 'default' }, 'native-text');
   const html = input.html;
   const htmlContextAllowed = context !== 'code' && !(html.hasTable && (context === 'list' || context === 'quote'));
   const nativeTextAvailable = snapshot.text !== '';
@@ -142,7 +143,7 @@ function chooseAdmittedDocument(input: ClipboardRepresentations,
 export type CellClipboardDecision =
   | { readonly kind: 'empty'; readonly reason: 'read-only' | 'empty' | 'resource-limit' | 'unsupported-format' | 'invalid-grid' }
   | { readonly kind: 'text'; readonly markdown: string }
-  | { readonly kind: 'grid'; readonly grid: string[][] };
+  | { readonly kind: 'grid'; readonly grid: string[][]; readonly wholeTable?: true };
 
 export function chooseCellRepresentation(input: ClipboardRepresentations,
   target: { readonly editing: boolean; readonly readOnly: boolean }): CellClipboardDecision {
@@ -164,10 +165,13 @@ function chooseAdmittedCell(input: ClipboardRepresentations,
   // text contains tabs and newlines. Actual grid flavors still win.
   const knownSource = !snapshot.html && !snapshot.internalTable && !snapshot.files.length &&
     !snapshot.uriList && matchingClipboardTextKind(snapshot.text) === 'source';
-  const decoded = knownSource ? null : input.grid('cell');
+  const decoded = input.grid('cell', !knownSource);
   const grid = decoded?.grid;
-  if (grid && (!target.editing || grid.length > 1 || (grid[0]?.length ?? 0) > 1)) {
-    return { kind: 'grid', grid };
+  if (grid && (!target.editing || decoded?.source === 'markdown' || grid.length > 1 || (grid[0]?.length ?? 0) > 1)) {
+    // A one-cell whole table is still a structural replacement. The
+    // existing one-cell range/HTML scalar policy remains unchanged.
+    return decoded?.source === 'markdown' && grid.length === 1 && grid[0]!.length === 1
+      ? { kind: 'grid', grid, wholeTable: true } : { kind: 'grid', grid };
   }
   const markdown = grid ? grid[0]![0]! : input.scalar(!target.editing)?.markdown;
   if (markdown === undefined || (target.editing && markdown === '')) return { kind: 'empty', reason: snapshot.uriList && !snapshot.text ? 'unsupported-format' : 'empty' };

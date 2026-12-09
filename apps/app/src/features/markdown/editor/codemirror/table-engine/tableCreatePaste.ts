@@ -2,6 +2,7 @@ import { validatedRootEdit } from './tableTransaction';
 import { EditorState, type Transaction } from '@codemirror/state';
 import { modelsEqual, readTable, serializeTable, TableEngineError, type ParseMarkdown, type TableModel } from './tableModel';
 import type { Grid } from './tableClipboard';
+import { clipboardLimits } from '@shared/helpers/clipboardLimits';
 import { bookmark, tableSelectionTransition } from './tableSelectionHistory';
 import { inSemanticBlockMode, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { ensureSyntaxTree } from '@codemirror/language';
@@ -12,12 +13,16 @@ import { semanticBlocks, selectedSemanticBlocks } from '../semanticBlockSelectio
  * Preserve all unselected text, insert blank separators, reparse the full
  * document before committing.
  */
-export function createPastedTable(state: EditorState, grid: Grid, parse: ParseMarkdown): Transaction | null {
+export function createPastedTable(state: EditorState, grid: Grid, parse: ParseMarkdown, markdown?: string): Transaction | null {
   if (state.readOnly || state.selection.ranges.length !== 1) return null;
   const header = grid[0];
   if (!header?.length) return null;
+  const original = markdown !== undefined ? readTable(markdown, 0, parse, clipboardLimits.gridCells) : null;
   const model: TableModel = { header: header.map(cell => cell.trim()), rows: grid.slice(1).map(row => row.map(cell => cell.trim())),
-    alignments: header.map(() => 'none') };
+    alignments: original?.model.alignments ?? header.map(() => 'none') };
+  if (original && (original.to !== markdown!.length || !modelsEqual(model, original.model))) {
+    throw new TableEngineError('Pasted table source disagrees with decoded cells');
+  }
   if (grid.some(row => row.some(cell => /[\r\n]/.test(cell)))) throw new TableEngineError('Multiline source cell');
   const source = state.doc.toString();
   const { from, to } = state.selection.main;
@@ -46,9 +51,13 @@ export function createPastedTable(state: EditorState, grid: Grid, parse: ParseMa
   }
   if (!semantic && from !== to && state.doc.lineAt(from).number !== state.doc.lineAt(to).number) return null;
   const before = source.slice(0, from), after = source.slice(to);
-  const left = !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
-  const right = !after || after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
-  const table = serializeTable(model);
+  const selected = semantic ? selectedSemanticBlocks(state) : null;
+  const replacesTable = selected?.length === 1 && selected[0]?.kind === 'Table';
+  // A complete table replacement already has admitted source boundaries.
+  // Do not introduce blank blocks just because its neighbours are compact.
+  const left = replacesTable || !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+  const right = replacesTable || !after || after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+  const table = markdown ?? serializeTable(model);
   const at = from + left.length;
   const insert = left + table + right;
   const expected = before + insert + after;

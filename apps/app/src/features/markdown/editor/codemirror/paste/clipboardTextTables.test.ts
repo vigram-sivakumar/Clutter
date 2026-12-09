@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { recognizeTsvAt, readStandaloneTsv, standaloneMarkdownTable } from './clipboardTextTables';
+import { recognizeTsvAt, readStandaloneTsv, standaloneMarkdownTable, readStandaloneMarkdownTable } from './clipboardTextTables';
 import { normalizeExternalPaste } from './clipboardMarkdown';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { readTable } from '../table-engine/tableModel';
@@ -49,4 +49,16 @@ describe('plain clipboard structured table segments', () => {
     expect(standaloneMarkdownTable(markdown)).toBe(true);
     expect(standaloneMarkdownTable(markdown + '\n\nAfter')).toBe(false);
   });
+});
+
+
+it('extracts a complete model with optional outer pipes and keeps raw alignment source', () => {
+  const text = 'Name | Role\n:--- | ---:\n**Sam** | first<br><br>last';
+  const result = readStandaloneMarkdownTable(text);
+  expect(result?.exact).toBe(true);
+  expect(result?.table.source).toBe(text);
+  expect(result?.table.model).toEqual({ header: ['Name', 'Role'], rows: [['**Sam**', 'first<br><br>last']], alignments: ['left', 'right'] });
+  expect(readStandaloneMarkdownTable(text + '\n\nAfter')).toBeNull();
+  expect(readStandaloneMarkdownTable(markdown)?.table.model.rows).toEqual(expected.slice(1));
+  expect(readStandaloneMarkdownTable(markdown)?.exact).toBe(false);
 });

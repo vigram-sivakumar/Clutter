@@ -32,6 +32,10 @@ export class TableEngineError extends Error {
   }
 }
 
+export class TableGridLimitError extends TableEngineError {
+  constructor() { super('Oversized table grid'); }
+}
+
 function fail(message: string): never {
   throw new TableEngineError(message);
 }
@@ -92,7 +96,7 @@ function readAlignments(source: string): Alignment[] {
  * nested tables instead of rewriting their container syntax. Overflow
  * and ragged rows are projected without losing source cells or editing on read.
  */
-export function readTable(source: string, tableFrom: number, parse: ParseMarkdown): TableSnapshot {
+export function readTable(source: string, tableFrom: number, parse: ParseMarkdown, maxCells?: number): TableSnapshot {
   const tree = parse(source);
   const matches: SyntaxNode[] = [];
   tree.iterate({ enter(node) {
@@ -103,11 +107,11 @@ export function readTable(source: string, tableFrom: number, parse: ParseMarkdow
   } });
   const node = matches[0];
   if (!node) fail('No table at requested source position');
-  return snapshotFromTableNode(source, node);
+  return snapshotFromTableNode(source, node, maxCells);
 }
 
 /** Project a node from the root editor's current shared Markdown tree. */
-export function snapshotFromTableNode(source: string, node: SyntaxNode): TableSnapshot {
+export function snapshotFromTableNode(source: string, node: SyntaxNode, maxCells?: number): TableSnapshot {
   if (node.name !== 'Table') fail('Expected a table node');
   if (node.parent?.name !== 'Document' || node.from !== lineStart(source, node.from)) {
     fail('Nested/indented tables are unsupported by the table engine');
@@ -122,12 +126,16 @@ export function snapshotFromTableNode(source: string, node: SyntaxNode): TableSn
   if (!count) fail('Table has no columns');
   const alignments = readAlignments(source.slice(delimiter.from, delimiter.to));
   if (alignments.length !== count) fail('Header and delimiter disagree');
+  if (maxCells !== undefined && count > maxCells) throw new TableGridLimitError();
   const cells: (CellSource | null)[][] = [headerCells];
   let width = count;
   for (let row = delimiter.nextSibling; row; row = row.nextSibling) {
     if (row.name !== 'TableRow') fail('Unrecognised table child');
     const found: (CellSource | null)[] = readRow(source, row);
     width = Math.max(width, found.length);
+    // Clipboard callers bound the rectangular allocation before padding
+    // a ragged or overflow table. Existing editor projections are unchanged.
+    if (maxCells !== undefined && (cells.length + 1) * width > maxCells) throw new TableGridLimitError();
     cells.push(found);
   }
   // Imported overflow rows may contain real Markdown beyond the header.

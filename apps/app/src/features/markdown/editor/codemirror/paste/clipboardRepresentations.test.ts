@@ -127,3 +127,42 @@ describe('URI-only and HTML-only fallback', () => {
     expect(chooseCellRepresentation(input({ [CLUTTER_TABLE_MIME]: '{broken' }), cell)).toEqual({ kind: 'empty', reason: 'invalid-grid' });
   });
 });
+
+
+describe('whole-table Markdown and grid destination parity', () => {
+  const source = '| Name | Role |\n| :--- | ---: |\n| **John** | First<br><br>Last |\n| Sam | a\\|b |';
+  const grid = [['Name', 'Role'], ['**John**', 'First<br><br>Last'], ['Sam', 'a\\|b']];
+  const editing = { editing: true, readOnly: false } as const;
+  it('decodes complete same-session Markdown source as a grid only at structural targets', () => {
+    try {
+      recordClipboardText(source, 'source');
+      const value = input({ 'text/plain': source });
+      expect(chooseCellRepresentation(value, editing)).toEqual({ kind: 'grid', grid });
+      expect(chooseCellRepresentation(value, { ...editing, editing: false })).toEqual({ kind: 'grid', grid });
+      expect(chooseDocumentRepresentation(value, root)).toMatchObject({ strategy: 'tableCreate', table: { source: 'markdown', grid, markdown: source } });
+      expect(chooseDocumentRepresentation(value, { ...root, semanticSelection: true })).toMatchObject({ strategy: 'tableCreate' });
+      expect(chooseDocumentRepresentation(value, { ...root, context: 'code' })).toMatchObject({ strategy: 'default' });
+      expect(chooseDocumentRepresentation(value, { ...root, context: 'list' })).toMatchObject({ strategy: 'default' });
+    } finally { clearClipboardTextEvidence(); }
+  });
+  it('gives an exact Markdown table the same grid as internal, HTML or TSV multi-cell data', () => {
+    for (const value of [
+      input({ 'text/plain': '| A | B |\n| --- | --- |\n| C | D |' }),
+      input({ [CLUTTER_TABLE_MIME]: JSON.stringify({ kind: 'clutter-table-range', version: 1, rows: [['A', 'B'], ['C', 'D']] }) }),
+      input({ 'text/plain': 'A\tB\nC\tD' }),
+      input({ 'text/html': '<table><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></table>' }),
+    ]) expect(chooseCellRepresentation(value, editing)).toEqual({ kind: 'grid', grid: [['A', 'B'], ['C', 'D']] });
+  });
+  it('recognises a whole one-cell table as a structural replacement, not inline text', () => {
+    expect(chooseCellRepresentation(input({ 'text/plain': '| A |\n| --- |' }), editing)).toEqual({ kind: 'grid', grid: [['A']], wholeTable: true });
+  });
+  it('keeps a mixed document and incomplete pipe text scalar in a cell', () => {
+    for (const text of [source + '\n\nAfter', 'Before\n\n' + source, '| A | B |\nnot a separator', '```md\n' + source + '\n```']) {
+      expect(chooseCellRepresentation(input({ 'text/plain': text }), editing).kind).toBe('text');
+    }
+  });
+  it('does not steal richer HTML table alternatives or reinterpret explicit blank blocks as root table-only source', () => {
+    expect(chooseDocumentRepresentation(input({ 'text/plain': source, 'text/html': '<table><tr><td>HTML</td></tr></table>' }), root).table?.source).toBe('html');
+    expect(chooseDocumentRepresentation(input({ 'text/plain': '\n' + source + '\n\n' }), root).strategy).toBe('default');
+  });
+});

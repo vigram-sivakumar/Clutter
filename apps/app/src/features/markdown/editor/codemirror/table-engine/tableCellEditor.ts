@@ -36,7 +36,7 @@ import type { TableCommand } from './tableCommands';
 import { bookmark, restoredSelectionTransition, semanticCreationSource, tableSelectionTransition, type SelectionBookmark } from './tableSelectionHistory';
 import { arrowInteraction, extendInteraction, focusCell, isValidCell, noInteraction, selectionBounds, tabInteraction,
   type Direction, type TableInteraction } from './tableInteraction';
-import { clearSelectedCommand, pasteSelectedCommand, selectedGrid, writeGrid, type Grid } from './tableClipboard';
+import { clearSelectedCommand, pasteSelectedCommand, pastedGridInteraction, selectedGrid, writeGrid, type Grid } from './tableClipboard';
 import { captureClipboard } from '@shared/helpers/clipboardSnapshot';
 import { ClipboardResourceError } from '@shared/helpers/clipboardLimits';
 import { reportClipboardRejection } from '../paste/clipboardFeedback';
@@ -800,7 +800,7 @@ export class TableCellEditor {
         this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSelectionBlocked?.();
         return;
       }
-      const next: TableInteraction = previous.kind === 'editing' ? { kind: 'cell', cell: previous.cell } : previous;
+      const next = pastedGridInteraction(previous, command, decision.wholeTable);
       const effect = tableSelectionTransition.of({ before: bookmark(from, previous), after: bookmark(from, next) });
       const tr = createTableTransaction(this.root.state, from, command, parse, effect);
       // Host admission can refuse a valid plan. Keep the live editor
@@ -831,9 +831,9 @@ export class TableCellEditor {
 
   /** Root paste routing calls this only for its existing table-create
    * classification. Other root paste strategies remain unchanged. */
-  pasteNewTable(grid: Grid): boolean {
+  pasteNewTable(grid: Grid, markdown?: string): boolean {
     try {
-      const tr = createPastedTable(this.root.state, grid, parse);
+      const tr = createPastedTable(this.root.state, grid, parse, markdown);
       if (!tr) return false;
       if (!dispatchClipboardTransaction(this.root, tr)) return false;
       this.cancelDrag();
