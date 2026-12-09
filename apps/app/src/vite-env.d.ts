@@ -16,6 +16,4 @@ interface ImportMetaEnv {
   readonly VITE_CLUTTER_SPARKLE_UPDATES?: '0' | '1';
   /** Opt-in dev-only local editor scroll diagnostics. */
   readonly VITE_CLUTTER_EDITOR_SCROLL_TRACE?: '0' | '1';
-  /** Temporary dev-only A/B control, honoured only with editor scroll tracing enabled. */
-  readonly VITE_CLUTTER_DISABLE_CARET_CLEARANCE?: '0' | '1';
 }

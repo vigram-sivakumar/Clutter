@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { EditorState, type EditorStateConfig } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { caretBottomClearance, caretBottomClearanceExtension } from './caretBottomClearance';
 
 const views: EditorView[] = [];
@@ -24,7 +24,6 @@ function rootWith(vars: Record<string, string>): HTMLElement {
 }
 
 afterEach(() => {
-  vi.unstubAllEnvs();
   while (views.length) {
     const view = views.pop()!;
     view.destroy();
@@ -57,20 +56,6 @@ describe('caretBottomClearanceExtension', () => {
 
   it('does not use scrollMargins, which would park autocomplete popups off-screen near the end of the note', () => {
     const view = makeView({ doc: 'a', extensions: [caretBottomClearanceExtension(rootWith({}))] });
-    expect(view.state.facet(EditorView.scrollMargins)).toHaveLength(0);
-  });
-
-  it.each([
-    { dev: true, trace: '1', disable: '1', y: 5 },
-    { dev: true, trace: '0', disable: '1', y: 108 },
-    { dev: true, trace: '1', disable: '0', y: 108 },
-    { dev: false, trace: '1', disable: '1', y: 108 },
-  ])('uses y=$y with DEV=$dev trace=$trace disable=$disable', ({ dev, trace, disable, y }) => {
-    vi.stubEnv('DEV', dev);
-    vi.stubEnv('VITE_CLUTTER_EDITOR_SCROLL_TRACE', trace);
-    vi.stubEnv('VITE_CLUTTER_DISABLE_CARET_CLEARANCE', disable);
-    const view = makeView({ doc: 'a', extensions: [caretBottomClearanceExtension(rootWith({}))] });
-    expect(view.state.facet(EditorView.cursorScrollMargin)).toEqual({ x: 5, y });
     expect(view.state.facet(EditorView.scrollMargins)).toHaveLength(0);
   });
 

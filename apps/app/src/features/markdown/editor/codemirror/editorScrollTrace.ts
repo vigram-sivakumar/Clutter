@@ -1,6 +1,7 @@
 import { Transaction, type Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { observeInvocation } from './editorScrollTraceProbe';
+import { EditorScrollTraceLifecycle } from './editorScrollTraceLifecycle';
 
 const LIMIT = 1200;
 type TraceWindow = Window & {
@@ -71,12 +72,16 @@ const observer = ViewPlugin.fromClass(class {
   private lastTop: number | undefined;
   private frame = 0;
   private geometryFrame = 0;
+  private lifecycleFrame = 0;
+  private readonly lifecycle: EditorScrollTraceLifecycle;
+  private mutationObserver: MutationObserver | undefined;
   private resize: ResizeObserver | undefined;
   private readonly detachProbes: (() => void)[] = [];
 
   constructor(private readonly view: EditorView) {
     this.doc = view.dom.ownerDocument;
     this.win = this.doc.defaultView;
+    this.lifecycle = new EditorScrollTraceLifecycle(view.dom, view.contentDOM);
     const options = { capture: true, passive: true, signal: this.abort.signal };
     for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'wheel', 'keydown', 'focusin', 'focusout']) {
       this.doc.addEventListener(type, this.input, options);
@@ -89,6 +94,11 @@ const observer = ViewPlugin.fromClass(class {
         this.frame = 0;
         this.record('mounted');
         this.attachInvocationProbes();
+        if (typeof MutationObserver !== 'undefined') {
+          this.mutationObserver = new MutationObserver(records => this.recordMutations(records));
+          this.mutationObserver.observe(view.contentDOM, { childList: true, subtree: true });
+        }
+        this.record('lifecycle-mounted', { lifecycle: this.lifecycle.snapshot() });
         if (typeof ResizeObserver !== 'undefined') {
           this.resize = new ResizeObserver(entries => this.record('resize', {
             sizes: entries.map(entry => ({
@@ -153,6 +163,9 @@ const observer = ViewPlugin.fromClass(class {
         });
       }
     }
+    for (const [target, label] of [[this.view, 'view.focus'], [this.view.contentDOM, 'content.focus']] as const) {
+      attach(target, 'focus', label, () => this.recordInvocation('focus-call', { method: label }));
+    }
     const selection = this.doc.getSelection();
     if (selection) {
       for (const key of ['collapse', 'extend', 'setBaseAndExtent', 'setPosition', 'addRange', 'removeAllRanges']) {
@@ -162,6 +175,7 @@ const observer = ViewPlugin.fromClass(class {
           if (!node || !this.view.dom.contains(node)) return;
           this.recordInvocation('native-selection-call', {
             method: key,
+            nodeId: this.lifecycle.id(node),
             target: elementKind(node instanceof Element ? node : node.parentElement),
             offset: typeof args[1] === 'number' ? args[1] : undefined,
             headOffset: typeof args[3] === 'number' ? args[3] : undefined,
@@ -296,6 +310,13 @@ const observer = ViewPlugin.fromClass(class {
     } catch { return undefined; }
   }
 
+  private recordMutations(records: readonly MutationRecord[]): void {
+    try {
+      const changes = this.lifecycle.mutations(records);
+      if (changes.records.length || changes.omitted) this.record('widget-mutations', changes);
+    } catch { /* diagnostics only */ }
+  }
+
   private input = (event: Event): void => {
     if (!this.includes(event.target)) return;
     const element = event.target instanceof Element ? event.target : null;
@@ -306,7 +327,8 @@ const observer = ViewPlugin.fromClass(class {
       detail: event instanceof UIEvent ? event.detail : undefined,
       media: !!element?.closest('.cm-media-block'),
       table: !!element?.closest('.cm-table-widget'),
-      ...(event.type === 'pointerdown' ? { geometry: this.pointerGeometry(element) } : {}),
+      ...(event.type === 'pointerdown' ? { geometry: this.pointerGeometry(element),
+        lifecycle: this.lifecycle.snapshot() } : {}),
       ...(mouse ? { x: mouse.clientX, y: mouse.clientY, buttons: mouse.buttons, shift: mouse.shiftKey,
         meta: mouse.metaKey, ctrl: mouse.ctrlKey } : {}),
       ...(event instanceof WheelEvent ? { wheelY: event.deltaY } : {}),
@@ -325,8 +347,18 @@ const observer = ViewPlugin.fromClass(class {
     if (!selection?.anchorNode || !this.view.dom.contains(selection.anchorNode)) return;
     const geometry = this.selectionGeometry(selection);
     this.record('native-selection', { collapsed: selection.isCollapsed,
-      anchorOffset: selection.anchorOffset, focusOffset: selection.focusOffset, geometry });
-    if (!geometry || !this.win) return;
+      anchorOffset: selection.anchorOffset, focusOffset: selection.focusOffset, geometry,
+      anchorId: this.lifecycle.id(selection.anchorNode), focusId: this.lifecycle.id(selection.focusNode),
+      lifecycle: this.lifecycle.snapshot() });
+    if (!this.win) return;
+    if (this.lifecycleFrame) this.win.cancelAnimationFrame(this.lifecycleFrame);
+    const sampledState = this.view.state;
+    this.lifecycleFrame = this.win.requestAnimationFrame(() => {
+      this.lifecycleFrame = 0;
+      if (this.view.state.doc !== sampledState.doc || !this.view.state.selection.eq(sampledState.selection)) return;
+      this.record('lifecycle-frame', { lifecycle: this.lifecycle.snapshot() });
+    });
+    if (!geometry) return;
     // A native scroll may settle after selectionchange. Sample the next
     // frame only if the same logical and native selection still exists.
     if (this.geometryFrame) this.win.cancelAnimationFrame(this.geometryFrame);
@@ -367,6 +399,8 @@ const observer = ViewPlugin.fromClass(class {
       try { detach(); } catch { /* diagnostic teardown only */ }
     }
     this.resize?.disconnect();
+    this.mutationObserver?.disconnect();
+    if (this.lifecycleFrame) this.win?.cancelAnimationFrame(this.lifecycleFrame);
     if (this.frame) this.win?.cancelAnimationFrame(this.frame);
     if (this.geometryFrame) this.win?.cancelAnimationFrame(this.geometryFrame);
     this.record('destroyed');
