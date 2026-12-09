@@ -5,13 +5,14 @@ import { embedPasted, type PasteAssets } from './assetPaste';
 import { classifyPaste } from './pasteClassification';
 import { insertRichMarkdown } from './rootPasteTransaction';
 import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
+import { assetPasteLifetime } from './assetPasteLifetime';
 
 /** The root document owns ordinary paste. Table cell and range events
  * are consumed by the engine's projection before they reach this handler.
  * No fallback table writer or second clipboard classification.
  */
 export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Extension {
-  return EditorView.domEventHandlers({
+  return [assetPasteLifetime, EditorView.domEventHandlers({
     paste(event, view) {
       // A selectable read-only root still owns clipboard focus, but may
       // not start a paste or asynchronous asset import.
@@ -72,5 +73,5 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
       traceClipboard('root.route', () => ({ strategy: result.strategy, outcome: handled ? 'consumed' : 'native-fallback' }));
       return handled;
     },
-  });
+  })];
 }

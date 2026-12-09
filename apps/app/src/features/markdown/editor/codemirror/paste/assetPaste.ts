@@ -1,6 +1,8 @@
-import { EditorView } from '@codemirror/view';
+import type { EditorView } from '@codemirror/view';
 import { serializeEmbed } from '../embed/embedSerialize';
 import { insertRootPaste } from './rootPasteTransaction';
+import { captureAssetPasteTarget, type AssetPasteRefusal } from './assetPasteLifetime';
+import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 
 import { findEnclosingTable } from '../table/tableGeometry';
 import { decodeDataImage, type HtmlPiece } from './htmlToMarkdown';
@@ -15,10 +17,10 @@ export interface PasteAssets {
   readonly onFailed: (names: readonly string[]) => void;
   /**
    * Called once when files were stored but the editor could no longer take them, so nothing was inserted: they are
-   * kept in the Space. Receives how many were stored and why — `closed` (the user left the note) or `readOnly`
-   * (the note was archived or locked while the files were being stored).
+   * kept in the Space. Reports closure, read-only mode, target changes,
+   * or rejection of the final root transaction.
    */
-  readonly onNotInserted?: (stored: number, reason: 'closed' | 'readOnly') => void;
+  readonly onNotInserted?: (stored: number, reason: AssetPasteRefusal) => void;
   /** Called once per paste with the names of files deliberately left out (see `skippedFiles.ts`): `unsupported` types, or a `target` (a table) that takes no files. Not a failure — nothing was attempted. */
   readonly onSkipped?: (names: readonly string[], reason: 'unsupported' | 'target') => void;
   /** The root selection cannot safely accept this paste strategy. */
@@ -92,8 +94,8 @@ function planFromFiles(files: readonly File[], text: string): Plan {
  * (`pasteClassification.ts`) decides whether a paste is `files` or `richHtml` — spreadsheet tables, code, list items,
  * plain text and the rest never get here — and `pasteRouting.ts` runs it. Identical bytes appearing twice in one paste are stored once and referenced twice. An image that
  * can't be stored or recovered is skipped and reported, never silently dropped, and never blocks the rest.
- * If the document changed while the files were being stored, the content goes at the caret instead of the
- * position the paste started at; if the editor was closed (the user left the note), nothing is inserted.
+ * The insertion target is captured before any await. A changed document,
+ * selection, mode or closed editor refuses insertion; stored assets are retained.
  */
 export function embedPasted(view: EditorView, assets: PasteAssets | undefined, input: AssetPasteInput): boolean {
   // Pure Markdown conversion does not need an asset importer. Do not
@@ -106,11 +108,12 @@ export function embedPasted(view: EditorView, assets: PasteAssets | undefined, i
     return false;
   }
 
-  const { from, to } = view.state.selection.main;
-  const docAtStart = view.state.doc;
+  const target = captureAssetPasteTarget(view);
+  if (!target) return false;
 
   void (async () => {
-    const stored: { bytes: Uint8Array; reference: string }[] = [];
+    const stored = new Map<string, { bytes: Uint8Array; reference: string }[]>();
+    let storedCount = 0;
     const pieces: { readonly text?: string; readonly reference?: string }[] = [];
     const failed: string[] = [];
 
@@ -123,10 +126,14 @@ export function embedPasted(view: EditorView, assets: PasteAssets | undefined, i
         if (!assets) { failed.push(part.name); continue; }
         try {
           const bytes = await part.bytes();
-          const duplicate = stored.find((entry) => sameBytes(entry.bytes, bytes));
+          const key = part.type.toLowerCase() + ':' + bytes.byteLength;
+          const bucket = stored.get(key) ?? [];
+          const duplicate = bucket.find(entry => sameBytes(entry.bytes, bytes));
           const reference = duplicate?.reference ?? (await assets.importFile(part, bytes));
           if (!duplicate) {
-            stored.push({ bytes, reference });
+            bucket.push({ bytes, reference });
+            stored.set(key, bucket);
+            storedCount++;
           }
           pieces.push({ reference });
         } catch {
@@ -135,24 +142,20 @@ export function embedPasted(view: EditorView, assets: PasteAssets | undefined, i
       }
     }
 
-    // Checked after the last await, against the live view: the editor is torn down when the user leaves the note
-    // (it is remounted per note, and a dispatch on a torn-down view still reaches its change listener — which could
-    // write into whichever note is open now), and it is re-configured read-only in place when the note is archived
-    // (`switchEditorMode`), which `view.state` reflects at once. The stored files stay in the Space (as after an undo);
-    // nothing is inserted anywhere, and the app is told (`onNotInserted`) — a failed import is `onFailed`, never this.
-    const closed = !view.dom.isConnected;
-    if (closed || view.state.readOnly || !view.state.facet(EditorView.editable)) {
-      if (stored.length > 0) {
-        assets?.onNotInserted?.(stored.length, closed ? 'closed' : 'readOnly');
-      }
-      if (failed.length > 0) {
-        assets?.onFailed(failed);
-      }
+    const reportRefusal = (reason: AssetPasteRefusal) => {
+      traceClipboard('asset.insert', () => ({ outcome: reason, stored: storedCount, failed: failed.length }));
+      if (storedCount > 0) assets?.onNotInserted?.(storedCount, reason);
+      else if (pieces.length > 0) assets?.onSelectionBlocked?.();
+    };
+    const refusal = target.refusal();
+    if (refusal) {
+      reportRefusal(refusal);
+      if (failed.length > 0) assets?.onFailed(failed);
       return;
     }
 
     // Inside a table a row is one line: a newline would split it, so everything goes in on one line.
-    const inTable = findEnclosingTable(view.state, view.state.selection.main.head) !== null;
+    const inTable = findEnclosingTable(view.state, target.from) !== null;
     const joined = pieces
       .map((piece) => piece.text ?? serializeEmbed(piece.reference!))
       .filter((text) => text !== '')
@@ -160,12 +163,10 @@ export function embedPasted(view: EditorView, assets: PasteAssets | undefined, i
     const insert = inTable ? joined.replace(/\s*\n\s*/g, ' ') : plan.finish(joined);
 
     if (insert !== '') {
-      const unchanged = view.state.doc.eq(docAtStart);
-      const at = unchanged ? { from, to } : { from: view.state.selection.main.head, to: view.state.selection.main.head };
       const insertedEmbeds = new Set(pieces.flatMap(piece => piece.reference === undefined ? [] : [serializeEmbed(piece.reference)]));
-      if (!insertRootPaste(view, { at, insert, block: plan.block, insertedEmbeds })) {
-        assets?.onSelectionBlocked?.();
-      }
+      const accepted = insertRootPaste(view, { at: { from: target.from, to: target.to }, insert, block: plan.block, insertedEmbeds });
+      if (!accepted) reportRefusal('rejected');
+      else traceClipboard('asset.insert', () => ({ outcome: 'accepted', stored: storedCount, failed: failed.length }));
     }
 
     if (failed.length > 0) {

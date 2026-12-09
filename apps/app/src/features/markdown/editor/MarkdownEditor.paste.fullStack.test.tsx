@@ -751,7 +751,7 @@ describe('E. asynchronous asset import — lifecycle', () => {
     expect(fake.notInserted).toEqual([1]);
   });
 
-  it('[inferred] if a host did NOT key the editor by page, the same instance would receive the embed in the next page\'s text (shown here only to document why the key matters)', async () => {
+  it('[intentional] replacing the document on a reused editor invalidates the pending paste', async () => {
     const { gate, release } = pending();
     const fake = fakeAssets({ gate });
     const { container, rerender } = render(<MarkdownEditor pageId="p1" markdown="Page one" pasteAssets={fake.assets} />);
@@ -766,10 +766,11 @@ describe('E. asynchronous asset import — lifecycle', () => {
     await sleep(40);
 
     expect(rootOf(container)).toBe(first);
-    expect(first.state.doc.toString()).toBe('Page two\n![[Assets/shot-1.png]]');
+    expect(first.state.doc.toString()).toBe('Page two');
+    expect(fake.notInsertedReasons).toEqual(['targetChanged']);
   });
 
-  it('[intentional] the document changes during the import: the content goes in at the caret as it is then, not where the paste started', async () => {
+  it('[intentional] the document changes during import: the asset is retained without retargeting', async () => {
     const { gate, release } = pending();
     const fake = fakeAssets({ gate });
     const { container } = render(<MarkdownEditor pageId="page" markdown="Start end" pasteAssets={fake.assets} />);
@@ -783,10 +784,11 @@ describe('E. asynchronous asset import — lifecycle', () => {
     release();
     await sleep(40);
 
-    expect(root.state.doc.toString()).toBe('XX Start\n![[Assets/shot-1.png]]\nend');
+    expect(root.state.doc.toString()).toBe('XX Start end');
+    expect(fake.notInsertedReasons).toEqual(['targetChanged']);
   });
 
-  it('[intentional] text pasted while an import is pending stays, and the embed follows it', async () => {
+  it('[intentional] text pasted during an import stays without relocating the pending embed', async () => {
     const { gate, release } = pending();
     const fake = fakeAssets({ gate });
     const { container } = render(<MarkdownEditor pageId="page" markdown="Start" pasteAssets={fake.assets} />);
@@ -802,7 +804,8 @@ describe('E. asynchronous asset import — lifecycle', () => {
     release();
     await sleep(40);
 
-    expect(root.state.doc.toString()).toBe('Start typed\n![[Assets/a-1.png]]');
+    expect(root.state.doc.toString()).toBe('Start typed');
+    expect(fake.notInsertedReasons).toEqual(['targetChanged']);
   });
 
   it('[intentional] an import failure is reported, and the text that came with the file is still inserted', async () => {
@@ -1145,7 +1148,7 @@ describe('H. after the import — insertion is re-checked against the live edito
     expect(fake.failed).toEqual([['shot.png']]);
   });
 
-  it('[intentional] read-only and then editable again before the import finishes: inserted normally, no notice', async () => {
+  it('[intentional] read-only and then editable again does not revive a pending target', async () => {
     const { gate, release } = pending();
     const { fake, root, rerender } = await start([png()], { gate });
 
@@ -1154,8 +1157,9 @@ describe('H. after the import — insertion is re-checked against the live edito
     release();
     await sleep(60);
 
-    expect(root.state.doc.toString()).toBe('Start\n![[Assets/shot-1.png]]');
-    expect(fake.notInserted).toEqual([]);
+    expect(root.state.doc.toString()).toBe('Start');
+    expect(fake.notInserted).toEqual([1]);
+    expect(fake.notInsertedReasons).toEqual(['targetChanged']);
     expect(fake.failed).toEqual([]);
   });
 
