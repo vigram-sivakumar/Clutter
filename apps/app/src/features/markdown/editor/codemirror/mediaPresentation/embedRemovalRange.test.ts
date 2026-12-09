@@ -4,7 +4,7 @@ import { EditorView } from '@codemirror/view';
 import { history, undo, redo } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
 
-import { computeEmbedRemovalRange, removeEmbed, removeEmbedAtWidget } from './embedRemovalRange';
+import { computeEmbedRemovalRange, exactMediaDeletionRanges, removeEmbed, removeEmbedAtWidget } from './embedRemovalRange';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { markBlockRange } from '../blockRangeSelection';
 
@@ -170,5 +170,34 @@ describe('non-destructive removal invariant', () => {
       removeEmbedAtWidget(view, button);
       expect(view.state.doc.toString()).toBe('Before  After');
     } finally { view.destroy(); }
+  });
+});
+
+describe('exact media selection deletion planning', () => {
+  it.each(['\n\n', '\nkeep this\n'])('preserves the existing gap policy for %j', gap => {
+    const first = '![[first]]', second = '![[second]]';
+    const doc = first + gap + second;
+    const state = EditorState.create({ doc, extensions: [markdownLanguageExtension()] });
+    const members = [{ from: 0, to: first.length }, { from: first.length + gap.length, to: doc.length }];
+    const ranges = exactMediaDeletionRanges(state, { from: 0, to: doc.length, members });
+    expect(ranges).toEqual(gap.includes('keep') ? members : [{ from: 0, to: doc.length }]);
+  });
+
+  it('rejects empty, partial, overlapping and inconsistent selections', () => {
+    const doc = '![[first]]';
+    const state = EditorState.create({ doc, extensions: [markdownLanguageExtension()] });
+    const whole = { from: 0, to: doc.length };
+    expect(exactMediaDeletionRanges(state, { ...whole, members: [] })).toBeNull();
+    expect(exactMediaDeletionRanges(state, { from: 1, to: doc.length })).toBeNull();
+    expect(exactMediaDeletionRanges(state, { ...whole, members: [whole, whole] })).toBeNull();
+    expect(exactMediaDeletionRanges(state, { ...whole, to: doc.length - 1, members: [whole] })).toBeNull();
+  });
+
+  it('returns only the exact media span within mixed Markdown', () => {
+    const source = '![[first]]';
+    const doc = 'Before ' + source + ' after';
+    const state = EditorState.create({ doc, extensions: [markdownLanguageExtension()] });
+    const range = { from: 7, to: 7 + source.length };
+    expect(exactMediaDeletionRanges(state, range)).toEqual([range]);
   });
 });
