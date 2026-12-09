@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clutter — isolated selection geometry probe</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px -apple-system, BlinkMacSystemFont, sans-serif; color: #24272a; background: #f5f5f5; height: 100vh; display: flex; flex-direction: column; }
+header { flex: none; padding: 12px 16px; background: #fff; border-bottom: 1px solid #ddd; }
+h1 { font-size: 16px; margin: 0 0 8px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+label { display: flex; gap: 4px; flex-direction: column; font-size: 11px; }
+select, button { font: inherit; font-size: 13px; padding: 5px 8px; }
+#status { min-height: 20px; padding-top: 8px; }
+#stage { flex: 1; min-height: 0; overflow: hidden; background: white; }
+#stage.outer { overflow-y: auto; }
+#stage .cm-editor, #stage .raw-editor { width: min(720px, 100%); margin-inline: auto; }
+#stage.inner .cm-editor, #stage.inner .raw-editor { height: 100%; }
+#stage.outer .cm-editor, #stage.outer .raw-editor { height: auto; }
+#stage.outer .cm-scroller, #stage.outer .raw-scroller { overflow: visible !important; }
+#stage.inner .cm-scroller, #stage.inner .raw-scroller { overflow-y: auto !important; height: 100%; }
+#stage .cm-content, #stage .raw-content { padding: 0 24px; font: 15px/24px -apple-system, BlinkMacSystemFont, sans-serif; min-width: 0; }
+#stage .cm-line { padding: 0; }
+.probe-widget { display: block; width: 100%; height: 386px; background: #eceff3; border: 1px solid #c9cfd7; border-radius: 8px; position: relative; overflow: hidden; cursor: default; }
+.probe-widget[data-id="B"] { height: 400px; }
+.probe-widget img { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.probe-widget .note-body { padding: 14px; }
+.probe-widget .note-body p { margin: 12px 0; }
+.probe-widget[data-selected="true"] { outline: 2px solid #2e6de9; outline-offset: -2px; }
+.probe-widget[data-target="true"]::after { content: "CLICK THIS BLOCK ONCE"; position: absolute; inset: auto 10px 10px auto; padding: 6px 8px; border-radius: 5px; background: #263d66; color: white; font-size: 11px; pointer-events: none; }
+#stage.zero-buffers .cm-widgetBuffer:has(+ .probe-widget), #stage.zero-buffers .probe-widget + .cm-widgetBuffer { display: block; height: 0; }
+.raw-content { outline: none; white-space: pre-wrap; }
+.raw-content .cm-widgetBuffer { width: 0; height: 0; display: inline; }
+#stage .raw-content .cm-line { min-height: 24px; }
+footer { flex: none; padding: 7px 16px; border-top: 1px solid #ddd; background: white; font: 12px/1.4 -apple-system, sans-serif; }
+</style>
+</head>
+<body>
+<header>
+<h1>Native selection probe — synthetic content only</h1>
+<div class="controls">
+<label>Engine / widget<select id="engine"><option value="cm-inline">CM6 inline replacement</option><option value="raw">Raw DOM equivalent</option><option value="cm-block">CM6 block replacement</option></select></label>
+<label>Scroll owner<select id="owner"><option value="outer">Outer page</option><option value="inner">Editor scroller</option></select></label>
+<label>Cursor buffers<select id="buffers"><option value="zero">Block / zero height (Clutter)</option><option value="default">Default inline</option></select></label>
+<label>Previous selection<select id="prior"><option value="block">Other block</option><option value="caret">Text caret</option></select></label>
+<label>Target position<select id="position"><option value="near">Fully visible, near top</option><option value="top">Clipped at top</option><option value="bottom">Clipped at bottom</option><option value="center">Fully visible, centred</option></select></label>
+<label>Target<select id="target"><option value="B">Image B</option><option value="A">Note A</option></select></label>
+<button id="prepare">Prepare trial</button><button id="copy">Copy evidence</button><button id="clear">Clear evidence</button>
+</div><div id="status" role="status">Prepare a trial, then click the indicated block once.</div>
+</header>
+<main id="stage"></main>
+<footer>Change one variable at a time. Preparing a trial sets the previous selection and initial scroll position; the actual selection is made only by your click. No application data is loaded.</footer>
+<script src="./fixture.js"></script>
+</body></html>
