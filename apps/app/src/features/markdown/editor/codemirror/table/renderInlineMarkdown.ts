@@ -1,4 +1,5 @@
 import { sharedTableCellParser } from '@core/presentation/sharedMarkdownParser';
+import { projectTableCellSource } from '@core/vault/ingest/grammar/tableCellSourceProjection';
 import { tableCellBreakRanges, tokenizeInline, tokenizeLinkLabel, type InlineSpan, type TokenizeInlineOptions } from '../../../render/inlineSpan';
 import { fallbackWikiLinkResolution } from '../wikilink/wikiLinkResolution';
 import type { EditorView, WidgetType } from '@codemirror/view';
@@ -58,11 +59,22 @@ export function handleProjectedTokenPress(
   return false;
 }
 
+/** Reuse the same raw-to-logical offsets as the live cell editor. The
+ * syntax tree and semantic scanners still read raw storage; only ordinary
+ * text and code leaf display ranges omit the structural transport bytes.
+ * Noncanonical imported source remains untouched. */
+function tableDisplaySlice(text: string): TokenizeInlineOptions['tableDisplaySlice'] {
+  if (!text.includes('\\|')) return undefined;
+  const projection = projectTableCellSource(text);
+  if (!projection.canonical) return undefined;
+  return (from, to) => projection.logical.slice(projection.logicalOffsets[from]!, projection.logicalOffsets[to]!);
+}
+
 /** Clipboard HTML for one cell, without editor-only tok-* classes,
  * resolver output or live widgets. On-screen cells use paintInlineMarkdown. */
 export function renderInlineMarkdown(text: string): string {
   const tree = sharedTableCellParser.parse(text);
-  const spans = tokenizeInline(tree.topNode, text, undefined, { preserveDestinationlessLinks: true, wikiLinkContext: 'table', includeTableBreaks: true });
+  const spans = tokenizeInline(tree.topNode, text, undefined, { preserveDestinationlessLinks: true, wikiLinkContext: 'table', includeTableBreaks: true, tableDisplaySlice: tableDisplaySlice(text) });
   return renderSpans(spans, false);
 }
 
@@ -80,7 +92,7 @@ export function paintInlineMarkdown(
   host: HTMLElement, text: string, view: EditorView, resolvers: Partial<ParticipantResolvers> = {},
 ): void {
   const tree = sharedTableCellParser.parse(text);
-  const options: TokenizeInlineOptions = { includeSemanticSource: true, includeActivationSource: true, includePresentationSource: true, preserveDestinationlessLinks: true, wikiLinkContext: 'table', includeTableBreaks: true };
+  const options: TokenizeInlineOptions = { includeSemanticSource: true, includeActivationSource: true, includePresentationSource: true, preserveDestinationlessLinks: true, wikiLinkContext: 'table', includeTableBreaks: true, tableDisplaySlice: tableDisplaySlice(text) };
   const spans = tokenizeInline(tree.topNode, text, undefined, options);
   const nodes: HTMLElement[] = [];
   const projectEmbeds = view.state.facet(embedAsWikiLinkPresentation);

@@ -63,6 +63,9 @@ export interface TokenizeInlineOptions {
   readonly includeImageSrc?: boolean;
   /** Only table cells project an attribute-free HTML break as a visual newline. */
   readonly includeTableBreaks?: boolean;
+  /** Display-only projection of table transport bytes, indexed by raw parser offsets.
+   * Semantic scanners and activation metadata must still receive original source. */
+  readonly tableDisplaySlice?: (from: number, to: number) => string;
 }
 
 /**
@@ -106,16 +109,17 @@ export function tableCellBreakRanges(node: SyntaxNode, text: string): { from: nu
   return ranges;
 }
 
-export function markedInnerText(node: SyntaxNode, text: string, markName: string): string {
+export function markedInnerText(node: SyntaxNode, text: string, markName: string,
+  slice: (from: number, to: number) => string = (from, to) => text.slice(from, to)): string {
   const open = node.firstChild;
   const close = node.lastChild;
   if (!open || open.name !== markName || !close || close.name !== markName || open === close) {
     // Not the guaranteed two-mark shape the doc comment above documents —
     // defensively fall back to the node's full raw text rather than
     // mis-slicing marks into the value.
-    return text.slice(node.from, node.to);
+    return slice(node.from, node.to);
   }
-  return text.slice(open.to, close.from);
+  return slice(open.to, close.from);
 }
 
 /**
@@ -341,10 +345,12 @@ function tokenizeChildren(
 ): InlineSpan[] {
   const spans: InlineSpan[] = [];
   let cursor = from ?? node.from;
+  const displaySlice = options.tableDisplaySlice ?? ((from: number, to: number) => text.slice(from, to));
 
   function pushText(from: number, to: number): void {
     if (to > from) {
-      const value = text.slice(from, to);
+      const value = displaySlice(from, to);
+      if (!value) return;
       const last = spans[spans.length - 1];
       // Merge into an immediately-preceding text span rather than pushing
       // a second adjacent one — two marker-skips in a row (e.g. a task
@@ -395,7 +401,7 @@ function tokenizeChildren(
 
     if (n.name === 'InlineCode') {
       pushText(cursor, n.from);
-      spans.push({ kind: 'code', value: markedInnerText(n, text, 'CodeMark'),
+      spans.push({ kind: 'code', value: markedInnerText(n, text, 'CodeMark', displaySlice),
         ...(options.includePresentationSource ? { presentationSource: n } : {}) });
       cursor = n.to;
       return;

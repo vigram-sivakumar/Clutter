@@ -50,6 +50,31 @@ describe('renderInlineMarkdown', () => {
     expect(unsafe.textContent).toContain('onclick');
   });
 
+  it.each([0, 1, 2, 3])('projects %i logical backslashes before a pipe in plain text and code', count => {
+    const slash = String.fromCharCode(92);
+    const raw = 'A' + slash.repeat(2 * count + 1) + '|B';
+    const logical = 'A' + slash.repeat(count) + '|B';
+    expect(paint(raw).textContent).toBe(logical);
+    expect(renderInlineMarkdown(raw)).toBe(logical);
+    expect(paint('**' + raw + '**').querySelector('strong')?.textContent).toBe(logical);
+    expect(paint('`' + raw + '`').querySelector('code')?.textContent).toBe(logical);
+    expect(renderInlineMarkdown('`' + raw + '`')).toBe('<code class="cm-table-cell-code">' + logical + '</code>');
+  });
+
+  it('keeps multiline pipe transport invisible without losing line breaks', () => {
+    const raw = 'A \\| B<br>D \\| E';
+    const host = paint(raw);
+    expect(host.textContent).toBe('A | BD | E');
+    expect(host.querySelectorAll('br')).toHaveLength(1);
+    expect(renderInlineMarkdown(raw)).toBe('A | B<br>D | E');
+  });
+
+  it('leaves unrelated backslashes and noncanonical imported source unchanged', () => {
+    const raw = 'C:' + String.fromCharCode(92) + 'Users';
+    expect(paint(raw).textContent).toBe(raw);
+    expect(paint('A | B').textContent).toBe('A | B');
+  });
+
   it('renders bold text as <strong>', () => {
     expect(renderInlineMarkdown('**Bold**')).toBe('<strong>Bold</strong>');
   });
