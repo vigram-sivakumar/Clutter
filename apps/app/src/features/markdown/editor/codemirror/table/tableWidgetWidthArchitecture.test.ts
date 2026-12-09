@@ -50,6 +50,8 @@ describe('automatic table sizing stylesheet', () => {
   it('keeps horizontal overflow and handle gutters in the scrollport', () => {
     const scroll = rule('.cm-editor .cm-table-wrapper--auto-widths .cm-table-scroll');
     expect(scroll).toContain('overflow-x: auto');
+    expect(scroll).toContain('overscroll-behavior-x: none');
+    expect(scroll).toContain('overscroll-behavior-y: auto');
     expect(scroll).toContain('box-sizing: border-box');
     expect(scroll).toContain('--cm-table-handle-gutter: 10px;');
     expect(scroll).toContain('padding-inline-start: var(--cm-table-handle-gutter)');
