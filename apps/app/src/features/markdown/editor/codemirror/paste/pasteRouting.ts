@@ -3,7 +3,6 @@ import { EditorView } from '@codemirror/view';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { embedPasted, type PasteAssets } from './assetPaste';
 import { classifyPaste } from './pasteClassification';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 
 /** The root document owns ordinary paste. Table cell and range events
@@ -23,11 +22,9 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
       if (!data || event.defaultPrevented) return false;
       const assets = getPasteAssets();
       const result = classifyPaste(data, { state: view.state, canEmbed: assets !== undefined });
-      // The table producer validates a single replacement target. Asset
-      // import can outlive the selected source revision; don't launch it
-      // from semantic mode. Plain Markdown stays on the native path.
-      if (inSemanticBlockMode(view.state) && (result.strategy === 'files' || result.strategy === 'richHtml' ||
-          (result.strategy === 'tableCreate' && view.state.selection.ranges.length > 1))) {
+      // Target admission is part of the representation decision, not
+      // a second strategy decision at the DOM adapter.
+      if (result.reason === 'selection-blocked') {
         event.preventDefault();
         assets?.onSelectionBlocked?.();
         traceClipboard('root.route', () => ({ strategy: result.strategy, outcome: 'selection-blocked' }));
@@ -40,6 +37,7 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
           if (result.table) {
             const accepted = view.plugin(tableCellEditor)?.pasteNewTable(result.table.grid) === true;
             traceClipboard('root.tableCreate', () => ({ accepted }));
+            if (!accepted) assets?.onSelectionBlocked?.();
           }
           // A declined table transaction must never fall through to a
           // different source writer.
@@ -47,7 +45,7 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
           break;
         case 'files':
         case 'richHtml':
-          handled = assets !== undefined && embedPasted(view, assets, result);
+          handled = embedPasted(view, assets, result);
           break;
         case 'empty':
           handled = true;

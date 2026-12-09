@@ -120,7 +120,10 @@ function blockBoundaries(state: EditorState, at: { readonly from: number; readon
  * If the document changed while the files were being stored, the content goes at the caret instead of the
  * position the paste started at; if the editor was closed (the user left the note), nothing is inserted.
  */
-export function embedPasted(view: EditorView, assets: PasteAssets, input: AssetPasteInput): boolean {
+export function embedPasted(view: EditorView, assets: PasteAssets | undefined, input: AssetPasteInput): boolean {
+  // Pure Markdown conversion does not need an asset importer. Do not
+  // start an asset-bearing plan if the target cannot store its assets.
+  if (!assets && (input.strategy === 'files' || input.pieces.some(piece => piece.kind !== 'markdown'))) return false;
   const plan = input.strategy === 'files'
     ? planFromFiles(input.files, normalizePastedText(input.text, input.files))
     : planFromHtml(input.pieces);
@@ -142,6 +145,7 @@ export function embedPasted(view: EditorView, assets: PasteAssets, input: AssetP
       } else if (part.kind === 'unrecoverable') {
         failed.push(part.name);
       } else {
+        if (!assets) { failed.push(part.name); continue; }
         try {
           const bytes = await part.bytes();
           const duplicate = stored.find((entry) => sameBytes(entry.bytes, bytes));
@@ -164,10 +168,10 @@ export function embedPasted(view: EditorView, assets: PasteAssets, input: AssetP
     const closed = !view.dom.isConnected;
     if (closed || view.state.readOnly || !view.state.facet(EditorView.editable)) {
       if (stored.length > 0) {
-        assets.onNotInserted?.(stored.length, closed ? 'closed' : 'readOnly');
+        assets?.onNotInserted?.(stored.length, closed ? 'closed' : 'readOnly');
       }
       if (failed.length > 0) {
-        assets.onFailed(failed);
+        assets?.onFailed(failed);
       }
       return;
     }
@@ -206,7 +210,7 @@ export function embedPasted(view: EditorView, assets: PasteAssets, input: AssetP
     }
 
     if (failed.length > 0) {
-      assets.onFailed(failed);
+      assets?.onFailed(failed);
     }
   })();
 

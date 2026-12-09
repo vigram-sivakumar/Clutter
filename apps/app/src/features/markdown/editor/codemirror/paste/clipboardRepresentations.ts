@@ -1,7 +1,7 @@
 import { captureClipboard, CLUTTER_TABLE_MIME, type ClipboardSnapshot } from '@shared/helpers/clipboardSnapshot';
 import { encodeWikiLinkTableSource } from '@core/vault/ingest/grammar/wikiLinkScanner';
 import { TableEngineError } from '../table-engine/tableModel';
-import { externalCell, parseTsv, rectangular, readStandaloneTsv, standaloneMarkdownTable } from './clipboardTextTables';
+import { externalCell, rectangular, readStandaloneTsv, standaloneMarkdownTable } from './clipboardTextTables';
 import { decodeClipboardHtml, type ClipboardHtml } from './htmlToMarkdown';
 import { isBlockMarkdown } from './externalPaste';
 
@@ -34,7 +34,8 @@ export interface ClipboardRepresentations {
 
 /** One event-scoped, lazy representation set. No view, transactions,
  * feedback or writes. Alternative MIME flavors are never concatenated.
- * Selected-cell permissive TSV decoding remains a compatibility policy. */
+ * Cell targets may admit leading empty columns, but ambiguous prose
+ * is never turned into a grid merely because it contains a tab. */
 export function decodeClipboardRepresentations(data: ClipboardReader,
   decodedHtml?: ClipboardHtml): ClipboardRepresentations {
   return representationsFromSnapshot(captureClipboard(data), decodedHtml);
@@ -45,7 +46,7 @@ export function representationsFromSnapshot(snapshot: ClipboardSnapshot,
   let html = decodedHtml;
   let internal: ClipboardGrid | null | undefined;
   let standalone: string[][] | null | undefined;
-  let permissive: string[][] | null | undefined;
+  let cellGrid: string[][] | null | undefined;
   let markdown: boolean | undefined;
   const representation: ClipboardRepresentations = {
     snapshot,
@@ -60,8 +61,8 @@ export function representationsFromSnapshot(snapshot: ClipboardSnapshot,
       if (standalone === undefined) standalone = readStandaloneTsv(snapshot.text);
       if (standalone) return { source: 'text', grid: standalone };
       if (target === 'document') return null;
-      if (permissive === undefined) permissive = parseTsv(snapshot.text).map(row => row.map(cell => externalCell(cell)));
-      return { source: 'text', grid: permissive };
+      if (cellGrid === undefined) cellGrid = readStandaloneTsv(snapshot.text, true);
+      return cellGrid ? { source: 'text', grid: cellGrid } : null;
     },
     scalar(trim = true) {
       if (representation.html.rich) {

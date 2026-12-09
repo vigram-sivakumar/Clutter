@@ -18,7 +18,7 @@ type PasteDecision = AssetPasteInput | { readonly strategy: 'tableCreate' | 'emp
 export type RepresentationReason =
   | 'read-only' | 'invalid-grid' | 'internal-grid' | 'html-grid' | 'text-grid'
   | 'files' | 'markdown-source' | 'structured-html' | 'html-only-text'
-  | 'native-text' | 'empty';
+  | 'native-text' | 'empty' | 'selection-blocked';
 export type RepresentationDecision = PasteDecision & {
   readonly table: ClipboardGrid | null;
   readonly skipped: SkippedFiles | null;
@@ -28,6 +28,8 @@ export interface DocumentClipboardPolicy {
   readonly context: PasteContext | null;
   readonly canEmbed: boolean;
   readonly readOnly: boolean;
+  readonly semanticSelection?: boolean;
+  readonly selectionRanges?: number;
 }
 
 /** MIME arbitration is a pure policy, not a DOM handler or writer.
@@ -38,8 +40,17 @@ export function chooseDocumentRepresentation(input: ClipboardRepresentations,
   const { context, canEmbed, readOnly } = policy;
   const { snapshot } = input;
   let table: ClipboardGrid | null = null;
-  const result = (decision: PasteDecision, reason: RepresentationReason, skipped: SkippedFiles | null = null): RepresentationDecision =>
-    ({ ...decision, reason, table, skipped: canEmbed && snapshot.files.length ? skipped : null });
+  const result = (decision: PasteDecision, reason: RepresentationReason, skipped: SkippedFiles | null = null): RepresentationDecision => {
+    // Native paste already handles multiple text ranges. Custom
+    // insertions must not silently replace only the main range.
+    const multiple = (policy.selectionRanges ?? 1) > 1;
+    const blocked = (decision.strategy === 'files' || decision.strategy === 'richHtml')
+      ? multiple || policy.semanticSelection === true
+      : decision.strategy === 'tableCreate' && multiple;
+    return blocked
+      ? { strategy: 'empty', reason: 'selection-blocked', table, skipped: null }
+      : { ...decision, reason, table, skipped: canEmbed && snapshot.files.length ? skipped : null };
+  };
   if (readOnly) return result({ strategy: 'default' }, 'read-only');
 
   const files = snapshot.files;
@@ -60,7 +71,15 @@ export function chooseDocumentRepresentation(input: ClipboardRepresentations,
       supported.length ? { names: names(files), reason: 'target' } : unsupportedNotice);
   }
   const html = input.html;
-  const htmlAllowed = canEmbed && context !== 'code' && !(html.hasTable && (context === 'list' || context === 'quote'));
+  const htmlContextAllowed = context !== 'code' && !(html.hasTable && (context === 'list' || context === 'quote'));
+  const nativeTextAvailable = snapshot.text !== '' || snapshot.uriList !== '';
+  // Conversion of text is independent of the ability to store assets.
+  // An image-bearing HTML representation still requires the existing
+  // asset adapter (or falls back to the available native text).
+  const richPieces = htmlContextAllowed && (html.rich || (!nativeTextAvailable && snapshot.html))
+    ? html.pieces() : [];
+  const htmlAllowed = richPieces.length > 0 &&
+    (canEmbed || richPieces.every(piece => piece.kind === 'markdown'));
   const flattenedHtml = table?.source === 'text' && htmlAllowed && html.hasIndependentStructure;
   if (table && context === null && !flattenedHtml) {
     return result({ strategy: 'tableCreate' }, 'text-grid',
@@ -72,13 +91,34 @@ export function chooseDocumentRepresentation(input: ClipboardRepresentations,
   if (context === null && snapshot.html && !html.hasIndependentStructure && input.markdownTable()) {
     return result({ strategy: 'default' }, 'markdown-source', unsupportedNotice);
   }
-  const nativeTextAvailable = snapshot.text !== '' || snapshot.uriList !== '';
-  if (htmlAllowed && (html.rich || (!nativeTextAvailable && snapshot.html))) {
-    const pieces = html.pieces();
-    if (pieces.length) return result({ strategy: 'richHtml', pieces },
+  if (htmlAllowed) {
+    return result({ strategy: 'richHtml', pieces: richPieces },
       html.rich ? 'structured-html' : 'html-only-text', unsupportedNotice);
   }
   return nativeTextAvailable
     ? result({ strategy: 'default' }, 'native-text', unsupportedNotice)
     : result({ strategy: 'empty' }, 'empty', unsupportedNotice);
+}
+
+
+/** Table targets share admission, but execute through the existing
+ * cell transaction owner. A one-cell representation at a caret is text;
+ * a caret-free selection replaces cells. A denied/empty payload never
+ * falls through to the root. */
+export type CellClipboardDecision =
+  | { readonly kind: 'empty'; readonly reason: 'read-only' | 'empty' }
+  | { readonly kind: 'text'; readonly markdown: string }
+  | { readonly kind: 'grid'; readonly grid: string[][] };
+
+export function chooseCellRepresentation(input: ClipboardRepresentations,
+  target: { readonly editing: boolean; readonly readOnly: boolean }): CellClipboardDecision {
+  if (target.readOnly) return { kind: 'empty', reason: 'read-only' };
+  const decoded = input.grid('cell');
+  const grid = decoded?.grid;
+  if (grid && (!target.editing || grid.length > 1 || (grid[0]?.length ?? 0) > 1)) {
+    return { kind: 'grid', grid };
+  }
+  const markdown = grid ? grid[0]![0]! : input.scalar(!target.editing)?.markdown;
+  if (markdown === undefined || (target.editing && markdown === '')) return { kind: 'empty', reason: 'empty' };
+  return target.editing ? { kind: 'text', markdown } : { kind: 'grid', grid: [[markdown]] };
 }

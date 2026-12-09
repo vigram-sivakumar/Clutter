@@ -36,6 +36,7 @@ import { arrowInteraction, extendInteraction, focusCell, isValidCell, noInteract
 import { clearSelectedCommand, pasteSelectedCommand, selectedGrid, writeGrid, type Grid } from './tableClipboard';
 import { captureClipboard } from '@shared/helpers/clipboardSnapshot';
 import { representationsFromSnapshot } from '../paste/clipboardRepresentations';
+import { chooseCellRepresentation } from '../paste/clipboardRepresentationPolicy';
 import { describeClipboard, traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import { createPastedTable } from './tableCreatePaste';
 import { TableDragSelection } from './tableDragSelection';
@@ -719,6 +720,7 @@ export class TableCellEditor {
     const data = event.clipboardData;
     try {
       if (event.type === 'copy' || event.type === 'cut') {
+        if (event.type === 'cut' && this.root.state.readOnly) { consume(); return; }
         const grid = selectedGrid(this.snapshot(from).model, this.interaction);
         if (!grid) return;
         consume();
@@ -731,44 +733,45 @@ export class TableCellEditor {
       // A selected host or live cell owns the paste, even if the payload
       // is empty or unsupported; never fall back to root source insertion.
       consume();
+      if (this.root.state.readOnly || (editing && this.nested?.state.readOnly)) {
+        traceClipboard('table.reject', () => ({ reason: 'read-only' }));
+        return;
+      }
       this.cancelDrag();
       const clipboard = captureClipboard(data);
       traceClipboard('table.capture', () => ({ ...describeClipboard(clipboard), editing }));
       const files = clipboard.files;
       if (files.length) this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSkipped?.(
         files.map(file => file.name || 'file'), 'target');
-      const input = representationsFromSnapshot(clipboard);
-      const decoded = input.grid('cell');
-      const scalar = !editing && !decoded ? input.scalar() : null;
-      const grid = decoded?.grid ?? (scalar ? [[scalar.markdown]] : null);
-      traceClipboard('table.decode', () => ({ editing, grid: grid ? { rows: grid.length, columns: grid[0]?.length ?? 0 } : null }));
-      // A one-cell clipboard payload is text when a caret is active,
-      // even when the source supplied Clutter MIME or a one-cell HTML
-      // table. Only an actual multi-cell grid replaces cell contents.
-      // In caret-free selection mode a scalar still replaces the cell.
-      if (editing && this.nested && this.active &&
-        (!grid || (grid.length === 1 && grid[0]?.length === 1))) {
-        const text = grid ? grid[0]![0]! : input.scalar(false)?.markdown ?? '';
-        if (text !== '') this.nested.dispatch({
-          // Both scalar and grid readers return raw cell source. Decode
-          // exactly once before the logical input filter encodes it.
-          ...this.nested.state.replaceSelection(logicalCellText(projectCellEditingSource(text).text)),
+      const decision = chooseCellRepresentation(representationsFromSnapshot(clipboard), {
+        editing, readOnly: this.root.state.readOnly,
+      });
+      traceClipboard('table.decode', () => ({
+        editing, decision: decision.kind,
+        grid: decision.kind === 'grid' ? { rows: decision.grid.length, columns: decision.grid[0]?.length ?? 0 } : null,
+      }));
+      if (decision.kind === 'empty') return;
+      if (decision.kind === 'text') {
+        if (editing && this.nested && this.active) this.nested.dispatch({
+          // Decode raw cell source exactly once before the logical input
+          // filter re-encodes it and the root transaction validates it.
+          ...this.nested.state.replaceSelection(logicalCellText(projectCellEditingSource(decision.markdown).text)),
           userEvent: 'input.paste',
         });
         return;
       }
-      if (!grid) return;
+      const grid = decision.grid;
       const previous = this.interaction;
       const command = pasteSelectedCommand(this.snapshot(from).model, previous, grid);
       if (!command) return;
       const next: TableInteraction = previous.kind === 'editing' ? { kind: 'cell', cell: previous.cell } : previous;
       const effect = tableSelectionTransition.of({ before: bookmark(from, previous), after: bookmark(from, next) });
       const tr = createTableTransaction(this.root.state, from, command, parse, effect);
+      // Do not close the live editor or move the selection on refusal.
+      if (!tr) return;
       this.close();
-      if (tr) {
-        this.forwarding = true;
-        try { this.root.dispatch(tr); } finally { this.forwarding = false; }
-      }
+      this.forwarding = true;
+      try { this.root.dispatch(tr); } finally { this.forwarding = false; }
       this.select(from, next);
     } catch (error) {
       if (!(error instanceof TableEngineError)) throw error;
@@ -793,9 +796,9 @@ export class TableCellEditor {
       return true;
     } catch (error) {
       if (!(error instanceof TableEngineError)) throw error;
-      // Unsupported or malformed grids must not be reinterpreted as root
-      // Markdown by another paste handler.
-      return true;
+      // The router consumes the rejected paste; false reports refusal,
+      // not permission to reinterpret it using a different writer.
+      return false;
     }
   }
 

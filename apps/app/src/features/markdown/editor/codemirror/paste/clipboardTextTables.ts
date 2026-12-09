@@ -134,7 +134,8 @@ function readRecord(lines: readonly string[], start: number):
  * An incomplete record may absorb a blank-containing continuation only
  * when a closing tab-bearing fragment restores exactly the known width.
  * This is format evidence, not exporter-specific detection. */
-export function recognizeTsvAt(lines: readonly string[], start: number, allowSingle = false): TextTableSegment | null {
+export function recognizeTsvAt(lines: readonly string[], start: number, allowSingle = false,
+  allowLeadingEmptyColumn = false): TextTableSegment | null {
   const firstLine = lines[start] ?? '';
   if (!firstLine.includes('\t') || blockStart.test(firstLine) || firstLine.trim() === '') return null;
   const first = readRecord(lines, start);
@@ -181,7 +182,7 @@ export function recognizeTsvAt(lines: readonly string[], start: number, allowSin
     rows.push(row);
     i += consumed;
   }
-  if (!nonIndented || (!allowSingle && rows.length < 2) ||
+  if ((!nonIndented && !allowLeadingEmptyColumn) || (!allowSingle && rows.length < 2) ||
       (i < lines.length && lines[i]!.trim() !== '')) return null;
   try {
     const grid = rectangular(rows).map(row => row.map(cell => externalCell(cell)));
@@ -199,13 +200,13 @@ export function recognizeTsvAt(lines: readonly string[], start: number, allowSin
 /** Whole-payload grid admission uses the very same segment reader as
  * mixed document normalization. Preserve the previous ragged TSV
  * compatibility for a complete all-tab record stream. */
-export function readStandaloneTsv(text: string): string[][] | null {
+export function readStandaloneTsv(text: string, allowLeadingEmptyColumn = false): string[][] | null {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
-  const candidate = recognizeTsvAt(lines, 0, true);
+  const candidate = recognizeTsvAt(lines, 0, true, allowLeadingEmptyColumn);
   if (candidate && lines.slice(candidate.consumed).every(line => line.trim() === '')) return candidate.grid;
   const physical = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n');
   if (!physical.every(line => line.includes('\t') && !blockStart.test(line)) ||
-      physical.every(line => line.startsWith('\t'))) return null;
+      (!allowLeadingEmptyColumn && physical.every(line => line.startsWith('\t')))) return null;
   return parseTsv(text).map(row => row.map(cell => externalCell(cell)));
 }
 
