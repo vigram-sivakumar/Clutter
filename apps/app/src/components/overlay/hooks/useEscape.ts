@@ -3,64 +3,72 @@ import { useEffect, useRef } from 'react';
 interface UseEscapeOptions {
   open: boolean;
   onClose: () => void;
+  /** A centred overlay with a backdrop owns Escape over the background,
+   * even if the browser has left focus in the underlying editor. */
+  blocksBackgroundEscape: boolean;
 }
 
-/**
- * Every open overlay registers itself here for as long as it's open — most
- * recently opened last. A nested overlay (e.g. an OverflowMenu submenu,
- * opened from inside its already-open parent menu) ends up last in this
- * list, so Escape closes only it first; the parent only sees Escape once
- * the submenu has closed and been removed. Without this, two independently
- * `document`-level Escape listeners (parent's and submenu's) would both
- * fire off a single keypress and close both overlays at once.
- */
-const openOverlayIds: symbol[] = [];
+interface OpenOverlay {
+  blocksBackgroundEscape: () => boolean;
+}
 
-/**
- * Whether any overlay (dialog, popover, menu) is open right now — that is, whether the next Escape belongs to one of them.
- * Meant for something else that also answers Escape and must stand aside for an open overlay: read it when the key goes
- * DOWN (a capture-phase listener, before any overlay handles it), because the overlay that closes on this very key leaves
- * the list as soon as it has, and a listener that looks afterwards would find it already gone.
- */
+/** The existing overlay stack is the only Escape ownership authority.
+ * A nested menu closes before its parent, including when focus has stayed
+ * outside the overlay. */
+const openOverlays: OpenOverlay[] = [];
+
+/** Whether a dismissible overlay currently owns Escape. */
 export function hasOpenOverlay(): boolean {
-  return openOverlayIds.length > 0;
+  return openOverlays.length > 0;
 }
 
-export function useEscape({ open, onClose }: UseEscapeOptions) {
+export function useEscape({ open, onClose, blocksBackgroundEscape }: UseEscapeOptions) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-
-  const idRef = useRef<symbol>(undefined);
-  if (!idRef.current) {
-    idRef.current = Symbol('overlay');
-  }
+  const blocksBackgroundEscapeRef = useRef(blocksBackgroundEscape);
+  blocksBackgroundEscapeRef.current = blocksBackgroundEscape;
 
   useEffect(() => {
-    if (!open) {
-      return;
-    }
+    if (!open) return;
 
-    const id = idRef.current!;
-    openOverlayIds.push(id);
+    const entry: OpenOverlay = {
+      blocksBackgroundEscape: () => blocksBackgroundEscapeRef.current,
+    };
+    openOverlays.push(entry);
 
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape') {
-        return;
-      }
-      if (openOverlayIds[openOverlayIds.length - 1] !== id) {
-        return;
-      }
+    const ownsEscape = (event: KeyboardEvent) =>
+      event.key === 'Escape' && openOverlays[openOverlays.length - 1] === entry;
+
+    function captureBackgroundEscape(event: KeyboardEvent) {
+      if (!ownsEscape(event) ||
+          !openOverlays.some(overlay => overlay.blocksBackgroundEscape())) return;
+      // Let controls inside the overlay keep their existing target-phase
+      // handling. Anchored-only pickers also retain their input-driven
+      // Escape behaviour; only a backdrop-bearing centred overlay
+      // establishes this background keyboard boundary.
+      if (event.target instanceof Element && event.target.closest('.overlay')) return;
+
+      // The underlying editor must not see this key, including its
+      // fallback keymaps when its semantic handler declines the event.
+      // Consume before closing, even if onClose synchronously unmounts us.
+      event.preventDefault();
+      event.stopImmediatePropagation();
       onCloseRef.current();
     }
 
+    function handleKeyDown(event: KeyboardEvent) {
+      if (!ownsEscape(event)) return;
+      onCloseRef.current();
+    }
+
+    document.addEventListener('keydown', captureBackgroundEscape, true);
     document.addEventListener('keydown', handleKeyDown);
 
     return () => {
+      document.removeEventListener('keydown', captureBackgroundEscape, true);
       document.removeEventListener('keydown', handleKeyDown);
-      const index = openOverlayIds.indexOf(id);
-      if (index !== -1) {
-        openOverlayIds.splice(index, 1);
-      }
+      const index = openOverlays.indexOf(entry);
+      if (index !== -1) openOverlays.splice(index, 1);
     };
   }, [open]);
 }

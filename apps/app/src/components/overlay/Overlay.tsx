@@ -61,6 +61,7 @@ export function Overlay(props: OverlayProps) {
   useEscape({
     open: open && dismissible,
     onClose,
+    blocksBackgroundEscape: isCentered && backdrop !== false,
   });
 
   // Capture phase on the document: it runs before any row's or card's own `contextmenu` handler, and

@@ -710,6 +710,91 @@ describe('Overlay centered positioning', () => {
     expect(content.classList.contains('overlay__content--center')).toBe(true);
   });
 
+  it('consumes background Escape before a focused editor or later document listener can handle it', () => {
+    const onClose = vi.fn();
+    const editorKey = vi.fn();
+    const documentKey = vi.fn();
+    render(<><div contentEditable suppressContentEditableWarning data-testid="background-editor"
+      onKeyDown={editorKey}>Selected source</div><CenteredHarness onClose={onClose} /></>);
+    const editor = screen.getByTestId('background-editor');
+    editor.focus();
+    expect(editor).toHaveFocus();
+    document.addEventListener('keydown', documentKey);
+    try {
+      expect(fireEvent.keyDown(editor, { key: 'Escape' })).toBe(false);
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(editorKey).not.toHaveBeenCalled();
+      expect(documentKey).not.toHaveBeenCalled();
+      expect(screen.queryByText('Centered action')).toBeNull();
+      fireEvent.keyDown(editor, { key: 'Escape' });
+      expect(editorKey).toHaveBeenCalledTimes(1);
+      expect(documentKey).toHaveBeenCalledTimes(1);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener('keydown', documentKey);
+    }
+  });
+
+  it('closes only the topmost nested anchored overlay when Escape originates in the background', () => {
+    const parentClose = vi.fn(), childClose = vi.fn(), backgroundKey = vi.fn();
+    function Nested() {
+      const [parent, setParent] = useState(true);
+      const [child, setChild] = useState(false);
+      const anchor = useRef<HTMLButtonElement>(null);
+      return <>
+        <div contentEditable suppressContentEditableWarning data-testid="background" onKeyDown={backgroundKey}>Source</div>
+        <Overlay position="centered" open={parent} onClose={() => { parentClose(); setParent(false); }}>
+          <button ref={anchor} onClick={() => setChild(true)}>Open child</button>
+          <Overlay anchorRef={anchor} open={child} onClose={() => { childClose(); setChild(false); }}>
+            <button>Child action</button>
+          </Overlay>
+        </Overlay>
+      </>;
+    }
+    render(<Nested />);
+    fireEvent.click(screen.getByText('Open child'));
+    const background = screen.getByTestId('background');
+    background.focus();
+    fireEvent.keyDown(background, { key: 'Escape' });
+    expect(childClose).toHaveBeenCalledTimes(1);
+    expect(parentClose).not.toHaveBeenCalled();
+    expect(screen.queryByText('Child action')).toBeNull();
+    expect(screen.getByText('Open child')).toBeInTheDocument();
+    expect(backgroundKey).not.toHaveBeenCalled();
+    fireEvent.keyDown(background, { key: 'Escape' });
+    expect(parentClose).toHaveBeenCalledTimes(1);
+    expect(backgroundKey).not.toHaveBeenCalled();
+  });
+
+  it('leaves Escape inside an overlay available to a control that consumes it', () => {
+    const close = vi.fn(), controlKey = vi.fn();
+    render(<Overlay position="centered" open onClose={close}>
+      <input aria-label="Overlay input" onKeyDown={event => {
+        if (event.key === 'Escape') {
+          controlKey();
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }} />
+    </Overlay>);
+    fireEvent.keyDown(screen.getByLabelText('Overlay input'), { key: 'Escape' });
+    expect(controlKey).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('retains anchored-only input Escape handling and ordinary dismissal', () => {
+    const close = vi.fn(), inputKey = vi.fn();
+    function AnchoredInput() {
+      const anchor = useRef<HTMLInputElement>(null);
+      return <><input ref={anchor} aria-label="Picker input" onKeyDown={inputKey} />
+        <Overlay open anchorRef={anchor} backdrop={false} onClose={close}>Suggestions</Overlay></>;
+    }
+    render(<AnchoredInput />);
+    fireEvent.keyDown(screen.getByLabelText('Picker input'), { key: 'Escape' });
+    expect(inputKey).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   it('restores focus to returnFocusRef when a centered overlay closes', async () => {
     render(<CenteredHarness />);
 
