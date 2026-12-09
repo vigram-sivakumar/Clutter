@@ -6,11 +6,13 @@ import { history, undo, redo } from '@codemirror/commands';
 import { syntaxTree } from '@codemirror/language';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
+import { recordClipboardText, clearClipboardTextEvidence } from '@shared/helpers/clipboardProvenance';
+
+afterEach(clearClipboardTextEvidence);
 
 import {
   externalPasteNormalization,
   normalizeExternalPaste,
-  recordInternalClipboardText,
 } from './externalPaste';
 
 describe('normalizeExternalPaste', () => {
@@ -381,7 +383,7 @@ describe('external versus internal paste, through CodeMirror', () => {
   });
 
   it("treats text recorded by a Copy button (a code block's own text) as internal", () => {
-    recordInternalClipboardText('line\n\n\nafter blanks');
+    recordClipboardText('line\n\n\nafter blanks', 'source');
     const view = mount();
     paste(view, 'line\n\n\nafter blanks');
 

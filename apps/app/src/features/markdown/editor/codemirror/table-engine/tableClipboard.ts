@@ -1,19 +1,12 @@
 import { selectionBounds, type TableInteraction } from './tableInteraction';
 import type { TableModel } from './tableModel';
 import type { TableCommand } from './tableCommands';
-import { decodeClipboardHtml, type ClipboardHtml } from '../paste/htmlToMarkdown';
 import { writeClipboardEventText } from '@shared/helpers/clipboardEventWrite';
-import { decodeClipboardRepresentations, type ClipboardGrid } from '../paste/clipboardRepresentations';
-export type { ClipboardGrid } from '../paste/clipboardRepresentations';
-
-/** Clutter's current raw-Markdown clipboard format. */
-export { CLUTTER_TABLE_MIME as TABLE_MIME } from '@shared/helpers/clipboardSnapshot';
-import { CLUTTER_TABLE_MIME as TABLE_MIME } from '@shared/helpers/clipboardSnapshot';
-export type Grid = readonly (readonly string[])[];
-type ClipboardReader = Pick<DataTransfer, 'getData'>;
-type ClipboardWriter = Pick<DataTransfer, 'setData'>;
+import { CLUTTER_TABLE_MIME } from '@shared/helpers/clipboardSnapshot';
 import { checkSize, rectangular } from '../paste/clipboardTextTables';
-export { externalCell, parseTsv } from '../paste/clipboardTextTables';
+
+export type Grid = readonly (readonly string[])[];
+type ClipboardWriter = Pick<DataTransfer, 'setData'>;
 
 export function selectedGrid(model: TableModel, interaction: TableInteraction): string[][] | null {
   const rows = [model.header, ...model.rows];
@@ -27,11 +20,6 @@ export function clearSelectedCommand(model: TableModel, interaction: TableIntera
   if (!bounds) return null;
   return { kind: 'paste', row: bounds.top, col: bounds.left,
     grid: Array.from({ length: bounds.bottom - bounds.top + 1 }, () => Array<string>(bounds.right - bounds.left + 1).fill('')) };
-}
-
-/** Compatibility wrapper; event adapters reuse a representation set. */
-export function readScalarCell(data: ClipboardReader, trim = true, html?: ClipboardHtml) {
-  return decodeClipboardRepresentations(data, html).scalar(trim);
 }
 
 function tsvField(value: string): string {
@@ -49,26 +37,7 @@ export function writeGrid(data: ClipboardWriter, grid: Grid, renderCell: (markdo
   // rejects a custom flavor, keep the interoperable plain-text copy.
   const html = '<table>' + grid.map(row => '<tr>' + row.map(cell => '<td>' + renderCell(cell) + '</td>').join('') + '</tr>').join('') + '</table>';
   const internal = JSON.stringify({ kind: 'clutter-table-range', version: 1, rows: grid });
-  return writeClipboardEventText(data, text, 'grid', [['text/html', html], [TABLE_MIME, internal]]);
-}
-
-/** Compatibility API: admission and conversion live in the HTML decoder. */
-export function readHtmlGrid(html: string): string[][] | null {
-  return decodeClipboardHtml(html).standaloneGrid();
-}
-
-/** Compatibility wrapper for non-event callers and tests. */
-export function readClipboardGrid(data: ClipboardReader, allowScalar: boolean, root = false,
-  html?: ClipboardHtml): ClipboardGrid | null {
-  const input = decodeClipboardRepresentations(data, html);
-  const grid = input.grid(root ? 'document' : 'cell');
-  if (grid || !allowScalar) return grid;
-  const scalar = input.scalar();
-  return scalar ? { source: scalar.source, grid: [[scalar.markdown]] } : null;
-}
-
-export function readGrid(data: ClipboardReader, allowScalar: boolean, html?: ClipboardHtml): string[][] | null {
-  return readClipboardGrid(data, allowScalar, false, html)?.grid ?? null;
+  return writeClipboardEventText(data, text, 'grid', [['text/html', html], [CLUTTER_TABLE_MIME, internal]]);
 }
 
 export function pasteSelectedCommand(model: TableModel, interaction: TableInteraction, grid: Grid): TableCommand | null {

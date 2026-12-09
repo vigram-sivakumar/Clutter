@@ -5,7 +5,11 @@ import { EditorState, type Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { history, undo, redo, undoDepth } from '@codemirror/commands';
 import { markdownGrammarFor } from '@core/vault/ingest/grammar/markdownGrammarExtensions';
-import { clearSelectedCommand, externalCell, parseTsv, pasteSelectedCommand, readGrid, readScalarCell, selectedGrid, TABLE_MIME, toTsv, writeGrid } from './tableClipboard';
+import { clearSelectedCommand, pasteSelectedCommand, selectedGrid, toTsv, writeGrid } from './tableClipboard';
+import { CLUTTER_TABLE_MIME } from '@shared/helpers/clipboardSnapshot';
+import { externalCell, parseTsv } from '../paste/clipboardTextTables';
+import { decodeClipboardRepresentations } from '../paste/clipboardRepresentations';
+import { chooseCellRepresentation } from '../paste/clipboardRepresentationPolicy';
 import { createTableTransaction } from './tableTransaction';
 import { readTable } from './tableModel';
 import { externalPasteNormalization, normalizeExternalPaste } from '../paste/externalPaste';
@@ -20,6 +24,15 @@ function clipboard(values: Record<string, string> = {}) {
   return { getData: (type: string) => values[type] ?? '', setData: (type: string, value: string) => { values[type] = value; } };
 }
 
+// Test the same representation and admission APIs used by production.
+function selectedPasteGrid(data: ReturnType<typeof clipboard>) {
+  const decision = chooseCellRepresentation(decodeClipboardRepresentations(data), { editing: false, readOnly: false });
+  return decision.kind === 'grid' ? decision.grid : null;
+}
+function decodedGrid(data: ReturnType<typeof clipboard>, selected = false) {
+  return selected ? selectedPasteGrid(data) : decodeClipboardRepresentations(data).grid('cell')?.grid ?? null;
+}
+
 describe('table engine clipboard', () => {
   it('copies reverse ranges in row-major order including blank cells', () => {
     expect(selectedGrid(model, selected)).toEqual([['**one**', 'two'], ['four', '']]);
@@ -28,7 +41,7 @@ describe('table engine clipboard', () => {
     const grid = selectedGrid(model, selected)!;
     const data = clipboard();
     writeGrid(data, grid, text => text);
-    expect(readGrid(data, false)).toEqual(grid);
+    expect(decodeClipboardRepresentations(data).grid('cell')?.grid ?? null).toEqual(grid);
     expect(data.getData('text/plain')).toBe('**one**\ttwo\nfour\t');
     expect(data.getData('text/html')).toContain('<td></td>');
   });
@@ -42,7 +55,7 @@ describe('table engine clipboard', () => {
     expect(writeGrid({ setData() { throw new Error('denied'); } }, [['A']], text => text)).toBe(false);
     const data = clipboard();
     expect(writeGrid(data, [['A']], text => text)).toBe(true);
-    expect(JSON.parse(data.getData(TABLE_MIME))).toEqual({ kind: 'clutter-table-range', version: 1, rows: [['A']] });
+    expect(JSON.parse(data.getData(CLUTTER_TABLE_MIME))).toEqual({ kind: 'clutter-table-range', version: 1, rows: [['A']] });
   });
   it('records the exact TSV written by a grid copy for shared paste provenance', () => {
     const data = clipboard();
@@ -66,60 +79,60 @@ describe('table engine clipboard', () => {
     expect(externalCell('a\r\nb')).toBe('a<br>b');
   });
   it('prefers standalone HTML and refuses merged cells', () => {
-    expect(readGrid(clipboard({ 'text/html': '<table><tr><td>A</td><td>B</td></tr></table>', 'text/plain': 'x\ty' }), false)).toEqual([['A', 'B']]);
-    expect(() => readGrid(clipboard({ 'text/html': '<table><tr><td colspan="2">x</td></tr></table>' }), false)).toThrow();
+    expect(decodedGrid(clipboard({ 'text/html': '<table><tr><td>A</td><td>B</td></tr></table>', 'text/plain': 'x\ty' }))).toEqual([['A', 'B']]);
+    expect(() => decodedGrid(clipboard({ 'text/html': '<table><tr><td colspan="2">x</td></tr></table>' }))).toThrow();
   });
   it('preserves HTML cell BRs, paragraphs and trailing empty lines', () => {
     const data = clipboard({ 'text/html': '<table><tr><td>A<br><br>B<br></td><td><p>First</p><p><br></p><p>Last</p></td></tr></table>' });
-    expect(readGrid(data, false)).toEqual([['A<br><br>B<br>', 'First<br><br>Last']]);
+    expect(decodeClipboardRepresentations(data).grid('cell')?.grid ?? null).toEqual([['A<br><br>B<br>', 'First<br><br>Last']]);
   });
   it('uses the same bounded multiline TSV recovery in a selected grid', () => {
     const data = clipboard({ 'text/plain': 'A\tB\t\nC\tD\t\nE\tfirst\n\nlast\t\n\tF\t' });
-    expect(readGrid(data, false)).toEqual([
+    expect(decodeClipboardRepresentations(data).grid('cell')?.grid ?? null).toEqual([
       ['A', 'B', ''], ['C', 'D', ''], ['E', 'first<br><br>last', ''], ['', 'F', ''],
     ]);
   });
   it('preserves quoted multiline TSV within a cell', () => {
-    expect(readGrid(clipboard({ 'text/plain': 'A\t"B\n\nC"\nD\tE' }), false)).toEqual([['A', 'B<br><br>C'], ['D', 'E']]);
+    expect(decodedGrid(clipboard({ 'text/plain': 'A\t"B\n\nC"\nD\tE' }))).toEqual([['A', 'B<br><br>C'], ['D', 'E']]);
   });
   it('keeps ambiguous tabbed prose scalar instead of expanding the selected grid', () => {
     const data = clipboard({ 'text/plain': 'A\tB\nparagraph' });
-    expect(readGrid(data, false)).toBeNull();
-    expect(readGrid(data, true)).toEqual([['A\tB<br>paragraph']]);
+    expect(decodeClipboardRepresentations(data).grid('cell')?.grid ?? null).toBeNull();
+    expect(selectedPasteGrid(data)).toEqual([['A\tB<br>paragraph']]);
   });
   it('does not consume non-tabular prose during active text editing', () => {
-    expect(readGrid(clipboard({ 'text/plain': 'hello\nworld' }), false)).toBeNull();
-    expect(readGrid(clipboard({ 'text/plain': 'hello\nworld' }), true)).toEqual([['hello<br>world']]);
+    expect(decodedGrid(clipboard({ 'text/plain': 'hello\nworld' }))).toBeNull();
+    expect(decodedGrid(clipboard({ 'text/plain': 'hello\nworld' }), true)).toEqual([['hello<br>world']]);
   });
   it('parses HTML once when a selected target falls through from grid to scalar', () => {
     const spy = vi.spyOn(DOMParser.prototype, 'parseFromString');
     try {
-      expect(readGrid(clipboard({ 'text/html': '<b>Bold</b>', 'text/plain': 'Bold' }), true)).toEqual([['**Bold**']]);
+      expect(decodedGrid(clipboard({ 'text/html': '<b>Bold</b>', 'text/plain': 'Bold' }), true)).toEqual([['**Bold**']]);
       expect(spy).toHaveBeenCalledTimes(1);
     } finally { spy.mockRestore(); }
   });
   it('shares inline HTML conversion for a scalar while encoding table transport exactly once', () => {
     const data = clipboard({ 'text/html': '<p><strong>Bold</strong> <em>italic</em> <a href="https://example.com">link</a> [[Page|Alias]]</p>', 'text/plain': 'Bold italic link [[Page|Alias]]' });
     const markdown = '**Bold** *italic* [link](https://example.com) [[Page\\|Alias]]';
-    expect(readScalarCell(data, false)).toEqual({ source: 'html', markdown });
-    expect(readGrid(data, false)).toBeNull();
-    expect(readGrid(data, true)).toEqual([[markdown]]);
+    expect(decodeClipboardRepresentations(data).scalar(false)).toEqual({ source: 'html', markdown });
+    expect(decodeClipboardRepresentations(data).grid('cell')?.grid ?? null).toBeNull();
+    expect(selectedPasteGrid(data)).toEqual([[markdown]]);
   });
   it('keeps block and image HTML on the existing scalar plain-text fallback', () => {
     for (const html of ['<h1>Title</h1>', '<p><b>One</b></p><p>Two</p>', '<p><b>Title</b><img src="https://example.com/a.png"></p>']) {
       const data = clipboard({ 'text/html': html, 'text/plain': 'plain\ntext' });
-      expect(readScalarCell(data, false)).toEqual({ source: 'text', markdown: 'plain<br>text' });
-      expect(readGrid(data, true)).toEqual([['plain<br>text']]);
+      expect(decodeClipboardRepresentations(data).scalar(false)).toEqual({ source: 'text', markdown: 'plain<br>text' });
+      expect(selectedPasteGrid(data)).toEqual([['plain<br>text']]);
     }
   });
   it('retains internal and HTML grid priority over scalar rich conversion', () => {
     const data = clipboard({ 'text/html': '<table><tr><td><b>One</b></td><td>Two</td></tr></table>', 'text/plain': 'One\tTwo' });
-    expect(readGrid(data, true)).toEqual([['**One**', 'Two']]);
-    data.setData(TABLE_MIME, JSON.stringify({ kind: 'clutter-table-range', rows: [['**Internal**', 'Two']] }));
-    expect(readGrid(data, true)).toEqual([['**Internal**', 'Two']]);
+    expect(selectedPasteGrid(data)).toEqual([['**One**', 'Two']]);
+    data.setData(CLUTTER_TABLE_MIME, JSON.stringify({ kind: 'clutter-table-range', rows: [['**Internal**', 'Two']] }));
+    expect(selectedPasteGrid(data)).toEqual([['**Internal**', 'Two']]);
   });
   it('rejects malformed internal payload before any changes', () => {
-    expect(() => readGrid(clipboard({ [TABLE_MIME]: '{"kind":"clutter-table-range","rows":[[42]]}' }), true)).toThrow();
+    expect(() => decodedGrid(clipboard({ [CLUTTER_TABLE_MIME]: '{"kind":"clutter-table-range","rows":[[42]]}' }), true)).toThrow();
   });
   it('pastes at the top-left without touching the rest of the selection', () => {
     const command = pasteSelectedCommand(model, selected, [['new']])!;
