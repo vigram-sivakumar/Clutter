@@ -138,3 +138,9 @@
   > .cm-scroller > .cm-cursorLayer {
   display: none;
 }
+
+/* A zero-width native selection represents a blank source block only
+ * while explicit semantic intent is active. Hide its insertion caret. */
+.cm-editor[data-semantic-block-paint='semantic'] > .cm-scroller > .cm-cursorLayer {
+  visibility: hidden;
+}

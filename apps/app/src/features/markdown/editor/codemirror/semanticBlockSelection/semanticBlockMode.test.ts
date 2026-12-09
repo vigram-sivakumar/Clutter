@@ -100,6 +100,21 @@ describe('semantic block mode and operation contracts (portable candidate)', () 
   });
 });
 
+describe('first-class empty source lines', () => {
+  it('selects, moves, duplicates and deletes a real empty line with native semantic intent', () => {
+    const state = parsed('One\n\nTwo');
+    const blank = state.doc.line(2).from;
+    expect(inSemanticBlockMode(state.update({ selection: { anchor: blank } }).state)).toBe(false);
+    const active = select(state, blank);
+    expect(inSemanticBlockMode(active)).toBe(true);
+    expect(selectedSemanticBlocks(active)?.map(block => block.kind)).toEqual(['BlankLine']);
+    expect(planSemanticBlockOperation(active, 'delete')?.newDoc.toString()).toBe('One\nTwo');
+    expect(planSemanticBlockOperation(active, 'duplicate')?.newDoc.toString()).toBe('One\n\n\nTwo');
+    expect(planSemanticBlockOperation(active, 'moveUp')?.newDoc.toString()).toBe('\nOne\nTwo');
+    expect(planSemanticBlockOperation(active, 'moveDown')?.newDoc.toString()).toBe('One\nTwo\n');
+  });
+});
+
 describe('disjoint and structural commands', () => {
   it('toggles disjoint members and merges adjacent selected units into one canonical run', () => {
     let state = select(parsed('A\n\nB\n\nC'), 0);

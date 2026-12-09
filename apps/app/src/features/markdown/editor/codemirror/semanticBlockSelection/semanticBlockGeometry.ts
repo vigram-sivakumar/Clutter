@@ -21,6 +21,6 @@ function ownedPart(line: BlockInfo, unit: SemanticBlockRange): BlockInfo {
 export function semanticBlockBounds(view: EditorView, unit: SemanticBlockRange): { top: number; bottom: number } {
   return {
     top: ownedPart(view.lineBlockAt(unit.from), unit).top,
-    bottom: ownedPart(view.lineBlockAt(unit.to - 1), unit).bottom,
+    bottom: ownedPart(view.lineBlockAt(Math.max(unit.from, unit.to - 1)), unit).bottom,
   };
 }

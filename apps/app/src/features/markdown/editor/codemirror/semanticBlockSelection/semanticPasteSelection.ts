@@ -23,7 +23,9 @@ export function pastedBlockSelection(tr: Transaction): EditorSelection | null {
   if (!blocks) return null;
   const members: SemanticBlockRange[] = [];
   for (const range of ranges) {
-    const touched = blocks.filter(block => block.from < range.to && block.to > range.from);
+    const touched = blocks.filter(block => block.from === block.to
+      ? block.from > range.from && block.from < range.to - 1
+      : block.from < range.to && block.to > range.from);
     if (!touched.length || touched.some(block => block.from < range.from || block.to > range.to)) return null;
     members.push(...touched);
   }

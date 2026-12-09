@@ -113,8 +113,8 @@ function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
  * separate undo stack, clipboard writer, or bypass of the host's admission
  * callback. Keep outside separators intact rather than joining neighbors.
  *
- * Duplicate uses an explicit blank boundary so two paragraphs or tables
- * don't become a single construct. The shared normalization filters still
+ * Duplicate uses one physical-line boundary. If the parser would merge
+ * structural units (such as adjacent tables), decline rather than corrupt source. The shared normalization filters still
  * own list numbering and embed boundary rules. Reject if the copied
  * structure cannot be resolved into the same sequence of block kinds.
  */
@@ -129,13 +129,17 @@ export function planSemanticBlockOperation(
   const { from } = main;
   const original = semanticBlocks(state);
   if (!original) return null;
+  // Delete whole physical units, including exactly one adjacent
+  // newline. At EOF use the preceding newline instead. Disjoint
+  // canonical runs always have at least one unselected intervening unit.
   const changes = state.changes(ranges.map(({ from, to }) => operation === 'delete'
-    ? { from, to }
-    : { from: to, insert: '\n\n' + state.sliceDoc(from, to) }));
+    ? to < state.doc.length ? { from, to: to + 1 }
+      : { from: Math.max(0, from - 1), to }
+    : { from: to, insert: '\n' + state.sliceDoc(from, to) }));
   const selection = operation === 'delete'
     ? EditorSelection.single(changes.mapPos(from, -1))
     : EditorSelection.create(ranges.map(range => {
-        const start = changes.mapPos(range.to, -1) + 2;
+        const start = changes.mapPos(range.to, -1) + 1;
         const end = changes.mapPos(range.to, 1);
         return range.anchor <= range.head ? EditorSelection.range(start, end) : EditorSelection.range(end, start);
       }), state.selection.mainIndex);

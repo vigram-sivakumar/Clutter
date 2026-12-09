@@ -26,7 +26,9 @@ function markers(view: EditorView): RectangleMarker[] {
     .filter(element => element.closest('.cm-editor') === view.dom);
   for (const block of blocks) {
     // Existing root widget tint remains the sole painter for media and tables.
-    if (!view.visibleRanges.some(range => range.from < block.to && range.to > block.from)) continue;
+    if (!view.visibleRanges.some(range => block.from === block.to
+      ? range.from <= block.from && range.to >= block.to
+      : range.from < block.to && range.to > block.from)) continue;
     if (WIDGET_KINDS.has(block.kind) && widgets.some(element =>
       Number(element.dataset.blockRangeFrom) < block.to &&
       Number(element.dataset.blockRangeTo) > block.from)) continue;
