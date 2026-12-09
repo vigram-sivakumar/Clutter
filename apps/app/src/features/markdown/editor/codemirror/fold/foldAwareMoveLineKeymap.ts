@@ -3,7 +3,8 @@ import { EditorSelection, type ChangeSpec, type EditorState } from '@codemirror/
 import type { Command, KeyBinding } from '@codemirror/view';
 
 import { findFold } from './foldSemantics';
-import { imageUiStateField, setImageUiState, type ImageUiState } from '../image/imageUiState';
+import { relocateImageUiState, validImageUiRelocations } from '../image/imageUiState';
+import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 
 /**
  * Fold-preserving replacement for `@codemirror/commands`' own
@@ -84,8 +85,8 @@ import { imageUiStateField, setImageUiState, type ImageUiState } from '../image/
  * without merging them.** `ownFold`/`neighborFold` (CM6 folds) and
  * `blockEmbeds`/`neighborEmbeds` (embed UI state, below) are captured and
  * reapplied independently, via each mechanism's own effect type
- * (`foldEffect` vs. `setImageUiState`) and each mechanism's own read API
- * (`findFold` vs. a direct `imageUiStateField` `RangeSet` query) — the
+ * (`foldEffect` vs. `relocateImageUiState`) and each mechanism's own read API
+ * (`findFold` vs. shared occurrence capture) — the
  * only thing shared is this command's own capture → build transaction →
  * recompute new positions → reapply pattern, not the state itself. Unlike
  * a fold, an embed's own live state never changes what the *moving unit*
@@ -106,38 +107,6 @@ interface LineBlock {
 
 function lineBlockOf(text: { lineAt(pos: number): { from: number; to: number } }, from: number, to: number): LineBlock {
   return { from: text.lineAt(from).from, to: text.lineAt(to).to };
-}
-
-interface CapturedEmbedState {
-  readonly relFrom: number;
-  readonly relTo: number;
-  readonly state: ImageUiState;
-}
-
-/**
- * Every `imageUiStateField` entry *fully contained* in `[blockFrom,
- * blockTo)`, captured as an offset relative to `blockFrom` — not absolute
- * positions, since those positions are about to be invalidated by the
- * very transaction this command is building (see this file's own top
- * comment for why `ChangeSet.mapPos` can't be used to carry them across
- * instead). A partially-overlapping entry (which shouldn't occur in
- * practice — an embed occupies exactly one physical line, and `blockFrom`/
- * `blockTo` are always whole-line boundaries) is deliberately excluded
- * rather than guessed at.
- */
-function captureEmbedUiState(state: EditorState, blockFrom: number, blockTo: number): readonly CapturedEmbedState[] {
-  const field = state.field(imageUiStateField, false);
-  if (!field) {
-    return [];
-  }
-  const captured: CapturedEmbedState[] = [];
-  field.between(blockFrom, blockTo, (from, to, value) => {
-    if (from < blockFrom || to > blockTo) {
-      return;
-    }
-    captured.push({ relFrom: from - blockFrom, relTo: to - blockFrom, state: value.state });
-  });
-  return captured;
 }
 
 function moveFoldAware(forward: boolean): Command {
@@ -193,8 +162,8 @@ function moveFoldAware(forward: boolean): Command {
     // restored at its own recomputed position below. See this file's own
     // top comment for why this rides along inside whatever boundaries the
     // fold logic above already decided, rather than widening them itself.
-    const blockEmbeds = captureEmbedUiState(state, block.from, block.to);
-    const neighborEmbeds = captureEmbedUiState(state, neighbor.from, neighbor.to);
+    const blockEmbeds = captureImageUiRelocations(state, block, block.from);
+    const neighborEmbeds = captureImageUiRelocations(state, neighbor, neighbor.from);
 
     // Nothing fold- or embed-state-related on either side — an ordinary
     // move with no state to preserve anywhere near it. Decline; native
@@ -280,22 +249,23 @@ function moveFoldAware(forward: boolean): Command {
     // computed by the same plain arithmetic against this command's own
     // transaction — never `ChangeSet.mapPos`, for the identical reason
     // given in this file's own top comment.
-    for (const embed of blockEmbeds) {
-      effects.push(setImageUiState.of({ pos: newBlockFrom + embed.relFrom, to: newBlockFrom + embed.relTo, state: embed.state }));
-    }
-    for (const embed of neighborEmbeds) {
-      effects.push(setImageUiState.of({ pos: newNeighborFrom + embed.relFrom, to: newNeighborFrom + embed.relTo, state: embed.state }));
-    }
+    const relocate = [
+      ...captureImageUiRelocations(state, block, newBlockFrom),
+      ...captureImageUiRelocations(state, neighbor, newNeighborFrom),
+    ];
+    if (relocate.length) effects.push(relocateImageUiState.of(relocate));
 
-    view.dispatch(
-      state.update({
-        changes,
-        selection: newSelection,
-        effects,
-        scrollIntoView: true,
-        userEvent: 'move.line',
-      })
-    );
+    const tr = state.update({
+      changes,
+      selection: newSelection,
+      effects,
+      scrollIntoView: true,
+      userEvent: 'move.line',
+    });
+    // Do not fall through to native movement if a normalizer invalidated
+    // an occurrence address; that would lose the state we promised to keep.
+    if (relocate.length && validImageUiRelocations(tr).length !== relocate.length) return true;
+    view.dispatch(tr);
     return true;
   };
 }

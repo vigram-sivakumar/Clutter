@@ -3,6 +3,8 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { EditorSelection, type EditorState, type Transaction } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { inSemanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
+import { captureImageUiRelocations } from '../image/occurrenceRelocation';
+import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
 import { intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
 
 export type SemanticBlockOperation = 'delete' | 'duplicate' | 'moveUp' | 'moveDown';
@@ -58,6 +60,7 @@ function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
   const members = new Set(selected);
   const expected = [...blocks];
   const changes: { from: number; to: number; insert: string }[] = [];
+  const relocations: ImageUiRelocation[] = [];
   const mapped: { anchor: number; head: number; editFrom: number; offset: number; length: number }[] = [];
   for (const range of state.selection.ranges) {
     const first = blocks.findIndex(block => block.from === range.from);
@@ -72,6 +75,10 @@ function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
     const gap = direction < 0 ? state.sliceDoc(neighbor.to, range.from) : state.sliceDoc(range.to, neighbor.from);
     const offset = direction < 0 ? 0 : adjacent.length + gap.length;
     changes.push({ from, to, insert: direction < 0 ? body + gap + adjacent : adjacent + gap + body });
+    // Swapping contiguous spans keeps the same total length. Therefore
+    // disjoint swaps do not shift one another's destination addresses.
+    relocations.push(...captureImageUiRelocations(state, range, from + offset),
+      ...captureImageUiRelocations(state, neighbor, direction < 0 ? from + body.length + gap.length : from));
     const units = blocks.slice(first, last + 1);
     expected.splice(direction < 0 ? first - 1 : first, units.length + 1,
       ...(direction < 0 ? [...units, neighbor] : [neighbor, ...units]));
@@ -84,10 +91,12 @@ function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
       : EditorSelection.range(start + range.length, start);
   }), state.selection.mainIndex);
   const tr = state.update({
-    changes: changeSet, selection, effects: setSemanticBlockMode.of(true),
+    changes: changeSet, selection, effects: [setSemanticBlockMode.of(true),
+      ...(relocations.length ? [relocateImageUiState.of(relocations)] : [])],
     annotations: isolateHistory.of('full'), userEvent: 'input.semanticBlock.move', scrollIntoView: true,
   });
   if (!tr.docChanged || !ensureSyntaxTree(tr.state, tr.newDoc.length, 50)) return null;
+  if (relocations.length && validImageUiRelocations(tr).length !== relocations.length) return null;
   const next = semanticBlocks(tr.state);
   if (!next || next.length !== expected.length ||
       next.some((unit, index) => !matches(state, expected[index]!, tr.state, unit)) ||

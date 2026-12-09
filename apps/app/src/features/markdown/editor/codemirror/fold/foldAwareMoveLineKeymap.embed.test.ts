@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { foldEffect, foldedRanges } from '@codemirror/language';
+import { undo, redo } from '@codemirror/commands';
 import type { EditorView } from '@codemirror/view';
 
 import { createEditorView } from '../createEditorView';
@@ -54,6 +55,20 @@ describe('foldAwareMoveLineKeymap — embed outer-collapse (ImageUiState.collaps
     const embedLine = view.state.doc.line(3);
     expect(hasImageUiStateEntry(view.state, embedLine.from)).toBe(true);
     expect(getImageUiState(view.state, embedLine.from).collapsed).toBe(true);
+  });
+
+  it('preserves occurrence state through native history replay', () => {
+    const doc = 'Before\n![[EmbedTarget]]\nAfter';
+    const view = mount(doc);
+    collapseEmbedLine(view, 2);
+    view.dispatch({ selection: { anchor: doc.indexOf('After') } });
+    pressAlt(view, 'ArrowUp');
+    expect(getImageUiState(view.state, view.state.doc.line(3).from).collapsed).toBe(true);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(getImageUiState(view.state, view.state.doc.line(2).from).collapsed).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(getImageUiState(view.state, view.state.doc.line(3).from).collapsed).toBe(true);
   });
 
   it('moving it back down restores the original order, embed still collapsed', () => {

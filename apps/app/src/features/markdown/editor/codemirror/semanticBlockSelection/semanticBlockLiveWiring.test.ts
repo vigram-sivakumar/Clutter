@@ -24,7 +24,7 @@ import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticSelectionTransition } from './semanticBlockHistory';
 import { insertRichMarkdown } from '../paste/rootPasteTransaction';
-import { DEFAULT_IMAGE_UI_STATE, setImageUiState } from '../image/imageUiState';
+import { DEFAULT_IMAGE_UI_STATE, getImageUiState, setImageUiState } from '../image/imageUiState';
 
 const required: Omit<BuildEditorExtensionsOptions, 'readOnly' | 'hostPageId'> = {
   resolveWikiLink: () => undefined, resolveEmbedImage: () => () => ({ status: 'unresolved', alt: '' }),
@@ -1545,6 +1545,31 @@ describe('normal caret navigation across rendered blocks', () => {
   });
 });
 
+
+describe('semantic occurrence relocation', () => {
+  it('keeps identical embed occurrences independent through movement and history', () => {
+    const embed = '![[Same Note]]';
+    const doc = embed + '\nCurrent\n' + embed;
+    const view = mount(doc);
+    const first = view.state.doc.line(1);
+    const last = view.state.doc.line(3);
+    view.dispatch({ effects: [
+      setImageUiState.of({ pos: first.from, to: first.to, state: { ...DEFAULT_IMAGE_UI_STATE, collapsed: true } }),
+      setImageUiState.of({ pos: last.from, to: last.to, state: DEFAULT_IMAGE_UI_STATE }),
+    ] });
+    const current = view.state.doc.line(2);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, current.from, current.to))).toBe(true);
+    expect(runSemanticBlockOperation(view, 'moveUp')).toBe(true);
+    expect(view.state.doc.toString()).toBe('Current\n' + embed + '\n' + embed);
+    const collapsed = (n: number) => getImageUiState(view.state, view.state.doc.line(n).from).collapsed;
+    expect([collapsed(2), collapsed(3)]).toEqual([true, false]);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect([collapsed(1), collapsed(3)]).toEqual([true, false]);
+    expect(redo(view)).toBe(true);
+    expect([collapsed(2), collapsed(3)]).toEqual([true, false]);
+  });
+});
 
 describe('shared semantic edit history', () => {
   it.each(['duplicate', 'moveUp', 'moveDown', 'delete'] as const)(

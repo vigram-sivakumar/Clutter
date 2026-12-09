@@ -1,10 +1,12 @@
 import { syntaxTree } from '@codemirror/language';
+import { invertedEffects } from '@codemirror/commands';
 import {
   RangeSet,
   RangeValue,
   StateEffect,
   StateField,
   type EditorState,
+  type Transaction,
 } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 
@@ -295,6 +297,49 @@ export const setImageUiState = StateEffect.define<{
   state: ImageUiState;
 }>();
 
+/** A move has explicit occurrence identity, unlike a generic delete and
+ * reinsert ChangeSet. Positions on each side belong to that document.
+ * Snapshot only the existing UI entry, never a persistent block ID.
+ */
+export interface ImageUiRelocation {
+  readonly before: { readonly from: number; readonly to: number };
+  readonly after: { readonly from: number; readonly to: number };
+  readonly kind: 'Image' | 'Embed';
+  readonly source: string;
+  readonly state: ImageUiState;
+}
+
+/** Do not guess either side after a nonempty history rebase or a
+ * subsequent source-changing transaction spec. Movement planners
+ * decline if a normalizer invalidates these exact addresses.
+ */
+export const relocateImageUiState = StateEffect.define<readonly ImageUiRelocation[]>({
+  map: (value, changes) => changes.empty ? value : undefined,
+});
+
+function exactMediaOccurrence(state: EditorState, range: { from: number; to: number },
+  kind: ImageUiRelocation['kind'], source: string): boolean {
+  if (range.from < 0 || range.to > state.doc.length || range.from >= range.to ||
+      state.sliceDoc(range.from, range.to) !== source) return false;
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(range.from, 1); node; node = node.parent) {
+    if (node.name === kind && node.from === range.from && node.to === range.to) return true;
+  }
+  return false;
+}
+
+export function validImageUiRelocations(tr: Transaction): readonly ImageUiRelocation[] {
+  const entries = tr.effects.flatMap(effect => effect.is(relocateImageUiState) ? effect.value : []);
+  const before = new Set<number>(), after = new Set<number>();
+  for (const entry of entries) {
+    if (before.has(entry.before.from) || after.has(entry.after.from) ||
+        !exactMediaOccurrence(tr.startState, entry.before, entry.kind, entry.source) ||
+        !exactMediaOccurrence(tr.state, entry.after, entry.kind, entry.source)) return [];
+    before.add(entry.before.from);
+    after.add(entry.after.from);
+  }
+  return entries;
+}
+
 /** Completion history carries the destination occurrence and its editing mode.
  * Only explicit progressive completion (and its final acceptance) records this
  * effect. It is not a new state owner and is never interpreted as navigation.
@@ -364,6 +409,14 @@ export const imageUiStateField = StateField.define<RangeSet<ImageUiValue>>({
   create: () => RangeSet.empty,
   update(value, tr) {
     let next = value.map(tr.changes);
+    const relocated = validImageUiRelocations(tr);
+    for (const entry of relocated) {
+      const { from, to } = entry.after;
+      next = next.update({
+        filter: f => f !== from,
+        add: [new ImageUiValue(entry.state).range(from, to)],
+      });
+    }
     for (const effect of tr.effects) {
       if (effect.is(setImageUiState)) {
         const { pos, to, state } = effect.value;
@@ -691,6 +744,10 @@ export const imageUiStateField = StateField.define<RangeSet<ImageUiValue>>({
         });
       });
       for (const node of touchedImages) {
+        // A validated relocation preserves the same URL/source, so the
+        // pessimistic content-edit path must not mark it broken or seed
+        // state at its old mapped position.
+        if (relocated.some(entry => entry.before.from === node.from && entry.before.to === node.to)) continue;
         const newFrom = tr.changes.mapPos(node.from);
         // Preserve whatever span an *existing* entry already tracks (the
         // `revealed` auto-hide check above depends on this span, not on
@@ -728,6 +785,12 @@ export const imageUiStateField = StateField.define<RangeSet<ImageUiValue>>({
 
     return next;
   },
+  provide: () => invertedEffects.of(tr => {
+    const entries = validImageUiRelocations(tr);
+    return entries.length ? [relocateImageUiState.of(entries.map(entry => ({
+      ...entry, before: entry.after, after: entry.before,
+    })))] : [];
+  }),
 });
 
 /**
