@@ -1,3 +1,4 @@
+import { visibleStructuralNodes } from '../visibleStructuralNodes';
 import { syntaxTree } from '@codemirror/language';
 import {
   EditorSelection,
@@ -474,28 +475,18 @@ function buildDecorations(view: EditorView): DecorationSet {
   const pending: ListMarkRange[] = [];
   const seenLines = new Set<number>();
 
-  for (const { from, to } of view.visibleRanges) {
-    syntaxTree(view.state).iterate({
-      from,
-      to,
-      enter: (node) => {
-        if (!isListItemNode(node.name)) {
-          return;
-        }
+  for (const node of visibleStructuralNodes(view).ListItem) {
+    const range = getListMarkRange(node, view.state);
+    if (!range) {
+      continue;
+    }
 
-        const range = getListMarkRange(node.node, view.state);
-        if (!range) {
-          return;
-        }
-
-        const lineFrom = view.state.doc.lineAt(range.from).from;
-        if (seenLines.has(lineFrom)) {
-          return;
-        }
-        seenLines.add(lineFrom);
-        pending.push(range);
-      },
-    });
+    const lineFrom = view.state.doc.lineAt(range.from).from;
+    if (seenLines.has(lineFrom)) {
+      continue;
+    }
+    seenLines.add(lineFrom);
+    pending.push(range);
   }
 
   // Sorted once via Decoration.set(_, true) rather than inserted in tree

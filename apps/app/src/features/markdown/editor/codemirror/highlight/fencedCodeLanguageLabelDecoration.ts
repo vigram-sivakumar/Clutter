@@ -1,4 +1,4 @@
-import { syntaxTree } from '@codemirror/language';
+import { visibleStructuralNodes } from '../visibleStructuralNodes';
 import type { Extension } from '@codemirror/state';
 import {
   Decoration,
@@ -8,7 +8,6 @@ import {
   type PluginValue,
   type ViewUpdate,
 } from '@codemirror/view';
-import type { SyntaxNodeRef } from '@lezer/common';
 
 import { friendlyLanguageLabel } from '../fencedCode/fencedCodeLanguageLabel';
 import { FencedCodeLanguageLabelWidget } from '../fencedCode/FencedCodeLanguageLabelWidget';
@@ -48,44 +47,30 @@ import { engagementPresentationChanged } from '../sourceMarkerPresentation';
  * atomicity is already owned by `fencedCodeMarkerDecoration.ts` and
  * nothing here needs a second, competing claim on it.
  */
-const getCodeInfo = (node: SyntaxNodeRef) => {
-  if (node.name !== 'FencedCode') {
-    return null;
-  }
-  const child = node.node.getChild('CodeInfo');
-  return child ?? null;
-};
-
 function buildDecorations(view: EditorView): DecorationSet {
   const ranges: { from: number; to: number; decoration: ReturnType<typeof Decoration.replace> }[] =
     [];
 
-  for (const { from, to } of view.visibleRanges) {
-    syntaxTree(view.state).iterate({
-      from,
-      to,
-      enter: (node) => {
-        const codeInfo = getCodeInfo(node);
-        if (!codeInfo) {
-          return;
-        }
+  for (const node of visibleStructuralNodes(view).FencedCode) {
+    const codeInfo = node.getChild('CodeInfo');
+    if (!codeInfo) {
+      continue;
+    }
 
-        if (isFencedCodeEngaged(view.state, node)) {
-          return;
-        }
+    if (isFencedCodeEngaged(view.state, node)) {
+      continue;
+    }
 
-        const raw = view.state.sliceDoc(codeInfo.from, codeInfo.to);
-        const label = friendlyLanguageLabel(raw);
-        if (!label) {
-          return;
-        }
+    const raw = view.state.sliceDoc(codeInfo.from, codeInfo.to);
+    const label = friendlyLanguageLabel(raw);
+    if (!label) {
+      continue;
+    }
 
-        ranges.push({
-          from: codeInfo.from,
-          to: codeInfo.to,
-          decoration: Decoration.replace({ widget: new FencedCodeLanguageLabelWidget(label) }),
-        });
-      },
+    ranges.push({
+      from: codeInfo.from,
+      to: codeInfo.to,
+      decoration: Decoration.replace({ widget: new FencedCodeLanguageLabelWidget(label) }),
     });
   }
 

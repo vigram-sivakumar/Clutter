@@ -1,3 +1,4 @@
+import { visibleStructuralNodes } from '../visibleStructuralNodes';
 import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
 import { syntaxTree } from '@codemirror/language';
 import type { Extension } from '@codemirror/state';
@@ -75,42 +76,23 @@ function nearestFencedCodeFrom(view: EditorView, fencedCodeFrom: number): Syntax
 
 function buildDecorations(view: EditorView): DecorationSet {
   const ranges: { pos: number; widget: FencedCodeCopyButtonWidget }[] = [];
-  // A fold splits `view.visibleRanges` into multiple entries, and a
-  // `FencedCode` node that starts before the fold spans both of them —
-  // `syntaxTree(...).iterate()` re-enters the same node once per
-  // overlapping range, so without this guard a folded block got two Copy
-  // buttons instead of one (confirmed live). Same guard
-  // `fencedCodeBackgroundLayer.ts`'s own `buildMarkers` already has for
-  // the identical reason.
-  const seen = new Set<number>();
 
-  for (const { from, to } of view.visibleRanges) {
-    syntaxTree(view.state).iterate({
-      from,
-      to,
-      enter: (node) => {
-        if (node.name !== 'FencedCode' || seen.has(node.from)) {
-          return;
-        }
-        seen.add(node.from);
+  for (const node of visibleStructuralNodes(view).FencedCode) {
+    const openMark = node.firstChild;
+    if (!openMark || openMark.name !== 'CodeMark') {
+      continue;
+    }
 
-        const openMark = node.node.firstChild;
-        if (!openMark || openMark.name !== 'CodeMark') {
-          return;
-        }
+    const codeInfo = node.getChild('CodeInfo');
+    const pos = codeInfo ? codeInfo.to : openMark.to;
+    const fencedCodeFrom = node.from;
 
-        const codeInfo = node.node.getChild('CodeInfo');
-        const pos = codeInfo ? codeInfo.to : openMark.to;
-        const fencedCodeFrom = node.from;
-
-        ranges.push({
-          pos,
-          widget: new FencedCodeCopyButtonWidget(fencedCodeFrom, () => {
-            const codeText = nearestFencedCodeFrom(view, fencedCodeFrom)?.getChild('CodeText');
-            return codeText ? view.state.sliceDoc(codeText.from, codeText.to) : '';
-          }),
-        });
-      },
+    ranges.push({
+      pos,
+      widget: new FencedCodeCopyButtonWidget(fencedCodeFrom, () => {
+        const codeText = nearestFencedCodeFrom(view, fencedCodeFrom)?.getChild('CodeText');
+        return codeText ? view.state.sliceDoc(codeText.from, codeText.to) : '';
+      }),
     });
   }
 

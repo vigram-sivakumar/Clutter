@@ -1,3 +1,4 @@
+import { visibleStructuralNodes } from '../visibleStructuralNodes';
 import { foldState, syntaxTree } from '@codemirror/language';
 import type { Extension } from '@codemirror/state';
 import { EditorView, layer, RectangleMarker } from '@codemirror/view';
@@ -82,7 +83,6 @@ const MARKER_CLASS = 'cm-fenced-code-bg';
 
 function buildMarkers(view: EditorView): RectangleMarker[] {
   const markers: RectangleMarker[] = [];
-  const seen = new Set<number>();
 
   // Measured once per build, not per block: the card's horizontal extent
   // matches `.cm-code-block-line`'s own full border-box width exactly
@@ -93,31 +93,20 @@ function buildMarkers(view: EditorView): RectangleMarker[] {
   const left = contentRect.left - docRelativeBase(view).left;
   const width = contentRect.width;
 
-  for (const { from, to } of view.visibleRanges) {
-    syntaxTree(view.state).iterate({
-      from,
-      to,
-      enter: (node) => {
-        if (node.name !== 'FencedCode' || seen.has(node.from)) {
-          return;
-        }
-        seen.add(node.from);
-
-        const { top, bottom } = fencedCodeVisualBounds(view, node);
-        // The block's own surface shadow lives here, not on
-        // `.cm-code-block-line`'s CSS — `findFold` (this codebase's one
-        // fold-state authority, `fold/foldSemantics.ts`) is the same
-        // read of `foldedRanges(state)` `foldToggleDecoration.ts` already
-        // uses per line, applied once per block instead: a fold's range
-        // is always a subrange of its own `FencedCode` node's `[from,
-        // to)`, so checking overlap against the node's own full range
-        // unambiguously answers "is *this* block folded," with no second
-        // fold-state mechanism and no `.cm-foldPlaceholder` DOM probe.
-        const folded = findFold(view.state, node.from, node.to) !== null;
-        const className = folded ? `${MARKER_CLASS} ${MARKER_CLASS}--folded` : MARKER_CLASS;
-        markers.push(new RectangleMarker(className, left, top, width, bottom - top));
-      },
-    });
+  for (const node of visibleStructuralNodes(view).FencedCode) {
+    const { top, bottom } = fencedCodeVisualBounds(view, node);
+    // The block's own surface shadow lives here, not on
+    // `.cm-code-block-line`'s CSS — `findFold` (this codebase's one
+    // fold-state authority, `fold/foldSemantics.ts`) is the same
+    // read of `foldedRanges(state)` `foldToggleDecoration.ts` already
+    // uses per line, applied once per block instead: a fold's range
+    // is always a subrange of its own `FencedCode` node's `[from,
+    // to)`, so checking overlap against the node's own full range
+    // unambiguously answers "is *this* block folded," with no second
+    // fold-state mechanism and no `.cm-foldPlaceholder` DOM probe.
+    const folded = findFold(view.state, node.from, node.to) !== null;
+    const className = folded ? `${MARKER_CLASS} ${MARKER_CLASS}--folded` : MARKER_CLASS;
+    markers.push(new RectangleMarker(className, left, top, width, bottom - top));
   }
 
   return markers;

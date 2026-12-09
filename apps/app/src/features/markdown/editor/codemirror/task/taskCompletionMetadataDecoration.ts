@@ -1,5 +1,5 @@
+import { visibleStructuralNodes } from '../visibleStructuralNodes';
 import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
-import { syntaxTree } from '@codemirror/language';
 import type { Extension } from '@codemirror/state';
 import {
   Decoration,
@@ -47,24 +47,15 @@ import {
 function buildDecorations(view: EditorView): DecorationSet {
   const pending: { from: number; to: number }[] = [];
 
-  for (const { from, to } of view.visibleRanges) {
-    syntaxTree(view.state).iterate({
-      from,
-      to,
-      enter: (node) => {
-        if (node.name !== 'TaskCompletionMetadata') {
-          return;
-        }
-        if (node.to > view.state.doc.lineAt(node.from).to) {
-          // The scanner never emits a node crossing a physical line break
-          // (a date shape has no newline in it), but this guards the CM6
-          // invariant directly, mirroring wikiLinkLivePreview.ts's own
-          // identical belt-and-suspenders check.
-          return;
-        }
-        pending.push({ from: node.from, to: node.to });
-      },
-    });
+  for (const node of visibleStructuralNodes(view).TaskCompletionMetadata) {
+    if (node.to > view.state.doc.lineAt(node.from).to) {
+      // The scanner never emits a node crossing a physical line break
+      // (a date shape has no newline in it), but this guards the CM6
+      // invariant directly, mirroring wikiLinkLivePreview.ts's own
+      // identical belt-and-suspenders check.
+      continue;
+    }
+    pending.push({ from: node.from, to: node.to });
   }
 
   return Decoration.set(

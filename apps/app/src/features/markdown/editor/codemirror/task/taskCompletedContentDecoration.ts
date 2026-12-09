@@ -1,5 +1,5 @@
+import { visibleStructuralNodes } from '../visibleStructuralNodes';
 import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
-import { syntaxTree } from '@codemirror/language';
 import type { Extension, Range } from '@codemirror/state';
 import {
   Decoration,
@@ -45,57 +45,47 @@ import { isTaskMarkerChecked, TASK_COMPLETED_CLASS, taskMarkerOfListItem } from 
 function buildDecorations(view: EditorView): DecorationSet {
   const ranges: Range<Decoration>[] = [];
 
-  for (const { from, to } of view.visibleRanges) {
-    syntaxTree(view.state).iterate({
-      from,
-      to,
-      enter: (node) => {
-        if (node.name !== 'ListItem') {
-          return;
-        }
+  for (const node of visibleStructuralNodes(view).ListItem) {
+    const taskMarker = taskMarkerOfListItem(node, view.state);
+    if (!taskMarker) {
+      continue;
+    }
 
-        const taskMarker = taskMarkerOfListItem(node.node, view.state);
-        if (!taskMarker) {
-          return;
-        }
+    const raw = view.state.sliceDoc(taskMarker.from, taskMarker.to);
+    if (!isTaskMarkerChecked(raw)) {
+      continue;
+    }
 
-        const raw = view.state.sliceDoc(taskMarker.from, taskMarker.to);
-        if (!isTaskMarkerChecked(raw)) {
-          return;
-        }
+    const task = taskMarker.parent;
+    if (!task) {
+      continue;
+    }
 
-        const task = taskMarker.parent;
-        if (!task) {
-          return;
-        }
+    // **Only the task's own marker line.** The mark used to extend over the whole item as
+    // `computeListItemFold` reported it, so every indented continuation line (a second paragraph,
+    // links, mentions, Shift+Enter rows) was struck through and dimmed along with the task text.
+    // Continuation content belongs to the item but is not the task's own text, so the range ends
+    // at the marker line's end. Never `task.to` either: CommonMark lazy continuation inflates a
+    // `Task`/`ListItem` node's raw `.to` over unrelated zero-indent blocks that follow it.
+    const to = view.state.doc.lineAt(node.from).to;
+    if (taskMarker.to >= to) {
+      // An empty task (`- [x]`, nothing after the marker, no genuine
+      // nested content either) has no content range to decorate.
+      continue;
+    }
 
-        // **Only the task's own marker line.** The mark used to extend over the whole item as
-        // `computeListItemFold` reported it, so every indented continuation line (a second paragraph,
-        // links, mentions, Shift+Enter rows) was struck through and dimmed along with the task text.
-        // Continuation content belongs to the item but is not the task's own text, so the range ends
-        // at the marker line's end. Never `task.to` either: CommonMark lazy continuation inflates a
-        // `Task`/`ListItem` node's raw `.to` over unrelated zero-indent blocks that follow it.
-        const to = view.state.doc.lineAt(node.from).to;
-        if (taskMarker.to >= to) {
-          // An empty task (`- [x]`, nothing after the marker, no genuine
-          // nested content either) has no content range to decorate.
-          return;
-        }
-
-        // inclusiveStart/inclusiveEnd: true — same reasoning as
-        // `delimitedInlineRenderer`'s own content mark
-        // (`inlineLivePreviewParticipants.ts`): required so this mark
-        // visually wraps a widget-family participant (WikiLink/Tag/Date)
-        // whose range exactly fills the task's content range with no
-        // leading/trailing plain text (`- [x] [[Note]]`).
-        ranges.push(
-          Decoration.mark({ class: TASK_COMPLETED_CLASS, inclusiveStart: true, inclusiveEnd: true }).range(
-            taskMarker.to,
-            to
-          )
-        );
-      },
-    });
+    // inclusiveStart/inclusiveEnd: true — same reasoning as
+    // `delimitedInlineRenderer`'s own content mark
+    // (`inlineLivePreviewParticipants.ts`): required so this mark
+    // visually wraps a widget-family participant (WikiLink/Tag/Date)
+    // whose range exactly fills the task's content range with no
+    // leading/trailing plain text (`- [x] [[Note]]`).
+    ranges.push(
+      Decoration.mark({ class: TASK_COMPLETED_CLASS, inclusiveStart: true, inclusiveEnd: true }).range(
+        taskMarker.to,
+        to
+      )
+    );
   }
 
   return Decoration.set(ranges, true);

@@ -1,3 +1,4 @@
+import { visibleStructuralNodes } from '../visibleStructuralNodes';
 import { syntaxTree } from '@codemirror/language';
 import { EditorSelection, EditorState, Prec, type Extension, type Range } from '@codemirror/state';
 import {
@@ -80,43 +81,33 @@ function buildDecorations(view: EditorView): { decorations: DecorationSet; atomi
   const ranges: Range<Decoration>[] = [];
   const atomicRanges: Range<Decoration>[] = [];
 
-  for (const { from, to } of view.visibleRanges) {
-    syntaxTree(view.state).iterate({
-      from,
-      to,
-      enter: (node) => {
-        if (node.name !== 'ListItem') {
-          return;
-        }
+  for (const node of visibleStructuralNodes(view).ListItem) {
+    const taskMarker = taskMarkerOfListItem(node, view.state);
+    if (!taskMarker) {
+      continue;
+    }
 
-        const taskMarker = taskMarkerOfListItem(node.node, view.state);
-        if (!taskMarker) {
-          return;
-        }
+    const marker = node.firstChild!; // ListMark — validated by taskMarkerOfListItem
+    if (isTokenEngaged(view.state, { from: marker.from, to: taskMarker.to })) {
+      // The selection touches the marker: show the raw `- [ ]` (see this file's doc comment).
+      ranges.push(Decoration.mark({ class: 'cm-marker' }).range(marker.from, taskMarker.to));
+      continue;
+    }
+    if (taskMarker.from > marker.to) {
+      // Conceal the outer marker + its own separator (e.g. "- ",
+      // "1. ") — never crosses into a nested-line construct since
+      // `taskMarkerOfListItem` only ever returns a same-item, same-
+      // physical-line TaskMarker.
+      ranges.push(Decoration.replace({}).range(marker.from, taskMarker.from));
+    }
 
-        const marker = node.node.firstChild!; // ListMark — validated by taskMarkerOfListItem
-        if (isTokenEngaged(view.state, { from: marker.from, to: taskMarker.to })) {
-          // The selection touches the marker: show the raw `- [ ]` (see this file's doc comment).
-          ranges.push(Decoration.mark({ class: 'cm-marker' }).range(marker.from, taskMarker.to));
-          return;
-        }
-        if (taskMarker.from > marker.to) {
-          // Conceal the outer marker + its own separator (e.g. "- ",
-          // "1. ") — never crosses into a nested-line construct since
-          // `taskMarkerOfListItem` only ever returns a same-item, same-
-          // physical-line TaskMarker.
-          ranges.push(Decoration.replace({}).range(marker.from, taskMarker.from));
-        }
-
-        const raw = view.state.sliceDoc(taskMarker.from, taskMarker.to);
-        const widget = new TaskCheckboxWidget(isTaskMarkerChecked(raw));
-        const checkboxRange = Decoration.replace({ widget }).range(taskMarker.from, taskMarker.to);
-        ranges.push(checkboxRange);
-        // One visible checkbox represents the entire concealed list/checkbox prefix.
-        // Keep the two visual decorations for widget hit-testing, but never expose their seam as a selection boundary.
-        atomicRanges.push(Decoration.mark({}).range(marker.from, taskMarker.to));
-      },
-    });
+    const raw = view.state.sliceDoc(taskMarker.from, taskMarker.to);
+    const widget = new TaskCheckboxWidget(isTaskMarkerChecked(raw));
+    const checkboxRange = Decoration.replace({ widget }).range(taskMarker.from, taskMarker.to);
+    ranges.push(checkboxRange);
+    // One visible checkbox represents the entire concealed list/checkbox prefix.
+    // Keep the two visual decorations for widget hit-testing, but never expose their seam as a selection boundary.
+    atomicRanges.push(Decoration.mark({}).range(marker.from, taskMarker.to));
   }
 
   return { decorations: Decoration.set(ranges, true), atomic: Decoration.set(atomicRanges, true) };

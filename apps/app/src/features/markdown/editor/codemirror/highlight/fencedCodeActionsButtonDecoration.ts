@@ -1,5 +1,5 @@
+import { visibleStructuralNodes } from '../visibleStructuralNodes';
 import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
-import { syntaxTree } from '@codemirror/language';
 import type { Extension } from '@codemirror/state';
 import {
   Decoration,
@@ -29,35 +29,19 @@ function buildDecorations(
   getOnOpenFencedCodeMenu: () => OnOpenFencedCodeMenu | undefined
 ): DecorationSet {
   const ranges: { pos: number; widget: FencedCodeActionsButtonWidget }[] = [];
-  // See `fencedCodeCopyButtonDecoration.ts`'s identical guard: a fold
-  // splits `view.visibleRanges`, and a `FencedCode` node starting before
-  // the fold otherwise gets visited (and so decorated) once per
-  // overlapping range.
-  const seen = new Set<number>();
 
-  for (const { from, to } of view.visibleRanges) {
-    syntaxTree(view.state).iterate({
-      from,
-      to,
-      enter: (node) => {
-        if (node.name !== 'FencedCode' || seen.has(node.from)) {
-          return;
-        }
-        seen.add(node.from);
+  for (const node of visibleStructuralNodes(view).FencedCode) {
+    const openMark = node.firstChild;
+    if (!openMark || openMark.name !== 'CodeMark') {
+      continue;
+    }
 
-        const openMark = node.node.firstChild;
-        if (!openMark || openMark.name !== 'CodeMark') {
-          return;
-        }
+    const codeInfo = node.getChild('CodeInfo');
+    const pos = codeInfo ? codeInfo.to : openMark.to;
 
-        const codeInfo = node.node.getChild('CodeInfo');
-        const pos = codeInfo ? codeInfo.to : openMark.to;
-
-        ranges.push({
-          pos,
-          widget: new FencedCodeActionsButtonWidget(node.from, node.to, getOnOpenFencedCodeMenu),
-        });
-      },
+    ranges.push({
+      pos,
+      widget: new FencedCodeActionsButtonWidget(node.from, node.to, getOnOpenFencedCodeMenu),
     });
   }
 
