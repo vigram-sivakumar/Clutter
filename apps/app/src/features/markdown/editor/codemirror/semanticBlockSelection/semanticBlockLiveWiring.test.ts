@@ -12,7 +12,8 @@ import { blockSelectionForSweep } from './semanticBlockMouseSelection';
 import { focusEditorAtPoint } from '../editorBottomClick';
 import { semanticBlockSpan, selectedSemanticBlocks, intersectsSemanticFold } from './semanticBlockRanges';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
-import { embedObjectSelectionField, selectEmbedObject } from '../embed/embedObjectSelection';
+import { embedObjectSelectionChanged, embedObjectSelectionField, selectEmbedObject } from '../embed/embedObjectSelection';
+import { embedInsertionSelection, selectInsertedEmbeds } from '../embed/embedSelectionIntent';
 import { tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { selectNewMarkdownTable, tableSelectionHistory, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
@@ -1403,6 +1404,21 @@ describe('semantic pointer root focus ownership', () => {
     expect(selectAtomicBlock(view, 0, source.length, gesture)).toBe(true);
     expect(focus).toHaveBeenCalledTimes(1);
     expect(view.root.activeElement).toBe(view.contentDOM);
+    expect(view.state.doc.toString()).toBe(source + '\n\nAfter');
+  });
+});
+
+describe('independent embed insertion selection intent', () => {
+  it('distinguishes insertion provenance from direct legacy selection', () => {
+    const source = '![[Missing]]';
+    const view = mount(source + '\n\nAfter');
+    const intent = selectInsertedEmbeds([{ from: 0, to: source.length }]);
+    expect(intent.is(embedInsertionSelection)).toBe(true);
+    expect(intent.is(embedObjectSelectionChanged)).toBe(false);
+    view.dispatch({ effects: intent });
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(source);
     expect(view.state.doc.toString()).toBe(source + '\n\nAfter');
   });
 });
