@@ -4,6 +4,7 @@ import { TableEngineError } from '../table-engine/tableModel';
 import { externalCell, rectangular, readStandaloneTsv, standaloneMarkdownTable } from './clipboardTextTables';
 import { decodeClipboardHtml, type ClipboardHtml } from './htmlToMarkdown';
 import { isBlockMarkdown } from './externalPaste';
+import { clipboardLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
 
 export interface ClipboardGrid {
   readonly source: 'internal' | 'html' | 'text';
@@ -16,7 +17,7 @@ function internalGrid(value: string): ClipboardGrid | null {
   if (!value) return null;
   // Bound custom MIME before JSON parsing; it is untrusted even when
   // its type name looks internal. Legacy unversioned grids are v0.
-  if (value.length > 4_000_000) throw new TableEngineError('Oversized Clutter clipboard');
+  if (value.length > clipboardLimits.internalTable) throw new ClipboardResourceError();
   let parsed: unknown;
   try { parsed = JSON.parse(value); } catch { throw new TableEngineError('Malformed Clutter clipboard'); }
   if (!parsed || typeof parsed !== 'object' || !('kind' in parsed) || parsed.kind !== 'clutter-table-range' || !('rows' in parsed)) {

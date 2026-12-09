@@ -13,6 +13,7 @@ import { encodeWikiLinkTableSource, scanWikiLink } from '../../../../../core/vau
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { modelsEqual, readTable, serializeTable, TableEngineError, type TableModel } from '../table-engine/tableModel';
 import { rectangular } from './clipboardTextTables';
+import { clipboardLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
 
 export type HtmlPiece =
   | { readonly kind: 'markdown'; readonly text: string }
@@ -27,11 +28,23 @@ const BLOCK_DESCENDANT = 'p, div, ul, ol, li, h1, h2, h3, h4, h5, h6, pre, block
 const SAFE_LINK = /^(?:https?:|mailto:)/i;
 
 function parse(html: string): Document | null {
-  try {
-    return new DOMParser().parseFromString(html, 'text/html');
-  } catch {
-    return null;
+  if (html.length > clipboardLimits.html) throw new ClipboardResourceError();
+  let document: Document;
+  try { document = new DOMParser().parseFromString(html, 'text/html'); }
+  catch { return null; }
+  // Bound the detached tree before recursive conversion or selectors.
+  // Iterative traversal does not itself recurse into hostile nesting.
+  let count = 0;
+  let node: Node | null = document.body;
+  let depth = 0;
+  while (node) {
+    if (++count > clipboardLimits.htmlNodes || depth > clipboardLimits.htmlDepth) throw new ClipboardResourceError();
+    if (node.firstChild) { node = node.firstChild; depth++; continue; }
+    while (node && node !== document.body && !node.nextSibling) { node = node.parentNode; depth--; }
+    if (!node || node === document.body) break;
+    node = node.nextSibling;
   }
+  return document;
 }
 
 /** Whether `html` has structure (or an image) that is worth converting; plain-looking HTML is left to the ordinary text paste. */
@@ -596,13 +609,17 @@ export function decodeDataImage(src: string): { type: string; bytes: Uint8Array 
   }
 
   try {
-    const binary = atob(match[2]!.replace(/\s+/g, ''));
+    const encoded = match[2]!.replace(/\s+/g, '');
+    if (encoded.length > Math.ceil(clipboardLimits.fileBytes / 3) * 4) throw new ClipboardResourceError();
+    const binary = atob(encoded);
+    if (binary.length > clipboardLimits.fileBytes) throw new ClipboardResourceError();
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i += 1) {
       bytes[i] = binary.charCodeAt(i);
     }
     return { type: match[1]!.toLowerCase(), bytes };
-  } catch {
+  } catch (error) {
+    if (error instanceof ClipboardResourceError) throw error;
     return null;
   }
 }

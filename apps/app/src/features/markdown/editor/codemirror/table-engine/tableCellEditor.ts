@@ -35,6 +35,8 @@ import { arrowInteraction, extendInteraction, focusCell, isValidCell, noInteract
   type Direction, type TableInteraction } from './tableInteraction';
 import { clearSelectedCommand, pasteSelectedCommand, selectedGrid, writeGrid, type Grid } from './tableClipboard';
 import { captureClipboard } from '@shared/helpers/clipboardSnapshot';
+import { clipboardWithinLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
+import { reportClipboardRejection } from '../paste/assetPaste';
 import { representationsFromSnapshot } from '../paste/clipboardRepresentations';
 import { chooseCellRepresentation } from '../paste/clipboardRepresentationPolicy';
 import { dispatchClipboardTransaction } from '../paste/rootPasteTransaction';
@@ -748,6 +750,10 @@ export class TableCellEditor {
       }
       this.cancelDrag();
       const clipboard = captureClipboard(data);
+      if (!clipboardWithinLimits(clipboard)) {
+        reportClipboardRejection(this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.(), 'resource-limit');
+        return;
+      }
       traceClipboard('table.capture', () => ({ ...describeClipboard(clipboard), editing }));
       const files = clipboard.files;
       if (files.length) this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSkipped?.(
@@ -759,7 +765,12 @@ export class TableCellEditor {
         editing, decision: decision.kind,
         grid: decision.kind === 'grid' ? { rows: decision.grid.length, columns: decision.grid[0]?.length ?? 0 } : null,
       }));
-      if (decision.kind === 'empty') return;
+      if (decision.kind === 'empty') {
+        if (decision.reason === 'resource-limit' || decision.reason === 'unsupported-format') {
+          reportClipboardRejection(this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.(), decision.reason);
+        }
+        return;
+      }
       if (decision.kind === 'text') {
         if (editing && this.nested && this.active) this.nested.dispatch({
           // Decode raw cell source exactly once before the logical input
@@ -790,10 +801,10 @@ export class TableCellEditor {
       this.close();
       this.select(from, next);
     } catch (error) {
-      if (!(error instanceof TableEngineError)) throw error;
+      if (!(error instanceof TableEngineError) && !(error instanceof ClipboardResourceError)) throw error;
       consume();
-      traceClipboard('table.reject', () => ({ reason: 'table-engine-validation' }));
-      this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSelectionBlocked?.();
+      reportClipboardRejection(this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.(),
+        error instanceof ClipboardResourceError ? 'resource-limit' : 'invalid-grid');
       // A rejected clipboard edit must not reach the root's normal paste.
     }
   }

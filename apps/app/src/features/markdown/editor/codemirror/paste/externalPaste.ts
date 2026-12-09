@@ -8,6 +8,7 @@ import { recognizeTsvAt } from './clipboardTextTables';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { preservesClipboardText, recordClipboardText } from '@shared/helpers/clipboardProvenance';
 import { selectedTextCut } from './selectedTextCut';
+import { clipboardLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
 import type { EditorState } from '@codemirror/state';
 
 /**
@@ -234,6 +235,10 @@ export interface NormalizeExternalPasteOptions {
  * starts, and blank lines.
  */
 export function normalizeExternalPaste(input: string, options: NormalizeExternalPasteOptions = {}): string {
+  // Clipboard event admission rejects oversized payloads. This helper
+  // also serves native drop and other callers: preserve exact text
+  // rather than unexpectedly discard it when structural work is denied.
+  if (input.length > clipboardLimits.text) return input;
   const html = options.origin === 'html';
   const restoreEscapedTasks = options.restoreEscapedTasks ?? !html;
   const indentedFences = options.indentedFences ?? html;
@@ -249,8 +254,13 @@ export function normalizeExternalPaste(input: string, options: NormalizeExternal
       if (recovery) lines.splice(index, recovery.consumed, ...recovery.lines);
       else if (options.recognizeTextGrids !== false &&
           (index === 0 || lines[index - 1]!.trim() === '')) {
-        const segment = recognizeTsvAt(lines, index);
-        if (segment) lines.splice(index, segment.consumed, ...segment.markdown.split('\n'));
+        try {
+          const segment = recognizeTsvAt(lines, index);
+          if (segment) lines.splice(index, segment.consumed, ...segment.markdown.split('\n'));
+        } catch (error) {
+          if (!(error instanceof ClipboardResourceError)) throw error;
+          return input;
+        }
       }
     }
     const line = lines[index]!;

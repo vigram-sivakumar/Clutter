@@ -1,7 +1,7 @@
 import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
-import { embedPasted, type PasteAssets } from './assetPaste';
+import { embedPasted, reportClipboardRejection, type PasteAssets } from './assetPaste';
 import { classifyPaste } from './pasteClassification';
 import { insertRichMarkdown } from './rootPasteTransaction';
 import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
@@ -63,7 +63,9 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
           if (!embedPasted(view, assets, result)) assets?.onSelectionBlocked?.();
           break;
         case 'empty':
-          if (result.reason === 'invalid-grid') assets?.onSelectionBlocked?.();
+          if (result.reason === 'resource-limit' || result.reason === 'unsupported-format' || result.reason === 'invalid-grid') {
+            reportClipboardRejection(assets, result.reason);
+          }
           handled = true;
           break;
         case 'default':

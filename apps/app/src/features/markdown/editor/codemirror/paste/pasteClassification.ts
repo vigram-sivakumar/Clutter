@@ -25,10 +25,13 @@ export function classifyPaste(data: DataTransfer, env: PasteEnvironment): PasteC
     semanticSelection: inSemanticBlockMode(state), selectionRanges: state.selection.ranges.length,
   });
   traceClipboard('root.classify', () => ({
-    ...describeClipboard(clipboard), strategy: decision.strategy, reason: decision.reason, context,
+    // Rejected oversized payloads must not be scanned by diagnostics.
+    ...(decision.reason === 'resource-limit' ? {} : describeClipboard(clipboard)), strategy: decision.strategy, reason: decision.reason, context,
     readOnly: state.readOnly, selectionRanges: state.selection.ranges.length,
     selectionEmpty: state.selection.main.empty,
-    rejectedGrid: decision.reason === 'invalid-grid', hasHtmlTable: input.html.hasTable,
+    rejectedGrid: decision.reason === 'invalid-grid',
+    // Do not trigger a new HTML parse solely for logging.
+    hasHtmlTable: decision.reason === 'resource-limit' || decision.reason === 'read-only' ? undefined : /<table(?:\s|>)/i.test(clipboard.html),
     grid: decision.table ? { source: decision.table.source, rows: decision.table.grid.length, columns: decision.table.grid[0]?.length ?? 0 } : null,
     skippedCount: decision.skipped?.names.length ?? 0,
   }));

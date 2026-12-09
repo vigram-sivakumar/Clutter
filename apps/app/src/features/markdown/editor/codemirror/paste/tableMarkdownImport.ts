@@ -1,5 +1,6 @@
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { readTable, TableEngineError } from '../table-engine/tableModel';
+import { clipboardLimits } from '@shared/helpers/clipboardLimits';
 
 /** Count explicit unescaped delimiters for import admission only.
  * The reconstructed candidate must still pass the actual grammar. */
@@ -28,33 +29,41 @@ export function recoverMultilineMarkdownTable(lines: readonly string[], start: n
   const output = [head, rule];
   let i = start + 2;
   let repaired = false;
+  let chars = head.length + rule.length + 2;
   while (i < lines.length) {
+    if (i - start >= clipboardLimits.recoveryLines || chars > clipboardLimits.recoveryChars) return null;
     const row = lines[i]!;
     if (!row.startsWith('|') || delimiter.test(row)) break;
     if (outer.test(row)) {
+      chars += row.length + 1;
       output.push(row);
       i++;
       continue;
     }
     if (pipes(row) >= width) break;
-    let joined = row.trimEnd();
+    const fragments = [row.trimEnd()];
+    let total = pipes(row);
+    let rowChars = row.length;
     let j = i + 1;
     let complete = false;
     for (; j < lines.length; j++) {
       const part = lines[j]!;
       if (part.startsWith('|') || /^(?: {0,3}(?:`{3,}|~{3,}|#{1,6}[ \t]|>|[-*+][ \t]))/.test(part)) break;
-      joined += '<br>' + part.trim();
-      const total = pipes(joined);
+      rowChars += part.length + 4;
+      if (j - start >= clipboardLimits.recoveryLines || chars + rowChars > clipboardLimits.recoveryChars) return null;
+      fragments.push(part.trim());
+      total += pipes(part);
       if (total > width) break;
-      if (total === width && outer.test(joined)) { complete = true; break; }
+      if (total === width && /\|[ \t]*$/.test(part)) { complete = true; break; }
       if (total === width) break;
     }
     if (!complete) break;
-    output.push(joined);
+    output.push(fragments.join('<br>'));
+    chars += rowChars;
     i = j + 1;
     repaired = true;
   }
-  if (!repaired) return null;
+  if (!repaired || chars > clipboardLimits.recoveryChars) return null;
   const candidate = output.join('\n');
   try {
     const parsed = readTable(candidate, 0, source => sharedMarkdownParser.parse(source));

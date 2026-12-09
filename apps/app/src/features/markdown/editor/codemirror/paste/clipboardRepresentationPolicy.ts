@@ -3,6 +3,7 @@ import { TableEngineError } from '../table-engine/tableModel';
 import type { HtmlPiece } from './htmlToMarkdown';
 import type { PasteContext } from './pasteContext';
 import { matchingClipboardTextKind } from '@shared/helpers/clipboardProvenance';
+import { clipboardWithinLimits, hasUnsupportedOnlyRepresentation, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
 
 const SUPPORTED_TYPE = /^(?:image\/(?:png|jpeg|gif|webp|svg\+xml)|application\/pdf)$/i;
 
@@ -19,7 +20,7 @@ type PasteDecision = AssetPasteInput | { readonly strategy: 'tableCreate' | 'emp
 export type RepresentationReason =
   | 'read-only' | 'invalid-grid' | 'internal-grid' | 'html-grid' | 'text-grid'
   | 'files' | 'mixed-html-files' | 'markdown-source' | 'structured-html' | 'html-only-text'
-  | 'native-text' | 'empty' | 'selection-blocked';
+  | 'native-text' | 'empty' | 'selection-blocked' | 'resource-limit' | 'unsupported-format';
 export type RepresentationDecision = PasteDecision & {
   readonly table: ClipboardGrid | null;
   readonly skipped: SkippedFiles | null;
@@ -38,7 +39,19 @@ export interface DocumentClipboardPolicy {
  * file/preview precedence and native text fallback. */
 export function chooseDocumentRepresentation(input: ClipboardRepresentations,
   policy: DocumentClipboardPolicy): RepresentationDecision {
-  const { context, canEmbed, readOnly } = policy;
+  if (policy.readOnly) return { strategy: 'default', reason: 'read-only', table: null, skipped: null };
+  if (!clipboardWithinLimits(input.snapshot)) return { strategy: 'empty', reason: 'resource-limit', table: null, skipped: null };
+  if (hasUnsupportedOnlyRepresentation(input.snapshot)) return { strategy: 'empty', reason: 'unsupported-format', table: null, skipped: null };
+  try { return chooseAdmittedDocument(input, policy); }
+  catch (error) {
+    if (!(error instanceof ClipboardResourceError)) throw error;
+    return { strategy: 'empty', reason: 'resource-limit', table: null, skipped: null };
+  }
+}
+
+function chooseAdmittedDocument(input: ClipboardRepresentations,
+  policy: DocumentClipboardPolicy): RepresentationDecision {
+  const { context, canEmbed } = policy;
   const { snapshot } = input;
   let table: ClipboardGrid | null = null;
   const result = (decision: PasteDecision, reason: RepresentationReason, skipped: SkippedFiles | null = null): RepresentationDecision => {
@@ -54,7 +67,6 @@ export function chooseDocumentRepresentation(input: ClipboardRepresentations,
       ? { strategy: 'empty', reason: 'selection-blocked', table, skipped: null }
       : { ...decision, reason, table, skipped: canEmbed && snapshot.files.length ? skipped : null };
   };
-  if (readOnly) return result({ strategy: 'default' }, 'read-only');
   // A known source-text-only copy should not become a spreadsheet
   // merely because its literal text contains tabs. This is bounded
   // same-session compatibility, not authenticated provenance. Never
@@ -124,13 +136,24 @@ export function chooseDocumentRepresentation(input: ClipboardRepresentations,
  * a caret-free selection replaces cells. A denied/empty payload never
  * falls through to the root. */
 export type CellClipboardDecision =
-  | { readonly kind: 'empty'; readonly reason: 'read-only' | 'empty' }
+  | { readonly kind: 'empty'; readonly reason: 'read-only' | 'empty' | 'resource-limit' | 'unsupported-format' }
   | { readonly kind: 'text'; readonly markdown: string }
   | { readonly kind: 'grid'; readonly grid: string[][] };
 
 export function chooseCellRepresentation(input: ClipboardRepresentations,
   target: { readonly editing: boolean; readonly readOnly: boolean }): CellClipboardDecision {
   if (target.readOnly) return { kind: 'empty', reason: 'read-only' };
+  if (!clipboardWithinLimits(input.snapshot)) return { kind: 'empty', reason: 'resource-limit' };
+  if (hasUnsupportedOnlyRepresentation(input.snapshot)) return { kind: 'empty', reason: 'unsupported-format' };
+  try { return chooseAdmittedCell(input, target); }
+  catch (error) {
+    if (!(error instanceof ClipboardResourceError)) throw error;
+    return { kind: 'empty', reason: 'resource-limit' };
+  }
+}
+
+function chooseAdmittedCell(input: ClipboardRepresentations,
+  target: { readonly editing: boolean }): CellClipboardDecision {
   const { snapshot } = input;
   // Source-only same-session copy is a scalar even if the copied
   // text contains tabs and newlines. Actual grid flavors still win.
