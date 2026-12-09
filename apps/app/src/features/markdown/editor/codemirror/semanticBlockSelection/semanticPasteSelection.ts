@@ -1,7 +1,7 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import type { EditorSelection, Transaction } from '@codemirror/state';
 import { inSemanticBlockMode } from './semanticBlockMode';
-import { semanticBlocks, selectionForBlocks, type SemanticBlockRange } from './semanticBlockRanges';
+import { semanticBlocks, selectedSemanticBlocks, selectionForBlocks, type SemanticBlockRange } from './semanticBlockRanges';
 
 /** Resolve only complete canonical units introduced by the admitted
  * root paste. No clipboard decoding, DOM paint, new selection state or
@@ -21,23 +21,56 @@ export function pastedBlockSelection(tr: Transaction): EditorSelection | null {
   if (outside || !ranges.length || !ensureSyntaxTree(state, state.doc.length, 100)) return null;
   const blocks = semanticBlocks(state);
   if (!blocks) return null;
-  const members: SemanticBlockRange[] = [];
+  const replacing = inSemanticBlockMode(old);
+  const previous = semanticBlocks(old);
+  const replaced = new Set(replacing ? selectedSemanticBlocks(old)?.map(block => block.from) : []);
+  const retainedBlanks = new Set<number>();
+  // A zero-width address has no bytes to intersect. Map surviving
+  // original blank lines with right affinity, matching neighbour
+  // validation. A paste must not claim an existing separator merely
+  // because it is now at the insertion's right edge.
+  for (const block of previous ?? []) {
+    if (block.kind !== 'BlankLine' || replaced.has(block.from)) continue;
+    if (block.from === block.to) {
+      if (!ranges.some(range => range.from < tr.changes.mapPos(block.from, -1) &&
+          tr.changes.mapPos(block.from, 1) < range.to)) {
+        retainedBlanks.add(tr.changes.mapPos(block.from, 1));
+      }
+    }
+  }
+
+  const members = new Set<SemanticBlockRange>();
   for (const range of ranges) {
     const inserted = state.sliceDoc(range.from, range.to);
     const whitespaceOnly = !inserted.trim();
-    const touched = blocks.filter(block => block.from === block.to
-      ? (block.from > range.from && block.from < range.to - (whitespaceOnly ? 0 : 1)) ||
-        (whitespaceOnly && block.from === range.from && inserted.startsWith('\n')) ||
-        (inSemanticBlockMode(old) && block.from === range.to && block.from === state.doc.length)
-      : block.from < range.to && block.to > range.from);
+    // For mixed native/rich pastes, trailing whitespace can be the
+    // separator supplied by the writer rather than pasted content.
+    // Keep internal blank lines; do not claim that trailing margin.
+    const contentEnd = whitespaceOnly ? range.to : range.from + inserted.trimEnd().length;
+    const touched = blocks.filter(block => {
+      if (block.kind !== 'BlankLine') return block.from < range.to && block.to > range.from;
+      if (block.from < range.from || block.to > range.to) return block.from < range.to && block.to > range.from;
+      if (block.from === block.to && retainedBlanks.has(block.from)) return false;
+      // A complete blank line before the last inserted content byte
+      // has an inserted following newline. This includes leading,
+      // internal and blank-only pastes, even at a zero-width address.
+      if (block.to < contentEnd && state.sliceDoc(block.to, block.to + 1) === '\n') return true;
+      // Whitespace content itself may own an entire physical line.
+      if (whitespaceOnly && block.from < block.to) return true;
+      // An explicit semantic replacement at EOF may end on a newly
+      // inserted terminal blank, not the retained original address.
+      return replacing && block.from === range.to && block.to === state.doc.length &&
+        inserted.endsWith('\n');
+    });
     if (touched.some(block => block.from < range.from || block.to > range.to)) return null;
     if (!touched.length && inserted.trim()) return null;
-    members.push(...touched);
+    for (const block of touched) members.add(block);
   }
-  if (!members.length) return null;
+  const ordered = blocks.filter(block => members.has(block));
+  if (!ordered.length) return null;
   // Ordinary single-line prose is ambiguous: keep native caret intent
   // unless the user explicitly replaced a semantic selection.
-  if (!inSemanticBlockMode(old) && members.length === 1 && members[0]!.kind === 'Paragraph' &&
-      !state.sliceDoc(members[0]!.from, members[0]!.to).includes('\n')) return null;
-  return selectionForBlocks(state, members, members[members.length - 1]!);
+  if (!replacing && ordered.length === 1 && ordered[0]!.kind === 'Paragraph' &&
+      !state.sliceDoc(ordered[0]!.from, ordered[0]!.to).includes('\n')) return null;
+  return selectionForBlocks(state, ordered, ordered[ordered.length - 1]!);
 }

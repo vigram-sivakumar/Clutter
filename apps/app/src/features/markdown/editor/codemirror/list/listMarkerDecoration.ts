@@ -16,6 +16,8 @@ import {
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import { sourceMarkerCaretAnchor, structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
+import { isListItemNode, listItemMarker, classifyMarkerNode, hasTaskChild, separatorRangeAfter, type ListItemMarkerKind } from '../blockOwnership/listMarkerSource';
+export { isListItemNode, listItemMarker, classifyMarkerNode, classifyMarkerText, hasTaskChild, separatorRangeAfter, type ListMarkerKind, type ListItemMarkerKind } from '../blockOwnership/listMarkerSource';
 
 /**
  * Live Preview rendering for **bullet** (`-`, `*`, `+`) **and ordered**
@@ -129,8 +131,7 @@ import { sourceMarkerCaretAnchor, structuralMarkerPresentationChanged } from '..
  * file's own marker rendering uses) — same reuse rationale as
  * `classifyMarkerText`'s own export comment below.
  */
-import { isListItemNode, listItemMarker, classifyMarkerNode, hasTaskChild, separatorRangeAfter, type ListItemMarkerKind } from '../blockOwnership/listMarkerSource';
-export { isListItemNode, listItemMarker, classifyMarkerNode, classifyMarkerText, hasTaskChild, separatorRangeAfter, type ListMarkerKind, type ListItemMarkerKind } from '../blockOwnership/listMarkerSource';
+
 
 /**
  * A bare marker with nothing after it on its own physical line (`-`,

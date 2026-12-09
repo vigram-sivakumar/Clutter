@@ -40,11 +40,11 @@ export function selectedSemanticBlocks(state: EditorState, selection = state.sel
   const result: SemanticBlockRange[] = [];
   for (const range of selection.ranges) {
     if (intersectsSemanticFold(state, range.from, range.to)) return null;
-    if (range.empty && !blocks.some(block => block.kind === 'BlankLine' &&
-        block.from === range.from && block.to === range.to)) return null;
-    const first = blocks.findIndex(block => block.from === range.from);
-    const last = blocks.findIndex(block => block.to === range.to);
-    if (first < 0 || last < first) return null;
+    const first = blockIndexAt(blocks, range.from);
+    const last = blockIndexAt(blocks, range.to);
+    if (first < 0 || last < first || blocks[first]!.from !== range.from ||
+        blocks[last]!.to !== range.to) return null;
+    if (range.empty && blocks[first]!.kind !== 'BlankLine') return null;
     result.push(...blocks.slice(first, last + 1));
   }
   return result.length ? result : null;
