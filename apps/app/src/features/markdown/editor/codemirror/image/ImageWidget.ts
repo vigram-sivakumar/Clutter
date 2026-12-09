@@ -702,41 +702,17 @@ export class ImageWidget extends WidgetType {
   }
 
   /**
-   * Never creates a real, visible `<img>` until an invisible, detached
-   * probe (`new Image()`, never inserted into the DOM) confirms `this.url`
-   * actually loads — the exact same established mechanism
-   * `probeForRecovery` already uses for a *broken* image's silent retry,
-   * now also applied to the very first render (2026-09, "native
-   * broken-image icon" fix).
+   * Load a detached image, then mount that same element only after its
+   * load event and the live-occurrence check succeed. Do not assign src
+   * again or construct a second image: this preserves the loaded resource
+   * and avoids the previous second load initiation on successful probes.
+   * The image remains invisible during loading and initial failure.
    *
-   * Before this fix, `renderWorking()` created a real, visible `<img
-   * src>` immediately and only reacted *after* the browser's own `error`
-   * event fired on it — which left a real, unavoidable-by-CSS window,
-   * however brief, during which a genuinely resolved-but-failing-to-load
-   * URL (a deleted/renamed file whose Vault entry hasn't caught up yet, a
-   * broken external link, a transient network failure) could paint the
-   * browser's own native broken-image glyph before this widget's error
-   * handler ever got a chance to replace it with the custom
-   * broken-resource UI (`renderBroken`). Probing first makes that
-   * structurally impossible: the only `<img>` this method ever creates is
-   * one already confirmed to succeed, so its own `src` assignment can
-   * never itself produce a failed paint.
-   *
-   * On success, the real `<img>` is appended directly to the already-
-   * mounted `imageButton` — a plain DOM mutation, not a CM6 dispatch, the
-   * same "ephemeral, widget-local" reasoning `PdfEmbedWidget`'s own
-   * page/zoom state and `MarkdownEditor.tsx`'s `menuOpen` already
-   * establish (this doesn't need to persist as document state; the next
-   * `eq()`-equal rebuild simply reuses this same DOM, real `<img>` and
-   * all). A second `error` listener on that real `<img>` is kept anyway,
-   * purely as defense-in-depth for the vanishingly rare case where the
-   * exact same URL somehow fails on its second (real) request after
-   * succeeding on the probe's first one — same fallback path, `broken:
-   * true` via `setImageUiState`.
-   *
-   * On failure, the existing `broken` mechanism fires exactly as it did
-   * before this fix — dispatched through `setImageUiState`, causing the
-   * next rebuild to construct this widget via `renderBroken()` instead.
+   * Promotion is a widget-local DOM mutation, not a CM6 transaction.
+   * Retire the initial error listener before attaching the mounted error
+   * listener. A later error on the mounted image still enters the existing
+   * broken-state path, and both stages belong to the same DOM lifetime.
+   * Recovery from the broken card remains a separate verification path.
    */
   private probeThenMount(container: HTMLElement, imageButton: HTMLElement, view: EditorView, signal: AbortSignal): void {
     const dispatchBroken = () => {
@@ -752,12 +728,10 @@ export class ImageWidget extends WidgetType {
       probe.removeEventListener('error', failed);
       const current = this.liveLoadTarget(container, view, signal);
       if (!current || current.ui.broken) return;
-      const img = document.createElement('img');
-      img.classList.add('tok-image', `tok-image--${current.ui.displayMode}`);
-      img.alt = this.alt;
-      img.addEventListener('error', dispatchBroken, { once: true, signal });
-      img.src = this.url;
-      imageButton.append(img);
+      probe.classList.add('tok-image', `tok-image--${current.ui.displayMode}`);
+      probe.alt = this.alt;
+      probe.addEventListener('error', dispatchBroken, { once: true, signal });
+      imageButton.append(probe);
     };
     const failed = () => {
       probe.removeEventListener('load', loaded);

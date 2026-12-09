@@ -2702,6 +2702,34 @@ describe('media projection invalidation', () => {
 
 
 describe('image load lifetime', () => {
+  it('promotes the loaded detached element without reassigning its source', () => {
+    let url = 'app://vault/first.jpg';
+    const doc = 'Before\n\n![Alt](Assets/image.jpg)\n\nAfter';
+    const view = mountView(doc, 0, () => {}, () => {}, () => resolvedSrc(url, 'Assets/image.jpg'));
+    try {
+      url = 'app://vault/current.jpg';
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      const probe = latestProbe();
+      expect(probe.getAttribute('src')).toBe(url);
+      expect(view.dom.contains(probe)).toBe(false);
+      expect(getImg(view)).toBeNull();
+      const count = capturedProbes.length;
+      const setSrc = vi.spyOn(probe, 'src', 'set');
+      try {
+        probe.dispatchEvent(new Event('load'));
+        expect(getImg(view)).toBe(probe);
+        expect(probe.alt).toBe('Alt');
+        expect(probe.classList.contains('tok-image--fill')).toBe(true);
+        expect(setSrc).not.toHaveBeenCalled();
+        expect(capturedProbes).toHaveLength(count);
+        expect(view.state.doc.toString()).toBe(doc);
+      } finally { setSrc.mockRestore(); }
+      probe.dispatchEvent(new Event('error'));
+      expect(getImageUiState(view.state, doc.indexOf('![')).broken).toBe(true);
+      expect(getImg(view)).toBeNull();
+    } finally { view.destroy(); }
+  });
+
   it('ignores both terminal events from a superseded working probe after resolver refresh', () => {
     let url = 'app://vault/first.jpg';
     const doc = 'Before\n\n![Alt](Assets/image.jpg)\n\nAfter';
