@@ -211,7 +211,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const media = target.closest<HTMLElement>('.cm-media-block[data-block-range-from][data-block-range-to]');
     let block: SemanticBlockRange | null = null;
     if (media && media.closest('.cm-editor') === view.dom) {
-      // The image itself is a button; its pointer-down/click activation
+      // The image itself is a button; its single/double click already
       // selects/opens the atom. All other controls keep their own gesture.
       if (control && !control.matches('.cm-image-button')) return;
       const source = concealedMediaSource(view, media);
@@ -401,16 +401,15 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
           view.plugin(tableCellEditor)?.close();
           view.focus();
           applySemanticSelection(view, semanticBlockSpan(view.state, hit.block.from, hit.block.from), 'preserve');
-        } else {
-          if (inSemanticBlockMode(view.state)) leaveSemanticBlockMode(view);
-          if (hit.clickFocus) {
-            if (view.state.readOnly) {
-              // Read mode must never append a line just to place focus.
-              const pos = view.posAtCoords({ x: originX, y: originY }, false);
-              view.dispatch({ selection: { anchor: pos }, userEvent: 'select.pointer' });
-              view.focus();
-            } else focusEditorAtPoint(view, originX, originY);
-          }
+        } else if (hit.clickFocus) {
+          // Resolve against the unchanged viewport. The final caret (or
+          // bottom insertion) clears semantic intent in the same transaction.
+          // Never publish an intermediate adjacent caret before hit testing.
+          focusEditorAtPoint(view, originX, originY);
+        } else if (inSemanticBlockMode(view.state)) {
+          // An inert gutter aligned with a widget still dismisses using
+          // the established adjacent-edge/neutral-focus policy.
+          leaveSemanticBlockMode(view);
         }
       }, options);
       if (widgetPointer) {

@@ -90,7 +90,7 @@ export function allSemanticSelection(state: EditorState): EditorSelection | null
 /** A caret is valid at an ordinary source edge, including editable
  * revealed media, but not on a replaced media/table occurrence.
  * Query the actual target rather than any widget elsewhere in the note. */
-function safeTextPosition(state: EditorState, position: number): boolean {
+export function safeTextPosition(state: EditorState, position: number): boolean {
   return !tableAtCaret(state, position) && !concealedMediaSources(state, position, position).length;
 }
 

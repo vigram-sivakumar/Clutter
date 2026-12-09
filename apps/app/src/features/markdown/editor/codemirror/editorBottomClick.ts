@@ -1,6 +1,9 @@
 import { isolateHistory } from '@codemirror/commands';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView, ViewPlugin } from '@codemirror/view';
+import { ensureSyntaxTree } from '@codemirror/language';
+import { inSemanticBlockMode, safeTextPosition, semanticBlockMode } from './semanticBlockSelection/semanticBlockMode';
+import { intersectsSemanticFold } from './semanticBlockSelection/semanticBlockRanges';
 
 /** The last rendered document block, not the editor's potentially padded
  * content box. CM6 block coordinates are relative to documentTop. */
@@ -37,10 +40,30 @@ export function focusEditorBottom(view: EditorView, clientY: number): boolean {
  * gesture that ends without dragging. Preserve the existing bottom
  * line creation and coordinate mapping contract. */
 export function focusEditorAtPoint(view: EditorView, clientX: number, clientY: number): void {
-  if (view.state.readOnly) return;
-  if (focusEditorBottom(view, clientY)) return;
+  // Passive read-only previews do not own caret placement. Selectable
+  // read-only roots may dismiss a range but never append a bottom line.
+  if (view.state.readOnly && view.state.field(semanticBlockMode, false) === undefined) return;
+  if (!view.state.readOnly && focusEditorBottom(view, clientY)) return;
+  const state = view.state;
   const pos = view.posAtCoords({ x: clientX, y: clientY }, false);
-  view.dispatch({ selection: EditorSelection.cursor(pos) });
+  // Inexact geometry can resolve to either boundary of concealed media
+  // (or a hidden table/fold). Keep the existing selection if the target
+  // cannot safely admit a caret; do not park an intermediate position.
+  if (!Number.isInteger(pos) || pos < 0 || pos > state.doc.length ||
+      !ensureSyntaxTree(state, state.doc.length, 100) ||
+      !safeTextPosition(state, pos) || intersectsSemanticFold(state, pos, pos)) return;
+  const tr = state.update({
+    selection: EditorSelection.cursor(pos),
+    userEvent: inSemanticBlockMode(state) ? 'select.semanticBlock.exit' : state.readOnly ? 'select.pointer' : undefined,
+    scrollIntoView: false,
+  });
+  // Respect existing selection filters, including their token snapping.
+  // Validate the final admitted position too, before the only dispatch.
+  const selection = tr.state.selection;
+  if (tr.docChanged || selection.ranges.length !== 1 || !selection.main.empty ||
+      inSemanticBlockMode(tr.state) || !safeTextPosition(tr.state, selection.main.head) ||
+      intersectsSemanticFold(tr.state, selection.main.head, selection.main.head)) return;
+  view.dispatch(tr);
   view.focus();
 }
 

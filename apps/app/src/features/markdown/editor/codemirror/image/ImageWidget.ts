@@ -591,23 +591,6 @@ export class ImageWidget extends WidgetType {
     // interferes with it. stopPropagation on `click` keeps the event from
     // reaching any other ancestor handler, mouse- or keyboard-triggered
     // alike.
-    // Match the note embed's primary pointer-down selection timing for
-    // canonical concealed image blocks. The root capture observer still
-    // owns drag-to-sweep; this widget supplies only the source range.
-    // Retain click activation for keyboard, touch and noncanonical images.
-    let claimedPointerSelection = false;
-    imageButton.addEventListener('pointerdown', (event) => {
-      claimedPointerSelection = false;
-      if (event.button !== 0 || event.defaultPrevented ||
-          (event.pointerType && event.pointerType !== 'mouse') || this.ui.revealed) return;
-      if (!selectAtomicBlock(view, this.pos, getCurrentTo(), event)) return;
-      claimedPointerSelection = true;
-      event.preventDefault();
-      event.stopPropagation();
-    });
-    imageButton.addEventListener('pointercancel', () => {
-      claimedPointerSelection = false;
-    });
     imageButton.addEventListener('mousedown', (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -615,11 +598,6 @@ export class ImageWidget extends WidgetType {
     imageButton.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
-      const selectedOnPress = claimedPointerSelection;
-      claimedPointerSelection = false;
-      // A pointer-down already admitted this selection. Never toggle a
-      // modifier selection twice; detail=0 remains native keyboard activation.
-      if (event.detail !== 0 && selectedOnPress) return;
       // Keyboard activation, passive read-only previews and unsupported mixed
       // Markdown images retain their direct open action. Canonical selectable
       // root image blocks use the same click-to-select/double-click-to-open

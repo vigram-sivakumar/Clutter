@@ -9,6 +9,7 @@ import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock, semanti
 import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
 import { canPaintSemanticBlocks } from './semanticBlockPaint';
 import { blockSelectionForSweep } from './semanticBlockMouseSelection';
+import { focusEditorAtPoint } from '../editorBottomClick';
 import { semanticBlockSpan, selectedSemanticBlocks, intersectsSemanticFold } from './semanticBlockRanges';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { embedObjectSelectionField, selectEmbedObject } from '../embed/embedObjectSelection';
@@ -317,63 +318,22 @@ describe('atomic entrypoint interaction parity', () => {
     expect(media.state.doc.toString()).toBe(embed + '\n\nAfter');
   });
 
-  it('selects canonical Markdown images on pointer-down and opens them on double-click', () => {
+  it('selects canonical Markdown images on click and opens them on double-click', () => {
     const source = '![alt](https://example.test/image.png)';
     const open = vi.fn();
     const view = mount(source + '\n\nAfter', false, true, document.body, { onImageClick: () => open });
     const button = view.contentDOM.querySelector<HTMLButtonElement>('.cm-image-button')!;
     expect(button).not.toBeNull();
     const requests = observeSemanticScroll(view);
-    const press = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, detail: 1 });
-    button.dispatchEvent(press);
-    expect(press.defaultPrevented).toBe(true);
-    expect(requests).toEqual([false]);
-    expect(inSemanticBlockMode(view.state)).toBe(true);
-    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(source);
-    expect(open).not.toHaveBeenCalled();
-    button.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, cancelable: true, button: 0, detail: 1 }));
     button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
     expect(requests).toEqual([false]);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(open).not.toHaveBeenCalled();
     button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2 }));
     expect(open).toHaveBeenCalledTimes(1);
     button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
     expect(open).toHaveBeenCalledTimes(2);
     expect(view.state.doc.toString()).toBe(source + '\n\nAfter');
-  });
-
-  it('selects a concealed wiki image on primary pointer-down and does not replay modifier toggles on click', () => {
-    const source = '![[image.png]]';
-    const open = vi.fn();
-    const doc = 'Before\n\n' + source + '\n\nAfter';
-    const view = mount(doc, false, true, document.body, {
-      resolveEmbedImage: () => () => ({ status: 'image', url: 'https://example.test/image.png', copyUrl: 'image.png', alt: 'Image' }),
-      onImageClick: () => open,
-    });
-    const button = view.contentDOM.querySelector<HTMLButtonElement>('.cm-image-button')!;
-    expect(button).not.toBeNull();
-    const requests = observeSemanticScroll(view);
-    const gesture = (metaKey = false) => {
-      const press = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, detail: 1, metaKey });
-      button.dispatchEvent(press);
-      expect(press.defaultPrevented).toBe(true);
-      const modeAfterPress = inSemanticBlockMode(view.state);
-      const afterPress = view.state.selection;
-      button.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, cancelable: true, button: 0, detail: 1, metaKey }));
-      button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, metaKey }));
-      expect(inSemanticBlockMode(view.state)).toBe(modeAfterPress);
-      expect(view.state.selection.eq(afterPress)).toBe(true);
-    };
-    gesture();
-    expect(inSemanticBlockMode(view.state)).toBe(true);
-    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(source);
-    expect(requests).toEqual([false]);
-    gesture(true);
-    expect(inSemanticBlockMode(view.state)).toBe(false);
-    expect(requests).toEqual([false]);
-    expect(open).not.toHaveBeenCalled();
-    expect(view.state.doc.toString()).toBe(doc);
-    expect(undoDepth(view.state)).toBe(0);
   });
 
   it('keeps read-only wiki image double-click and ordinary image single-click viewing actions', () => {
@@ -756,6 +716,52 @@ describe('empty page drag ownership', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
+  it('resolves a background dismissal before any selection transaction and admits only the final caret', () => {
+    const { view, body } = pageFixture();
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const initial = view.state.selection;
+    const observed: { head: number; empty: boolean; reveal: boolean }[] = [];
+    view.dispatch({ effects: StateEffect.appendConfig.of(EditorView.updateListener.of(update => {
+      for (const tr of update.transactions) if (tr.selection) observed.push({
+        head: tr.newSelection.main.head, empty: tr.newSelection.main.empty, reveal: tr.scrollIntoView,
+      });
+    })) });
+    const point = vi.spyOn(view, 'posAtCoords').mockImplementation(() => {
+      // Model the native geometry changing if the old intermediate exit
+      // transaction has already run. The real selection owner must call
+      // this while the original directed selection is still active.
+      return inSemanticBlockMode(view.state) && view.state.selection.eq(initial) ? 6 : 15;
+    });
+    expect(mouse(body, 'mousedown', 900, 145, 1)).toBe(false);
+    mouse(document, 'mouseup', 900, 145, 0);
+    expect(point).toHaveBeenCalledTimes(1);
+    expect(observed).toEqual([{ head: 6, empty: true, reveal: false }]);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.main.head).toBe(6);
+    expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('dismisses directly into one new bottom line with intentional clearance', () => {
+    const { view, body } = pageFixture();
+    const end = view.state.doc.length + 1;
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const observed: { head: number; reveal: boolean; changed: boolean }[] = [];
+    view.dispatch({ effects: StateEffect.appendConfig.of(EditorView.updateListener.of(update => {
+      for (const tr of update.transactions) if (tr.selection) observed.push({
+        head: tr.newSelection.main.head, reveal: tr.scrollIntoView, changed: tr.docChanged,
+      });
+    })) });
+    const point = vi.spyOn(view, 'posAtCoords');
+    mouse(body, 'mousedown', 900, 240, 1);
+    mouse(document, 'mouseup', 900, 240, 0);
+    expect(observed).toEqual([{ head: end, reveal: true, changed: true }]);
+    expect(point).not.toHaveBeenCalled();
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree\n');
+    expect(undoDepth(view.state)).toBe(1); // Exactly one bottom insertion.
+  });
+
   it.each([false, true])('leaves caret or block selection and focus unchanged on a separator click (selected=%s)', selected => {
     const { view } = pageFixture();
     const separator = view.contentDOM.querySelector<HTMLElement>('.cm-block-separator')!;
@@ -1097,6 +1103,34 @@ describe('shared two-step deletion for canonical blocks', () => {
 });
 
 describe('standalone media line click ownership', () => {
+  it.each(['![[Missing]]', '![alt](https://example.test/image.png)', '| A | B |\n| --- | --- |\n| 1 | 2 |'])(
+    'does not admit a background caret on concealed source boundaries: %s', atom => {
+      const doc = 'Before\n\n' + atom + '\n\nAfter';
+      const view = mount(doc);
+      const from = doc.indexOf(atom), to = from + atom.length;
+      expect(selectAtomicBlock(view, from, to)).toBe(true);
+      const initial = view.state.selection;
+      vi.spyOn(view, 'documentTop', 'get').mockReturnValue(100);
+      vi.spyOn(view, 'lineBlockAt').mockReturnValue({
+        from: doc.length - 5, to: doc.length, top: 100, bottom: 120, height: 20, length: 5, type: BlockType.Text,
+      } as ReturnType<EditorView['lineBlockAt']>);
+      const point = vi.spyOn(view, 'posAtCoords');
+      for (const pos of [from, from + 1, to]) {
+        point.mockReturnValue(pos);
+        focusEditorAtPoint(view, 900, 150);
+        expect(inSemanticBlockMode(view.state)).toBe(true);
+        expect(view.state.selection.eq(initial)).toBe(true);
+      }
+      point.mockReturnValue(doc.length);
+      focusEditorAtPoint(view, 900, 150);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(view.state.selection.main.head).toBe(doc.length);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(undoDepth(view.state)).toBe(0);
+    }
+  );
+
+
   it('selects a rendered embed only inside its own line; page margin click dismisses and drag still selects', () => {
     const page = document.createElement('div');
     page.className = 'page__content';
