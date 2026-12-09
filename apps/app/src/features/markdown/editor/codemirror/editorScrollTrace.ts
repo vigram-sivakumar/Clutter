@@ -194,6 +194,7 @@ const observer = ViewPlugin.fromClass(class {
         view: this.id, event, top, delta,
         pageHeight: page?.clientHeight, scrollHeight: page?.scrollHeight,
         editorTop: this.view.scrollDOM.scrollTop,
+        cursorMargin: state.facet(EditorView.cursorScrollMargin),
         focused: elementKind(this.doc.activeElement),
         blockMode: this.view.dom.dataset.semanticBlockSelection,
         ranges: state.selection.ranges.map(range => [range.anchor, range.head]),

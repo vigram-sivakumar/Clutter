@@ -39,5 +39,10 @@ export function caretBottomClearance(root: HTMLElement): number {
  * do not install it.
  */
 export function caretBottomClearanceExtension(root: HTMLElement = document.documentElement): Extension {
+  // Temporary, explicit A/B diagnostic. Keep the owning extension and all
+  // production callers identical, including live read/write mode switches.
+  // Without the facet CM6 uses its ordinary 5px margin, not disabled scrolling.
+  if (import.meta.env.DEV && import.meta.env.VITE_CLUTTER_EDITOR_SCROLL_TRACE === '1' &&
+      import.meta.env.VITE_CLUTTER_DISABLE_CARET_CLEARANCE === '1') return [];
   return EditorView.cursorScrollMargin.of({ x: HORIZONTAL_MARGIN, y: caretBottomClearance(root) });
 }
