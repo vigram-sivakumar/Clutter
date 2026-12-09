@@ -6,7 +6,8 @@ import { EditorView, keymap } from '@codemirror/view';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { tableCellEditor, type TableCellEditor } from '../table-engine/tableCellEditor';
-import { tableDeletionSelectionField, tableWholeDeletionKeymap } from './tableDeletionSelection';
+import { tableDeletionSelectionChanged, tableDeletionSelectionField, tableWholeDeletionKeymap } from './tableDeletionSelection';
+import { codeFolding, foldEffect } from '@codemirror/language';
 import { findAllTables, findEnclosingTable } from './tableGeometry';
 import { tableWidgetDecoration } from './tableWidgetField';
 
@@ -529,5 +530,40 @@ describe('tableWholeDeletionKeymap — document position coverage', () => {
     // original blank-line gaps on both sides of the now-deleted table,
     // neither merged into one nor left with a stray extra line.
     expect(finalDoc.split('\n')).toEqual(['Intro.', '', '', '', 'Outro.']);
+  });
+});
+
+
+describe('legacy table arm admission', () => {
+  it('rejects a stale start and a caret that is not adjacent', () => {
+    const doc = 'Before\n\n' + TABLE + '\nAfter';
+    const { view } = mountRootView(doc, 0);
+    const from = doc.indexOf(TABLE);
+    view.dispatch({ effects: tableDeletionSelectionChanged.of(from) });
+    expect(view.state.field(tableDeletionSelectionField)).toBeNull();
+    view.dispatch({ selection: { anchor: doc.indexOf('After') },
+      effects: tableDeletionSelectionChanged.of(from + 1) });
+    expect(view.state.field(tableDeletionSelectionField)).toBeNull();
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('cancels pending intent on a new protected fold and clears the paint', () => {
+    const doc = '# Heading\n\n' + TABLE + '\nAfter';
+    const { view } = mountRootView(doc, doc.indexOf('After'), codeFolding());
+    const from = doc.indexOf(TABLE);
+    dispatchKey(view, 'Backspace');
+    expect(view.state.field(tableDeletionSelectionField)).toBe(from);
+    view.dispatch({ effects: foldEffect.of({ from: view.state.doc.line(1).to, to: from + TABLE.length }) });
+    expect(view.state.field(tableDeletionSelectionField)).toBeNull();
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.dom.querySelector('.cm-table-wrapper-selected')).toBeNull();
+  });
+
+  it('does not arm a read-only table through an explicit effect', () => {
+    const doc = TABLE + '\nAfter';
+    const { view } = mountRootView(doc, TABLE.length + 1, EditorState.readOnly.of(true));
+    view.dispatch({ effects: tableDeletionSelectionChanged.of(0) });
+    expect(view.state.field(tableDeletionSelectionField)).toBeNull();
+    expect(view.state.doc.toString()).toBe(doc);
   });
 });

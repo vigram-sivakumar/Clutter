@@ -42,7 +42,7 @@ export function findTableStartingAt(state: EditorState, pos: number): TableInfo 
   return table && table.from === pos ? { node: table, from: table.from, to: table.to } : null;
 }
 
-export function tableIntersectsSelectionRange(range: SelectionRange, table: TableInfo): boolean {
+export function tableIntersectsSelectionRange(range: SelectionRange, table: Pick<TableInfo, 'from' | 'to'>): boolean {
   return !range.empty && range.from < table.to && range.to > table.from;
 }
 

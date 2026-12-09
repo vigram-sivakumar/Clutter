@@ -5,6 +5,8 @@ import { EditorView } from '@codemirror/view';
 import { history, undo, redo } from '@codemirror/commands';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { tableWidgetDecoration } from './tableWidgetField';
+import { TableProjection } from '../table-engine/tableProjection';
+import { refreshInlinePresentation } from '../highlight/refreshEditorPresentation';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { tableSelectionHistory } from '../table-engine/tableSelectionHistory';
 
@@ -240,5 +242,57 @@ describe('single-engine projection and structural history', () => {
       expect(redo(view)).toBe(true);
       expect(view.dom.querySelectorAll('thead th')).toHaveLength(i);
     }
+  });
+});
+
+
+describe('table projection presentation-only updates', () => {
+  function projection(view: EditorView) {
+    for (const provider of view.state.facet(EditorView.decorations)) {
+      const set = typeof provider === 'function' ? provider(view) : provider;
+      const widgets: TableProjection[] = [];
+      for (let cursor = set.iter(); cursor.value; cursor.next()) {
+        if (cursor.value.spec.widget instanceof TableProjection) widgets.push(cursor.value.spec.widget);
+      }
+      if (widgets.length) return { set, widgets };
+    }
+    throw new Error('missing table projection');
+  }
+
+  it.each([false, true])('reuses snapshots and unaffected widgets on selection changes (editable=%s)', editable => {
+    const doc = 'Before text\n\n' + BASIC_TABLE + '\n\n' + BASIC_TABLE + '\n\nAfter';
+    const view = mountView(doc, editable);
+    const first = projection(view);
+    expect(first.widgets).toHaveLength(2);
+    view.dispatch({ selection: { anchor: 3 } });
+    expect(projection(view).set).toBe(first.set);
+    const { from, to } = first.widgets[0]!.snapshot;
+    view.dispatch({ selection: { anchor: from, head: to } });
+    const selected = projection(view);
+    expect(selected.set).not.toBe(first.set);
+    expect(selected.widgets[0]!.selected).toBe(true);
+    expect(selected.widgets[0]!.snapshot).toBe(first.widgets[0]!.snapshot);
+    expect(selected.widgets[1]).toBe(first.widgets[1]);
+    view.dispatch({ selection: { anchor: to, head: from } });
+    expect(projection(view).set).toBe(selected.set);
+    view.dispatch({ selection: { anchor: doc.length } });
+    expect(projection(view).widgets[0]!.selected).toBe(false);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('preserves explicit refresh and reconstructs snapshots for source changes', () => {
+    const view = mountView('Before\n\n' + BASIC_TABLE + '\n\nAfter');
+    const initial = projection(view).widgets[0]!;
+    view.dispatch({ effects: refreshInlinePresentation.of(null) });
+    const refreshed = projection(view).widgets[0]!;
+    expect(refreshed.snapshot).toBe(initial.snapshot);
+    expect(refreshed.presentationRefresh).toBeDefined();
+    view.dispatch({ selection: { anchor: refreshed.snapshot.from, head: refreshed.snapshot.to } });
+    const selected = projection(view).widgets[0]!;
+    expect(selected.presentationRefresh).toBe(refreshed.presentationRefresh);
+    view.dispatch({ changes: { from: 0, insert: 'New ' } });
+    const updated = projection(view).widgets[0]!;
+    expect(updated.snapshot).not.toBe(initial.snapshot);
+    expect(updated.snapshot.from).toBe(initial.snapshot.from + 4);
   });
 });

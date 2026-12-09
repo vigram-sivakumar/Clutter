@@ -1,4 +1,6 @@
 import { selectAtomicBlock, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
+import { foldState, syntaxTree } from '@codemirror/language';
 import { Prec, StateEffect, StateField, type EditorState, type Extension, type SelectionRange } from '@codemirror/state';
 import { keymap, type Command, type EditorView, type KeyBinding } from '@codemirror/view';
 
@@ -67,7 +69,9 @@ export const tableDeletionSelectionField = StateField.define<number | null>({
     return null;
   },
   update(value, tr) {
-    if (tr.effects.some(effect => effect.is(setSemanticBlockMode) && effect.value)) return null;
+    if (tr.state.readOnly || tr.docChanged ||
+        tr.effects.some(effect => effect.is(setSemanticBlockMode) && effect.value)) return null;
+    const previous = value;
     for (const effect of tr.effects) {
       if (effect.is(tableDeletionSelectionChanged)) {
         value = effect.value;
@@ -76,26 +80,13 @@ export const tableDeletionSelectionField = StateField.define<number | null>({
     if (value === null) {
       return null;
     }
-    // Any document change invalidates a pending arm outright — including
-    // this same field's own deletion dispatch, which always pairs its
-    // change with an explicit `tableDeletionSelectionChanged.of(null)`
-    // already applied above, so this is never reached for that case; for
-    // every other edit, the previously-armed table's own bounds may no
-    // longer mean what they did, so re-arming from scratch (a fresh
-    // Backspace) is required rather than trying to carry it through.
-    if (tr.docChanged) {
-      return null;
-    }
-    // A selection change (a click, an arrow move) that leaves the armed
-    // table's own adjacent line un-arms it — matches "any other
-    // interaction cancels a pending destructive action" and keeps this
-    // field from silently outliving the one specific position (below or
-    // above) it's valid for.
-    if (tr.selection) {
-      const table = findAllTables(tr.state).find((t) => t.from === value);
-      if (!table || !isCaretAdjacentToTable(tr.state, tr.selection.main, table)) {
-        return null;
-      }
+    // Explicit arming and subsequent selection/parse/fold changes use the
+    // same live eligibility check. A stale or protected target never owns
+    // deletion intent, even if a caller dispatches the effect directly.
+    if (value !== previous || tr.selection ||
+        syntaxTree(tr.startState) !== syntaxTree(tr.state) ||
+        tr.startState.field(foldState, false) !== tr.state.field(foldState, false)) {
+      if (!resolveArmedTable(tr.state, value)) return null;
     }
     return value;
   },
@@ -130,11 +121,21 @@ function isCaretAdjacentToTable(state: EditorState, range: SelectionRange, table
   return isCaretAtLineStartBelowTable(state, range, table) || isCaretJustAboveTable(state, range, table);
 }
 
+/** Resolve only an eligible, unprotected projected table at the exact
+ * armed start, while a single caret still owns its adjacent boundary. */
+function resolveArmedTable(state: EditorState, from: number): TableInfo | null {
+  if (state.readOnly || state.selection.ranges.length !== 1) return null;
+  const table = findAllTables(state).find(candidate => candidate.from === from);
+  if (!table || !isCaretAdjacentToTable(state, state.selection.main, table)) return null;
+  const snapshot = projectableTableSnapshot(state.doc.toString(), table.node);
+  return snapshot && !intersectsSemanticFold(state, snapshot.from, snapshot.to) ? table : null;
+}
+
 /** Resolve a projected table immediately above the caret's line start.
  * Both empty and non-empty lines arm deletion instead of merging. */
 function findTableAboveLineStart(state: EditorState, range: SelectionRange): TableInfo | null {
   if (!range.empty || range.head !== state.doc.lineAt(range.head).from) return null;
-  return findAllTables(state).find((table) => projectableTableSnapshot(state.doc.toString(), table.node) !== null && isCaretAtLineStartBelowTable(state, range, table)) ?? null;
+  return findAllTables(state).find((table) => isCaretAtLineStartBelowTable(state, range, table) && projectableTableSnapshot(state.doc.toString(), table.node) !== null) ?? null;
 }
 
 /** The table whose own first line directly follows the line ending at `pos` — `null` if `pos` isn't at such a line's own end. The Delete-only arming trigger for the "above" direction, mirroring `findTableAboveLineStart`. */
@@ -143,7 +144,7 @@ function findTableBelowLineEnd(state: EditorState, pos: number): TableInfo | nul
   if (pos !== line.to) {
     return null;
   }
-  return findAllTables(state).find((table) => projectableTableSnapshot(state.doc.toString(), table.node) !== null && state.doc.lineAt(table.from).number === line.number + 1) ?? null;
+  return findAllTables(state).find((table) => state.doc.lineAt(table.from).number === line.number + 1 && projectableTableSnapshot(state.doc.toString(), table.node) !== null) ?? null;
 }
 
 /**
@@ -167,14 +168,15 @@ export function tableWholeDeletionKeymap(): Extension {
    * `null` (not `false`) when there's nothing pending, so each caller can
    * fall through to its own direction-specific *arming* trigger instead.
    */
-  function completePendingDeletion(view: EditorView, sel: SelectionRange): boolean | null {
+  function completePendingDeletion(view: EditorView): boolean | null {
     const pending = view.state.field(tableDeletionSelectionField, false) ?? null;
     if (pending === null) {
       return null;
     }
-    const table = findAllTables(view.state).find((t) => t.from === pending);
-    if (!table || !isCaretAdjacentToTable(view.state, sel, table)) {
-      return null;
+    const table = resolveArmedTable(view.state, pending);
+    if (!table) {
+      view.dispatch({ effects: tableDeletionSelectionChanged.of(null) });
+      return true;
     }
     deleteProjectedTable(view, table, tableDeletionSelectionChanged.of(null));
     // Consume the armed gesture even if a root filter refuses the edit.
@@ -183,10 +185,10 @@ export function tableWholeDeletionKeymap(): Extension {
 
   const backspaceCommand: Command = (view) => {
     const sel = view.state.selection.main;
-    if (!sel.empty) {
+    if (view.state.readOnly || view.composing || view.state.selection.ranges.length !== 1 || !sel.empty) {
       return false;
     }
-    const completed = completePendingDeletion(view, sel);
+    const completed = completePendingDeletion(view);
     if (completed !== null) {
       return completed;
     }
@@ -195,16 +197,18 @@ export function tableWholeDeletionKeymap(): Extension {
     const table = findTableAboveLineStart(view.state, sel);
     if (!table) return false;
     if (selectAtomicBlock(view, table.from, table.to)) return true;
-    view.dispatch({ effects: tableDeletionSelectionChanged.of(table.from) });
+    if (resolveArmedTable(view.state, table.from)) {
+      view.dispatch({ effects: tableDeletionSelectionChanged.of(table.from) });
+    }
     return true;
   };
 
   const deleteCommand: Command = (view) => {
     const sel = view.state.selection.main;
-    if (!sel.empty) {
+    if (view.state.readOnly || view.composing || view.state.selection.ranges.length !== 1 || !sel.empty) {
       return false;
     }
-    const completed = completePendingDeletion(view, sel);
+    const completed = completePendingDeletion(view);
     if (completed !== null) {
       return completed;
     }
@@ -217,7 +221,9 @@ export function tableWholeDeletionKeymap(): Extension {
       return false;
     }
     if (selectAtomicBlock(view, table.from, table.to)) return true;
-    view.dispatch({ effects: tableDeletionSelectionChanged.of(table.from) });
+    if (resolveArmedTable(view.state, table.from)) {
+      view.dispatch({ effects: tableDeletionSelectionChanged.of(table.from) });
+    }
     return true;
   };
 
