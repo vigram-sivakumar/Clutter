@@ -58,6 +58,7 @@ import type { GetHeadingSuggestions } from './completionPopup/headingCompletion'
 import type { NoteEmbedAncestry } from './embed/noteEmbedAncestry';
 import type { OnOpenNoteEmbedMenu, FoldStatePersistence } from './embed/NoteEmbedWidget';
 import { tableBoundaryNavigation } from './table/tableBoundaryNavigation';
+import { caretNavigation, mediaCaretNavigation } from './caretNavigation';
 import { tableDeletionSelectionField, tableWholeDeletionKeymap } from './table/tableDeletionSelection';
 import type { OnTableHandleMenuChange } from './table/tableHandleMenuSync';
 import { externalPasteNormalization } from './paste/externalPaste';
@@ -329,6 +330,8 @@ function buildModeExtensions(options: BuildEditorExtensionsOptions, selectableRo
     // Root selection and editable clipboard guards run after structural
     // normalization and before the existing final table endpoint filter.
     semanticBlockSelection(),
+    caretNavigation,
+    mediaCaretNavigation,
     markdownEnterKeymap(),
     markdownIndentKeymap(),
     orderedListStructuralNormalization(),

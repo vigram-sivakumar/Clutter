@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { history, undo, redo, undoDepth, redoDepth } from '@codemirror/commands';
-import { EditorState, StateEffect, Transaction } from '@codemirror/state';
+import { EditorSelection, EditorState, StateEffect, Transaction } from '@codemirror/state';
 import { codeFolding, foldEffect } from '@codemirror/language';
 import { BlockType, EditorView, runScopeHandlers } from '@codemirror/view';
 import { buildEditorExtensions, buildSwitchableEditorExtensions, switchEditorMode, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
@@ -1429,5 +1429,85 @@ describe('independent embed insertion selection intent', () => {
     expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
     expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(source);
     expect(view.state.doc.toString()).toBe(source + '\n\nAfter');
+  });
+});
+
+
+describe('normal caret navigation across rendered blocks', () => {
+  const media = ['![[Other Note]]', '![[missing.png]]', '![[missing.pdf]]', '![[invalid.zzz]]', '![alt](https://example.test/image.png)'];
+  function press(view: EditorView, key: string): boolean {
+    view.focus();
+    return runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }), 'editor');
+  }
+
+  it.each(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'])('skips consecutive media lines with %s without selecting blocks', key => {
+    const source = ['Before', ...media, 'After text'].join('\n');
+    const view = mount(source);
+    const forward = key === 'ArrowRight' || key === 'ArrowDown';
+    const vertical = key === 'ArrowDown' || key === 'ArrowUp';
+    const beforeEnd = 'Before'.length;
+    const afterStart = source.indexOf('After text');
+    const start = vertical ? (forward ? 2 : afterStart + 2) : (forward ? beforeEnd : afterStart);
+    const target = vertical ? (forward ? afterStart + 2 : 2) : (forward ? afterStart : beforeEnd);
+    // jsdom cannot measure actual widget heights. Stub the native motion
+    // result; the source-backed skip policy itself runs through live wiring.
+    if (vertical) {
+      vi.spyOn(view, 'coordsAtPos').mockReturnValue(null);
+      vi.spyOn(view, 'moveVertically').mockReturnValue(EditorSelection.cursor(target));
+    }
+    view.dispatch({ selection: { anchor: start } });
+    expect(press(view, key)).toBe(true);
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(view.state.selection.main.head).toBe(target);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each(['ArrowRight', 'ArrowLeft'])('does not create lines when media reaches the document edge (%s)', key => {
+    const forward = key === 'ArrowRight';
+    const source = forward ? 'Text\n![[Missing]]' : '![[Missing]]\nText';
+    const view = mount(source);
+    const pos = forward ? 4 : source.indexOf('Text');
+    view.dispatch({ selection: { anchor: pos } });
+    expect(press(view, key)).toBe(true);
+    expect(view.state.selection.main.head).toBe(pos);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+
+  it('does not skip explicitly revealed media source or mixed inline prose', () => {
+    const source = 'Before\n![[Missing]]\nAfter';
+    const view = mount(source);
+    const from = source.indexOf('![[');
+    view.dispatch({ selection: { anchor: 6 }, effects: setImageUiState.of({
+      from, to: from + '![[Missing]]'.length, state: { ...DEFAULT_IMAGE_UI_STATE, revealed: true },
+    }) });
+    expect(press(view, 'ArrowRight')).toBe(false);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    const mixed = mount('Before ![alt](https://example.test/image.png) after');
+    mixed.dispatch({ selection: { anchor: 3 } });
+    expect(press(mixed, 'ArrowRight')).toBe(false);
+  });
+
+  it('enters a table after skipping a concealed embed', () => {
+    const source = 'Before\n![[Missing]]\n| A | B |\n| --- | --- |\n| 1 | 2 |\n';
+    const view = mount(source);
+    view.dispatch({ selection: { anchor: 6 } });
+    expect(press(view, 'ArrowRight')).toBe(true);
+    const nested = view.plugin(tableCellEditor)?.nested;
+    expect(nested?.state.doc.toString()).toBe('A');
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe(source);
+  });
+
+  it('lands at fenced code rather than skipping it', () => {
+    const source = 'Before\n![[Missing]]\n```js\ncode\n```\nAfter';
+    const view = mount(source);
+    view.dispatch({ selection: { anchor: 6 } });
+    expect(press(view, 'ArrowRight')).toBe(true);
+    expect(view.state.selection.main.head).toBe(source.indexOf('```'));
+    expect(inSemanticBlockMode(view.state)).toBe(false);
   });
 });

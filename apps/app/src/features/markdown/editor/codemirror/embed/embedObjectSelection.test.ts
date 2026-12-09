@@ -53,13 +53,18 @@ function addRenderedEmbedMarker(view: EditorView, from: number): HTMLElement {
   return marker;
 }
 
+/** Select explicitly, rather than depending on the retired caret-arrow admission. */
+function selectRendered(view: EditorView, from: number): void {
+  selectEmbedObject(view, from, view.state.doc.lineAt(from).to);
+}
+
 describe('embedObjectSelectionKeymap', () => {
-  it('selects the whole rendered embed on ArrowRight, then moves past it on the next ArrowRight', () => {
+  it('moves past an explicitly selected embed on ArrowRight', () => {
     const doc = '![[image.png]]';
     const view = mount(doc);
     const marker = addRenderedEmbedMarker(view, 0);
 
-    press(view, 'ArrowRight');
+    selectRendered(view, 0);
 
     expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 0, to: doc.length });
     expect(marker.classList.contains('cm-embed-object-selected')).toBe(true);
@@ -74,7 +79,7 @@ describe('embedObjectSelectionKeymap', () => {
     expect(marker.classList.contains('cm-embed-object-selected')).toBe(false);
   });
 
-  it('selects an embed in one ArrowRight press from the preceding line boundary', () => {
+  it('moves after an explicitly selected embed', () => {
     const embed = '![[note]]';
     const doc = `above\n${embed}\nbelow`;
     const embedFrom = 'above'.length + 1;
@@ -82,7 +87,7 @@ describe('embedObjectSelectionKeymap', () => {
     const view = mount(doc, 'above'.length);
     const marker = addRenderedEmbedMarker(view, embedFrom);
 
-    press(view, 'ArrowRight');
+    selectRendered(view, embedFrom);
 
     expect(view.state.field(embedObjectSelectionField)).toEqual({ from: embedFrom, to: embedTo });
     expect(marker.classList.contains('cm-embed-object-selected')).toBe(true);
@@ -94,7 +99,7 @@ describe('embedObjectSelectionKeymap', () => {
     expect(view.state.doc.toString()).toBe(doc);
   });
 
-  it('selects an embed in one ArrowLeft press from the following line boundary', () => {
+  it('moves before an explicitly selected embed', () => {
     const embed = '![[note]]';
     const doc = `above\n${embed}\nbelow`;
     const embedFrom = 'above'.length + 1;
@@ -102,7 +107,7 @@ describe('embedObjectSelectionKeymap', () => {
     const view = mount(doc, embedTo + 1);
     const marker = addRenderedEmbedMarker(view, embedFrom);
 
-    press(view, 'ArrowLeft');
+    selectRendered(view, embedFrom);
 
     expect(view.state.field(embedObjectSelectionField)).toEqual({ from: embedFrom, to: embedTo });
     expect(marker.classList.contains('cm-embed-object-selected')).toBe(true);
@@ -121,7 +126,7 @@ describe('embedObjectSelectionKeymap', () => {
     const view = mount(doc, embedFrom);
     addRenderedEmbedMarker(view, embedFrom);
 
-    press(view, 'ArrowRight');
+    selectRendered(view, embedFrom);
     expect(view.state.field(embedObjectSelectionField)).toEqual({
       from: embedFrom,
       to: embedFrom + embed.length,
@@ -138,7 +143,7 @@ describe('embedObjectSelectionKeymap', () => {
     const embed = '![[image.png]]';
     const view = mount(embed);
     addRenderedEmbedMarker(view, 0);
-    press(view, 'ArrowRight');
+    selectRendered(view, 0);
     press(view, 'Enter');
 
     expect(view.state.doc.toString()).toBe(`${embed}\n`);
@@ -153,7 +158,7 @@ describe('embedObjectSelectionKeymap', () => {
     const view = mount(doc, embedFrom);
     addRenderedEmbedMarker(view, embedFrom);
 
-    press(view, 'ArrowRight');
+    selectRendered(view, embedFrom);
     press(view, 'Backspace');
 
     expect(view.state.field(embedObjectSelectionField)).toBeNull();
@@ -168,7 +173,7 @@ describe('embedObjectSelectionKeymap', () => {
     const view = mount(doc, embedFrom);
     addRenderedEmbedMarker(view, embedFrom);
 
-    press(view, 'ArrowRight');
+    selectRendered(view, embedFrom);
     press(view, 'Delete');
 
     expect(view.state.field(embedObjectSelectionField)).toBeNull();
@@ -183,7 +188,7 @@ describe('embedObjectSelectionKeymap', () => {
     const view = mount(doc, embedFrom);
     const marker = addRenderedEmbedMarker(view, embedFrom);
 
-    press(view, 'ArrowRight');
+    selectRendered(view, embedFrom);
     expect(view.state.field(embedObjectSelectionField)).toEqual({
       from: embedFrom,
       to: embedFrom + embed.length,
@@ -199,35 +204,25 @@ describe('embedObjectSelectionKeymap', () => {
     expect(view.state.doc.toString()).toBe(doc);
   });
 
-  it('selects an embed when ArrowDown moves vertically into its rendered block', () => {
+  it('does not arm object selection from a plain ArrowDown caret gesture', () => {
     const doc = 'above\n![[image.png]]\nbelow';
     const embedFrom = 'above\n'.length;
     const view = mount(doc, 'above'.length);
     const marker = addRenderedEmbedMarker(view, embedFrom);
-
     press(view, 'ArrowDown');
-
-    expect(view.state.field(embedObjectSelectionField)).toEqual({
-      from: embedFrom,
-      to: embedFrom + '![[image.png]]'.length,
-    });
-    expect(marker.classList.contains('cm-embed-object-selected')).toBe(true);
+    expect(view.state.field(embedObjectSelectionField)).toBeNull();
+    expect(marker.classList.contains('cm-embed-object-selected')).toBe(false);
     expect(view.state.doc.toString()).toBe(doc);
   });
 
-  it('selects an embed when ArrowUp moves vertically into its rendered block', () => {
+  it('does not arm object selection from a plain ArrowUp caret gesture', () => {
     const doc = 'above\n![[image.png]]\nbelow';
     const embedFrom = 'above\n'.length;
     const view = mount(doc, doc.length);
     const marker = addRenderedEmbedMarker(view, embedFrom);
-
     press(view, 'ArrowUp');
-
-    expect(view.state.field(embedObjectSelectionField)).toEqual({
-      from: embedFrom,
-      to: embedFrom + '![[image.png]]'.length,
-    });
-    expect(marker.classList.contains('cm-embed-object-selected')).toBe(true);
+    expect(view.state.field(embedObjectSelectionField)).toBeNull();
+    expect(marker.classList.contains('cm-embed-object-selected')).toBe(false);
     expect(view.state.doc.toString()).toBe(doc);
   });
 
@@ -240,7 +235,7 @@ describe('embedObjectSelectionKeymap', () => {
     const firstMarker = addRenderedEmbedMarker(view, 0);
     const secondMarker = addRenderedEmbedMarker(view, secondFrom);
 
-    press(view, 'ArrowRight');
+    selectRendered(view, 0);
     expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 0, to: first.length });
 
     press(view, 'ArrowDown');
@@ -259,7 +254,7 @@ describe('embedObjectSelectionKeymap', () => {
     const view = mount(doc, embedFrom);
     addRenderedEmbedMarker(view, embedFrom);
 
-    press(view, 'ArrowRight');
+    selectRendered(view, embedFrom);
     expect(view.state.field(embedObjectSelectionField)).toEqual({
       from: embedFrom,
       to: embedFrom + '![[note]]'.length,
@@ -279,7 +274,7 @@ describe('embedObjectSelectionKeymap', () => {
     const view = mount(doc, embedTo);
     addRenderedEmbedMarker(view, embedFrom);
 
-    press(view, 'ArrowLeft');
+    selectRendered(view, embedFrom);
     expect(view.state.field(embedObjectSelectionField)).not.toBeNull();
 
     press(view, 'ArrowDown');
@@ -289,7 +284,7 @@ describe('embedObjectSelectionKeymap', () => {
     expect(view.state.doc.toString()).toBe(doc);
   });
 
-  it('moves through an intervening editable line from one embed to the next', () => {
+  it('allows explicit selection of another embed after exiting to editable text', () => {
     const first = '![[first]]';
     const middle = 'editable text';
     const second = '![[second]]';
@@ -299,14 +294,14 @@ describe('embedObjectSelectionKeymap', () => {
     const firstMarker = addRenderedEmbedMarker(view, 0);
     const secondMarker = addRenderedEmbedMarker(view, secondFrom);
 
-    press(view, 'ArrowRight');
+    selectRendered(view, 0);
     expect(view.state.field(embedObjectSelectionField)).toEqual({ from: 0, to: first.length });
 
     press(view, 'ArrowDown');
     expect(view.state.field(embedObjectSelectionField)).toBeNull();
     expect(view.state.selection.main.head).toBe(first.length + 1);
 
-    press(view, 'ArrowDown');
+    selectRendered(view, secondFrom);
     expect(view.state.field(embedObjectSelectionField)).toEqual({
       from: secondFrom,
       to: secondFrom + second.length,
@@ -318,7 +313,7 @@ describe('embedObjectSelectionKeymap', () => {
   it('clears the visual selection when the pointer moves outside this editor', () => {
     const view = mount('![[note]]');
     const marker = addRenderedEmbedMarker(view, 0);
-    press(view, 'ArrowRight');
+    selectRendered(view, 0);
     expect(marker.classList.contains('cm-embed-object-selected')).toBe(true);
 
     document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
@@ -399,7 +394,7 @@ describe('embedObjectSelectionKeymap', () => {
     const view = mount(doc);
     addRenderedEmbedMarker(view, 0);
 
-    press(view, 'ArrowRight');
+    selectRendered(view, 0);
     press(view, 'Escape');
 
     expect(view.state.field(embedObjectSelectionField)).toBeNull();

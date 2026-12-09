@@ -1,4 +1,5 @@
 import { Prec, type Extension } from '@codemirror/state';
+import { caretBlockNavigation, caretNavigation } from '../caretNavigation';
 import { keymap, type Command, type EditorView, type KeyBinding } from '@codemirror/view';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { projectableTableSnapshot } from '../table-engine/tableModel';
@@ -9,81 +10,21 @@ function enterCellOf(view: EditorView, table: TableInfo, row: number, col: numbe
   return view.plugin(tableCellEditor)?.enterCell(table.from, { row, col }, cursorAt) ?? false;
 }
 
-function lastCell(table: TableInfo, view: EditorView): { rowIndex: number; columnIndex: number } | null {
-  const snapshot = projectableTableSnapshot(view.state.doc.toString(), table.node);
-  return snapshot ? { rowIndex: snapshot.model.rows.length, columnIndex: snapshot.model.header.length - 1 } : null;
-}
-
-/** Arrow keys enter a projected table only from its adjacent root line. */
+/** The table contributes entry at its real source boundary; the shared
+ * caret owner decides when that boundary has been reached. */ 
 export function tableBoundaryNavigation(): Extension {
-  const lastVisibleLine = (view: EditorView, table: TableInfo): number =>
-    view.state.doc.lineAt(table.to).number;
-  const arrowDown: Command = (view) => {
-    const sel = view.state.selection.main;
-    if (!sel.empty) {
-      return false;
-    }
-    const line = view.state.doc.lineAt(sel.head);
-    for (const table of findAllTables(view.state)) {
-      if (view.state.doc.lineAt(table.from).number === line.number + 1) {
-        return enterCellOf(view, table, 0, 0, 'start');
-      }
-    }
-    return false;
-  };
-
-  const arrowUp: Command = (view) => {
-    const sel = view.state.selection.main;
-    if (!sel.empty) {
-      return false;
-    }
-    const line = view.state.doc.lineAt(sel.head);
-    for (const table of findAllTables(view.state)) {
-      if (lastVisibleLine(view, table) === line.number - 1) {
-        const target = lastCell(table, view);
-        return target ? enterCellOf(view, table, target.rowIndex, 0, 'start') : false;
-      }
-    }
-    return false;
-  };
-
-  const arrowRight: Command = (view) => {
-    const sel = view.state.selection.main;
-    if (!sel.empty) {
-      return false;
-    }
-    const line = view.state.doc.lineAt(sel.head);
-    if (sel.head !== line.to) {
-      return false;
-    }
-    for (const table of findAllTables(view.state)) {
-      if (view.state.doc.lineAt(table.from).number === line.number + 1) {
-        return enterCellOf(view, table, 0, 0, 'start');
-      }
-    }
-    return false;
-  };
-
-  const arrowLeft: Command = (view) => {
-    const sel = view.state.selection.main;
-    if (!sel.empty) {
-      return false;
-    }
-    const line = view.state.doc.lineAt(sel.head);
-    if (sel.head !== line.from) {
-      return false;
-    }
-    for (const table of findAllTables(view.state)) {
-      if (lastVisibleLine(view, table) === line.number - 1) {
-        const target = lastCell(table, view);
-        if (!target) {
-          return false;
-        }
-        return enterCellOf(view, table, target.rowIndex, target.columnIndex, 'end');
-      }
-    }
-    return false;
-  };
+  const entry = caretBlockNavigation.of((view, line, direction) => {
+    const forward = direction === 'right' || direction === 'down';
+    const table = findAllTables(view.state).find(candidate =>
+      view.state.doc.lineAt(forward ? candidate.from : candidate.to).number === line.number);
+    if (!table) return null;
+    const snapshot = projectableTableSnapshot(view.state.doc.toString(), table.node);
+    if (!snapshot) return null;
+    return { kind: 'enter', enter: current => enterCellOf(current, table,
+      forward ? 0 : snapshot.model.rows.length,
+      direction === 'left' ? snapshot.model.header.length - 1 : 0,
+      direction === 'left' ? 'end' : 'start') };
+  });
 
   const enterSelectedTable: Command = view => {
     if (view.state.readOnly) return false;
@@ -102,11 +43,7 @@ export function tableBoundaryNavigation(): Extension {
 
   const bindings: readonly KeyBinding[] = [
     { key: 'Enter', run: enterSelectedTable },
-    { key: 'ArrowDown', run: arrowDown },
-    { key: 'ArrowUp', run: arrowUp },
-    { key: 'ArrowRight', run: arrowRight },
-    { key: 'ArrowLeft', run: arrowLeft },
   ];
 
-  return Prec.highest(keymap.of(bindings));
+  return [caretNavigation, entry, Prec.highest(keymap.of(bindings))];
 }

@@ -226,56 +226,19 @@ export function embedObjectSelectionKeymap(): Extension {
     return view.state.field(embedObjectSelectionField, false) !== null;
   };
 
-  const selectAdjacentEmbed = (direction: 'left' | 'right'): Command => (view) => {
-    if (view.state.readOnly) return false;
-    const selected = view.state.field(embedObjectSelectionField, false) ?? null;
-    if (selected) return moveOutOfSelection(direction === 'left' ? 'before' : 'after')(view);
-
-    const position = view.state.selection.main.head;
-    if (!view.state.selection.main.empty) return false;
-    const { doc } = view.state;
-    const crossesLineBoundary =
-      direction === 'right'
-        ? position < doc.length && doc.sliceString(position, position + 1) === '\n'
-        : position > 0 && doc.sliceString(position - 1, position) === '\n';
-    const candidates: EmbedObjectSelection[] = [];
-    syntaxTree(view.state).iterate({
-      from: Math.max(0, position - 1),
-      to: Math.min(doc.length, position + 2),
-      enter(node) {
-        if (node.name !== 'Embed') return;
-        const atBoundary =
-          direction === 'right'
-            ? node.from === position || (crossesLineBoundary && node.from === position + 1)
-            : node.to === position || (crossesLineBoundary && node.to === position - 1);
-        if (atBoundary && findRenderedEmbed(view, node.from)) {
-          candidates.push({ from: node.from, to: node.to });
-        }
-      },
-    });
-    if (!candidates[0]) return false;
-    selectEmbedObject(view, candidates[0].from, candidates[0].to);
-    return true;
-  };
-
-  // Vertical navigation is based on document lines, not a guessed screen
-  // coordinate. A rendered embed occupies its source line as one block.
+  // Explicit object selection retains its compatibility navigation.
+  // Ordinary carets never enter this selection owner through arrows.
   const selectVerticallyAdjacentEmbed = (direction: 'up' | 'down'): Command => (view) => {
     if (view.state.readOnly) return false;
     const selected = view.state.field(embedObjectSelectionField, false) ?? null;
-    const currentLineNumber = selected
-      ? view.state.doc.lineAt(direction === 'down' ? selected.to : selected.from).number
-      : view.state.doc.lineAt(view.state.selection.main.head).number;
-    if (!selected && !view.state.selection.main.empty) return false;
-
-    const targetLineNumber = currentLineNumber + (direction === 'down' ? 1 : -1);
-    const adjacentEmbed = findRenderedEmbedOnLine(view, targetLineNumber);
+    if (!selected) return false;
+    const currentLineNumber = view.state.doc.lineAt(direction === 'down' ? selected.to : selected.from).number;
+    const adjacentEmbed = findRenderedEmbedOnLine(view, currentLineNumber + (direction === 'down' ? 1 : -1));
     if (adjacentEmbed) {
       selectEmbedObject(view, adjacentEmbed.from, adjacentEmbed.to);
       return true;
     }
-    if (selected) return moveOutOfSelection(direction === 'up' ? 'before' : 'after')(view);
-    return false;
+    return moveOutOfSelection(direction === 'up' ? 'before' : 'after')(view);
   };
 
   const clearSelection: Command = (view) => {
@@ -288,8 +251,8 @@ export function embedObjectSelectionKeymap(): Extension {
   const bindings: readonly KeyBinding[] = [
     { key: 'Backspace', run: deleteOrSelectEmbed('backspace') },
     { key: 'Delete', run: deleteOrSelectEmbed('delete') },
-    { key: 'ArrowLeft', run: selectAdjacentEmbed('left') },
-    { key: 'ArrowRight', run: selectAdjacentEmbed('right') },
+    { key: 'ArrowLeft', run: moveOutOfSelection('before') },
+    { key: 'ArrowRight', run: moveOutOfSelection('after') },
     { key: 'ArrowUp', run: selectVerticallyAdjacentEmbed('up') },
     { key: 'ArrowDown', run: selectVerticallyAdjacentEmbed('down') },
     { key: 'Shift-Enter', run: ignoreShiftEnterOnSelectedEmbed },
