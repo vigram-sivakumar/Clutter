@@ -1,11 +1,11 @@
 import { ensureSyntaxTree, foldedRanges, syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import { EditorSelection, type EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import { isStandaloneEmbed } from '../embed/embedBlockBoundaries';
-import { lineOwnsListIndent } from '../list/listLineOwnership';
+import { lastOwnedListLine } from '../list/listLineOwnership';
+import { sourceLineBoundaries, type SourceLineBoundaries } from '../blockOwnership/sourceLineBoundaries';
 
 /**
- * Experimental source-range resolver. Root Markdown remains the sole
+ * Canonical source-range resolver. Root Markdown remains the sole
  * authority; these ranges are disposable reads of the current parse.
  * No view state, DOM, block IDs, mutation or second selection owner.
  */
@@ -55,72 +55,42 @@ export function semanticBlocks(state: EditorState): readonly SemanticBlockRange[
     result.push(unit);
     return true;
   }
+  /** Emit the ordinary physical-line units of a parsed text span.
+   * Explicit hard breaks and syntax spanning the boundary join lines.
+   * Blank separators remain source, not manufactured selectable blocks.
+   * Standalone media are atomic only when no protected join owns them.
+   */
+  function appendText(first: number, last: number, facts: SourceLineBoundaries): boolean {
+    for (let n = first; n <= last;) {
+      const line = state.doc.line(n);
+      let end = n;
+      while (end < last && facts.joinedAfter.has(end)) end++;
+      if (line.text.trim() || end > n) {
+        const kind = end === n ? facts.standaloneMedia.get(n) ?? 'Paragraph' : 'Paragraph';
+        if (!push({ from: line.from, to: state.doc.line(end).to, kind })) return false;
+      }
+      n = end + 1;
+    }
+    return true;
+  }
   function append(node: SyntaxNode): boolean {
     if (!ROOT_KINDS.has(node.name)) return false;
     const unit = wholeLines(state, node);
     if (!unit) return false;
-    if (node.name === 'ListItem') {
-      // CommonMark may lazily absorb the next unindented rendered embed
-      // into the preceding task/list item's paragraph. Visual ownership
-      // follows the established list-indent and standalone-media rules,
-      // not merely that parse ancestry. Preserve every genuinely owned
-      // continuation/descendant; split only a detached trailing suffix.
-      const first = state.doc.lineAt(unit.from);
-      const last = state.doc.lineAt(unit.to - 1);
-      let lastOwned = first.number;
-      for (let n = first.number + 1; n <= last.number; n++) {
-        const line = state.doc.line(n);
-        if (line.text.trim() && lineOwnsListIndent(state, node, line)) lastOwned = n;
-      }
-      const media: SemanticBlockRange[] = [];
-      if (lastOwned < last.number) {
-        const from = state.doc.line(lastOwned + 1).from;
-        tree.iterate({ from, to: unit.to, enter(child) {
-          if (child.name !== 'Embed' && child.name !== 'Image') return;
-          if (child.from < from || child.to > unit.to || !isStandaloneEmbed(state, child)) return;
-          const line = wholeLines(state, child.node);
-          if (line) media.push(line);
-          return false;
-        } });
-      }
-      if (!media.length) return push(unit);
-      // Ignore only separator whitespace at the edges; the final global
-      // coverage check still requires every non-whitespace byte.
-      const pushText = (from: number, to: number, kind: string): boolean => {
-        if (from >= to) return true;
-        let start = state.doc.lineAt(from).number;
-        let end = state.doc.lineAt(to - 1).number;
-        while (start <= end && !state.doc.line(start).text.trim()) start++;
-        while (end >= start && !state.doc.line(end).text.trim()) end--;
-        return start > end || push({ from: state.doc.line(start).from,
-          to: state.doc.line(end).to, kind });
-      };
-      let start = unit.from;
-      for (const line of media) {
-        if (line.from < start || !pushText(start, line.from - 1,
-            start === unit.from ? 'ListItem' : 'Paragraph') || !push(line)) return false;
-        start = line.to + 1;
-      }
-      return pushText(start, unit.to, 'Paragraph');
-    }
-    if (node.name !== 'Paragraph') return push(unit);
+    if (node.name !== 'ListItem' && node.name !== 'Paragraph') return push(unit);
+    const first = state.doc.lineAt(unit.from).number;
+    const last = state.doc.lineAt(unit.to - 1).number;
+    const facts = sourceLineBoundaries(state, node);
+    if (node.name === 'Paragraph') return appendText(first, last, facts);
 
-    // A CommonMark paragraph can contain several standalone media
-    // lines with no blank separators. The existing standalone predicate
-    // establishes physical ownership; mixed-line source stays within
-    // the paragraph. Never split nested inline constructs.
-    let start = unit.from;
-    for (let child = node.firstChild; child; child = child.nextSibling) {
-      if ((child.name !== 'Embed' && child.name !== 'Image') ||
-          !isStandaloneEmbed(state, child)) continue;
-      const line = wholeLines(state, child);
-      if (!line || line.from < start || line.to > unit.to) return false;
-      if (start < line.from &&
-          !push({ from: start, to: line.from - 1, kind: 'Paragraph' })) return false;
-      if (!push(line)) return false;
-      start = line.to + 1;
-    }
-    return start > unit.to || push({ from: start, to: unit.to, kind: 'Paragraph' });
+    // The parsed ListItem is an upper bound. Preserve its genuine
+    // continuation/descendants and any protected cross-line syntax.
+    // Its detached trailing prose no longer inherits list ownership
+    // simply because CommonMark's lazy continuation admits it.
+    let owned = lastOwnedListLine(state, node);
+    while (owned < last && facts.joinedAfter.has(owned)) owned++;
+    if (!push({ from: unit.from, to: state.doc.line(owned).to, kind: 'ListItem' })) return false;
+    return appendText(owned + 1, last, facts);
   }
   for (let node = root.firstChild; node; node = node.nextSibling) {
     if (node.name === 'BulletList' || node.name === 'OrderedList' || node.name === 'EmojiList') {
