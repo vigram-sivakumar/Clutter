@@ -1,150 +1,10 @@
-import { ensureSyntaxTree, foldedRanges, syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
+import { ensureSyntaxTree, foldedRanges } from '@codemirror/language';
 import { EditorSelection, type EditorState } from '@codemirror/state';
-import type { SyntaxNode } from '@lezer/common';
-import { ownedListEndLine, sourceLineBoundaries, type SourceLineBoundaries } from '../blockOwnership/sourceLineBoundaries';
+import { blockIndexAt, semanticBlocks, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 
-/**
- * Canonical source-range resolver. Root Markdown remains the sole
- * authority; these ranges are disposable reads of the current parse.
- * No view state, DOM, block IDs, mutation or second selection owner.
- */
-export interface SemanticBlockRange {
-  readonly from: number;
-  readonly to: number;
-  readonly kind: string;
-}
-
-const ROOT_KINDS = new Set([
-  'Paragraph', 'ATXHeading1', 'ATXHeading2', 'ATXHeading3',
-  'ATXHeading4', 'ATXHeading5', 'ATXHeading6', 'SetextHeading1',
-  'SetextHeading2', 'Blockquote', 'ClutterQuote', 'FencedCode',
-  'CodeBlock', 'HorizontalRule', 'LabeledHorizontalRule',
-  'WavyHorizontalRule', 'DoubleHorizontalRule', 'DottedHorizontalRule',
-  'Table', 'EmojiList', 'HTMLBlock', 'LinkReference', 'ListItem',
-]);
-
-/**
- * A source unit owns indentation/trailing spaces on its own physical
- * lines, but not the separator newline after its last line. Do not
- * expand across a sibling or guess ownership of mixed-line syntax.
- */
-function wholeLines(state: EditorState, node: SyntaxNode): SemanticBlockRange | null {
-  if (node.from >= node.to || node.to > state.doc.length) return null;
-  const first = state.doc.lineAt(node.from);
-  const last = state.doc.lineAt(node.to - 1);
-  if (!/^[ \t]*$/.test(state.doc.sliceString(first.from, node.from))) return null;
-  if (node.to < last.to && !/^[ \t]*$/.test(state.doc.sliceString(node.to, last.to))) return null;
-  if (first.from >= last.to) return null;
-  return { from: first.from, to: last.to, kind: node.name };
-}
-
-/** Null is an unavailable/ambiguous parse, not an empty document. */
-const blockCache = new WeakMap<ReturnType<typeof syntaxTree>, { doc: EditorState['doc']; blocks: readonly SemanticBlockRange[] | null }>();
-
-export function semanticBlocks(state: EditorState): readonly SemanticBlockRange[] | null {
-  if (!syntaxTreeAvailable(state, state.doc.length)) return null;
-  const tree = syntaxTree(state);
-  const cached = blockCache.get(tree);
-  if (cached?.doc === state.doc) return cached.blocks;
-  // Cache completed but unsupported partitions as well. Spacing asks
-  // repeatedly during a full-document layout pass, and a failed
-  // partition must not trigger a fresh scan for every physical line.
-  const blocks = buildSemanticBlocks(state, tree.topNode);
-  blockCache.set(tree, { doc: state.doc, blocks });
-  return blocks;
-}
-
-function buildSemanticBlocks(state: EditorState, root: SyntaxNode): readonly SemanticBlockRange[] | null {
-  if (root.name !== 'Document' || root.to !== state.doc.length) return null;
-  const result: SemanticBlockRange[] = [];
-  function push(unit: SemanticBlockRange): boolean {
-    if (unit.from >= unit.to || (result.length && result[result.length - 1]!.to >= unit.from)) return false;
-    result.push(unit);
-    return true;
-  }
-  /** Emit the ordinary physical-line units of a parsed text span.
-   * Explicit hard breaks and syntax spanning the boundary join lines.
-   * Empty physical lines are added by the final source coverage pass.
-   * Standalone media are atomic only when no protected join owns them.
-   */
-  function appendText(first: number, last: number, facts: SourceLineBoundaries): boolean {
-    for (let n = first; n <= last;) {
-      const line = state.doc.line(n);
-      let end = n;
-      while (end < last && facts.joinedAfter.has(end)) end++;
-      if (line.text.trim() || end > n) {
-        const kind = end === n ? facts.standaloneMedia.get(n) ?? 'Paragraph' : 'Paragraph';
-        if (!push({ from: line.from, to: state.doc.line(end).to, kind })) return false;
-      }
-      n = end + 1;
-    }
-    return true;
-  }
-  function append(node: SyntaxNode): boolean {
-    if (!ROOT_KINDS.has(node.name)) return false;
-    const unit = wholeLines(state, node);
-    if (!unit) return false;
-    if (node.name !== 'ListItem' && node.name !== 'Paragraph') return push(unit);
-    const first = state.doc.lineAt(unit.from).number;
-    const last = state.doc.lineAt(unit.to - 1).number;
-    const facts = sourceLineBoundaries(state, node);
-    if (node.name === 'Paragraph') return appendText(first, last, facts);
-
-    // The parsed ListItem is an upper bound. Preserve its genuine
-    // continuation/descendants and any protected cross-line syntax.
-    // Its detached trailing prose no longer inherits list ownership
-    // simply because CommonMark's lazy continuation admits it.
-    const owned = ownedListEndLine(state, node, facts);
-    if (!push({ from: unit.from, to: state.doc.line(owned).to, kind: 'ListItem' })) return false;
-    return appendText(owned + 1, last, facts);
-  }
-  for (let node = root.firstChild; node; node = node.nextSibling) {
-    if (node.name === 'BulletList' || node.name === 'OrderedList' || node.name === 'EmojiList') {
-      // Each top-level item owns its continuation and descendants.
-      // Never independently include a nested item inside that range.
-      let count = 0;
-      for (let item = node.firstChild; item; item = item.nextSibling) {
-        if (item.name !== 'ListItem' || !append(item)) return null;
-        count++;
-      }
-      if (!count) return null;
-    } else if (!append(node)) return null;
-  }
-  // Fill only actual unowned physical whitespace lines. Do not split
-  // blank lines inside an atomic/structural unit. A zero-width line is
-  // represented by a native cursor plus explicit semantic intent.
-  // The one implicit line of an entirely empty document is not source.
-  const complete: SemanticBlockRange[] = [];
-  let index = 0;
-  for (let n = 1; n <= state.doc.lines;) {
-    const line = state.doc.line(n);
-    const unit = result[index];
-    if (unit?.from === line.from) {
-      complete.push(unit);
-      index++;
-      n = state.doc.lineAt(unit.to - 1).number + 1;
-      continue;
-    }
-    if (!/^[ \t]*$/.test(line.text)) return null;
-    if (state.doc.length) complete.push({ from: line.from, to: line.to, kind: 'BlankLine' });
-    n++;
-  }
-  return index === result.length ? complete : null;
-}
-
-export function blockIndexAt(blocks: readonly SemanticBlockRange[], pos: number): number {
-  // Canonical units are ordered and disjoint. Spacing, navigation and
-  // pointer consumers can query them without a full linear scan.
-  let low = 0, high = blocks.length - 1;
-  while (low <= high) {
-    const index = (low + high) >>> 1;
-    const block = blocks[index]!;
-    if (pos < block.from) high = index - 1;
-    else if (pos > block.to) low = index + 1;
-    else return index;
-  }
-  return -1;
-}
+// Existing callers retain the same canonical API. Source facts live
+// below selection admission; spacing never needs a selection module.
+export { blockIndexAt, semanticBlocks, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 
 export function intersectsSemanticFold(state: EditorState, from: number, to: number): boolean {
   let result = false;
@@ -223,7 +83,7 @@ export function toggleSemanticBlock(state: EditorState, position: number): Edito
   if (!target) return null;
   const next = selected.includes(target) ? selected.filter(block => block !== target) : [...selected, target];
   // The view-level toggle owner handles final-member dismissal; this
-  // resolver never manufactures an empty semantic range.
+  // resolver never manufactures a selection with no members.
   if (!next.length) return null;
   return selectionForBlocks(state, next, next.includes(target) ? target : next[next.length - 1]!);
 }

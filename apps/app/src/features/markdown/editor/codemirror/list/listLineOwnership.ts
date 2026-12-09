@@ -1,6 +1,6 @@
 import { countColumn, type EditorState, type Line } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import { listItemMarker, separatorRangeAfter } from './listMarkerDecoration';
+import { listItemMarker, separatorRangeAfter } from '../blockOwnership/listMarkerSource';
 
 export function firstNonWhitespaceOffset(text: string): number {
   return text.length - text.trimStart().length;

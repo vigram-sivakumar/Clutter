@@ -10,15 +10,8 @@ import { listItemMarker, isListItemNode } from '../list/listMarkerDecoration';
 import { isQuoteNodeName, quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
 import { scanTaskLine } from '@core/vault/ingest/grammar/taskLineScanner';
 
-/** A block widget may replace an Embed or Image only when it owns the physical source
- * line. Horizontal whitespace at either edge is not another inline object.
- * This is a presentation/admission rule, not a second Markdown grammar. */
-export function isStandaloneEmbed(state: EditorState, node: EmbedObjectRange): boolean {
-  const line = state.doc.lineAt(node.from);
-  return node.to <= line.to &&
-    /^[ \t]*$/.test(state.sliceDoc(line.from, node.from)) &&
-    /^[ \t]*$/.test(state.sliceDoc(node.to, line.to));
-}
+import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
+export { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
 
 type LinePolicy =
   | { kind: 'prose' }

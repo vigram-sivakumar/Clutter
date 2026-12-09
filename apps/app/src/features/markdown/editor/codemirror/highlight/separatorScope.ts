@@ -11,7 +11,7 @@ import {
 import { isPendingBreak } from './hardBreakMarkerDecoration';
 import { parsedHardBreakEndingLine } from '../blockOwnership/parsedHardBreak';
 import { ownedListEndLine } from '../blockOwnership/sourceLineBoundaries';
-import { blockIndexAt, semanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
+import { blockIndexAt, semanticBlocks } from '../blockOwnership/sourceBlockPartition';
 import { isPresentedQuoteNode } from './quotePresentation';
 
 /**
