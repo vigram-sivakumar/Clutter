@@ -131,7 +131,8 @@ export function classifyPaste(data: DataTransfer, env: PasteEnvironment): PasteC
   // HTML that wraps literal Markdown in styled text is not more
   // faithful than a fully validated standalone Markdown table. Actual
   // HTML tables retain priority; files and other rich documents do too.
-  if (context === null && !hasHtmlTable && standaloneMarkdownTable(plainText)) {
+  if (context === null && html && !hasHtmlTable && !/<(?:img|svg|video|audio|iframe|object|a|pre|hr|ol|ul)(?:\s|>)/i.test(html) &&
+      standaloneMarkdownTable(plainText)) {
     return result({ strategy: 'default' }, unsupportedNotice);
   }
   if (richHtml()) {

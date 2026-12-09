@@ -61,6 +61,12 @@ describe('table engine clipboard', () => {
     const data = clipboard({ 'text/html': '<table><tr><td>A<br><br>B<br></td><td><p>First</p><p><br></p><p>Last</p></td></tr></table>' });
     expect(readGrid(data, false)).toEqual([['A<br><br>B<br>', 'First<br><br>Last']]);
   });
+  it('uses the same bounded multiline TSV recovery in a selected grid', () => {
+    const data = clipboard({ 'text/plain': 'A\tB\t\nC\tD\t\nE\tfirst\n\nlast\t\n\tF\t' });
+    expect(readGrid(data, false)).toEqual([
+      ['A', 'B', ''], ['C', 'D', ''], ['E', 'first<br><br>last', ''], ['', 'F', ''],
+    ]);
+  });
   it('preserves quoted multiline TSV within a cell', () => {
     expect(readGrid(clipboard({ 'text/plain': 'A\t"B\n\nC"\nD\tE' }), false)).toEqual([['A', 'B<br><br>C'], ['D', 'E']]);
   });
