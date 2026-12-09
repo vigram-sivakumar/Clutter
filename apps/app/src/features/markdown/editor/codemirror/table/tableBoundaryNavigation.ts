@@ -1,4 +1,5 @@
 import { Prec, type Extension } from '@codemirror/state';
+import { syntaxTree } from '@codemirror/language';
 import { caretBlockNavigation, caretNavigation } from '../caretNavigation';
 import { keymap, type Command, type EditorView, type KeyBinding } from '@codemirror/view';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
@@ -11,12 +12,24 @@ function enterCellOf(view: EditorView, table: TableInfo, row: number, col: numbe
 }
 
 /** The table contributes entry at its real source boundary; the shared
- * caret owner decides when that boundary has been reached. */ 
+ * caret owner decides when that boundary has been reached. */
 export function tableBoundaryNavigation(): Extension {
   const entry = caretBlockNavigation.of((view, line, direction) => {
     const forward = direction === 'right' || direction === 'down';
-    const table = findAllTables(view.state).find(candidate =>
-      view.state.doc.lineAt(forward ? candidate.from : candidate.to).number === line.number);
+    // Only inspect the requested boundary line, not every table in the
+    // document on each ordinary arrow press.
+    const tables: TableInfo[] = [];
+    syntaxTree(view.state).iterate({
+      from: line.from, to: line.to,
+      enter(node) {
+        if (node.name === 'Table' &&
+            view.state.doc.lineAt(forward ? node.from : node.to).number === line.number) {
+          tables.push({ node: node.node, from: node.from, to: node.to });
+          return false;
+        }
+      },
+    });
+    const table = tables[0];
     if (!table) return null;
     const snapshot = projectableTableSnapshot(view.state.doc.toString(), table.node);
     if (!snapshot) return null;

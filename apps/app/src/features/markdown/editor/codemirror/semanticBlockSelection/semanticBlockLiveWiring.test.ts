@@ -1442,7 +1442,13 @@ describe('normal caret navigation across rendered blocks', () => {
 
   it.each(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'])('skips consecutive media lines with %s without selecting blocks', key => {
     const source = ['Before', ...media, 'After text'].join('\n');
-    const view = mount(source);
+    const view = mount(source, false, true, document.body, {
+      resolvePageEmbed: () => path => path === 'Other Note'
+        ? { status: 'resolved', pageId: 'other', title: 'Other Note', markdown: 'Nested content.', icon: 'note', emoji: null }
+        : { status: 'unresolved', displayLabel: path },
+      resolveEmbedPdf: () => path => path.endsWith('.pdf')
+        ? { status: 'unresolved', title: path } : { status: 'non-pdf' },
+    });
     const forward = key === 'ArrowRight' || key === 'ArrowDown';
     const vertical = key === 'ArrowDown' || key === 'ArrowUp';
     const beforeEnd = 'Before'.length;
@@ -1481,8 +1487,8 @@ describe('normal caret navigation across rendered blocks', () => {
     const source = 'Before\n![[Missing]]\nAfter';
     const view = mount(source);
     const from = source.indexOf('![[');
-    view.dispatch({ selection: { anchor: 6 }, effects: setImageUiState.of({
-      from, to: from + '![[Missing]]'.length, state: { ...DEFAULT_IMAGE_UI_STATE, revealed: true },
+    view.dispatch({ selection: { anchor: from + 2 }, effects: setImageUiState.of({
+      pos: from, to: from + '![[Missing]]'.length, state: { ...DEFAULT_IMAGE_UI_STATE, revealed: true },
     }) });
     expect(press(view, 'ArrowRight')).toBe(false);
     expect(inSemanticBlockMode(view.state)).toBe(false);

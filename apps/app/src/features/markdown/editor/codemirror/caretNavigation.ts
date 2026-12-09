@@ -74,6 +74,9 @@ export function navigateCaret(direction: CaretDirection): Command {
     let skipped = originSkipped;
     for (let n = line.number + step; n >= 1 && n <= state.doc.lines; n += step) {
       const next = state.doc.line(n);
+      // A hidden line reached after a media run is not an editable
+      // destination, and must not activate a nested editor in a fold.
+      if (skipped && isInsideFold(view, forward ? next.from : next.to)) continue;
       const policy = policyAt(view, next, direction);
       if (policy?.kind === 'skip') {
         // Don't jump out of the middle of a wrapped editable line. CM6
@@ -89,9 +92,8 @@ export function navigateCaret(direction: CaretDirection): Command {
         ? verticalLanding(view, next, forward)
         : EditorSelection.cursor(forward ? next.from : next.to);
       // Never place a programmatic caret inside a protected fold.
-      if (!isInsideFold(view, selection.head)) {
-        view.dispatch({ selection, scrollIntoView: true, userEvent: 'select.keyboard' });
-      }
+      if (isInsideFold(view, selection.head)) continue;
+      view.dispatch({ selection, scrollIntoView: true, userEvent: 'select.keyboard' });
       return true;
     }
     // A run ending at BOF/EOF must not create a line or park on a widget.
