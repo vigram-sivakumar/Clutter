@@ -1197,9 +1197,14 @@ describe('shared two-step deletion for canonical blocks', () => {
     resolvePageEmbed: () => path => path === 'Other Note'
       ? { status: 'resolved', pageId: 'other', title: 'Other Note', markdown: 'Nested content.', icon: 'note', emoji: null }
       : { status: 'unresolved', displayLabel: path },
+    // Existing resources classified as non-image must remain raw unless
+    // the PDF resolver claims them. A page has no resource entry, so use
+    // the unresolved resource path, matching production note resolution.
     resolveEmbedImage: () => path => path.endsWith('.png')
       ? { status: 'image', url: 'https://example.test/image.png', copyUrl: path, alt: 'Image' }
-      : { status: 'non-image' },
+      : path.endsWith('.pdf')
+        ? { status: 'non-image' }
+        : { status: 'unresolved', alt: '' },
     resolveEmbedPdf: () => path => path.endsWith('.pdf')
       ? { status: 'pdf', url: 'https://example.test/file.pdf', path, title: path, resourceId: 'pdf' }
       : { status: 'non-pdf' },
@@ -1219,6 +1224,9 @@ describe('shared two-step deletion for canonical blocks', () => {
       ['Backspace', '\n' + block, 0],
     ] as const) {
       const view = mount(source, false, true, document.body, boundaryMedia);
+      if (_label === 'Note') {
+        expect(view.contentDOM.querySelector('.cm-note-embed:not(.cm-note-embed--missing) .cm-note-embed__content .cm-editor')).not.toBeNull();
+      }
       view.dispatch({ selection: { anchor: caret } });
       expect(press(view, key)).toBe(true);
       expect(view.state.doc.toString()).toBe(block);
@@ -1251,6 +1259,9 @@ describe('shared two-step deletion for canonical blocks', () => {
     const source = '# Before\n\n\n' + block + '\n\n\n# After';
     for (const key of ['Backspace', 'Delete']) {
       const view = mount(source, false, true, document.body, boundaryMedia);
+      if (_label === 'Note') {
+        expect(view.contentDOM.querySelector('.cm-note-embed:not(.cm-note-embed--missing) .cm-note-embed__content .cm-editor')).not.toBeNull();
+      }
       const from = source.indexOf(block), to = from + block.length;
       view.dispatch({ selection: { anchor: key === 'Backspace' ? to + 1 : from - 1 } });
       expect(press(view, key)).toBe(true);
