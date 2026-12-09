@@ -1,0 +1,79 @@
+import { captureClipboard, CLUTTER_TABLE_MIME, type ClipboardSnapshot } from '@shared/helpers/clipboardSnapshot';
+import { encodeWikiLinkTableSource } from '@core/vault/ingest/grammar/wikiLinkScanner';
+import { TableEngineError } from '../table-engine/tableModel';
+import { externalCell, parseTsv, rectangular, readStandaloneTsv, standaloneMarkdownTable } from './clipboardTextTables';
+import { decodeClipboardHtml, type ClipboardHtml } from './htmlToMarkdown';
+import { isBlockMarkdown } from './externalPaste';
+
+export interface ClipboardGrid {
+  readonly source: 'internal' | 'html' | 'text';
+  readonly grid: string[][];
+}
+export type ClipboardScalar = { readonly source: 'html' | 'text'; readonly markdown: string };
+type ClipboardReader = Pick<DataTransfer, 'getData'> & Partial<Pick<DataTransfer, 'files' | 'types'>>;
+
+function internalGrid(value: string): ClipboardGrid | null {
+  if (!value) return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(value); } catch { throw new TableEngineError('Malformed Clutter clipboard'); }
+  if (!parsed || typeof parsed !== 'object' || !('kind' in parsed) || parsed.kind !== 'clutter-table-range' || !('rows' in parsed)) {
+    throw new TableEngineError('Malformed Clutter clipboard');
+  }
+  const grid = rectangular(parsed.rows);
+  if (grid.some(row => row.some(cell => /[\r\n]/.test(cell)))) throw new TableEngineError('Invalid multiline Markdown clipboard cell');
+  return { source: 'internal', grid };
+}
+
+export interface ClipboardRepresentations {
+  readonly snapshot: ClipboardSnapshot;
+  readonly html: ClipboardHtml;
+  markdownTable(): boolean;
+  grid(target: 'document' | 'cell'): ClipboardGrid | null;
+  scalar(trim?: boolean): ClipboardScalar | null;
+}
+
+/** One event-scoped, lazy representation set. No view, transactions,
+ * feedback or writes. Alternative MIME flavors are never concatenated.
+ * Selected-cell permissive TSV decoding remains a compatibility policy. */
+export function decodeClipboardRepresentations(data: ClipboardReader,
+  decodedHtml?: ClipboardHtml): ClipboardRepresentations {
+  return representationsFromSnapshot(captureClipboard(data), decodedHtml);
+}
+
+export function representationsFromSnapshot(snapshot: ClipboardSnapshot,
+  decodedHtml?: ClipboardHtml): ClipboardRepresentations {
+  let html = decodedHtml;
+  let internal: ClipboardGrid | null | undefined;
+  let standalone: string[][] | null | undefined;
+  let permissive: string[][] | null | undefined;
+  let markdown: boolean | undefined;
+  const representation: ClipboardRepresentations = {
+    snapshot,
+    get html() { return html ??= decodeClipboardHtml(snapshot.html); },
+    markdownTable() { return markdown ??= standaloneMarkdownTable(snapshot.text); },
+    grid(target) {
+      if (internal === undefined) internal = internalGrid(snapshot.getData(CLUTTER_TABLE_MIME));
+      if (internal) return internal;
+      const htmlGrid = representation.html.standaloneGrid();
+      if (htmlGrid) return { source: 'html', grid: htmlGrid };
+      if (!snapshot.text.includes('\t')) return null;
+      if (standalone === undefined) standalone = readStandaloneTsv(snapshot.text);
+      if (standalone) return { source: 'text', grid: standalone };
+      if (target === 'document') return null;
+      if (permissive === undefined) permissive = parseTsv(snapshot.text).map(row => row.map(cell => externalCell(cell)));
+      return { source: 'text', grid: permissive };
+    },
+    scalar(trim = true) {
+      if (representation.html.rich) {
+        const pieces = representation.html.pieces();
+        const piece = pieces[0];
+        if (pieces.length === 1 && piece?.kind === 'markdown' && piece.text &&
+            !/[\r\n]/.test(piece.text) && !isBlockMarkdown(piece.text)) {
+          return { source: 'html', markdown: encodeWikiLinkTableSource(piece.text) };
+        }
+      }
+      return snapshot.text !== '' ? { source: 'text', markdown: externalCell(snapshot.text, trim) } : null;
+    },
+  };
+  return representation;
+}

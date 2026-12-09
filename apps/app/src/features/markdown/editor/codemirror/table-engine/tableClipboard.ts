@@ -1,9 +1,10 @@
 import { selectionBounds, type TableInteraction } from './tableInteraction';
-import { TableEngineError, type TableModel } from './tableModel';
+import type { TableModel } from './tableModel';
 import type { TableCommand } from './tableCommands';
-import { encodeWikiLinkTableSource } from '@core/vault/ingest/grammar/wikiLinkScanner';
 import { decodeClipboardHtml, type ClipboardHtml } from '../paste/htmlToMarkdown';
-import { isBlockMarkdown, recordInternalClipboardText } from '../paste/externalPaste';
+import { recordInternalClipboardText } from '../paste/externalPaste';
+import { decodeClipboardRepresentations, type ClipboardGrid } from '../paste/clipboardRepresentations';
+export type { ClipboardGrid } from '../paste/clipboardRepresentations';
 
 /** Clutter's current raw-Markdown clipboard format. */
 export { CLUTTER_TABLE_MIME as TABLE_MIME } from '@shared/helpers/clipboardSnapshot';
@@ -11,7 +12,7 @@ import { CLUTTER_TABLE_MIME as TABLE_MIME } from '@shared/helpers/clipboardSnaps
 export type Grid = readonly (readonly string[])[];
 type ClipboardReader = Pick<DataTransfer, 'getData'>;
 type ClipboardWriter = Pick<DataTransfer, 'setData'>;
-import { checkSize, externalCell, parseTsv, rectangular, readStandaloneTsv } from '../paste/clipboardTextTables';
+import { checkSize, rectangular } from '../paste/clipboardTextTables';
 export { externalCell, parseTsv } from '../paste/clipboardTextTables';
 
 export function selectedGrid(model: TableModel, interaction: TableInteraction): string[][] | null {
@@ -28,25 +29,9 @@ export function clearSelectedCommand(model: TableModel, interaction: TableIntera
     grid: Array.from({ length: bounds.bottom - bounds.top + 1 }, () => Array<string>(bounds.right - bounds.left + 1).fill('')) };
 }
 
-/** A scalar paste can preserve the same inline Markdown the prose HTML
- * converter produces. Accept only a single, single-line Markdown piece:
- * images, blocks and multiple paragraphs retain the existing plain-text
- * fallback. New converter output is logical Markdown, not already escaped
- * table source. Existing external plain text keeps its odd/even contract.
- * Grid classification always runs before this scalar path.
- */
-export function readScalarCell(data: ClipboardReader, trim = true,
-  html = decodeClipboardHtml(data.getData('text/html'))): { source: 'html' | 'text'; markdown: string } | null {
-  if (html.rich) {
-    const pieces = html.pieces();
-    const piece = pieces[0];
-    if (pieces.length === 1 && piece?.kind === 'markdown' && piece.text &&
-        !/[\r\n]/.test(piece.text) && !isBlockMarkdown(piece.text)) {
-      return { source: 'html', markdown: encodeWikiLinkTableSource(piece.text) };
-    }
-  }
-  const text = data.getData('text/plain');
-  return text !== '' ? { source: 'text', markdown: externalCell(text, trim) } : null;
+/** Compatibility wrapper; event adapters reuse a representation set. */
+export function readScalarCell(data: ClipboardReader, trim = true, html?: ClipboardHtml) {
+  return decodeClipboardRepresentations(data, html).scalar(trim);
 }
 
 function tsvField(value: string): string {
@@ -71,42 +56,14 @@ export function readHtmlGrid(html: string): string[][] | null {
   return decodeClipboardHtml(html).standaloneGrid();
 }
 
-/** Internal Markdown first; then standalone HTML; then actual TSV.
- * In selected-cell mode plain non-tabular text is a scalar, never guessed
- * into multiple rows. Active text editing retains normal single-text paste.
- */
-export interface ClipboardGrid {
-  readonly source: 'internal' | 'html' | 'text';
-  readonly grid: string[][];
-}
-
+/** Compatibility wrapper for non-event callers and tests. */
 export function readClipboardGrid(data: ClipboardReader, allowScalar: boolean, root = false,
-  decodedHtml?: ClipboardHtml): ClipboardGrid | null {
-  const internal = data.getData(TABLE_MIME);
-  if (internal) {
-    let parsed: unknown;
-    try { parsed = JSON.parse(internal); } catch { throw new TableEngineError('Malformed Clutter clipboard'); }
-    if (!parsed || typeof parsed !== 'object' || !('kind' in parsed) || parsed.kind !== 'clutter-table-range' || !('rows' in parsed)) {
-      throw new TableEngineError('Malformed Clutter clipboard');
-    }
-    const grid = rectangular(parsed.rows);
-    if (grid.some(row => row.some(cell => /[\r\n]/.test(cell)))) throw new TableEngineError('Invalid multiline Markdown clipboard cell');
-    return { source: 'internal', grid };
-  }
-  const html = decodedHtml ?? decodeClipboardHtml(data.getData('text/html'));
-  const htmlGrid = html.standaloneGrid();
-  if (htmlGrid) return { source: 'html', grid: htmlGrid };
-  const text = data.getData('text/plain');
-  if (text.includes('\t')) {
-    const grid = readStandaloneTsv(text) ??
-      (root ? null : parseTsv(text).map(row => row.map(cell => externalCell(cell))));
-    if (grid) return { source: 'text', grid };
-  }
-  if (allowScalar) {
-    const scalar = readScalarCell(data, true, html);
-    if (scalar) return { source: scalar.source, grid: [[scalar.markdown]] };
-  }
-  return null;
+  html?: ClipboardHtml): ClipboardGrid | null {
+  const input = decodeClipboardRepresentations(data, html);
+  const grid = input.grid(root ? 'document' : 'cell');
+  if (grid || !allowScalar) return grid;
+  const scalar = input.scalar();
+  return scalar ? { source: scalar.source, grid: [[scalar.markdown]] } : null;
 }
 
 export function readGrid(data: ClipboardReader, allowScalar: boolean, html?: ClipboardHtml): string[][] | null {

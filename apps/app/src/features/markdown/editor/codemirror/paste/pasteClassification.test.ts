@@ -59,6 +59,13 @@ describe('classifyPaste — one strategy per clipboard and context', () => {
     expect(strategy(payload)).toBe(expected);
   });
 
+  it('imports HTML-only plain content instead of discarding it', () => {
+    const result = classifyPaste(clipboard({ html: '<div>First</div><div>Second</div>' }), { state: stateAt('', 0), canEmbed: true });
+    expect(result).toMatchObject({ strategy: 'richHtml', reason: 'html-only-text',
+      pieces: [{ kind: 'markdown', text: 'First\n\nSecond' }] });
+    expect(strategy({ text: 'First', html: '<div>First</div>' })).toBe('default');
+  });
+
   it('preserves an exact pipe table rather than interpreting its rich text wrapper as prose', () => {
     const text = '| A | B |\n| --- | --- |\n| X | first\n\nlast |';
     expect(strategy({ text, html: '<p><b>| A | B |</b></p><p>| --- | --- |</p><p>| X | first</p><p>last |</p>' })).toBe('default');
@@ -189,6 +196,12 @@ describe('classifyPaste — HTML tables next to tab-separated text', () => {
     expect(at({ text: TWO_TEXT }).strategy).toBe('tableCreate');
     expect(at({ html: '<div>A</div>', text: TWO_TEXT }).strategy).toBe('tableCreate');
     expect(at({ html: '<span>A</span>', text: ONE_TEXT }).strategy).toBe('tableCreate');
+  });
+
+  it('retains independent rich structure rather than its flattened tab-separated alternative', () => {
+    const result = at({ html: '<h2>Title</h2><p><a href="https://example.com">link</a></p>', text: ONE_TEXT });
+    expect(result).toMatchObject({ strategy: 'richHtml', reason: 'structured-html' });
+    expect(at({ html: '<span>A</span>', text: ONE_TEXT })).toMatchObject({ strategy: 'tableCreate', reason: 'text-grid' });
   });
 
   it('without an importer there is no conversion: the grid from the text is what is left', () => {
