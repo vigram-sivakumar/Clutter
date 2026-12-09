@@ -2699,3 +2699,86 @@ describe('media projection invalidation', () => {
     } finally { view.destroy(); view.dom.parentElement?.remove(); }
   });
 });
+
+
+describe('image load lifetime', () => {
+  it('ignores both terminal events from a superseded working probe after resolver refresh', () => {
+    let url = 'app://vault/first.jpg';
+    const doc = 'Before\n\n![Alt](Assets/image.jpg)\n\nAfter';
+    const view = mountView(doc, 0, () => {}, () => {}, () => resolvedSrc(url, 'Assets/image.jpg'));
+    try {
+      const pos = doc.indexOf('![');
+      url = 'app://vault/pending.jpg';
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      const stale = latestProbe();
+      expect(stale.src).toBe(url);
+      const oldButton = getImageButton(view);
+      expect(getImg(view)).toBeNull();
+      url = 'app://vault/current.jpg';
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      const current = latestProbe();
+      expect(current).not.toBe(stale);
+      expect(getImageButton(view)).not.toBe(oldButton);
+      const state = view.state;
+      stale.dispatchEvent(new Event('error'));
+      stale.dispatchEvent(new Event('load'));
+      expect(view.state).toBe(state);
+      expect(oldButton.querySelector('img')).toBeNull();
+      expect(getImageUiState(view.state, pos).broken).toBe(false);
+      expect(getImg(view)).toBeNull();
+      current.dispatchEvent(new Event('load'));
+      expect(getImg(view)?.getAttribute('src')).toBe(url);
+      expect(view.state.doc.toString()).toBe(doc);
+    } finally { view.destroy(); }
+  });
+
+  it('a detached visible image cannot mark its replacement broken', () => {
+    let url = 'app://vault/first.jpg';
+    const doc = 'Before\n\n![Alt](Assets/image.jpg)\n\nAfter';
+    const view = mountView(doc, 0, () => {}, () => {}, () => resolvedSrc(url, 'Assets/image.jpg'));
+    try {
+      const old = getImg(view)!;
+      url = 'app://vault/next.jpg';
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      settleAllProbes();
+      const current = getImg(view)!;
+      expect(current).not.toBe(old);
+      const state = view.state;
+      old.dispatchEvent(new Event('error'));
+      expect(view.state).toBe(state);
+      expect(getImg(view)).toBe(current);
+      expect(getImageUiState(view.state, doc.indexOf('![')).broken).toBe(false);
+    } finally { view.destroy(); }
+  });
+
+  it('does not mount into retired DOM or dispatch after editor destruction', () => {
+    let url = 'app://vault/first.jpg';
+    const view = mountView('![Alt](Assets/image.jpg)', 0, () => {}, () => {}, () => resolvedSrc(url, 'Assets/image.jpg'));
+    url = 'app://vault/pending.jpg';
+    view.dispatch({ effects: refreshInlinePresentation.of(null) });
+    const pending = latestProbe();
+    const button = getImageButton(view);
+    expect(button.querySelector('img')).toBeNull();
+    view.destroy();
+    const dispatch = vi.spyOn(view, 'dispatch');
+    try {
+      pending.dispatchEvent(new Event('load'));
+      pending.dispatchEvent(new Event('error'));
+      expect(button.querySelector('img')).toBeNull();
+      expect(dispatch).not.toHaveBeenCalled();
+    } finally { dispatch.mockRestore(); }
+  });
+
+  it('discards a late recovery success after destruction even though the source is unchanged', () => {
+    const view = mountView(IMAGE_MD);
+    getImg(view)!.dispatchEvent(new Event('error'));
+    const recovery = latestProbe();
+    expect(getImageUiState(view.state, 0).broken).toBe(true);
+    view.destroy();
+    const dispatch = vi.spyOn(view, 'dispatch');
+    try {
+      recovery.dispatchEvent(new Event('load'));
+      expect(dispatch).not.toHaveBeenCalled();
+    } finally { dispatch.mockRestore(); }
+  });
+});

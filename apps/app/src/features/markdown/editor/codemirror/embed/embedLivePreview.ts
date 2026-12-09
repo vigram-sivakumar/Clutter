@@ -63,7 +63,7 @@ function currentEmbedImageSource(
 ): GetCurrentImageSource {
   return (state: EditorState, pos: number): CurrentImageSource | null => {
     const node = findEmbedAt(state, pos);
-    if (!node) {
+    if (!node || node.from !== pos) {
       return null;
     }
     const raw = state.sliceDoc(node.from, node.to);

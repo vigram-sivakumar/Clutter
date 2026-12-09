@@ -1110,3 +1110,39 @@ describe('image embed presentation immediately below a projected table', () => {
     }
   });
 });
+
+
+describe('shared asset image load lifetime', () => {
+  it('a stale image failure cannot overwrite a current resource after explicit refresh', () => {
+    let resolve = resolverFor({ 'hero.png': imageResolution('app://vault/first.png', 'hero.png', 'hero.png') });
+    const doc = 'x\n' + HERO;
+    const view = mountView(doc, (path, alias) => resolve(path, alias));
+    try {
+      const old = getImg(view)!;
+      resolve = resolverFor({ 'hero.png': imageResolution('app://vault/second.png', 'hero.png', 'hero.png') });
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      settleAllProbes();
+      const current = getImg(view)!;
+      expect(current).not.toBe(old);
+      const state = view.state;
+      old.dispatchEvent(new Event('error'));
+      expect(view.state).toBe(state);
+      expect(getImg(view)).toBe(current);
+      expect(view.dom.querySelector('.cm-invalid-embed')).toBeNull();
+      expect(view.state.doc.toString()).toBe(doc);
+    } finally { view.destroy(); }
+  });
+
+  it('missing resources do not start an empty-URL recovery request and can resolve via refresh', () => {
+    let resolve = resolverFor({});
+    const view = mountView('x\n' + HERO, (path, alias) => resolve(path, alias));
+    try {
+      expect(view.dom.querySelector('.cm-invalid-embed')).not.toBeNull();
+      expect(capturedProbes).toHaveLength(0);
+      resolve = resolverFor({ 'hero.png': imageResolution('app://vault/hero.png', 'hero.png', 'hero.png') });
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      settleAllProbes();
+      expect(getImg(view)?.getAttribute('src')).toBe('app://vault/hero.png');
+    } finally { view.destroy(); }
+  });
+});

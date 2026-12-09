@@ -119,6 +119,10 @@ export interface CurrentImageSource {
 
 export type GetCurrentImageSource = (state: EditorState, pos: number) => CurrentImageSource | null;
 
+// The mounted DOM, not a disposable WidgetType value, owns async listeners.
+// CM6 may reuse the same DOM across equal widgets and updateDOM patches.
+const imageLoadLifetimes = new WeakMap<HTMLElement, AbortController>();
+
 /**
  * The default `GetCurrentImageSource` for a standard Markdown `![alt](url)`
  * image — extracted verbatim from what `probeForRecovery` used to inline
@@ -127,7 +131,7 @@ export type GetCurrentImageSource = (state: EditorState, pos: number) => Current
  */
 export function currentImageSource(state: EditorState, pos: number): CurrentImageSource | null {
   const node = findEnclosingImageNode(state, pos);
-  if (!node) {
+  if (!node || node.from !== pos) {
     return null;
   }
   const raw = state.sliceDoc(node.from, node.to);
@@ -498,14 +502,16 @@ export class ImageWidget extends WidgetType {
       return container;
     }
 
+    const lifetime = new AbortController();
+    imageLoadLifetimes.set(container, lifetime);
     if (this.ui.broken) {
-      return this.renderBroken(container, view);
+      return this.renderBroken(container, view, lifetime.signal);
     }
 
-    return this.renderWorking(container, view);
+    return this.renderWorking(container, view, lifetime.signal);
   }
 
-  private renderWorking(container: HTMLElement, view: EditorView): HTMLElement {
+  private renderWorking(container: HTMLElement, view: EditorView, signal: AbortSignal): HTMLElement {
     // The working-state container identity — added only here, never in
     // `toDOM` before branching; see that method's own doc comment for why.
     container.classList.add('cm-image-container');
@@ -637,7 +643,7 @@ export class ImageWidget extends WidgetType {
     container.append(controls, imageButton);
     this.attachResizeHandles(container, view, getCurrentTo);
 
-    this.probeThenMount(imageButton, view);
+    this.probeThenMount(container, imageButton, view, signal);
 
     return container;
   }
@@ -675,8 +681,24 @@ export class ImageWidget extends WidgetType {
     container.append(leftHandle, rightHandle);
   }
 
-  override destroy(): void {
+  override destroy(dom: HTMLElement): void {
+    imageLoadLifetimes.get(dom)?.abort();
+    imageLoadLifetimes.delete(dom);
     disconnectMediaWidthObserver(this.widthObserver);
+  }
+
+  /** Revalidate the exact live occurrence before any asynchronous result
+   * can mount content or change the existing UI field. DOM-owned lifetime
+   * survives a presentation-only updateDOM, so read the current end and
+   * current UI rather than the old widget's captured values. */
+  private liveLoadTarget(container: HTMLElement, view: EditorView, signal: AbortSignal) {
+    if (signal.aborted || !view.contentDOM.contains(container)) return null;
+    const pos = this.pos;
+    if (container.dataset.blockRangeFrom !== String(pos)) return null;
+    const current = this.getCurrentSource(view.state, pos);
+    if (!current || current.url !== this.url ||
+        container.dataset.blockRangeTo !== String(current.to)) return null;
+    return { pos, to: current.to, ui: getImageUiState(view.state, pos, current.to) };
   }
 
   /**
@@ -716,35 +738,37 @@ export class ImageWidget extends WidgetType {
    * before this fix — dispatched through `setImageUiState`, causing the
    * next rebuild to construct this widget via `renderBroken()` instead.
    */
-  private probeThenMount(imageButton: HTMLElement, view: EditorView): void {
+  private probeThenMount(container: HTMLElement, imageButton: HTMLElement, view: EditorView, signal: AbortSignal): void {
     const dispatchBroken = () => {
+      const current = this.liveLoadTarget(container, view, signal);
+      if (!current || current.ui.broken) return;
       view.dispatch({
-        effects: setImageUiState.of({ pos: this.pos, to: this.to, state: { ...this.ui, broken: true } }),
+        effects: setImageUiState.of({ pos: current.pos, to: current.to, state: { ...current.ui, broken: true } }),
       });
     };
 
     const probe = new Image();
-    probe.addEventListener(
-      'load',
-      () => {
-        const img = document.createElement('img');
-        img.classList.add('tok-image', `tok-image--${this.ui.displayMode}`);
-        img.alt = this.alt;
-        img.addEventListener('error', dispatchBroken, { once: true });
-        img.src = this.url;
-        imageButton.append(img);
-        // No width/height application here — both modes are pure CSS
-        // (`.tok-image--fill`/`.tok-image--fit`, MarkdownEditor.css): the
-        // image carries no inline sizing of its own, it simply fills
-        // whatever box its mode's own rule describes the moment it mounts.
-      },
-      { once: true }
-    );
-    probe.addEventListener('error', dispatchBroken, { once: true });
+    const loaded = () => {
+      probe.removeEventListener('error', failed);
+      const current = this.liveLoadTarget(container, view, signal);
+      if (!current || current.ui.broken) return;
+      const img = document.createElement('img');
+      img.classList.add('tok-image', `tok-image--${current.ui.displayMode}`);
+      img.alt = this.alt;
+      img.addEventListener('error', dispatchBroken, { once: true, signal });
+      img.src = this.url;
+      imageButton.append(img);
+    };
+    const failed = () => {
+      probe.removeEventListener('load', loaded);
+      dispatchBroken();
+    };
+    probe.addEventListener('load', loaded, { once: true, signal });
+    probe.addEventListener('error', failed, { once: true, signal });
     probe.src = this.url;
   }
 
-  private renderBroken(container: HTMLElement, view: EditorView): HTMLElement {
+  private renderBroken(container: HTMLElement, view: EditorView, signal: AbortSignal): HTMLElement {
     // No size button here at all — this UX's explicit requirement is that
     // a broken image never offers Large/Fill/Fit/Copy link/Set as cover
     // image/etc., not merely that those items are hidden/disabled once a
@@ -770,7 +794,7 @@ export class ImageWidget extends WidgetType {
       },
     });
 
-    this.probeForRecovery(view);
+    this.probeForRecovery(container, view, signal);
 
     {
       container.addEventListener('mousedown', (event) => {
@@ -807,41 +831,29 @@ export class ImageWidget extends WidgetType {
    * exactly what let the browser's native glyph flash during rapid
    * character-by-character URL editing.
    *
-   * Runs unconditionally on every `renderBroken()` call — including the
-   * very next keystroke while a previous probe for a now-superseded URL
-   * is still in flight. Never cancelled (`Image` has no abort primitive to
-   * cancel with), which is why the **staleness check on resolve** is load-
-   * bearing, not defensive-in-depth: it re-resolves the actual current
-   * document at `this.pos` and confirms it's still `this.url` — via
-   * `findEnclosingImageNode` + `scanImage`, the exact same two steps
-   * `imageLivePreview.ts`'s own `buildDecorations` already uses to arrive
-   * at a URL from a position, reused rather than re-derived — before
-   * dispatching anything. A stale probe (superseded by further typing
-   * before it resolved) is silently discarded; only the probe for
-   * whatever URL is *actually* current at resolve time is allowed to
-   * change state.
+   * Retry only resolved/loadable source candidates. A missing wiki resource
+   * has no URL and waits for the existing external presentation refresh.
+   * A retired DOM's listeners are removed by destroy; the underlying browser
+   * request may still finish. A live result must also match the exact current
+   * resolved occurrence, since resource resolution may change before refresh.
    */
-  private probeForRecovery(view: EditorView): void {
-    const pos = this.pos;
-    const url = this.url;
-    const getCurrentSource = this.getCurrentSource;
+  private probeForRecovery(container: HTMLElement, view: EditorView, signal: AbortSignal): void {
+    if (!this.url) return;
     const probe = new Image();
-    probe.addEventListener(
-      'load',
-      () => {
-        const current = getCurrentSource(view.state, pos);
-        if (!current || current.url !== url) {
-          return; // Superseded by further edits since this probe started.
-        }
-        const ui = getImageUiState(view.state, pos);
-        if (!ui.broken) {
-          return; // Already recovered via some other path.
-        }
-        view.dispatch({ effects: setImageUiState.of({ pos, to: current.to, state: { ...ui, broken: false } }) });
-      },
-      { once: true }
-    );
-    probe.src = url;
+    const loaded = () => {
+      probe.removeEventListener('error', failed);
+      const current = this.liveLoadTarget(container, view, signal);
+      if (!current || !current.ui.broken) return;
+      view.dispatch({ effects: setImageUiState.of({
+        pos: current.pos, to: current.to, state: { ...current.ui, broken: false },
+      }) });
+    };
+    const failed = () => {
+      probe.removeEventListener('load', loaded);
+    };
+    probe.addEventListener('load', loaded, { once: true, signal });
+    probe.addEventListener('error', failed, { once: true, signal });
+    probe.src = this.url;
   }
 
   /**

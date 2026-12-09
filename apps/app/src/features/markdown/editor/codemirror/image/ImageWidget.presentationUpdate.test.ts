@@ -556,3 +556,24 @@ describe('Fill ↔ Fit — self-heals a stale inline height even when no transit
     expect(container.style.height).toBe('900px'); // healed and correctly animated
   });
 });
+
+
+describe('image load lifetime through presentation updates', () => {
+  it('a reused live image error updates the current range and preserves the latest mode', () => {
+    const view = mountView(IMAGE_MD);
+    try {
+      const img = getImg(view);
+      selectMode(view, 0, IMAGE_MD.length, 'fit');
+      expect(getImg(view)).toBe(img);
+      const current = view.state.doc.toString();
+      expect(current.length).toBeGreaterThan(IMAGE_MD.length);
+      img.dispatchEvent(new Event('error'));
+      expect(getImageUiState(view.state, 0, current.length)).toMatchObject({ broken: true, displayMode: 'fit' });
+      expect(view.dom.querySelector('.cm-invalid-embed__content')).not.toBeNull();
+      expect(view.state.doc.toString()).toBe(current);
+      settleAllProbes();
+      expect(getImageUiState(view.state, 0, current.length)).toMatchObject({ broken: false, displayMode: 'fit' });
+      expect(getImg(view).classList.contains('tok-image--fit')).toBe(true);
+    } finally { view.destroy(); }
+  });
+});
