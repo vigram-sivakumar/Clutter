@@ -419,7 +419,10 @@ export class TableCellEditor {
       this.cancelDrag();
       return this.enterCell(from, next, 'end');
     }
-    return this.leaveTable(from, backwards);
+    // Tab is a cell-only navigation gesture. At either outer boundary,
+    // consume it without changing the active editor, selection or source.
+    // Arrow navigation retains its independent leaveTable policy.
+    return true;
   }
 
   /** Enter resumes a range at its head; otherwise navigate vertically without wrapping. */

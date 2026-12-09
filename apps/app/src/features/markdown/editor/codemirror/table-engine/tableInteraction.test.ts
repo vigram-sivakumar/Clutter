@@ -14,7 +14,7 @@ describe('table interaction state', () => {
     expect(tabInteraction(cell(0, 2), shape, false)).toEqual(cell(1, 0));
     expect(tabInteraction(cell(1, 0), shape, true)).toEqual(cell(0, 2));
   });
-  it('exits at the first and last cells rather than trapping focus', () => {
+  it('returns no destination beyond the first and last cells', () => {
     expect(tabInteraction(cell(0, 0), shape, true)).toEqual({ kind: 'none' });
     expect(tabInteraction(cell(2, 2), shape, false)).toEqual({ kind: 'none' });
   });

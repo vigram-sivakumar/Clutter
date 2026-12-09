@@ -347,16 +347,19 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
-  it('Shift-Tab from the first cell transfers focus to preceding root Markdown', () => {
+  it('Shift-Tab from the first cell preserves the active editor despite preceding Markdown', () => {
     const view = mount(doc, false);
     view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
     clickCell(findCell(view, 'Name'));
     const controller = view.plugin(tableCellEditor)!;
-    key(controller.nested!.contentDOM, 'Tab', true);
-    expect(controller.nested).toBeNull();
+    const nested = controller.nested!;
+    nested.dispatch({ selection: { anchor: 1, head: 3 } });
+    const before = nested.state.selection;
+    key(nested.contentDOM, 'Tab', true);
+    expect(controller.nested).toBe(nested);
+    expect(nested.state.selection.eq(before)).toBe(true);
+    expect(document.activeElement).toBe(nested.contentDOM);
     expect(selected(view)).toEqual([]);
-    expect(view.hasFocus).toBe(true);
-    expect(view.state.selection.main.head).toBe(doc.indexOf('| Name') - 1);
     expect(view.state.doc.toString()).toBe(doc);
     expect(undoDepth(view.state)).toBe(0);
   });
@@ -723,13 +726,17 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     expect(view.dom.querySelectorAll('th')).toHaveLength(2);
   });
 
-  it('Tab at EOF leaves through a real text line, not a hidden caret', () => {
+  it('Tab at EOF stays in the last cell without creating a line', () => {
     const view = mount(TABLE, false);
     clickCell(findCell(view, 'Designer'));
-    key(view.plugin(tableCellEditor)!.nested!.contentDOM, 'Tab');
-    expect(view.state.doc.toString()).toBe(TABLE + '\n');
-    expect(view.state.selection.main.head).toBe(TABLE.length + 1);
-    expect(view.hasFocus).toBe(true);
+    const controller = view.plugin(tableCellEditor)!;
+    const nested = controller.nested!;
+    const before = nested.state.selection;
+    key(nested.contentDOM, 'Tab');
+    expect(controller.nested).toBe(nested);
+    expect(nested.state.selection.eq(before)).toBe(true);
+    expect(document.activeElement).toBe(nested.contentDOM);
+    expect(view.state.doc.toString()).toBe(TABLE);
     expect(selected(view)).toEqual([]);
   });
 
@@ -761,13 +768,36 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     expect(selected(view)).toEqual([]);
   });
 
-  it('Tab at the last cell transfers focus to surrounding root Markdown', () => {
+  it('Tab at the last cell preserves the active editor despite following Markdown', () => {
     const view = mount(doc, false);
+    view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
     clickCell(findCell(view, 'Designer'));
-    key(view.plugin(tableCellEditor)!.nested!.contentDOM, 'Tab');
+    const controller = view.plugin(tableCellEditor)!;
+    const nested = controller.nested!;
+    nested.dispatch({ selection: { anchor: 2 } });
+    key(nested.contentDOM, 'Tab');
+    expect(controller.nested).toBe(nested);
+    expect(nested.state.selection.main.head).toBe(2);
+    expect(document.activeElement).toBe(nested.contentDOM);
     expect(selected(view)).toEqual([]);
-    expect(view.hasFocus).toBe(true);
-    expect(view.state.selection.main.head).toBeGreaterThan(doc.indexOf('Designer'));
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each([
+    { name: 'Name', row: 0, col: 0, backwards: true },
+    { name: 'Designer', row: 1, col: 1, backwards: false },
+  ])('keeps the selected boundary cell $name without opening an editor', ({ name, row, col, backwards }) => {
+    const view = mount(doc, false);
+    clickCell(findCell(view, name));
+    const controller = view.plugin(tableCellEditor)!;
+    key(controller.nested!.contentDOM, 'Escape');
+    const cell = host(view, row, col);
+    key(cell, 'Tab', backwards);
+    expect(controller.nested).toBeNull();
+    expect(selected(view)).toEqual([`${row},${col}`]);
+    expect(document.activeElement).toBe(cell);
+    expect(view.state.doc.toString()).toBe(doc);
   });
 
   it('selected-cell typing replaces that cell, Delete clears a range without shifting neighbours', () => {

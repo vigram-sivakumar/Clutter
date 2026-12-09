@@ -43,7 +43,8 @@ export function isSelected(state: TableInteraction, cell: CellAddress, shape: Ta
 }
 
 /** Resolve the row-major destination without mounting an editor.
- * The controller owns activation, caret placement and focus transfer at edges.
+ * No destination at the outer boundary. The controller owns activation
+ * and caret placement, and decides whether the gesture stays or exits.
  */
 export function tabInteraction(state: TableInteraction, shape: TableShape, backwards: boolean): TableInteraction {
   const cell = focusCell(state);
