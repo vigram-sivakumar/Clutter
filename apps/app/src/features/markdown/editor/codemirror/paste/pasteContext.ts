@@ -2,6 +2,8 @@ import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { ownedListEndLine } from '../blockOwnership/sourceLineBoundaries';
+import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 
 /**
  * The Markdown block a paste lands in, when that block changes what the pasted content may become:
@@ -14,18 +16,25 @@ const CONTEXT_BY_NODE: Readonly<Record<string, PasteContext>> = {
   FencedCode: 'code',
   CodeBlock: 'code',
   ListItem: 'list',
-  Blockquote: 'quote',
 };
 
 export function pasteContextAt(state: EditorState, pos: number): PasteContext | null {
   // A whole-block selection is a top-level replacement target, not an
   // insertion inside the selected code/list/quote.
   if (inSemanticBlockMode(state)) return null;
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
+  const line = state.doc.lineAt(pos);
+  // At the start of a physical line, resolve towards its own content.
+  // Else retain the established left bias at an editable trailing edge.
+  const bias = pos === line.from && line.length > 0 ? 1 : -1;
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, bias); node; node = node.parent) {
+    if (isQuoteNodeName(node.name)) return 'quote';
     const context = CONTEXT_BY_NODE[node.name];
-    if (context) {
-      return context;
-    }
+    if (!context) continue;
+    // Parser ancestry is an upper bound, not visual list ownership.
+    // A detached suffix uses ordinary prose admission; a protected or
+    // ambiguous owned prefix still retains its structural context.
+    if (context === 'list' && line.number > ownedListEndLine(state, node)) continue;
+    return context;
   }
   return null;
 }

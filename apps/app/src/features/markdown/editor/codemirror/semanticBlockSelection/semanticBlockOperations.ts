@@ -40,18 +40,22 @@ export function preservesUnselectedBlocks(tr: Transaction): boolean {
   const next = semanticBlocks(tr.state);
   if (!next) return false;
   const removed = new Set(selected.map(block => block.from));
+  const byStart = new Map(next.map(unit => [unit.from, unit]));
   return previous.every(block => {
     if (removed.has(block.from)) return true;
     const from = tr.changes.mapPos(block.from, 1);
     const to = tr.changes.mapPos(block.to, -1);
-    const candidate = next.find(unit => unit.from === from && unit.to === to);
-    return !!candidate && matches(tr.startState, block, tr.state, candidate);
+    const candidate = byStart.get(from);
+    return !!candidate && candidate.to === to && matches(tr.startState, block, tr.state, candidate);
   });
 }
 
 function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
   const blocks = semanticBlocks(state);
   if (!blocks) return null;
+  const selected = selectedSemanticBlocks(state);
+  if (!selected?.length) return null;
+  const members = new Set(selected);
   const expected = [...blocks];
   const changes: { from: number; to: number; insert: string }[] = [];
   const mapped: { anchor: number; head: number; editFrom: number; offset: number; length: number }[] = [];
@@ -88,6 +92,10 @@ function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
   if (!next || next.length !== expected.length ||
       next.some((unit, index) => !matches(state, expected[index]!, tr.state, unit)) ||
       !inSemanticBlockMode(tr.state)) return null;
+  const actual = selectedSemanticBlocks(tr.state);
+  const intended = next.filter((_unit, index) => members.has(expected[index]!));
+  if (!actual || actual.length !== intended.length ||
+      actual.some((unit, index) => unit !== intended[index])) return null;
   return tr;
 }
 

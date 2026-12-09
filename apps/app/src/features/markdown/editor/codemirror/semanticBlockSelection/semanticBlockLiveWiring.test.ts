@@ -1573,6 +1573,22 @@ describe('unified root paste selection', () => {
     expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(mixed);
   });
 
+  it('selects newly pasted compact physical lines separately and replays the same selection', () => {
+    const view = mount('After');
+    view.dispatch({ selection: { anchor: 0 } });
+    const source = 'First\nSecond\nThird';
+    const insert = source + '\n';
+    view.dispatch({ changes: { from: 0, insert }, selection: { anchor: insert.length }, userEvent: 'input.paste' });
+    const units = () => selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to));
+    expect(units()).toEqual(['First', 'Second', 'Third']);
+    expect(view.state.doc.toString()).toBe(insert + 'After');
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('After');
+    expect(redo(view)).toBe(true);
+    expect(units()).toEqual(['First', 'Second', 'Third']);
+  });
+
   it('preserves native text insertion and never widens into an existing paragraph', () => {
     for (const [source, at, text] of [['', 0, 'Plain'], ['BeforeAfter', 6, 'new\n\nparagraph']] as const) {
       const view = mount(source);

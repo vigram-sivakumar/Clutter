@@ -77,6 +77,23 @@ describe('semantic block mode and operation contracts (portable candidate)', () 
     expect(deletion?.newDoc.toString()).toBe('One\n\n\n\nThree');
   });
 
+  it('edits independent physical prose blocks without absorbing neighbouring lines', () => {
+    const active = select(parsed('One\nTwo\nThree'), 4);
+    const duplicate = planSemanticBlockOperation(active, 'duplicate');
+    expect(duplicate?.newDoc.toString()).toBe('One\nTwo\n\nTwo\nThree');
+    expect(duplicate && selectedSemanticBlocks(duplicate.state)?.map(b => duplicate.state.sliceDoc(b.from, b.to))).toEqual(['Two']);
+    expect(planSemanticBlockOperation(active, 'delete')?.newDoc.toString()).toBe('One\n\nThree');
+    const moved = planSemanticBlockOperation(active, 'moveUp');
+    expect(moved?.newDoc.toString()).toBe('Two\nOne\nThree');
+    expect(moved && selectedSemanticBlocks(moved.state)?.map(b => moved.state.sliceDoc(b.from, b.to))).toEqual(['Two']);
+    expect(planSemanticBlockOperation(active, 'moveDown')?.newDoc.toString()).toBe('One\nThree\nTwo');
+  });
+
+  it('leaves detached prose intact when deleting its former parser list owner', () => {
+    const active = select(parsed('- Parent\nDetached\nLast'), 2);
+    expect(planSemanticBlockOperation(active, 'delete')?.newDoc.toString()).toBe('\nDetached\nLast');
+  });
+
   it('declines duplication of an unclosed fence that absorbs the proposed copy', () => {
     const active = select(parsed('```js\nconst a = 1'), 6);
     expect(planSemanticBlockOperation(active, 'duplicate')).toBeNull();

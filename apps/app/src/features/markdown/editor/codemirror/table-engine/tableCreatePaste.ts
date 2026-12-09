@@ -4,6 +4,8 @@ import { modelsEqual, readTable, serializeTable, TableEngineError, type ParseMar
 import type { Grid } from './tableClipboard';
 import { bookmark, tableSelectionTransition } from './tableSelectionHistory';
 import { inSemanticBlockMode, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { ensureSyntaxTree } from '@codemirror/language';
+import { semanticBlocks, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 
 /** Create a table at a top-level blank line or within a plain
  * top-level paragraph. Do not reinterpret code, lists, quotes or tables.
@@ -28,7 +30,20 @@ export function createPastedTable(state: EditorState, grid: Grid, parse: ParseMa
     const intersects = from === to ? from >= node.from && from <= node.to : from < node.to && to > node.from;
     if (intersects && node.name !== 'Paragraph' && !(semantic && from <= node.from && to >= node.to)) blocked = true;
   }
-  if (blocked) return null;
+  if (blocked) {
+    // A production semantic root already defines actual document
+    // ownership. A selected list item need not cover its entire parser
+    // list container; detached prose can be inside that raw container.
+    // Keep the old grammar-only admission for isolated table consumers.
+    if (state.field(semanticBlockMode, false) === undefined ||
+        !ensureSyntaxTree(state, state.doc.length, 100)) return null;
+    if (semantic) {
+      if (!selectedSemanticBlocks(state)?.length) return null;
+    } else {
+      const units = semanticBlocks(state);
+      if (!units?.some(unit => unit.kind === 'Paragraph' && unit.from <= from && to <= unit.to)) return null;
+    }
+  }
   if (!semantic && from !== to && state.doc.lineAt(from).number !== state.doc.lineAt(to).number) return null;
   const before = source.slice(0, from), after = source.slice(to);
   const left = !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
