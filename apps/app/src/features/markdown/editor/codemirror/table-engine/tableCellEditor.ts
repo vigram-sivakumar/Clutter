@@ -725,8 +725,14 @@ export class TableCellEditor {
         const grid = selectedGrid(this.snapshot(from).model, this.interaction);
         if (!grid) return;
         consume();
-        writeGrid(data, grid, text => renderInlineMarkdown(text));
-        traceClipboard('table.output', () => ({ operation: event.type, rows: grid.length, columns: grid[0]?.length ?? 0 }));
+        const written = writeGrid(data, grid, text => renderInlineMarkdown(text));
+        traceClipboard('table.output', () => ({ operation: event.type, written, rows: grid.length, columns: grid[0]?.length ?? 0 }));
+        if (!written) {
+          // Never clear the selected source after a rejected primary
+          // clipboard write. A platform can still silently omit a flavor.
+          this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSelectionBlocked?.();
+          return;
+        }
         if (event.type === 'cut') this.clearSelected();
         return;
       }

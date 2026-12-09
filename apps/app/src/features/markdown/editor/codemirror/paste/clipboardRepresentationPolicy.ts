@@ -2,6 +2,7 @@ import type { ClipboardGrid, ClipboardRepresentations } from './clipboardReprese
 import { TableEngineError } from '../table-engine/tableModel';
 import type { HtmlPiece } from './htmlToMarkdown';
 import type { PasteContext } from './pasteContext';
+import { matchingClipboardTextKind } from '@shared/helpers/clipboardProvenance';
 
 const SUPPORTED_TYPE = /^(?:image\/(?:png|jpeg|gif|webp|svg\+xml)|application\/pdf)$/i;
 
@@ -54,6 +55,14 @@ export function chooseDocumentRepresentation(input: ClipboardRepresentations,
       : { ...decision, reason, table, skipped: canEmbed && snapshot.files.length ? skipped : null };
   };
   if (readOnly) return result({ strategy: 'default' }, 'read-only');
+  // A known source-text-only copy should not become a spreadsheet
+  // merely because its literal text contains tabs. This is bounded
+  // same-session compatibility, not authenticated provenance. Never
+  // override a real alternate representation or a file.
+  if (!snapshot.html && !snapshot.internalTable && !snapshot.files.length &&
+      !snapshot.uriList && matchingClipboardTextKind(snapshot.text) === 'source') {
+    return result({ strategy: 'default' }, 'native-text');
+  }
 
   const files = snapshot.files;
   const supported = files.filter(file => SUPPORTED_TYPE.test(file.type));

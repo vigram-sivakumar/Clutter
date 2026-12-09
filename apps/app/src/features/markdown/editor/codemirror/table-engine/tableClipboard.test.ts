@@ -32,6 +32,18 @@ describe('table engine clipboard', () => {
     expect(data.getData('text/plain')).toBe('**one**\ttwo\nfour\t');
     expect(data.getData('text/html')).toContain('<td></td>');
   });
+  it('writes a versioned internal grid and keeps plain text when optional formats throw', () => {
+    const values: Record<string, string> = {};
+    expect(writeGrid({ setData(type, value) {
+      if (type !== 'text/plain') throw new Error('unsupported flavor');
+      values[type] = value;
+    } }, [['A', 'B']], text => text)).toBe(true);
+    expect(values).toEqual({ 'text/plain': 'A\tB' });
+    expect(writeGrid({ setData() { throw new Error('denied'); } }, [['A']], text => text)).toBe(false);
+    const data = clipboard();
+    expect(writeGrid(data, [['A']], text => text)).toBe(true);
+    expect(JSON.parse(data.getData(TABLE_MIME))).toEqual({ kind: 'clutter-table-range', version: 1, rows: [['A']] });
+  });
   it('records the exact TSV written by a grid copy for shared paste provenance', () => {
     const data = clipboard();
     writeGrid(data, [['A'], [''], ['B']], text => text);

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { decodeClipboardRepresentations } from './clipboardRepresentations';
 import { chooseCellRepresentation, chooseDocumentRepresentation } from './clipboardRepresentationPolicy';
 import { CLUTTER_TABLE_MIME } from '@shared/helpers/clipboardSnapshot';
+import { clearClipboardTextEvidence, recordClipboardText } from '@shared/helpers/clipboardProvenance';
 
 function input(values: Record<string, string>) {
   return decodeClipboardRepresentations({ getData: type => values[type] ?? '' });
@@ -70,5 +71,26 @@ describe('target admission', () => {
   });
   it('admits pure rich Markdown independently of file storage', () => {
     expect(chooseDocumentRepresentation(input({ 'text/html': '<b>Bold</b>' }), { ...root, canEmbed: false })).toMatchObject({ strategy: 'richHtml', pieces: [{ kind: 'markdown', text: '**Bold**' }] });
+  });
+});
+
+describe('copy representation round-trip', () => {
+  it('accepts legacy and versioned grids, rejects unknown versions and ragged versioned grids', () => {
+    for (const version of [undefined, 1]) {
+      expect(input({ [CLUTTER_TABLE_MIME]: JSON.stringify({ kind: 'clutter-table-range', version, rows: [['A', '']] }) }).grid('cell')?.grid).toEqual([['A', '']]);
+    }
+    for (const payload of [{ version: 2, rows: [['A']] }, { version: 1, rows: [['A'], ['B', 'C']] }]) {
+      expect(() => input({ [CLUTTER_TABLE_MIME]: JSON.stringify({ kind: 'clutter-table-range', ...payload }) }).grid('cell')).toThrow();
+    }
+  });
+  it('keeps source-only copied tabs literal without suppressing grid or HTML alternatives', () => {
+    const text = 'A\tB\nC\tD';
+    try {
+      recordClipboardText(text, 'source');
+      expect(chooseDocumentRepresentation(input({ 'text/plain': text }), root).strategy).toBe('default');
+      expect(chooseDocumentRepresentation(input({ 'text/plain': text, 'text/html': '<table><tr><td>A</td><td>B</td></tr></table>' }), root).strategy).toBe('tableCreate');
+      recordClipboardText(text, 'grid');
+      expect(chooseDocumentRepresentation(input({ 'text/plain': text }), root).strategy).toBe('tableCreate');
+    } finally { clearClipboardTextEvidence(); }
   });
 });

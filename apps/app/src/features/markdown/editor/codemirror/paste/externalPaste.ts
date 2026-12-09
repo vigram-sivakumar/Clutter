@@ -6,6 +6,7 @@ import { describeClipboardText, traceClipboard } from '@shared/helpers/clipboard
 import { recoverMultilineMarkdownTable } from './tableMarkdownImport';
 import { recognizeTsvAt } from './clipboardTextTables';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { preservesClipboardText, recordClipboardText } from '@shared/helpers/clipboardProvenance';
 
 /**
  * Compact formatting for text pasted from outside Clutter.
@@ -19,20 +20,11 @@ import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode
  * `paste` event before the default — is not involved.
  */
 
-/**
- * The text Clutter last wrote to the clipboard — by CodeMirror's copy and cut (any editor, including an embedded
- * note's) or by a Copy button in the editor. An external copy replaces the clipboard, so a paste whose text is not
- * this text did not come from Clutter. Only an external copy of text identical to Clutter's last copy is
- * indistinguishable, and pasting that unchanged is the harmless side.
- */
-let lastInternalClipboardText: string | null = null;
+const normalizeNewlines = (text: string): string => text.replace(/\r\n?/g, '\n');
 
-const normalizeNewlines = (text: string): string =>
-  text.replace(/\r\n?/g, '\n');
-
-/** Marks `text` as the content Clutter just placed on the clipboard, so pasting it keeps its formatting. */
+/** Compatibility entry for callers/tests predating the shared boundary. */
 export function recordInternalClipboardText(text: string): void {
-  lastInternalClipboardText = normalizeNewlines(text);
+  recordClipboardText(text, 'source');
 }
 
 const FENCE_OPEN = /^( *)(`{3,}|~{3,})/;
@@ -321,7 +313,7 @@ export function externalPasteNormalization(): Extension {
       const output = inSemanticBlockMode(state) && state.selection.ranges.length > 1
         ? state.selection.ranges.map(range => state.sliceDoc(range.from, range.to)).join('\n\n')
         : text;
-      recordInternalClipboardText(output);
+      recordClipboardText(output, 'source');
       traceClipboard('editor.output-filter', () => ({ output: describeClipboardText(output),
         semantic: inSemanticBlockMode(state), ranges: state.selection.ranges.length }));
       return output;
@@ -329,7 +321,7 @@ export function externalPasteNormalization(): Extension {
     EditorView.clipboardInputFilter.of((text, state) => {
       // Preserve the existing literal and internal-equality paths.
       const literal = !inSemanticBlockMode(state) && pasteContextAt(state, state.selection.main.from) === 'code';
-      const matchesLastCopy = normalizeNewlines(text) === lastInternalClipboardText;
+      const matchesLastCopy = preservesClipboardText(text);
       const output = literal || matchesLastCopy ? text : normalizeExternalPaste(text, {
         recognizeTextGrids: pasteContextAt(state, state.selection.main.from) === null && !inSemanticBlockMode(state),
       });

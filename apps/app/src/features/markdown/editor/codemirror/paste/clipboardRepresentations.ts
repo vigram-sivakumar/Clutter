@@ -14,12 +14,20 @@ type ClipboardReader = Pick<DataTransfer, 'getData'> & Partial<Pick<DataTransfer
 
 function internalGrid(value: string): ClipboardGrid | null {
   if (!value) return null;
+  // Bound custom MIME before JSON parsing; it is untrusted even when
+  // its type name looks internal. Legacy unversioned grids are v0.
+  if (value.length > 4_000_000) throw new TableEngineError('Oversized Clutter clipboard');
   let parsed: unknown;
   try { parsed = JSON.parse(value); } catch { throw new TableEngineError('Malformed Clutter clipboard'); }
   if (!parsed || typeof parsed !== 'object' || !('kind' in parsed) || parsed.kind !== 'clutter-table-range' || !('rows' in parsed)) {
     throw new TableEngineError('Malformed Clutter clipboard');
   }
+  if ('version' in parsed && parsed.version !== 1) throw new TableEngineError('Unsupported Clutter clipboard version');
   const grid = rectangular(parsed.rows);
+  if ('version' in parsed && (!Array.isArray(parsed.rows) ||
+      parsed.rows.some(row => !Array.isArray(row) || row.length !== grid[0]!.length))) {
+    throw new TableEngineError('Non-rectangular Clutter clipboard');
+  }
   if (grid.some(row => row.some(cell => /[\r\n]/.test(cell)))) throw new TableEngineError('Invalid multiline Markdown clipboard cell');
   return { source: 'internal', grid };
 }
