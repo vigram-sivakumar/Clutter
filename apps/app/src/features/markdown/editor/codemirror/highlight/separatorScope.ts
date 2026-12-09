@@ -10,6 +10,8 @@ import {
 } from '../indent/markdownIndentContext';
 import { isPendingBreak } from './hardBreakMarkerDecoration';
 import { parsedHardBreakEndingLine } from '../blockOwnership/parsedHardBreak';
+import { ownedListEndLine } from '../blockOwnership/sourceLineBoundaries';
+import { blockIndexAt, semanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { isPresentedQuoteNode } from './quotePresentation';
 
 /**
@@ -191,9 +193,8 @@ function isOwnMarkerLine(
  *    nested list's own dedent (`- Parent\n  - Nested\n- Parent 2`, where
  *    the line before "Parent 2" *is* itself a marker line) correctly
  *    stays at 6px — one rule, not a construct-specific special case.
- * 3. It's indented strictly deeper than the ancestor node's own starting
- *    column — genuine nested/continuation content, not a lazy
- *    continuation sitting at (or above) the ancestor's own column.
+ * 3. Body content lies within its actual list item's protected source
+ *    endpoint. Quotes keep their existing presentation-specific rule.
  */
 function isGenuinelyGrouped(
   state: EditorState,
@@ -212,12 +213,25 @@ function isGenuinelyGrouped(
       isOwnMarkerLine(state, prevPos, ancestorNode)
     );
   }
+  if (LIST_NODE_NAMES.has(ancestorNode.name)) {
+    // Find the item belonging to this exact list, not simply the
+    // innermost item (which may be nested). The shared protected
+    // endpoint excludes a lazy suffix even when partly indented.
+    for (let item: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1); item; item = item.parent) {
+      if (item.name === 'ListItem' && item.parent && sameNode(item.parent, ancestorNode)) {
+        return line.number <= ownedListEndLine(state, item);
+      }
+    }
+    return false;
+  }
+  // Quote spacing is intentionally presentation-specific, including
+  // explicit quote markers and nested quote flow.
   const ancestorColumn =
     ancestorNode.from - state.doc.lineAt(ancestorNode.from).from;
   return isIndentedPastColumn(line, ancestorColumn);
 }
 
-/** The `Paragraph` containing the end of `line` (its text, never the line's leading markup), or null. */
+/** Parsed paragraph/task containing the end of a line, or null. */
 function paragraphEndingLine(
   state: EditorState,
   line: { from: number; to: number }
@@ -227,7 +241,7 @@ function paragraphEndingLine(
     node;
     node = node.parent
   ) {
-    if (node.name === 'Paragraph') {
+    if (node.name === 'Paragraph' || node.name === 'Task') {
       return node;
     }
   }
@@ -254,7 +268,7 @@ function continuesAcrossHardBreak(
   // Right after Shift+Enter the new line is still empty, so the parser ends the paragraph at the backslash
   // and finds no `HardBreak` yet; the break is already the user's intent (the marker is hidden the same way),
   // so the line must not start with a paragraph gap that the first typed character would then remove.
-  if (line.number === prevLine.number + 1 && isPendingBreak(state, prevLine.from, prevLine.to)) {
+  if (isPendingBreak(state, prevLine.from, prevLine.to)) {
     return true;
   }
   const paragraph = paragraphEndingLine(state, prevLine);
@@ -404,9 +418,24 @@ function headingExitHeight(state: EditorState, prevPos: number, pos: number): Se
   return SEPARATOR.normal;
 }
 
+/** Protected multiline prose is one visual text block, not two
+ * independently spaced paragraphs. Only a physical-line boundary can
+ * qualify; same-line media keeps its own presentation policy. A partial
+ * parse never forces parsing or invents ownership during layout. */
+function continuesCanonicalProse(state: EditorState, prevPos: number, pos: number): boolean {
+  const previous = state.doc.lineAt(prevPos);
+  const next = state.doc.lineAt(pos);
+  if (next.number !== previous.number + 1) return false;
+  const blocks = semanticBlocks(state);
+  if (!blocks) return false;
+  const index = blockIndexAt(blocks, previous.from);
+  const block = blocks[index];
+  return block?.kind === 'Paragraph' && next.to <= block.to;
+}
+
 /**
  * Shared resolver for physical-line and inline media boundaries.
- * Precedence: hard break; shared atomic scope; genuine shared grouping
+ * Precedence: hard break or protected prose interior; shared atomic scope; genuine shared grouping
  * (including marker-to-marker dedent); document-level rule; adjacent
  * list family where no shared scope has declined; heading entry; compact
  * heading exit; normal. Keep the physical-line and blank-line model,
@@ -417,11 +446,11 @@ export function resolveBoundaryHeight(
   prevPos: number,
   pos: number
 ): SeparatorHeight {
-  // The one exception to "spacing follows physical lines, not Paragraph grouping": a hard break
-  // (Shift+Enter's trailing `\`, or two trailing spaces) continues its own Paragraph on the next
-  // line, so there is no gap — in a list item or a quote as much as at the top level. Checked first
-  // because those constructs would otherwise grant their own 6px (or 12px).
-  if (continuesAcrossHardBreak(state, prevPos, pos)) {
+  // Explicit/pending hard breaks and protected multiline prose continue
+  // the same text block. They take precedence over list/quote grouping.
+  // Independent physical prose lines still get ordinary spacing.
+  if (continuesAcrossHardBreak(state, prevPos, pos) ||
+      continuesCanonicalProse(state, prevPos, pos)) {
     return SEPARATOR.none;
   }
 
