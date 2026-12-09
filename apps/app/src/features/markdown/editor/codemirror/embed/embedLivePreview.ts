@@ -483,6 +483,7 @@ function buildDecorations(
                         getFoldStateStore?.()?.getEmbedCollapse(hostPageId, pageResolution.pageId) ??
                         baseUi.collapsed,
                     };
+                // Defer extension construction until a nested view actually mounts.
                 // The nested view's own extensions are built through the
                 // exact same shared factory the top-level editor uses
                 // (`buildEditorExtensions.ts`), `readOnly: true` and the
@@ -493,7 +494,7 @@ function buildDecorations(
                 // embed's own page becomes the "host" for whatever's
                 // nested *inside* it, the same one-level-deeper threading
                 // `ancestry` already uses (ADR-033's second amendment).
-                const noteExtensions = buildEditorExtensions({
+                const noteExtensions = () => buildEditorExtensions({
                   resolveWikiLink: getResolveWikiLink ?? (() => undefined),
                   resolveEmbedImage: getResolveEmbedImage,
                   resolveEmbedPdf: getResolveEmbedPdf,
