@@ -4,7 +4,8 @@ import { resolveFencedCodeTextRange } from '../fencedCode/fencedCodeInfoRange';
 import { EditorSelection, EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView, keymap, type Command, type KeyBinding } from '@codemirror/view';
 import { hasOpenOverlay } from '../../../../../components/overlay/hooks/useEscape';
-import { embedObjectSelectionChanged, embedObjectSelectionField, selectInsertedEmbeds } from '../embed/embedObjectSelection';
+import { embedObjectSelectionField } from '../embed/embedObjectSelection';
+import { embedInsertionSelection, selectInsertedEmbeds } from '../embed/embedSelectionIntent';
 import { tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import {
   allSemanticSelection, applySemanticSelection, enterSemanticBlockMode,
@@ -266,9 +267,9 @@ export function semanticBlockSelection(editable = true): Extension {
       // deletion producers carry post-change embed ranges. Translate
       // their exact provenance into the native selection in the same
       // transaction, after the existing normalization filters.
-      const inserted = tr.effects.find(effect => effect.is(embedObjectSelectionChanged));
+      const inserted = tr.effects.find(effect => effect.is(embedInsertionSelection));
       const restored = tr.effects.find(effect => effect.is(embedCompletionPresentation));
-      const sources = inserted?.is(embedObjectSelectionChanged) && inserted.value
+      const sources = inserted?.is(embedInsertionSelection) && inserted.value
         ? inserted.value.members ?? [inserted.value]
         : restored?.is(embedCompletionPresentation) && restored.value.mode === 'selected' &&
           (tr.isUserEvent('undo') || tr.isUserEvent('redo')) ? [restored.value] : null;
