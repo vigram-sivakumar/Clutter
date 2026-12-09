@@ -444,11 +444,14 @@ describe('B. clipboard format combinations — which representation wins', () =>
     expect((await paste(PLAIN, { files: [png('shot.png')], text: 'shot.png' })).doc).toBe('Start\n![[Assets/shot-1.png]]\n\nEnd');
   });
 
-  it('[defect] a file with rich HTML: the HTML is DISCARDED. The formatting is lost; only the plain text and the embed remain', async () => {
+  it('[intentional] a file with rich HTML retains formatting and appends the unmatched file once', async () => {
     const o = await paste(PLAIN, { files: [png()], html: RICH, text: 'PLAINFALLBACK' });
 
-    expect(o.doc).toBe('StartPLAINFALLBACK\n![[Assets/shot-1.png]]\n\nEnd');
-    expect(o.doc).not.toContain('**bold**');
+    expect(o.doc).toContain('hello **bold**');
+    expect(o.doc).toContain('- a');
+    expect(o.doc).toContain('![[Assets/shot-1.png]]');
+    expect(o.doc).not.toContain('PLAINFALLBACK');
+    expect(o.userEvents).toEqual(['input.paste']);
   });
 
   it('[behaviour] an HTML table with tab-separated text creates a Markdown table', async () => {
@@ -1489,7 +1492,7 @@ describe('K. the paste router', () => {
     ['two bare HTML tables', PLAIN, { html: htmlTable([['a']]) + htmlTable([['b']]), text: 'a\nb' }, 'root', 'richHtml'],
     ['an image', PLAIN, { files: [png()], text: '' }, 'root', 'files'],
     ['an image next to an HTML table', PLAIN, { files: [png()], html: TABLE_HTML, text: TSV }, 'root', 'tableCreate'],
-    ['an image next to rich HTML', PLAIN, { files: [png()], html: RICH, text: 'hello bold' }, 'root', 'files'],
+    ['an image next to rich HTML', PLAIN, { files: [png()], html: RICH, text: 'hello bold' }, 'root', 'richHtml'],
     ['rich HTML', PLAIN, { html: RICH, text: 'hello bold' }, 'root', 'richHtml'],
     ['plain text', PLAIN, { text: 'hello' }, 'root', 'default'],
     ['an empty clipboard', PLAIN, {}, 'root', 'empty'],
@@ -1538,10 +1541,11 @@ describe('K. the paste router', () => {
     expect(findAllTables(rootStateFor(o.doc))).toHaveLength(1);
   });
 
-  it('files and rich HTML: the files win and are embedded once, with nothing reported', async () => {
+  it('files and rich HTML: formatting retained, unmatched files embedded once, with nothing reported', async () => {
     const o = await paste(PLAIN, { files: [png(), pdf()], html: RICH, text: 'hello bold' });
 
     expect(o.stored).toHaveLength(2);
+    expect(o.doc).toContain('hello **bold**');
     expect(o.userEvents).toEqual(['input.paste']);
     expect(o.skipped).toEqual([]);
   });

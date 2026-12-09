@@ -386,17 +386,57 @@ describe('everything else is left alone', () => {
     expect(importFile).not.toHaveBeenCalled();
   });
 
-  it('pasted files win over HTML that came with them', async () => {
+  it('retains rich HTML and appends unmatched files without repeating the plain-text flavor', async () => {
     const { assets, importFile } = fakeAssets();
     const view = mount('', assets);
     const bytes = new TextEncoder().encode('PNG');
     const f = new File([bytes], 'a.png', { type: 'image/png' });
     Object.defineProperty(f, 'arrayBuffer', { value: async () => bytes.buffer });
 
-    paste(view, '<p><b>html</b></p>', '', [f]);
+    paste(view, '<p><b>html</b></p>', 'PLAINFALLBACK', [f]);
     await settle();
 
     expect(importFile).toHaveBeenCalledTimes(1);
-    expect(view.state.doc.toString()).toBe('![[Assets/a.png-1.png]]');
+    expect(view.state.doc.toString()).toBe('**html**\n![[Assets/a.png-1.png]]');
+  });
+
+  function representedFile(name: string, data: string, type = 'image/png'): File {
+    const bytes = decodeDataImage(data)!.bytes;
+    const buffer = new Uint8Array(bytes).buffer;
+    const f = new File([buffer], name, { type });
+    Object.defineProperty(f, 'arrayBuffer', { value: async () => buffer });
+    return f;
+  }
+
+  it('matches exact alternate image bytes without duplicating the HTML occurrence or losing unmatched files', async () => {
+    const { assets, importFile } = fakeAssets();
+    const view = mount('', assets);
+    paste(view, `<p>Before <b>bold</b></p><img src="${PNG_A}" alt="first"><p>After</p>`,
+      'PLAINFALLBACK', [representedFile('alternate.png', PNG_A), representedFile('other.png', PNG_B)]);
+    await settle();
+    expect(importFile).toHaveBeenCalledTimes(2);
+    expect(view.state.doc.toString()).toBe('Before **bold**\n![[Assets/first-1.png]]\nAfter\n![[Assets/other.png-2.png]]');
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('');
+  });
+
+  it('reconciles occurrences one-to-one, preserving extra intentional repetitions', async () => {
+    const { assets, importFile } = fakeAssets();
+    const view = mount('', assets);
+    paste(view, `<img src="${PNG_A}" alt="first"><p>Between</p><img src="${PNG_A}" alt="again">`, '',
+      [representedFile('a.png', PNG_A), representedFile('b.png', PNG_A), representedFile('c.png', PNG_A)]);
+    await settle();
+    expect(importFile).toHaveBeenCalledTimes(1);
+    expect(view.state.doc.toString()).toBe('![[Assets/first-1.png]]\nBetween\n![[Assets/first-1.png]]\n![[Assets/first-1.png]]');
+  });
+
+  it('does not guess that an inaccessible image URL and a file describe the same asset', async () => {
+    const { assets, importFile, onFailed } = fakeAssets();
+    const view = mount('', assets);
+    paste(view, '<p>Keep</p><img src="blob:unknown" alt="unavailable">', '', [representedFile('available.png', PNG_A)]);
+    await settle();
+    expect(importFile).toHaveBeenCalledTimes(1);
+    expect(view.state.doc.toString()).toBe('Keep\n![[Assets/available.png-1.png]]');
+    expect(onFailed).toHaveBeenCalledWith(['unavailable']);
   });
 });

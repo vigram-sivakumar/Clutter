@@ -46,7 +46,7 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
           handled = true;
           break;
         case 'richHtml':
-          if (result.pieces.every(piece => piece.kind === 'markdown')) {
+          if (!result.files?.length && result.pieces.every(piece => piece.kind === 'markdown')) {
             const accepted = insertRichMarkdown(view, result.pieces);
             traceClipboard('root.richInsert', () => ({ accepted }));
             if (!accepted) assets?.onSelectionBlocked?.();
