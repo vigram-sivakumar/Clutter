@@ -1383,3 +1383,26 @@ describe('semantic selection media lifecycle', () => {
     expect(view.state.doc.toString()).toBe(doc);
   });
 });
+
+describe('semantic pointer root focus ownership', () => {
+  it('retains existing root focus without invoking focus again, and reacquires it from a control', () => {
+    const source = '![[Missing]]';
+    const view = mount(source + '\n\nAfter');
+    const button = document.createElement('button');
+    document.body.append(button);
+    fixtures.push(button);
+    view.focus();
+    expect(view.root.activeElement).toBe(view.contentDOM);
+    const focus = vi.spyOn(view, 'focus');
+    const gesture = new MouseEvent('click', { button: 0, detail: 1 });
+    expect(selectAtomicBlock(view, 0, source.length, gesture)).toBe(true);
+    expect(focus).not.toHaveBeenCalled();
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    button.focus();
+    expect(view.root.activeElement).toBe(button);
+    expect(selectAtomicBlock(view, 0, source.length, gesture)).toBe(true);
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(view.root.activeElement).toBe(view.contentDOM);
+    expect(view.state.doc.toString()).toBe(source + '\n\nAfter');
+  });
+});
