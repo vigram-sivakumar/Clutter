@@ -1,0 +1,106 @@
+# Document block ownership — architecture ledger
+
+2026-12-09. Baseline 42cd89f5f1a63e43c8c75b9c82a9e564b4147136, branch testing/clipboard-architecture.
+Step 1: source audit complete. Step 2: proposed contract documented. No implementation yet.
+
+## Evidence and scope
+
+Local screenshots show an ordered item absorbing unindented prose and multiple ordinary text lines sharing a single rounded block selection. Exact Markdown from screenshots is unavailable; no runtime reproduction was performed. The source explains the symptoms.
+
+- semanticBlockRanges.ts:32–145 expands parser nodes to physical lines. Paragraphs are retained as one unit except standalone media; ListItem computes indentation only for detached media and retains the entire node if no media is found (line 86). semanticBlockRanges.test.ts:23 explicitly expects parser-paragraph grouping.
+- blockSeparatorDecoration.ts builds measured widgets at physical-line boundaries. blockSeparatorDecoration.test.ts:49 explicitly expects 12px even within a parser paragraph.
+- separatorScope.ts:429 implements its own structural/visual grouping, hard breaks, headings, rules and atomic scopes. semanticBlockPaint.ts paints the canonical selected range; it is not the cause.
+- listLineOwnership.ts requires indentation reaching the marker content column. listItemDescendantRange.ts uses indentation deeper than the marker and stops on first dedent; semanticBlockRanges scans to the last owned line. These are different contracts.
+- pasteContext.ts uses syntax ancestry, including lazy ListItem continuations; its quote mapping names Blockquote but not ClutterQuote. This is an adjacent audit finding, not a confirmed runtime failure.
+- hardBreakMarkerDecoration.ts distinguishes parsed HardBreak from caret-dependent pending Shift+Enter. A source ownership cache must not depend on transient caret state.
+
+## Native platform
+
+Lockfile: @codemirror/state 6.7.1; view 6.43.9; commands 6.11.0; language 6.12.4; @lezer/markdown 1.7.2. See https://codemirror.net/docs/ref/ and https://codemirror.net/docs/guide/ ; CommonMark https://spec.commonmark.org/current/.
+CM6 owns Text, lineAt/line, EditorSelection, ChangeSet, transaction filters, effects, history, syntax-tree integration, geometry and native clipboard. selectLine and selectParentSyntax are insufficient individually; atomicRanges is cursor/deletion policy, not a complete block model. Native line movement is not structural movement. Lezer's lazy continuation and paragraph grouping are valid Markdown. No new parser, document model, persistent block IDs, DOM-derived ownership or separate history.
+
+## Consumer inventory and migration impact
+
+All paths relative to apps/app/src/features/markdown/editor/codemirror. Direct selected-file source inspection and preceding baseline reads, not a compiled/transitive whole-repository proof.
+
+| Consumer | Current authority | Migration |
+| --- | --- | --- |
+| semanticBlockSelection/semanticBlockRanges.ts | Parser units, standalone-media exceptions, completeness/cache | Evolve existing canonical resolver; no parallel implementation. |
+| semanticBlockSelection/semanticBlockMode.ts | Native selection + intent, fold admission, navigation, safe exit | Retain; validate revised ranges. |
+| semanticBlockSelection/semanticBlockSelection.ts | Pointer promotion, keyboard, transaction filters | Retain native text paths; preserve ordering and admission. |
+| semanticBlockSelection/semanticBlockOperations.ts | Range-based delete/duplicate/move, before/after identity | Revalidate all operations and unchanged neighbours. |
+| semanticBlockSelection/semanticPasteSelection.ts | Complete inserted ranges from final changes | Reuse resolver; do not select old prose or partial blocks. |
+| semanticBlockSelection/semanticBlockHistory.ts | Native history inverted effects and replay | Keep history and exact selection checks. |
+| semanticBlockSelection/semanticBlockPaint.ts | Native measured geometry, canonical units | No new painting logic. |
+| semanticBlockSelection/semanticBlockMouseSelection.ts | Canonical ranges + hit geometry | Preserve pointer/marquee and wrap semantics. |
+| highlight/blockSeparatorDecoration.ts | Measured physical-line and inline-media widgets | Keep geometry; shared boundary facts only. |
+| highlight/separatorScope.ts | Hard-break, grouping, heading and rule precedence | Keep visual heights; spacing does not define selection. |
+| highlight/blockSpacingParticipants.ts | Actual standalone vs same-line media presentation | Never widen mixed inline source. |
+| highlight/hardBreakMarkerDecoration.ts | Parsed hard breaks and caret-dependent pending break | Separate stable facts from pending presentation. |
+| list/listLineOwnership.ts | Marker content-column threshold | Reuse evidence; reconcile descendant threshold. |
+| list/listItemDescendantRange.ts | Deeper indentation scan with parsed upper bound | Reconcile first-dedent and blank bridging. |
+| indent/markdownIndentContext.ts | Physical indentation context, column helpers | Reuse; include tabs and marker widths. |
+| enter/markdownEnterKeymap.ts | Enter, Shift+Enter, list descendants, deletion | Preserve contextual editing; inspect affected calls. |
+| list/orderedListStructuralNormalization.ts | Renumbering filter | Retain marker identity exception and normalization. |
+| paste/pasteContext.ts | Raw parser ancestry | Reconcile true context, both quote forms and boundary bias. |
+| paste/externalPaste.ts, clipboardMarkdown.ts | Native clipboard filters and normalization | Keep representation separate; same typed/pasted source gives same ownership. |
+| paste/rootPasteTransaction.ts | Filtered insertion, semantic replacement and separators | Preserve unchanged-neighbour checks and Markdown-valid separators. |
+| table-engine/tableCreatePaste.ts, tableSelectionHistory.ts | Table creation and separate grid intent | Whole root table vs cell/range ownership unchanged. |
+| table/tableRootSelectionSnap.ts | Final table endpoint filter | Preserve ordering. |
+| embed/embedBlockBoundaries.ts | Standalone classification and insertion normalization | Reuse predicate; preserve mixed inline/nested media. |
+| blockRangeSelection.ts | Widget range tint and concealed source queries | Presentation bridge only. |
+| caretNavigation.ts | Native caret skipping widgets/folds | Distinct from semantic block navigation. |
+| tripleClickLineSelection.ts | Native physical-line text selection | Keep distinct from semantic selection. |
+| fold/foldSemantics.ts | Native fold eligibility for headings/code | Fold range not a block boundary. |
+| fold/foldAwareMoveLineKeymap.ts | Text movement preserving folds and embed collapse | Preserve separate text command and state remapping. |
+| editorBottomClick.ts | Safe caret and trailing empty line | Preserve; no new empty lines from selection. |
+| buildEditorExtensions.ts | Extension mounting and ordering | Structural normalization before semantic admission, final table snap afterwards. |
+
+Adjacent tree inventory requiring targeted inspection during migration: quote line/marker decorations, list line decoration, markdownIndentKeymap, emptyLeadingLineDeletion, tableBoundaryNavigation, foldAwareArrowKeymap, task editing, format shortcuts, passive/readonly/nested editor paths, and reference/reveal consumers. Do not mechanically migrate every syntax-tree reader: syntax parsing, caret navigation, fold visibility, semantic ownership and visual spacing are distinct responsibilities.
+
+## Step 2 — proposed ownership contract
+
+One derived source partition, evolving semanticBlockRanges rather than adding competing state. Read immutable CM6 Text and published Lezer syntax; return ordered, nonoverlapping source ranges and shared boundary facts. Ownership is stable for a given source and complete grammar; fold protection and current selection are downstream admission checks. No DOM/layout measurement in ownership. Cache against source and syntax tree, not focus. Unknown/incomplete parse must fail closed for destructive operations.
+
+| Source case | Proposed unit |
+| --- | --- |
+| Ordinary physical text line | One block; consecutive lines separate even when Lezer has one Paragraph. |
+| Soft visual wrap | Same physical line, same unit. |
+| Parsed hard break (backslash or two spaces) | Join the continued physical lines in same paragraph. |
+| Pending Shift+Enter empty line | Keep current caret-dependent marker and spacing; do not make stable ownership caret-dependent. |
+| Empty/whitespace-only source line | Separator/editable space, not a destructive block by default; preserve existing blank-line caret semantics. |
+| List marker and genuine indented descendants | One top-level item unit, including nested structure and owned internal gaps. |
+| Lazy unindented prose after list | Separate ordinary units; no inherited list paste context. |
+| Quote | Preserve current genuine quote grouping; detached prose is not automatically owned. |
+| Table, fenced/indented code | Whole atomic structure; do not split internal lines. |
+| Heading including Setext underline | Whole parsed heading; fold extent is separate. |
+| Horizontal rule, link reference, HTML block | Preserve recognized whole source units; ambiguous structure fails closed. |
+| Standalone embed/image | Existing exact atomic ownership; mixed inline media remains within owning text. |
+| Inline syntax crossing proposed boundary | Conservatively retain joined source where splitting would cut a parsed inline construct; never create unbalanced formatting. |
+| Unsupported/partial tree or protected fold | No unsafe widening or mutation. |
+
+The source partition must cover every non-whitespace byte exactly once. Ordinary separators remain source and existing operations must preserve their intended ownership, especially adjacent edits and Markdown interoperability. Do not infer grouping from 6px/12px/0px spacing: presentation may have internal spacing. Do not insert extra newlines merely to make the selection look right. Keep parsed syntax intact. Existing list continuation indentation thresholds differ; choose a canonical contract after comparing real marker, tab, nested, quote and lazy-continuation fixtures. Cross-line emphasis/link/code and hard-break semantics take priority over arbitrary line splitting. Quote grouping and whitespace-only units are conservative defaults, not explicitly approved new UX changes.
+
+### Examples and required fixtures
+
+- Three ordinary consecutive lines => three units; long wrapped line => one.
+- First line + explicit hard break + second line => one; following ordinary line => another.
+- Ordered marker + two unindented lines => item plus two prose units.
+- Parent with nested item and properly indented continuation => parent unit; following detached text => independent unit.
+- Multi-digit markers, task markers, emoji lists, tabs, mixed quote syntax, blank bridges, list dedents.
+- Multiple tables, mixed text, fenced code, standalone media, malformed syntax, inline formatting across lines.
+- Selection direction, disjoint ranges, drag/marquee, select-all, Escape, Enter, cut/copy/paste, duplicate, move, delete, undo/redo after deselection, fold/collapse preservation, passive preview and nested cell parity.
+- Pasting into middle of existing prose remains native text; complete new units and semantic replacements selected; partial parse and fold guards remain.
+- Validate exact source, canonical ownership, accepted transaction, neighbour identity and visual paint separately.
+
+## Migration sequence
+
+1. Source audit — complete.
+2. Proposed contract — documented here; no production change.
+3. Consolidate stable boundary facts and evolve canonical resolver, with focused fixtures. Keep old consumers until their migration; no new parallel production owner.
+4. Migrate semantic operations, selection, clipboard context and relevant editing consumers; verify transaction ordering and all source-preservation contracts.
+5. Reconcile spacing/rendering by consuming shared facts, preserving existing visual tokens and native measured geometry; keep pending caret UI separate.
+6. Remove superseded predicates/adapters only after callers migrate; add ownership guards and document remaining intentional specialised owners.
+7. User local typecheck, regression and manual acceptance. No regression run by assistant, no main merge.
+
+Known constraints: source-only audit, no local runtime measurements; exact screenshot source unavailable; adjacent consumers need targeted review. Do not claim implementation or exhaustive coverage. No production code altered by this checkpoint.
