@@ -102,7 +102,7 @@ describe('semantic block selection production wiring', () => {
     expect(view.state).toBe(before);
     expect(undoDepth(view.state)).toBe(0);
   });
-  it('reports a blocked rich paste once without starting an asset import', () => {
+  it('replaces a single semantic selection with rich Markdown through one admitted paste and undo', () => {
     const onSelectionBlocked = vi.fn(), importFile = vi.fn(), onFailed = vi.fn();
     const view = mount('Before\n\nAfter', false, true, document.body, {
       pasteAssets: () => ({ onSelectionBlocked, importFile, onFailed }),
@@ -113,6 +113,29 @@ describe('semantic block selection production wiring', () => {
       value: { files: [], getData: (type: string) => type === 'text/html'
         ? '<p><strong>Bold</strong></p><p>Another paragraph</p>'
         : type === 'text/plain' ? 'Bold\n\nAnother paragraph' : '' },
+    });
+    view.contentDOM.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(view.state.doc.toString()).toBe('**Bold**\nAnother paragraph\n\nAfter');
+    expect(onSelectionBlocked).not.toHaveBeenCalled();
+    expect(importFile).not.toHaveBeenCalled();
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('Before\n\nAfter');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+
+  it('reports a blocked image-bearing rich paste once without starting an asset import', () => {
+    const onSelectionBlocked = vi.fn(), importFile = vi.fn(), onFailed = vi.fn();
+    const view = mount('Before\n\nAfter', false, true, document.body, {
+      pasteAssets: () => ({ onSelectionBlocked, importFile, onFailed }),
+    });
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', {
+      value: { files: [], getData: (type: string) => type === 'text/html'
+        ? '<p><strong>Bold</strong></p><img src="data:image/png;base64,AAAA">'
+        : type === 'text/plain' ? 'Bold' : '' },
     });
     view.contentDOM.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);

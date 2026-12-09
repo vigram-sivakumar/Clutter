@@ -1,14 +1,10 @@
-import { EditorSelection, type EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
-import { normalizeEmbedInsertion } from '../embed/embedBlockBoundaries';
 import { serializeEmbed } from '../embed/embedSerialize';
-import { syncEmbedObjectSelection } from '../embed/embedObjectSelection';
+import { insertRootPaste } from './rootPasteTransaction';
 
 import { findEnclosingTable } from '../table/tableGeometry';
 import { decodeDataImage, type HtmlPiece } from './htmlToMarkdown';
-import { isBlockMarkdown, normalizeExternalPaste } from './externalPaste';
-import { pasteContextAt } from './pasteContext';
+import { normalizeExternalPaste } from './externalPaste';
 import type { AssetPasteInput } from './pasteClassification';
 
 /** What the editor needs from the app to keep a pasted file: store it, and say what could not be stored. */
@@ -81,27 +77,6 @@ function planFromFiles(files: readonly File[], text: string): Plan {
   ];
 
   return { parts, separator: '\n', block: false, finish: (joined) => joined };
-}
-
-/**
- * Where block content converted from HTML lands in ordinary text: in a block of its own, so it never glues to the text on
- * the caret's line or turns the next line into part of its last block (a list, a table, a quote). Text before the caret on
- * its line, or after it, is separated by a blank line; a following line gets a blank line too. Inline content (one
- * paragraph's text, `**bold** word`) stays inline, and inside a list item, a quote or code nothing is added — the same
- * contexts `classifyPaste` keeps blocks out of.
- */
-function blockBoundaries(state: EditorState, at: { readonly from: number; readonly to: number }, insert: string): { leading: string; body: string; trailing: string } {
-  const body = insert.replace(/^\n+|\n+$/g, '');
-  if (!isBlockMarkdown(body) || pasteContextAt(state, at.from) !== null) {
-    return { leading: '', body: insert, trailing: '' };
-  }
-
-  const lineTo = state.doc.lineAt(at.to);
-  const textBefore = state.sliceDoc(state.doc.lineAt(at.from).from, at.from).trim() !== '';
-  const textAfter = state.sliceDoc(at.to, lineTo.to).trim() !== '';
-  const nextLineFilled = !textAfter && lineTo.number < state.doc.lines && state.doc.line(lineTo.number + 1).text.trim() !== '';
-
-  return { leading: textBefore ? '\n\n' : '', body, trailing: textAfter ? '\n\n' : nextLineFilled ? '\n' : '' };
 }
 
 /**
@@ -187,26 +162,10 @@ export function embedPasted(view: EditorView, assets: PasteAssets | undefined, i
     if (insert !== '') {
       const unchanged = view.state.doc.eq(docAtStart);
       const at = unchanged ? { from, to } : { from: view.state.selection.main.head, to: view.state.selection.main.head };
-      const { leading, body, trailing } = plan.block && !inTable ? blockBoundaries(view.state, at, insert) : { leading: '', body: insert, trailing: '' };
-      const text = leading + body + trailing;
-      const original = view.state.changes({ ...at, insert: text });
-      const normalized = inTable ? null : normalizeEmbedInsertion(view.state, original);
-      const changes = normalized?.changes ?? original;
-      const map = (pos: number, assoc: -1 | 1) => normalized?.boundaries.mapPos(pos, assoc) ?? pos;
-      const selection = EditorSelection.cursor(map(at.from + leading.length + body.length, -1));
-      const inserted = new Set(pieces.flatMap((piece) => piece.reference === undefined ? [] : [serializeEmbed(piece.reference)]));
-      const scratch = view.state.update({ changes, selection });
-      const effects = !inTable && inserted.size
-        ? insertedEmbedEffects(scratch.state, map(at.from, -1), map(at.from + text.length, 1), (raw) => inserted.has(raw))
-        : [];
-      view.dispatch({
-        changes,
-        selection,
-        effects,
-        scrollIntoView: true,
-        userEvent: 'input.paste',
-      });
-      syncEmbedObjectSelection(view);
+      const insertedEmbeds = new Set(pieces.flatMap(piece => piece.reference === undefined ? [] : [serializeEmbed(piece.reference)]));
+      if (!insertRootPaste(view, { at, insert, block: plan.block, insertedEmbeds })) {
+        assets?.onSelectionBlocked?.();
+      }
     }
 
     if (failed.length > 0) {

@@ -3,6 +3,7 @@ import { EditorView } from '@codemirror/view';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { embedPasted, type PasteAssets } from './assetPaste';
 import { classifyPaste } from './pasteClassification';
+import { insertRichMarkdown } from './rootPasteTransaction';
 import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 
 /** The root document owns ordinary paste. Table cell and range events
@@ -43,11 +44,25 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
           // different source writer.
           handled = true;
           break;
-        case 'files':
         case 'richHtml':
-          handled = embedPasted(view, assets, result);
+          if (result.pieces.every(piece => piece.kind === 'markdown')) {
+            const accepted = insertRichMarkdown(view, result.pieces);
+            traceClipboard('root.richInsert', () => ({ accepted }));
+            if (!accepted) assets?.onSelectionBlocked?.();
+            handled = true;
+            break;
+          }
+          // Image-bearing HTML and actual files keep the async adapter.
+          // After custom admission, refusal must not trigger native paste.
+          handled = true;
+          if (!embedPasted(view, assets, result)) assets?.onSelectionBlocked?.();
+          break;
+        case 'files':
+          handled = true;
+          if (!embedPasted(view, assets, result)) assets?.onSelectionBlocked?.();
           break;
         case 'empty':
+          if (result.reason === 'invalid-grid') assets?.onSelectionBlocked?.();
           handled = true;
           break;
         case 'default':
