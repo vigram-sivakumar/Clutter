@@ -7,6 +7,7 @@ import { EditorView } from '@codemirror/view';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { blockSeparatorDecoration } from './blockSeparatorDecoration';
 import { SEPARATOR } from './separatorScope';
+import { semanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 
 const mountedViews = new Map<EditorView, HTMLElement>();
 
@@ -47,11 +48,19 @@ function separatorHeights(view: EditorView): number[] {
 }
 
 describe('blockSeparatorDecoration — physical-line boundaries', () => {
-  it('gives every physical line of one Paragraph a 12px leading separator (line 1 excepted)', () => {
+  it('gives each independent physical prose block a 12px separator', () => {
     const view = mountView('Line one\nLine two\nLine three');
     expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.normal]);
     destroyView(view);
   });
+
+  it.each(['**First\nSecond**', '*First\nSecond*', '`First\nSecond`'])(
+    'does not space apart protected multiline prose (%s)', source => {
+      const view = mountView(source + '\nThird');
+      expect(semanticBlocks(view.state)?.map(block => view.state.sliceDoc(block.from, block.to))).toEqual([source, 'Third']);
+      expect(separatorHeights(view)).toEqual([SEPARATOR.normal]);
+    },
+  );
 
   it('gives 12px between two separate paragraphs (through their blank line)', () => {
     const view = mountView('Paragraph A\n\nParagraph B');
@@ -143,6 +152,20 @@ describe('blockSeparatorDecoration — lists', () => {
     const view = mountView('- Item 1\n- Item 2\n  Indented continuation');
     expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.tight]);
     destroyView(view);
+  });
+
+  it('does not visually group a partially indented detached list suffix', () => {
+    const source = '10. Parent\n  Detached prose\nAnother line';
+    const view = mountView(source);
+    expect(semanticBlocks(view.state)?.map(block => block.kind)).toEqual(['ListItem', 'Paragraph', 'Paragraph']);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.normal]);
+  });
+
+  it('keeps an actual indented list continuation within the shared owned prefix', () => {
+    const parent = '10. Parent\n    Child';
+    const view = mountView(parent + '\nDetached');
+    expect(semanticBlocks(view.state)?.map(block => view.state.sliceDoc(block.from, block.to))).toEqual([parent, 'Detached']);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.tight, SEPARATOR.normal]);
   });
 
   it('gives 6px between consecutive task-list items, regardless of checked state', () => {

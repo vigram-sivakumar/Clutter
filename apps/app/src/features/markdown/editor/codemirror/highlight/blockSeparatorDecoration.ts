@@ -76,15 +76,11 @@ function nearestParticipant(state: EditorState, probePos: number): SyntaxNode | 
 
 /**
  * Every physical-line boundary in the document — the general case,
- * covering ordinary paragraphs (including a `Paragraph`'s own multiple
- * physical lines, which get no special treatment here — see
- * `resolveBoundaryHeight`'s own doc comment), blank lines, and entry/exit
- * of every grouping/atomic construct, uniformly, via one comparison per
- * adjacent line pair. This is also what makes empty-line editing stable:
- * the boundary is defined by line *position*, which typing into an
- * existing line never changes, so a separator can never appear,
- * disappear, or move just because the user filled in a blank line —
- * only inserting or removing a line does.
+ * covering ordinary independent prose, protected multiline text, blank
+ * lines and structural entry/exit uniformly, via one comparison per
+ * adjacent line pair. The shared ownership and presentation resolver
+ * decides the height; a plain blank line filled with ordinary text
+ * keeps the same spacing unless its syntax changes ownership.
  *
  * Runs over the whole document on every edit, not just the visible
  * viewport — a `StateField` has no `view.visibleRanges` to scope

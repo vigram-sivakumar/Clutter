@@ -1,3 +1,4 @@
+import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { isStandaloneEmbed } from '../embed/embedBlockBoundaries';
@@ -45,14 +46,32 @@ export function sourceLineBoundaries(state: EditorState, owner: SyntaxNode): Sou
   return { joinedAfter, standaloneMedia };
 }
 
-/** Shared structural endpoint for selection and list-descendant editing.
+// Spacing queries this endpoint for multiple physical lines of the
+// same item. Cache by published tree and immutable source, never caret
+// or view state. Nested items retain their own exact source keys.
+const listEndpointCache = new WeakMap<ReturnType<typeof syntaxTree>, {
+  doc: EditorState['doc']; endpoints: Map<string, number>;
+}>();
+
+/** Shared structural endpoint for selection, editing and spacing.
  * The parsed item bounds the scan; never cut a protected construct.
  * A detached line before later genuine descendants remains in the
  * conservative owned prefix rather than creating a disjoint parent. */
 export function ownedListEndLine(state: EditorState, item: SyntaxNode,
-  facts = sourceLineBoundaries(state, item)): number {
+  facts?: SourceLineBoundaries): number {
+  const tree = syntaxTree(state);
+  let cached = listEndpointCache.get(tree);
+  if (!cached || cached.doc !== state.doc) {
+    cached = { doc: state.doc, endpoints: new Map() };
+    listEndpointCache.set(tree, cached);
+  }
+  const key = item.from + ':' + item.to;
+  const previous = cached.endpoints.get(key);
+  if (previous !== undefined) return previous;
   const last = state.doc.lineAt(item.to - 1).number;
+  const boundaries = facts ?? sourceLineBoundaries(state, item);
   let owned = lastOwnedListLine(state, item);
-  while (owned < last && facts.joinedAfter.has(owned)) owned++;
+  while (owned < last && boundaries.joinedAfter.has(owned)) owned++;
+  cached.endpoints.set(key, owned);
   return owned;
 }

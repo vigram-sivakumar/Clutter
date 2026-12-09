@@ -115,7 +115,17 @@ export function semanticBlocks(state: EditorState): readonly SemanticBlockRange[
 }
 
 export function blockIndexAt(blocks: readonly SemanticBlockRange[], pos: number): number {
-  return blocks.findIndex(block => pos >= block.from && pos <= block.to);
+  // Canonical units are ordered and disjoint. Spacing, navigation and
+  // pointer consumers can query them without a full linear scan.
+  let low = 0, high = blocks.length - 1;
+  while (low <= high) {
+    const index = (low + high) >>> 1;
+    const block = blocks[index]!;
+    if (pos < block.from) high = index - 1;
+    else if (pos > block.to) low = index + 1;
+    else return index;
+  }
+  return -1;
 }
 
 export function intersectsSemanticFold(state: EditorState, from: number, to: number): boolean {
