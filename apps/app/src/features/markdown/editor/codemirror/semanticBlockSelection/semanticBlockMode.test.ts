@@ -28,7 +28,7 @@ describe('semantic block mode and operation contracts (portable candidate)', () 
   it('splits compact standalone media and emoji list items using the shared grammar', () => {
     const state = parsed('Before\n![[A]]\n![[B]]\nAfter\n\n🍎 Apple\n🍊 Orange');
     expect(semanticBlocks(state)?.map(b => state.sliceDoc(b.from, b.to))).toEqual([
-      'Before', '![[A]]', '![[B]]', 'After', '🍎 Apple', '🍊 Orange',
+      'Before', '![[A]]', '![[B]]', 'After', '', '🍎 Apple', '🍊 Orange',
     ]);
   });
 
@@ -49,13 +49,13 @@ describe('semantic block mode and operation contracts (portable candidate)', () 
     };
     extend(1);
     expect(active.selection.main.from).toBe(3);
-    expect(active.selection.main.to).toBe(7);
+    expect(active.selection.main.to).toBe(5);
     extend(-1);
     expect(active.selection.main.from).toBe(3);
     expect(active.selection.main.to).toBe(4);
     extend(-1);
     expect(active.selection.main.anchor).toBe(4);
-    expect(active.selection.main.head).toBe(0);
+    expect(active.selection.main.head).toBe(2);
     expect(allSemanticSelection(active)?.main.to).toBe(7);
   });
 
@@ -69,20 +69,20 @@ describe('semantic block mode and operation contracts (portable candidate)', () 
   it('duplicates and removes one complete source unit without joining neighbors', () => {
     const active = select(parsed('One\n\nTwo\n\nThree'), 6);
     const duplicate = planSemanticBlockOperation(active, 'duplicate');
-    expect(duplicate?.newDoc.toString()).toBe('One\n\nTwo\n\nTwo\n\nThree');
+    expect(duplicate?.newDoc.toString()).toBe('One\n\nTwo\nTwo\n\nThree');
     expect(duplicate && inSemanticBlockMode(duplicate.state)).toBe(true);
-    expect(duplicate?.state.selection.main.from).toBe(10);
-    expect(duplicate?.state.selection.main.to).toBe(13);
+    expect(duplicate?.state.selection.main.from).toBe(9);
+    expect(duplicate?.state.selection.main.to).toBe(12);
     const deletion = planSemanticBlockOperation(active, 'delete');
-    expect(deletion?.newDoc.toString()).toBe('One\n\n\n\nThree');
+    expect(deletion?.newDoc.toString()).toBe('One\n\n\nThree');
   });
 
   it('edits independent physical prose blocks without absorbing neighbouring lines', () => {
     const active = select(parsed('One\nTwo\nThree'), 4);
     const duplicate = planSemanticBlockOperation(active, 'duplicate');
-    expect(duplicate?.newDoc.toString()).toBe('One\nTwo\n\nTwo\nThree');
+    expect(duplicate?.newDoc.toString()).toBe('One\nTwo\nTwo\nThree');
     expect(duplicate && selectedSemanticBlocks(duplicate.state)?.map(b => duplicate.state.sliceDoc(b.from, b.to))).toEqual(['Two']);
-    expect(planSemanticBlockOperation(active, 'delete')?.newDoc.toString()).toBe('One\n\nThree');
+    expect(planSemanticBlockOperation(active, 'delete')?.newDoc.toString()).toBe('One\nThree');
     const moved = planSemanticBlockOperation(active, 'moveUp');
     expect(moved?.newDoc.toString()).toBe('Two\nOne\nThree');
     expect(moved && selectedSemanticBlocks(moved.state)?.map(b => moved.state.sliceDoc(b.from, b.to))).toEqual(['Two']);
@@ -91,7 +91,14 @@ describe('semantic block mode and operation contracts (portable candidate)', () 
 
   it('leaves detached prose intact when deleting its former parser list owner', () => {
     const active = select(parsed('- Parent\nDetached\nLast'), 2);
-    expect(planSemanticBlockOperation(active, 'delete')?.newDoc.toString()).toBe('\nDetached\nLast');
+    expect(planSemanticBlockOperation(active, 'delete')?.newDoc.toString()).toBe('Detached\nLast');
+  });
+
+  it('adds only a necessary Markdown separator to duplicate a table', () => {
+    const table = '| A | B |\n| --- | --- |\n| x | y |';
+    const duplicate = planSemanticBlockOperation(select(parsed(table), 0), 'duplicate');
+    expect(duplicate?.newDoc.toString()).toBe(table + '\n\n' + table);
+    expect(duplicate && selectedSemanticBlocks(duplicate.state)?.map(unit => unit.kind)).toEqual(['Table']);
   });
 
   it('declines duplication of an unclosed fence that absorbs the proposed copy', () => {
@@ -127,24 +134,29 @@ describe('disjoint and structural commands', () => {
     expect(state.selection.ranges.length).toBe(2);
     expect(selectedSemanticBlocks(state)?.map(unit => state.sliceDoc(unit.from, unit.to))).toEqual(['A', 'C']);
     toggle(3);
+    expect(state.selection.ranges.length).toBe(3);
+    toggle(2);
+    toggle(5);
     expect(state.selection.ranges.length).toBe(1);
     expect(state.selection.main.from).toBe(0);
     expect(state.selection.main.to).toBe(7);
     toggle(3);
+    toggle(2);
+    toggle(5);
     expect(state.selection.ranges.length).toBe(2);
-    expect(planSemanticBlockOperation(state, 'delete')?.newDoc.toString()).toBe('\n\nB\n\n');
+    expect(planSemanticBlockOperation(state, 'delete')?.newDoc.toString()).toBe('\nB\n');
     const duplicate = planSemanticBlockOperation(state, 'duplicate');
-    expect(duplicate?.newDoc.toString()).toBe('A\n\nA\n\nB\n\nC\n\nC');
+    expect(duplicate?.newDoc.toString()).toBe('A\nA\n\nB\n\nC\nC');
     expect(duplicate && inSemanticBlockMode(duplicate.state)).toBe(true);
-    expect(duplicate?.state.selection.ranges.map(range => [range.from, range.to])).toEqual([[3, 4], [12, 13]]);
+    expect(duplicate?.state.selection.ranges.map(range => [range.from, range.to])).toEqual([[2, 3], [10, 11]]);
   });
 
   it('moves a selected run by one adjacent unit without reordering its members', () => {
     const state = select(parsed('A\n\nB\n\nC'), 3, 6);
     const moved = planSemanticBlockOperation(state, 'moveUp');
-    expect(moved?.newDoc.toString()).toBe('B\n\nC\n\nA');
+    expect(moved?.newDoc.toString()).toBe('A\nB\n\nC\n');
     expect(moved && inSemanticBlockMode(moved.state)).toBe(true);
-    expect(moved && selectedSemanticBlocks(moved.state)?.map(unit => moved.state.sliceDoc(unit.from, unit.to))).toEqual(['B', 'C']);
+    expect(moved && selectedSemanticBlocks(moved.state)?.map(unit => moved.state.sliceDoc(unit.from, unit.to))).toEqual(['B', '', 'C']);
     expect(planSemanticBlockOperation(state, 'moveDown')).toBeNull();
   });
 });

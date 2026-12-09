@@ -88,13 +88,13 @@ describe('semantic block selection production wiring', () => {
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, 6, 6))).toBe(true);
     expect(undoDepth(view.state)).toBe(0);
     expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
-    expect(view.state.doc.toString()).toBe('One\n\n\n\nThree');
+    expect(view.state.doc.toString()).toBe('One\n\n\nThree');
     expect(undoDepth(view.state)).toBe(1);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(redo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe('One\n\n\n\nThree');
+    expect(view.state.doc.toString()).toBe('One\n\n\nThree');
   });
   it('retains state, selection and history when host admission refuses a block mutation', () => {
     const view = mount('One\n\nTwo', false, false);
@@ -182,7 +182,7 @@ describe('atomic widget migration on the editable root', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
     expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
-    expect(view.state.doc.toString()).toBe('\n\nUnrelated');
+    expect(view.state.doc.toString()).toBe('\nUnrelated');
   });
   it('uses the shared root owner for explicit whole-table selection, without mounting a nested cell', () => {
     const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
@@ -214,7 +214,7 @@ describe('atomic widget migration on the editable root', () => {
     expect(requests).toEqual([false]);
     expect(view.hasFocus).toBe(true);
     expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }), 'editor')).toBe(true);
-    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('After');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['BlankLine']);
     expect(requests).toEqual([false, true]);
     expect(view.state.doc.toString()).toBe(doc);
     expect(undoDepth(view.state)).toBe(0);
@@ -235,7 +235,7 @@ describe('atomic widget migration on the editable root', () => {
     expect(selectedSemanticBlocks(view.state)?.length).toBe(1);
     expect(requests).toEqual([true, false, false]);
     expect(selectAtomicBlock(view, last, doc.length, { metaKey: false, ctrlKey: false, shiftKey: true })).toBe(true);
-    expect(selectedSemanticBlocks(view.state)?.length).toBe(3);
+    expect(selectedSemanticBlocks(view.state)?.length).toBe(5);
     expect(requests).toEqual([true, false, false, false]);
     expect(view.state.doc.toString()).toBe(doc);
     expect(undoDepth(view.state)).toBe(0);
@@ -253,7 +253,7 @@ describe('atomic widget migration on the editable root', () => {
     frame.dispatchEvent(event);
     expect(requests).toEqual([false]);
     expect(event.defaultPrevented).toBe(true);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Table']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', 'Table']);
     expect(view.state.selection.main.from).toBe(0);
     expect(view.state.selection.main.to).toBe(source.indexOf(table) + table.length);
     expect(view.plugin(tableCellEditor)?.nested).toBeNull();
@@ -320,20 +320,27 @@ describe('atomic entrypoint interaction parity', () => {
     view.focus();
     return runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }), 'editor');
   }
-  it('navigates between text and media as blocks with all four arrow keys', () => {
+  it('navigates text, media and actual blank blocks with all four arrow keys', () => {
     const embed = '![[Missing]]', doc = 'Before\n\n' + embed + '\n\nAfter';
     const view = mount(doc);
     const from = doc.indexOf(embed);
+    const source = () => selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to));
     expect(selectAtomicBlock(view, from, from + embed.length)).toBe(true);
     expect(press(view, 'ArrowDown')).toBe(true);
-    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('After');
+    expect(source()).toEqual(['']);
+    expect(press(view, 'ArrowDown')).toBe(true);
+    expect(source()).toEqual(['After']);
     expect(press(view, 'ArrowLeft')).toBe(true);
-    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(embed);
+    expect(source()).toEqual(['']);
+    expect(press(view, 'ArrowLeft')).toBe(true);
+    expect(source()).toEqual([embed]);
     expect(press(view, 'ArrowUp')).toBe(true);
-    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('Before');
+    expect(source()).toEqual(['']);
+    expect(press(view, 'ArrowUp')).toBe(true);
+    expect(source()).toEqual(['Before']);
     expect(press(view, 'ArrowRight')).toBe(true);
     expect(inSemanticBlockMode(view.state)).toBe(true);
-    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(embed);
+    expect(source()).toEqual(['']);
     expect(view.state.doc.toString()).toBe(doc);
     expect(undoDepth(view.state)).toBe(0);
   });
@@ -559,9 +566,9 @@ describe('native pointer range promotion at rendered root atoms', () => {
     expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
     expect(view.state.selection.main.anchor).toBe(0);
     expect(view.state.selection.main.head).toBe(end);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', kind]);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', kind]);
     pointer(view, forwardAnchor, afterStart + 2);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', kind, 'Paragraph']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', kind, 'BlankLine', 'Paragraph']);
     pointer(view, forwardAnchor, before.length - 1);
     expect(inSemanticBlockMode(view.state)).toBe(false);
     expect(view.dom.dataset.semanticBlockPaint).toBe('native');
@@ -600,14 +607,14 @@ describe('native pointer range promotion at rendered root atoms', () => {
       expect(first.isUserEvent('select.pointer')).toBe(true);
       view.dispatch(first);
       expect(inSemanticBlockMode(view.state)).toBe(true);
-      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table', 'FencedCode']);
+      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table', 'BlankLine', 'FencedCode']);
       expect(view.state.selection.main.anchor).toBe(doc.length);
       expect(view.state.selection.main.head).toBe(tableFrom);
       // The next raw pointer update still carries the original anchor,
       // even though semantic paint conceals the fence markers.
       pointer(view, fenceFrom + 1, 5);
       expect(inSemanticBlockMode(view.state)).toBe(true);
-      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['ListItem', 'Table', 'FencedCode']);
+      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['ListItem', 'BlankLine', 'Table', 'BlankLine', 'FencedCode']);
       expect(view.state.selection.main.anchor).toBe(doc.length);
       expect(view.state.selection.main.head).toBe(0);
       expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
@@ -628,7 +635,7 @@ describe('native pointer range promotion at rendered root atoms', () => {
     const from = doc.indexOf(fence);
     pointer(view, 2, from + 1);
     expect(inSemanticBlockMode(view.state)).toBe(true);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Table', 'FencedCode']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', 'Table', 'BlankLine', 'FencedCode']);
     expect(view.state.selection.main.from).toBe(0);
     expect(view.state.selection.main.to).toBe(doc.length);
     expect(undoDepth(view.state)).toBe(0);
@@ -734,7 +741,7 @@ describe('empty page drag ownership', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
-  it('clicks a blank line into text mode but drags from that line into block mode', () => {
+  it('selects a real blank line and extends the selection by dragging', () => {
     const { view } = pageFixture();
     const line = Array.from(view.contentDOM.querySelectorAll<HTMLElement>('.cm-line'))
       .find(element => view.posAtDOM(element, 0) === 4)!;
@@ -742,13 +749,14 @@ describe('empty page drag ownership', () => {
     vi.spyOn(view, 'posAtCoords').mockReturnValue(4);
     expect(mouse(line, 'mousedown', 500, 125, 1)).toBe(false);
     mouse(document, 'mouseup', 500, 125, 0);
-    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['BlankLine']);
     expect(view.state.selection.main.empty).toBe(true);
     expect(view.state.selection.main.head).toBe(4);
     expect(mouse(line, 'mousedown', 500, 125, 1)).toBe(false);
     mouse(document, 'mousemove', 500, 150, 1);
     mouse(document, 'mouseup', 500, 150, 0);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Two']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['', 'Two']);
     expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
     expect(undoDepth(view.state)).toBe(0);
   });
@@ -828,7 +836,7 @@ describe('empty page drag ownership', () => {
     mouse(document, 'mousemove', 520, 150, 1);
     expect(document.querySelector('.cm-semantic-block-marquee')).not.toBeNull();
     mouse(document, 'mouseup', 520, 150, 0);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Two']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['', 'Two']);
     expect(document.querySelector('.cm-semantic-block-marquee')).toBeNull();
     expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
     expect(undoDepth(view.state)).toBe(0);
@@ -841,7 +849,7 @@ describe('empty page drag ownership', () => {
     mouse(document, 'mousemove', 900, 150, 1);
     mouse(document, 'mouseup', 900, 150, 0);
     expect(inSemanticBlockMode(view.state)).toBe(true);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['One', 'Two']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['One', '', 'Two']);
     expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
     expect(undoDepth(view.state)).toBe(0);
     mouse(body, 'mousedown', 10, 185, 1);
@@ -954,7 +962,7 @@ describe('empty page drag ownership', () => {
     mouse(body, 'mousedown', 900, 220, 1);
     mouse(document, 'mousemove', 900, 145, 1);
     mouse(document, 'mouseup', 900, 145, 0);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Two', 'Three']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Two', '', 'Three']);
     expect(view.state.selection.main.anchor).toBe(15);
     expect(view.state.selection.main.head).toBe(5);
   });
@@ -1010,7 +1018,7 @@ describe('progressive Select All at the root', () => {
       expect(inSemanticBlockMode(view.state)).toBe(false);
       expect(selectAllKey(view)).toBe(true);
       expect(inSemanticBlockMode(view.state)).toBe(true);
-      expect(selectedSemanticBlocks(view.state)).toHaveLength(3);
+      expect(selectedSemanticBlocks(view.state)).toHaveLength(5);
       const all = view.state.selection;
       expect(selectAllKey(view)).toBe(true);
       expect(view.state.selection.eq(all)).toBe(true);
@@ -1023,7 +1031,7 @@ describe('progressive Select All at the root', () => {
     view.dispatch({ selection: { anchor: 6 } });
     expect(selectAllKey(view)).toBe(true);
     expect(inSemanticBlockMode(view.state)).toBe(true);
-    expect(selectedSemanticBlocks(view.state)).toHaveLength(2);
+    expect(selectedSemanticBlocks(view.state)).toHaveLength(3);
   });
 
   it('selects code content without fences, then the fence block, then all editor blocks', () => {
@@ -1039,7 +1047,7 @@ describe('progressive Select All at the root', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(fence);
     expect(selectAllKey(view)).toBe(true);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'FencedCode', 'Paragraph']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', 'FencedCode', 'BlankLine', 'Paragraph']);
     expect(undoDepth(view.state)).toBe(0);
   });
 
@@ -1221,7 +1229,7 @@ describe('read-only top-level semantic selection', () => {
     expect(view.state.readOnly).toBe(true);
     view.dispatch({ selection: { anchor: 2, head: doc.length - 2 }, userEvent: 'select.pointer' });
     expect(inSemanticBlockMode(view.state)).toBe(true);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Embed', 'Paragraph']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', 'Embed', 'BlankLine', 'Paragraph']);
     const before = view.state.selection;
     for (const operation of ['delete', 'duplicate', 'moveUp', 'moveDown'] as const) runSemanticBlockOperation(view, operation);
     view.dispatch({ changes: { from: 0, insert: 'forbidden' }, userEvent: 'input.type' });
@@ -1281,7 +1289,7 @@ describe('read-only top-level semantic selection', () => {
     expect(press('Escape')).toBe(true);
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(press('ArrowDown')).toBe(true);
-    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('Two');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['BlankLine']);
     expect(press('ArrowUp', { shiftKey: true })).toBe(true);
     expect(selectedSemanticBlocks(view.state)?.length).toBe(2);
     expect(press('Escape')).toBe(true);
@@ -1317,20 +1325,20 @@ describe('bidirectional fence and atomic-origin pointer selection', () => {
       expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(kinds);
     drag(2, from + 8);
     expect(inSemanticBlockMode(view.state)).toBe(true);
-    expectKinds(['Paragraph', 'FencedCode']);
+    expectKinds(['Paragraph', 'BlankLine', 'FencedCode']);
     drag(2, 5);
     expect(inSemanticBlockMode(view.state)).toBe(false);
     drag(from + 8, 2);
     expect(inSemanticBlockMode(view.state)).toBe(true);
-    expectKinds(['Paragraph', 'FencedCode']);
+    expectKinds(['Paragraph', 'BlankLine', 'FencedCode']);
     expect(view.state.selection.main.anchor).toBe(to);
     expect(view.state.selection.main.head).toBe(0);
     drag(from + 8, from + 12);
     expect(inSemanticBlockMode(view.state)).toBe(false);
     drag(from + 8, other + 8);
-    expectKinds(['FencedCode', 'Paragraph', 'FencedCode']);
+    expectKinds(['FencedCode', 'BlankLine', 'Paragraph', 'BlankLine', 'FencedCode']);
     drag(other + 8, from + 8);
-    expectKinds(['FencedCode', 'Paragraph', 'FencedCode']);
+    expectKinds(['FencedCode', 'BlankLine', 'Paragraph', 'BlankLine', 'FencedCode']);
     expect(view.state.selection.main.anchor).toBe(doc.length);
     expect(view.state.selection.main.head).toBe(from);
     expect(view.state.doc.toString()).toBe(doc);
@@ -1359,7 +1367,7 @@ describe('bidirectional fence and atomic-origin pointer selection', () => {
     pointer(document, 'pointermove', 210, 1);
     expect(document.querySelector('.cm-semantic-block-marquee')).not.toBeNull();
     pointer(document, 'pointerup', 210, 0);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Embed', 'Paragraph']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Embed', 'BlankLine', 'Paragraph']);
     expect(view.state.selection.main.from).toBe(from);
     expect(view.state.selection.main.to).toBe(doc.length);
     expect(document.querySelector('.cm-semantic-block-marquee')).toBeNull();
@@ -1369,7 +1377,7 @@ describe('bidirectional fence and atomic-origin pointer selection', () => {
     pointer(widget, 'pointerdown', 160, 1);
     pointer(document, 'pointermove', 110, 1);
     pointer(document, 'pointerup', 110, 0);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Embed']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', 'Embed']);
     expect(view.state.selection.main.anchor).toBe(to);
     expect(view.state.selection.main.head).toBe(0);
     expect(view.state.doc.toString()).toBe(doc);
@@ -1571,6 +1579,36 @@ describe('semantic occurrence relocation', () => {
   });
 });
 
+describe('empty block clipboard', () => {
+  it('copies and cuts a selected zero-width line through the existing clipboard adapters', () => {
+    const view = mount('One\n\nTwo');
+    view.focus();
+    const blank = view.state.doc.line(2).from;
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, blank, blank))).toBe(true);
+    for (const type of ['copy', 'cut']) {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      const setData = vi.fn();
+      Object.defineProperty(event, 'clipboardData', { value: { setData, clearData: vi.fn() } });
+      view.contentDOM.dispatchEvent(event);
+      expect(setData).toHaveBeenCalledWith('text/plain', '\n');
+      expect(view.state.doc.toString()).toBe(type === 'copy' ? 'One\n\nTwo' : 'One\nTwo');
+    }
+    expect(undo(view)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['BlankLine']);
+  });
+
+  it('does not delete a blank block when the clipboard write throws', () => {
+    const view = mount('One\n\nTwo');
+    view.focus();
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 4, 4))).toBe(true);
+    const event = new Event('cut', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: { setData() { throw Error('denied'); }, clearData() {} } });
+    view.contentDOM.dispatchEvent(event);
+    expect(view.state.doc.toString()).toBe('One\n\nTwo');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['BlankLine']);
+  });
+});
+
 describe('shared semantic edit history', () => {
   it.each(['duplicate', 'moveUp', 'moveDown', 'delete'] as const)(
     'restores exact selection after %s even after the selection is dismissed', operation => {
@@ -1621,7 +1659,7 @@ describe('unified root paste selection', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(mixed);
     expect(selectedSemanticBlocks(view.state)?.map(block => block.kind)).toEqual([
-      'ATXHeading1', 'Paragraph', 'Table', 'Embed', 'FencedCode',
+      'ATXHeading1', 'BlankLine', 'Paragraph', 'BlankLine', 'Table', 'BlankLine', 'Embed', 'BlankLine', 'FencedCode',
     ]);
     expect(view.plugin(tableCellEditor)?.nested).toBeNull();
     expect(undoDepth(view.state)).toBe(1);
