@@ -308,7 +308,7 @@ export class NoteEmbedWidget extends WidgetType {
     > | null,
     /** The raw, unresolved embed target text (`match.path` from `embedLivePreview.ts`'s own scan) — always present: the broken card's own secondary text (`renderBroken` below), and the resolved header's path beside `resolution.title`. */
     readonly path: string,
-    readonly extensions: readonly Extension[],
+    readonly extensions: readonly Extension[] | (() => readonly Extension[]),
     readonly ui: ImageUiState,
     readonly pos: number,
     readonly to: number,
@@ -367,9 +367,8 @@ export class NoteEmbedWidget extends WidgetType {
   }
 
   override eq(other: NoteEmbedWidget): boolean {
-    // Deliberately not comparing `extensions` (a fresh array reference
-    // every decoration rebuild, from `buildEditorExtensions()` — see that
-    // factory's own doc comment) or the getter closures (fresh per
+    // Deliberately not comparing `extensions` (a lazy factory in the live
+    // projection, evaluated only when mounting a nested editor) or the getter closures (fresh per
     // rebuild too, same freshness pattern every other widget's injected
     // callback already follows).
     //
@@ -687,7 +686,7 @@ export class NoteEmbedWidget extends WidgetType {
       parent: content,
       readOnly: true,
       enableFolding: true,
-      extensions: this.extensions,
+      extensions: typeof this.extensions === 'function' ? this.extensions() : this.extensions,
     });
     nestedViews.set(container, nestedView);
 
