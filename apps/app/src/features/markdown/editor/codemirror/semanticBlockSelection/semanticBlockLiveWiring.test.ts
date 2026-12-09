@@ -22,7 +22,7 @@ import { createEditorView } from '../createEditorView';
 import { semanticBlockSelection } from './semanticBlockSelection';
 import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
-import { semanticPasteSelectionTransition } from './semanticBlockHistory';
+import { semanticSelectionTransition } from './semanticBlockHistory';
 import { insertRichMarkdown } from '../paste/rootPasteTransaction';
 import { DEFAULT_IMAGE_UI_STATE, setImageUiState } from '../image/imageUiState';
 
@@ -1546,6 +1546,41 @@ describe('normal caret navigation across rendered blocks', () => {
 });
 
 
+describe('shared semantic edit history', () => {
+  it.each(['duplicate', 'moveUp', 'moveDown', 'delete'] as const)(
+    'restores exact selection after %s even after the selection is dismissed', operation => {
+      const view = mount('One\nTwo\nThree');
+      const line = view.state.doc.line(2);
+      expect(applySemanticSelection(view, semanticBlockSpan(view.state, line.from, line.to))).toBe(true);
+      const before = view.state.selection;
+      expect(runSemanticBlockOperation(view, operation)).toBe(true);
+      const changed = view.state.doc.toString();
+      expect(changed).not.toBe('One\nTwo\nThree');
+      const after = inSemanticBlockMode(view.state) ? view.state.selection : null;
+      view.dispatch({ selection: { anchor: view.state.doc.length } });
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe('One\nTwo\nThree');
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(view.state.selection.eq(before)).toBe(true);
+      expect(redo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(changed);
+      expect(inSemanticBlockMode(view.state)).toBe(after !== null);
+      if (after) expect(view.state.selection.eq(after)).toBe(true);
+    },
+  );
+
+  it('routes Alt movement to canonical units instead of moving an internal line', () => {
+    const doc = 'First\n~~~\ncode\n~~~\nLast';
+    const view = mount(doc);
+    view.focus();
+    const fence = doc.indexOf('~~~');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, fence, fence))).toBe(true);
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    expect(view.state.doc.toString()).toBe('~~~\ncode\n~~~\nFirst\nLast');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['FencedCode']);
+  });
+});
+
 describe('unified root paste selection', () => {
   const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
   const mixed = '# Heading\n\nText\n\n' + table + '\n\n![[Missing]]\n\n~~~js\ncode\n~~~';
@@ -1555,7 +1590,7 @@ describe('unified root paste selection', () => {
     const text = mixed + '\n\n';
     const tr = view.state.update({ changes: { from: 8, insert: text },
       selection: { anchor: 8 + text.length }, userEvent: 'input.paste' });
-    expect(tr.effects.some(effect => effect.is(semanticPasteSelectionTransition))).toBe(true);
+    expect(tr.effects.some(effect => effect.is(semanticSelectionTransition))).toBe(true);
     expect(tr.effects.some(effect => effect.is(tableSelectionTransition) || effect.is(embedInsertionSelection))).toBe(false);
     view.dispatch(tr);
     expect(inSemanticBlockMode(view.state)).toBe(true);

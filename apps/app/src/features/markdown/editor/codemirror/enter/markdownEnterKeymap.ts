@@ -24,7 +24,7 @@ import {
   isPendingBreak,
 } from '../highlight/hardBreakMarkerDecoration';
 import { resolveLineIndentContext } from '../indent/markdownIndentContext';
-import { computeListItemDescendantRange } from '../list/listItemDescendantRange';
+import { ownedListEndLine } from '../blockOwnership/sourceLineBoundaries';
 import { isQuoteNodeName, quotePrefixOf, type QuoteToken } from '../../../../../core/vault/ingest/grammar/quoteNodes';
 import { classifyMarkerNode, classifyMarkerText, firstSameLineListMark, listItemMarker, separatorRangeAfter } from '../list/listMarkerDecoration';
 import { insertOrderedListMarkerSeparator } from '../list/orderedListMarkerCreation';
@@ -1610,14 +1610,12 @@ function listItemStartingAt(state: EditorState, pos: number): SyntaxNode | null 
  * content via CommonMark lazy continuation (an unrelated, zero-indent
  * sibling line with no blank line before it, silently absorbed as more of
  * the same node), the identical boundary problem `listItemDescendantRange.ts`
- * exists to correct for structural list editing. `computeListItemDescendantRange` re-derives the
- * true boundary via the same physical-line indentation scan; `null` means
- * no genuine descendant past the marker's own line, so that line's own
- * end is the item's real content end either way.
+ * exists to correct for structural list editing. Use the shared protected
+ * source endpoint for this exact parsed item; do not resolve a different
+ * nested item through its physical line's indentation.
  */
 function correctedListItemEnd(state: EditorState, item: SyntaxNode): number {
-  const markerLine = state.doc.lineAt(item.from);
-  return computeListItemDescendantRange(state, markerLine)?.to ?? markerLine.to;
+  return state.doc.line(ownedListEndLine(state, item)).to;
 }
 
 function exactListItemSelectionRun(
@@ -1642,8 +1640,12 @@ function exactListItemSelectionRun(
     }
     const next = cur.nextSibling;
     if (next && next.from === to) {
-      return { items, listParentName };
+      // A raw list sibling may follow detached prose that is no longer
+      // owned by this item. Only separator whitespace can complete the run.
+      return /^[ \t\n]*$/.test(state.sliceDoc(correctedListItemEnd(state, cur), to))
+        ? { items, listParentName } : null;
     }
+    if (next && !/^[ \t\n]*$/.test(state.sliceDoc(correctedListItemEnd(state, cur), next.from))) return null;
     // `to` isn't a boundary at `cur` yet — only worth continuing the walk
     // if `next` is a sibling `ListItem` that `to` still reaches *past*
     // (`next.from < to`); otherwise `to` either lands strictly inside

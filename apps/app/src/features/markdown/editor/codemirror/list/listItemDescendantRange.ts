@@ -28,7 +28,7 @@ export function computeListItemDescendantRange(state: EditorState, line: Line): 
     return null;
   }
 
-  const node = enclosingListItem(state, line.from);
+  const node = enclosingListItem(state, context.markerFrom);
   const marker = node && listItemMarker(node);
   if (!node || !marker || state.doc.lineAt(marker.from).from !== line.from || node.to <= line.to) return null;
   const end = ownedListEndLine(state, node);
