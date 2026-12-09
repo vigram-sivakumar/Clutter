@@ -2,7 +2,7 @@ import { selectionBounds, type TableInteraction } from './tableInteraction';
 import { TableEngineError, type TableModel } from './tableModel';
 import type { TableCommand } from './tableCommands';
 import { encodeWikiLinkTableSource } from '@core/vault/ingest/grammar/wikiLinkScanner';
-import { hasRichHtml, htmlToPieces } from '../paste/htmlToMarkdown';
+import { hasRichHtml, htmlToPieces, tableCellHtmlToMarkdown } from '../paste/htmlToMarkdown';
 import { isBlockMarkdown, recordInternalClipboardText } from '../paste/externalPaste';
 
 /** Clutter's current raw-Markdown clipboard format. */
@@ -41,10 +41,10 @@ function rectangular(raw: unknown): string[][] {
 }
 
 /** Escape only unescaped pipes; keep existing Markdown escapes intact.
- * Embedded line breaks become spaces per the single-line cell contract.
+ * Actual line breaks become BR tags at the single-line storage boundary.
  */
 export function externalCell(text: string, trim = true): string {
-  const escaped = text.replace(/\r\n?|\n/g, ' ').replace(/(\\*)\|/g,
+  const escaped = text.replace(/\r\n?|\n/g, '<br>').replace(/(\\*)\|/g,
     (_match, slash: string) => slash + (slash.length % 2 === 0 ? '\\|' : '|'));
   return trim ? escaped.trim() : escaped;
 }
@@ -144,7 +144,7 @@ export function readHtmlGrid(html: string): string[][] | null {
   if (rows.some(row => row.some(cell => cell.colSpan !== 1 || cell.rowSpan !== 1))) {
     throw new TableEngineError('Merged spreadsheet cells are not supported');
   }
-  return rectangular(rows.map(row => row.map(cell => cell.textContent ?? '')));
+  return rectangular(rows.map(row => row.map(cell => tableCellHtmlToMarkdown(cell))));
 }
 
 /** Internal Markdown first; then standalone HTML; then actual TSV.
@@ -177,7 +177,7 @@ export function readClipboardGrid(data: ClipboardReader, allowScalar: boolean, r
   const html = data.getData('text/html');
   if (html) {
     const grid = readHtmlGrid(html);
-    if (grid) return { source: 'html', grid: grid.map(row => row.map(cell => externalCell(cell))) };
+    if (grid) return { source: 'html', grid };
   }
   const text = data.getData('text/plain');
   if (text.includes('\t') && (!root || rootTabularText(text))) return { source: 'text', grid: parseTsv(text).map(row => row.map(cell => externalCell(cell))) };

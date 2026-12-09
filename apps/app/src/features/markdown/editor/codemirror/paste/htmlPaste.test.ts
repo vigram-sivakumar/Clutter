@@ -167,6 +167,10 @@ describe('htmlToPieces', () => {
     ).toEqual(['Before\n\n| Query | Fields |\n| --- | --- |\n| `T` | a \\| **b** |\n| x |  |\n\nAfter']);
   });
 
+  it('preserves multiline cells in a table surrounded by rich content', () => {
+    expect(md('<p>Before</p><table><tr><td>A</td><td>B<br><br>C<br></td></tr><tr><td>X</td><td><p>First</p><p>Second</p></td></tr></table><p>After</p>'))
+      .toEqual(['Before\n\n| A | B<br><br>C<br> |\n| --- | --- |\n| X | First<br>Second |\n\nAfter']);
+  });
   it('leaves a layout table (block content in a cell) as plain blocks', () => {
     expect(md('<table><tr><td><ul><li>a</li></ul></td></tr></table>')).toEqual(['- a']);
   });

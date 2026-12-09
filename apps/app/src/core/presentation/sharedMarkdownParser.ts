@@ -25,3 +25,12 @@ export const sharedMarkdownParser: Pick<MarkdownParser, 'parse'> = {
   parse: (...args: Parameters<MarkdownParser['parse']>) =>
     (readEnableEmojiLists() ? parserWithEmojiLists : parserWithoutEmojiLists).parse(...args),
 };
+
+/** Inline cell source must not be admitted as an independent HTML block.
+ * Root grammar remains unchanged; use the same configured inline rules. */
+const cellParserWithEmojiLists = parserWithEmojiLists.configure({ remove: ['HTMLBlock'] });
+const cellParserWithoutEmojiLists = parserWithoutEmojiLists.configure({ remove: ['HTMLBlock'] });
+export const sharedTableCellParser: Pick<MarkdownParser, 'parse'> = {
+  parse: (...args: Parameters<MarkdownParser['parse']>) =>
+    (readEnableEmojiLists() ? cellParserWithEmojiLists : cellParserWithoutEmojiLists).parse(...args),
+};

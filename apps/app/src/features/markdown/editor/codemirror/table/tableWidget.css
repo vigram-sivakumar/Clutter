@@ -625,3 +625,8 @@
 .cm-editor .cm-table-wrapper :is(th, td)[data-reveal-cell] > .cm-table-cell-wrapper {
   position: relative;
 }
+
+/* Reserve the trailing empty visual line without changing source or copy. */
+.cm-editor .cm-table-cell-trailing-line::after {
+  content: "\200b";
+}

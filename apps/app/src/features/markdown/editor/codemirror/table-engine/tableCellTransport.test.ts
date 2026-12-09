@@ -107,6 +107,10 @@ describe('table cell transport offsets', () => {
 
 
 describe('native multiline editing transport', () => {
+  it('decodes leading and consecutive break-only cells into real lines', () => {
+    expect(projectCellEditingSource('<br><br>').text).toBe('\n\n');
+    expect(projectCellEditingSource('<BR />A<br>').text).toBe('\nA\n');
+  });
   it('decodes actual breaks and preserves protected literal text', () => {
     const raw = 'a<BR />b<br>c `<br>`';
     const p = projectCellEditingSource(raw);

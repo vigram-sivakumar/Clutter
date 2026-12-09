@@ -51,15 +51,22 @@ describe('table engine clipboard', () => {
     expect(externalCell('a|b')).toBe('a\\|b');
     expect(externalCell('a\\|b')).toBe('a\\|b');
     expect(externalCell('a\\\\|b')).toBe('a\\\\\\|b');
-    expect(externalCell('a\r\nb')).toBe('a b');
+    expect(externalCell('a\r\nb')).toBe('a<br>b');
   });
   it('prefers standalone HTML and refuses merged cells', () => {
     expect(readGrid(clipboard({ 'text/html': '<table><tr><td>A</td><td>B</td></tr></table>', 'text/plain': 'x\ty' }), false)).toEqual([['A', 'B']]);
     expect(() => readGrid(clipboard({ 'text/html': '<table><tr><td colspan="2">x</td></tr></table>' }), false)).toThrow();
   });
+  it('preserves HTML cell BRs, paragraphs and trailing empty lines', () => {
+    const data = clipboard({ 'text/html': '<table><tr><td>A<br><br>B<br></td><td><p>First</p><p><br></p><p>Last</p></td></tr></table>' });
+    expect(readGrid(data, false)).toEqual([['A<br><br>B<br>', 'First<br><br>Last']]);
+  });
+  it('preserves quoted multiline TSV within a cell', () => {
+    expect(readGrid(clipboard({ 'text/plain': 'A\t"B\n\nC"\nD\tE' }), false)).toEqual([['A', 'B<br><br>C'], ['D', 'E']]);
+  });
   it('does not consume non-tabular prose during active text editing', () => {
     expect(readGrid(clipboard({ 'text/plain': 'hello\nworld' }), false)).toBeNull();
-    expect(readGrid(clipboard({ 'text/plain': 'hello\nworld' }), true)).toEqual([['hello world']]);
+    expect(readGrid(clipboard({ 'text/plain': 'hello\nworld' }), true)).toEqual([['hello<br>world']]);
   });
   it('shares inline HTML conversion for a scalar while encoding table transport exactly once', () => {
     const data = clipboard({ 'text/html': '<p><strong>Bold</strong> <em>italic</em> <a href="https://example.com">link</a> [[Page|Alias]]</p>', 'text/plain': 'Bold italic link [[Page|Alias]]' });
@@ -71,13 +78,13 @@ describe('table engine clipboard', () => {
   it('keeps block and image HTML on the existing scalar plain-text fallback', () => {
     for (const html of ['<h1>Title</h1>', '<p><b>One</b></p><p>Two</p>', '<p><b>Title</b><img src="https://example.com/a.png"></p>']) {
       const data = clipboard({ 'text/html': html, 'text/plain': 'plain\ntext' });
-      expect(readScalarCell(data, false)).toEqual({ source: 'text', markdown: 'plain text' });
-      expect(readGrid(data, true)).toEqual([['plain text']]);
+      expect(readScalarCell(data, false)).toEqual({ source: 'text', markdown: 'plain<br>text' });
+      expect(readGrid(data, true)).toEqual([['plain<br>text']]);
     }
   });
   it('retains internal and HTML grid priority over scalar rich conversion', () => {
     const data = clipboard({ 'text/html': '<table><tr><td><b>One</b></td><td>Two</td></tr></table>', 'text/plain': 'One\tTwo' });
-    expect(readGrid(data, true)).toEqual([['One', 'Two']]);
+    expect(readGrid(data, true)).toEqual([['**One**', 'Two']]);
     data.setData(TABLE_MIME, JSON.stringify({ kind: 'clutter-table-range', rows: [['**Internal**', 'Two']] }));
     expect(readGrid(data, true)).toEqual([['**Internal**', 'Two']]);
   });

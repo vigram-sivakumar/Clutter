@@ -104,3 +104,8 @@ A trailing cell break can grow the visual row while the drawn caret remains on t
 ### 9 December 2026 — native multiline cell editing candidate
 
 Replace the BR replacement widgets and their custom caret geometry with real physical lines in the transient nested CM6 document. The root Markdown remains exact single-line cell source. A derived editing/source boundary map translates only changed ranges back to root storage and preserves untouched break spelling and pipe transport. Root preflight, admission, exact-span reconciliation and single history remain authoritative; reject edits that cannot round-trip (including line breaks inside protected syntax). Static token clicks map source offsets into editing positions. Existing selected-cell Shift-Enter navigation still goes to the previous row but now places the caret at the destination end. Source inspection and regression additions only; no automated or native verification performed. Literal recognised BR tags typed as plain text in the child are refused by the strict round-trip gate rather than silently converted; ordinary Shift-Enter creates a native line. Clipboard retains the existing single-line Markdown representation for break characters.
+
+
+### 9 December 2026 — multiline presentation and HTML clipboard parity
+
+Static cells reserve the last empty line using a source-free CSS anchor. Both editing and static projection use a shared cell-scoped parser with HTMLBlock admission disabled. HTML table clipboard and rich-document conversion share a cell converter that retains BRs, block boundaries and inline formatting. Scalar and recognised TSV import encode physical newlines as BRs. Root grammar, transaction validation and history unchanged. Automated and native verification pending.

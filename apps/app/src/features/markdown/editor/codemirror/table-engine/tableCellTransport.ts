@@ -1,6 +1,6 @@
 import { ChangeSet, EditorSelection, EditorState, StateField, Text, type ChangeSpec, type Extension, type Range, type Transaction, type TransactionSpec } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
-import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
+import { sharedTableCellParser } from '@core/presentation/sharedMarkdownParser';
 import { tableCellBreakRanges } from '../../../render/inlineSpan';
 import { encodeWikiLinkTableSource } from '@core/vault/ingest/grammar/wikiLinkScanner';
 import { recordInternalClipboardText } from '../paste/externalPaste';
@@ -10,7 +10,7 @@ export { logicalCellText };
 
 /** Recognise only the same parsed break tags as the static renderer. */
 export function cellLineBreaks(raw: string): { from: number; to: number }[] {
-  return /<br[\s/>]/i.test(raw) ? tableCellBreakRanges(sharedMarkdownParser.parse(raw).topNode, raw) : [];
+  return /<br[\s/>]/i.test(raw) ? tableCellBreakRanges(sharedTableCellParser.parse(raw).topNode, raw) : [];
 }
 
 /** The child is a transient editing projection of the exact root cell.

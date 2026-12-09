@@ -34,6 +34,10 @@ describe('renderInlineMarkdown', () => {
   it('renders consecutive, leading and trailing breaks without exposing HTML', () => {
     expect(renderInlineMarkdown('<br>A<br><br>')).toBe('<br>A<br><br>');
     expect(paint('<br>').querySelectorAll('br')).toHaveLength(1);
+    expect(paint('<br><br>').querySelectorAll('br')).toHaveLength(2);
+    expect(paint('A<br><br>').lastElementChild?.classList.contains('cm-table-cell-trailing-line')).toBe(true);
+    expect(paint('A<br>B').querySelector('.cm-table-cell-trailing-line')).toBeNull();
+    expect(paint('A<br><br>').textContent).toBe('A');
     expect(paint('**A<br>B**').querySelector('strong br')).not.toBeNull();
   });
 

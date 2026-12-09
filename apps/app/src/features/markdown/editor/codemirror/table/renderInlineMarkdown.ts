@@ -1,5 +1,5 @@
-import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
-import { tokenizeInline, tokenizeLinkLabel, type InlineSpan, type TokenizeInlineOptions } from '../../../render/inlineSpan';
+import { sharedTableCellParser } from '@core/presentation/sharedMarkdownParser';
+import { tableCellBreakRanges, tokenizeInline, tokenizeLinkLabel, type InlineSpan, type TokenizeInlineOptions } from '../../../render/inlineSpan';
 import { fallbackWikiLinkResolution } from '../wikilink/wikiLinkResolution';
 import type { EditorView, WidgetType } from '@codemirror/view';
 import { INLINE_CONTENT_CLASS_BY_NODE_NAME, STRIKETHROUGH_PROTECTED_NODE_NAMES, collectActiveInlineClasses, collectActiveStrikeClass, linkContentClasses, type ParticipantResolvers } from '../highlight/inlineLivePreviewParticipants';
@@ -61,7 +61,7 @@ export function handleProjectedTokenPress(
 /** Clipboard HTML for one cell, without editor-only tok-* classes,
  * resolver output or live widgets. On-screen cells use paintInlineMarkdown. */
 export function renderInlineMarkdown(text: string): string {
-  const tree = sharedMarkdownParser.parse(text);
+  const tree = sharedTableCellParser.parse(text);
   const spans = tokenizeInline(tree.topNode, text, undefined, { preserveDestinationlessLinks: true, wikiLinkContext: 'table', includeTableBreaks: true });
   return renderSpans(spans, false);
 }
@@ -79,7 +79,7 @@ function renderSpans(spans: readonly InlineSpan[], styled: boolean, renderLeaf?:
 export function paintInlineMarkdown(
   host: HTMLElement, text: string, view: EditorView, resolvers: Partial<ParticipantResolvers> = {},
 ): void {
-  const tree = sharedMarkdownParser.parse(text);
+  const tree = sharedTableCellParser.parse(text);
   const options: TokenizeInlineOptions = { includeSemanticSource: true, includeActivationSource: true, includePresentationSource: true, preserveDestinationlessLinks: true, wikiLinkContext: 'table', includeTableBreaks: true };
   const spans = tokenizeInline(tree.topNode, text, undefined, options);
   const nodes: HTMLElement[] = [];
@@ -155,6 +155,14 @@ export function paintInlineMarkdown(
     }
   }
   paintSpans(host, spans);
+  // A trailing BR does not lay out its following empty line in HTML.
+  // Match the native child editor with a source-free line-box anchor.
+  if (tableCellBreakRanges(tree.topNode, text).at(-1)?.to === text.length) {
+    const anchor = host.ownerDocument.createElement('span');
+    anchor.className = 'cm-table-cell-trailing-line';
+    anchor.setAttribute('aria-hidden', 'true');
+    host.append(anchor);
+  }
 }
 
 function escapeHtml(value: string): string {

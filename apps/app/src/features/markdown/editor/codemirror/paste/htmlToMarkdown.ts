@@ -9,7 +9,7 @@
  * caller can store the images it can recover and keep the original order.
  */
 
-import { scanWikiLink } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
+import { encodeWikiLinkTableSource, scanWikiLink } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
 
 export type HtmlPiece =
   | { readonly kind: 'markdown'; readonly text: string }
@@ -96,6 +96,7 @@ interface Context {
   blocks: string[];
   /** Inside a list item or quote an image can't split the surrounding Markdown: it is set aside here and emitted right after that block. */
   readonly deferred?: HtmlPiece[];
+  readonly cellBreaks?: boolean;
 }
 
 function flush(context: Context): void {
@@ -144,7 +145,7 @@ function inline(node: Node, context: Context, buffer: { text: string }, allowWik
   }
 
   if (tag === 'BR') {
-    buffer.text += '  \n';
+    buffer.text += context.cellBreaks ? '<br>' : '  \n';
     return;
   }
 
@@ -186,10 +187,41 @@ function inline(node: Node, context: Context, buffer: { text: string }, allowWik
       return;
     }
     default:
-      for (const child of Array.from(element.childNodes)) {
+      if (context.cellBreaks) cellInlineChildren(element, context, buffer, allowWikiLink);
+      else for (const child of Array.from(element.childNodes)) {
         inline(child, context, buffer, allowWikiLink);
       }
   }
+}
+
+/** Block siblings in a cell represent visual lines. A placeholder BR
+ * in an empty paragraph represents that paragraph's one empty line. */
+function cellInlineChildren(element: Element, context: Context, buffer: { text: string }, allowWikiLink: boolean): void {
+  const children = Array.from(element.childNodes);
+  const isBlock = (node: Node | undefined): boolean =>
+    node instanceof Element && /^(P|DIV|SECTION|ARTICLE)$/i.test(node.tagName);
+  let seen = false;
+  let previousBlock = false;
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]!;
+    const block = isBlock(child);
+    if (child.nodeType === Node.TEXT_NODE && !(child.textContent ?? '').trim() &&
+        (previousBlock || isBlock(children[i + 1]))) continue;
+    if (seen && (block || previousBlock)) buffer.text = buffer.text.trimEnd() + '<br>';
+    const placeholder = block && child instanceof Element &&
+      child.children.length === 1 && child.firstElementChild?.tagName === 'BR' &&
+      !(child.textContent ?? '').trim();
+    if (!placeholder) inline(child, context, buffer, allowWikiLink);
+    seen = true;
+    previousBlock = block;
+  }
+}
+
+/** One source conversion for standalone HTML grids and rich documents. */
+export function tableCellHtmlToMarkdown(cell: Element, deferred: HtmlPiece[] = []): string {
+  const buffer = { text: '' };
+  cellInlineChildren(cell, { pieces: [], blocks: [], deferred, cellBreaks: true }, buffer, true);
+  return encodeWikiLinkTableSource(buffer.text.replace(/\s+/g, ' ').trim());
 }
 
 function commitBuffer(context: Context, buffer: { text: string }): void {
@@ -220,12 +252,7 @@ function tableToMarkdown(table: Element, context: Context): string | null {
   const grid = rows.map((row) =>
     Array.from(row.children)
       .filter((cell) => /^(?:TD|TH)$/i.test(cell.tagName))
-      .map((cell) => {
-        const buffer = { text: '' };
-        // Images in a cell can't split the table: they are set aside and emitted after it.
-        inline(cell, { pieces: [], blocks: [], deferred: context.deferred ?? [] }, buffer);
-        return buffer.text.replace(/\s+/g, ' ').trim().replace(/\|/g, '\\|');
-      })
+      .map(cell => tableCellHtmlToMarkdown(cell, context.deferred ?? []))
   );
   const width = Math.max(0, ...grid.map((row) => row.length));
 
