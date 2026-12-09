@@ -7,6 +7,9 @@
  * browser build (no `isTauri()` branch needed, unlike `openExternalUrl.ts`
  * — the Clipboard API is a regular web platform API in both contexts).
  */
+import { describeClipboardText, traceClipboard } from './clipboardDiagnostics';
+
 export async function copyTextToClipboard(text: string): Promise<void> {
   await navigator.clipboard.writeText(text);
+  traceClipboard('shared.text-write', () => ({ output: describeClipboardText(text) }));
 }

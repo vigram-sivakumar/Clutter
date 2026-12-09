@@ -35,6 +35,7 @@ import { arrowInteraction, extendInteraction, focusCell, isValidCell, noInteract
   type Direction, type TableInteraction } from './tableInteraction';
 import { clearSelectedCommand, pasteSelectedCommand, readGrid, readScalarCell, selectedGrid, writeGrid, type Grid } from './tableClipboard';
 import { captureClipboard } from '@shared/helpers/clipboardSnapshot';
+import { describeClipboard, traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import { createPastedTable } from './tableCreatePaste';
 import { TableDragSelection } from './tableDragSelection';
 import type { TableHandleMenuSelection, OnTableHandleMenuChange } from '../table/tableHandleMenuSync';
@@ -721,6 +722,7 @@ export class TableCellEditor {
         if (!grid) return;
         consume();
         writeGrid(data, grid, text => renderInlineMarkdown(text));
+        traceClipboard('table.output', () => ({ operation: event.type, rows: grid.length, columns: grid[0]?.length ?? 0 }));
         if (event.type === 'cut') this.clearSelected();
         return;
       }
@@ -730,10 +732,12 @@ export class TableCellEditor {
       consume();
       this.cancelDrag();
       const clipboard = captureClipboard(data);
+      traceClipboard('table.capture', () => ({ ...describeClipboard(clipboard), editing }));
       const files = clipboard.files;
       if (files.length) this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSkipped?.(
         files.map(file => file.name || 'file'), 'target');
       const grid = readGrid(clipboard, !editing);
+      traceClipboard('table.decode', () => ({ editing, grid: grid ? { rows: grid.length, columns: grid[0]?.length ?? 0 } : null }));
       // A one-cell clipboard payload is text when a caret is active,
       // even when the source supplied Clutter MIME or a one-cell HTML
       // table. Only an actual multi-cell grid replaces cell contents.
@@ -765,6 +769,7 @@ export class TableCellEditor {
     } catch (error) {
       if (!(error instanceof TableEngineError)) throw error;
       consume();
+      traceClipboard('table.reject', () => ({ reason: 'table-engine-validation' }));
       // A rejected clipboard edit must not reach the root's normal paste.
     }
   }

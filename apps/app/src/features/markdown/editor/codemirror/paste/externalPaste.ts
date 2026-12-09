@@ -2,6 +2,7 @@ import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
 import { pasteContextAt } from './pasteContext';
+import { describeClipboardText, traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import { recoverMultilineMarkdownTable } from './tableMarkdownImport';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 
@@ -312,14 +313,19 @@ export function externalPasteNormalization(): Extension {
         ? state.selection.ranges.map(range => state.sliceDoc(range.from, range.to)).join('\n\n')
         : text;
       recordInternalClipboardText(output);
+      traceClipboard('editor.output-filter', () => ({ output: describeClipboardText(output),
+        semantic: inSemanticBlockMode(state), ranges: state.selection.ranges.length }));
       return output;
     }),
-    EditorView.clipboardInputFilter.of((text, state) =>
-      // Inside code the pasted text is literal: its blank lines, indentation and line breaks are kept as they are.
-      (!inSemanticBlockMode(state) && pasteContextAt(state, state.selection.main.from) === 'code') || normalizeNewlines(text) === lastInternalClipboardText
-        ? text
-        : normalizeExternalPaste(text)
-    ),
+    EditorView.clipboardInputFilter.of((text, state) => {
+      // Preserve the existing literal and internal-equality paths.
+      const literal = !inSemanticBlockMode(state) && pasteContextAt(state, state.selection.main.from) === 'code';
+      const matchesLastCopy = normalizeNewlines(text) === lastInternalClipboardText;
+      const output = literal || matchesLastCopy ? text : normalizeExternalPaste(text);
+      traceClipboard('editor.input-filter', () => ({ literal, matchesLastCopy,
+        input: describeClipboardText(text), output: describeClipboardText(output), changed: text !== output }));
+      return output;
+    }),
   ];
 }
 
