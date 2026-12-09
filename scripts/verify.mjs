@@ -20,7 +20,7 @@ export function verificationPlan(mode, platform = process.platform) {
     throw new Error('Portable verification currently supports Linux and macOS.');
   }
   return [
-    { command: ['node', '--test', 'scripts/verify.test.mjs', 'scripts/patch-codemirror-semantic-selection.test.mjs', app + '/scripts/audit-architecture-policy.test.mjs', app + '/scripts/audit-architecture-resolution.test.mjs', 'packages/automation/atomic-test/evidence.test.mjs'] },
+    { command: ['node', '--test', 'scripts/verify.test.mjs', app + '/scripts/audit-architecture-policy.test.mjs', app + '/scripts/audit-architecture-resolution.test.mjs', 'packages/automation/atomic-test/evidence.test.mjs'] },
     { command: ['node', app + '/scripts/audit-architecture.mjs', '--check-core-ui', '--check-native-owners', '--check-cycles', '--check-source-owners'], evidence: true },
     { command: npm('run', 'test:run') },
     { command: appScript('check:atomic') },

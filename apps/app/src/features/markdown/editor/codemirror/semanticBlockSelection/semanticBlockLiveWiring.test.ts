@@ -317,22 +317,63 @@ describe('atomic entrypoint interaction parity', () => {
     expect(media.state.doc.toString()).toBe(embed + '\n\nAfter');
   });
 
-  it('selects canonical Markdown images on click and opens them on double-click', () => {
+  it('selects canonical Markdown images on pointer-down and opens them on double-click', () => {
     const source = '![alt](https://example.test/image.png)';
     const open = vi.fn();
     const view = mount(source + '\n\nAfter', false, true, document.body, { onImageClick: () => open });
     const button = view.contentDOM.querySelector<HTMLButtonElement>('.cm-image-button')!;
     expect(button).not.toBeNull();
     const requests = observeSemanticScroll(view);
-    button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    const press = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, detail: 1 });
+    button.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
     expect(requests).toEqual([false]);
     expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(source);
+    expect(open).not.toHaveBeenCalled();
+    button.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, cancelable: true, button: 0, detail: 1 }));
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    expect(requests).toEqual([false]);
     expect(open).not.toHaveBeenCalled();
     button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2 }));
     expect(open).toHaveBeenCalledTimes(1);
     button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
     expect(open).toHaveBeenCalledTimes(2);
     expect(view.state.doc.toString()).toBe(source + '\n\nAfter');
+  });
+
+  it('selects a concealed wiki image on primary pointer-down and does not replay modifier toggles on click', () => {
+    const source = '![[image.png]]';
+    const open = vi.fn();
+    const doc = 'Before\n\n' + source + '\n\nAfter';
+    const view = mount(doc, false, true, document.body, {
+      resolveEmbedImage: () => () => ({ status: 'image', url: 'https://example.test/image.png', copyUrl: 'image.png', alt: 'Image' }),
+      onImageClick: () => open,
+    });
+    const button = view.contentDOM.querySelector<HTMLButtonElement>('.cm-image-button')!;
+    expect(button).not.toBeNull();
+    const requests = observeSemanticScroll(view);
+    const gesture = (metaKey = false) => {
+      const press = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, detail: 1, metaKey });
+      button.dispatchEvent(press);
+      expect(press.defaultPrevented).toBe(true);
+      const modeAfterPress = inSemanticBlockMode(view.state);
+      const afterPress = view.state.selection;
+      button.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, cancelable: true, button: 0, detail: 1, metaKey }));
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, metaKey }));
+      expect(inSemanticBlockMode(view.state)).toBe(modeAfterPress);
+      expect(view.state.selection.eq(afterPress)).toBe(true);
+    };
+    gesture();
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(source);
+    expect(requests).toEqual([false]);
+    gesture(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(requests).toEqual([false]);
+    expect(open).not.toHaveBeenCalled();
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
   });
 
   it('keeps read-only wiki image double-click and ordinary image single-click viewing actions', () => {

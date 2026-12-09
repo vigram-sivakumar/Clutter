@@ -211,7 +211,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const media = target.closest<HTMLElement>('.cm-media-block[data-block-range-from][data-block-range-to]');
     let block: SemanticBlockRange | null = null;
     if (media && media.closest('.cm-editor') === view.dom) {
-      // The image itself is a button; its single/double click already
+      // The image itself is a button; its pointer-down/click activation
       // selects/opens the atom. All other controls keep their own gesture.
       if (control && !control.matches('.cm-image-button')) return;
       const source = concealedMediaSource(view, media);
