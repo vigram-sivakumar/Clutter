@@ -784,13 +784,20 @@ export class TableCellEditor {
       const grid = decision.grid;
       const previous = this.interaction;
       const command = pasteSelectedCommand(this.snapshot(from).model, previous, grid);
-      if (!command) return;
+      if (!command) {
+        this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSelectionBlocked?.();
+        return;
+      }
       const next: TableInteraction = previous.kind === 'editing' ? { kind: 'cell', cell: previous.cell } : previous;
       const effect = tableSelectionTransition.of({ before: bookmark(from, previous), after: bookmark(from, next) });
       const tr = createTableTransaction(this.root.state, from, command, parse, effect);
       // Host admission can refuse a valid plan. Keep the live editor
       // and selection until the root has actually accepted the change.
-      if (!tr) return;
+      if (!tr) {
+        traceClipboard('table.reject', () => ({ reason: 'plan-admission' }));
+        this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSelectionBlocked?.();
+        return;
+      }
       this.forwarding = true;
       let accepted: boolean;
       try { accepted = dispatchClipboardTransaction(this.root, tr); } finally { this.forwarding = false; }

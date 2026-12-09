@@ -54,7 +54,7 @@ interface Payload {
   readonly files?: readonly File[];
   /** `application/x-clutter-table`, what Clutter's own table copy writes. */
   readonly internal?: string;
-  /** `text/uri-list`, which CodeMirror's default paste falls back to when there is no plain text. */
+  /** `text/uri-list`, admitted explicitly when no higher-priority representation is usable. */
   readonly uriList?: string;
 }
 
@@ -469,7 +469,7 @@ describe('B. clipboard format combinations — which representation wins', () =>
     expect(o.doc).not.toContain('TEXT');
   });
 
-  it('[defect] a file alongside an HTML table (a spreadsheet copy with a preview image): the table wins and the file is SILENTLY discarded — no embed, no import, no notice', async () => {
+  it('[intentional] a standalone table wins over a preview file and reports the skipped file', async () => {
     const o = await paste(PLAIN, { files: [png()], html: htmlTable([['a', 'b'], ['c', 'd']]), text: 'a\tb\nc\td' });
 
     expect(o.doc).toContain('| a | b |');
@@ -477,22 +477,25 @@ describe('B. clipboard format combinations — which representation wins', () =>
     expect(o.stored).toEqual([]);
     expect(o.failed).toEqual([]);
     expect(o.notInserted).toEqual([]);
+    expect(o.skipped).toEqual([{ names: ['shot.png'], reason: 'target' }]);
   });
 
-  it('[defect] a supported file together with an unsupported one: the unsupported file is SILENTLY dropped (no notice)', async () => {
+  it('[intentional] supported files are imported and unsupported files are reported', async () => {
     const o = await paste(PLAIN, { files: [png(), docx()], text: '' });
 
     expect(o.doc).toBe('Start\n![[Assets/shot-1.png]]\n\nEnd');
     expect(o.stored).toEqual(['Assets/shot-1.png']);
     expect(o.failed).toEqual([]);
+    expect(o.skipped).toEqual([{ names: ['notes.docx'], reason: 'unsupported' }]);
   });
 
-  it('[behaviour] an unsupported file alone: its name (the clipboard text) is pasted as text, with no notice', async () => {
+  it('[intentional] unsupported file name text is pasted and the file is reported', async () => {
     const o = await paste(PLAIN, { files: [docx()], text: 'notes.docx' });
 
     expect(o.doc).toBe('Startnotes.docx\n\nEnd');
     expect(o.stored).toEqual([]);
     expect(o.failed).toEqual([]);
+    expect(o.skipped).toEqual([{ names: ['notes.docx'], reason: 'unsupported' }]);
   });
 
   it('[behaviour] a PDF alone is stored and embedded like an image', async () => {
@@ -538,13 +541,13 @@ describe('C. the root editor versus the active nested cell editor', () => {
     expect(o.redoRestores).toBe(true);
   });
 
-  it('[intentional] multi-line text is flattened to one line in a cell (the root keeps the newline)', async () => {
-    expect(cellRow((await paste(CELL, { text: 'line one\nline two' }, 'cell')).doc)).toBe('| line one line two | b1 |');
+  it('[intentional] multi-line cell text is stored with BR tags (the root keeps physical newlines)', async () => {
+    expect(cellRow((await paste(CELL, { text: 'line one\nline two' }, 'cell')).doc)).toBe('| line one<br>line two | b1 |');
     expect((await paste(PLAIN, { text: 'line one\nline two' })).doc).toBe('Startline one\nline two\n\nEnd');
   });
 
-  it('[defect] Markdown text is NOT compacted in a cell (the root compacts it): blank lines become double spaces and the Markdown is flattened', async () => {
-    expect(cellRow((await paste(CELL, { text: 'one\n\ntwo\n\n- a\n\n- b' }, 'cell')).doc)).toBe('| one  two  - a  - b | b1 |');
+  it('[intentional] cell text preserves physical line breaks while the root compacts external Markdown', async () => {
+    expect(cellRow((await paste(CELL, { text: 'one\n\ntwo\n\n- a\n\n- b' }, 'cell')).doc)).toBe('| one<br><br>two<br><br>- a<br><br>- b | b1 |');
     expect((await paste(PLAIN, { text: 'one\n\ntwo\n\n- a\n\n- b' })).doc).toBe('Startone\ntwo\n- a\n- b\n\nEnd');
   });
 
@@ -553,7 +556,7 @@ describe('C. the root editor versus the active nested cell editor', () => {
     expect((await paste(PLAIN, { html: '<p>hello <b>bold</b></p>', text: 'PLAINFALLBACK' })).doc).toBe('Starthello **bold**\n\nEnd');
   });
 
-  it('[defect] an image or PDF pasted into a cell is IGNORED: nothing is inserted, nothing is stored, no notice (the root stores and embeds it)', async () => {
+  it('[intentional] cell targets refuse file imports and report skipped files', async () => {
     for (const files of [[png()], [pdf()]]) {
       const o = await paste(CELL, { files, text: '' }, 'cell');
 
@@ -561,6 +564,7 @@ describe('C. the root editor versus the active nested cell editor', () => {
       expect(o.stored).toEqual([]);
       expect(o.failed).toEqual([]);
       expect(o.notInserted).toEqual([]);
+      expect(o.skipped).toEqual([{ names: [files[0]!.name], reason: 'target' }]);
     }
   });
 
@@ -896,11 +900,13 @@ describe('F. an empty-text paste leaves the selection alone, and everything with
     expect(o.undoSteps).toBe(0);
   });
 
-  it('HTML that is not rich and has no plain-text twin: the default paste would have inserted nothing, so nothing happens', async () => {
+  it('HTML-only plain content replaces the selection in one history event', async () => {
     const o = await paste(SELECTED_TEXT, { html: '<div><span>hello</span></div>' });
 
-    expect(o.doc).toBe('Keep this text');
-    expect(o.userEvents).toEqual([]);
+    expect(o.doc).toBe('hello');
+    expect(o.userEvents).toEqual(['input.paste']);
+    expect(o.undoSteps).toBe(1);
+    expect(o.undoRestores).toBe(true);
   });
 
   it('the selection itself is not touched either', async () => {
@@ -944,8 +950,20 @@ describe('F. an empty-text paste leaves the selection alone, and everything with
     expect((await paste(SELECTED_TEXT, { text: ' ' })).doc).toBe(' ');
   });
 
-  it('a URI list on its own is still pasted (CodeMirror\'s own fallback)', async () => {
-    expect((await paste(SELECTED_TEXT, { uriList: 'https://example.com' })).doc).toBe('https://example.com');
+  it('a URI-only list is inserted once through the admitted root transaction', async () => {
+    const o = await paste(SELECTED_TEXT, { uriList: '# comment\r\nhttps://example.com\r\nhttps://example.org' });
+    expect(o.doc).toBe('https://example.com\nhttps://example.org');
+    expect(o.userEvents).toEqual(['input.paste']);
+    expect(o.undoSteps).toBe(1);
+    expect(o.undoRestores).toBe(true);
+    expect(o.redoRestores).toBe(true);
+  });
+
+  it('an unsupported URI-only list leaves the selection and history unchanged', async () => {
+    const o = await paste(SELECTED_TEXT, { uriList: 'https://example.com\nfile:///tmp/a' });
+    expect(o.doc).toBe(o.before);
+    expect(o.userEvents).toEqual([]);
+    expect(o.undoSteps).toBe(0);
   });
 
   it('a supported file with empty text is still stored and embedded in place of the selection', async () => {
