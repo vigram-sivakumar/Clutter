@@ -23,7 +23,6 @@ import {
   drawSelection,
   dropCursor,
   EditorView,
-  highlightActiveLine,
   highlightSpecialChars,
   keymap,
 } from '@codemirror/view';
@@ -215,19 +214,12 @@ export interface CreateEditorViewOptions {
 /**
  * Constructs and mounts a CM6 `EditorView`. No Markdown language or
  * semantic-token behavior — this is the plain-text CM6 foundation other
- * modules build on incrementally. `editorTheme()` and `highlightActiveLine()`
- * are the exceptions, wired here rather than left to each caller's own
- * extension list: baseline visual wiring applicable regardless of which
- * Markdown grammar extensions (`markdownLanguageExtension()` et al.) a
- * caller passes in via `extensions`, not feature behavior of their own.
- * `highlightActiveLine()` is CM6's own built-in extension
- * (`@codemirror/view`) — it only adds a `cm-activeLine` class for the
- * active-line background highlight (`editorTheme.ts`); heading Live
- * Preview hide/reveal no longer depends on it (`headingMarkerDecoration()`,
- * wired by `MarkdownEditor.tsx`, uses selection-containment engagement
- * instead, matching every other Markdown construct — see
- * `highlight/liveMarkDecoration.ts`'s doc comment for why line-granularity
- * CSS hiding was replaced).
+ * modules build on incrementally. `editorTheme()` is the baseline visual
+ * wiring applicable regardless of the Markdown grammar passed in via
+ * `extensions`. Active-line highlighting is intentionally not installed:
+ * Clutter has no active-line background, and Markdown marker engagement
+ * derives from selection containment, not a line class. Do not create
+ * line decorations solely to track cursor position.
  */
 export function createEditorView(options: CreateEditorViewOptions): EditorView {
   const {
@@ -287,16 +279,11 @@ export function createEditorView(options: CreateEditorViewOptions): EditorView {
       // this line's only job is keeping CM6's *own* internal commands in
       // sync with that same constant, not supplying Clutter's own value.
       indentUnit.of(INDENT_UNIT_STRING),
-      // editorTheme() and highlightActiveLine() are kept: baseline editor
-      // chrome (caret color, active-line background), not Markdown-specific
-      // Live Preview decoration — neither restructures the DOM around a
-      // construct the way headingMarkerDecoration() (wired in
-      // MarkdownEditor.tsx, not here) does, and disabling them would just
-      // make the editor hard to see.
+      // Keep baseline selection theming. No invisible active-line
+      // decoration: moving a range head must not invalidate media lines.
       // So CodeMirror's injected <style> elements are allowed by a packaged Tauri build's CSP (see cspNonce.ts).
       cspNonceExtension(),
       editorTheme(),
-      highlightActiveLine(),
       // Current rendering baseline: CM6 draws its own cursor/selection
       // instead of relying on WKWebView's native contenteditable caret,
       // which was confirmed (diagnostic red caret-color test) to leave a

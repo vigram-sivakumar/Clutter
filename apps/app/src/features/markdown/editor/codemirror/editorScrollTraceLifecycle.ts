@@ -43,6 +43,7 @@ export class EditorScrollTraceLifecycle {
             widget.matches('.cm-pdf-embed-container') ? 'pdf' :
             widget.matches('.cm-table-widget') ? 'table' : 'media',
           widget: this.id(widget), line: this.id(line),
+          activeLine: line?.classList.contains('cm-activeLine') ?? false,
           button: this.id(button), image: this.id(image),
           imageComplete: image instanceof HTMLImageElement ? image.complete : undefined,
           nested: this.id(nested),

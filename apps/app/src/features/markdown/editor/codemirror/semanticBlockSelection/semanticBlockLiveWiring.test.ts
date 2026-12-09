@@ -1346,11 +1346,19 @@ describe('semantic selection media lifecycle', () => {
     const note = '![[Other Note]]';
     const image = '![Alt](https://example.com/image.png)';
     const doc = 'Before\n\n' + note + '\n\n' + image + '\n\nAfter';
-    const view = mount(doc, false, true, document.body, {
-      resolvePageEmbed: () => path => path === 'Other Note'
-        ? { status: 'resolved', pageId: 'other', title: 'Other Note', markdown: 'Nested content.', icon: 'note', emoji: null }
-        : { status: 'unresolved' },
+    // Exercise createEditorView as well as the Markdown extensions.
+    // A bare EditorView fixture misses baseline line decorations.
+    const view = createEditorView({
+      doc, parent: document.body, readOnly: false, enableFolding: true,
+      extensions: buildSwitchableEditorExtensions({
+        ...required, hostPageId: 'semantic-test',
+        resolvePageEmbed: () => path => path === 'Other Note'
+          ? { status: 'resolved', pageId: 'other', title: 'Other Note', markdown: 'Nested content.', icon: 'note', emoji: null }
+          : { status: 'unresolved' },
+      }, false),
     });
+    views.push(view);
+    expect(view.contentDOM.querySelector('.cm-activeLine')).toBeNull();
     const noteDom = view.contentDOM.querySelector('.cm-note-embed')!;
     const nested = noteDom.querySelector('.cm-editor');
     const imageDom = view.contentDOM.querySelector('.cm-image-container')!;
@@ -1360,6 +1368,7 @@ describe('semantic selection media lifecycle', () => {
     for (const source of [note, image, note, image]) {
       const from = doc.indexOf(source);
       expect(applySemanticSelection(view, semanticBlockSpan(view.state, from, from))).toBe(true);
+      expect(view.contentDOM.querySelector('.cm-activeLine')).toBeNull();
       expect(view.contentDOM.querySelector('.cm-note-embed')).toBe(noteDom);
       expect(noteDom.querySelector('.cm-editor')).toBe(nested);
       expect(view.contentDOM.querySelector('.cm-image-container')).toBe(imageDom);

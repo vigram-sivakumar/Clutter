@@ -21,32 +21,10 @@ import { EditorView } from '@codemirror/view';
  * var(--foreground-primary) }`), which is where theme-token-driven caret
  * color actually lives now.
  *
- * `.cm-activeLine`'s default background (`highlightActiveLine()`'s own
- * baseTheme rule, `#cceeff44`) is neutralized here rather than in
- * `MarkdownEditor.css` — verified, not assumed: a plain external
- * stylesheet rule targeting `.cm-activeLine` does not reliably win this
- * override, because CM6 injects `baseTheme()`'s `<style>` into the
- * document dynamically at `EditorView` construction time, necessarily
- * after any statically-bundled CSS has already been inserted — with
- * matching specificity, later source order wins, so `baseTheme()` wins
- * regardless of what a static CSS file says. `EditorView.theme()` style
- * modules are what CM6 itself designs to take priority over
- * `baseTheme()` — confirmed by testing both approaches directly against
- * the real injected stylesheets, not assumed from documentation.
- * `highlightActiveLine()` itself (`createEditorView.ts`) is kept only
- * for the `cm-activeLine` class it applies; this file removes the one
- * piece of its default appearance nothing here wants.
- *
- * `.cm-selectionBackground` (`drawSelection()`, `createEditorView.ts`)
- * gets the same override treatment as `.cm-activeLine` above, for the
- * same documented reason: its default color is a `baseTheme()`
- * `&light`/`&dark`/focused-state style module a static CSS rule can't
- * reliably beat. One unqualified selector — no `&light`/`&dark` of our
- * own — so Clutter's own `[data-theme]`-driven `--surface-selection`
- * token (`design-system/theme.css`) is the only thing controlling the
- * color in either theme, not CM6's. `drawSelection()` also suppresses
- * native `::selection` entirely (see the caret-color note above), so
- * this is the only place selection color can be set for this editor.
+ * Clutter does not install an active-line highlighter. Selection color
+ * overrides CM6's baseTheme through EditorView.theme(), so the design
+ * system's --surface-selection token is authoritative in both themes.
+ * drawSelection() suppresses native selection paint.
  *
  * A second, more specific rule is required for the *focused* state, and
  * it must start with a bare `&` — not a specificity concern, a selector-
@@ -71,9 +49,6 @@ import { EditorView } from '@codemirror/view';
  */
 export function editorTheme(): Extension {
   return (theme ??= EditorView.theme({
-    '.cm-activeLine': {
-      backgroundColor: 'transparent',
-    },
     '.cm-selectionBackground': {
       background: 'var(--surface-selection)',
     },
