@@ -81,17 +81,13 @@ export interface TasksCollectionBodyProps<T extends TaskOccurrence = TaskOccurre
 }
 
 /**
- * The one page-body wrapper every task view renders through: the standard
- * collection `PageBody` plus the shared `collection__bottom-spacer` every
- * collection body must end with (see CollectionBody.css) — the trailing
- * scroll space that lets the last row scroll clear of the page's bottom
- * fade. Defined once here so no individual view can forget it.
+ * The one collection PageBody wrapper every task view renders through.
+ * The outer Page scroll container owns all trailing clearance.
  */
 function TasksPageBody({ children }: { readonly children: ReactNode }) {
   return (
     <PageBody className="collection__content" data-task-layout="list">
       {children}
-      <div className="collection__bottom-spacer" aria-hidden="true" />
     </PageBody>
   );
 }

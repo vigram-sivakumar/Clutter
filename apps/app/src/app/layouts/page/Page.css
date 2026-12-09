@@ -45,13 +45,6 @@
   padding-bottom: 1px;
 }
 
-/* .page-content::after {
-  content: '';
-  display: block;
-  height: 30vh;
-  flex-shrink: 0;
-} */
-
 .page__content {
   /* Tables may extend from the centred prose column into the right-hand
      page space. Query this pane, not the window (which includes sidebars). */
@@ -68,8 +61,7 @@
      `.page__document` instead of being clamped to its flex-computed
      share, so `overflow-y: auto` below never has anything to act on. This
      is the actual scroll container: PageTopBar (a `.page__document`
-     sibling, above) and its own trailing spacer (`.page__document::after`,
-     below) stay outside it and never scroll. */
+     sibling, above) and the bottom fade stay outside it and never scroll. */
   min-height: 0;
   overflow-y: auto;
   /* Without this, the browser's overflow computed-value rule ("if one of
@@ -80,6 +72,9 @@
      itself. This is the only vertical scroll container (see comment
      above) — it must never also become a horizontal one. */
   overflow-x: hidden;
+  /* Every page shares the same trailing scroll clearance, outside its
+     content and editor geometry. No spacer children or conditional prop. */
+  padding-bottom: calc(30vh + var(--space-128));
 
   position: relative;
 
@@ -105,10 +100,9 @@
   display: flex;
   align-items: center;
   flex-direction: column;
-  /* Grows to fill the viewport but never shrinks below its content, so the body's own box (and its
-     trailing spacer) always contains everything in it. `flex: 1` (basis 0, min-height 0) sized it to its
-     share of .page__content and let the editor and References overflow it. Not `0 0 auto`: collection
-     bodies and their empty state fill this box with `height: 100%` / `flex: 1`. */
+  /* Grow into the available content area and never shrink below the
+     actual document/collection contents. The scroller's padding follows
+     this box; collection wrappers use intrinsic height rather than 100%. */
   flex: 1 0 auto;
   gap: var(--space-128);
 }

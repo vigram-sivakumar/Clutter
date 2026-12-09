@@ -256,11 +256,9 @@ export function AssetsCollectionBody({
           {assets.length > 0 && layout}
         </>
       )}
-      {/* Trailing breathing room below the last item — same spacer CollectionBody ends with. */}
       {assetContextMenu.overlay}
       {folderContextMenu.overlay}
       {selectionMenu.overlay}
-      <div className="collection__bottom-spacer" aria-hidden="true" />
     </PageBody>
   );
 }

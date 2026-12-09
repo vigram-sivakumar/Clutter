@@ -957,16 +957,33 @@ describe('empty page drag ownership', () => {
     expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
   });
 
-  it('starts a marquee on page body bottom padding without creating a source line', () => {
+  it('starts a marquee on shared page scroll padding without creating a source line', () => {
     const { view, body } = pageFixture();
-    body.classList.add('page__body--bottom-clearance');
+    const page = body.parentElement!;
+    Object.defineProperty(page, 'clientWidth', { value: 1000 });
+    Object.defineProperty(page, 'clientHeight', { value: 600 });
+    vi.spyOn(body, 'getBoundingClientRect').mockReturnValue({ bottom: 200 } as DOMRect);
     const before = view.state.doc.toString();
-    mouse(body, 'mousedown', 500, 240, 1);
+    mouse(page, 'mousedown', 500, 240, 1);
     mouse(document, 'mousemove', 500, 145, 1);
     mouse(document, 'mouseup', 500, 145, 0);
     expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Two', '', 'Three']);
     expect(view.state.doc.toString()).toBe(before);
     expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('clicks the shared scroll padding to create one bottom caret line', () => {
+    const { view, body } = pageFixture();
+    const page = body.parentElement!;
+    Object.defineProperty(page, 'clientWidth', { value: 1000 });
+    Object.defineProperty(page, 'clientHeight', { value: 600 });
+    vi.spyOn(body, 'getBoundingClientRect').mockReturnValue({ bottom: 200 } as DOMRect);
+    const before = view.state.doc.toString();
+    mouse(page, 'mousedown', 500, 240, 1);
+    expect(view.state.doc.toString()).toBe(before);
+    mouse(document, 'mouseup', 500, 240, 0);
+    expect(view.state.doc.toString()).toBe(before + '\n');
+    expect(undoDepth(view.state)).toBe(1);
   });
 
   it('can drag from below the document back across its last two blocks', () => {

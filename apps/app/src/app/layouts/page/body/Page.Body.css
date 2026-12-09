@@ -16,11 +16,3 @@
      .page__content's own min-height: 0, just on the other axis. */
   min-width: 0;
 }
-
-/* Trailing scroll space belongs to the page's body, not a new DOM
- * child or the CM6 content geometry. Preserve the former spacer's
- * 30vh plus its final flex gap. Padding is the already-admitted
- * body surface for click-to-focus and structural marquee gestures. */
-.page__body--bottom-clearance {
-  padding-bottom: calc(30vh + var(--space-128));
-}
