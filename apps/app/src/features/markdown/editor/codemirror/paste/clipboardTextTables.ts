@@ -2,9 +2,11 @@ import { TableEngineError, serializeTable, readTable, modelsEqual, type TableMod
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { recoverMultilineMarkdownTable } from './tableMarkdownImport';
 
-const MAX_CELLS = 100_000;
-const MAX_RECOVERY_LINES = 2000;
-const MAX_RECOVERY_LENGTH = 1_000_000;
+import { clipboardLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
+
+const MAX_CELLS = clipboardLimits.gridCells;
+const MAX_RECOVERY_LINES = clipboardLimits.recoveryLines;
+const MAX_RECOVERY_LENGTH = clipboardLimits.recoveryChars;
 
 export function checkSize(rows: number, cols: number): void {
   if (rows < 1 || cols < 1 || rows * cols > MAX_CELLS) throw new TableEngineError('Invalid or oversized clipboard grid');
@@ -47,6 +49,7 @@ class TsvRecordDecoder {
           else { this.quoted = false; this.closed = true; }
         } else this.value += ch;
       } else if (ch === '\t') {
+        if (this.row.length >= MAX_CELLS - 1) throw new ClipboardResourceError();
         this.row.push(this.value);
         this.value = '';
         this.closed = false;
@@ -70,12 +73,17 @@ function parseTsvRows(text: string): string[][] {
   const lines = input.split('\n');
   if (input.endsWith('\n')) lines.pop();
   const rows: string[][] = [];
+  let width = 0;
   let record = new TsvRecordDecoder();
   let pending = false;
   for (const line of lines) {
     const row = record.appendLine(line);
     pending = row === null;
-    if (row) { rows.push(row); record = new TsvRecordDecoder(); }
+    if (row) {
+      width = Math.max(width, row.length);
+      if ((rows.length + 1) * width > MAX_CELLS) throw new ClipboardResourceError();
+      rows.push(row); record = new TsvRecordDecoder();
+    }
   }
   if (pending) throw new TableEngineError('Unclosed quoted TSV field');
   return rows;
@@ -84,6 +92,7 @@ function parseTsvRows(text: string): string[][] {
 /** Keep the public quoted/ragged grid contract. Admission is separate
  * from decoding and no reader has a second delimiter parser. */
 export function parseTsv(text: string): string[][] {
+  if (text.length > clipboardLimits.text) throw new ClipboardResourceError();
   return rectangular(parseTsvRows(text));
 }
 

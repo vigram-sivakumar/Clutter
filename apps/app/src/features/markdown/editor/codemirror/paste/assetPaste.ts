@@ -3,6 +3,7 @@ import { serializeEmbed } from '../embed/embedSerialize';
 import { insertRootPaste } from './rootPasteTransaction';
 import { captureAssetPasteTarget, type AssetPasteRefusal } from './assetPasteLifetime';
 import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
+import { clipboardLimits, ClipboardResourceError, type ClipboardRejection } from '@shared/helpers/clipboardLimits';
 
 import { findEnclosingTable } from '../table/tableGeometry';
 import { decodeDataImage, type HtmlPiece } from './htmlToMarkdown';
@@ -25,6 +26,14 @@ export interface PasteAssets {
   readonly onSkipped?: (names: readonly string[], reason: 'unsupported' | 'target') => void;
   /** The root selection cannot safely accept this paste strategy. */
   readonly onSelectionBlocked?: () => void;
+  /** Explicit admission failure, independent of the selected target. */
+  readonly onRejected?: (reason: ClipboardRejection) => void;
+}
+
+export function reportClipboardRejection(assets: PasteAssets | undefined, reason: ClipboardRejection): void {
+  traceClipboard('clipboard.reject', () => ({ reason }));
+  if (assets?.onRejected) assets.onRejected(reason);
+  else assets?.onSelectionBlocked?.();
 }
 
 const REMOTE_IMAGE = /^https?:\/\//i;
@@ -74,7 +83,12 @@ function planFromHtml(pieces: readonly HtmlPiece[], files: readonly File[] = [])
 
 /** One occurrence in a file representation. Read once during resolution. */
 function filePart(file: File): Extract<Part, { kind: 'asset' }> {
-  return { kind: 'asset', name: file.name, type: file.type, bytes: async () => new Uint8Array(await file.arrayBuffer()) };
+  return { kind: 'asset', name: file.name, type: file.type, bytes: async () => {
+    if (file.size > clipboardLimits.fileBytes) throw new ClipboardResourceError();
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes.byteLength > clipboardLimits.fileBytes || bytes.byteLength !== file.size) throw new ClipboardResourceError();
+    return bytes;
+  } };
 }
 
 /** Match alternate file occurrences one-to-one with embedded HTML
@@ -142,9 +156,26 @@ export function embedPasted(view: EditorView, assets: PasteAssets | undefined, i
   // Pure Markdown conversion does not need an asset importer. Do not
   // start an asset-bearing plan if the target cannot store its assets.
   if (!assets && (input.strategy === 'files' || input.files?.length || input.pieces.some(piece => piece.kind !== 'markdown'))) return false;
-  const plan = input.strategy === 'files'
-    ? planFromFiles(input.files, normalizePastedText(input.text, input.files))
-    : planFromHtml(input.pieces, input.files);
+  let plan: Plan | null;
+  try {
+    plan = input.strategy === 'files'
+      ? planFromFiles(input.files, normalizePastedText(input.text, input.files))
+      : planFromHtml(input.pieces, input.files);
+    // Include both representations before matching. This bounds memory
+    // and comparison work, even when many candidates are identical.
+    const files = input.files ?? [];
+    const embedded = plan?.parts.filter(part => part.kind === 'asset') ?? [];
+    const fileBytes = files.reduce((sum, file) => sum + file.size, 0);
+    const embeddedBytes = embedded.reduce((sum, part) => sum + (part.embeddedBytes?.byteLength ?? 0), 0);
+    // In the file-only plan, its parts and files are the same occurrences.
+    const count = input.strategy === 'files' ? files.length : files.length + embedded.length;
+    if (count > clipboardLimits.files || fileBytes + embeddedBytes > clipboardLimits.batchBytes ||
+        files.some(file => file.size > clipboardLimits.fileBytes)) throw new ClipboardResourceError();
+  } catch (error) {
+    if (!(error instanceof ClipboardResourceError)) throw error;
+    reportClipboardRejection(assets, 'resource-limit');
+    return true;
+  }
   if (!plan) {
     return false;
   }

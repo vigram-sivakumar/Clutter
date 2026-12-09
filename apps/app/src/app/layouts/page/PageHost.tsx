@@ -1880,6 +1880,14 @@ export function PageHost({
         `Couldn’t add ${names.length === 1 ? names[0] : `${names.length} pasted files`}`
       ),
     onSelectionBlocked: () => toast.show({ title: 'Click into the note before pasting this content' }),
+    onRejected: (reason: 'resource-limit' | 'unsupported-format' | 'invalid-grid') => toast.show({
+      title: reason === 'resource-limit' ? 'Clipboard content is too large'
+        : reason === 'unsupported-format' ? 'Unsupported clipboard format'
+        : 'Couldn’t paste the table',
+      description: reason === 'resource-limit' ? 'Try copying a smaller selection or importing files separately.'
+        : reason === 'unsupported-format' ? 'Try copying as plain text or Markdown.'
+        : 'The clipboard data could not be converted to a valid table.',
+    }),
     onSkipped: (names: readonly string[], reason: 'unsupported' | 'target') => {
       const what =
         names.length === 1 ? names[0] : `${names.length} pasted files`;
