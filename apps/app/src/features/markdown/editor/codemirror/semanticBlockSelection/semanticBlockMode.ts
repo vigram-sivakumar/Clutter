@@ -1,6 +1,7 @@
 import { StateEffect, StateField, Transaction, type EditorState } from '@codemirror/state';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import { focusEditorIfNeeded } from '../editorFocus';
 import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { ensureSyntaxTree } from '@codemirror/language';
@@ -161,8 +162,7 @@ export function selectAtomicBlock(view: EditorView, from: number, to: number,
     ? semanticBlockSpan(view.state, view.state.selection.main.anchor, block.from)
     : semanticBlockSpan(view.state, block.from, block.from);
   if (!selection) return true; // canonical ownership claimed; never bypass a fold guard
-  if (gesture) focusSemanticPointerRoot(view);
-  else view.focus();
+  focusEditorIfNeeded(view);
   // A widget pointer gesture selects in place. Calls without a gesture
   // are keyboard commands (boundary deletion/navigation) and retain reveal.
   applySemanticSelection(view, selection, gesture ? 'preserve' : 'reveal');
@@ -171,8 +171,6 @@ export function selectAtomicBlock(view: EditorView, from: number, to: number,
   return true;
 }
 
-/** Acquire root keyboard ownership only when it is not already held.
- * Nested editors and widget controls must still transfer focus to the root. */
-export function focusSemanticPointerRoot(view: EditorView): void {
-  if (!view.hasFocus || view.root.activeElement !== view.contentDOM) view.focus();
-}
+// Compatibility export for existing semantic pointer consumers. The actual
+// focus admission policy belongs to the shared editor focus owner.
+export { focusEditorIfNeeded as focusSemanticPointerRoot } from '../editorFocus';

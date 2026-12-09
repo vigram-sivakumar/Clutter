@@ -8,7 +8,8 @@ import { textBlock } from '../fencedCode/fencedCodeBlockGeometry';
 import { concealedMediaSource } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { focusEditorAtPoint } from '../editorBottomClick';
-import { applySemanticSelection, focusSemanticPointerRoot, inSemanticBlockMode, leaveSemanticBlockMode, toggleSemanticSelection } from './semanticBlockMode';
+import { applySemanticSelection, inSemanticBlockMode, leaveSemanticBlockMode, toggleSemanticSelection } from './semanticBlockMode';
+import { focusEditorIfNeeded } from '../editorFocus';
 import { semanticBlockSpan, semanticBlocks, atomicBlockForSource, type SemanticBlockRange } from './semanticBlockRanges';
 
 const ATOMIC = new Set(['Table', 'Embed', 'Image']);
@@ -380,7 +381,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
         if (!this.dragging && Math.hypot(x - originX, y - originY) >= DRAG_THRESHOLD) {
           this.dragging = true;
           view.plugin(tableCellEditor)?.close();
-          focusSemanticPointerRoot(view);
+          focusEditorIfNeeded(view);
           showMarquee();
         }
         if (this.dragging) { drawMarquee(); selectAt(); }
@@ -399,7 +400,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
         if (dragged || hit.inertClick || view.state.doc !== initialDoc || view.state.readOnly !== initialReadOnly) return;
         if (hit.clickSelect && hit.block) {
           view.plugin(tableCellEditor)?.close();
-          focusSemanticPointerRoot(view);
+          focusEditorIfNeeded(view);
           applySemanticSelection(view, semanticBlockSpan(view.state, hit.block.from, hit.block.from), 'preserve');
         } else if (hit.clickFocus) {
           // Resolve against the unchanged viewport. The final caret (or

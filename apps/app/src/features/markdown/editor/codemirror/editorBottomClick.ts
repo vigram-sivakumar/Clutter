@@ -1,3 +1,4 @@
+import { focusEditorIfNeeded } from './editorFocus';
 import { isolateHistory } from '@codemirror/commands';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView, ViewPlugin } from '@codemirror/view';
@@ -32,7 +33,7 @@ export function focusEditorBottom(view: EditorView, clientY: number): boolean {
     view.dispatch(tr);
     if (view.state.doc.toString() !== expected) return true;
   }
-  view.focus();
+  focusEditorIfNeeded(view);
   return true;
 }
 
@@ -64,7 +65,7 @@ export function focusEditorAtPoint(view: EditorView, clientX: number, clientY: n
       inSemanticBlockMode(tr.state) || !safeTextPosition(tr.state, selection.main.head) ||
       intersectsSemanticFold(tr.state, selection.main.head, selection.main.head)) return;
   view.dispatch(tr);
-  view.focus();
+  focusEditorIfNeeded(view);
 }
 
 /** Inside-editor padding uses the same command as Page's outer padding.

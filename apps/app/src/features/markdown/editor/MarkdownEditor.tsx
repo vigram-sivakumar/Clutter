@@ -26,6 +26,7 @@ import {
 import { findVerticalScrollAncestor as findScrollableAncestor } from './codemirror/selectionDragScroll';
 import { caretBottomClearanceExtension } from './codemirror/caretBottomClearance';
 import { editorBottomClick, focusEditorAtPoint } from './codemirror/editorBottomClick';
+import { focusEditorIfNeeded } from './codemirror/editorFocus';
 import { editorExitUp } from './codemirror/editorExitUp';
 import { unfoldToReveal } from './codemirror/fold/unfoldToReveal';
 import { tableCellEditor } from './codemirror/table-engine/tableCellEditor';
@@ -1244,7 +1245,7 @@ export const MarkdownEditor = forwardRef<
         }
       }
       scrollCell(90);
-      if (!readOnly) view.focus();
+      if (!readOnly) focusEditorIfNeeded(view);
       return;
     }
 
@@ -1299,7 +1300,7 @@ export const MarkdownEditor = forwardRef<
     }
 
     if (!readOnly) {
-      view.focus();
+      focusEditorIfNeeded(view);
     }
   }
 
@@ -1318,7 +1319,7 @@ export const MarkdownEditor = forwardRef<
         return;
       }
 
-      viewRef.current?.focus();
+      if (viewRef.current) focusEditorIfNeeded(viewRef.current);
     },
     focusAtNewLineAtStart() {
       const view = viewRef.current;
@@ -1330,7 +1331,7 @@ export const MarkdownEditor = forwardRef<
         selection: EditorSelection.cursor(0),
         scrollIntoView: true,
       });
-      view.focus();
+      focusEditorIfNeeded(view);
     },
     focusAtPoint(clientX, clientY) {
       const view = viewRef.current;
@@ -1348,7 +1349,7 @@ export const MarkdownEditor = forwardRef<
       const y = first ? (first.top + first.bottom) / 2 : view.contentDOM.getBoundingClientRect().top + 1;
       const pos = view.posAtCoords({ x: clientX, y }, false);
       view.dispatch({ selection: EditorSelection.cursor(pos), scrollIntoView: true });
-      view.focus();
+      focusEditorIfNeeded(view);
     },
     revealRange(from, to) {
       const view = viewRef.current;
@@ -1544,7 +1545,7 @@ export const MarkdownEditor = forwardRef<
     // `view.focus()` here is not called before that has happened).
     // A read-only editor never takes focus: there is no caret to place, and nothing to type.
     if (!readOnly && ((cachedSessionMatchesDoc && hasEstablishedEditingPosition(view)) || focusOnOpen)) {
-      view.focus();
+      focusEditorIfNeeded(view);
     }
 
     // Sampled on a short interval, not a `scroll` event listener — a

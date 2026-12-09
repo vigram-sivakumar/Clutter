@@ -1,3 +1,4 @@
+import { focusEditorIfNeeded } from '../editorFocus';
 import { EditorState, Facet, Prec, Transaction } from '@codemirror/state';
 import { closeBrackets, closeBracketsKeymap, closeCompletion, completionStatus, insertBracket } from '@codemirror/autocomplete';
 import { semanticCompletionExtensions } from '../completion';
@@ -340,7 +341,7 @@ export class TableCellEditor {
       this.clearRootTableInteraction();
       if (anchor !== undefined && anchor !== null) {
         if (!range.empty || range.head !== anchor) this.root.dispatch({ selection: { anchor } });
-        this.root.focus();
+        focusEditorIfNeeded(this.root);
       } else {
         // No actual text line exists. Do not invent one on a mouse click.
         const widget = this.hostAt(tableFrom, { row: 0, col: 0 })?.closest<HTMLElement>('.cm-table-widget');
@@ -476,7 +477,7 @@ export class TableCellEditor {
       this.close();
       this.root.dispatch({ selection: { anchor: backwards ? snapshot.from - 1 : end + 1 }, scrollIntoView: true });
     }
-    this.root.focus();
+    focusEditorIfNeeded(this.root);
     return true;
   }
 
@@ -536,7 +537,7 @@ export class TableCellEditor {
       this.forwarding = true;
       try { this.root.dispatch(tr); } finally { this.forwarding = false; }
       if (next.kind !== 'none') this.select(tableFrom, next);
-      else if (whole) this.root.focus();
+      else if (whole) focusEditorIfNeeded(this.root);
       else this.dismissTableSpace(tableFrom);
       return true;
     } catch (error) {
@@ -765,7 +766,7 @@ export class TableCellEditor {
     // the focus destination, including an ordinary root text position.
     this.close();
     (backwards ? undo : redo)(this.root);
-    if (this.interaction.kind === 'none') this.root.focus();
+    if (this.interaction.kind === 'none') focusEditorIfNeeded(this.root);
     return true;
   }
 
@@ -776,7 +777,7 @@ export class TableCellEditor {
     if (mark === undefined) return;
     this.pendingHistory = undefined;
     this.close();
-    if (!mark) { this.root.focus(); return; }
+    if (!mark) { focusEditorIfNeeded(this.root); return; }
     try {
       if (this.select(mark.tableFrom, mark.interaction, true)) {
         // select() establishes the same focus repair used by explicit cell selection.
@@ -785,7 +786,7 @@ export class TableCellEditor {
     } catch (error) {
       if (!(error instanceof TableEngineError)) throw error;
     }
-    this.root.focus();
+    focusEditorIfNeeded(this.root);
   }
 
   selectedKey(tableFrom: number, cell: CellAddress, host: HTMLElement, event: KeyboardEvent): void {
@@ -988,7 +989,7 @@ export class TableCellEditor {
     this.nested = new EditorView({ state, parent: host, dispatchTransactions: (transactions, view) => {
       if (view === this.nested) this.dispatch(transactions);
     } });
-    this.nested.focus();
+    focusEditorIfNeeded(this.nested);
     if (event) {
       // The original projection hit was already adjudicated. Forward
       // only caret placement, not a second link activation after reflow.

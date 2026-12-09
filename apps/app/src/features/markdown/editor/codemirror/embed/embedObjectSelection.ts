@@ -1,3 +1,4 @@
+import { focusEditorIfNeeded } from '../editorFocus';
 import { inSemanticBlockMode, semanticExitPosition, selectAtomicBlock, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { syntaxTree } from '@codemirror/language';
 import { isStandaloneEmbed } from './embedBlockBoundaries';
@@ -52,7 +53,7 @@ export function selectEmbedObject(view: EditorView, from: number, to: number, ge
       ? [setSemanticBlockMode.of(false), embedObjectSelectionChanged.of({ from, to })]
       : [embedObjectSelectionChanged.of({ from, to })],
   });
-  view.focus();
+  focusEditorIfNeeded(view);
   syncEmbedObjectSelection(view);
 }
 
@@ -129,7 +130,7 @@ function selectEmbedAtDeletionBoundary(direction: 'backspace' | 'delete'): Comma
         scrollIntoView: true,
         userEvent: direction === 'backspace' ? 'delete.backward' : 'delete.forward',
       });
-      view.focus();
+      focusEditorIfNeeded(view);
       syncEmbedObjectSelection(view);
       return true;
     }
@@ -162,7 +163,7 @@ export function embedObjectSelectionKeymap(): Extension {
         selection: EditorSelection.cursor(end + 1),
         scrollIntoView: true,
       });
-      view.focus();
+      focusEditorIfNeeded(view);
       syncEmbedObjectSelection(view);
       return true;
     }
@@ -191,7 +192,7 @@ export function embedObjectSelectionKeymap(): Extension {
       scrollIntoView: true,
       userEvent: 'input',
     });
-    view.focus();
+    focusEditorIfNeeded(view);
     syncEmbedObjectSelection(view);
     return true;
   };
@@ -208,7 +209,7 @@ export function embedObjectSelectionKeymap(): Extension {
       selection: EditorSelection.cursor(selected.from),
       scrollIntoView: true,
     });
-    view.focus();
+    focusEditorIfNeeded(view);
     syncEmbedObjectSelection(view);
     return true;
   };
