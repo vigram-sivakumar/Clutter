@@ -29,39 +29,57 @@ export function externalCell(text: string, trim = true): string {
   return trim ? escaped.trim() : escaped;
 }
 
-/** Quoted spreadsheet TSV. Preserve empty edge cells and quoted tabs/newlines;
- * a final record separator is not an extra row.
- */
-function parseTsvRows(text: string): string[][] {
-  const input = text.replace(/\r\n?/g, '\n');
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let value = '';
-  let quoted = false;
-  let closed = false;
-  for (let i = 0; i < input.length; i++) {
-    const ch = input[i]!;
-    if (quoted) {
-      if (ch === '"') {
-        if (input[i + 1] === '"') { value += '"'; i++; }
-        else { quoted = false; closed = true; }
-      } else value += ch;
-    } else if (ch === '\t' || ch === '\n') {
-      row.push(value); value = ''; closed = false;
-      if (ch === '\n') { rows.push(row); row = []; }
-    } else if (ch === '"' && value === '' && !closed) quoted = true;
-    else {
-      if (closed) throw new TableEngineError('Malformed quoted TSV field');
-      value += ch;
+/** One incremental record decoder shared by whole-grid and segment
+ * admission. Physical newlines inside quoted fields are data. Consume
+ * each character once instead of retrying a growing record per line. */
+class TsvRecordDecoder {
+  private row: string[] = [];
+  private value = '';
+  private quoted = false;
+  private closed = false;
+
+  appendLine(line: string): string[] | null {
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i]!;
+      if (this.quoted) {
+        if (ch === '"') {
+          if (line[i + 1] === '"') { this.value += '"'; i++; }
+          else { this.quoted = false; this.closed = true; }
+        } else this.value += ch;
+      } else if (ch === '\t') {
+        this.row.push(this.value);
+        this.value = '';
+        this.closed = false;
+      } else if (ch === '"' && this.value === '' && !this.closed) this.quoted = true;
+      else {
+        if (this.closed) throw new TableEngineError('Malformed quoted TSV field');
+        this.value += ch;
+      }
     }
+    if (this.quoted) {
+      this.value += '\n';
+      return null;
+    }
+    return [...this.row, this.value];
   }
-  if (quoted) throw new TableEngineError('Unclosed quoted TSV field');
-  if (row.length || value !== '' || closed || !input.endsWith('\n')) {
-    row.push(value); rows.push(row);
-  }
-  return rows;
 }
 
+/** Preserve the final-record-separator contract, including empty cells. */
+function parseTsvRows(text: string): string[][] {
+  const input = text.replace(/\r\n?/g, '\n');
+  const lines = input.split('\n');
+  if (input.endsWith('\n')) lines.pop();
+  const rows: string[][] = [];
+  let record = new TsvRecordDecoder();
+  let pending = false;
+  for (const line of lines) {
+    const row = record.appendLine(line);
+    pending = row === null;
+    if (row) { rows.push(row); record = new TsvRecordDecoder(); }
+  }
+  if (pending) throw new TableEngineError('Unclosed quoted TSV field');
+  return rows;
+}
 
 /** Keep the public quoted/ragged grid contract. Admission is separate
  * from decoding and no reader has a second delimiter parser. */
@@ -93,17 +111,18 @@ function candidateRow(line: string): string[] | null {
  * recovery. A malformed or oversized candidate stays ordinary text. */
 function readRecord(lines: readonly string[], start: number):
   { row: string[]; consumed: number } | null {
-  let input = lines[start] ?? '';
-  if (input.length > MAX_RECOVERY_LENGTH) return null;
+  const record = new TsvRecordDecoder();
+  let chars = 0;
   for (let i = start; i < lines.length && i - start < MAX_RECOVERY_LINES; i++) {
-    if (i !== start) input += '\n' + lines[i]!;
-    if (input.length > MAX_RECOVERY_LENGTH) return null;
+    const line = lines[i]!;
+    chars += line.length + 1;
+    if (chars > MAX_RECOVERY_LENGTH) return null;
     try {
-      const rows = parseTsvRows(input);
-      return rows.length === 1 ? { row: rows[0]!, consumed: i - start + 1 } : null;
+      const row = record.appendLine(line);
+      if (row) return { row, consumed: i - start + 1 };
     } catch (error) {
       if (!(error instanceof TableEngineError)) throw error;
-      if (error.message !== 'Unclosed quoted TSV field') return null;
+      return null;
     }
   }
   return null;
@@ -123,7 +142,9 @@ export function recognizeTsvAt(lines: readonly string[], start: number, allowSin
   const width = first.row.length;
   const rows = [first.row];
   let i = start + first.consumed;
-  let chars = firstLine.length;
+  let chars = 0;
+  for (let n = start; n < i; n++) chars += lines[n]!.length + 1;
+  if (chars > MAX_RECOVERY_LENGTH || width > MAX_CELLS) return null;
   let nonIndented = !firstLine.startsWith('\t');
   while (i < lines.length && i - start < MAX_RECOVERY_LINES) {
     const line = lines[i]!;

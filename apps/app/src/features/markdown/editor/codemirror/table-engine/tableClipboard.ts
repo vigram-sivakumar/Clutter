@@ -121,7 +121,8 @@ export function readClipboardGrid(data: ClipboardReader, allowScalar: boolean, r
   }
   const text = data.getData('text/plain');
   if (text.includes('\t')) {
-    const grid = root ? readStandaloneTsv(text) : parseTsv(text).map(row => row.map(cell => externalCell(cell)));
+    const grid = readStandaloneTsv(text) ??
+      (root ? null : parseTsv(text).map(row => row.map(cell => externalCell(cell))));
     if (grid) return { source: 'text', grid };
   }
   if (allowScalar) {
