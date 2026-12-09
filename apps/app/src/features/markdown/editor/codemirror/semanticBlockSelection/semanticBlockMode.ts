@@ -161,11 +161,18 @@ export function selectAtomicBlock(view: EditorView, from: number, to: number,
     ? semanticBlockSpan(view.state, view.state.selection.main.anchor, block.from)
     : semanticBlockSpan(view.state, block.from, block.from);
   if (!selection) return true; // canonical ownership claimed; never bypass a fold guard
-  view.focus();
+  if (gesture) focusSemanticPointerRoot(view);
+  else view.focus();
   // A widget pointer gesture selects in place. Calls without a gesture
   // are keyboard commands (boundary deletion/navigation) and retain reveal.
   applySemanticSelection(view, selection, gesture ? 'preserve' : 'reveal');
   // A later filter or host admission may reject the proposal. A canonical
   // occurrence still belongs to this owner; don't resurrect legacy state.
   return true;
+}
+
+/** Acquire root keyboard ownership only when it is not already held.
+ * Nested editors and widget controls must still transfer focus to the root. */
+export function focusSemanticPointerRoot(view: EditorView): void {
+  if (!view.hasFocus || view.root.activeElement !== view.contentDOM) view.focus();
 }
