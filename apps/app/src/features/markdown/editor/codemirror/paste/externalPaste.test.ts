@@ -542,8 +542,8 @@ describe('normalizeExternalPaste — fences indented four or more columns', () =
 describe('normalizeExternalPaste — origin', () => {
   const cases: [string, string, string, string][] = [
     // [name, input, text result (unchanged), html result]
-    ['two tables', '| a |\n| --- |\n\n| b |\n| --- |', '| a |\n| --- |\n| b |\n| --- |', '| a |\n| --- |\n\n| b |\n| --- |'],
-    ['three tables', '| a |\n| - |\n\n| b |\n| - |\n\n| c |\n| - |', '| a |\n| - |\n| b |\n| - |\n| c |\n| - |', '| a |\n| - |\n\n| b |\n| - |\n\n| c |\n| - |'],
+    ['two tables', '| a |\n| --- |\n\n| b |\n| --- |', '| a |\n| --- |\n\n| b |\n| --- |', '| a |\n| --- |\n\n| b |\n| --- |'],
+    ['three tables', '| a |\n| - |\n\n| b |\n| - |\n\n| c |\n| - |', '| a |\n| - |\n\n| b |\n| - |\n\n| c |\n| - |', '| a |\n| - |\n\n| b |\n| - |\n\n| c |\n| - |'],
     ['two quotes', '> q\n\n> r', '> q\n> r', '> q\n\n> r'],
     ['two paragraphs', 'a\n\nb', 'a\nb', 'a\nb'],
     ['a heading and a paragraph', '# H\n\nbody', '# H\nbody', '# H\nbody'],

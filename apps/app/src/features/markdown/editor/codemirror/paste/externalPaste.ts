@@ -4,6 +4,7 @@ import { EditorView } from '@codemirror/view';
 import { pasteContextAt } from './pasteContext';
 import { describeClipboardText, traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import { recoverMultilineMarkdownTable } from './tableMarkdownImport';
+import { recognizeTsvAt } from './clipboardTextTables';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 
 /**
@@ -92,7 +93,8 @@ function blankSeparates(prev: string, next: string, html = false): boolean {
 
   // From HTML a blank line is a real block boundary, and removing it merges two independent blocks into one: two tables or
   // two quotes. (Two plain paragraphs are compacted like any pasted text: they become one paragraph with a line break.)
-  if (html && (TABLE_ROW.test(prev) || (/^\s*>/.test(prev) && /^\s*>/.test(next)))) {
+  if ((TABLE_ROW.test(prev) && TABLE_ROW.test(next)) ||
+      (html && /^\s*>/.test(prev) && /^\s*>/.test(next))) {
     return true;
   }
 
@@ -218,6 +220,8 @@ export interface NormalizeExternalPasteOptions {
    * column. Plain text keeps Markdown's rule: four spaces of indentation make indented code, not a fence.
    */
   readonly indentedFences?: boolean;
+  /** Structured text tables are admitted only at document targets. */
+  readonly recognizeTextGrids?: boolean;
 }
 
 /**
@@ -249,6 +253,11 @@ export function normalizeExternalPaste(input: string, options: NormalizeExternal
     if (!fence && !html) {
       const recovery = recoverMultilineMarkdownTable(lines, index);
       if (recovery) lines.splice(index, recovery.consumed, ...recovery.lines);
+      else if (options.recognizeTextGrids !== false &&
+          (index === 0 || lines[index - 1]!.trim() === '')) {
+        const segment = recognizeTsvAt(lines, index);
+        if (segment) lines.splice(index, segment.consumed, ...segment.markdown.split('\n'));
+      }
     }
     const line = lines[index]!;
     if (fence) {
@@ -321,7 +330,9 @@ export function externalPasteNormalization(): Extension {
       // Preserve the existing literal and internal-equality paths.
       const literal = !inSemanticBlockMode(state) && pasteContextAt(state, state.selection.main.from) === 'code';
       const matchesLastCopy = normalizeNewlines(text) === lastInternalClipboardText;
-      const output = literal || matchesLastCopy ? text : normalizeExternalPaste(text);
+      const output = literal || matchesLastCopy ? text : normalizeExternalPaste(text, {
+        recognizeTextGrids: pasteContextAt(state, state.selection.main.from) === null && !inSemanticBlockMode(state),
+      });
       traceClipboard('editor.input-filter', () => ({ literal, matchesLastCopy,
         input: describeClipboardText(text), output: describeClipboardText(output), changed: text !== output }));
       return output;

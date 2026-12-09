@@ -5,6 +5,7 @@ import { describeClipboard, traceClipboard } from '@shared/helpers/clipboardDiag
 import { type ClipboardGrid, readClipboardGrid } from '../table-engine/tableClipboard';
 import { TableEngineError } from '../table-engine/tableModel';
 import { hasRichHtml } from './htmlToMarkdown';
+import { standaloneMarkdownTable } from './clipboardTextTables';
 import { type PasteContext, pasteContextAt } from './pasteContext';
 
 /** Image and PDF files are the only files the editor stores and embeds. */
@@ -127,6 +128,12 @@ export function classifyPaste(data: DataTransfer, env: PasteEnvironment): PasteC
     return result({ strategy: 'files', files: supported, text: plainText }, unsupportedNotice);
   }
 
+  // HTML that wraps literal Markdown in styled text is not more
+  // faithful than a fully validated standalone Markdown table. Actual
+  // HTML tables retain priority; files and other rich documents do too.
+  if (context === null && !hasHtmlTable && standaloneMarkdownTable(plainText)) {
+    return result({ strategy: 'default' }, unsupportedNotice);
+  }
   if (richHtml()) {
     return result({ strategy: 'richHtml', html }, unsupportedNotice);
   }

@@ -59,6 +59,12 @@ describe('classifyPaste — one strategy per clipboard and context', () => {
     expect(strategy(payload)).toBe(expected);
   });
 
+  it('preserves an exact pipe table rather than interpreting its rich text wrapper as prose', () => {
+    const text = '| A | B |\n| --- | --- |\n| X | first\n\nlast |';
+    expect(strategy({ text, html: '<p><b>| A | B |</b></p><p>| --- | --- |</p><p>| X | first</p><p>last |</p>' })).toBe('default');
+    expect(strategy({ text, html: TABLE_HTML })).toBe('tableCreate');
+  });
+
   it('declines tab-indented blocks and mixed prose as root spreadsheet grids', () => {
     expect(strategy({ text: '\tindented\n\tblock' })).toBe('default');
     expect(strategy({ text: 'a\tb\nplain paragraph' })).toBe('default');
