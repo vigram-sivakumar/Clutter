@@ -37,6 +37,8 @@ export interface EntryFixture {
   readonly noteId?: string;
   readonly subfolderCount?: number;
   readonly noteCount?: number;
+  /** Direct visible assets in an Assets folder; zero still identifies this folder kind. */
+  readonly assetCount?: number;
 }
 
 function entryOf(type: 'note' | 'folder', defaults: { id: string; title: string; icon: SystemIcon }, fixture: EntryFixture): CollectionEntryModel {

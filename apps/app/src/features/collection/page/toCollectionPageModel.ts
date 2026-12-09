@@ -71,7 +71,7 @@ export function toNoteValues(name: string, page: EffectivePage): CollectionEntry
  * The entry's collection property values (`values`) are raw: a note gets them from its
  * `EffectivePage` (`toNoteValues`); a folder carries only its name — `FolderMetadata`
  * has no created/updated equivalent, and nothing in the collection shows a folder's
- * description or cover today. `subfolderCount`/`noteCount` are folder-only payload, not
+ * description or cover today. `subfolderCount`/`noteCount`/`assetCount` are folder-only payload, not
  * properties — from the same `membershipSelector` queries `toFolderCollectionPageModel`
  * already uses for that folder's own listing, called one level down (the folder's
  * children, not the folder itself).
@@ -87,7 +87,8 @@ function toCollectionEntry(
    * Tag collection only: for a matching-content entry, the one body line it stands for (`tagLine`, with its `index`
    * among the note's lines making the entry id unique).
    */
-  tagEntry?: { readonly line?: { readonly text: string; readonly index: number; readonly reveal: TagContextReveal } }
+  tagEntry?: { readonly line?: { readonly text: string; readonly index: number; readonly reveal: TagContextReveal } },
+  assetCount?: number
 ): CollectionEntryModel {
   const type = isFolder(entry) ? 'folder' : 'note';
   const { title, icon, emoji, iconImage } = buildEntryPresentation(entry);
@@ -98,7 +99,7 @@ function toCollectionEntry(
       ? membershipSelector.countChildren(entry.id)
       : {
           subfolders: membershipSelector.getVisibleChildFolders(entry.id).length,
-          notes: membershipSelector.getVisibleChildPages(entry.id).length,
+          notes: assetCount === undefined ? membershipSelector.getVisibleChildPages(entry.id).length : undefined,
         }
     : undefined;
 
@@ -123,6 +124,7 @@ function toCollectionEntry(
     tagLine: tagLine?.text,
     subfolderCount: isFolder(entry) ? folderCounts?.subfolders : undefined,
     noteCount: isFolder(entry) ? folderCounts?.notes : undefined,
+    assetCount: isFolder(entry) ? assetCount : undefined,
     onClick: () => {
       if (isFolder(entry)) {
         actions.onOpenFolder(entry.id);
@@ -138,6 +140,30 @@ function toCollectionEntry(
       else actions.onOpenNote(entry.id, revealTagName);
     },
   };
+}
+
+/** Use the same visible library as the Assets page, grouped by immediate
+ * parent once per collection model. Ordinary folders never build the
+ * asset catalog just to display their note counts. */
+function toFolderEntries(folders: readonly Folder[], membershipSelector: MembershipSelector,
+  workspace: Workspace, actions: CollectionPageActions): CollectionEntryModel[] {
+  let assetsByParent: Map<string, number> | undefined;
+  return folders.map(folder => {
+    let assetCount: number | undefined;
+    if (membershipSelector.isAssetsFolder(folder) && !membershipSelector.isEffectivelyArchived(folder.id)) {
+      if (!assetsByParent) {
+        assetsByParent = new Map();
+        for (const asset of membershipSelector.getAssetLibrary()) {
+          if (asset.source !== 'local' || asset.resource.parentId === null) continue;
+          const parentId = asset.resource.parentId;
+          assetsByParent.set(parentId, (assetsByParent.get(parentId) ?? 0) + 1);
+        }
+      }
+      assetCount = assetsByParent.get(folder.id) ?? 0;
+    }
+    return toCollectionEntry(folder, actions, workspace.activeFolderId === folder.id,
+      membershipSelector, undefined, undefined, assetCount);
+  });
 }
 
 /**
@@ -288,9 +314,7 @@ function toFilteredCollectionPageModel(
     coverLayout: 'side',
     coverPositionAbove: 50,
     coverPositionSide: 50,
-    folders: rawFolders.map((child) =>
-      toCollectionEntry(child, actions, workspace.activeFolderId === child.id, membershipSelector)
-    ),
+    folders: toFolderEntries(rawFolders, membershipSelector, workspace, actions),
     notes: rawNotes.map((child) =>
       toCollectionEntry(child, actions, workspace.activePageId === child.id, membershipSelector)
     ),
@@ -314,10 +338,8 @@ function toFolderCollectionPageModel(
     ? membershipSelector.getArchivedFolderContents(folder.id)
     : undefined;
 
-  const folders = (archivedContents?.folders ?? membershipSelector.getVisibleChildFolders(folder.id)).map(
-    (child) =>
-      toCollectionEntry(child, actions, workspace.activeFolderId === child.id, membershipSelector)
-  );
+  const folders = toFolderEntries(archivedContents?.folders ?? membershipSelector.getVisibleChildFolders(folder.id),
+    membershipSelector, workspace, actions);
 
   const notes = (archivedContents?.pages ?? membershipSelector.getVisibleChildPages(folder.id))
     .map((child) =>

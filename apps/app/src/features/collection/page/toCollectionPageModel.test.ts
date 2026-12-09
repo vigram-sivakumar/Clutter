@@ -29,6 +29,7 @@ import { KnowledgeGraph } from '@core/vault/models/graph/KnowledgeGraph';
 import { Workspace } from '@core/workspace/Workspace';
 import type { Folder } from '@core/vault/models/Folder';
 import type { Page } from '@core/vault/models/Page';
+import type { VaultResource } from '@core/vault/models/VaultResource';
 
 const ROOT = '/vault';
 
@@ -116,7 +117,7 @@ function makeFolderOperations(
   );
 }
 
-function setup(folders: Folder[], pages: Page[]) {
+function setup(folders: Folder[], pages: Page[], resources: VaultResource[] = []) {
   // Mirrors VaultBuilder: tags are derived from pages, not hand-supplied,
   // so a fixture page with #tag occurrences in its analysis is reflected
   // in vault.tags()/getTagByName() exactly like a real scan would.
@@ -129,7 +130,9 @@ function setup(folders: Folder[], pages: Page[]) {
     [],
     [],
     new KnowledgeGraph([]),
-    new VaultProjectionBuilder()
+    new VaultProjectionBuilder(),
+    new Map(),
+    resources
   );
   const query = new VaultQuery(vault);
   const workspace = new Workspace();
@@ -1150,5 +1153,34 @@ describe('table tag context projection', () => {
       snapshot: expect.objectContaining({ pageId: 'table-page', markdown }),
       ranges: tags.slice(4).map(tag => ({ from: tag.startOffset, to: tag.endOffset })),
     });
+  });
+});
+
+describe('Assets folder card membership', () => {
+  it('counts direct visible library assets, not nested files or misplaced notes, and preserves ordinary folder counts', () => {
+    const assets = makeFolder({ id: 'assets', name: 'Assets', path: ROOT + '/Assets', parentId: null });
+    const photos = makeFolder({ id: 'photos', name: 'Photos', path: ROOT + '/Assets/Photos', parentId: assets.id });
+    const nested = makeFolder({ id: 'nested', name: 'Nested', path: photos.path + '/Nested', parentId: photos.id });
+    const empty = makeFolder({ id: 'empty', name: 'Empty', path: assets.path + '/Empty', parentId: assets.id });
+    const ordinary = makeFolder({ id: 'ordinary', name: 'Ordinary', path: ROOT + '/Ordinary', parentId: null });
+    const child = makeFolder({ id: 'child', name: 'Child', path: ordinary.path + '/Child', parentId: ordinary.id });
+    const file = (id: string, folder: Folder, name: string): VaultResource => ({
+      id, kind: 'image', name, path: folder.path + '/' + name, parentId: folder.id,
+    });
+    const ctx = setup([assets, photos, nested, empty, ordinary, child], [
+      makePage({ id: 'misplaced', name: 'Misplaced', path: photos.path + '/Misplaced.md', parentId: photos.id }),
+      makePage({ id: 'note', name: 'Note', path: child.path + '/Note.md', parentId: child.id }),
+    ], [file('a', photos, 'a.png'), file('b', photos, 'b.png'), file('c', nested, 'c.png'),
+      file('hidden', photos, '.hidden.png'), file('outside', child, 'outside.png')]);
+    const library = vi.spyOn(ctx.membershipSelector, 'getAssetLibrary');
+    const build = (folder: Folder) => toCollectionPageModel(folder, ctx.vault, ctx.query, ctx.effectivePageState,
+      ctx.membershipSelector, ctx.workspace, { onOpenFolder: vi.fn(), onOpenNote: vi.fn(), onOpenDraftNote: vi.fn() });
+    const model = build(assets);
+    expect(model.folders.find(entry => entry.id === photos.id)).toMatchObject({ subfolderCount: 1, assetCount: 2, noteCount: undefined });
+    expect(model.folders.find(entry => entry.id === empty.id)).toMatchObject({ subfolderCount: 0, assetCount: 0, noteCount: undefined });
+    expect(library).toHaveBeenCalledTimes(1);
+    expect(build(photos).folders[0]).toMatchObject({ assetCount: 1 });
+    expect(build(ordinary).folders[0]).toMatchObject({ noteCount: 1, assetCount: undefined });
+    expect(library).toHaveBeenCalledTimes(2);
   });
 });
