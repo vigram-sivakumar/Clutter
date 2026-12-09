@@ -65,7 +65,8 @@ describe('target admission', () => {
     expect(chooseDocumentRepresentation(input({ 'text/plain': 'A\tB' }), multi).reason).toBe('selection-blocked');
     expect(chooseDocumentRepresentation(input({ 'text/html': '<b>Bold</b>', 'text/plain': 'Bold' }), multi).reason).toBe('selection-blocked');
     expect(chooseDocumentRepresentation(input({ 'text/plain': 'ordinary' }), multi).strategy).toBe('default');
-    expect(chooseDocumentRepresentation(input({ 'text/html': '<b>Bold</b>', 'text/plain': 'Bold' }), { ...root, semanticSelection: true }).reason).toBe('selection-blocked');
+    expect(chooseDocumentRepresentation(input({ 'text/html': '<b>Bold</b>', 'text/plain': 'Bold' }), { ...root, semanticSelection: true }).strategy).toBe('richHtml');
+    expect(chooseDocumentRepresentation(input({ 'text/html': '<p>Text<img src="data:image/png;base64,AAAA"></p>' }), { ...root, semanticSelection: true }).reason).toBe('selection-blocked');
   });
   it('admits pure rich Markdown independently of file storage', () => {
     expect(chooseDocumentRepresentation(input({ 'text/html': '<b>Bold</b>' }), { ...root, canEmbed: false })).toMatchObject({ strategy: 'richHtml', pieces: [{ kind: 'markdown', text: '**Bold**' }] });

@@ -44,9 +44,11 @@ export function chooseDocumentRepresentation(input: ClipboardRepresentations,
     // Native paste already handles multiple text ranges. Custom
     // insertions must not silently replace only the main range.
     const multiple = (policy.selectionRanges ?? 1) > 1;
-    const blocked = (decision.strategy === 'files' || decision.strategy === 'richHtml')
+    const needsAssets = decision.strategy === 'files' ||
+      (decision.strategy === 'richHtml' && decision.pieces.some(piece => piece.kind !== 'markdown'));
+    const blocked = needsAssets
       ? multiple || policy.semanticSelection === true
-      : decision.strategy === 'tableCreate' && multiple;
+      : (decision.strategy === 'richHtml' || decision.strategy === 'tableCreate') && multiple;
     return blocked
       ? { strategy: 'empty', reason: 'selection-blocked', table, skipped: null }
       : { ...decision, reason, table, skipped: canEmbed && snapshot.files.length ? skipped : null };

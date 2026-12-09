@@ -37,6 +37,7 @@ import { clearSelectedCommand, pasteSelectedCommand, selectedGrid, writeGrid, ty
 import { captureClipboard } from '@shared/helpers/clipboardSnapshot';
 import { representationsFromSnapshot } from '../paste/clipboardRepresentations';
 import { chooseCellRepresentation } from '../paste/clipboardRepresentationPolicy';
+import { dispatchClipboardTransaction } from '../paste/rootPasteTransaction';
 import { describeClipboard, traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import { createPastedTable } from './tableCreatePaste';
 import { TableDragSelection } from './tableDragSelection';
@@ -767,16 +768,24 @@ export class TableCellEditor {
       const next: TableInteraction = previous.kind === 'editing' ? { kind: 'cell', cell: previous.cell } : previous;
       const effect = tableSelectionTransition.of({ before: bookmark(from, previous), after: bookmark(from, next) });
       const tr = createTableTransaction(this.root.state, from, command, parse, effect);
-      // Do not close the live editor or move the selection on refusal.
+      // Host admission can refuse a valid plan. Keep the live editor
+      // and selection until the root has actually accepted the change.
       if (!tr) return;
-      this.close();
       this.forwarding = true;
-      try { this.root.dispatch(tr); } finally { this.forwarding = false; }
+      let accepted: boolean;
+      try { accepted = dispatchClipboardTransaction(this.root, tr); } finally { this.forwarding = false; }
+      if (!accepted) {
+        traceClipboard('table.reject', () => ({ reason: 'host-admission' }));
+        this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSelectionBlocked?.();
+        return;
+      }
+      this.close();
       this.select(from, next);
     } catch (error) {
       if (!(error instanceof TableEngineError)) throw error;
       consume();
       traceClipboard('table.reject', () => ({ reason: 'table-engine-validation' }));
+      this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSelectionBlocked?.();
       // A rejected clipboard edit must not reach the root's normal paste.
     }
   }
@@ -787,9 +796,8 @@ export class TableCellEditor {
     try {
       const tr = createPastedTable(this.root.state, grid, parse);
       if (!tr) return false;
+      if (!dispatchClipboardTransaction(this.root, tr)) return false;
       this.cancelDrag();
-      this.close();
-      this.root.dispatch(tr);
       const mark = tr.effects.find(effect => effect.is(tableSelectionTransition));
       const after = mark?.is(tableSelectionTransition) ? mark.value.after : null;
       if (after && !inSemanticBlockMode(this.root.state)) this.select(after.tableFrom, after.interaction);
