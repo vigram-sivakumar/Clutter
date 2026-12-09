@@ -34,6 +34,7 @@ import { bookmark, restoredSelectionTransition, semanticCreationSource, tableSel
 import { arrowInteraction, extendInteraction, focusCell, isValidCell, noInteraction, selectionBounds, tabInteraction,
   type Direction, type TableInteraction } from './tableInteraction';
 import { clearSelectedCommand, pasteSelectedCommand, readGrid, readScalarCell, selectedGrid, writeGrid, type Grid } from './tableClipboard';
+import { captureClipboard } from '@shared/helpers/clipboardSnapshot';
 import { createPastedTable } from './tableCreatePaste';
 import { TableDragSelection } from './tableDragSelection';
 import type { TableHandleMenuSelection, OnTableHandleMenuChange } from '../table/tableHandleMenuSync';
@@ -728,17 +729,18 @@ export class TableCellEditor {
       // is empty or unsupported; never fall back to root source insertion.
       consume();
       this.cancelDrag();
-      const files = Array.from(data.files ?? []);
+      const clipboard = captureClipboard(data);
+      const files = clipboard.files;
       if (files.length) this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSkipped?.(
         files.map(file => file.name || 'file'), 'target');
-      const grid = readGrid(data, !editing);
+      const grid = readGrid(clipboard, !editing);
       // A one-cell clipboard payload is text when a caret is active,
       // even when the source supplied Clutter MIME or a one-cell HTML
       // table. Only an actual multi-cell grid replaces cell contents.
       // In caret-free selection mode a scalar still replaces the cell.
       if (editing && this.nested && this.active &&
         (!grid || (grid.length === 1 && grid[0]?.length === 1))) {
-        const text = grid ? grid[0]![0]! : readScalarCell(data, false)?.markdown ?? '';
+        const text = grid ? grid[0]![0]! : readScalarCell(clipboard, false)?.markdown ?? '';
         if (text !== '') this.nested.dispatch({
           // Both scalar and grid readers return raw cell source. Decode
           // exactly once before the logical input filter encodes it.

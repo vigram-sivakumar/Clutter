@@ -6,7 +6,8 @@ import { hasRichHtml, htmlToPieces, tableCellHtmlToMarkdown } from '../paste/htm
 import { isBlockMarkdown, recordInternalClipboardText } from '../paste/externalPaste';
 
 /** Clutter's current raw-Markdown clipboard format. */
-export const TABLE_MIME = 'application/x-clutter-table';
+export { CLUTTER_TABLE_MIME as TABLE_MIME } from '@shared/helpers/clipboardSnapshot';
+import { CLUTTER_TABLE_MIME as TABLE_MIME } from '@shared/helpers/clipboardSnapshot';
 export type Grid = readonly (readonly string[])[];
 type ClipboardReader = Pick<DataTransfer, 'getData'>;
 type ClipboardWriter = Pick<DataTransfer, 'setData'>;
