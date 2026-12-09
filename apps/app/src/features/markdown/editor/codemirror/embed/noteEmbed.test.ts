@@ -1520,6 +1520,17 @@ describe("note-embed OUTER collapse persistence (ADR-033's second amendment)", (
     const cardAfter = after.dom.querySelector('.cm-note-embed')!;
     expect(cardAfter.querySelector<HTMLElement>('.cm-note-embed__content')!.hidden).toBe(true);
     expect(collapseButtonOf(cardAfter).getAttribute('aria-label')).toBe('Expand note');
+    expect(cardAfter.querySelector('.cm-note-embed__content > .cm-editor')).toBeNull();
+
+    collapseButtonOf(cardAfter).click();
+    const nested = cardAfter.querySelector('.cm-note-embed__content > .cm-editor');
+    expect(nested).not.toBeNull();
+    expect(nested?.textContent).toContain('content');
+    collapseButtonOf(cardAfter).click();
+    expect(cardAfter.querySelector('.cm-note-embed__content > .cm-editor')).toBe(nested);
+    collapseButtonOf(cardAfter).click();
+    expect(cardAfter.querySelector('.cm-note-embed__content > .cm-editor')).toBe(nested);
+    destroyView(after);
   });
 
   it('outer embed left expanded (never toggled), then close/reopen — remains expanded, the ordinary default', () => {
@@ -1630,6 +1641,29 @@ describe('note embed lifecycle: each nested view belongs to the DOM it was rende
 
   const nestedOf = (dom: HTMLElement) =>
     EditorView.findFromDOM(dom.querySelector<HTMLElement>('.cm-note-embed__content > .cm-editor')!)!;
+
+  it('does not construct extensions for an initially collapsed DOM that is destroyed before expansion', () => {
+    const extensions = vi.fn(() => [markdownLanguageExtension()]);
+    const widget = new NoteEmbedWidget(
+      OTHER['Other Note'] as Extract<PageEmbedResolution, { status: 'resolved' }>,
+      'Other Note',
+      extensions,
+      { ...ui, collapsed: true },
+      0,
+      15,
+      () => undefined,
+      () => undefined,
+      () => createInMemoryFoldStatePersistence(),
+      'host'
+    );
+    const outer = hostView();
+    const dom = renderWidget(widget, outer);
+    expect(dom.querySelector('.cm-note-embed__content > .cm-editor')).toBeNull();
+    expect(extensions).not.toHaveBeenCalled();
+    widget.destroy(dom);
+    widget.destroy(dom);
+    expect(extensions).not.toHaveBeenCalled();
+  });
 
   it('rendering the same widget instance twice, then dropping the first DOM, keeps the visible editor alive', () => {
     const widget = widgetWith(createInMemoryFoldStatePersistence());

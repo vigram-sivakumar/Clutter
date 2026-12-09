@@ -267,8 +267,9 @@ const nestedViews = new WeakMap<HTMLElement, EditorView>();
  * mutates the already-rendered DOM directly (`content.hidden`, this
  * button's own icon/label) instead of relying on a `toDOM()` rebuild:
  * `eq()` below deliberately excludes `collapsed`, so a collapse/expand
- * click never destroys and recreates the nested view — see
- * `ImageUiState.collapsed`'s own doc comment for the full reasoning. The
+ * click never destroys and recreates an already-mounted nested view. An
+ * initially collapsed card defers its first nested mount until expansion —
+ * see `ImageUiState.collapsed`'s own doc comment for the state contract. The
  * dispatched `setImageUiState` effect exists purely so the *next* genuine
  * rebuild (triggered by some other field actually changing) reads the
  * correct `this.ui.collapsed` to set `content.hidden`'s initial value
@@ -550,6 +551,21 @@ export class NoteEmbedWidget extends WidgetType {
     content.hidden = collapsed;
     container.classList.toggle('cm-note-embed--collapsed', collapsed);
 
+    // The DOM owns one nested view, mounted only when its body is first
+    // visible. A later collapse keeps that view for immediate re-expansion.
+    // Read-only hosts are always expanded and still mount immediately.
+    const ensureNestedView = () => {
+      if (nestedViews.has(container)) return;
+      const nestedView = createEditorView({
+        doc: trimEmptyEdgeLines(resolution.markdown),
+        parent: content,
+        readOnly: true,
+        enableFolding: true,
+        extensions: typeof this.extensions === 'function' ? this.extensions() : this.extensions,
+      });
+      nestedViews.set(container, nestedView);
+    };
+
     // The rendered note body is a single, inert object: links, tags, dates,
     // nested media, code controls and text selection inside it have no
     // independent interaction. A primary click selects the whole embed;
@@ -644,6 +660,10 @@ export class NoteEmbedWidget extends WidgetType {
       container.classList.toggle('cm-note-embed--collapsed', collapsing);
       collapseButton.dataset.folded = String(collapsing);
       setCollapseButtonLabel(collapsing);
+      if (!collapsing) {
+        ensureNestedView();
+        nestedViews.get(container)?.requestMeasure();
+      }
       view.dispatch({
         effects: setImageUiState.of({
           pos: this.pos,
@@ -681,14 +701,7 @@ export class NoteEmbedWidget extends WidgetType {
     // hover handlers (Copy / More actions reveal) ride on, but the embedded document shows no fold toggles
     // (`NoteEmbedWidget.css`): the header caret is the only collapse control, and the source note's saved
     // folds are neither restored here nor overwritten by `destroy()` — they belong to the note opened as a page.
-    const nestedView = createEditorView({
-      doc: trimEmptyEdgeLines(resolution.markdown),
-      parent: content,
-      readOnly: true,
-      enableFolding: true,
-      extensions: typeof this.extensions === 'function' ? this.extensions() : this.extensions,
-    });
-    nestedViews.set(container, nestedView);
+    if (!collapsed) ensureNestedView();
 
     // The body has its own capture-phase handlers. The card frame and
     // header must select the same object, without intercepting controls.
@@ -849,7 +862,7 @@ export class NoteEmbedWidget extends WidgetType {
   }
 
   override destroy(dom: HTMLElement): void {
-    // The view rendered into `dom` — see `nestedViews`. No-op for a broken embed (nothing was rendered). The
+    // The view rendered into `dom` — see `nestedViews`. No-op for a broken or never-expanded embed. The
     // embedded document's fold state is deliberately not captured: see `toDOM()`.
     const view = nestedViews.get(dom);
     if (!view) {
