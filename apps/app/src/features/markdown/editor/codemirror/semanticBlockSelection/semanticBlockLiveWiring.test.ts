@@ -1339,3 +1339,38 @@ describe('bidirectional fence and atomic-origin pointer selection', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 });
+
+
+describe('semantic selection media lifecycle', () => {
+  it('retains both mounted media widgets and the nested editor across actual semantic transitions', () => {
+    const note = '![[Other Note]]';
+    const image = '![Alt](https://example.com/image.png)';
+    const doc = 'Before\n\n' + note + '\n\n' + image + '\n\nAfter';
+    const view = mount(doc, false, true, document.body, {
+      resolvePageEmbed: () => path => path === 'Other Note'
+        ? { status: 'resolved', pageId: 'other', title: 'Other Note', markdown: 'Nested content.', icon: 'note', emoji: null }
+        : { status: 'unresolved' },
+    });
+    const noteDom = view.contentDOM.querySelector('.cm-note-embed')!;
+    const nested = noteDom.querySelector('.cm-editor');
+    const imageDom = view.contentDOM.querySelector('.cm-image-container')!;
+    expect(noteDom).not.toBeNull();
+    expect(nested).not.toBeNull();
+    expect(imageDom).not.toBeNull();
+    for (const source of [note, image, note, image]) {
+      const from = doc.indexOf(source);
+      expect(applySemanticSelection(view, semanticBlockSpan(view.state, from, from))).toBe(true);
+      expect(view.contentDOM.querySelector('.cm-note-embed')).toBe(noteDom);
+      expect(noteDom.querySelector('.cm-editor')).toBe(nested);
+      expect(view.contentDOM.querySelector('.cm-image-container')).toBe(imageDom);
+      expect(noteDom.classList.contains('cm-block-range-selected')).toBe(source === note);
+      expect(imageDom.classList.contains('cm-block-range-selected')).toBe(source === image);
+    }
+    view.dispatch({ selection: { anchor: doc.length } });
+    expect(view.contentDOM.querySelector('.cm-note-embed')).toBe(noteDom);
+    expect(view.contentDOM.querySelector('.cm-image-container')).toBe(imageDom);
+    expect(noteDom.classList.contains('cm-block-range-selected')).toBe(false);
+    expect(imageDom.classList.contains('cm-block-range-selected')).toBe(false);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+});

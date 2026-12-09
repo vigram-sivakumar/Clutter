@@ -10,6 +10,7 @@ import {
 } from '@codemirror/view';
 
 import { concealedMediaProjection, pendingMediaSource } from '../blockRangeSelection';
+import { mediaDecorationInvalidation } from '../mediaPresentation/mediaDecorationInvalidation';
 import {
   ImageWidget,
   type CurrentImageSource,
@@ -99,13 +100,11 @@ function currentImageSrcSource(
  *
  * `ImageWidget.eq()` (alt/url/pos/ui) is what makes "the rendered image
  * only updates when the underlying value changes" fall out for free: CM6
- * diffs decorations by `eq()` on every rebuild (including one triggered by
- * nothing more than moving the caret, since this file's own `update()`
- * still rebuilds on `selectionSet` — needed only so an *enclosing*
- * document edit's viewport/selection changes are picked up, never because
- * Image's own visibility depends on it) — an unchanged alt/url/ui produces
- * an `eq()`-equal widget instance, which CM6 reuses without touching the
- * DOM, rather than tearing down and recreating it.
+ * can reuse equivalent widgets on legitimate projection rebuilds. Ordinary
+ * selection changes now keep the existing decoration set: selection tint
+ * is separate, and only pending-source engagement may invalidate media
+ * without a real document, viewport, parse, mode, UI or refresh change.
+ * Equality remains necessary, but is not a reason to rebuild unnecessarily.
  */
 function imageSourceMatch(state: EditorState, node: { name: string; from: number; to: number }) {
   return node.name === 'Image' && node.to <= state.doc.lineAt(node.from).to
@@ -267,8 +266,7 @@ export function imageLivePreview(
       }
 
       update(update: ViewUpdate) {
-        const uiChanged = update.startState.field(imageUiStateField) !== update.state.field(imageUiStateField);
-        if (update.docChanged || update.viewportChanged || update.selectionSet || uiChanged) {
+        if (mediaDecorationInvalidation(update)) {
           ({ decorations: this.decorations, atomic: this.atomic } = buildDecorations(
             update.view,
             getOnImageClick,

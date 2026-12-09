@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import { refreshInlinePresentation } from '../highlight/refreshEditorPresentation';
 import { history, redo, undo } from '@codemirror/commands';
 import { acceptCompletion, autocompletion, completionStatus } from '@codemirror/autocomplete';
 
@@ -777,10 +778,10 @@ describe('embedLivePreview — lifecycle (Resource Sync/Reconciliation implicati
     // (createEmbedImageResolver) would now report 'unresolved' for this
     // exact path the instant Vault reflects the rename (already guaranteed
     // by the Resource Sync/Reconciliation milestone). Simulated here by
-    // swapping the injected resolver, then forcing a rebuild the same way
-    // any document edit already would.
+    // swapping the injected resolver, then issuing the existing explicit external
+    // presentation refresh (the production Vault subscription does this).
     resolve = resolverFor({});
-    view.dispatch({ selection: { anchor: 0 } }); // any transaction triggers buildDecorations to re-run
+    view.dispatch({ effects: refreshInlinePresentation.of(null) });
 
     expect(getImg(view)).toBeNull();
     expect(view.dom.querySelector('.cm-invalid-embed')).not.toBeNull();
@@ -794,7 +795,7 @@ describe('embedLivePreview — lifecycle (Resource Sync/Reconciliation implicati
     expect(getImg(view)).not.toBeNull();
 
     resolve = resolverFor({});
-    view.dispatch({ selection: { anchor: 0 } });
+    view.dispatch({ effects: refreshInlinePresentation.of(null) });
 
     expect(view.dom.querySelector('.cm-invalid-embed')).not.toBeNull();
   });
@@ -805,7 +806,7 @@ describe('embedLivePreview — lifecycle (Resource Sync/Reconciliation implicati
     expect(view.dom.querySelector('.cm-invalid-embed')).not.toBeNull();
 
     resolve = resolverFor({ 'hero.png': imageResolution('app://vault/hero.png', 'hero.png', 'hero.png') });
-    view.dispatch({ selection: { anchor: 0 } });
+    view.dispatch({ effects: refreshInlinePresentation.of(null) });
     settleAllProbes();
 
     expect(getImg(view)?.src).toBe('app://vault/hero.png');

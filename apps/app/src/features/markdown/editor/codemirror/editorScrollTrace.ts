@@ -1,6 +1,8 @@
 import { Transaction, type Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { observeInvocation } from './editorScrollTraceProbe';
+import { imageUiStateField } from './image/imageUiState';
+import { syntaxTree } from '@codemirror/language';
 import { EditorScrollTraceLifecycle } from './editorScrollTraceLifecycle';
 
 const LIMIT = 1200;
@@ -384,6 +386,9 @@ const observer = ViewPlugin.fromClass(class {
         selectionSet: update.selectionSet, docChanged: update.docChanged,
         focusChanged: update.focusChanged, geometryChanged: update.geometryChanged,
         heightChanged: update.heightChanged,
+        viewportChanged: update.viewportChanged,
+        mediaUiChanged: update.startState.field(imageUiStateField, false) !== update.state.field(imageUiStateField, false),
+        syntaxTreeChanged: syntaxTree(update.startState) !== syntaxTree(update.state),
         transactions: update.transactions.map(tr => ({
           userEvent: tr.annotation(Transaction.userEvent) ?? null,
           selection: tr.selection !== undefined, scrollIntoView: tr.scrollIntoView,

@@ -12,6 +12,7 @@ import { markdownLanguageExtension } from '../markdownLanguage';
 import { createInlineLivePreviewParticipants, type ParticipantResolvers } from '../highlight/inlineLivePreviewParticipants';
 import { inlineLivePreviewRegion } from '../highlight/inlineLivePreviewRegion';
 import { imageLivePreview } from './imageLivePreview';
+import { refreshInlinePresentation } from '../highlight/refreshEditorPresentation';
 import type { OnImageClick, OnOpenImageMenu, OpenImageMenuParams } from './ImageWidget';
 import { getImageUiState, setImageUiState } from './imageUiState';
 import type { ImageSrcResolution, ResolveImageSrc } from './imageSrcResolution';
@@ -2665,5 +2666,36 @@ describe('Paste as Embed image', () => {
       expect(view.state.doc.toString()).toBe(url);
       expect(view.dom.querySelector('.cm-media-block')).toBeNull();
     } finally { view.destroy(); }
+  });
+});
+
+
+describe('media projection invalidation', () => {
+  it('preserves an at-rest image and does not rerun its resolver on selection-only updates', () => {
+    const source = '![Alt](Assets/image.jpg)';
+    const doc = 'Before\n\n' + source + '\n\nAfter';
+    const resolve = vi.fn<ResolveImageSrc>(() => resolvedSrc('app://vault/image.jpg', 'Assets/image.jpg'));
+    const view = mountView(doc, 0, () => {}, () => {}, resolve);
+    try {
+      const widget = view.dom.querySelector('.cm-image-container')!;
+      const img = getImg(view);
+      expect(img).not.toBeNull();
+      const probes = capturedProbes.length;
+      resolve.mockClear();
+      const from = doc.indexOf(source);
+      view.dispatch({ selection: { anchor: from, head: from + source.length } });
+      expect(view.dom.querySelector('.cm-image-container')).toBe(widget);
+      expect(getImg(view)).toBe(img);
+      view.dispatch({ selection: { anchor: doc.length } });
+      expect(view.dom.querySelector('.cm-image-container')).toBe(widget);
+      expect(getImg(view)).toBe(img);
+      expect(capturedProbes).toHaveLength(probes);
+      expect(resolve).not.toHaveBeenCalled();
+      resolve.mockImplementation(() => resolvedSrc('app://vault/replaced.jpg', 'Assets/image.jpg'));
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      settleAllProbes();
+      expect(getImg(view)?.getAttribute('src')).toBe('app://vault/replaced.jpg');
+      expect(view.state.doc.toString()).toBe(doc);
+    } finally { view.destroy(); view.dom.parentElement?.remove(); }
   });
 });

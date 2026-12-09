@@ -1,4 +1,4 @@
-import { refreshInlinePresentation } from '../highlight/refreshEditorPresentation';
+import { mediaDecorationInvalidation } from '../mediaPresentation/mediaDecorationInvalidation';
 import { syntaxTree } from '@codemirror/language';
 import { Prec, type EditorState, type Extension, type Range } from '@codemirror/state';
 import {
@@ -681,12 +681,9 @@ export function embedLivePreview(options: EmbedLivePreviewOptions): Extension {
       }
 
       update(update: ViewUpdate) {
-        const uiChanged = update.startState.field(imageUiStateField) !== update.state.field(imageUiStateField);
         const selectionChanged =
           update.startState.field(embedObjectSelectionField) !== update.state.field(embedObjectSelectionField);
-        const decorationsChanged = update.docChanged || update.viewportChanged || update.selectionSet || uiChanged ||
-          update.startState.readOnly !== update.state.readOnly ||
-          update.transactions.some(tr => tr.effects.some(effect => effect.is(refreshInlinePresentation)));
+        const decorationsChanged = mediaDecorationInvalidation(update) !== null;
         if (decorationsChanged) {
           ({ decorations: this.decorations, atomic: this.atomic } = buildDecorations(
             update.view,
