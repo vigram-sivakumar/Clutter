@@ -8,43 +8,65 @@ import { fileURLToPath } from 'node:url';
 
 export const version = '6.43.9';
 const marker = '// Clutter: atomic WebKit semantic range';
-const branch = /(\} else if \(rawSel\.extend\) \{)(\r?\n)((?:[ \t]*\/\/[^\r\n]*\r?\n)*)([ \t]*)rawSel\.collapse\(anchor\.node, anchor\.offset\);?[ \t]*\r?\n((?:[ \t]*\/\/[^\r\n]*\r?\n)*)[ \t]*try\s*\{\s*rawSel\.extend\(head\.node, head\.offset\);?\s*\}\s*catch\s*(?:\([^)]*\)\s*)?\{\s*\}(\r?\n[ \t]*\} else \{)/g;
+// Exact compiled block supplied by the owner from BOTH locked distributions.
+// The compiler puts else/catch on separate lines. Do not match a loose
+// collapse/extend pair elsewhere or rely on the TypeScript source layout.
+const before = [
+  "                }",
+  "                else if (rawSel.extend) {",
+  "                    // Selection.extend can be used to create an 'inverted' selection",
+  "                    // (one where the focus is before the anchor), but not all",
+  "                    // browsers support it yet.",
+  "                    rawSel.collapse(anchor.node, anchor.offset);",
+  "                    // Safari will ignore the call above when the editor is",
+  "                    // hidden, and then raise an error on the call to extend",
+  "                    // (#940).",
+  "                    try {",
+  "                        rawSel.extend(head.node, head.offset);",
+  "                    }",
+  "                    catch (_) { }",
+  "                }",
+  "                else {",
+].join('\n');
+const after = [
+  "                }",
+  "                else if (rawSel.extend) {",
+  "                    // Clutter: atomic WebKit semantic range",
+  "                    let clutterSelectionSet = false;",
+  "                    if (browser.webkit && !browser.chrome && !this.hasComposition &&",
+  "                        this.view.dom.getAttribute(\"data-semantic-block-selection\") === \"active\" &&",
+  "                        typeof rawSel.setBaseAndExtent === \"function\") {",
+  "                        try {",
+  "                            rawSel.setBaseAndExtent(anchor.node, anchor.offset, head.node, head.offset);",
+  "                            clutterSelectionSet = true;",
+  "                        }",
+  "                        catch (_) { /* Preserve the upstream fallback. */ }",
+  "                    }",
+  "                    if (!clutterSelectionSet) {",
+  "                        // Selection.extend can be used to create an 'inverted' selection",
+  "                        // (one where the focus is before the anchor), but not all",
+  "                        // browsers support it yet.",
+  "                        rawSel.collapse(anchor.node, anchor.offset);",
+  "                        // Safari will ignore the call above when the editor is",
+  "                        // hidden, and then raise an error on the call to extend",
+  "                        // (#940).",
+  "                        try {",
+  "                            rawSel.extend(head.node, head.offset);",
+  "                        }",
+  "                        catch (_) { }",
+  "                    }",
+  "                }",
+  "                else {",
+].join('\n');
 
 export function patchSelectionSource(source) {
-  const matches = [...source.matchAll(branch)];
-  if (source.includes(marker)) {
-    // Verify the exact generated guard/body rather than accepting a marker alone.
-    const patched = /\} else if \(rawSel\.extend\) \{\r?\n([ \t]*)\/\/ Clutter: atomic WebKit semantic range\r?\n[\s\S]*?\r?\n[ \t]*if \(!clutterSelectionSet\) \{\r?\n([\s\S]*?)\r?\n[ \t]*\}(\r?\n[ \t]*\} else \{)/g;
-    const found = [...source.matchAll(patched)];
-    if (found.length !== 1 || source.split(marker).length !== 2 || matches.length !== 0)
-      throw new Error('Unexpected patched CodeMirror selection implementation');
-    const m = found[0];
-    const unwrapped = m[2].split(/\r?\n/).map(line => line.startsWith('    ')?line.slice(4):line).join('\n');
-    const original = source.slice(0, m.index) + '} else if (rawSel.extend) {\n' + unwrapped + m[3] + source.slice(m.index + m[0].length);
-    if (patchSelectionSource(original) !== source)
-      throw new Error('Modified CodeMirror semantic selection patch');
-    return source;
-  }
-  if (matches.length !== 1) throw new Error('Unexpected CodeMirror nonempty DOM selection implementation');
-  const m = matches[0];
-  const indent = m[4], lineEnd = m[2];
-  const originalBody = m[0].slice(m[1].length + lineEnd.length, -m[6].length);
-  const lines = [
-    marker,
-    'let clutterSelectionSet = false;',
-    'if (browser.webkit && !browser.chrome && !this.hasComposition &&',
-    '    this.view.dom.getAttribute("data-semantic-block-selection") === "active" &&',
-    '    typeof rawSel.setBaseAndExtent === "function") {',
-    '    try {',
-    '        rawSel.setBaseAndExtent(anchor.node, anchor.offset, head.node, head.offset);',
-    '        clutterSelectionSet = true;',
-    '    } catch (_) { /* Preserve the upstream fallback. */ }',
-    '}',
-    'if (!clutterSelectionSet) {',
-  ].map(line => indent + line);
-  const body = originalBody.split(/\r?\n/).map(line => '    ' + line);
-  const replacement = m[1] + lineEnd + [...lines, ...body, indent + '}'].join(lineEnd) + m[6];
-  return source.slice(0, m.index) + replacement + source.slice(m.index + m[0].length);
+  const originals = source.split(before).length - 1;
+  const patched = source.split(after).length - 1;
+  const markers = source.split(marker).length - 1;
+  if (originals === 0 && patched === 1 && markers === 1) return source;
+  if (originals !== 1 || patched !== 0 || markers !== 0)
+    throw new Error('Unexpected CodeMirror nonempty DOM selection implementation (expected exact locked distribution)');
+  return source.replace(before, after);
 }
 
 export function applyPatch() {

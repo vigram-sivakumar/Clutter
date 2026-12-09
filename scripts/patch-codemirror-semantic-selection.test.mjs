@@ -5,29 +5,39 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { patchSelectionSource, version } from './patch-codemirror-semantic-selection.mjs';
 
+// Exact compiled layout from the owner's ESM/CJS excerpt, with only the
+// adjacent caret and legacy branch bodies reduced to boundary doubles.
 const fixture = [
-  'if (main.empty) {',
-  '    rawSel.collapse(anchor.node, anchor.offset);',
-  '} else if (rawSel.extend) {',
-  '    // Selection.extend preserves direction.',
-  '    rawSel.collapse(anchor.node, anchor.offset);',
-  '    // Safari may ignore collapse in hidden editors.',
-  '    try { rawSel.extend(head.node, head.offset); }',
-  '    catch (_) { }',
-  '} else {',
-  '    legacy();',
-  '}',
+  "                if (main.empty) {",
+  "                    rawSel.collapse(anchor.node, anchor.offset);",
+  "                }",
+  "                else if (rawSel.extend) {",
+  "                    // Selection.extend can be used to create an 'inverted' selection",
+  "                    // (one where the focus is before the anchor), but not all",
+  "                    // browsers support it yet.",
+  "                    rawSel.collapse(anchor.node, anchor.offset);",
+  "                    // Safari will ignore the call above when the editor is",
+  "                    // hidden, and then raise an error on the call to extend",
+  "                    // (#940).",
+  "                    try {",
+  "                        rawSel.extend(head.node, head.offset);",
+  "                    }",
+  "                    catch (_) { }",
+  "                }",
+  "                else {",
+  "                    legacy();",
+  "                }",
 ].join('\n');
 
 test('patch is version-shape guarded, idempotent and does not modify the collapsed or legacy branches', () => {
   const patched = patchSelectionSource(fixture);
   assert.notEqual(patched, fixture);
   assert.equal(patchSelectionSource(patched), patched);
-  assert.ok(patched.startsWith(fixture.slice(0, fixture.indexOf('} else if'))));
-  assert.ok(patched.endsWith('} else {\n    legacy();\n}'));
+  assert.ok(patched.startsWith(fixture.slice(0, fixture.indexOf('                else if'))));
+  assert.ok(patched.endsWith('                else {\n                    legacy();\n                }'));
   assert.throws(() => patchSelectionSource(fixture.replace('rawSel.extend(head.node, head.offset)', 'other()')), /Unexpected/);
   assert.throws(() => patchSelectionSource(fixture + '\n' + fixture), /Unexpected/);
-  assert.throws(() => patchSelectionSource(patched.replace('clutterSelectionSet = true;', 'clutterSelectionSet = false;')), /Modified/);
+  assert.throws(() => patchSelectionSource(patched.replace('clutterSelectionSet = true;', 'clutterSelectionSet = false;')), /Unexpected/);
 });
 
 function run({ semantic = true, webkit = true, chrome = false, empty = false, composing = false, throws = false, available = true, extend = true, backwards = false, original = false } = {}) {
