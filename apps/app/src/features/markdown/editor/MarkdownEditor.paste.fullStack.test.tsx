@@ -1224,7 +1224,7 @@ describe('H. after the import — insertion is re-checked against the live edito
     expect(fake.notInserted).toEqual([]);
   });
 
-  it('[intentional] the document changing during the import keeps the caret fallback and gives no notice', async () => {
+  it('[intentional] the document changing during import preserves the stored asset and reports stale target', async () => {
     const { gate, release } = pending();
     const { fake, root } = await start([png()], { gate }, 'Start end');
 
@@ -1232,8 +1232,9 @@ describe('H. after the import — insertion is re-checked against the live edito
     release();
     await sleep(60);
 
-    expect(root.state.doc.toString()).toBe('XX Start\n![[Assets/shot-1.png]]\nend');
-    expect(fake.notInserted).toEqual([]);
+    expect(root.state.doc.toString()).toBe('XX Start end');
+    expect(fake.notInserted).toEqual([1]);
+    expect(fake.notInsertedReasons).toEqual(['targetChanged']);
   });
 });
 
