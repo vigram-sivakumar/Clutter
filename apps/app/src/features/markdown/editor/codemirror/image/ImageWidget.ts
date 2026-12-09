@@ -123,6 +123,19 @@ export type GetCurrentImageSource = (state: EditorState, pos: number) => Current
 // CM6 may reuse the same DOM across equal widgets and updateDOM patches.
 const imageLoadLifetimes = new WeakMap<HTMLElement, AbortController>();
 
+// A successful recovery may hand its already-loaded element to the exact
+// replacement widget during the synchronous broken-state dispatch. This is
+// not a URL cache: unconsumed handoffs expire when that dispatch returns.
+interface RecoveredImageHandoff {
+  readonly doc: EditorState['doc'];
+  readonly pos: number;
+  readonly to: number;
+  readonly url: string;
+  readonly isEmbed: boolean;
+  readonly image: HTMLImageElement;
+}
+const recoveredImageHandoffs = new WeakMap<EditorView, RecoveredImageHandoff>();
+
 /**
  * The default `GetCurrentImageSource` for a standard Markdown `![alt](url)`
  * image — extracted verbatim from what `probeForRecovery` used to inline
@@ -707,7 +720,8 @@ export class ImageWidget extends WidgetType {
    * Retire the initial error listener before attaching the mounted error
    * listener. A later error on the mounted image still enters the existing
    * broken-state path, and both stages belong to the same DOM lifetime.
-   * Recovery from the broken card remains a separate verification path.
+   * A successful recovery can also supply the loaded element directly
+   * during its synchronous state transition.
    */
   private probeThenMount(container: HTMLElement, imageButton: HTMLElement, view: EditorView, signal: AbortSignal): void {
     const dispatchBroken = () => {
@@ -718,15 +732,35 @@ export class ImageWidget extends WidgetType {
       });
     };
 
+    const mountLoaded = (image: HTMLImageElement, ui: ImageUiState) => {
+      image.classList.add('tok-image', `tok-image--${ui.displayMode}`);
+      image.alt = this.alt;
+      image.addEventListener('error', dispatchBroken, { once: true, signal });
+      imageButton.append(image);
+    };
+
+    // toDOM can run before the replacement container is attached. Only
+    // consume a synchronously verified, exact-occurrence handoff here;
+    // subsequent callbacks still require live DOM containment.
+    const recovered = recoveredImageHandoffs.get(view);
+    if (recovered && recovered.doc === view.state.doc &&
+        recovered.pos === this.pos && recovered.to === this.to &&
+        recovered.url === this.url && recovered.isEmbed === this.isEmbed &&
+        !getImageUiState(view.state, this.pos, this.to).broken) {
+      const current = this.getCurrentSource(view.state, this.pos);
+      if (current?.url === this.url && current.to === this.to) {
+        recoveredImageHandoffs.delete(view);
+        mountLoaded(recovered.image, getImageUiState(view.state, this.pos, this.to));
+        return;
+      }
+    }
+
     const probe = new Image();
     const loaded = () => {
       probe.removeEventListener('error', failed);
       const current = this.liveLoadTarget(container, view, signal);
       if (!current || current.ui.broken) return;
-      probe.classList.add('tok-image', `tok-image--${current.ui.displayMode}`);
-      probe.alt = this.alt;
-      probe.addEventListener('error', dispatchBroken, { once: true, signal });
-      imageButton.append(probe);
+      mountLoaded(probe, current.ui);
     };
     const failed = () => {
       probe.removeEventListener('load', loaded);
@@ -790,11 +824,10 @@ export class ImageWidget extends WidgetType {
    * `load`/`error` events for whatever `src` it's given, which is exactly
    * what's needed here: attempt `this.url` in the background, and only
    * once its own `load` event *confirms* success does this dispatch
-   * `broken: false` — at which point a fresh `toDOM()` call (triggered by
-   * that same dispatch, since `broken` participates in `eq()`) renders via
-   * `renderWorking()` for a URL already known to load, so *that* real,
-   * visible `<img>`'s own `error` path is realistically unreachable, not
-   * merely rare. `imageUiState.ts`'s own doc comment has the full account
+   * `broken: false`. During that dispatch the replacement working widget
+   * may consume the exact loaded element once, with its own lifetime.
+   * If it does not mount synchronously, the handoff expires and normal
+   * detached loading remains the fallback. `imageUiState.ts`'s own doc comment has the full account
    * of why this replaced the earlier "just reset `broken` optimistically
    * and let the visible `<img>` sort it out" design — that design was
    * exactly what let the browser's native glyph flash during rapid
@@ -813,9 +846,24 @@ export class ImageWidget extends WidgetType {
       probe.removeEventListener('error', failed);
       const current = this.liveLoadTarget(container, view, signal);
       if (!current || !current.ui.broken) return;
-      view.dispatch({ effects: setImageUiState.of({
-        pos: current.pos, to: current.to, state: { ...current.ui, broken: false },
-      }) });
+      const handoff: RecoveredImageHandoff = {
+        doc: view.state.doc,
+        pos: current.pos,
+        to: current.to,
+        url: this.url,
+        isEmbed: this.isEmbed,
+        image: probe,
+      };
+      recoveredImageHandoffs.set(view, handoff);
+      try {
+        view.dispatch({ effects: setImageUiState.of({
+          pos: current.pos, to: current.to, state: { ...current.ui, broken: false },
+        }) });
+      } finally {
+        if (recoveredImageHandoffs.get(view) === handoff) {
+          recoveredImageHandoffs.delete(view);
+        }
+      }
     };
     const failed = () => {
       probe.removeEventListener('load', loaded);

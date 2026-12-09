@@ -307,11 +307,8 @@ describe('Image interaction behavior', () => {
     expect(getImg(view)).toBeNull();
     expect(getImageUiState(view.state, 0).broken).toBe(true);
 
-    // Resolving the recovery probe flips `broken: false`, which rebuilds
-    // into `renderWorking()` — which, under the native-broken-icon fix,
-    // itself starts a *fresh* probe before mounting a real `<img>` (never
-    // trusting the just-recovered URL blindly). A second settle pass
-    // resolves that follow-up probe too.
+    // The confirmed recovery can transfer its loaded element to the
+    // working widget during the broken-state transition.
     latestProbe().dispatchEvent(new Event('load'));
     settleAllProbes();
 
@@ -331,11 +328,8 @@ describe('Image interaction behavior', () => {
     });
 
     expect(getImg(view)).toBeNull();
-    // Resolving the recovery probe flips `broken: false`, which rebuilds
-    // into `renderWorking()` — which, under the native-broken-icon fix,
-    // itself starts a *fresh* probe before mounting a real `<img>` (never
-    // trusting the just-recovered URL blindly). A second settle pass
-    // resolves that follow-up probe too.
+    // The confirmed recovery can transfer its loaded element to the
+    // working widget during the broken-state transition.
     latestProbe().dispatchEvent(new Event('load'));
     settleAllProbes();
 
@@ -924,11 +918,8 @@ describe('Image click behavior', () => {
     view.dispatch({
       changes: { from: altStart, to: altStart + 'Mountain view'.length, insert: 'Updated alt' },
     });
-    // Resolving the recovery probe flips `broken: false`, which rebuilds
-    // into `renderWorking()` — which, under the native-broken-icon fix,
-    // itself starts a *fresh* probe before mounting a real `<img>` (never
-    // trusting the just-recovered URL blindly). A second settle pass
-    // resolves that follow-up probe too.
+    // The confirmed recovery can transfer its loaded element to the
+    // working widget during the broken-state transition.
     latestProbe().dispatchEvent(new Event('load'));
     settleAllProbes();
     expect(getImg(view)?.getAttribute('alt')).toBe('Updated alt');
@@ -1664,9 +1655,7 @@ describe('Broken image fallback', () => {
     // representation — at which point the real, visible <img> is
     // constructed for a URL already known to load.
     probe.dispatchEvent(new Event('load'));
-    // The now-recovered widget's own renderWorking() starts a fresh probe
-    // of its own before mounting a real <img> — see settleAllProbes's doc
-    // comment.
+    // A synchronously mounted replacement consumes the confirmed element.
     settleAllProbes();
 
     expect(view.dom.querySelector('.cm-invalid-embed__content')).toBeNull();
@@ -2702,6 +2691,33 @@ describe('media projection invalidation', () => {
 
 
 describe('image load lifetime', () => {
+  it('reuses the successful recovery element for only the recovering occurrence', () => {
+    const view = mountView(IMAGE_MD);
+    const siblingView = mountView(IMAGE_MD);
+    try {
+      const sibling = getImg(siblingView);
+      getImg(view)!.dispatchEvent(new Event('error'));
+      const recovery = latestProbe();
+      expect(getImg(view)).toBeNull();
+      expect(view.dom.contains(recovery)).toBe(false);
+      const count = capturedProbes.length;
+      const setSrc = vi.spyOn(recovery, 'src', 'set');
+      try {
+        recovery.dispatchEvent(new Event('load'));
+        expect(getImg(view)).toBe(recovery);
+        expect(getImg(siblingView)).toBe(sibling);
+        expect(capturedProbes).toHaveLength(count);
+        expect(setSrc).not.toHaveBeenCalled();
+        expect(getImageUiState(view.state, 0).broken).toBe(false);
+        expect(view.state.doc.toString()).toBe(IMAGE_MD);
+      } finally { setSrc.mockRestore(); }
+      recovery.dispatchEvent(new Event('error'));
+      expect(getImageUiState(view.state, 0).broken).toBe(true);
+      expect(getImageUiState(siblingView.state, 0).broken).toBe(false);
+    } finally { view.destroy(); siblingView.destroy(); }
+  });
+
+
   it('promotes the loaded detached element without reassigning its source', () => {
     let url = 'app://vault/first.jpg';
     const doc = 'Before\n\n![Alt](Assets/image.jpg)\n\nAfter';
