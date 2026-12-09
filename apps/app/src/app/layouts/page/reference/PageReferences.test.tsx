@@ -152,8 +152,9 @@ function setup(
   } as unknown as TaskOperations;
   const onRequestReveal = vi.fn();
   const displayStore = ReferencesDisplayStore.empty(new InMemoryVaultFileSystem(), ROOT);
-  // References are hidden until the user chooses Show (ADR-053); most tests exercise the shown section.
+  // Most rendering tests exercise visible, expanded references explicitly.
   displayStore.setHidden(pageId, false);
+  displayStore.setCollapsed(pageId, false);
 
   const view = render(
     <PageReferences
@@ -835,13 +836,16 @@ describe('PageReferences: saved display preferences (ADR-052)', () => {
     expect(displayStore.getHidden('other')).toBeUndefined();
   });
 
-  it('toggling writes the collapse to the store, and a saved collapse is restored on mount', () => {
+  it('starts collapsed by default and restores explicit expansion on mount', () => {
     const { displayStore } = setup(withReference);
+    act(() => displayStore.setCollapsed('target', true));
+    expect(heading()).toHaveTextContent('1 Reference');
+    expect(document.querySelectorAll('.reference__entry')).toHaveLength(0);
 
     fireEvent.click(heading()!);
 
-    expect(displayStore.isCollapsed('target')).toBe(true);
-    expect(document.querySelectorAll('.reference__entry')).toHaveLength(0);
+    expect(displayStore.isCollapsed('target')).toBe(false);
+    expect(document.querySelectorAll('.reference__entry')).toHaveLength(1);
 
     cleanup();
     // A later mount of the same note (a note switch, or a restart that reloaded the store).
@@ -856,7 +860,7 @@ describe('PageReferences: saved display preferences (ADR-052)', () => {
         onRequestReveal={vi.fn()}
       />
     );
-    expect(document.querySelectorAll('.reference__entry')).toHaveLength(0);
+    expect(document.querySelectorAll('.reference__entry')).toHaveLength(1);
     expect(heading()).toHaveTextContent('1 Reference');
   });
 
@@ -899,6 +903,7 @@ describe('PageReferences: Show references automatically', () => {
 
     expect(localStorage.getItem(AUTO_KEY)).toBeNull();
     expect(heading()).toHaveTextContent('1 Reference');
+    expect(document.querySelectorAll('.reference__entry')).toHaveLength(0);
   });
 
   it('does not show a page with no references automatically', () => {

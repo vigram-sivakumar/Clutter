@@ -12,7 +12,7 @@ import type { VaultFileSystem } from '../../vault/providers/VaultFileSystem';
  * - `hidden`: `true` = the user chose Hide references (never shown); `false` = the user chose Show references (shown even
  *   when empty); absent = no choice, which is hidden — or shown automatically when the note has references and the app-wide
  *   Show references automatically setting is on (ADR-060, amending ADR-053). A choice is always kept as stored.
- * - `collapsed` is only ever stored as `true` (absent = expanded).
+ * - `collapsed` is only ever stored as `false` (absent = collapsed; legacy `true` means default).
  */
 export interface ReferencesDisplayEntry {
   readonly hidden?: boolean;
@@ -110,9 +110,9 @@ export class ReferencesDisplayStore {
     return this.entries.get(pageId)?.hidden;
   }
 
-  /** Whether the section is collapsed — `false` (expanded) when never toggled. */
+  /** Whether the section is collapsed — `true` (collapsed) when never toggled. */
   isCollapsed(pageId: string): boolean {
-    return this.entries.get(pageId)?.collapsed === true;
+    return this.entries.get(pageId)?.collapsed !== false;
   }
 
   /** Records the user's explicit Hide (`true`) or Show (`false`) choice. Leaves `collapsed` untouched. */
@@ -120,9 +120,9 @@ export class ReferencesDisplayStore {
     this.update(pageId, (entry) => ({ ...entry, hidden }));
   }
 
-  /** Records the section's expansion. Leaves `hidden` untouched; expanded is the default, so it is not stored. */
+  /** Records the section's expansion. Leaves `hidden` untouched; collapsed is the default, so it is not stored. */
   setCollapsed(pageId: string, collapsed: boolean): void {
-    this.update(pageId, ({ collapsed: _previous, ...rest }) => (collapsed ? { ...rest, collapsed: true } : rest));
+    this.update(pageId, ({ collapsed: _previous, ...rest }) => (collapsed ? rest : { ...rest, collapsed: false }));
   }
 
   /** Forgets a page's preferences — the page-delete counterpart, like `FoldStateStore.clear`. */
@@ -194,7 +194,7 @@ function parseEntry(raw: unknown): ReferencesDisplayEntry | null | undefined {
 
   const entry = {
     ...(hidden !== undefined && { hidden }),
-    ...(collapsed === true && { collapsed: true as const }),
+    ...(collapsed === false && { collapsed: false as const }),
   };
 
   return Object.keys(entry).length === 0 ? null : entry;

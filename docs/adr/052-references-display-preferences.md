@@ -78,3 +78,7 @@ Its guarantee is the same best-effort posture ADR-033 accepted for fold state:
 ## Amendment (ADR-053, product decision, Vigram, 2026-10-13): hidden by default
 
 The automatic mode is removed. A note with no saved entry now has its References section **hidden**, even when it has references; only an explicit "Show references" (`hidden: false`) displays it (with a `0 References` header when empty). `hidden: true` is still read and means hidden, so existing vaults need no migration; `hidden` is no longer a meaningful tri-state. The storage shape, expansion preference, menu action and label rule are unchanged. The menu's trailing count badge still shows the reference count, so references stay discoverable while hidden.
+
+## Amendment (2026-12-09): collapsed by default
+
+Owner-approved expansion default reversal. The current visibility rule (ADR-060, automatic setting and explicit Show/Hide choices) is unchanged. A visible References section starts collapsed when no expansion preference exists; its count remains visible. Explicit expansion is persisted as `collapsed: false`; collapsing removes the field, leaving visibility untouched. Legacy `collapsed: true` entries are read as the new default and omitted on subsequent writes. Existing notes with no saved expansion choice now start collapsed, as approved. No migration of note files, new workspace key, indexing change, or new state owner is required. Newly arriving references update the count without changing the expansion preference.

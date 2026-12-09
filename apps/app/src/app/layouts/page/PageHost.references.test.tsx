@@ -183,9 +183,12 @@ async function show(
   { shown = true }: { shown?: boolean } = {}
 ): Promise<void> {
   await open();
-  // References are hidden until the user chooses Show (ADR-053).
+  // Most integration tests exercise the explicitly shown and expanded section.
   const id = application.workspace.activePageId;
-  if (shown && id) application.referencesDisplayStore.setHidden(id, false);
+  if (shown && id) {
+    application.referencesDisplayStore.setHidden(id, false);
+    application.referencesDisplayStore.setCollapsed(id, false);
+  }
   render(<AppLayout application={application} />);
   await flush();
 }
@@ -436,6 +439,12 @@ describe('PageHost: Show references automatically', () => {
 
     expect(section()).not.toBeNull();
     expect(application.referencesDisplayStore.getHidden('note-1')).toBeUndefined(); // shown without saving anything
+    expect(application.referencesDisplayStore.isCollapsed('note-1')).toBe(true);
+    expect(section()).toHaveTextContent('1 Reference');
+    expect(section()!.querySelectorAll('.reference__entry')).toHaveLength(0);
+    fireEvent.click(screen.getByText('1 Reference'));
+    expect(section()!.querySelectorAll('.reference__entry')).toHaveLength(1);
+    expect(application.referencesDisplayStore.isCollapsed('note-1')).toBe(false);
   });
 
   it('shows a daily note\'s section the same way', async () => {
@@ -444,6 +453,8 @@ describe('PageHost: Show references automatically', () => {
     await open(application, page.id);
 
     expect(section()).not.toBeNull();
+    expect(application.referencesDisplayStore.isCollapsed(page.id)).toBe(true);
+    expect(section()!.querySelectorAll('.reference__entry')).toHaveLength(0);
   });
 
   it.each(['note', 'daily note'] as const)('does not show a %s with no references automatically', async (kind) => {

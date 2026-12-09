@@ -20,18 +20,18 @@ async function persisted(fileSystem: InMemoryVaultFileSystem): Promise<Record<st
 }
 
 describe('ReferencesDisplayStore — load()', () => {
-  it('a vault with no workspace.json starts with the defaults: automatic visibility, expanded', async () => {
+  it('a vault with no workspace.json starts with the defaults: automatic visibility, collapsed', async () => {
     const store = await reload(new InMemoryVaultFileSystem());
 
     expect(store.getHidden('p1')).toBeUndefined();
-    expect(store.isCollapsed('p1')).toBe(false);
+    expect(store.isCollapsed('p1')).toBe(true);
   });
 
   it('the reserved seed content ({}) starts with the defaults', async () => {
     const store = await reload(new InMemoryVaultFileSystem({ [WORKSPACE_PATH]: '{}' }));
 
     expect(store.getHidden('p1')).toBeUndefined();
-    expect(store.isCollapsed('p1')).toBe(false);
+    expect(store.isCollapsed('p1')).toBe(true);
   });
 
   it('malformed JSON is discarded with a warning — never throws', async () => {
@@ -62,6 +62,7 @@ describe('ReferencesDisplayStore — load()', () => {
           referencesDisplay: {
             hiddenAndCollapsed: { hidden: true, collapsed: true },
             shown: { hidden: false },
+            expanded: { collapsed: false },
             bad: { hidden: 'yes' },
             empty: {},
           },
@@ -72,7 +73,9 @@ describe('ReferencesDisplayStore — load()', () => {
     expect(store.getHidden('hiddenAndCollapsed')).toBe(true);
     expect(store.isCollapsed('hiddenAndCollapsed')).toBe(true);
     expect(store.getHidden('shown')).toBe(false);
-    expect(store.isCollapsed('shown')).toBe(false);
+    expect(store.isCollapsed('shown')).toBe(true);
+    expect(store.isCollapsed('expanded')).toBe(false);
+    expect(store.isCollapsed('empty')).toBe(true);
     expect(store.getHidden('bad')).toBeUndefined();
     expect(store.getHidden('empty')).toBeUndefined();
     expect(warn).toHaveBeenCalledTimes(1);
@@ -81,15 +84,15 @@ describe('ReferencesDisplayStore — load()', () => {
 });
 
 describe('ReferencesDisplayStore — preferences', () => {
-  it('visibility and expansion are independent: hiding then showing restores the saved collapse', async () => {
+  it('visibility and expansion are independent: hiding then showing restores the saved expansion', async () => {
     const fileSystem = new InMemoryVaultFileSystem();
     const store = await reload(fileSystem);
 
-    store.setCollapsed('p1', true);
+    store.setCollapsed('p1', false);
     store.setHidden('p1', true);
     store.setHidden('p1', false);
 
-    expect(store.isCollapsed('p1')).toBe(true);
+    expect(store.isCollapsed('p1')).toBe(false);
     expect(store.getHidden('p1')).toBe(false);
   });
 
@@ -111,23 +114,23 @@ describe('ReferencesDisplayStore — preferences', () => {
     store.setCollapsed('p1', true);
 
     expect(store.getHidden('p2')).toBeUndefined();
-    expect(store.isCollapsed('p2')).toBe(false);
+    expect(store.isCollapsed('p2')).toBe(true);
   });
 
   it('stores only non-default values and survives a restart', async () => {
     const fileSystem = new InMemoryVaultFileSystem();
     const store = await reload(fileSystem);
 
-    store.setCollapsed('p1', true);
+    store.setCollapsed('p1', false);
     store.setHidden('p2', false);
     await flush();
 
     expect(await persisted(fileSystem)).toEqual({
-      referencesDisplay: { p1: { collapsed: true }, p2: { hidden: false } },
+      referencesDisplay: { p1: { collapsed: false }, p2: { hidden: false } },
     });
 
     const restarted = await reload(fileSystem);
-    expect(restarted.isCollapsed('p1')).toBe(true);
+    expect(restarted.isCollapsed('p1')).toBe(false);
     expect(restarted.getHidden('p1')).toBeUndefined();
     expect(restarted.getHidden('p2')).toBe(false);
   });
@@ -136,8 +139,8 @@ describe('ReferencesDisplayStore — preferences', () => {
     const fileSystem = new InMemoryVaultFileSystem();
     const store = await reload(fileSystem);
 
-    store.setCollapsed('p1', true);
     store.setCollapsed('p1', false);
+    store.setCollapsed('p1', true);
     await flush();
 
     expect(await persisted(fileSystem)).toEqual({ referencesDisplay: {} });
@@ -148,7 +151,7 @@ describe('ReferencesDisplayStore — preferences', () => {
     const listener = vi.fn();
     store.subscribe(listener);
 
-    store.setCollapsed('p1', false);
+    store.setCollapsed('p1', true);
 
     expect(listener).not.toHaveBeenCalled();
   });
