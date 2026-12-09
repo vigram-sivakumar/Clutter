@@ -33,9 +33,9 @@ import type { TableCommand } from './tableCommands';
 import { bookmark, restoredSelectionTransition, semanticCreationSource, tableSelectionTransition, type SelectionBookmark } from './tableSelectionHistory';
 import { arrowInteraction, extendInteraction, focusCell, isValidCell, noInteraction, selectionBounds, tabInteraction,
   type Direction, type TableInteraction } from './tableInteraction';
-import { clearSelectedCommand, pasteSelectedCommand, readGrid, readScalarCell, selectedGrid, writeGrid, type Grid } from './tableClipboard';
+import { clearSelectedCommand, pasteSelectedCommand, selectedGrid, writeGrid, type Grid } from './tableClipboard';
 import { captureClipboard } from '@shared/helpers/clipboardSnapshot';
-import { decodeClipboardHtml } from '../paste/htmlToMarkdown';
+import { representationsFromSnapshot } from '../paste/clipboardRepresentations';
 import { describeClipboard, traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import { createPastedTable } from './tableCreatePaste';
 import { TableDragSelection } from './tableDragSelection';
@@ -737,8 +737,10 @@ export class TableCellEditor {
       const files = clipboard.files;
       if (files.length) this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSkipped?.(
         files.map(file => file.name || 'file'), 'target');
-      const html = decodeClipboardHtml(clipboard.html);
-      const grid = readGrid(clipboard, !editing, html);
+      const input = representationsFromSnapshot(clipboard);
+      const decoded = input.grid('cell');
+      const scalar = !editing && !decoded ? input.scalar() : null;
+      const grid = decoded?.grid ?? (scalar ? [[scalar.markdown]] : null);
       traceClipboard('table.decode', () => ({ editing, grid: grid ? { rows: grid.length, columns: grid[0]?.length ?? 0 } : null }));
       // A one-cell clipboard payload is text when a caret is active,
       // even when the source supplied Clutter MIME or a one-cell HTML
@@ -746,7 +748,7 @@ export class TableCellEditor {
       // In caret-free selection mode a scalar still replaces the cell.
       if (editing && this.nested && this.active &&
         (!grid || (grid.length === 1 && grid[0]?.length === 1))) {
-        const text = grid ? grid[0]![0]! : readScalarCell(clipboard, false, html)?.markdown ?? '';
+        const text = grid ? grid[0]![0]! : input.scalar(false)?.markdown ?? '';
         if (text !== '') this.nested.dispatch({
           // Both scalar and grid readers return raw cell source. Decode
           // exactly once before the logical input filter encodes it.
