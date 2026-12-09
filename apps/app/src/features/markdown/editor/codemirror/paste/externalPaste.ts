@@ -25,11 +25,6 @@ import type { EditorState } from '@codemirror/state';
 
 const normalizeNewlines = (text: string): string => text.replace(/\r\n?/g, '\n');
 
-/** Compatibility entry for callers/tests predating the shared boundary. */
-export function recordInternalClipboardText(text: string): void {
-  recordClipboardText(text, 'source');
-}
-
 const FENCE_OPEN = /^( *)(`{3,}|~{3,})/;
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])(?:[ \t]|$)/;
 /** A task marker whose brackets an exporter backslash-escaped (`- \\[ \\] Task`), which Markdown reads as literal text, not a task. */

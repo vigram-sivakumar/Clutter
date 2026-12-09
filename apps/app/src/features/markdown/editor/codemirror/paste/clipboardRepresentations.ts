@@ -45,14 +45,12 @@ export interface ClipboardRepresentations {
  * feedback or writes. Alternative MIME flavors are never concatenated.
  * Cell targets may admit leading empty columns, but ambiguous prose
  * is never turned into a grid merely because it contains a tab. */
-export function decodeClipboardRepresentations(data: ClipboardReader,
-  decodedHtml?: ClipboardHtml): ClipboardRepresentations {
-  return representationsFromSnapshot(captureClipboard(data), decodedHtml);
+export function decodeClipboardRepresentations(data: ClipboardReader): ClipboardRepresentations {
+  return representationsFromSnapshot(captureClipboard(data));
 }
 
-export function representationsFromSnapshot(snapshot: ClipboardSnapshot,
-  decodedHtml?: ClipboardHtml): ClipboardRepresentations {
-  let html = decodedHtml;
+export function representationsFromSnapshot(snapshot: ClipboardSnapshot): ClipboardRepresentations {
+  let html: ClipboardHtml | undefined;
   let internal: ClipboardGrid | null | undefined;
   let standalone: string[][] | null | undefined;
   let cellGrid: string[][] | null | undefined;

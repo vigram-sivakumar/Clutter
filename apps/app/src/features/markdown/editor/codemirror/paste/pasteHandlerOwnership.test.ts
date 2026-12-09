@@ -50,7 +50,24 @@ describe('paste handler ownership', () => {
     }
   });
 
-  it('classification is the only place that reads the clipboard to choose a strategy: strategies take what it classified', () => {
+  it('only the root classifier and cell controller capture editor clipboard data', () => {
+    const owners = files.filter(file => /\bcaptureClipboard\(/.test(file.code)).map(file => file.path).sort();
+    // The decoder convenience entry is used by tests; event adapters
+    // capture once and pass the already captured snapshot.
+    expect(owners).toEqual([
+      'codemirror/paste/clipboardRepresentations.ts',
+      'codemirror/paste/pasteClassification.ts',
+      'codemirror/table-engine/tableCellEditor.ts',
+    ]);
+    const grid = files.find(file => file.path === 'codemirror/table-engine/tableClipboard.ts')!.code;
+    expect(grid).not.toMatch(/\b(?:readGrid|readScalarCell|readClipboardGrid|readHtmlGrid|decodeClipboardRepresentations)\b/);
+    const root = files.find(file => file.path === 'codemirror/paste/pasteClassification.ts')!.code;
+    const cell = files.find(file => file.path === 'codemirror/table-engine/tableCellEditor.ts')!.code;
+    expect(root).toContain('chooseDocumentRepresentation(');
+    expect(cell).toContain('chooseCellRepresentation(');
+  });
+
+  it('execution strategies consume decoded content, never reread clipboard data', () => {
     for (const path of ['codemirror/table-engine/tableCreatePaste.ts', 'codemirror/paste/assetPaste.ts']) {
       const code = files.find((file) => file.path === path)!.code;
 
