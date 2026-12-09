@@ -67,3 +67,19 @@ export function lineOwnsListIndent(state: EditorState, item: SyntaxNode, line: L
   return firstNonWhitespaceOffset(line.text) >= requiredColumn;
 }
 
+/** Last definitely owned nonblank line inside the parsed item. A
+ * detached trailing suffix may be independent prose, but an intervening
+ * lazy line followed by genuine descendants is ambiguous: keep that
+ * prefix intact until list editing can reconcile its structural intent.
+ * This is source ownership, not a fold or presentation range.
+ */
+export function lastOwnedListLine(state: EditorState, item: SyntaxNode): number {
+  const first = state.doc.lineAt(item.from).number;
+  const last = state.doc.lineAt(item.to - 1).number;
+  let owned = first;
+  for (let n = first + 1; n <= last; n++) {
+    const line = state.doc.line(n);
+    if (line.text.trim() && lineOwnsListIndent(state, item, line)) owned = n;
+  }
+  return owned;
+}

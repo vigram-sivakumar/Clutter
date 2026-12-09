@@ -20,11 +20,54 @@ function sourceUnits(state: EditorState): string[] {
 }
 
 describe('semantic block source ranges (portable candidate)', () => {
-  it('uses paragraph syntax rather than physical lines or blank gaps', () => {
+  it('uses physical prose lines, not parser paragraph grouping or blank gaps', () => {
     const state = parsed('First paragraph\ncontinued here\n\nSecond paragraph');
-    expect(sourceUnits(state)).toEqual(['First paragraph\ncontinued here', 'Second paragraph']);
+    expect(sourceUnits(state)).toEqual(['First paragraph', 'continued here', 'Second paragraph']);
     const blank = state.doc.line(3).from;
     expect(semanticBlockSpan(state, blank, blank)).toBeNull();
+  });
+
+  it('keeps a long physical line as one unit regardless of visual wrapping', () => {
+    const text = 'Long line '.repeat(100);
+    expect(sourceUnits(parsed(text + '\nAfter'))).toEqual([text, 'After']);
+  });
+
+  it.each([String.fromCharCode(92), '  '])('joins parsed explicit hard breaks (%s) but not ordinary newlines', marker => {
+    const joined = 'First' + marker + '\nSecond';
+    expect(sourceUnits(parsed(joined + '\nThird'))).toEqual([joined, 'Third']);
+  });
+
+  it.each(['**First\nSecond**', '*First\nSecond*', '`First\nSecond`'])(
+    'does not cut spanning inline syntax (%s)', joined => {
+      expect(sourceUnits(parsed(joined + '\nThird'))).toEqual([joined, 'Third']);
+    },
+  );
+
+  it('splits detached lazy prose without requiring a media occurrence', () => {
+    const state = parsed('1. this is here\nThis is different line\nThis is last line');
+    expect(sourceUnits(state)).toEqual(['1. this is here', 'This is different line', 'This is last line']);
+    expect(semanticBlocks(state)?.map(block => block.kind)).toEqual(['ListItem', 'Paragraph', 'Paragraph']);
+    const line = state.doc.line(2);
+    const range = semanticBlockSpan(state, line.from, line.to);
+    expect(range?.main.from).toBe(line.from);
+    expect(range?.main.to).toBe(line.to);
+  });
+
+  it('preserves genuine descendants before splitting a detached suffix', () => {
+    const parent = '1. Parent\n    Indented continuation\n    - Nested item';
+    expect(sourceUnits(parsed(parent + '\nDetached\nAnother'))).toEqual([parent, 'Detached', 'Another']);
+  });
+
+  it('does not split the list item across protected inline syntax', () => {
+    const parent = '- **First\nSecond**';
+    expect(sourceUnits(parsed(parent + '\nDetached'))).toEqual([parent, 'Detached']);
+  });
+
+  it('keeps existing quote, heading and code ownership intact', () => {
+    const quote = '> First\n> Second';
+    const heading = 'Heading\n=======';
+    const code = '~~~\nFirst\nSecond\n~~~';
+    expect(sourceUnits(parsed([quote, heading, code].join('\n\n')))).toEqual([quote, heading, code]);
   });
 
   it('includes nested list content once under its top-level item', () => {

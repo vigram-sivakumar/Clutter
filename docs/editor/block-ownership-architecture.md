@@ -104,3 +104,10 @@ The source partition must cover every non-whitespace byte exactly once. Ordinary
 7. User local typecheck, regression and manual acceptance. No regression run by assistant, no main merge.
 
 Known constraints: source-only audit, no local runtime measurements; exact screenshot source unavailable; adjacent consumers need targeted review. Do not claim implementation or exhaustive coverage. No production code altered by this checkpoint.
+
+
+## Step 3A — canonical physical-line partition (2026-12-09)
+
+Evolve semanticBlockRanges in place. sourceLineBoundaries is a source-only boundary-fact helper (not a second partition or selection owner): traverses parsed text/task containers, records parsed hard breaks and protects any multiline child construct; standalone media keep their exact physical line. The resolver emits one unit per ordinary physical line, joins explicit hard breaks and protected cross-line syntax, leaves blanks outside units, and retains whole atomic and quote/heading units. For ListItem reuse listLineOwnership through lastOwnedListLine and split detached trailing prose even with no media, extending the owned prefix when parsed syntax spans its boundary. If detached text is followed by genuine owned descendants, conservatively retain that ambiguous prefix; no invented reparenting. Existing tab/marker content-column policy unchanged. Existing cache, coverage/fold checks and native selection unchanged. Added fixtures for reported ordinary/list cases, wrapping, hard breaks, spanning inline syntax, nested lists, quote/heading/code. Prior paragraph-grouping fixture updated deliberately.
+
+Checkpoint only: list editing's separate descendant threshold, spacing hard-break/group rules, paste-context ancestry, pending-break presentation and downstream operation/normalizer invariants still require reconciliation in Step 3B/4/5. In particular source boundary changes are visible immediately to existing semantic consumers; do not claim all operations or clipboard admission verified. No runtime, typecheck, regression, CSS, grammar or main merge. Source-only changes and tests written, not run.
