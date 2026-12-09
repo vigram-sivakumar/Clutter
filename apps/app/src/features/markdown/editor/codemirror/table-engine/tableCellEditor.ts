@@ -36,7 +36,7 @@ import { arrowInteraction, extendInteraction, focusCell, isValidCell, noInteract
 import { clearSelectedCommand, pasteSelectedCommand, selectedGrid, writeGrid, type Grid } from './tableClipboard';
 import { captureClipboard } from '@shared/helpers/clipboardSnapshot';
 import { clipboardWithinLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
-import { reportClipboardRejection } from '../paste/assetPaste';
+import { reportClipboardRejection } from '../paste/clipboardFeedback';
 import { representationsFromSnapshot } from '../paste/clipboardRepresentations';
 import { chooseCellRepresentation } from '../paste/clipboardRepresentationPolicy';
 import { dispatchClipboardTransaction } from '../paste/clipboardTransaction';

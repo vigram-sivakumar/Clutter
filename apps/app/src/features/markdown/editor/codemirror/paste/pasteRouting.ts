@@ -1,7 +1,8 @@
 import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
-import { embedPasted, reportClipboardRejection, type PasteAssets } from './assetPaste';
+import { embedPasted, type PasteAssets } from './assetPaste';
+import { reportClipboardRejection } from './clipboardFeedback';
 import { classifyPaste } from './pasteClassification';
 import { insertRichMarkdown } from './rootPasteTransaction';
 import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
