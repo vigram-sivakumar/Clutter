@@ -11,7 +11,8 @@ import { CLUTTER_TABLE_MIME as TABLE_MIME } from '@shared/helpers/clipboardSnaps
 export type Grid = readonly (readonly string[])[];
 type ClipboardReader = Pick<DataTransfer, 'getData'>;
 type ClipboardWriter = Pick<DataTransfer, 'setData'>;
-const MAX_CELLS = 100_000;
+import { checkSize, externalCell, parseTsv, rectangular, readStandaloneTsv } from '../paste/clipboardTextTables';
+export { externalCell, parseTsv } from '../paste/clipboardTextTables';
 
 export function selectedGrid(model: TableModel, interaction: TableInteraction): string[][] | null {
   const rows = [model.header, ...model.rows];
@@ -25,29 +26,6 @@ export function clearSelectedCommand(model: TableModel, interaction: TableIntera
   if (!bounds) return null;
   return { kind: 'paste', row: bounds.top, col: bounds.left,
     grid: Array.from({ length: bounds.bottom - bounds.top + 1 }, () => Array<string>(bounds.right - bounds.left + 1).fill('')) };
-}
-
-function checkSize(rows: number, cols: number): void {
-  if (rows < 1 || cols < 1 || rows * cols > MAX_CELLS) throw new TableEngineError('Invalid or oversized clipboard grid');
-}
-
-function rectangular(raw: unknown): string[][] {
-  if (!Array.isArray(raw) || !raw.every(row => Array.isArray(row) && row.every(cell => typeof cell === 'string'))) {
-    throw new TableEngineError('Malformed clipboard grid');
-  }
-  const rows = raw as string[][];
-  const width = rows.reduce((max, row) => Math.max(max, row.length), 0);
-  checkSize(rows.length, width);
-  return rows.map(row => Array.from({ length: width }, (_, col) => row[col] ?? ''));
-}
-
-/** Escape only unescaped pipes; keep existing Markdown escapes intact.
- * Actual line breaks become BR tags at the single-line storage boundary.
- */
-export function externalCell(text: string, trim = true): string {
-  const escaped = text.replace(/\r\n?|\n/g, '<br>').replace(/(\\*)\|/g,
-    (_match, slash: string) => slash + (slash.length % 2 === 0 ? '\\|' : '|'));
-  return trim ? escaped.trim() : escaped;
 }
 
 /** A scalar paste can preserve the same inline Markdown the prose HTML
@@ -69,39 +47,6 @@ export function readScalarCell(data: ClipboardReader, trim = true): { source: 'h
   }
   const text = data.getData('text/plain');
   return text !== '' ? { source: 'text', markdown: externalCell(text, trim) } : null;
-}
-
-/** Quoted spreadsheet TSV. Preserve empty edge cells and quoted tabs/newlines;
- * a final record separator is not an extra row.
- */
-export function parseTsv(text: string): string[][] {
-  const input = text.replace(/\r\n?/g, '\n');
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let value = '';
-  let quoted = false;
-  let closed = false;
-  for (let i = 0; i < input.length; i++) {
-    const ch = input[i]!;
-    if (quoted) {
-      if (ch === '"') {
-        if (input[i + 1] === '"') { value += '"'; i++; }
-        else { quoted = false; closed = true; }
-      } else value += ch;
-    } else if (ch === '\t' || ch === '\n') {
-      row.push(value); value = ''; closed = false;
-      if (ch === '\n') { rows.push(row); row = []; }
-    } else if (ch === '"' && value === '' && !closed) quoted = true;
-    else {
-      if (closed) throw new TableEngineError('Malformed quoted TSV field');
-      value += ch;
-    }
-  }
-  if (quoted) throw new TableEngineError('Unclosed quoted TSV field');
-  if (row.length || value !== '' || closed || !input.endsWith('\n')) {
-    row.push(value); rows.push(row);
-  }
-  return rectangular(rows);
 }
 
 function tsvField(value: string): string {
@@ -157,12 +102,6 @@ export interface ClipboardGrid {
   readonly grid: string[][];
 }
 
-/** Root paste excludes indented blocks and mixed prose from spreadsheet detection. */
-function rootTabularText(text: string): boolean {
-  const lines = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n');
-  return lines.every(line => line.includes('\t')) && !lines.every(line => line.startsWith('\t'));
-}
-
 export function readClipboardGrid(data: ClipboardReader, allowScalar: boolean, root = false): ClipboardGrid | null {
   const internal = data.getData(TABLE_MIME);
   if (internal) {
@@ -181,7 +120,10 @@ export function readClipboardGrid(data: ClipboardReader, allowScalar: boolean, r
     if (grid) return { source: 'html', grid };
   }
   const text = data.getData('text/plain');
-  if (text.includes('\t') && (!root || rootTabularText(text))) return { source: 'text', grid: parseTsv(text).map(row => row.map(cell => externalCell(cell))) };
+  if (text.includes('\t')) {
+    const grid = root ? readStandaloneTsv(text) : parseTsv(text).map(row => row.map(cell => externalCell(cell)));
+    if (grid) return { source: 'text', grid };
+  }
   if (allowScalar) {
     const scalar = readScalarCell(data);
     if (scalar) return { source: scalar.source, grid: [[scalar.markdown]] };
