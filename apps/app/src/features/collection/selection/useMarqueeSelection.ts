@@ -33,8 +33,8 @@ const intersects = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a
  *
  * Attach `ref` to the body's root element. The press itself is listened for on the root's SCROLL CONTAINER — the full
  * surface the collection sits on — so the empty gutters to the left and right of the content start a marquee too,
- * not just the content-width box; a press outside the root counts only within the root's own vertical extent (the
- * page header above it, and the scrollbar, never start one). The rectangle is a plain element in `document.body` (below menus and
+ * not just the content-width box; bare shared page padding below the collection also counts. The
+ * page header above it, unrelated elements and the scrollbar never start one. The rectangle is a plain element in `document.body` (below menus and
  * dialogs, `pointer-events: none`), moved directly rather than through React, so dragging never re-renders the body.
  * The rectangle is anchored in the scroll container's CONTENT, so scrolling — by wheel or by the edge auto-scroll
  * while the pointer rests near the edge or beyond it — grows it correctly. Tracking is document-wide, so the
@@ -72,9 +72,15 @@ export function useMarqueeSelection(selection: CollectionSelection): {
       return;
     }
     if (!root.contains(target)) {
-      // The gutters: empty surface beside the content, within the content's own vertical extent.
+      // Gutters beside the collection and the bare shared scroller
+      // padding below its body. Do not expand the selectable item
+      // scope or claim any other page section.
       const bounds = root.getBoundingClientRect();
-      if (event.clientY < bounds.top || event.clientY > bounds.bottom) {
+      const body = root.closest('.page__body');
+      const pagePadding = target === surface && surface.matches('.page__content') &&
+        !!body && body.parentElement === surface &&
+        event.clientY >= body.getBoundingClientRect().bottom;
+      if (event.clientY < bounds.top || (event.clientY > bounds.bottom && !pagePadding)) {
         return;
       }
       // A press on the scroll container's own scrollbar scrolls it.

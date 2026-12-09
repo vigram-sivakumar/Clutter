@@ -86,7 +86,7 @@ describe('TasksCollectionBody', () => {
     expect(container.querySelectorAll('.section-header[data-section="overdue"]')).toHaveLength(1);
     expect(container.querySelectorAll('.task-row__due.is-overdue')).toHaveLength(0);
     expect([...container.querySelectorAll('.task-title')].map((node) => node.textContent)).toEqual(['Alpha', 'Zebra', 'Future', 'No date']);
-    expect(container.querySelectorAll('.collection__bottom-spacer')).toHaveLength(1);
+    expect(container.querySelectorAll('.collection__bottom-spacer')).toHaveLength(0);
     expect(container.querySelector('.task-row__due')).toBeNull();
     expect(container.querySelector('.collection-table')).toBeNull();
     expect(container.querySelector('.collection-list')).not.toBeNull();
@@ -116,7 +116,7 @@ describe('TasksCollectionBody', () => {
     expect(headers).toHaveLength(3);
     expect(headers[2]).toHaveTextContent('No date');
     expect([...container.querySelectorAll('.task-title')].map((node) => node.textContent)).toEqual(expected);
-    expect(container.querySelectorAll('.collection__bottom-spacer')).toHaveLength(1);
+    expect(container.querySelectorAll('.collection__bottom-spacer')).toHaveLength(0);
   });
 
   it.each([
@@ -322,7 +322,7 @@ describe('TasksCollectionBody', () => {
     expect(getByText('Plan trip')).not.toBeNull();
     expect(
       container.querySelector('.collection__bottom-spacer')
-    ).not.toBeNull();
+    ).toBeNull();
     expect(
       container.querySelector('.collection-entry__trailing')
     ).toHaveTextContent('20 August');
@@ -489,7 +489,7 @@ describe('TasksCollectionBody', () => {
   });
 
   it.each(['tasks-unscheduled', 'tasks-all'] as const)(
-    '%s ends with the shared collection__bottom-spacer, once',
+    '%s leaves scroll clearance to the shared Page container',
     (view) => {
       const { container } = render(
         <TasksCollectionBody
@@ -504,14 +504,12 @@ describe('TasksCollectionBody', () => {
       const spacers = container.querySelectorAll(
         '.collection__content > .collection__bottom-spacer'
       );
-      expect(spacers).toHaveLength(1);
-      expect(
-        container.querySelector('.collection__content')!.lastElementChild
-      ).toBe(spacers[0]);
+      expect(spacers).toHaveLength(0);
+      expect(container.querySelector('.collection__content')).not.toBeNull();
     }
   );
 
-  it('keeps the spacer on an empty tasks-all page too', () => {
+  it('leaves scroll clearance to Page on an empty tasks-all page too', () => {
     const { container } = render(
       <TasksCollectionBody
         view="tasks-all"
@@ -524,7 +522,7 @@ describe('TasksCollectionBody', () => {
 
     expect(
       container.querySelectorAll('.collection__bottom-spacer')
-    ).toHaveLength(1);
+    ).toHaveLength(0);
   });
 
   describe('the All tasks collection follows the shared Configure state', () => {
@@ -975,7 +973,7 @@ describe('TasksCollectionBody', () => {
       );
 
     it.each(VIEWS)(
-      '%s: draws its dataset as generic CollectionDataList rows, with the bottom spacer',
+      '%s: draws its dataset as generic CollectionDataList rows, without a local spacer',
       (view) => {
         const { container } = render(
           <TasksCollectionBody
@@ -990,7 +988,7 @@ describe('TasksCollectionBody', () => {
         expect(titlesIn(container)).toEqual(expected[view]);
         expect(
           container.querySelectorAll('.collection__bottom-spacer')
-        ).toHaveLength(1);
+        ).toHaveLength(0);
       }
     );
 

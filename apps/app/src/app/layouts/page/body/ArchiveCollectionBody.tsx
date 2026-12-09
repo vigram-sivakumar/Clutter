@@ -161,11 +161,6 @@ export function ArchiveCollectionBody({
       ) : (
         <CollectionDataList items={sorted.map((row) => ({ ...row.renderListItem(), selection: selectionOf(row) }))} />
       )}
-      {/* Trailing breathing room below the last row — see
-          .collection__bottom-spacer's own comment in
-          CollectionBody.css for why it's a real flex child rather
-          than padding on .collection__content. */}
-      <div className="collection__bottom-spacer" aria-hidden="true" />
       {entryContextMenu.overlay}
       {resourceContextMenu.overlay}
       {selectionMenu.overlay}

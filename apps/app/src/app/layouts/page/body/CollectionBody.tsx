@@ -392,10 +392,6 @@ export function CollectionBody({
           onRemove={() => noteCover.onRemove(coverNote.noteId ?? coverNote.id)}
         />
       )}
-      {/* Trailing breathing room below the last row/card — see this
-          class's own comment in CollectionBody.css for why it's a real
-          flex child rather than padding on .collection__content. */}
-      <div className="collection__bottom-spacer" aria-hidden="true" />
       {drag.overlay}
       {contextMenu.overlay}
       {selectionMenu.overlay}

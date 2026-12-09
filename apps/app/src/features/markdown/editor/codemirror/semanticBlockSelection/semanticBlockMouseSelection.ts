@@ -165,7 +165,11 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const clickSelect = !!mediaBlock || (!!ownedLine && block?.kind === 'BlankLine');
     // An outer click aligned with hidden atomic source must not park
     // a caret in it, either. Treat that space as selection dismissal.
-    const clickFocus = (inRoot || target === host || target === body) &&
+    // The shared scroller's bottom padding is bare page DOM rather
+    // than body DOM. Only the area after the body is a caret target.
+    const bottomPadding = target === page && !!body &&
+      event.clientY >= body.getBoundingClientRect().bottom;
+    const clickFocus = (inRoot || target === host || target === body || bottomPadding) &&
       !(alignedBlock && ATOMIC.has(alignedBlock.kind) && !mediaBlock);
     return { block, clickSelect, clickFocus };
   }

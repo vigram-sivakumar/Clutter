@@ -209,6 +209,21 @@ describe.each(Object.keys(LAYOUTS))('marquee selection in %s', (layout) => {
     up();
   });
 
+  it('starts from the actual shared Page padding below a collection body', () => {
+    const { scroller, root } = draw();
+    scroller.classList.add('page__content');
+    const body = document.createElement('main');
+    body.className = 'page__body';
+    // Keep the mounted React tree intact: model the real body wrapper
+    // with the root itself as the fixture's body.
+    root.classList.add(body.className);
+    down(scroller, { clientX: 320, clientY: 280 });
+    move(100, 100);
+    expect(marquee()).not.toBeNull();
+    expect(checked()).toEqual(['c', 'd']);
+    up();
+  });
+
   it('does not start from the surface above or below the content, or on the scrollbar', () => {
     const { scroller } = draw();
     Object.defineProperty(scroller, 'clientWidth', { value: 380, configurable: true });

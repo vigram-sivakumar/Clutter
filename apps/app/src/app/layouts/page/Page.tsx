@@ -121,8 +121,6 @@ type PageProps = {
   /** Forwarded to the More-actions Properties control — see PropertiesControl. */
   propertiesControl?: PropertiesControl;
   body?: ReactNode;
-  /** Trailing scroll clearance after document content, including References. */
-  bodyBottomClearance?: boolean;
   /**
    * Rendered inside `.page__document` after the scrolling `.page__content`, so it can be anchored to the
    * document's bottom without scrolling with the content. Owns no presentation here.
@@ -318,7 +316,6 @@ export function Page({
   coverKey,
   coverEditable = true,
   bodyFocusRef,
-  bodyBottomClearance = false,
   pageFocusRef,
   onTitleCommit,
   onTitleEdit,
@@ -557,7 +554,7 @@ export function Page({
           </header>
           {properties && <div className="page__properties">{properties}</div>}
           {showHeaderSeparator && <PageDivider variant={dividerVariant ?? headerSeparatorStyle} />}
-          <main className={bodyBottomClearance ? 'page__body page__body--bottom-clearance' : 'page__body'} onMouseDown={handleBodyMouseDown}>
+          <main className="page__body" onMouseDown={handleBodyMouseDown}>
             {body}
           </main>
         </div>
