@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  * scrollable collection page scrolls in the shell's `.page__content` (no
  * page-specific scroll container) and every collection body — a `PageBody`
  * with `collection__content` — contributes its intrinsic height. Shared
- * page scroller padding provides trailing clearance for the last item,
+ * page scroller provides trailing clearance for the last item,
  * without a per-body spacer or an independent vertical scrollport.
  */
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
@@ -54,7 +54,7 @@ describe('collection-page scrolling contract', () => {
     const pageCss = readFileSync(join(SRC, 'app/layouts/page/Page.css'), 'utf8');
 
     expect(pageCss).toMatch(/\.page__content\s*\{[^}]*overflow-y:\s*auto/);
-    expect(pageCss).toMatch(/\.page__content\s*\{[^}]*padding-bottom:\s*calc\(25vh\s*\+\s*var\(--space-128\)\)/);
+    expect(pageCss).toMatch(/\.page__content\[data-page-scrollable\]:has\(> \.page__body > \.collection__content\)\s*\{[^}]*--page-scroll-clearance:\s*calc\(15vh\s*\+\s*var\(--space-64\)\)/);
     const collectionCss = readFileSync(join(SRC, 'app/layouts/page/body/CollectionBody.css'), 'utf8');
     const body = collectionCss.match(/\.collection__content\s*\{([^}]*)\}/)?.[1];
     expect(body).toMatch(/height:\s*auto/);

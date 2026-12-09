@@ -13,6 +13,7 @@ import { IdentityImageContext } from '@shared/icon/IdentityImageContext';
 import { useThumbnailLoadState } from '@shared/thumbnail';
 import type { CoverLayout } from '@core/vault/models/PageMetadata';
 import './Page.css';
+import { usePageScrollClearance } from './usePageScrollClearance';
 import { PageCover } from './cover/Page.Cover';
 import { useCoverSuppressed } from './CoverSuppressedContext';
 import { PageBanner, type PageBannerConfig } from './PageBanner';
@@ -332,6 +333,8 @@ export function Page({
   descriptionKey,
 }: PageProps) {
   const pageRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  usePageScrollClearance(contentRef);
   const fileDropTarget = useFileDropTarget(pageRef, fileDrop?.onDrop, fileDrop?.onError ?? console.error, fileDrop?.targetFor);
 
   // Responsive hide (AppLayout decides). Display-only — OR-ed into PageCover's `hidden` below and never
@@ -486,7 +489,7 @@ export function Page({
           onNavigateBack={onNavigateBack}
           onNavigateForward={onNavigateForward}
         />
-        <div className="page__content">
+        <div className="page__content" ref={contentRef}>
           {banner && <PageBanner {...banner} layout={hasAboveCover ? 'inset' : 'full-width'} />}
           {coverLayout === 'above' && cover}
           <header className="page__header">

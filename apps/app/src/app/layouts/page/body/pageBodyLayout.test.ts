@@ -43,8 +43,15 @@ describe('page body layout', () => {
     ).not.toMatch(/padding-bottom/);
   });
 
-  it('defines shared trailing clearance on the scroll container, not the body or a spacer', () => {
-    expect(rule(pageCss, '.page__content')).toMatch(/padding-bottom\s*:\s*calc\(25vh\s*\+\s*var\(--space-128\)\)/);
+  it('reserves 64px by default and extends note clearance only when content crosses the stop', () => {
+    const content = rule(pageCss, '.page__content');
+    expect(content).toContain('--page-scroll-threshold: var(--space-64)');
+    expect(content).toContain('--page-scroll-clearance: var(--page-scroll-threshold)');
+    expect(content).not.toMatch(/padding-bottom/);
+    expect(pageCss).toMatch(/\.page__content\[data-page-scrollable\]\s*\{[^}]*--page-scroll-clearance:\s*calc\(25vh\s*\+\s*var\(--space-128\)\)/);
+    const tail = rule(pageCss, '.page__content::after');
+    expect(tail).toContain('flex: 0 0 max(0px, calc(var(--page-scroll-clearance) - var(--page-content-gap)))');
+    expect(tail).toContain('pointer-events: none');
     expect(body).not.toMatch(/padding-bottom/);
     expect(read('Page.Body.css')).not.toMatch(/markdown__bottom-spacer/);
   });

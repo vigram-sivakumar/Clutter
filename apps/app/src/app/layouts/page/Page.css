@@ -72,14 +72,29 @@
      itself. This is the only vertical scroll container (see comment
      above) — it must never also become a horizontal one. */
   overflow-x: hidden;
-  /* Every page shares the same trailing scroll clearance, outside its
-     content and editor geometry. No spacer children or conditional prop. */
-  padding-bottom: calc(25vh + var(--space-128));
-
-  position: relative;
-
+  --page-scroll-threshold: var(--space-64);
+  --page-scroll-clearance: var(--page-scroll-threshold);
   --page-content-gap: var(--space-32);
   gap: var(--page-content-gap);
+}
+
+/* Only content crossing the 64px stop earns additional scroll clearance.
+   The shared observer measures the last real content box, not this tail. */
+.page__content[data-page-scrollable] {
+  --page-scroll-clearance: calc(25vh + var(--space-128));
+}
+.page__content[data-page-scrollable]:has(> .page__body > .collection__content) {
+  --page-scroll-clearance: calc(15vh + var(--space-64));
+}
+
+/* Explicit in-flow extent, instead of relying on a flex scrollport's end
+   padding being included in native scrollable overflow. The existing gap
+   before this generated box is part of the clearance, not extra space.
+   No DOM spacer, second scroller or editor-specific padding. */
+.page__content::after {
+  content: '';
+  flex: 0 0 max(0px, calc(var(--page-scroll-clearance) - var(--page-content-gap)));
+  pointer-events: none;
 }
 
 .page__header,
@@ -87,6 +102,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .page__properties > * {
@@ -101,8 +117,8 @@
   align-items: center;
   flex-direction: column;
   /* Grow into the available content area and never shrink below the
-     actual document/collection contents. The scroller's padding follows
-     this box; collection wrappers use intrinsic height rather than 100%. */
+     actual document/collection contents. The shared trailing clearance
+     follows this box; collection wrappers use intrinsic height. */
   flex: 1 0 auto;
   gap: var(--space-128);
 }
