@@ -1354,7 +1354,7 @@ describe('semantic selection media lifecycle', () => {
         ...required, hostPageId: 'semantic-test',
         resolvePageEmbed: () => path => path === 'Other Note'
           ? { status: 'resolved', pageId: 'other', title: 'Other Note', markdown: 'Nested content.', icon: 'note', emoji: null }
-          : { status: 'unresolved' },
+          : { status: 'unresolved', displayLabel: path },
       }, false),
     });
     views.push(view);
