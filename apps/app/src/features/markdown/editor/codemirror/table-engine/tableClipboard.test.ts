@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parser } from '@lezer/markdown';
 import { EditorState, type Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -73,6 +73,13 @@ describe('table engine clipboard', () => {
   it('does not consume non-tabular prose during active text editing', () => {
     expect(readGrid(clipboard({ 'text/plain': 'hello\nworld' }), false)).toBeNull();
     expect(readGrid(clipboard({ 'text/plain': 'hello\nworld' }), true)).toEqual([['hello<br>world']]);
+  });
+  it('parses HTML once when a selected target falls through from grid to scalar', () => {
+    const spy = vi.spyOn(DOMParser.prototype, 'parseFromString');
+    try {
+      expect(readGrid(clipboard({ 'text/html': '<b>Bold</b>', 'text/plain': 'Bold' }), true)).toEqual([['**Bold**']]);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally { spy.mockRestore(); }
   });
   it('shares inline HTML conversion for a scalar while encoding table transport exactly once', () => {
     const data = clipboard({ 'text/html': '<p><strong>Bold</strong> <em>italic</em> <a href="https://example.com">link</a> [[Page|Alias]]</p>', 'text/plain': 'Bold italic link [[Page|Alias]]' });

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { classifyPaste, type PasteStrategy } from './pasteClassification';
@@ -118,7 +118,7 @@ describe('classifyPaste — the files a strategy leaves out', () => {
     expect(files).toMatchObject({ strategy: 'files', files: [png, pdf], text: 'caption' });
     expect(files.skipped).toEqual({ names: ['c.docx'], reason: 'unsupported' });
     const html = classifyPaste(clipboard({ html: RICH, text: 'x y' }), env);
-    expect(html).toMatchObject({ strategy: 'richHtml', html: RICH });
+    expect(html).toMatchObject({ strategy: 'richHtml', pieces: [{ kind: 'markdown', text: 'x **y**' }] });
   });
 
   const skipped = (payload: Parameters<typeof clipboard>[0], doc = 'Start', caret = 5, options: { canEmbed?: boolean } = {}) =>
@@ -160,6 +160,16 @@ describe('classifyPaste — HTML tables next to tab-separated text', () => {
       state: stateAt(options.doc ?? 'Start', options.caret ?? 0),
       canEmbed: options.canEmbed ?? true,
     });
+
+  it('uses a single HTML parse for rich-document arbitration and conversion', () => {
+    const spy = vi.spyOn(DOMParser.prototype, 'parseFromString');
+    try {
+      const result = at({ html: TWO, text: TWO_TEXT });
+      expect(result.strategy).toBe('richHtml');
+      if (result.strategy === 'richHtml') expect(result.pieces).toHaveLength(1);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally { spy.mockRestore(); }
+  });
 
   it('two tables with their tab-separated text: the HTML wins (richHtml), not one merged grid', () => {
     const c = at({ html: TWO, text: TWO_TEXT });

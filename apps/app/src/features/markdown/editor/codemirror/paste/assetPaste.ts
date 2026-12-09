@@ -6,7 +6,7 @@ import { serializeEmbed } from '../embed/embedSerialize';
 import { syncEmbedObjectSelection } from '../embed/embedObjectSelection';
 
 import { findEnclosingTable } from '../table/tableGeometry';
-import { decodeDataImage, htmlToPieces } from './htmlToMarkdown';
+import { decodeDataImage, type HtmlPiece } from './htmlToMarkdown';
 import { isBlockMarkdown, normalizeExternalPaste } from './externalPaste';
 import { pasteContextAt } from './pasteContext';
 import type { AssetPasteInput } from './pasteClassification';
@@ -50,10 +50,10 @@ interface Plan {
   readonly block: boolean;
 }
 
-/** Convert HTML already selected by the classifier; null when no pieces remain. */
-function planFromHtml(html: string): Plan | null {
-
-  const parts: Part[] = htmlToPieces(html).map((piece): Part => {
+/** Resolve already decoded pieces; MIME arbitration and HTML parsing
+ * belong to the classifier's representation boundary. */
+function planFromHtml(pieces: readonly HtmlPiece[]): Plan | null {
+  const parts: Part[] = pieces.map((piece): Part => {
     if (piece.kind === 'markdown') {
       return piece;
     }
@@ -123,7 +123,7 @@ function blockBoundaries(state: EditorState, at: { readonly from: number; readon
 export function embedPasted(view: EditorView, assets: PasteAssets, input: AssetPasteInput): boolean {
   const plan = input.strategy === 'files'
     ? planFromFiles(input.files, normalizePastedText(input.text, input.files))
-    : planFromHtml(input.html);
+    : planFromHtml(input.pieces);
   if (!plan) {
     return false;
   }

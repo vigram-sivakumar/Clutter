@@ -11,7 +11,7 @@ import type { PasteAssets } from './assetPaste';
 import { pasteRouting } from './pasteRouting';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { tableSelectionHistory } from '../table-engine/tableSelectionHistory';
-import { decodeDataImage, hasRichHtml, htmlToPieces } from './htmlToMarkdown';
+import { decodeClipboardHtml, decodeDataImage, hasRichHtml, htmlToPieces } from './htmlToMarkdown';
 
 // 1x1 transparent PNG, and a different one (so "same bytes" and "different bytes" are both real).
 const PNG_A = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -63,6 +63,14 @@ describe('htmlToPieces', () => {
     expect(md('<h2>Title</h2><p>a <strong>b</strong> <em>c</em> <del>d</del> <a href="https://x.com/a">e</a> <code>f</code></p>')).toEqual([
       '## Title\n\na **b** *c* ~~d~~ [e](https://x.com/a) `f`',
     ]);
+  });
+
+  it('preserves literal inline-code backticks rather than substituting characters', () => {
+    expect(md('<code>a`b</code>')).toEqual(['``a`b``']);
+    expect(md('<code>`a`</code>')).toEqual(['`` `a` ``']);
+    expect(hasRichHtml('<code>a</code>')).toBe(true);
+    expect(hasRichHtml('<p>a<br>b</p>')).toBe(true);
+    expect(md('<p>a<br>b</p>')).toEqual(['a  \nb']);
   });
 
   it('converts nested lists, ordered lists and tasks', () => {
@@ -171,6 +179,32 @@ describe('htmlToPieces', () => {
     expect(md('<p>Before</p><table><tr><td>A</td><td>B<br><br>C<br></td></tr><tr><td>X</td><td><p>First</p><p>Second</p></td></tr></table><p>After</p>'))
       .toEqual(['Before\n\n| A | B<br><br>C<br> |\n| --- | --- |\n| X | First<br>Second |\n\nAfter']);
   });
+  it('shares grid and document table serialization and parses once per representation', () => {
+    const parser = vi.spyOn(DOMParser.prototype, 'parseFromString');
+    try {
+      const decoded = decodeClipboardHtml('<table><tr><td>A</td><td><code>x  y</code><br>B</td></tr></table>');
+      expect(decoded.rich).toBe(true);
+      expect(decoded.hasTable).toBe(true);
+      expect(decoded.standaloneGrid()).toEqual([['A', '`x  y`<br>B']]);
+      expect(decoded.pieces()).toEqual([{ kind: 'markdown', text: '| A | `x  y`<br>B |\n| --- | --- |' }]);
+      expect(decoded.standaloneGrid()).toBe(decoded.standaloneGrid());
+      expect(decoded.pieces()).toBe(decoded.pieces());
+      expect(parser).toHaveBeenCalledTimes(1);
+    } finally { parser.mockRestore(); }
+  });
+
+  it('does not collapse merged cells into a misleading document grid', () => {
+    const decoded = decodeClipboardHtml('<p>Before</p><table><tr><td colspan="2">Wide</td></tr><tr><td>A</td><td>B</td></tr></table><p>After</p>');
+    expect(decoded.standaloneGrid()).toBeNull();
+    const markdown = decoded.pieces().map(piece => piece.kind === 'markdown' ? piece.text : '').join('\n');
+    expect(markdown).toContain('Before');
+    expect(markdown).toContain('Wide');
+    expect(markdown).toContain('A');
+    expect(markdown).toContain('B');
+    expect(markdown).toContain('After');
+    expect(markdown).not.toContain('| --- |');
+  });
+
   it('leaves a layout table (block content in a cell) as plain blocks', () => {
     expect(md('<table><tr><td><ul><li>a</li></ul></td></tr></table>')).toEqual(['- a']);
   });

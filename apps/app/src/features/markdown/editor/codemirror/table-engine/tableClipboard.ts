@@ -2,7 +2,7 @@ import { selectionBounds, type TableInteraction } from './tableInteraction';
 import { TableEngineError, type TableModel } from './tableModel';
 import type { TableCommand } from './tableCommands';
 import { encodeWikiLinkTableSource } from '@core/vault/ingest/grammar/wikiLinkScanner';
-import { hasRichHtml, htmlToPieces, tableCellHtmlToMarkdown } from '../paste/htmlToMarkdown';
+import { decodeClipboardHtml, type ClipboardHtml } from '../paste/htmlToMarkdown';
 import { isBlockMarkdown, recordInternalClipboardText } from '../paste/externalPaste';
 
 /** Clutter's current raw-Markdown clipboard format. */
@@ -35,10 +35,10 @@ export function clearSelectedCommand(model: TableModel, interaction: TableIntera
  * table source. Existing external plain text keeps its odd/even contract.
  * Grid classification always runs before this scalar path.
  */
-export function readScalarCell(data: ClipboardReader, trim = true): { source: 'html' | 'text'; markdown: string } | null {
-  const html = data.getData('text/html');
-  if (html && hasRichHtml(html)) {
-    const pieces = htmlToPieces(html);
+export function readScalarCell(data: ClipboardReader, trim = true,
+  html = decodeClipboardHtml(data.getData('text/html'))): { source: 'html' | 'text'; markdown: string } | null {
+  if (html.rich) {
+    const pieces = html.pieces();
     const piece = pieces[0];
     if (pieces.length === 1 && piece?.kind === 'markdown' && piece.text &&
         !/[\r\n]/.test(piece.text) && !isBlockMarkdown(piece.text)) {
@@ -66,31 +66,9 @@ export function writeGrid(data: ClipboardWriter, grid: Grid, renderCell: (markdo
   recordInternalClipboardText(text);
 }
 
-/** A standalone simple HTML table, not arbitrary rich text containing a
- * table. Reject merged cells and surrounding content instead of losing it.
- */
+/** Compatibility API: admission and conversion live in the HTML decoder. */
 export function readHtmlGrid(html: string): string[][] | null {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  const tables = doc.body.querySelectorAll('table');
-  if (tables.length !== 1) return null;
-  const table = tables[0]!;
-  if (table.querySelector('table, ul, ol, pre, blockquote, img, svg, iframe, object, input, video, audio, hr, h1, h2, h3, h4, h5, h6')) return null;
-  for (let node: Node = table; node !== doc.body;) {
-    const parent = node.parentNode;
-    if (!parent) return null;
-    for (const sibling of Array.from(parent.childNodes)) {
-      if (sibling === node || sibling.nodeType === 8) continue;
-      if (sibling instanceof Element && sibling.matches('style, meta, script, link, template')) continue;
-      if ((sibling.textContent ?? '').trim() || (sibling instanceof Element && sibling.matches('img, svg, hr, iframe, input, video, audio'))) return null;
-      if (sibling instanceof Element && sibling.querySelector('img, svg, hr, iframe, input, video, audio')) return null;
-    }
-    node = parent;
-  }
-  const rows = Array.from(table.rows).map(row => Array.from(row.cells));
-  if (rows.some(row => row.some(cell => cell.colSpan !== 1 || cell.rowSpan !== 1))) {
-    throw new TableEngineError('Merged spreadsheet cells are not supported');
-  }
-  return rectangular(rows.map(row => row.map(cell => tableCellHtmlToMarkdown(cell))));
+  return decodeClipboardHtml(html).standaloneGrid();
 }
 
 /** Internal Markdown first; then standalone HTML; then actual TSV.
@@ -102,7 +80,8 @@ export interface ClipboardGrid {
   readonly grid: string[][];
 }
 
-export function readClipboardGrid(data: ClipboardReader, allowScalar: boolean, root = false): ClipboardGrid | null {
+export function readClipboardGrid(data: ClipboardReader, allowScalar: boolean, root = false,
+  decodedHtml?: ClipboardHtml): ClipboardGrid | null {
   const internal = data.getData(TABLE_MIME);
   if (internal) {
     let parsed: unknown;
@@ -114,11 +93,9 @@ export function readClipboardGrid(data: ClipboardReader, allowScalar: boolean, r
     if (grid.some(row => row.some(cell => /[\r\n]/.test(cell)))) throw new TableEngineError('Invalid multiline Markdown clipboard cell');
     return { source: 'internal', grid };
   }
-  const html = data.getData('text/html');
-  if (html) {
-    const grid = readHtmlGrid(html);
-    if (grid) return { source: 'html', grid };
-  }
+  const html = decodedHtml ?? decodeClipboardHtml(data.getData('text/html'));
+  const htmlGrid = html.standaloneGrid();
+  if (htmlGrid) return { source: 'html', grid: htmlGrid };
   const text = data.getData('text/plain');
   if (text.includes('\t')) {
     const grid = readStandaloneTsv(text) ??
@@ -126,14 +103,14 @@ export function readClipboardGrid(data: ClipboardReader, allowScalar: boolean, r
     if (grid) return { source: 'text', grid };
   }
   if (allowScalar) {
-    const scalar = readScalarCell(data);
+    const scalar = readScalarCell(data, true, html);
     if (scalar) return { source: scalar.source, grid: [[scalar.markdown]] };
   }
   return null;
 }
 
-export function readGrid(data: ClipboardReader, allowScalar: boolean): string[][] | null {
-  return readClipboardGrid(data, allowScalar)?.grid ?? null;
+export function readGrid(data: ClipboardReader, allowScalar: boolean, html?: ClipboardHtml): string[][] | null {
+  return readClipboardGrid(data, allowScalar, false, html)?.grid ?? null;
 }
 
 export function pasteSelectedCommand(model: TableModel, interaction: TableInteraction, grid: Grid): TableCommand | null {

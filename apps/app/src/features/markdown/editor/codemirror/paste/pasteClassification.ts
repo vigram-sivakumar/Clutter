@@ -4,7 +4,7 @@ import { describeClipboard, traceClipboard } from '@shared/helpers/clipboardDiag
 
 import { type ClipboardGrid, readClipboardGrid } from '../table-engine/tableClipboard';
 import { TableEngineError } from '../table-engine/tableModel';
-import { hasRichHtml } from './htmlToMarkdown';
+import { decodeClipboardHtml, type HtmlPiece } from './htmlToMarkdown';
 import { standaloneMarkdownTable } from './clipboardTextTables';
 import { type PasteContext, pasteContextAt } from './pasteContext';
 
@@ -30,7 +30,7 @@ export interface SkippedFiles {
 
 export type AssetPasteInput =
   | { readonly strategy: 'files'; readonly files: readonly File[]; readonly text: string }
-  | { readonly strategy: 'richHtml'; readonly html: string };
+  | { readonly strategy: 'richHtml'; readonly pieces: readonly HtmlPiece[] };
 
 type PasteDecision = AssetPasteInput | { readonly strategy: 'tableCreate' | 'empty' | 'default' };
 
@@ -47,8 +47,6 @@ export interface PasteEnvironment {
   readonly state: EditorState;
   readonly canEmbed: boolean;
 }
-
-const HAS_TABLE = /<table[\s>]/i;
 
 /**
  * The one decision about a paste: which strategy handles it, in what context, and which files it leaves out. It only
@@ -70,12 +68,12 @@ export function classifyPaste(data: DataTransfer, env: PasteEnvironment): PasteC
   const unsupported = files.filter((file) => !SUPPORTED_TYPE.test(file.type));
   const context = pasteContextAt(state, state.selection.main.from);
   const plainText = clipboard.text;
-  const html = clipboard.html;
-  const hasHtmlTable = HAS_TABLE.test(html);
+  const html = decodeClipboardHtml(clipboard.html);
+  const hasHtmlTable = html.hasTable;
   let table: ClipboardGrid | null = null;
   let rejectedGrid = false;
   try {
-    table = readClipboardGrid(clipboard, false, true);
+    table = readClipboardGrid(clipboard, false, true, html);
   } catch (error) {
     if (!(error instanceof TableEngineError)) throw error;
     rejectedGrid = true;
@@ -109,7 +107,7 @@ export function classifyPaste(data: DataTransfer, env: PasteEnvironment): PasteC
   // Rich HTML can be converted here (an importer is wired, not in code, no table where a table would break the block).
   let richHtmlResult: boolean | undefined;
   const richHtml = (): boolean =>
-    (richHtmlResult ??= env.canEmbed && context !== 'code' && !(hasHtmlTable && (context === 'list' || context === 'quote')) && hasRichHtml(html));
+    (richHtmlResult ??= env.canEmbed && context !== 'code' && !(hasHtmlTable && (context === 'list' || context === 'quote')) && html.rich);
 
   // A grid read from the plain text of a clipboard whose HTML holds tables that were not one standalone grid (two tables,
   // a layout table) is the flattened form of that HTML: the HTML is authoritative, so it is converted instead (each table
@@ -131,12 +129,13 @@ export function classifyPaste(data: DataTransfer, env: PasteEnvironment): PasteC
   // HTML that wraps literal Markdown in styled text is not more
   // faithful than a fully validated standalone Markdown table. Actual
   // HTML tables retain priority; files and other rich documents do too.
-  if (context === null && html && !hasHtmlTable && !/<(?:img|svg|video|audio|iframe|object|a|pre|hr|ol|ul)(?:\s|>)/i.test(html) &&
+  if (context === null && clipboard.html && !html.hasIndependentStructure &&
       standaloneMarkdownTable(plainText)) {
     return result({ strategy: 'default' }, unsupportedNotice);
   }
   if (richHtml()) {
-    return result({ strategy: 'richHtml', html }, unsupportedNotice);
+    const pieces = html.pieces();
+    if (pieces.length) return result({ strategy: 'richHtml', pieces }, unsupportedNotice);
   }
 
   return result({ strategy: fallback }, unsupportedNotice);
