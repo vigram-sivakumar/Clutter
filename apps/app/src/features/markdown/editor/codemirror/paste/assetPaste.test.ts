@@ -127,6 +127,15 @@ describe('pasting files', () => {
     expect(view.state.doc.toString()).toBe('![[Assets/one.png]]\n![[Assets/one.png]]');
   });
 
+  it('does not merge distinct declared asset types solely because their bytes match', async () => {
+    const { assets, importFile } = fakeAssets();
+    const view = mount('', assets);
+    paste(view, [file('a.png', 'image/png', 'SAME'), file('b.pdf', 'application/pdf', 'SAME')]);
+    await settle();
+    expect(importFile).toHaveBeenCalledTimes(2);
+    expect(view.state.doc.toString()).toBe('![[Assets/a.png]]\n![[Assets/b.pdf]]');
+  });
+
   it('a file that cannot be stored is reported and skipped; the others still go in', async () => {
     const { assets, onFailed } = fakeAssets(['bad.png']);
     const view = mount('', assets);
@@ -161,15 +170,61 @@ describe('pasting files', () => {
     expect(view.state.doc.toString()).toBe('Hi\n![[Assets/a.png]]\n![[Assets/b.png]]');
   });
 
-  it('goes at the caret when the document changed while the files were being stored', async () => {
+  it('retains stored assets without relocating a changed target', async () => {
     const { assets } = fakeAssets();
-    const view = mount('ab', assets, 1);
-
+    const onNotInserted = vi.fn();
+    const view = mount('ab', { ...assets, onNotInserted }, 1);
     paste(view, [file('a.png', 'image/png', 'A')]);
     view.dispatch({ changes: { from: 0, insert: 'XX' }, selection: { anchor: 3 } });
     await settle();
+    expect(view.state.doc.toString()).toBe('XXab');
+    expect(onNotInserted).toHaveBeenCalledTimes(1);
+    expect(onNotInserted).toHaveBeenCalledWith(1, 'targetChanged');
+  });
 
-    expect(view.state.doc.toString()).toBe('XXa\n![[Assets/a.png]]\nb');
+  it('invalidates a target even if the caret moves away and back', async () => {
+    const { assets } = fakeAssets();
+    const onNotInserted = vi.fn();
+    const view = mount('ab', { ...assets, onNotInserted }, 1);
+    paste(view, [file('a.png', 'image/png', 'A')]);
+    view.dispatch({ selection: { anchor: 2 } });
+    view.dispatch({ selection: { anchor: 1 } });
+    await settle();
+    expect(view.state.doc.toString()).toBe('ab');
+    expect(onNotInserted).toHaveBeenCalledTimes(1);
+    expect(onNotInserted).toHaveBeenCalledWith(1, 'targetChanged');
+  });
+
+  it('accounts for stored files when the host refuses the final transaction', async () => {
+    const { assets, onFailed } = fakeAssets();
+    const onNotInserted = vi.fn(), onSelectionBlocked = vi.fn();
+    const parent = document.body.appendChild(document.createElement('div'));
+    const view = new EditorView({
+      parent,
+      state: EditorState.create({ doc: 'ab', selection: { anchor: 1 },
+        extensions: [markdownLanguageExtension(), pasteRouting(() => ({ ...assets, onNotInserted, onSelectionBlocked }))] }),
+      dispatchTransactions(trs, current) { if (!trs.some(tr => tr.docChanged)) current.update(trs); },
+    });
+    paste(view, [file('a.png', 'image/png', 'A')]);
+    await settle();
+    expect(view.state.doc.toString()).toBe('ab');
+    expect(onNotInserted).toHaveBeenCalledTimes(1);
+    expect(onNotInserted).toHaveBeenCalledWith(1, 'rejected');
+    expect(onFailed).not.toHaveBeenCalled();
+    expect(onSelectionBlocked).not.toHaveBeenCalled();
+    view.destroy();
+  });
+
+  it('does not let overlapping imports relocate the later completion', async () => {
+    const { assets } = fakeAssets();
+    const onNotInserted = vi.fn();
+    const view = mount('', { ...assets, onNotInserted });
+    paste(view, [file('a.png', 'image/png', 'A')]);
+    paste(view, [file('b.png', 'image/png', 'B')]);
+    await settle();
+    expect(view.state.doc.toString()).toMatch(/^!\[\[Assets\/[ab]\.png\]\]$/);
+    expect(onNotInserted).toHaveBeenCalledTimes(1);
+    expect(onNotInserted).toHaveBeenCalledWith(1, 'targetChanged');
   });
 });
 
