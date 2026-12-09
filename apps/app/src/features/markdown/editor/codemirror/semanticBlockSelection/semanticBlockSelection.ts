@@ -13,7 +13,7 @@ import {
 } from './semanticBlockMode';
 import { planSemanticBlockOperation, preservesUnselectedBlocks, runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticBlockPaint } from './semanticBlockPaint';
-import { semanticBlockHistory, semanticPasteSelectionTransition } from './semanticBlockHistory';
+import { semanticBlockHistory, semanticSelectionTransition } from './semanticBlockHistory';
 import { pastedBlockSelection } from './semanticPasteSelection';
 import { isolateHistory } from '@codemirror/commands';
 import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
@@ -235,6 +235,9 @@ const mutationBindings: readonly KeyBinding[] = [
     selectedSemanticBlocks(view.state)?.every(unit => unit.kind === 'Embed' || unit.kind === 'Image') ?? false) },
   { key: 'Mod-Shift-ArrowUp', run: whenActive(view => runSemanticBlockOperation(view, 'moveUp')) },
   { key: 'Mod-Shift-ArrowDown', run: whenActive(view => runSemanticBlockOperation(view, 'moveDown')) },
+  // The ordinary line-move keymap must never split an active structural range.
+  { key: 'Alt-ArrowUp', run: whenActive(view => runSemanticBlockOperation(view, 'moveUp')) },
+  { key: 'Alt-ArrowDown', run: whenActive(view => runSemanticBlockOperation(view, 'moveDown')) },
   { key: 'Backspace', run: deleteAtBlockBoundary(-1) },
   { key: 'Delete', run: deleteAtBlockBoundary(1) },
   { key: 'Mod-d', run: whenActive(view => runSemanticBlockOperation(view, 'duplicate')) },
@@ -276,11 +279,26 @@ export function semanticBlockSelection(editable = true): Extension {
         if (replacing && !preservesUnselectedBlocks(tr)) return [];
         const selection = pastedBlockSelection(tr);
         if (selection) return [tr, { selection, effects: [setSemanticBlockMode.of(true),
-          semanticPasteSelectionTransition.of({ before: replacing ? tr.startState.selection : null, after: selection })],
+          semanticSelectionTransition.of({ before: replacing ? tr.startState.selection : null, after: selection })],
           annotations: isolateHistory.of('full'), sequential: true }];
-        return replacing && tr.newSelection.ranges.length > 1 ? [tr, {
-          selection: EditorSelection.create([tr.newSelection.main]), sequential: true,
-        }] : tr;
+        if (replacing) return [tr, {
+          selection: EditorSelection.create([tr.newSelection.main]),
+          effects: [setSemanticBlockMode.of(false), semanticSelectionTransition.of({
+            before: tr.startState.selection, after: null,
+          })],
+          annotations: isolateHistory.of('full'), sequential: true,
+        }];
+        return tr;
+      }
+      // Semantic operations already run through the normalizers above.
+      // Capture exact final intent in the same isolated native history
+      // event; the operation planner still validates the resulting source.
+      if (tr.docChanged && inSemanticBlockMode(tr.startState) &&
+          (tr.isUserEvent('input.semanticBlock') || tr.isUserEvent('delete.semanticBlock'))) {
+        const after = inSemanticBlockMode(tr.state) ? tr.newSelection : null;
+        return [tr, { effects: semanticSelectionTransition.of({
+          before: tr.startState.selection, after,
+        }), annotations: isolateHistory.of('full'), sequential: true }];
       }
       // Existing autocomplete and blank-line boundary
       // deletion producers carry post-change embed ranges. Translate
@@ -318,7 +336,6 @@ export function semanticBlockSelection(editable = true): Extension {
       }
       if (!tr.docChanged || !inSemanticBlockMode(tr.startState)) return tr;
       if (tr.isUserEvent('delete.cut')) return planSemanticBlockOperation(tr.startState, 'delete') ?? [];
-      if (tr.isUserEvent('input.semanticBlock') || tr.isUserEvent('delete.semanticBlock')) return tr;
       // Ordinary typing/IME, formatting and native deletion must not
       // silently overwrite a structural selection. Undo/redo, external
       // sync and existing non-input programmatic transactions stay owned

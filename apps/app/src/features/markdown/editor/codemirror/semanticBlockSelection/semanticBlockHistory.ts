@@ -1,15 +1,15 @@
 import { invertedEffects } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
-import { StateEffect, type EditorSelection } from '@codemirror/state';
+import { StateEffect, Transaction, type EditorSelection } from '@codemirror/state';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { restoredSelectionTransition, semanticCreationSource } from '../table-engine/tableSelectionHistory';
 import { applySemanticSelection, inSemanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
 import { selectionForAtomicSources, selectedSemanticBlocks } from './semanticBlockRanges';
 
-/** Exact selection intent on either side of an isolated paste history
+/** Exact selection intent on either side of an isolated semantic edit history
  * event. Do not guess a mapped source after external history rebasing. */
-export const semanticPasteSelectionTransition = StateEffect.define<{
+export const semanticSelectionTransition = StateEffect.define<{
   readonly before: EditorSelection | null;
   readonly after: EditorSelection | null;
 }>({ map: (value, changes) => changes.empty ? value : undefined });
@@ -29,10 +29,12 @@ export const semanticPasteSelectionTransition = StateEffect.define<{
  */
 export const semanticBlockHistory = [
   invertedEffects.of(tr => {
-    const transition = tr.effects.find(effect => effect.is(semanticPasteSelectionTransition));
-    if (transition?.is(semanticPasteSelectionTransition)) {
-      return [setSemanticBlockMode.of(transition.value.before !== null),
-        semanticPasteSelectionTransition.of({ before: transition.value.after, after: transition.value.before })];
+    const transition = tr.effects.find(effect => effect.is(semanticSelectionTransition));
+    if (transition?.is(semanticSelectionTransition)) {
+      // Restore only from the exact paired range. If native history
+      // rebases and drops this effect, there is no independent true
+      // mode effect left to select a coincidentally valid neighbour.
+      return [semanticSelectionTransition.of({ before: transition.value.after, after: transition.value.before })];
     }
     return tr.docChanged && (inSemanticBlockMode(tr.startState) ||
       tr.effects.some(effect => effect.is(setSemanticBlockMode)))
@@ -42,15 +44,18 @@ export const semanticBlockHistory = [
     const tr = update.transactions[update.transactions.length - 1];
     if (!tr || update.view.state !== update.state || update.state.readOnly || update.view.composing) return;
     if (tr.isUserEvent('undo') || tr.isUserEvent('redo')) {
-      const paste = tr.effects.find(effect => effect.is(semanticPasteSelectionTransition));
-      if (paste?.is(semanticPasteSelectionTransition)) {
-        const selection = paste.value.after;
+      const transition = tr.effects.find(effect => effect.is(semanticSelectionTransition));
+      if (transition?.is(semanticSelectionTransition)) {
+        const selection = transition.value.after;
         if (selection && selection.ranges.every(range => range.to <= update.state.doc.length) &&
             ensureSyntaxTree(update.state, update.state.doc.length, 100) &&
             selectedSemanticBlocks(update.state, selection)) {
           if (!inSemanticBlockMode(update.state) || !update.state.selection.eq(selection)) {
             applySemanticSelection(update.view, selection, 'preserve', false);
           }
+        } else if (inSemanticBlockMode(update.state)) {
+          update.view.dispatch({ effects: setSemanticBlockMode.of(false),
+            annotations: Transaction.addToHistory.of(false) });
         }
         return;
       }
