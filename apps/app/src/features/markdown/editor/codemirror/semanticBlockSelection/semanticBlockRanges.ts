@@ -39,14 +39,22 @@ function wholeLines(state: EditorState, node: SyntaxNode): SemanticBlockRange | 
 }
 
 /** Null is an unavailable/ambiguous parse, not an empty document. */
-const blockCache = new WeakMap<ReturnType<typeof syntaxTree>, { doc: EditorState['doc']; blocks: readonly SemanticBlockRange[] }>();
+const blockCache = new WeakMap<ReturnType<typeof syntaxTree>, { doc: EditorState['doc']; blocks: readonly SemanticBlockRange[] | null }>();
 
 export function semanticBlocks(state: EditorState): readonly SemanticBlockRange[] | null {
   if (!syntaxTreeAvailable(state, state.doc.length)) return null;
   const tree = syntaxTree(state);
   const cached = blockCache.get(tree);
   if (cached?.doc === state.doc) return cached.blocks;
-  const root = tree.topNode;
+  // Cache completed but unsupported partitions as well. Spacing asks
+  // repeatedly during a full-document layout pass, and a failed
+  // partition must not trigger a fresh scan for every physical line.
+  const blocks = buildSemanticBlocks(state, tree.topNode);
+  blockCache.set(tree, { doc: state.doc, blocks });
+  return blocks;
+}
+
+function buildSemanticBlocks(state: EditorState, root: SyntaxNode): readonly SemanticBlockRange[] | null {
   if (root.name !== 'Document' || root.to !== state.doc.length) return null;
   const result: SemanticBlockRange[] = [];
   function push(unit: SemanticBlockRange): boolean {
@@ -110,7 +118,6 @@ export function semanticBlocks(state: EditorState): readonly SemanticBlockRange[
     cursor = unit.to;
   }
   if (!/^[ \t\n]*$/.test(state.doc.sliceString(cursor))) return null;
-  blockCache.set(tree, { doc: state.doc, blocks: result });
   return result;
 }
 

@@ -1,10 +1,10 @@
 import { completionStatus } from '@codemirror/autocomplete';
 import { forceParsing } from '@codemirror/language';
-import { BlockType, ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view';
+import { ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view';
 import { hasOpenOverlay } from '../../../../../components/overlay/hooks/useEscape';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { edgeScroll, findVerticalScrollAncestor, visibleScrollBounds } from '../selectionDragScroll';
-import { textBlock } from '../fencedCode/fencedCodeBlockGeometry';
+import { semanticBlockBounds } from './semanticBlockGeometry';
 import { concealedMediaSource } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { focusEditorAtPoint } from '../editorBottomClick';
@@ -23,20 +23,6 @@ interface SurfaceHit {
   readonly inertClick?: true;
 }
 
-/** The actual root-owned visual extent, excluding separator widgets. */
-function blockBounds(view: EditorView, unit: SemanticBlockRange): { top: number; bottom: number } {
-  const owned = (line: ReturnType<EditorView['lineBlockAt']>) => {
-    if (ATOMIC.has(unit.kind) && Array.isArray(line.type)) {
-      return line.type.find(part => part.type !== BlockType.Text && part.from < unit.to && part.to > unit.from) ?? line;
-    }
-    return textBlock(line);
-  };
-  return {
-    top: owned(view.lineBlockAt(unit.from)).top,
-    bottom: owned(view.lineBlockAt(unit.to - 1)).bottom,
-  };
-}
-
 /** A vertical sweep selects only intersected editor units, not titles,
  * properties, whitespace below the last block or a second editor. The
  * anchor is measured in document coordinates so scrolling cannot move it. */
@@ -48,7 +34,7 @@ export function blockSelectionForSweep(view: EditorView, origin: number, current
   const lastLine = view.lineBlockAtHeight(high);
   const hits = blocks.filter(unit => {
     if (unit.to < firstLine.from || unit.from > lastLine.to) return false;
-    const bounds = blockBounds(view, unit);
+    const bounds = semanticBlockBounds(view, unit);
     return high >= bounds.top && low < bounds.bottom && bounds.bottom > bounds.top;
   });
   if (!hits.length) return null;
@@ -167,7 +153,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const line = view.lineBlockAtHeight(y);
     const alignedBlock = blocks.find(unit => {
       if (unit.to < line.from || unit.from > line.to) return false;
-      const bounds = blockBounds(view, unit);
+      const bounds = semanticBlockBounds(view, unit);
       return y >= bounds.top && y < bounds.bottom;
     }) ?? null;
     // Dragging may begin anywhere in the eligible page background.
