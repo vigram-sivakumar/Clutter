@@ -1884,7 +1884,7 @@ export function PageHost({
       title: reason === 'resource-limit' ? 'Clipboard content is too large'
         : reason === 'unsupported-format' ? 'Unsupported clipboard format'
         : 'Couldn’t paste the table',
-      description: reason === 'resource-limit' ? 'Try copying a smaller selection or importing files separately.'
+      children: reason === 'resource-limit' ? 'Try copying a smaller selection or importing files separately.'
         : reason === 'unsupported-format' ? 'Try copying as plain text or Markdown.'
         : 'The clipboard data could not be converted to a valid table.',
     }),
@@ -1901,7 +1901,7 @@ export function PageHost({
     onNotInserted: (stored: number, reason: 'closed' | 'readOnly' | 'targetChanged' | 'rejected') =>
       toast.show({
         title: `${stored === 1 ? 'Pasted file' : `${stored} pasted files`} saved to this Space, but not added to the note`,
-        description: reason === 'readOnly' ? 'The note is read-only.'
+        children: reason === 'readOnly' ? 'The note is read-only.'
           : reason === 'targetChanged' ? 'The paste location changed during import.'
           : reason === 'rejected' ? 'The note could not accept the pasted content.'
           : 'The note was closed during import.',

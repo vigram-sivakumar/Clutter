@@ -131,7 +131,7 @@ function buildFolder(id: string, path: string, status: 'active' | 'archived', fa
 }
 
 const notice = () => document.querySelector<HTMLElement>('.toast--bottom-right.toast--neutral');
-const moveButton = () => notice() ? within(notice()!).getByRole('button', { name: 'Move to', exact: true }) : null;
+const moveButton = () => notice() ? within(notice()!).getByRole('button', { name: 'Move to' }) : null;
 const picker = () => document.querySelector<HTMLElement>('.picker-card');
 async function chooseDestination(label: string) {
   fireEvent.click(moveButton()!);

@@ -27,7 +27,7 @@ describe('misplaced content Toast appearance', () => {
     } as unknown as Application;
     const hook = renderHook(({ folderId }: { folderId: string | undefined }) =>
       useMisplacedContentToast(application, folderId, 'note', false),
-      { initialProps: { folderId: 'folder-a' } },
+      { initialProps: { folderId: 'folder-a' as string | undefined } },
     );
     return { ...hook, setCount: (next: number) => { count = next; } };
   }

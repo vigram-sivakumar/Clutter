@@ -14,7 +14,6 @@ import {
   useResourceMenuDispatch,
 } from './useResourceMenuDispatch';
 import type { PageStatus } from '@core/vault/models/PageMetadata';
-import { Pill } from '@components/property-list/Pill';
 
 /**
  * A page's top-bar-relevant lifecycle state: its persisted `PageStatus`,

@@ -102,7 +102,7 @@ describe('opt-in outside-click dismissal', () => {
 
   it('does not clear on secondary presses, while dragging, or while an overlay owns the interaction', () => {
     function OverlayFixture() {
-      useEscape({ open: true, onClose: () => {} });
+      useEscape({ open: true, onClose: () => {}, blocksBackgroundEscape: false });
       return <button>Overlay action</button>;
     }
     const { rerender } = render(<Surface name="tree" ids={ids} clearOnOutsideClick />);

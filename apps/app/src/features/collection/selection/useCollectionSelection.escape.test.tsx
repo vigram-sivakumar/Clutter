@@ -149,6 +149,8 @@ describe('Escape stands aside for whatever else answers it', () => {
     const [open, setOpen] = useState(true);
     useEscape({
       open,
+      // Exercise the anchored overlay's bubble-phase ownership, including synchronous close.
+      blocksBackgroundEscape: false,
       onClose: () => {
         // `sync` closes it the way a browser does between two listeners of one key press: it is gone from the overlay
         // list before the next listener (the selection's) runs.

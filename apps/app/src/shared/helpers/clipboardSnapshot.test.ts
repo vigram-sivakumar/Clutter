@@ -4,7 +4,7 @@ import { captureClipboard, CLUTTER_TABLE_MIME } from './clipboardSnapshot';
 
 describe('shared clipboard capture boundary', () => {
   it('reads each supported representation once and exposes stable values', () => {
-    const getData = vi.fn((type: string) => type === 'text/plain' ? 'A\tB' : type === CLUTTER_TABLE_MIME ? '{}' : '');
+    const getData = vi.fn((type: string): string => type === 'text/plain' ? 'A\tB' : type === CLUTTER_TABLE_MIME ? '{}' : '');
     const snapshot = captureClipboard({ getData });
     expect(getData).toHaveBeenCalledTimes(4);
     expect(snapshot.text).toBe('A\tB');

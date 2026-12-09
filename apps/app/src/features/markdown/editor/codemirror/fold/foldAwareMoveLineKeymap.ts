@@ -1,5 +1,5 @@
 import { foldEffect } from '@codemirror/language';
-import { EditorSelection, type ChangeSpec, type EditorState } from '@codemirror/state';
+import { EditorSelection, type ChangeSpec } from '@codemirror/state';
 import type { Command, KeyBinding } from '@codemirror/view';
 
 import { findFold } from './foldSemantics';
