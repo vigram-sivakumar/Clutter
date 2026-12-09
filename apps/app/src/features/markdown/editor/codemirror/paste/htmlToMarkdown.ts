@@ -1,8 +1,8 @@
 /**
  * Clipboard HTML → Clutter Markdown, for rich content copied from other apps (Notion, Anytype, web pages).
  *
- * The HTML is untrusted: it is parsed by `DOMParser` into an inert document (no script runs, nothing is
- * loaded) and only read — never inserted anywhere. Only constructs Clutter's Markdown already has are kept
+ * The HTML is untrusted: it is parsed into a detached document and only read — never inserted anywhere.
+ * Only constructs Clutter's Markdown already has are kept
  * (emphasis, links, headings, lists, quotes, code, rules, tables, images); everything else contributes its text.
  *
  * The result is an ordered list of pieces: Markdown text, and images exactly where they appeared, so the
@@ -10,13 +10,16 @@
  */
 
 import { encodeWikiLinkTableSource, scanWikiLink } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
+import { modelsEqual, readTable, serializeTable, TableEngineError, type TableModel } from '../table-engine/tableModel';
+import { rectangular } from './clipboardTextTables';
 
 export type HtmlPiece =
   | { readonly kind: 'markdown'; readonly text: string }
   | { readonly kind: 'image'; readonly src: string; readonly alt: string };
 
 /** Tags that mean the HTML carries structure worth converting. Plain wrappers (`div`/`span`, as editors and terminals put on the clipboard) do not. */
-const SEMANTIC_SELECTOR = 'strong, b, em, i, del, s, strike, a[href], h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, hr, img, table';
+const SEMANTIC_SELECTOR = 'strong, b, em, i, del, s, strike, a[href], h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, code, br, hr, img, table';
 
 const SKIPPED = new Set(['HEAD', 'STYLE', 'SCRIPT', 'META', 'LINK', 'TITLE', 'TEMPLATE', 'NOSCRIPT', 'IFRAME', 'OBJECT', 'EMBED', 'SVG', 'CANVAS', 'VIDEO', 'AUDIO']);
 const BLOCKS = new Set(['P', 'DIV', 'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'MAIN', 'ASIDE', 'FIGURE', 'FIGCAPTION', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TD', 'TH', 'DL', 'DT', 'DD', 'ADDRESS', 'DETAILS', 'SUMMARY']);
@@ -33,7 +36,7 @@ function parse(html: string): Document | null {
 
 /** Whether `html` has structure (or an image) that is worth converting; plain-looking HTML is left to the ordinary text paste. */
 export function hasRichHtml(html: string): boolean {
-  return parse(html)?.body.querySelector(SEMANTIC_SELECTOR) != null;
+  return decodeClipboardHtml(html).rich;
 }
 
 const ESCAPE_CHARS = /[\\*_`[\]<]/g;
@@ -171,8 +174,16 @@ function inline(node: Node, context: Context, buffer: { text: string }, allowWik
     case 'STRIKE':
       return wrap('~~');
     case 'CODE': {
-      const code = element.textContent ?? '';
-      buffer.text += code.trim() === '' ? code : `\`${code.replace(/`/g, "'")}\``;
+      // Use the Markdown delimiter contract instead of modifying literal
+      // backticks. Inline-code line endings become spaces per CommonMark.
+      const code = (element.textContent ?? '').replace(/\r\n?|\n/g, ' ');
+      if (code.trim() === '') { buffer.text += code; return; }
+      let width = 1;
+      for (const match of code.matchAll(/`+/g)) width = Math.max(width, match[0].length + 1);
+      const delimiter = '`'.repeat(width);
+      const pad = code.startsWith('`') || code.endsWith('`') ||
+        (code.startsWith(' ') && code.endsWith(' ')) ? ' ' : '';
+      buffer.text += delimiter + pad + code + pad + delimiter;
       return;
     }
     case 'A': {
@@ -221,7 +232,7 @@ function cellInlineChildren(element: Element, context: Context, buffer: { text: 
 export function tableCellHtmlToMarkdown(cell: Element, deferred: HtmlPiece[] = []): string {
   const buffer = { text: '' };
   cellInlineChildren(cell, { pieces: [], blocks: [], deferred, cellBreaks: true }, buffer, true);
-  return encodeWikiLinkTableSource(buffer.text.replace(/\s+/g, ' ').trim());
+  return encodeWikiLinkTableSource(buffer.text.trim());
 }
 
 function commitBuffer(context: Context, buffer: { text: string }): void {
@@ -238,31 +249,62 @@ function commitBuffer(context: Context, buffer: { text: string }): void {
   buffer.text = '';
 }
 
-/** Block content inside a table cell that a one-line GFM cell cannot hold: the table is then a layout table and is left to the plain block handling. */
+/** Table eligibility belongs to the format decoder, not the target.
+ * Complex layout tables are read as blocks; grid targets cannot discard
+ * embedded assets or unsupported structure to manufacture a rectangle. */
 const TABLE_CELL_BLOCKS = 'table, ul, ol, dl, h1, h2, h3, h4, h5, h6, pre, blockquote, hr';
+const NON_GRID_CONTENT = 'img, svg, iframe, object, input, video, audio';
+const STRUCTURAL_CONTENT = 'table, img, svg, video, audio, iframe, object, a[href], pre, hr, ol, ul, blockquote, h1, h2, h3, h4, h5, h6';
+const OUTSIDE_CONTENT = 'img, svg, hr, iframe, input, video, audio, table';
 
-/** A `<table>` as a GFM table (first row as the header), or null when it is a layout table that does not map to one. */
-function tableToMarkdown(table: Element, context: Context): string | null {
-  const rows = Array.from(table.querySelectorAll('tr'));
-
-  if (rows.length === 0 || table.querySelector(TABLE_CELL_BLOCKS) !== null) {
+/** Shared shape, cell encoding and source validation. No DOM nodes
+ * escape the decoder. Deferred images are only committed after validation. */
+function decodeTable(table: HTMLTableElement, target: 'grid' | 'document'):
+  { grid: string[][]; markdown: string; deferred: HtmlPiece[] } | null {
+  if (table.querySelector(TABLE_CELL_BLOCKS) ||
+      (target === 'grid' && table.querySelector(NON_GRID_CONTENT))) return null;
+  const rows = Array.from(table.rows).map(row => Array.from(row.cells));
+  if (!rows.length || !rows.some(row => row.length)) return null;
+  if (rows.some(row => row.some(cell => cell.colSpan !== 1 || cell.rowSpan !== 1))) {
+    if (target === 'grid') throw new TableEngineError('Merged spreadsheet cells are not supported');
+    // No silent span collapse or invented cells in document conversion.
     return null;
   }
-
-  const grid = rows.map((row) =>
-    Array.from(row.children)
-      .filter((cell) => /^(?:TD|TH)$/i.test(cell.tagName))
-      .map(cell => tableCellHtmlToMarkdown(cell, context.deferred ?? []))
-  );
-  const width = Math.max(0, ...grid.map((row) => row.length));
-
-  if (width === 0) {
-    return null;
+  const deferred: HtmlPiece[] = [];
+  try {
+    const grid = rectangular(rows.map(row => row.map(cell => tableCellHtmlToMarkdown(cell, deferred))));
+    const header = grid[0]!;
+    const model: TableModel = { header, rows: grid.slice(1), alignments: header.map(() => 'none') };
+    const markdown = serializeTable(model);
+    const parsed = readTable(markdown, 0, source => sharedMarkdownParser.parse(source));
+    if (parsed.to !== markdown.length || !modelsEqual(parsed.model, model)) {
+      throw new TableEngineError('HTML table failed Markdown validation');
+    }
+    return { grid, markdown, deferred };
+  } catch (error) {
+    if (target === 'document' && error instanceof TableEngineError) return null;
+    throw error;
   }
+}
 
-  const line = (cells: readonly string[]): string => `| ${Array.from({ length: width }, (_, index) => cells[index] ?? '').join(' | ')} |`;
-
-  return [line(grid[0]!), line(Array.from({ length: width }, () => '---')), ...grid.slice(1).map(line)].join('\n');
+/** A standalone table must not consume surrounding content or flatten a
+ * mixed selection. Use the same structural eligibility and serializer. */
+function standaloneTable(document: Document): string[][] | null {
+  const tables = document.body.querySelectorAll('table');
+  if (tables.length !== 1) return null;
+  const table = tables[0]!;
+  for (let node: Node = table; node !== document.body;) {
+    const parent = node.parentNode;
+    if (!parent) return null;
+    for (const sibling of Array.from(parent.childNodes)) {
+      if (sibling === node || sibling.nodeType === 8) continue;
+      if (sibling instanceof Element && sibling.matches('style, meta, script, link, template')) continue;
+      if ((sibling.textContent ?? '').trim() ||
+          (sibling instanceof Element && (sibling.matches(OUTSIDE_CONTENT) || sibling.querySelector(OUTSIDE_CONTENT)))) return null;
+    }
+    node = parent;
+  }
+  return decodeTable(table, 'grid')?.grid ?? null;
 }
 
 /** The code a `<pre>` holds, without trailing blank lines, or null when it is empty. */
@@ -422,12 +464,11 @@ function block(node: Node, context: Context, buffer: { text: string }): void {
   }
 
   if (tag === 'TABLE') {
-    const deferred: HtmlPiece[] = [];
-    const text = tableToMarkdown(element, { pieces: [], blocks: [], deferred });
+    const decoded = decodeTable(element as HTMLTableElement, 'document');
 
-    if (text !== null) {
-      context.blocks.push(text);
-      for (const image of deferred) {
+    if (decoded) {
+      context.blocks.push(decoded.markdown);
+      for (const image of decoded.deferred) {
         flush(context);
         context.pieces.push(image);
       }
@@ -494,14 +535,8 @@ function block(node: Node, context: Context, buffer: { text: string }): void {
   }
 }
 
-/** The pieces of `html`, in document order; `[]` when it cannot be parsed or holds nothing. */
-export function htmlToPieces(html: string): HtmlPiece[] {
-  const document = parse(html);
-
-  if (!document) {
-    return [];
-  }
-
+/** Ordered pieces from the already parsed representation. */
+function documentToPieces(document: Document): HtmlPiece[] {
   const context: Context = { pieces: [], blocks: [] };
   const buffer = { text: '' };
 
@@ -513,6 +548,41 @@ export function htmlToPieces(html: string): HtmlPiece[] {
   flush(context);
 
   return context.pieces;
+}
+
+/** One ephemeral parsed HTML representation per clipboard event.
+ * Lazy projections share the detached DOM, never reread the platform
+ * clipboard and never dispatch. Consumers select a representation
+ * without parsing or converting the same HTML again. */
+export interface ClipboardHtml {
+  readonly rich: boolean;
+  readonly hasTable: boolean;
+  readonly hasIndependentStructure: boolean;
+  standaloneGrid(): string[][] | null;
+  pieces(): readonly HtmlPiece[];
+}
+export function decodeClipboardHtml(html: string): ClipboardHtml {
+  const document = html ? parse(html) : null;
+  const body = document?.body;
+  let grid: string[][] | null | undefined;
+  let pieces: HtmlPiece[] | undefined;
+  return {
+    rich: !!body?.querySelector(SEMANTIC_SELECTOR),
+    hasTable: !!body?.querySelector('table'),
+    hasIndependentStructure: !!body?.querySelector(STRUCTURAL_CONTENT),
+    standaloneGrid() {
+      if (grid === undefined) grid = document ? standaloneTable(document) : null;
+      return grid;
+    },
+    pieces() {
+      return pieces ??= document ? documentToPieces(document) : [];
+    },
+  };
+}
+
+/** Compatibility helper for non-event consumers and converter tests. */
+export function htmlToPieces(html: string): HtmlPiece[] {
+  return [...decodeClipboardHtml(html).pieces()];
 }
 
 const DATA_IMAGE = /^data:(image\/(?:png|jpeg|gif|webp|svg\+xml));base64,([A-Za-z0-9+/=\s]+)$/i;
