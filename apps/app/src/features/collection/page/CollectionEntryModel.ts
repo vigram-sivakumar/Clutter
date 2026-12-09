@@ -60,4 +60,6 @@ export interface CollectionEntryModel {
   /** Only ever set for a `folder` entry, from the same membership queries its own page uses: the folder card's metadata line. */
   readonly subfolderCount?: number;
   readonly noteCount?: number;
+  /** Direct visible assets in an Assets folder; zero still identifies this folder kind. */
+  readonly assetCount?: number;
 }

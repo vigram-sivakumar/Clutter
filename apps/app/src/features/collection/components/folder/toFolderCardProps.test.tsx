@@ -30,6 +30,11 @@ describe('toFolderCardProps', () => {
     expect(card.querySelector('.collection-card__header .card-title-section')).not.toBeNull();
   });
 
+  it.each([0, 1, 12])('shows %i actual assets rather than notes in an Assets folder', assetCount => {
+    const { container } = draw(entry({ assetCount, noteCount: undefined }));
+    expect(container.querySelector('.card-title-section__description')).toHaveTextContent(`2 Subfolders · ${assetCount} Assets`);
+  });
+
   it("draws the folder's emoji instead of the icon", () => {
     const { container } = draw(entry({ emoji: '📁' }));
 

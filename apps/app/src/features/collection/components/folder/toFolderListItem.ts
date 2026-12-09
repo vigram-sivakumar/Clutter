@@ -6,21 +6,8 @@ import type { CollectionEntryModel } from '../../page/CollectionEntryModel';
 import { formatPropertyValue, valueProperties } from '../../properties/formatProperty';
 import { propertyValueCells } from '../../properties/tableColumns';
 
-/**
- * A folder's contents as one line — "0 subfolders · 2 notes" — from the counts its adapter
- * carries. It is folder-specific presentation, NOT the Description property: a folder's own
- * description is a different thing and nothing in a collection shows it. `undefined` for a folder
- * entry that carries no counts (a Daily Notes year shows just its name).
- */
-export function folderSummary(entry: CollectionEntryModel): string | undefined {
-  if (entry.subfolderCount === undefined && entry.noteCount === undefined) {
-    return undefined;
-  }
-
-  const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-
-  return `${plural(entry.subfolderCount ?? 0, 'subfolder', 'subfolders')} · ${plural(entry.noteCount ?? 0, 'note', 'notes')}`;
-}
+import { folderSummary } from './folderSummary';
+export { folderSummary } from './folderSummary';
 
 export interface FolderRowOptions {
   /** The visible properties (from the resolved view). A folder has only the values its adapter fills (its name, and an archive date in the Archive). */
