@@ -8,7 +8,8 @@ import { ensureSyntaxTree } from '@codemirror/language';
 import { atomicBlockForSource, semanticBlockSpan, semanticBlocks, selectedSemanticBlocks, toggleSemanticBlock } from './semanticBlockRanges';
 
 /** Intent only. The selected ranges and their direction live exclusively
- * in EditorState.selection, never in this field. */
+ * in EditorState.selection, never in this field. A zero-width range
+ * is a selected BlankLine only with this explicit intent. */
 export const setSemanticBlockMode = StateEffect.define<boolean>();
 
 export const semanticBlockMode = StateField.define<boolean>({

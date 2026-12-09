@@ -22,9 +22,10 @@ function sourceUnits(state: EditorState): string[] {
 describe('semantic block source ranges (portable candidate)', () => {
   it('uses physical prose lines, not parser paragraph grouping or blank gaps', () => {
     const state = parsed('First paragraph\ncontinued here\n\nSecond paragraph');
-    expect(sourceUnits(state)).toEqual(['First paragraph', 'continued here', 'Second paragraph']);
+    expect(sourceUnits(state)).toEqual(['First paragraph', 'continued here', '', 'Second paragraph']);
     const blank = state.doc.line(3).from;
-    expect(semanticBlockSpan(state, blank, blank)).toBeNull();
+    expect(semanticBlockSpan(state, blank, blank)?.main.from).toBe(blank);
+    expect(semanticBlockSpan(state, blank, blank)?.main.empty).toBe(true);
   });
 
   it('keeps a long physical line as one unit regardless of visual wrapping', () => {
@@ -67,7 +68,7 @@ describe('semantic block source ranges (portable candidate)', () => {
     const quote = '> First\n> Second';
     const heading = 'Heading\n=======';
     const code = '~~~\nFirst\nSecond\n~~~';
-    expect(sourceUnits(parsed([quote, heading, code].join('\n\n')))).toEqual([quote, heading, code]);
+    expect(sourceUnits(parsed([quote, heading, code].join('\n\n')))).toEqual([quote, '', heading, '', code]);
   });
 
   it('keeps source ownership stable across pending-break caret changes', () => {
@@ -75,18 +76,18 @@ describe('semantic block source ranges (portable candidate)', () => {
     const state = parsed(doc);
     const next = state.update({ selection: { anchor: doc.length } }).state;
     expect(sourceUnits(state)).toEqual(sourceUnits(next));
-    expect(sourceUnits(next)).toEqual([doc.slice(0, -1)]);
+    expect(sourceUnits(next)).toEqual([doc.slice(0, -1), '']);
   });
 
   it('includes nested list content once under its top-level item', () => {
     const state = parsed('- parent\n  - child\n- sibling\n\nAfter');
-    expect(sourceUnits(state)).toEqual(['- parent\n  - child', '- sibling', 'After']);
+    expect(sourceUnits(state)).toEqual(['- parent\n  - child', '- sibling', '', 'After']);
   });
 
   it('keeps detached standalone media after the final task independent of lazy list ancestry', () => {
     const task = '- [ ] Finish the auto update [[Test]]';
     const state = parsed(task + '\n![[Features]]\n![[Test]]\n\nAfter');
-    expect(sourceUnits(state)).toEqual([task, '![[Features]]', '![[Test]]', 'After']);
+    expect(sourceUnits(state)).toEqual([task, '![[Features]]', '![[Test]]', '', 'After']);
     const selection = semanticBlockSpan(state, 0, task.length - 1);
     expect(selection?.main.to).toBe(task.length);
     expect(state.sliceDoc(selection!.main.from, selection!.main.to)).toBe(task);
@@ -101,9 +102,9 @@ describe('semantic block source ranges (portable candidate)', () => {
     const doc = '# Heading\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n```js\nconst x = 1;\n```\n\n![[Note]]';
     const state = parsed(doc);
     expect(sourceUnits(state)).toEqual([
-      '# Heading',
-      '| A | B |\n| --- | --- |\n| 1 | 2 |',
-      '```js\nconst x = 1;\n```',
+      '# Heading', '',
+      '| A | B |\n| --- | --- |\n| 1 | 2 |', '',
+      '```js\nconst x = 1;\n```', '',
       '![[Note]]',
     ]);
   });
@@ -131,7 +132,7 @@ describe('semantic block source ranges (portable candidate)', () => {
     const tr = state.update({ selection: reverse });
     expect(tr.docChanged).toBe(false);
     expect(tr.state.doc.toString()).toBe(state.doc.toString());
-    expect(selectedSemanticBlocks(tr.state)?.length).toBe(2);
+    expect(selectedSemanticBlocks(tr.state)?.length).toBe(3);
   });
 
   it('declines partial ordinary ranges, unknown grammar and empty documents', () => {

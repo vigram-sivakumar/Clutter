@@ -64,7 +64,7 @@ function buildSemanticBlocks(state: EditorState, root: SyntaxNode): readonly Sem
   }
   /** Emit the ordinary physical-line units of a parsed text span.
    * Explicit hard breaks and syntax spanning the boundary join lines.
-   * Blank separators remain source, not manufactured selectable blocks.
+   * Empty physical lines are added by the final source coverage pass.
    * Standalone media are atomic only when no protected join owns them.
    */
   function appendText(first: number, last: number, facts: SourceLineBoundaries): boolean {
@@ -110,15 +110,26 @@ function buildSemanticBlocks(state: EditorState, root: SyntaxNode): readonly Sem
       if (!count) return null;
     } else if (!append(node)) return null;
   }
-  // Every non-whitespace byte outside the returned units must be owned
-  // by a recognized unit. A partial/novel tree must fail closed.
-  let cursor = 0;
-  for (const unit of result) {
-    if (!/^[ \t\n]*$/.test(state.doc.sliceString(cursor, unit.from))) return null;
-    cursor = unit.to;
+  // Fill only actual unowned physical whitespace lines. Do not split
+  // blank lines inside an atomic/structural unit. A zero-width line is
+  // represented by a native cursor plus explicit semantic intent.
+  // The one implicit line of an entirely empty document is not source.
+  const complete: SemanticBlockRange[] = [];
+  let index = 0;
+  for (let n = 1; n <= state.doc.lines;) {
+    const line = state.doc.line(n);
+    const unit = result[index];
+    if (unit?.from === line.from) {
+      complete.push(unit);
+      index++;
+      n = state.doc.lineAt(unit.to - 1).number + 1;
+      continue;
+    }
+    if (!/^[ \t]*$/.test(line.text)) return null;
+    if (state.doc.length) complete.push({ from: line.from, to: line.to, kind: 'BlankLine' });
+    n++;
   }
-  if (!/^[ \t\n]*$/.test(state.doc.sliceString(cursor))) return null;
-  return result;
+  return index === result.length ? complete : null;
 }
 
 export function blockIndexAt(blocks: readonly SemanticBlockRange[], pos: number): number {
@@ -168,7 +179,9 @@ export function selectedSemanticBlocks(state: EditorState, selection = state.sel
   if (!blocks) return null;
   const result: SemanticBlockRange[] = [];
   for (const range of selection.ranges) {
-    if (range.empty || intersectsSemanticFold(state, range.from, range.to)) return null;
+    if (intersectsSemanticFold(state, range.from, range.to)) return null;
+    if (range.empty && !blocks.some(block => block.kind === 'BlankLine' &&
+        block.from === range.from && block.to === range.to)) return null;
     const first = blocks.findIndex(block => block.from === range.from);
     const last = blocks.findIndex(block => block.to === range.to);
     if (first < 0 || last < first) return null;
