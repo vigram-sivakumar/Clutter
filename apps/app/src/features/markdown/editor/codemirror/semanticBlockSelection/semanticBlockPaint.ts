@@ -1,7 +1,8 @@
 import { syntaxTree } from '@codemirror/language';
 import { EditorView, layer, RectangleMarker } from '@codemirror/view';
 import type { EditorState, Extension } from '@codemirror/state';
-import { docRelativeBase, textBlock } from '../fencedCode/fencedCodeBlockGeometry';
+import { docRelativeBase } from '../fencedCode/fencedCodeBlockGeometry';
+import { semanticBlockBounds } from './semanticBlockGeometry';
 import { inSemanticBlockMode, semanticBlockMode } from './semanticBlockMode';
 import { selectedSemanticBlocks } from './semanticBlockRanges';
 import './semanticBlockPaint.css';
@@ -29,8 +30,7 @@ function markers(view: EditorView): RectangleMarker[] {
     if (WIDGET_KINDS.has(block.kind) && widgets.some(element =>
       Number(element.dataset.blockRangeFrom) < block.to &&
       Number(element.dataset.blockRangeTo) > block.from)) continue;
-    const top = textBlock(view.lineBlockAt(block.from)).top;
-    const bottom = textBlock(view.lineBlockAt(block.to - 1)).bottom;
+    const { top, bottom } = semanticBlockBounds(view, block);
     if (bottom <= top || content.width <= 0) continue;
     // A selected containing unit (e.g. a genuine nested list item)
     // can include rendered media. Existing widgets paint their own tint.

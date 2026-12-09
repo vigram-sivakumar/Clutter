@@ -47,7 +47,7 @@ export type SeparatorHeight =
  * Node names that group their own content tightly (6px) rather than at
  * normal document-level spacing (12px).
  */
-const LIST_NODE_NAMES = new Set(['BulletList', 'OrderedList']);
+const LIST_NODE_NAMES = new Set(['BulletList', 'OrderedList', 'EmojiList']);
 const GROUPING_NODE_NAMES = new Set([...LIST_NODE_NAMES, ...QUOTE_NODE_NAMES]);
 
 /**
@@ -280,7 +280,7 @@ function continuesAcrossHardBreak(
 }
 
 /**
- * Shared visual family for bullet, task and ordered lists. Only real
+ * Shared visual family for bullet, task, ordered and emoji lists. Only real
  * marker lines or blank lines participate across distinct list instances.
  * Body content (including an embed) and lazy continuations must not
  * bridge to another list. Same-instance grouping is resolved separately.
