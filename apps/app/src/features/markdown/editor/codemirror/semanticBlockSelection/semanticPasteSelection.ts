@@ -16,19 +16,25 @@ export function pastedBlockSelection(tr: Transaction): EditorSelection | null {
   tr.changes.iterChanges((fromA, toA, from, to) => {
     if (fromA < toA && !old.selection.ranges.some(r => r.from <= fromA && r.to >= toA) &&
         old.sliceDoc(fromA, toA).trim()) outside = true;
-    if (from < to && state.sliceDoc(from, to).trim()) ranges.push({ from, to });
+    if (from < to) ranges.push({ from, to });
   });
   if (outside || !ranges.length || !ensureSyntaxTree(state, state.doc.length, 100)) return null;
   const blocks = semanticBlocks(state);
   if (!blocks) return null;
   const members: SemanticBlockRange[] = [];
   for (const range of ranges) {
+    const inserted = state.sliceDoc(range.from, range.to);
+    const whitespaceOnly = !inserted.trim();
     const touched = blocks.filter(block => block.from === block.to
-      ? block.from > range.from && block.from < range.to - 1
+      ? (block.from > range.from && block.from < range.to - (whitespaceOnly ? 0 : 1)) ||
+        (whitespaceOnly && block.from === range.from && inserted.startsWith('\n')) ||
+        (inSemanticBlockMode(old) && block.from === range.to && block.from === state.doc.length)
       : block.from < range.to && block.to > range.from);
-    if (!touched.length || touched.some(block => block.from < range.from || block.to > range.to)) return null;
+    if (touched.some(block => block.from < range.from || block.to > range.to)) return null;
+    if (!touched.length && inserted.trim()) return null;
     members.push(...touched);
   }
+  if (!members.length) return null;
   // Ordinary single-line prose is ambiguous: keep native caret intent
   // unless the user explicitly replaced a semantic selection.
   if (!inSemanticBlockMode(old) && members.length === 1 && members[0]!.kind === 'Paragraph' &&

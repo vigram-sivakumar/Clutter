@@ -4,6 +4,8 @@ import { EditorView } from '@codemirror/view';
 import { pasteContextAt } from './pasteContext';
 import { describeClipboardText, traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { planSemanticBlockOperation } from '../semanticBlockSelection/semanticBlockOperations';
+import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { preservesClipboardText, recordClipboardText } from '@shared/helpers/clipboardProvenance';
 import { selectedTextCut } from './selectedTextCut';
 import type { EditorState } from '@codemirror/state';
@@ -14,14 +16,25 @@ import { normalizeExternalPaste } from './clipboardMarkdown';
  * selected cut adapter. Disjoint semantic runs stay independently
  * parseable, and adjacent blocks retain exact source. */
 function serializeRootClipboardText(text: string, state: EditorState): string {
-  return inSemanticBlockMode(state) && state.selection.ranges.length > 1
-    ? state.selection.ranges.map(range => state.sliceDoc(range.from, range.to)).join('\n\n')
-    : text;
+  if (!inSemanticBlockMode(state)) return text;
+  const blocks = selectedSemanticBlocks(state);
+  if (!blocks?.length) return text;
+  // Blank-only selections use the conventional linewise transport:
+  // one newline per selected line, even when the native range is empty.
+  if (blocks.every(block => block.kind === 'BlankLine')) {
+    return blocks.map(block => state.sliceDoc(block.from, block.to) + state.lineBreak).join('');
+  }
+  // Preserve selected zero-width ranges even if CM6 omits them from
+  // its native multi-range text. Disjoint nonblank runs remain parseable.
+  const parts = state.selection.ranges.map(range => state.sliceDoc(range.from, range.to));
+  return parts.reduce((out, part, index) => index === 0 ? part :
+    out + (parts[index - 1]!.trim() && part.trim() ? '\n\n' : '\n') + part, '');
 }
 
 export function externalPasteNormalization(): Extension {
   return [
-    selectedTextCut(serializeRootClipboardText),
+    selectedTextCut(serializeRootClipboardText, state => inSemanticBlockMode(state)
+      ? planSemanticBlockOperation(state, 'delete') : undefined),
     // Observers identify actual clipboard events without consuming
     // native copy/cut/drag. A filter call alone cannot prove a write.
     EditorView.domEventObservers({

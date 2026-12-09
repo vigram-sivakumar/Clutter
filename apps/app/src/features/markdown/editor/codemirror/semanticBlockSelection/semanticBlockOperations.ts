@@ -46,7 +46,7 @@ export function preservesUnselectedBlocks(tr: Transaction): boolean {
   return previous.every(block => {
     if (removed.has(block.from)) return true;
     const from = tr.changes.mapPos(block.from, 1);
-    const to = tr.changes.mapPos(block.to, -1);
+    const to = tr.changes.mapPos(block.to, block.from === block.to ? 1 : -1);
     const candidate = byStart.get(from);
     return !!candidate && candidate.to === to && matches(tr.startState, block, tr.state, candidate);
   });
@@ -113,8 +113,8 @@ function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
  * separate undo stack, clipboard writer, or bypass of the host's admission
  * callback. Keep outside separators intact rather than joining neighbors.
  *
- * Duplicate uses one physical-line boundary. If the parser would merge
- * structural units (such as adjacent tables), decline rather than corrupt source. The shared normalization filters still
+ * Duplicate prefers one physical-line boundary, with a validated
+ * blank separator fallback for structures that need it. The shared normalization filters still
  * own list numbering and embed boundary rules. Reject if the copied
  * structure cannot be resolved into the same sequence of block kinds.
  */
@@ -125,6 +125,13 @@ export function planSemanticBlockOperation(
   const selected = selectedSemanticBlocks(state);
   if (!selected?.length) return null;
   if (operation === 'moveUp' || operation === 'moveDown') return planMove(state, operation === 'moveUp' ? -1 : 1);
+  return planDeleteOrDuplicate(state, operation, false) ??
+    (operation === 'duplicate' ? planDeleteOrDuplicate(state, operation, true) : null);
+}
+
+function planDeleteOrDuplicate(state: EditorState, operation: 'delete' | 'duplicate', structuralGap: boolean): Transaction | null {
+  const selected = selectedSemanticBlocks(state);
+  if (!selected?.length) return null;
   const { ranges, main } = state.selection;
   const { from } = main;
   const original = semanticBlocks(state);
@@ -132,14 +139,21 @@ export function planSemanticBlockOperation(
   // Delete whole physical units, including exactly one adjacent
   // newline. At EOF use the preceding newline instead. Disjoint
   // canonical runs always have at least one unselected intervening unit.
-  const changes = state.changes(ranges.map(({ from, to }) => operation === 'delete'
-    ? to < state.doc.length ? { from, to: to + 1 }
-      : { from: Math.max(0, from - 1), to }
-    : { from: to, insert: '\n' + state.sliceDoc(from, to) }));
+  const separator = (range: { from: number; to: number }) => {
+    if (!structuralGap) return '\n';
+    const members = selected.filter(unit => unit.from >= range.from && unit.to <= range.to);
+    return members.some(unit => unit.kind !== 'Paragraph' && unit.kind !== 'BlankLine') &&
+      members[0]?.kind !== 'BlankLine' && members[members.length - 1]?.kind !== 'BlankLine'
+      ? '\n\n' : '\n';
+  };
+  const changes = state.changes(ranges.map(range => operation === 'delete'
+    ? range.to < state.doc.length ? { from: range.from, to: range.to + 1 }
+      : { from: Math.max(0, range.from - 1), to: range.to }
+    : { from: range.to, insert: separator(range) + state.sliceDoc(range.from, range.to) }));
   const selection = operation === 'delete'
     ? EditorSelection.single(changes.mapPos(from, -1))
     : EditorSelection.create(ranges.map(range => {
-        const start = changes.mapPos(range.to, -1) + 1;
+        const start = changes.mapPos(range.to, -1) + separator(range).length;
         const end = changes.mapPos(range.to, 1);
         return range.anchor <= range.head ? EditorSelection.range(start, end) : EditorSelection.range(end, start);
       }), state.selection.mainIndex);
@@ -167,6 +181,9 @@ export function planSemanticBlockOperation(
     if (operation === 'duplicate') {
       const range = ranges.find(range => range.to === block.to);
       if (range) {
+        // The necessary Markdown delimiter is a new blank block, not
+        // part of the copied run or its selected members.
+        if (separator(range).length === 2) expected.push({ from: block.to, to: block.to, kind: 'BlankLine' });
         for (const unit of selected.filter(unit => unit.from >= range.from && unit.to <= range.to)) {
           copiedIndices.push(expected.length);
           expected.push(unit);
@@ -174,6 +191,9 @@ export function planSemanticBlockOperation(
       }
     }
   }
+  // An empty document's implicit caret line has no source unit.
+  if (!tr.newDoc.length && operation === 'delete' && expected.length === 1 &&
+      expected[0]!.kind === 'BlankLine' && expected[0]!.from === expected[0]!.to) expected.pop();
   if (next.length !== expected.length ||
       next.some((block, index) => !matches(state, expected[index]!, tr.state, block))) return null;
   if (operation === 'duplicate') {
