@@ -162,7 +162,9 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     // with the table controller; fenced code stays native.
     const block = mediaBlock ?? (ownedLine && alignedBlock &&
       !ATOMIC.has(alignedBlock.kind) ? alignedBlock : null);
-    const clickSelect = !!mediaBlock || (!!ownedLine && block?.kind === 'BlankLine');
+    // Blank source lines may start a structural sweep, but a stationary
+    // click must enter text editing, even when that line is already selected.
+    const clickSelect = !!mediaBlock;
     // An outer click aligned with hidden atomic source must not park
     // a caret in it, either. Treat that space as selection dismissal.
     // The shared scroller's bottom padding is bare page DOM rather

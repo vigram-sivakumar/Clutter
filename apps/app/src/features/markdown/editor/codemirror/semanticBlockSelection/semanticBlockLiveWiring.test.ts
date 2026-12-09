@@ -741,22 +741,48 @@ describe('empty page drag ownership', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
-  it('selects a real blank line and extends the selection by dragging', () => {
+  it.each(['caret', 'blank block', 'all blocks'] as const)(
+    'places an editable caret on a blank-line click from %s', initial => {
+      const { view } = pageFixture();
+      const line = Array.from(view.contentDOM.querySelectorAll<HTMLElement>('.cm-line'))
+        .find(element => view.posAtDOM(element, 0) === 4)!;
+      expect(line).toBeTruthy();
+      if (initial === 'blank block') {
+        expect(applySemanticSelection(view, semanticBlockSpan(view.state, 4, 4))).toBe(true);
+      } else if (initial === 'all blocks') {
+        expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, view.state.doc.length))).toBe(true);
+      } else {
+        view.dispatch({ selection: { anchor: 0 } });
+      }
+      vi.spyOn(view, 'posAtCoords').mockReturnValue(4);
+      expect(mouse(line, 'mousedown', 500, 125, 1)).toBe(false);
+      mouse(document, 'mouseup', 500, 125, 0);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(view.state.selection.main.empty).toBe(true);
+      expect(view.state.selection.main.head).toBe(4);
+      expect(view.hasFocus).toBe(true);
+      expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
+      expect(undoDepth(view.state)).toBe(0);
+      view.dispatch({ changes: { from: 4, insert: 'Typed' },
+        selection: { anchor: 9 }, userEvent: 'input.type' });
+      expect(view.state.doc.toString()).toBe('One\nTyped\nTwo\n\nThree');
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+    },
+  );
+
+  it.each([
+    [150, ['', 'Two']],
+    [105, ['One', '']],
+  ] as const)('selects blocks when dragging from a blank line to y=%s', (endY, expected) => {
     const { view } = pageFixture();
     const line = Array.from(view.contentDOM.querySelectorAll<HTMLElement>('.cm-line'))
       .find(element => view.posAtDOM(element, 0) === 4)!;
     expect(line).toBeTruthy();
-    vi.spyOn(view, 'posAtCoords').mockReturnValue(4);
     expect(mouse(line, 'mousedown', 500, 125, 1)).toBe(false);
-    mouse(document, 'mouseup', 500, 125, 0);
+    mouse(document, 'mousemove', 500, endY, 1);
+    mouse(document, 'mouseup', 500, endY, 0);
     expect(inSemanticBlockMode(view.state)).toBe(true);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['BlankLine']);
-    expect(view.state.selection.main.empty).toBe(true);
-    expect(view.state.selection.main.head).toBe(4);
-    expect(mouse(line, 'mousedown', 500, 125, 1)).toBe(false);
-    mouse(document, 'mousemove', 500, 150, 1);
-    mouse(document, 'mouseup', 500, 150, 0);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['', 'Two']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(expected);
     expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
     expect(undoDepth(view.state)).toBe(0);
   });
