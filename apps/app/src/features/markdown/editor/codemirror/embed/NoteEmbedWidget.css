@@ -34,7 +34,7 @@
   z-index: -1;
 }
 
-/* The whole card opens the source note (NoteEmbedWidget.ts), so it shows the pointer, including over the
+/* The whole card opens the source note on double-click (NoteEmbedWidget.ts), so it shows the pointer, including over the
  * nested editor's text, whose own cursors would otherwise show through. Buttons and links keep theirs. */
 .cm-note-embed,
 .cm-note-embed .cm-editor,

@@ -190,11 +190,10 @@ const nestedViews = new WeakMap<HTMLElement, EditorView>();
  * 1. **The title is plain, non-interactive text** (`.cm-note-embed__title`,
  *    a `<span>`, never a `<button>`) — an earlier revision made it a
  *    clickable "open source note" affordance; that behavior is now the
- *    dedicated Expand control instead, matching Image/PDF's own
- *    convention of a separate, explicit Expand action. The title stays
- *    non-clickable; a plain click on the embedded *content* (not on
- *    anything interactive inside it, and not a text selection) also opens
- *    the source note, matching the content's hover highlight.
+ *    dedicated Expand control and card-level double-click instead.
+ *    A single click selects the embed; a double-click anywhere on the
+ *    resolved card opens its source, except on its own header buttons.
+ *    The embedded document remains inert.
  * 2. **The action-button row reuses the truly shared
  *    `.cm-media-control` chrome** (`MediaFloatingControls.css`, the same
  *    button appearance `ImageWidget.ts`'s working-state controls and
@@ -610,10 +609,15 @@ export class NoteEmbedWidget extends WidgetType {
       },
       true
     );
-    content.addEventListener(
+    // Own double-click navigation once at the card boundary, before any
+    // nested editor/widget can consume it. Only this card's own header
+    // buttons are exempt; everything inside its content is inert.
+    container.addEventListener(
       'dblclick',
       (event) => {
-        if (!isNoteEmbedContentEvent(event)) return;
+        const target = event.target;
+        if (!(target instanceof Element) || event.button !== 0 || event.defaultPrevented) return;
+        if (header.contains(target) && target.closest('button')) return;
         event.preventDefault();
         event.stopPropagation();
         this.openSource(resolution.pageId);

@@ -514,6 +514,37 @@ describe('note embeds (embedLivePreview + NoteEmbedWidget)', () => {
       }
     });
 
+    it('double-clicking any non-control area opens the source exactly once, including collapsed cards', () => {
+      const onOpenPage = vi.fn();
+      const view = mountView('![[Folder/Other Note]]', resolverFor({
+        'Folder/Other Note': { status: 'resolved', pageId: 'page-other', title: 'Other Note', markdown: 'Body.', icon: 'note', emoji: null },
+      }), { onOpenPage });
+      const card = view.dom.querySelector<HTMLElement>('.cm-note-embed')!;
+      for (const selector of [null, '.cm-note-embed__header', '.cm-note-embed__icon-wrap', '.cm-note-embed__title', '.cm-note-embed__path', '.cm-note-embed__content', '.cm-editor', '.cm-line']) {
+        onOpenPage.mockClear();
+        const target = selector === null ? card : card.querySelector(selector)!;
+        target.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0 }));
+        expect(onOpenPage.mock.calls).toEqual([['page-other']]);
+      }
+
+      click(card.querySelector('.cm-fold-toggle')!);
+      expect(card.querySelector<HTMLElement>('.cm-note-embed__content')!.hidden).toBe(true);
+      onOpenPage.mockClear();
+      card.querySelector('.cm-note-embed__title')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0 }));
+      expect(onOpenPage.mock.calls).toEqual([['page-other']]);
+    });
+
+    it('double-click navigation excludes own header controls and non-primary buttons', () => {
+      const onOpenPage = vi.fn();
+      const view = mount(onOpenPage);
+      const card = view.dom.querySelector<HTMLElement>('.cm-note-embed')!;
+      for (const button of card.querySelectorAll('.cm-note-embed__header button')) {
+        (button.querySelector('svg') ?? button).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0 }));
+      }
+      card.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 2 }));
+      expect(onOpenPage).not.toHaveBeenCalled();
+    });
+
     it('header buttons keep their own behavior: Edit source, More actions and the caret do not open the note; Expand opens it once', () => {
       const onOpenPage = vi.fn();
       const view = mount(onOpenPage);
