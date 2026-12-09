@@ -559,6 +559,23 @@ describe('Fill ↔ Fit — self-heals a stale inline height even when no transit
 
 
 describe('image load lifetime through presentation updates', () => {
+  it.each([true, false])('Edit source preserves the current mode after DOM reuse (initial load settled: %s)', (settled) => {
+    const view = mountView(IMAGE_MD, settled);
+    try {
+      const container = getContainer(view);
+      selectMode(view, 0, view.state.doc.length, 'fit', false);
+      expect(getContainer(view)).toBe(container);
+      const source = view.state.doc.toString();
+      container.querySelector<HTMLButtonElement>('button[aria-label="Edit source"]')!.click();
+      expect(getImageUiState(view.state, 0, source.length)).toMatchObject({ revealed: true, displayMode: 'fit' });
+      expect(view.state.doc.toString()).toBe(source);
+      expect(view.state.selection.main.head).toBe(source.length);
+      settleAllProbes();
+      expect(getImg(view).classList.contains('tok-image--fit')).toBe(true);
+    } finally { view.destroy(); }
+  });
+
+
   it('retains a pending probe across mode, width, alignment and height edits', () => {
     const view = mountView(IMAGE_MD, false);
     try {

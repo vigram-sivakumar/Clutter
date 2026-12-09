@@ -845,13 +845,14 @@ export class ImageWidget extends WidgetType {
       EDIT_ICON,
       this.ui.revealed ? 'Hide source' : 'Edit source',
       () => {
-        const revealing = !this.ui.revealed;
         const to = getTo();
+        const ui = getImageUiState(view.state, this.pos, to);
+        const revealing = !ui.revealed;
         view.dispatch({
           effects: setImageUiState.of({
             pos: this.pos,
             to,
-            state: { ...this.ui, revealed: revealing },
+            state: { ...ui, revealed: revealing },
           }),
           // Cursor at the end of the raw Markdown, never a range
           // selection — the 2026-09-02 UX baseline's explicit "cursor
