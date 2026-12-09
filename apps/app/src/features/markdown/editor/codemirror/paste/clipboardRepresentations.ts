@@ -1,7 +1,8 @@
 import { captureClipboard, CLUTTER_TABLE_MIME, type ClipboardSnapshot } from '@shared/helpers/clipboardSnapshot';
 import { encodeWikiLinkTableSource } from '@core/vault/ingest/grammar/wikiLinkScanner';
 import { TableEngineError } from '../table-engine/tableModel';
-import { externalCell, rectangular, readStandaloneTsv, standaloneMarkdownTable } from './clipboardTextTables';
+import { externalCell, readStandaloneTsv, standaloneMarkdownTable } from './clipboardTextTables';
+import { rectangular } from './clipboardGrid';
 import { decodeClipboardHtml, type ClipboardHtml } from './htmlToMarkdown';
 import { isBlockMarkdown } from './externalPaste';
 import { clipboardLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';

@@ -39,7 +39,7 @@ import { clipboardWithinLimits, ClipboardResourceError } from '@shared/helpers/c
 import { reportClipboardRejection } from '../paste/assetPaste';
 import { representationsFromSnapshot } from '../paste/clipboardRepresentations';
 import { chooseCellRepresentation } from '../paste/clipboardRepresentationPolicy';
-import { dispatchClipboardTransaction } from '../paste/rootPasteTransaction';
+import { dispatchClipboardTransaction } from '../paste/clipboardTransaction';
 import { describeClipboard, traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import { createPastedTable } from './tableCreatePaste';
 import { TableDragSelection } from './tableDragSelection';

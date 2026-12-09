@@ -67,6 +67,21 @@ describe('paste handler ownership', () => {
     expect(cell).toContain('chooseCellRepresentation(');
   });
 
+  it('shares grid shape and transaction admission without importing another execution strategy', () => {
+    const grid = files.find(file => file.path === 'codemirror/paste/clipboardGrid.ts')!.code;
+    expect(grid).not.toContain('clipboardTextTables');
+    expect(grid).not.toContain('@codemirror/view');
+    const output = files.find(file => file.path === 'codemirror/table-engine/tableClipboard.ts')!.code;
+    expect(output).toContain('clipboardGrid');
+    expect(output).not.toContain('clipboardTextTables');
+    const cell = files.find(file => file.path === 'codemirror/table-engine/tableCellEditor.ts')!.code;
+    expect(cell).not.toContain("from '../paste/rootPasteTransaction'");
+    for (const path of ['codemirror/paste/rootPasteTransaction.ts', 'codemirror/paste/selectedTextCut.ts',
+      'codemirror/table-engine/tableCellEditor.ts']) {
+      expect(files.find(file => file.path === path)!.code).toMatch(/from ['"][^'"]*clipboardTransaction['"]/);
+    }
+  });
+
   it('execution strategies consume decoded content, never reread clipboard data', () => {
     for (const path of ['codemirror/table-engine/tableCreatePaste.ts', 'codemirror/paste/assetPaste.ts']) {
       const code = files.find((file) => file.path === path)!.code;
