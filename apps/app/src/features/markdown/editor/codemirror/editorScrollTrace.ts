@@ -3,7 +3,11 @@ import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { observeInvocation } from './editorScrollTraceProbe';
 
 const LIMIT = 1200;
-type TraceWindow = Window & { __clutterEditorScrollTrace?: string[] };
+type TraceWindow = Window & {
+  __clutterEditorScrollTrace?: string[];
+  /** Independent opt-in: geometry reads can flush layout. */
+  __clutterEditorScrollGeometry?: boolean;
+};
 let nextViewId = 0;
 
 // Local diagnostics only: no note IDs, text, URLs, key values or DOM content.
@@ -17,6 +21,48 @@ function elementKind(target: EventTarget | null): string | null {
   return target.tagName.toLowerCase();
 }
 
+// Geometry uses viewport CSS pixels, rounded only for logging. Do not
+// inspect content, URLs, arbitrary attributes or text nodes' values.
+function rectOf(rect: DOMRectReadOnly) {
+  const round = (value: number) => Math.round(value * 10) / 10;
+  return { left: round(rect.left), top: round(rect.top), right: round(rect.right),
+    bottom: round(rect.bottom), width: round(rect.width), height: round(rect.height) };
+}
+
+function nodeKind(node: Node | null) {
+  if (!node) return null;
+  if (node.nodeType === Node.TEXT_NODE) return '#text';
+  return elementKind(node instanceof Element ? node : node.parentElement);
+}
+
+function elementGeometry(element: Element | null) {
+  if (!element) return null;
+  return {
+    kind: elementKind(element),
+    rect: rectOf(element.getBoundingClientRect()),
+    editable: element instanceof HTMLElement ? element.isContentEditable : undefined,
+    contentEditable: element.getAttribute('contenteditable'),
+  };
+}
+
+function endpointGeometry(node: Node | null, offset: number, range: Range) {
+  if (!node) return null;
+  const point = range.cloneRange();
+  // A detached Range read is not a Selection write. Do not call
+  // Selection.collapse/extend, change focus or dispatch transactions.
+  point.setStart(node, offset);
+  point.collapse(true);
+  const element = node instanceof Element ? node : node.parentElement;
+  return {
+    kind: nodeKind(node), offset,
+    point: rectOf(point.getBoundingClientRect()),
+    element: elementGeometry(element),
+    line: elementGeometry(element?.closest('.cm-line') ?? null),
+    previousChild: node instanceof Element && offset > 0 ? nodeKind(node.childNodes.item(offset - 1)) : undefined,
+    nextChild: node instanceof Element ? nodeKind(node.childNodes.item(offset)) : undefined,
+  };
+}
+
 const observer = ViewPlugin.fromClass(class {
   private readonly id = ++nextViewId;
   private readonly doc: Document;
@@ -24,6 +70,7 @@ const observer = ViewPlugin.fromClass(class {
   private readonly abort = new AbortController();
   private lastTop: number | undefined;
   private frame = 0;
+  private geometryFrame = 0;
   private resize: ResizeObserver | undefined;
   private readonly detachProbes: (() => void)[] = [];
 
@@ -157,6 +204,97 @@ const observer = ViewPlugin.fromClass(class {
     }
   }
 
+  private geometryEnabled(): boolean {
+    return this.win?.__clutterEditorScrollGeometry === true;
+  }
+
+  private ownsNode(node: Node | null): boolean {
+    const element = node instanceof Element ? node : node?.parentElement;
+    return element?.closest('.cm-editor') === this.view.dom;
+  }
+
+  private viewportGeometry() {
+    const page = this.page();
+    if (!page || !this.win) return null;
+    const rect = page.getBoundingClientRect();
+    const top = rect.top + page.clientTop;
+    const bottom = top + page.clientHeight;
+    return {
+      rect: rectOf(rect),
+      scrollTop: page.scrollTop,
+      clientTop: page.clientTop,
+      visibleTop: Math.max(0, top),
+      visibleBottom: Math.min(this.win.innerHeight, bottom),
+      windowHeight: this.win.innerHeight,
+      windowScrollY: this.win.scrollY,
+    };
+  }
+
+  private widgetGeometry(widget: HTMLElement) {
+    const button = widget.querySelector('.cm-image-button');
+    return {
+      kind: widget.matches('.cm-image-container') ? 'image' :
+        widget.matches('.cm-note-embed') ? 'note' :
+        widget.matches('.cm-pdf-embed-container') ? 'pdf' :
+        widget.matches('.cm-table-widget') ? 'table' : 'media',
+      source: [widget.dataset.blockRangeFrom ?? widget.dataset.tableFrom ?? null,
+        widget.dataset.blockRangeTo ?? widget.dataset.tableTo ?? null],
+      widget: elementGeometry(widget),
+      line: elementGeometry(widget.closest('.cm-line')),
+      button: elementGeometry(button),
+      image: elementGeometry(button?.querySelector('img') ?? null),
+    };
+  }
+
+  /** Sample only at the input boundary, never between native selection
+   * calls or in a CM6 transaction/update. A separate flag lets the owner
+   * compare the original trace without potentially layout-flushing reads. */
+  private pointerGeometry(element: Element | null) {
+    if (!this.geometryEnabled() || !element || !this.ownsNode(element)) return undefined;
+    const widget = element.closest<HTMLElement>('.cm-media-block, .cm-table-widget');
+    if (!widget) return undefined;
+    try {
+      return {
+        viewport: this.viewportGeometry(),
+        target: this.widgetGeometry(widget),
+      };
+    } catch { return undefined; }
+  }
+
+  /** Snapshot the actual native Range after synchronisation. Endpoints
+   * may have empty or full-height rectangles for replaced block lines.
+   * Measure both, rather than assuming the visual selection is a caret. */
+  private selectionGeometry(selection: Selection) {
+    if (!this.geometryEnabled() || !this.ownsNode(selection.anchorNode) ||
+        !this.ownsNode(selection.focusNode) || selection.rangeCount !== 1) return undefined;
+    try {
+      const range = selection.getRangeAt(0);
+      const main = this.view.state.selection.main;
+      const widgets = Array.from(this.view.contentDOM.querySelectorAll<HTMLElement>(
+        '.cm-media-block[data-block-range-from][data-block-range-to], .cm-table-widget[data-table-from]'
+      )).filter(widget => {
+        if (!this.ownsNode(widget)) return false;
+        const from = Number(widget.dataset.blockRangeFrom ?? widget.dataset.tableFrom);
+        const to = Number(widget.dataset.blockRangeTo ?? widget.dataset.tableTo);
+        // Table markers may only expose their start. Include a table
+        // whose start is covered, without guessing its end.
+        return Number.isFinite(from) && (Number.isFinite(to)
+          ? main.from <= to && main.to >= from
+          : main.from <= from && main.to >= from);
+      }).slice(0, 4);
+      const rects = range.getClientRects();
+      return {
+        viewport: this.viewportGeometry(),
+        nativeRange: rectOf(range.getBoundingClientRect()),
+        rectCount: rects.length,
+        rects: Array.from({ length: Math.min(rects.length, 12) }, (_, index) => rectOf(rects[index]!)),
+        anchor: endpointGeometry(selection.anchorNode, selection.anchorOffset, range),
+        focus: endpointGeometry(selection.focusNode, selection.focusOffset, range),
+        widgets: widgets.map(widget => this.widgetGeometry(widget)),
+      };
+    } catch { return undefined; }
+  }
+
   private input = (event: Event): void => {
     if (!this.includes(event.target)) return;
     const element = event.target instanceof Element ? event.target : null;
@@ -167,6 +305,7 @@ const observer = ViewPlugin.fromClass(class {
       detail: event instanceof UIEvent ? event.detail : undefined,
       media: !!element?.closest('.cm-media-block'),
       table: !!element?.closest('.cm-table-widget'),
+      ...(event.type === 'pointerdown' ? { geometry: this.pointerGeometry(element) } : {}),
       ...(mouse ? { x: mouse.clientX, y: mouse.clientY, buttons: mouse.buttons, shift: mouse.shiftKey,
         meta: mouse.metaKey, ctrl: mouse.ctrlKey } : {}),
       ...(event instanceof WheelEvent ? { wheelY: event.deltaY } : {}),
@@ -183,8 +322,26 @@ const observer = ViewPlugin.fromClass(class {
   private nativeSelection = (): void => {
     const selection = this.doc.getSelection();
     if (!selection?.anchorNode || !this.view.dom.contains(selection.anchorNode)) return;
+    const geometry = this.selectionGeometry(selection);
     this.record('native-selection', { collapsed: selection.isCollapsed,
-      anchorOffset: selection.anchorOffset, focusOffset: selection.focusOffset });
+      anchorOffset: selection.anchorOffset, focusOffset: selection.focusOffset, geometry });
+    if (!geometry || !this.win) return;
+    // A native scroll may settle after selectionchange. Sample the next
+    // frame only if the same logical and native selection still exists.
+    if (this.geometryFrame) this.win.cancelAnimationFrame(this.geometryFrame);
+    const state = this.view.state;
+    const anchor = selection.anchorNode, focus = selection.focusNode;
+    const anchorOffset = selection.anchorOffset, focusOffset = selection.focusOffset;
+    this.geometryFrame = this.win.requestAnimationFrame(() => {
+      this.geometryFrame = 0;
+      const current = this.doc.getSelection();
+      if (!current || !this.geometryEnabled() || this.view.state.doc !== state.doc ||
+          !this.view.state.selection.eq(state.selection) ||
+          current.anchorNode !== anchor || current.focusNode !== focus ||
+          current.anchorOffset !== anchorOffset || current.focusOffset !== focusOffset) return;
+      const settled = this.selectionGeometry(current);
+      if (settled) this.record('native-geometry-frame', { geometry: settled });
+    });
   };
 
   update(update: ViewUpdate): void {
@@ -210,6 +367,7 @@ const observer = ViewPlugin.fromClass(class {
     }
     this.resize?.disconnect();
     if (this.frame) this.win?.cancelAnimationFrame(this.frame);
+    if (this.geometryFrame) this.win?.cancelAnimationFrame(this.geometryFrame);
     this.record('destroyed');
   }
 });
