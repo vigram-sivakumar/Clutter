@@ -8,26 +8,13 @@ import { EditorSelection, Prec, StateEffect, StateField, type Extension } from '
 
 import { EditorView, keymap, ViewPlugin, type Command, type KeyBinding } from '@codemirror/view';
 
-export interface EmbedObjectRange {
-  readonly from: number;
-  readonly to: number;
-}
+import { embedInsertionSelection, selectInsertedEmbeds, type EmbedInsertionSelection } from './embedSelectionIntent';
+export { selectInsertedEmbeds, type EmbedObjectRange } from './embedSelectionIntent';
 
-interface EmbedObjectSelection extends EmbedObjectRange {
-  /** A batch can contain separate embeds, even with intervening rich-paste text. */
-  readonly members?: readonly EmbedObjectRange[];
-}
+type EmbedObjectSelection = EmbedInsertionSelection;
 
+/** Direct legacy object selection, distinct from insertion provenance. */
 export const embedObjectSelectionChanged = StateEffect.define<EmbedObjectSelection | null>();
-
-/** Post-change coordinates, included in the insertion transaction. */
-export function selectInsertedEmbeds(ranges: readonly EmbedObjectRange[]) {
-  const first = ranges[0];
-  const last = ranges[ranges.length - 1];
-  return embedObjectSelectionChanged.of(first && last
-    ? { from: first.from, to: last.to, ...(ranges.length > 1 && { members: ranges }) }
-    : null);
-}
 
 export const embedObjectSelectionField = StateField.define<EmbedObjectSelection | null>({
   create: () => null,
@@ -35,7 +22,7 @@ export const embedObjectSelectionField = StateField.define<EmbedObjectSelection 
     if (transaction.effects.some(effect => effect.is(setSemanticBlockMode) && effect.value)) return null;
     let next = transaction.docChanged || transaction.selection !== undefined ? null : selection;
     for (const effect of transaction.effects) {
-      if (effect.is(embedObjectSelectionChanged)) next = effect.value;
+      if (effect.is(embedObjectSelectionChanged) || effect.is(embedInsertionSelection)) next = effect.value;
       if (effect.is(embedCompletionPresentation) &&
           (transaction.isUserEvent('undo') || transaction.isUserEvent('redo'))) {
         next = null;
