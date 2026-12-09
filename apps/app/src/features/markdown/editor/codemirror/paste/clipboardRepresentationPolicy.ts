@@ -13,12 +13,12 @@ export interface SkippedFiles {
 }
 export type AssetPasteInput =
   | { readonly strategy: 'files'; readonly files: readonly File[]; readonly text: string }
-  | { readonly strategy: 'richHtml'; readonly pieces: readonly HtmlPiece[] };
+  | { readonly strategy: 'richHtml'; readonly pieces: readonly HtmlPiece[]; readonly files?: readonly File[] };
 type PasteDecision = AssetPasteInput | { readonly strategy: 'tableCreate' | 'empty' | 'default' };
 
 export type RepresentationReason =
   | 'read-only' | 'invalid-grid' | 'internal-grid' | 'html-grid' | 'text-grid'
-  | 'files' | 'markdown-source' | 'structured-html' | 'html-only-text'
+  | 'files' | 'mixed-html-files' | 'markdown-source' | 'structured-html' | 'html-only-text'
   | 'native-text' | 'empty' | 'selection-blocked';
 export type RepresentationDecision = PasteDecision & {
   readonly table: ClipboardGrid | null;
@@ -46,7 +46,7 @@ export function chooseDocumentRepresentation(input: ClipboardRepresentations,
     // insertions must not silently replace only the main range.
     const multiple = (policy.selectionRanges ?? 1) > 1;
     const needsAssets = decision.strategy === 'files' ||
-      (decision.strategy === 'richHtml' && decision.pieces.some(piece => piece.kind !== 'markdown'));
+      (decision.strategy === 'richHtml' && (!!decision.files?.length || decision.pieces.some(piece => piece.kind !== 'markdown')));
     const blocked = needsAssets
       ? multiple || policy.semanticSelection === true
       : (decision.strategy === 'richHtml' || decision.strategy === 'tableCreate') && multiple;
@@ -97,6 +97,13 @@ export function chooseDocumentRepresentation(input: ClipboardRepresentations,
       supported.length ? { names: names(files), reason: 'target' } : unsupportedNotice);
   }
   if (canEmbed && supported.length) {
+    // HTML and plain text are alternatives, not two captions. Preserve
+    // the admitted HTML sequence and let the asset resolver reconcile
+    // exact duplicate image bytes across the file and HTML flavors.
+    // Standalone grids and literal/restricted contexts retain priority.
+    if (htmlAllowed && !(context === null && !html.hasIndependentStructure && input.markdownTable())) {
+      return result({ strategy: 'richHtml', pieces: richPieces, files: supported }, 'mixed-html-files', unsupportedNotice);
+    }
     return result({ strategy: 'files', files: supported, text: snapshot.text }, 'files', unsupportedNotice);
   }
   if (context === null && snapshot.html && !html.hasIndependentStructure && input.markdownTable()) {

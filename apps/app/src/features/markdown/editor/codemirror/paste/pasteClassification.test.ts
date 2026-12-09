@@ -215,7 +215,14 @@ describe('classifyPaste — HTML tables next to tab-separated text', () => {
     expect(at({ html: TWO, text: TWO_TEXT }, { doc: '```\ncode\n```', caret: 8 }).strategy).toBe('default');
   });
 
-  it('a supported file beside the two tables keeps the existing priority: files before rich HTML', () => {
-    expect(at({ html: TWO, text: TWO_TEXT, files: [png] }).strategy).toBe('files');
+  it('retains both rich tables alongside an unmatched file instead of flattening them', () => {
+    expect(at({ html: TWO, text: TWO_TEXT, files: [png] })).toMatchObject({ strategy: 'richHtml', reason: 'mixed-html-files', files: [png] });
+  });
+  it('chooses one mixed representation with supported files and reports unsupported ones', () => {
+    expect(at({ html: RICH, text: 'plain fallback', files: [png, docx] })).toMatchObject({
+      strategy: 'richHtml', reason: 'mixed-html-files', files: [png],
+      pieces: [{ kind: 'markdown', text: 'x **y**' }],
+      skipped: { names: ['c.docx'], reason: 'unsupported' },
+    });
   });
 });

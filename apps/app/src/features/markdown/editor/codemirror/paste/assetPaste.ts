@@ -36,11 +36,12 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 /** One piece of what is being pasted, in order: ready Markdown, a file to store and embed, or something that could not be recovered. */
 type Part =
   | { readonly kind: 'markdown'; readonly text: string }
-  | { readonly kind: 'asset'; readonly name: string; readonly type: string; readonly bytes: () => Promise<Uint8Array> }
+  | { readonly kind: 'asset'; readonly name: string; readonly type: string; readonly bytes: () => Promise<Uint8Array>; readonly embeddedBytes?: Uint8Array }
   | { readonly kind: 'unrecoverable'; readonly name: string };
 
 interface Plan {
   readonly parts: readonly Part[];
+  readonly alternateFiles?: readonly File[];
   /** Joins the parts, and shapes the result (Markdown from HTML is compacted like any external paste). */
   readonly separator: string;
   readonly finish: (joined: string) => string;
@@ -50,7 +51,7 @@ interface Plan {
 
 /** Resolve already decoded pieces; MIME arbitration and HTML parsing
  * belong to the classifier's representation boundary. */
-function planFromHtml(pieces: readonly HtmlPiece[]): Plan | null {
+function planFromHtml(pieces: readonly HtmlPiece[], files: readonly File[] = []): Plan | null {
   const parts: Part[] = pieces.map((piece): Part => {
     if (piece.kind === 'markdown') {
       return piece;
@@ -58,7 +59,7 @@ function planFromHtml(pieces: readonly HtmlPiece[]): Plan | null {
 
     const image = decodeDataImage(piece.src);
     if (image) {
-      return { kind: 'asset', name: piece.alt || 'image', type: image.type, bytes: async () => image.bytes };
+      return { kind: 'asset', name: piece.alt || 'image', type: image.type, bytes: async () => image.bytes, embeddedBytes: image.bytes };
     }
 
     // A web image is kept as the Markdown image it is — nothing is downloaded. Anything else (blob:, file:,
@@ -68,14 +69,54 @@ function planFromHtml(pieces: readonly HtmlPiece[]): Plan | null {
       : { kind: 'unrecoverable', name: piece.alt || 'image' };
   });
 
-  return parts.length === 0 ? null : { parts, separator: '\n\n', block: true, finish: (joined) => normalizeExternalPaste(joined, { origin: 'html' }) };
+  return parts.length === 0 && !files.length ? null : { parts, alternateFiles: files, separator: '\n\n', block: true, finish: (joined) => normalizeExternalPaste(joined, { origin: 'html' }) };
+}
+
+/** One occurrence in a file representation. Read once during resolution. */
+function filePart(file: File): Extract<Part, { kind: 'asset' }> {
+  return { kind: 'asset', name: file.name, type: file.type, bytes: async () => new Uint8Array(await file.arrayBuffer()) };
+}
+
+/** Match alternate file occurrences one-to-one with embedded HTML
+ * images using declared MIME, length and exact bytes. Preserve every
+ * HTML position; append unmatched files in their clipboard order.
+ * No filename, URL, count or proximity guessing. Repeated occurrences
+ * within one representation remain intentional. */
+async function reconcileAlternateFiles(plan: Plan): Promise<readonly Part[]> {
+  if (!plan.alternateFiles?.length) return plan.parts;
+  const candidates = new Map<string, { bytes: Uint8Array; remaining: number }[]>();
+  const keyOf = (type: string, bytes: Uint8Array) => type.toLowerCase() + ':' + bytes.byteLength;
+  for (const part of plan.parts) {
+    if (part.kind !== 'asset' || !part.embeddedBytes) continue;
+    const bytes = part.embeddedBytes;
+    const key = keyOf(part.type, bytes);
+    const bucket = candidates.get(key) ?? [];
+    const match = bucket.find(entry => sameBytes(entry.bytes, bytes));
+    if (match) match.remaining++;
+    else { bucket.push({ bytes, remaining: 1 }); candidates.set(key, bucket); }
+  }
+  const parts = [...plan.parts];
+  let matched = 0;
+  for (const file of plan.alternateFiles) {
+    const part = filePart(file);
+    try {
+      const bytes = await part.bytes();
+      const match = candidates.get(keyOf(part.type, bytes))?.find(entry => entry.remaining > 0 && sameBytes(entry.bytes, bytes));
+      if (match) { match.remaining--; matched++; continue; }
+      parts.push({ ...part, bytes: async () => bytes });
+    } catch {
+      parts.push({ kind: 'unrecoverable', name: part.name || 'file' });
+    }
+  }
+  traceClipboard('asset.reconcile', () => ({ matched, files: plan.alternateFiles?.length ?? 0, appended: parts.length - plan.parts.length }));
+  return parts;
 }
 
 /** The plan for pasted files: any plain text first, then one embed per file. */
 function planFromFiles(files: readonly File[], text: string): Plan {
   const parts: Part[] = [
     ...(text === '' ? [] : [{ kind: 'markdown', text } as const]),
-    ...files.map((file): Part => ({ kind: 'asset', name: file.name, type: file.type, bytes: async () => new Uint8Array(await file.arrayBuffer()) })),
+    ...files.map(filePart),
   ];
 
   return { parts, separator: '\n', block: false, finish: (joined) => joined };
@@ -87,9 +128,9 @@ function planFromFiles(files: readonly File[], text: string): Plan {
  * `![[Attachments/<name>]]`, the syntax the editor already renders for images and PDFs — is inserted in the order
  * it appeared. One undoable `input.paste` transaction.
  *
- * Two sources, files first: the clipboard's own `files` (text that came with them is kept before the embeds),
- * else `text/html` that has structure or an image, converted to Markdown (see `htmlToMarkdown.ts`) with
- * images in their original positions. Only embedded `data:image/` images are stored; a web image stays a
+ * A file-only selection uses its plain-text caption; an admitted rich
+ * HTML sequence preserves its structure and reconciles alternate file
+ * occurrences by exact bytes. Only embedded `data:image/` images are stored; a web image stays a
  * Markdown image link and nothing is downloaded. This is a strategy, not a handler: `classifyPaste`
  * (`pasteClassification.ts`) decides whether a paste is `files` or `richHtml` — spreadsheet tables, code, list items,
  * plain text and the rest never get here — and `pasteRouting.ts` runs it. Identical bytes appearing twice in one paste are stored once and referenced twice. An image that
@@ -100,10 +141,10 @@ function planFromFiles(files: readonly File[], text: string): Plan {
 export function embedPasted(view: EditorView, assets: PasteAssets | undefined, input: AssetPasteInput): boolean {
   // Pure Markdown conversion does not need an asset importer. Do not
   // start an asset-bearing plan if the target cannot store its assets.
-  if (!assets && (input.strategy === 'files' || input.pieces.some(piece => piece.kind !== 'markdown'))) return false;
+  if (!assets && (input.strategy === 'files' || input.files?.length || input.pieces.some(piece => piece.kind !== 'markdown'))) return false;
   const plan = input.strategy === 'files'
     ? planFromFiles(input.files, normalizePastedText(input.text, input.files))
-    : planFromHtml(input.pieces);
+    : planFromHtml(input.pieces, input.files);
   if (!plan) {
     return false;
   }
@@ -117,7 +158,8 @@ export function embedPasted(view: EditorView, assets: PasteAssets | undefined, i
     const pieces: { readonly text?: string; readonly reference?: string }[] = [];
     const failed: string[] = [];
 
-    for (const part of plan.parts) {
+    const parts = plan.alternateFiles?.length ? await reconcileAlternateFiles(plan) : plan.parts;
+    for (const part of parts) {
       if (part.kind === 'markdown') {
         pieces.push({ text: part.text });
       } else if (part.kind === 'unrecoverable') {
