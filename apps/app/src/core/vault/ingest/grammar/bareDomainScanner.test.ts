@@ -17,6 +17,8 @@ describe('scanBareDomain', () => {
       'example.tech',
       'google.com/path',
       'google.com/path?q=test',
+      'example.com?q=a%20b&x=1',
+      'example.com#section',
     ];
 
     for (const input of positive) {

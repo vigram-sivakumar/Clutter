@@ -35,6 +35,18 @@ describe('handleUrlClick', () => {
     expect(mockOpen).toHaveBeenCalledWith('https://example.com/a?b=1');
   });
 
+  it('clicking inside an authority-adjacent query opens the complete URL', () => {
+    const mockOpen = vi.mocked(openExternalUrl);
+    mockOpen.mockClear();
+    const url = 'https://example.com?q=a%20b&x=1';
+    const doc = 'before ' + url + ' after';
+    const view = mountView(doc);
+    try {
+      expect(handleUrlClick(view, doc.indexOf('x=1'))).toBe(true);
+      expect(mockOpen).toHaveBeenCalledWith(url);
+    } finally { view.destroy(); }
+  });
+
   it("a plain click on an at-rest Autolink's URL text opens it", () => {
     const mockOpen = vi.mocked(openExternalUrl);
     mockOpen.mockClear();

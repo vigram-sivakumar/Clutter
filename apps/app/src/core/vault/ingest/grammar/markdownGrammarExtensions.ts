@@ -1,6 +1,7 @@
 import { Autolink, Strikethrough, Table, TaskList, type MarkdownExtension } from '@lezer/markdown';
 
 import { bareDomainSyntax } from './bareDomainSyntax';
+import { webUrlSuffixSyntax } from './webUrlSuffixSyntax';
 import { clutterQuoteSyntax } from './clutterQuoteSyntax';
 import { dateSyntax } from './dateSyntax';
 import { embedSyntax } from './embedSyntax';
@@ -38,6 +39,8 @@ import { wikiLinkSyntax } from './wikiLinkSyntax';
 function buildMarkdownGrammarExtensions(emojiLists: boolean): MarkdownExtension {
   return [
   Autolink,
+  // Fill the authority-adjacent query/fragment gap before native Autolink.
+  webUrlSuffixSyntax,
   // Extends Autolink's own family: recognizes a scheme-less, www.-less
   // bare domain (example.com, example.co.uk/path) as the same URL node
   // Autolink produces for https://www. text, gated on a curated-gTLD +
