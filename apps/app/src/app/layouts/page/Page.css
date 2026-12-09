@@ -74,7 +74,7 @@
   overflow-x: hidden;
   /* Every page shares the same trailing scroll clearance, outside its
      content and editor geometry. No spacer children or conditional prop. */
-  padding-bottom: calc(30vh + var(--space-128));
+  padding-bottom: calc(25vh + var(--space-128));
 
   position: relative;
 
