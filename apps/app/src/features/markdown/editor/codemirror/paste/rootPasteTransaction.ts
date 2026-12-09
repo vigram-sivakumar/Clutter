@@ -55,15 +55,12 @@ export function planRootPaste(state: EditorState, plan: RootPastePlan): Transact
   let { leading, body, trailing } = plan.block && !inTable
     ? blockBoundaries(state, at, insert) : { leading: '', body: insert, trailing: '' };
   if (semantic) {
-    // A replacement is an independent structural unit even for a single
-    // inline paragraph. Add only missing separators; do not consume the
-    // unselected source on either side.
-    const before = state.sliceDoc(0, at.from);
-    const after = state.sliceDoc(at.to);
-    leading = !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
-    trailing = !after || after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
-    body = insert.replace(/^\n+|\n+$/g, '');
-    if (!body) return null;
+    // A whole physical source unit already has line boundaries,
+    // including zero-width BlankLine. Preserve edge whitespace.
+    // The existing structural admission still rejects unsafe merges.
+    leading = '';
+    trailing = '';
+    body = insert;
   }
   const text = leading + body + trailing;
   const original = state.changes({ ...at, insert: text });
