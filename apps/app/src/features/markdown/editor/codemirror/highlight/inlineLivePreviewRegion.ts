@@ -256,7 +256,12 @@ export function inlineLivePreviewRegion(
         if (
           update.docChanged ||
           update.viewportChanged ||
-          update.selectionSet ||
+          update.startState.readOnly !== update.state.readOnly ||
+          syntaxTree(update.startState) !== syntaxTree(update.state) ||
+          // Read-only tokens never engage. Repeated selection transactions
+          // with the same main range cannot change inline engagement either.
+          (update.selectionSet && !update.state.readOnly &&
+            !update.startState.selection.main.eq(update.state.selection.main)) ||
           update.transactions.some((tr) => tr.effects.some((effect) => effect.is(refreshInlinePresentation)))
         ) {
           ({ decorations: this.decorations, atomic: this.atomic } = buildDecorations(update.view, participants, includeHeadings));
