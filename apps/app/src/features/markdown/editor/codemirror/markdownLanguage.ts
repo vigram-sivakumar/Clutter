@@ -1,7 +1,7 @@
 import { markdown } from '@codemirror/lang-markdown';
 
 import { fencedCodeLanguageDescriptions } from './fencedCode/fencedCodeLanguages';
-import { markdownGrammarFor } from '../../../../core/vault/ingest/grammar/markdownGrammarExtensions';
+import { markdownGrammarFor, tableCellMarkdownGrammar } from '../../../../core/vault/ingest/grammar/markdownGrammarExtensions';
 import { readEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
 
 /**
@@ -76,4 +76,10 @@ export function markdownLanguageExtension(options: { readonly emojiLists?: boole
     addKeymap: false,
     codeLanguages: fencedCodeLanguageDescriptions,
   });
+}
+
+/** Shared table-cell grammar: native CM6 inline editing, no block
+ * parser, fenced language loader or Markdown block keymap. */
+export function tableCellMarkdownLanguageExtension() {
+  return markdown({ extensions: tableCellMarkdownGrammar, addKeymap: false });
 }

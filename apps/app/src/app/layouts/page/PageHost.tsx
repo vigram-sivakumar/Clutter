@@ -3332,6 +3332,7 @@ export function PageHost({
         onSetCoverImageFromUpload={onSetCoverImageFromUpload}
         onRemoveCoverImage={onRemoveCoverImage}
         coverKey={activePageId}
+        bodyBottomClearance
         bodyFocusRef={editorRef}
         pageFocusRef={pageFocusRef}
         propertiesControl={draftProperties.propertiesControl}
@@ -3435,7 +3436,6 @@ export function PageHost({
                 })
               }
             />
-            <div className="markdown__bottom-spacer" aria-hidden="true" />
           </>
         }
       />
@@ -3674,6 +3674,7 @@ export function PageHost({
         onSaveCoverPosition={onSaveCoverPosition}
         coverKey={activePageId}
         coverEditable={!isPageReadOnly}
+        bodyBottomClearance
         bodyFocusRef={isPageReadOnly ? undefined : editorRef}
         pageFocusRef={pageFocusRef}
         // An archived page is view-only: nothing can be added to it.
@@ -3801,7 +3802,6 @@ export function PageHost({
               resolveDate={resolveDate}
               resolveImageSrc={resolveImageSrc}
             />
-            <div className="markdown__bottom-spacer" aria-hidden="true" />
           </>
         }
       />

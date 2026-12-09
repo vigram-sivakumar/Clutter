@@ -957,6 +957,18 @@ describe('empty page drag ownership', () => {
     expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
   });
 
+  it('starts a marquee on page body bottom padding without creating a source line', () => {
+    const { view, body } = pageFixture();
+    body.classList.add('page__body--bottom-clearance');
+    const before = view.state.doc.toString();
+    mouse(body, 'mousedown', 500, 240, 1);
+    mouse(document, 'mousemove', 500, 145, 1);
+    mouse(document, 'mouseup', 500, 145, 0);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Two', '', 'Three']);
+    expect(view.state.doc.toString()).toBe(before);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
   it('can drag from below the document back across its last two blocks', () => {
     const { view, body } = pageFixture();
     mouse(body, 'mousedown', 900, 220, 1);
