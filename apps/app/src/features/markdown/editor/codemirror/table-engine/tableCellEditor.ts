@@ -26,7 +26,7 @@ import { refreshInlinePresentation } from '../highlight/refreshEditorPresentatio
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { handleProjectedTokenPress, paintInlineMarkdown, renderInlineMarkdown } from '../table/renderInlineMarkdown';
 import { createCellTransaction, editableCell, type CellAddress } from './tableCellTransaction';
-import { cellLineBreaks, insertCellLineBreak, logicalCellText, tableCellTransport } from './tableCellTransport';
+import { insertCellLineBreak, logicalCellText, mapCellEditingChanges, projectCellEditingSource, tableCellTransport } from './tableCellTransport';
 import { readTable, TableEngineError } from './tableModel';
 import { createTableTransaction, validatedRootEdit } from './tableTransaction';
 import type { TableCommand } from './tableCommands';
@@ -443,7 +443,7 @@ export class TableCellEditor {
     const next = { row: cell.row + (backwards ? -1 : 1), col: cell.col };
     if (isValidCell(next, shape)) {
       this.cancelDrag();
-      return this.enterCell(from, next, backwards ? 'start' : 'end');
+      return this.enterCell(from, next, 'end');
     }
     // Consume the boundary key too: preserve the current selection/editor.
     return true;
@@ -459,10 +459,11 @@ export class TableCellEditor {
     const backwards = direction === 'left' || direction === 'up';
     if (horizontal && (!sel.empty || sel.head !== (backwards ? 0 : this.nested.state.doc.length))) return false;
     if (!sel.empty) return false;
-    // Within a multiline cell CM6 owns visual vertical caret movement.
-    // Only at the first/last explicit line do arrows retain cell navigation.
-    if (!horizontal && cellLineBreaks(this.nested.state.doc.toString()).some(range =>
-      backwards ? range.to <= sel.head : range.from >= sel.head)) return false;
+    // Native physical lines now own movement inside the cell. Cross-cell
+    // arrows keep the established boundary behaviour.
+    const nestedDoc = this.nested.state.doc;
+    const line = nestedDoc.lineAt(sel.head);
+    if (!horizontal && (backwards ? line.number > 1 : line.number < nestedDoc.lines)) return false;
     const shape = this.shape(tableFrom);
     const next = horizontal
       ? focusCell(tabInteraction(this.interaction, shape, backwards))
@@ -522,8 +523,11 @@ export class TableCellEditor {
       } else if (!handleProjectedTokenPress(host, event, caret => {
         this.cancelDrag();
         this.activate(tableFrom, cell, host);
-        if (!this.nested) return false;
-        this.nested.dispatch({ selection: { anchor: caret }, userEvent: 'select.pointer', scrollIntoView: true });
+        if (!this.nested || !this.active) return false;
+        const projection = projectCellEditingSource(this.root.state.sliceDoc(this.active.from, this.active.to));
+        const position = projection.editingOffsets[caret];
+        if (position === undefined) return false;
+        this.nested.dispatch({ selection: { anchor: position }, userEvent: 'select.pointer', scrollIntoView: true });
         return true;
       }, () => { this.cancelDrag(); this.close(); })) {
         event.preventDefault();
@@ -738,7 +742,7 @@ export class TableCellEditor {
         if (text !== '') this.nested.dispatch({
           // Both scalar and grid readers return raw cell source. Decode
           // exactly once before the logical input filter encodes it.
-          ...this.nested.state.replaceSelection(logicalCellText(text)),
+          ...this.nested.state.replaceSelection(logicalCellText(projectCellEditingSource(text).text)),
           userEvent: 'input.paste',
         });
         return;
@@ -930,9 +934,10 @@ export class TableCellEditor {
       onHandled: () => this.cancelDrag(),
     };
     const integration = this.root.state.facet(tableEngineIntegration)[0];
+    const editing = projectCellEditingSource(range.text);
     const state = EditorState.create({
-      doc: range.text,
-      selection: { anchor: range.text.length },
+      doc: editing.text,
+      selection: { anchor: editing.text.length },
       extensions: [
         // Every EditorView injects its own theme modules, including the
         // portaled completion popup. Use the same packaged CSP nonce and
@@ -1037,10 +1042,13 @@ export class TableCellEditor {
       const mark = bookmark(active.tableFrom, { kind: 'editing', cell: active.cell });
       try {
         // Keep the exact editable span chosen at activation as spaces are typed.
+        const raw = this.root.state.sliceDoc(active.from, active.to);
+        const mapped = mapCellEditingChanges(raw, tr.startState.doc.toString(), tr.changes);
+        if (!mapped) continue;
         const rootTr = createCellTransaction(this.root.state, active.tableFrom, active.cell,
-          tr.startState.doc.toString(), tr.changes, parse, tr.annotation(Transaction.userEvent) ?? 'input.type',
+          raw, mapped.changes, parse, tr.annotation(Transaction.userEvent) ?? 'input.type',
           tableSelectionTransition.of({ before: mark, after: mark }),
-          { from: active.from, to: active.to, text: tr.startState.doc.toString() });
+          { from: active.from, to: active.to, text: raw });
         if (!rootTr) continue;
         this.forwarding = true;
         try { this.root.dispatch(rootTr); } finally { this.forwarding = false; }
@@ -1050,7 +1058,7 @@ export class TableCellEditor {
         // on an insertion that never reached the root.
         if (this.root.state === rootTr.startState) return;
         if (this.active !== active || !this.nested) return;
-        if (this.root.state.sliceDoc(active.from, active.to) !== tr.newDoc.toString()) {
+        if (this.root.state.sliceDoc(active.from, active.to) !== mapped.nextRaw) {
           // A synchronous reconciliation superseded the proposed cell text.
           this.close();
           return;
@@ -1126,7 +1134,7 @@ export class TableCellEditor {
           const snap = readTable(tr.newDoc.toString(), this.active.tableFrom, parse);
           const cell = snap.cells[this.active.cell.row]?.[this.active.cell.col];
           if (!cell || this.active.from < cell.rawFrom || this.active.to > cell.rawTo ||
-              tr.newDoc.sliceString(this.active.from, this.active.to) !== this.nested?.state.doc.toString()) this.close();
+              projectCellEditingSource(tr.newDoc.sliceString(this.active.from, this.active.to)).text !== this.nested?.state.doc.toString()) this.close();
         } catch (error) {
           if (!(error instanceof TableEngineError)) throw error;
           this.close();

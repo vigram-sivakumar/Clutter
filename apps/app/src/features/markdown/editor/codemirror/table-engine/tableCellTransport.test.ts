@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { EditorState } from '@codemirror/state';
+import { ChangeSet, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { logicalCellText, tableCellTransport } from './tableCellTransport';
+import { logicalCellText, mapCellEditingChanges, projectCellEditingSource, tableCellTransport } from './tableCellTransport';
 import { externalPasteNormalization, normalizeExternalPaste } from '../paste/externalPaste';
 
 const slash = String.fromCharCode(92);
@@ -102,5 +102,41 @@ describe('table cell transport offsets', () => {
     const input = pasteState.facet(EditorView.clipboardInputFilter).reduce(
       (text, filter) => filter(text, pasteState), copied);
     expect(input).toBe(copied);
+  });
+});
+
+
+describe('native multiline editing transport', () => {
+  it('decodes actual breaks and preserves protected literal text', () => {
+    const raw = 'a<BR />b<br>c `<br>`';
+    const p = projectCellEditingSource(raw);
+    expect(p.text).toBe('a\nb\nc `<br>`');
+    expect(p.offsets[2]).toBe('a<BR />'.length);
+    expect(p.editingOffsets['a<BR />'.length]).toBe(2);
+  });
+  it('maps disjoint changes without rewriting existing break spellings', () => {
+    const raw = 'a<BR />b<br>c';
+    const before = projectCellEditingSource(raw).text;
+    const changes = ChangeSet.of([{ from: 0, to: 1, insert: 'A' }, { from: before.length, insert: '\nD' }], before.length);
+    const mapped = mapCellEditingChanges(raw, before, changes)!;
+    expect(mapped.nextRaw).toBe('A<BR />b<br>c<br>D');
+    const ranges: number[][] = [];
+    mapped.changes.iterChanges((from, to) => ranges.push([from, to]));
+    expect(ranges).toEqual([[0, 1], [raw.length, raw.length]]);
+  });
+  it('removes exactly one source tag when deleting a physical line break', () => {
+    const raw = 'a<br><BR />b';
+    const before = 'a\n\nb';
+    const mapped = mapCellEditingChanges(raw, before, ChangeSet.of({ from: 1, to: 2 }, before.length));
+    expect(mapped?.nextRaw).toBe('a<BR />b');
+  });
+  it('rejects stale revisions and breaks that would be literal inside code', () => {
+    expect(mapCellEditingChanges('a<br>b', 'stale', ChangeSet.of({ from: 0, insert: 'x' }, 5))).toBeNull();
+    expect(mapCellEditingChanges('`ab`', '`ab`', ChangeSet.of({ from: 2, insert: '\n' }, 4))).toBeNull();
+  });
+  it('preserves the pipe transport on multiple physical lines', () => {
+    const before = state('A\nB');
+    const tr = before.update({ ...before.replaceSelection('|'), userEvent: 'input.type' });
+    expect(tr.newDoc.toString()).toBe('A\nB' + stored(0));
   });
 });

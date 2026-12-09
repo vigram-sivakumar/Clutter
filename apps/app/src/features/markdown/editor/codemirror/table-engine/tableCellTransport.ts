@@ -1,5 +1,5 @@
-import { ChangeSet, EditorSelection, EditorState, StateField, Text, type ChangeSpec, type Extension, type Transaction, type TransactionSpec } from '@codemirror/state';
-import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
+import { ChangeSet, EditorSelection, EditorState, StateField, Text, type ChangeSpec, type Extension, type Range, type Transaction, type TransactionSpec } from '@codemirror/state';
+import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { tableCellBreakRanges } from '../../../render/inlineSpan';
 import { encodeWikiLinkTableSource } from '@core/vault/ingest/grammar/wikiLinkScanner';
@@ -8,51 +8,67 @@ import { recordInternalClipboardText } from '../paste/externalPaste';
 import { projectTableCellSource as projection, logicalCellText } from '@core/vault/ingest/grammar/tableCellSourceProjection';
 export { logicalCellText };
 
-/** Visual line breaks are derived from the same parsed cell source used by
- * the static renderer, never a second editable string or physical newline. */
+/** Recognise only the same parsed break tags as the static renderer. */
 export function cellLineBreaks(raw: string): { from: number; to: number }[] {
   return /<br[\s/>]/i.test(raw) ? tableCellBreakRanges(sharedMarkdownParser.parse(raw).topNode, raw) : [];
 }
 
-class CellLineBreakWidget extends WidgetType {
-  get lineBreaks(): number { return 1; }
-  toDOM(view: EditorView): HTMLElement {
-    const span = view.dom.ownerDocument.createElement('span');
-    span.className = 'cm-table-cell-line-break';
-    // A naked trailing BR has no measurable text position on its empty
-    // following line. Supply zero-width inline measurement anchors on
-    // both sides of the actual break. They are widget DOM only, never
-    // editable source, and do not introduce another logical line.
-    const anchor = (edge: 'before' | 'after') => {
-      const element = span.ownerDocument.createElement('span');
-      element.dataset.cellBreakEdge = edge;
-      element.setAttribute('aria-hidden', 'true');
-      element.textContent = '\u200b';
-      return element;
-    };
-    span.append(anchor('before'), span.ownerDocument.createElement('br'), anchor('after'));
-    return span;
+/** The child is a transient editing projection of the exact root cell.
+ * Existing pipe transport is retained in the child; only recognised
+ * HTML breaks become physical LF characters. The boundary map preserves
+ * the spelling and width of untouched source tags, including <BR />.
+ * No independent persistence or undo history is introduced. */
+export function projectCellEditingSource(raw: string) {
+  const offsets = [0];
+  const editingOffsets = [0];
+  let text = '';
+  let from = 0;
+  for (const range of cellLineBreaks(raw)) {
+    while (from < range.from) {
+      text += raw[from++];
+      offsets.push(from);
+      editingOffsets.push(text.length);
+    }
+    text += '\n';
+    // Interior source positions belong to the preceding break boundary.
+    while (from < range.to) {
+      from++;
+      editingOffsets.push(from === range.to ? text.length : text.length - 1);
+    }
+    offsets.push(from);
   }
-
-  // CM6's selection layer asks the replacement widget for a coordinate
-  // at a source offset. Its two edges live on different visual lines,
-  // even though both are on the same physical Markdown line. A shared
-  // bounding box cannot represent that mapping, especially at EOF.
-  override coordsAt(dom: HTMLElement, pos: number, _side: number): DOMRect | null {
-    const edge = dom.querySelector<HTMLElement>(
-      pos === 0 ? '[data-cell-break-edge="before"]' : '[data-cell-break-edge="after"]',
-    );
-    const rect = edge?.getBoundingClientRect();
-    return rect && rect.height > 0 ? rect : null;
+  while (from < raw.length) {
+    text += raw[from++];
+    offsets.push(from);
+    editingOffsets.push(text.length);
   }
+  return { raw, text, offsets, editingOffsets };
 }
-const cellBreakWidget = new CellLineBreakWidget();
+
+/** Translate a child ChangeSet at its exact root revision. New physical
+ * lines become canonical BR tags; unchanged gaps keep their exact bytes.
+ * Reject a proposed edit if it would not round-trip through the shared
+ * semantic break admission (e.g. a newline inside inline code). */
+export function mapCellEditingChanges(raw: string, before: string, changes: ChangeSet):
+  { changes: ChangeSet; nextRaw: string } | null {
+  const projection = projectCellEditingSource(raw);
+  if (projection.text !== before || changes.length !== before.length) return null;
+  const specs: ChangeSpec[] = [];
+  changes.iterChanges((from, to, _fromB, _toB, insert) => {
+    specs.push({ from: projection.offsets[from]!, to: projection.offsets[to]!,
+      insert: insert.toString().replace(/\n/g, '<br>') });
+  });
+  const mapped = ChangeSet.of(specs, raw.length);
+  const nextRaw = mapped.apply(Text.of([raw])).toString();
+  const nextText = changes.apply(Text.of(before.split('\n'))).toString();
+  if (projectCellEditingSource(nextRaw).text !== nextText) return null;
+  return { changes: mapped, nextRaw };
+}
 
 function buildDecorationSets(raw: string): { hidden: DecorationSet; atomic: DecorationSet } {
   const p = projection(raw);
-  const breaks = cellLineBreaks(raw);
-  const hidden = breaks.map(({ from, to }) => Decoration.replace({ widget: cellBreakWidget }).range(from, to));
-  const atomic = breaks.map(({ from, to }) => Decoration.mark({}).range(from, to));
+  const hidden: Range<Decoration>[] = [];
+  const atomic: Range<Decoration>[] = [];
   if (p.canonical) {
     for (const from of p.hidden) {
       hidden.push(Decoration.replace({}).range(from, from + 1));
@@ -62,39 +78,12 @@ function buildDecorationSets(raw: string): { hidden: DecorationSet; atomic: Deco
   return { hidden: Decoration.set(hidden, true), atomic: Decoration.set(atomic, true) };
 }
 
-function snapBreakSelection(tr: Transaction): TransactionSpec | readonly TransactionSpec[] {
-  if (!tr.selection) return tr;
-  const breaks = cellLineBreaks(tr.newDoc.toString());
-  if (!breaks.length) return tr;
-  function snap(pos: number, forward: boolean): number {
-    const hit = breaks.find(({ from, to }) => pos > from && pos < to);
-    return hit ? (forward ? hit.to : hit.from) : pos;
-  }
-  const selection = EditorSelection.create(tr.newSelection.ranges.map(range => {
-    if (range.empty) return EditorSelection.cursor(snap(range.head, range.head >= tr.startState.selection.main.head), range.assoc);
-    const from = snap(range.from, false), to = snap(range.to, true);
-    return range.anchor <= range.head ? EditorSelection.range(from, to) : EditorSelection.range(to, from);
-  }), tr.newSelection.mainIndex);
-  return selection.eq(tr.newSelection) ? tr : [tr, { selection, sequential: true }];
-}
-
+/** CM6 owns real line creation, caret layout, motion and deletion.
+ * Root admission still decides whether the edit can be stored as Markdown. */
 export function insertCellLineBreak(view: EditorView): boolean {
   if (view.composing) return false;
   if (view.state.readOnly) return true;
-  const { from, to } = view.state.selection.main;
-  const tag = '<br>';
-  const raw = view.state.doc.toString();
-  const proposed = raw.slice(0, from) + tag + raw.slice(to);
-  // Do not insert a literal tag inside code, a semantic token or an escaped
-  // context where it would not actually be presented as a line break.
-  if (!cellLineBreaks(proposed).some(range => range.from === from && range.to === from + tag.length)) return true;
-  // Associate the new cursor with the following visual line, including
-  // a trailing break where no ordinary text tile follows the widget.
-  view.dispatch({
-    ...view.state.replaceSelection(tag),
-    selection: EditorSelection.cursor(from + tag.length, 1),
-    userEvent: 'input.type.lineBreak',
-  });
+  view.dispatch({ ...view.state.replaceSelection('\n'), userEvent: 'input.type.lineBreak' });
   return true;
 }
 
@@ -208,7 +197,7 @@ function normalizeInput(tr: Transaction): TransactionSpec | readonly Transaction
     }
   });
   const remove = ChangeSet.of(removals, tr.newDoc.length);
-  const logical = logicalChanges.apply(Text.of([before.logical])).toString();
+  const logical = logicalChanges.apply(Text.of(before.logical.split('\n'))).toString();
   if (remove.apply(tr.newDoc).toString() !== logical) return [];
   const after = projection(encodeWikiLinkTableSource(logical));
   const mapped = tr.newSelection.map(remove);
@@ -227,8 +216,6 @@ function normalizeInput(tr: Transaction): TransactionSpec | readonly Transaction
 export function tableCellTransport(): Extension {
   return [
     transportRanges,
-    // Filters execute in reverse order: pipe mapping first, break snapping last.
-    EditorState.transactionFilter.of(snapBreakSelection),
     EditorState.transactionFilter.of(normalizeInput),
     EditorView.clipboardOutputFilter.of((text, state) => {
       const p = projection(state.doc.toString());
@@ -236,11 +223,11 @@ export function tableCellTransport(): Extension {
       // A copied logical slash can be only part of a transported run.
       // Decode against the entire cell, not an isolated raw substring.
       if (p.canonical && !range.empty && text === state.sliceDoc(range.from, range.to)) {
-        const logical = p.logical.slice(floor(p, range.from), ceil(p, range.to));
+        const logical = p.logical.slice(floor(p, range.from), ceil(p, range.to)).replace(/\n/g, '<br>');
         recordInternalClipboardText(logical);
         return logical;
       }
-      const logical = logicalCellText(text);
+      const logical = logicalCellText(text).replace(/\n/g, '<br>');
       recordInternalClipboardText(logical);
       return logical;
     }),

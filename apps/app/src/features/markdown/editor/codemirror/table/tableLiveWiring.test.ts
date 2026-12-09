@@ -8,8 +8,8 @@ import { installTableHeaderSync, writeTableHeaderRow, writeTableHeaderColumn } f
 import { buildTableShortcutMarkdown, insertTableOnShortcutSpace } from '../enter/tableCreateSpaceShortcut';
 import { resolveTableHandleMenuAnchor, type OnTableHandleMenuChange } from './tableHandleMenuSync';
 import type { TableCommand } from '../table-engine/tableCommands';
-import { EditorState, StateEffect } from '@codemirror/state';
-import { EditorView, type WidgetType, drawSelection, keymap } from '@codemirror/view';
+import { EditorSelection, EditorState, StateEffect } from '@codemirror/state';
+import { EditorView, drawSelection, keymap } from '@codemirror/view';
 import { completionStatus, currentCompletions, startCompletion } from '@codemirror/autocomplete';
 import { completionPopupDOM } from '../completionPopup/completionTooltipSpace';
 
@@ -305,15 +305,15 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     const depth = undoDepth(view.state);
     key(controller.nested!.contentDOM, 'Tab');
     const nested = controller.nested!;
-    expect(nested.state.doc.toString()).toBe(destination);
-    expect(nested.state.selection.main.head).toBe(destination.length);
+    expect(nested.state.doc.toString()).toBe(destination.replace('<br>', '\n'));
+    expect(nested.state.selection.main.head).toBe(destination.replace('<br>', '\n').length);
     expect(nested.state.selection.main.empty).toBe(true);
     expect(document.activeElement).toBe(nested.contentDOM);
     expect(view.state.doc.toString()).toBe(source);
     expect(undoDepth(view.state)).toBe(depth);
     nested.dispatch({ ...nested.state.replaceSelection('!'), userEvent: 'input.type' });
     const edited = source.replace('| Vik | ' + destination + ' |', '| Vik | ' + destination + '! |');
-    expect(nested.state.doc.toString()).toBe(destination + '!');
+    expect(nested.state.doc.toString()).toBe(destination.replace('<br>', '\n') + '!');
     expect(view.state.doc.toString()).toBe(edited);
     expect(undoDepth(view.state)).toBe(depth + 1);
     key(nested.contentDOM, 'Tab', true);
@@ -409,21 +409,21 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     const depth = undoDepth(view.state);
     key(controller.nested!.contentDOM, 'Enter');
     const nested = controller.nested!;
-    expect(nested.state.doc.toString()).toBe(destination);
+    expect(nested.state.doc.toString()).toBe(destination.replace('<br>', '\n'));
     expect(nested.state.selection.main.empty).toBe(true);
-    expect(nested.state.selection.main.head).toBe(destination.length);
+    expect(nested.state.selection.main.head).toBe(destination.replace('<br>', '\n').length);
     expect(document.activeElement).toBe(nested.contentDOM);
     expect(view.state.doc.toString()).toBe(source);
     expect(undoDepth(view.state)).toBe(depth);
     nested.dispatch({ ...nested.state.replaceSelection('!'), userEvent: 'input.type' });
-    expect(nested.state.doc.toString()).toBe(destination + '!');
+    expect(nested.state.doc.toString()).toBe(destination.replace('<br>', '\n') + '!');
     expect(view.state.doc.toString()).toBe(source.replace('| Vik | ' + destination + ' |', '| Vik | ' + destination + '! |'));
     expect(undoDepth(view.state)).toBe(depth + 1);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(source);
   });
 
-  it('Enter from a caret-free cell goes down to the end; selected Shift-Enter still goes up to the start', () => {
+  it('Enter from a caret-free cell goes down to the end; selected Shift-Enter goes up to the end', () => {
     const view = mount(doc, false);
     view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
     clickCell(findCell(view, 'Name'));
@@ -440,7 +440,7 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     expect(selected(view)).toEqual(['1,1']);
     key(host(view, 1, 1), 'Enter', true);
     expect(controller.nested!.state.doc.toString()).toBe('Role');
-    expect(controller.nested!.state.selection.main.head).toBe(0);
+    expect(controller.nested!.state.selection.main.head).toBe('Role'.length);
     expect(view.state.doc.toString()).toBe(doc);
     expect(undoDepth(view.state)).toBe(depth);
   });
@@ -471,9 +471,9 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     const depth = undoDepth(view.state);
     expect(key(nested.contentDOM, 'Enter', true)).toBe(false);
     expect(controller.nested).toBe(nested);
-    expect(nested.state.doc.toString()).toBe('Des<br>igner');
-    expect(nested.state.selection.main.head).toBe(7);
-    expect(nested.dom.querySelectorAll('.cm-table-cell-line-break br')).toHaveLength(1);
+    expect(nested.state.doc.toString()).toBe('Des\nigner');
+    expect(nested.state.selection.main.head).toBe(4);
+    expect(nested.state.doc.lines).toBe(2);
     expect(view.state.doc.toString()).toBe(doc.replace('Designer', 'Des<br>igner'));
     expect(undoDepth(view.state)).toBe(depth + 1);
     expect(undo(view)).toBe(true);
@@ -501,12 +501,11 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
       key(nested.contentDOM, 'Enter', true);
       const raw = 'Designer' + '<br>'.repeat(count);
       expect(controller.nested).toBe(nested);
-      expect(nested.state.doc.toString()).toBe(raw);
-      expect(nested.state.selection.main.head).toBe(raw.length);
-      expect(nested.state.selection.main.assoc).toBe(1);
+      expect(nested.state.doc.toString()).toBe('Designer' + '\n'.repeat(count));
+      expect(nested.state.selection.main.head).toBe('Designer'.length + count);
       expect(document.activeElement).toBe(nested.contentDOM);
-      expect(nested.dom.querySelectorAll('.cm-table-cell-line-break br')).toHaveLength(count);
-      expect(nested.dom.querySelectorAll('[data-cell-break-edge="after"]')).toHaveLength(count);
+      expect(nested.state.doc.lines).toBe(count + 1);
+      expect(nested.contentDOM.querySelectorAll('.cm-line')).toHaveLength(count + 1);
       expect(view.state.doc.toString()).toBe(doc.replace('Designer', raw));
     }
     nested.dispatch({ ...nested.state.replaceSelection('next'), userEvent: 'input.type' });
@@ -514,34 +513,34 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     expect(nested.state.doc.toString()).not.toContain('\u200b');
   });
 
-  it('maps each rendered break edge to its own measured visual line', () => {
-    const view = mount(doc.replace('Designer', 'Designer<br><br>'), false);
+  it('keeps native arrow motion inside each real empty line before crossing the cell boundary', () => {
+    const source = doc.replace('Designer', 'Designer<br><br><br>');
+    const view = mount(source, false);
     clickCell(findCell(view, 'Designer'));
-    const nested = view.plugin(tableCellEditor)!.nested!;
-    const breaks = [...nested.contentDOM.querySelectorAll<HTMLElement>('.cm-table-cell-line-break')];
-    expect(breaks).toHaveLength(2);
-    // jsdom has no layout. Exercise the actual WidgetType.coordsAt
-    // contract with distinct browser-style rectangles for the edges.
-    const widgets = nested.state.facet(EditorView.decorations).flatMap(provider => {
-      const set = typeof provider === 'function' ? provider(nested) : provider;
-      const found: Array<{ from: number; to: number; widget: WidgetType }> = [];
-      for (let cursor = set.iter(); cursor.value; cursor.next()) {
-        if (cursor.value.spec.widget?.lineBreaks === 1) {
-          found.push({ from: cursor.from, to: cursor.to, widget: cursor.value.spec.widget });
-        }
-      }
-      return found;
+    const controller = view.plugin(tableCellEditor)!;
+    const nested = controller.nested!;
+    expect(nested.state.doc.lines).toBe(4);
+    nested.dispatch({ selection: { anchor: 'Designer'.length } });
+    // jsdom has no layout. Supply the native command's measured
+    // destination, and assert the table controller does not intercept it.
+    const move = vi.spyOn(nested, 'moveVertically').mockImplementation((range, forward) => {
+      const line = nested.state.doc.lineAt(range.head);
+      const target = nested.state.doc.line(line.number + (forward ? 1 : -1));
+      return EditorSelection.cursor(target.from);
     });
-    expect(widgets).toHaveLength(2);
-    for (const [index, element] of breaks.entries()) {
-      const before = new DOMRect(120, 20 + index * 20, 0, 18);
-      const after = new DOMRect(20, 40 + index * 20, 0, 18);
-      vi.spyOn(element.querySelector<HTMLElement>('[data-cell-break-edge="before"]')!, 'getBoundingClientRect').mockReturnValue(before);
-      vi.spyOn(element.querySelector<HTMLElement>('[data-cell-break-edge="after"]')!, 'getBoundingClientRect').mockReturnValue(after);
-      const { from, to, widget } = widgets[index]!;
-      expect(widget!.coordsAt(element, 0, 1)).toBe(before);
-      expect(widget!.coordsAt(element, to - from, -1)).toBe(after);
+    for (const line of [2, 3, 4]) {
+      key(nested.contentDOM, 'ArrowDown');
+      expect(controller.nested).toBe(nested);
+      expect(nested.state.doc.lineAt(nested.state.selection.main.head).number).toBe(line);
     }
+    for (const line of [3, 2, 1]) {
+      key(nested.contentDOM, 'ArrowUp');
+      expect(controller.nested).toBe(nested);
+      expect(nested.state.doc.lineAt(nested.state.selection.main.head).number).toBe(line);
+    }
+    expect(move).toHaveBeenCalledTimes(6);
+    move.mockRestore();
+    expect(view.state.doc.toString()).toBe(source);
   });
 
   it('Shift-Enter replaces a selection, and Backspace removes the break atomically', () => {
@@ -550,8 +549,8 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     const nested = view.plugin(tableCellEditor)!.nested!;
     nested.dispatch({ selection: { anchor: 3, head: 5 } });
     key(nested.contentDOM, 'Enter', true);
-    expect(nested.state.doc.toString()).toBe('Des<br>ner');
-    expect(nested.state.selection.main.head).toBe(7);
+    expect(nested.state.doc.toString()).toBe('Des\nner');
+    expect(nested.state.selection.main.head).toBe(4);
     key(nested.contentDOM, 'Backspace');
     expect(nested.state.doc.toString()).toBe('Desner');
     expect(view.state.doc.toString()).toBe(doc.replace('Designer', 'Desner'));
