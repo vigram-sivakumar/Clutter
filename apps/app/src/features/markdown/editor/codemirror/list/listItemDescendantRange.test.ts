@@ -4,6 +4,7 @@ import { EditorState } from '@codemirror/state';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { computeListItemDescendantRange } from './listItemDescendantRange';
+import { semanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 
 function stateFor(doc: string): EditorState {
   const state = EditorState.create({ doc, extensions: [markdownLanguageExtension()] });
@@ -129,16 +130,27 @@ describe('computeListItemDescendantRange — root-cause regression: lazy continu
     expect(computeListItemDescendantRange(state, state.doc.line(1))).toBeNull();
   });
 
-  // Indentation threshold correctness — must not be stricter than the
-  // canonical "greater than the owner's own indentation" model
-  // markdownIndentContext.ts already establishes, and must not
-  // accidentally exclude a legitimate continuation indented by only one
-  // space more than the marker line.
+  // Shared parsed marker content-column ownership replaces the older
+  // greater-than-marker-indent heuristic. Same-level siblings stay out.
   it('a nested-list marker at the outer item\'s own indentation level (not indented further) is correctly excluded — it is a sibling, not a descendant', () => {
     const state = stateFor('- Parent\n- Sibling item\n    Sibling\'s own nested content');
     // Parent has nothing indented past its own (0) indentation directly
     // beneath it — "- Sibling item" is itself at indentation 0.
     expect(computeListItemDescendantRange(state, state.doc.line(1))).toBeNull();
+  });
+
+  it.each([
+    ['1. Parent\n Partial indent\nDetached', 1],
+    ['10. Parent\n    Child\nDetached', 2],
+    ['- Parent\n\tChild\nDetached', 2],
+    ['- **First\nSecond**\nDetached', 2],
+    ['- Parent\nDetached\n    Later owned line', 3],
+  ] as const)('shares the protected list endpoint for %s', (doc, last) => {
+    const state = stateFor(doc);
+    const line = state.doc.line(1);
+    const endpoint = state.doc.line(last).to;
+    expect(semanticBlocks(state)?.[0]).toMatchObject({ kind: 'ListItem', from: line.from, to: endpoint });
+    expect(computeListItemDescendantRange(state, line)).toEqual(last === 1 ? null : { from: line.to, to: endpoint });
   });
 
   it('a fenced code block nested inside a list item is included as a genuine descendant', () => {

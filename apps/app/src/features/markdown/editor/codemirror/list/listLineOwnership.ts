@@ -1,4 +1,4 @@
-import type { EditorState, Line } from '@codemirror/state';
+import { countColumn, type EditorState, type Line } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { listItemMarker, separatorRangeAfter } from './listMarkerDecoration';
 
@@ -63,8 +63,12 @@ export function lineOwnsListIndent(state: EditorState, item: SyntaxNode, line: L
     return false;
   }
 
-  const requiredColumn = separator.to - markerLine.from;
-  return firstNonWhitespaceOffset(line.text) >= requiredColumn;
+  // Markdown indentation uses four-column tab stops, independent of
+  // the editor's visual tab preference. Compare columns, not UTF-16
+  // offsets. Reuse the parsed marker separator for all marker families.
+  const requiredColumn = countColumn(state.sliceDoc(markerLine.from, separator.to), 4);
+  const indent = countColumn(line.text.slice(0, firstNonWhitespaceOffset(line.text)), 4);
+  return indent >= requiredColumn;
 }
 
 /** Last definitely owned nonblank line inside the parsed item. A

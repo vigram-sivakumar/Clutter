@@ -1,4 +1,5 @@
 import { syntaxTree } from '@codemirror/language';
+import { parsedHardBreakEndingLine } from '../blockOwnership/parsedHardBreak';
 import type { SyntaxNode } from '@lezer/common';
 import {
   findClusterBreak,
@@ -43,19 +44,8 @@ export function hardBreakBackslashEndingLine(
     return null;
   }
 
-  let found = false;
-  syntaxTree(state).iterate({
-    from: lineTo - 1,
-    to: lineTo,
-    enter: (node) => {
-      if (node.name === 'HardBreak' && node.from === lineTo - 1) {
-        found = true;
-      }
-      return !found;
-    },
-  });
-
-  return found || isPendingBreak(state, lineFrom, lineTo)
+  const parsed = parsedHardBreakEndingLine(state, state.doc.lineAt(lineTo));
+  return parsed?.from === lineTo - 1 || isPendingBreak(state, lineFrom, lineTo)
     ? { from: lineTo - 1, to: lineTo }
     : null;
 }
