@@ -35,6 +35,8 @@
   bottom: 0;
   height: 36px;
   pointer-events: none;
-  background: linear-gradient(to bottom, transparent, var(--surface-secondary));
+  background: var(--surface-secondary);
+  -webkit-mask-image: var(--scroll-fade-mask);
+  mask-image: var(--scroll-fade-mask);
   z-index: 2;
 }

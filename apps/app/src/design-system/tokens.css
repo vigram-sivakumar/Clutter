@@ -56,6 +56,20 @@
   --opacity-high: 75%;
   --opacity-disabled: var(--opacity-medium);
 
+  /* Shared smoothstep alpha curve; each fade supplies its own surface and height. */
+  --scroll-fade-mask: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.043) 12.5%,
+    rgba(0, 0, 0, 0.156) 25%,
+    rgba(0, 0, 0, 0.316) 37.5%,
+    rgba(0, 0, 0, 0.5) 50%,
+    rgba(0, 0, 0, 0.684) 62.5%,
+    rgba(0, 0, 0, 0.844) 75%,
+    rgba(0, 0, 0, 0.957) 87.5%,
+    black 100%
+  );
+
   /* Motion */
   --duration-interaction: 120ms;
   --easing-interaction: ease;

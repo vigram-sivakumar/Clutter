@@ -134,20 +134,9 @@
 
   height: var(--page-bottom-fade-height);
   pointer-events: none;
-  /* Smoothstep opacity: gently enter and leave the fade, instead of
-     abruptly changing the rate of opacity at either edge. */
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    color-mix(in srgb, var(--surface-primary) 4.3%, transparent) 12.5%,
-    color-mix(in srgb, var(--surface-primary) 15.6%, transparent) 25%,
-    color-mix(in srgb, var(--surface-primary) 31.6%, transparent) 37.5%,
-    color-mix(in srgb, var(--surface-primary) 50%, transparent) 50%,
-    color-mix(in srgb, var(--surface-primary) 68.4%, transparent) 62.5%,
-    color-mix(in srgb, var(--surface-primary) 84.4%, transparent) 75%,
-    color-mix(in srgb, var(--surface-primary) 95.7%, transparent) 87.5%,
-    var(--surface-primary) 100%
-  );
+  background: var(--surface-primary);
+  -webkit-mask-image: var(--scroll-fade-mask);
+  mask-image: var(--scroll-fade-mask);
   z-index: 2;
 }
 /* .page__document::after {

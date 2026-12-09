@@ -56,6 +56,18 @@ describe('page body layout', () => {
     expect(read('Page.Body.css')).not.toMatch(/markdown__bottom-spacer/);
   });
 
+  it('shares the same fade mask between page and sidebar without sharing their surface', () => {
+    const pageFade = rule(pageCss, '.page__document::before');
+    const sidebarFade = rule(read('../../sidebar/View/Sidebar.View.css'), '.view::before');
+    expect(pageFade).toContain('background: var(--surface-primary)');
+    expect(sidebarFade).toContain('background: var(--surface-secondary)');
+    for (const fade of [pageFade, sidebarFade]) {
+      expect(fade).toContain('-webkit-mask-image: var(--scroll-fade-mask)');
+      expect(fade).toContain('mask-image: var(--scroll-fade-mask)');
+    }
+    expect(read('../../../../design-system/tokens.css')).toContain('--scroll-fade-mask: linear-gradient(');
+  });
+
   it('is separate from the collection spacer', () => {
     expect(read('CollectionBody.css')).not.toMatch(/markdown__bottom-spacer/);
   });
