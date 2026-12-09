@@ -1,0 +1,74 @@
+# Clipboard architecture — global investigation and implementation ledger
+
+Opened 2026-12-09. Branch `testing/clipboard-architecture`. Baseline `85e537597964264981ca8587738f53e2e363e565`, fast-forwarded to main at user direction without regression execution. This is an in-progress candidate, not acceptance evidence.
+
+## Scope
+
+Application-wide copy, cut, paste, clipboard buttons, menus, input fields, Markdown roots, nested editors, read-only projections, files and media. The multiline table bugs are a reproduction corpus, not the subsystem boundary. Preserve native editing and system menu behaviour; do not install an application-wide keyboard interceptor. No new persistent document representation. Do not change source semantics or silently discard unsupported data. No full regression or merge of this branch without approval.
+
+## Evidence from the user
+
+Obsidian repeated BR tags render correctly after the previous fixes. Notion cell selection produces tab-separated content with unquoted multiline fields; block selection produces pipe Markdown with physical newlines inside a row. Cell selection alone worked, block selection alone failed, and combined paste showed the TSV portion as text and the Markdown table repaired. Actual clipboard MIME variants and target selection state are not captured. The exact cause of the standalone discrepancy remains unproven.
+
+## Source audit at baseline
+
+| Surface | Existing owner | Finding / action |
+| --- | --- | --- |
+| Editor root | pasteRouting / pasteClassification | One event owner already guarded by architecture policy; retain. Entire payload is assigned one strategy. |
+| Native text and semantic blocks | externalPasteNormalization, semanticBlockSelection | Input/output filters also apply to drag; lastInternalClipboardText is a process-local text-equality heuristic, not authenticated MIME provenance. |
+| Table cells and ranges | tableProjection capture / tableCellEditor / tableClipboard | Disjoint target ownership is valid; duplicated scalar/grid decode and whole-payload detection. |
+| HTML | htmlToMarkdown, assetPaste | Inert DOM parsing; standalone grids and rich document paths need common normalization. HTML can outrank usable plain Markdown, including non-table HTML wrappers. |
+| Plain text and Markdown | externalPaste, tableMarkdownImport | Import repair only in text filter, skipped when HTML/asset path chosen; compaction must not destroy literals, structured boundaries or internal source. |
+| TSV | tableClipboard | Root detector requires tabs on every physical line; quoted and unquoted multiline fields and mixed payloads differ. |
+| Assets | assetPaste | Asynchronous import with lifecycle checks. Current changed-document fallback inserts at current caret; audit target ownership before changing policy. |
+| Code, URLs, page links, paths | FencedCodeCopyButtonWidget, copyTextToClipboard, copyWithFeedback, URL paste choice | Separate direct code copy and generic text writer; success feedback must follow successful write. URL choice triggered by paste transaction; retain. |
+| Raster copy | copyImageToClipboard | PNG conversion, ClipboardItem promise initiated during user gesture for WebKit; preserve. |
+| Single-line editable fields | EditableText.tsx | Native plain text with explicit newline-to-space policy; titles must not import rich blocks. Native inputs and read-only/disabled fields retain their own policy. |
+| Native macOS menu | src-tauri/src/app_menu.rs | Native Edit menu owns standard commands, custom copy-page-link emits frontend event; no competing global key binding. |
+| Ownership policy | pasteHandlerOwnership.test.ts, audit-architecture-policy.mjs | Root and table projection only editor paste registrations. Extend invariants rather than add handlers. |
+
+GitHub default-branch search for clipboardData, navigator.clipboard, recordInternalClipboardText, onPaste, writeText and clipboardInputFilter informed this inventory. Search index is not an exhaustive call graph; remaining call sites and native menu/field integration require reconciliation.
+
+## CM6 contract
+
+Pinned @codemirror/view 6.43.9 in package-lock.json. Public references:
+- https://codemirror.net/docs/ref/#view.EditorView.domEventHandlers — event handlers ordered by precedence; returning true prevents built-in handling.
+- https://codemirror.net/docs/ref/#view.EditorView.clipboardInputFilter — text transformation for paste/drop.
+- https://codemirror.net/docs/ref/#view.EditorView.clipboardOutputFilter — text transformation for copy/drag.
+- https://codemirror.net/examples/change/ — transaction changes refer to start-document positions.
+- https://codemirror.net/docs/guide/ — separate update/measure phases and view lifetime.
+
+Native text selection, copy, cut and default paste remain CM6 responsibilities wherever possible. Filters have text/state only, not DataTransfer MIME. Use event adapter for structured clipboard data; preserve read-only, composing, selection ownership, userEvent and existing transaction filters. No global Cmd+C/V overrides. Verify installed source implementation and native WebKit event parity in subsequent phase.
+
+## Target architecture
+
+Platform boundary (synchronous event capture / user-gesture clipboard write)
+→ representations and source provenance (MIME + immutable snapshot)
+→ pure format decoders (internal source, text/Markdown, HTML, TSV/CSV candidates, URI, file references)
+→ ordered normalized content plan (text, source block, table, asset, unsupported)
+→ target policy (document, active cell, selected range, literal code, single-line field, read-only)
+→ existing validated transaction/asset/native adapter
+→ one outcome and feedback.
+
+Alternative MIME flavors describe the same copy, not independent content. Choose the richest faithful representation; never concatenate alternatives or lose surrounding content. Mixed payloads within one representation need segment recognition, preserving order, blank cells, multiline cells and literal code. Use evidence-based admission, no app-name switches or guessed CSV/TSV structure. Unsupported RTF/custom formats require capability audit and safe fallback; do not imply universal decoding. HTML is untrusted and inert; no arbitrary HTML insertion or remote downloads. Internal MIME is untrusted too; validate schema/version, size and scope. Plain-text equality fallback cannot establish origin. Copy should have one serialization policy per selected content type, multi-format outputs where safe, and preserve Markdown round-trip. Do not force all target surfaces through rich Markdown.
+
+## Checkpoints
+
+- [x] Baseline main fast-forward and new branch.
+- [x] Source inventory and CM6 public API review.
+- [x] Phase 1 candidate: shared immutable clipboard snapshot, root and table capture consumers; fenced-code button delegates text write to common helper. No routing or normalization changes in this phase.
+- [ ] Capture actual clipboard variants via opt-in local diagnostics (types, lengths, structure only by default; no clipboard monitoring or persistent raw payload logs). Characterize native copy/cut/paste, drag, context and menu entry.
+- [ ] Pure ordered decode/normalize plan; table/HTML/text/TSV mixed content and Markdown recovery; code/literal boundaries, safe limits and explicit ambiguity policy.
+- [ ] Target admission and validated transaction integration; no fallthrough after committed custom action.
+- [ ] Global output/provenance contract; native text, semantic selection, grid, code, image, path/link and fields; exact internal fidelity.
+- [ ] Async lifetime, selection revision, file import, rejection and feedback audit.
+- [ ] Retire superseded decoders, heuristics and adapters only after call-site parity. Extend ownership guard and documentation.
+- [ ] Local regression, native WebKit/manual matrix and performance review; user approval before main.
+
+## Acceptance matrix
+
+For each input form (plain text, Markdown, HTML, HTML tables, quoted/unquoted TSV, mixed text/tables, URI, file/image/PDF, internal selection, empty/unsupported/malformed): test root caret, text selection, semantic blocks, selected cell/range, active cell, code, list/quote, single-line fields and read-only where applicable. Copy/cut must preserve exact source and undo semantics, internal/exported grid shape, blank lines, special characters and formatting. Keyboard/menu/context actions must agree. Tests must verify transaction count, no duplicated insertion, source and selection, not only DOM output. Record real MIME evidence and expected outcomes before claiming native success.
+
+## Current verification
+
+Remote commit only; no automated tests or native app run. Phase 1 deliberately preserves old classification behavior, including known Notion failures. Remaining scope is substantial; this ledger is the checkpoint, not a completion claim.

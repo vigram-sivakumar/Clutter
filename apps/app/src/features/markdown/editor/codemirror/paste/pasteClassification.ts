@@ -1,4 +1,5 @@
 import type { EditorState } from '@codemirror/state';
+import { captureClipboard } from '@shared/helpers/clipboardSnapshot';
 
 import { type ClipboardGrid, readClipboardGrid } from '../table-engine/tableClipboard';
 import { TableEngineError } from '../table-engine/tableModel';
@@ -61,22 +62,23 @@ const HAS_TABLE = /<table[\s>]/i;
  */
 export function classifyPaste(data: DataTransfer, env: PasteEnvironment): PasteClassification {
   const { state } = env;
-  const files = Array.from(data.files ?? []);
+  const clipboard = captureClipboard(data);
+  const files = clipboard.files;
   const supported = files.filter((file) => SUPPORTED_TYPE.test(file.type));
   const unsupported = files.filter((file) => !SUPPORTED_TYPE.test(file.type));
   const context = pasteContextAt(state, state.selection.main.from);
-  const plainText = data.getData('text/plain');
-  const html = data.getData('text/html');
+  const plainText = clipboard.text;
+  const html = clipboard.html;
   const hasHtmlTable = HAS_TABLE.test(html);
   let table: ClipboardGrid | null = null;
   let rejectedGrid = false;
   try {
-    table = readClipboardGrid(data, false, true);
+    table = readClipboardGrid(clipboard, false, true);
   } catch (error) {
     if (!(error instanceof TableEngineError)) throw error;
     rejectedGrid = true;
   }
-  const nothing = plainText === '' && data.getData('text/uri-list') === '';
+  const nothing = plainText === '' && clipboard.uriList === '';
   const fallback = nothing ? 'empty' : 'default';
 
   const names = (list: readonly File[]): string[] => list.map((file) => file.name || 'file');

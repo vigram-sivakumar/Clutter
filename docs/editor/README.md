@@ -8,6 +8,7 @@
 - [Detailed list-item contract and decision history](list-item-contract.md)
 - [Production table engine](tables.md)
 - [Table selection and clipboard decision record](table-selection-and-clipboard.md)
+- [Global clipboard architecture investigation and implementation ledger](clipboard-architecture.md)
 - [Inline live preview](inline-preview.md)
 - [DOM structure and geometry](dom-geometry.md)
 - [Semantic tokens and completion](semantic-tokens.md)
