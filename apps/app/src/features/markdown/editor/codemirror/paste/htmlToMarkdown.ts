@@ -12,7 +12,7 @@
 import { encodeWikiLinkTableSource, scanWikiLink } from '../../../../../core/vault/ingest/grammar/wikiLinkScanner';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { modelsEqual, readTable, serializeTable, TableEngineError, type TableModel } from '../table-engine/tableModel';
-import { rectangular } from './clipboardTextTables';
+import { rectangular } from './clipboardGrid';
 import { clipboardLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
 
 export type HtmlPiece =

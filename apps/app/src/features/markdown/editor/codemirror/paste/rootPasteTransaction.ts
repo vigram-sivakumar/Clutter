@@ -11,6 +11,7 @@ import { findEnclosingTable } from '../table/tableGeometry';
 import { isBlockMarkdown, normalizeExternalPaste } from './externalPaste';
 import { pasteContextAt } from './pasteContext';
 import type { HtmlPiece } from './htmlToMarkdown';
+import { dispatchClipboardTransaction } from './clipboardTransaction';
 
 /**
  * Where block content converted from HTML lands in ordinary text: in a block of its own, so it never glues to the text on
@@ -85,14 +86,6 @@ export function planRootPaste(state: EditorState, plan: RootPastePlan): Transact
       tr.annotation(isolateHistory) !== 'full' ||
       (semantic && !preservesUnselectedBlocks(tr))) return null;
   return tr;
-}
-
-/** A host can refuse even a valid CM6 transaction. A consumed event is
- * not evidence of acceptance. Do not bypass the host or retry a writer. */
-export function dispatchClipboardTransaction(view: EditorView, tr: Transaction): boolean {
-  if (view.state !== tr.startState || view.state.readOnly || !view.state.facet(EditorView.editable)) return false;
-  view.dispatch(tr);
-  return view.state !== tr.startState && view.state.doc.eq(tr.newDoc);
 }
 
 export function insertRootPaste(view: EditorView, plan: RootPastePlan): boolean {

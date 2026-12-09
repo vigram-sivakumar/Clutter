@@ -3,7 +3,7 @@ import type { TableModel } from './tableModel';
 import type { TableCommand } from './tableCommands';
 import { writeClipboardEventText } from '@shared/helpers/clipboardEventWrite';
 import { CLUTTER_TABLE_MIME } from '@shared/helpers/clipboardSnapshot';
-import { checkSize, rectangular } from '../paste/clipboardTextTables';
+import { checkSize, rectangular } from '../paste/clipboardGrid';
 
 export type Grid = readonly (readonly string[])[];
 type ClipboardWriter = Pick<DataTransfer, 'setData'>;

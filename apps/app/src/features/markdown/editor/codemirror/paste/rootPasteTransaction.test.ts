@@ -4,7 +4,8 @@ import { EditorState, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { history, undo, undoDepth } from '@codemirror/commands';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { planRootPaste, dispatchClipboardTransaction, insertRichMarkdown } from './rootPasteTransaction';
+import { planRootPaste, insertRichMarkdown } from './rootPasteTransaction';
+import { dispatchClipboardTransaction } from './clipboardTransaction';
 
 const views: EditorView[] = [];
 afterEach(() => { for (const view of views.splice(0)) view.destroy(); });

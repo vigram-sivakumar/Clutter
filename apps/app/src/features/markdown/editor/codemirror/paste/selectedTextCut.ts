@@ -2,6 +2,7 @@ import { EditorView } from '@codemirror/view';
 import type { EditorState, Extension } from '@codemirror/state';
 import { writeClipboardEventText } from '@shared/helpers/clipboardEventWrite';
 import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
+import { dispatchClipboardTransaction } from './clipboardTransaction';
 
 type Serialize = (text: string, state: EditorState) => string;
 
@@ -41,11 +42,8 @@ export function selectedTextCut(serialize: Serialize): Extension {
         traceClipboard('editor.selected-cut', () => ({ outcome: 'write-refused' }));
         return true;
       }
-      if (view.state !== state) return true;
-      view.dispatch(tr);
-      traceClipboard('editor.selected-cut', () => ({
-        outcome: view.state !== state && view.state.doc.eq(tr.newDoc) ? 'accepted' : 'host-refused',
-      }));
+      const accepted = dispatchClipboardTransaction(view, tr);
+      traceClipboard('editor.selected-cut', () => ({ outcome: accepted ? 'accepted' : 'host-refused' }));
       return true;
     },
   });
