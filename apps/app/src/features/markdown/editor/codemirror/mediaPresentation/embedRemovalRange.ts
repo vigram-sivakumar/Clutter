@@ -31,6 +31,24 @@ export function isExactMediaSourceRange(state: EditorState, range: MediaSourceRa
   return valid;
 }
 
+/** Validate an ordered exact-object selection and preserve its deletion
+ * policy: whitespace-only gaps are removed together, but intervening
+ * content must never be consumed. No selection state is stored here. */
+export function exactMediaDeletionRanges(
+  state: EditorState,
+  selection: MediaSourceRange & { readonly members?: readonly MediaSourceRange[] },
+): readonly MediaSourceRange[] | null {
+  const members = selection.members ?? [selection];
+  if (!members.length || members[0]!.from !== selection.from ||
+      members[members.length - 1]!.to !== selection.to ||
+      members.some((member, index) => !isExactMediaSourceRange(state, member) ||
+        (index > 0 && members[index - 1]!.to > member.from))) return null;
+  return members.some((member, index) => index > 0 &&
+    /\S/.test(state.sliceDoc(members[index - 1]!.to, member.from)))
+    ? members.map(({ from, to }) => ({ from, to }))
+    : [{ from: selection.from, to: selection.to }];
+}
+
 /** Menu Remove preserves the approved standalone whitespace cleanup,
  * but only if the validated occurrence owns its entire source line.
  * Mixed lines lose exactly the syntax span, never neighbouring prose,
