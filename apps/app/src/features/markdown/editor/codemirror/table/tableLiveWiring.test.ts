@@ -9,7 +9,7 @@ import { buildTableShortcutMarkdown, insertTableOnShortcutSpace } from '../enter
 import { resolveTableHandleMenuAnchor, type OnTableHandleMenuChange } from './tableHandleMenuSync';
 import type { TableCommand } from '../table-engine/tableCommands';
 import { EditorState, StateEffect } from '@codemirror/state';
-import { EditorView, drawSelection, keymap } from '@codemirror/view';
+import { EditorView, type WidgetType, drawSelection, keymap } from '@codemirror/view';
 import { completionStatus, currentCompletions, startCompletion } from '@codemirror/autocomplete';
 import { completionPopupDOM } from '../completionPopup/completionTooltipSpace';
 
@@ -489,6 +489,59 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     expect(readonlyCell!.textContent).toBe('Designer');
     expect(readonly.dom.querySelector('.cm-table-widget .cm-editor')).toBeNull();
     expect(readonly.plugin(tableCellEditor)?.nested ?? null).toBeNull();
+  });
+
+  it('repeated trailing Shift-Enter keeps the cursor after each break without adding source placeholders', () => {
+    const view = mount(doc, false);
+    clickCell(findCell(view, 'Designer'));
+    const controller = view.plugin(tableCellEditor)!;
+    const nested = controller.nested!;
+    nested.dispatch({ selection: { anchor: 'Designer'.length } });
+    for (let count = 1; count <= 3; count++) {
+      key(nested.contentDOM, 'Enter', true);
+      const raw = 'Designer' + '<br>'.repeat(count);
+      expect(controller.nested).toBe(nested);
+      expect(nested.state.doc.toString()).toBe(raw);
+      expect(nested.state.selection.main.head).toBe(raw.length);
+      expect(nested.state.selection.main.assoc).toBe(1);
+      expect(document.activeElement).toBe(nested.contentDOM);
+      expect(nested.dom.querySelectorAll('.cm-table-cell-line-break br')).toHaveLength(count);
+      expect(nested.dom.querySelectorAll('[data-cell-break-edge="after"]')).toHaveLength(count);
+      expect(view.state.doc.toString()).toBe(doc.replace('Designer', raw));
+    }
+    nested.dispatch({ ...nested.state.replaceSelection('next'), userEvent: 'input.type' });
+    expect(view.state.doc.toString()).toBe(doc.replace('Designer', 'Designer<br><br><br>next'));
+    expect(nested.state.doc.toString()).not.toContain('\u200b');
+  });
+
+  it('maps each rendered break edge to its own measured visual line', () => {
+    const view = mount(doc.replace('Designer', 'Designer<br><br>'), false);
+    clickCell(findCell(view, 'Designer'));
+    const nested = view.plugin(tableCellEditor)!.nested!;
+    const breaks = [...nested.contentDOM.querySelectorAll<HTMLElement>('.cm-table-cell-line-break')];
+    expect(breaks).toHaveLength(2);
+    // jsdom has no layout. Exercise the actual WidgetType.coordsAt
+    // contract with distinct browser-style rectangles for the edges.
+    const widgets = nested.state.facet(EditorView.decorations).flatMap(provider => {
+      const set = typeof provider === 'function' ? provider(nested) : provider;
+      const found: Array<{ from: number; to: number; widget: WidgetType }> = [];
+      for (let cursor = set.iter(); cursor.value; cursor.next()) {
+        if (cursor.value.spec.widget?.lineBreaks === 1) {
+          found.push({ from: cursor.from, to: cursor.to, widget: cursor.value.spec.widget });
+        }
+      }
+      return found;
+    });
+    expect(widgets).toHaveLength(2);
+    for (const [index, element] of breaks.entries()) {
+      const before = new DOMRect(120, 20 + index * 20, 0, 18);
+      const after = new DOMRect(20, 40 + index * 20, 0, 18);
+      vi.spyOn(element.querySelector<HTMLElement>('[data-cell-break-edge="before"]')!, 'getBoundingClientRect').mockReturnValue(before);
+      vi.spyOn(element.querySelector<HTMLElement>('[data-cell-break-edge="after"]')!, 'getBoundingClientRect').mockReturnValue(after);
+      const { from, to, widget } = widgets[index]!;
+      expect(widget!.coordsAt(element, 0, 1)).toBe(before);
+      expect(widget!.coordsAt(element, to - from, -1)).toBe(after);
+    }
   });
 
   it('Shift-Enter replaces a selection, and Backspace removes the break atomically', () => {

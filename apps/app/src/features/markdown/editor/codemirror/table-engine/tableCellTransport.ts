@@ -19,8 +19,31 @@ class CellLineBreakWidget extends WidgetType {
   toDOM(view: EditorView): HTMLElement {
     const span = view.dom.ownerDocument.createElement('span');
     span.className = 'cm-table-cell-line-break';
-    span.appendChild(span.ownerDocument.createElement('br'));
+    // A naked trailing BR has no measurable text position on its empty
+    // following line. Supply zero-width inline measurement anchors on
+    // both sides of the actual break. They are widget DOM only, never
+    // editable source, and do not introduce another logical line.
+    const anchor = (edge: 'before' | 'after') => {
+      const element = span.ownerDocument.createElement('span');
+      element.dataset.cellBreakEdge = edge;
+      element.setAttribute('aria-hidden', 'true');
+      element.textContent = '\u200b';
+      return element;
+    };
+    span.append(anchor('before'), span.ownerDocument.createElement('br'), anchor('after'));
     return span;
+  }
+
+  // CM6's selection layer asks the replacement widget for a coordinate
+  // at a source offset. Its two edges live on different visual lines,
+  // even though both are on the same physical Markdown line. A shared
+  // bounding box cannot represent that mapping, especially at EOF.
+  override coordsAt(dom: HTMLElement, pos: number, _side: number): DOMRect | null {
+    const edge = dom.querySelector<HTMLElement>(
+      pos === 0 ? '[data-cell-break-edge="before"]' : '[data-cell-break-edge="after"]',
+    );
+    const rect = edge?.getBoundingClientRect();
+    return rect && rect.height > 0 ? rect : null;
   }
 }
 const cellBreakWidget = new CellLineBreakWidget();
@@ -65,7 +88,13 @@ export function insertCellLineBreak(view: EditorView): boolean {
   // Do not insert a literal tag inside code, a semantic token or an escaped
   // context where it would not actually be presented as a line break.
   if (!cellLineBreaks(proposed).some(range => range.from === from && range.to === from + tag.length)) return true;
-  view.dispatch({ ...view.state.replaceSelection(tag), userEvent: 'input.type.lineBreak' });
+  // Associate the new cursor with the following visual line, including
+  // a trailing break where no ordinary text tile follows the widget.
+  view.dispatch({
+    ...view.state.replaceSelection(tag),
+    selection: EditorSelection.cursor(from + tag.length, 1),
+    userEvent: 'input.type.lineBreak',
+  });
   return true;
 }
 
