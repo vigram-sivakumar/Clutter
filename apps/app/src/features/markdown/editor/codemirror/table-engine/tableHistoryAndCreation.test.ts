@@ -8,6 +8,9 @@ import { bookmark, restoredSelection, tableSelectionHistory, tableSelectionTrans
 import { createTableTransaction } from './tableTransaction';
 import { createCellTransaction, diffCellText } from './tableCellTransaction';
 import { readTable } from './tableModel';
+import { ensureSyntaxTree } from '@codemirror/language';
+import { markdownLanguageExtension } from '../markdownLanguage';
+import { semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { dragScrollTarget, edgeScroll, visibleScrollBounds } from './tableDragScroll';
 const grammar = parser.configure(markdownGrammarFor(false));
 const parse = (text: string) => grammar.parse(text);
@@ -73,6 +76,18 @@ describe('table engine history bookmarks and creation', () => {
     const tr = createPastedTable(t.state, [['A', 'B']], parse)!;
     expect(tr.newDoc.toString()).toBe('Before\n\n| A | B |\n| --- | --- |\n\nAfter');
   });
+  it('admits detached prose without admitting genuine list interiors in a semantic root', () => {
+    const doc = '- Parent\nDetached';
+    const state = EditorState.create({ doc, selection: { anchor: doc.length },
+      extensions: [markdownLanguageExtension(), semanticBlockMode] });
+    ensureSyntaxTree(state, doc.length, 1000);
+    const grid = [['A', 'B']];
+    const tr = createPastedTable(state, grid, parse);
+    expect(tr?.newDoc.toString()).toBe(doc + '\n\n| A | B |\n| --- | --- |');
+    const inside = state.update({ selection: { anchor: 4 } }).state;
+    expect(createPastedTable(inside, grid, parse)).toBeNull();
+  });
+
   it('declines fenced code and existing table interiors', () => {
     expect(createPastedTable(target('~~~\ncode\n~~~', 6).state, [['A', 'B']], parse)).toBeNull();
     expect(createPastedTable(target('| A | B |\n| --- | --- |', 3).state, [['A', 'B']], parse)).toBeNull();

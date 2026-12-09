@@ -97,6 +97,24 @@ describe('classifyPaste — one strategy per clipboard and context', () => {
     expect(strategy({ html: RICH, text: 'x y' }, doc, caret)).toBe('richHtml');
   });
 
+  it.each([0, 3, 8])('admits a grid in detached prose after a lazy list item at offset %i', offset => {
+    const doc = '1. Parent\nDetached prose';
+    const result = classifyPaste(clipboard({ html: TABLE_HTML, text: TSV }), {
+      state: stateAt(doc, doc.indexOf('Detached') + offset), canEmbed: true,
+    });
+    expect(result).toMatchObject({ strategy: 'tableCreate', context: null });
+  });
+
+  it('keeps genuinely owned continuation and both quote grammars contextual', () => {
+    for (const doc of ['1. Parent\n    Child', '> Quote', '" Quote']) {
+      const result = classifyPaste(clipboard({ text: TSV }), {
+        state: stateAt(doc, doc.length), canEmbed: true,
+      });
+      expect(result.strategy).toBe('default');
+      expect(result.context).toBe(doc.startsWith('1.') ? 'list' : 'quote');
+    }
+  });
+
   it('in a fenced code block nothing is converted, but files are still embedded', () => {
     const code = '```\ncode\n```';
     expect(strategy({ text: TSV }, code, 8)).toBe('default');
