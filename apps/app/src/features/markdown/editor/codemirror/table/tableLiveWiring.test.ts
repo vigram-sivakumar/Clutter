@@ -2697,10 +2697,14 @@ describe('table live wiring — editable top-level table', () => {
     const doc = TABLE + '\n';
     const view = mount(doc, false);
     view.dispatch({ selection: { anchor: doc.length } });
+    view.focus();
     const press = (key: string) => view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
     press('Backspace');
     expect(view.dom.querySelector('.cm-table-wrapper-selected')).not.toBeNull();
-    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.doc.toString()).toBe(TABLE);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.main.empty).toBe(false);
+    expect(view.plugin(tableCellEditor)!.nested).toBeNull();
     press('Delete');
     expect(view.state.doc.toString()).toBe('');
     expect(view.state.selection.main.head).toBe(0);

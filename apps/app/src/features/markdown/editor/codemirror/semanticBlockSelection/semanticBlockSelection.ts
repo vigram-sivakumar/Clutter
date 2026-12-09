@@ -5,13 +5,13 @@ import { EditorSelection, EditorState, Prec, type Extension } from '@codemirror/
 import { EditorView, keymap, type Command, type KeyBinding } from '@codemirror/view';
 import { hasOpenOverlay } from '../../../../../components/overlay/hooks/useEscape';
 import { embedObjectSelectionField } from '../embed/embedObjectSelection';
-import { embedInsertionSelection, selectInsertedEmbeds } from '../embed/embedSelectionIntent';
+import { embedInsertionSelection } from '../embed/embedSelectionIntent';
 import { tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import {
   allSemanticSelection, applySemanticSelection, enterSemanticBlockMode,
   inSemanticBlockMode, leaveSemanticBlockMode, nextSemanticSelection, semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
-import { planSemanticBlockOperation, preservesUnselectedBlocks, runSemanticBlockOperation } from './semanticBlockOperations';
+import { planBoundaryBlankRemoval, planSemanticBlockOperation, preservesUnselectedBlocks, runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticBlockPaint } from './semanticBlockPaint';
 import { semanticBlockHistory, semanticSelectionTransition } from './semanticBlockHistory';
 import { pastedBlockSelection } from './semanticPasteSelection';
@@ -138,7 +138,7 @@ const progressiveSelectAll: Command = view => {
  * ordinary character deletion within the unit. Existing legacy owners
  * remain available for isolated/ambiguous objects, not a second path
  * for canonical rendered blocks. */
-function deleteAtBlockBoundary(direction: -1 | 1): Command {
+function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
   return view => {
     if (view.state.readOnly || !ownsRootInput(view)) return false;
     if (inSemanticBlockMode(view.state)) return runSemanticBlockOperation(view, 'delete');
@@ -146,47 +146,37 @@ function deleteAtBlockBoundary(direction: -1 | 1): Command {
     const { main, ranges } = state.selection;
     if (ranges.length !== 1 || !main.empty) return false;
     const line = state.doc.lineAt(main.head);
+    // At document start, preserve the existing Backspace-forward fallback.
+    // The canonical block owner gets first refusal for either key; ordinary
+    // text still falls through to emptyLeadingLineDeletion.
+    const direction = requestedDirection < 0 && line.number === 1 && !line.length ? 1 : requestedDirection;
     if (main.head !== (direction < 0 ? line.from : line.to)) return false;
     const adjacent = line.number + direction;
     if (adjacent < 1 || adjacent > state.doc.lines) return false;
     if (!semanticBlocks(state)) forceParsing(view, state.doc.length, 100);
     const current = view.state;
-    const block = semanticBlocks(current)?.find(unit =>
+    const blocks = semanticBlocks(current);
+    const block = blocks?.find(unit =>
       ['Embed', 'Image', 'Table', 'FencedCode'].includes(unit.kind) &&
       current.doc.lineAt(direction < 0 ? unit.to - 1 : unit.from).number === adjacent);
     if (!block) return false;
-    // Respect the accepted first-empty-line forward merge contract for
-    // tables; ordinary fence editing within the block never enters here.
-    if (block.kind === 'Table' && line.number === 1 && !line.length) return false;
-    if (block.kind === 'Table' && !tableAtCaret(current, block.from)) return false;
-    if (block.kind === 'Embed' || block.kind === 'Image') {
-      // The same renderer admission used by pointer promotion resolves
-      // exact source, including occurrences outside the viewport.
-      const rendered = concealedMediaSources(current, block.from, block.to)
-        .find(source => atomicBlockOwnsSource(current, block, source));
-      if (!rendered) return false;
-      if (/^[ \t]*$/.test(line.text)) {
-        // Preserve the existing blank-line removal + selection contract
-        // for embeds and extend it to standalone Markdown images. Same
-        // insertion-selection effect and one admitted root transaction.
-        const { from: sourceFrom, to: sourceTo } = rendered;
-        const from = direction < 0 ? current.doc.line(adjacent).to : line.from;
-        const to = direction < 0 ? line.to : current.doc.line(adjacent).from;
-        const changes = current.changes({ from, to });
-        const source = { from: changes.mapPos(sourceFrom, 1), to: changes.mapPos(sourceTo, -1) };
-        const tr = current.update({ changes, selection: EditorSelection.cursor(from),
-          effects: selectInsertedEmbeds([source]), scrollIntoView: true,
-          userEvent: direction < 0 ? 'delete.backward' : 'delete.forward' });
-        // A failed canonical transition must never perform a partial
-        // deletion or leave a hidden-source caret.
-        if (inSemanticBlockMode(tr.state) && selectedSemanticBlocks(tr.state)?.length === 1) view.dispatch(tr);
-        return true;
+    // Media and tables must be rendered/projectable; fences retain native
+    // text editing inside the block and need only the canonical source range.
+    if (block.kind !== 'FencedCode' && !renderedAtomic(current, block)) return false;
+    const selection = semanticBlockSpan(current, block.from, block.from);
+    if (!selection) return true; // protected fold: no native merge fallback
+    const blank = blocks?.find(unit => unit.kind === 'BlankLine' &&
+      unit.from === line.from && unit.to === line.to);
+    if (blank) {
+      const tr = planBoundaryBlankRemoval(current, blank, block, direction);
+      if (tr) {
+        view.dispatch(tr);
+        return true; // host refusal must not trigger a second edit
       }
+      // A required Markdown separator (or refused transaction) is retained.
+      // Selecting the unchanged target is still a safe first press.
     }
-    // All canonical kinds converge on the same exact source selection
-    // and second-press validated delete command. A protected fold is
-    // consumed rather than falling through to destructive text merging.
-    applySemanticSelection(view, semanticBlockSpan(current, block.from, block.from), 'reveal');
+    applySemanticSelection(view, selection, 'reveal');
     return true;
   };
 }

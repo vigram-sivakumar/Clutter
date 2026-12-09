@@ -35,8 +35,8 @@ export function caretBottomClearance(root: HTMLElement): number {
  * typed within that distance of the end of the note. `cursorScrollMargin` only affects scrolling. The cost is
  * that it applies to both edges, and CM6 caps it at the editor's own height.
  *
- * Read once when the editor is built. Main page editor only: embeds, reference previews and table-cell editors
- * do not install it.
+ * Read once when the editor is built. Main page editor only: embeds and reference previews do not install it.
+ * Active table cells consume the root's margin through caretReveal, without the child-height cap.
  */
 export function caretBottomClearanceExtension(root: HTMLElement = document.documentElement): Extension {
   return EditorView.cursorScrollMargin.of({ x: HORIZONTAL_MARGIN, y: caretBottomClearance(root) });

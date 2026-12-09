@@ -3,6 +3,10 @@ import { Prec, type Extension } from '@codemirror/state';
 import { keymap, type Command, type KeyBinding } from '@codemirror/view';
 
 /**
+ * Fallback for ordinary text and isolated/noncanonical consumers. The
+ * editable root's semantic boundary command runs first and handles a
+ * canonical structural neighbour, including at the document start.
+ *
  * General editor behavior fix, construct-agnostic: an empty first line has
  * nothing before it for Backspace to delete backward, so CM6's own default
  * `deleteCharBackward` (`@codemirror/commands`) is correctly a no-op there

@@ -58,7 +58,7 @@ import type { GetHeadingSuggestions } from './completionPopup/headingCompletion'
 import type { NoteEmbedAncestry } from './embed/noteEmbedAncestry';
 import type { OnOpenNoteEmbedMenu, FoldStatePersistence } from './embed/NoteEmbedWidget';
 import { tableBoundaryNavigation } from './table/tableBoundaryNavigation';
-import { caretNavigation, mediaCaretNavigation } from './caretNavigation';
+import { caretNavigation, fencedCodeCaretNavigation, mediaCaretNavigation } from './caretNavigation';
 import { tableDeletionSelectionField, tableWholeDeletionKeymap } from './table/tableDeletionSelection';
 import type { OnTableHandleMenuChange } from './table/tableHandleMenuSync';
 import { externalPasteNormalization } from './paste/externalPaste';
@@ -331,6 +331,7 @@ function buildModeExtensions(options: BuildEditorExtensionsOptions, selectableRo
     // normalization and before the existing final table endpoint filter.
     semanticBlockSelection(),
     caretNavigation,
+    fencedCodeCaretNavigation,
     mediaCaretNavigation,
     markdownEnterKeymap(),
     markdownIndentKeymap(),
@@ -338,7 +339,8 @@ function buildModeExtensions(options: BuildEditorExtensionsOptions, selectableRo
     embedBlockBoundaryNormalization(),
     rootPaste,
     externalPasteNormalization(),
-    // Leading blank-line deletion takes precedence over whole-table arming.
+    // Canonical semantic boundary selection runs first. The leading-line
+    // fallback still precedes the isolated/legacy whole-table arming path.
     emptyLeadingLineDeletion(),
     tableWholeDeletionKeymap(),
     fencedCodeFenceAutoClose(),

@@ -3,6 +3,7 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { EditorSelection, type EditorState, type Transaction } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { inSemanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
+import { semanticSelectionTransition } from './semanticBlockHistory';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
 import { intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
@@ -50,6 +51,45 @@ export function preservesUnselectedBlocks(tr: Transaction): boolean {
     const candidate = byStart.get(from);
     return !!candidate && candidate.to === to && matches(tr.startState, block, tr.state, candidate);
   });
+}
+
+/** Remove exactly one adjacent editable blank unit and select the original
+ * neighbour in the same root transaction. Validate the final filtered
+ * source partition, just as move/delete/duplicate do. A separator needed
+ * by the grammar is not disposable; the caller can select without editing.
+ */
+export function planBoundaryBlankRemoval(
+  state: EditorState, blank: SemanticBlockRange, block: SemanticBlockRange, direction: -1 | 1,
+): Transaction | null {
+  const original = semanticBlocks(state);
+  if (state.readOnly || !original || blank.kind !== 'BlankLine' ||
+      !['Embed', 'Image', 'Table', 'FencedCode'].includes(block.kind)) return null;
+  const index = original.indexOf(blank);
+  if (index < 0 || original[index + direction] !== block ||
+      intersectsSemanticFold(state, block.from, block.to)) return null;
+  const from = direction < 0 ? block.to : blank.from;
+  const to = direction < 0 ? blank.to : block.from;
+  if (from >= to || !/^[ \t\n]+$/.test(state.sliceDoc(from, to)) ||
+      intersectsSemanticFold(state, from, to)) return null;
+  const changes = state.changes({ from, to });
+  const selection = EditorSelection.single(changes.mapPos(block.from, 1), changes.mapPos(block.to, -1));
+  const tr = state.update({
+    changes, selection,
+    effects: [setSemanticBlockMode.of(true), semanticSelectionTransition.of({ before: null, after: selection })],
+    annotations: isolateHistory.of('full'), userEvent: 'delete.semanticBlock.boundary', scrollIntoView: true,
+  });
+  // No normalizer may introduce additional changes in this particular edit.
+  // A changed kind, merged table, absorbed line or stale range is refused.
+  if (!tr.docChanged || !tr.newDoc.eq(changes.apply(state.doc)) ||
+      !ensureSyntaxTree(tr.state, tr.newDoc.length, 100) ||
+      !inSemanticBlockMode(tr.state) || !tr.newSelection.eq(selection)) return null;
+  const next = semanticBlocks(tr.state);
+  const expected = original.filter(unit => unit !== blank);
+  if (!next || next.length !== expected.length ||
+      next.some((unit, i) => !matches(state, expected[i]!, tr.state, unit))) return null;
+  const actual = selectedSemanticBlocks(tr.state);
+  if (!actual || actual.length !== 1 || actual[0] !== next[expected.indexOf(block)]) return null;
+  return tr;
 }
 
 function planMove(state: EditorState, direction: -1 | 1): Transaction | null {

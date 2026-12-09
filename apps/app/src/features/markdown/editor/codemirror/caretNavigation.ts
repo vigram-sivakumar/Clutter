@@ -1,17 +1,19 @@
 import { completionStatus } from '@codemirror/autocomplete';
 import { foldedRanges } from '@codemirror/language';
-import { EditorSelection, Facet, Prec, type Line } from '@codemirror/state';
+import { EditorSelection, Facet, Prec, type Line, type SelectionRange } from '@codemirror/state';
 import { keymap, type Command, type EditorView } from '@codemirror/view';
 import { concealedMediaSources } from './blockRangeSelection';
+import { blockIndexAt, semanticBlocks } from './blockOwnership/sourceBlockPartition';
 import { isStandaloneEmbed } from './embed/embedBlockBoundaries';
 import { embedObjectSelectionField } from './embed/embedObjectSelection';
 import { inSemanticBlockMode } from './semanticBlockSelection/semanticBlockMode';
 
-export type CaretDirection = 'left' | 'right' | 'up' | 'down';
+import { atVisualLineEdge, captureCaretHandoff, landCaretHandoff, type CaretDirection, type CaretHandoff } from './caretHandoff';
+export type { CaretDirection } from './caretHandoff';
 export type BlockNavigationPolicy =
   | { readonly kind: 'skip' }
-  | { readonly kind: 'enter'; readonly enter: (view: EditorView) => boolean };
-type NavigationQuery = (view: EditorView, line: Line, direction: CaretDirection) => BlockNavigationPolicy | null;
+  | { readonly kind: 'enter'; readonly enter: (view: EditorView, handoff: CaretHandoff) => boolean };
+type NavigationQuery = (view: EditorView, line: Line, direction: CaretDirection, origin: number) => BlockNavigationPolicy | null;
 
 /** Renderer-owned policy contributions. No registration means native CM6
  * movement. This facet owns neither selection nor source ranges. */
@@ -25,9 +27,23 @@ export const mediaCaretNavigation = caretBlockNavigation.of((view, line) =>
     source.from >= line.from && source.to <= line.to && isStandaloneEmbed(view.state, source))
     ? { kind: 'skip' } : null);
 
-function policyAt(view: EditorView, line: Line, direction: CaretDirection): BlockNavigationPolicy | null {
+/** Standalone fenced code is a skippable navigation destination, not
+ * an atomic text editor. Use the same source partition as block selection.
+ * A caret already inside this exact fence retains native CM6 movement
+ * (including its opening/closing lines and blank code lines).
+ * Unsupported or incomplete partitions retain native navigation.
+ */
+export const fencedCodeCaretNavigation = caretBlockNavigation.of((view, line, _direction, origin) => {
+  const blocks = semanticBlocks(view.state);
+  if (!blocks) return null;
+  const target = blocks[blockIndexAt(blocks, line.from)];
+  if (target?.kind !== 'FencedCode') return null;
+  return origin >= target.from && origin <= target.to ? null : { kind: 'skip' };
+});
+
+function policyAt(view: EditorView, line: Line, direction: CaretDirection, origin: number): BlockNavigationPolicy | null {
   for (const query of view.state.facet(caretBlockNavigation)) {
-    const policy = query(view, line, direction);
+    const policy = query(view, line, direction, origin);
     if (policy) return policy;
   }
   return null;
@@ -57,6 +73,64 @@ function verticalLanding(view: EditorView, line: Line, forward: boolean) {
   return EditorSelection.cursor(line.from + Math.min(column, line.length), 0, undefined, moved.goalColumn);
 }
 
+/** One directional boundary walk for both the root caret and an explicit
+ * exit from a nested editor. A table's parked root caret is not its
+ * navigation origin. Its controller supplies the actual source boundary
+ * and transfers focus only when the walker finds an editable destination.
+ */
+function navigateBoundary(view: EditorView, origin: number, direction: CaretDirection,
+  leaveToText?: (selection: SelectionRange) => void, handoff?: CaretHandoff): boolean {
+  const state = view.state;
+  const forward = direction === 'right' || direction === 'down';
+  const vertical = direction === 'up' || direction === 'down';
+  const step = forward ? 1 : -1;
+  const line = state.doc.lineAt(origin);
+  // An explicit block exit has already crossed the source boundary. It
+  // must never fall back to ordinary root motion from a parked caret.
+  let skipped = !!leaveToText || policyAt(view, line, direction, origin)?.kind === 'skip';
+  if (!skipped && !vertical && origin !== (forward ? line.to : line.from)) return false;
+  for (let n = line.number + step; n >= 1 && n <= state.doc.lines; n += step) {
+    const next = state.doc.line(n);
+    if (skipped && isInsideFold(view, forward ? next.from : next.to)) continue;
+    const policy = policyAt(view, next, direction, origin);
+    if (policy?.kind === 'skip') {
+      // Do not jump out of the middle of a wrapped editable line.
+      if (!skipped && vertical && !atVisualLineEdge(view, direction, line)) return false;
+      skipped = true;
+      continue;
+    }
+    if (policy?.kind === 'enter') {
+      if (!skipped && vertical && !atVisualLineEdge(view, direction, line)) return false;
+      return policy.enter(view, handoff ?? captureCaretHandoff(view, direction)) || skipped;
+    }
+    if (!skipped) return false; // native text and engaged fence navigation
+    // A nested exit carries its own goal, not the root's parked caret.
+    const selection = leaveToText && handoff
+      ? landCaretHandoff(view, next, handoff, forward ? next.from : next.to)
+      : vertical && !leaveToText
+        ? verticalLanding(view, next, forward)
+        : EditorSelection.cursor(forward ? next.from : next.to);
+    if (isInsideFold(view, selection.head)) continue;
+    if (leaveToText) leaveToText(selection);
+    else view.dispatch({ selection: EditorSelection.create([selection]), scrollIntoView: true, userEvent: 'select.keyboard' });
+    return true;
+  }
+  // If a skipped run reaches an edge, leave the existing owner and
+  // caret intact rather than entering hidden source or inventing a line.
+  return skipped;
+}
+
+/** Called only by a live nested editor at an actual outer block edge.
+ * Its owner decides how to close the nested editor and focus root text.
+ * The shared walker decides which source position/other table is eligible.
+ */
+export function navigateCaretFromBlock(view: EditorView, block: { from: number; to: number },
+  direction: CaretDirection, leaveToText: (selection: SelectionRange) => void, handoff?: CaretHandoff): boolean {
+  if (view.state.readOnly || view.composing) return true;
+  const forward = direction === 'right' || direction === 'down';
+  return navigateBoundary(view, forward ? block.to : block.from, direction, leaveToText, handoff);
+}
+
 export function navigateCaret(direction: CaretDirection): Command {
   return view => {
     const state = view.state;
@@ -64,40 +138,7 @@ export function navigateCaret(direction: CaretDirection): Command {
     if (state.readOnly || view.composing || completionStatus(state) === 'active' ||
         inSemanticBlockMode(state) || state.field(embedObjectSelectionField, false) ||
         state.selection.ranges.length !== 1 || !main.empty) return false;
-
-    const forward = direction === 'right' || direction === 'down';
-    const vertical = direction === 'up' || direction === 'down';
-    const step = forward ? 1 : -1;
-    const line = state.doc.lineAt(main.head);
-    const originSkipped = policyAt(view, line, direction)?.kind === 'skip';
-    if (!originSkipped && !vertical && main.head !== (forward ? line.to : line.from)) return false;
-    let skipped = originSkipped;
-    for (let n = line.number + step; n >= 1 && n <= state.doc.lines; n += step) {
-      const next = state.doc.line(n);
-      // A hidden line reached after a media run is not an editable
-      // destination, and must not activate a nested editor in a fold.
-      if (skipped && isInsideFold(view, forward ? next.from : next.to)) continue;
-      const policy = policyAt(view, next, direction);
-      if (policy?.kind === 'skip') {
-        // Don't jump out of the middle of a wrapped editable line. CM6
-        // owns movement within that line, including the visual column.
-        if (!skipped && vertical && view.lineWrapping &&
-            view.moveToLineBoundary(main, forward, true).head !== (forward ? line.to : line.from)) return false;
-        skipped = true;
-        continue;
-      }
-      if (policy?.kind === 'enter') return policy.enter(view) || skipped;
-      if (!skipped) return false; // native text/fence navigation
-      const selection = vertical
-        ? verticalLanding(view, next, forward)
-        : EditorSelection.cursor(forward ? next.from : next.to);
-      // Never place a programmatic caret inside a protected fold.
-      if (isInsideFold(view, selection.head)) continue;
-      view.dispatch({ selection, scrollIntoView: true, userEvent: 'select.keyboard' });
-      return true;
-    }
-    // A run ending at BOF/EOF must not create a line or park on a widget.
-    return skipped;
+    return navigateBoundary(view, main.head, direction);
   };
 }
 

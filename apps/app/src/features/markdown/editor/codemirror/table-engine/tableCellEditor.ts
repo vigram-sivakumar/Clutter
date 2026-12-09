@@ -1,5 +1,8 @@
 import { focusEditorIfNeeded } from '../editorFocus';
-import { EditorState, Facet, Prec, Transaction } from '@codemirror/state';
+import { navigateCaretFromBlock } from '../caretNavigation';
+import { atVisualLineEdge, captureCaretHandoff, landCaretHandoff, type CaretHandoff } from '../caretHandoff';
+import { blockEntryReveal, nestedCaretReveal, type RevealDirection } from '../caretReveal';
+import { EditorSelection, EditorState, Facet, Prec, Transaction } from '@codemirror/state';
 import { closeBrackets, closeBracketsKeymap, closeCompletion, completionStatus, insertBracket } from '@codemirror/autocomplete';
 import { semanticCompletionExtensions } from '../completion';
 import type { GetWikiLinkSuggestions } from '../wikilink/wikiLinkSuggestion';
@@ -470,22 +473,25 @@ export class TableCellEditor {
     // arrows keep the established boundary behaviour.
     const nestedDoc = this.nested.state.doc;
     const line = nestedDoc.lineAt(sel.head);
-    if (!horizontal && (backwards ? line.number > 1 : line.number < nestedDoc.lines)) return false;
+    if (!horizontal && ((backwards ? line.number > 1 : line.number < nestedDoc.lines) ||
+        !atVisualLineEdge(this.nested, direction, line))) return false;
+    const handoff = captureCaretHandoff(this.nested, direction);
     const shape = this.shape(tableFrom);
     const next = horizontal
       ? focusCell(tabInteraction(this.interaction, shape, backwards))
       : { row: cell.row + (backwards ? -1 : 1), col: cell.col };
     if (next && isValidCell(next, shape)) {
       this.cancelDrag();
-      return this.enterCell(tableFrom, next, direction === 'left' ? 'end' : 'start');
+      return this.enterCell(tableFrom, next, direction === 'left' ? 'end' : 'start', undefined, handoff);
     }
-    return this.leaveTable(tableFrom, backwards);
+    return this.leaveTable(tableFrom, direction, handoff);
   }
 
   /** An explicit keyboard exit may create a real text line at EOF, but
    * never focus the root on the table's hidden last source line. */
-  private leaveTable(tableFrom: number, backwards: boolean): boolean {
+  private leaveTable(tableFrom: number, direction: Direction, handoff: CaretHandoff): boolean {
     const snapshot = this.snapshot(tableFrom);
+    const backwards = direction === 'left' || direction === 'up';
     // At the first document position there is no preceding text line.
     if (backwards && snapshot.from === 0) return true;
     const mark = bookmark(tableFrom, this.interaction);
@@ -506,9 +512,15 @@ export class TableCellEditor {
         return true;
       }
     } else {
-      this.cancelDrag();
-      this.close();
-      this.root.dispatch({ selection: { anchor: backwards ? snapshot.from - 1 : end + 1 }, scrollIntoView: true });
+      // Resolve the destination before closing the cell. The parked
+      // root selection may be anywhere, including inside another fence.
+      // Reuse the same skip/enter policy as root caret navigation.
+      return navigateCaretFromBlock(this.root, snapshot, direction, selection => {
+        this.cancelDrag();
+        this.close();
+        this.root.dispatch({ selection: EditorSelection.create([selection]), scrollIntoView: true, userEvent: 'select.keyboard' });
+        focusEditorIfNeeded(this.root);
+      }, handoff);
     }
     focusEditorIfNeeded(this.root);
     return true;
@@ -935,14 +947,29 @@ export class TableCellEditor {
   owns(host: Element): boolean { return !!this.nested && host.contains(this.nested.dom); }
 
   /** Root boundary navigation shares the same activation path as a click. */
-  enterCell(tableFrom: number, cell: CellAddress, cursorAt: 'start' | 'end'): boolean {
+  enterCell(tableFrom: number, cell: CellAddress, cursorAt: 'start' | 'end', entryDirection?: RevealDirection, handoff?: CaretHandoff): boolean {
     if (this.root.state.readOnly) return false;
     try {
       const host = this.hostAt(tableFrom, cell);
       if (!host) return false;
       this.activate(tableFrom, cell, host);
       if (!this.active || !this.nested) return false;
-      this.nested.dispatch({ selection: { anchor: cursorAt === 'start' ? 0 : this.nested.state.doc.length } });
+      // Boundary entry supplies explicit directional block intent. Other
+      // cell transitions reveal only the child caret. Neither moves the
+      // root's parked selection or requests a competing root scroll.
+      const doc = this.nested.state.doc;
+      const fallback = cursorAt === 'start' ? 0 : doc.length;
+      // A vertical handoff lands on the first/last physical line, then
+      // CM6 resolves the corresponding visual line and horizontal goal.
+      // Non-arrow entry (Tab, Enter, explicit selection) is unchanged.
+      const selection = handoff
+        ? EditorSelection.create([landCaretHandoff(this.nested,
+            doc.line(handoff.direction === 'up' || handoff.direction === 'left' ? doc.lines : 1),
+            handoff, fallback)])
+        : { anchor: fallback };
+      this.nested.dispatch({ selection,
+        effects: entryDirection ? blockEntryReveal.of(entryDirection) : undefined,
+        scrollIntoView: true, userEvent: 'select.keyboard' });
       return true;
     } catch (error) {
       if (!(error instanceof TableEngineError)) throw error;
@@ -993,6 +1020,7 @@ export class TableCellEditor {
         // cached selection theme as the root, without installing block UI.
         cspNonceExtension(),
         editorTheme(),
+        nestedCaretReveal(this.root, () => this.hostAt(tableFrom, cell)?.closest('table') ?? null),
         // Each nested view owns its drawn layers. Like the root, a range
         // displays a highlight rather than a separate range-end caret.
         drawSelection({ drawRangeCursor: false }),

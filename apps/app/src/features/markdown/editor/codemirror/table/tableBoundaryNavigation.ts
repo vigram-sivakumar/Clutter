@@ -1,14 +1,16 @@
 import { Prec, type Extension } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
 import { caretBlockNavigation, caretNavigation } from '../caretNavigation';
+import type { RevealDirection } from '../caretReveal';
+import type { CaretHandoff } from '../caretHandoff';
 import { keymap, type Command, type EditorView, type KeyBinding } from '@codemirror/view';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { projectableTableSnapshot } from '../table-engine/tableModel';
 import { findAllTables, type TableInfo } from './tableGeometry';
 import { tableDeletionSelectionField } from './tableDeletionSelection';
 
-function enterCellOf(view: EditorView, table: TableInfo, row: number, col: number, cursorAt: 'start' | 'end'): boolean {
-  return view.plugin(tableCellEditor)?.enterCell(table.from, { row, col }, cursorAt) ?? false;
+function enterCellOf(view: EditorView, table: TableInfo, row: number, col: number, cursorAt: 'start' | 'end', entryDirection?: RevealDirection, handoff?: CaretHandoff): boolean {
+  return view.plugin(tableCellEditor)?.enterCell(table.from, { row, col }, cursorAt, entryDirection, handoff) ?? false;
 }
 
 /** The table contributes entry at its real source boundary; the shared
@@ -33,10 +35,10 @@ export function tableBoundaryNavigation(): Extension {
     if (!table) return null;
     const snapshot = projectableTableSnapshot(view.state.doc.toString(), table.node);
     if (!snapshot) return null;
-    return { kind: 'enter', enter: current => enterCellOf(current, table,
+    return { kind: 'enter', enter: (current, handoff) => enterCellOf(current, table,
       forward ? 0 : snapshot.model.rows.length,
       direction === 'left' ? snapshot.model.header.length - 1 : 0,
-      direction === 'left' ? 'end' : 'start') };
+      direction === 'left' ? 'end' : 'start', forward ? 'forward' : 'backward', handoff) };
   });
 
   const enterSelectedTable: Command = view => {

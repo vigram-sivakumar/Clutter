@@ -16,6 +16,7 @@ import { embedObjectSelectionChanged, embedObjectSelectionField, selectEmbedObje
 import { embedInsertionSelection, selectInsertedEmbeds } from '../embed/embedSelectionIntent';
 import { tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
+import { blockEntryReveal } from '../caretReveal';
 import { selectNewMarkdownTable, tableSelectionHistory, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { createEditorView } from '../createEditorView';
@@ -1192,6 +1193,113 @@ describe('shared two-step deletion for canonical blocks', () => {
       expect(inSemanticBlockMode(view.state)).toBe(true);
     }
   });
+  const boundaryMedia: Partial<BuildEditorExtensionsOptions> = {
+    resolvePageEmbed: () => path => path === 'Other Note'
+      ? { status: 'resolved', pageId: 'other', title: 'Other Note', markdown: 'Nested content.', icon: 'note', emoji: null }
+      : { status: 'unresolved', displayLabel: path },
+    resolveEmbedImage: () => path => path.endsWith('.png')
+      ? { status: 'image', url: 'https://example.test/image.png', copyUrl: path, alt: 'Image' }
+      : { status: 'non-image' },
+    resolveEmbedPdf: () => path => path.endsWith('.pdf')
+      ? { status: 'pdf', url: 'https://example.test/file.pdf', path, title: path, resourceId: 'pdf' }
+      : { status: 'non-pdf' },
+  };
+  const blankBoundaryBlocks = [
+    ['Note', '![[Other Note]]', 'Embed'],
+    ['Image embed', '![[image.png]]', 'Embed'],
+    ['PDF', '![[file.pdf]]', 'Embed'],
+    ['Markdown image', '![alt](https://example.test/a.png)', 'Image'],
+    ['Table', '| A | B |\n| --- | --- |\n| x | y |', 'Table'],
+    ['Fenced code', '```js\nlet x = 1;\n```', 'FencedCode'],
+  ] as const;
+  it.each(blankBoundaryBlocks)('removes one adjacent blank and selects %s in both directions, including document start', (_label, block, kind) => {
+    for (const [key, source, caret] of [
+      ['Backspace', block + '\n', block.length + 1],
+      ['Delete', '\n' + block, 0],
+      ['Backspace', '\n' + block, 0],
+    ] as const) {
+      const view = mount(source, false, true, document.body, boundaryMedia);
+      view.dispatch({ selection: { anchor: caret } });
+      expect(press(view, key)).toBe(true);
+      expect(view.state.doc.toString()).toBe(block);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(view.state.selection.main.empty).toBe(false);
+      expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(block);
+      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual([kind]);
+      expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
+      expect(view.state.field(tableDeletionSelectionField, false)).toBeNull();
+      expect(undoDepth(view.state)).toBe(1);
+      expect(press(view, key === 'Backspace' ? 'Delete' : 'Backspace')).toBe(true);
+      expect(view.state.doc.toString()).toBe('');
+      expect(undoDepth(view.state)).toBe(2);
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(block);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(source);
+      expect(view.state.selection.main.head).toBe(caret);
+      expect(view.state.selection.main.empty).toBe(true);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(redo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(block);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(redo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe('');
+    }
+  });
+  it.each(blankBoundaryBlocks)('removes only one interior blank beside %s and keeps the other separator', (_label, block, kind) => {
+    const source = '# Before\n\n\n' + block + '\n\n\n# After';
+    for (const key of ['Backspace', 'Delete']) {
+      const view = mount(source, false, true, document.body, boundaryMedia);
+      const from = source.indexOf(block), to = from + block.length;
+      view.dispatch({ selection: { anchor: key === 'Backspace' ? to + 1 : from - 1 } });
+      expect(press(view, key)).toBe(true);
+      expect(view.state.doc.toString()).toBe(key === 'Backspace'
+        ? '# Before\n\n\n' + block + '\n\n# After'
+        : '# Before\n\n' + block + '\n\n\n# After');
+      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual([kind]);
+      expect(undoDepth(view.state)).toBe(1);
+    }
+  });
+  it.each(['Backspace', 'Delete'])('retains a necessary separator between two tables via %s', key => {
+    const table = '| A | B |\n| --- | --- |\n| x | y |';
+    const source = table + '\n\n' + table;
+    const view = mount(source);
+    view.dispatch({ selection: { anchor: table.length + 1 } });
+    expect(press(view, key)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.main.from).toBe(key === 'Backspace' ? 0 : table.length + 2);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+  it('preserves the source and caret if the host refuses the blank removal', () => {
+    const source = '```js\nabc\n```\n';
+    const view = mount(source, false, false);
+    view.dispatch({ selection: { anchor: source.length } });
+    expect(press(view, 'Backspace')).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(view.state.selection.main.head).toBe(source.length);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+  it('does not remove the blank below a protected folded fence', () => {
+    const block = '```js\nabc\n```';
+    const source = block + '\n';
+    const view = mount(source);
+    view.dispatch({ effects: foldEffect.of({ from: 5, to: block.length }), selection: { anchor: source.length } });
+    expect(press(view, 'Backspace')).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+  it.each(['Backspace', 'Delete'])('retains ordinary leading-line removal before prose via %s', key => {
+    const view = mount('\nHello');
+    expect(press(view, key)).toBe(true);
+    expect(view.state.doc.toString()).toBe('Hello');
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
   it('keeps ordinary deletion inside code as text editing', () => {
     const view = mount('```js\nabc\n```');
     view.dispatch({ selection: { anchor: 8 } });
@@ -1598,13 +1706,201 @@ describe('normal caret navigation across rendered blocks', () => {
     expect(view.state.doc.toString()).toBe(source);
   });
 
-  it('lands at fenced code rather than skipping it', () => {
-    const source = 'Before\n![[Missing]]\n```js\ncode\n```\nAfter';
+  const fence = '```js\nfirst\n\nlast\n```';
+  it.each(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'])('skips an entire fence from outside with %s, including blank code lines', key => {
+    for (const middle of [fence, '![[Missing]]\n' + fence + '\n~~~\nother code\n~~~\n![[Missing]]']) {
+      const source = 'Before\n' + middle + '\nAfter text';
+      const view = mount(source);
+      const forward = key === 'ArrowRight' || key === 'ArrowDown';
+      const vertical = key === 'ArrowDown' || key === 'ArrowUp';
+      const after = source.indexOf('After text');
+      const start = vertical ? (forward ? 2 : after + 2) : (forward ? 6 : after);
+      const target = vertical ? (forward ? after + 2 : 2) : (forward ? after : 6);
+      if (vertical) {
+        vi.spyOn(view, 'coordsAtPos').mockReturnValue(null);
+        vi.spyOn(view, 'moveVertically').mockReturnValue(EditorSelection.cursor(target));
+      }
+      view.dispatch({ selection: { anchor: start } });
+      expect(press(view, key)).toBe(true);
+      expect(view.state.selection.main.head).toBe(target);
+      expect(view.state.selection.main.empty).toBe(true);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
+      expect(view.state.doc.toString()).toBe(source);
+      expect(undoDepth(view.state)).toBe(0);
+    }
+  });
+
+  it.each(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'])('leaves native movement inside an engaged fence to CM6 (%s)', key => {
+    const source = 'Before\n' + fence + '\nAfter';
+    const view = mount(source);
+    // Test a code character for horizontal motion and the interior blank
+    // line for vertical motion, with another line of the same fence next.
+    const vertical = key === 'ArrowDown' || key === 'ArrowUp';
+    const pos = vertical ? view.state.doc.line(4).from : source.indexOf('first') + 2;
+    view.dispatch({ selection: { anchor: pos } });
+    expect(press(view, key)).toBe(false);
+    expect(view.state.selection.main.head).toBe(pos);
+    expect(isFencedCodeEngaged(view.state, { from: source.indexOf(fence), to: source.indexOf(fence) + fence.length })).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each(['ArrowRight', 'ArrowLeft'])('does not create a line or enter an edge fence (%s)', key => {
+    const forward = key === 'ArrowRight';
+    const source = forward ? 'Text\n' + fence : fence + '\nText';
+    const view = mount(source);
+    const pos = forward ? 4 : source.indexOf('Text');
+    view.dispatch({ selection: { anchor: pos } });
+    expect(press(view, key)).toBe(true);
+    expect(view.state.selection.main.head).toBe(pos);
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each(['ArrowRight', 'ArrowLeft'])('skips a folded fence without expanding it (%s)', key => {
+    const source = 'Before\n' + fence + '\nAfter';
+    const view = mount(source);
+    const from = view.state.doc.line(2).to, to = view.state.doc.line(6).to;
+    view.dispatch({ effects: foldEffect.of({ from, to }) });
+    expect(intersectsSemanticFold(view.state, from, to)).toBe(true);
+    const forward = key === 'ArrowRight';
+    view.dispatch({ selection: { anchor: forward ? 6 : source.indexOf('After') } });
+    expect(press(view, key)).toBe(true);
+    expect(view.state.selection.main.head).toBe(forward ? source.indexOf('After') : 6);
+    expect(intersectsSemanticFold(view.state, from, to)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe(source);
+  });
+
+  it('enters a table after skipping an entire fence', () => {
+    const source = 'Before\n' + fence + '\n| A | B |\n| --- | --- |\n| 1 | 2 |\n';
     const view = mount(source);
     view.dispatch({ selection: { anchor: 6 } });
     expect(press(view, 'ArrowRight')).toBe(true);
-    expect(view.state.selection.main.head).toBe(source.indexOf('```'));
+    expect(view.plugin(tableCellEditor)?.nested?.state.doc.toString()).toBe('A');
     expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe(source);
+  });
+
+  const boundaryTable = '| A | B |\n| --- | --- |\n| x | y |';
+  it.each(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'])('leaves a live table cell across adjacent media and fences via %s', key => {
+    const run = '![[Missing]]\n' + fence + '\n![alt](https://example.test/a.png)';
+    const source = 'Before\n' + run + '\n' + boundaryTable + '\n' + run + '\nAfter';
+    const view = mount(source);
+    const forward = key === 'ArrowRight' || key === 'ArrowDown';
+    const controller = view.plugin(tableCellEditor)!;
+    const from = source.indexOf(boundaryTable);
+    // Deliberately park the root caret on the opposite side; the active
+    // table source, not this caret, must own the exit origin.
+    view.dispatch({ selection: { anchor: forward ? 0 : source.indexOf('After') } });
+    expect(controller.enterCell(from, { row: forward ? 1 : 0, col: key === 'ArrowRight' ? 1 : 0 },
+      key === 'ArrowRight' ? 'end' : 'start')).toBe(true);
+    expect(press(controller.nested!, key)).toBe(true);
+    expect(controller.nested).toBeNull();
+    expect(view.state.selection.main.head).toBe(forward ? source.indexOf('After') : 'Before'.length);
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(view.root.activeElement).toBe(view.contentDOM);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each(['ArrowLeft', 'ArrowRight'])('retains the live cell if the only remaining blocks are skippable (%s)', key => {
+    const forward = key === 'ArrowRight';
+    const source = forward ? boundaryTable + '\n![[Missing]]' : '![[Missing]]\n' + boundaryTable;
+    const view = mount(source);
+    const controller = view.plugin(tableCellEditor)!;
+    expect(controller.enterCell(source.indexOf(boundaryTable), { row: forward ? 1 : 0, col: forward ? 1 : 0 },
+      forward ? 'end' : 'start')).toBe(true);
+    const nested = controller.nested!;
+    expect(press(nested, key)).toBe(true);
+    expect(controller.nested).toBe(nested);
+    expect(view.root.activeElement).toBe(nested.contentDOM);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('lands on a real intervening blank line when leaving a table', () => {
+    const source = 'Before\n![[Missing]]\n\n' + boundaryTable + '\n\n![[Missing]]\nAfter';
+    const view = mount(source);
+    const controller = view.plugin(tableCellEditor)!;
+    const from = source.indexOf(boundaryTable);
+    expect(controller.enterCell(from, { row: 1, col: 1 }, 'end')).toBe(true);
+    expect(press(controller.nested!, 'ArrowRight')).toBe(true);
+    expect(controller.nested).toBeNull();
+    expect(view.state.selection.main.head).toBe(from + boundaryTable.length + 1);
+    expect(view.state.doc.lineAt(view.state.selection.main.head).text).toBe('');
+    expect(view.state.doc.toString()).toBe(source);
+  });
+
+  it.each(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'])('requests native caret reveal on the nested editor when entering via %s', key => {
+    const source = 'Before\n' + boundaryTable + '\nAfter';
+    const view = mount(source);
+    const forward = key === 'ArrowRight' || key === 'ArrowDown';
+    const parked = forward ? 'Before'.length : source.indexOf('After');
+    view.dispatch({ selection: { anchor: parked } });
+    // Observe real admitted transactions, not scroll geometry in jsdom.
+    const updates = vi.spyOn(EditorView.prototype, 'update');
+    expect(press(view, key)).toBe(true);
+    const nested = view.plugin(tableCellEditor)!.nested!;
+    expect(nested).not.toBeNull();
+    expect(updates.mock.calls.some(([transactions], i) =>
+      updates.mock.contexts[i] === nested && transactions.some(tr =>
+        tr.isUserEvent('select.keyboard') && tr.scrollIntoView && !tr.docChanged &&
+        tr.effects.some(effect => effect.is(blockEntryReveal) && effect.value === (forward ? 'forward' : 'backward'))))).toBe(true);
+    expect(view.state.selection.main.head).toBe(parked);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each(['ArrowDown', 'ArrowUp'])('transfers the goal to the correct physical and visual line on table entry (%s)', key => {
+    const table = '| Alpha<br>Beta<br>Gamma | B |\n| --- | --- |\n| One<br>Two<br>Three | Y |';
+    const source = 'Before\n' + table + '\nAfter';
+    const view = mount(source);
+    const forward = key === 'ArrowDown';
+    const parked = forward ? 3 : source.indexOf('After') + 3;
+    view.dispatch({ selection: EditorSelection.create([EditorSelection.cursor(parked, 1, undefined, 24)]) });
+    // jsdom supplies no real visual geometry. Stub only CM6's DOM boundary
+    // APIs, keeping the actual nested editor creation and handoff command.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 0, 300, 100));
+    vi.spyOn(view, 'moveToLineBoundary').mockReturnValue(EditorSelection.cursor(
+      forward ? view.state.doc.line(1).to : view.state.doc.line(view.state.doc.lines).from));
+    vi.spyOn(EditorView.prototype, 'coordsAtPos').mockImplementation(function (this: EditorView, pos: number) {
+      const number = this.state.doc.lineAt(pos).number;
+      return { left: 100, right: 100, top: number * 20, bottom: number * 20 + 20 };
+    });
+    vi.spyOn(EditorView.prototype, 'posAndSideAtCoords').mockImplementation(function (this: EditorView, coords) {
+      const number = Math.max(1, Math.min(this.state.doc.lines, Math.floor((coords.y - 10) / 20)));
+      const line = this.state.doc.line(number);
+      return { pos: Math.min(line.to, line.from + 2), assoc: 1 };
+    });
+    expect(press(view, key)).toBe(true);
+    const nested = view.plugin(tableCellEditor)!.nested!;
+    expect(nested.state.doc.toString()).toBe(forward ? 'Alpha\nBeta\nGamma' : 'One\nTwo\nThree');
+    const target = nested.state.doc.line(forward ? 1 : 3);
+    expect(nested.state.selection.main.head).toBe(target.from + 2);
+    expect(nested.state.selection.main.goalColumn).toBe(24);
+    expect(view.state.selection.main.head).toBe(parked);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('still selects a fence when navigating in semantic block mode', () => {
+    const source = 'Before\n' + fence + '\nAfter';
+    const view = mount(source);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    expect(press(view, 'ArrowDown')).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['FencedCode']);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(fence);
+    expect(press(view, 'ArrowDown')).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('After');
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
   });
 });
 

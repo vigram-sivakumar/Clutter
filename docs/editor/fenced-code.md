@@ -11,3 +11,8 @@ The September [editor decision chain](../decisions/editor-decision-log.md) culmi
 [fencedCodeControlWidgetCoords.ts](../../apps/app/src/features/markdown/editor/codemirror/fencedCode/fencedCodeControlWidgetCoords.ts) reports in-flow anchor coordinates instead of displaced absolute control box, skips adjacent media-control siblings, falls back when preceding content unavailable. Visual caret error is not selection-state error. Shared syntax tokens own code colors. Opening fence alone owns document fold; read-only embeds do not expose inner fold controls. Preserve source-backed code-line number/active-line decorations, fence auto-close and formatting/removal behavior.
 
 Keep historical wrapper/right-aligned label/standalone Format/submenu/local active-item mechanisms as evidence, not competing rules. Exact DOM/hover/focus, formatting/download/copy/auto-close/removal and native geometry/test matrix still need reconciliation. No new tests.
+
+
+## 2026-12-09 — ordinary caret boundary navigation (owner-approved)
+
+Outside a canonical standalone fenced-code block, all four unmodified caret arrows skip the entire block using the shared caret policy, including internal blank lines and folded fences. With the caret already inside that exact fence, native CM6 text navigation and editing remain unchanged. Mouse entry, text selection, explicit semantic block navigation, code marker engagement, fold controls, table entry and media skip behaviour are retained. Unsupported/incomplete canonical partitions keep native movement rather than guessing source ownership. See the [combined editor interaction batch](semantic-block-selection.md#2026-12-09--fenced-code-caret-navigation-owner-approved) for evidence and acceptance gates.
