@@ -303,8 +303,8 @@ export class ImageWidget extends WidgetType {
    * Handles only the narrow case that's actually safe to patch in place:
    * a working→working update (never a broken transition either
    * direction — `renderBroken`'s own probe/DOM shape is different enough
-   * not to worth special-casing) where alt/url/copyUrl/pos/to/`revealed`
-   * are all unchanged — i.e. *only* `presentation`/`ui.displayMode`
+   * not to worth special-casing) where alt/url/copyUrl/pos/`revealed`
+   * are all unchanged (the source end may shift) — i.e. *only* `presentation`/`ui.displayMode`
    * differ. Anything else returns `false`, falling back to the normal,
    * fully-safe rebuild path (still correct, just not fast) — content
    * edits, reveal toggling, and broken/recovery all keep behaving
@@ -332,6 +332,7 @@ export class ImageWidget extends WidgetType {
       this.alt !== from.alt ||
       this.url !== from.url ||
       this.copyUrl !== from.copyUrl ||
+      this.isEmbed !== from.isEmbed ||
       this.pos !== from.pos ||
       this.ui.revealed !== from.ui.revealed
     ) {
@@ -340,10 +341,10 @@ export class ImageWidget extends WidgetType {
 
     const container = dom;
     const img = container.querySelector<HTMLImageElement>('img.tok-image');
-    if (!img) {
-      // Still mid-probe (no confirmed-good <img> mounted yet, per
-      // `probeThenMount`'s own doc comment) — nothing safe to patch in
-      // place; let the normal rebuild path handle it.
+    // A pending probe belongs to this same DOM lifetime. There is no
+    // mounted image to animate yet, but its container can be patched.
+    if (!img && (!container.querySelector('.cm-image-button') ||
+        imageLoadLifetimes.get(container)?.signal.aborted !== false)) {
       return false;
     }
 
@@ -361,6 +362,13 @@ export class ImageWidget extends WidgetType {
     // — except `destroy()` is never called here (the DOM, and therefore
     // ownership, transfers to `this` without a teardown).
     disconnectMediaWidthObserver(from.widthObserver);
+
+    if (!img) {
+      // No loaded image geometry to interpolate. Keep the detached probe
+      // and its listeners alive, and apply the latest persisted layout.
+      this.applyWorkingLayout(container, view);
+      return true;
+    }
 
     // Self-heals a stale inline `height` pin from a *previous* FLIP cycle
     // before measuring anything (2026-09, real bug — confirmed live in
@@ -413,20 +421,8 @@ export class ImageWidget extends WidgetType {
     container.style.setProperty('transition', 'none');
     img.style.setProperty('transition', 'none');
 
-    container.classList.toggle('cm-image-container--fill', this.ui.displayMode === 'fill');
-    container.classList.toggle('cm-image-container--fit', this.ui.displayMode === 'fit');
     img.className = `tok-image tok-image--${this.ui.displayMode}`;
-    applyMediaAlignment(container, this.presentation.alignment);
-
-    // The persisted width is always applied to the *container*, for
-    // either mode — `.tok-image--fill`/`--fit` never receive their own
-    // width, so the `<img>` simply fills whatever box the container
-    // resolves to. Fit's height still always follows from `height: auto`
-    // (never computed here); Fill's stays a fixed 400px regardless of
-    // width (`.cm-image-container--fill`'s own CSS). The measuring below
-    // gives the genuine target box this produced, never hand-computed.
-    applyMediaWidth(container, null, this.presentation.width, view, this.widthObserver);
-    applyMediaHeight(container, this.ui.displayMode, this.presentation.height);
+    this.applyWorkingLayout(container, view);
 
     const endContainer = measureBox(container);
     const endImg = measureBox(img);
@@ -511,6 +507,15 @@ export class ImageWidget extends WidgetType {
     return this.renderWorking(container, view, lifetime.signal);
   }
 
+  /** The same persisted layout owner for initial, pending and loaded DOM. */
+  private applyWorkingLayout(container: HTMLElement, view: EditorView): void {
+    container.classList.toggle('cm-image-container--fill', this.ui.displayMode === 'fill');
+    container.classList.toggle('cm-image-container--fit', this.ui.displayMode === 'fit');
+    applyMediaAlignment(container, this.presentation.alignment);
+    applyMediaWidth(container, null, this.presentation.width, view, this.widthObserver);
+    applyMediaHeight(container, this.ui.displayMode, this.presentation.height);
+  }
+
   private renderWorking(container: HTMLElement, view: EditorView, signal: AbortSignal): HTMLElement {
     // The working-state container identity — added only here, never in
     // `toDOM` before branching; see that method's own doc comment for why.
@@ -522,9 +527,7 @@ export class ImageWidget extends WidgetType {
     // ratio. Neither height is ever computed here — pure CSS. A
     // non-default persisted width (below) narrows the container itself;
     // neither mode's own `<img>` ever receives a width of its own.
-    container.classList.add(this.ui.displayMode === 'fill' ? 'cm-image-container--fill' : 'cm-image-container--fit');
-
-    applyMediaAlignment(container, this.presentation.alignment);
+    this.applyWorkingLayout(container, view);
 
     // Live source of truth for this node's own `to`, read by every
     // control whose closure outlives a single `updateDOM` patch — see
@@ -631,14 +634,6 @@ export class ImageWidget extends WidgetType {
         this.getOnImageClick()?.(this.url, this.alt, this.copyUrl);
       }
     });
-
-    // Applied synchronously here, before the `<img>` itself even exists
-    // yet (`probeThenMount` mounts it once the probe confirms `this.url`
-    // loads) — there is no image-specific width target left to wait for
-    // any more; the container is the only element a numeric width ever
-    // touches.
-    applyMediaWidth(container, null, this.presentation.width, view, this.widthObserver);
-    applyMediaHeight(container, this.ui.displayMode, this.presentation.height);
 
     container.append(controls, imageButton);
     this.attachResizeHandles(container, view, getCurrentTo);

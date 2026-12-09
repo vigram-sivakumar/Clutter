@@ -42,3 +42,8 @@ Post-migration UI/Features maintenance, no public facade, persistence, source gr
 ### 9 December 2026 — promote successful initial image probe
 
 Follow-up to the DOM-owned image lifetime change. The working ImageWidget now mounts the same detached HTMLImageElement that fired load rather than creating a second element and assigning the resolved URL again. Preserve the live-occurrence guard, paired listener retirement, mounted error handling, current mode/alt and existing broken-card recovery. Applies to standard and resolved wiki image widgets; no cross-occurrence cache, no claim about measured HTTP traffic. Regression covers element identity, no second src setter invocation, detached loading, presentation and later error. Recovery still performs its separate verification and working-widget load; pending-presentation replacement and other resource owners remain outside this change. Native WKWebView and automated execution pending.
+
+
+### 9 December 2026 — preserve pending image lifetime through presentation edits
+
+Working-to-working presentation updates now reuse the mounted container even before the detached image has loaded. Refresh source range, transfer width-observer ownership, and apply the same persisted layout helper used for initial and loaded DOM; skip FLIP only while image geometry is unavailable. Keep the original probe and lifetime, and use the live mode/range on either terminal result. Identity/source/reveal/broken/reference changes still take the existing rebuild path. Regression cases cover repeated mode/width/alignment/height edits while pending and a late failure at the updated source range. No new cache, timer or request owner. Source-reviewed candidate; native and automated verification pending.

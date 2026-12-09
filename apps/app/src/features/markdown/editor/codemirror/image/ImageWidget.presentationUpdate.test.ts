@@ -53,7 +53,7 @@ function settleAllProbes(): void {
   }
 }
 
-function mountView(doc: string): EditorView {
+function mountView(doc: string, settle = true): EditorView {
   const parent = document.createElement('div');
   document.body.appendChild(parent);
   const state = EditorState.create({
@@ -61,7 +61,7 @@ function mountView(doc: string): EditorView {
     extensions: [history(), markdownLanguageExtension(), imageLivePreview(() => () => {}, () => () => {})],
   });
   const view = new EditorView({ state, parent });
-  settleAllProbes();
+  if (settle) settleAllProbes();
   return view;
 }
 
@@ -92,7 +92,7 @@ function getImg(view: EditorView): HTMLImageElement {
  * site — confirmed directly while adding the container-height FLIP
  * tests below, not merely inferred.
  */
-function selectMode(view: EditorView, pos: number, to: number, mode: ImageDisplayMode): void {
+function selectMode(view: EditorView, pos: number, to: number, mode: ImageDisplayMode, settle = true): void {
   const ui = getImageUiState(view.state, pos, to);
   const current = getImagePresentation(view.state, to);
   const changes = computeImagePresentationUpdate(view.state, to, { ...current, mode });
@@ -104,7 +104,7 @@ function selectMode(view: EditorView, pos: number, to: number, mode: ImageDispla
     ],
     changes,
   });
-  settleAllProbes();
+  if (settle) settleAllProbes();
 }
 
 const IMAGE_MD = '![Photo](https://example.com/a.jpg)';
@@ -559,6 +559,60 @@ describe('Fill ↔ Fit — self-heals a stale inline height even when no transit
 
 
 describe('image load lifetime through presentation updates', () => {
+  it('retains a pending probe across mode, width, alignment and height edits', () => {
+    const view = mountView(IMAGE_MD, false);
+    try {
+      const container = getContainer(view);
+      const probe = capturedProbes.at(-1)!;
+      const count = capturedProbes.length;
+      expect(container.querySelector('img')).toBeNull();
+
+      selectMode(view, 0, view.state.doc.length, 'fit', false);
+      const to = view.state.doc.length;
+      const current = getImagePresentation(view.state, to);
+      view.dispatch({
+        changes: computeImagePresentationUpdate(view.state, to, { ...current, width: 220, alignment: 'center' }),
+        effects: presentationOnlyEdit.of(null),
+      });
+      selectMode(view, 0, view.state.doc.length, 'fill', false);
+      const end = view.state.doc.length;
+      view.dispatch({
+        changes: computeImagePresentationUpdate(view.state, end, { ...getImagePresentation(view.state, end), height: 300 }),
+        effects: presentationOnlyEdit.of(null),
+      });
+      expect(getContainer(view)).toBe(container);
+      expect(capturedProbes).toHaveLength(count);
+      expect(container.querySelector('img')).toBeNull();
+      expect(container.dataset.align).toBe('center');
+      expect(container.style.width).toBe('220px');
+      expect(container.style.height).toBe('300px');
+      expect(container.dataset.nodeTo).toBe(String(view.state.doc.length));
+
+      selectMode(view, 0, view.state.doc.length, 'fit', false);
+      probe.dispatchEvent(new Event('load'));
+      expect(getImg(view)).toBe(probe);
+      expect(getImg(view).classList.contains('tok-image--fit')).toBe(true);
+      expect(container.style.height).toBe('');
+      expect(capturedProbes).toHaveLength(count);
+    } finally { view.destroy(); }
+  });
+
+  it('applies a pending failure to the latest range and mode', () => {
+    const view = mountView(IMAGE_MD, false);
+    try {
+      const probe = capturedProbes.at(-1)!;
+      const count = capturedProbes.length;
+      selectMode(view, 0, view.state.doc.length, 'fit', false);
+      expect(capturedProbes).toHaveLength(count);
+      const source = view.state.doc.toString();
+      probe.dispatchEvent(new Event('error'));
+      expect(getImageUiState(view.state, 0, source.length)).toMatchObject({ broken: true, displayMode: 'fit' });
+      expect(view.dom.querySelector('img.tok-image')).toBeNull();
+      expect(view.state.doc.toString()).toBe(source);
+    } finally { view.destroy(); }
+  });
+
+
   it('a reused live image error updates the current range and preserves the latest mode', () => {
     const view = mountView(IMAGE_MD);
     try {
