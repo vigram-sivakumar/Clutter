@@ -82,6 +82,14 @@ describe('paste handler ownership', () => {
     }
   });
 
+  it('keeps pure clipboard decoders independent of CM6 event adapters', () => {
+    for (const name of ['clipboardMarkdown', 'clipboardGrid', 'clipboardTextTables', 'clipboardRepresentations', 'htmlToMarkdown', 'clipboardRepresentationPolicy']) {
+      const code = files.find(file => file.path === `codemirror/paste/${name}.ts`)!.code;
+      expect(code).not.toMatch(/from ['"][^'"]*\/(?:externalPaste|pasteRouting|assetPaste|rootPasteTransaction|selectedTextCut)['"]/);
+      expect(code).not.toMatch(/@codemirror\/view/);
+    }
+  });
+
   it('execution strategies consume decoded content, never reread clipboard data', () => {
     for (const path of ['codemirror/table-engine/tableCreatePaste.ts', 'codemirror/paste/assetPaste.ts']) {
       const code = files.find((file) => file.path === path)!.code;

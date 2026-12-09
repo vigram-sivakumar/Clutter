@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeExternalPaste } from './externalPaste';
+import { normalizeExternalPaste } from './clipboardMarkdown';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { readTable } from '../table-engine/tableModel';
 

@@ -8,7 +8,7 @@ import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode
 import { preservesUnselectedBlocks } from '../semanticBlockSelection/semanticBlockOperations';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
 import { findEnclosingTable } from '../table/tableGeometry';
-import { isBlockMarkdown, normalizeExternalPaste } from './externalPaste';
+import { isBlockMarkdown, normalizeExternalPaste } from './clipboardMarkdown';
 import { pasteContextAt } from './pasteContext';
 import type { HtmlPiece } from './htmlToMarkdown';
 import { dispatchClipboardTransaction } from './clipboardTransaction';

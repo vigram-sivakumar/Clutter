@@ -7,7 +7,7 @@ import { clipboardLimits, ClipboardResourceError, type ClipboardRejection } from
 
 import { findEnclosingTable } from '../table/tableGeometry';
 import { decodeDataImage, type HtmlPiece } from './htmlToMarkdown';
-import { normalizeExternalPaste } from './externalPaste';
+import { normalizeExternalPaste } from './clipboardMarkdown';
 import type { AssetPasteInput } from './pasteClassification';
 
 /** What the editor needs from the app to keep a pasted file: store it, and say what could not be stored. */

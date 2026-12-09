@@ -12,7 +12,8 @@ import { decodeClipboardRepresentations } from '../paste/clipboardRepresentation
 import { chooseCellRepresentation } from '../paste/clipboardRepresentationPolicy';
 import { createTableTransaction } from './tableTransaction';
 import { readTable } from './tableModel';
-import { externalPasteNormalization, normalizeExternalPaste } from '../paste/externalPaste';
+import { externalPasteNormalization } from '../paste/externalPaste';
+import { normalizeExternalPaste } from '../paste/clipboardMarkdown';
 import type { TableInteraction } from './tableInteraction';
 
 const grammar = parser.configure(markdownGrammarFor(false));

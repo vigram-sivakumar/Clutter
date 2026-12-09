@@ -10,10 +10,8 @@ import { recordClipboardText, clearClipboardTextEvidence } from '@shared/helpers
 
 afterEach(clearClipboardTextEvidence);
 
-import {
-  externalPasteNormalization,
-  normalizeExternalPaste,
-} from './externalPaste';
+import { externalPasteNormalization } from './externalPaste';
+import { normalizeExternalPaste } from './clipboardMarkdown';
 
 describe('normalizeExternalPaste', () => {
   it('compacts the Notion example', () => {

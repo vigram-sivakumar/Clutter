@@ -4,7 +4,7 @@ import { TableEngineError } from '../table-engine/tableModel';
 import { externalCell, readStandaloneTsv, standaloneMarkdownTable } from './clipboardTextTables';
 import { rectangular } from './clipboardGrid';
 import { decodeClipboardHtml, type ClipboardHtml } from './htmlToMarkdown';
-import { isBlockMarkdown } from './externalPaste';
+import { isBlockMarkdown } from './clipboardMarkdown';
 import { clipboardLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
 
 export interface ClipboardGrid {

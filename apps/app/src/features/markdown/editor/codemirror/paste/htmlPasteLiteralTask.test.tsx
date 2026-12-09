@@ -7,7 +7,8 @@ import { EditorView } from '@codemirror/view';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import type { PasteAssets } from './assetPaste';
 import { pasteRouting } from './pasteRouting';
-import { externalPasteNormalization, normalizeExternalPaste } from './externalPaste';
+import { externalPasteNormalization } from './externalPaste';
+import { normalizeExternalPaste } from './clipboardMarkdown';
 
 /**
  * Checkbox-looking text in a pasted list item is text; only a real HTML checkbox makes a task.

@@ -6,7 +6,7 @@ import { decodeClipboardRepresentations } from './clipboardRepresentations';
 import { chooseDocumentRepresentation, chooseCellRepresentation } from './clipboardRepresentationPolicy';
 import { decodeClipboardHtml } from './htmlToMarkdown';
 import { parseTsv } from './clipboardTextTables';
-import { normalizeExternalPaste } from './externalPaste';
+import { normalizeExternalPaste } from './clipboardMarkdown';
 
 const root = { context: null, canEmbed: true, readOnly: false } as const;
 const cell = { editing: true, readOnly: false } as const;
