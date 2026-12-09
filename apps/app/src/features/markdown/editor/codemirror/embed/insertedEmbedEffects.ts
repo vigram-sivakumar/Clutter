@@ -17,7 +17,8 @@ export function insertedEmbedEffects(
   state: EditorState,
   from: number,
   to: number,
-  matches: (raw: string) => boolean = () => true
+  matches: (raw: string) => boolean = () => true,
+  select = true
 ): StateEffect<unknown>[] {
   const ranges: EmbedObjectRange[] = [];
   ensureSyntaxTree(state, to, 100)?.iterate({
@@ -32,7 +33,7 @@ export function insertedEmbedEffects(
   if (!ranges.length) return [];
   return [
     ...ranges.map((range) => setImageUiState.of({ pos: range.from, to: range.to, state: DEFAULT_IMAGE_UI_STATE })),
-    selectInsertedEmbeds(ranges),
+    ...(select ? [selectInsertedEmbeds(ranges)] : []),
   ];
 }
 

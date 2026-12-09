@@ -13,7 +13,9 @@ import {
 } from './semanticBlockMode';
 import { planSemanticBlockOperation, preservesUnselectedBlocks, runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticBlockPaint } from './semanticBlockPaint';
-import { semanticBlockHistory } from './semanticBlockHistory';
+import { semanticBlockHistory, semanticPasteSelectionTransition } from './semanticBlockHistory';
+import { pastedBlockSelection } from './semanticPasteSelection';
+import { isolateHistory } from '@codemirror/commands';
 import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
 import { semanticBlockSpan, semanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, atomicBlockOwnsSource, type SemanticBlockRange } from './semanticBlockRanges';
 import { embedCompletionPresentation } from '../image/imageUiState';
@@ -263,7 +265,24 @@ export function semanticBlockSelection(editable = true): Extension {
       }
       // Read-only roots share selection promotion, never mutation normalization.
       if (!editable || tr.startState.readOnly) return tr;
-      // Existing autocomplete, asset import and blank-line boundary
+      // All document paste representations converge here, including native
+      // CM6 text, rich HTML, generated tables and admitted async assets.
+      // Table cell edits carry a non-creation table bookmark and retain
+      // their own interaction owner. Never invoke old paste-only paint.
+      if (tr.docChanged && tr.isUserEvent('input.paste')) {
+        const grid = tr.effects.some(effect => effect.is(tableSelectionTransition) && effect.value.creation === undefined);
+        if (grid) return tr;
+        const replacing = inSemanticBlockMode(tr.startState);
+        if (replacing && !preservesUnselectedBlocks(tr)) return [];
+        const selection = pastedBlockSelection(tr);
+        if (selection) return [tr, { selection, effects: [setSemanticBlockMode.of(true),
+          semanticPasteSelectionTransition.of({ before: replacing ? tr.startState.selection : null, after: selection })],
+          annotations: isolateHistory.of('full'), sequential: true }];
+        return replacing && tr.newSelection.ranges.length > 1 ? [tr, {
+          selection: EditorSelection.create([tr.newSelection.main]), sequential: true,
+        }] : tr;
+      }
+      // Existing autocomplete and blank-line boundary
       // deletion producers carry post-change embed ranges. Translate
       // their exact provenance into the native selection in the same
       // transaction, after the existing normalization filters.
@@ -300,12 +319,6 @@ export function semanticBlockSelection(editable = true): Extension {
       if (!tr.docChanged || !inSemanticBlockMode(tr.startState)) return tr;
       if (tr.isUserEvent('delete.cut')) return planSemanticBlockOperation(tr.startState, 'delete') ?? [];
       if (tr.isUserEvent('input.semanticBlock') || tr.isUserEvent('delete.semanticBlock')) return tr;
-      if (tr.isUserEvent('input.paste')) {
-        if (!preservesUnselectedBlocks(tr)) return [];
-        return tr.newSelection.ranges.length > 1 ? [tr, {
-          selection: EditorSelection.create([tr.newSelection.main]), sequential: true,
-        }] : tr;
-      }
       // Ordinary typing/IME, formatting and native deletion must not
       // silently overwrite a structural selection. Undo/redo, external
       // sync and existing non-input programmatic transactions stay owned
