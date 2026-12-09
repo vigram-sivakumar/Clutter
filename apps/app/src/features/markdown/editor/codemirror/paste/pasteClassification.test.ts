@@ -49,7 +49,7 @@ describe('classifyPaste — one strategy per clipboard and context', () => {
     ['two bare HTML tables', { html: TWO_TABLES, text: 'a\nb' }, 'richHtml'],
     ['a table with text around it', { html: `<p>intro</p>${TABLE_HTML}`, text: 'intro' }, 'richHtml'],
     ['plain text', { text: 'hello' }, 'default'],
-    ['a URI list', { uriList: 'https://e.com' }, 'default'],
+    ['a URI list', { uriList: 'https://e.com' }, 'uriText'],
     ['non-rich HTML with text', { html: '<div>x</div>', text: 'x' }, 'default'],
     ['an empty clipboard', {}, 'empty'],
     ['HTML with no text', { html: '<div></div>' }, 'empty'],

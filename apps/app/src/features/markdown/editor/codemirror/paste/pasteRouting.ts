@@ -4,7 +4,7 @@ import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { embedPasted, type PasteAssets } from './assetPaste';
 import { reportClipboardRejection } from './clipboardFeedback';
 import { classifyPaste } from './pasteClassification';
-import { insertRichMarkdown } from './rootPasteTransaction';
+import { insertRichMarkdown, insertRootPaste } from './rootPasteTransaction';
 import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import { assetPasteLifetime } from './assetPasteLifetime';
 
@@ -59,6 +59,13 @@ export function pasteRouting(getPasteAssets: () => PasteAssets | undefined): Ext
           handled = true;
           if (!embedPasted(view, assets, result)) assets?.onSelectionBlocked?.();
           break;
+        case 'uriText': {
+          const { from, to } = view.state.selection.main;
+          const accepted = insertRootPaste(view, { at: { from, to }, insert: result.text, block: false });
+          if (!accepted) assets?.onSelectionBlocked?.();
+          handled = true;
+          break;
+        }
         case 'files':
           handled = true;
           if (!embedPasted(view, assets, result)) assets?.onSelectionBlocked?.();

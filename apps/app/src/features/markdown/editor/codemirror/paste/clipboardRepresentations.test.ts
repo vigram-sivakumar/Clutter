@@ -104,3 +104,26 @@ describe('copy representation round-trip', () => {
     } finally { clearClipboardTextEvidence(); }
   });
 });
+
+
+describe('URI-only and HTML-only fallback', () => {
+  const cell = { editing: true, readOnly: false } as const;
+  it('imports supported URI lists in order without comments or duplicate plain text', () => {
+    const uri = '# comment\r\nhttps://example.com/a\r\nmailto:a@example.com\r\n';
+    expect(chooseDocumentRepresentation(input({ 'text/uri-list': uri }), root))
+      .toMatchObject({ strategy: 'uriText', reason: 'uri-list', text: 'https://example.com/a\nmailto:a@example.com' });
+    expect(chooseCellRepresentation(input({ 'text/uri-list': uri }), cell))
+      .toEqual({ kind: 'text', markdown: 'https://example.com/a<br>mailto:a@example.com' });
+    expect(chooseDocumentRepresentation(input({ 'text/uri-list': uri, 'text/plain': 'caption' }), root).strategy).toBe('default');
+  });
+  it('refuses unsupported or malformed URI-only lists without partial insertion', () => {
+    for (const uri of ['file:///tmp/a', 'javascript:alert(1)', 'https://', 'https://example.com\nfile:///tmp/a']) {
+      expect(chooseDocumentRepresentation(input({ 'text/uri-list': uri }), root).reason).toBe('unsupported-format');
+      expect(chooseCellRepresentation(input({ 'text/uri-list': uri }), cell)).toEqual({ kind: 'empty', reason: 'unsupported-format' });
+    }
+  });
+  it('accepts a plain HTML-only scalar and reports malformed grids in the cell policy', () => {
+    expect(chooseCellRepresentation(input({ 'text/html': '<div>hello</div>' }), cell)).toEqual({ kind: 'text', markdown: 'hello' });
+    expect(chooseCellRepresentation(input({ [CLUTTER_TABLE_MIME]: '{broken' }), cell)).toEqual({ kind: 'empty', reason: 'invalid-grid' });
+  });
+});

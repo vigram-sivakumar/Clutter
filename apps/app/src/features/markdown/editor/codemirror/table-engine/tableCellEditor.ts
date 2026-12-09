@@ -35,7 +35,7 @@ import { arrowInteraction, extendInteraction, focusCell, isValidCell, noInteract
   type Direction, type TableInteraction } from './tableInteraction';
 import { clearSelectedCommand, pasteSelectedCommand, selectedGrid, writeGrid, type Grid } from './tableClipboard';
 import { captureClipboard } from '@shared/helpers/clipboardSnapshot';
-import { clipboardWithinLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
+import { ClipboardResourceError } from '@shared/helpers/clipboardLimits';
 import { reportClipboardRejection } from '../paste/clipboardFeedback';
 import { representationsFromSnapshot } from '../paste/clipboardRepresentations';
 import { chooseCellRepresentation } from '../paste/clipboardRepresentationPolicy';
@@ -750,23 +750,24 @@ export class TableCellEditor {
       }
       this.cancelDrag();
       const clipboard = captureClipboard(data);
-      if (!clipboardWithinLimits(clipboard)) {
-        reportClipboardRejection(this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.(), 'resource-limit');
-        return;
-      }
-      traceClipboard('table.capture', () => ({ ...describeClipboard(clipboard), editing }));
-      const files = clipboard.files;
-      if (files.length) this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSkipped?.(
-        files.map(file => file.name || 'file'), 'target');
       const decision = chooseCellRepresentation(representationsFromSnapshot(clipboard), {
         editing, readOnly: this.root.state.readOnly,
       });
+      const overBudget = decision.kind === 'empty' && decision.reason === 'resource-limit';
+      // Admission owns the budget check. Never describe a rejected
+      // oversized payload or emit a second file notice for that event.
+      if (!overBudget) {
+        traceClipboard('table.capture', () => ({ ...describeClipboard(clipboard), editing }));
+        const files = clipboard.files;
+        if (files.length) this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSkipped?.(
+          files.map(file => file.name || 'file'), 'target');
+      }
       traceClipboard('table.decode', () => ({
-        editing, decision: decision.kind,
+        editing, decision: decision.kind, reason: decision.kind === 'empty' ? decision.reason : undefined,
         grid: decision.kind === 'grid' ? { rows: decision.grid.length, columns: decision.grid[0]?.length ?? 0 } : null,
       }));
       if (decision.kind === 'empty') {
-        if (decision.reason === 'resource-limit' || decision.reason === 'unsupported-format') {
+        if (decision.reason === 'resource-limit' || decision.reason === 'unsupported-format' || decision.reason === 'invalid-grid') {
           reportClipboardRejection(this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.(), decision.reason);
         }
         return;

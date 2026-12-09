@@ -7,7 +7,7 @@ import { clipboardWithinLimits, hasUnsupportedOnlyRepresentation, ClipboardResou
 
 const SUPPORTED_TYPE = /^(?:image\/(?:png|jpeg|gif|webp|svg\+xml)|application\/pdf)$/i;
 
-export type PasteStrategy = 'tableCreate' | 'files' | 'richHtml' | 'empty' | 'default';
+export type PasteStrategy = 'tableCreate' | 'files' | 'richHtml' | 'uriText' | 'empty' | 'default';
 export interface SkippedFiles {
   readonly names: readonly string[];
   readonly reason: 'unsupported' | 'target';
@@ -15,12 +15,12 @@ export interface SkippedFiles {
 export type AssetPasteInput =
   | { readonly strategy: 'files'; readonly files: readonly File[]; readonly text: string }
   | { readonly strategy: 'richHtml'; readonly pieces: readonly HtmlPiece[]; readonly files?: readonly File[] };
-type PasteDecision = AssetPasteInput | { readonly strategy: 'tableCreate' | 'empty' | 'default' };
+type PasteDecision = AssetPasteInput | { readonly strategy: 'uriText'; readonly text: string } | { readonly strategy: 'tableCreate' | 'empty' | 'default' };
 
 export type RepresentationReason =
   | 'read-only' | 'invalid-grid' | 'internal-grid' | 'html-grid' | 'text-grid'
   | 'files' | 'mixed-html-files' | 'markdown-source' | 'structured-html' | 'html-only-text'
-  | 'native-text' | 'empty' | 'selection-blocked' | 'resource-limit' | 'unsupported-format';
+  | 'native-text' | 'uri-list' | 'empty' | 'selection-blocked' | 'resource-limit' | 'unsupported-format';
 export type RepresentationDecision = PasteDecision & {
   readonly table: ClipboardGrid | null;
   readonly skipped: SkippedFiles | null;
@@ -62,7 +62,7 @@ function chooseAdmittedDocument(input: ClipboardRepresentations,
       (decision.strategy === 'richHtml' && (!!decision.files?.length || decision.pieces.some(piece => piece.kind !== 'markdown')));
     const blocked = needsAssets
       ? multiple || policy.semanticSelection === true
-      : (decision.strategy === 'richHtml' || decision.strategy === 'tableCreate') && multiple;
+      : (decision.strategy === 'richHtml' || decision.strategy === 'tableCreate' || decision.strategy === 'uriText') && multiple;
     return blocked
       ? { strategy: 'empty', reason: 'selection-blocked', table, skipped: null }
       : { ...decision, reason, table, skipped: canEmbed && snapshot.files.length ? skipped : null };
@@ -95,7 +95,7 @@ function chooseAdmittedDocument(input: ClipboardRepresentations,
   }
   const html = input.html;
   const htmlContextAllowed = context !== 'code' && !(html.hasTable && (context === 'list' || context === 'quote'));
-  const nativeTextAvailable = snapshot.text !== '' || snapshot.uriList !== '';
+  const nativeTextAvailable = snapshot.text !== '';
   // Conversion of text is independent of the ability to store assets.
   // An image-bearing HTML representation still requires the existing
   // asset adapter (or falls back to the available native text).
@@ -116,7 +116,7 @@ function chooseAdmittedDocument(input: ClipboardRepresentations,
     if (htmlAllowed && !(context === null && !html.hasIndependentStructure && input.markdownTable())) {
       return result({ strategy: 'richHtml', pieces: richPieces, files: supported }, 'mixed-html-files', unsupportedNotice);
     }
-    return result({ strategy: 'files', files: supported, text: snapshot.text }, 'files', unsupportedNotice);
+    return result({ strategy: 'files', files: supported, text: snapshot.text || input.uriText() || '' }, 'files', unsupportedNotice);
   }
   if (context === null && snapshot.html && !html.hasIndependentStructure && input.markdownTable()) {
     return result({ strategy: 'default' }, 'markdown-source', unsupportedNotice);
@@ -125,9 +125,13 @@ function chooseAdmittedDocument(input: ClipboardRepresentations,
     return result({ strategy: 'richHtml', pieces: richPieces },
       html.rich ? 'structured-html' : 'html-only-text', unsupportedNotice);
   }
-  return nativeTextAvailable
-    ? result({ strategy: 'default' }, 'native-text', unsupportedNotice)
-    : result({ strategy: 'empty' }, 'empty', unsupportedNotice);
+  if (nativeTextAvailable) return result({ strategy: 'default' }, 'native-text', unsupportedNotice);
+  if (snapshot.uriList) {
+    const text = input.uriText();
+    return text ? result({ strategy: 'uriText', text }, 'uri-list', unsupportedNotice)
+      : result({ strategy: 'empty' }, 'unsupported-format', unsupportedNotice);
+  }
+  return result({ strategy: 'empty' }, 'empty', unsupportedNotice);
 }
 
 
@@ -136,7 +140,7 @@ function chooseAdmittedDocument(input: ClipboardRepresentations,
  * a caret-free selection replaces cells. A denied/empty payload never
  * falls through to the root. */
 export type CellClipboardDecision =
-  | { readonly kind: 'empty'; readonly reason: 'read-only' | 'empty' | 'resource-limit' | 'unsupported-format' }
+  | { readonly kind: 'empty'; readonly reason: 'read-only' | 'empty' | 'resource-limit' | 'unsupported-format' | 'invalid-grid' }
   | { readonly kind: 'text'; readonly markdown: string }
   | { readonly kind: 'grid'; readonly grid: string[][] };
 
@@ -147,8 +151,9 @@ export function chooseCellRepresentation(input: ClipboardRepresentations,
   if (hasUnsupportedOnlyRepresentation(input.snapshot)) return { kind: 'empty', reason: 'unsupported-format' };
   try { return chooseAdmittedCell(input, target); }
   catch (error) {
-    if (!(error instanceof ClipboardResourceError)) throw error;
-    return { kind: 'empty', reason: 'resource-limit' };
+    if (error instanceof ClipboardResourceError) return { kind: 'empty', reason: 'resource-limit' };
+    if (error instanceof TableEngineError) return { kind: 'empty', reason: 'invalid-grid' };
+    throw error;
   }
 }
 
@@ -165,6 +170,6 @@ function chooseAdmittedCell(input: ClipboardRepresentations,
     return { kind: 'grid', grid };
   }
   const markdown = grid ? grid[0]![0]! : input.scalar(!target.editing)?.markdown;
-  if (markdown === undefined || (target.editing && markdown === '')) return { kind: 'empty', reason: 'empty' };
+  if (markdown === undefined || (target.editing && markdown === '')) return { kind: 'empty', reason: snapshot.uriList && !snapshot.text ? 'unsupported-format' : 'empty' };
   return target.editing ? { kind: 'text', markdown } : { kind: 'grid', grid: [[markdown]] };
 }

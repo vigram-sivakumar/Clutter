@@ -182,3 +182,8 @@ Move pure text normalization and block detection to clipboardMarkdown. Native CM
 ### Phase 7B — feedback boundary
 
 Move rejection feedback into clipboardFeedback; asset, root and table owners share a narrow callback contract. Asset resolution imports the representation plan type directly from policy. Existing optional callbacks and fallback behaviour retained, no new notices or handlers. Ownership guard protects the feedback dependency. Source-only, no execution.
+
+
+### Phase 7B — admission and URI reconciliation
+
+Cell resource admission now runs once in policy; diagnostics and file notices follow admission. Cell-first TSV decoding no longer performs document admission first. Invalid grid is an explicit cell policy outcome. HTML-only simple scalar is admitted. Add bounded URI-list fallback when higher-priority representations are absent: ignore comments and empty lines, preserve order, accept absolute HTTP/HTTPS/mailto only, refuse malformed/unsupported lists as a whole. Root uses existing single-selection root transaction planner, cell uses existing scalar transport. Plain text and richer alternatives retain priority, supported file strategy may use a URI-only caption. No URI file read, download or new handler. Multi-range URI root insertion is deliberately refused. Added policy fixtures; native integration, compile and regression remain unverified. No merge.

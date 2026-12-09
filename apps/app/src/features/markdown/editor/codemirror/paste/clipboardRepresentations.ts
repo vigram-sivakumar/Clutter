@@ -38,6 +38,7 @@ export interface ClipboardRepresentations {
   readonly snapshot: ClipboardSnapshot;
   readonly html: ClipboardHtml;
   markdownTable(): boolean;
+  uriText(): string | null;
   grid(target: 'document' | 'cell'): ClipboardGrid | null;
   scalar(trim?: boolean): ClipboardScalar | null;
 }
@@ -56,24 +57,43 @@ export function representationsFromSnapshot(snapshot: ClipboardSnapshot): Clipbo
   let standalone: string[][] | null | undefined;
   let cellGrid: string[][] | null | undefined;
   let markdown: boolean | undefined;
+  let uri: string | null | undefined;
   const representation: ClipboardRepresentations = {
     snapshot,
     get html() { return html ??= decodeClipboardHtml(snapshot.html); },
     markdownTable() { return markdown ??= standaloneMarkdownTable(snapshot.text); },
+    uriText() {
+      if (uri !== undefined) return uri;
+      const lines = snapshot.uriList.split(/\r\n?|\n/).filter(line => line !== '' && !line.startsWith('#'));
+      // Only supported absolute web/mail links, without whitespace or
+      // control characters. Do not turn file URIs into file reads.
+      // Refuse the entire list if any non-comment entry is unsupported.
+      uri = lines.length && lines.every(line => {
+        if (!/^(?:https?:\/\/|mailto:)/i.test(line) || /[\s\x00-\x1f\x7f]/.test(line)) return false;
+        try { const parsed = new URL(line); return parsed.protocol === 'mailto:' ? !!parsed.pathname : !!parsed.hostname; }
+        catch { return false; }
+      }) ? lines.join('\n') : null;
+      return uri;
+    },
     grid(target) {
       if (internal === undefined) internal = internalGrid(snapshot.getData(CLUTTER_TABLE_MIME));
       if (internal) return internal;
       const htmlGrid = representation.html.standaloneGrid();
       if (htmlGrid) return { source: 'html', grid: htmlGrid };
       if (!snapshot.text.includes('\t')) return null;
-      if (standalone === undefined) standalone = readStandaloneTsv(snapshot.text);
+      // A cell event has one target; do not run document admission
+      // before trying the cell policy. A previously admitted document
+      // grid can still be reused by callers inspecting both policies.
+      if (target === 'document') {
+        if (standalone === undefined) standalone = readStandaloneTsv(snapshot.text);
+        return standalone ? { source: 'text', grid: standalone } : null;
+      }
       if (standalone) return { source: 'text', grid: standalone };
-      if (target === 'document') return null;
       if (cellGrid === undefined) cellGrid = readStandaloneTsv(snapshot.text, true);
       return cellGrid ? { source: 'text', grid: cellGrid } : null;
     },
     scalar(trim = true) {
-      if (representation.html.rich) {
+      if (representation.html.rich || (!snapshot.text && snapshot.html)) {
         const pieces = representation.html.pieces();
         const piece = pieces[0];
         if (pieces.length === 1 && piece?.kind === 'markdown' && piece.text &&
@@ -81,7 +101,8 @@ export function representationsFromSnapshot(snapshot: ClipboardSnapshot): Clipbo
           return { source: 'html', markdown: encodeWikiLinkTableSource(piece.text) };
         }
       }
-      return snapshot.text !== '' ? { source: 'text', markdown: externalCell(snapshot.text, trim) } : null;
+      const text = snapshot.text || representation.uriText();
+      return text ? { source: 'text', markdown: externalCell(text, trim) } : null;
     },
   };
   return representation;
