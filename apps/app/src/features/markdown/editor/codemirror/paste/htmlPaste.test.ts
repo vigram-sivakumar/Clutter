@@ -211,6 +211,16 @@ describe('htmlToPieces', () => {
 });
 
 describe('pasting rich HTML', () => {
+  it('inserts rich text without an asset importer through one undoable transaction', async () => {
+    const view = mount('Hi ', undefined);
+    const event = paste(view, '<b>Bold</b>', 'Bold');
+    await settle();
+    expect(event.defaultPrevented).toBe(true);
+    expect(view.state.doc.toString()).toBe('Hi **Bold**');
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('Hi ');
+    view.destroy();
+  });
   it('formatted text becomes Markdown at the caret', async () => {
     const { assets, importFile } = fakeAssets();
     const view = mount('Hi ', assets);

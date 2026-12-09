@@ -4,6 +4,7 @@ import { describeClipboard, traceClipboard } from '@shared/helpers/clipboardDiag
 import { representationsFromSnapshot } from './clipboardRepresentations';
 import { chooseDocumentRepresentation, type RepresentationDecision } from './clipboardRepresentationPolicy';
 import { type PasteContext, pasteContextAt } from './pasteContext';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 
 export type { AssetPasteInput, PasteStrategy, SkippedFiles } from './clipboardRepresentationPolicy';
 
@@ -19,7 +20,10 @@ export function classifyPaste(data: DataTransfer, env: PasteEnvironment): PasteC
   const clipboard = captureClipboard(data);
   const input = representationsFromSnapshot(clipboard);
   const context = pasteContextAt(state, state.selection.main.from);
-  const decision = chooseDocumentRepresentation(input, { context, canEmbed: env.canEmbed, readOnly: state.readOnly });
+  const decision = chooseDocumentRepresentation(input, {
+    context, canEmbed: env.canEmbed, readOnly: state.readOnly,
+    semanticSelection: inSemanticBlockMode(state), selectionRanges: state.selection.ranges.length,
+  });
   traceClipboard('root.classify', () => ({
     ...describeClipboard(clipboard), strategy: decision.strategy, reason: decision.reason, context,
     readOnly: state.readOnly, selectionRanges: state.selection.ranges.length,

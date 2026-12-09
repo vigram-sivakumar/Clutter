@@ -105,9 +105,10 @@ describe('classifyPaste — one strategy per clipboard and context', () => {
     expect(strategy({ files: [png], text: '' }, code, 8)).toBe('files');
   });
 
-  it('without an importer, files and rich HTML are the plain paste', () => {
+  it('converts text-only rich HTML without an importer, but does not import files or image-bearing HTML', () => {
     expect(strategy({ files: [png], text: 'x' }, 'Start', 5, { canEmbed: false })).toBe('default');
-    expect(strategy({ html: RICH, text: 'x y' }, 'Start', 5, { canEmbed: false })).toBe('default');
+    expect(strategy({ html: RICH, text: 'x y' }, 'Start', 5, { canEmbed: false })).toBe('richHtml');
+    expect(strategy({ html: '<p>x<img src="data:image/png;base64,AAAA"></p>', text: 'x' }, 'Start', 5, { canEmbed: false })).toBe('default');
     expect(strategy({ text: TSV }, 'Start', 5, { canEmbed: false })).toBe('tableCreate');
   });
 
@@ -204,8 +205,8 @@ describe('classifyPaste — HTML tables next to tab-separated text', () => {
     expect(at({ html: '<span>A</span>', text: ONE_TEXT })).toMatchObject({ strategy: 'tableCreate', reason: 'text-grid' });
   });
 
-  it('without an importer there is no conversion: the grid from the text is what is left', () => {
-    expect(at({ html: TWO, text: TWO_TEXT }, { canEmbed: false }).strategy).toBe('tableCreate');
+  it('text-only rich tables retain independent boundaries even without an asset importer', () => {
+    expect(at({ html: TWO, text: TWO_TEXT }, { canEmbed: false }).strategy).toBe('richHtml');
   });
 
   it('in a list item, a quote or code the tables are not converted and no table is created', () => {

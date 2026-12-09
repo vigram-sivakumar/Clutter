@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { decodeClipboardRepresentations } from './clipboardRepresentations';
-import { chooseDocumentRepresentation } from './clipboardRepresentationPolicy';
+import { chooseCellRepresentation, chooseDocumentRepresentation } from './clipboardRepresentationPolicy';
 import { CLUTTER_TABLE_MIME } from '@shared/helpers/clipboardSnapshot';
 
 function input(values: Record<string, string>) {
@@ -39,5 +39,35 @@ describe('shared clipboard candidates and document policy', () => {
     const value = input({ 'text/plain': 'a\tb\nc\td', 'text/html': '<table><tr><td>A</td><td>B</td></tr></table>' });
     expect(chooseDocumentRepresentation(value, { ...root, context: 'code' })).toMatchObject({ strategy: 'default', reason: 'native-text' });
     expect(chooseDocumentRepresentation(value, root)).toMatchObject({ strategy: 'tableCreate', reason: 'html-grid', table: { grid: [['A', 'B']] } });
+  });
+});
+
+
+describe('target admission', () => {
+  it('uses the same grid for text insertion or cell replacement according to target', () => {
+    const value = input({ [CLUTTER_TABLE_MIME]: JSON.stringify({ kind: 'clutter-table-range', rows: [['**A**']] }) });
+    expect(chooseCellRepresentation(value, { editing: true, readOnly: false })).toEqual({ kind: 'text', markdown: '**A**' });
+    expect(chooseCellRepresentation(value, { editing: false, readOnly: false })).toEqual({ kind: 'grid', grid: [['**A**']] });
+    expect(chooseCellRepresentation(value, { editing: false, readOnly: true })).toEqual({ kind: 'empty', reason: 'read-only' });
+  });
+  it('does not expand a grid from ambiguous tabbed prose', () => {
+    const value = input({ 'text/plain': 'A\tB\nordinary paragraph' });
+    expect(chooseCellRepresentation(value, { editing: true, readOnly: false })).toEqual({ kind: 'text', markdown: 'A\tB<br>ordinary paragraph' });
+    expect(chooseCellRepresentation(value, { editing: false, readOnly: false })).toEqual({ kind: 'grid', grid: [['A\tB<br>ordinary paragraph']] });
+  });
+  it('admits a real grid with an empty leading column at a cell target', () => {
+    const value = input({ 'text/plain': '\tA\n\tB' });
+    expect(chooseCellRepresentation(value, { editing: false, readOnly: false })).toEqual({ kind: 'grid', grid: [['', 'A'], ['', 'B']] });
+    expect(chooseDocumentRepresentation(value, root).strategy).toBe('default');
+  });
+  it('blocks custom multi-range insertion and keeps native text admission', () => {
+    const multi = { ...root, selectionRanges: 2 };
+    expect(chooseDocumentRepresentation(input({ 'text/plain': 'A\tB' }), multi).reason).toBe('selection-blocked');
+    expect(chooseDocumentRepresentation(input({ 'text/html': '<b>Bold</b>', 'text/plain': 'Bold' }), multi).reason).toBe('selection-blocked');
+    expect(chooseDocumentRepresentation(input({ 'text/plain': 'ordinary' }), multi).strategy).toBe('default');
+    expect(chooseDocumentRepresentation(input({ 'text/html': '<b>Bold</b>', 'text/plain': 'Bold' }), { ...root, semanticSelection: true }).reason).toBe('selection-blocked');
+  });
+  it('admits pure rich Markdown independently of file storage', () => {
+    expect(chooseDocumentRepresentation(input({ 'text/html': '<b>Bold</b>' }), { ...root, canEmbed: false })).toMatchObject({ strategy: 'richHtml', pieces: [{ kind: 'markdown', text: '**Bold**' }] });
   });
 });

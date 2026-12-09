@@ -70,6 +70,11 @@ describe('table engine clipboard', () => {
   it('preserves quoted multiline TSV within a cell', () => {
     expect(readGrid(clipboard({ 'text/plain': 'A\t"B\n\nC"\nD\tE' }), false)).toEqual([['A', 'B<br><br>C'], ['D', 'E']]);
   });
+  it('keeps ambiguous tabbed prose scalar instead of expanding the selected grid', () => {
+    const data = clipboard({ 'text/plain': 'A\tB\nparagraph' });
+    expect(readGrid(data, false)).toBeNull();
+    expect(readGrid(data, true)).toEqual([['A\tB<br>paragraph']]);
+  });
   it('does not consume non-tabular prose during active text editing', () => {
     expect(readGrid(clipboard({ 'text/plain': 'hello\nworld' }), false)).toBeNull();
     expect(readGrid(clipboard({ 'text/plain': 'hello\nworld' }), true)).toEqual([['hello<br>world']]);
