@@ -2,7 +2,7 @@
   --border-radius: var(--radius-md);
   /* Height of the fade over the bottom of .page__content (.page__document::before). The note editor reads
      it (caretBottomClearance.ts) so the caret scrolls clear of the fade. */
-  --page-bottom-fade-height: 96px;
+  --page-bottom-fade-height: 48px;
 }
 
 .page {
@@ -72,14 +72,14 @@
      itself. This is the only vertical scroll container (see comment
      above) — it must never also become a horizontal one. */
   overflow-x: hidden;
-  /* Keep 16px of breathing room above the 96px fade. */
-  --page-scroll-threshold: 112px;
+  /* Reserve 96px before enabling extra trailing scroll clearance. */
+  --page-scroll-threshold: var(--space-96);
   --page-scroll-clearance: var(--page-scroll-threshold);
   --page-content-gap: var(--space-32);
   gap: var(--page-content-gap);
 }
 
-/* Only content crossing the 112px stop earns additional scroll clearance.
+/* Only content crossing the 96px stop earns additional scroll clearance.
    The shared observer measures the last real content box, not this tail. */
 .page__content[data-page-scrollable] {
   --page-scroll-clearance: calc(25vh + var(--space-128));

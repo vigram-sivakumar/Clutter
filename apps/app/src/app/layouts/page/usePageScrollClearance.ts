@@ -1,6 +1,6 @@
 import { useLayoutEffect, type RefObject } from 'react';
 
-const FALLBACK_THRESHOLD = 112;
+const FALLBACK_THRESHOLD = 96;
 
 /** Use real content geometry, never scrollHeight (which includes our own tail).
  * A short, growing flex body ends exactly at the stop; a long body cannot

@@ -43,9 +43,9 @@ describe('page body layout', () => {
     ).not.toMatch(/padding-bottom/);
   });
 
-  it('reserves 112px by default and extends note clearance only when content crosses the stop', () => {
+  it('reserves 96px by default and extends note clearance only when content crosses the stop', () => {
     const content = rule(pageCss, '.page__content');
-    expect(content).toContain('--page-scroll-threshold: 112px');
+    expect(content).toContain('--page-scroll-threshold: var(--space-96)');
     expect(content).toContain('--page-scroll-clearance: var(--page-scroll-threshold)');
     expect(content).not.toMatch(/padding-bottom/);
     expect(pageCss).toMatch(/\.page__content\[data-page-scrollable\]\s*\{[^}]*--page-scroll-clearance:\s*calc\(25vh\s*\+\s*var\(--space-128\)\)/);
