@@ -2,8 +2,7 @@ import { selectionBounds, type TableInteraction } from './tableInteraction';
 import type { TableModel } from './tableModel';
 import type { TableCommand } from './tableCommands';
 import { decodeClipboardHtml, type ClipboardHtml } from '../paste/htmlToMarkdown';
-import { recordClipboardText } from '@shared/helpers/clipboardProvenance';
-import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
+import { writeClipboardEventText } from '@shared/helpers/clipboardEventWrite';
 import { decodeClipboardRepresentations, type ClipboardGrid } from '../paste/clipboardRepresentations';
 export type { ClipboardGrid } from '../paste/clipboardRepresentations';
 
@@ -50,16 +49,7 @@ export function writeGrid(data: ClipboardWriter, grid: Grid, renderCell: (markdo
   // rejects a custom flavor, keep the interoperable plain-text copy.
   const html = '<table>' + grid.map(row => '<tr>' + row.map(cell => '<td>' + renderCell(cell) + '</td>').join('') + '</tr>').join('') + '</table>';
   const internal = JSON.stringify({ kind: 'clutter-table-range', version: 1, rows: grid });
-  try { data.setData('text/plain', text); }
-  catch { return false; }
-  const omitted: string[] = [];
-  for (const [type, value] of [['text/html', html], [TABLE_MIME, internal]] as const) {
-    try { data.setData(type, value); }
-    catch { omitted.push(type); }
-  }
-  recordClipboardText(text, 'grid');
-  traceClipboard('table.write', () => ({ omitted, rows: grid.length, columns: grid[0]?.length ?? 0 }));
-  return true;
+  return writeClipboardEventText(data, text, 'grid', [['text/html', html], [TABLE_MIME, internal]]);
 }
 
 /** Compatibility API: admission and conversion live in the HTML decoder. */

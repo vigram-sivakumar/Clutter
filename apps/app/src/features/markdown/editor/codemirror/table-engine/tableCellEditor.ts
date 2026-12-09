@@ -699,11 +699,10 @@ export class TableCellEditor {
     const mark = bookmark(from, this.interaction);
     const tr = createTableTransaction(this.root.state, from, command, parse,
       tableSelectionTransition.of({ before: mark, after: mark }));
-    if (tr) {
-      this.forwarding = true;
-      try { this.root.dispatch(tr); } finally { this.forwarding = false; }
-    }
-    return true;
+    if (!tr) return false;
+    this.forwarding = true;
+    try { return dispatchClipboardTransaction(this.root, tr); }
+    finally { this.forwarding = false; }
   }
 
   /** Called in capture phase on the projection. Native text copy/cut in the
@@ -733,7 +732,10 @@ export class TableCellEditor {
           this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSelectionBlocked?.();
           return;
         }
-        if (event.type === 'cut') this.clearSelected();
+        if (event.type === 'cut' && !this.clearSelected()) {
+          traceClipboard('table.reject', () => ({ reason: 'cut-admission' }));
+          this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSelectionBlocked?.();
+        }
         return;
       }
       if (event.type !== 'paste') return;

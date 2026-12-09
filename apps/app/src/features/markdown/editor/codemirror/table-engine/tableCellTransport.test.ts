@@ -91,6 +91,13 @@ describe('table cell transport offsets', () => {
     expect(state('A').update({ changes: { from: 1, insert: '|' } }).newDoc.toString()).toBe('A|');
   });
 
+  it('copies actual multiline cell text, including trailing blank lines', () => {
+    const cell = state('A\n\nB\n');
+    const selected = cell.update({ selection: { anchor: 0, head: cell.doc.length } }).state;
+    const copied = selected.facet(EditorView.clipboardOutputFilter).reduce(
+      (text, filter) => filter(text, selected), selected.doc.toString());
+    expect(copied).toBe('A\n\nB\n');
+  });
   it('records decoded logical cell copy for the shared paste provenance filter', () => {
     const raw = '- \\[ \\] Task [[Page\\|Alias]]';
     const cellState = state(raw);

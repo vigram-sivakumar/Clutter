@@ -83,6 +83,16 @@ describe('copy representation round-trip', () => {
       expect(() => input({ [CLUTTER_TABLE_MIME]: JSON.stringify({ kind: 'clutter-table-range', ...payload }) }).grid('cell')).toThrow();
     }
   });
+  it('treats source-only copied tabs and real line breaks as scalar cell text', () => {
+    const text = 'A\tB\nC\tD';
+    try {
+      recordClipboardText(text, 'source');
+      expect(chooseCellRepresentation(input({ 'text/plain': text }), { editing: true, readOnly: false }))
+        .toEqual({ kind: 'text', markdown: 'A\tB<br>C\tD' });
+      expect(chooseCellRepresentation(input({ 'text/plain': text, 'text/html': '<table><tr><td>A</td><td>B</td></tr></table>' }), { editing: true, readOnly: false }))
+        .toEqual({ kind: 'grid', grid: [['A', 'B']] });
+    } finally { clearClipboardTextEvidence(); }
+  });
   it('keeps source-only copied tabs literal without suppressing grid or HTML alternatives', () => {
     const text = 'A\tB\nC\tD';
     try {
