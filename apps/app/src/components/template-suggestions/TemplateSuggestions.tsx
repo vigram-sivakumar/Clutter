@@ -140,17 +140,20 @@ export function TemplateSuggestions({
   const overflowCount = visibleCount === null ? templates.length : hidden;
   // While measuring it is rendered so its width can be read; afterwards only with no templates, or when
   // every template and this entry fit the row together (so there is no "+N more").
+  const isEmpty = templates.length === 0 && onNewTemplate !== undefined;
   const showNewTemplate =
-    onNewTemplate !== undefined &&
-    (templates.length === 0 ||
-      visibleCount === null ||
-      (hidden === 0 && newTemplateFits));
+    isEmpty ||
+    (onNewTemplate !== undefined &&
+      (visibleCount === null || (hidden === 0 && newTemplateFits)));
 
   return (
     // The anchor spans the document and is pinned to its bottom; .template-suggestions takes the editor's
     // width and max-width (see the CSS), and the row measures itself against that.
     <div className="page__template-suggestions">
-      <div className="template-suggestions" ref={containerRef}>
+      <div
+        className={`template-suggestions${isEmpty ? ' template-suggestions--empty' : ''}`}
+        ref={containerRef}
+      >
         <span className="template-suggestions__title">Start with template</span>
         <div className="template-suggestions__list" ref={listRef}>
           {shown.map((template) => (
@@ -159,7 +162,13 @@ export function TemplateSuggestions({
               className="template-suggestions__item"
               data-suggestion="template"
               onClick={() => onSelect(template)}
-              leading={<AppIcon icon="template" emoji={template.emoji} iconImage={template.iconImage} />}
+              leading={
+                <AppIcon
+                  icon="template"
+                  emoji={template.emoji}
+                  iconImage={template.iconImage}
+                />
+              }
             >
               <span className="truncate">{template.values.name}</span>
             </Entry>

@@ -21,6 +21,10 @@
   min-width: 0;
   pointer-events: auto;
 }
+.template-suggestions--empty {
+  flex-direction: row;
+  align-items: center;
+}
 .template-suggestions__title {
   color: var(--foreground-tertiary);
   font-size: var(--text-ui-caption);
@@ -64,7 +68,7 @@
   padding-left: var(--space-6);
 }
 
-.template-suggestions__list:has([data-suggestion='new-template']:only-child) {
+.template-suggestions--empty .template-suggestions__list {
   margin-left: 0;
 }
 
