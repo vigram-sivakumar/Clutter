@@ -1,4 +1,5 @@
 import type { CopyNotifier } from './copyWithFeedback';
+import { clearClipboardTextEvidence } from './clipboardProvenance';
 
 /** An image's file bytes. Its kind is read from the bytes themselves (`sniffImageType`), never from a declared type. */
 export interface ImageBytes {
@@ -95,6 +96,7 @@ export async function copyImageToClipboard(load: () => Promise<ImageBytes>): Pro
 
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    clearClipboardTextEvidence();
   } catch (error) {
     // A write that failed because the image could not be loaded or decoded says why, not "not allowed".
     await png;

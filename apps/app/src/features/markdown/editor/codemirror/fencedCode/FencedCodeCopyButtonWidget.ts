@@ -1,7 +1,6 @@
 import { WidgetType } from '@codemirror/view';
 import type { Rect } from '@codemirror/view';
 
-import { recordInternalClipboardText } from '../paste/externalPaste';
 import { copyTextToClipboard } from '@shared/helpers/copyTextToClipboard';
 import { coordsAtFencedCodeControlWidget } from './fencedCodeControlWidgetCoords';
 
@@ -76,10 +75,8 @@ export class FencedCodeCopyButtonWidget extends WidgetType {
       // plain Copy icon in place, rather than surfacing as an unhandled
       // promise rejection.
       const code = this.getCode();
-      copyTextToClipboard(code).then(
+      copyTextToClipboard(code, 'source').then(
         () => {
-          // Clutter's own copy: pasting it back keeps its blank lines.
-          recordInternalClipboardText(code);
           button.innerHTML = CHECK_ICON;
           button.classList.add('cm-code-block-copy--copied');
           clearTimeout(resetTimer);

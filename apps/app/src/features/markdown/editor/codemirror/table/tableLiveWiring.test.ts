@@ -1044,7 +1044,7 @@ describe('engine staged clipboard and root history (M7 candidate)', () => {
     expect(event.defaultPrevented).toBe(true);
     expect(values['text/plain']).toBe('**Vik**\tDesigner');
     expect(values['text/html']).toContain('<strong>');
-    expect(JSON.parse(values['application/x-clutter-table']!)).toEqual({ kind: 'clutter-table-range', rows: [['**Vik**', 'Designer']] });
+    expect(JSON.parse(values['application/x-clutter-table']!)).toEqual({ kind: 'clutter-table-range', version: 1, rows: [['**Vik**', 'Designer']] });
     expect(view.state.doc.toString()).toBe(source);
     fire(host(view, 1, 0), 'cut');
     const cleared = view.state.doc.toString();

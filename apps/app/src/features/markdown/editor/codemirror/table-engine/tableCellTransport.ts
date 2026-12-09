@@ -3,7 +3,7 @@ import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { sharedTableCellParser } from '@core/presentation/sharedMarkdownParser';
 import { tableCellBreakRanges } from '../../../render/inlineSpan';
 import { encodeWikiLinkTableSource } from '@core/vault/ingest/grammar/wikiLinkScanner';
-import { recordInternalClipboardText } from '../paste/externalPaste';
+import { recordClipboardText } from '@shared/helpers/clipboardProvenance';
 
 import { projectTableCellSource as projection, logicalCellText } from '@core/vault/ingest/grammar/tableCellSourceProjection';
 export { logicalCellText };
@@ -224,11 +224,11 @@ export function tableCellTransport(): Extension {
       // Decode against the entire cell, not an isolated raw substring.
       if (p.canonical && !range.empty && text === state.sliceDoc(range.from, range.to)) {
         const logical = p.logical.slice(floor(p, range.from), ceil(p, range.to)).replace(/\n/g, '<br>');
-        recordInternalClipboardText(logical);
+        recordClipboardText(logical, 'source');
         return logical;
       }
       const logical = logicalCellText(text).replace(/\n/g, '<br>');
-      recordInternalClipboardText(logical);
+      recordClipboardText(logical, 'source');
       return logical;
     }),
   ];

@@ -2,7 +2,8 @@ import { selectionBounds, type TableInteraction } from './tableInteraction';
 import type { TableModel } from './tableModel';
 import type { TableCommand } from './tableCommands';
 import { decodeClipboardHtml, type ClipboardHtml } from '../paste/htmlToMarkdown';
-import { recordInternalClipboardText } from '../paste/externalPaste';
+import { recordClipboardText } from '@shared/helpers/clipboardProvenance';
+import { traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import { decodeClipboardRepresentations, type ClipboardGrid } from '../paste/clipboardRepresentations';
 export type { ClipboardGrid } from '../paste/clipboardRepresentations';
 
@@ -43,12 +44,22 @@ export function toTsv(grid: Grid): string {
 
 /** HTML may be supplied by an existing sanitized inline renderer. No raw
  * clipboard HTML is ever attached to the live document. */
-export function writeGrid(data: ClipboardWriter, grid: Grid, renderCell: (markdown: string) => string): void {
+export function writeGrid(data: ClipboardWriter, grid: Grid, renderCell: (markdown: string) => string): boolean {
   const text = toTsv(grid);
-  data.setData('text/plain', text);
-  data.setData('text/html', '<table>' + grid.map(row => '<tr>' + row.map(cell => '<td>' + renderCell(cell) + '</td>').join('') + '</tr>').join('') + '</table>');
-  data.setData(TABLE_MIME, JSON.stringify({ kind: 'clutter-table-range', rows: grid }));
-  recordInternalClipboardText(text);
+  // Prepare alternatives before the primary write. If the platform
+  // rejects a custom flavor, keep the interoperable plain-text copy.
+  const html = '<table>' + grid.map(row => '<tr>' + row.map(cell => '<td>' + renderCell(cell) + '</td>').join('') + '</tr>').join('') + '</table>';
+  const internal = JSON.stringify({ kind: 'clutter-table-range', version: 1, rows: grid });
+  try { data.setData('text/plain', text); }
+  catch { return false; }
+  const omitted: string[] = [];
+  for (const [type, value] of [['text/html', html], [TABLE_MIME, internal]] as const) {
+    try { data.setData(type, value); }
+    catch { omitted.push(type); }
+  }
+  recordClipboardText(text, 'grid');
+  traceClipboard('table.write', () => ({ omitted, rows: grid.length, columns: grid[0]?.length ?? 0 }));
+  return true;
 }
 
 /** Compatibility API: admission and conversion live in the HTML decoder. */
