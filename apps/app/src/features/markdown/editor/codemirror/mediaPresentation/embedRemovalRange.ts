@@ -31,10 +31,9 @@ export function isExactMediaSourceRange(state: EditorState, range: MediaSourceRa
   return valid;
 }
 
-/** Validate an ordered exact-object selection and preserve its deletion
- * policy: whitespace-only gaps are removed together, but intervening
- * content must never be consumed. No selection state is stored here. */
-export function exactMediaDeletionRanges(
+/** Exact, ordered occurrence membership; shared by selection admission
+ * and destructive planning. An aggregate span is never itself proof. */
+export function exactMediaSelectionMembers(
   state: EditorState,
   selection: MediaSourceRange & { readonly members?: readonly MediaSourceRange[] },
 ): readonly MediaSourceRange[] | null {
@@ -43,6 +42,18 @@ export function exactMediaDeletionRanges(
       members[members.length - 1]!.to !== selection.to ||
       members.some((member, index) => !isExactMediaSourceRange(state, member) ||
         (index > 0 && members[index - 1]!.to > member.from))) return null;
+  return members;
+}
+
+/** Validate an ordered exact-object selection and preserve its deletion
+ * policy: whitespace-only gaps are removed together, but intervening
+ * content must never be consumed. No selection state is stored here. */
+export function exactMediaDeletionRanges(
+  state: EditorState,
+  selection: MediaSourceRange & { readonly members?: readonly MediaSourceRange[] },
+): readonly MediaSourceRange[] | null {
+  const members = exactMediaSelectionMembers(state, selection);
+  if (!members) return null;
   return members.some((member, index) => index > 0 &&
     /\S/.test(state.sliceDoc(members[index - 1]!.to, member.from)))
     ? members.map(({ from, to }) => ({ from, to }))

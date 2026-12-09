@@ -260,6 +260,15 @@ describe('atomic widget migration on the editable root', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
+  it('rejects partial canonical source provenance instead of selecting the enclosing block', () => {
+    const source = '![[Missing]]';
+    const view = mount(source + '\n\nAfter');
+    selectEmbedObject(view, 0, source.length - 1);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
+    expect(view.state.doc.toString()).toBe(source + '\n\nAfter');
+  });
+
   it('does not widen a mixed inline image to the entire paragraph', () => {
     const image = '![alt](https://example.test/image.png)';
     const view = mount('Before ' + image + ' after');

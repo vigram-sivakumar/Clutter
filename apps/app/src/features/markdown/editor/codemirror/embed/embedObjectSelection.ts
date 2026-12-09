@@ -2,7 +2,8 @@ import { focusEditorIfNeeded } from '../editorFocus';
 import { inSemanticBlockMode, semanticExitPosition, selectAtomicBlock, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { syntaxTree } from '@codemirror/language';
 import { isStandaloneEmbed } from './embedBlockBoundaries';
-import { exactMediaDeletionRanges } from '../mediaPresentation/embedRemovalRange';
+import { exactMediaDeletionRanges, exactMediaSelectionMembers, isExactMediaSourceRange } from '../mediaPresentation/embedRemovalRange';
+import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
 import { embedCompletionPresentation } from '../image/imageUiState';
 import { findEmbedAt } from './embedEngagement';
 import { EditorSelection, Prec, StateEffect, StateField, type Extension } from '@codemirror/state';
@@ -20,7 +21,8 @@ export const embedObjectSelectionChanged = StateEffect.define<EmbedObjectSelecti
 export const embedObjectSelectionField = StateField.define<EmbedObjectSelection | null>({
   create: () => null,
   update(selection, transaction) {
-    if (transaction.effects.some(effect => effect.is(setSemanticBlockMode) && effect.value)) return null;
+    if (transaction.state.readOnly ||
+        transaction.effects.some(effect => effect.is(setSemanticBlockMode) && effect.value)) return null;
     let next = transaction.docChanged || transaction.selection !== undefined ? null : selection;
     for (const effect of transaction.effects) {
       if (effect.is(embedObjectSelectionChanged) || effect.is(embedInsertionSelection)) next = effect.value;
@@ -36,25 +38,31 @@ export const embedObjectSelectionField = StateField.define<EmbedObjectSelection 
         }
       }
     }
-    return next;
+    if (!next) return null;
+    // Only admission or a fold change can invalidate an unchanged exact
+    // object. Document/selection changes already clear it above.
+    const members = exactMediaSelectionMembers(transaction.state, next);
+    return members && !members.some(member => intersectsSemanticFold(transaction.state, member.from, member.to))
+      ? next : null;
   },
 });
 
 /** Select a rendered ![[...]] object without placing a caret in its hidden source. */
 export function selectEmbedObject(view: EditorView, from: number, to: number, gesture?: MouseEvent): void {
+  if (!isExactMediaSourceRange(view.state, { from, to })) return;
   if (selectAtomicBlock(view, from, to, gesture)) return;
-  if (view.state.readOnly) return;
+  if (view.state.readOnly || intersectsSemanticFold(view.state, from, to)) return;
   // A genuinely noncanonical occurrence can still use exact-object
   // selection. Never retain an overlapping semantic document range.
   const active = inSemanticBlockMode(view.state);
   view.dispatch({
-    ...(active ? { selection: EditorSelection.cursor(semanticExitPosition(view.state) ?? view.state.selection.main.head) } : {}),
+    ...(active || !view.state.selection.main.empty || view.state.selection.ranges.length !== 1
+      ? { selection: EditorSelection.cursor(semanticExitPosition(view.state) ?? view.state.selection.main.head) } : {}),
     effects: active
       ? [setSemanticBlockMode.of(false), embedObjectSelectionChanged.of({ from, to })]
       : [embedObjectSelectionChanged.of({ from, to })],
   });
   focusEditorIfNeeded(view);
-  syncEmbedObjectSelection(view);
 }
 
 function findRenderedEmbed(view: EditorView, from: number): EmbedObjectSelection | null {
@@ -131,7 +139,6 @@ function selectEmbedAtDeletionBoundary(direction: 'backspace' | 'delete'): Comma
         userEvent: direction === 'backspace' ? 'delete.backward' : 'delete.forward',
       });
       focusEditorIfNeeded(view);
-      syncEmbedObjectSelection(view);
       return true;
     }
 
@@ -164,7 +171,6 @@ export function embedObjectSelectionKeymap(): Extension {
         scrollIntoView: true,
       });
       focusEditorIfNeeded(view);
-      syncEmbedObjectSelection(view);
       return true;
     }
     const position = adjacentEditablePosition(view, selected, direction);
@@ -173,7 +179,6 @@ export function embedObjectSelectionKeymap(): Extension {
       selection: EditorSelection.cursor(position),
       scrollIntoView: true,
     });
-    syncEmbedObjectSelection(view);
     return true;
   };
 
@@ -193,7 +198,6 @@ export function embedObjectSelectionKeymap(): Extension {
       userEvent: 'input',
     });
     focusEditorIfNeeded(view);
-    syncEmbedObjectSelection(view);
     return true;
   };
 
@@ -210,7 +214,6 @@ export function embedObjectSelectionKeymap(): Extension {
       scrollIntoView: true,
     });
     focusEditorIfNeeded(view);
-    syncEmbedObjectSelection(view);
     return true;
   };
 
@@ -279,7 +282,6 @@ export function embedObjectSelectionKeymap(): Extension {
     const selected = view.state.field(embedObjectSelectionField, false) ?? null;
     if (!selected) return false;
     view.dispatch({ effects: embedObjectSelectionChanged.of(null) });
-    syncEmbedObjectSelection(view);
     return true;
   };
 
@@ -325,7 +327,6 @@ export function embedObjectSelectionKeymap(): Extension {
       private clear(): void {
         if (!this.view.state.field(embedObjectSelectionField, false)) return;
         this.view.dispatch({ effects: embedObjectSelectionChanged.of(null) });
-        syncEmbedObjectSelection(this.view);
       }
 
       destroy(): void {
@@ -346,7 +347,17 @@ export function embedObjectSelectionKeymap(): Extension {
     },
   });
 
-  return Prec.highest([selectionTheme, keymap.of(bindings), lifecycle]);
+  // One post-update paint owner for the fallback. CM6 has reconciled
+  // widgets before update listeners run, so no separate measurement or
+  // per-command DOM synchronisation is needed. Only scan when the old or
+  // new state actually owns an exact-object selection.
+  const paint = EditorView.updateListener.of(update => {
+    const before = update.startState.field(embedObjectSelectionField, false);
+    const after = update.state.field(embedObjectSelectionField, false);
+    if (before || after) syncEmbedObjectSelection(update.view);
+  });
+
+  return Prec.highest([selectionTheme, keymap.of(bindings), lifecycle, paint]);
 }
 
 /** Apply the active state to the already-rendered widget DOM. */

@@ -28,7 +28,6 @@ import { embedCompletionHistory } from './insertedEmbedEffects';
 import {
   embedObjectSelectionField,
   embedObjectSelectionKeymap,
-  syncEmbedObjectSelection,
 } from './embedObjectSelection';
 import type { ResolveEmbedImage } from './embedImageResolution';
 import { classifyEmbedTargetExtension } from './embedTargetKind';
@@ -682,8 +681,6 @@ export function embedLivePreview(options: EmbedLivePreviewOptions): Extension {
       }
 
       update(update: ViewUpdate) {
-        const selectionChanged =
-          update.startState.field(embedObjectSelectionField) !== update.state.field(embedObjectSelectionField);
         const decorationsChanged = mediaDecorationInvalidation(update) !== null;
         if (decorationsChanged) {
           ({ decorations: this.decorations, atomic: this.atomic } = buildDecorations(
@@ -691,12 +688,6 @@ export function embedLivePreview(options: EmbedLivePreviewOptions): Extension {
             options,
             this.pdfDocumentCache
           ));
-        }
-        if (decorationsChanged || selectionChanged) {
-          update.view.requestMeasure({
-            read: (measureView) => measureView,
-            write: (measureView) => syncEmbedObjectSelection(measureView),
-          });
         }
       }
 

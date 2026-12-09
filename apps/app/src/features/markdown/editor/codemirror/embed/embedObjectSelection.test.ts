@@ -11,6 +11,8 @@ import { embedBlockBoundaryNormalization } from './embedBlockBoundaries';
 
 import {
   embedObjectSelectionField,
+  embedObjectSelectionChanged,
+  selectEmbedObject,
   embedObjectSelectionKeymap,
   selectInsertedEmbeds,
   syncEmbedObjectSelection,
@@ -425,6 +427,49 @@ describe('embedObjectSelectionKeymap', () => {
 
     expect(view.state.field(embedObjectSelectionField)).toBeNull();
     expect(view.state.selection.main.head).toBe(1);
+  });
+});
+
+describe('exact fallback admission', () => {
+  it('rejects stale and partial source ranges without arming commands', () => {
+    const source = '![[note]]';
+    const view = mount(source);
+    selectEmbedObject(view, 0, source.length - 1);
+    expect(view.state.field(embedObjectSelectionField)).toBeNull();
+    view.dispatch({ effects: embedObjectSelectionChanged.of({ from: 1, to: source.length }) });
+    expect(view.state.field(embedObjectSelectionField)).toBeNull();
+    expect(view.state.doc.toString()).toBe(source);
+    view.destroy();
+  });
+
+  it('rejects a batch with invalid member provenance', () => {
+    const source = '![[note]]\nplain';
+    const view = mount(source);
+    view.dispatch({ effects: selectInsertedEmbeds([{ from: 0, to: 9 }, { from: 10, to: source.length }]) });
+    expect(view.state.field(embedObjectSelectionField)).toBeNull();
+    expect(view.state.doc.toString()).toBe(source);
+    view.destroy();
+  });
+
+  it('paints an admitted effect and its cancellation without a caller or measurement', () => {
+    const source = '![[note]]';
+    const view = mount(source);
+    const marker = addRenderedEmbedMarker(view, 0);
+    view.dispatch({ effects: selectInsertedEmbeds([{ from: 0, to: source.length }]) });
+    expect(marker.classList.contains('cm-embed-object-selected')).toBe(true);
+    expect(view.dom.classList.contains('cm-embed-object-selection-active')).toBe(true);
+    view.dispatch({ effects: embedObjectSelectionChanged.of(null) });
+    expect(marker.classList.contains('cm-embed-object-selected')).toBe(false);
+    expect(view.dom.classList.contains('cm-embed-object-selection-active')).toBe(false);
+    view.destroy();
+  });
+
+  it('does not admit an insertion effect in read-only mode', () => {
+    const source = '![[note]]';
+    const view = mount(source, 0, true);
+    view.dispatch({ effects: selectInsertedEmbeds([{ from: 0, to: source.length }]) });
+    expect(view.state.field(embedObjectSelectionField)).toBeNull();
+    view.destroy();
   });
 });
 
