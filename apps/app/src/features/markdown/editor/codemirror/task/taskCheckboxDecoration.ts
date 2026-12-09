@@ -12,6 +12,7 @@ import {
 import { isTokenEngaged } from '../semanticToken/tokenEngagement';
 import { isTaskMarkerChecked, taskMarkerOfListItem } from './taskEngagement';
 import { TaskCheckboxWidget } from './TaskCheckboxWidget';
+import { engagementPresentationChanged } from '../sourceMarkerPresentation';
 
 /**
  * Visual rendering for `TaskMarker` — the missing presentation layer the
@@ -186,7 +187,7 @@ export function taskCheckboxDecoration(): Extension {
       }
 
       update(update: ViewUpdate) {
-        if (update.docChanged || update.viewportChanged || update.selectionSet) {
+        if (engagementPresentationChanged(update)) {
           ({ decorations: this.decorations, atomic: this.atomic } = buildDecorations(update.view));
         }
       }

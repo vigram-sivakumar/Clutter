@@ -12,6 +12,26 @@ export function structuralMarkerPresentationChanged(update: ViewUpdate): boolean
     publishedSyntaxTreeChanged(update.startState, update.state);
 }
 
+/** Invalidation for projections whose engagement reads only the main
+ * selection bounds (or their physical lines), never selection direction.
+ * Structural/parse updates and mode changes remain authoritative. */
+export function engagementPresentationChanged(
+  update: ViewUpdate,
+  scope: 'range' | 'physical-line' = 'range'
+): boolean {
+  if (structuralMarkerPresentationChanged(update) ||
+      update.startState.readOnly !== update.state.readOnly) return true;
+  if (!update.selectionSet || update.state.readOnly) return false;
+  const before = update.startState.selection.main;
+  const after = update.state.selection.main;
+  if (scope === 'physical-line') {
+    const doc = update.state.doc;
+    return doc.lineAt(before.from).number !== doc.lineAt(after.from).number ||
+      doc.lineAt(before.to).number !== doc.lineAt(after.to).number;
+  }
+  return before.from !== after.from || before.to !== after.to;
+}
+
 /**
  * Source-backed fixed-width marks need a real DOM boundary at their trailing edge
  * when the line has no following content node. Otherwise CM6 can resolve the

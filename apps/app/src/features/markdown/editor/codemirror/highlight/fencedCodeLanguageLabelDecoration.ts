@@ -13,6 +13,8 @@ import type { SyntaxNodeRef } from '@lezer/common';
 import { friendlyLanguageLabel } from '../fencedCode/fencedCodeLanguageLabel';
 import { FencedCodeLanguageLabelWidget } from '../fencedCode/FencedCodeLanguageLabelWidget';
 import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
+import { semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { engagementPresentationChanged } from '../sourceMarkerPresentation';
 
 /**
  * Friendly-name rendering for a fenced code block's `CodeInfo` (the raw
@@ -107,7 +109,8 @@ export function fencedCodeLanguageLabelDecoration(): Extension {
       }
 
       update(update: ViewUpdate) {
-        if (update.docChanged || update.viewportChanged || update.selectionSet) {
+        if (engagementPresentationChanged(update) ||
+            update.startState.field(semanticBlockMode, false) !== update.state.field(semanticBlockMode, false)) {
           this.decorations = buildDecorations(update.view);
         }
       }

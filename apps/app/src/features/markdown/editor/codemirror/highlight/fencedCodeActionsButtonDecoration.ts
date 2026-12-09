@@ -1,3 +1,4 @@
+import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
 import { syntaxTree } from '@codemirror/language';
 import type { Extension } from '@codemirror/state';
 import {
@@ -83,7 +84,7 @@ export function fencedCodeActionsButtonDecoration(
       }
 
       update(update: ViewUpdate) {
-        if (update.docChanged || update.viewportChanged) {
+        if (structuralMarkerPresentationChanged(update)) {
           this.decorations = buildDecorations(update.view, getOnOpenFencedCodeMenu);
         }
       }

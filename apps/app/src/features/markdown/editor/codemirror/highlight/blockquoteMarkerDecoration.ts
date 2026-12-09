@@ -18,7 +18,7 @@ import type { TokenNodeRange } from '../semanticToken/tokenEngagement';
 import { isPhysicalLineEngaged } from './liveMarkEngagement';
 import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 import { isPresentedQuoteNode, presentedQuoteAt } from './quotePresentation';
-import { sourceMarkerCaretAnchor, structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
+import { sourceMarkerCaretAnchor, engagementPresentationChanged } from '../sourceMarkerPresentation';
 
 /**
  * `>` marker rendering — deliberately NOT built on the shared
@@ -199,8 +199,7 @@ export function blockquoteMarkerDecoration(): Extension {
 
       update(update: ViewUpdate) {
         if (
-          structuralMarkerPresentationChanged(update) ||
-          update.selectionSet
+          engagementPresentationChanged(update, 'physical-line')
         ) {
           this.decorations = buildDecorations(update.view);
         }

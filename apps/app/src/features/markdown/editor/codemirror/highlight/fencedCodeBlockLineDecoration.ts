@@ -10,7 +10,8 @@ import {
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
 import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
 
 /**
@@ -154,6 +155,7 @@ function buildFencedCodeLineDecorations(view: EditorView): DecorationSet {
   const caretPos = view.state.selection.main.head;
   const caretLine = view.state.doc.lineAt(caretPos);
   const caretOwner = nearestFencedCode(view.state, caretPos);
+  const semanticSelection = inSemanticBlockMode(view.state);
 
   for (const { from, to } of view.visibleRanges) {
     let pos = from;
@@ -194,7 +196,7 @@ function buildFencedCodeLineDecorations(view: EditorView): DecorationSet {
           // one line) has no code-content line at all, so it's correctly
           // never active either.
           const isActive =
-            !inSemanticBlockMode(view.state) &&
+            !semanticSelection &&
             !isFirst &&
             !isLast &&
             line.from === caretLine.from &&
@@ -238,9 +240,10 @@ export function fencedCodeBlockLineDecoration(): Extension {
 
       update(update: ViewUpdate) {
         if (
-          update.docChanged ||
-          update.viewportChanged ||
-          update.selectionSet ||
+          structuralMarkerPresentationChanged(update) ||
+          update.startState.readOnly !== update.state.readOnly ||
+          !update.startState.selection.main.eq(update.state.selection.main) ||
+          update.startState.field(semanticBlockMode, false) !== update.state.field(semanticBlockMode, false) ||
           // Folding/unfolding a fenced code block (codemirror/fold/
           // foldToggleDecoration.ts) doesn't necessarily set
           // `viewportChanged` on its own — this is the same explicit

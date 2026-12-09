@@ -12,6 +12,7 @@ import {
 import { isConstructEngaged } from '../semanticToken/tokenEngagement';
 import { createInlineLivePreviewParticipants, revealedMarkNodeRanges, type ParticipantRenderer, type ParticipantResolvers } from './inlineLivePreviewParticipants';
 import { refreshInlinePresentation } from './refreshEditorPresentation';
+import { engagementPresentationChanged } from '../sourceMarkerPresentation';
 import { wikiLinkLivePreview } from '../wikilink/wikiLinkLivePreview';
 import { wikiLinkMouseHandlers } from '../wikilink/wikiLinkMouseHandlers';
 import { tagMouseHandlers } from '../tag/tagMouseHandlers';
@@ -254,14 +255,7 @@ export function inlineLivePreviewRegion(
 
       update(update: ViewUpdate) {
         if (
-          update.docChanged ||
-          update.viewportChanged ||
-          update.startState.readOnly !== update.state.readOnly ||
-          syntaxTree(update.startState) !== syntaxTree(update.state) ||
-          // Read-only tokens never engage. Repeated selection transactions
-          // with the same main range cannot change inline engagement either.
-          (update.selectionSet && !update.state.readOnly &&
-            !update.startState.selection.main.eq(update.state.selection.main)) ||
+          engagementPresentationChanged(update) ||
           update.transactions.some((tr) => tr.effects.some((effect) => effect.is(refreshInlinePresentation)))
         ) {
           ({ decorations: this.decorations, atomic: this.atomic } = buildDecorations(update.view, participants, includeHeadings));

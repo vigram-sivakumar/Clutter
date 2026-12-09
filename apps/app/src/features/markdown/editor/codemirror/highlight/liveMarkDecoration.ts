@@ -12,6 +12,7 @@ import {
 import type { TokenNodePredicate } from '../semanticToken/tokenEngagement';
 import { isMarkEngaged, type MarkRange, type MarkRangeSelector, type MarkEngagementMode } from './liveMarkEngagement';
 import { liveMarkSelectionSnap } from './liveMarkSelectionSnap';
+import { engagementPresentationChanged } from '../sourceMarkerPresentation';
 
 /**
  * Shared "ordinary Live-Preview mark" hide-on-rest mechanism, generalized
@@ -151,7 +152,8 @@ export function liveMarkDecoration(
   isConstructNode: TokenNodePredicate,
   getMarkRanges: MarkRangeSelector,
   engagementMode: MarkEngagementMode = 'node-range',
-  markerClass?: string
+  markerClass?: string,
+  customEngagementChanged?: (update: ViewUpdate) => boolean
 ): Extension {
   const decorations = ViewPlugin.fromClass<LiveMarkPlugin>(
     class implements LiveMarkPlugin {
@@ -169,9 +171,11 @@ export function liveMarkDecoration(
 
       update(update: ViewUpdate) {
         if (
-          update.docChanged ||
-          update.viewportChanged ||
-          update.selectionSet
+          engagementPresentationChanged(update, engagementMode === 'physical-line' ? 'physical-line' : 'range') ||
+          // Custom predicates must declare additional dependencies, or
+          // conservatively retain their previous selection invalidation.
+          (typeof engagementMode === 'function' &&
+            (customEngagementChanged ? customEngagementChanged(update) : update.selectionSet))
         ) {
           this.decorations = buildDecorations(
             update.view,

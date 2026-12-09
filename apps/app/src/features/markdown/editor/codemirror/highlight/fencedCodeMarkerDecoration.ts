@@ -3,6 +3,7 @@ import type { Extension } from '@codemirror/state';
 import { liveMarkDecoration } from './liveMarkDecoration';
 import type { MarkRangeSelector } from './liveMarkEngagement';
 import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
+import { semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 
 /**
  * Live Preview marker hiding for fenced code blocks (` ``` `/`~~~`),
@@ -77,5 +78,6 @@ const getFencedCodeMarkRanges: MarkRangeSelector = (node, state) => {
 };
 
 export function fencedCodeMarkerDecoration(): Extension {
-  return liveMarkDecoration(isFencedCodeNode, getFencedCodeMarkRanges, isFencedCodeEngaged, 'cm-fenced-code-marker');
+  return liveMarkDecoration(isFencedCodeNode, getFencedCodeMarkRanges, isFencedCodeEngaged, 'cm-fenced-code-marker',
+    update => update.startState.field(semanticBlockMode, false) !== update.state.field(semanticBlockMode, false));
 }

@@ -1,3 +1,4 @@
+import { structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
 import { syntaxTree } from '@codemirror/language';
 import type { Extension, Range } from '@codemirror/state';
 import {
@@ -122,7 +123,7 @@ export function taskCompletedContentDecoration(): Extension {
       }
 
       update(update: ViewUpdate) {
-        if (update.docChanged || update.viewportChanged) {
+        if (structuralMarkerPresentationChanged(update)) {
           this.decorations = buildDecorations(update.view);
         }
       }
