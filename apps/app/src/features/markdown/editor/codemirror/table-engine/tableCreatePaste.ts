@@ -3,6 +3,7 @@ import { EditorState, type Transaction } from '@codemirror/state';
 import { modelsEqual, readTable, serializeTable, TableEngineError, type ParseMarkdown, type TableModel } from './tableModel';
 import type { Grid } from './tableClipboard';
 import { bookmark, tableSelectionTransition } from './tableSelectionHistory';
+import { inSemanticBlockMode, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 
 /** Create a table at a top-level blank line or within a plain
  * top-level paragraph. Do not reinterpret code, lists, quotes or tables.
@@ -21,13 +22,14 @@ export function createPastedTable(state: EditorState, grid: Grid, parse: ParseMa
   const tree = parse(source);
   // No ambiguous partial block replacement. Empty lines and a selection
   // inside a plain paragraph are supported, including at document ends.
+  const semantic = inSemanticBlockMode(state);
   let blocked = false;
   for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
     const intersects = from === to ? from >= node.from && from <= node.to : from < node.to && to > node.from;
-    if (intersects && node.name !== 'Paragraph') blocked = true;
+    if (intersects && node.name !== 'Paragraph' && !(semantic && from <= node.from && to >= node.to)) blocked = true;
   }
   if (blocked) return null;
-  if (from !== to && state.doc.lineAt(from).number !== state.doc.lineAt(to).number) return null;
+  if (!semantic && from !== to && state.doc.lineAt(from).number !== state.doc.lineAt(to).number) return null;
   const before = source.slice(0, from), after = source.slice(to);
   const left = !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
   const right = !after || after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
@@ -37,7 +39,11 @@ export function createPastedTable(state: EditorState, grid: Grid, parse: ParseMa
   const expected = before + insert + after;
   const snapshot = readTable(expected, at, parse);
   if (!modelsEqual(model, snapshot.model) || snapshot.to !== at + table.length) throw new TableEngineError('Pasted table failed full-document validation');
-  const effect = tableSelectionTransition.of({ creation: 'table', before: null, after: bookmark(at, { kind: 'table', cell: { row: 0, col: 0 } }) });
+  // Only an isolated table-engine consumer without the root semantic
+  // selection extension needs its own creation bookmark.
+  const effect = state.field(semanticBlockMode, false) === undefined
+    ? tableSelectionTransition.of({ creation: 'table', before: null, after: bookmark(at, { kind: 'table', cell: { row: 0, col: 0 } }) })
+    : undefined;
   // If the existing suffix already supplies the blank separator, park the
   // root caret on its first visible line, not at the hidden table boundary.
   // This also avoids a selection-snap filter having to remap the bookmark.

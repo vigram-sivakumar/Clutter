@@ -3,7 +3,6 @@ import { EditorSelection, Transaction, type EditorState } from '@codemirror/stat
 import { EditorView } from '@codemirror/view';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { normalizeEmbedInsertion } from '../embed/embedBlockBoundaries';
-import { syncEmbedObjectSelection } from '../embed/embedObjectSelection';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { preservesUnselectedBlocks } from '../semanticBlockSelection/semanticBlockOperations';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
@@ -77,7 +76,7 @@ export function planRootPaste(state: EditorState, plan: RootPastePlan): Transact
   // transaction below always runs the host's structural filters.
   const effects = !inTable && inserted?.size
     ? insertedEmbedEffects(state.update({ changes, selection, filter: false }).state,
-        map(at.from, -1), map(at.from + text.length, 1), raw => inserted.has(raw))
+        map(at.from, -1), map(at.from + text.length, 1), raw => inserted.has(raw), false)
     : [];
   const tr = state.update({ changes, selection, effects, scrollIntoView: true,
     annotations: isolateHistory.of('full'), userEvent: 'input.paste' });
@@ -92,7 +91,6 @@ export function insertRootPaste(view: EditorView, plan: RootPastePlan): boolean 
   if (view.composing || !view.dom.isConnected) return false;
   const tr = planRootPaste(view.state, plan);
   if (!tr || !dispatchClipboardTransaction(view, tr)) return false;
-  syncEmbedObjectSelection(view);
   return true;
 }
 

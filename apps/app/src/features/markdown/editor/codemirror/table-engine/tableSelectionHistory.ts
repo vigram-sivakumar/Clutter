@@ -2,7 +2,7 @@ import { invertedEffects } from '@codemirror/commands';
 import { EditorState, StateEffect, Transaction } from '@codemirror/state';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { projectableTableSnapshot } from './tableModel';
-import { setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { semanticBlockMode, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { type TableInteraction } from './tableInteraction';
 
 export interface SelectionBookmark {
@@ -51,6 +51,7 @@ export const tableSelectionHistory = invertedEffects.of(tr => tr.effects.flatMap
  * multi-table insertion. Explicit engine transactions already own intent. */
 export function newMarkdownTableSource(tr: Transaction): { from: number; to: number } | null {
   if (!tr.docChanged || tr.startState.readOnly || !tr.isUserEvent('input') || tr.isUserEvent('input.semanticBlock') ||
+      (tr.isUserEvent('input.paste') && tr.startState.field(semanticBlockMode, false) !== undefined) ||
       tr.annotation(Transaction.addToHistory) === false ||
       tr.effects.some(effect => effect.is(tableSelectionTransition))) return null;
   const ranges: { from: number; to: number }[] = [];

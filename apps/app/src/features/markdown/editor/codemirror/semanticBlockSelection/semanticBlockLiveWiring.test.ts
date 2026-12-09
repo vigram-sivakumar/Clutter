@@ -22,6 +22,8 @@ import { createEditorView } from '../createEditorView';
 import { semanticBlockSelection } from './semanticBlockSelection';
 import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
+import { semanticPasteSelectionTransition } from './semanticBlockHistory';
+import { insertRichMarkdown } from '../paste/rootPasteTransaction';
 import { DEFAULT_IMAGE_UI_STATE, setImageUiState } from '../image/imageUiState';
 
 const required: Omit<BuildEditorExtensionsOptions, 'readOnly' | 'hostPageId'> = {
@@ -117,6 +119,8 @@ describe('semantic block selection production wiring', () => {
     view.contentDOM.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
     expect(view.state.doc.toString()).toBe('**Bold**\nAnother paragraph\n\nAfter');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('**Bold**\nAnother paragraph');
     expect(onSelectionBlocked).not.toHaveBeenCalled();
     expect(importFile).not.toHaveBeenCalled();
     expect(undoDepth(view.state)).toBe(1);
@@ -1538,5 +1542,57 @@ describe('normal caret navigation across rendered blocks', () => {
     expect(press(view, 'ArrowRight')).toBe(true);
     expect(view.state.selection.main.head).toBe(source.indexOf('```'));
     expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+});
+
+
+describe('unified root paste selection', () => {
+  const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+  const mixed = '# Heading\n\nText\n\n' + table + '\n\n![[Missing]]\n\n~~~js\ncode\n~~~';
+  it('selects all inserted mixed blocks in one root transaction with no legacy selection effect', () => {
+    const view = mount('Before\n\nAfter');
+    view.dispatch({ selection: { anchor: 8 } });
+    const text = mixed + '\n\n';
+    const tr = view.state.update({ changes: { from: 8, insert: text },
+      selection: { anchor: 8 + text.length }, userEvent: 'input.paste' });
+    expect(tr.effects.some(effect => effect.is(semanticPasteSelectionTransition))).toBe(true);
+    expect(tr.effects.some(effect => effect.is(tableSelectionTransition) || effect.is(embedInsertionSelection))).toBe(false);
+    view.dispatch(tr);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(mixed);
+    expect(selectedSemanticBlocks(view.state)?.map(block => block.kind)).toEqual([
+      'ATXHeading1', 'Paragraph', 'Table', 'Embed', 'FencedCode',
+    ]);
+    expect(view.plugin(tableCellEditor)?.nested).toBeNull();
+    expect(undoDepth(view.state)).toBe(1);
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('Before\n\nAfter');
+    expect(redo(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(mixed);
+  });
+
+  it('preserves native text insertion and never widens into an existing paragraph', () => {
+    for (const [source, at, text] of [['', 0, 'Plain'], ['BeforeAfter', 6, 'new\n\nparagraph']] as const) {
+      const view = mount(source);
+      view.dispatch({ selection: { anchor: at } });
+      view.dispatch({ changes: { from: at, insert: text }, selection: { anchor: at + text.length }, userEvent: 'input.paste' });
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(view.state.selection.main.empty).toBe(true);
+    }
+  });
+
+  it('selects even a single paragraph when replacing a whole selected block', () => {
+    const view = mount('Before\n\nAfter');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    expect(insertRichMarkdown(view, [{ kind: 'markdown', text: 'Replacement' }])).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('Replacement');
+    expect(view.state.doc.toString()).toBe('Replacement\n\nAfter');
+    expect(undo(view)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('Before');
+    expect(redo(view)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('Replacement');
   });
 });
