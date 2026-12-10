@@ -9,7 +9,7 @@ import type { GetWikiLinkSuggestions } from '../wikilink/wikiLinkSuggestion';
 import type { GetHeadingSuggestions } from '../completionPopup/headingCompletion';
 import type { GetTagSuggestions } from '../tag/tagSuggestion';
 import { inSemanticBlockMode, selectAtomicBlock, semanticBlockMode, leaveSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { semanticSelectionTransition } from '../semanticBlockSelection/semanticBlockHistory';
+import { isSemanticHistoryReplay } from '../semanticBlockSelection/semanticHistoryIntent';
 import { tableDeletionSelectionChanged, tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { snapStructuralSeparatorPosition, tableAtCaret } from '../table/tableRootSelectionSnap';
 import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
@@ -35,7 +35,7 @@ import { insertCellLineBreak, logicalCellText, mapCellEditingChanges, projectCel
 import { readTable, TableEngineError } from './tableModel';
 import { createTableTransaction, validatedRootEdit } from './tableTransaction';
 import type { TableCommand } from './tableCommands';
-import { bookmark, restoredSelectionTransition, semanticCreationSource, tableSelectionTransition, type SelectionBookmark } from './tableSelectionHistory';
+import { bookmark, restoredSelectionTransition, tableSelectionTransition, type SelectionBookmark } from './tableSelectionHistory';
 import { axisBounds, axisInteraction, axisSelectionSpan, arrowInteraction, clampInteraction, extendInteraction, focusCell, isValidCell, noInteraction, resizeRangeInteraction, selectionBounds, tabInteraction,
   type Direction, type TableInteraction } from './tableInteraction';
 import { clearSelectedCommand, pasteSelectedCommand, pastedGridInteraction, selectedGrid, writeGrid, type Grid } from './tableClipboard';
@@ -1342,9 +1342,8 @@ export class TableCellEditor {
         : undefined;
       const replay = restoredSelectionTransition(tr);
       const mark = created?.is(tableSelectionTransition) ? created.value.after : replay?.after;
-      const semanticReplay = (tr.isUserEvent('undo') || tr.isUserEvent('redo')) &&
-        tr.effects.some(effect => effect.is(semanticSelectionTransition) && effect.value.after !== null);
-      if (semanticReplay || semanticCreationSource(replay) !== undefined || inSemanticBlockMode(tr.state)) {
+      const semanticReplay = isSemanticHistoryReplay(tr);
+      if (semanticReplay || replay?.creation === 'semantic' || inSemanticBlockMode(tr.state)) {
         // Root history restores whole blocks, including when CM has
         // replayed only the native caret. The grid relinquishes ownership
         // before root restoration, and never attempts a fallback.

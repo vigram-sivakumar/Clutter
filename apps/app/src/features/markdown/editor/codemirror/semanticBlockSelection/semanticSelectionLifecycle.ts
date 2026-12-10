@@ -16,6 +16,10 @@ export type SelectionLifecycleDecision = 'inactive' | 'enter' | 'preserve' | 're
  * than guess identity from a coincidentally canonical mapped range.
  */
 export function selectionLifecycleDecision(active: boolean, tr: EditorTransaction): SelectionLifecycleDecision {
+  // Native history can carry legacy boolean effects and bypass filters.
+  // A replayed source edit never enters semantic mode from that flag;
+  // the exact, source-proven paired history owner re-admits it afterward.
+  if (tr.docChanged && (tr.isUserEvent('undo') || tr.isUserEvent('redo'))) return 'exit';
   let explicit: boolean | undefined;
   for (const effect of tr.effects) {
     if (effect.is(setSemanticBlockMode)) explicit = effect.value;

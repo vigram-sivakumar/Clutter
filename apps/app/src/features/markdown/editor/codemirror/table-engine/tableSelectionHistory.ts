@@ -2,7 +2,7 @@ import { invertedEffects } from '@codemirror/commands';
 import { EditorState, StateEffect, Transaction } from '@codemirror/state';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { projectableTableSnapshot } from './tableModel';
-import { semanticBlockMode, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { semanticBlockMode, inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { type TableInteraction } from './tableInteraction';
 
 export interface SelectionBookmark {
@@ -36,10 +36,9 @@ export const tableSelectionTransition = StateEffect.define<SelectionTransition>(
 export const tableSelectionHistory = invertedEffects.of(tr => tr.effects.flatMap(effect =>
   effect.is(tableSelectionTransition) ? [tableSelectionTransition.of({
     ...effect.value,
-    // CM history replays without transaction filters. Its native selection
-    // may not be the admitted post-insertion range. Keep the creation owner
-    // in the same bookmark, and preserve it across every undo/redo.
-    ...(effect.value.creation === 'table' && tr.isUserEvent('input') && tr.effects.some(e => e.is(setSemanticBlockMode) && e.value)
+    // Keep semantic creation ownership sticky across replay and rebases.
+    // This is a grid-exclusion marker, never authority to select a root block.
+    ...(effect.value.creation === 'table' && inSemanticBlockMode(tr.state)
       ? { creation: 'semantic' as const } : {}),
     before: effect.value.after, after: effect.value.before,
   })] : []
@@ -106,8 +105,8 @@ export function restoredSelectionTransition(tr: Transaction): SelectionTransitio
   return result;
 }
 
-/** The admitted whole-block creation belongs to the root selection owner,
- * never to a grid. An exact source address is the only hand-off. */
+/** Legacy address query retained for existing non-root consumers.
+ * Root semantic history no longer restores selection from this address. */
 export function semanticCreationSource(transition: SelectionTransition | undefined): number | undefined {
   return transition?.creation === 'semantic' ? transition.after?.tableFrom : undefined;
 }

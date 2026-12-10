@@ -14,7 +14,7 @@ import {
   Compartment,
   EditorState,
   Transaction,
-  type EditorSelection,
+  EditorSelection,
   type Extension,
   type StateEffect,
 } from '@codemirror/state';
@@ -27,6 +27,7 @@ import {
 } from '@codemirror/view';
 
 import { cspNonceExtension } from './cspNonce';
+import { inSemanticBlockMode, semanticExitPosition } from './semanticBlockSelection/semanticBlockMode';
 import { editorTheme } from './editorTheme';
 import { fencedCodeHoverMouseHandlers } from './fencedCode/fencedCodeHoverMouseHandlers';
 import { editorDefaultKeymap } from './editorDefaultKeymap';
@@ -554,7 +555,12 @@ export interface EditorHistorySnapshot {
 export function captureEditorHistory(view: EditorView): EditorHistorySnapshot {
   return {
     doc: view.state.doc.toString(),
-    selection: view.state.selection,
+    // Switching pages is an intentional selection exit. Cache an
+    // ordinary caret, not a semantic range stripped of its intent;
+    // the opaque native history still carries proven replay records.
+    selection: inSemanticBlockMode(view.state)
+      ? EditorSelection.single(semanticExitPosition(view.state) ?? view.state.selection.main.head)
+      : view.state.selection,
     history: view.state.field(historyField, false),
   };
 }

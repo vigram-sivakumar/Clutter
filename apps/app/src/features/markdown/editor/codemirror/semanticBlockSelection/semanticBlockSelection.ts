@@ -24,7 +24,6 @@ import { semanticFocusOwnership } from './semanticFocusOwnership';
 import { reconcileSemanticSelection, semanticReconciliationFocus } from './semanticSelectionReconciliation';
 import { externalSync } from '../externalMarkdownSync';
 import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, atomicBlockOwnsSource, type SemanticBlockRange } from './semanticBlockRanges';
-import { embedCompletionPresentation } from '../image/imageUiState';
 import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { newMarkdownTableSource, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
@@ -336,11 +335,8 @@ export function semanticBlockSelection(editable = true): Extension {
       // their exact provenance into the native selection in the same
       // transaction, after the existing normalization filters.
       const inserted = tr.effects.find(effect => effect.is(embedInsertionSelection));
-      const restored = tr.effects.find(effect => effect.is(embedCompletionPresentation));
       const sources = inserted?.is(embedInsertionSelection) && inserted.value
-        ? inserted.value.members ?? [inserted.value]
-        : restored?.is(embedCompletionPresentation) && restored.value.mode === 'selected' &&
-          (tr.isUserEvent('undo') || tr.isUserEvent('redo')) ? [restored.value] : null;
+        ? inserted.value.members ?? [inserted.value] : null;
       if (sources) {
         const selection = selectionForAtomicSources(tr.state, sources);
         if (selection && (!inSemanticBlockMode(tr.startState) || !tr.docChanged ||

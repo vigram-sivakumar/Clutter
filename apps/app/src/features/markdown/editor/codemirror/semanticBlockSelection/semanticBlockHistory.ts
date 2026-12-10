@@ -1,77 +1,86 @@
-import { invertedEffects } from '@codemirror/commands';
+import { invertedEffects, isolateHistory } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
-import { StateEffect, Transaction, type EditorSelection } from '@codemirror/state';
-import { tableAtCaret } from '../table/tableRootSelectionSnap';
-import { restoredSelectionTransition, semanticCreationSource } from '../table-engine/tableSelectionHistory';
-import { applySemanticSelection, inSemanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
-import { selectionForAtomicSources, selectedSemanticBlocks } from './semanticBlockRanges';
+import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
+import { applySemanticSelection, inSemanticBlockMode, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
+import { intersectsSemanticFold, logicalSemanticBlocks, selectedSemanticBlocks } from './semanticBlockRanges';
+import { semanticSelectionTransition, type SemanticHistoryMember } from './semanticHistoryIntent';
+export { semanticSelectionTransition } from './semanticHistoryIntent';
 
-/** Exact selection intent on either side of an isolated semantic edit history
- * event. Do not guess a mapped source after external history rebasing. */
-export const semanticSelectionTransition = StateEffect.define<{
-  readonly before: EditorSelection | null;
-  readonly after: EditorSelection | null;
-}>({ map: (value, changes) => changes.empty ? value : undefined });
+function proof(state: EditorState, selection: EditorSelection | null): readonly SemanticHistoryMember[] | undefined {
+  if (!selection || !ensureSyntaxTree(state, state.doc.length, 100)) return undefined;
+  return selectedSemanticBlocks(state, selection)?.map(unit => ({
+    ...unit, source: state.sliceDoc(unit.from, unit.to),
+  }));
+}
 
-/**
- * Root-owned semantic history. CodeMirror remains the only document
- * history; effects record intent, never a second active selection.
- *
- * History replay bypasses transaction filters and can restore the caret
- * that was present when undo was invoked rather than the original
- * post-creation block range. Resolve the recorded creation address against
- * the current root syntax tree and re-admit the canonical range through
- * the same selection command as pointer and keyboard entry.
- *
- * The table controller only clears its grid intent for a semantic replay.
- * This listener needs no table widget, cell editor, or viewport DOM.
+function replaySelection(state: EditorState, selection: EditorSelection, expected: readonly SemanticHistoryMember[] | undefined): boolean {
+  if (!expected?.length || selection.ranges.some(range => range.from < 0 || range.to > state.doc.length)) return false;
+  const actual = proof(state, selection);
+  return !!actual && actual.length === expected.length &&
+    actual.every((unit, i) => unit.from === expected[i]!.from && unit.to === expected[i]!.to &&
+      unit.kind === expected[i]!.kind && unit.source === expected[i]!.source);
+}
+
+function clearInvalidReplay(view: EditorView): void {
+  const state = view.state;
+  const head = state.selection.main.head;
+  const valid = (position: number) => safeTextPosition(state, position) &&
+    !intersectsSemanticFold(state, position, position);
+  const candidates = [head, ...(logicalSemanticBlocks(state) ?? []).flatMap(unit => [unit.from, unit.to]), 0, state.doc.length]
+    .filter(valid).sort((a, b) => Math.abs(a - head) - Math.abs(b - head));
+  view.dispatch({ selection: EditorSelection.cursor(candidates[0] ?? head),
+    effects: setSemanticBlockMode.of(false), annotations: Transaction.addToHistory.of(false), scrollIntoView: false });
+  if (!candidates.length && view.root.activeElement === view.contentDOM) view.contentDOM.blur();
+}
+
+/** CodeMirror is the sole document/selection history. Every admitted
+ * document mutation involving semantic mode is isolated and inverted
+ * from the FINAL state, regardless of which command created it.
+ * Producer transition effects are admission assertions, not a second
+ * history owner. On replay, invert the recorded pair, never the user's
+ * unrelated current caret or a grid bookmark.
  */
 export const semanticBlockHistory = [
+  EditorState.transactionExtender.of(tr => {
+    if (!tr.docChanged || tr.isUserEvent('undo') || tr.isUserEvent('redo') ||
+        tr.annotation(Transaction.addToHistory) === false ||
+        (!inSemanticBlockMode(tr.startState) && !inSemanticBlockMode(tr.state))) return null;
+    return { annotations: isolateHistory.of('full') };
+  }),
   invertedEffects.of(tr => {
-    const transition = tr.effects.find(effect => effect.is(semanticSelectionTransition));
-    if (transition?.is(semanticSelectionTransition)) {
-      // Restore only from the exact paired range. If native history
-      // rebases and drops this effect, there is no independent true
-      // mode effect left to select a coincidentally valid neighbour.
-      return [semanticSelectionTransition.of({ before: transition.value.after, after: transition.value.before })];
+    if (tr.isUserEvent('undo') || tr.isUserEvent('redo')) {
+      const recorded = tr.effects.find(effect => effect.is(semanticSelectionTransition));
+      if (!recorded?.is(semanticSelectionTransition)) return [];
+      const { before, after, beforeProof, afterProof } = recorded.value;
+      return [semanticSelectionTransition.of({ before: after, after: before,
+        beforeProof: afterProof, afterProof: beforeProof })];
     }
-    return tr.docChanged && (inSemanticBlockMode(tr.startState) ||
-      tr.effects.some(effect => effect.is(setSemanticBlockMode)))
-      ? [setSemanticBlockMode.of(inSemanticBlockMode(tr.startState))] : [];
+    if (!tr.docChanged || tr.annotation(Transaction.addToHistory) === false) return [];
+    const before = inSemanticBlockMode(tr.startState) ? tr.startState.selection : null;
+    const after = inSemanticBlockMode(tr.state) ? tr.newSelection : null;
+    if (!before && !after) return [];
+    const beforeProof = proof(tr.startState, before), afterProof = proof(tr.state, after);
+    return [semanticSelectionTransition.of({
+      before: beforeProof ? before : null, after: afterProof ? after : null, beforeProof, afterProof,
+    })];
   }),
   EditorView.updateListener.of(update => {
     const tr = update.transactions[update.transactions.length - 1];
-    if (!tr || update.view.state !== update.state || update.state.readOnly || update.view.composing) return;
-    if (tr.isUserEvent('undo') || tr.isUserEvent('redo')) {
-      const transition = tr.effects.find(effect => effect.is(semanticSelectionTransition));
-      if (transition?.is(semanticSelectionTransition)) {
-        const selection = transition.value.after;
-        if (selection && selection.ranges.every(range => range.to <= update.state.doc.length) &&
-            ensureSyntaxTree(update.state, update.state.doc.length, 100) &&
-            selectedSemanticBlocks(update.state, selection)) {
-          if (!inSemanticBlockMode(update.state) || !update.state.selection.eq(selection)) {
-            applySemanticSelection(update.view, selection, 'preserve', false);
-          }
-        } else if (inSemanticBlockMode(update.state)) {
-          update.view.dispatch({ effects: setSemanticBlockMode.of(false),
-            annotations: Transaction.addToHistory.of(false) });
-        }
-        return;
-      }
-    }
-    const from = semanticCreationSource(restoredSelectionTransition(tr));
-    if (from === undefined || from < 0 || from >= update.state.doc.length) return;
-    if (!ensureSyntaxTree(update.state, update.state.doc.length, 100)) return;
-    const source = tableAtCaret(update.state, from);
-    // A mapped bookmark cannot select a neighbour or a containing unit.
-    if (!source || source.from !== from) return;
-    const selection = selectionForAtomicSources(update.state, [source]);
-    if (!selection) return; // protected or ambiguous source: no grid fallback
-    const view = update.view;
-    view.focus();
-    if (!inSemanticBlockMode(view.state) || !view.state.selection.eq(selection)) {
-      applySemanticSelection(view, selection, 'preserve', false);
+    if (!tr || update.view.state !== update.state || update.state.readOnly || update.view.composing ||
+        (!tr.isUserEvent('undo') && !tr.isUserEvent('redo'))) return;
+    const recorded = tr.effects.find(effect => effect.is(semanticSelectionTransition));
+    if (!recorded?.is(semanticSelectionTransition)) return;
+    const { after, afterProof } = recorded.value;
+    // Undo/redo bypasses filters. Re-admit the exact recorded selection
+    // without scrolling, focusing a widget, or appending a history step.
+    if (after && replaySelection(update.state, after, afterProof)) {
+      if (applySemanticSelection(update.view, after, 'preserve', false)) return;
+      clearInvalidReplay(update.view);
+    } else if (after) clearInvalidReplay(update.view);
+    else if (inSemanticBlockMode(update.state)) {
+      update.view.dispatch({ effects: setSemanticBlockMode.of(false),
+        annotations: Transaction.addToHistory.of(false) });
     }
   }),
 ];

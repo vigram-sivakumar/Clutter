@@ -34,7 +34,7 @@ import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { blockEntryReveal } from '../caretReveal';
 import { selectNewMarkdownTable, tableSelectionHistory, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { createEditorView, syncMarkdownIntoView } from '../createEditorView';
+import { captureEditorHistory, createEditorView, syncMarkdownIntoView } from '../createEditorView';
 import { ambiguousSyncRange } from '../externalMarkdownSync';
 import { semanticBlockSelection } from './semanticBlockSelection';
 import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
@@ -3180,5 +3180,73 @@ describe('semantic selection reconciliation across folds and host sync', () => {
     switchEditorMode(view, options, true);
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(view.state.selection.eq(selection)).toBe(true);
+  });
+});
+
+describe('single semantic history owner', () => {
+  it('records final admitted creation intent even without a table controller or explicit pair', () => {
+    const view = mount('Before\n\n|-|\nAfter');
+    const start = view.state.doc.line(3).to;
+    view.dispatch({ selection: { anchor: start } });
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    const selected = view.state.selection;
+    const expected = view.state.doc.toString();
+    view.dispatch({ selection: { anchor: 0 } });
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('Before\n\n|-|\nAfter');
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.selection.eq(selected)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.plugin(tableCellEditor)?.nested).toBeNull();
+  });
+  it('does not re-arm a semantic table creation from its rebased grid bookmark', () => {
+    const view = mount('Before');
+    const grid = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+    view.dispatch({ changes: { from: 6, insert: '\n\n' + grid },
+      selection: { anchor: 8 + grid.length }, userEvent: 'input.paste' });
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    syncMarkdownIntoView(view, 'Updated\n\n' + grid);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('Updated');
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('Updated\n\n' + grid);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.plugin(tableCellEditor)?.nested).toBeNull();
+  });
+  it('keeps document undo available but discards semantic replay after a history rebase', () => {
+    const view = mount('One\n\nTwo\n\nThree');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 5, 5))).toBe(true);
+    expect(runSemanticBlockOperation(view, 'duplicate')).toBe(true);
+    const duplicated = view.state.doc.toString();
+    syncMarkdownIntoView(view, duplicated.replace('Three', 'Updated'));
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nUpdated');
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(duplicated.replace('Three', 'Updated'));
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+  it('retains history effects across exact-document session restore without restoring active block paint', () => {
+    const view = mount('One\n\nTwo');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 5, 5))).toBe(true);
+    expect(runSemanticBlockOperation(view, 'duplicate')).toBe(true);
+    const expected = view.state.selection;
+    const snapshot = captureEditorHistory(view);
+    expect(snapshot.selection.main.empty).toBe(true);
+    const restored = createEditorView({ doc: snapshot.doc, parent: document.body,
+      restoreHistory: snapshot, extensions: buildEditorExtensions({ ...required, readOnly: false, hostPageId: 'semantic-test' }) });
+    views.push(restored);
+    expect(inSemanticBlockMode(restored.state)).toBe(false);
+    expect(undo(restored)).toBe(true);
+    expect(restored.state.doc.toString()).toBe('One\n\nTwo');
+    expect(inSemanticBlockMode(restored.state)).toBe(true);
+    expect(redo(restored)).toBe(true);
+    expect(restored.state.selection.eq(expected)).toBe(true);
+    expect(inSemanticBlockMode(restored.state)).toBe(true);
   });
 });

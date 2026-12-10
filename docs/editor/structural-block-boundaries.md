@@ -128,3 +128,5 @@ Phase 4: batch owned mutation admission; task toggle, paragraph formatting, cons
 Phase 5: scope-bound overlay registration and root semantic focus ownership, preserving temporary control focus without global blur suppression. Root table outside-click and cell-transfer owners coordinated. Tests added; no tests executed.
 
 Phase 6: reconcile only exact surviving canonical members for host Markdown sync and effects-only fold/unfold, with conservative repeated-source diff ambiguity handling. Read-only selectable roots share reconciliation; existing mode reconfiguration covered. No tests executed.
+
+Phase 7: final admitted semantic history pair with source proof, sticky grid exclusion, remove bare mode and address-based replay; exact-document cached native history retained, page switch exits active selection. Conservative rebase drops semantic intent only. Tests added, not executed.

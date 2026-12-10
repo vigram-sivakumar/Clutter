@@ -1,9 +1,10 @@
 import { focusEditorIfNeeded } from '../editorFocus';
-import { inSemanticBlockMode, semanticExitPosition, selectAtomicBlock, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode, semanticBlockMode, semanticExitPosition, selectAtomicBlock, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { isSemanticHistoryReplay } from '../semanticBlockSelection/semanticHistoryIntent';
 import { syntaxTree } from '@codemirror/language';
 import { isStandaloneEmbed } from './embedBlockBoundaries';
 import { exactMediaDeletionRanges, exactMediaSelectionMembers, isExactMediaSourceRange } from '../mediaPresentation/embedRemovalRange';
-import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
+import { atomicBlockForSource, intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
 import { embedCompletionPresentation } from '../image/imageUiState';
 import { findEmbedAt } from './embedEngagement';
 import { EditorSelection, Prec, StateEffect, StateField, type Extension } from '@codemirror/state';
@@ -21,7 +22,7 @@ export const embedObjectSelectionChanged = StateEffect.define<EmbedObjectSelecti
 export const embedObjectSelectionField = StateField.define<EmbedObjectSelection | null>({
   create: () => null,
   update(selection, transaction) {
-    if (transaction.state.readOnly ||
+    if (transaction.state.readOnly || isSemanticHistoryReplay(transaction) ||
         transaction.effects.some(effect => effect.is(setSemanticBlockMode) && effect.value)) return null;
     let next = transaction.docChanged || transaction.selection !== undefined ? null : selection;
     for (const effect of transaction.effects) {
@@ -32,7 +33,11 @@ export const embedObjectSelectionField = StateField.define<EmbedObjectSelection 
         if (effect.value.mode === 'selected') {
           const { from, to } = effect.value;
           const node = findEmbedAt(transaction.state, from);
-          if (node?.from === from && node.to === to && isStandaloneEmbed(transaction.state, node)) {
+          if (node?.from === from && node.to === to && isStandaloneEmbed(transaction.state, node) &&
+              !(transaction.state.field(semanticBlockMode, false) !== undefined &&
+                atomicBlockForSource(transaction.state, { from, to }))) {
+            // Canonical root history is exclusively restored by its
+            // paired record, including after a rebase discarded it.
             next = { from, to };
           }
         }
