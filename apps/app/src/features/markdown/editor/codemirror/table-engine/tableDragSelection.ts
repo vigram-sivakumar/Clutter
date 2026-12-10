@@ -11,7 +11,10 @@ export class TableDragSelection {
   private gesture: { widget: HTMLElement; abort: AbortController } | null = null;
   private suppressClickWidget: HTMLElement | null = null;
 
-  constructor(private readonly onRange: (widget: HTMLElement, anchor: CellAddress, head: CellAddress) => boolean) {}
+  constructor(
+    private readonly onRange: (widget: HTMLElement, anchor: CellAddress, head: CellAddress) => boolean,
+    private readonly onFinish: (widget: HTMLElement) => void,
+  ) {}
 
   get inProgress(): boolean { return this.gesture !== null; }
 
@@ -110,8 +113,10 @@ export class TableDragSelection {
     const finish = (next: PointerEvent) => {
       if (next.pointerId !== pointer) return;
       abort.abort();
-      if (this.gesture?.abort === abort) this.gesture = null;
+      if (this.gesture?.abort !== abort) return;
+      this.gesture = null;
       if (next.type === 'pointercancel') this.suppressClickWidget = null;
+      if (moved && widget.isConnected) this.onFinish(widget);
     };
     doc.addEventListener('pointermove', next => {
       if (next.pointerId !== pointer) return;
@@ -128,6 +133,10 @@ export class TableDragSelection {
     host.addEventListener('dragstart', next => next.preventDefault(), listenerOptions);
     doc.addEventListener('pointerup', finish, listenerOptions);
     doc.addEventListener('pointercancel', finish, listenerOptions);
-    win.addEventListener('blur', () => this.cancel(widget), { signal: abort.signal });
+    win.addEventListener('blur', () => {
+      if (this.gesture?.abort !== abort) return;
+      this.cancel(widget);
+      if (moved && widget.isConnected) this.onFinish(widget);
+    }, { signal: abort.signal });
   }
 }

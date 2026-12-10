@@ -2175,6 +2175,40 @@ describe('bottom-right cell-range grip', () => {
     expect(outline.hasAttribute('data-cell-range')).toBe(false);
   });
 
+  it.each(['pointerup', 'pointercancel', 'Escape', 'blur'])('normalises a collapsed grip on %s and keeps single-cell typing', ending => {
+    const view = mount(source);
+    const controller = view.plugin(tableCellEditor)!;
+    const table = view.dom.querySelector('table')!;
+    Array.from(table.rows).forEach((row, r) => {
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(40, 100 + r * 40, 400, 40));
+      Array.from(row.cells).forEach((cell, c) => vi.spyOn(cell, 'getBoundingClientRect')
+        .mockReturnValue(new DOMRect(40 + c * 100, 100 + r * 40, 100, 40)));
+    });
+    expect(controller.selectAxis(0, {row:2,col:2}, 'row')).toBe(true);
+    const host = view.dom.querySelector<HTMLElement>('[data-cell="1,1"]')!;
+    host.dispatchEvent(new MouseEvent('mousedown', {bubbles:true,cancelable:true,button:0,shiftKey:true}));
+    const outline = view.dom.querySelector('.cm-table-selection-overlay')!;
+    const dot = outline.querySelector('.cm-table-axis-dot-end')!;
+    pointer(dot,'pointerdown',340,220,1);
+    pointer(document,'pointermove',170,150,1);
+    expect(controller.currentCellRange(0)).toEqual({top:1,bottom:1,left:1,right:1});
+    expect(controller.currentActiveCell(0)).toBeNull();
+    expect(outline.hasAttribute('data-cell-range')).toBe(false);
+    const focused = document.activeElement;
+    if (ending === 'Escape') document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape',bubbles:true,cancelable:true}));
+    else if (ending === 'blur') window.dispatchEvent(new Event('blur'));
+    else pointer(document,ending,170,150,0);
+    expect(controller.currentCellRange(0)).toBeNull();
+    expect(controller.currentActiveCell(0)).toEqual({row:1,col:1});
+    expect(outline.hasAttribute('data-cell-range')).toBe(false);
+    expect(document.activeElement).toBe(focused);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
+    host.dispatchEvent(new KeyboardEvent('keydown', {key:'x',bubbles:true,cancelable:true}));
+    expect(view.state.doc.toString()).toBe(source.replace('| a | b | c | d |','| a | x | c | d |'));
+    expect(undoDepth(view.state)).toBe(1);
+  });
+
   it('does not expose a corner grip on a single cell, whole-table block or read-only projection', () => {
     const view = mount(source);
     const controller = view.plugin(tableCellEditor)!;

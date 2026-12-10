@@ -914,7 +914,12 @@ describe('engine staged pointer selection (M6 candidate)', () => {
       h.hit.mockReturnValue(anchor);
       pointer(document, 'pointermove');
       expect(selected(view)).toEqual(['1,1']);
+      const tableFrom = doc.indexOf(TABLE);
+      expect(controller.currentCellRange(tableFrom)).toEqual({top:1,bottom:1,left:1,right:1});
+      expect(controller.currentActiveCell(tableFrom)).toBeNull();
       pointer(document, 'pointerup', 0);
+      expect(controller.currentCellRange(tableFrom)).toBeNull();
+      expect(controller.currentActiveCell(tableFrom)).toEqual({row:1,col:1});
       h.hit.mockReturnValue(host(view, 0, 0));
       pointer(document, 'pointermove');
       expect(selected(view)).toEqual(['1,1']);

@@ -98,6 +98,8 @@ export class TableCellEditor {
       if (!(error instanceof TableEngineError)) throw error;
       return false;
     }
+  }, widget => {
+    if (this.root.dom.contains(widget)) this.finishCellRange(Number(widget.dataset.tableFrom));
   });
 
   beginDrag(event: PointerEvent, widget: HTMLElement): void {
@@ -682,6 +684,17 @@ export class TableCellEditor {
       if (!(error instanceof TableEngineError)) throw error;
       return false;
     }
+  }
+
+  /** End a live rectangular gesture without moving focus or publishing
+   * a source/history change. A one-cell range is only transient intent. */
+  finishCellRange(tableFrom: number): void {
+    if (this.root.state.readOnly || this.interactionTable !== tableFrom || this.interaction.kind !== 'range') return;
+    const { anchor, head } = this.interaction;
+    if (anchor.row !== head.row || anchor.col !== head.col || !this.hostAt(tableFrom, head)) return;
+    this.interaction = { kind: 'cell', cell: head };
+    this.historyFocus = bookmark(tableFrom, this.interaction);
+    this.paintSelection();
   }
 
   /** Single-cell interaction owns both handles; ranges and axes retain their own semantics. */

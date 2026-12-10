@@ -173,6 +173,7 @@ export interface EngineHandleAdapter {
   resize?(axis: 'row' | 'column', anchor: number, head: number): boolean;
   cellRange?(): { top: number; bottom: number; left: number; right: number } | null;
   resizeCellRange?(anchor: CellAddress, head: CellAddress): boolean;
+  finishCellRange?(): void;
   selected(axis: 'row' | 'column'): number | null;
   activeCell(): CellAddress | null;
 }
@@ -310,6 +311,7 @@ export function attachTableHandleOverlay(
     readonly horizontal: boolean;
     readonly valid: () => boolean;
     readonly update: (table: HTMLTableElement, x: number, y: number) => boolean;
+    readonly complete?: () => void;
     readonly pointer: number;
     x: number; y: number; frame: number; abort: AbortController;
   }
@@ -750,12 +752,15 @@ export function attachTableHandleOverlay(
   }
 
   // Transient dot gesture, not a second logical selection owner.
-  function finishResize(): void {
+  function finishResize(complete = false): void {
     const session = resizeSession;
     resizeSession = null;
     if (!session) return;
     session.abort.abort();
     wrapper.ownerDocument.defaultView?.cancelAnimationFrame(session.frame);
+    // Invalidated/disposed projections only cancel listeners. A live
+    // gesture ending may normalise its own current logical selection.
+    if (complete && wrapper.isConnected && session.valid()) session.complete?.();
   }
   function axisIndex(table: HTMLTableElement, axis: 'row' | 'column', coord: number): number {
     const elements = axis === 'row' ? Array.from(table.rows) : Array.from(table.rows[0]?.cells ?? []);
@@ -811,16 +816,16 @@ export function attachTableHandleOverlay(
       if (!engine.resizeCellRange?.(anchor, next)) return false;
       head = next;
       return true;
-    });
+    }, () => engine.finishCellRange?.());
   }
-  function trackResize(event: PointerEvent, horizontal: boolean, valid: ResizeSession['valid'], update: ResizeSession['update']): void {
+  function trackResize(event: PointerEvent, horizontal: boolean, valid: ResizeSession['valid'], update: ResizeSession['update'], complete?: ResizeSession['complete']): void {
     const doc = wrapper.ownerDocument, win = doc.defaultView;
     const scroll = wrapper.querySelector<HTMLElement>(':scope > .cm-table-scroll');
     if (!win || !scroll) return;
     finishResize();
     const abort = new AbortController();
     const session: ResizeSession = {
-      horizontal, valid, update,
+      horizontal, valid, update, complete,
       pointer: event.pointerId, x: event.clientX, y: event.clientY, frame: 0, abort,
     };
     resizeSession = session;
@@ -832,12 +837,12 @@ export function attachTableHandleOverlay(
       session.x = next.clientX; session.y = next.clientY;
       updateResize();
     }, opts);
-    doc.addEventListener('pointerup', next => { if (matches(next)) { next.preventDefault(); next.stopPropagation(); finishResize(); } }, opts);
-    doc.addEventListener('pointercancel', next => { if (matches(next)) finishResize(); }, opts);
+    doc.addEventListener('pointerup', next => { if (matches(next)) { next.preventDefault(); next.stopPropagation(); finishResize(true); } }, opts);
+    doc.addEventListener('pointercancel', next => { if (matches(next)) finishResize(true); }, opts);
     doc.addEventListener('keydown', next => {
-      if (next.key === 'Escape') { next.preventDefault(); next.stopPropagation(); finishResize(); }
+      if (next.key === 'Escape') { next.preventDefault(); next.stopPropagation(); finishResize(true); }
     }, opts);
-    win.addEventListener('blur', finishResize, { signal: abort.signal });
+    win.addEventListener('blur', () => finishResize(true), { signal: abort.signal });
     const tick = () => {
       if (resizeSession !== session || !wrapper.isConnected) { finishResize(); return; }
       if (session.horizontal) {
