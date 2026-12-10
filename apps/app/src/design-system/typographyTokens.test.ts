@@ -678,6 +678,23 @@ describe('semantic block surface geometry', () => {
     expect(image?.declarations).toContain('--md-local-card-overhang: var(--md-block-card-overhang);');
   });
 
+  it('anchors both image and PDF resize handles to the shared live surface and stacks them above selection paint', () => {
+    const rules = [...cssRules(paint)];
+    const media = '> :is(.cm-image-container, .cm-pdf-embed-container) > .cm-media-resize-handle--corner-';
+    for (const [corner, side] of [['left', 'start'], ['right', 'end']] as const) {
+      const rule = rules.find(({ selectors }) => selectors.includes(media + corner));
+      expect(rule?.selectors).toContain('.cm-editor[data-semantic-block-paint]');
+      expect(rule?.selectors).not.toContain('[data-media-width-default]');
+      expect(rule?.declarations).toContain('inset-inline-' + side + ': calc(var(--space-2) - var(--md-local-card-surface-' + side + '));');
+    }
+    const handles = [...cssRules(base + 'mediaPresentation/embedLayout.css')].find(
+      ({ selectors }) => selectors.trim() === '.cm-editor .cm-media-resize-handle');
+    expect(handles?.declarations).toContain('z-index: 6;');
+    const halo = [...cssRules(object)].find(rule => rule.selectors.includes('.cm-media-block.cm-embed-object-selected::after'));
+    expect(halo?.declarations).toContain('z-index: 5;');
+    expect(read(base + 'image/ImageWidget.css')).not.toContain('.cm-image-container > .cm-media-resize-handle');
+  });
+
   it('uses the shared small radius on the transient selection marquee', () => {
     const marquee = [...cssRules(paint)].find(rule => rule.selectors.trim() === '.cm-semantic-block-marquee');
     expect(marquee?.declarations).toContain('border-radius: var(--radius-sm);');
