@@ -2512,7 +2512,8 @@ describe('table structural boundary command admission', () => {
     const tr = createTableTransaction(view.state, 0, { kind: 'deleteTable' }, sharedMarkdownParser.parse);
     expect(tr).not.toBeNull();
     view.dispatch(tr!);
-    expect(view.state.doc.toString()).toBe(second);
+    expect(view.state.doc.toString()).toBe(second + '\n');
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
     expect(undoDepth(view.state)).toBe(1);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(doc);
@@ -3679,5 +3680,73 @@ describe('terminal line in root paste and table creation', () => {
     expect(undoDepth(view.state)).toBe(1);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe('|-|');
+  });
+});
+
+describe('native and direct removal terminal line admission', () => {
+  it.each([
+    ['![[Missing]', ']'],
+    ['![alt](https://example.test/a.png', ')'],
+    ['```js\ncode\n``', '`'],
+  ])('completes a terminal source without moving its intentional caret: %s', (before, typed) => {
+    const view = mount(before);
+    view.dispatch({ selection: { anchor: before.length } });
+    const end = before.length + typed.length;
+    view.dispatch({ changes: { from: before.length, insert: typed },
+      selection: { anchor: end }, userEvent: 'input.type' });
+    expect(view.state.doc.toString()).toBe(before + typed + '\n');
+    expect(view.state.selection.main.head).toBe(end);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(before + typed + '\n');
+  });
+
+  it('refuses a native deletion of just the required terminal newline', () => {
+    const atom = '![[Missing]]';
+    const view = mount(atom + '\n');
+    view.dispatch({ changes: { from: atom.length, to: atom.length + 1 },
+      selection: { anchor: atom.length }, userEvent: 'delete.backward' });
+    expect(view.state.doc.toString()).toBe(atom + '\n');
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('does not append a source line during external sync or a live composition', () => {
+    const source = '![[Missing]]';
+    for (const event of ['input.type.compose', 'input.type'] as const) {
+      const view = mount('');
+      view.dispatch({ changes: { from: 0, insert: source },
+        selection: { anchor: source.length }, userEvent: event,
+        ...(event === 'input.type' ? { annotations: [externalSync.of(true), Transaction.addToHistory.of(false)] } : {}) });
+      expect(view.state.doc.toString()).toBe(source);
+    }
+  });
+
+  it.each([false, true])('removes terminal media and lands after a surviving embed (semantic=%s)', semantic => {
+    const keep = '![[Keep]]', remove = '![[Remove]]';
+    const doc = keep + '\n' + remove;
+    const view = mount(doc);
+    const from = keep.length + 1;
+    if (semantic) expect(selectAtomicBlock(view, from, doc.length)).toBe(true);
+    removeEmbed(view, { from, to: doc.length });
+    expect(view.state.doc.toString()).toBe(keep + '\n');
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(inSemanticBlockMode(view.state)).toBe(semantic);
+  });
+
+  it('keeps a surviving semantic member selected without selecting its generated blank', () => {
+    const keep = '![[Keep]]', remove = '![[Remove]]';
+    const doc = keep + '\n' + remove;
+    const view = mount(doc);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, doc.length))).toBe(true);
+    removeEmbed(view, { from: keep.length + 1, to: doc.length });
+    expect(view.state.doc.toString()).toBe(keep + '\n');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([keep]);
+    expect(undoDepth(view.state)).toBe(1);
   });
 });
