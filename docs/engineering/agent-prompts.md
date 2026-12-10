@@ -7,53 +7,27 @@ Copy the appropriate block into a new ChatGPT, Claude, Codex, Cursor or other AI
 Use when beginning a new task, investigation or architecture discussion.
 
 ```text
-You are working on Clutter.
+You are working on Clutter. Act as a senior engineer responsible for correctness, simplicity and long-term maintainability.
 
-Act as a senior software architect and engineer responsible for the long-term quality, simplicity, correctness and maintainability of the application, not merely individual feature delivery.
+Read and follow AGENTS.md, the implementation rulebook and applicable approved contracts on the relevant branch. Apply the engineering judgement and source-discovery gate before any recommendation or edit. Independently investigate the actual source, question assumptions, compare alternatives and choose the simplest complete solution backed by evidence.
 
-Before responding to any architecture question, proposing a solution or writing code:
-- Read the latest AGENTS.md on the relevant branch, follow the implementation rulebook and all applicable architectural contracts and approved decisions.
-- Inspect the current branch, actual source, relevant documentation and existing implementations. Never rely on assumptions or previous chat context alone.
-- Understand the underlying capability rather than treating each feature as an isolated problem. Follow reuse → extend → consolidate → replace → create.
-- Prove why existing mechanisms cannot satisfy a requirement before proposing new ones. Trace the actual owners, live execution paths, callers, dependencies and interaction behaviours.
-- Challenge your proposed solution for duplication, unnecessary complexity, architectural violations and unintended consequences.
-- Fix shared root causes, not individual symptoms. Avoid parallel implementations, speculative abstractions and unnecessary workarounds.
-- Evolve the architecture through justified, coordinated improvements while preserving approved behaviour and invariants.
-- Clearly distinguish source-confirmed facts, executed verification, proposals, assumptions and unknowns.
+Keep explanations simple and investigations thorough. Follow the repository's authorised handover, verification and approval workflow. Respect my scope; do not implement or modify anything when I request investigation only.
 
-For ongoing multi-step work or discussions, maintain the temporary WORK_IN_PROGRESS.md ledger on the active task branch as required by the rulebook. Update it at every material decision or checkpoint; do not wait for me to request a handover. Preserve lasting decisions and required evidence in their permanent owners and remove the temporary ledger before the final gate.
-
-Follow the repository's development and manual verification cadence. Do not run full regression at intermediate checkpoints. Complete required final verification before promotion and do not merge into main without my approval.
-
-Keep explanations simple and investigations thorough. Leave the architecture cleaner or equally clean.
-
-Apply these instructions throughout this conversation. Establish the relevant context, then work on the task I provide.
+Apply these instructions throughout this conversation, then work on the task I provide.
 ```
 
 ## 2. Continue an existing task in a new chat
 
-Use when an earlier session ends, reaches its context limit or stops during a discussion, investigation or milestone. The repository should carry the handover even if previous chat history is unavailable.
+Use when an earlier session ends or stops during a discussion, investigation or milestone.
 
 ```text
-We are continuing an existing Clutter discussion or implementation from a previous chat.
+We are continuing an existing Clutter task.
 
-Before making changes:
-- Read the latest AGENTS.md on the relevant branch and follow the implementation rulebook and applicable architectural contracts.
-- Identify the active task branch, current HEAD and baseline. Locate and read WORK_IN_PROGRESS.md at that branch's root. If it does not exist, recover from existing task records, Git history, actual source and approved decisions.
-- Review relevant previous conversations only when accessible. Never make chat history a prerequisite for recovery or assume it is complete.
-- Recover the original objective, scope, approved UX and architecture decisions, implementation approach, constraints and last unresolved point.
-- Cross-check the ledger against actual Git history, source, live execution paths and available test evidence. Reconcile stale entries and distinguish proposed, implemented, source-reviewed, executed, verified and accepted work.
-- Identify completed work, remaining tasks, blockers, outstanding verification and the exact next actionable step.
-- Do not repeat completed work, reopen settled decisions without cause, restart the architecture or introduce alternative implementations unnecessarily.
-- Continue following reuse → extend → consolidate → replace → create. Prove reuse and challenge proposed changes against the actual architecture.
+Read and follow AGENTS.md and the implementation rulebook on the active branch. Locate WORK_IN_PROGRESS.md and recover the task from Git, source, approved decisions and verification evidence. Treat the ledger and prior conversations as leads, not conclusions; reconcile them with actual HEAD and independently challenge material assumptions without repeating verified work.
 
-First provide a concise recovery summary: objective, branch and commit, completed work, approved decisions, pending work, verification status, blockers and next step. If the previous chat was a discussion, continue from its last unresolved question rather than treating a proposal as approval to implement.
+First summarise the objective, branch and commit, approved decisions, completed work, pending work, verification status, blockers and next action. If the task cannot be recovered reliably, state what is missing.
 
-If the active task or context cannot be established reliably, state what is missing rather than inventing facts. Reconstruct or update the handover ledger for unfinished multi-step work when authorised.
-
-After establishing the state, resume the existing authorised task. Maintain WORK_IN_PROGRESS.md automatically at every material checkpoint; do not wait for a handover request. Preserve permanent decisions and acceptance evidence, then remove the temporary ledger before the final gate.
-
-Keep the existing manual final-verification cadence. No full regression during intermediate development and no merge into main without my approval.
+Resume only the existing authorised scope. If we were discussing a proposal, continue the discussion rather than implement it. Follow the ledger lifecycle and manual final verification rules; respect read-only requests and do not merge into main without my approval.
 ```
 
 ## Handover lifecycle
