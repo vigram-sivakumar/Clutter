@@ -2,7 +2,8 @@ import { invertedEffects, isolateHistory } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
 import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { applySemanticSelection, inSemanticBlockMode, nearestSemanticTextEdge, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
-import { concealedMediaSources } from '../blockRangeSelection';
+import { repairRootTextCaret } from './rootCaretAdmission';
+import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { lastSelectionOwnerTransaction } from '../selectionTransactionOrdering';
 import { semanticSelectionTransition, semanticHistoryProof, matchesSemanticHistoryProof } from './semanticHistoryIntent';
 export { semanticSelectionTransition } from './semanticHistoryIntent';
@@ -60,10 +61,12 @@ export const semanticBlockHistory = [
       // revealed or pending-first-leave source remains editable. Table
       // bookmark replay keeps its separate existing focus owner.
       const main = update.state.selection.main;
-      if (tr.docChanged && ((main.empty &&
-          concealedMediaSources(update.state, main.head, main.head).length > 0) ||
-          (inSemanticBlockMode(tr.startState) &&
-            (!main.empty || !safeTextPosition(update.state, main.head))))) clearInvalidReplay(update.view);
+      if (tr.docChanged && inSemanticBlockMode(tr.startState) &&
+          (!main.empty || !safeTextPosition(update.state, main.head))) {
+        clearInvalidReplay(update.view);
+      } else if (tr.docChanged && !tr.effects.some(effect => effect.is(tableSelectionTransition))) {
+        repairRootTextCaret(update.view, false);
+      }
       return;
     }
     const { after, afterProof, afterInvalidated } = recorded.value;
