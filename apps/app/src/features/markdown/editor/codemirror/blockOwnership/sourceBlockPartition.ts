@@ -189,9 +189,8 @@ export function structuralSeparatorSide(beforeKind: string | undefined,
  * are editable. No structural role at the document's edges or inside a
  * protected unit. No source changes, caret dependency or forced parse.
  *
- * This is a classification API only until the coordinated projection
- * and interaction migration consumes it. The existing raw partition
- * must not silently change underneath its current consumers.
+ * Raw and editable views retain the physical units; selectable content
+ * excludes the final writing line as well as structural separators.
  */
 export function sourceBoundaryRoles(state: EditorState): SourceBoundaryRoles | null {
   const raw = semanticBlocks(state);
@@ -225,7 +224,7 @@ export function sourceBoundaryRoles(state: EditorState): SourceBoundaryRoles | n
   const editable = structural.size ? raw.filter(unit => !structural.has(unit)) : raw;
   const roles: SourceBoundaryRoles = {
     raw, editable, structural, terminal,
-    selectable: terminal ? editable.filter(unit => unit !== terminal) : editable,
+    selectable: terminal ? editable.slice(0, -1) : editable,
   };
   boundaryRolesCache.set(raw, roles);
   return roles;
