@@ -73,6 +73,9 @@ function mount(doc: string, readOnly: boolean, onMenu?: OnTableHandleMenuChange,
   return view;
 }
 
+const selected = (view: EditorView) => Array.from(view.dom.querySelectorAll('.cm-table-engine-selected [data-cell]'))
+  .map(cell => (cell as HTMLElement).dataset.cell);
+
 /** The stable per-cell mount point (M5 DOM-structure fix) — this is where a real click actually lands (it visually fills the `<th>`/`<td>`), and where the cell's own `mousedown` listener is attached; dispatching on the `<th>`/`<td>` itself wouldn't bubble down to it. */
 function wrapperOf(cell: Element): Element {
   const wrapper = cell.querySelector(':scope > .cm-table-cell-wrapper');
@@ -205,8 +208,6 @@ describe('engine staged keyboard interaction (M5 candidate)', () => {
     view.dom.querySelector<HTMLElement>(`[data-table-engine-cells="true"] [data-cell="${row},${col}"]`)!;
   const key = (target: Element, name: string, shiftKey = false, ctrlKey = false) =>
     target.dispatchEvent(new KeyboardEvent('keydown', { key: name, shiftKey, ctrlKey, bubbles: true, cancelable: true }));
-  const selected = (view: EditorView) => Array.from(view.dom.querySelectorAll('.cm-table-engine-selected [data-cell]'))
-    .map(cell => (cell as HTMLElement).dataset.cell);
 
   it('reuses the same outline and grid geometry for editing and explicit selection', () => {
     const view = mount(doc, false);
@@ -876,8 +877,6 @@ describe('engine staged pointer selection (M6 candidate)', () => {
   const doc = 'Before\n\n' + TABLE + '\n\nAfter';
   const host = (view: EditorView, row: number, col: number) =>
     view.dom.querySelector<HTMLElement>(`[data-table-engine-cells="true"] [data-cell="${row},${col}"]`)!;
-  const selected = (view: EditorView) => Array.from(view.dom.querySelectorAll('.cm-table-engine-selected [data-cell]'))
-    .map(cell => (cell as HTMLElement).dataset.cell);
   const pointer = (target: EventTarget, type: string, buttons = 1, id = 1) => {
     const event = new MouseEvent(type, { bubbles: true, cancelable: true, buttons, clientX: 40, clientY: 20 });
     Object.defineProperties(event, { pointerId: { value: id }, isPrimary: { value: true }, pointerType: { value: 'mouse' } });
@@ -994,8 +993,6 @@ describe('engine staged clipboard and root history (M7 candidate)', () => {
   const doc = 'Before\n\n' + TABLE + '\n\nAfter';
   const host = (view: EditorView, row: number, col: number) =>
     view.dom.querySelector<HTMLElement>(`[data-table-engine-cells="true"] [data-cell="${row},${col}"]`)!;
-  const selected = (view: EditorView) => Array.from(view.dom.querySelectorAll('.cm-table-engine-selected [data-cell]'))
-    .map(cell => (cell as HTMLElement).dataset.cell);
   const key = (target: Element, name: string, shiftKey = false) =>
     target.dispatchEvent(new KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true, cancelable: true }));
   const fire = (target: Element, type: string, values: Record<string, string> = {}) => {
@@ -3588,5 +3585,54 @@ describe('quick-add does not reveal a parked root caret', () => {
     expect(undoDepth(view.state)).toBe(2);
     rootFocus.mockRestore();
     focus.mockRestore();
+  });
+});
+
+describe('table mutation host admission', () => {
+  const source = '| A | B | C |\n| --- | --- | --- |\n| a | b | c |\n| d | e | f |';
+
+  it('retains the selected axis and history when structural or alignment mutations are refused', () => {
+    let allowed = true;
+    const view = mount(source, false, undefined, {}, () => allowed);
+    view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+    const controller = view.plugin(tableCellEditor)!;
+    expect(controller.selectAxis(0, { row: 0, col: 1 }, 'column')).toBe(true);
+    const selection = controller.currentAxisSelection()!;
+    const priorFocus = document.activeElement;
+    allowed = false;
+    const commands: TableCommand[] = [
+      { kind: 'insertColumn', index: 1 },
+      { kind: 'deleteColumn', index: 1 },
+      { kind: 'duplicateColumn', index: 1 },
+      { kind: 'moveColumn', from: 1, to: 2 },
+      { kind: 'setAlignment', col: 1, alignment: 'right' },
+    ];
+    for (const command of commands) {
+      expect(controller.axisCommand(selection, command)).toBe(false);
+      expect(controller.currentAxisSelection()).toEqual(selection);
+      expect(document.activeElement).toBe(priorFocus);
+      expect(view.state.doc.toString()).toBe(source);
+      expect(undoDepth(view.state)).toBe(0);
+    }
+    allowed = true;
+    expect(controller.axisCommand(selection, commands[4]!)).toBe(true);
+    expect(view.state.doc.toString()).toContain('---:');
+    expect(undoDepth(view.state)).toBe(1);
+  });
+
+  it('restores focus and preserves the selected axis when quick-add is refused', () => {
+    let allowed = true;
+    const view = mount(source, false, undefined, {}, () => allowed);
+    view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+    const controller = view.plugin(tableCellEditor)!;
+    expect(controller.selectAxis(0, { row: 1, col: 0 }, 'row')).toBe(true);
+    const selection = controller.currentAxisSelection();
+    const priorFocus = document.activeElement;
+    allowed = false;
+    expect(controller.structural(0, { kind: 'insertRow', index: 3 }, true)).toBe(false);
+    expect(controller.currentAxisSelection()).toEqual(selection);
+    expect(document.activeElement).toBe(priorFocus);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
   });
 });

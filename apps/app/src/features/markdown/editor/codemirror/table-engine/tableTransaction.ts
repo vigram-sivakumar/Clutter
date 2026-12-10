@@ -1,6 +1,7 @@
 import { isolateHistory } from '@codemirror/commands';
 import { EditorState, Transaction, type StateEffect, type ChangeSpec, type TransactionSpec } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
+import { dispatchEditorTransaction } from '../editorTransactionAdmission';
 import type { TableInfo } from '../table/tableGeometry';
 import { planTableEdit, type TableCommand } from './tableCommands';
 import { projectableTableSnapshot, readTable, TableEngineError, type ParseMarkdown } from './tableModel';
@@ -50,8 +51,7 @@ export function deleteProjectedTable(view: EditorView, table: TableInfo, effect:
     if (error instanceof TableEngineError) return false;
     throw error;
   }
-  view.dispatch(transaction);
-  return true;
+  return dispatchEditorTransaction(view, transaction);
 }
 
 type RootTableCommand = TableCommand | { readonly kind: 'deleteTable' };
@@ -71,6 +71,5 @@ export function createTableTransaction(state: EditorState, tableFrom: number, co
 export function executeTableCommand(view: EditorView, tableFrom: number, command: RootTableCommand, parse: ParseMarkdown, effect?: StateEffect<unknown>): boolean {
   const tr = createTableTransaction(view.state, tableFrom, command, parse, effect);
   if (!tr) return false;
-  view.dispatch(tr);
-  return true;
+  return dispatchEditorTransaction(view, tr);
 }

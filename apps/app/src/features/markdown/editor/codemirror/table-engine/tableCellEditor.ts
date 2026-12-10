@@ -42,7 +42,7 @@ import { ClipboardResourceError } from '@shared/helpers/clipboardLimits';
 import { reportClipboardRejection } from '../paste/clipboardFeedback';
 import { representationsFromSnapshot } from '../paste/clipboardRepresentations';
 import { chooseCellRepresentation } from '../paste/clipboardRepresentationPolicy';
-import { dispatchClipboardTransaction } from '../paste/clipboardTransaction';
+import { dispatchEditorTransaction } from '../editorTransactionAdmission';
 import { describeClipboard, traceClipboard } from '@shared/helpers/clipboardDiagnostics';
 import { createPastedTable } from './tableCreatePaste';
 import { TableDragSelection } from './tableDragSelection';
@@ -514,9 +514,9 @@ export class TableCellEditor {
           this.root.state.doc.toString() + '\n', 'input.table.exit', true,
           tableSelectionTransition.of({ before: mark, after: null }),
           { selection: { anchor: end + 1 }, scrollIntoView: true });
+        if (!this.dispatchMutation(tr)) return true;
         this.cancelDrag();
         this.close();
-        this.root.dispatch(tr);
       } catch (error) {
         if (!(error instanceof TableEngineError)) throw error;
         return true;
@@ -568,13 +568,24 @@ export class TableCellEditor {
     }
   }
 
+  /** One admission boundary for controller-owned document mutations. A
+   * refused dispatch does not advance selection or close the active editor.
+   * A superseding document revision invalidates the old logical addresses. */
+  private dispatchMutation(tr: Transaction): boolean {
+    this.forwarding = true;
+    let accepted: boolean;
+    try { accepted = dispatchEditorTransaction(this.root, tr); }
+    finally { this.forwarding = false; }
+    if (!accepted && !this.root.state.doc.eq(tr.startState.doc)) this.close();
+    return accepted;
+  }
+
   /** Structural actions use the same model validation and root history as
    * cell/clipboard edits. The projection supplies an explicit table/index,
    * never a stale root text caret or a legacy selection field. */
   structural(tableFrom: number, command: Extract<TableCommand, { kind: 'insertRow' | 'deleteRow' | 'duplicateRow' | 'insertColumn' | 'deleteColumn' | 'duplicateColumn' }>, quick = false): boolean {
     if (this.root.state.readOnly) return false;
     try {
-      this.clearRootTableInteraction();
       const shape = this.shape(tableFrom);
       const row = command.kind === 'insertRow' || command.kind === 'deleteRow' || command.kind === 'duplicateRow';
       const count = row ? shape.rows : shape.cols;
@@ -595,17 +606,25 @@ export class TableCellEditor {
       const effect = tableSelectionTransition.of({ before, after: bookmark(tableFrom, next) });
       const tr = createTableTransaction(this.root.state, tableFrom, whole ? { kind: 'deleteTable' } : command, parse, effect);
       if (!tr) return false;
-      this.cancelDrag();
       // Quick-add is a pointer-owned table operation, not a request to
       // navigate to the old root caret. Transfer focus before the source
       // transaction so native selection reconciliation does not act on
       // that caret as the active editing destination. Reacquire only if
       // the projection was rebuilt. The mapped root caret remains intact.
-      if (quick && !whole) this.focusTableWidget(tableFrom);
+      const priorFocus = this.root.root.activeElement;
+      const quickFocus = quick && !whole;
+      if (quickFocus) this.focusTableWidget(tableFrom);
+      const widgetFocus = this.root.root.activeElement;
+      if (!this.dispatchMutation(tr)) {
+        if (quickFocus && this.root.state.doc.eq(tr.startState.doc) &&
+            this.root.root.activeElement === widgetFocus && priorFocus instanceof HTMLElement && priorFocus.isConnected) {
+          priorFocus.focus({ preventScroll: true });
+        }
+        return false;
+      }
+      this.cancelDrag();
       this.close();
-      this.forwarding = true;
-      try { this.root.dispatch(tr); } finally { this.forwarding = false; }
-      if (this.root.state === tr.startState) return false;
+      this.clearRootTableInteraction();
       if (next.kind !== 'none') this.select(tableFrom, next, true);
       else if (whole) focusEditorIfNeeded(this.root);
       else this.focusTableWidget(tableFrom);
@@ -750,7 +769,7 @@ export class TableCellEditor {
       if (action === 'clear') {
         const result = this.clearSelected();
         const cell = focusCell(this.interaction);
-        if (cell) this.hostAt(from, cell)?.focus({ preventScroll: true });
+        if (result && cell) this.hostAt(from, cell)?.focus({ preventScroll: true });
         return result;
       }
       const span = axisSelectionSpan(selection);
@@ -785,10 +804,9 @@ export class TableCellEditor {
         if (cell) this.hostAt(from, cell)?.focus({ preventScroll: true });
         return false;
       }
+      if (!this.dispatchMutation(tr)) return false;
       this.cancelDrag();
       this.close();
-      this.forwarding = true;
-      try { this.root.dispatch(tr); } finally { this.forwarding = false; }
       this.select(from, next, true);
       return true;
     } catch (error) {
@@ -806,9 +824,7 @@ export class TableCellEditor {
     const tr = createTableTransaction(this.root.state, from, command, parse,
       tableSelectionTransition.of({ before: mark, after: mark }));
     if (!tr) return false;
-    this.forwarding = true;
-    try { return dispatchClipboardTransaction(this.root, tr); }
-    finally { this.forwarding = false; }
+    return this.dispatchMutation(tr);
   }
 
   /** Called in capture phase on the projection. Native text copy/cut in the
@@ -902,10 +918,7 @@ export class TableCellEditor {
         this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSelectionBlocked?.();
         return;
       }
-      this.forwarding = true;
-      let accepted: boolean;
-      try { accepted = dispatchClipboardTransaction(this.root, tr); } finally { this.forwarding = false; }
-      if (!accepted) {
+      if (!this.dispatchMutation(tr)) {
         traceClipboard('table.reject', () => ({ reason: 'host-admission' }));
         this.root.state.facet(tableEngineIntegration)[0]?.getPasteAssets?.()?.onSelectionBlocked?.();
         return;
@@ -927,7 +940,7 @@ export class TableCellEditor {
     try {
       const tr = createPastedTable(this.root.state, grid, parse, markdown);
       if (!tr) return false;
-      if (!dispatchClipboardTransaction(this.root, tr)) return false;
+      if (!dispatchEditorTransaction(this.root, tr)) return false;
       this.cancelDrag();
       const mark = tr.effects.find(effect => effect.is(tableSelectionTransition));
       const after = mark?.is(tableSelectionTransition) ? mark.value.after : null;
@@ -1074,20 +1087,17 @@ export class TableCellEditor {
     // Only the focused cell may own a completion popup. Prose completion
     // deliberately does not close on blur, so close it when ownership moves.
     if (completionStatus(this.root.state) !== null) closeCompletion(this.root);
-    this.clearRootTableInteraction(tableFrom);
-    host = this.hostAt(tableFrom, cell) ?? host;
-    this.close();
     let snapshot = readTable(this.root.state.doc.toString(), tableFrom, parse);
     if (!snapshot.cells[cell.row]?.[cell.col]) {
       const tr = createTableTransaction(this.root.state, tableFrom, { kind: 'materialize' }, parse);
-      if (tr) {
-        this.forwarding = true;
-        try { this.root.dispatch(tr); } finally { this.forwarding = false; }
-      }
+      if (!tr || !this.dispatchMutation(tr)) throw new TableEngineError('Table materialization was not accepted');
       snapshot = readTable(this.root.state.doc.toString(), tableFrom, parse);
       host = this.root.dom.querySelector<HTMLElement>(
         `.cm-table-widget[data-table-from="${tableFrom}"] [data-cell="${cell.row},${cell.col}"]`) ?? host;
     }
+    this.clearRootTableInteraction(tableFrom);
+    host = this.hostAt(tableFrom, cell) ?? host;
+    this.close();
     const source = this.root.state.doc.toString();
     const range = editableCell(source, snapshot, cell);
     // Match the prototype: history never groups typing across two cell
