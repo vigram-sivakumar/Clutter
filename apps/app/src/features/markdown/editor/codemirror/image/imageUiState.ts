@@ -344,17 +344,38 @@ export function validImageUiRelocations(tr: Transaction): readonly ImageUiReloca
  * Only explicit progressive completion (and its final acceptance) records this
  * effect. It is not a new state owner and is never interpreted as navigation.
  */
-export const embedCompletionPresentation = StateEffect.define<{
-  from: number;
-  to: number;
-  mode: 'raw' | 'revealed' | 'selected' | 'rest' | 'none';
-}>({
+export interface EmbedCompletionPresentation {
+  readonly from: number;
+  readonly to: number;
+  readonly mode: 'raw' | 'revealed' | 'selected' | 'rest' | 'none';
+  /** Exact destination source, absent only for an empty destination. */
+  readonly source?: string;
+}
+export const embedCompletionPresentation = StateEffect.define<EmbedCompletionPresentation>({
   map(value, changes) {
+    if (changes.empty) return value;
+    // An empty destination cannot prove identity after a rebase.
+    if (value.mode === 'none') return undefined;
+    let touched = false;
+    changes.iterChangedRanges((from, to) => {
+      if (from === to ? value.from < from && from < value.to :
+          from < value.to && to > value.from) touched = true;
+    });
+    if (touched) return undefined;
     const from = changes.mapPos(value.from, 1);
-    const to = value.from === value.to ? from : changes.mapPos(value.to, -1);
+    const to = changes.mapPos(value.to, -1);
     return to < from ? undefined : { ...value, from, to };
   },
 });
+
+/** Both history consumers must validate the same exact parsed bytes.
+ * Equal addresses alone do not establish occurrence identity. */
+export function validEmbedCompletionPresentation(state: EditorState, value: EmbedCompletionPresentation): boolean {
+  if (value.mode === 'none') return value.from === value.to &&
+    value.from >= 0 && value.from <= state.doc.length;
+  return value.source !== undefined &&
+    exactMediaOccurrence(state, value, 'Embed', value.source);
+}
 
 /**
  * Marks a transaction as a *presentation-only* edit — its `changes`
@@ -444,11 +465,7 @@ export const imageUiStateField = StateField.define<RangeSet<ImageUiValue>>({
       for (const effect of tr.effects) {
         if (!effect.is(embedCompletionPresentation) || effect.value.mode === 'none') continue;
         const { from, to, mode } = effect.value;
-        let valid = false;
-        syntaxTree(tr.state).iterate({ from, to, enter(node) {
-          if (node.name === 'Embed' && node.from === from && node.to === to) valid = true;
-        } });
-        if (!valid) continue;
+        if (!validEmbedCompletionPresentation(tr.state, effect.value)) continue;
         let previous = DEFAULT_IMAGE_UI_STATE;
         next.between(from, from, (f, _t, value) => {
           if (f === from) { previous = value.state; return false; }
