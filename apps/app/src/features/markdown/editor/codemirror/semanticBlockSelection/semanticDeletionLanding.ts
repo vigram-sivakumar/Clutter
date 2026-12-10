@@ -67,7 +67,7 @@ export function planSemanticDeletionLanding(state: EditorState, changes: ChangeS
   }
 
   const candidates = [preferred, ...roles.editable.flatMap(unit => [unit.from, unit.to]), 0, next.doc.length];
-  const caret = candidates.filter(position => isSafeDeletionCaret(next, position))
-    .sort((a, b) => Math.abs(a - preferred) - Math.abs(b - preferred) || b - a)[0];
+  const caret = candidates.sort((a, b) => Math.abs(a - preferred) - Math.abs(b - preferred) || b - a)
+    .find(position => isSafeDeletionCaret(next, position));
   return caret === undefined ? null : { changes, caret, addedTrailingLine };
 }
