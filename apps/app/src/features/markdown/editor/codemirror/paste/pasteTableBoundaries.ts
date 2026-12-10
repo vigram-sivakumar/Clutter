@@ -1,6 +1,6 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState, type ChangeSet, type Transaction } from '@codemirror/state';
-import { sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
+import { requiresStructuralSeparator, sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
@@ -27,9 +27,9 @@ export function planPasteTableBoundaryRepair(tr: Transaction): ChangeSet | null 
   if (!ensureSyntaxTree(old, old.doc.length, 100) || !ensureSyntaxTree(next, next.doc.length, 100)) return undefined;
   const previous = sourceBoundaryRoles(old), proposed = sourceBoundaryRoles(next);
   if (!previous || !proposed ||
-      (!previous.raw.some(unit => unit.kind === 'Table') && !proposed.raw.some(unit => unit.kind === 'Table'))) return undefined;
+      (!previous.raw.some(unit => requiresStructuralSeparator(unit.kind)) && !proposed.raw.some(unit => requiresStructuralSeparator(unit.kind)))) return undefined;
   const selected = new Set(replacing ? selectedSemanticBlocks(old) ?? [] : []);
-  const replacingTable = [...selected].some(unit => unit.kind === 'Table');
+  const replacingBoundaryOwner = [...selected].some(unit => requiresStructuralSeparator(unit.kind));
   const byStart = new Map(proposed.raw.map(unit => [unit.from, unit]));
   const removed = new Set<SemanticBlockRange>();
   const rescued = new Set<SemanticBlockRange>();
@@ -51,7 +51,7 @@ export function planPasteTableBoundaryRepair(tr: Transaction): ChangeSet | null 
         old.sliceDoc(unit.from, unit.to) !== next.sliceDoc(candidate.from, candidate.to)) continue;
     const wasReserved = previous.structural.has(unit);
     const nowReserved = proposed.structural.has(candidate);
-    if (wasReserved && !nowReserved && replacingTable) {
+    if (wasReserved && !nowReserved && replacingBoundaryOwner) {
       // Remove only the now-obsolete original separator, never a
       // clipboard-created blank or an originally intentional blank.
       if (candidate.to >= next.doc.length) return null;
@@ -64,8 +64,8 @@ export function planPasteTableBoundaryRepair(tr: Transaction): ChangeSet | null 
       const index = proposed.raw.indexOf(candidate);
       let first = index;
       while (first > 0 && proposed.raw[first - 1]!.kind === 'BlankLine') first--;
-      const afterTable = proposed.raw[first - 1]?.kind === 'Table';
-      const at = afterTable ? candidate.from : candidate.to + 1;
+      const afterOwner = requiresStructuralSeparator(proposed.raw[first - 1]?.kind, 'after');
+      const at = afterOwner ? candidate.from : candidate.to + 1;
       changes.push({ from: at, to: at, insert: '\n' });
       rescued.add(candidate);
     }

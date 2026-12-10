@@ -2,8 +2,8 @@ import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt, semanticBlocks, sourceBoundaryRoles } from './sourceBlockPartition';
-import { planEditableLineAtTableBoundary, planSeparatedBlockInsertion } from './blockInsertionBoundaries';
+import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt, requiresStructuralSeparator, semanticBlocks, sourceBoundaryRoles, structuralSeparatorSide, type CanonicalBlockKind } from './sourceBlockPartition';
+import { planEditableLineAtStructuralBoundary, planSeparatedBlockInsertion } from './blockInsertionBoundaries';
 
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
 
@@ -18,6 +18,34 @@ function structuralLines(state: EditorState): number[] {
   expect(roles).not.toBeNull();
   return Array.from(roles!.structural, unit => state.doc.lineAt(unit.from).number);
 }
+
+describe('directional structural separator requirements', () => {
+  const kinds = [
+    'Paragraph', 'BlankLine', 'ATXHeading1', 'ATXHeading2', 'ATXHeading3',
+    'ATXHeading4', 'ATXHeading5', 'ATXHeading6', 'SetextHeading1', 'SetextHeading2',
+    'Blockquote', 'ClutterQuote', 'FencedCode', 'CodeBlock', 'HorizontalRule',
+    'LabeledHorizontalRule', 'WavyHorizontalRule', 'DoubleHorizontalRule',
+    'DottedHorizontalRule', 'Table', 'EmojiList', 'HTMLBlock', 'LinkReference',
+    'ListItem', 'Embed', 'Image',
+  ] as const satisfies readonly CanonicalBlockKind[];
+  const neighbours = [...kinds, undefined];
+
+  it.each(neighbours)('preserves existing separator requirements for %s', kind => {
+    expect(requiresStructuralSeparator(kind)).toBe(kind === 'Table');
+    expect(requiresStructuralSeparator(kind, 'before')).toBe(kind === 'Table');
+    expect(requiresStructuralSeparator(kind, 'after')).toBe(kind === 'Table');
+  });
+
+  it('preserves every pairwise gap decision, including edges and left precedence', () => {
+    for (const before of neighbours) {
+      for (const after of neighbours) {
+        const expected = before === undefined || after === undefined ? null
+          : before === 'Table' ? 'after' : after === 'Table' ? 'before' : null;
+        expect(structuralSeparatorSide(before, after)).toBe(expected);
+      }
+    }
+  });
+});
 
 describe('structural table boundary roles', () => {
   it.each(['Before', '![Photo|fit](https://example.com/a.jpg)', '![[Note]]', '![[file.pdf|6]]', '# Heading', '- Item', '~~~\nCode\n~~~'])(
@@ -102,7 +130,7 @@ describe('editable newline source planning', () => {
     [table + '\n\n' + table, table.length + 1, table + '\n\n\n' + table, table.length + 2],
   ] as const)('creates one logical blank for %s', (doc, position, expected, anchor) => {
     const state = parsed(doc);
-    const plan = planEditableLineAtTableBoundary(state, position)!;
+    const plan = planEditableLineAtStructuralBoundary(state, position)!;
     expect(plan).not.toBeNull();
     const next = parsed(doc.slice(0, plan.from) + plan.insert + doc.slice(plan.from));
     expect(next.doc.toString()).toBe(expected);
@@ -111,9 +139,9 @@ describe('editable newline source planning', () => {
     expect(next.doc.lineAt(anchor).text).toBe('');
   });
   it('leaves ordinary edge and already editable line creation with its existing owner', () => {
-    expect(planEditableLineAtTableBoundary(parsed('\n' + table), 0)).toBeNull();
-    expect(planEditableLineAtTableBoundary(parsed(table + '\n'), table.length + 1)).toBeNull();
-    expect(planEditableLineAtTableBoundary(parsed('Before\n\n' + table), 'Before'.length)).toBeNull();
+    expect(planEditableLineAtStructuralBoundary(parsed('\n' + table), 0)).toBeNull();
+    expect(planEditableLineAtStructuralBoundary(parsed(table + '\n'), table.length + 1)).toBeNull();
+    expect(planEditableLineAtStructuralBoundary(parsed('Before\n\n' + table), 'Before'.length)).toBeNull();
   });
 });
 

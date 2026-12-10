@@ -200,13 +200,26 @@ export interface SourceBoundaryRoles {
 
 const boundaryRolesCache = new WeakMap<readonly SemanticBlockRange[], SourceBoundaryRoles>();
 
-/** A root table owns one structural separator in an interior gap.
- * Shared by classification and source mutation planning. Document
- * edges and gaps between ordinary blocks have no reservation. */
-export function structuralSeparatorSide(beforeKind: string | undefined,
-  afterKind: string | undefined): 'after' | 'before' | null {
+type StructuralSeparatorSide = 'before' | 'after';
+const STRUCTURAL_SEPARATOR_REQUIREMENTS: Partial<Record<CanonicalBlockKind, Readonly<Record<StructuralSeparatorSide, boolean>>>> = {
+  Table: { before: true, after: true },
+};
+
+/** Source grammar separation, independent of visual spacing and EOF writing
+ * lines. A side-less query identifies boundary-sensitive source owners. */
+export function requiresStructuralSeparator(kind: CanonicalBlockKind | undefined, side?: StructuralSeparatorSide): boolean {
+  const requirement = kind === undefined ? undefined : STRUCTURAL_SEPARATOR_REQUIREMENTS[kind];
+  return requirement !== undefined && (side === undefined ? requirement.before || requirement.after : requirement[side]);
+}
+
+/** Reserve one separator in an interior gap. The preceding block's after
+ * requirement wins when both neighbours require a separator. Edges have
+ * no reservation, and ordinary blocks impose no requirement. */
+export function structuralSeparatorSide(beforeKind: CanonicalBlockKind | undefined,
+  afterKind: CanonicalBlockKind | undefined): StructuralSeparatorSide | null {
   if (beforeKind === undefined || afterKind === undefined) return null;
-  return beforeKind === 'Table' ? 'after' : afterKind === 'Table' ? 'before' : null;
+  return requiresStructuralSeparator(beforeKind, 'after') ? 'after'
+    : requiresStructuralSeparator(afterKind, 'before') ? 'before' : null;
 }
 
 /** One deterministic separator per interior blank run adjoining a root

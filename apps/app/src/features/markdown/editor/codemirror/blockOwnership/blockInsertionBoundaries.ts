@@ -1,5 +1,5 @@
 import type { ChangeSet, EditorState, Text } from '@codemirror/state';
-import { blockIndexAt, sourceBoundaryRoles, structuralSeparatorSide } from './sourceBlockPartition';
+import { blockIndexAt, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide } from './sourceBlockPartition';
 
 /** Source-only planning for a block that needs an independent Markdown
  * paragraph boundary. Never rewrite existing whitespace or insert an
@@ -47,7 +47,7 @@ export function planSeparatedBlockInsertion(source: string, from: number, to: nu
  * explicitly addressed reserved blank during the projection migration.
  * Null delegates to the normal Markdown Enter command.
  */
-export function planEditableLineAtTableBoundary(state: EditorState, position: number):
+export function planEditableLineAtStructuralBoundary(state: EditorState, position: number):
   { from: number; insert: string; anchor: number } | null {
   const roles = sourceBoundaryRoles(state);
   if (!roles) return null;
@@ -69,7 +69,7 @@ export function planEditableLineAtTableBoundary(state: EditorState, position: nu
   // by a compact table without an intervening blank. Two newlines
   // produce one editable blank plus the now-required separator.
   if (position === unit.to && ['Paragraph', 'Embed', 'Image'].includes(unit.kind) &&
-      roles.raw[index + 1]?.kind === 'Table') {
+      requiresStructuralSeparator(roles.raw[index + 1]?.kind, 'before')) {
     return { from: position, insert: '\n\n', anchor: position + 1 };
   }
   return null;

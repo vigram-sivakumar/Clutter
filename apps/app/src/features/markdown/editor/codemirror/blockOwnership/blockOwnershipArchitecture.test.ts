@@ -43,6 +43,14 @@ describe('document block ownership layering', () => {
     }
   });
 
+  it('shares structural separator policy across source, insertion, paste and operations', () => {
+    for (const path of ['./blockInsertionBoundaries.ts', '../paste/pasteTableBoundaries.ts', '../semanticBlockSelection/semanticBlockOperations.ts']) {
+      expect(code(path)).toContain('requiresStructuralSeparator(');
+    }
+    expect(code('./logicalBlockSequence.ts')).toContain('structuralSeparatorSide(');
+    expect(code('./sourceBlockPartition.ts')).toContain('STRUCTURAL_SEPARATOR_REQUIREMENTS');
+  });
+
   it('uses shared protected list endpoints and existing clipboard owner', () => {
     for (const path of ['../list/listItemDescendantRange.ts', '../enter/markdownEnterKeymap.ts', '../paste/pasteContext.ts', '../highlight/separatorScope.ts']) {
       expect(code(path)).toContain('ownedListEndLine');

@@ -32,7 +32,7 @@ import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { newMarkdownTableSource, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { adjacentNonStructuralLineEdge, isAtomicSourceBlockKind, isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
-import { planEditableLineAtTableBoundary } from '../blockOwnership/blockInsertionBoundaries';
+import { planEditableLineAtStructuralBoundary } from '../blockOwnership/blockInsertionBoundaries';
 
 /** Only a selectable root's content may enter/operate this mode. A
  * completion, overlay, embed object, table-arm or nested cell retains
@@ -81,7 +81,7 @@ function enterText(view: Parameters<Command>[0]): boolean {
     // Preserve the accepted embed Enter contract: always insert a fresh
     // editable line below the final selected object, even at EOF.
     const end = selected[selected.length - 1]!.to;
-    const plan = planEditableLineAtTableBoundary(view.state, end) ??
+    const plan = planEditableLineAtStructuralBoundary(view.state, end) ??
       { from: end, insert: '\n', anchor: end + 1 };
     view.dispatch({ changes: { from: plan.from, insert: plan.insert }, selection: EditorSelection.cursor(plan.anchor),
       effects: setSemanticBlockMode.of(false), userEvent: 'input.semanticBlock.enter', scrollIntoView: true });

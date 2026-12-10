@@ -7,7 +7,7 @@ import { semanticSelectionTransition } from './semanticHistoryIntent';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
 import { intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
-import { blockIndexAt, isAtomicSourceBlockKind, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { blockIndexAt, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
 import { displacesRequiredTerminalLine, planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
@@ -202,7 +202,7 @@ function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
 function planTableBoundaryOperation(state: EditorState, operation: SemanticBlockOperation,
   nativeMove?: { members: readonly SemanticBlockRange[]; range: SelectionRange }): Transaction | null | undefined {
   const roles = sourceBoundaryRoles(state);
-  if (!roles || !roles.raw.some(unit => unit.kind === 'Table')) return undefined;
+  if (!roles || !roles.raw.some(unit => requiresStructuralSeparator(unit.kind))) return undefined;
   const selected = nativeMove?.members ?? selectedSemanticBlocks(state);
   if (!selected?.length) return null;
   const members = new Set(selected);
@@ -243,7 +243,7 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   if (!plan?.change) return null;
   const change = plan.change;
   const touchesBoundary = roles.raw.some(unit =>
-    (unit.kind === 'Table' || roles.structural.has(unit)) && unit.from <= change.to && unit.to >= change.from);
+    (requiresStructuralSeparator(unit.kind) || roles.structural.has(unit)) && unit.from <= change.to && unit.to >= change.from);
   if (!touchesBoundary) return undefined;
   // Semantic operations keep their established protected-fold contract.
   // Ordinary line movement may relocate an entire existing fold, but only
@@ -393,7 +393,7 @@ export function planNativeTableBoundaryMove(state: EditorState, direction: -1 | 
     ? state.doc.line(adjacentNumber) : null;
   const from = Math.min(span.from, adjacent?.from ?? span.from);
   const to = Math.max(span.to, adjacent?.to ?? span.to);
-  if (!roles.raw.some(unit => (unit.kind === 'Table' || roles.structural.has(unit)) &&
+  if (!roles.raw.some(unit => (requiresStructuralSeparator(unit.kind) || roles.structural.has(unit)) &&
       unit.from <= to && unit.to >= from)) return undefined;
 
   const blocks = roles.selectable;

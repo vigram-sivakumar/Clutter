@@ -265,3 +265,7 @@ Post-migration editor-internal UI/Features work (frozen specification §12, work
 | Architecture layering | existing source owner and architecture guard | No view/dispatch dependency; one query for structural requirement. Existing guards unchanged; add shared consumer assertion. |
 
 Pre-publication review complete diff before pushing. Required typecheck, affected editor/table/clipboard tests, build and full/native batch checks remain unexecuted locally. No behavioural amendment.
+
+### Phase 3A implementation candidate
+
+One typed directional structural separator requirement mapping in sourceBlockPartition now controls gap classification, compact editable-line planning, paste boundary repair and structural-operation routing. Only Table declares before/after, as before; the preceding after requirement wins. All consumers of the generic editable-line planner migrated together to planEditableLineAtStructuralBoundary. Existing table exit repair, table creation and native table-move exclusion remain specialised; no grammar, visual spacing, terminal, transaction or operation algorithm change. Added all-kind directional and pairwise gap equivalence tests, and architecture guard. Existing source/caret/history tests retained. Source review only; no manually initiated test run or local typecheck. Next Phase 3B: inspect common insertion/exit admission and separation of genuinely table-specific parsing and transport; avoid speculative abstraction. All checks remain due before merge.
