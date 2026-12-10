@@ -42,6 +42,7 @@ import { semanticBlockSelection } from './semanticBlockSelection';
 import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticSelectionTransition } from './semanticBlockHistory';
+import { obstructedRootTextCaret } from './rootCaretAdmission';
 import { registerOverlayFocusScope, overlayFocusScopeForTarget } from '@components/overlay/overlayFocusScope';
 import { attachTableOutsideClickHandling } from '../table/tableOutsideClick';
 import { insertRichMarkdown } from '../paste/rootPasteTransaction';
@@ -3518,5 +3519,101 @@ describe('editable root landing after semantic deletion', () => {
     expect(view.state.doc.toString()).toBe(doc);
     expect(view.state.selection.eq(selection)).toBe(true);
     expect(undoDepth(view.state)).toBe(0);
+  });
+});
+
+describe('ordinary root caret admission across final editor transitions', () => {
+  const block = '![[Missing]]';
+  const doc = 'Before\n' + block + '\nAfter';
+
+  it('repairs an obstructed native root caret without changing source or history', async () => {
+    const view = mount(doc);
+    const inside = doc.indexOf(block) + 3;
+    expect(obstructedRootTextCaret(view.state, inside)).toBe(true);
+    view.focus();
+    view.dispatch({ selection: { anchor: inside }, userEvent: 'select' });
+    await vi.waitFor(() => expect(safeTextPosition(view.state, view.state.selection.main.head)).toBe(true));
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('preserves explicit source editing and repairs an effects-only concealment', async () => {
+    const view = mount(doc);
+    const from = doc.indexOf(block), to = from + block.length, inside = from + 3;
+    view.focus();
+    view.dispatch({
+      selection: { anchor: inside },
+      effects: setImageUiState.of({ pos: from, to, state: { ...DEFAULT_IMAGE_UI_STATE, revealed: true } }),
+    });
+    await Promise.resolve();
+    expect(view.state.selection.main.head).toBe(inside);
+    expect(obstructedRootTextCaret(view.state, inside)).toBe(false);
+    view.dispatch({ effects: setImageUiState.of({ pos: from, to, state: DEFAULT_IMAGE_UI_STATE }) });
+    await vi.waitFor(() => expect(safeTextPosition(view.state, view.state.selection.main.head)).toBe(true));
+    expect(view.state.selection.main.head).not.toBe(inside);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('repairs a native caret mapped into an existing concealed embed by authoritative sync', async () => {
+    const view = mount(doc);
+    view.focus();
+    view.dispatch({ selection: { anchor: 'Before'.length } });
+    const next = block + '\nAfter';
+    syncMarkdownIntoView(view, next);
+    await vi.waitFor(() => expect(view.state.selection.main.head).toBe(block.length + 1));
+    expect(view.state.doc.toString()).toBe(next);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('admits a restored EOF caret only on root focus without rewriting the note', async () => {
+    const source = 'Before\n' + block;
+    const previous = mount(source);
+    previous.dispatch({ selection: { anchor: source.length } });
+    const snapshot = captureEditorHistory(previous);
+    const restored = createEditorView({
+      doc: source, parent: document.body, restoreHistory: snapshot,
+      extensions: buildEditorExtensions({ ...required, readOnly: false, hostPageId: 'semantic-test' }),
+    });
+    views.push(restored);
+    expect(restored.state.selection.main.head).toBe(source.length);
+    restored.focus();
+    await vi.waitFor(() => expect(restored.state.selection.main.head).toBe('Before'.length));
+    expect(restored.state.doc.toString()).toBe(source);
+    expect(undoDepth(restored.state)).toBe(0);
+  });
+
+  it('parks an atom-only legacy note without fabricating a line or selection intent', async () => {
+    const view = mount(block);
+    view.focus();
+    await vi.waitFor(() => expect(view.root.activeElement).not.toBe(view.contentDOM));
+    expect(view.state.doc.toString()).toBe(block);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('does not let a queued native repair overwrite a newer semantic selection', async () => {
+    const view = mount(doc);
+    const inside = doc.indexOf(block) + 3;
+    view.focus();
+    view.dispatch({ selection: { anchor: inside }, userEvent: 'select' });
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, inside, inside))).toBe(true);
+    const expected = view.state.selection;
+    await Promise.resolve();
+    expect(view.state.selection.eq(expected)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('distinguishes folded interiors from native fold-boundary positions', () => {
+    const view = mount('# Heading\n\nHidden\n\n# Next\n\nVisible');
+    const from = view.state.doc.line(1).to, to = view.state.doc.toString().indexOf('Hidden') + 6;
+    view.dispatch({ effects: foldEffect.of({ from, to }) });
+    expect(obstructedRootTextCaret(view.state, from)).toBe(false);
+    expect(obstructedRootTextCaret(view.state, to)).toBe(false);
+    expect(obstructedRootTextCaret(view.state, from + 2)).toBe(true);
   });
 });
