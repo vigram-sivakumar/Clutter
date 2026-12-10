@@ -121,6 +121,11 @@ function buildGhostCell(sourceCell: Element | undefined, isHeaderCell: boolean, 
   const ghostCell = document.createElement('div');
   ghostCell.className = isHeaderCell ? 'cm-table-drag-ghost-cell cm-table-drag-ghost-cell--header' : 'cm-table-drag-ghost-cell';
   ghostCell.classList.toggle('cm-table-drag-ghost-cell--first-column', isFirstColumn);
+  // Clone only the source's semantic alignment class, never its handles.
+  for (const alignment of ['left', 'center', 'right']) {
+    const cls = 'cm-table-widget-align-' + alignment;
+    if (sourceCell?.classList.contains(cls)) ghostCell.classList.add(cls);
+  }
   const sourceWrapper = sourceCell?.querySelector(':scope > .cm-table-cell-wrapper');
   if (sourceWrapper) {
     ghostCell.innerHTML = sourceWrapper.innerHTML;

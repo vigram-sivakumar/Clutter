@@ -319,13 +319,10 @@ export function attachTableHandleOverlay(
     if (dragHoverSuppressed) {
       return;
     }
-    // Keep the active cell's pair stable even if the pointer passes over another cell.
-    // In particular, moving onto its header handle must not switch the row to 0.
-    if (engine.activeCell()) {
-      setVisibleColumn(selectedColumnFallback());
-      setVisibleRow(selectedRowFallback());
-      return;
-    }
+    // Hover takes precedence over the active-cell fallback. Entering a
+    // handle must not re-resolve it as its structural header/first cell
+    // and unexpectedly switch the other hovered axis.
+    if (event.target instanceof Element && event.target.closest(TABLE_HANDLE_CONTROL_SELECTOR)) return;
     const hovered = resolveHoveredCell(wrapper, event.target);
     if (!hovered) {
       setVisibleColumn(selectedColumnFallback());

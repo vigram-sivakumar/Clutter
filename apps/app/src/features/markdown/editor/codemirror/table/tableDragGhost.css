@@ -71,6 +71,7 @@
   padding: var(--space-6) var(--space-12);
   font-size: var(--text-md-body);
   line-height: var(--lh-md-body);
+  text-align: var(--cm-table-cell-text-align, left);
   border-bottom: var(--cm-table-border-thickness) solid
     var(--cm-table-border-color);
   border-right: var(--cm-table-border-thickness) solid

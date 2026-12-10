@@ -266,7 +266,7 @@
   padding: var(--space-6) var(--space-12);
   font-size: var(--text-md-body);
   line-height: var(--lh-md-body);
-  text-align: left;
+  text-align: var(--cm-table-cell-text-align, left);
   vertical-align: top;
 }
 
@@ -356,14 +356,23 @@
 .cm-editor .cm-table-wrapper .cm-table-cell-wrapper .cm-editor .cm-content {
   font-size: var(--text-md-body);
   line-height: var(--lh-md-body);
+  text-align: var(--cm-table-cell-text-align, left);
 }
 
-.cm-editor .cm-table-widget-align-center {
-  text-align: center;
+/* The model's alignment class defines one inherited value rather than
+ * competing with the higher-specificity default th/td rule. The static
+ * projection, active CM6 lines and drag ghost consume that same value. */
+.cm-table-widget-align-left {
+  --cm-table-cell-text-align: left;
 }
-
-.cm-editor .cm-table-widget-align-right {
-  text-align: right;
+.cm-table-widget-align-center {
+  --cm-table-cell-text-align: center;
+}
+.cm-table-widget-align-right {
+  --cm-table-cell-text-align: right;
+}
+.cm-editor .cm-table-wrapper .cm-table-cell-wrapper .cm-editor .cm-line {
+  text-align: var(--cm-table-cell-text-align, left);
 }
 
 /* Minimal, obvious rendering for `TableSelection` (tableSelection.ts) —

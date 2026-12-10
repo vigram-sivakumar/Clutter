@@ -282,7 +282,7 @@ describe('attachTableHandleOverlay — hover show/hide wiring', () => {
 });
 
 describe('active cell handles — real table engine wiring', () => {
-  it('keeps both active-cell handles visible during editing, selection and pointer movement, and clears them on close', () => {
+  it('shows hovered handles over the active-cell fallback, restores the fallback on leave, and clears on close', () => {
     const view = mountRootViewWithTable('| A | B | C |\n| --- | --- | --- |\n| d | e | f |\n| g | h | i |');
     const controller = view.plugin(tableCellEditor)!;
     const host = (row: number, col: number) => view.dom.querySelector<HTMLElement>(`[data-cell="${row},${col}"]`)!;
@@ -296,12 +296,23 @@ describe('active cell handles — real table engine wiring', () => {
     };
     controller.activate(0, { row: 2, col: 1 }, host(2, 1));
     assertHandles(2, 1);
-    host(0, 2).dispatchEvent(new Event('pointermove', { bubbles: true }));
-    assertHandles(2, 1);
+    host(1, 2).dispatchEvent(new Event('pointermove', { bubbles: true }));
+    assertHandles(1, 2);
+    expect(controller.nested!.dom.parentElement).toBe(host(2, 1));
+    const columnHit = host(0, 2).parentElement!.querySelector('.cm-table-column-handle-hit')!;
+    columnHit.dispatchEvent(new Event('pointermove', { bubbles: true }));
+    assertHandles(1, 2);
+    const rowHit = host(1, 0).parentElement!.querySelector('.cm-table-row-handle-hit')!;
+    rowHit.dispatchEvent(new Event('pointermove', { bubbles: true }));
+    assertHandles(1, 2);
     view.dom.querySelector('.cm-table-wrapper')!.dispatchEvent(new Event('pointerleave'));
     assertHandles(2, 1);
     controller.nested!.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     expect(controller.nested).toBeNull();
+    assertHandles(2, 1);
+    host(1, 0).dispatchEvent(new Event('pointermove', { bubbles: true }));
+    assertHandles(1, 0);
+    view.dom.querySelector('.cm-table-wrapper')!.dispatchEvent(new Event('pointerleave'));
     assertHandles(2, 1);
     host(2, 1).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
     assertHandles(2, 2);

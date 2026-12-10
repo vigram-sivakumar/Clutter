@@ -3530,3 +3530,26 @@ describe('shared axis controls', () => {
     expect(edit.dom.querySelector('.cm-table-selection-overlay')?.hasAttribute('data-axis')).toBe(false);
   });
 });
+
+describe('column alignment projection', () => {
+  it('updates all selected cells from the Markdown delimiter and restores classes on undo', () => {
+    const source = '| A | B | C |\n| --- | --- | --- |\n| a | b | c |';
+    const view = mount(source, false);
+    const controller = view.plugin(tableCellEditor)!;
+    expect(controller.selectAxis(0, {row:0,col:1}, 'column')).toBe(true);
+    expect(controller.resizeAxis(0, 'column', 1, 2)).toBe(true);
+    const selection = controller.currentAxisSelection()!;
+    expect(controller.axisCommand(selection,{kind:'setAlignment',col:1,count:2,alignment:'right'})).toBe(true);
+    expect(view.state.doc.toString()).toBe(source.replace('| --- | --- | --- |','| --- | ---: | ---: |'));
+    for (const row of Array.from(view.dom.querySelector('table')!.rows)) {
+      expect(row.cells[0]!.classList.contains('cm-table-widget-align-right')).toBe(false);
+      expect(row.cells[1]!.classList.contains('cm-table-widget-align-right')).toBe(true);
+      expect(row.cells[2]!.classList.contains('cm-table-widget-align-right')).toBe(true);
+    }
+    expect(controller.currentAxisSelection()).toEqual(selection);
+    expect(controller.axisMenuState(selection)?.columnAlignment).toBe('right');
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(view.dom.querySelector('.cm-table-widget-align-right')).toBeNull();
+  });
+});

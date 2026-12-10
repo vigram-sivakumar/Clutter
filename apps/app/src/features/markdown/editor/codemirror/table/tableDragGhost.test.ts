@@ -273,3 +273,20 @@ describe('createRowDragGhost', () => {
     expect(ghost.element.style.left).toBe(leftAfterCreate);
   });
 });
+
+describe('alignment projection in drag ghosts', () => {
+  it('preserves each source cell alignment for a multi-column group', () => {
+    const { wrapper, table } = buildTable(2, 3);
+    for (const row of Array.from(table.rows)) {
+      row.cells[1]!.classList.add('cm-table-widget-align-center');
+      row.cells[2]!.classList.add('cm-table-widget-align-right');
+    }
+    const ghost = createColumnDragGhost(wrapper, table, 1, 150, 150, 2);
+    const cells = Array.from(ghost.element.querySelectorAll('.cm-table-drag-ghost-cell'));
+    expect(cells).toHaveLength(4);
+    for (let index = 0; index < cells.length; index++) {
+      expect(cells[index]!.classList.contains(index % 2 === 0 ? 'cm-table-widget-align-center' : 'cm-table-widget-align-right')).toBe(true);
+    }
+    ghost.destroy();
+  });
+});
