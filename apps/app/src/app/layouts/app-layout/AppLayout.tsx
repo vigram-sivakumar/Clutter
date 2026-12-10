@@ -38,7 +38,7 @@ import { loadCoverImageBytes } from '../coverImageBytes';
 import { downloadResource } from '@shared/helpers/downloadResource';
 import { openExternalUrl } from '@shared/helpers/openExternalUrl';
 import { createResourceLocationActions } from '@app/layouts/resourceLocationActions';
-import type { ResourceOverlayState } from '@app/layouts/resourceOverlay';
+import { resolveOpenPdf, type ResourceOverlayState } from '@app/layouts/resourceOverlay';
 import { ImageOverlay, type ImageOverlayImage } from '@features/markdown/editor/codemirror/image/ImageOverlay';
 import { useToast } from '@components/toast/ToastProvider';
 import { archiveResourceWithUndo } from '@features/notes/helpers/archiveWithUndo';
@@ -175,6 +175,14 @@ export function AppLayout({
   // PageHost -> MarkdownEditor), replacing three independent owners with
   // one. See resourceOverlay.ts for the full shape/reasoning.
   const [resourceOverlay, setResourceOverlay] = useState<ResourceOverlayState>(null);
+  const openPdf = resolveOpenPdf(resourceOverlay, application.vault);
+  // Retire the opening intent when its resource disappears; re-adding a
+  // file must not reopen an overlay which was already closed by removal.
+  useEffect(() => {
+    if (resourceOverlay?.kind === 'pdf' && !openPdf) {
+      setResourceOverlay(current => current === resourceOverlay ? null : current);
+    }
+  }, [resourceOverlay, openPdf]);
 
   // Task collection display state and the selected tab live in TasksViewConfigStore.
   const subscribeTasksViewConfig = useCallback(
@@ -262,7 +270,7 @@ export function AppLayout({
         });
         return;
       case 'pdf':
-        setResourceOverlay({ kind: 'pdf', resource, actionsEnabled, archived: !actionsEnabled || undefined });
+        setResourceOverlay({ kind: 'pdf', resourceId: resource.id, actionsEnabled, archived: !actionsEnabled || undefined });
         return;
     }
   }
@@ -702,20 +710,21 @@ export function AppLayout({
         onClose={() => setCoverTarget(null)}
       />
       <PdfOverlay
-        resource={resourceOverlay?.kind === 'pdf' ? resourceOverlay.resource : null}
+        resource={openPdf?.resource ?? null}
+        resourceKey={openPdf?.resourceKey}
         onClose={closeResourceOverlay}
-        archived={resourceOverlay?.kind === 'pdf' ? resourceOverlay.archived : undefined}
+        archived={openPdf?.archived}
         onRestoreResource={
-          resourceOverlay?.kind === 'pdf' && resourceOverlay.archived && canRestoreResource(resourceOverlay.resource.id)
+          openPdf?.archived && canRestoreResource(openPdf.resource.id)
             ? restoreArchivedResource
             : undefined
         }
         onDeleteResource={
-          resourceOverlay?.kind === 'pdf' && resourceOverlay.archived ? askToDeleteResource : undefined
+          openPdf?.archived ? askToDeleteResource : undefined
         }
         resolveResourceUrl={(path) => application.resolveResourceImageUrl(path)}
         onArchiveResource={
-          resourceOverlay?.kind === 'pdf' && resourceOverlay.actionsEnabled
+          openPdf?.actionsEnabled
             ? (id) => {
                 closeResourceOverlay();
                 void archiveResourceWithUndo({ vault: application.vault, resourceOperations: application.resourceOperations, toast }, id);
@@ -723,22 +732,22 @@ export function AppLayout({
             : undefined
         }
         onRevealResourceInFinder={
-          resourceOverlay?.kind === 'pdf' && resourceOverlay.actionsEnabled
+          openPdf?.actionsEnabled
             ? revealResourceInFinder
             : undefined
         }
         onCopyResourcePath={
-          resourceOverlay?.kind === 'pdf' && resourceOverlay.actionsEnabled
+          openPdf?.actionsEnabled
             ? copyResourcePath
             : undefined
         }
         resourceMoveDestinations={
-          resourceOverlay?.kind === 'pdf' && resourceOverlay.actionsEnabled
+          openPdf?.actionsEnabled
             ? resourceMoveDestinations
             : undefined
         }
         onMoveResource={
-          resourceOverlay?.kind === 'pdf' && resourceOverlay.actionsEnabled
+          openPdf?.actionsEnabled
             ? (id, destinationFolderId) =>
                 void application.resourceOperations
             .moveResource(id, destinationFolderId)
@@ -746,7 +755,7 @@ export function AppLayout({
             : undefined
         }
         onCreateFolder={
-          resourceOverlay?.kind === 'pdf' && resourceOverlay.actionsEnabled
+          openPdf?.actionsEnabled
             ? createAssetFolder
             : undefined
         }

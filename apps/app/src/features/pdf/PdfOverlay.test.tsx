@@ -105,3 +105,20 @@ describe('PdfOverlay', () => {
     expect(document.querySelector('.image-overlay__img')).toBeNull();
   });
 });
+
+
+describe('PdfOverlay resource lifetime', () => {
+  it('preserves the viewer on equal identity and remounts for changed resource or URL', () => {
+    const onClose = vi.fn();
+    const resolveResourceUrl = (path: string) => 'app://' + path;
+    const { rerender } = render(<PdfOverlay resource={resource} resourceKey="r:0" onClose={onClose} resolveResourceUrl={resolveResourceUrl} />);
+    const first = screen.getByTestId('fake-pdf-viewer');
+    rerender(<PdfOverlay resource={{ ...resource }} resourceKey="r:0" onClose={onClose} resolveResourceUrl={resolveResourceUrl} />);
+    expect(screen.getByTestId('fake-pdf-viewer')).toBe(first);
+    rerender(<PdfOverlay resource={resource} resourceKey="r:1" onClose={onClose} resolveResourceUrl={resolveResourceUrl} />);
+    const second = screen.getByTestId('fake-pdf-viewer');
+    expect(second).not.toBe(first);
+    rerender(<PdfOverlay resource={{ ...resource, path: '/vault/moved.pdf' }} resourceKey="r:1" onClose={onClose} resolveResourceUrl={resolveResourceUrl} />);
+    expect(screen.getByTestId('fake-pdf-viewer')).not.toBe(second);
+  });
+});

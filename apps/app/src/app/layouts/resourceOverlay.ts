@@ -1,3 +1,5 @@
+import type { Vault } from '@core/vault/models/Vault';
+import { resourceContentKey } from './page/resolveResourceEmbed';
 import type { VaultResource } from '@core/vault/models/VaultResource';
 import type { ImageOverlayImage } from '@features/markdown/editor/codemirror/image/ImageOverlay';
 
@@ -18,8 +20,8 @@ import type { ImageOverlayImage } from '@features/markdown/editor/codemirror/ima
  * inside the currently-open page's own content, never for a Sidebar/Assets/
  * Archive resource click, which may not even relate to the active page.
  *
- * `pdf` carries the raw `VaultResource` and lets `PdfOverlay` resolve its
- * own loadable URL, since a PDF has no `alt`/`copyUrl`-shaped payload the
+ * `pdf` retains only the resource identity; the current Vault projection
+ * supplies the resource and observation key to PdfOverlay. A PDF has no `alt`/`copyUrl`-shaped payload the
  * way an image does. `actionsEnabled` is `false` only for an
  * already-archived resource's overlay (`openVaultResourceOverlay(resource,
  * { archived: true })`): unlike `ImageOverlay`, whose More Actions control
@@ -42,9 +44,20 @@ export type ResourceOverlayState =
     }
   | {
       readonly kind: 'pdf';
-      readonly resource: VaultResource;
+      readonly resourceId: string;
       readonly actionsEnabled: boolean;
       /** The file is archived (opened from the Archive): its viewer offers Restore and Delete only. */
       readonly archived?: boolean;
     }
   | null;
+
+/** Resolve the current PDF from the existing Vault authority, not the
+ * opening-time resource object. Never expand an opening-time action grant. */
+export function resolveOpenPdf(overlay: ResourceOverlayState, vault: Vault) {
+  if (overlay?.kind !== 'pdf') return null;
+  const resource = vault.getResource(overlay.resourceId);
+  if (!resource || resource.kind !== 'pdf') return null;
+  const archived = overlay.archived || vault.isResourceEffectivelyArchived(resource);
+  return { resource, resourceKey: resourceContentKey(vault, resource), archived,
+    actionsEnabled: overlay.actionsEnabled && !archived };
+}

@@ -9,6 +9,8 @@ import './PdfOverlay.css';
 
 export interface PdfOverlayProps {
   readonly resource: VaultResource | null;
+  /** Accepted local resource observation identity, independent of the transport URL. */
+  readonly resourceKey?: string;
   readonly onClose: () => void;
   /**
    * Turns the resource's own absolute path into a value pdfjs-dist can
@@ -65,6 +67,7 @@ export interface PdfOverlayProps {
  */
 export function PdfOverlay({
   resource,
+  resourceKey,
   onClose,
   resolveResourceUrl,
   onArchiveResource,
@@ -90,6 +93,7 @@ export function PdfOverlay({
     >
       {resource && url && (
         <PdfViewer
+          key={JSON.stringify([resource.id, url, resourceKey])}
           url={url}
           title={resource.name}
           resourceId={resource.id}
