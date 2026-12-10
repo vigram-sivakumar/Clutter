@@ -2117,6 +2117,41 @@ describe('unified root paste selection', () => {
 });
 
 describe('media resize handles retain pointer ownership against root frame selection', () => {
+  it.each(['markdown', 'wiki'] as const)('preserves semantic paint when resizing a selected %s image', kind => {
+    const source = kind === 'markdown' ? '![Photo](https://example.com/photo.jpg)' : '![[photo.jpg]]';
+    const view = mount(source, false, true, document.body, {
+      resolveEmbedImage: () => () => ({ status: 'image', url: 'https://example.com/photo.jpg', copyUrl: 'photo.jpg', alt: 'Photo' }),
+    });
+    expect(selectAtomicBlock(view, 0, source.length)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    const container = view.dom.querySelector<HTMLElement>('.cm-image-container')!;
+    const handle = container.querySelector<HTMLElement>('.cm-media-resize-handle--corner-right')!;
+    vi.spyOn(container, 'getBoundingClientRect').mockImplementation(() => new DOMRect(
+      40, 100, parseFloat(container.style.width) || 300, parseFloat(container.style.height) || 400));
+    const pointer = (type: string, x: number, y: number, buttons: number) =>
+      handle.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0,
+        buttons, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: x, clientY: y }));
+    try {
+      pointer('pointerdown', 340, 500, 1);
+      pointer('pointermove', 380, 525, 1);
+      expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+      expect(container.classList.contains('cm-block-range-selected')).toBe(true);
+      expect(container.hasAttribute('data-media-width-default')).toBe(false);
+      pointer('pointerup', 380, 525, 0);
+      expect(view.state.doc.toString()).toContain('340,425');
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+      expect(view.state.selection.main.from).toBe(0);
+      expect(view.state.selection.main.to).toBe(view.state.doc.length);
+      expect(undoDepth(view.state)).toBe(1);
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(source);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(redo(view)).toBe(true);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+    } finally { pointer('pointercancel', 380, 525, 0); }
+  });
+
   it.each(['markdown', 'wiki'] as const)('resizes a %s image without entering a semantic marquee', kind => {
     const source = kind === 'markdown' ? '![Photo](https://example.com/photo.jpg)' : '![[photo.jpg]]';
     const view = mount(source, false, true, document.body, {

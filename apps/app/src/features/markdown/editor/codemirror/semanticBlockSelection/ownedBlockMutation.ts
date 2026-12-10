@@ -6,7 +6,7 @@ import { atomicBlockOwnsSource, intersectsSemanticFold, selectedSemanticBlocks }
 /** Provenance from an existing validated model command. Not an exemption
  * from admission: validate the final composed source and selection. */
 export const ownedBlockMutation = Annotation.define<{
-  readonly kind: 'Table';
+  readonly kind: 'Table' | 'Image' | 'Embed';
   readonly before: { readonly from: number; readonly to: number; readonly source: string };
   readonly after: { readonly from: number; readonly to: number; readonly source: string };
 }>();

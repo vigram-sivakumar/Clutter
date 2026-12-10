@@ -15,9 +15,30 @@
   position: relative;
   isolation: isolate;
 }
+/* The semantic root hides native selection entirely. Its image halo
+ * is the only tint and needs no opaque surface behind rounded pixels.
+ * Native text ranges may still intersect noncanonical image occurrences:
+ * mask the rectangular native paint behind the actual visible image,
+ * including its corner cutouts. Do not clip the image's halo or controls.
+ * Default-width overhang is derived from the same live CSS variables as
+ * the image button; custom width/resize removes that overhang. */
 .cm-editor .cm-image-container.cm-block-range-selected {
-  /* Working image containers otherwise have a transparent background. */
   background-color: var(--surface-primary);
+}
+.cm-editor[data-semantic-block-paint='native']
+  > .cm-scroller > .cm-content > .cm-line > .cm-image-container.cm-block-range-selected::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(-1 * var(--md-image-visual-start, 0px));
+  inset-inline-end: calc(-1 * var(--md-image-visual-end, 0px));
+  background: var(--surface-primary);
+  pointer-events: none;
+  z-index: -1;
+}
+.cm-editor[data-semantic-block-paint='semantic']
+  > .cm-scroller > .cm-content > .cm-line > .cm-image-container.cm-block-range-selected {
+  background-color: transparent;
 }
 
 /* One tint on the rendered object, including opaque media and table

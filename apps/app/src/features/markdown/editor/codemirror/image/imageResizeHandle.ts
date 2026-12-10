@@ -7,6 +7,10 @@ import {
   measureBox,
 } from '../mediaPresentation/mediaLayoutStyle';
 import { presentationOnlyEdit } from './imageUiState';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { atomicBlockForSource, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
+import { ownedBlockMutation } from '../semanticBlockSelection/ownedBlockMutation';
+import { isolateHistory } from '@codemirror/commands';
 
 /**
  * Custom pointer-driven resize, replacing the browser's native CSS
@@ -170,9 +174,30 @@ export function attachImageResizeHandle(
         return;
       }
 
+      // A presentation commit on a selected canonical image must keep
+      // semantic paint ownership. Otherwise the mapped native range
+      // survives while semantic mode clears, exposing square CM6 paint.
+      const state = view.state;
+      const from = Number(container.dataset.blockRangeFrom);
+      const source = { from, to };
+      const block = inSemanticBlockMode(state) && Number.isInteger(from) &&
+        from >= 0 && from < to && to <= state.doc.length
+        ? atomicBlockForSource(state, source) : null;
+      const selected = block && (block.kind === 'Image' || block.kind === 'Embed') &&
+        selectedSemanticBlocks(state)?.includes(block) &&
+        changes.from >= from && changes.to <= to;
+      const changeSet = state.changes(changes);
+      const end = changeSet.mapPos(to, 1);
+      const provenance = selected && block && (block.kind === 'Image' || block.kind === 'Embed')
+        ? ownedBlockMutation.of({
+          kind: block.kind,
+          before: { ...source, source: state.sliceDoc(from, to) },
+          after: { from, to: end, source: changeSet.apply(state.doc).sliceString(from, end) },
+        }) : undefined;
       view.dispatch({
         effects: [presentationOnlyEdit.of(null)],
         changes,
+        ...(provenance ? { annotations: [provenance, isolateHistory.of('full')] } : {}),
       });
     };
 
