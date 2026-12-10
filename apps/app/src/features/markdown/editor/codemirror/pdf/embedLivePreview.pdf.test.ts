@@ -29,6 +29,7 @@ const pdfjsMock = vi.hoisted(() => ({
     shouldFail: false,
     numPages: 1,
     pageGate: null as ((pageNumber: number) => Promise<void>) | null,
+    documentGate: null as ((url: string) => Promise<void>) | null,
   },
 }));
 
@@ -54,7 +55,8 @@ vi.mock('pdfjs-dist', () => ({
           }),
           destroy: vi.fn(),
         });
-    return { promise, destroy: vi.fn() };
+    const gate = pdfjsMock.state.documentGate?.(url);
+    return { promise: gate ? Promise.all([gate, promise]).then(([, doc]) => doc) : promise, destroy: vi.fn() };
   }),
   OutputScale: class {
     sx = 1;
@@ -1426,5 +1428,55 @@ describe('PDF recovery and page publication', () => {
       await flush();
       expect(embed.querySelector('canvas')).not.toBeNull();
     } finally { pdfjsMock.state.pageGate = null; pdfjsMock.state.numPages = 1; view.destroy(); }
+  });
+});
+
+
+describe('superseded PDF document publication', () => {
+  it.each(['resolve', 'reject'] as const)('ignores a retired document that later %ss', async outcome => {
+    let resourceKey = 'pdf:0';
+    let resolveOld!: () => void;
+    let rejectOld!: (error: Error) => void;
+    const oldGate = new Promise<void>((resolve, reject) => { resolveOld = resolve; rejectOld = reject; });
+    const url = 'asset://localhost/%2Fvault%2Frace.pdf';
+    pdfjsMock.state.shouldFail = false;
+    pdfjsMock.state.numPages = 1;
+    pdfjsMock.state.documentGate = request => request === url + '?clutter_media_revision=pdf%3A0'
+      ? oldGate : Promise.resolve();
+    const view = mountView('![[race.pdf]]',
+      imageResolverFor({ 'race.pdf': { status: 'non-image' } }),
+      () => ({ status: 'pdf', url, title: 'race', path: 'race.pdf', resourceId: 'race', resourceKey }));
+    try {
+      await flush();
+      const original = getPdfEmbed(view)!;
+      expect(original).not.toBeNull();
+      expect(original.querySelector('canvas')).toBeNull();
+      resourceKey = 'pdf:1';
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      await flush();
+      await flush();
+      const replacement = getPdfEmbed(view)!;
+      expect(replacement).not.toBe(original);
+      expect(replacement.querySelector('canvas')?.dataset.pdfPainted).toBe('true');
+      if (outcome === 'resolve') resolveOld();
+      else rejectOld(new Error('retired document failure'));
+      await flush();
+      await flush();
+      expect(getPdfEmbed(view)).toBe(replacement);
+      expect(replacement.querySelector('canvas')?.dataset.pdfPainted).toBe('true');
+      expect(view.dom.querySelector('.cm-invalid-embed')).toBeNull();
+      expect(view.state.doc.toString()).toBe('![[race.pdf]]');
+      const count = pdfjsMock.state.getDocumentUrls.filter(request =>
+        request === url + '?clutter_media_revision=pdf%3A1').length;
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      await flush();
+      expect(getPdfEmbed(view)).toBe(replacement);
+      expect(pdfjsMock.state.getDocumentUrls.filter(request =>
+        request === url + '?clutter_media_revision=pdf%3A1')).toHaveLength(count);
+    } finally {
+      resolveOld();
+      pdfjsMock.state.documentGate = null;
+      view.destroy();
+    }
   });
 });
