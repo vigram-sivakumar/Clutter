@@ -1,27 +1,11 @@
 import { invertedEffects, isolateHistory } from '@codemirror/commands';
-import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { applySemanticSelection, inSemanticBlockMode, nearestSemanticTextEdge, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
-import { selectedSemanticBlocks } from './semanticBlockRanges';
+import { concealedMediaSources } from '../blockRangeSelection';
 import { lastSelectionOwnerTransaction } from '../selectionTransactionOrdering';
-import { semanticSelectionTransition, type SemanticHistoryMember } from './semanticHistoryIntent';
+import { semanticSelectionTransition, semanticHistoryProof, matchesSemanticHistoryProof } from './semanticHistoryIntent';
 export { semanticSelectionTransition } from './semanticHistoryIntent';
-
-function proof(state: EditorState, selection: EditorSelection | null): readonly SemanticHistoryMember[] | undefined {
-  if (!selection || !ensureSyntaxTree(state, state.doc.length, 100)) return undefined;
-  return selectedSemanticBlocks(state, selection)?.map(unit => ({
-    ...unit, source: state.sliceDoc(unit.from, unit.to),
-  }));
-}
-
-function replaySelection(state: EditorState, selection: EditorSelection, expected: readonly SemanticHistoryMember[] | undefined): boolean {
-  if (!expected?.length || selection.ranges.some(range => range.from < 0 || range.to > state.doc.length)) return false;
-  const actual = proof(state, selection);
-  return !!actual && actual.length === expected.length &&
-    actual.every((unit, i) => unit.from === expected[i]!.from && unit.to === expected[i]!.to &&
-      unit.kind === expected[i]!.kind && unit.source === expected[i]!.source);
-}
 
 function clearInvalidReplay(view: EditorView): void {
   const state = view.state;
@@ -60,7 +44,7 @@ export const semanticBlockHistory = [
     const before = inSemanticBlockMode(tr.startState) ? tr.startState.selection : null;
     const after = inSemanticBlockMode(tr.state) ? tr.newSelection : null;
     if (!before && !after) return [];
-    const beforeProof = proof(tr.startState, before), afterProof = proof(tr.state, after);
+    const beforeProof = semanticHistoryProof(tr.startState, before), afterProof = semanticHistoryProof(tr.state, after);
     return [semanticSelectionTransition.of({
       before: beforeProof ? before : null, after: afterProof ? after : null, beforeProof, afterProof,
     })];
@@ -71,12 +55,15 @@ export const semanticBlockHistory = [
         (!tr.isUserEvent('undo') && !tr.isUserEvent('redo'))) return;
     const recorded = tr.effects.find(effect => effect.is(semanticSelectionTransition));
     if (!recorded?.is(semanticSelectionTransition)) {
-      // Older or unrelated history may have no semantic record. Do not
-      // manufacture new intent from a native history range. If replay
-      // began in semantic mode, neutralize a concealed/invalid caret.
-      if (tr.docChanged && inSemanticBlockMode(tr.startState) &&
-          (!update.state.selection.main.empty ||
-            !safeTextPosition(update.state, update.state.selection.main.head))) clearInvalidReplay(update.view);
+      // Ordinary source-edit history also bypasses filters. Admit the
+      // final projection, not just the previous semantic flag. A genuinely
+      // revealed or pending-first-leave source remains editable. Table
+      // bookmark replay keeps its separate existing focus owner.
+      const main = update.state.selection.main;
+      if (tr.docChanged && ((main.empty &&
+          concealedMediaSources(update.state, main.head, main.head).length > 0) ||
+          (inSemanticBlockMode(tr.startState) &&
+            (!main.empty || !safeTextPosition(update.state, main.head))))) clearInvalidReplay(update.view);
       return;
     }
     const { after, afterProof, afterInvalidated } = recorded.value;
@@ -84,9 +71,10 @@ export const semanticBlockHistory = [
       clearInvalidReplay(update.view);
       return;
     }
-    // Undo/redo bypasses filters. Re-admit the exact recorded selection
-    // without scrolling, focusing a widget, or appending a history step.
-    if (after && replaySelection(update.state, after, afterProof)) {
+    // The state reducer admits exact native replay before view updates.
+    // Only use the existing fallback when CM6 restored different ranges.
+    if (after && matchesSemanticHistoryProof(update.state, after, afterProof)) {
+      if (inSemanticBlockMode(update.state) && update.state.selection.eq(after)) return;
       if (applySemanticSelection(update.view, after, 'preserve', false)) return;
       clearInvalidReplay(update.view);
     } else if (after) clearInvalidReplay(update.view);
