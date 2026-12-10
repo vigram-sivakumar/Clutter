@@ -207,21 +207,34 @@ function renderedAtomic(state: EditorState, block: SemanticBlockRange): boolean 
 }
 
 function pointerBlockPromotion(state: EditorState, selection: EditorSelection): EditorSelection | null | undefined {
-  const { main, ranges } = selection;
-  if (ranges.length !== 1 || main.empty) return undefined;
   const blocks = logicalSemanticBlocks(state);
   if (!blocks) return undefined;
-  const touched = blocks.filter(block => block.from <= main.to && block.to >= main.from);
-  // Fences are text while both endpoints stay inside the same fence.
-  // Touching a fence from outside (or leaving it in either direction)
-  // promotes the entire canonical span, just like a rendered atom.
-  const crossesFence = touched.some(block => block.kind === 'FencedCode' &&
-    (main.from < block.from || main.to > block.to));
-  if (!crossesFence && !touched.some(block => renderedAtomic(state, block))) return undefined;
-  const first = touched[0]!, last = touched[touched.length - 1]!;
-  return main.anchor <= main.head
-    ? semanticBlockSpan(state, first.from, last.from)
-    : semanticBlockSpan(state, last.from, first.from);
+  let promotes = false;
+  const ranges = selection.ranges.map(range => {
+    if (range.empty) return range;
+    const touched = blocks.filter(block => block.from <= range.to && block.to >= range.from);
+    // Fences remain native text while both endpoints stay inside the
+    // same fence. Crossing its edge or a concealed atom promotes a range.
+    const crossesFence = touched.some(block => block.kind === 'FencedCode' &&
+      (range.from < block.from || range.to > block.to));
+    if (!crossesFence && !touched.some(block => renderedAtomic(state, block))) return range;
+    promotes = true;
+    const first = touched[0]!, last = touched[touched.length - 1]!;
+    const span = range.anchor <= range.head
+      ? semanticBlockSpan(state, first.from, last.from)
+      : semanticBlockSpan(state, last.from, first.from);
+    return span?.main ?? null;
+  });
+  if (!promotes) return undefined;
+  if (ranges.some(range => range === null || range.empty)) return null;
+  const promoted = EditorSelection.create(ranges.map(range => range!), selection.mainIndex);
+  // Native EditorSelection has one global semantic intent. Don't turn an
+  // unrelated partial text range into whole blocks, select a parked
+  // caret, or merge disjoint ranges as an accidental side effect.
+  if (promoted.ranges.length !== ranges.length || promoted.mainIndex !== selection.mainIndex ||
+      promoted.ranges.some((range, index) => !range.eq(ranges[index]!)) ||
+      !selectedSemanticBlocks(state, promoted)) return null;
+  return promoted;
 }
 
 const selectionBindings: readonly KeyBinding[] = [
@@ -272,7 +285,7 @@ export function semanticBlockSelection(editable = true): Extension {
       if (!tr.docChanged && tr.selection && tr.isUserEvent('select.pointer') &&
           !tr.effects.some(effect => effect.is(setSemanticBlockMode))) {
         const promoted = pointerBlockPromotion(tr.startState, tr.selection);
-        if (promoted === null) return []; // protected fold: refuse unsafe widening
+        if (promoted === null) return []; // protected fold or mixed intent: refuse unsafe widening
         if (promoted) return [tr, { selection: promoted, effects: setSemanticBlockMode.of(true), sequential: true }];
       }
       // Trusted host sync and visibility-only fold reconciliation also
