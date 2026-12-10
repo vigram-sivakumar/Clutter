@@ -8,6 +8,7 @@
 - [Keyboard, indentation and folding](keyboard-and-folding.md)
 - [Detailed list-item contract and decision history](list-item-contract.md)
 - [Production table engine](tables.md)
+- [Table axis-range selection — implementation contract and readiness](table-axis-range-selection.md)
 - [Table selection and clipboard decision record](table-selection-and-clipboard.md)
 - [Global clipboard architecture investigation and implementation ledger](clipboard-architecture.md)
 - [Inline live preview](inline-preview.md)
