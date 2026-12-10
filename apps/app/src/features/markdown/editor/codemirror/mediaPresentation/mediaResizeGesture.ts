@@ -49,8 +49,10 @@ export function attachMediaResizeGesture(handle: HTMLElement, container: HTMLEle
   handle.addEventListener('pointerdown', event => {
     if (event.button !== 0 || view.state.readOnly || view.composing ||
         !container.contains(handle)) return;
-    const source = liveMediaActionSource(view, container);
-    if (!source || source.to !== getTo()) return;
+    const resolved = liveMediaActionSource(view, container);
+    if (!resolved || resolved.to !== getTo()) return;
+    // Preserve the narrowed snapshot in the hoisted gesture callbacks.
+    const source: MediaSource = resolved;
     event.preventDefault();
     event.stopPropagation();
     const doc = container.ownerDocument;
