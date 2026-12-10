@@ -1,5 +1,5 @@
 import { completionStatus } from '@codemirror/autocomplete';
-import { foldedRanges } from '@codemirror/language';
+import { enclosingFold } from './fold/foldSemantics';
 import { EditorSelection, Facet, Prec, type Line, type SelectionRange } from '@codemirror/state';
 import { keymap, type Command, type EditorView } from '@codemirror/view';
 import { concealedMediaSources } from './blockRangeSelection';
@@ -53,12 +53,6 @@ function policyAt(view: EditorView, line: Line, direction: CaretDirection, origi
   return null;
 }
 
-function isInsideFold(view: EditorView, pos: number): boolean {
-  let hidden = false;
-  foldedRanges(view.state).between(pos, pos, (from, to) => { if (from < pos && pos < to) hidden = true; });
-  return hidden;
-}
-
 /** Use the existing CM6 vertical motion implementation with a larger
  * distance across skipped visual blocks, preserving its goal column.
  * The physical line is a guard against overshooting a short or
@@ -95,7 +89,7 @@ function navigateBoundary(view: EditorView, origin: number, direction: CaretDire
   if (!skipped && !vertical && origin !== (forward ? line.to : line.from)) return false;
   for (let n = line.number + step; n >= 1 && n <= state.doc.lines; n += step) {
     const next = state.doc.line(n);
-    if (skipped && isInsideFold(view, forward ? next.from : next.to)) continue;
+    if (skipped && enclosingFold(state, forward ? next.from : next.to)) continue;
     const policy = policyAt(view, next, direction, origin);
     if (policy?.kind === 'skip') {
       // Do not jump out of the middle of a wrapped editable line.
@@ -114,7 +108,7 @@ function navigateBoundary(view: EditorView, origin: number, direction: CaretDire
       : vertical && !leaveToText
         ? verticalLanding(view, next, forward)
         : EditorSelection.cursor(forward ? next.from : next.to);
-    if (isInsideFold(view, selection.head)) continue;
+    if (enclosingFold(state, selection.head)) continue;
     if (leaveToText) leaveToText(selection);
     else view.dispatch({ selection: EditorSelection.create([selection]), scrollIntoView: true, userEvent: 'select.keyboard' });
     return true;

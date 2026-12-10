@@ -86,3 +86,22 @@ export function findFold(state: EditorState, from: number, to: number): FoldRang
   });
   return found;
 }
+
+/**
+ * The exact same point-containment test `@codemirror/language`'s own
+ * private `clearTouchedFolds` uses (`a < pos && b > pos` — strictly
+ * inside, exclusive of both boundaries) confirmed against the installed
+ * `@codemirror/language@6.12.4` source. Landing exactly *at* a fold's
+ * own `from`/`to` is not "inside" it by this same definition either
+ * there or here — both files agree a boundary position is a legitimate
+ * place for the caret to rest without side effects.
+ */
+export function enclosingFold(state: EditorState, pos: number): { from: number; to: number } | null {
+  let found: { from: number; to: number } | null = null;
+  foldedRanges(state).between(pos, pos, (from, to) => {
+    if (from < pos && to > pos) {
+      found = { from, to };
+    }
+  });
+  return found;
+}

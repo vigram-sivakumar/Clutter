@@ -66,13 +66,16 @@ function isBlankSourceLine(view: EditorView, line: HTMLElement): boolean {
  * may select it on a blank-area click. The widget's live source span
  * must resolve to that exact canonical block, not its enclosing list
  * or paragraph. Explicit source editing remains native. */
-function mediaBlockInLine(view: EditorView, line: HTMLElement): SemanticBlockRange | null {
-  const media = line.querySelector<HTMLElement>(
-    ':scope > ' + MEDIA_BLOCK_RANGE_SELECTOR);
-  const source = media && concealedMediaSource(view, media);
+function mediaBlockForElement(view: EditorView, media: HTMLElement): SemanticBlockRange | null {
+  const source = concealedMediaSource(view, media);
   if (!source) return null;
   if (!semanticBlocks(view.state)) forceParsing(view, view.state.doc.length, 100);
   return atomicBlockForSource(view.state, source);
+}
+
+function mediaBlockInLine(view: EditorView, line: HTMLElement): SemanticBlockRange | null {
+  const media = line.querySelector<HTMLElement>(':scope > ' + MEDIA_BLOCK_RANGE_SELECTOR);
+  return media ? mediaBlockForElement(view, media) : null;
 }
 
 /**
@@ -212,10 +215,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       // The image itself is a button; its single/double click already
       // selects/opens the atom. All other controls keep their own gesture.
       if (control && !control.matches('.cm-image-button')) return;
-      const source = concealedMediaSource(view, media);
-      if (!source) return;
-      if (!semanticBlocks(view.state)) forceParsing(view, view.state.doc.length, 100);
-      block = atomicBlockForSource(view.state, source);
+      block = mediaBlockForElement(view, media);
     } else {
       const table = target.closest<HTMLElement>('.cm-table-widget');
       if (!table || !ownsBlockRangeElement(view, table) || control ||

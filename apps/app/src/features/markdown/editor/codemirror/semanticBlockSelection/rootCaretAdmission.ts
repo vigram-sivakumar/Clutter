@@ -2,6 +2,7 @@ import { foldedRanges } from '@codemirror/language';
 import { EditorSelection, Transaction, type EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { concealedMediaSources } from '../blockRangeSelection';
+import { enclosingFold } from '../fold/foldSemantics';
 import { embedObjectSelectionField } from '../embed/embedObjectSelection';
 import { tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { snapStructuralSeparatorPosition, tableAtCaret } from '../table/tableRootSelectionSnap';
@@ -25,10 +26,7 @@ function ordinaryRootSelection(state: EditorState): boolean {
  * Tables and structural separators retain their existing focus owner. */
 export function obstructedRootTextCaret(state: EditorState, position: number): boolean {
   const concealed = concealedMediaSources(state, position, position).length > 0;
-  let insideFold = false;
-  foldedRanges(state).between(position, position, (from, to) => {
-    if (from < position && position < to) insideFold = true;
-  });
+  const insideFold = enclosingFold(state, position) !== null;
   return (concealed || insideFold) && !tableAtCaret(state, position) &&
     !isStructuralSeparatorAt(state, position);
 }

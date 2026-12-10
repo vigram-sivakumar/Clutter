@@ -5,6 +5,7 @@ import type { EditorView } from '@codemirror/view';
 
 import { createEditorView } from '../createEditorView';
 import { markdownLanguageExtension } from '../markdownLanguage';
+import { enclosingFold } from './foldSemantics';
 
 function mount(doc: string): EditorView {
   const parent = document.createElement('div');
@@ -99,6 +100,25 @@ describe('foldSemanticsKeymap — closes the native foldable() fallback loophole
     pressFoldShortcut(view, '[');
 
     expect(foldedRangeList(view)).toHaveLength(1);
+  });
+
+  it('shares strict fold containment without treating the two boundaries as hidden', () => {
+    const view = mount('# Heading\nbody text');
+    try {
+      view.dispatch({ selection: { anchor: 2 } });
+      expect(enclosingFold(view.state, 0)).toBeNull();
+      pressFoldShortcut(view, '[');
+      const range = foldedRangeList(view)[0]!;
+      expect(range).toBeDefined();
+      expect(enclosingFold(view.state, range.from)).toBeNull();
+      expect(enclosingFold(view.state, range.from + 1)).toEqual(range);
+      expect(enclosingFold(view.state, range.to)).toBeNull();
+      pressFoldShortcut(view, ']');
+      expect(enclosingFold(view.state, range.from + 1)).toBeNull();
+    } finally {
+      view.destroy();
+      view.dom.parentElement?.remove();
+    }
   });
 
   it('Ctrl-Shift-] (unfoldCode) unfolds a fold at the cursor', () => {

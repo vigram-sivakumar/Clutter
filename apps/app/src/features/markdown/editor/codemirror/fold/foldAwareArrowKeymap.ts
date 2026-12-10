@@ -1,6 +1,7 @@
 import { foldedRanges } from '@codemirror/language';
-import { EditorSelection, type EditorState, type SelectionRange } from '@codemirror/state';
+import { EditorSelection, type SelectionRange } from '@codemirror/state';
 import { Direction, type Command, type EditorView, type KeyBinding } from '@codemirror/view';
+import { enclosingFold } from './foldSemantics';
 
 /**
  * Makes ArrowLeft/ArrowRight treat a folded range as a single unit to step
@@ -39,25 +40,6 @@ import { Direction, type Command, type EditorView, type KeyBinding } from '@code
  * parallel reimplementation that could subtly drift from upstream's own
  * bidi/goal-column/multi-cursor handling.
  */
-
-/**
- * The exact same point-containment test `@codemirror/language`'s own
- * private `clearTouchedFolds` uses (`a < pos && b > pos` — strictly
- * inside, exclusive of both boundaries) confirmed against the installed
- * `@codemirror/language@6.12.4` source. Landing exactly *at* a fold's
- * own `from`/`to` is not "inside" it by this same definition either
- * there or here — both files agree a boundary position is a legitimate
- * place for the caret to rest without side effects.
- */
-function enclosingFold(state: EditorState, pos: number): { from: number; to: number } | null {
-  let found: { from: number; to: number } | null = null;
-  foldedRanges(state).between(pos, pos, (from, to) => {
-    if (from < pos && to > pos) {
-      found = { from, to };
-    }
-  });
-  return found;
-}
 
 /** `@codemirror/commands`' own private `rangeEnd` — a non-empty selection collapses to one end on a plain (non-extending) arrow press, never steps further; confirmed against the installed `@codemirror/commands@6.11.0` source (`cursorByChar`'s own `range.empty ? view.moveByChar(...) : rangeEnd(...)` branch) so this file's fold-skip logic sees the exact same starting point that command already would. */
 function rangeEnd(range: SelectionRange, forward: boolean): SelectionRange {

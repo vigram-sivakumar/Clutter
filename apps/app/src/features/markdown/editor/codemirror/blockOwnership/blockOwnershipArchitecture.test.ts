@@ -67,6 +67,19 @@ describe('document block ownership layering', () => {
     }
   });
 
+  it('shares strict fold containment and media pointer source resolution', () => {
+    expect(code('../fold/foldSemantics.ts')).toContain('export function enclosingFold(');
+    for (const path of ['../fold/foldAwareArrowKeymap.ts', '../caretNavigation.ts',
+      '../semanticBlockSelection/rootCaretAdmission.ts']) {
+      expect(code(path)).toContain('enclosingFold(state,');
+    }
+    expect(code('../semanticBlockSelection/semanticBlockRanges.ts')).toContain('foldFrom <= to && foldTo > from');
+    const pointer = code('../semanticBlockSelection/semanticBlockMouseSelection.ts');
+    expect(pointer.split('concealedMediaSource(view, media)').length).toBe(2);
+    expect(pointer.split('mediaBlockForElement(view, media)').length).toBe(3);
+    expect(pointer).toContain('atomicBlockForSource(view.state, source)');
+  });
+
   it('uses one replacement-kind fact for geometry, paint and pointer admission', () => {
     for (const name of ['semanticBlockGeometry', 'semanticBlockPaint', 'semanticBlockMouseSelection']) {
       const source = code('../semanticBlockSelection/' + name + '.ts');
