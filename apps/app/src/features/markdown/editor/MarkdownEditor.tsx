@@ -670,7 +670,6 @@ export const MarkdownEditor = forwardRef<
   const handleInsertRowBelowFromMenu = () => engineMenuAction((index, count) => ({ kind: 'insertRow', index: index + count, count }));
   const handleInsertColumnLeftFromMenu = () => engineMenuAction((index, count) => ({ kind: 'insertColumn', index, count }));
   const handleInsertColumnRightFromMenu = () => engineMenuAction((index, count) => ({ kind: 'insertColumn', index: index + count, count }));
-  const handleFormatTableFromMenu = () => engineMenuAction(() => ({ kind: 'format' }));
   const handleDeleteRowFromMenu = () => engineMenuAction((index, count) => ({ kind: 'deleteRow', index, count }));
   const handleDeleteColumnFromMenu = () => engineMenuAction((index, count) => ({ kind: 'deleteColumn', index, count }));
   const handleSetColumnAlignmentFromMenu = (alignment: TableColumnAlignment) =>
@@ -1850,7 +1849,6 @@ export const MarkdownEditor = forwardRef<
         onDeleteRow={handleDeleteRowFromMenu}
         onDeleteColumn={handleDeleteColumnFromMenu}
         deletesTable={tableAxisMenuState?.deletesTable ?? false}
-        onFormatTable={handleFormatTableFromMenu}
         suppressReturnFocusRef={tableHandleMenuSuppressReturnFocusRef}
       />
       <FencedCodeActionsMenu

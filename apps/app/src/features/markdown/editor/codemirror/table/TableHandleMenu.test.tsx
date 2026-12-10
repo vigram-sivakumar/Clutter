@@ -60,8 +60,7 @@ function renderMenu(
       | 'onMoveColumnLeft'
       | 'onMoveColumnRight'
       | 'onDeleteRow'
-      | 'onDeleteColumn'
-      | 'onFormatTable',
+      | 'onDeleteColumn',
       () => void
     >
   > & {
@@ -87,7 +86,6 @@ function renderMenu(
   const onInsertColumnRight = overrides.onInsertColumnRight ?? vi.fn();
   const onDeleteRow = overrides.onDeleteRow ?? vi.fn();
   const onDeleteColumn = overrides.onDeleteColumn ?? vi.fn();
-  const onFormatTable = overrides.onFormatTable ?? vi.fn();
   const onSetColumnAlignment = overrides.onSetColumnAlignment ?? vi.fn();
   // `??` would collapse an explicitly-passed `null` (testing the "cannot be
   // resolved" case) back to the default — `in` distinguishes "not passed at
@@ -120,7 +118,6 @@ function renderMenu(
         columnAlignment={columnAlignment}
         onDeleteRow={onDeleteRow}
         onDeleteColumn={onDeleteColumn}
-        onFormatTable={onFormatTable}
         suppressReturnFocusRef={suppressReturnFocusRef}
       />
     );
@@ -143,7 +140,6 @@ function renderMenu(
     onInsertColumnRight,
     onDeleteRow,
     onDeleteColumn,
-    onFormatTable,
   };
 }
 
@@ -207,22 +203,15 @@ describe('TableHandleMenu — "Delete row"/"Delete column" wiring', () => {
   });
 });
 
-describe('TableHandleMenu — "Format table" wiring', () => {
-  it('lists Format table for both a row and a column selection', () => {
-    renderMenu({ kind: 'row', tableFrom: 0, rowIndex: 1 });
-    expect(findMenuItem('Format table')).not.toBeNull();
-  });
-
-  it('clicking "Format table" calls onFormatTable for a row selection', () => {
-    const handlers = renderMenu({ kind: 'row', tableFrom: 0, rowIndex: 1 });
-    fireEvent.click(findMenuItem('Format table')!);
-    expect(handlers.onFormatTable).toHaveBeenCalledTimes(1);
-  });
-
-  it('clicking "Format table" calls onFormatTable for a column selection', () => {
-    const handlers = renderMenu({ kind: 'column', tableFrom: 0, columnIndex: 0 });
-    fireEvent.click(findMenuItem('Format table')!);
-    expect(handlers.onFormatTable).toHaveBeenCalledTimes(1);
+describe('TableHandleMenu — source formatting is not a menu action', () => {
+  it.each([
+    { kind: 'row', tableFrom: 0, rowIndex: 1 },
+    { kind: 'column', tableFrom: 0, columnIndex: 0 },
+    { kind: 'row', tableFrom: 0, rowIndex: 0, rangeEnd: 1 },
+    { kind: 'column', tableFrom: 0, columnIndex: 0, rangeEnd: 1 },
+  ] as const)('does not expose Format table for $kind selection', selection => {
+    renderMenu(selection);
+    expect(findMenuItem('Format table')).toBeNull();
   });
 });
 

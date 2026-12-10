@@ -118,15 +118,6 @@ export interface TableHandleMenuProps {
   readonly onDeleteRow: () => void;
   /** Symmetric to `onDeleteRow`, for "Delete column" (`deleteColumnSelection`). */
   readonly onDeleteColumn: () => void;
-  /**
-   * "Format table" — routes through the table engine's validated format
-   * command, the table-wide analogue of `FencedCodeActionsMenu`'s
-   * own "Format code" (same manual-trigger-only model, same `brush` icon).
-   * Table-wide, not row/column-scoped — appears identically in both the row
-   * and column handle menus, since it acts on the whole table regardless of
-   * which axis is currently selected.
-   */
-  readonly onFormatTable: () => void;
   readonly deletesTable?: boolean;
   /**
    * Set to `true` immediately before this menu closes via an *external*
@@ -184,13 +175,8 @@ function buildRowItems(
     },
     { id: 'clear', label: 'Clear contents', icon: 'dismiss' },
     {
-      id: 'format',
-      label: 'Format table',
-      icon: 'brush',
-      separatorBefore: true,
-    },
-    {
       id: 'delete',
+      separatorBefore: true,
       label: deletesTable ? 'Delete table' : count === 1 ? 'Delete row' : `Delete ${count} rows`,
       icon: 'trash',
       variant: 'danger',
@@ -257,13 +243,8 @@ function buildColumnItems(
     },
     { id: 'clear', label: 'Clear contents', icon: 'dismiss' },
     {
-      id: 'format',
-      label: 'Format table',
-      icon: 'brush',
-      separatorBefore: true,
-    },
-    {
       id: 'delete',
+      separatorBefore: true,
       label: deletesTable ? 'Delete table' : count === 1 ? 'Delete column' : `Delete ${count} columns`,
       icon: 'trash',
       variant: 'danger',
@@ -289,7 +270,6 @@ function buildColumnItems(
  *   Center
  *   Right
  * ───────────────
- * Format table
  * Delete row / Delete column
  * ```
  *
@@ -343,7 +323,6 @@ export function TableHandleMenu({
   columnAlignment,
   onDeleteRow,
   onDeleteColumn,
-  onFormatTable,
   deletesTable = false,
   suppressReturnFocusRef,
 }: TableHandleMenuProps) {
@@ -386,8 +365,6 @@ export function TableHandleMenu({
       onDeleteRow();
     } else if (id === 'delete' && selection?.kind === 'column') {
       onDeleteColumn();
-    } else if (id === 'format') {
-      onFormatTable();
     }
   }
 
