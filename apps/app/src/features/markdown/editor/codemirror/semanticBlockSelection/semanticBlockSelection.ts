@@ -23,6 +23,8 @@ import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { newMarkdownTableSource, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
+import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
+import { planEditableLineAtTableBoundary } from '../blockOwnership/blockInsertionBoundaries';
 
 /** Only a selectable root's content may enter/operate this mode. A
  * completion, overlay, embed object, table-arm or nested cell retains
@@ -68,7 +70,9 @@ function enterText(view: Parameters<Command>[0], enterTable = true): boolean {
     // Preserve the accepted embed Enter contract: always insert a fresh
     // editable line below the final selected object, even at EOF.
     const end = selected[selected.length - 1]!.to;
-    view.dispatch({ changes: { from: end, insert: '\n' }, selection: EditorSelection.cursor(end + 1),
+    const plan = planEditableLineAtTableBoundary(view.state, end) ??
+      { from: end, insert: '\n', anchor: end + 1 };
+    view.dispatch({ changes: { from: plan.from, insert: plan.insert }, selection: EditorSelection.cursor(plan.anchor),
       effects: setSemanticBlockMode.of(false), userEvent: 'input.semanticBlock.enter', scrollIntoView: true });
     return true;
   }
@@ -151,15 +155,19 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
     // text still falls through to emptyLeadingLineDeletion.
     const direction = requestedDirection < 0 && line.number === 1 && !line.length ? 1 : requestedDirection;
     if (main.head !== (direction < 0 ? line.from : line.to)) return false;
-    const adjacent = line.number + direction;
-    if (adjacent < 1 || adjacent > state.doc.lines) return false;
     if (!semanticBlocks(state)) forceParsing(view, state.doc.length, 100);
     const current = view.state;
     const blocks = semanticBlocks(current);
+    const reserved = isStructuralSeparatorAt(current, main.head);
+    const adjacentEdge = adjacentNonStructuralLineEdge(current, main.head, direction);
+    if (adjacentEdge === null) return reserved;
+    const adjacent = current.doc.lineAt(adjacentEdge).number;
     const block = blocks?.find(unit =>
       ['Embed', 'Image', 'Table', 'FencedCode'].includes(unit.kind) &&
       current.doc.lineAt(direction < 0 ? unit.to - 1 : unit.from).number === adjacent);
-    if (!block) return false;
+    // An old/programmatic caret on a reserved source line must never
+    // fall through to native merging of the required separator.
+    if (!block) return reserved;
     // Media and tables must be rendered/projectable; fences retain native
     // text editing inside the block and need only the canonical source range.
     if (block.kind !== 'FencedCode' && !renderedAtomic(current, block)) return false;
@@ -167,7 +175,7 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
     if (!selection) return true; // protected fold: no native merge fallback
     const blank = blocks?.find(unit => unit.kind === 'BlankLine' &&
       unit.from === line.from && unit.to === line.to);
-    if (blank) {
+    if (blank && !reserved) {
       const tr = planBoundaryBlankRemoval(current, blank, block, direction);
       if (tr) {
         view.dispatch(tr);

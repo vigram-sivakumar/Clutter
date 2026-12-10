@@ -25,6 +25,9 @@ import {
 } from '../highlight/hardBreakMarkerDecoration';
 import { resolveLineIndentContext } from '../indent/markdownIndentContext';
 import { ownedListEndLine } from '../blockOwnership/sourceLineBoundaries';
+import { planEditableLineAtTableBoundary } from '../blockOwnership/blockInsertionBoundaries';
+import { ensureSyntaxTree } from '@codemirror/language';
+import { isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
 import { isQuoteNodeName, quotePrefixOf, type QuoteToken } from '../../../../../core/vault/ingest/grammar/quoteNodes';
 import { classifyMarkerNode, classifyMarkerText, firstSameLineListMark, listItemMarker, separatorRangeAfter } from '../list/listMarkerDecoration';
 import { insertOrderedListMarkerSeparator } from '../list/orderedListMarkerCreation';
@@ -1325,8 +1328,31 @@ const continueHardBreak: StateCommand = (target) => {
   return true;
 };
 
+/** Only claim a root newline that would otherwise be consumed as a
+ * structural separator. Existing list/quote/code Enter and ordinary
+ * newline/indent behavior retain their original owner. */
+const insertEditableTableBoundaryLine: StateCommand = ({ state, dispatch }) => {
+  const { main, ranges } = state.selection;
+  if (state.readOnly || ranges.length !== 1 || !main.empty) return false;
+  if (!ensureSyntaxTree(state, state.doc.length, 100)) return false;
+  const plan = planEditableLineAtTableBoundary(state, main.head);
+  if (!plan) return false;
+  const changes = state.changes({ from: plan.from, insert: plan.insert });
+  const tr = state.update({
+    changes, selection: EditorSelection.cursor(plan.anchor),
+    userEvent: 'input.type', scrollIntoView: true,
+  });
+  if (tr.newDoc.eq(changes.apply(state.doc)) && tr.newSelection.main.head === plan.anchor &&
+      ensureSyntaxTree(tr.state, tr.newDoc.length, 100) &&
+      !isStructuralSeparatorAt(tr.state, plan.anchor)) dispatch(tr);
+  // An unsafe/refused exceptional edit may not fall through to a
+  // native newline which would land on the reserved source line.
+  return true;
+};
+
 export const markdownEnterCommand: StateCommand = (target) =>
   continueHardBreak(target) ||
+  insertEditableTableBoundaryLine(target) ||
   exitEmptyBlockquoteContinuation(target) ||
   continueClutterQuote(target) ||
   continueEmojiListItem(target) ||

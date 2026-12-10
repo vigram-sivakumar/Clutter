@@ -63,9 +63,38 @@ export function preservesUnselectedBlocks(tr: Transaction): boolean {
 export function planBoundaryBlankRemoval(
   state: EditorState, blank: SemanticBlockRange, block: SemanticBlockRange, direction: -1 | 1,
 ): Transaction | null {
-  const original = semanticBlocks(state);
-  if (state.readOnly || !original || blank.kind !== 'BlankLine' ||
+  const roles = sourceBoundaryRoles(state);
+  const original = roles?.raw;
+  if (state.readOnly || !roles || !original || blank.kind !== 'BlankLine' ||
+      roles.structural.has(blank) ||
       !['Embed', 'Image', 'Table', 'FencedCode'].includes(block.kind)) return null;
+
+  if (block.kind === 'Table') {
+    const logical = roles.editable;
+    const index = logical.indexOf(blank);
+    if (index < 0 || logical[index + direction] !== block ||
+        intersectsSemanticFold(state, block.from, block.to)) return null;
+    const expected = logical.filter(unit => unit !== blank);
+    const plan = planLogicalBlockSequence(state, expected);
+    if (!plan?.change || intersectsSemanticFold(state, plan.change.from, plan.change.to)) return null;
+    const target = plan.placements[expected.indexOf(block)];
+    if (!target) return null;
+    const selection = EditorSelection.single(target.from, target.to);
+    const tr = state.update({
+      changes: plan.change, selection,
+      effects: [setSemanticBlockMode.of(true), semanticSelectionTransition.of({ before: null, after: selection })],
+      annotations: isolateHistory.of('full'), userEvent: 'delete.semanticBlock.boundary', scrollIntoView: true,
+    });
+    if (tr.newDoc.toString() !== plan.expected ||
+        !ensureSyntaxTree(tr.state, tr.newDoc.length, 100) ||
+        !inSemanticBlockMode(tr.state) || !tr.newSelection.eq(selection)) return null;
+    const next = sourceBoundaryRoles(tr.state)?.editable;
+    if (!next || next.length !== expected.length ||
+        next.some((unit, i) => !matches(state, expected[i]!, tr.state, unit))) return null;
+    const actual = selectedSemanticBlocks(tr.state);
+    return actual?.length === 1 && actual[0] === next[expected.indexOf(block)] ? tr : null;
+  }
+
   const index = original.indexOf(blank);
   if (index < 0 || original[index + direction] !== block ||
       intersectsSemanticFold(state, block.from, block.to)) return null;

@@ -1306,7 +1306,7 @@ describe('shared two-step deletion for canonical blocks', () => {
         expect(view.contentDOM.querySelector('.cm-note-embed:not(.cm-note-embed--missing) .cm-note-embed__content .cm-editor')).not.toBeNull();
       }
       const from = source.indexOf(block), to = from + block.length;
-      view.dispatch({ selection: { anchor: key === 'Backspace' ? to + 1 : from - 1 } });
+      view.dispatch({ selection: { anchor: key === 'Backspace' ? to + (kind === 'Table' ? 2 : 1) : from - (kind === 'Table' ? 2 : 1) } });
       expect(press(view, key)).toBe(true);
       expect(view.state.doc.toString()).toBe(key === 'Backspace'
         ? '# Before\n\n\n' + block + '\n\n# After'
@@ -1880,14 +1880,14 @@ describe('normal caret navigation across rendered blocks', () => {
   });
 
   it('lands on a real intervening blank line when leaving a table', () => {
-    const source = 'Before\n![[Missing]]\n\n' + boundaryTable + '\n\n![[Missing]]\nAfter';
+    const source = 'Before\n![[Missing]]\n\n' + boundaryTable + '\n\n\n![[Missing]]\nAfter';
     const view = mount(source);
     const controller = view.plugin(tableCellEditor)!;
     const from = source.indexOf(boundaryTable);
     expect(controller.enterCell(from, { row: 1, col: 1 }, 'end')).toBe(true);
     expect(press(controller.nested!, 'ArrowRight')).toBe(true);
     expect(controller.nested).toBeNull();
-    expect(view.state.selection.main.head).toBe(from + boundaryTable.length + 1);
+    expect(view.state.selection.main.head).toBe(from + boundaryTable.length + 2);
     expect(view.state.doc.lineAt(view.state.selection.main.head).text).toBe('');
     expect(view.state.doc.toString()).toBe(source);
   });
@@ -2439,5 +2439,64 @@ describe('ordinary Alt+Arrow across table boundaries', () => {
     view.dispatch({ selection: { anchor: 1 } });
     expect(move(view, 'ArrowDown')).toBe(true);
     expect(view.state.doc.toString()).toBe('Two\nOne\nThree\n\n' + grid);
+  });
+});
+
+
+describe('table boundary Enter and deletion', () => {
+  const grid = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+  const press = (view: EditorView, key: string, shiftKey = false) => {
+    view.focus();
+    return runScopeHandlers(view, new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }), 'editor');
+  };
+  it.each(['Backspace', 'Delete'])('arms a table across a required separator, without removing it, via %s', key => {
+    const doc = 'Before\n\n' + grid + '\n\nAfter';
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: key === 'Backspace' ? doc.indexOf('After') : 'Before'.length } });
+    expect(press(view, key)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+    expect(undoDepth(view.state)).toBe(0);
+    expect(press(view, key)).toBe(true);
+    expect(view.state.doc.toString()).toBe('Before\nAfter');
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+  });
+  it.each([false, true])('creates a real editable line at a compact boundary via Enter (shift=%s)', shift => {
+    const doc = 'Before\n' + grid;
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: 'Before'.length } });
+    expect(press(view, 'Enter', shift)).toBe(true);
+    expect(view.state.doc.toString()).toBe('Before\n\n\n' + grid);
+    expect(view.state.selection.main.head).toBe('Before\n'.length);
+    const roles = sourceBoundaryRoles(view.state)!;
+    expect(roles.editable.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', 'Table']);
+    expect(roles.structural.size).toBe(1);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+  it('keeps selected embed Enter editable before a compact table', () => {
+    const embed = '![[Missing]]';
+    const view = mount(embed + '\n' + grid);
+    expect(selectAtomicBlock(view, 0, embed.length)).toBe(true);
+    expect(press(view, 'Enter')).toBe(true);
+    expect(view.state.doc.toString()).toBe(embed + '\n\n\n' + grid);
+    expect(view.state.selection.main.head).toBe(embed.length + 1);
+    expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind))
+      .toEqual(['Embed', 'BlankLine', 'Table']);
+    expect(undoDepth(view.state)).toBe(1);
+  });
+  it('creates an intentional blank if a legacy caret still addresses a reserved line', () => {
+    const doc = 'Before\n\n' + grid;
+    const view = mount(doc);
+    const at = 'Before\n'.length;
+    view.dispatch({ selection: { anchor: at } });
+    expect(press(view, 'Enter')).toBe(true);
+    expect(view.state.doc.toString()).toBe('Before\n\n\n' + grid);
+    expect(view.state.selection.main.head).toBe(at);
+    expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', 'Table']);
   });
 });

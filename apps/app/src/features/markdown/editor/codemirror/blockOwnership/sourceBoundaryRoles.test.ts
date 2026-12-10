@@ -3,6 +3,7 @@ import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt, semanticBlocks, sourceBoundaryRoles } from './sourceBlockPartition';
+import { planEditableLineAtTableBoundary } from './blockInsertionBoundaries';
 
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
 
@@ -90,5 +91,28 @@ describe('adjacent nonstructural line edges', () => {
     const state = parsed('\n' + table + '\n');
     expect(adjacentNonStructuralLineEdge(state, 1, -1)).toBe(0);
     expect(adjacentNonStructuralLineEdge(state, state.doc.line(4).to, 1)).toBe(state.doc.length);
+  });
+});
+
+describe('editable newline source planning', () => {
+  it.each([
+    ['Before\n' + table, 'Before'.length, 'Before\n\n\n' + table, 'Before\n'.length],
+    ['Before\n\n' + table, 'Before\n'.length, 'Before\n\n\n' + table, 'Before\n'.length],
+    [table + '\n\nAfter', table.length + 1, table + '\n\n\nAfter', table.length + 2],
+    [table + '\n\n' + table, table.length + 1, table + '\n\n\n' + table, table.length + 2],
+  ] as const)('creates one logical blank for %s', (doc, position, expected, anchor) => {
+    const state = parsed(doc);
+    const plan = planEditableLineAtTableBoundary(state, position)!;
+    expect(plan).not.toBeNull();
+    const next = parsed(doc.slice(0, plan.from) + plan.insert + doc.slice(plan.from));
+    expect(next.doc.toString()).toBe(expected);
+    expect(plan.anchor).toBe(anchor);
+    expect(isStructuralSeparatorAt(next, anchor)).toBe(false);
+    expect(next.doc.lineAt(anchor).text).toBe('');
+  });
+  it('leaves ordinary edge and already editable line creation with its existing owner', () => {
+    expect(planEditableLineAtTableBoundary(parsed('\n' + table), 0)).toBeNull();
+    expect(planEditableLineAtTableBoundary(parsed(table + '\n'), table.length + 1)).toBeNull();
+    expect(planEditableLineAtTableBoundary(parsed('Before\n\n' + table), 'Before'.length)).toBeNull();
   });
 });
