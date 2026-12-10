@@ -24,13 +24,13 @@ function ordinaryRootCaret(state: EditorState): boolean {
  * hidden interiors are obstructed (same contract as foldAwareArrowKeymap).
  * Tables and structural separators retain their existing focus owner. */
 export function obstructedRootTextCaret(state: EditorState, position: number): boolean {
-  if (tableAtCaret(state, position) || isStructuralSeparatorAt(state, position)) return false;
-  if (concealedMediaSources(state, position, position).length) return true;
+  const concealed = concealedMediaSources(state, position, position).length > 0;
   let insideFold = false;
   foldedRanges(state).between(position, position, (from, to) => {
     if (from < position && position < to) insideFold = true;
   });
-  return insideFold;
+  return (concealed || insideFold) && !tableAtCaret(state, position) &&
+    !isStructuralSeparatorAt(state, position);
 }
 
 /** One selection-only repair for ordinary root entry after a visibility,
@@ -66,13 +66,27 @@ export function repairRootTextCaret(view: EditorView, requireFocus = true): bool
  * Defer until all synchronous owners (including widget focus handoff
  * and semantic replay) have finished. Never overwrite a newer state or
  * steal nested/overlay focus. This is not another document/history owner. */
-export const rootCaretAdmission = EditorView.updateListener.of(update => {
-  const { view, state } = update;
-  if (view.state !== state || view.root.activeElement !== view.contentDOM ||
-      !ordinaryRootCaret(state) ||
-      !(update.docChanged || update.selectionSet || update.focusChanged || update.transactions.length)) return;
-  if (!obstructedRootTextCaret(state, state.selection.main.head)) return;
+function scheduleRootCaretRepair(view: EditorView): void {
+  const state = view.state;
+  if (view.root.activeElement !== view.contentDOM || !ordinaryRootCaret(state) ||
+      !obstructedRootTextCaret(state, state.selection.main.head)) return;
   queueMicrotask(() => {
     if (view.dom.isConnected && view.state === state) repairRootTextCaret(view);
   });
-});
+}
+
+export const rootCaretAdmission = [
+  EditorView.updateListener.of(update => {
+    if (update.view.state === update.state &&
+        (update.docChanged || update.selectionSet || update.focusChanged || update.transactions.length)) {
+      scheduleRootCaretRepair(update.view);
+    }
+  }),
+  // Session restore intentionally preserves the cached native selection
+  // until actual root focus. Do not turn an untouched default EOF position
+  // into an apparent established editing session during view construction.
+  EditorView.domEventObservers({
+    focus(_event, view) { scheduleRootCaretRepair(view); },
+    compositionend(_event, view) { scheduleRootCaretRepair(view); },
+  }),
+];
