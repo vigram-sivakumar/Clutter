@@ -2,7 +2,7 @@ import { isolateHistory } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { Transaction, type ChangeSpec, type EditorState, type StateEffect } from '@codemirror/state';
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
-import { planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
+import { planTerminalOwnerEdit } from '../blockOwnership/terminalEditableLine';
 import { inSemanticBlockMode } from './semanticBlockMode';
 import { semanticSelectionTransition } from './semanticBlockHistory';
 import { intersectsSemanticFold, selectedSemanticBlocks } from './semanticBlockRanges';
@@ -79,12 +79,7 @@ export function createOwnedBlockBatchTransaction(state: EditorState, request: Ow
     });
   }
   const intent = ownedBlockMutation.of(intents);
-  // Only repair a terminal atom when its own domain edit touches it.
-  // Unrelated formatting must not rewrite an imported legacy ending.
-  const last = roles.raw[roles.raw.length - 1];
-  const touchesTerminal = last !== undefined && intents.some(member =>
-    member.before.from >= last.from && member.before.to <= last.to);
-  const terminal = touchesTerminal ? planTerminalEditableLine(state, changes) : undefined;
+  const terminal = planTerminalOwnerEdit(state, changes);
   if (terminal === null) return null;
   const finalChanges = terminal?.changes ?? changes;
   const finalExpected = terminal?.preview.doc ?? expected;
