@@ -1,4 +1,4 @@
-import { dragScrollTarget, edgeScroll, visibleScrollBounds } from './tableDragScroll';
+import { dragScrollTarget, edgeScroll, visibleScrollBounds, tableSelectionPage, tablePageBounds, scrollTableSelectionPage } from './tableDragScroll';
 import type { CellAddress } from './tableCellTransaction';
 
 const sameCell = (a: CellAddress, b: CellAddress) => a.row === b.row && a.col === b.col;
@@ -39,6 +39,8 @@ export class TableDragSelection {
     const doc = widget.ownerDocument;
     const win = doc.defaultView;
     const scrollport = widget.querySelector<HTMLElement>('.cm-table-scroll');
+    const page = tableSelectionPage(widget);
+    const table = widget.querySelector('table');
     if (!win || !scrollport) return;
     const abort = new AbortController();
     this.gesture = { widget, abort };
@@ -83,19 +85,27 @@ export class TableDragSelection {
     const tick = () => {
       if (abort.signal.aborted) return;
       if (!widget.isConnected) { this.cancel(widget); return; }
+      const dragged = Math.hypot(x - originX, y - originY) >= 5;
+      const pageBounds = page && tablePageBounds(page);
+      const vertical = !!(table && pageBounds && (moved || (dragged && (y <= pageBounds.top || y >= pageBounds.bottom))) &&
+        scrollTableSelectionPage(page, table, x, y));
       const visible = bounds();
       if (visible) {
         const dx = edgeScroll(x, visible.left, visible.right, 48, 28);
         // Permit a wide anchor cell to scroll before the first crossing,
         // but never scroll merely because of a stationary click at an edge.
-        const dragged = Math.hypot(x - originX, y - originY) >= 5;
         const outside = x <= visible.left || x >= visible.right;
-        if (dx && (moved || (dragged && outside))) {
-          const before = scrollport.scrollLeft;
-          scrollport.scrollLeft += dx;
+        const before = scrollport.scrollLeft;
+        if (dx && (moved || (dragged && outside))) scrollport.scrollLeft += dx;
+        if (vertical || scrollport.scrollLeft !== before) {
           const updated = bounds();
-          if (updated && scrollport.scrollLeft !== before) {
-            const target = dragScrollTarget(x, y, updated);
+          const pageVisible = page && tablePageBounds(page);
+          const clipped = updated && pageVisible ? {
+            left: Math.max(updated.left, pageVisible.left), right: Math.min(updated.right, pageVisible.right),
+            top: Math.max(updated.top, pageVisible.top), bottom: Math.min(updated.bottom, pageVisible.bottom),
+          } : updated;
+          if (clipped && clipped.right - clipped.left > 2 && clipped.bottom - clipped.top > 2) {
+            const target = dragScrollTarget(x, y, clipped);
             hit(target.x, target.y);
           }
         }
@@ -133,6 +143,12 @@ export class TableDragSelection {
     host.addEventListener('dragstart', next => next.preventDefault(), listenerOptions);
     doc.addEventListener('pointerup', finish, listenerOptions);
     doc.addEventListener('pointercancel', finish, listenerOptions);
+    doc.addEventListener('keydown', next => {
+      if (next.key !== 'Escape' || !moved || this.gesture?.abort !== abort) return;
+      next.preventDefault(); next.stopPropagation();
+      this.cancel(widget);
+      if (widget.isConnected) this.onFinish(widget);
+    }, listenerOptions);
     win.addEventListener('blur', () => {
       if (this.gesture?.abort !== abort) return;
       this.cancel(widget);

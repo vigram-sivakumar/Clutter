@@ -4,7 +4,8 @@ import { ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view';
 import { hasOpenOverlay } from '../../../../../components/overlay/hooks/useEscape';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { TABLE_CONTROL_SELECTOR } from '../table/tableControlTargets';
-import { edgeScroll, findVerticalScrollAncestor, visibleScrollBounds } from '../selectionDragScroll';
+import { findVerticalScrollAncestor, visibleScrollBounds } from '../selectionDragScroll';
+import { autoScrollSpeed } from '@shared/interaction';
 import { semanticBlockBounds } from './semanticBlockGeometry';
 import { concealedMediaSource } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
@@ -334,7 +335,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
         const bounds = visibleScrollBounds(scrollport.getBoundingClientRect(),
           scrollport.clientWidth, scrollport.clientHeight, win.innerWidth, win.innerHeight);
         if (bounds) {
-          const dy = edgeScroll(y, bounds.top, bounds.bottom);
+          const dy = autoScrollSpeed({ x, y }, bounds);
           if (dy) {
             const before = scrollport.scrollTop;
             scrollport.scrollTop += dy;

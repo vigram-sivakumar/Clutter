@@ -3,7 +3,7 @@ import './tableHandleOverlay.css';
 import { TABLE_HANDLE_CONTROL_SELECTOR } from './tableControlTargets';
 import { createColumnDragGhost, createRowDragGhost, hideColumnSourceContent, hideRowSourceContent, type DragGhost } from './tableDragGhost';
 import type { CellAddress } from '../table-engine/tableCellTransaction';
-import { edgeScroll, visibleScrollBounds } from '../table-engine/tableDragScroll';
+import { edgeScroll, visibleScrollBounds, tableSelectionPage, scrollTableSelectionPage } from '../table-engine/tableDragScroll';
 import type { OnTableHandleMenuChange } from './tableHandleMenuSync';
 import { OVERLAY_CLASS as SELECTION_OVERLAY_CLASS, VISIBLE_CLASS as SELECTION_OVERLAY_VISIBLE_CLASS } from './tableSelectionOverlay';
 
@@ -309,11 +309,12 @@ export function attachTableHandleOverlay(
   // Gesture-local callbacks deliver coordinates to the existing controller.
   interface ResizeSession {
     readonly horizontal: boolean;
+    readonly vertical: boolean;
     readonly valid: () => boolean;
     readonly update: (table: HTMLTableElement, x: number, y: number) => boolean;
     readonly complete?: () => void;
     readonly pointer: number;
-    x: number; y: number; frame: number; abort: AbortController;
+    x: number; y: number; moved: boolean; frame: number; abort: AbortController;
   }
   let resizeSession: ResizeSession | null = null;
 
@@ -781,7 +782,7 @@ export function attachTableHandleOverlay(
     if (!span || !engine.resize) return;
     const anchor = edge === 'start' ? span.end : span.start;
     let head = edge === 'start' ? span.start : span.end;
-    trackResize(event, axis === 'column', () => !!activeSpan(axis), (table, x, y) => {
+    trackResize(event, axis === 'column', axis === 'row', () => !!activeSpan(axis), (table, x, y) => {
       const next = axisIndex(table, axis, axis === 'row' ? y : x);
       if (next < 0) return false;
       if (next === head) return true;
@@ -807,7 +808,7 @@ export function attachTableHandleOverlay(
       const current = engine.cellRange?.();
       return !!current && current.top === anchor.row && current.left === anchor.col;
     };
-    trackResize(event, true, valid, (table, x, y) => {
+    trackResize(event, true, true, valid, (table, x, y) => {
       const row = axisIndex(table, 'row', y - offsetY);
       const col = axisIndex(table, 'column', x - offsetX);
       if (row < 0 || col < 0) return false;
@@ -818,15 +819,16 @@ export function attachTableHandleOverlay(
       return true;
     }, () => engine.finishCellRange?.());
   }
-  function trackResize(event: PointerEvent, horizontal: boolean, valid: ResizeSession['valid'], update: ResizeSession['update'], complete?: ResizeSession['complete']): void {
+  function trackResize(event: PointerEvent, horizontal: boolean, vertical: boolean, valid: ResizeSession['valid'], update: ResizeSession['update'], complete?: ResizeSession['complete']): void {
     const doc = wrapper.ownerDocument, win = doc.defaultView;
     const scroll = wrapper.querySelector<HTMLElement>(':scope > .cm-table-scroll');
+    const page = tableSelectionPage(wrapper);
     if (!win || !scroll) return;
     finishResize();
     const abort = new AbortController();
     const session: ResizeSession = {
-      horizontal, valid, update, complete,
-      pointer: event.pointerId, x: event.clientX, y: event.clientY, frame: 0, abort,
+      horizontal, vertical, valid, update, complete,
+      pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false, frame: 0, abort,
     };
     resizeSession = session;
     const opts = { signal: abort.signal, capture: true };
@@ -835,6 +837,7 @@ export function attachTableHandleOverlay(
       if (!matches(next)) return;
       next.preventDefault(); next.stopPropagation();
       session.x = next.clientX; session.y = next.clientY;
+      session.moved ||= Math.hypot(session.x - event.clientX, session.y - event.clientY) >= DRAG_THRESHOLD_PX;
       updateResize();
     }, opts);
     doc.addEventListener('pointerup', next => { if (matches(next)) { next.preventDefault(); next.stopPropagation(); finishResize(true); } }, opts);
@@ -844,16 +847,21 @@ export function attachTableHandleOverlay(
     }, opts);
     win.addEventListener('blur', () => finishResize(true), { signal: abort.signal });
     const tick = () => {
-      if (resizeSession !== session || !wrapper.isConnected) { finishResize(); return; }
+      if (resizeSession !== session) return;
+      if (!wrapper.isConnected || !session.valid()) { finishResize(); return; }
+      const table = resolveTableElement();
+      let scrolled = !!(session.vertical && session.moved && table &&
+        scrollTableSelectionPage(page, table, session.x, session.y));
       if (session.horizontal) {
         const visible = visibleScrollBounds(scroll.getBoundingClientRect(), scroll.clientWidth, scroll.clientHeight, win.innerWidth, win.innerHeight);
         if (visible) {
           const dx = edgeScroll(session.x, visible.left, visible.right, 48, 28);
           const before = scroll.scrollLeft;
           if (dx) scroll.scrollLeft += dx;
-          if (scroll.scrollLeft !== before) updateResize();
+          scrolled ||= scroll.scrollLeft !== before;
         }
       }
+      if (scrolled) updateResize();
       if (resizeSession === session) session.frame = win.requestAnimationFrame(tick);
     };
     session.frame = win.requestAnimationFrame(tick);
