@@ -21,6 +21,7 @@ import { pasteTableBoundaryAdmission } from '../paste/pasteTableBoundaries';
 import { isolateHistory } from '@codemirror/commands';
 import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
 import { semanticFocusOwnership } from './semanticFocusOwnership';
+import { rootCaretAdmission } from './rootCaretAdmission';
 import { reconcileSemanticSelection, semanticReconciliationFocus } from './semanticSelectionReconciliation';
 import { externalSync } from '../externalMarkdownSync';
 import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, atomicBlockOwnsSource, type SemanticBlockRange } from './semanticBlockRanges';
@@ -261,6 +262,7 @@ export function semanticBlockSelection(editable = true): Extension {
     semanticFocusOwnership,
     semanticReconciliationFocus,
     ...(editable ? [semanticBlockHistory] : []),
+    ...(editable ? [rootCaretAdmission] : []),
     EditorState.transactionFilter.of(tr => {
       // CM6 retains the original text drag anchor and recomputes the raw
       // range on each move. Publish snapped ranges and intent atomically.
