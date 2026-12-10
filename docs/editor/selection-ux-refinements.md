@@ -231,3 +231,16 @@ No full regression or merge to main.
 - Source review: semanticBlockHistory records exact source proof through native invertedEffects, semanticSelectionLifecycle admits proof on replay, and semanticBlockPaint hides the native layer only when data-semantic-block-paint is semantic. The screenshot alone cannot distinguish missing history intent, subsequent native selection/focus transaction, or incorrect paint suppression.
 - Added two focused full-root test candidates (Backspace/Delete with paragraph + unresolved embed, undo and next event-loop turn, exact membership/direction and paint attributes, redo) in semanticBlockLiveWiring.test.ts; commit fc0eb52. Not executed here. No behavior change or speculative CSS workaround.
 - Reproduce on the current testing branch and inspect the actual root editor attributes both before deletion and after undo: data-semantic-block-selection, data-semantic-block-paint; inspect whether root native selection layer is visible and semantic marker layer exists. If mode is inactive/native, trace the deletion transaction, inverted history record, replay proof/admission and any subsequent selection owner; if active/semantic, inspect actual native-layer suppression and marker layout. Fix the proven owner, not the appearance alone. Do not merge while this acceptance failure is open.
+
+### Stage 7A.2 diagnostic — opt-in native Undo trace
+
+Commit `a36e0c0` adds a temporary development-only observer inside the existing semantic history owner. It records admitted state/selection coordinates and mode, native history inversion/capture (proof member kinds/coordinates, no source bytes), replay classification, subsequent view updates and next-frame paint attributes/native layer visibility. No changes to Markdown, history policy, selection/focus, renderer or CSS. Buffer capped at 300 records. No logging unless DEV and explicitly enabled. Computed style is sampled only on the post-replay frame; console logging and style reads can affect timing, so the trace is diagnostic, not proof of all browser behavior.
+
+Manual reproduction on `testing/selection-ux-refinements`:
+1. Fetch/pull the branch, launch `npm run tauri dev`, open the WebKit inspector console.
+2. Run `window.__clutterSelectionTraceLog = []; window.__clutterSelectionTrace = true;`.
+3. Return to the editor, select the paragraph and invalid embed as semantic blocks, Delete, then Cmd+Z. Leave the selection untouched until after observing the paint.
+4. Return to console and run `window.__clutterSelectionTrace = false; JSON.stringify(window.__clutterSelectionTraceLog, null, 2)`; share the output. Use console copy utility if available.
+5. Compare capture, inverse replay, view update, replay admission, next frame and later selection transactions; distinguish intent loss from paint-layer mismatch. Remove diagnostic once the actual owner is fixed and verified.
+
+No runtime trace collected yet. No manual regression or main merge. The earlier automatic workflow `48541652738` passed Apple Silicon native checks and dependency advisory checks; portable mixed-block tests were still in progress at last observation. A new push may supersede automatic CI. No new pass claimed.
