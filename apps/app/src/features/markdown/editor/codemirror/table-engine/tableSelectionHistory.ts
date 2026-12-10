@@ -15,6 +15,9 @@ export interface SelectionTransition {
   readonly creation?: 'table' | 'semantic';
   readonly before: SelectionBookmark | null;
   readonly after: SelectionBookmark | null;
+  /** Exact table source on each side, captured by the native history owner. */
+  readonly beforeSource?: string;
+  readonly afterSource?: string;
 }
 
 /** A bookmark is view intent, not a second document or undo stack.
@@ -34,16 +37,36 @@ export const tableSelectionTransition = StateEffect.define<SelectionTransition>(
     return { ...value, before: map(value.before), after: map(value.after) };
   },
 });
-export const tableSelectionHistory = invertedEffects.of(tr => tr.effects.flatMap(effect =>
-  effect.is(tableSelectionTransition) ? [tableSelectionTransition.of({
-    ...effect.value,
-    // Keep semantic creation ownership sticky across replay and rebases.
-    // This is a grid-exclusion marker, never authority to select a root block.
-    ...(effect.value.creation === 'table' && inSemanticBlockMode(tr.state)
-      ? { creation: 'semantic' as const } : {}),
-    before: effect.value.after, after: effect.value.before,
-  })] : []
-));
+/** A coordinate alone cannot prove that a history bookmark still belongs
+ * to the restored table. Use the same top-level table projection as the
+ * engine; no persistent table ID or second history store. */
+function bookmarkSource(source: string, mark: SelectionBookmark | null): string | undefined {
+  if (!mark) return undefined;
+  let exact: string | undefined;
+  sharedMarkdownParser.parse(source).iterate({ enter(node) {
+    if (node.name !== 'Table') return;
+    if (node.from === mark.tableFrom) exact = projectableTableSnapshot(source, node.node)?.source;
+    return false;
+  } });
+  return exact;
+}
+
+export const tableSelectionHistory = invertedEffects.of(tr => {
+  const replay = tr.isUserEvent('undo') || tr.isUserEvent('redo');
+  return tr.effects.flatMap(effect => {
+    if (!effect.is(tableSelectionTransition)) return [];
+    const value = effect.value;
+    return [tableSelectionTransition.of({
+      ...value,
+      // Keep semantic creation ownership sticky across replay and rebases.
+      ...(value.creation === 'table' && inSemanticBlockMode(tr.state)
+        ? { creation: 'semantic' as const } : {}),
+      before: value.after, after: value.before,
+      beforeSource: replay ? value.afterSource : bookmarkSource(tr.newDoc.toString(), value.after),
+      afterSource: replay ? value.beforeSource : bookmarkSource(tr.startState.doc.toString(), value.before),
+    })];
+  });
+});
 
 /** A single newly formed top-level table from ordinary user input (e.g.
  * pasted Markdown or a command inserting Markdown) gets the same selection
@@ -101,9 +124,23 @@ export const selectNewMarkdownTable = EditorState.transactionExtender.of(tr => {
  */
 export function restoredSelectionTransition(tr: Transaction): SelectionTransition | undefined {
   if (!tr.isUserEvent('undo') && !tr.isUserEvent('redo')) return undefined;
-  let result: SelectionTransition | undefined;
-  for (const effect of tr.effects) if (effect.is(tableSelectionTransition)) result = effect.value;
-  return result;
+  let last: SelectionTransition | undefined;
+  let admitted: SelectionTransition | undefined;
+  let semanticCreation = false;
+  const source = tr.newDoc.toString();
+  for (const effect of tr.effects) {
+    if (!effect.is(tableSelectionTransition)) continue;
+    const value = effect.value;
+    last = value;
+    semanticCreation ||= value.creation === 'semantic';
+    // Grouped typing can carry several intermediate inverse records.
+    // Keep the existing last-record ordering among proven destinations;
+    // intermediate table revisions are not the restored source.
+    if (!value.after || (value.afterSource !== undefined &&
+        bookmarkSource(source, value.after) === value.afterSource)) admitted = value;
+  }
+  const result = admitted ?? (last ? { ...last, after: null, afterSource: undefined } : undefined);
+  return result && semanticCreation ? { ...result, creation: 'semantic' } : result;
 }
 
 /** Legacy address query retained for existing non-root consumers.
