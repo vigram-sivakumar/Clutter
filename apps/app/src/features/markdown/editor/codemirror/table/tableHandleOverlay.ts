@@ -1,6 +1,6 @@
 
 import './tableHandleOverlay.css';
-import { TABLE_HANDLE_CONTROL_SELECTOR } from './tableControlTargets';
+import { TABLE_HANDLE_CONTROL_SELECTOR, suppressTableQuickAdd } from './tableControlTargets';
 import { createColumnDragGhost, createRowDragGhost, hideColumnSourceContent, hideRowSourceContent, type DragGhost } from './tableDragGhost';
 import type { CellAddress } from '../table-engine/tableCellTransaction';
 import { edgeScroll, visibleScrollBounds, tableSelectionPage, scrollTableSelectionPage } from '../table-engine/tableDragScroll';
@@ -368,6 +368,7 @@ export function attachTableHandleOverlay(
     ghost: DragGhost | null;
     /** Undoes `hideColumnSourceContent`/`hideRowSourceContent` for exactly the cells this session hid — `null` until materialized, same lifecycle as `ghost`. */
     restoreSource: (() => void) | null;
+    restoreQuickAdd: (() => void) | null;
   }
 
   let dragSession: DragSession | null = null;
@@ -578,6 +579,7 @@ export function attachTableHandleOverlay(
     // (now content-hidden) structural location.
     dragHoverSuppressed = true;
     wrapper.classList.add(DRAGGING_ACTIVE_CLASS);
+    session.restoreQuickAdd = suppressTableQuickAdd(wrapper);
     setVisibleColumn(null);
     setVisibleRow(null);
     // There is only one selection (this file's own top doc comment,
@@ -609,6 +611,8 @@ export function attachTableHandleOverlay(
     session.restoreSource = null;
     dragHoverSuppressed = false;
     wrapper.classList.remove(DRAGGING_ACTIVE_CLASS);
+    session.restoreQuickAdd?.();
+    session.restoreQuickAdd = null;
     setVisibleColumn(selectedColumnFallback());
     setVisibleRow(selectedRowFallback());
     // Restores what `materializeDragVisuals` suppressed. A no-op (querying
@@ -744,7 +748,7 @@ export function attachTableHandleOverlay(
   }
 
   function startDragSession(axis: 'row' | 'column', startIndex: number, startClientX: number, startClientY: number, count = 1): void {
-    dragSession = { axis, startIndex, count, targetIndex: startIndex, startClientX, startClientY, dragging: false, ghost: null, restoreSource: null };
+    dragSession = { axis, startIndex, count, targetIndex: startIndex, startClientX, startClientY, dragging: false, ghost: null, restoreSource: null, restoreQuickAdd: null };
     document.addEventListener('pointermove', handlePointerMove);
     document.addEventListener('pointerup', handlePointerUp);
     document.addEventListener('pointercancel', handlePointerCancel);
@@ -831,6 +835,7 @@ export function attachTableHandleOverlay(
       pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false, frame: 0, abort,
     };
     resizeSession = session;
+    abort.signal.addEventListener('abort', suppressTableQuickAdd(wrapper), { once: true });
     const opts = { signal: abort.signal, capture: true };
     const matches = (next: PointerEvent) => next.pointerId === session.pointer;
     doc.addEventListener('pointermove', next => {

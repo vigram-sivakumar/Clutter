@@ -1,5 +1,6 @@
 import { dragScrollTarget, edgeScroll, visibleScrollBounds, tableSelectionPage, tablePageBounds, scrollTableSelectionPage } from './tableDragScroll';
 import type { CellAddress } from './tableCellTransaction';
+import { suppressTableQuickAdd } from '../table/tableControlTargets';
 
 const sameCell = (a: CellAddress, b: CellAddress) => a.row === b.row && a.col === b.col;
 
@@ -75,6 +76,10 @@ export class TableDragSelection {
       }
       if (!this.onRange(widget, anchor, next)) return;
       head = next;
+      if (!moved) {
+        const wrapper = widget.querySelector<HTMLElement>(':scope > .cm-table-wrapper');
+        if (wrapper) abort.signal.addEventListener('abort', suppressTableQuickAdd(wrapper), { once: true });
+      }
       moved = true;
       this.suppressClickWidget = widget;
     };

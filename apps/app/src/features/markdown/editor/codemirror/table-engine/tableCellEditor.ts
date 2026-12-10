@@ -47,7 +47,7 @@ import { describeClipboard, traceClipboard } from '@shared/helpers/clipboardDiag
 import { createPastedTable } from './tableCreatePaste';
 import { TableDragSelection } from './tableDragSelection';
 import type { TableHandleMenuSelection, OnTableHandleMenuChange } from '../table/tableHandleMenuSync';
-import { TABLE_CONTROL_SELECTOR } from '../table/tableControlTargets';
+import { TABLE_CONTROL_SELECTOR, tableQuickAddSuppressed } from '../table/tableControlTargets';
 
 const parse = (source: string) => sharedMarkdownParser.parse(source);
 
@@ -603,6 +603,10 @@ export class TableCellEditor {
       // Quick-add bars append only. Menu insertion and deletion keep their
       // own existing selection rules.
       if (quick && (!insert || index !== count)) return false;
+      if (quick) {
+        const wrapper = this.hostAt(tableFrom, { row: 0, col: 0 })?.closest<HTMLElement>('.cm-table-wrapper');
+        if (wrapper && tableQuickAddSuppressed(wrapper)) return false;
+      }
       const retain = quick && this.interactionTable === tableFrom && this.interaction.kind !== 'none';
       const nextIndex = insert ? index : remove ? Math.min(index, count - n - 1) : index + n;
       const nextShape = row

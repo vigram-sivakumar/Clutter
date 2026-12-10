@@ -458,9 +458,9 @@
   visibility: hidden;
 }
 /* Keep the ghost visible; only the original selection is suppressed.
- * Hide quick-add controls for the duration of a reorder without
+ * Hide quick-add controls during selection gestures or reorder without
  * changing their reserved layout space. */
-.cm-editor .cm-table-dragging-active .cm-table-quick-add-track {
+.cm-editor :is(.cm-table-dragging-active, [data-table-quick-add-suppressed]) .cm-table-quick-add-track {
   visibility: hidden;
   pointer-events: none;
 }

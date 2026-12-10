@@ -9,6 +9,7 @@ import { handleProjectedTokenPress, paintInlineMarkdown } from '../table/renderI
 import type { TableSnapshot } from './tableModel';
 import { attachTableColumnSizing } from './tableColumnSizing';
 import { attachTableHandleOverlay } from '../table/tableHandleOverlay';
+import { tableQuickAddSuppressed } from '../table/tableControlTargets';
 import { createTableSelectionOverlay, positionRangeSelectionOverlay, VISIBLE_CLASS } from '../table/tableSelectionOverlay';
 import { axisSelectionSpan, type selectionBounds } from './tableInteraction';
 import type { OnTableHandleMenuChange } from '../table/tableHandleMenuSync';
@@ -34,6 +35,7 @@ function attachStructuralControls(root: HTMLElement, view: EditorView, table: HT
   const doc = root.ownerDocument;
   const controller = () => view.plugin(tableCellEditor);
   const from = () => Number(root.dataset.tableFrom);
+  const wrapper = root.firstElementChild as HTMLElement;
   const button = (label: string, axis: 'row' | 'column', run: () => void) => {
     const b = doc.createElement('button');
     b.type = 'button';
@@ -44,7 +46,10 @@ function attachStructuralControls(root: HTMLElement, view: EditorView, table: HT
     b.querySelector('svg')?.setAttribute('aria-hidden', 'true');
     b.querySelector('svg')?.setAttribute('focusable', 'false');
     b.onmousedown = event => { event.preventDefault(); event.stopPropagation(); };
-    b.onclick = event => { event.preventDefault(); event.stopPropagation(); run(); };
+    b.onclick = event => {
+      event.preventDefault(); event.stopPropagation();
+      if (!b.disabled && !tableQuickAddSuppressed(wrapper)) run();
+    };
     return b;
   };
   const addRow = button('Add row', 'row', () => {
@@ -63,6 +68,11 @@ function attachStructuralControls(root: HTMLElement, view: EditorView, table: HT
   const columnTrack = container(inner, 'cm-table-quick-add-track cm-table-quick-add-track-column');
   rowTrack.append(addRow);
   columnTrack.append(addColumn);
+  // A gap is hover continuity, not a frame, cell or insertion target.
+  for (const track of [rowTrack, columnTrack]) {
+    track.onmousedown = event => { event.preventDefault(); event.stopPropagation(); };
+    track.onclick = event => { event.preventDefault(); event.stopPropagation(); };
+  }
   // Both tracks are anchored to the table-sized inner box. The column
   // track stretches with its height, so no size observer is required.
   return () => {

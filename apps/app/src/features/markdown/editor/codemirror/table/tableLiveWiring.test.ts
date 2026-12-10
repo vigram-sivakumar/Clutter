@@ -909,6 +909,11 @@ describe('engine staged pointer selection (M6 candidate)', () => {
       const crossing = pointer(document, 'pointermove');
       expect(crossing.defaultPrevented).toBe(true);
       expect(selected(view)).toEqual(['0,0', '0,1', '1,0', '1,1']);
+      const bars = Array.from(view.dom.querySelectorAll<HTMLButtonElement>('.cm-table-quick-add'));
+      expect(bars).toHaveLength(2);
+      expect(bars.every(bar => bar.disabled)).toBe(true);
+      bars.forEach(bar => bar.click());
+      expect(view.state.doc.toString()).toBe(doc);
       expect(nested.dom.isConnected).toBe(false);
       expect(document.activeElement).toBe(host(view, 0, 0));
       h.hit.mockReturnValue(anchor);
@@ -920,6 +925,7 @@ describe('engine staged pointer selection (M6 candidate)', () => {
       pointer(document, 'pointerup', 0);
       expect(controller.currentCellRange(tableFrom)).toBeNull();
       expect(controller.currentActiveCell(tableFrom)).toEqual({row:1,col:1});
+      expect(bars.every(bar => !bar.disabled)).toBe(true);
       h.hit.mockReturnValue(host(view, 0, 0));
       pointer(document, 'pointermove');
       expect(selected(view)).toEqual(['1,1']);
@@ -3717,5 +3723,27 @@ describe('quick-add selection retention', () => {
     expect(controller.currentAxisSelection()).toEqual(selection);
     expect(redo(view)).toBe(true);
     expect(controller.currentAxisSelection()).toEqual(selection);
+  });
+});
+
+describe('quick-add track eligibility', () => {
+  it('treats both transparent tracks as inert without clearing the active cell or caret', () => {
+    const view = mount(TABLE, false);
+    view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+    const controller = view.plugin(tableCellEditor)!;
+    expect(controller.enterCell(0, {row:1,col:0}, 'end')).toBe(true);
+    const nested = controller.nested!;
+    const selection = nested.state.selection;
+    for (const track of view.dom.querySelectorAll('.cm-table-quick-add-track')) {
+      track.dispatchEvent(new MouseEvent('pointerdown',{button:0,bubbles:true,cancelable:true}));
+      expect(track.dispatchEvent(new MouseEvent('mousedown',{button:0,bubbles:true,cancelable:true}))).toBe(false);
+      expect(track.dispatchEvent(new MouseEvent('click',{button:0,bubbles:true,cancelable:true}))).toBe(false);
+      expect(controller.nested).toBe(nested);
+      expect(nested.state.selection.eq(selection)).toBe(true);
+      expect(document.activeElement).toBe(nested.contentDOM);
+      expect(view.state.doc.toString()).toBe(TABLE);
+      expect(undoDepth(view.state)).toBe(0);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+    }
   });
 });

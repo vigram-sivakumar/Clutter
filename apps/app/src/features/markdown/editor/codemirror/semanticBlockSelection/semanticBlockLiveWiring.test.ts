@@ -2190,6 +2190,11 @@ describe('bottom-right cell-range grip', () => {
     const outline = view.dom.querySelector('.cm-table-selection-overlay')!;
     const dot = outline.querySelector('.cm-table-axis-dot-end')!;
     pointer(dot,'pointerdown',340,220,1);
+    const bars = Array.from(view.dom.querySelectorAll<HTMLButtonElement>('.cm-table-quick-add'));
+    expect(bars).toHaveLength(2);
+    expect(bars.every(bar => bar.disabled)).toBe(true);
+    bars.forEach(bar => bar.click());
+    expect(view.state.doc.toString()).toBe(source);
     pointer(document,'pointermove',170,150,1);
     expect(controller.currentCellRange(0)).toEqual({top:1,bottom:1,left:1,right:1});
     expect(controller.currentActiveCell(0)).toBeNull();
@@ -2200,6 +2205,7 @@ describe('bottom-right cell-range grip', () => {
     else pointer(document,ending,170,150,0);
     expect(controller.currentCellRange(0)).toBeNull();
     expect(controller.currentActiveCell(0)).toEqual({row:1,col:1});
+    expect(bars.every(bar => !bar.disabled)).toBe(true);
     expect(outline.hasAttribute('data-cell-range')).toBe(false);
     expect(document.activeElement).toBe(focused);
     expect(view.state.doc.toString()).toBe(source);
