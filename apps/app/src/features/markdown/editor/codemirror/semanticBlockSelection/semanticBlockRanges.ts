@@ -3,9 +3,9 @@ import { EditorSelection, type EditorState } from '@codemirror/state';
 import { blockIndexAt, sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 
 // Raw source consumers retain the canonical partition. Selection works
-// on the derived logical members of that same partition.
+// on the derived selectable members of that same partition.
 export function logicalSemanticBlocks(state: EditorState): readonly SemanticBlockRange[] | null {
-  return sourceBoundaryRoles(state)?.editable ?? null;
+  return sourceBoundaryRoles(state)?.selectable ?? null;
 }
 export { blockIndexAt, semanticBlocks, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 
