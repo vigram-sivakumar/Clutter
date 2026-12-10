@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrowInteraction, clampInteraction, extendInteraction, isSelected, selectionBounds, tabInteraction, type TableInteraction } from './tableInteraction';
+import { axisBounds, axisInteraction, arrowInteraction, clampInteraction, extendInteraction, isSelected, selectionBounds, tabInteraction, type TableInteraction } from './tableInteraction';
 
 const shape = { rows: 3, cols: 3 };
 const cell = (row: number, col: number): TableInteraction => ({ kind: 'cell', cell: { row, col } });
@@ -41,5 +41,29 @@ describe('table interaction state', () => {
   it('clears a selection made invalid by a structural change', () => {
     expect(clampInteraction(cell(2, 2), { rows: 2, cols: 3 })).toEqual({ kind: 'none' });
     expect(clampInteraction(extendInteraction(cell(2, 2), shape, { row: 0, col: 0 }), { rows: 2, cols: 3 })).toEqual({ kind: 'none' });
+  });
+});
+
+describe('contiguous axis ranges', () => {
+  it('derives row and column bounds in either direction without turning into a cell range', () => {
+    const forward = axisInteraction('row', 0, 2, shape);
+    const reverse = axisInteraction('row', 2, 0, shape);
+    expect(forward.kind).toBe('row');
+    expect(reverse.kind).toBe('row');
+    expect(selectionBounds(forward, shape)).toEqual({ top: 0, bottom: 2, left: 0, right: 2 });
+    expect(selectionBounds(reverse, shape)).toEqual(selectionBounds(forward, shape));
+    expect(selectionBounds(axisInteraction('column', 2, 1, shape), shape)).toEqual({ top: 0, bottom: 2, left: 1, right: 2 });
+  });
+  it('shrinks to one axis and clamps an out-of-table moving endpoint', () => {
+    expect(axisInteraction('row', 1, 1, shape)).toEqual({ kind: 'row', cell: { row: 1, col: 0 } });
+    expect(axisBounds(axisInteraction('column', 1, 99, shape), shape)).toEqual({ start: 1, end: 2 });
+    expect(axisBounds(axisInteraction('row', 1, -8, shape), shape)).toEqual({ start: 0, end: 1 });
+    expect(axisInteraction('row', -1, 1, shape)).toEqual({ kind: 'none' });
+    expect(axisInteraction('row', 0, NaN, shape)).toEqual({ kind: 'none' });
+  });
+  it('rejects an obsolete anchor even when the focus cell remains valid', () => {
+    const range = axisInteraction('row', 2, 0, shape);
+    expect(clampInteraction(range, { rows: 2, cols: 3 })).toEqual({ kind: 'none' });
+    expect(selectionBounds(range, { rows: 2, cols: 3 })).toBeNull();
   });
 });

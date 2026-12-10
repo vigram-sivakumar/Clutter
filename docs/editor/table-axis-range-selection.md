@@ -1,12 +1,12 @@
 # Table axis-range selection — implementation contract and readiness
 
 **Date:** 2026-12-10
-**Status:** Owner approved the axis-range UX direction and requested implementation. Runtime implementation blocked by the existing table stability gate; this record is design and pre-implementation audit only.
+**Status:** Owner approved the axis-range UX direction and requested implementation. Owner subsequently confirmed native acceptance (\"passed proceed\"); implementation started on a dedicated testing branch. Stage 1 is an unverified internal core checkpoint, not complete feature acceptance.
 **Pinned baseline:** `435bfc744b71b16b2d3c46dda6277a0772511550` on `testing/table-clipboard-destination-parity`; main `912c57a2d5d7471f7b576a97f08aec64d6d7580f`.
 
 ## Evidence and scope
 
-The clipboard candidate has completed successful hosted checks: Portable regression (macos-15), Native regression (macos-15-intel), Native regression (macos-15), npm dependency advisories (Apple Silicon). These are results for the pinned revision, not for the proposed feature. Attended native WebKit interaction verification of the clipboard candidate is not yet recorded. The [mandatory table stability gate](../engineering/implementation-workflow.md#required-table-and-editor-regression-contract) requires a verified checkpoint before further table enhancements. No runtime code is changed in this record.
+The clipboard candidate has completed successful hosted checks: Portable regression (macos-15), Native regression (macos-15-intel), Native regression (macos-15), npm dependency advisories (Apple Silicon). These are results for the pinned revision, not for the proposed feature. Attended native interaction acceptance of the clipboard candidate was owner-reported on 2026-12-10 (\"passed proceed\"); raw native interaction logs were not supplied. The [mandatory table stability gate](../engineering/implementation-workflow.md#required-table-and-editor-regression-contract) requires a verified checkpoint before further table enhancements. The original readiness record was documentation-only.
 
 This is post-migration UI/Features work within [ADR-034](../adr/034-table-architecture-html-projection-active-cell-editor.md). Root CM6 remains the sole Markdown source, transaction and history owner. No changes to DocumentEditing public APIs, persistence, vault, sync, parser, nested editor count, auto column sizing, source transport, block selection, or deferred add-bar behaviour. No individual structural cell deletion or shifting cells. No non-contiguous axis selection.
 
@@ -44,3 +44,9 @@ Each structural command is one validated root transaction with selection bookmar
 4. Verify complete affected portable suite, type/build, real live entrypoints and native Tauri/WebKit interaction coverage; full editor/table gate before acceptance. No coverage weakening or promotion without owner approval.
 
 This record does not establish any new runtime acceptance or implement deferred add-bar work.
+
+## Stage 1 — core range and structural commands (2026-12-10)
+
+Owner confirmed the previous clipboard verification. Branch `testing/table-axis-range-selection` starts at documentation tip `84ad2536c27b8445d5e556026f6cd0246d8d8a7e` (same runtime as the green clipboard candidate). Rules 1, 7, 8, 12 and 14, ADR-034 and workflow §7 apply; UI/Features only, no frozen public API or durability change. The existing interaction variant gains an optional fixed axis endpoint, with the existing cell as moving/focus endpoint. Bounds and clamp reuse the one interaction; old single-axis callers retain their existing representation. The existing pure command reducer accepts optional bounded counts (default one) and uses final post-removal group start for moves. All-axis deletion remains rejected by the reducer; later controller integration must use its explicit deleteTable path. Alignment moves with columns. Existing source planner/validation/history unchanged. No new live controls or partial UI path. Format table remains unchanged.
+
+Added portable tests in tableInteraction.test.ts and tableEngine.test.ts for reversed ranges, collapse/clamp, invalid anchor, group edits, alignment, invalid spans, no mutation and root history reversal. Existing expectations unchanged. Source-reviewed only; no local TypeScript, build, Vitest or real native run available. Hosted CI may execute after push. This is an internal isolated checkpoint: controller range commands, projection, shared handle/dots, menu, gesture cancellation and live entrypoint coverage remain unfinished. Do not promote or accept until the full coherent batch and native gate pass.

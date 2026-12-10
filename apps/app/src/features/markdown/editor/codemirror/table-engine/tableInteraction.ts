@@ -6,7 +6,7 @@ export type TableInteraction =
   | { readonly kind: 'editing'; readonly cell: CellAddress }
   | { readonly kind: 'cell'; readonly cell: CellAddress }
   | { readonly kind: 'range'; readonly anchor: CellAddress; readonly head: CellAddress }
-  | { readonly kind: 'row' | 'column'; readonly cell: CellAddress }
+  | { readonly kind: 'row' | 'column'; readonly cell: CellAddress; readonly anchorIndex?: number }
   | { readonly kind: 'table'; readonly cell: CellAddress };
 
 export const noInteraction: TableInteraction = { kind: 'none' };
@@ -19,18 +19,48 @@ export function isValidCell(cell: CellAddress, shape: TableShape): boolean {
 export function focusCell(state: TableInteraction): CellAddress | null {
   return state.kind === 'none' ? null : state.kind === 'range' ? state.head : state.cell;
 }
+/** Axis intent lives in the existing interaction, not in the projected handle.
+ * cell is the moving/focus endpoint; anchorIndex is the fixed opposite axis.
+ * The omitted anchor is the existing single-axis selection representation. */
+export function axisBounds(state: TableInteraction, shape: TableShape): { start: number; end: number } | null {
+  if (state.kind !== 'row' && state.kind !== 'column') return null;
+  if (!isValidCell(state.cell, shape)) return null;
+  const head = state.kind === 'row' ? state.cell.row : state.cell.col;
+  const anchor = state.anchorIndex ?? head;
+  const size = state.kind === 'row' ? shape.rows : shape.cols;
+  if (!Number.isInteger(anchor) || anchor < 0 || anchor >= size) return null;
+  return { start: Math.min(anchor, head), end: Math.max(anchor, head) };
+}
+
+/** Clamp the moving endpoint to the real axis; never produce an empty range.
+ * A dot can shrink to its opposite edge and extend beyond it on reversal. */
+export function axisInteraction(axis: 'row' | 'column', anchor: number, head: number, shape: TableShape): TableInteraction {
+  const size = axis === 'row' ? shape.rows : shape.cols;
+  if (shape.rows < 1 || shape.cols < 1 || !Number.isInteger(anchor) || anchor < 0 || anchor >= size ||
+      !Number.isInteger(head)) return noInteraction;
+  const index = Math.max(0, Math.min(size - 1, head));
+  const cell = axis === 'row' ? { row: index, col: 0 } : { row: 0, col: index };
+  return index === anchor ? { kind: axis, cell } : { kind: axis, cell, anchorIndex: anchor };
+}
+
 export function clampInteraction(state: TableInteraction, shape: TableShape): TableInteraction {
   if (state.kind === 'none') return state;
   if (!isValidCell(focusCell(state)!, shape)) return noInteraction;
   if (state.kind === 'range' && !isValidCell(state.anchor, shape)) return noInteraction;
+  if ((state.kind === 'row' || state.kind === 'column') && !axisBounds(state, shape)) return noInteraction;
   return state;
 }
 export function selectionBounds(state: TableInteraction, shape: TableShape) {
   const focus = focusCell(state);
   if (!focus || state.kind === 'editing' || !isValidCell(focus, shape)) return null;
   if (state.kind === 'table') return { top: 0, bottom: shape.rows - 1, left: 0, right: shape.cols - 1 };
-  if (state.kind === 'row') return { top: focus.row, bottom: focus.row, left: 0, right: shape.cols - 1 };
-  if (state.kind === 'column') return { top: 0, bottom: shape.rows - 1, left: focus.col, right: focus.col };
+  if (state.kind === 'row' || state.kind === 'column') {
+    const axis = axisBounds(state, shape);
+    if (!axis) return null;
+    return state.kind === 'row'
+      ? { top: axis.start, bottom: axis.end, left: 0, right: shape.cols - 1 }
+      : { top: 0, bottom: shape.rows - 1, left: axis.start, right: axis.end };
+  }
   const anchor = state.kind === 'range' ? state.anchor : focus;
   if (!isValidCell(anchor, shape)) return null;
   return { top: Math.min(anchor.row, focus.row), bottom: Math.max(anchor.row, focus.row),

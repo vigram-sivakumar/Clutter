@@ -5,16 +5,16 @@ import {
 
 /** Row 0 is the structural header. Inserting at 0 promotes a blank header and demotes the old header to a body row. */
 export type TableCommand =
-  | { readonly kind: 'insertRow'; readonly index: number }
-  | { readonly kind: 'deleteRow'; readonly index: number }
-  | { readonly kind: 'duplicateRow'; readonly index: number }
-  | { readonly kind: 'moveRow'; readonly from: number; readonly to: number }
-  | { readonly kind: 'insertColumn'; readonly index: number }
-  | { readonly kind: 'deleteColumn'; readonly index: number }
-  | { readonly kind: 'duplicateColumn'; readonly index: number }
-  | { readonly kind: 'moveColumn'; readonly from: number; readonly to: number }
+  | { readonly kind: 'insertRow'; readonly index: number; readonly count?: number }
+  | { readonly kind: 'deleteRow'; readonly index: number; readonly count?: number }
+  | { readonly kind: 'duplicateRow'; readonly index: number; readonly count?: number }
+  | { readonly kind: 'moveRow'; readonly from: number; readonly to: number; readonly count?: number }
+  | { readonly kind: 'insertColumn'; readonly index: number; readonly count?: number }
+  | { readonly kind: 'deleteColumn'; readonly index: number; readonly count?: number }
+  | { readonly kind: 'duplicateColumn'; readonly index: number; readonly count?: number }
+  | { readonly kind: 'moveColumn'; readonly from: number; readonly to: number; readonly count?: number }
   | { readonly kind: 'setCell'; readonly row: number; readonly col: number; readonly markdown: string }
-  | { readonly kind: 'setAlignment'; readonly col: number; readonly alignment: Alignment }
+  | { readonly kind: 'setAlignment'; readonly col: number; readonly alignment: Alignment; readonly count?: number }
   | { readonly kind: 'paste'; readonly row: number; readonly col: number; readonly grid: readonly (readonly string[])[] }
   | { readonly kind: 'materialize' }
   | { readonly kind: 'format' };
@@ -22,10 +22,25 @@ export type TableCommand =
 function requireIndex(value: number, min: number, max: number): void {
   if (!Number.isSafeInteger(value) || value < min || value > max) throw new TableEngineError('Invalid table index');
 }
-function move<T>(items: T[], from: number, to: number): void {
-  requireIndex(from, 0, items.length - 1);
-  requireIndex(to, 0, items.length - 1);
-  items.splice(to, 0, items.splice(from, 1)[0]!);
+/** Count is bounded by the existing axis, including for insertion. */
+function axisCount(count: number | undefined, size: number): number {
+  const n = count ?? 1;
+  requireIndex(n, 1, size);
+  return n;
+}
+function requireSpan(index: number, count: number, size: number): void {
+  requireIndex(index, 0, size - count);
+}
+function insertItems<T>(items: T[], index: number, values: readonly T[]): T[] {
+  return items.slice(0, index).concat(values, items.slice(index));
+}
+/** to is the final start index after removal, as for a single-axis move. */
+function move<T>(items: T[], from: number, to: number, count: number): T[] {
+  requireSpan(from, count, items.length);
+  requireSpan(to, count, items.length);
+  const group = items.slice(from, from + count);
+  const rest = items.slice(0, from).concat(items.slice(from + count));
+  return insertItems(rest, to, group);
 }
 
 /** Pure command reducer: no DOM, selection, CodeMirror or disk access.
@@ -33,64 +48,77 @@ function move<T>(items: T[], from: number, to: number): void {
  */
 export function applyTableCommand(model: TableModel, command: TableCommand): TableModel {
   validateModel(model);
-  const rows = [model.header.slice(), ...model.rows.map((row) => row.slice())];
-  const alignments = model.alignments.slice();
+  let rows = [model.header.slice(), ...model.rows.map((row) => row.slice())];
+  let alignments = model.alignments.slice();
   const cols = () => alignments.length;
   const blank = () => Array<string>(cols()).fill('');
-  function insertColumn(index: number, duplicate?: number): void {
+  function insertColumn(index: number): void {
     requireIndex(index, 0, cols());
-    if (duplicate !== undefined) requireIndex(duplicate, 0, cols() - 1);
-    const alignment = duplicate === undefined ? 'none' : alignments[duplicate]!;
-    for (const row of rows) row.splice(index, 0, duplicate === undefined ? '' : row[duplicate]!);
-    alignments.splice(index, 0, alignment);
-
+    for (const row of rows) row.splice(index, 0, '');
+    alignments.splice(index, 0, 'none');
   }
   switch (command.kind) {
-    case 'insertRow':
+    case 'insertRow': {
+      const n = axisCount(command.count, rows.length);
       requireIndex(command.index, 0, rows.length);
-      rows.splice(command.index, 0, blank());
+      rows = insertItems(rows, command.index, Array.from({ length: n }, blank));
       break;
-    case 'deleteRow':
-      requireIndex(command.index, 0, rows.length - 1);
-      if (rows.length === 1) throw new TableEngineError('Use an explicit whole-table removal command');
-      rows.splice(command.index, 1);
+    }
+    case 'deleteRow': {
+      const n = axisCount(command.count, rows.length);
+      requireSpan(command.index, n, rows.length);
+      if (n === rows.length) throw new TableEngineError('Use an explicit whole-table removal command');
+      rows.splice(command.index, n);
       break;
-    case 'duplicateRow':
-      requireIndex(command.index, 0, rows.length - 1);
-      rows.splice(command.index + 1, 0, rows[command.index]!.slice());
+    }
+    case 'duplicateRow': {
+      const n = axisCount(command.count, rows.length);
+      requireSpan(command.index, n, rows.length);
+      rows = insertItems(rows, command.index + n, rows.slice(command.index, command.index + n).map(row => row.slice()));
       break;
+    }
     case 'moveRow':
-      move(rows, command.from, command.to);
+      rows = move(rows, command.from, command.to, axisCount(command.count, rows.length));
       break;
-    case 'insertColumn':
-      insertColumn(command.index);
+    case 'insertColumn': {
+      const n = axisCount(command.count, cols());
+      requireIndex(command.index, 0, cols());
+      rows = rows.map(row => insertItems(row, command.index, Array<string>(n).fill('')));
+      alignments = insertItems(alignments, command.index, Array<Alignment>(n).fill('none'));
       break;
-    case 'deleteColumn':
-      requireIndex(command.index, 0, cols() - 1);
-      if (cols() === 1) throw new TableEngineError('Use an explicit whole-table removal command');
-      for (const row of rows) row.splice(command.index, 1);
-      alignments.splice(command.index, 1);
-
+    }
+    case 'deleteColumn': {
+      const n = axisCount(command.count, cols());
+      requireSpan(command.index, n, cols());
+      if (n === cols()) throw new TableEngineError('Use an explicit whole-table removal command');
+      for (const row of rows) row.splice(command.index, n);
+      alignments.splice(command.index, n);
       break;
-    case 'duplicateColumn':
-      insertColumn(command.index + 1, command.index);
+    }
+    case 'duplicateColumn': {
+      const n = axisCount(command.count, cols());
+      requireSpan(command.index, n, cols());
+      rows = rows.map(row => insertItems(row, command.index + n, row.slice(command.index, command.index + n)));
+      alignments = insertItems(alignments, command.index + n, alignments.slice(command.index, command.index + n));
       break;
-    case 'moveColumn':
-      requireIndex(command.from, 0, cols() - 1);
-      requireIndex(command.to, 0, cols() - 1);
-      for (const row of rows) move(row, command.from, command.to);
-      move(alignments, command.from, command.to);
-
+    }
+    case 'moveColumn': {
+      const n = axisCount(command.count, cols());
+      rows = rows.map(row => move(row, command.from, command.to, n));
+      alignments = move(alignments, command.from, command.to, n);
       break;
+    }
     case 'setCell':
       requireIndex(command.row, 0, rows.length - 1);
       requireIndex(command.col, 0, cols() - 1);
       rows[command.row]![command.col] = command.markdown.trim();
       break;
-    case 'setAlignment':
-      requireIndex(command.col, 0, cols() - 1);
-      alignments[command.col] = command.alignment;
+    case 'setAlignment': {
+      const n = axisCount(command.count, cols());
+      requireSpan(command.col, n, cols());
+      alignments.fill(command.alignment, command.col, command.col + n);
       break;
+    }
     case 'paste': {
       requireIndex(command.row, 0, rows.length - 1);
       requireIndex(command.col, 0, cols() - 1);

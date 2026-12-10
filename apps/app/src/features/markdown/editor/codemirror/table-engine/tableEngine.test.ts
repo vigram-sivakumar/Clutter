@@ -268,3 +268,63 @@ describe('table engine root history', () => {
     expect(createTableTransaction(state, start, { kind: 'insertRow', index: 2 }, parse)).toBeNull();
   });
 });
+
+describe('contiguous structural commands', () => {
+  const source = '| A | B | C | D |\n| --- | :---: | ---: | :--- |\n| a | b | c | d |\n| e | f | g | h |\n| i | j | k | l |';
+  const model = readTable(source, 0, parse).model;
+  const apply = (command: TableCommand) => applyTableCommand(model, command);
+  it('moves contiguous rows in both directions without reversing the group', () => {
+    expect(apply({ kind: 'moveRow', from: 1, to: 2, count: 2 }).rows).toEqual([model.rows[2], model.rows[0], model.rows[1]]);
+    expect(apply({ kind: 'moveRow', from: 2, to: 0, count: 2 }).header).toEqual(model.rows[1]);
+    expect(apply({ kind: 'moveRow', from: 2, to: 0, count: 2 }).rows).toEqual([model.rows[2], model.header, model.rows[0]]);
+  });
+  it('moves and duplicates column groups with their alignments', () => {
+    const moved = apply({ kind: 'moveColumn', from: 1, to: 2, count: 2 });
+    expect(moved.header).toEqual(['A', 'D', 'B', 'C']);
+    expect(moved.alignments).toEqual(['none', 'left', 'center', 'right']);
+    expect(moved.rows[0]).toEqual(['a', 'd', 'b', 'c']);
+    const duplicate = apply({ kind: 'duplicateColumn', index: 1, count: 2 });
+    expect(duplicate.header).toEqual(['A', 'B', 'C', 'B', 'C', 'D']);
+    expect(duplicate.alignments).toEqual(['none', 'center', 'right', 'center', 'right', 'left']);
+    expect(applyTableCommand(duplicate, { kind: 'deleteColumn', index: 3, count: 2 })).toEqual(model);
+  });
+  it('inserts independent blank rows and columns, and duplicates a group', () => {
+    const inserted = apply({ kind: 'insertRow', index: 0, count: 2 });
+    expect(inserted.header).toEqual(['', '', '', '']);
+    expect(inserted.rows[0]).toEqual(['', '', '', '']);
+    expect(inserted.rows[1]).toEqual(model.header);
+    expect(inserted.header).not.toBe(inserted.rows[0]);
+    const cols = apply({ kind: 'insertColumn', index: 2, count: 2 });
+    expect(cols.header).toEqual(['A', 'B', '', '', 'C', 'D']);
+    expect(cols.alignments).toEqual(['none', 'center', 'none', 'none', 'right', 'left']);
+    const dup = apply({ kind: 'duplicateRow', index: 1, count: 2 });
+    expect(dup.rows).toEqual([model.rows[0], model.rows[1], model.rows[0], model.rows[1], model.rows[2]]);
+  });
+  it('aligns an entire group, promotes surviving header and rejects invalid spans', () => {
+    expect(apply({ kind: 'setAlignment', col: 1, alignment: 'left', count: 2 }).alignments).toEqual(['none', 'left', 'left', 'left']);
+    expect(apply({ kind: 'deleteRow', index: 0, count: 2 }).header).toEqual(model.rows[1]);
+    for (const command of [
+      { kind: 'deleteRow', index: 0, count: 4 },
+      { kind: 'deleteColumn', index: 0, count: 4 },
+      { kind: 'moveRow', from: 1, to: 3, count: 2 },
+      { kind: 'duplicateColumn', index: 3, count: 2 },
+      { kind: 'insertRow', index: 0, count: 0 },
+      { kind: 'setAlignment', col: 0, alignment: 'left', count: 1.5 },
+    ] satisfies TableCommand[]) expect(() => apply(command)).toThrow(TableEngineError);
+    expect(model.header).toEqual(['A', 'B', 'C', 'D']);
+  });
+  it('commits a group operation through root history in a single reversible edit', () => {
+    const original = before + source + after;
+    const target = makeHistory(original);
+    target.dispatch(createTableTransaction(target.state, before.length, { kind: 'deleteRow', index: 1, count: 2 }, parse)!);
+    const changed = target.state.doc.toString();
+    expect(readTable(changed, before.length, parse).model.rows).toEqual([model.rows[2]]);
+    expect(changed.startsWith(before)).toBe(true);
+    expect(changed.endsWith(after)).toBe(true);
+    expect(undoDepth(target.state)).toBe(1);
+    expect(undo(target)).toBe(true);
+    expect(target.state.doc.toString()).toBe(original);
+    expect(redo(target)).toBe(true);
+    expect(target.state.doc.toString()).toBe(changed);
+  });
+});
