@@ -356,6 +356,15 @@ export class TableCellEditor {
     return true;
   }
 
+  /** Neutral table focus retains root history ownership without bringing
+   * a parked (potentially off-screen) Markdown caret back into view. */
+  private focusTableWidget(tableFrom: number): boolean {
+    const widget = this.hostAt(tableFrom, { row: 0, col: 0 })?.closest<HTMLElement>('.cm-table-widget');
+    if (!widget) return false;
+    if (this.root.root.activeElement !== widget) widget.focus({ preventScroll: true });
+    return true;
+  }
+
   /** Preserve a safe idle caret, or move focus to nearby text or the widget itself. */
   private dismissTableSpace(tableFrom: number, preferAfter = true): boolean {
     if (this.root.state.readOnly) return false;
@@ -382,7 +391,7 @@ export class TableCellEditor {
         if (!range.empty || range.head !== table.to) {
           this.root.dispatch({ selection: { anchor: table.to } });
         }
-        widget.focus({ preventScroll: true });
+        this.focusTableWidget(tableFrom);
       }
       return true;
     } catch (error) {
@@ -587,12 +596,19 @@ export class TableCellEditor {
       const tr = createTableTransaction(this.root.state, tableFrom, whole ? { kind: 'deleteTable' } : command, parse, effect);
       if (!tr) return false;
       this.cancelDrag();
+      // Quick-add is a pointer-owned table operation, not a request to
+      // navigate to the old root caret. Transfer focus before the source
+      // transaction so native selection reconciliation does not act on
+      // that caret as the active editing destination. Reacquire only if
+      // the projection was rebuilt. The mapped root caret remains intact.
+      if (quick && !whole) this.focusTableWidget(tableFrom);
       this.close();
       this.forwarding = true;
       try { this.root.dispatch(tr); } finally { this.forwarding = false; }
-      if (next.kind !== 'none') this.select(tableFrom, next);
+      if (this.root.state === tr.startState) return false;
+      if (next.kind !== 'none') this.select(tableFrom, next, true);
       else if (whole) focusEditorIfNeeded(this.root);
-      else this.dismissTableSpace(tableFrom);
+      else this.focusTableWidget(tableFrom);
       return true;
     } catch (error) {
       if (!(error instanceof TableEngineError)) throw error;

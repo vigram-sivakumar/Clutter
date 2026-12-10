@@ -3553,3 +3553,40 @@ describe('column alignment projection', () => {
     expect(view.dom.querySelector('.cm-table-widget-align-right')).toBeNull();
   });
 });
+
+describe('quick-add does not reveal a parked root caret', () => {
+  it.each(['before', 'after'] as const)('retains the mapped root caret %s the table and focuses the widget without revealing it', async side => {
+    const prefix = 'Before\n\n';
+    const suffix = '\n\nAfter';
+    const source = prefix + TABLE + suffix;
+    const view = mount(source, false);
+    view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+    const at = side === 'before' ? 2 : source.length - 2;
+    view.dispatch({ selection: { anchor: at } });
+    view.focus();
+    const rootFocus = vi.spyOn(view, 'focus');
+    const widget = view.dom.querySelector<HTMLElement>('.cm-table-widget')!;
+    const focus = vi.spyOn(widget, 'focus');
+    const requests: boolean[] = [];
+    view.dispatch({ effects: StateEffect.appendConfig.of(EditorView.updateListener.of(update => {
+      for (const tr of update.transactions) if (tr.docChanged) {
+        requests.push(tr.scrollIntoView);
+        expect(document.activeElement).toBe(widget);
+      }
+    })) });
+    for (const label of ['Add row', 'Add column']) {
+      widget.querySelector<HTMLButtonElement>('[aria-label="' + label + '"]')!.click();
+      await Promise.resolve();
+      expect(view.state.selection.main.head).toBe(side === 'before' ? at : view.state.doc.length - 2);
+      expect(document.activeElement).toBe(widget);
+      expect(selected(view)).toEqual([]);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+    }
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(rootFocus).not.toHaveBeenCalled();
+    expect(requests).toEqual([false, false]);
+    expect(undoDepth(view.state)).toBe(2);
+    rootFocus.mockRestore();
+    focus.mockRestore();
+  });
+});
