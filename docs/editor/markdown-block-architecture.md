@@ -293,3 +293,24 @@ No behavioural amendment. Required TypeScript, affected source/selection/clipboa
 ### Phase 3B implementation candidate
 
 Shared blank-run start/exclusive-end traversal now serves the partition, sequence planner, reserved-line Enter, paste repair and structural exit planner. Removed the duplicate filter-level local-blank-transition scan; the sole source planner checks one local edit, blankness transition and complete old parse before resolving the exact original owner. Directional after requirement replaces table-only source eligibility, and the existing filter validates the same owner's kind, mapped extent and bytes. All filter exclusions, refusal and selection mapping, order, terminal policy and GFM table creation/transport remain intact. Existing tableExitLineAdmission.ts path retained, generic structuralExitLineAdmission export migrated at all observed call sites. Added positive/negative pure source tests and guard, retaining existing integration assertions. Source review only, no local tests/typecheck. Phase 3 structural policy and empty-line planning are implementation-complete as an unverified candidate. Next Phase 4: terminal writing-line policy and safe deletion landing; no automatic new-block support claim or acceptance before verification.
+
+
+## Phase 4 — terminal writing-line ownership (pre-edit)
+
+Pinned candidate 24e477a96849a5d984aa4df72c3fb5e273804332. Prior automatic runs cancelled, no reported failed job; 48574892558 queued at inspection. Continue owner-authorised isolated implementation batch. No manually initiated intermediate full regression; all exact-candidate gates due before promotion.
+
+Current planTerminalEditableLine already supplies shared source-only EOF repair and exact parse/range verification. Keep this algorithm, explicit in-place edit admission, and existing producers (table creation, owned mutation, semantic move/duplicate/delete, embed completion and direct removal). Native and paste transaction filters repeat complete destination parse, canonical last-unit lookup, kind eligibility and affected-owner proof. Move this exact shared gate into terminalEditableLine as affectsTerminalOwner(old,next,changes), deriving the destination owner internally. Retain separate native preflight (existing syntax-specific fast-path, IME/transport/event guards), movement refusal and no-op newline deletion refusal; retain paste context/transport guards. No general change to transaction ordering or history.
+
+Rename the terminal-kind predicate to requiresTerminalEditableLine with canonical kind typing in sourceBlockPartition. Reuse blankRunStart for the trailing blank scan. Separate root deletion landing from terminal reservation by using the existing whole-source atomic classification (safe root deletion excludes atomic source, independently of EOF writing affordance). Preserve open-fence guard, safeTextPosition, and structural exclusion. The four existing kinds remain identical for both purposes; don't assume a future block inherits both. Native tail syntax preflight remains explicit and must be assessed for future syntax.
+
+Post-migration UI/Features internal source planning under frozen spec §12, workflow §§2,7, ADR-034, structural-block-boundaries and selection-ux-refinements :262–272. No public subsystem/facade change, new writer, parser, persistence/sync/session/platform/composition/workspace or concurrency change.
+
+| Binding contract | Affected owners | Preserve / assertions |
+|---|---|---|
+| Final writing line derived, physically editable but not selectable; earlier blanks selectable | sourceBlockPartition | Same completed EOF kinds, unchanged source bytes and cache, same last blank; use existing role tests. |
+| Explicit mutation only; no legacy normalization on unrelated edits | terminalEditableLine, nativeTerminalLineAdmission, pasteTerminalLineAdmission | Same destination parse gate, old source/range equality, incomplete old parse direct-touch fallback. New source-only affected-owner tests plus existing semanticBlockLiveWiring :4157–4198. |
+| Existing native/paste admission and history | filters | Retain exact event/transport/context guards, movement/no-op refusal, original caret, sequential composition. Existing live wiring :3658–3858 and :4315–4340. |
+| Safe root deletion | semanticDeletionLanding | Same exclusion of all four source atoms, open fence and structural gaps; do not couple to EOF policy. Existing live wiring :3465–3541, :3717–3796. |
+| Shared terminal planner | terminalEditableLine and existing mutation consumers | Preserve parse validation and exact composed source, all earlier tests, no extra writer or dispatch. Add architecture guard for shared gate and deletion decoupling. |
+
+No approved behaviour change. Source review and explicit verification debt; TypeScript, affected semantic/clipboard/table tests, full regression/build/native checks before merge.
