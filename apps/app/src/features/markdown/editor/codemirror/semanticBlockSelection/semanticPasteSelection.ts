@@ -1,7 +1,6 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import type { EditorSelection, Transaction } from '@codemirror/state';
 import { inSemanticBlockMode } from './semanticBlockMode';
-import { generatedPasteTerminalLine } from '../paste/pasteTerminalLineAdmission';
 import { logicalSemanticBlocks, selectedSemanticBlocks, selectionForBlocks, type SemanticBlockRange } from './semanticBlockRanges';
 
 /** Resolve only complete canonical units introduced by the admitted
@@ -50,7 +49,6 @@ export function pastedBlockSelection(tr: Transaction): EditorSelection | null {
     const contentEnd = whitespaceOnly ? range.to : range.from + inserted.trimEnd().length;
     const touched = blocks.filter(block => {
       if (block.kind !== 'BlankLine') return block.from < range.to && block.to > range.from;
-      if (tr.annotation(generatedPasteTerminalLine) === true && block.from === state.doc.length) return false;
       // The validated standalone-grid writer synthesizes its surrounding
       // separators. They are not clipboard members (unlike explicit blank
       // lines in native Markdown paste).
