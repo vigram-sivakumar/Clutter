@@ -5,6 +5,8 @@ import type { Command, KeyBinding } from '@codemirror/view';
 import { findFold } from './foldSemantics';
 import { relocateImageUiState, validImageUiRelocations } from '../image/imageUiState';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
+import { planNativeTableBoundaryMove } from '../semanticBlockSelection/semanticBlockOperations';
+import { semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 
 /**
  * Fold-preserving replacement for `@codemirror/commands`' own
@@ -112,7 +114,15 @@ function lineBlockOf(text: { lineAt(pos: number): { from: number; to: number } }
 function moveFoldAware(forward: boolean): Command {
   return (view) => {
     const { state } = view;
-    if (state.readOnly || state.selection.ranges.length !== 1) {
+    if (state.readOnly || view.composing) return false;
+    if (state.selection.ranges.length !== 1) {
+      // Native multi-range movement can independently swap a structural
+      // line or part of a table. Keep its legacy behavior away from
+      // tables, but refuse a touched table boundary until all ranges
+      // can be moved as a single logical plan.
+      if (state.field(semanticBlockMode, false) !== undefined &&
+          state.selection.ranges.some(range => planNativeTableBoundaryMove(state, forward ? 1 : -1,
+            lineBlockOf(state.doc, range.from, range.to)) !== undefined)) return true;
       return false;
     }
 
@@ -131,6 +141,17 @@ function moveFoldAware(forward: boolean): Command {
     const ownFold = findFold(state, block.to, block.to);
     if (ownFold && ownFold.from === block.to) {
       block = { from: block.from, to: state.doc.lineAt(Math.min(ownFold.to, state.doc.length)).to };
+    }
+
+    // Same keymap, same fold-expanded source span. Table-adjacent
+    // moves use the logical block planner rather than swapping with a
+    // physical blank or the first/last line of a table.
+    if (state.field(semanticBlockMode, false) !== undefined) {
+      const plan = planNativeTableBoundaryMove(state, forward ? 1 : -1, block);
+      if (plan !== undefined) {
+        if (plan) view.dispatch(plan);
+        return true;
+      }
     }
 
     if (forward ? block.to === state.doc.length : block.from === 0) {

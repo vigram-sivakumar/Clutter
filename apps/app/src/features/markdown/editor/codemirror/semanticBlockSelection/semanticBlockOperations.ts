@@ -1,13 +1,13 @@
 import { isolateHistory } from '@codemirror/commands';
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
-import { EditorSelection, type EditorState, type Transaction } from '@codemirror/state';
+import { ensureSyntaxTree, foldedRanges, foldEffect, syntaxTree } from '@codemirror/language';
+import { EditorSelection, type EditorState, type SelectionRange, type Transaction } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { inSemanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
 import { semanticSelectionTransition } from './semanticBlockHistory';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
 import { intersectsSemanticFold, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
-import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { blockIndexAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 
 export type SemanticBlockOperation = 'delete' | 'duplicate' | 'moveUp' | 'moveDown';
@@ -157,10 +157,11 @@ function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
  * retaining existing non-table policy.
  * Null means the logical command was refused; never fall through to an
  * unsafe physical-line operation in that case. */
-function planTableBoundaryOperation(state: EditorState, operation: SemanticBlockOperation): Transaction | null | undefined {
+function planTableBoundaryOperation(state: EditorState, operation: SemanticBlockOperation,
+  nativeMove?: { members: readonly SemanticBlockRange[]; range: SelectionRange }): Transaction | null | undefined {
   const roles = sourceBoundaryRoles(state);
   if (!roles || !roles.raw.some(unit => unit.kind === 'Table')) return undefined;
-  const selected = selectedSemanticBlocks(state);
+  const selected = nativeMove?.members ?? selectedSemanticBlocks(state);
   if (!selected?.length) return null;
   const members = new Set(selected);
   if (!members.size) return null;
@@ -200,7 +201,38 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   const touchesBoundary = roles.raw.some(unit =>
     (unit.kind === 'Table' || roles.structural.has(unit)) && unit.from <= change.to && unit.to >= change.from);
   if (!touchesBoundary) return undefined;
-  if (intersectsSemanticFold(state, change.from, change.to)) return null;
+  // Semantic operations keep their established protected-fold contract.
+  // Ordinary line movement may relocate an entire existing fold, but only
+  // when every source unit of that fold moves together without alteration.
+  const relocatedFolds: { from: number; to: number }[] = [];
+  if (intersectsSemanticFold(state, change.from, change.to)) {
+    if (!nativeMove) return null;
+    let valid = true;
+    foldedRanges(state).between(change.from, change.to, (from, to) => {
+      if (!valid) return;
+      const owner = roles.editable.find(unit => unit.from <= from && unit.to >= from);
+      const endOwner = roles.editable.find(unit => unit.from <= to && unit.to >= to);
+      if (!owner || !endOwner || owner.from < change.from || endOwner.to > change.to) {
+        valid = false; return;
+      }
+      const first = plan.placements.find(place => place.original === owner);
+      const last = plan.placements.find(place => place.original === endOwner);
+      if (!first || !last) { valid = false; return; }
+      const mappedFrom = first.from + from - owner.from;
+      const mappedTo = last.from + to - endOwner.from;
+      if (mappedFrom >= mappedTo || plan.expected.slice(mappedFrom, mappedTo) !== state.sliceDoc(from, to)) {
+        valid = false; return;
+      }
+      // Equal text alone is not proof of identity when duplicates exist.
+      const originals = roles.editable.filter(unit => unit.from >= owner.from && unit.to <= endOwner.to);
+      const moved = plan.placements.filter(place => place.from >= first.from && place.to <= last.to);
+      if (moved.length !== originals.length || moved.some((place, i) => place.original !== originals[i])) {
+        valid = false; return;
+      }
+      relocatedFolds.push({ from: mappedFrom, to: mappedTo });
+    });
+    if (!valid) return null;
+  }
 
   // Rewritten source spans may contain unchanged occurrences as well as
   // moved ones. Relocate each surviving original exactly once; a copy
@@ -213,7 +245,7 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
     }
   });
 
-  const selecting = operation !== 'delete';
+  const selecting = !nativeMove && operation !== 'delete';
   const intendedIndices: number[] = [];
   const ranges: ReturnType<typeof EditorSelection.range>[] = [];
   let mainIndex = 0;
@@ -232,15 +264,28 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
     ranges.push(oldRange && oldRange.head < oldRange.anchor ? EditorSelection.range(to, from) : EditorSelection.range(from, to));
   }
   if (selecting && !ranges.length) return null;
-  const selection = selecting
+  let selection = selecting
     ? EditorSelection.create(ranges, mainIndex)
     : EditorSelection.single(Math.min(change.from, plan.expected.length));
+  if (nativeMove) {
+    // Preserve the native selection's direction and offset within the
+    // moved source occurrence, not its old absolute position.
+    const mapEndpoint = (position: number) => {
+      const unit = nativeMove.members.find(member => member.from <= position && member.to >= position);
+      const placement = plan.placements.find(place => place.original === unit);
+      return unit && placement ? placement.from + position - unit.from : null;
+    };
+    const anchor = mapEndpoint(nativeMove.range.anchor), head = mapEndpoint(nativeMove.range.head);
+    if (anchor === null || head === null) return null;
+    selection = EditorSelection.single(anchor, head);
+  }
   const tr = state.update({
     changes: change, selection,
     effects: [setSemanticBlockMode.of(selecting),
+      ...relocatedFolds.map(range => foldEffect.of(range)),
       ...(relocations.length ? [relocateImageUiState.of(relocations)] : [])],
     annotations: isolateHistory.of('full'),
-    userEvent: operation === 'delete' ? 'delete.semanticBlock' :
+    userEvent: nativeMove ? 'move.line' : operation === 'delete' ? 'delete.semanticBlock' :
       operation === 'duplicate' ? 'input.semanticBlock.duplicate' : 'input.semanticBlock.move',
     scrollIntoView: true,
   });
@@ -253,12 +298,58 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   if (!tr.newDoc.length && expected.length === 1 && expected[0]!.kind === 'BlankLine') expected.pop();
   if (next.editable.length !== expected.length ||
       next.editable.some((unit, index) => !matches(state, expected[index]!, tr.state, unit))) return null;
+  if (nativeMove) {
+    if (!tr.newSelection.eq(selection) || inSemanticBlockMode(tr.state)) return null;
+    // Existing fold state must be present at every relocated address.
+    for (const range of relocatedFolds) {
+      let found = false;
+      foldedRanges(tr.state).between(range.from, range.to, (from, to) => {
+        if (from === range.from && to === range.to) found = true;
+      });
+      if (!found) return null;
+    }
+  }
   if (selecting) {
     const actual = selectedSemanticBlocks(tr.state);
     if (!inSemanticBlockMode(tr.state) || !actual || actual.length !== intendedIndices.length ||
         actual.some((unit, index) => unit !== next.editable[intendedIndices[index]!])) return null;
   }
   return tr;
+}
+
+/** Entry point for the existing ordinary Alt+Arrow command. Only claim
+ * moves that can affect a table or one of its structural separators.
+ * Preserve the physical line/fold span provided by the existing owner;
+ * never let a partial canonical unit fall through and split a table.
+ *
+ * undefined = not a table-boundary move, existing command continues.
+ * null = claimed but unsafe, consume without mutating.
+ */
+export function planNativeTableBoundaryMove(state: EditorState, direction: -1 | 1,
+  span: { from: number; to: number }): Transaction | null | undefined {
+  if (state.readOnly || inSemanticBlockMode(state)) return undefined;
+  if (!ensureSyntaxTree(state, state.doc.length, 100)) return null;
+  const roles = sourceBoundaryRoles(state);
+  if (!roles) return null;
+  const firstLine = state.doc.lineAt(span.from);
+  const lastLine = state.doc.lineAt(span.to);
+  const adjacentNumber = direction < 0 ? firstLine.number - 1 : lastLine.number + 1;
+  const adjacent = adjacentNumber >= 1 && adjacentNumber <= state.doc.lines
+    ? state.doc.line(adjacentNumber) : null;
+  const from = Math.min(span.from, adjacent?.from ?? span.from);
+  const to = Math.max(span.to, adjacent?.to ?? span.to);
+  if (!roles.raw.some(unit => (unit.kind === 'Table' || roles.structural.has(unit)) &&
+      unit.from <= to && unit.to >= from)) return undefined;
+
+  const blocks = roles.editable;
+  const first = blockIndexAt(blocks, span.from);
+  const last = blockIndexAt(blocks, span.to);
+  if (state.selection.ranges.length !== 1 || first < 0 || last < first ||
+      blocks[first]!.from !== span.from || blocks[last]!.to !== span.to ||
+      blocks.slice(first, last + 1).some(unit => unit.kind === 'Table')) return null;
+  const members = blocks.slice(first, last + 1);
+  return planTableBoundaryOperation(state, direction < 0 ? 'moveUp' : 'moveDown',
+    { members, range: state.selection.main }) ?? null;
 }
 
 /**

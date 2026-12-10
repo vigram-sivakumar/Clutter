@@ -2373,3 +2373,71 @@ describe('logical table separator selection wiring', () => {
     expect(view.state.sliceDoc(selection.main.from, selection.main.to)).toBe(doc);
   });
 });
+
+
+describe('ordinary Alt+Arrow across table boundaries', () => {
+  const grid = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+  const mountMovement = (doc: string) => {
+    const view = createEditorView({
+      doc, parent: document.body, enableFolding: true,
+      extensions: buildSwitchableEditorExtensions({ ...required, hostPageId: 'boundary-move' }, false),
+    });
+    views.push(view);
+    return view;
+  };
+  const move = (view: EditorView, key: 'ArrowUp' | 'ArrowDown') =>
+    runScopeHandlers(view, new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true }), 'editor');
+  it.each([
+    ['Before\n\n' + grid + '\n\nAfter', 'Before', 'ArrowDown', grid + '\n\nBefore\nAfter'],
+    ['Before\n\n' + grid + '\n\nAfter', 'After', 'ArrowUp', 'Before\nAfter\n\n' + grid],
+  ] as const)('moves text across the complete table and retains the caret offset: %s', (doc, line, key, expected) => {
+    const view = mountMovement(doc);
+    const pos = doc.indexOf(line) + 2;
+    view.dispatch({ selection: { anchor: pos } });
+    expect(move(view, key)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(view.state.selection.main.head).toBe(expected.indexOf(line) + 2);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.main.head).toBe(pos);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+  });
+  it('preserves a reverse text selection without entering block selection mode', () => {
+    const doc = grid + '\n\nAfter';
+    const view = mountMovement(doc);
+    const start = doc.indexOf('After');
+    view.dispatch({ selection: { anchor: start + 4, head: start + 1 } });
+    expect(move(view, 'ArrowUp')).toBe(true);
+    expect(view.state.doc.toString()).toBe('After\n\n' + grid);
+    expect(view.state.selection.main.anchor).toBe(4);
+    expect(view.state.selection.main.head).toBe(1);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+  it('moves an extra intentional blank, not the structural separator', () => {
+    const doc = 'Before\n\n\n' + grid;
+    const view = mountMovement(doc);
+    view.dispatch({ selection: { anchor: view.state.doc.line(2).from } });
+    expect(move(view, 'ArrowDown')).toBe(true);
+    expect(view.state.doc.toString()).toBe('Before\n\n' + grid + '\n');
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+  });
+  it('moves a compact imported table as a whole and does not expose its rows', () => {
+    const doc = 'Before\n' + grid;
+    const view = mountMovement(doc);
+    view.dispatch({ selection: { anchor: 2 } });
+    expect(move(view, 'ArrowDown')).toBe(true);
+    expect(view.state.doc.toString()).toBe(grid + '\n\nBefore');
+    expect(view.state.selection.main.head).toBe(view.state.doc.toString().indexOf('Before') + 2);
+    expect(view.dom.querySelectorAll('.cm-table-widget')).toHaveLength(1);
+  });
+  it('keeps existing non-table line moves available in a mixed document', () => {
+    const doc = 'One\nTwo\nThree\n\n' + grid;
+    const view = mountMovement(doc);
+    view.dispatch({ selection: { anchor: 1 } });
+    expect(move(view, 'ArrowDown')).toBe(true);
+    expect(view.state.doc.toString()).toBe('Two\nOne\nThree\n\n' + grid);
+  });
+});
