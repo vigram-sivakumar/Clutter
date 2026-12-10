@@ -86,3 +86,27 @@ export function planTerminalOwnerEdit(state: EditorState, changes: ChangeSet) {
   });
   return touches ? planTerminalEditableLine(state, changes) : undefined;
 }
+
+/** Decide whether an ordinary edit creates, changes or exposes the
+ * terminal atom, rather than merely shifting an untouched legacy EOF.
+ * Both positions and source bytes must agree to call it untouched.
+ * If the old partition is unavailable, only a direct destination touch
+ * is evidence; never normalize an unrelated legacy note on a guess. */
+export function affectsTerminalAtomicOwner(old: EditorState, next: EditorState, changes: ChangeSet,
+  terminal: SemanticBlockRange): boolean {
+  if (!isTerminalAtomicKind(terminal.kind)) return false;
+  const before = ensureSyntaxTree(old, old.doc.length, 100) ? sourceBoundaryRoles(old) : null;
+  const previous = before?.raw[before.raw.length - 1];
+  if (previous && previous.kind === terminal.kind &&
+      changes.mapPos(previous.from, 1) === terminal.from &&
+      changes.mapPos(previous.to, -1) === terminal.to &&
+      old.sliceDoc(previous.from, previous.to) === next.sliceDoc(terminal.from, terminal.to)) {
+    return false;
+  }
+  if (before) return true;
+  let touches = false;
+  changes.iterChangedRanges((_from, _to, from, to) => {
+    if (from <= terminal.to && to >= terminal.from) touches = true;
+  });
+  return touches;
+}
