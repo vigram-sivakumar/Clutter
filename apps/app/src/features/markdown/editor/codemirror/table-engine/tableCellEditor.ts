@@ -34,7 +34,7 @@ import { readTable, TableEngineError } from './tableModel';
 import { createTableTransaction, validatedRootEdit } from './tableTransaction';
 import type { TableCommand } from './tableCommands';
 import { bookmark, restoredSelectionTransition, semanticCreationSource, tableSelectionTransition, type SelectionBookmark } from './tableSelectionHistory';
-import { arrowInteraction, extendInteraction, focusCell, isValidCell, noInteraction, selectionBounds, tabInteraction,
+import { axisBounds, axisInteraction, axisSelectionSpan, arrowInteraction, clampInteraction, extendInteraction, focusCell, isValidCell, noInteraction, selectionBounds, tabInteraction,
   type Direction, type TableInteraction } from './tableInteraction';
 import { clearSelectedCommand, pasteSelectedCommand, pastedGridInteraction, selectedGrid, writeGrid, type Grid } from './tableClipboard';
 import { captureClipboard } from '@shared/helpers/clipboardSnapshot';
@@ -309,7 +309,7 @@ export class TableCellEditor {
       const cell = host.parentElement!;
       const axis = this.interactionTable === from ? this.interaction.kind : 'none';
       cell.classList.toggle('cm-table-column-selected', selected && axis === 'column');
-      cell.parentElement?.classList.toggle('cm-table-row-selected', axis === 'row' && focus?.row === row);
+      cell.parentElement?.classList.toggle('cm-table-row-selected', axis === 'row' && selected);
       cell.classList.toggle('cm-table-engine-selected', selected);
       cell.classList.toggle('cm-table-engine-top', selected && row === bounds?.top);
       cell.classList.toggle('cm-table-engine-bottom', selected && row === bounds?.bottom);
@@ -338,14 +338,15 @@ export class TableCellEditor {
 
   private select(tableFrom: number, interaction: TableInteraction, preventScroll = false): boolean {
     const cell = focusCell(interaction);
-    if (!cell || !isValidCell(cell, this.shape(tableFrom))) return false;
+    if (!cell || clampInteraction(interaction, this.shape(tableFrom)).kind === 'none') return false;
     this.clearRootTableInteraction(tableFrom);
     const host = this.hostAt(tableFrom, cell);
     if (!host) return false;
     // Keep the range owner stable while the pointer crosses cells. Only
     // tear down an editor/interaction when ownership actually changes.
     if (!(preventScroll && this.interactionTable === tableFrom &&
-        this.interaction.kind === 'range' && interaction.kind === 'range')) this.close();
+        (this.interaction.kind === 'range' && interaction.kind === 'range' ||
+          (interaction.kind === 'row' || interaction.kind === 'column') && this.interaction.kind === interaction.kind))) this.close();
     this.interactionTable = tableFrom;
     this.interaction = interaction;
     this.paintSelection();
@@ -572,10 +573,15 @@ export class TableCellEditor {
       const insert = command.kind === 'insertRow' || command.kind === 'insertColumn';
       const remove = command.kind === 'deleteRow' || command.kind === 'deleteColumn';
       if (!Number.isInteger(index) || index < 0 || index > (insert ? count : count - 1)) return false;
-      const whole = remove && count === 1;
-      const nextIndex = insert ? index : remove ? Math.min(index, count - 2) : index + 1;
-      const next: TableInteraction = quick || whole ? noInteraction :
-        { kind: row ? 'row' : 'column', cell: row ? { row: nextIndex, col: 0 } : { row: 0, col: nextIndex } };
+      const n = command.count ?? 1;
+      if (!Number.isSafeInteger(n) || n < 1 || n > count || (!insert && index + n > count)) return false;
+      const whole = remove && n === count;
+      const nextIndex = insert ? index : remove ? Math.min(index, count - n - 1) : index + n;
+      const nextShape = row
+        ? { ...shape, rows: shape.rows + (remove ? -n : n) }
+        : { ...shape, cols: shape.cols + (remove ? -n : n) };
+      const next = quick || whole ? noInteraction : axisInteraction(row ? 'row' : 'column',
+        nextIndex, remove ? nextIndex : nextIndex + n - 1, nextShape);
       const before = this.interactionTable === tableFrom ? bookmark(tableFrom, this.interaction) : null;
       const effect = tableSelectionTransition.of({ before, after: bookmark(tableFrom, next) });
       const tr = createTableTransaction(this.root.state, tableFrom, whole ? { kind: 'deleteTable' } : command, parse, effect);
@@ -604,6 +610,22 @@ export class TableCellEditor {
     }
   }
 
+  /** Extension is view intent only. The fixed endpoint must still belong
+   * to the same current axis; a stale or detached gesture cannot select it. */
+  resizeAxis(tableFrom: number, axis: 'row' | 'column', anchor: number, head: number): boolean {
+    if (this.root.state.readOnly || this.interactionTable !== tableFrom || this.interaction.kind !== axis || this.handleMenu) return false;
+    try {
+      const shape = this.shape(tableFrom);
+      const span = axisBounds(this.interaction, shape);
+      if (!span || anchor < span.start || anchor > span.end) return false;
+      const next = axisInteraction(axis, anchor, head, shape);
+      return this.select(tableFrom, next, true);
+    } catch (error) {
+      if (!(error instanceof TableEngineError)) throw error;
+      return false;
+    }
+  }
+
   /** Single-cell interaction owns both handles; ranges and axes retain their own semantics. */
   currentActiveCell(tableFrom: number): CellAddress | null {
     if (this.interactionTable !== tableFrom) return null;
@@ -614,16 +636,26 @@ export class TableCellEditor {
   currentAxisSelection(): TableHandleMenuSelection | null {
     if (this.interactionTable === null) return null;
     const i = this.interaction;
-    if (i.kind === 'row') return { kind: 'row', tableFrom: this.interactionTable, rowIndex: i.cell.row };
-    if (i.kind === 'column') return { kind: 'column', tableFrom: this.interactionTable, columnIndex: i.cell.col };
-    return null;
+    if (i.kind !== 'row' && i.kind !== 'column') return null;
+    try {
+      const span = axisBounds(i, this.shape(this.interactionTable));
+      if (!span) return null;
+      const range = span.start === span.end ? {} : { rangeEnd: span.end };
+      return i.kind === 'row'
+        ? { kind: 'row', tableFrom: this.interactionTable, rowIndex: span.start, ...range }
+        : { kind: 'column', tableFrom: this.interactionTable, columnIndex: span.start, ...range };
+    } catch (error) {
+      if (!(error instanceof TableEngineError)) throw error;
+      return null;
+    }
   }
 
   matchesAxis(selection: TableHandleMenuSelection): boolean {
     const current = this.currentAxisSelection();
-    return !!current && current.tableFrom === selection.tableFrom &&
-      (current.kind === 'row' && selection.kind === 'row' ? current.rowIndex === selection.rowIndex :
-        current.kind === 'column' && selection.kind === 'column' && current.columnIndex === selection.columnIndex);
+    if (!current || current.tableFrom !== selection.tableFrom || current.kind !== selection.kind) return false;
+    const actual = axisSelectionSpan(current);
+    const requested = axisSelectionSpan(selection);
+    return actual.start === requested.start && actual.end === requested.end;
   }
 
   /** Menu availability derives from the same model that validates commands. */
@@ -631,17 +663,20 @@ export class TableCellEditor {
     if (!this.matchesAxis(selection)) return null;
     try {
       const { model } = this.snapshot(selection.tableFrom);
-      const alignment = selection.kind === 'column' ? model.alignments[selection.columnIndex] : undefined;
+      const span = axisSelectionSpan(selection);
+      const alignment = selection.kind === 'column' ? model.alignments[span.start] : undefined;
       return {
         rowMoveAvailability: selection.kind === 'row' ? {
-          canMoveUp: selection.rowIndex > 0,
-          canMoveDown: selection.rowIndex < model.rows.length,
+          canMoveUp: span.start > 0,
+          canMoveDown: span.end < model.rows.length,
         } : null,
         columnMoveAvailability: selection.kind === 'column' ? {
-          canMoveLeft: selection.columnIndex > 0,
-          canMoveRight: selection.columnIndex < model.header.length - 1,
+          canMoveLeft: span.start > 0,
+          canMoveRight: span.end < model.header.length - 1,
         } : null,
-        columnAlignment: alignment && alignment !== 'none' ? alignment : null,
+        columnAlignment: alignment && alignment !== 'none' &&
+          model.alignments.slice(span.start, span.end + 1).every(a => a === alignment) ? alignment : null,
+        deletesTable: span.count === (selection.kind === 'row' ? model.rows.length + 1 : model.header.length),
       };
     } catch (error) {
       if (!(error instanceof TableEngineError)) throw error;
@@ -679,12 +714,30 @@ export class TableCellEditor {
         if (cell) this.hostAt(from, cell)?.focus({ preventScroll: true });
         return result;
       }
+      const span = axisSelectionSpan(selection);
+      // Every structural action must describe this exact selected span.
+      // Keep the existing command API for single-axis callers; reject stale
+      // or partial multi-axis commands rather than silently editing a subset.
+      if (action.kind === 'insertRow' || action.kind === 'insertColumn' ||
+          action.kind === 'deleteRow' || action.kind === 'deleteColumn' || action.kind === 'duplicateRow' ||
+          action.kind === 'duplicateColumn' || action.kind === 'moveRow' || action.kind === 'moveColumn' ||
+          action.kind === 'setAlignment') {
+        if ((action.count ?? 1) !== span.count) return false;
+      }
       if (action.kind === 'insertRow' || action.kind === 'deleteRow' || action.kind === 'duplicateRow' ||
           action.kind === 'insertColumn' || action.kind === 'deleteColumn' || action.kind === 'duplicateColumn') {
+        const axis = action.kind.endsWith('Row') ? 'row' : 'column';
+        if (axis !== selection.kind) return false;
+        const insert = action.kind === 'insertRow' || action.kind === 'insertColumn';
+        if (action.index !== span.start && (!insert || action.index !== span.end + 1)) return false;
         return this.structural(from, action);
       }
-      const next: TableInteraction = action.kind === 'moveRow' ? { kind: 'row', cell: { row: action.to, col: 0 } } :
-        action.kind === 'moveColumn' ? { kind: 'column', cell: { row: 0, col: action.to } } : this.interaction;
+      if (action.kind === 'setAlignment' && (selection.kind !== 'column' || action.col !== span.start)) return false;
+      if ((action.kind === 'moveRow' || action.kind === 'moveColumn') &&
+          (selection.kind !== (action.kind === 'moveRow' ? 'row' : 'column') || action.from !== span.start)) return false;
+      const next: TableInteraction = action.kind === 'moveRow' || action.kind === 'moveColumn'
+        ? axisInteraction(selection.kind, action.to, action.to + span.count - 1, this.shape(from))
+        : this.interaction;
       const tr = createTableTransaction(this.root.state, from, action, parse, tableSelectionTransition.of({
         before: bookmark(from, this.interaction), after: bookmark(from, next),
       }));

@@ -34,6 +34,7 @@ import type { TableCommand } from './codemirror/table-engine/tableCommands';
 import { attachTableOutsideClickHandling } from './codemirror/table/tableOutsideClick';
 import type { TableColumnAlignment } from './codemirror/table/tableAlignment';
 import { TableHandleMenu, type TableHandleMenuAnchor } from './codemirror/table/TableHandleMenu';
+import { axisSelectionSpan } from './codemirror/table-engine/tableInteraction';
 import { resolveTableHandleMenuAnchor, type OnTableHandleMenuChange, type TableHandleMenuSelection } from './codemirror/table/tableHandleMenuSync';
 import { removeEmbedAtWidget } from './codemirror/mediaPresentation/embedRemovalRange';
 import { getRevealState, setRevealHighlight } from './codemirror/highlight/editorRevealHighlight';
@@ -647,32 +648,32 @@ export const MarkdownEditor = forwardRef<
 
   // One command owner for all table menu edits. A stale command never
   // falls through to an independent source writer.
-  const engineMenuAction = (action: (index: number) => TableCommand | 'clear'): void => {
+  const engineMenuAction = (action: (index: number, count: number) => TableCommand | 'clear'): void => {
     const view = viewRef.current;
     const selection = tableHandleMenu?.selection;
     if (!view || !selection) return;
     if (!view.dom.querySelector(`[data-table-engine-cells="true"][data-table-from="${selection.tableFrom}"]`)) return;
-    const index = selection.kind === 'row' ? selection.rowIndex : selection.columnIndex;
-    view.plugin(tableCellEditor)?.axisCommand(selection, action(index));
+    const { start, count } = axisSelectionSpan(selection);
+    view.plugin(tableCellEditor)?.axisCommand(selection, action(start, count));
     tableHandleMenuSuppressReturnFocusRef.current = true;
   };
 
   const handleClearTableSelectionFromMenu = () => engineMenuAction(() => 'clear');
-  const handleDuplicateRowFromMenu = () => engineMenuAction(index => ({ kind: 'duplicateRow', index }));
-  const handleDuplicateColumnFromMenu = () => engineMenuAction(index => ({ kind: 'duplicateColumn', index }));
-  const handleMoveRowUpFromMenu = () => engineMenuAction(index => ({ kind: 'moveRow', from: index, to: index - 1 }));
-  const handleMoveRowDownFromMenu = () => engineMenuAction(index => ({ kind: 'moveRow', from: index, to: index + 1 }));
-  const handleMoveColumnLeftFromMenu = () => engineMenuAction(index => ({ kind: 'moveColumn', from: index, to: index - 1 }));
-  const handleMoveColumnRightFromMenu = () => engineMenuAction(index => ({ kind: 'moveColumn', from: index, to: index + 1 }));
-  const handleInsertRowAboveFromMenu = () => engineMenuAction(index => ({ kind: 'insertRow', index }));
-  const handleInsertRowBelowFromMenu = () => engineMenuAction(index => ({ kind: 'insertRow', index: index + 1 }));
-  const handleInsertColumnLeftFromMenu = () => engineMenuAction(index => ({ kind: 'insertColumn', index }));
-  const handleInsertColumnRightFromMenu = () => engineMenuAction(index => ({ kind: 'insertColumn', index: index + 1 }));
+  const handleDuplicateRowFromMenu = () => engineMenuAction((index, count) => ({ kind: 'duplicateRow', index, count }));
+  const handleDuplicateColumnFromMenu = () => engineMenuAction((index, count) => ({ kind: 'duplicateColumn', index, count }));
+  const handleMoveRowUpFromMenu = () => engineMenuAction((index, count) => ({ kind: 'moveRow', from: index, to: index - 1, count }));
+  const handleMoveRowDownFromMenu = () => engineMenuAction((index, count) => ({ kind: 'moveRow', from: index, to: index + 1, count }));
+  const handleMoveColumnLeftFromMenu = () => engineMenuAction((index, count) => ({ kind: 'moveColumn', from: index, to: index - 1, count }));
+  const handleMoveColumnRightFromMenu = () => engineMenuAction((index, count) => ({ kind: 'moveColumn', from: index, to: index + 1, count }));
+  const handleInsertRowAboveFromMenu = () => engineMenuAction((index, count) => ({ kind: 'insertRow', index, count }));
+  const handleInsertRowBelowFromMenu = () => engineMenuAction((index, count) => ({ kind: 'insertRow', index: index + count, count }));
+  const handleInsertColumnLeftFromMenu = () => engineMenuAction((index, count) => ({ kind: 'insertColumn', index, count }));
+  const handleInsertColumnRightFromMenu = () => engineMenuAction((index, count) => ({ kind: 'insertColumn', index: index + count, count }));
   const handleFormatTableFromMenu = () => engineMenuAction(() => ({ kind: 'format' }));
-  const handleDeleteRowFromMenu = () => engineMenuAction(index => ({ kind: 'deleteRow', index }));
-  const handleDeleteColumnFromMenu = () => engineMenuAction(index => ({ kind: 'deleteColumn', index }));
+  const handleDeleteRowFromMenu = () => engineMenuAction((index, count) => ({ kind: 'deleteRow', index, count }));
+  const handleDeleteColumnFromMenu = () => engineMenuAction((index, count) => ({ kind: 'deleteColumn', index, count }));
   const handleSetColumnAlignmentFromMenu = (alignment: TableColumnAlignment) =>
-    engineMenuAction(index => ({ kind: 'setAlignment', col: index, alignment: alignment ?? 'none' }));
+    engineMenuAction((index, count) => ({ kind: 'setAlignment', col: index, alignment: alignment ?? 'none', count }));
 
   // A fenced code block's own floating "More actions" control — same
   // bridged-anchor/toggle pattern as noteEmbedMenu above. Offers Format
@@ -1848,6 +1849,7 @@ export const MarkdownEditor = forwardRef<
         columnAlignment={tableAxisMenuState?.columnAlignment ?? null}
         onDeleteRow={handleDeleteRowFromMenu}
         onDeleteColumn={handleDeleteColumnFromMenu}
+        deletesTable={tableAxisMenuState?.deletesTable ?? false}
         onFormatTable={handleFormatTableFromMenu}
         suppressReturnFocusRef={tableHandleMenuSuppressReturnFocusRef}
       />

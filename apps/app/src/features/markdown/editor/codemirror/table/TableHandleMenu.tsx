@@ -7,6 +7,7 @@ import type { OverflowMenuItemConfig } from '@components/menu/OverflowMenu';
 import type { TableColumnAlignment } from './tableAlignment';
 import { TABLE_HANDLE_MENU_CLASS } from './tableHandleMenuSync';
 import type { TableHandleMenuSelection } from './tableHandleMenuSync';
+import { axisSelectionSpan } from '../table-engine/tableInteraction';
 
 export interface TableHandleMenuAnchor {
   readonly current: HTMLElement | null;
@@ -126,6 +127,7 @@ export interface TableHandleMenuProps {
    * which axis is currently selected.
    */
   readonly onFormatTable: () => void;
+  readonly deletesTable?: boolean;
   /**
    * Set to `true` immediately before this menu closes via an *external*
    * cause (the underlying `TableSelection` going `null` because of a cell
@@ -151,15 +153,16 @@ export interface TableHandleMenuProps {
 // rows, the column handle's only ever columns), so the noun is redundant
 // with which menu is even open.
 function buildRowItems(
-  availability: { canMoveUp: boolean; canMoveDown: boolean } | null
+  availability: { canMoveUp: boolean; canMoveDown: boolean } | null,
+  count: number, deletesTable: boolean
 ): OverflowMenuItemConfig[] {
   return [
     {
       id: 'insert-above',
-      label: 'Insert above',
+      label: count === 1 ? 'Insert above' : `Insert ${count} above`,
       icon: 'arrowUp',
     },
-    { id: 'insert-below', label: 'Insert below', icon: 'arrowDown' },
+    { id: 'insert-below', label: count === 1 ? 'Insert below' : `Insert ${count} below`, icon: 'arrowDown' },
     {
       id: 'move-up',
       label: 'Move up',
@@ -188,7 +191,7 @@ function buildRowItems(
     },
     {
       id: 'delete',
-      label: 'Delete row',
+      label: deletesTable ? 'Delete table' : count === 1 ? 'Delete row' : `Delete ${count} rows`,
       icon: 'trash',
       variant: 'danger',
     },
@@ -216,15 +219,16 @@ function buildAlignSubmenu(
 
 function buildColumnItems(
   availability: { canMoveLeft: boolean; canMoveRight: boolean } | null,
-  currentAlignment: TableColumnAlignment | null
+  currentAlignment: TableColumnAlignment | null,
+  count: number, deletesTable: boolean
 ): OverflowMenuItemConfig[] {
   return [
     {
       id: 'insert-left',
-      label: 'Insert left',
+      label: count === 1 ? 'Insert left' : `Insert ${count} left`,
       icon: 'arrowLeft',
     },
-    { id: 'insert-right', label: 'Insert right', icon: 'arrowRight' },
+    { id: 'insert-right', label: count === 1 ? 'Insert right' : `Insert ${count} right`, icon: 'arrowRight' },
     {
       id: 'move-left',
       label: 'Move left',
@@ -260,7 +264,7 @@ function buildColumnItems(
     },
     {
       id: 'delete',
-      label: 'Delete column',
+      label: deletesTable ? 'Delete table' : count === 1 ? 'Delete column' : `Delete ${count} columns`,
       icon: 'trash',
       variant: 'danger',
     },
@@ -340,12 +344,14 @@ export function TableHandleMenu({
   onDeleteRow,
   onDeleteColumn,
   onFormatTable,
+  deletesTable = false,
   suppressReturnFocusRef,
 }: TableHandleMenuProps) {
+  const count = selection ? axisSelectionSpan(selection).count : 1;
   const items =
     selection?.kind === 'column'
-      ? buildColumnItems(columnMoveAvailability, columnAlignment)
-      : buildRowItems(rowMoveAvailability);
+      ? buildColumnItems(columnMoveAvailability, columnAlignment, count, deletesTable)
+      : buildRowItems(rowMoveAvailability, count, deletesTable);
 
   function handleSelect(id: string) {
     if (id === 'clear') {

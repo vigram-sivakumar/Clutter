@@ -1,4 +1,5 @@
 import type { CellAddress } from './tableCellTransaction';
+import type { TableHandleMenuSelection } from '../table/tableHandleMenuSync';
 
 export interface TableShape { readonly rows: number; readonly cols: number }
 export type TableInteraction =
@@ -97,4 +98,11 @@ export function extendInteraction(state: TableInteraction, shape: TableShape, he
   if (!isValidCell(head, shape)) return noInteraction;
   const anchor = state.kind === 'range' ? state.anchor : focusCell(state);
   return anchor && isValidCell(anchor, shape) ? { kind: 'range', anchor, head } : { kind: 'cell', cell: head };
+}
+
+/** Logical menu identity is a normalized contiguous span, not a DOM address. */
+export function axisSelectionSpan(selection: TableHandleMenuSelection) {
+  const start = selection.kind === 'row' ? selection.rowIndex : selection.columnIndex;
+  const end = selection.rangeEnd ?? start;
+  return { start, end, count: end - start + 1 };
 }

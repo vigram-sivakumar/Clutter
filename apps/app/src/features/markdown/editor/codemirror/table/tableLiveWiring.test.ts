@@ -3410,3 +3410,61 @@ describe('table separators — uniform root behaviour', () => {
     expect(view.state.doc.toString()).toBe(TABLE);
   });
 });
+
+describe('axis-range controller and history', () => {
+  const source = '| A | B | C |\n| --- | :---: | ---: |\n| a | b | c |\n| d | e | f |\n| g | h | i |';
+  it('extends, shrinks and reverses a row range without source or history changes', () => {
+    const view = mount(source, false);
+    const c = view.plugin(tableCellEditor)!;
+    expect(c.selectAxis(0, {row: 1, col: 0}, 'row')).toBe(true);
+    expect(c.resizeAxis(0, 'row', 1, 3)).toBe(true);
+    expect(c.currentAxisSelection()).toEqual({kind:'row',tableFrom:0,rowIndex:1,rangeEnd:3});
+    expect(view.dom.querySelectorAll('.cm-table-engine-selected')).toHaveLength(9);
+    expect(view.dom.querySelectorAll('tr.cm-table-row-selected')).toHaveLength(3);
+    expect(c.resizeAxis(0, 'row', 1, 1)).toBe(true);
+    expect(c.currentAxisSelection()).toEqual({kind:'row',tableFrom:0,rowIndex:1});
+    expect(c.resizeAxis(0, 'row', 1, 0)).toBe(true);
+    expect(c.currentAxisSelection()).toEqual({kind:'row',tableFrom:0,rowIndex:0,rangeEnd:1});
+    expect(c.resizeAxis(0, 'column', 0, 2)).toBe(false);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+  it('deletes a row group in one transaction and restores its range on undo', () => {
+    const view = mount(source, false);
+    const c = view.plugin(tableCellEditor)!;
+    expect(c.selectAxis(0, {row:1,col:0}, 'row')).toBe(true);
+    expect(c.resizeAxis(0,'row',1,2)).toBe(true);
+    const sel = c.currentAxisSelection()!;
+    expect(c.axisCommand({kind:'row',tableFrom:0,rowIndex:1}, {kind:'deleteRow',index:1})).toBe(false);
+    expect(c.axisCommand(sel, {kind:'deleteRow',index:1})).toBe(false);
+    expect(c.axisCommand(sel, {kind:'deleteRow',index:1,count:2})).toBe(true);
+    const changed = '| A | B | C |\n| --- | :---: | ---: |\n| g | h | i |';
+    expect(view.state.doc.toString()).toBe(changed);
+    expect(c.currentAxisSelection()).toEqual({kind:'row',tableFrom:0,rowIndex:1});
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(c.currentAxisSelection()).toEqual(sel);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(changed);
+  });
+  it('applies alignment to the full column span, then removes the whole table explicitly', () => {
+    const view = mount(source, false);
+    const c = view.plugin(tableCellEditor)!;
+    expect(c.selectAxis(0, {row:0,col:1}, 'column')).toBe(true);
+    expect(c.resizeAxis(0,'column',1,2)).toBe(true);
+    const sel = c.currentAxisSelection()!;
+    expect(c.axisMenuState(sel)?.columnAlignment).toBeNull();
+    expect(c.axisMenuState(sel)?.columnMoveAvailability).toEqual({canMoveLeft:true,canMoveRight:false});
+    expect(c.axisCommand(sel,{kind:'setAlignment',col:1,alignment:'left',count:2})).toBe(true);
+    expect(c.axisMenuState(sel)?.columnAlignment).toBe('left');
+    expect(c.resizeAxis(0,'column',2,0)).toBe(true);
+    const full = c.currentAxisSelection()!;
+    expect(c.axisMenuState(full)?.deletesTable).toBe(true);
+    expect(c.axisCommand(full,{kind:'deleteColumn',index:0,count:3})).toBe(true);
+    expect(view.state.doc.toString()).toBe('');
+    expect(c.currentAxisSelection()).toBeNull();
+    expect(undo(view)).toBe(true);
+    expect(c.currentAxisSelection()).toEqual(full);
+  });
+});

@@ -3,8 +3,8 @@ import type { EditorView } from '@codemirror/view';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 
 export type TableHandleMenuSelection =
-  | { readonly kind: 'row'; readonly tableFrom: number; readonly rowIndex: number }
-  | { readonly kind: 'column'; readonly tableFrom: number; readonly columnIndex: number };
+  | { readonly kind: 'row'; readonly tableFrom: number; readonly rowIndex: number; readonly rangeEnd?: number }
+  | { readonly kind: 'column'; readonly tableFrom: number; readonly columnIndex: number; readonly rangeEnd?: number };
 
 export interface OpenTableHandleMenuParams {
   readonly selection: TableHandleMenuSelection;
@@ -22,7 +22,7 @@ export function resolveTableHandleMenuAnchor(
   const engineWidget = view.dom.querySelector(`[data-table-engine-cells="true"][data-table-from="${requestedSelection.tableFrom}"]`);
   if (!engineWidget) return null;
   const currentSelection = view.plugin(tableCellEditor)?.currentAxisSelection() ?? null;
-  if (!currentSelection || currentSelection.tableFrom !== requestedSelection.tableFrom) {
+  if (!currentSelection || !view.plugin(tableCellEditor)?.matchesAxis(requestedSelection)) {
     return null;
   }
 
