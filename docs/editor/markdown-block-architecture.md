@@ -586,3 +586,7 @@ Reviewed existing compatibility exports and default-branch search results, then 
 | Ownership | source and geometry modules | No new APIs, state, parser, writer, storage/sync/session/platform/workspace/composition change; no behavior amendment. Add source guard for removed re-exports and direct paths. |
 
 Post-migration internal UI/Features work; frozen specification §12, workflow §§2,7, ADR-034. No local typecheck or test execution; final full/native verification and dependency audit required.
+
+### Phase 9A implementation candidate
+
+Migrated four standalone-media consumers to their actual source owner and the developer snapshot script to neutral editorGeometry. Removed the two retired compatibility exports. Preserved actual mutation imports and specialized fence bounds. Added source-ownership assertions. No executable function body or behavior fixture changed. Source review only; no local typecheck or manual regression. Next Phase 9B: audit remaining command and rendering compatibility exports and dependency direction, preserving the builder's intentional type API. Final verification gates remain pending.

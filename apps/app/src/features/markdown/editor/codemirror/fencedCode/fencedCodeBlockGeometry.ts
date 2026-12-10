@@ -1,8 +1,6 @@
 import type { EditorView } from '@codemirror/view';
 import { textBlock } from '../editorGeometry';
 
-export { textBlock, docRelativeBase } from '../editorGeometry';
-
 /**
  * The real, rendered vertical bounds `[top, bottom]` of a `FencedCode`
  * node — exactly `[first owned line's own top, last owned line's own

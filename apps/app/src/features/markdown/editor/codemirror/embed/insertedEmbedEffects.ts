@@ -7,7 +7,7 @@ import { embedObjectSelectionField } from './embedObjectSelection';
 import { selectInsertedEmbeds, type EmbedObjectRange } from './embedSelectionIntent';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
-import { isStandaloneEmbed } from './embedBlockBoundaries';
+import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
 
 /** One insertion policy for autocomplete and imported files. Only actual parsed embeds qualify;
  * literal syntax in code or other non-embed contexts must not acquire an invisible selection.

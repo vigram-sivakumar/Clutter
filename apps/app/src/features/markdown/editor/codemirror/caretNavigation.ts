@@ -4,7 +4,7 @@ import { EditorSelection, Facet, Prec, type Line, type SelectionRange } from '@c
 import { keymap, type Command, type EditorView } from '@codemirror/view';
 import { concealedMediaSources } from './blockRangeSelection';
 import { blockIndexAt, semanticBlocks, isStructuralSeparatorAt } from './blockOwnership/sourceBlockPartition';
-import { isStandaloneEmbed } from './embed/embedBlockBoundaries';
+import { isStandaloneEmbed } from './blockOwnership/standaloneMediaSource';
 import { embedObjectSelectionField } from './embed/embedObjectSelection';
 import { inSemanticBlockMode } from './semanticBlockSelection/semanticBlockMode';
 

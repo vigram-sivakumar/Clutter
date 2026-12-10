@@ -72,6 +72,15 @@ describe('document block ownership layering', () => {
     expect(options.split('\n').filter(line => line.startsWith('import ')).every(line => line.startsWith('import type '))).toBe(true);
   });
 
+  it('does not route standalone source or neutral geometry through retired compatibility exports', () => {
+    for (const path of ['../caretNavigation.ts', '../embed/insertedEmbedEffects.ts',
+      '../embed/embedObjectSelection.ts', '../embed/embedCompletionSource.ts']) {
+      expect(code(path)).toContain('blockOwnership/standaloneMediaSource');
+    }
+    expect(code('../embed/embedBlockBoundaries.ts')).not.toContain('export { isStandaloneEmbed }');
+    expect(code('../fencedCode/fencedCodeBlockGeometry.ts')).not.toContain('export { textBlock, docRelativeBase }');
+  });
+
   it('keeps neutral editor geometry independent of individual renderers', () => {
     const geometry = code('../editorGeometry.ts');
     expect(geometry).toContain('export function textBlock(');

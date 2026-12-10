@@ -2,7 +2,7 @@ import { focusEditorIfNeeded } from '../editorFocus';
 import { inSemanticBlockMode, semanticBlockMode, semanticExitPosition, selectAtomicBlock, setSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { isSemanticHistoryReplay } from '../semanticBlockSelection/semanticHistoryIntent';
 import { syntaxTree } from '@codemirror/language';
-import { isStandaloneEmbed } from './embedBlockBoundaries';
+import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
 import { exactMediaDeletionRanges, exactMediaSelectionMembers, isExactMediaSourceRange } from '../mediaPresentation/embedRemovalRange';
 import { atomicBlockForSource, intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
 import { embedCompletionPresentation, validEmbedCompletionPresentation } from '../image/imageUiState';

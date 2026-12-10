@@ -13,7 +13,6 @@ import { scanTaskLine } from '@core/vault/ingest/grammar/taskLineScanner';
 
 import { externalSync } from '../externalMarkdownSync';
 import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
-export { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
 
 type LinePolicy =
   | { kind: 'prose' }

@@ -3,7 +3,8 @@ import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
 import { findEmbedAt } from './embedEngagement';
-import { isStandaloneEmbed, normalizeEmbedInsertion } from './embedBlockBoundaries';
+import { normalizeEmbedInsertion } from './embedBlockBoundaries';
+import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
 import { wikiLinkRow } from '../wikilink/wikiLinkCompletionRow';
 import { embedPageRow, embedResourceRow, type EmbedCompletion } from './embedCompletionRow';
 import { serializeEmbed } from './embedSerialize';
