@@ -3686,6 +3686,18 @@ describe('terminal line in root paste and table creation', () => {
 });
 
 describe('native and direct removal terminal line admission', () => {
+  it.each(['delete.cut', 'delete.selection'])('repairs a native suffix deletion in the same transaction (%s)', userEvent => {
+    const atom = '![[Missing]]', source = atom + '\nAfter';
+    const view = mount(source);
+    const from = atom.length;
+    view.dispatch({ selection: { anchor: from, head: source.length }, filter: false });
+    view.dispatch({ changes: { from, to: source.length }, selection: { anchor: from }, userEvent });
+    expect(view.state.doc.toString()).toBe(atom + '\n');
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+  });
+
   it.each([
     ['![[Missing]', ']'],
     ['![alt](https://example.test/a.png', ')'],
