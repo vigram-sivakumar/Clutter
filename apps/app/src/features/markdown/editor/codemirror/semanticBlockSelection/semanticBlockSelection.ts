@@ -19,6 +19,7 @@ import { unclaimedMutationPolicy } from './semanticSelectionLifecycle';
 import { pastedBlockSelection } from './semanticPasteSelection';
 import { pasteTableBoundaryAdmission } from '../paste/pasteTableBoundaries';
 import { pasteTerminalLineAdmission } from '../paste/pasteTerminalLineAdmission';
+import { nativeTerminalLineAdmission } from '../blockOwnership/nativeTerminalLineAdmission';
 import { isolateHistory } from '@codemirror/commands';
 import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
 import { semanticFocusOwnership } from './semanticFocusOwnership';
@@ -372,7 +373,7 @@ export function semanticBlockSelection(editable = true): Extension {
       return tr.newSelection.ranges.length > 1 && !tr.isUserEvent('undo') && !tr.isUserEvent('redo')
         ? [tr, { selection: EditorSelection.create([tr.newSelection.main]), sequential: true }] : tr;
     }),
-    ...(editable ? [pasteTerminalLineAdmission, pasteTableBoundaryAdmission] : []),
+    ...(editable ? [nativeTerminalLineAdmission, pasteTerminalLineAdmission, pasteTableBoundaryAdmission] : []),
     Prec.highest(keymap.of(editable ? [...selectionBindings, ...mutationBindings] : selectionBindings)),
     EditorView.domEventHandlers({
       cut(event, view) {
