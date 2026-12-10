@@ -10,6 +10,7 @@ import type { GetHeadingSuggestions } from '../completionPopup/headingCompletion
 import type { GetTagSuggestions } from '../tag/tagSuggestion';
 import { inSemanticBlockMode, selectAtomicBlock, semanticBlockMode, leaveSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { isSemanticHistoryReplay } from '../semanticBlockSelection/semanticHistoryIntent';
+import { isPassiveSelectionTransaction } from '../selectionTransactionOrdering';
 import { tableDeletionSelectionChanged, tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { snapStructuralSeparatorPosition, tableAtCaret } from '../table/tableRootSelectionSnap';
 import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
@@ -1041,6 +1042,7 @@ export class TableCellEditor {
     const mark = this.pendingHistory;
     if (mark === undefined) return;
     this.pendingHistory = undefined;
+    if (inSemanticBlockMode(this.root.state)) return;
     this.close();
     if (!mark) { focusEditorIfNeeded(this.root); return; }
     try {
@@ -1350,6 +1352,7 @@ export class TableCellEditor {
         this.pendingHistory = undefined;
         if (this.interactionTable !== null) this.close();
       } else if (mark !== undefined) this.pendingHistory = mark;
+      else if (!isPassiveSelectionTransaction(tr)) this.pendingHistory = undefined;
       if (!tr.docChanged) continue;
       if (!this.forwarding) {
         const dragging = this.drag.inProgress;

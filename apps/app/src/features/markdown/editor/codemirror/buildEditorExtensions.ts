@@ -311,6 +311,9 @@ function buildModeExtensions(options: BuildEditorExtensionsOptions, selectableRo
       tableSelectionHistory,
       selectNewMarkdownTable,
       EditorView.updateListener.of(update => {
+        // A previous listener may have synchronously restored root intent.
+        // Its newer update owns any pending grid/focus work.
+        if (update.view.state !== update.state) return;
         const controller = update.view.plugin(tableCellEditor);
         controller?.restoreHistory();
         if (update.selectionSet || update.docChanged || update.focusChanged) controller?.repairRootFocus();

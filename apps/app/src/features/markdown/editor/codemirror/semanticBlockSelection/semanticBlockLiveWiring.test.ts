@@ -115,6 +115,33 @@ describe('semantic block selection production wiring', () => {
     expect(redo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe('One\n\n\nThree');
   });
+  it('restores semantic history when a passive bookkeeping transaction follows replay in a batch', () => {
+    const view = mount('One\n\nTwo\n\nThree');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 5, 5))).toBe(true);
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(undo({ state: view.state, dispatch: replay => {
+      const bookkeeping = replay.state.update({ annotations: Transaction.addToHistory.of(false) });
+      view.update([replay, bookkeeping]);
+    } })).toBe(true);
+    expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('Two');
+  });
+
+  it('does not restore an earlier history selection over a newer explicit caret in a batch', () => {
+    const view = mount('One\n\nTwo\n\nThree');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 5, 5))).toBe(true);
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(undo({ state: view.state, dispatch: replay => {
+      const caret = replay.state.update({ selection: { anchor: 1 }, userEvent: 'select.pointer' });
+      view.update([replay, caret]);
+    } })).toBe(true);
+    expect(view.state.doc.toString()).toBe('One\n\nTwo\n\nThree');
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.main.head).toBe(1);
+    expect(view.plugin(tableCellEditor)?.nested).toBeNull();
+  });
+
   it('retains state, selection and history when host admission refuses a block mutation', () => {
     const view = mount('One\n\nTwo', false, false);
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, 1, 1))).toBe(true);

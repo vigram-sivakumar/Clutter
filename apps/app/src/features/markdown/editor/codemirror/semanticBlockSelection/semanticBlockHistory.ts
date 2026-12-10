@@ -4,6 +4,7 @@ import { EditorView } from '@codemirror/view';
 import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { applySemanticSelection, inSemanticBlockMode, nearestSemanticTextEdge, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
 import { selectedSemanticBlocks } from './semanticBlockRanges';
+import { lastSelectionOwnerTransaction } from '../selectionTransactionOrdering';
 import { semanticSelectionTransition, type SemanticHistoryMember } from './semanticHistoryIntent';
 export { semanticSelectionTransition } from './semanticHistoryIntent';
 
@@ -65,7 +66,7 @@ export const semanticBlockHistory = [
     })];
   }),
   EditorView.updateListener.of(update => {
-    const tr = update.transactions[update.transactions.length - 1];
+    const tr = lastSelectionOwnerTransaction(update.transactions);
     if (!tr || update.view.state !== update.state || update.state.readOnly || update.view.composing ||
         (!tr.isUserEvent('undo') && !tr.isUserEvent('redo'))) return;
     const recorded = tr.effects.find(effect => effect.is(semanticSelectionTransition));
