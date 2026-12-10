@@ -263,3 +263,25 @@ describe('snapshot PDF page failure admission', () => {
     expect(inspectSnapshotMedia(host)).toEqual({ status: 'ready' });
   });
 });
+
+
+describe('snapshot readiness during replacement page acquisition', () => {
+  it('does not admit retained pixels from a superseded page or scale', () => {
+    const host = document.createElement('div');
+    host.innerHTML = '<div class="cm-pdf-embed"><canvas data-pdf-painted="true"></canvas></div>';
+    const media = host.querySelector<HTMLElement>('.cm-pdf-embed')!;
+    const oldCanvas = media.querySelector('canvas')!;
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'ready' });
+    media.dataset.pdfPagePending = 'true';
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'pending', reason: 'pdf-document' });
+    // Even if an old paint completes again, it is not current evidence.
+    oldCanvas.dataset.pdfPainted = 'true';
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'pending', reason: 'pdf-document' });
+    const replacement = document.createElement('canvas');
+    oldCanvas.replaceWith(replacement);
+    delete media.dataset.pdfPagePending;
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'pending', reason: 'pdf-paint' });
+    replacement.dataset.pdfPainted = 'true';
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'ready' });
+  });
+});
