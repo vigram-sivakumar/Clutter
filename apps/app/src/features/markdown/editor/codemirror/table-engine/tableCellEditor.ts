@@ -28,7 +28,7 @@ import { inlinePreviewExtensions, inlineTokenMouseExtensions } from '../highligh
 import { refreshInlinePresentation } from '../highlight/refreshEditorPresentation';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { handleProjectedTokenPress, paintInlineMarkdown, renderInlineMarkdown } from '../table/renderInlineMarkdown';
-import { createCellTransaction, editableCell, type CellAddress } from './tableCellTransaction';
+import { createActiveCellAppendTransaction, createCellTransaction, editableCell, type CellAddress } from './tableCellTransaction';
 import { insertCellLineBreak, logicalCellText, mapCellEditingChanges, projectCellEditingSource, tableCellTransport } from './tableCellTransport';
 import { readTable, TableEngineError } from './tableModel';
 import { createTableTransaction, validatedRootEdit } from './tableTransaction';
@@ -68,6 +68,8 @@ export class TableCellEditor {
   nested: EditorView | null = null;
   private active: ActiveCell | null = null;
   private forwarding = false;
+  // Only populated during a synchronous accepted append, never a second source owner.
+  private quickAppendRebase: { transaction: Transaction; active: ActiveCell; from: number; to: number } | null = null;
   private forwardingCellPointer = false;
 
   // The interaction owns logical selection. The active source span above is
@@ -598,15 +600,33 @@ export class TableCellEditor {
       const n = command.count ?? 1;
       if (!Number.isSafeInteger(n) || n < 1 || n > count || (!insert && index + n > count)) return false;
       const whole = remove && n === count;
+      // Quick-add bars append only. Menu insertion and deletion keep their
+      // own existing selection rules.
+      if (quick && (!insert || index !== count)) return false;
+      const retain = quick && this.interactionTable === tableFrom && this.interaction.kind !== 'none';
       const nextIndex = insert ? index : remove ? Math.min(index, count - n - 1) : index + n;
       const nextShape = row
         ? { ...shape, rows: shape.rows + (remove ? -n : n) }
         : { ...shape, cols: shape.cols + (remove ? -n : n) };
-      const next = quick || whole ? noInteraction : axisInteraction(row ? 'row' : 'column',
+      const next = retain ? this.interaction : quick || whole ? noInteraction : axisInteraction(row ? 'row' : 'column',
         nextIndex, remove ? nextIndex : nextIndex + n - 1, nextShape);
       const before = this.interactionTable === tableFrom ? bookmark(tableFrom, this.interaction) : null;
       const effect = tableSelectionTransition.of({ before, after: bookmark(tableFrom, next) });
-      const tr = createTableTransaction(this.root.state, tableFrom, whole ? { kind: 'deleteTable' } : command, parse, effect);
+      const active = retain && this.interaction.kind === 'editing' ? this.active : null;
+      let tr: Transaction | null;
+      let rebase: typeof this.quickAppendRebase = null;
+      if (active) {
+        if (!this.nested || this.nested.composing || (command.kind !== 'insertRow' && command.kind !== 'insertColumn')) return false;
+        const text = this.root.state.sliceDoc(active.from, active.to);
+        if (projectCellEditingSource(text).text !== this.nested.state.doc.toString()) return false;
+        const plan = createActiveCellAppendTransaction(this.root.state, tableFrom, command, active.cell,
+          { from: active.from, to: active.to, text }, parse, effect);
+        if (!plan) return false;
+        tr = plan.transaction;
+        rebase = { transaction: tr, active, from: plan.range.from, to: plan.range.to };
+      } else {
+        tr = createTableTransaction(this.root.state, tableFrom, whole ? { kind: 'deleteTable' } : command, parse, effect);
+      }
       if (!tr) return false;
       // Quick-add is a pointer-owned table operation, not a request to
       // navigate to the old root caret. Transfer focus before the source
@@ -614,10 +634,14 @@ export class TableCellEditor {
       // that caret as the active editing destination. Reacquire only if
       // the projection was rebuilt. The mapped root caret remains intact.
       const priorFocus = this.root.root.activeElement;
-      const quickFocus = quick && !whole;
+      const quickFocus = quick && !whole && (!retain || priorFocus === this.root.contentDOM);
       if (quickFocus) this.focusTableWidget(tableFrom);
       const widgetFocus = this.root.root.activeElement;
-      if (!this.dispatchMutation(tr)) {
+      this.quickAppendRebase = rebase;
+      let accepted: boolean;
+      try { accepted = this.dispatchMutation(tr); }
+      finally { this.quickAppendRebase = null; }
+      if (!accepted) {
         if (quickFocus && this.root.state.doc.eq(tr.startState.doc) &&
             this.root.root.activeElement === widgetFocus && priorFocus instanceof HTMLElement && priorFocus.isConnected) {
           priorFocus.focus({ preventScroll: true });
@@ -625,9 +649,25 @@ export class TableCellEditor {
         return false;
       }
       this.cancelDrag();
+      if (retain && this.interactionTable === tableFrom) {
+        // Stable cell hosts survive projection reconciliation. Preserve
+        // the live child (including its selection), rather than recreating
+        // it or dispatching a caret-reveal transaction.
+        if (active && (this.active !== active || !this.nested?.dom.isConnected)) {
+          this.close();
+          this.select(tableFrom, { kind: 'cell', cell: active.cell }, true);
+          return true;
+        }
+        this.paintSelection();
+        const cell = focusCell(this.interaction);
+        if (this.interaction.kind !== 'editing') this.historyFocus = bookmark(tableFrom, this.interaction);
+        const target = this.nested?.contentDOM ?? (cell && this.hostAt(tableFrom, cell));
+        if (target && this.root.root.activeElement !== target) target.focus({ preventScroll: true });
+        return true;
+      }
       this.close();
       this.clearRootTableInteraction();
-      if (next.kind !== 'none') this.select(tableFrom, next, true);
+      if (next.kind !== 'none' && next.kind !== 'editing') this.select(tableFrom, next, true);
       else if (whole) focusEditorIfNeeded(this.root);
       else this.focusTableWidget(tableFrom);
       return true;
@@ -1312,6 +1352,16 @@ export class TableCellEditor {
           if (from <= this.active!.to && to >= this.active!.from) touched = true;
         });
         if (touched) { this.close(); continue; }
+      }
+      const append = this.quickAppendRebase;
+      if (append && this.active === append.active && tr.startState === append.transaction.startState &&
+          tr.newDoc.eq(append.transaction.newDoc)) {
+        // The full table replacement cannot map an interior cell span
+        // by ChangeDesc. Use the parser-validated address of the same
+        // logical cell before projection reconciliation.
+        this.active.from = append.from;
+        this.active.to = append.to;
+        continue;
       }
       this.active.from = tr.changes.mapPos(this.active.from, -1);
       this.active.to = tr.changes.mapPos(this.active.to, 1);

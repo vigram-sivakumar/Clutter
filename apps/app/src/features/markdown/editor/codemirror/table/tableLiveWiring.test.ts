@@ -3641,3 +3641,81 @@ describe('table mutation host admission', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 });
+
+describe('quick-add selection retention', () => {
+  const prefix = 'Before\n\n';
+  const source = prefix + '| A | B | C |\n| --- | --- | --- |\n| a | b | c |\n| d | e | f |' + '\n\nAfter';
+  const from = prefix.length;
+  const host = (view: EditorView, row: number, col: number) => view.dom.querySelector<HTMLElement>('[data-cell="' + row + ',' + col + '"]')!;
+  const add = (view: EditorView, label: string) => view.dom.querySelector<HTMLButtonElement>('[aria-label="' + label + '"]')!.click();
+
+  it.each(['Add row', 'Add column'])('keeps the same nested editor, exact editable source and selection after %s', async label => {
+    const view = mount(source, false);
+    view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+    const controller = view.plugin(tableCellEditor)!;
+    expect(controller.enterCell(from, { row: 1, col: 1 }, 'end')).toBe(true);
+    const nested = controller.nested!;
+    nested.dispatch({ changes: { from: 1, insert: '  ' }, selection: { anchor: 1, head: 2 }, userEvent: 'input.type' });
+    const selection = nested.state.selection;
+    const childDoc = nested.state.doc.toString();
+    const requests: boolean[] = [];
+    view.dispatch({ effects: StateEffect.appendConfig.of(EditorView.updateListener.of(update => {
+      for (const tr of update.transactions) if (tr.docChanged) requests.push(tr.scrollIntoView);
+    })) });
+    const rootFocus = vi.spyOn(view, 'focus');
+    const depth = undoDepth(view.state);
+    add(view, label);
+    await Promise.resolve();
+    expect(controller.nested).toBe(nested);
+    expect(nested.state.selection.eq(selection)).toBe(true);
+    expect(nested.state.doc.toString()).toBe(childDoc);
+    expect(document.activeElement).toBe(nested.contentDOM);
+    expect(rootFocus).not.toHaveBeenCalled();
+    expect(requests).toEqual([false]);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    nested.dispatch({ changes: { from: 0, insert: 'X' }, userEvent: 'input.type' });
+    expect(view.state.doc.toString()).toContain('| a | Xb');
+    expect(view.state.doc.toString()).toContain('| d | e | f');
+    rootFocus.mockRestore();
+  });
+
+  it.each(['Add row', 'Add column'])('preserves single-cell and rectangle selection after %s', label => {
+    const view = mount(source, false);
+    const controller = view.plugin(tableCellEditor)!;
+    expect(controller.enterCell(from, { row: 1, col: 1 }, 'end')).toBe(true);
+    controller.nested!.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape',bubbles:true,cancelable:true}));
+    expect(controller.currentActiveCell(from)).toEqual({row:1,col:1});
+    const beforeFocus = document.activeElement;
+    add(view, label);
+    expect(controller.currentActiveCell(from)).toEqual({row:1,col:1});
+    expect(document.activeElement).toBe(beforeFocus);
+    host(view, 2, 2).dispatchEvent(new MouseEvent('mousedown', {button:0,shiftKey:true,bubbles:true,cancelable:true}));
+    const range = controller.currentCellRange(from);
+    expect(range).toEqual({top:1,bottom:2,left:1,right:2});
+    const selectedBefore = selected(view);
+    add(view, label);
+    expect(controller.currentCellRange(from)).toEqual(range);
+    expect(selected(view)).toEqual(selectedBefore);
+    expect(document.activeElement).toBe(host(view, 2, 2));
+  });
+
+  it.each(['row', 'column'] as const)('retains logical %s range through both quick-add bars', axis => {
+    const view = mount(source, false);
+    view.dispatch({ effects: StateEffect.appendConfig.of(history()) });
+    const controller = view.plugin(tableCellEditor)!;
+    expect(controller.selectAxis(from, {row:1,col:1}, axis)).toBe(true);
+    expect(controller.resizeAxis(from, axis, 1, 2)).toBe(true);
+    const selection = controller.currentAxisSelection();
+    const focused = document.activeElement;
+    for (const label of ['Add row', 'Add column']) {
+      add(view, label);
+      expect(controller.currentAxisSelection()).toEqual(selection);
+      expect(document.activeElement).toBe(focused);
+    }
+    expect(undoDepth(view.state)).toBe(2);
+    expect(undo(view)).toBe(true);
+    expect(controller.currentAxisSelection()).toEqual(selection);
+    expect(redo(view)).toBe(true);
+    expect(controller.currentAxisSelection()).toEqual(selection);
+  });
+});

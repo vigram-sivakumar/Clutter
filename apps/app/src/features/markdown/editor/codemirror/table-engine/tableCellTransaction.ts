@@ -1,6 +1,6 @@
 import { validatedRootEdit } from './tableTransaction';
 import { ChangeSet, EditorState, type Transaction, type ChangeSpec, type StateEffect } from '@codemirror/state';
-import { applyTableCommand } from './tableCommands';
+import { applyTableCommand, planTableEdit, type TableCommand } from './tableCommands';
 import { modelsEqual, readTable, TableEngineError, type ParseMarkdown, type TableSnapshot } from './tableModel';
 
 export interface CellAddress { readonly row: number; readonly col: number }
@@ -67,6 +67,36 @@ export function createCellTransaction(
     throw new TableEngineError('Cell edit would alter table structure');
   }
   return validatedRootEdit(state, mapped, expectedDoc, userEvent, userEvent === 'input.type.lineBreak', effect);
+}
+
+/** Append-only structural edits preserve the mounted child's exact source
+ * span, including transient boundary whitespace that serialization normally
+ * trims. Reparse the final document and validate the same planned model. */
+export function createActiveCellAppendTransaction(
+  state: EditorState, tableFrom: number, command: Extract<TableCommand, { kind: 'insertRow' | 'insertColumn' }>,
+  address: CellAddress, activeRange: EditableCell, parse: ParseMarkdown, effect: StateEffect<unknown>,
+): { transaction: Transaction; range: EditableCell } | null {
+  const source = state.doc.toString();
+  const plan = planTableEdit(source, tableFrom, command, parse);
+  if (!plan) return null;
+  const size = command.kind === 'insertRow' ? plan.before.model.rows.length + 1 : plan.before.model.header.length;
+  if (command.index !== size) return null;
+  const old = plan.before.cells[address.row]?.[address.col];
+  if (!old || activeRange.from < old.rawFrom || activeRange.to > old.rawTo ||
+      activeRange.from > activeRange.to || source.slice(activeRange.from, activeRange.to) !== activeRange.text) return null;
+  const canonical = editableCell(plan.expectedDocument, plan.after, address);
+  const insert = plan.change.insert.slice(0, canonical.from - plan.change.from) + activeRange.text +
+    plan.change.insert.slice(canonical.to - plan.change.from);
+  const expected = source.slice(0, plan.change.from) + insert + source.slice(plan.change.to);
+  const range = { from: canonical.from, to: canonical.from + activeRange.text.length, text: activeRange.text };
+  const after = readTable(expected, tableFrom, parse);
+  const cell = after.cells[address.row]?.[address.col];
+  if (!cell || range.from < cell.rawFrom || range.to > cell.rawTo ||
+      after.to !== tableFrom + insert.length || !modelsEqual(plan.after.model, after.model)) return null;
+  return {
+    transaction: validatedRootEdit(state, { ...plan.change, insert }, expected, 'input.table', true, effect),
+    range,
+  };
 }
 
 /** Compute the minimal contiguous change between two cell strings. */
