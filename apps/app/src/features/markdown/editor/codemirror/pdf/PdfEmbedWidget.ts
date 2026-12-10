@@ -679,20 +679,33 @@ export class PdfEmbedWidget extends WidgetType {
       if (destroyed) return;
       destroyed = true;
       renderToken++;
-      renderHandle?.cancel();
-      resizeObserver.disconnect();
-      doc = null;
-      // Render teardown precedes release; the cache owns shared documents.
-      lease.release();
+      // Cancel the render before releasing its document. Even if a native
+      // cancellation throws, the observer and lease must not be stranded.
+      try {
+        renderHandle?.cancel();
+      } finally {
+        renderHandle = null;
+        try { resizeObserver.disconnect(); }
+        finally {
+          doc = null;
+          lease.release();
+        }
+      }
     };
 
     return container;
   }
 
   override destroy(dom: HTMLElement): void {
-    disconnectMediaWidthObserver(this.widthObserver);
-    (dom as HTMLElement & { [PDF_EMBED_DESTROY]?: () => void })[PDF_EMBED_DESTROY]?.();
-    cancelMediaResize(dom);
+    const owned = dom as HTMLElement & { [PDF_EMBED_DESTROY]?: () => void };
+    const teardown = owned[PDF_EMBED_DESTROY];
+    delete owned[PDF_EMBED_DESTROY];
+    try {
+      disconnectMediaWidthObserver(this.widthObserver);
+    } finally {
+      try { teardown?.(); }
+      finally { cancelMediaResize(dom); }
+    }
   }
 
   /** Shared dispatch behind the working-state Edit/Hide source control — same reveal-toggle contract `ImageWidget.ts`'s own Edit source establishes (the broken card builds this itself, inline, via `invalidEmbedCard.ts`'s plain `onEdit` callback — see `renderBroken`'s own call site). */

@@ -115,3 +115,84 @@ describe('PDF resource generations', () => {
     expect(thirdDestroy).toHaveBeenCalledTimes(1);
   });
 });
+
+
+describe('bounded idle PDF residency', () => {
+  function installLoads() {
+    const handles: Array<{ url: string; promise: Promise<never>; destroy: ReturnType<typeof vi.fn> }> = [];
+    mock.open.mockImplementation((url: string) => {
+      const handle = { url, promise: new Promise<never>(() => {}), destroy: vi.fn().mockResolvedValue(undefined) };
+      handles.push(handle);
+      return handle;
+    });
+    return handles;
+  }
+
+  it('evicts the least recently released idle document, never an active lease', () => {
+    const handles = installLoads();
+    const cache = createPdfDocumentCache(2);
+    const a = cache.acquire('a.pdf');
+    const b = cache.acquire('b.pdf');
+    const c = cache.acquire('c.pdf');
+    const active = cache.acquire('active.pdf');
+    a.release();
+    b.release();
+    const again = cache.acquire('a.pdf');
+    expect(again.promise).toBe(a.promise);
+    again.release();
+    c.release();
+    expect(handles[1]!.destroy).toHaveBeenCalledTimes(1);
+    expect(handles[0]!.destroy).not.toHaveBeenCalled();
+    expect(handles[2]!.destroy).not.toHaveBeenCalled();
+    expect(handles[3]!.destroy).not.toHaveBeenCalled();
+    const freshB = cache.acquire('b.pdf');
+    expect(freshB.promise).not.toBe(b.promise);
+    expect(handles).toHaveLength(5);
+    freshB.release();
+    expect(handles[0]!.destroy).toHaveBeenCalledTimes(1);
+    expect(handles[3]!.destroy).not.toHaveBeenCalled();
+    active.release();
+    cache.destroyAll();
+    for (const handle of handles) expect(handle.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not evict until the final lease is released, even with no idle budget', () => {
+    const handles = installLoads();
+    const cache = createPdfDocumentCache(0);
+    const first = cache.acquire('a.pdf');
+    const second = cache.acquire('a.pdf');
+    expect(first.promise).toBe(second.promise);
+    first.release();
+    first.release();
+    expect(handles[0]!.destroy).not.toHaveBeenCalled();
+    second.release();
+    expect(handles[0]!.destroy).toHaveBeenCalledTimes(1);
+    cache.destroyAll();
+    expect(handles[0]!.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes a failed idle load without consuming a warm cache slot', async () => {
+    let reject!: (error: Error) => void;
+    const failure = new Promise<never>((_resolve, fail) => { reject = fail; });
+    const failedDestroy = vi.fn().mockResolvedValue(undefined);
+    const handles = installLoads();
+    mock.open.mockReturnValueOnce({ promise: failure, destroy: failedDestroy });
+    const cache = createPdfDocumentCache(1);
+    const failed = cache.acquire('failed.pdf');
+    failed.release();
+    reject(new Error('failed idle load'));
+    await expect(failed.promise).rejects.toThrow('failed idle load');
+    expect(failedDestroy).toHaveBeenCalledTimes(1);
+    cache.acquire('a.pdf').release();
+    expect(handles[0]!.destroy).not.toHaveBeenCalled();
+    cache.destroyAll();
+    expect(failedDestroy).toHaveBeenCalledTimes(1);
+    expect(handles[0]!.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects invalid residency policies', () => {
+    for (const limit of [-1, 0.5, Infinity, NaN]) {
+      expect(() => createPdfDocumentCache(limit)).toThrow(RangeError);
+    }
+  });
+});
