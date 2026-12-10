@@ -1,7 +1,6 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import type { ChangeSet, EditorState } from '@codemirror/state';
-import { sourceBoundaryRoles, isTerminalAtomicKind, openTerminalFenceFrom, type SemanticBlockRange } from './sourceBlockPartition';
-export { isTerminalAtomicKind, openTerminalFenceFrom } from './sourceBlockPartition';
+import { sourceBoundaryRoles, requiresTerminalEditableLine, openTerminalFenceFrom, type SemanticBlockRange } from './sourceBlockPartition';
 
 /** The partition is the sole authority for the reserved writing line. */
 export function requiredTerminalEditableLine(state: EditorState): SemanticBlockRange | null {
@@ -30,7 +29,7 @@ export function planTerminalEditableLine(state: EditorState, changes: ChangeSet)
   const roles = sourceBoundaryRoles(next);
   if (!roles) return null;
   const last = roles.raw[roles.raw.length - 1];
-  if (!last || !isTerminalAtomicKind(last.kind) || openTerminalFenceFrom(next) !== null) {
+  if (!last || !requiresTerminalEditableLine(last.kind) || openTerminalFenceFrom(next) !== null) {
     return { changes, preview: next, addedTrailingLine: false };
   }
   const composed = changes.compose(next.changes({ from: next.doc.length, insert: '\n' }));
@@ -56,7 +55,7 @@ export function planTerminalOwnerEdit(state: EditorState, changes: ChangeSet) {
   if (state.readOnly || changes.empty || !ensureSyntaxTree(state, state.doc.length, 100)) return undefined;
   const roles = sourceBoundaryRoles(state);
   const last = roles?.raw[roles.raw.length - 1];
-  if (!last || !isTerminalAtomicKind(last.kind)) return undefined;
+  if (!last || !requiresTerminalEditableLine(last.kind)) return undefined;
   let touches = false;
   changes.iterChangedRanges((from, to) => {
     if (from >= last.from && to <= last.to) touches = true;
@@ -69,9 +68,11 @@ export function planTerminalOwnerEdit(state: EditorState, changes: ChangeSet) {
  * Both positions and source bytes must agree to call it untouched.
  * If the old partition is unavailable, only a direct destination touch
  * is evidence; never normalize an unrelated legacy note on a guess. */
-export function affectsTerminalAtomicOwner(old: EditorState, next: EditorState, changes: ChangeSet,
-  terminal: SemanticBlockRange): boolean {
-  if (!isTerminalAtomicKind(terminal.kind)) return false;
+export function affectsTerminalOwner(old: EditorState, next: EditorState, changes: ChangeSet): boolean {
+  if (!ensureSyntaxTree(next, next.doc.length, 100)) return false;
+  const roles = sourceBoundaryRoles(next);
+  const terminal = roles?.raw[roles.raw.length - 1];
+  if (!terminal || !requiresTerminalEditableLine(terminal.kind)) return false;
   const before = ensureSyntaxTree(old, old.doc.length, 100) ? sourceBoundaryRoles(old) : null;
   const previous = before?.raw[before.raw.length - 1];
   if (previous && previous.kind === terminal.kind &&

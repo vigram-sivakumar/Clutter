@@ -176,9 +176,9 @@ export function blockIndexAt(blocks: readonly SemanticBlockRange[], pos: number)
 /** A derived role of an existing source unit, not a new block kind or
  * persisted record. Raw units stay intact for source coverage, validation
  * and migration; logical consumers use the very same unit objects. */
-const terminalAtomicKinds = new Set(['Embed', 'Image', 'Table', 'FencedCode']);
-export function isTerminalAtomicKind(kind: string): boolean {
-  return terminalAtomicKinds.has(kind);
+const TERMINAL_WRITING_LINE_KINDS: ReadonlySet<CanonicalBlockKind> = new Set(['Embed', 'Image', 'Table', 'FencedCode']);
+export function requiresTerminalEditableLine(kind: CanonicalBlockKind): boolean {
+  return TERMINAL_WRITING_LINE_KINDS.has(kind);
 }
 
 /** An unfinished fence owns its final line; never reserve a line inside it. */
@@ -268,11 +268,9 @@ export function sourceBoundaryRoles(state: EditorState): SourceBoundaryRoles | n
   // Derive from source every time the canonical partition changes:
   // typing/pasting text into the final line naturally releases the role.
   const last = raw[raw.length - 1];
-  let previous = raw.length - 1;
-  while (previous >= 0 && raw[previous]!.kind === 'BlankLine') previous--;
-  const owner = raw[previous];
+  const owner = raw[blankRunStart(raw, raw.length) - 1];
   const terminal = last?.kind === 'BlankLine' && owner &&
-    isTerminalAtomicKind(owner.kind) && openTerminalFenceFrom(state) === null ? last : null;
+    requiresTerminalEditableLine(owner.kind) && openTerminalFenceFrom(state) === null ? last : null;
   const editable = structural.size ? raw.filter(unit => !structural.has(unit)) : raw;
   const roles: SourceBoundaryRoles = {
     raw, editable, structural, terminal,

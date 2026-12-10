@@ -62,6 +62,19 @@ describe('document block ownership layering', () => {
     expect(admission).not.toContain('iterChanges(');
   });
 
+  it('shares terminal-owner mutation admission without coupling safe deletion to EOF requirements', () => {
+    for (const path of ['./nativeTerminalLineAdmission.ts', '../paste/pasteTerminalLineAdmission.ts']) {
+      const source = code(path);
+      expect(source).toContain('affectsTerminalOwner(');
+      expect(source).toContain('planTerminalEditableLine(');
+      expect(source).not.toContain('sourceBoundaryRoles(');
+    }
+    expect(code('./sourceBlockPartition.ts')).toContain('blankRunStart(raw, raw.length)');
+    const deletion = code('../semanticBlockSelection/semanticDeletionLanding.ts');
+    expect(deletion).toContain('isAtomicSourceBlockKind(unit.kind)');
+    expect(deletion).not.toContain('requiresTerminalEditableLine');
+  });
+
   it('uses shared protected list endpoints and existing clipboard owner', () => {
     for (const path of ['../list/listItemDescendantRange.ts', '../enter/markdownEnterKeymap.ts', '../paste/pasteContext.ts', '../highlight/separatorScope.ts']) {
       expect(code(path)).toContain('ownedListEndLine');

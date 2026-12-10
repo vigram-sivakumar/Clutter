@@ -3,8 +3,7 @@ import { EditorState, Transaction } from '@codemirror/state';
 import { externalSync } from '../externalMarkdownSync';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
-import { sourceBoundaryRoles } from './sourceBlockPartition';
-import { affectsTerminalAtomicOwner, isTerminalAtomicKind, planTerminalEditableLine, requiredTerminalEditableLine } from './terminalEditableLine';
+import { affectsTerminalOwner, planTerminalEditableLine, requiredTerminalEditableLine } from './terminalEditableLine';
 
 /** Native text edits, external text drop and ordinary line movement. Explicit paste, semantic, widget and table
  * producers own their validated source plans. Never change authoritative
@@ -44,11 +43,7 @@ export const nativeTerminalLineAdmission = EditorState.transactionFilter.of(tr =
   if (!lastLine.text.includes('![') && !lastLine.text.includes('|') &&
       !/^ {0,3}(?:`{3,}|~{3,})/.test(lastLine.text) &&
       !multiLineTail(oldTail) && !multiLineTail(nextTail)) return tr;
-  if (!ensureSyntaxTree(tr.state, tr.newDoc.length, 100)) return tr;
-  const roles = sourceBoundaryRoles(tr.state);
-  const last = roles?.raw[roles.raw.length - 1];
-  if (!last || !isTerminalAtomicKind(last.kind) ||
-      !affectsTerminalAtomicOwner(tr.startState, tr.state, tr.changes, last)) return tr;
+  if (!affectsTerminalOwner(old, tr.state, tr.changes)) return tr;
   // A move that displaces the sole required blank cannot be repaired
   // by generating another: that would accumulate interior whitespace.
   if (moving && ensureSyntaxTree(old, old.doc.length, 100) && requiredTerminalEditableLine(old)) return [];

@@ -1,9 +1,9 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorSelection, Transaction, type ChangeSet, type EditorState } from '@codemirror/state';
 import { isolateHistory } from '@codemirror/commands';
-import { blockIndexAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { blockIndexAt, isAtomicSourceBlockKind, openTerminalFenceFrom, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { safeTextPosition } from './semanticBlockMode';
-import { isTerminalAtomicKind, openTerminalFenceFrom, planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
+import { planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 
 /** Post-deletion entry is root text, not a deliberate nested/code entry.
  * Unlike general caret dismissal, even revealed atomic source is excluded. */
@@ -15,7 +15,7 @@ export function isSafeDeletionCaret(state: EditorState, position: number): boole
   const openFence = openTerminalFenceFrom(state);
   if (openFence !== null && position >= openFence) return false;
   const unit = roles.raw[blockIndexAt(roles.raw, position)];
-  return !!unit && !isTerminalAtomicKind(unit.kind) && !roles.structural.has(unit);
+  return !!unit && !isAtomicSourceBlockKind(unit.kind) && !roles.structural.has(unit);
 }
 
 /** Plan source and caret together, before the command's ordinary filtered

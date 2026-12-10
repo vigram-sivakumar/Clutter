@@ -9,7 +9,7 @@ import {
 } from './semanticBlockMode';
 import { semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, toggleSemanticBlock } from './semanticBlockRanges';
 import { planSemanticBlockOperation } from './semanticBlockOperations';
-import { planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
+import { affectsTerminalOwner, planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 
 function parsed(doc: string) {
   const state = EditorState.create({
@@ -203,6 +203,40 @@ describe('central semantic selection lifecycle', () => {
     for (const userEvent of ['input.type', 'input.format', 'delete.backward']) {
       const tr = active.update({ changes: { from: 0, to: 3, insert: 'X' }, userEvent });
       expect(unclaimedMutationPolicy(tr)).toBe('refuse');
+    }
+  });
+});
+
+describe('terminal owner mutation eligibility', () => {
+  const grid = '| A | B |\n| --- | --- |\n| x | y |';
+
+  it.each(['![[Missing]]', '![alt](https://example.test/a.png)', grid, '~~~\nCode\n~~~'])(
+    'distinguishes an unchanged shifted legacy atom from a newly exposed or inserted one: %s', atom => {
+      const state = parsed('Before\n\n' + atom);
+      const shift = state.changes({ from: 3, insert: 'x' });
+      expect(affectsTerminalOwner(state, state.update({ changes: shift, filter: false }).state, shift)).toBe(false);
+
+      const withAfter = parsed(atom + '\n\nAfter');
+      const expose = withAfter.changes({ from: atom.length, to: withAfter.doc.length });
+      expect(affectsTerminalOwner(withAfter, withAfter.update({ changes: expose, filter: false }).state, expose)).toBe(true);
+
+      const empty = parsed('');
+      const insert = empty.changes({ from: 0, insert: atom });
+      expect(affectsTerminalOwner(empty, empty.update({ changes: insert, filter: false }).state, insert)).toBe(true);
+    },
+  );
+
+  it('recognises a terminal table header edit without requiring a changed last physical line', () => {
+    const state = parsed(grid);
+    const changes = state.changes({ from: 2, to: 3, insert: 'Name' });
+    expect(affectsTerminalOwner(state, state.update({ changes, filter: false }).state, changes)).toBe(true);
+  });
+
+  it('does not claim an ordinary or already blank-terminated destination', () => {
+    const state = parsed('');
+    for (const source of ['Text', '![[Missing]]\n', grid + '\n']) {
+      const changes = state.changes({ from: 0, insert: source });
+      expect(affectsTerminalOwner(state, state.update({ changes, filter: false }).state, changes)).toBe(false);
     }
   });
 });
