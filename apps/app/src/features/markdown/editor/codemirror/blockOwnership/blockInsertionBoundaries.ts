@@ -1,4 +1,4 @@
-import type { EditorState } from '@codemirror/state';
+import type { ChangeSet, EditorState, Text } from '@codemirror/state';
 import { blockIndexAt, sourceBoundaryRoles, structuralSeparatorSide } from './sourceBlockPartition';
 
 /** Source-only planning for a block that needs an independent Markdown
@@ -71,6 +71,63 @@ export function planEditableLineAtTableBoundary(state: EditorState, position: nu
   if (position === unit.to && ['Paragraph', 'Embed', 'Image'].includes(unit.kind) &&
       roles.raw[index + 1]?.kind === 'Table') {
     return { from: position, insert: '\n\n', anchor: position + 1 };
+  }
+  return null;
+}
+
+/** A local text edit on an already editable root line must not let
+ * the preceding table claim that line via GFM's lazy row continuation.
+ * Derive the repair from the OLD source ownership, never the potentially
+ * absorbed new parse. Returned coordinates address the proposed source.
+ * Null means this is not a local table-adjacent line edit.
+ */
+export function planTableExitLineEdit(state: EditorState, changes: ChangeSet, next: Text) {
+  let edit: { from: number; to: number; fromB: number; toB: number } | undefined;
+  let count = 0;
+  changes.iterChanges((from, to, fromB, toB) => {
+    count++;
+    edit = { from, to, fromB, toB };
+  });
+  if (count !== 1 || !edit) return null;
+  const line = state.doc.lineAt(edit.from);
+  if (line.number === 1 || edit.to > line.to) return null;
+  const mappedStart = changes.mapPos(line.from, -1);
+  const nextLine = next.lineAt(mappedStart);
+  const wasBlank = /^[ \t]*$/.test(line.text);
+  const nowBlank = /^[ \t]*$/.test(nextLine.text);
+  const fills = wasBlank && !nowBlank;
+  const clears = !wasBlank && nowBlank && edit.toB <= nextLine.to;
+  if (!fills && !clears) return null;
+
+  const roles = sourceBoundaryRoles(state);
+  if (!roles) return null;
+  const index = blockIndexAt(roles.raw, line.from);
+  const unit = roles.raw[index];
+  if (!unit || unit.from !== line.from || unit.to !== line.to ||
+      roles.structural.has(unit) || (fills ? unit.kind !== 'BlankLine' : unit.kind !== 'Paragraph')) return null;
+  let first = index;
+  while (first > 0 && roles.raw[first - 1]!.kind === 'BlankLine') first--;
+  const table = roles.raw[first - 1];
+  if (table?.kind !== 'Table') return null;
+  const blanks = roles.raw.slice(first, index);
+  const reserved = blanks.find(blank => roles.structural.has(blank));
+
+  if (fills && !reserved) {
+    // Preserve ALL earlier editable blanks, even when an EOF run
+    // becomes interior. Insert before its first member, or before the
+    // target if it immediately follows the table.
+    const at = changes.mapPos(blanks[0]?.from ?? line.from, -1);
+    return { table, change: { from: at, to: at, insert: '\n' } };
+  }
+  if (clears && reserved && /^[ \t\n]*$/.test(next.sliceString(nextLine.to))) {
+    // The final content has disappeared. No interior table boundary
+    // remains; remove only the formerly reserved line, leaving the
+    // target and every earlier intentional blank editable.
+    return { table, change: {
+      from: changes.mapPos(reserved.from, -1),
+      to: changes.mapPos(reserved.to + 1, -1),
+      insert: '',
+    } };
   }
   return null;
 }

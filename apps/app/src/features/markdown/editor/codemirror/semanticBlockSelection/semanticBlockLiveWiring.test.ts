@@ -2575,3 +2575,77 @@ describe('measured structural gaps in the production root', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 });
+
+describe('editable text after a table', () => {
+  const grid = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+  const type = (view: EditorView, text: string, userEvent = 'input.type') =>
+    view.dispatch({ ...view.state.replaceSelection(text), userEvent });
+  it.each(['|', 'Ordinary text', '漢字'])('preserves an independent editable line on first input (%s)', text => {
+    const initial = 'Before\n\n' + grid + '\n';
+    const view = mount(initial);
+    view.dispatch({ selection: { anchor: initial.length } });
+    type(view, text);
+    expect(view.state.doc.toString()).toBe(initial + '\n' + text);
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+    const roles = sourceBoundaryRoles(view.state)!;
+    expect(roles.editable.map(unit => unit.kind)).toEqual(['Paragraph', 'Table', 'Paragraph']);
+    expect(roles.structural.size).toBe(2);
+    expect(view.state.sliceDoc(roles.editable[1]!.from, roles.editable[1]!.to)).toBe(grid);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(initial);
+    expect(view.state.selection.main.head).toBe(initial.length);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(initial + '\n' + text);
+  });
+  it('creates a second table from the ordinary pipe shortcut', () => {
+    const view = mount(grid + '\n');
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    for (const char of '|-|') type(view, char);
+    expect(view.state.doc.toString()).toBe(grid + '\n\n|-|');
+    view.focus();
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    const roles = sourceBoundaryRoles(view.state)!;
+    expect(roles.editable.map(unit => unit.kind)).toEqual(['Table', 'Table']);
+    expect(roles.structural.size).toBe(1);
+    expect(view.state.sliceDoc(roles.editable[0]!.from, roles.editable[0]!.to)).toBe(grid);
+  });
+  it('removes the obsolete separator when the final paragraph is cleared', () => {
+    const view = mount(grid + '\n\n|');
+    const end = view.state.doc.length;
+    view.dispatch({ selection: { anchor: end } });
+    view.dispatch({ changes: { from: end - 1, to: end }, selection: { anchor: end - 1 }, userEvent: 'delete.backward' });
+    expect(view.state.doc.toString()).toBe(grid + '\n');
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+    expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind)).toEqual(['Table', 'BlankLine']);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(grid + '\n\n|');
+  });
+  it('preserves earlier intentional EOF blanks when typing turns the gap interior', () => {
+    const initial = grid + '\n\n\n';
+    const view = mount(initial);
+    view.dispatch({ selection: { anchor: initial.length } });
+    type(view, '|');
+    expect(view.state.doc.toString()).toBe(initial + '\n|');
+    expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind))
+      .toEqual(['Table', 'BlankLine', 'BlankLine', 'Paragraph']);
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+  });
+  it('reuses an existing reserved separator and leaves ordinary whitespace typing alone', () => {
+    const view = mount(grid + '\n');
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    type(view, ' ');
+    expect(view.state.doc.toString()).toBe(grid + '\n ');
+    type(view, '|');
+    expect(view.state.doc.toString()).toBe(grid + '\n\n |');
+    type(view, ' next');
+    expect(view.state.doc.toString()).toBe(grid + '\n\n | next');
+  });
+  it('applies to tagged plain-text paste at the editable EOF line', () => {
+    const view = mount(grid + '\n');
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    type(view, '|', 'input.paste');
+    expect(view.state.doc.toString()).toBe(grid + '\n\n|');
+    expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind)).toEqual(['Table', 'Paragraph']);
+  });
+});
