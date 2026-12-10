@@ -17,7 +17,7 @@ export function focusEditorBottom(view: EditorView, clientY: number): boolean {
   // An existing trailing blank line (including an empty document) is the
   // target. Never add another line on repeated clicks.
   if (view.state.doc.lineAt(end).text.trim() === '') {
-    view.dispatch({ selection: EditorSelection.cursor(end), scrollIntoView: true });
+    view.dispatch({ selection: EditorSelection.cursor(end), userEvent: 'select.pointer', scrollIntoView: false });
   } else {
     const expected = view.state.doc.toString() + '\n';
     const tr = view.state.update({
@@ -25,7 +25,8 @@ export function focusEditorBottom(view: EditorView, clientY: number): boolean {
       selection: EditorSelection.cursor(end + 1),
       userEvent: 'input.editor.bottom',
       annotations: isolateHistory.of('full'),
-      scrollIntoView: true,
+      // Pointer placement must not invoke typing/keyboard clearance.
+      scrollIntoView: false;
     });
     // Keep the normal editor filters and edit permission checks intact.
     // Never focus an unsafe hidden boundary if the insertion was refused.

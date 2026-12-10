@@ -7,3 +7,4 @@ export * from './scrollViewportBounds';
 export * from './scrollReveal';
 export * from './dragFrameLoop';
 export * from './marqueeSurface';
+export * from './dragScrollIntent';

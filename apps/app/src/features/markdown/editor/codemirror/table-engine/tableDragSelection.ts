@@ -1,4 +1,4 @@
-import { createDragFrameLoop, NOMINAL_FRAME_MS } from '@shared/interaction';
+import { createDragFrameLoop, createDragScrollIntent, NOMINAL_FRAME_MS } from '@shared/interaction';
 import { dragScrollTarget, edgeScroll, visibleScrollBounds, tableSelectionPage, tablePageBounds, scrollTableSelectionPage } from './tableDragScroll';
 import type { CellAddress } from './tableCellTransaction';
 import { suppressTableQuickAdd } from '../table/tableControlTargets';
@@ -49,6 +49,7 @@ export class TableDragSelection {
     const pointer = event.pointerId;
     const originX = event.clientX, originY = event.clientY;
     let x = originX, y = originY;
+    const scrollIntent = createDragScrollIntent({x,y});
     let head = anchor;
     let moved = false;
     const listenerOptions = { capture: true, signal: abort.signal };
@@ -93,7 +94,7 @@ export class TableDragSelection {
       const dragged = Math.hypot(x - originX, y - originY) >= 5;
       const pageBounds = page && tablePageBounds(page);
       const vertical = !!(table && pageBounds && (moved || (dragged && (y <= pageBounds.top || y >= pageBounds.bottom))) &&
-        scrollTableSelectionPage(page, table, x, y, elapsed));
+        scrollTableSelectionPage(page, table, x, y, elapsed, scrollIntent));
       const visible = bounds();
       if (visible) {
         const dx = edgeScroll(x, visible.left, visible.right, 48, 28);
@@ -101,7 +102,7 @@ export class TableDragSelection {
         // but never scroll merely because of a stationary click at an edge.
         const outside = x <= visible.left || x >= visible.right;
         const before = scrollport.scrollLeft;
-        if (dx && (moved || (dragged && outside))) scrollport.scrollLeft += dx * elapsed / NOMINAL_FRAME_MS;
+        if (scrollIntent.allows('x',dx) && (moved || (dragged && outside))) scrollport.scrollLeft += dx * elapsed / NOMINAL_FRAME_MS;
         if (vertical || scrollport.scrollLeft !== before) {
           const updated = bounds();
           const pageVisible = page && tablePageBounds(page);
@@ -137,6 +138,7 @@ export class TableDragSelection {
       if (next.pointerId !== pointer) return;
       if (!(next.buttons & 1)) { finish(next); return; }
       x = next.clientX; y = next.clientY;
+      scrollIntent.move({x,y});
       hit(x, y);
       if (moved) { next.preventDefault(); next.stopPropagation(); }
     }, listenerOptions);

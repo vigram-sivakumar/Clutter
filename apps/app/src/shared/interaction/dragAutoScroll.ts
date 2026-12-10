@@ -1,3 +1,4 @@
+import type { DragScrollIntent } from './dragScrollIntent';
 import {findVerticalScrollOwner,visibleUsableScrollBounds} from './scrollViewportBounds';
 import type {ScrollViewportBounds} from './scrollViewportBounds';
 import {createDragFrameLoop,NOMINAL_FRAME_MS} from './dragFrameLoop';
@@ -18,8 +19,10 @@ export function autoScrollSpeed(pointer:{readonly x:number;readonly y:number},re
 }
 /** Limit is an optional content owner (e.g. a table), not another scrollport. */
 export function advanceVerticalDragScroll(container:HTMLElement,pointer:{x:number;y:number},bounds:ScrollViewportBounds,
-  elapsedMs=NOMINAL_FRAME_MS,limit?:{top:number;bottom:number}):boolean{
-  let amount=autoScrollSpeed(pointer,bounds)*elapsedMs/1000;
+  elapsedMs=NOMINAL_FRAME_MS,limit?:{top:number;bottom:number},intent?:DragScrollIntent):boolean{
+  const velocity=autoScrollSpeed(pointer,bounds);
+  if(intent && !intent.allows('y',velocity))return false;
+  let amount=velocity*elapsedMs/1000;
   if(limit)amount=amount<0?-Math.min(-amount,Math.max(0,bounds.top-limit.top)):
     Math.min(amount,Math.max(0,limit.bottom-bounds.bottom));
   if(!amount)return false;
@@ -29,7 +32,7 @@ export function advanceVerticalDragScroll(container:HTMLElement,pointer:{x:numbe
 }
 export interface DragAutoScroller{poke():void;stop():void}
 export function createDragAutoScroller(containers:HTMLElement|readonly HTMLElement[],
-  getPointer:()=>{readonly x:number;readonly y:number},onScrolled:()=>void):DragAutoScroller{
+  getPointer:()=>{readonly x:number;readonly y:number},onScrolled:()=>void,intent?:DragScrollIntent):DragAutoScroller{
   const candidates='length' in containers?containers:[containers];
   const doc=candidates[0]?.ownerDocument??document;
   const win=doc.defaultView??window;
@@ -38,13 +41,15 @@ export function createDragAutoScroller(containers:HTMLElement|readonly HTMLEleme
     const ordered=under?[...candidates.filter(c=>c.contains(under)),...candidates.filter(c=>!c.contains(under))]:candidates;
     for(const container of ordered){
       const bounds=visibleUsableScrollBounds(container);
-      if(bounds && autoScrollSpeed(pointer,bounds)!==0)return {container,pointer,bounds};
+      if(!bounds)continue;
+      const velocity=autoScrollSpeed(pointer,bounds);
+      if(velocity!==0 && (!intent || intent.allows('y',velocity)))return {container,pointer,bounds};
     }
     return null;
   };
   const loop=createDragFrameLoop(win,elapsed=>{
     const picked=pick();
-    if(!picked||!advanceVerticalDragScroll(picked.container,picked.pointer,picked.bounds,elapsed))return false;
+    if(!picked||!advanceVerticalDragScroll(picked.container,picked.pointer,picked.bounds,elapsed,undefined,intent))return false;
     onScrolled();return true;
   });
   return {poke(){if(pick())loop.start();},stop(){loop.stop();}};

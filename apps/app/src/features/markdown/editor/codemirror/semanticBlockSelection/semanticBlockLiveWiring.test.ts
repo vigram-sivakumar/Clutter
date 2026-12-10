@@ -1006,10 +1006,15 @@ describe('empty page drag ownership', () => {
     Object.defineProperty(page, 'clientHeight', { value: 600 });
     vi.spyOn(body, 'getBoundingClientRect').mockReturnValue({ bottom: 200 } as DOMRect);
     const before = view.state.doc.toString();
+    const revealRequests: boolean[] = [];
+    view.dispatch({effects: StateEffect.appendConfig.of(EditorView.updateListener.of(update => {
+      for (const tr of update.transactions) if (tr.isUserEvent('input.editor.bottom')) revealRequests.push(tr.scrollIntoView);
+    }))});
     mouse(page, 'mousedown', 500, 240, 1);
     expect(view.state.doc.toString()).toBe(before);
     mouse(document, 'mouseup', 500, 240, 0);
     expect(view.state.doc.toString()).toBe(before + '\n');
+    expect(revealRequests).toEqual([false]);
     expect(undoDepth(view.state)).toBe(1);
   });
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 
 import {
   createDragAutoScroller,
+  createDragScrollIntent,
   isPageMarqueeBackground,
   marqueePaintBounds,
   MARQUEE_INTERACTIVE_SELECTOR,
@@ -105,6 +106,7 @@ export function useMarqueeSelection(selection: CollectionSelection): {
       scrollLeft: scroller?.scrollLeft ?? 0,
     };
     const pointer = { x: start.x, y: start.y };
+    const scrollIntent = createDragScrollIntent(pointer, DRAG_THRESHOLD_PX);
     const additive = isMultiSelectToggleClick(event);
     // A press with any modifier held is something else (the additive marquee, a Ctrl-click that opens the context menu on
     // a Mac): only a plain one can be the click that leaves selection mode.
@@ -169,7 +171,7 @@ export function useMarqueeSelection(selection: CollectionSelection): {
       }
     };
 
-    const autoScroller = scroller ? createDragAutoScroller(scroller, () => pointer, update) : null;
+    const autoScroller = scroller ? createDragAutoScroller(scroller, () => pointer, update, scrollIntent) : null;
 
     // No text is selected by the gesture, wherever the pointer goes.
     const blockSelection = (selectEvent: Event) => selectEvent.preventDefault();
@@ -196,6 +198,7 @@ export function useMarqueeSelection(selection: CollectionSelection): {
       }
       pointer.x = moveEvent.clientX;
       pointer.y = moveEvent.clientY;
+      scrollIntent.move(pointer);
 
       if (!dragging) {
         if (Math.hypot(pointer.x - start.x, pointer.y - start.y) < DRAG_THRESHOLD_PX) {

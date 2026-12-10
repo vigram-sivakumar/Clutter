@@ -5,7 +5,7 @@ import { hasOpenOverlay } from '../../../../../components/overlay/hooks/useEscap
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { TABLE_CONTROL_SELECTOR } from '../table/tableControlTargets';
 import { findVerticalScrollAncestor } from '../selectionDragScroll';
-import { advanceVerticalDragScroll, visibleUsableScrollBounds, createDragFrameLoop, isPageMarqueeBackground, marqueePaintBounds } from '@shared/interaction';
+import { advanceVerticalDragScroll, visibleUsableScrollBounds, createDragFrameLoop, createDragScrollIntent, isPageMarqueeBackground, marqueePaintBounds } from '@shared/interaction';
 import { semanticBlockBounds } from './semanticBlockGeometry';
 import { concealedMediaSource } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
@@ -272,6 +272,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     this.gesture = abort;
     this.widgetPointer = widgetPointer;
     const originX = event.clientX, originY = event.clientY;
+    const scrollIntent = createDragScrollIntent({x:originX,y:originY}, DRAG_THRESHOLD);
     const origin = originY - view.documentTop;
     const initialDoc = view.state.doc;
     const initialReadOnly = view.state.readOnly;
@@ -329,7 +330,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       // start a second scroll/selection owner for the same gesture.
       if (!native && this.dragging && scrollport) {
         const bounds = visibleUsableScrollBounds(scrollport);
-        if (bounds && advanceVerticalDragScroll(scrollport, {x,y}, bounds, elapsed)) selectAt();
+        if (bounds && advanceVerticalDragScroll(scrollport, {x,y}, bounds, elapsed, undefined, scrollIntent)) selectAt();
       }
       drawMarquee();
       return !!marquee && !abort.signal.aborted;
@@ -360,6 +361,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       doc.addEventListener(moveEvent, next => {
         if (!(next.buttons & 1)) { this.cancel(); return; }
         x = next.clientX; y = next.clientY;
+        scrollIntent.move({x,y});
         if (!this.dragging && Math.hypot(x - originX, y - originY) >= DRAG_THRESHOLD) {
           this.dragging = true;
           view.plugin(tableCellEditor)?.close();

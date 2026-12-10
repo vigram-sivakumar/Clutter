@@ -1,4 +1,4 @@
-import { createDragFrameLoop, NOMINAL_FRAME_MS, type DragFrameLoop } from '@shared/interaction';
+import { createDragFrameLoop, createDragScrollIntent, NOMINAL_FRAME_MS, type DragFrameLoop } from '@shared/interaction';
 
 import './tableHandleOverlay.css';
 import { TABLE_HANDLE_CONTROL_SELECTOR, suppressTableQuickAdd } from './tableControlTargets';
@@ -836,6 +836,7 @@ export function attachTableHandleOverlay(
       pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false, loop: null, abort,
     };
     resizeSession = session;
+    const scrollIntent = createDragScrollIntent({x:session.x,y:session.y}, DRAG_THRESHOLD_PX);
     abort.signal.addEventListener('abort', suppressTableQuickAdd(wrapper), { once: true });
     const opts = { signal: abort.signal, capture: true };
     const matches = (next: PointerEvent) => next.pointerId === session.pointer;
@@ -843,6 +844,7 @@ export function attachTableHandleOverlay(
       if (!matches(next)) return;
       next.preventDefault(); next.stopPropagation();
       session.x = next.clientX; session.y = next.clientY;
+      scrollIntent.move({x:session.x,y:session.y});
       session.moved ||= Math.hypot(session.x - event.clientX, session.y - event.clientY) >= DRAG_THRESHOLD_PX;
       updateResize();
     }, opts);
@@ -857,13 +859,13 @@ export function attachTableHandleOverlay(
       if (!wrapper.isConnected || !session.valid()) { finishResize(); return false; }
       const table = resolveTableElement();
       let scrolled = !!(session.vertical && session.moved && table &&
-        scrollTableSelectionPage(page, table, session.x, session.y, elapsed));
+        scrollTableSelectionPage(page, table, session.x, session.y, elapsed, scrollIntent));
       if (session.horizontal) {
         const visible = visibleScrollBounds(scroll.getBoundingClientRect(), scroll.clientWidth, scroll.clientHeight, win.innerWidth, win.innerHeight);
         if (visible) {
           const dx = edgeScroll(session.x, visible.left, visible.right, 48, 28);
           const before = scroll.scrollLeft;
-          if (dx && session.moved) scroll.scrollLeft += dx * elapsed / NOMINAL_FRAME_MS;
+          if (session.moved && scrollIntent.allows('x',dx)) scroll.scrollLeft += dx * elapsed / NOMINAL_FRAME_MS;
           scrolled ||= scroll.scrollLeft !== before;
         }
       }

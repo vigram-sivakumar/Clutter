@@ -165,7 +165,7 @@ function editToken(view: EditorView, node: TokenNodeRange, caretFor: TokenEditCa
     return false;
   }
   const caret = Math.min(Math.max(caretFor(view, node), node.from), node.to);
-  view.dispatch({ selection: { anchor: caret }, userEvent: 'select.pointer', scrollIntoView: true });
+  view.dispatch({ selection: { anchor: caret }, userEvent: 'select.pointer', scrollIntoView: false });
   view.focus();
   return true;
 }

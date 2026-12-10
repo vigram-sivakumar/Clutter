@@ -543,7 +543,7 @@ export class TableCellEditor {
 
   private exitEdit(): boolean {
     if (!this.active) return false;
-    return this.select(this.active.tableFrom, { kind: 'cell', cell: this.active.cell });
+    return this.select(this.active.tableFrom, { kind: 'cell', cell: this.active.cell }, true);
   }
 
   click(tableFrom: number, cell: CellAddress, host: HTMLElement, event: MouseEvent): void {
@@ -553,7 +553,7 @@ export class TableCellEditor {
       if (event.shiftKey && this.interactionTable === tableFrom && this.interaction.kind !== 'none') {
         event.preventDefault();
         event.stopPropagation();
-        this.select(tableFrom, extendInteraction(this.interaction, this.shape(tableFrom), cell));
+        this.select(tableFrom, extendInteraction(this.interaction, this.shape(tableFrom), cell), true);
       } else if (!handleProjectedTokenPress(host, event, caret => {
         this.cancelDrag();
         this.activate(tableFrom, cell, host);
@@ -561,7 +561,7 @@ export class TableCellEditor {
         const projection = projectCellEditingSource(this.root.state.sliceDoc(this.active.from, this.active.to));
         const position = projection.editingOffsets[caret];
         if (position === undefined) return false;
-        this.nested.dispatch({ selection: { anchor: position }, userEvent: 'select.pointer', scrollIntoView: true });
+        this.nested.dispatch({ selection: { anchor: position }, userEvent: 'select.pointer', scrollIntoView: false });
         return true;
       }, () => { this.cancelDrag(); this.close(); })) {
         event.preventDefault();
@@ -685,7 +685,7 @@ export class TableCellEditor {
   selectAxis(tableFrom: number, cell: CellAddress, axis: 'row' | 'column'): boolean {
     try {
       this.cancelDrag();
-      return this.select(tableFrom, { kind: axis, cell });
+      return this.select(tableFrom, { kind: axis, cell }, true);
     } catch (error) {
       if (!(error instanceof TableEngineError)) throw error;
       return false;

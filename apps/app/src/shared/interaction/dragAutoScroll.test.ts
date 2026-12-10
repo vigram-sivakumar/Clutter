@@ -1,3 +1,4 @@
+import { createDragScrollIntent } from './dragScrollIntent';
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -268,5 +269,23 @@ describe('elapsed-time vertical drag movement', () => {
     loop=createDragAutoScroller(el,()=>({x:100,y:500}),moved);
     try {loop.poke();vi.advanceTimersByTime(100);expect(moved).toHaveBeenCalledTimes(1);}
     finally {loop.stop();vi.useRealTimers();}
+  });
+});
+
+describe('selection scroll admission', () => {
+  it('does not move in an edge zone until directional travel, and stops immediately on reversal', () => {
+    const container = document.createElement('div');
+    container.scrollTop = 200;
+    const intent = createDragScrollIntent({x:100,y:110});
+    expect(advanceVerticalDragScroll(container,{x:100,y:110},RECT,16,undefined,intent)).toBe(false);
+    intent.move({x:150,y:110});
+    expect(advanceVerticalDragScroll(container,{x:150,y:110},RECT,16,undefined,intent)).toBe(false);
+    expect(container.scrollTop).toBe(200);
+    intent.move({x:150,y:105});
+    expect(advanceVerticalDragScroll(container,{x:150,y:105},RECT,16,undefined,intent)).toBe(true);
+    const stopped=container.scrollTop;
+    intent.move({x:150,y:106});
+    expect(advanceVerticalDragScroll(container,{x:150,y:106},RECT,16,undefined,intent)).toBe(false);
+    expect(container.scrollTop).toBe(stopped);
   });
 });
