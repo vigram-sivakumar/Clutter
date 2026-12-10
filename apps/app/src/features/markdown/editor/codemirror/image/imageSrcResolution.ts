@@ -36,7 +36,7 @@
  *   probe it, or imply that the actual image has failed to load.
  */
 export type ImageSrcResolution =
-  | { readonly status: 'resolved'; readonly url: string; readonly copyUrl: string }
+  | { readonly status: 'resolved'; readonly url: string; readonly copyUrl: string; readonly resourceKey?: string }
   | { readonly status: 'unresolved' }
   | { readonly status: 'reference-only' };
 

@@ -1,7 +1,7 @@
 import type { Vault } from '@core/vault/models/Vault';
 import type { ResolveImageSrc } from '@features/markdown/editor/MarkdownEditor';
 
-import { resolveResourceEmbed } from './resolveResourceEmbed';
+import { resolveResourceEmbed, resourceContentKey } from './resolveResourceEmbed';
 
 /**
  * Composes `resolveResourceEmbed()` + `Application.resolveResourceImageUrl()`
@@ -32,6 +32,7 @@ export function createImageSrcResolver(
     return {
       status: 'resolved',
       url: resolveResourceImageUrl(resource.path),
+      resourceKey: resourceContentKey(vault, resource),
       // The vault-relative path exactly as written between the standard
       // image's own `(...)` parens — never the resolved file URL — for
       // Copy link/Set-as-cover-image, same reasoning as

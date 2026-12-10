@@ -75,7 +75,7 @@ function currentEmbedImageSource(
     if (!resolution || resolution.status !== 'image') {
       return null;
     }
-    return { url: resolution.url, to: node.to };
+    return { url: resolution.url, to: node.to, resourceKey: resolution.resourceKey };
   };
 }
 
@@ -624,7 +624,9 @@ function buildDecorations(
           getCurrentSource,
           copyUrl,
           resolveImagePresentation(resolveEmbedAliasFields(match.alias).tokens),
-          true
+          true,
+          false,
+          resolution.status === 'image' ? resolution.resourceKey : undefined
         );
 
         if (ui.revealed) {

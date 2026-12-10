@@ -51,6 +51,7 @@ describe('createImageSrcResolver — local Vault image resources', () => {
     expect(resolveResourceImageUrl).toHaveBeenCalledWith(`${ROOT}/hero.png`);
     expect(result).toEqual({
       status: 'resolved',
+      resourceKey: JSON.stringify(['r1', 0]),
       url: 'app://vault/hero.png',
       copyUrl: 'hero.png',
     });
@@ -65,6 +66,7 @@ describe('createImageSrcResolver — local Vault image resources', () => {
 
     expect(result).toEqual({
       status: 'resolved',
+      resourceKey: JSON.stringify(['r1', 0]),
       url: 'app://vault/Assets/image.jpg',
       copyUrl: 'Assets/image.jpg',
     });
@@ -127,6 +129,20 @@ describe('createImageSrcResolver — unresolved (external URLs, missing paths, n
 });
 
 describe('createImageSrcResolver — lifecycle (rename/move/delete/restore)', () => {
+  it('changes resource identity on an accepted equal-stat observation without rewriting the URL', () => {
+    const resource = makeResource('r1', ROOT + '/hero.png');
+    const vault = makeVault([resource]);
+    const resolve = createImageSrcResolver(vault, () => 'app://vault/hero.png');
+    const before = resolve('hero.png');
+    vault.updateResourceMetadata('r1', undefined, true);
+    const after = resolve('hero.png');
+    expect(before.status).toBe('resolved');
+    expect(after.status).toBe('resolved');
+    if (before.status !== 'resolved' || after.status !== 'resolved') throw new Error('expected resolved image');
+    expect(after.url).toBe(before.url);
+    expect(after.resourceKey).not.toBe(before.resourceKey);
+    expect(after.copyUrl).toBe(before.copyUrl);
+  });
   it('rename: a standard image pointing at the old path becomes unresolved once the resource is renamed in Vault', () => {
     const resource = makeResource('r1', `${ROOT}/hero.png`);
     const vault = makeVault([resource]);

@@ -114,6 +114,7 @@ export type OnOpenImageMenu = (params: OpenImageMenuParams) => void;
  */
 export interface CurrentImageSource {
   readonly url: string;
+  readonly resourceKey?: string;
   /** The node's own current `to`, re-resolved fresh — see probeForRecovery's own doc comment for why this must never be the widget's stale, construction-time `to`. */
   readonly to: number;
 }
@@ -132,6 +133,7 @@ interface RecoveredImageHandoff {
   readonly pos: number;
   readonly to: number;
   readonly url: string;
+  readonly resourceKey?: string;
   readonly isEmbed: boolean;
   readonly image: HTMLImageElement;
 }
@@ -261,7 +263,9 @@ export class ImageWidget extends WidgetType {
     /** True only for ![[...]] resource embeds; standard Markdown images remain unchanged. */
     readonly isEmbed: boolean = false,
     /** Snapshot-only neutral reference: no image request, probe or recovery. */
-    readonly referenceOnly: boolean = false
+    readonly referenceOnly: boolean = false,
+    /** Opaque local resource observation identity; never written into Markdown or URLs. */
+    readonly resourceKey?: string
   ) {
     super();
   }
@@ -286,6 +290,7 @@ export class ImageWidget extends WidgetType {
     return (
       this.alt === other.alt &&
       this.url === other.url &&
+      this.resourceKey === other.resourceKey &&
       this.copyUrl === other.copyUrl &&
       this.pos === other.pos &&
       this.to === other.to &&
@@ -345,6 +350,7 @@ export class ImageWidget extends WidgetType {
       from.ui.broken ||
       this.alt !== from.alt ||
       this.url !== from.url ||
+      this.resourceKey !== from.resourceKey ||
       this.copyUrl !== from.copyUrl ||
       this.isEmbed !== from.isEmbed ||
       this.pos !== from.pos ||
@@ -707,7 +713,7 @@ export class ImageWidget extends WidgetType {
     const pos = this.pos;
     if (container.dataset.blockRangeFrom !== String(pos)) return null;
     const current = this.getCurrentSource(view.state, pos);
-    if (!current || current.url !== this.url ||
+    if (!current || current.url !== this.url || current.resourceKey !== this.resourceKey ||
         container.dataset.blockRangeTo !== String(current.to)) return null;
     return { pos, to: current.to, ui: getImageUiState(view.state, pos, current.to) };
   }
@@ -748,10 +754,10 @@ export class ImageWidget extends WidgetType {
     const recovered = recoveredImageHandoffs.get(view);
     if (recovered && recovered.doc === view.state.doc &&
         recovered.pos === this.pos && recovered.to === this.to &&
-        recovered.url === this.url && recovered.isEmbed === this.isEmbed &&
+        recovered.url === this.url && recovered.resourceKey === this.resourceKey && recovered.isEmbed === this.isEmbed &&
         !getImageUiState(view.state, this.pos, this.to).broken) {
       const current = this.getCurrentSource(view.state, this.pos);
-      if (current?.url === this.url && current.to === this.to) {
+      if (current?.url === this.url && current.resourceKey === this.resourceKey && current.to === this.to) {
         recoveredImageHandoffs.delete(view);
         mountLoaded(recovered.image, getImageUiState(view.state, this.pos, this.to));
         return;
@@ -854,6 +860,7 @@ export class ImageWidget extends WidgetType {
         pos: current.pos,
         to: current.to,
         url: this.url,
+        resourceKey: this.resourceKey,
         isEmbed: this.isEmbed,
         image: probe,
       };

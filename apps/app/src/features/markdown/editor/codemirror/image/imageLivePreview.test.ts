@@ -2691,6 +2691,61 @@ describe('media projection invalidation', () => {
 
 
 describe('image load lifetime', () => {
+  it('retires same-URL results on resource revision changes and retains equal revisions', () => {
+    let resourceKey = 'image:0';
+    const url = 'app://vault/image.jpg';
+    const doc = '![Alt](Assets/image.jpg)';
+    const view = mountView(doc, 0, () => {}, () => {}, () => ({
+      status: 'resolved', url, copyUrl: 'Assets/image.jpg', resourceKey,
+    }));
+    try {
+      const original = getImg(view)!;
+      const count = capturedProbes.length;
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      expect(getImg(view)).toBe(original);
+      expect(capturedProbes).toHaveLength(count);
+      resourceKey = 'image:1';
+      // The resolver changed before the next presentation refresh.
+      const state = view.state;
+      original.dispatchEvent(new Event('error'));
+      expect(view.state).toBe(state);
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      const stale = latestProbe();
+      expect(stale).not.toBe(original);
+      resourceKey = 'image:2';
+      stale.dispatchEvent(new Event('load'));
+      expect(getImg(view)).toBeNull();
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      const fresh = latestProbe();
+      expect(fresh).not.toBe(stale);
+      fresh.dispatchEvent(new Event('load'));
+      expect(getImg(view)).toBe(fresh);
+      expect(fresh.getAttribute('src')).toBe(url);
+      expect(view.state.doc.toString()).toBe(doc);
+    } finally { view.destroy(); }
+  });
+
+  it('retries a broken occurrence after a same-URL resource revision changes', () => {
+    let resourceKey = 'image:0';
+    const url = 'app://vault/image.jpg';
+    const view = mountView('![Alt](Assets/image.jpg)', 0, () => {}, () => {}, () => ({
+      status: 'resolved', url, copyUrl: 'Assets/image.jpg', resourceKey,
+    }));
+    try {
+      getImg(view)!.dispatchEvent(new Event('error'));
+      const stale = latestProbe();
+      resourceKey = 'image:1';
+      stale.dispatchEvent(new Event('load'));
+      expect(getImageUiState(view.state, 0).broken).toBe(true);
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      const fresh = latestProbe();
+      expect(fresh).not.toBe(stale);
+      fresh.dispatchEvent(new Event('load'));
+      expect(getImg(view)).toBe(fresh);
+      expect(getImageUiState(view.state, 0).broken).toBe(false);
+    } finally { view.destroy(); }
+  });
+
   it('reuses the successful recovery element for only the recovering occurrence', () => {
     const view = mountView(IMAGE_MD);
     const siblingView = mountView(IMAGE_MD);

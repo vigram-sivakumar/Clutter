@@ -53,7 +53,7 @@ function currentImageSrcSource(
     const resolution = getResolveImageSrc()?.(match.url);
     if (resolution?.status === 'reference-only') return null;
     const url = resolution?.status === 'resolved' ? resolution.url : match.url;
-    return { url, to: node.to };
+    return { url, to: node.to, resourceKey: resolution?.status === 'resolved' ? resolution.resourceKey : undefined };
   };
 }
 
@@ -185,7 +185,8 @@ function buildDecorations(
           copyUrl,
           presentation,
           false,
-          referenceOnly
+          referenceOnly,
+          resolution?.status === 'resolved' ? resolution.resourceKey : undefined
         );
 
         if (ui.revealed) {

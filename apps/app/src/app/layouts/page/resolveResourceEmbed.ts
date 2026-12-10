@@ -51,3 +51,9 @@ export function resolveResourceEmbed(vault: Vault, path: string): VaultResource 
 
   return archived.status === 'unique' ? archived.item : undefined;
 }
+
+/** Opaque session-local identity for a resolved resource observation. The URL
+ * remains the transport address, not the identity of the bytes at that address. */
+export function resourceContentKey(vault: Vault, resource: VaultResource): string {
+  return JSON.stringify([resource.id, vault.getResourceContentRevision(resource.id)]);
+}

@@ -4,7 +4,7 @@ import { getResourceDisplayName } from '@core/presentation/getResourceDisplayNam
 import type { ResolveEmbedImage } from '@features/markdown/editor/MarkdownEditor';
 import { resolveEmbedAliasFields } from '@features/markdown/editor/codemirror/mediaPresentation/mediaPresentationUpdate';
 
-import { resolveResourceEmbed } from './resolveResourceEmbed';
+import { resolveResourceEmbed, resourceContentKey } from './resolveResourceEmbed';
 
 /**
  * Composes `resolveResourceEmbed()` + `Application.resolveResourceImageUrl()`
@@ -60,6 +60,7 @@ export function createEmbedImageResolver(
     return {
       status: 'image',
       url: resolveResourceImageUrl(resource.path),
+      resourceKey: resourceContentKey(vault, resource),
       // The vault-relative path exactly as written between the embed's
       // own `![[...]]` brackets — never the resolved file URL — for Copy
       // link/Set-as-cover-image (ImageWidget.ts's OpenImageMenuParams.copyUrl

@@ -25,7 +25,7 @@
  *   anything for it.
  */
 export type EmbedImageResolution =
-  | { readonly status: 'image'; readonly url: string; readonly copyUrl: string; readonly alt: string }
+  | { readonly status: 'image'; readonly url: string; readonly copyUrl: string; readonly alt: string; readonly resourceKey?: string }
   | { readonly status: 'unresolved'; readonly alt: string }
   | { readonly status: 'non-image' };
 

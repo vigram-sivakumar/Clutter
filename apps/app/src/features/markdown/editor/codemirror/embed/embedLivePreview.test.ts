@@ -1155,3 +1155,31 @@ describe('shared asset image load lifetime', () => {
     } finally { view.destroy(); }
   });
 });
+
+
+describe('wiki image resource observation identity', () => {
+  it('replaces the same-URL image only when the resource observation changes', () => {
+    let resourceKey = 'image:0';
+    const url = 'app://vault/hero.png';
+    const view = mountView('![[hero.png]]', () => ({
+      status: 'image', url, copyUrl: 'hero.png', alt: 'hero', resourceKey,
+    }));
+    try {
+      const original = getImg(view)!;
+      const count = capturedProbes.length;
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      expect(getImg(view)).toBe(original);
+      expect(capturedProbes).toHaveLength(count);
+      resourceKey = 'image:1';
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      const pending = capturedProbes.at(-1)!;
+      expect(pending).not.toBe(original);
+      const state = view.state;
+      original.dispatchEvent(new Event('error'));
+      expect(view.state).toBe(state);
+      pending.dispatchEvent(new Event('load'));
+      expect(getImg(view)).toBe(pending);
+      expect(view.state.doc.toString()).toBe('![[hero.png]]');
+    } finally { view.destroy(); }
+  });
+});

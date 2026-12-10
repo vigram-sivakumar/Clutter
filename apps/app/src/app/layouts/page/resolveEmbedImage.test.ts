@@ -51,6 +51,7 @@ describe('createEmbedImageResolver — image resources', () => {
     expect(resolveResourceImageUrl).toHaveBeenCalledWith(`${ROOT}/hero.png`);
     expect(result).toEqual({
       status: 'image',
+      resourceKey: JSON.stringify(['r1', 0]),
       url: 'app://vault/hero.png',
       copyUrl: 'hero.png',
       alt: 'hero',
@@ -66,6 +67,7 @@ describe('createEmbedImageResolver — image resources', () => {
 
     expect(result).toEqual({
       status: 'image',
+      resourceKey: JSON.stringify(['r1', 0]),
       url: 'app://vault/Projects/A/hero.png',
       copyUrl: 'Projects/A/hero.png',
       alt: 'hero',
@@ -147,6 +149,20 @@ describe('createEmbedImageResolver — unresolved', () => {
 });
 
 describe('createEmbedImageResolver — lifecycle (rename/move/delete/restore)', () => {
+  it('changes only resource identity on an accepted same-path observation', () => {
+    const resource = makeResource('r1', ROOT + '/hero.png');
+    const vault = makeVault([resource]);
+    const resolve = createEmbedImageResolver(vault, () => 'app://vault/hero.png');
+    const before = resolve('hero.png', null);
+    vault.updateResourceMetadata('r1', undefined, true);
+    const after = resolve('hero.png', null);
+    expect(before.status).toBe('image');
+    expect(after.status).toBe('image');
+    if (before.status !== 'image' || after.status !== 'image') throw new Error('expected resolved embed');
+    expect(after.url).toBe(before.url);
+    expect(after.resourceKey).not.toBe(before.resourceKey);
+    expect(after.copyUrl).toBe(before.copyUrl);
+  });
   it('rename: an embed pointing at the old path becomes unresolved once the resource is renamed in Vault', () => {
     const resource = makeResource('r1', `${ROOT}/hero.png`);
     const vault = makeVault([resource]);
