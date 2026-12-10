@@ -10,6 +10,7 @@ import { intersectsSemanticFold, semanticBlocks, logicalSemanticBlocks, selected
 import { blockIndexAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
+import { displacesRequiredTerminalLine, planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 
 export type SemanticBlockOperation = 'delete' | 'duplicate' | 'moveUp' | 'moveDown';
 
@@ -67,7 +68,7 @@ export function planBoundaryBlankRemoval(
   const roles = sourceBoundaryRoles(state);
   const original = roles?.raw;
   if (state.readOnly || !roles || !original || blank.kind !== 'BlankLine' ||
-      roles.structural.has(blank) ||
+      roles.structural.has(blank) || requiredTerminalEditableLine(state) === blank ||
       !['Embed', 'Image', 'Table', 'FencedCode'].includes(block.kind)) return null;
 
   if (block.kind === 'Table') {
@@ -156,19 +157,23 @@ function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
       ...(direction < 0 ? [...units, neighbor] : [neighbor, ...units]));
     mapped.push({ anchor: range.anchor, head: range.head, editFrom: from, offset, length: body.length });
   }
+  if (displacesRequiredTerminalLine(state, expected)) return null;
   const changeSet = state.changes(changes);
+  const terminal = planTerminalEditableLine(state, changeSet);
+  if (!terminal) return null;
   const selection = EditorSelection.create(mapped.map(range => {
     const start = changeSet.mapPos(range.editFrom, -1) + range.offset;
     return range.anchor <= range.head ? EditorSelection.range(start, start + range.length)
       : EditorSelection.range(start + range.length, start);
   }), state.selection.mainIndex);
   const tr = state.update({
-    changes: changeSet, selection, effects: [setSemanticBlockMode.of(true),
+    changes: terminal.changes, selection, effects: [setSemanticBlockMode.of(true),
       ...(relocations.length ? [relocateImageUiState.of(relocations)] : [])],
     annotations: isolateHistory.of('full'), userEvent: 'input.semanticBlock.move', scrollIntoView: true,
   });
   if (!tr.docChanged || !ensureSyntaxTree(tr.state, tr.newDoc.length, 50)) return null;
   if (relocations.length && validImageUiRelocations(tr).length !== relocations.length) return null;
+  if (terminal.addedTrailingLine) expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
   const next = semanticBlocks(tr.state);
   if (!next || next.length !== expected.length ||
       next.some((unit, index) => !matches(state, expected[index]!, tr.state, unit)) ||
@@ -225,6 +230,8 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
     }
   }
 
+  if (!nativeMove && (operation === 'moveUp' || operation === 'moveDown') &&
+      displacesRequiredTerminalLine(state, desired.map(record => record.unit))) return null;
   const plan = planLogicalBlockSequence(state, desired.map(record => record.unit));
   if (!plan?.change) return null;
   const change = plan.change;
@@ -298,6 +305,8 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
     ? planSemanticDeletionLanding(state, state.changes(change), Math.min(change.from, plan.expected.length))
     : undefined;
   if (deletionLanding === null) return null;
+  const terminal = selecting ? planTerminalEditableLine(state, state.changes(change)) : undefined;
+  if (terminal === null) return null;
   let selection = selecting
     ? EditorSelection.create(ranges, mainIndex)
     : EditorSelection.single(deletionLanding?.caret ?? Math.min(change.from, plan.expected.length));
@@ -314,7 +323,7 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
     selection = EditorSelection.single(anchor, head);
   }
   const tr = state.update({
-    changes: deletionLanding?.changes ?? change, selection,
+    changes: deletionLanding?.changes ?? terminal?.changes ?? change, selection,
     effects: [setSemanticBlockMode.of(selecting),
       ...relocatedFolds.map(range => foldEffect.of(range)),
       ...(relocations.length ? [relocateImageUiState.of(relocations)] : [])],
@@ -328,7 +337,7 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   const next = sourceBoundaryRoles(tr.state);
   if (!next) return null;
   const expected = desired.map(record => record.unit);
-  if (deletionLanding?.addedTrailingLine) {
+  if (deletionLanding?.addedTrailingLine || terminal?.addedTrailingLine) {
     expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
   }
   if (deletionLanding && (!tr.newSelection.main.empty || inSemanticBlockMode(tr.state) ||
@@ -439,6 +448,8 @@ function planDeleteOrDuplicate(state: EditorState, operation: 'delete' | 'duplic
     ? planSemanticDeletionLanding(state, changes, changes.mapPos(from, -1))
     : undefined;
   if (deletionLanding === null) return null;
+  const terminal = operation === 'duplicate' ? planTerminalEditableLine(state, changes) : undefined;
+  if (terminal === null) return null;
   const selection = operation === 'delete'
     ? EditorSelection.single(deletionLanding!.caret)
     : EditorSelection.create(ranges.map(range => {
@@ -447,7 +458,7 @@ function planDeleteOrDuplicate(state: EditorState, operation: 'delete' | 'duplic
         return range.anchor <= range.head ? EditorSelection.range(start, end) : EditorSelection.range(end, start);
       }), state.selection.mainIndex);
   const tr = state.update({
-    changes: deletionLanding?.changes ?? changes, selection,
+    changes: deletionLanding?.changes ?? terminal?.changes ?? changes, selection,
     // Keep the newly created copies selected, including disjoint runs.
     effects: setSemanticBlockMode.of(operation === 'duplicate'),
     annotations: isolateHistory.of('full'),
@@ -480,7 +491,7 @@ function planDeleteOrDuplicate(state: EditorState, operation: 'delete' | 'duplic
       }
     }
   }
-  if (deletionLanding?.addedTrailingLine) {
+  if (deletionLanding?.addedTrailingLine || terminal?.addedTrailingLine) {
     expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
   }
   if (deletionLanding && (!tr.newSelection.main.empty || inSemanticBlockMode(tr.state) ||
