@@ -130,3 +130,5 @@ Phase 5: scope-bound overlay registration and root semantic focus ownership, pre
 Phase 6: reconcile only exact surviving canonical members for host Markdown sync and effects-only fold/unfold, with conservative repeated-source diff ambiguity handling. Read-only selectable roots share reconciliation; existing mode reconfiguration covered. No tests executed.
 
 Phase 7: final admitted semantic history pair with source proof, sticky grid exclusion, remove bare mode and address-based replay; exact-document cached native history retained, page switch exits active selection. Conservative rebase drops semantic intent only. Tests added, not executed.
+
+Phase 8A source audit hardening: common safe folded-caret exit/reconciliation/history, disjoint main reveal, validated independent table edit, host-sync renumber exclusion, nested overlay ownership and table host admission. Remaining native/runtime and regression verification documented; no tests executed.

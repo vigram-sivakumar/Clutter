@@ -8,7 +8,7 @@ import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
 import { ensureSyntaxTree } from '@codemirror/language';
-import { atomicBlockForSource, semanticBlockSpan, logicalSemanticBlocks, semanticBlocks, selectedSemanticBlocks, toggleSemanticBlock } from './semanticBlockRanges';
+import { atomicBlockForSource, semanticBlockSpan, logicalSemanticBlocks, semanticBlocks, selectedSemanticBlocks, toggleSemanticBlock, intersectsSemanticFold } from './semanticBlockRanges';
 
 import { resolveSelectionLifecycle, setSemanticBlockMode } from './semanticSelectionLifecycle';
 export { setSemanticBlockMode } from './semanticSelectionLifecycle';
@@ -58,7 +58,8 @@ function revealSemanticHead(view: EditorView): void {
   if (!owner) return;
   const state = view.state;
   const blocks = selectedSemanticBlocks(state);
-  const head = state.selection.main.head >= state.selection.main.anchor ? blocks?.[blocks.length-1] : blocks?.[0];
+  const main = state.selection.main;
+  const head = blocks?.find(block => main.anchor <= main.head ? block.to === main.to : block.from === main.from);
   if (!head) return;
   const current = () => view.dom.isConnected && view.root.activeElement === view.contentDOM && view.state.doc === state.doc &&
     view.state.selection.eq(state.selection) && inSemanticBlockMode(view.state) &&
@@ -117,8 +118,22 @@ export function allSemanticSelection(state: EditorState): EditorSelection | null
  * revealed media, but not on a replaced media/table occurrence.
  * Query the actual target rather than any widget elsewhere in the note. */
 export function safeTextPosition(state: EditorState, position: number): boolean {
-  return !isStructuralSeparatorAt(state, position) && !tableAtCaret(state, position) &&
+  return Number.isInteger(position) && position >= 0 && position <= state.doc.length &&
+    !intersectsSemanticFold(state, position, position) &&
+    !isStructuralSeparatorAt(state, position) && !tableAtCaret(state, position) &&
     !concealedMediaSources(state, position, position).length;
+}
+
+/** Nearest safe source edge for reconciliation/history after a source
+ * or visibility change. An unavailable canonical partition must not
+ * authorize a hidden caret via guessed source positions. */
+export function nearestSemanticTextEdge(state: EditorState, head: number): number | null {
+  if (!ensureSyntaxTree(state, state.doc.length, 100)) return null;
+  const blocks = logicalSemanticBlocks(state);
+  if (!blocks) return null;
+  return [head, ...blocks.flatMap(unit => [unit.from, unit.to]), 0, state.doc.length]
+    .filter(position => safeTextPosition(state, position))
+    .sort((a, b) => Math.abs(a - head) - Math.abs(b - head) || a - b)[0] ?? null;
 }
 
 /** Common exit policy for Enter, Escape, blur and background dismissal.

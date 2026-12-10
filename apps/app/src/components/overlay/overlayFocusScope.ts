@@ -10,7 +10,11 @@ export function overlayFocusScopeForTarget(target: EventTarget | null): HTMLElem
   if (!(target instanceof Element)) return null;
   const portal = target.closest<HTMLElement>('.overlay');
   if (portal) return scopes.get(portal) ?? null;
-  return target.closest<HTMLElement>('[data-overlay-focus-scope]');
+  const owner = target.closest<HTMLElement>('[data-overlay-focus-scope]');
+  // A passive nested editor is a different interaction surface even
+  // when it is mounted inside an opted-in selectable root.
+  const editor = target.closest('.cm-editor');
+  return owner && (!editor || editor === owner) ? owner : null;
 }
 
 export function targetInOwnedOverlay(target: EventTarget | null, owner: HTMLElement): boolean {

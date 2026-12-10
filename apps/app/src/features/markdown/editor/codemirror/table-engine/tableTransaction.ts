@@ -107,7 +107,7 @@ export function createTableTransaction(state: EditorState, tableFrom: number, co
   const blockOwned = inSemanticBlockMode(state) &&
     command.kind !== 'setCell' && command.kind !== 'paste' && command.kind !== 'materialize';
   if (blockOwned) return createOwnedBlockMutationTransaction(state, {
-    kind: 'Table', scope: 'atomic', targetPolicy: 'selected-only',
+    kind: 'Table', scope: 'atomic', targetPolicy: 'preserve-other-selection',
     before: edit.before, changes: edit.change, expectedDocument: edit.expectedDocument,
     userEvent: 'input.table', effects: effect ? [effect] : [],
   });

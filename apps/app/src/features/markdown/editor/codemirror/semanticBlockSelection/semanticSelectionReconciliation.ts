@@ -1,8 +1,8 @@
 import { ensureSyntaxTree, foldEffect, unfoldEffect } from '@codemirror/language';
-import { EditorSelection, Transaction, type EditorState, type TransactionSpec } from '@codemirror/state';
+import { EditorSelection, Transaction, type TransactionSpec } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { externalSync, externalSyncAmbiguousRange } from '../externalMarkdownSync';
-import { inSemanticBlockMode, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
+import { inSemanticBlockMode, nearestSemanticTextEdge, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
 import { intersectsSemanticFold, logicalSemanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
 
 /** Only trusted external source sync and effects-only fold commands
@@ -95,9 +95,6 @@ function survivingSelection(tr: Transaction, old: readonly SemanticBlockRange[],
     actual.every((unit, index) => unit === expected[index]) ? selection : null;
 }
 
-function visibleTextEdge(state: EditorState, position: number): boolean {
-  return safeTextPosition(state, position) && !intersectsSemanticFold(state, position, position);
-}
 
 /** Host sync must not be refused merely because selection identity is
  * unprovable. Drop ambiguous/hidden members and use an ordinary safe
@@ -113,11 +110,9 @@ export function reconcileSemanticSelection(tr: Transaction): TransactionSpec | u
   };
   const head = tr.changes.mapPos(tr.startState.selection.main.head,
     tr.startState.selection.main.anchor <= tr.startState.selection.main.head ? 1 : -1);
-  const edges = [head, ...(next ?? []).flatMap(unit => [unit.from, unit.to]), 0, tr.newDoc.length]
-    .filter(position => visibleTextEdge(tr.state, position))
-    .sort((a, b) => Math.abs(a - head) - Math.abs(b - head) || a - b);
+  const position = nearestSemanticTextEdge(tr.state, head);
   return {
-    selection: EditorSelection.cursor(edges[0] ?? head),
+    selection: EditorSelection.cursor(position ?? head),
     effects: setSemanticBlockMode.of(false), annotations: Transaction.addToHistory.of(false), sequential: true,
   };
 }
@@ -128,10 +123,10 @@ export function reconcileSemanticSelection(tr: Transaction): TransactionSpec | u
 export const semanticReconciliationFocus = EditorView.updateListener.of(update => {
   if (!update.transactions.some(tr => isReconciliation(tr) && inSemanticBlockMode(tr.startState)) ||
       inSemanticBlockMode(update.state) || !update.state.selection.main.empty ||
-      visibleTextEdge(update.state, update.state.selection.main.head)) return;
+      safeTextPosition(update.state, update.state.selection.main.head)) return;
   const { view, state } = update;
   queueMicrotask(() => {
     if (view.dom.isConnected && view.state === state && view.root.activeElement === view.contentDOM &&
-        !visibleTextEdge(state, state.selection.main.head)) view.contentDOM.blur();
+        !safeTextPosition(state, state.selection.main.head)) view.contentDOM.blur();
   });
 });

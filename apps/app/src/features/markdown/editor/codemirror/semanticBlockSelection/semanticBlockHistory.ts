@@ -2,8 +2,8 @@ import { invertedEffects, isolateHistory } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
-import { applySemanticSelection, inSemanticBlockMode, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
-import { intersectsSemanticFold, logicalSemanticBlocks, selectedSemanticBlocks } from './semanticBlockRanges';
+import { applySemanticSelection, inSemanticBlockMode, nearestSemanticTextEdge, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
+import { selectedSemanticBlocks } from './semanticBlockRanges';
 import { semanticSelectionTransition, type SemanticHistoryMember } from './semanticHistoryIntent';
 export { semanticSelectionTransition } from './semanticHistoryIntent';
 
@@ -25,13 +25,11 @@ function replaySelection(state: EditorState, selection: EditorSelection, expecte
 function clearInvalidReplay(view: EditorView): void {
   const state = view.state;
   const head = state.selection.main.head;
-  const valid = (position: number) => safeTextPosition(state, position) &&
-    !intersectsSemanticFold(state, position, position);
-  const candidates = [head, ...(logicalSemanticBlocks(state) ?? []).flatMap(unit => [unit.from, unit.to]), 0, state.doc.length]
-    .filter(valid).sort((a, b) => Math.abs(a - head) - Math.abs(b - head));
-  view.dispatch({ selection: EditorSelection.cursor(candidates[0] ?? head),
+  const position = nearestSemanticTextEdge(state, head);
+  view.dispatch({ selection: EditorSelection.cursor(position ?? head),
     effects: setSemanticBlockMode.of(false), annotations: Transaction.addToHistory.of(false), scrollIntoView: false });
-  if (!candidates.length && view.root.activeElement === view.contentDOM) view.contentDOM.blur();
+  if ((position === null || !safeTextPosition(view.state, view.state.selection.main.head)) &&
+      view.root.activeElement === view.contentDOM) view.contentDOM.blur();
 }
 
 /** CodeMirror is the sole document/selection history. Every admitted
@@ -70,7 +68,15 @@ export const semanticBlockHistory = [
     if (!tr || update.view.state !== update.state || update.state.readOnly || update.view.composing ||
         (!tr.isUserEvent('undo') && !tr.isUserEvent('redo'))) return;
     const recorded = tr.effects.find(effect => effect.is(semanticSelectionTransition));
-    if (!recorded?.is(semanticSelectionTransition)) return;
+    if (!recorded?.is(semanticSelectionTransition)) {
+      // An external rebase can discard the semantic record. Do not
+      // manufacture new intent from a native history range. If replay
+      // began in semantic mode, neutralize a concealed/invalid caret.
+      if (tr.docChanged && inSemanticBlockMode(tr.startState) &&
+          (!update.state.selection.main.empty ||
+            !safeTextPosition(update.state, update.state.selection.main.head))) clearInvalidReplay(update.view);
+      return;
+    }
     const { after, afterProof } = recorded.value;
     // Undo/redo bypasses filters. Re-admit the exact recorded selection
     // without scrolling, focusing a widget, or appending a history step.
@@ -78,9 +84,10 @@ export const semanticBlockHistory = [
       if (applySemanticSelection(update.view, after, 'preserve', false)) return;
       clearInvalidReplay(update.view);
     } else if (after) clearInvalidReplay(update.view);
-    else if (inSemanticBlockMode(update.state)) {
-      update.view.dispatch({ effects: setSemanticBlockMode.of(false),
-        annotations: Transaction.addToHistory.of(false) });
-    }
+    // A null side means ordinary native selection, not necessarily a
+    // collapsed caret. Keep valid text ranges restored by CM history.
+    else if (inSemanticBlockMode(update.state) ||
+        (update.state.selection.main.empty &&
+          !safeTextPosition(update.state, update.state.selection.main.head))) clearInvalidReplay(update.view);
   }),
 ];

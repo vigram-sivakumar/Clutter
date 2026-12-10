@@ -5,7 +5,7 @@ import { EditorSelection, EditorState, StateEffect, Transaction } from '@codemir
 import { codeFolding, foldEffect, unfoldEffect, foldedRanges } from '@codemirror/language';
 import { BlockType, EditorView, runScopeHandlers } from '@codemirror/view';
 import { buildEditorExtensions, buildSwitchableEditorExtensions, switchEditorMode, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
-import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock, semanticExitPosition, toggleSemanticSelection } from './semanticBlockMode';
+import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock, semanticExitPosition, toggleSemanticSelection, nearestSemanticTextEdge, safeTextPosition } from './semanticBlockMode';
 import { isFencedCodeEngaged } from '../fencedCode/fencedCodeInfoRange';
 import { canPaintSemanticBlocks } from './semanticBlockPaint';
 import { blockSelectionForSweep } from './semanticBlockMouseSelection';
@@ -40,7 +40,7 @@ import { semanticBlockSelection } from './semanticBlockSelection';
 import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticSelectionTransition } from './semanticBlockHistory';
-import { registerOverlayFocusScope } from '@components/overlay/overlayFocusScope';
+import { registerOverlayFocusScope, overlayFocusScopeForTarget } from '@components/overlay/overlayFocusScope';
 import { attachTableOutsideClickHandling } from '../table/tableOutsideClick';
 import { insertRichMarkdown } from '../paste/rootPasteTransaction';
 import { DEFAULT_IMAGE_UI_STATE, getImageUiState, setImageUiState } from '../image/imageUiState';
@@ -2780,7 +2780,7 @@ describe('validated table commands with semantic block selection', () => {
     expect(view.state.selection.main.anchor).toBeGreaterThan(view.state.selection.main.head);
     expect(view.state.selection.ranges[1]!.to).toBe(view.state.doc.length);
   });
-  it('does not admit unproven input or commands on an unselected table', () => {
+  it('refuses unproven input but preserves selection during a validated independent table command', () => {
     const view = mount(initial);
     const from = initial.indexOf(grid);
     expect(selectAtomicBlock(view, from, from + grid.length)).toBe(true);
@@ -2790,8 +2790,12 @@ describe('validated table commands with semantic block selection', () => {
     view.dispatch({ ...view.state.replaceSelection('x'), userEvent: 'input.type' });
     expect(view.state.doc.toString()).toBe(initial);
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
-    expect(view.plugin(tableCellEditor)!.structural(from, { kind: 'insertRow', index: 2 }, true)).toBe(false);
-    expect(view.state.doc.toString()).toBe(initial);
+    const selected = selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to));
+    expect(view.plugin(tableCellEditor)!.structural(from, { kind: 'insertRow', index: 2 }, true)).toBe(true);
+    expect(view.state.doc.toString()).not.toBe(initial);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(selected);
+    expect(view.plugin(tableCellEditor)?.nested).toBeNull();
   });
 });
 
@@ -3248,5 +3252,35 @@ describe('single semantic history owner', () => {
     expect(redo(restored)).toBe(true);
     expect(restored.state.selection.eq(expected)).toBe(true);
     expect(inSemanticBlockMode(restored.state)).toBe(true);
+  });
+});
+
+describe('final lifecycle ownership audit', () => {
+  it('never treats a concealed fold position as a safe text exit', () => {
+    const view = mount('# Heading\n\nHidden\n\n# Next\n\nVisible');
+    const hidden = view.state.doc.toString().indexOf('Hidden');
+    view.dispatch({ effects: foldEffect.of({ from: view.state.doc.line(1).to, to: hidden + 6 }) });
+    expect(safeTextPosition(view.state, hidden)).toBe(false);
+    const edge = nearestSemanticTextEdge(view.state, hidden);
+    expect(edge).not.toBeNull();
+    expect(intersectsSemanticFold(view.state, edge!, edge!)).toBe(false);
+  });
+  it('does not assign a passive nested editor overlay to its enclosing semantic root', () => {
+    const view = mount('One');
+    const nested = document.createElement('div'); nested.className = 'cm-editor';
+    const button = document.createElement('button'); nested.append(button); view.contentDOM.append(nested);
+    expect(overlayFocusScopeForTarget(button)).toBeNull();
+    expect(overlayFocusScopeForTarget(view.contentDOM)).toBe(view.dom);
+    nested.remove();
+  });
+  it('does not renumber authoritative external Markdown when a selected block survives', () => {
+    const view = mount('Title\n\n1. First\n2. Second');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const next = 'Title\n\n1. First\n7. New\n2. Second';
+    syncMarkdownIntoView(view, next);
+    expect(view.state.doc.toString()).toBe(next);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Title']);
+    expect(undoDepth(view.state)).toBe(0);
   });
 });

@@ -1,3 +1,4 @@
+import { externalSync } from '../externalMarkdownSync';
 import { syntaxTree } from '@codemirror/language';
 import { EditorState, type ChangeSet, type Extension } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
@@ -262,7 +263,9 @@ export function planStructuralOrderedListNormalization(state: EditorState, chang
  */
 export function orderedListStructuralNormalization(): Extension {
   return EditorState.transactionFilter.of((tr) => {
-    if (!tr.docChanged) {
+    // Authoritative host content is not an editor move command. Its
+    // bytes and native history mapping must remain the actual revision.
+    if (!tr.docChanged || tr.annotation(externalSync) === true) {
       return tr;
     }
     const edits = planStructuralOrderedListNormalization(tr.startState, tr.changes);

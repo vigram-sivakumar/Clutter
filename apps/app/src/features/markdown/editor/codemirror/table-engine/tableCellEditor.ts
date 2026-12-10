@@ -351,9 +351,9 @@ export class TableCellEditor {
   private select(tableFrom: number, interaction: TableInteraction, preventScroll = false): boolean {
     const cell = focusCell(interaction);
     if (!cell || clampInteraction(interaction, this.shape(tableFrom)).kind === 'none') return false;
-    this.clearRootTableInteraction(tableFrom);
     const host = this.hostAt(tableFrom, cell);
     if (!host) return false;
+    this.clearRootTableInteraction(tableFrom);
     // Keep the range owner stable while the pointer crosses cells. Only
     // tear down an editor/interaction when ownership actually changes.
     if (!(preventScroll && this.interactionTable === tableFrom &&
