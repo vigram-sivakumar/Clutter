@@ -4,7 +4,7 @@ import { history, undo, redo, undoDepth } from '@codemirror/commands';
 import { parser } from '@lezer/markdown';
 import { markdownGrammarFor } from '@core/vault/ingest/grammar/markdownGrammarExtensions';
 import { createPastedTable } from './tableCreatePaste';
-import { bookmark, restoredSelection, tableSelectionHistory, tableSelectionTransition } from './tableSelectionHistory';
+import { bookmark, restoredSelection, restoredSelectionTransition, tableSelectionHistory, tableSelectionTransition } from './tableSelectionHistory';
 import { createTableTransaction } from './tableTransaction';
 import { createCellTransaction, diffCellText } from './tableCellTransaction';
 import { readTable } from './tableModel';
@@ -105,5 +105,60 @@ describe('table engine history bookmarks and creation', () => {
     expect(edgeScroll(84, 0, 100)).toBe(11);
     expect(edgeScroll(-500, 0, 100)).toBe(-22);
     expect(edgeScroll(500, 0, 100)).toBe(22);
+  });
+});
+
+
+describe('table history source admission', () => {
+  const a = '| A | B |\n| --- | --- |\n| x | y |';
+  const b = '| C | D |\n| --- | --- |\n| p | q |';
+
+  it('does not restore a bookmark onto a different table with the same shape', () => {
+    const t = target(b);
+    const mark = bookmark(0, { kind: 'cell', cell: { row: 1, col: 0 } });
+    const replay = t.state.update({
+      userEvent: 'undo',
+      effects: tableSelectionTransition.of({ before: mark, after: mark, beforeSource: a, afterSource: a }),
+    });
+    expect(restoredSelection(replay)).toBeNull();
+  });
+
+  it('admits only the matching grouped destination, not an intermediate revision', () => {
+    const t = target(a);
+    const actual = bookmark(0, { kind: 'cell', cell: { row: 1, col: 0 } });
+    const intermediate = bookmark(0, { kind: 'cell', cell: { row: 1, col: 1 } });
+    const replay = t.state.update({
+      userEvent: 'undo',
+      effects: [
+        tableSelectionTransition.of({ before: actual, after: actual, afterSource: a }),
+        tableSelectionTransition.of({ before: intermediate, after: intermediate, afterSource: b }),
+      ],
+    });
+    expect(restoredSelection(replay)).toEqual(actual);
+  });
+
+  it('retains semantic creation ownership even when the grid destination is unproven', () => {
+    const t = target(b);
+    const mark = bookmark(0, { kind: 'table', cell: { row: 0, col: 0 } });
+    const replay = t.state.update({
+      userEvent: 'redo',
+      effects: tableSelectionTransition.of({ creation: 'semantic', before: null, after: mark, afterSource: a }),
+    });
+    expect(restoredSelectionTransition(replay)?.creation).toBe('semantic');
+    expect(restoredSelection(replay)).toBeNull();
+  });
+
+  it('captures the actual table bytes on both sides of a native history event', () => {
+    const t = target(a);
+    const mark = bookmark(0, { kind: 'cell', cell: { row: 1, col: 0 } });
+    t.dispatch(createCellTransaction(t.state, 0, { row: 1, col: 0 }, 'x',
+      diffCellText('x', 'xx'), parse, 'input.type', tableSelectionTransition.of({ before: mark, after: mark }))!);
+    const edited = t.state.doc.toString();
+    expect(undo(t)).toBe(true);
+    expect(restoredSelectionTransition(t.last!)?.afterSource).toBe(a);
+    expect(restoredSelection(t.last!)).toEqual(mark);
+    expect(redo(t)).toBe(true);
+    expect(restoredSelectionTransition(t.last!)?.afterSource).toBe(edited);
+    expect(restoredSelection(t.last!)).toEqual(mark);
   });
 });
