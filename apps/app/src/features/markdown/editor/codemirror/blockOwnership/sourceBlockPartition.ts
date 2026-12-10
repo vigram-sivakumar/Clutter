@@ -40,6 +40,14 @@ export function isReplacementBlockKind(kind: string): kind is 'Table' | 'Embed' 
   return kind === 'Table' || kind === 'Embed' || kind === 'Image';
 }
 
+/** Whole-source atom eligibility for exact source admission and boundary
+ * selection/removal. A fence is native text inside; actual rendered media,
+ * folds and transaction admission are proven independently by callers. */
+export type AtomicSourceBlockKind = 'Embed' | 'Image' | 'Table' | 'FencedCode';
+export function isAtomicSourceBlockKind(kind: string): kind is AtomicSourceBlockKind {
+  return kind === 'Embed' || kind === 'Image' || kind === 'Table' || kind === 'FencedCode';
+}
+
 /**
  * A source unit owns indentation/trailing spaces on its own physical
  * lines, but not the separator newline after its last line. Do not

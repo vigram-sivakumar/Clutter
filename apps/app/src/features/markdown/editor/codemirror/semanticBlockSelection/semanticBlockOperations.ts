@@ -7,7 +7,7 @@ import { semanticSelectionTransition } from './semanticHistoryIntent';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
 import { intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
-import { blockIndexAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { blockIndexAt, isAtomicSourceBlockKind, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
 import { displacesRequiredTerminalLine, planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
@@ -70,7 +70,7 @@ export function planBoundaryBlankRemoval(
   const original = roles?.raw;
   if (state.readOnly || !roles || !original || blank.kind !== 'BlankLine' ||
       roles.structural.has(blank) || requiredTerminalEditableLine(state) === blank ||
-      !['Embed', 'Image', 'Table', 'FencedCode'].includes(block.kind)) return null;
+      !isAtomicSourceBlockKind(block.kind)) return null;
 
   if (block.kind === 'Table') {
     const logical = roles.editable;

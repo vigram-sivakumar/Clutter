@@ -2,7 +2,7 @@ import { isolateHistory } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorSelection, Transaction, type EditorState, type StateEffect } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
-import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { sourceBoundaryRoles, type AtomicSourceBlockKind } from '../blockOwnership/sourceBlockPartition';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
@@ -19,7 +19,7 @@ import { blockOwnsMutationSource, type OwnedBlockSource } from './ownedBlockMuta
  * the proven atomic target, preserve all intentional blank units and
  * rebuild only the surviving selection runs. */
 export function planTargetedBlockRemoval(state: EditorState, source: OwnedBlockSource,
-  kind: 'Image' | 'Embed' | 'Table' | 'FencedCode', effects: readonly StateEffect<unknown>[] = []): Transaction | null {
+  kind: AtomicSourceBlockKind, effects: readonly StateEffect<unknown>[] = []): Transaction | null {
   if (state.readOnly || !inSemanticBlockMode(state) ||
       !ensureSyntaxTree(state, state.doc.length, 100)) return null;
   const roles = sourceBoundaryRoles(state), selected = selectedSemanticBlocks(state);
@@ -95,7 +95,7 @@ export function planTargetedBlockRemoval(state: EditorState, source: OwnedBlockS
 }
 
 export function commitTargetedBlockRemoval(view: EditorView, source: OwnedBlockSource,
-  kind: 'Image' | 'Embed' | 'Table' | 'FencedCode'): boolean {
+  kind: AtomicSourceBlockKind): boolean {
   const tr = planTargetedBlockRemoval(view.state, source, kind);
   if (!tr || !dispatchEditorTransaction(view, tr)) return false;
   if (!inSemanticBlockMode(view.state) && view.hasFocus &&

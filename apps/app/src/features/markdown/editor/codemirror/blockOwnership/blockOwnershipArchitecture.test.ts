@@ -34,6 +34,15 @@ describe('document block ownership layering', () => {
     }
   });
 
+  it('shares exact source atom eligibility across source and boundary admission', () => {
+    for (const name of ['semanticBlockRanges', 'semanticBlockSelection', 'semanticBlockOperations']) {
+      const source = code('../semanticBlockSelection/' + name + '.ts');
+      expect(source).toContain('blockOwnership/sourceBlockPartition');
+      expect(source).toContain('isAtomicSourceBlockKind(');
+      expect(source).not.toMatch(/\[\s*['"]Embed['"]\s*,\s*['"]Image['"]\s*,\s*['"]Table['"]\s*,\s*['"]FencedCode['"]\s*\]\.includes\(/);
+    }
+  });
+
   it('uses shared protected list endpoints and existing clipboard owner', () => {
     for (const path of ['../list/listItemDescendantRange.ts', '../enter/markdownEnterKeymap.ts', '../paste/pasteContext.ts', '../highlight/separatorScope.ts']) {
       expect(code(path)).toContain('ownedListEndLine');

@@ -1,6 +1,6 @@
 import { ensureSyntaxTree, foldedRanges } from '@codemirror/language';
 import { EditorSelection, type EditorState } from '@codemirror/state';
-import { blockIndexAt, sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
+import { blockIndexAt, isAtomicSourceBlockKind, sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 
 // Raw source consumers retain the canonical partition. Selection works
 // on the derived selectable members of that same partition.
@@ -98,7 +98,7 @@ export function toggleSemanticBlock(state: EditorState, position: number): Edito
  * Whitespace may belong to the same physical line, not a separator. */
 export function atomicBlockOwnsSource(state: EditorState, block: SemanticBlockRange,
   source: { from: number; to: number }): boolean {
-  return ['Embed', 'Image', 'Table', 'FencedCode'].includes(block.kind) &&
+  return isAtomicSourceBlockKind(block.kind) &&
     Number.isInteger(source.from) && Number.isInteger(source.to) &&
     source.from < source.to && block.from <= source.from && block.to >= source.to &&
     /^[ \t]*$/.test(state.sliceDoc(block.from, source.from)) &&

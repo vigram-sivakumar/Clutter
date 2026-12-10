@@ -2,8 +2,8 @@ import { codeFolding, ensureSyntaxTree, foldEffect } from '@codemirror/language'
 import { EditorSelection, EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { isParsedRootBlockKind } from '../blockOwnership/sourceBlockPartition';
-import { semanticBlocks, logicalSemanticBlocks, semanticBlockSpan, selectedSemanticBlocks, atomicBlockForSource, selectionForBlocks, toggleSemanticBlock } from './semanticBlockRanges';
+import { isAtomicSourceBlockKind, isParsedRootBlockKind } from '../blockOwnership/sourceBlockPartition';
+import { semanticBlocks, logicalSemanticBlocks, semanticBlockSpan, selectedSemanticBlocks, atomicBlockForSource, atomicBlockOwnsSource, selectionForBlocks, toggleSemanticBlock } from './semanticBlockRanges';
 
 function parsed(doc: string): EditorState {
   const state = EditorState.create({
@@ -37,6 +37,41 @@ describe('canonical parsed root kind admission', () => {
       expect(isParsedRootBlockKind(kind)).toBe(false);
     },
   );
+});
+
+describe('whole-source atom eligibility', () => {
+  it.each(['Embed', 'Image', 'Table', 'FencedCode'])('admits %s', kind => {
+    expect(isAtomicSourceBlockKind(kind)).toBe(true);
+  });
+
+  it.each([
+    'Paragraph', 'BlankLine', 'ATXHeading1', 'ATXHeading2', 'ATXHeading3',
+    'ATXHeading4', 'ATXHeading5', 'ATXHeading6', 'SetextHeading1', 'SetextHeading2',
+    'Blockquote', 'ClutterQuote', 'CodeBlock', 'HorizontalRule', 'LabeledHorizontalRule',
+    'WavyHorizontalRule', 'DoubleHorizontalRule', 'DottedHorizontalRule', 'EmojiList',
+    'ListItem', 'HTMLBlock', 'LinkReference', 'Task', 'Unknown', '',
+  ])('rejects %s', kind => {
+    expect(isAtomicSourceBlockKind(kind)).toBe(false);
+  });
+
+  it.each([
+    ['![[Note]]', 'Embed'],
+    ['![alt](https://example.test/image.png)', 'Image'],
+    ['| A | B |\n| --- | --- |\n| 1 | 2 |', 'Table'],
+    ['~~~\nCode\n~~~', 'FencedCode'],
+  ])('requires exact whole-source ownership for %s', (source, kind) => {
+    const state = parsed(source);
+    const unit = semanticBlocks(state)?.[0];
+    expect(unit?.kind).toBe(kind);
+    expect(unit && atomicBlockOwnsSource(state, unit, { from: 0, to: source.length })).toBe(true);
+    expect(unit && atomicBlockOwnsSource(state, unit, { from: 1, to: source.length })).toBe(false);
+  });
+
+  it('does not admit an exact ordinary paragraph as a source atom', () => {
+    const state = parsed('Text');
+    const unit = semanticBlocks(state)![0]!;
+    expect(atomicBlockOwnsSource(state, unit, { from: unit.from, to: unit.to })).toBe(false);
+  });
 });
 
 describe('semantic block source ranges (portable candidate)', () => {

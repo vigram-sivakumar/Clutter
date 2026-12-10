@@ -31,7 +31,7 @@ import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { newMarkdownTableSource, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
-import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
+import { adjacentNonStructuralLineEdge, isAtomicSourceBlockKind, isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
 import { planEditableLineAtTableBoundary } from '../blockOwnership/blockInsertionBoundaries';
 
 /** Only a selectable root's content may enter/operate this mode. A
@@ -174,7 +174,7 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
     if (adjacentEdge === null) return reserved;
     const adjacent = current.doc.lineAt(adjacentEdge).number;
     const block = blocks?.find(unit =>
-      ['Embed', 'Image', 'Table', 'FencedCode'].includes(unit.kind) &&
+      isAtomicSourceBlockKind(unit.kind) &&
       current.doc.lineAt(direction < 0 ? unit.to - 1 : unit.from).number === adjacent);
     // An old/programmatic caret on a reserved source line must never
     // fall through to native merging of the required separator.
