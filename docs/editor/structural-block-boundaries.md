@@ -132,3 +132,5 @@ Phase 6: reconcile only exact surviving canonical members for host Markdown sync
 Phase 7: final admitted semantic history pair with source proof, sticky grid exclusion, remove bare mode and address-based replay; exact-document cached native history retained, page switch exits active selection. Conservative rebase drops semantic intent only. Tests added, not executed.
 
 Phase 8A source audit hardening: common safe folded-caret exit/reconciliation/history, disjoint main reveal, validated independent table edit, host-sync renumber exclusion, nested overlay ownership and table host admission. Remaining native/runtime and regression verification documented; no tests executed.
+
+Phase 8B: shared media pointer lifetime; only matching pointerup commits; cancel/lost capture/Escape/blur/revision/reuse/destruction rollback, PDF cleanup and width-observer coordination. Tests updated, not executed.

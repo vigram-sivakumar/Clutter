@@ -28,6 +28,7 @@ import type { PdfDocumentCache } from './pdfDocumentCache';
 import { applyMediaAlignment, applyMediaWidth, disconnectMediaWidthObserver, type ResizeObserverHolder } from '../mediaPresentation/mediaLayoutStyle';
 import type { PdfPresentation } from '../mediaPresentation/mediaPresentationModel';
 import { attachPdfResizeHandle } from './pdfResizeHandle';
+import { cancelMediaResize } from '../mediaPresentation/mediaResizeGesture';
 import { selectEmbedObject } from '../embed/embedObjectSelection';
 
 import './PdfEmbedWidget.css';
@@ -234,6 +235,7 @@ export class PdfEmbedWidget extends WidgetType {
       return false;
     }
 
+    cancelMediaResize(dom);
     dom.dataset.nodeTo = String(this.to);
     markBlockRange(dom, view, this.pos, this.to);
     disconnectMediaWidthObserver(from.widthObserver);
@@ -531,6 +533,7 @@ export class PdfEmbedWidget extends WidgetType {
       },
       onResizeEnd: () => {
         suppressFitResize = false;
+        if (destroyed) return;
         availableWidth = getAvailableViewerWidth(pageHost);
         renderCurrentPage();
       },
@@ -622,6 +625,7 @@ export class PdfEmbedWidget extends WidgetType {
   override destroy(dom: HTMLElement): void {
     disconnectMediaWidthObserver(this.widthObserver);
     (dom as HTMLElement & { [PDF_EMBED_DESTROY]?: () => void })[PDF_EMBED_DESTROY]?.();
+    cancelMediaResize(dom);
   }
 
   /** Shared dispatch behind the working-state Edit/Hide source control — same reveal-toggle contract `ImageWidget.ts`'s own Edit source establishes (the broken card builds this itself, inline, via `invalidEmbedCard.ts`'s plain `onEdit` callback — see `renderBroken`'s own call site). */

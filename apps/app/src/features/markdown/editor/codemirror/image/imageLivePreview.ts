@@ -1,3 +1,4 @@
+import { mediaResizeLifetime } from '../mediaPresentation/mediaResizeGesture';
 import { syntaxTree } from '@codemirror/language';
 import { Prec, type EditorState, type Extension, type Range } from '@codemirror/state';
 import {
@@ -285,7 +286,7 @@ export function imageLivePreview(
   // itself: CM6 nests mark/widget decorations by facet precedence, not by
   // range containment alone, so an enclosing shared-traversal mark (e.g.
   // Image nested inside **bold**) must not out-rank this widget.
-  return Prec.high([imageUiStateField, plugin, atomic,
+  return Prec.high([imageUiStateField, mediaResizeLifetime, plugin, atomic,
     concealedMediaProjection.of((state, node) => {
       if (!imageSourceMatch(state, node)) return false;
       const ui = getImageUiState(state, node.from, node.to);

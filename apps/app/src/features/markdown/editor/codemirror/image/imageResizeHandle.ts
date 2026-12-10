@@ -6,7 +6,8 @@ import {
   clampMediaWidth,
   measureBox,
 } from '../mediaPresentation/mediaLayoutStyle';
-import { commitMediaPresentation, liveMediaActionSource } from '../mediaPresentation/mediaPresentationCommit';
+import { commitMediaPresentation } from '../mediaPresentation/mediaPresentationCommit';
+import { attachMediaResizeGesture } from '../mediaPresentation/mediaResizeGesture';
 
 /**
  * Custom pointer-driven resize, replacing the browser's native CSS
@@ -53,7 +54,7 @@ import { commitMediaPresentation, liveMediaActionSource } from '../mediaPresenta
  * an existing entry (if any) correctly positioned with no explicit effect
  * needed.
  *
- * `to` is read fresh (`getTo()`) at drag-start and again at commit time
+ * The live source is captured by the shared gesture at drag-start and revalidated at commit time
  * rather than captured once — the node's own `to` can have shifted since
  * this handle was attached (an alignment/mode change via the options
  * menu, an unrelated edit above it) exactly the same reason
@@ -71,10 +72,8 @@ const MIN_HEIGHT_PX = 40;
  * further-right convention — see the class doc comment above for why
  * this is deliberately just a delta-sign flip, not anchor-preserving
  * repositioning) — the current Fill/Fit mode (read live, not passed in)
- * decides whether height participates at all: Fit never writes `height`,
- * leaving whatever the Markdown already has there (dormant, per
- * `mediaPresentationModel.ts`'s own `ImagePresentation.height` doc
- * comment) completely untouched.
+ * decides whether height participates in live layout. Both modes persist
+ * the measured height; Fit still derives its displayed height from aspect ratio.
  */
 export function attachImageResizeHandle(
   handle: HTMLElement,
@@ -83,116 +82,36 @@ export function attachImageResizeHandle(
   view: EditorView,
   getTo: () => number
 ): void {
-  handle.contentEditable = 'false';
-
-  handle.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-
-    // The drag now owns this container's size: disarm any mode-switch animation cleanup that is
-    // still waiting for an event that may never come, or it would fire at the end of this drag and
-    // strip the height just set.
+  const cursorClass = side === 'right' ? 'cm-image-resizing-nwse' : 'cm-image-resizing-nesw';
+  attachMediaResizeGesture(handle, container, view, getTo, cursorClass, event => {
     cancelPendingDimensionTransitions(container);
-
     const resizesHeight = container.classList.contains('cm-image-container--fill');
-    // Always a corner-direction cursor, in both Fill and Fit — never
-    // `ew-resize`/`cm-image-resizing-ew`, even though Fit only ever
-    // changes width. The handle is visually a corner in both modes
-    // (MarkdownEditor.css), so its cursor stays a corner cursor
-    // regardless of which fields the drag actually persists.
-    const cursorClass = side === 'right' ? 'cm-image-resizing-nwse' : 'cm-image-resizing-nesw';
-
-    // If validation or host admission refuses the release transaction,
-    // discard the live preview rather than leave unsaved dimensions.
-    const startDoc = view.state.doc;
-    const startWidthStyle = container.style.width;
-    const startHeightStyle = container.style.height;
-    const startDefaultWidth = container.hasAttribute('data-media-width-default');
-    const restorePreview = () => {
-      if (!container.isConnected || view.state.doc !== startDoc) return;
-      container.style.width = startWidthStyle;
-      container.style.height = startHeightStyle;
-      container.toggleAttribute('data-media-width-default', startDefaultWidth);
-    };
-    const startBox = container.getBoundingClientRect();
-    // Default full-width media has a paint-only overhang. Start the
-    // resize from the visible pixels, not the smaller caret-safe box.
+    const widthStyle = container.style.width, heightStyle = container.style.height;
+    const defaultWidth = container.hasAttribute('data-media-width-default');
+    const startBox = measureBox(container);
     const visualWidth = container.querySelector('.cm-image-button')?.getBoundingClientRect().width;
-    const startWidth = container.hasAttribute('data-media-width-default') && visualWidth
-      ? visualWidth : startBox.width;
-    let moved = false;
-    const startHeight = startBox.height;
-    const startX = event.clientX;
-    const startY = event.clientY;
-
-    // Optional chaining, not a bare call: pointer capture is standard in
-    // every real target browser, but isn't implemented in jsdom (this
-    // project's own test environment), and this drag still works
-    // perfectly correctly without it — `pointermove`/`pointerup`
-    // listeners are on `handle` itself, which is fine for this handle's
-    // own small hit area; capture only additionally protects against the
-    // pointer briefly leaving that hit area mid-drag.
-    handle.setPointerCapture?.(event.pointerId);
-    document.body.classList.add(cursorClass);
-
-    const onMove = (moveEvent: PointerEvent) => {
-      moved = true;
-      const rawDeltaX = moveEvent.clientX - startX;
-      // Left corner: dragging further left (negative delta) grows the
-      // width, mirroring the right corner's further-right convention —
-      // the "different pointer math," never a different visual handle.
-      const deltaX = side === 'left' ? -rawDeltaX : rawDeltaX;
-      const width = clampMediaWidth(view, startWidth + deltaX);
-      container.removeAttribute('data-media-width-default');
-      container.style.width = `${width}px`;
-
-      if (resizesHeight) {
-        const height = Math.max(MIN_HEIGHT_PX, startHeight + (moveEvent.clientY - startY));
-        container.style.height = `${height}px`;
-      }
+    const startWidth = defaultWidth && visualWidth ? visualWidth : startBox.width;
+    return {
+      move(next) {
+        const deltaX = next.clientX - event.clientX;
+        const width = clampMediaWidth(view, startWidth + (side === 'left' ? -deltaX : deltaX));
+        container.removeAttribute('data-media-width-default');
+        container.style.width = `${width}px`;
+        if (resizesHeight) container.style.height = `${Math.max(MIN_HEIGHT_PX, startBox.height + next.clientY - event.clientY)}px`;
+      },
+      rollback() {
+        // Widget updates cancel before applying new authoritative layout.
+        container.style.width = widthStyle;
+        container.style.height = heightStyle;
+        container.toggleAttribute('data-media-width-default', defaultWidth);
+      },
+      commit(source) {
+        const box = measureBox(container);
+        if (!Number.isFinite(box.width) || !Number.isFinite(box.height) || box.width <= 0 || box.height <= 0) return false;
+        const next = { ...getImagePresentation(view.state, source.to),
+          width: Math.max(1, Math.round(box.width)), height: Math.max(1, Math.round(box.height)) };
+        return commitMediaPresentation(view, source, computeImagePresentationUpdate(view.state, source.to, next));
+      },
     };
-
-    const onUp = (upEvent: PointerEvent) => {
-      handle.releasePointerCapture?.(upEvent.pointerId);
-      handle.removeEventListener('pointermove', onMove);
-      handle.removeEventListener('pointerup', onUp);
-      handle.removeEventListener('pointercancel', onUp);
-      document.body.classList.remove('cm-image-resizing-nwse', 'cm-image-resizing-nesw');
-
-      if (!moved) return;
-      // Never persist a stale gesture into a different occurrence.
-      if (view.state.doc !== startDoc || !view.contentDOM.contains(container) ||
-          container.closest('.cm-editor') !== view.dom) { restorePreview(); return; }
-      const finalBox = measureBox(container);
-      const finalWidth = Math.max(1, Math.round(finalBox.width));
-      const finalHeight = Math.max(1, Math.round(finalBox.height));
-
-      const to = getTo();
-      const source = liveMediaActionSource(view, container);
-      if (!source || source.to !== to) { restorePreview(); return; }
-      const current = getImagePresentation(view.state, to);
-      // Both dimensions are saved in either mode, so the Markdown always holds the size the image
-      // actually has — what switching modes then keeps. In Fit the height is the one the image's own
-      // proportions give at this width; it is ignored for drawing (Fit's height is automatic) and only
-      // read when the image is switched to Fill.
-      const next = { ...current, width: finalWidth, height: finalHeight };
-
-      const changes = computeImagePresentationUpdate(view.state, to, next);
-      if (changes.from === changes.to && changes.insert === '') {
-        // The Image/Embed node this handle was attached to no longer
-        // resolves at `to` (e.g. deleted mid-drag) — nothing to persist.
-        restorePreview();
-        return;
-      }
-
-      if (!commitMediaPresentation(view, source, changes)) restorePreview();
-    };
-
-    handle.addEventListener('pointermove', onMove);
-    handle.addEventListener('pointerup', onUp);
-    handle.addEventListener('pointercancel', onUp);
   });
 }

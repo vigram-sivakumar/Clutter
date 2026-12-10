@@ -1,3 +1,4 @@
+import { mediaResizeLifetime } from '../mediaPresentation/mediaResizeGesture';
 import { mediaDecorationInvalidation } from '../mediaPresentation/mediaDecorationInvalidation';
 import { syntaxTree } from '@codemirror/language';
 import { Prec, type EditorState, type Extension, type Range } from '@codemirror/state';
@@ -710,7 +711,7 @@ export function embedLivePreview(options: EmbedLivePreviewOptions): Extension {
   //
   // Prec.high for the same reason imageLivePreview.ts/wikiLinkLivePreview.ts
   // document on themselves.
-  return Prec.high([imageUiStateField, embedObjectSelectionField, embedCompletionHistory, embedObjectSelectionKeymap(), plugin, atomic,
+  return Prec.high([imageUiStateField, mediaResizeLifetime, embedObjectSelectionField, embedCompletionHistory, embedObjectSelectionKeymap(), plugin, atomic,
     concealedMediaProjection.of((state, node) => {
       const match = embedSourceMatch(state, node);
       if (!match || (!state.readOnly && !isStandaloneEmbed(state, node))) return false;

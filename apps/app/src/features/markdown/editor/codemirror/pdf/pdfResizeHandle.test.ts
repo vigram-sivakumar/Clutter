@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { history, redo, undo } from '@codemirror/commands';
@@ -104,6 +104,9 @@ function pdfResolution(url: string, title: string, path: string): EmbedPdfResolu
   return { status: 'pdf', url, title, path, resourceId: `resource-${path}` };
 }
 
+const mountedViews: EditorView[] = [];
+afterEach(() => { for (const view of mountedViews.splice(0)) { const parent = view.dom.parentElement; view.destroy(); parent?.remove(); } });
+
 function mountView(doc: string, resolveEmbedPdf: ResolveEmbedPdf): EditorView {
   const parent = document.createElement('div');
   document.body.appendChild(parent);
@@ -123,7 +126,9 @@ function mountView(doc: string, resolveEmbedPdf: ResolveEmbedPdf): EditorView {
       }),
     ],
   });
-  return new EditorView({ state, parent });
+  const view = new EditorView({ state, parent });
+  mountedViews.push(view);
+  return view;
 }
 
 async function flush(): Promise<void> {
@@ -327,11 +332,9 @@ describe('PDF resize lifecycle — no continuous dispatch, exactly one commit, n
     handle.dispatchEvent(pointerEvent('pointercancel', 60, 0, pointerId));
     await flush();
 
-    // pointercancel still commits (same architecture as Image's own
-    // pointerup/pointercancel-alike handling) — but exactly once, and the
-    // widget resumes its own rendering (one settle-render), never stuck
-    // suppressed.
-    expect(view.state.doc.toString()).not.toBe(before);
+    // Cancellation is rollback, never an undoable document mutation.
+    expect(view.state.doc.toString()).toBe(before);
+    expect(getContainer(view).style.width).toBe('');
     expect(pdfjsMock.state.getPageCalls.length).toBe(callsBeforeDrag + 1);
 
     // A second, redundant pointerup for the same (already-finished) drag
@@ -484,3 +487,23 @@ describe('no regression to pagination or PDF controls after a resize', () => {
 // These interaction fixtures exercise the already-loaded PDF runtime; the cold
 // module admission and cancellation path has its own dedicated tests.
 beforeAll(async () => { await (await import('@features/pdf/pdfWorker')).loadPdfRuntime(); });
+
+describe('shared PDF resize cancellation', () => {
+  it('ignores unrelated pointer IDs, restores preview on lost capture, and commits only the next complete gesture', async () => {
+    const view = await mountResolvedPdf();
+    const handle = getRightHandle(view), container = getContainer(view), page = getPageWrap(view);
+    handle.dispatchEvent(pointerEvent('pointerdown', 0, 0, 701));
+    handle.dispatchEvent(pointerEvent('pointermove', 60, 0, 701));
+    handle.dispatchEvent(pointerEvent('pointerup', 90, 0, 702));
+    expect(view.state.doc.toString()).toBe(PDF_MD);
+    expect(container.style.width).toBe('660px');
+    handle.dispatchEvent(pointerEvent('lostpointercapture', 60, 0, 701));
+    expect(container.style.width).toBe('');
+    expect(page.style.width).toBe('');
+    expect(document.body.classList.contains('cm-pdf-resizing-nwse')).toBe(false);
+    await flush();
+    stubDynamicRect(getContainer(view), 600);
+    drag(getRightHandle(view), 0, 40);
+    expect(view.state.doc.toString()).not.toBe(PDF_MD);
+  });
+});

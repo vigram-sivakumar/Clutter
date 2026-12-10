@@ -2,7 +2,8 @@ import type { EditorView } from '@codemirror/view';
 
 import { computePdfPresentationUpdate, getPdfPresentation } from '../mediaPresentation/mediaPresentationUpdate';
 import { clampMediaWidth, measureBox } from '../mediaPresentation/mediaLayoutStyle';
-import { commitMediaPresentation, liveMediaActionSource } from '../mediaPresentation/mediaPresentationCommit';
+import { commitMediaPresentation } from '../mediaPresentation/mediaPresentationCommit';
+import { attachMediaResizeGesture } from '../mediaPresentation/mediaResizeGesture';
 
 /**
  * Custom pointer-driven resize for the inline PDF embed
@@ -18,15 +19,15 @@ import { commitMediaPresentation, liveMediaActionSource } from '../mediaPresenta
  * `clampMediaWidth`/`measureBox` from the shared `mediaLayoutStyle.ts`
  * both widgets already depend on (the same clamp `applyMediaWidth`
  * itself uses), never anything from `image/imageResizeHandle.ts` — the
- * two resize implementations are intentionally uncoupled beyond that
- * pre-existing shared layer.
+ * shared gesture layer owns pointer capture, revision checks, cancellation
+ * and commit admission. The two preview/layout implementations remain distinct.
  *
  * **Width-only, always — there is no height to independently resize.**
  * `PdfEmbedWidget.ts`'s own `renderCurrentPage` always derives the
  * rendered page's height from `computeFitScale(availableWidth,
  * baseWidth)` — the page's own natural aspect ratio scaled to whatever
  * width is available — so aspect ratio is preserved structurally: this
- * module never computes, reads, or writes a height value anywhere.
+ * module never persists a height value; it derives temporary page height only for preview.
  *
  * **Why the live drag never triggers a real PDF.js re-render (no
  * "PDF.js re-rendering during pointermove").** `PdfEmbedWidget.ts`
@@ -88,19 +89,19 @@ import { commitMediaPresentation, liveMediaActionSource } from '../mediaPresenta
  * reference — `renderCurrentPage()` replaces `pageWrap` (and its canvas)
  * with brand-new elements on every real render, so a stale reference
  * would silently stop working the moment one occurs. On drag-end, no
- * explicit cleanup of any inline override is needed for the same reason:
+ * explicit cleanup of inline preview overrides is needed on successful commit for the same reason:
  * `renderCurrentPage()` (called from `onResizeEnd`) always mounts a
  * wholesale *new* `pageWrap`/canvas and replaces `pageHost`'s children
  * with them, discarding every inline style the drag applied along with
  * the old elements — the temporary preview is replaced by construction,
- * not by resetting styles.
+ * not by resetting styles. Cancellation additionally restores the original inline styles synchronously.
  */
 export type PdfResizeSide = 'left' | 'right';
 
 export interface PdfResizeHooks {
   /** Called once, synchronously, at the start of a drag (before the first `pointermove`) — lets the widget suppress its own width-driven re-render for the drag's duration. */
   onResizeStart(): void;
-  /** Called once, synchronously, when a drag ends (`pointerup`, `pointercancel`, or lost pointer capture) — after the container's own live width already reflects its final value. Lets the widget resume normal rendering and settle the current page to that final width. Never called if a drag never actually started. */
+  /** Called once when a gesture finishes, after accepted width or rollback has been applied. Resumes the normal PDF rendering owner; never called without a started gesture. */
   onResizeEnd(): void;
   /**
    * Returns the *currently mounted* `.pdf-viewer__page` element, or
@@ -132,116 +133,51 @@ export function attachPdfResizeHandle(
   getTo: () => number,
   hooks: PdfResizeHooks
 ): void {
-  handle.contentEditable = 'false';
-
-  handle.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-
-    const startDoc = view.state.doc;
-    const startWidthStyle = container.style.width;
-    const startDefaultWidth = container.hasAttribute('data-media-width-default');
-    const restorePreview = () => {
-      if (!container.isConnected || view.state.doc !== startDoc) return;
-      container.style.width = startWidthStyle;
-      container.toggleAttribute('data-media-width-default', startDefaultWidth);
+  const cursorClass = side === 'right' ? 'cm-pdf-resizing-nwse' : 'cm-pdf-resizing-nesw';
+  attachMediaResizeGesture(handle, container, view, getTo, cursorClass, event => {
+    const widthStyle = container.style.width;
+    const defaultWidth = container.hasAttribute('data-media-width-default');
+    const startWidth = measureBox(container).width;
+    const pageWrapWidth = hooks.getPageWrap()?.getBoundingClientRect().width ?? 0;
+    // Each live wrapper/canvas touched gets its own original styles.
+    // Restore synchronously on cancellation, even if PDF.js has not yet
+    // mounted the replacement page or the widget is being destroyed.
+    const sizes = new Map<HTMLElement, { width: string; height: string }>();
+    const remember = (el: HTMLElement) => {
+      if (!sizes.has(el)) sizes.set(el, { width: el.style.width, height: el.style.height });
     };
-    const startWidth = container.getBoundingClientRect().width;
-    const startX = event.clientX;
-    let active = true;
-    let moved = false;
-
-    // Captured once, before any mutation — `pageWrap`'s own current
-    // rendered width (== `computeFitScale`'s `availableWidth` at the last
-    // real render, per that function's own `availableWidth / pageBaseWidth`
-    // contract) is the reference this drag scales proportionally against.
-    // `null` if no page is mounted yet (still loading/broken) — the drag
-    // still resizes the container in that case, just with no page-height
-    // preview to drive (nothing rendered yet to preserve the ratio of).
-    const startPageWrapWidth = hooks.getPageWrap()?.getBoundingClientRect().width ?? 0;
-
-    // Optional chaining — see `imageResizeHandle.ts`'s identical comment:
-    // standard in every real target browser, absent in jsdom (this
-    // project's own test environment); the drag still works correctly
-    // without it, capture only additionally protects against the pointer
-    // briefly leaving the handle's own small hit area mid-drag.
-    handle.setPointerCapture?.(event.pointerId);
-    document.body.classList.add(side === 'right' ? 'cm-pdf-resizing-nwse' : 'cm-pdf-resizing-nesw');
     hooks.onResizeStart();
-
-    const onMove = (moveEvent: PointerEvent) => {
-      moved = true;
-      const rawDeltaX = moveEvent.clientX - startX;
-      // Left corner: dragging further left (negative delta) grows the
-      // width, mirroring the right corner's further-right convention.
-      const deltaX = side === 'left' ? -rawDeltaX : rawDeltaX;
-      const width = clampMediaWidth(view, startWidth + deltaX);
-      container.removeAttribute('data-media-width-default');
-      container.style.width = `${width}px`;
-
-      // Live visual preview — see the class doc comment's "Live visual
-      // responsiveness" section for the full rationale: a real layout
-      // width/height on `pageWrap` (never just a paint-only transform),
-      // so `pageHost`'s/`container`'s own auto-heights genuinely reflow
-      // in step with the drag, not only the container's width.
-      const pageWrap = hooks.getPageWrap();
-      const canvas = pageWrap?.querySelector<HTMLCanvasElement>('canvas') ?? null;
-      if (pageWrap && canvas && startWidth > 0 && startPageWrapWidth > 0 && canvas.height > 0) {
-        const aspectRatio = canvas.width / canvas.height;
-        const factor = width / startWidth;
-        const newPageWrapWidth = startPageWrapWidth * factor;
-        const newPageWrapHeight = newPageWrapWidth / aspectRatio;
-        pageWrap.style.width = `${newPageWrapWidth}px`;
-        pageWrap.style.height = `${newPageWrapHeight}px`;
+    return {
+      move(next) {
+        const deltaX = next.clientX - event.clientX;
+        const width = clampMediaWidth(view, startWidth + (side === 'left' ? -deltaX : deltaX));
+        container.removeAttribute('data-media-width-default');
+        container.style.width = `${width}px`;
+        const pageWrap = hooks.getPageWrap();
+        const canvas = pageWrap?.querySelector<HTMLCanvasElement>('canvas');
+        if (!pageWrap || !canvas || startWidth <= 0 || pageWrapWidth <= 0 || canvas.width <= 0 || canvas.height <= 0) return;
+        remember(pageWrap); remember(canvas);
+        const newWidth = pageWrapWidth * width / startWidth;
+        pageWrap.style.width = `${newWidth}px`;
+        pageWrap.style.height = `${newWidth / (canvas.width / canvas.height)}px`;
         canvas.style.width = '100%';
         canvas.style.height = '100%';
-      }
+      },
+      rollback() {
+        container.style.width = widthStyle;
+        container.toggleAttribute('data-media-width-default', defaultWidth);
+        for (const [el, size] of sizes) {
+          el.style.width = size.width;
+          el.style.height = size.height;
+        }
+      },
+      commit(source) {
+        const width = measureBox(container).width;
+        if (source.kind !== 'Embed' || !Number.isFinite(width) || width <= 0) return false;
+        const next = { ...getPdfPresentation(view.state, source.to), width: Math.max(1, Math.round(width)) };
+        return commitMediaPresentation(view, source, computePdfPresentationUpdate(view.state, source.to, next));
+      },
+      finish: hooks.onResizeEnd,
     };
-
-    // Shared end-of-drag path for `pointerup`, `pointercancel`, and a
-    // `lostpointercapture` event with no matching `pointerup`/
-    // `pointercancel` (the "lost pointer capture safely" requirement —
-    // per the Pointer Events spec this fires whenever capture ends for
-    // *any* reason, including ones neither of the other two events
-    // cover, e.g. the handle being removed from the DOM mid-drag). The
-    // `active` guard makes this idempotent regardless of which
-    // event(s) actually fire, or in what order/combination — every path
-    // removes every listener and calls `hooks.onResizeEnd()` at most
-    // once, so a drag can never leave the widget's own re-render
-    // permanently suppressed.
-    const finish = (endEvent: PointerEvent) => {
-      if (!active) {
-        return;
-      }
-      active = false;
-      handle.releasePointerCapture?.(endEvent.pointerId);
-      handle.removeEventListener('pointermove', onMove);
-      handle.removeEventListener('pointerup', finish);
-      handle.removeEventListener('pointercancel', finish);
-      handle.removeEventListener('lostpointercapture', finish);
-      document.body.classList.remove('cm-pdf-resizing-nwse', 'cm-pdf-resizing-nesw');
-
-      try {
-        if (!moved) return;
-        if (view.state.doc !== startDoc) return;
-        const source = liveMediaActionSource(view, container);
-        if (!source || source.kind !== 'Embed' || source.to !== getTo()) { restorePreview(); return; }
-        const current = getPdfPresentation(view.state, source.to);
-        const finalWidth = Math.max(1, Math.round(measureBox(container).width));
-        const changes = computePdfPresentationUpdate(view.state, source.to, { ...current, width: finalWidth });
-        if (!commitMediaPresentation(view, source, changes)) restorePreview();
-      } finally {
-        // Resume fitting at the accepted (or restored) width exactly once.
-        hooks.onResizeEnd();
-      }
-    };
-
-    handle.addEventListener('pointermove', onMove);
-    handle.addEventListener('pointerup', finish);
-    handle.addEventListener('pointercancel', finish);
-    handle.addEventListener('lostpointercapture', finish);
   });
 }

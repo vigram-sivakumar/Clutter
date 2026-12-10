@@ -23,6 +23,7 @@ import {
 } from '../mediaPresentation/mediaLayoutStyle';
 import type { ImagePresentation } from '../mediaPresentation/mediaPresentationModel';
 import { attachImageResizeHandle } from './imageResizeHandle';
+import { cancelMediaResize } from '../mediaPresentation/mediaResizeGesture';
 import { selectAtomicBlock, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { atomicBlockForSource } from '../semanticBlockSelection/semanticBlockRanges';
 import { selectEmbedObject } from '../embed/embedObjectSelection';
@@ -353,6 +354,7 @@ export class ImageWidget extends WidgetType {
     }
 
     const container = dom;
+    cancelMediaResize(container);
     const img = container.querySelector<HTMLImageElement>('img.tok-image');
     // A pending probe belongs to this same DOM lifetime. There is no
     // mounted image to animate yet, but its container can be patched.
@@ -690,6 +692,7 @@ export class ImageWidget extends WidgetType {
   }
 
   override destroy(dom: HTMLElement): void {
+    cancelMediaResize(dom);
     imageLoadLifetimes.get(dom)?.abort();
     imageLoadLifetimes.delete(dom);
     disconnectMediaWidthObserver(this.widthObserver);

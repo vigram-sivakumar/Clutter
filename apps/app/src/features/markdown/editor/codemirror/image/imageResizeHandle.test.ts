@@ -46,7 +46,13 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 });
 
+const mountedResizeViews: EditorView[] = [];
 afterEach(() => {
+  for (const view of mountedResizeViews.splice(0)) {
+    const parent = view.dom.parentElement;
+    view.destroy();
+    parent?.remove();
+  }
   vi.stubGlobal('Image', OriginalImage);
   vi.stubGlobal('ResizeObserver', OriginalResizeObserver);
 });
@@ -65,6 +71,7 @@ function mountUrlImage(doc: string): EditorView {
     extensions: [history(), markdownLanguageExtension(), imageLivePreview(() => () => {}, () => () => {})],
   });
   const view = new EditorView({ state, parent });
+  mountedResizeViews.push(view);
   settleAllProbes();
   return view;
 }
@@ -93,6 +100,7 @@ function mountAssetEmbed(doc: string, resolve: ResolveEmbedImage): EditorView {
     ],
   });
   const view = new EditorView({ state, parent });
+  mountedResizeViews.push(view);
   settleAllProbes();
   return view;
 }
@@ -393,5 +401,48 @@ describe('a resize composes end-to-end with the existing Fill/Fit mode-switch pa
 
     await selectMode(view, 0, view.state.doc.length, 'fill');
     expect(view.state.doc.toString()).toBe('![Photo|320,500](https://example.com/a.jpg)');
+  });
+});
+
+describe('shared image resize interruption', () => {
+  it.each(['pointercancel', 'lostpointercapture'])('rolls back on %s and ignores a late release', type => {
+    const view = mountUrlImage(FILL_URL_MD);
+    const container = getContainer(view), handle = getRightHandle(view);
+    const original = [container.style.width, container.style.height, container.hasAttribute('data-media-width-default')];
+    stubDynamicRect(container, { width: 300, height: 400 });
+    handle.dispatchEvent(pointerEvent('pointerdown', 0, 0, 801));
+    handle.dispatchEvent(pointerEvent('pointermove', 70, 30, 801));
+    handle.dispatchEvent(pointerEvent('pointerup', 70, 30, 802));
+    expect(container.style.width).toBe('370px');
+    expect(view.state.doc.toString()).toBe(FILL_URL_MD);
+    handle.dispatchEvent(pointerEvent(type, 70, 30, 801));
+    expect([container.style.width, container.style.height, container.hasAttribute('data-media-width-default')]).toEqual(original);
+    handle.dispatchEvent(pointerEvent('pointerup', 70, 30, 801));
+    expect(view.state.doc.toString()).toBe(FILL_URL_MD);
+    expect(document.body.classList.contains('cm-image-resizing-nwse')).toBe(false);
+  });
+  it('cancels stale preview when a document revision changes and does not overwrite the new presentation', () => {
+    const view = mountUrlImage(FILL_URL_MD);
+    const container = getContainer(view), handle = getRightHandle(view);
+    stubDynamicRect(container, { width: 300, height: 400 });
+    handle.dispatchEvent(pointerEvent('pointerdown', 0, 0, 811));
+    handle.dispatchEvent(pointerEvent('pointermove', 80, 40, 811));
+    const next = '![Photo|250,300](https://example.com/a.jpg)';
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } });
+    handle.dispatchEvent(pointerEvent('pointerup', 80, 40, 811));
+    expect(view.state.doc.toString()).toBe(next);
+    expect(document.body.classList.contains('cm-image-resizing-nwse')).toBe(false);
+  });
+  it('Escape cancels the drag without reaching the editor selection command', () => {
+    const view = mountUrlImage(FILL_URL_MD);
+    const container = getContainer(view), handle = getRightHandle(view);
+    stubDynamicRect(container, { width: 300, height: 400 });
+    handle.dispatchEvent(pointerEvent('pointerdown', 0, 0, 821));
+    handle.dispatchEvent(pointerEvent('pointermove', 80, 40, 821));
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    view.contentDOM.dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBe(true);
+    expect(view.state.doc.toString()).toBe(FILL_URL_MD);
+    expect(document.body.classList.contains('cm-image-resizing-nwse')).toBe(false);
   });
 });

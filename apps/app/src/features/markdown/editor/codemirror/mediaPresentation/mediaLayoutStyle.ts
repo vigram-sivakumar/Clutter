@@ -1,4 +1,5 @@
 import type { EditorView } from '@codemirror/view';
+import { cancelMediaResize } from './mediaResizeGesture';
 
 import { getAvailableViewerWidth } from '@features/pdf/pdfFitWidth';
 
@@ -126,6 +127,9 @@ export function applyMediaWidth(
     if (available === lastAppliedAvailable) {
       return;
     }
+    // A changed editor column invalidates the live drag baseline.
+    // Cancel before reapplying persisted width, never compete with preview.
+    if (lastAppliedAvailable !== null) cancelMediaResize(target);
     lastAppliedAvailable = available;
     const min = available / 11;
     const clamped = available <= 0 ? width : Math.min(available, Math.max(min, width));
