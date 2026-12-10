@@ -59,7 +59,10 @@ export function resolveOpenPdf(overlay: ResourceOverlayState, vault: Vault) {
   const resource = vault.getResource(overlay.resourceId);
   if (!resource || resource.kind !== 'pdf') return null;
   const isArchived = vault.isResourceEffectivelyArchived(resource);
-  const archived = !overlay.viewOnly && isArchived;
+  // Archive actions require an explicit opening-time grant as well as
+  // current archive membership. An active viewer becoming archived must
+  // not gain Restore/Delete, just as the image projection does not.
+  const archived = Boolean(overlay.archived && !overlay.viewOnly && isArchived);
   return { resource, resourceKey: resourceContentKey(vault, resource), archived,
     actionsEnabled: overlay.actionsEnabled && !isArchived && !overlay.viewOnly };
 }

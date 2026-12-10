@@ -23,6 +23,8 @@ describe('open PDF projection', () => {
     expect(changed.resourceKey).not.toBe(initial.resourceKey);
     archived = true;
     expect(resolveOpenPdf(intent, vault)?.actionsEnabled).toBe(false);
+    expect(resolveOpenPdf(intent, vault)?.archived).toBe(false);
+    expect(resolveOpenPdf({ ...intent, archived: true, actionsEnabled: false }, vault)?.archived).toBe(true);
     archived = false;
     expect(resolveOpenPdf({ ...intent, actionsEnabled: false }, vault)?.actionsEnabled).toBe(false);
     resource = undefined;

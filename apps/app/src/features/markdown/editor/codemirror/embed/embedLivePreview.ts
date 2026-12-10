@@ -290,7 +290,9 @@ function buildDecorations(
   const getCurrentPdfSource: GetCurrentPdfSource = (state, pos) => {
     const node = findEmbedAt(state, pos);
     if (!node || node.from !== pos) return null;
-    const match = embedSourceMatch(state, node);
+    // findEmbedAt returns a range, not a Lezer node. Its predicate has
+    // already established the node kind; retain the shared source guard.
+    const match = embedSourceMatch(state, { ...node, name: 'Embed' });
     const resolution = match && resolveEmbedMediaTarget(options, match)?.pdfResolution;
     return resolution?.status === 'pdf' ? { ...resolution, to: node.to } : null;
   };

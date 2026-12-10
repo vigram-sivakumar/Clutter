@@ -42,8 +42,9 @@ export function openPdfDocument(url: string): PdfLoadingHandle {
     // Publish the single-flight promise before invoking native teardown.
     teardown = Promise.resolve().then(async () => {
       controller.abort();
-      await task?.destroy();
+      const retiring = task;
       task = undefined;
+      await retiring?.destroy();
     });
     return teardown;
   }

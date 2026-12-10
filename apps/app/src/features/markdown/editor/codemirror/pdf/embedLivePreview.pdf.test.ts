@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { refreshInlinePresentation } from '../highlight/refreshEditorPresentation';
@@ -1329,7 +1329,13 @@ describe('embedLivePreview — PDF embeds, floating controls layout-aware visibi
 
 // These interaction fixtures exercise the already-loaded PDF runtime; the cold
 // module admission and cancellation path has its own dedicated tests.
-beforeAll(async () => { await (await import('@features/pdf/pdfWorker')).loadPdfRuntime(); });
+beforeAll(async () => {
+  // The renderer now treats missing canvas context as a real failure.
+  // jsdom cannot paint; supply the same fake context used by reader tests.
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => ({})) as never);
+  await (await import('@features/pdf/pdfWorker')).loadPdfRuntime();
+});
+afterAll(() => { vi.restoreAllMocks(); });
 
 
 describe('PDF resource observation identity', () => {
@@ -1344,6 +1350,7 @@ describe('PDF resource observation identity', () => {
     try {
       await flush();
       const original = getPdfEmbed(view)!;
+      expect(original.querySelector('canvas')?.dataset.pdfPainted).toBe('true');
       const count = pdfjsMock.state.getDocumentUrls.filter(value => value === url).length;
       expect(count).toBeGreaterThan(0);
       view.dispatch({ effects: refreshInlinePresentation.of(null) });
@@ -1354,6 +1361,7 @@ describe('PDF resource observation identity', () => {
       view.dispatch({ effects: refreshInlinePresentation.of(null) });
       await flush();
       expect(getPdfEmbed(view)).not.toBe(original);
+      expect(getPdfEmbed(view)?.querySelector('canvas')?.dataset.pdfPainted).toBe('true');
       expect(pdfjsMock.state.getDocumentUrls.filter(value => value === url)).toHaveLength(count + 1);
       expect(view.state.doc.toString()).toBe('![[observation.pdf]]');
     } finally { view.destroy(); }

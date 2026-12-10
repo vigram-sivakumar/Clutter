@@ -1057,7 +1057,7 @@ describe('MarkdownEditor: image overlay — resolveImageResource / More Actions'
     expect(onOpenImageOverlay.mock.calls[0]![0].resourceId).toBeUndefined();
   });
 
-  it('passes an onSetCoverImage option that forwards the same url the inline menu\'s own onSetCoverImage receives', () => {
+  it('passes an onSetCoverImage option that forwards the current reference supplied by the overlay', () => {
     const onSetCoverImage = vi.fn();
     const resolveImageResource = vi.fn(() => ({ resourceId: 'resource-1' }));
     const onOpenImageOverlay = vi.fn();
@@ -1073,9 +1073,9 @@ describe('MarkdownEditor: image overlay — resolveImageResource / More Actions'
 
     clickImage();
     const [, options] = onOpenImageOverlay.mock.calls[0]!;
-    options.onSetCoverImage();
+    options.onSetCoverImage('Assets/current-image.jpg');
 
-    expect(onSetCoverImage).toHaveBeenCalledWith('https://example.com/mountain.jpg');
+    expect(onSetCoverImage).toHaveBeenCalledWith('Assets/current-image.jpg');
   });
 
   it('standard Markdown image, local Vault path: resolveImageResource receives the raw Markdown path (copyUrl), not the resolved file URL — the ImageOverlay More Actions gate works identically to an embed', () => {
