@@ -47,7 +47,7 @@ import { obstructedRootTextCaret, planRootCaretRepair } from './rootCaretAdmissi
 import { registerOverlayFocusScope, overlayFocusScopeForTarget } from '@components/overlay/overlayFocusScope';
 import { attachTableOutsideClickHandling } from '../table/tableOutsideClick';
 import { insertRichMarkdown } from '../paste/rootPasteTransaction';
-import { DEFAULT_IMAGE_UI_STATE, getImageUiState, setImageUiState } from '../image/imageUiState';
+import { DEFAULT_IMAGE_UI_STATE, getImageUiState, setImageUiState, embedCompletionPresentation, validEmbedCompletionPresentation } from '../image/imageUiState';
 
 const required: Omit<BuildEditorExtensionsOptions, 'readOnly' | 'hostPageId'> = {
   resolveWikiLink: () => undefined, resolveEmbedImage: () => () => ({ status: 'unresolved', alt: '' }),
@@ -4031,5 +4031,46 @@ describe('semantic history replay intent admission', () => {
       userEvent: 'undo', filter: false });
     expect(view.state.selection.eq(selection)).toBe(true);
     expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+});
+
+describe('media presentation provenance during history replay', () => {
+  it.each(['![[Missing]]', '![alt](https://example.test/image.png)'])(
+    'does not manufacture a new typing session on restoration of %s', atom => {
+      const view = mount('Before\n' + atom + '\nAfter');
+      const from = 'Before\n'.length, to = from + atom.length;
+      view.dispatch({ selection: { anchor: from + 2 }, filter: false });
+      view.dispatch({ changes: { from, to }, selection: { anchor: from },
+        filter: false, userEvent: 'delete.selection' });
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe('Before\n' + atom + '\nAfter');
+      expect(getImageUiState(view.state, from, to).pendingFirstLeave).toBe(false);
+      expect(getImageUiState(view.state, from, to).revealed).toBe(false);
+      expect(safeTextPosition(view.state, view.state.selection.main.head)).toBe(true);
+    });
+
+  it('retains explicit wiki embed source editing when its closing delimiter is restored', () => {
+    const atom = '![[Missing]]', doc = 'Before\n' + atom + '\nAfter';
+    const view = mount(doc), from = 'Before\n'.length, to = from + atom.length;
+    view.dispatch({ selection: { anchor: to }, effects: setImageUiState.of({
+      pos: from, to, state: { ...DEFAULT_IMAGE_UI_STATE, revealed: true },
+    }) });
+    view.dispatch({ changes: { from: to - 1, to }, selection: { anchor: to - 1 },
+      filter: false, userEvent: 'delete.backward' });
+    expect(getImageUiState(view.state, from).revealed).toBe(true);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(getImageUiState(view.state, from, to).revealed).toBe(true);
+    expect(view.state.selection.main.head).toBe(to);
+  });
+
+  it('rejects completion presentation with matching coordinates but different source', () => {
+    const view = mount('![[Other]]');
+    const value = { from: 0, to: view.state.doc.length, mode: 'raw' as const, source: '![[Wrong]]' };
+    expect(validEmbedCompletionPresentation(view.state, value)).toBe(false);
+    view.dispatch({ selection: { anchor: 4 }, effects: embedCompletionPresentation.of(value),
+      userEvent: 'undo', filter: false });
+    expect(getImageUiState(view.state, 0).pendingFirstLeave).toBe(false);
+    expect(validEmbedCompletionPresentation(view.state, { ...value, source: '![[Other]]' })).toBe(true);
   });
 });
