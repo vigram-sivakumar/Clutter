@@ -4170,3 +4170,36 @@ describe('terminal mutation scope and legacy source fidelity', () => {
     expect(tr.newDoc.toString()).toBe('Befxore\n\n' + grid);
   });
 });
+
+
+describe('reported mixed paragraph and invalid embed undo paint', () => {
+  it.each(['Backspace', 'Delete'])('retains semantic intent through %s, undo and the next focus turn', async key => {
+    const doc = 'Before\n\nT\n![[im]]\n';
+    const view = createEditorView({
+      doc, parent: document.body, readOnly: false, enableFolding: true,
+      extensions: buildSwitchableEditorExtensions({ ...required, hostPageId: 'semantic-undo-mixed' }, false),
+    });
+    views.push(view);
+    view.focus();
+    const selection = semanticBlockSpan(view.state, doc.indexOf('T'), doc.indexOf('![[im]]'))!;
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Embed']);
+    expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    expect(view.state.doc.toString()).not.toContain('![[im]]');
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undo(view)).toBe(true);
+    const assertRestored = () => {
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(view.dom.dataset.semanticBlockSelection).toBe('active');
+      expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+    };
+    assertRestored();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assertRestored();
+    expect(redo(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+});
