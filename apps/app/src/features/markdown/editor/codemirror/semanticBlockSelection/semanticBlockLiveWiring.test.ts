@@ -4175,9 +4175,9 @@ describe('terminal mutation scope and legacy source fidelity', () => {
 describe('native history inverse orientation', () => {
   it('stores the original five block proof on the undo destination and the native side on redo', () => {
     const prefix = '![[Surviving]]\n';
-    const doc = prefix + 'T\n![[im]]\nT\n![[im]]\n';
+    const doc = prefix + 'T\n![[im]]\nT\n![[im]]\n\n';
     const view = mount(doc);
-    const selection = EditorSelection.single(doc.length, prefix.length);
+    const selection = EditorSelection.single(doc.length - 1, prefix.length);
     expect(applySemanticSelection(view, selection)).toBe(true);
     const proof = semanticHistoryProof(view.state, selection);
     expect(proof?.map(member => member.kind)).toEqual(['Paragraph', 'Embed', 'Paragraph', 'Embed', 'BlankLine']);
@@ -4240,5 +4240,46 @@ describe('reported mixed paragraph and invalid embed undo paint', () => {
     assertRestored();
     expect(redo(view)).toBe(true);
     expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+});
+
+
+describe('terminal writing line is editable but not selectable', () => {
+  it('selects all content and duplicates it before the existing writing line', () => {
+    const body = 'Paragraph\n![[Missing]]';
+    const view = mount(body + '\n');
+    view.focus();
+    const mac = /Mac|iPhone|iPad/i.test(navigator.platform);
+    const selectAll = () => runScopeHandlers(view, new KeyboardEvent('keydown', {
+      key: 'a', code: 'KeyA', keyCode: 65, metaKey: mac, ctrlKey: !mac,
+      bubbles: true, cancelable: true,
+    }), 'editor');
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    expect(selectAll()).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.main.to).toBe(body.length);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Embed']);
+    expect(runSemanticBlockOperation(view, 'duplicate')).toBe(true);
+    expect(view.state.doc.toString()).toBe(body + '\n' + body + '\n');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Embed']);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(body + '\n');
+    expect(view.state.selection.main.to).toBe(body.length);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(body + '\n' + body + '\n');
+  });
+  it('preserves user-created blank lines and uses the final line for manual paste', () => {
+    const atom = '![[Missing]]';
+    const view = mount(atom + '\n\n');
+    const extra = atom.length + 1;
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, extra, extra))).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['BlankLine']);
+    expect(semanticBlockSpan(view.state, view.state.doc.length, view.state.doc.length)).toBeNull();
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    view.dispatch({ changes: { from: view.state.doc.length, insert: 'Text' },
+      selection: { anchor: view.state.doc.length + 4 }, userEvent: 'input.paste' });
+    expect(view.state.doc.toString()).toBe(atom + '\n\nText');
+    expect(sourceBoundaryRoles(view.state)?.terminal).toBeNull();
+    expect(sourceBoundaryRoles(view.state)?.selectable.map(unit => unit.kind)).toEqual(['Embed', 'BlankLine', 'Paragraph']);
   });
 });
