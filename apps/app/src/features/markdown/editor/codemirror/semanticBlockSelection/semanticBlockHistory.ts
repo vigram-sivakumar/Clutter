@@ -68,6 +68,16 @@ function tracePaint(view: EditorView, computed = false) {
     rootFocus: view.root.activeElement === view.contentDOM };
 }
 
+/** CM6 stores the effects returned by invertedEffects for the opposite
+ * transaction. Every record is oriented to the transaction that will
+ * consume it, not the one currently being inverted. Swap both source
+ * revisions, proofs and invalidation flags together. */
+function invertTransition(value: SemanticHistoryTransition): SemanticHistoryTransition {
+  return { before: value.after, after: value.before,
+    beforeProof: value.afterProof, afterProof: value.beforeProof,
+    beforeInvalidated: value.afterInvalidated, afterInvalidated: value.beforeInvalidated };
+}
+
 function clearInvalidReplay(view: EditorView): void {
   const state = view.state;
   const head = state.selection.main.head;
@@ -104,10 +114,7 @@ export const semanticBlockHistory = [
         return [semanticSelectionTransition.of({ before: null, after: null,
           beforeInvalidated: true, afterInvalidated: true })];
       }
-      const { before, after, beforeProof, afterProof, beforeInvalidated, afterInvalidated } = recorded.value;
-      return [semanticSelectionTransition.of({ before: after, after: before,
-        beforeProof: afterProof, afterProof: beforeProof,
-        beforeInvalidated: afterInvalidated, afterInvalidated: beforeInvalidated })];
+      return [semanticSelectionTransition.of(invertTransition(recorded.value))];
     }
     if (!tr.docChanged || tr.annotation(Transaction.addToHistory) === false) return [];
     const before = inSemanticBlockMode(tr.startState) ? tr.startState.selection : null;
@@ -117,13 +124,18 @@ export const semanticBlockHistory = [
       return [];
     }
     const beforeProof = semanticHistoryProof(tr.startState, before), afterProof = semanticHistoryProof(tr.state, after);
-    selectionTrace('history-capture-semantic', () => ({ transaction: traceTransaction(tr),
-      record: traceRecord({ before, after, beforeProof, afterProof }) }));
-    return [semanticSelectionTransition.of({
+    const forward: SemanticHistoryTransition = {
       before: beforeProof ? before : null, after: afterProof ? after : null, beforeProof, afterProof,
       ...(before && !beforeProof ? { beforeInvalidated: true } : {}),
       ...(after && !afterProof ? { afterInvalidated: true } : {}),
-    })];
+    };
+    // Initial capture also runs in invertedEffects: return the record
+    // oriented from the edited document back to its original state.
+    // Returning forward here made Undo read the post-delete native side.
+    const inverse = invertTransition(forward);
+    selectionTrace('history-capture-semantic', () => ({ transaction: traceTransaction(tr),
+      record: traceRecord(forward), storedInverse: traceRecord(inverse) }));
+    return [semanticSelectionTransition.of(inverse)];
   }),
   EditorView.updateListener.of(update => {
     if (traceWindow() && (update.transactions.length || update.focusChanged)) {
