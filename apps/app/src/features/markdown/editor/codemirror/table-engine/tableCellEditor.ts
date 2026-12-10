@@ -47,9 +47,9 @@ import { describeClipboard, traceClipboard } from '@shared/helpers/clipboardDiag
 import { createPastedTable } from './tableCreatePaste';
 import { TableDragSelection } from './tableDragSelection';
 import type { TableHandleMenuSelection, OnTableHandleMenuChange } from '../table/tableHandleMenuSync';
+import { TABLE_CONTROL_SELECTOR } from '../table/tableControlTargets';
 
 const parse = (source: string) => sharedMarkdownParser.parse(source);
-const tableControls = 'button, .cm-table-row-handle, .cm-table-column-handle, .cm-table-row-handle-hit, .cm-table-column-handle-hit, .cm-table-axis-active-handle, .cm-table-axis-dot';
 
 /** Dependencies of the table editor. */
 export const tableEngineIntegration = Facet.define<{
@@ -102,7 +102,7 @@ export class TableCellEditor {
 
   beginDrag(event: PointerEvent, widget: HTMLElement): void {
     const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest(tableControls) || target?.closest('.cm-tooltip')) return;
+    if (target?.closest(TABLE_CONTROL_SELECTOR) || target?.closest('.cm-tooltip')) return;
     const host = target?.closest<HTMLElement>('[data-cell]') ??
       target?.closest('th, td')?.querySelector<HTMLElement>(':scope > [data-cell]') ?? null;
     if (!host || host.closest('[data-table-engine-cells="true"]') !== widget) return;
@@ -215,7 +215,7 @@ export class TableCellEditor {
     const modifier = event.metaKey || event.ctrlKey;
     const extend = event.shiftKey && !modifier && inSemanticBlockMode(this.root.state);
     if (event.button === 0 && !event.altKey && (!event.shiftKey || extend) && widget && widget.closest('.cm-editor') === this.root.dom &&
-        target instanceof Element && !target.closest(`th, td, ${tableControls}`)) {
+        target instanceof Element && !target.closest(`th, td, ${TABLE_CONTROL_SELECTOR}`)) {
       // Leave native scrollbar gestures alone; the scrollport's padding
       // above a scrollbar is still ordinary surrounding whitespace.
       if (target instanceof HTMLElement && target.classList.contains('cm-table-scroll')) {

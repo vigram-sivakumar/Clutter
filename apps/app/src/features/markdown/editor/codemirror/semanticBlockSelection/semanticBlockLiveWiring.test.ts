@@ -2072,3 +2072,58 @@ describe('unified root paste selection', () => {
     expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('Replacement');
   });
 });
+
+describe('table controls retain gesture ownership against root frame selection', () => {
+  const source = '| A | B | C | D |\n| --- | --- | --- | --- |\n| a | b | c | d |\n| e | f | g | h |\n| i | j | k | l |';
+  const pointer = (target: EventTarget, type: string, x: number, y: number, buttons: number) =>
+    target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons, clientX: x, clientY: y, detail: 1 }));
+
+  it.each(['row', 'column'] as const)('keeps a %s dot press and held-pointer drag inside the table range', axis => {
+    const doc = 'Before\n\n' + source + '\n\nAfter';
+    const view = mount(doc);
+    const from = doc.indexOf(source);
+    const controller = view.plugin(tableCellEditor)!;
+    const table = view.dom.querySelector('table')!;
+    Array.from(table.rows).forEach((row, r) => {
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(40, 100 + r * 40, 400, 40));
+      Array.from(row.cells).forEach((cell, c) => vi.spyOn(cell, 'getBoundingClientRect')
+        .mockReturnValue(new DOMRect(40 + c * 100, 100 + r * 40, 100, 40)));
+    });
+    vi.spyOn(view, 'documentTop', 'get').mockReturnValue(0);
+    expect(controller.selectAxis(from, axis === 'row' ? { row: 1, col: 0 } : { row: 0, col: 1 }, axis)).toBe(true);
+    const dot = view.dom.querySelector('.cm-table-axis-dot-end')!;
+    const x = 240, y = 180;
+    pointer(dot, 'pointerdown', x, y, 1);
+    pointer(dot, 'mousedown', x, y, 1);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(controller.currentAxisSelection()?.kind).toBe(axis);
+    pointer(document, 'pointermove', axis === 'column' ? 320 : x, axis === 'row' ? 210 : y, 1);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(document.querySelector('.cm-semantic-block-marquee')).toBeNull();
+    expect(controller.currentAxisSelection()).toEqual(axis === 'row'
+      ? { kind: 'row', tableFrom: from, rowIndex: 1, rangeEnd: 2 }
+      : { kind: 'column', tableFrom: from, columnIndex: 1, rangeEnd: 2 });
+    pointer(document, 'pointerup', axis === 'column' ? 320 : x, axis === 'row' ? 210 : y, 0);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('keeps a shared active handle drag in table reorder rather than starting a root sweep', () => {
+    const view = mount(source);
+    const controller = view.plugin(tableCellEditor)!;
+    expect(controller.selectAxis(0, {row: 0, col: 1}, 'column')).toBe(true);
+    expect(controller.resizeAxis(0, 'column', 1, 2)).toBe(true);
+    const handle = view.dom.querySelector('.cm-table-axis-active-handle')!;
+    pointer(handle, 'pointerdown', 180, 30, 1);
+    pointer(handle, 'mousedown', 180, 30, 1);
+    pointer(view.dom.querySelectorAll('thead th')[3]!, 'pointermove', 380, 30, 1);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(document.querySelector('.cm-semantic-block-marquee')).toBeNull();
+    expect(view.state.doc.toString()).toBe(source);
+    expect(view.dom.querySelector('.cm-table-drag-ghost')).not.toBeNull();
+    pointer(document, 'pointerup', 380, 30, 0);
+    expect(controller.currentAxisSelection()).toEqual({kind:'column',tableFrom:0,columnIndex:2,rangeEnd:3});
+    expect(view.state.doc.toString()).toBe('| A | D | B | C |\n| --- | --- | --- | --- |\n| a | d | b | c |\n| e | h | f | g |\n| i | l | j | k |');
+    expect(undoDepth(view.state)).toBe(1);
+  });
+});

@@ -1,5 +1,6 @@
 
 import './tableHandleOverlay.css';
+import { TABLE_HANDLE_CONTROL_SELECTOR } from './tableControlTargets';
 import { createColumnDragGhost, createRowDragGhost, hideColumnSourceContent, hideRowSourceContent, type DragGhost } from './tableDragGhost';
 import type { CellAddress } from '../table-engine/tableCellTransaction';
 import { edgeScroll, visibleScrollBounds } from '../table-engine/tableDragScroll';
@@ -840,8 +841,7 @@ export function attachTableHandleOverlay(
   wrapper.addEventListener(
     'mousedown',
     (event) => {
-      if (closestHit(event.target, 'cm-table-column-handle-hit') || closestHit(event.target, 'cm-table-row-handle-hit') ||
-          closestHit(event.target, 'cm-table-axis-active-handle') || closestHit(event.target, 'cm-table-axis-dot')) {
+      if (event.target instanceof Element && event.target.closest(TABLE_HANDLE_CONTROL_SELECTOR)) {
         event.preventDefault();
         event.stopPropagation();
       }

@@ -3,6 +3,7 @@ import { forceParsing } from '@codemirror/language';
 import { ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view';
 import { hasOpenOverlay } from '../../../../../components/overlay/hooks/useEscape';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
+import { TABLE_CONTROL_SELECTOR } from '../table/tableControlTargets';
 import { edgeScroll, findVerticalScrollAncestor, visibleScrollBounds } from '../selectionDragScroll';
 import { semanticBlockBounds } from './semanticBlockGeometry';
 import { concealedMediaSource } from '../blockRangeSelection';
@@ -214,7 +215,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     } else {
       const table = target.closest<HTMLElement>('.cm-table-widget');
       if (!table || table.closest('.cm-editor') !== view.dom || control ||
-          target.closest('[data-cell], td, th, .cm-table-handle, .cm-table-controls')) return;
+          target.closest(`[data-cell], td, th, .cm-table-handle, .cm-table-controls, ${TABLE_CONTROL_SELECTOR}`)) return;
       // Frame gestures only: the existing table controller owns cells,
       // handles and grid selection in edit mode.
       if (!semanticBlocks(view.state)) forceParsing(view, view.state.doc.length, 100);
