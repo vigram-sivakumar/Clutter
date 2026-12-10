@@ -1,0 +1,70 @@
+# Adding a Markdown block in Clutter
+
+**Status:** implementation guide, based on the source-reviewed architecture candidate `43ded893f3cdec3142e1da2c2572e0b13bf7b336`. Not a new product decision, plugin API or verified stability claim. Follow the accepted editor decisions, [implementation workflow](../engineering/implementation-workflow.md), [parser contract](parser.md), [structural boundaries](structural-block-boundaries.md), [selection lifecycle](semantic-selection-lifecycle.md), [clipboard architecture](clipboard-architecture.md), [presentation contract](presentation.md) and ADR-034. The architecture batch must be accepted before implementing deferred features.
+
+## 1. Establish the contract first
+
+A new block is not simply a renderer. Establish source syntax, precedence, portable fallback, root versus nested ownership, editing affordances and invalid/incomplete syntax. Specify which behaviours are intentionally different from existing blocks. Keep Markdown as the only durable source. CodeMirror's root state owns source transactions and history; parser ranges and rendered projections are derived, disposable evidence.
+
+Use the smallest extension of existing owners that expresses the approved behaviour. Do not start with a registry, new document engine, independent parser, extra selection store or a generic plugin framework.
+
+## 2. Choose capabilities independently
+
+These are decision questions, not a requirement to enable every capability for every block.
+
+| Capability | Question to answer | Existing owner |
+| --- | --- | --- |
+| Grammar identity | What exact parser node represents the syntax? Does it have nested content? | `core/vault/ingest/grammar/markdownGrammarExtensions.ts`; grammar identity helpers |
+| Canonical selection unit | Is the entire block one unit, or are its physical lines independently editable? | `blockOwnership/sourceBlockPartition.ts`, `sourceLineBoundaries.ts` |
+| Exact source atom | Must a destructive action prove the complete parsed source span? | `isAtomicSourceBlockKind`, `atomicBlockForSource` |
+| Replacement geometry | Is content replaced by a measured widget rather than an editable text projection? | `isReplacementBlockKind`, `semanticBlockGeometry.ts`, `blockRangeSelection.ts` |
+| Structural separators | Does valid independent syntax require a blank line before and/or after, and which interior blank is non-editable? | `requiresStructuralSeparator`, `sourceBoundaryRoles`, `planLogicalBlockSequence` |
+| Terminal writing line | Must a new terminal occurrence leave an editable paragraph below? | `requiresTerminalEditableLine`, `terminalEditableLine.ts` |
+| Caret entry | Can the caret enter editable text, enter a nested editor, or skip a concealed atom? | `caretNavigation.ts`, existing caret provider facet and root admission |
+| Fold | Is there an independently approved fold target and exact restorable range? | `fold/foldSemantics.ts` |
+| Visual grouping | How should content and surrounding paragraphs be spaced? | `highlight/separatorScope.ts`, `blockSpacingParticipants.ts`, `blockSeparatorDecoration.ts` |
+| Rendering | How does the same syntax appear in all document interaction modes? | `buildDocumentRenderingExtensions.ts`, existing feature renderer |
+
+Do not infer one capability from another. A fence has editable source internally but a terminal writing-line requirement; a table has an independent nested cell context and structural separator policy; an ordinary quote is editable text and grouped visually. An embed may be concealed or revealed depending on presentation, without changing its canonical source ownership.
+
+## 3. Implementation sequence
+
+Paths below are relative to `apps/app/src/features/markdown/editor/codemirror/` unless prefixed with `core/`.
+
+1. **Grammar.** Extend the shared grammar once in core. Preserve CommonMark/GFM precedence, incremental parse safety and protected syntax (code, escape, link destinations, HTML and existing custom constructs). Add parser positive/negative cases, including incomplete source and adjacent blocks. Keep the inline-only table-cell grammar free of block syntax unless explicitly approved. Review persisted parser fingerprint and extraction/index compatibility when grammar actually changes.
+2. **Ownership.** Establish exact root/descendant ranges using the existing complete-tree partition. Add canonical kind and only the applicable capability facts. Preserve source bytes and refuse incomplete/ambiguous parse. Never use DOM as authority for durable ownership.
+3. **Boundary operations.** If separators are required, declare before/after policy in the existing structural owner; validate whether each insertion, native move, paste, removal and logical recomposition path admits the new kind. A capability declaration alone is not proof that all specialised table paths support a new block. Reuse existing planners where their preconditions match; keep specialised validators where needed. Preserve intentional blanks and external source on read.
+4. **Keyboard.** Define Enter, Shift+Enter, Backspace/Delete, Tab, directional navigation, creation and exit. Extend the relevant command owner; the root `enter/markdownEnterKeymap.ts` coordinates commands. Keep IME, read-only, selection, fold, native fallback and priority contracts. Do not duplicate a keymap or intercept unrelated input.
+5. **Selection and history.** Use canonical selection and existing semantic operations. Verify click, text-to-block promotion, select-all levels, disjoint selection, duplicate/delete/move, cut/paste, Escape and focus. Any source-changing operation uses an admitted root transaction, with exact target and surviving-member proof and a single undo/redo stream. A widget publishes the exact current source span via `markBlockRange`; actual destructive actions still require parser proof.
+6. **Presentation.** Implement the renderer and register it once in the shared stable rendering factory. Distinguish editable root, selectable read-only root and passive document. Preserve nested note depth/cycle rules, references' embed-as-WikiLink exception, static table cells, and stable rendering during mode switches. Use measured geometry and existing spacing, not a CSS-only hidden source line or independent paint model.
+7. **Other consumers.** Review ingestion (tags/tasks/links/headings/references), compact selection, external/paste/export conversions, indexing/search, snapshots and browser harness where relevant. An intentional difference in compact summaries is acceptable; a separate production Markdown engine is not. Check local/offline, accessibility, malformed input and security where new renderers introduce resources or external content.
+8. **Acceptance.** Record the impact matrix and exact candidate. Add tests for positive and negative behaviour, interactions and reversals. Verify architecture/import graph, TypeScript/build, full affected and cross-system regression, actual native WKWebView input/geometry/clipboard/focus where applicable. The final exact-candidate gate and separate owner approval remain mandatory.
+
+## 4. Example design exercise: callouts (not an approved implementation)
+
+Illustrative syntax:
+
+```markdown
+> [!NOTE]
+> This is a callout.
+```
+
+[Deferred feature backlog](deferred-markdown-features.md) records callouts as a candidate. Decide the dialect, title syntax, variants, nesting, blank continuation, marker reveal, collapse/expand and fallback first. A callout is not necessarily a replacement widget.
+
+Start by asking whether it is a specialised quote with editable body content, or a distinct parsed root. For an editable quote-derived approach, investigate shared quote grammar/prefix ownership and quote continuation/exit. Do not simply turn every quote into a callout or make the whole body atomic. If it becomes a distinct parsed node, explicitly decide canonical range ownership and every capability above. Only declare structural separator and terminal-writing policies if the approved grammar and UX require them; do not inherit table requirements because the visual design resembles a card. A separate fold or collapse control requires an approved source/presentation contract and must not misuse semantic selection.
+
+| Scenario | Decision/fixture required |
+| --- | --- |
+| Valid callout, ordinary quote and incomplete marker | Exact parse/source ownership, fallback, no accidental conversion |
+| Text inside and outside | Cursor placement, Enter/exit, Backspace, Shift+Enter, Tab and arrows |
+| At first/last block, beside table/fence/media, consecutive callouts | Intentional versus structural blanks, writing line and movement |
+| Select, duplicate, delete, move, copy/cut/paste, undo/redo | Source locality, selection/focus and one history stream |
+| Nested quote/list, code literal, table cell | Precedence, protected source, explicit nesting/inline exclusions |
+| Root, read-only, nested embed, reference, snapshot | Shared display and appropriate interaction, no accidental mutation |
+| Optional collapse and title | Source-preserving state, accessibility, native focus and fold/collapse policy |
+
+This exercise is a contract checklist, not proof that callouts currently exist or can be added by changing a single flag. Existing specialisations must be reviewed against the chosen design.
+
+## 5. Stop conditions
+
+Do not ship a renderer without source/interaction ownership, add hidden persisted metadata for a presentation-only effect, silently normalise imported source, or change old syntax meaning. Do not bypass a failed architecture or acceptance check. The [architecture programme ledger](markdown-block-architecture.md) records the actual candidate and outstanding evidence.

@@ -3,6 +3,7 @@
 > **Review draft — not authoritative.** Prepared against `3768345ac2af63ced653088d256f192f3f714501`. Existing approved decisions and governance remain binding until coordinated cutover. Source observations are not new decisions.
 
 - [Parser and source ownership](parser.md)
+- [Adding a Markdown block — integration guide](adding-markdown-block.md)
 - [Deferred Markdown features and editor UX backlog](deferred-markdown-features.md)
 - [Presentation and contextual projections](presentation.md)
 - [Keyboard, indentation and folding](keyboard-and-folding.md)
