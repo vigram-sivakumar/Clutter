@@ -6,7 +6,7 @@ import { inSemanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
 import { semanticSelectionTransition } from './semanticHistoryIntent';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
-import { intersectsSemanticFold, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
+import { intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
 import { blockIndexAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
@@ -41,12 +41,10 @@ function matches(state: EditorState, original: SemanticBlockRange, next: EditorS
  * its boundaries. Do not allow a newly pasted unclosed fence or lazy
  * continuation to consume a neighbor. */
 export function preservesUnselectedBlocks(tr: Transaction): boolean {
-  const previous = logicalSemanticBlocks(tr.startState);
+  const previous = sourceBoundaryRoles(tr.startState)?.editable;
   const selected = selectedSemanticBlocks(tr.startState);
   if (!previous || !selected || !ensureSyntaxTree(tr.state, tr.newDoc.length, 50)) return false;
-  // A surviving content blank can become the writing affordance after
-  // paste changes the last nonblank block. Validate its physical source,
-  // not its newly derived selection role.
+  // Preserve the physical source of every unselected editable unit.
   const next = sourceBoundaryRoles(tr.state)?.editable;
   if (!next) return false;
   const removed = new Set(selected.map(block => block.from));
