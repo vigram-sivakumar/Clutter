@@ -2,7 +2,7 @@ import { syntaxTree } from '@codemirror/language';
 import { EditorSelection, type StateCommand } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 
-import { classifyMarkerText } from './listMarkerDecoration';
+import { classifyMarkerText } from '../blockOwnership/listMarkerSource';
 import { isRiskyRenumberRewrite, listItemLiteralNumber } from './orderedListRenumbering';
 
 /**

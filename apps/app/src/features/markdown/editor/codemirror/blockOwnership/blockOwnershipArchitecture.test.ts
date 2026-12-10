@@ -120,7 +120,8 @@ describe('document block ownership layering', () => {
     const deletion = code('../enter/markdownListDeletionCommands.ts');
     expect(keymap).toContain("from './markdownListContinuationCommands'");
     expect(keymap).toContain("from './markdownListDeletionCommands'");
-    expect(deletion).toContain("from './markdownListContinuationCommands'");
+    expect(deletion).toContain('blockOwnership/listMarkerSource');
+    expect(deletion).not.toContain('markdownListContinuationCommands');
     expect(continuation).not.toContain('markdownListDeletionCommands');
     for (const command of ['continueHardBreak', 'continueEmojiListItem', 'preserveListMarkerOnContentStartSplit',
       'preserveTaskContentOnContentStartSplit', 'continueFirstSameLineListLevel', 'continueMarkupPreservingStructure']) {
@@ -133,6 +134,21 @@ describe('document block ownership layering', () => {
       expect(keymap).not.toContain('const ' + command + ':');
     }
     expect(continuation + deletion).not.toMatch(/keymap\.of|Prec\./);
+  });
+
+  it('keeps marker and editing context facts in the existing source owner', () => {
+    const source = code('./listMarkerSource.ts');
+    for (const name of ['getListMarkRange', 'firstSameLineListMark', 'listMarkAt',
+      'taskContentBoundaryAfter', 'isListContinuationLine']) {
+      expect(source).toContain('function ' + name + '(');
+    }
+    for (const path of ['../enter/markdownListContinuationCommands.ts', '../enter/markdownListDeletionCommands.ts',
+      '../indent/markdownIndentContext.ts', '../list/listItemDescendantRange.ts',
+      '../list/orderedListMarkerCreation.ts', '../embed/embedBlockBoundaries.ts', '../list/listLineDecoration.ts']) {
+      expect(code(path)).toContain('blockOwnership/listMarkerSource');
+      expect(code(path)).not.toContain('listMarkerDecoration');
+    }
+    expect(code('../list/listMarkerDecoration.ts')).toContain('getListMarkRange(');
   });
 
   it('uses shared protected list endpoints and existing clipboard owner', () => {

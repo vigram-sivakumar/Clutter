@@ -20,7 +20,7 @@ import {
   isListItemNode,
   listItemMarker,
   separatorRangeAfter,
-} from './listMarkerDecoration';
+} from '../blockOwnership/listMarkerSource';
 import {
   getFixedListMarkerWidthPx,
   getOrderedMarkerFootprintPx,

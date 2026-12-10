@@ -6,7 +6,7 @@ import { scanEmbed } from '../../../../../core/vault/ingest/grammar/embedScanner
 import type { EmbedObjectRange } from './embedObjectSelection';
 import { scanImage } from '../image/imageScanner';
 import { lineOwnsListIndent, firstNonWhitespaceOffset } from '../list/listLineOwnership';
-import { listItemMarker, isListItemNode } from '../list/listMarkerDecoration';
+import { listItemMarker, isListItemNode } from '../blockOwnership/listMarkerSource';
 import { isQuoteNodeName, quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
 import { scanTaskLine } from '@core/vault/ingest/grammar/taskLineScanner';
 

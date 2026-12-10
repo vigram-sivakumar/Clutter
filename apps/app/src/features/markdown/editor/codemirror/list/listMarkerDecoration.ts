@@ -16,8 +16,8 @@ import {
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import { sourceMarkerCaretAnchor, structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
-import { isListItemNode, listItemMarker, classifyMarkerNode, hasTaskChild, separatorRangeAfter, type ListItemMarkerKind } from '../blockOwnership/listMarkerSource';
-export { isListItemNode, listItemMarker, classifyMarkerNode, classifyMarkerText, hasTaskChild, separatorRangeAfter, type ListMarkerKind, type ListItemMarkerKind } from '../blockOwnership/listMarkerSource';
+import { isListItemNode, getListMarkRange, type ListMarkRange } from '../blockOwnership/listMarkerSource';
+export { firstSameLineListMark, isListItemNode, listItemMarker, classifyMarkerNode, classifyMarkerText, hasTaskChild, separatorRangeAfter, type ListMarkerKind, type ListItemMarkerKind } from '../blockOwnership/listMarkerSource';
 
 /**
  * Live Preview rendering for **bullet** (`-`, `*`, `+`) **and ordered**
@@ -132,107 +132,6 @@ export { isListItemNode, listItemMarker, classifyMarkerNode, classifyMarkerText,
  * `classifyMarkerText`'s own export comment below.
  */
 
-
-/**
- * A bare marker with nothing after it on its own physical line (`-`,
- * cursor still mid-keystroke before the separator space is typed) is a
- * syntactically valid, complete, empty `ListItem` per CommonMark — the
- * parser is right to produce a `ListMark` for it (confirmed directly
- * against the installed `@lezer/markdown`: `ListMark[0,1)` for `"-"` is
- * byte-identical to `ListMark[0,1)` for `"- "`). But this construct's own
- * marker class should not apply until the marker actually *has* a real
- * separator after it — the same bare-marker gate as before, unchanged by
- * the widget-to-mark migration.
- */
-interface ListMarkRange {
-  readonly from: number;
-  readonly to: number;
-  readonly kind: ListItemMarkerKind;
-}
-
-/**
- * `includeTasks` is for `firstSameLineListMark` only. A task item is normally left out here because the checkbox
- * widget owns its marker (`taskCheckboxDecoration.ts`), but for "which marker is first on this line" a task's
- * marker still counts: `* - [ ] Text` has two markers on one line, the second being a task's.
- */
-function getListMarkRange(
-  node: SyntaxNode,
-  state: EditorState,
-  includeTasks = false
-): ListMarkRange | null {
-  const marker = listItemMarker(node);
-  if (!marker) {
-    return null;
-  }
-
-  const kind = classifyMarkerNode(marker, state);
-  if (!kind || (!includeTasks && hasTaskChild(node))) {
-    return null;
-  }
-
-  const separator = separatorRangeAfter(state, marker);
-  if (!separator) {
-    return null;
-  }
-
-  return { from: marker.from, to: separator.to, kind };
-}
-
-/**
- * Shared with `markdownEnterKeymap.ts` — the same "first `ListMark` per
- * physical line" fact `buildDecorations` below establishes for rendering
- * (a same-line CommonMark empty-item chain like `- - - - Text` is visually
- * collapsed to one marker), queried here for a single position instead of
- * accumulated across a whole rebuild. Reuses `isListItemNode`/
- * `getListMarkRange` — the exact same node-matching and range rules the
- * decoration itself uses — rather than re-deriving "what counts as a list
- * marker" a second time.
- *
- * **Kind-agnostic (2026-08-29, ordered-list extension)**: the same-line
- * collapse ambiguity is not bullet-specific — confirmed against the
- * installed parser that `"1. - 1. Text"` (ordered/bullet/ordered, all one
- * physical line) is exactly as valid and exactly as nested as an all-bullet
- * chain. This walk collects `ListMark` ranges of *either* kind and returns
- * whichever starts first, regardless of kind — a caller that needs to know
- * which kind won reads `.kind` off the result, same as `buildDecorations`
- * does.
- *
- * Walks every `ListItem` ancestor of `pos` (not just the innermost one),
- * keeping only the ones whose own marker starts on `pos`'s exact physical
- * line, then returns the smallest-`.from` (outermost/first) of those.
- * Returns `null` whenever fewer than two such markers exist on the line —
- * meaning there is nothing "collapsed" here at all: a single-level item,
- * or an ancestor whose marker is genuine different-line nesting (e.g.
- * `- Parent` / `  - Child` — Parent's own marker sits on a different
- * physical line than Child's, so only Child's counts, length stays 1).
- */
-export function firstSameLineListMark(
-  state: EditorState,
-  pos: number
-): ListMarkRange | null {
-  const line = state.doc.lineAt(pos);
-  const sameLine: ListMarkRange[] = [];
-
-  for (
-    let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1);
-    node;
-    node = node.parent
-  ) {
-    if (!isListItemNode(node.name)) {
-      continue;
-    }
-    const range = getListMarkRange(node, state, true);
-    if (range && state.doc.lineAt(range.from).from === line.from) {
-      sameLine.push(range);
-    }
-  }
-
-  if (sameLine.length < 2) {
-    return null;
-  }
-
-  return sameLine.reduce((a, b) => (a.from < b.from ? a : b));
-}
 
 /**
  * TEMPORARY PROTOTYPE (2026-08-29) — investigating whether the real marker

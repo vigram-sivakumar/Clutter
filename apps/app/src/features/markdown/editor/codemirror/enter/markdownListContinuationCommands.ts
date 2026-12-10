@@ -4,37 +4,12 @@ import type { SyntaxNode } from '@lezer/common';
 import { countColumn, EditorSelection, type EditorState, type StateCommand, type Transaction } from '@codemirror/state';
 import { hardBreakBackslashEndingLine, isPendingBreak } from '../highlight/hardBreakMarkerDecoration';
 import { isQuoteNodeName, quotePrefixOf } from '../../../../../core/vault/ingest/grammar/quoteNodes';
-import { classifyMarkerNode, classifyMarkerText, firstSameLineListMark, listItemMarker, separatorRangeAfter } from '../list/listMarkerDecoration';
+import { classifyMarkerNode, classifyMarkerText, firstSameLineListMark, isListContinuationLine, listItemMarker, listMarkAt, separatorRangeAfter, taskContentBoundaryAfter } from '../blockOwnership/listMarkerSource';
 import { isRiskyRenumberRewrite, nestedContentSurvivesGrowth, renumberSequentialTail, type RenumberEdit } from '../list/orderedListRenumbering';
 import { taskMarkerOfListItem } from '../task/taskEngagement';
 
 /** Ancestors inside which a `\` + newline is not a hard break (or the position is not paragraph text). */
 const NON_HARD_BREAK_ANCESTORS = new Set(['FencedCode', 'CodeBlock', 'Table', 'InlineCode', 'HTMLBlock']);
-
-/**
- * Finds the `ListMark` node for a `list`-classified line, given the
- * `markerFrom` `resolveLineIndentContext` already resolved for it. Mirrors
- * that function's own internal walk (`ListItem`'s `firstChild`) rather
- * than importing anything private from it — `resolveLineIndentContext`
- * intentionally exposes only the classification (`kind`/`markerFrom`),
- * never node identity, since Tab/Shift-Tab (its only other caller) never
- * needs more than an offset. This function needs the actual node to read
- * its parent (`BulletList` vs. `OrderedList`) and its next sibling (the
- * boundary this command cares about) — a different concern from line
- * classification, not a duplication of it.
- */
-export function listMarkAt(state: EditorState, markerFrom: number): SyntaxNode | null {
-  for (
-    let node: SyntaxNode | null = syntaxTree(state).resolveInner(markerFrom, 1);
-    node;
-    node = node.parent
-  ) {
-    if (node.name === 'ListItem') {
-      return listItemMarker(node);
-    }
-  }
-  return null;
-}
 
 const continueMarkup = insertNewlineContinueMarkupCommand({
   nonTightLists: false,
@@ -362,31 +337,6 @@ export const preserveListMarkerOnContentStartSplit: StateCommand = ({ state, dis
 };
 
 /**
- * The real content-start of a task item — after the `TaskMarker` *and*
- * its own separator whitespace, not merely `marker.nextSibling.from`
- * (which is where the *outer* `ListMark`'s content starts, i.e. the
- * position of `[` itself — already handled correctly by
- * `preserveListMarkerOnContentStartSplit` above, a different boundary
- * from this one).
- *
- * `TaskMarker`'s remaining line content is raw text with no wrapping
- * `Paragraph` node, and its next sibling may be an inline node (Date, Tag,
- * WikiLink, `**Bold**`) anywhere later on the line — so the boundary is the
- * whitespace run after `TaskMarker.to`, measured from the text, not a node
- * start.
- */
-export function taskContentBoundaryAfter(state: EditorState, taskMarker: SyntaxNode): number {
-  // Always the real whitespace run after `]`, never `taskMarker.nextSibling.from`: that sibling is the first inline
-  // node *anywhere later on the line* (a Date, Tag, WikiLink after some plain text), not the start of the content.
-  // Using it made `- [ ] |Talk … @2026-09-30` look like it had no content start at the caret, so Enter and Backspace
-  // fell through to native commands that trim the separator and turn the line above into `- [ ]`.
-  const from = taskMarker.to;
-  const line = state.doc.lineAt(from);
-  const rest = state.doc.sliceString(from, line.to);
-  return from + /^[ \t]*/.exec(rest)![0].length;
-}
-
-/**
  * Fixes the two confirmed Enter defects at a task item's checkbox
  * boundary (2026-08-31 task-list investigation): neither of upstream
  * `insertNewlineContinueMarkupCommand` nor
@@ -680,46 +630,6 @@ function isSpuriousTailRenumber(
   }, true);
 
   return mainEditIsMarkerless;
-}
-
-/**
- * Whether the line at `pos` continues a list item without being the item's marker line: a second paragraph,
- * an indented follow-on line, or an indentation-only line under an item. Clutter indents these by source
- * (the line's own leading whitespace, four spaces per unit), while CodeMirror's Markdown list commands
- * (`insertNewlineContinueMarkup`, `deleteMarkupBackward`) model them from the *parent marker's width* (2 under
- * `- `, 3 under `1. `, 6 under a nested bullet). So on these lines Enter and Backspace skip those commands and
- * the generic newline-and-indent / character-deletion take over, which copy and remove the line's own
- * indentation. A line of an indented code block counts too (it is source-indented text, even inside a list item).
- * Marker lines, blockquote lines and fenced code are never continuation lines: the Markdown commands still own them.
- */
-export function isListContinuationLine(state: EditorState, pos: number): boolean {
-  const line = state.doc.lineAt(pos);
-  if (pos > line.from && !/\S/.test(line.text)) {
-    return true;
-  }
-  const side = pos === line.from ? 1 : -1;
-  let item: SyntaxNode | null = null;
-  let indentedCode = false;
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, side); node; node = node.parent) {
-    // A quote prefix is the Markdown commands' to continue, and fenced code is not list text: never ours,
-    // however deep the list item sits inside them.
-    if (isQuoteNodeName(node.name) || node.name === 'FencedCode') {
-      return false;
-    }
-    // An indented code block is source-indented text too: its own indentation is what Enter must keep and
-    // Backspace must remove, never a list marker's width (inside a list item, the native command would use it).
-    if (node.name === 'CodeBlock') {
-      indentedCode = true;
-    }
-    if (node.name === 'ListItem' && item === null) {
-      item = node;
-    }
-  }
-  if (indentedCode) {
-    return true;
-  }
-  const marker = item && listItemMarker(item);
-  return marker !== null && marker !== undefined && state.doc.lineAt(marker.from).from !== line.from;
 }
 
 export const continueMarkupPreservingStructure: StateCommand = ({ state, dispatch }) => {

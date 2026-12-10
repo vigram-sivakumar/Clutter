@@ -2,7 +2,7 @@ import { syntaxTree } from '@codemirror/language';
 import type { EditorState, Line } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 
-import { listItemMarker } from '../list/listMarkerDecoration';
+import { listItemMarker } from '../blockOwnership/listMarkerSource';
 import { isQuoteNodeName } from '@core/vault/ingest/grammar/quoteNodes';
 
 /**

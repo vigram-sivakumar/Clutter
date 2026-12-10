@@ -6,10 +6,9 @@ import { EditorSelection, type EditorState, type StateCommand } from '@codemirro
 import type { Command } from '@codemirror/view';
 import { resolveLineIndentContext } from '../indent/markdownIndentContext';
 import { ownedListEndLine } from '../blockOwnership/sourceLineBoundaries';
-import { firstSameLineListMark } from '../list/listMarkerDecoration';
+import { firstSameLineListMark, isListContinuationLine, listMarkAt, taskContentBoundaryAfter } from '../blockOwnership/listMarkerSource';
 import { renumberSequentialTail } from '../list/orderedListRenumbering';
 import { taskMarkerOfListItem } from '../task/taskEngagement';
-import { isListContinuationLine, listMarkAt, taskContentBoundaryAfter } from './markdownListContinuationCommands';
 
 /**
  * Clutter's own Backspace policy at a list item's marker/separator

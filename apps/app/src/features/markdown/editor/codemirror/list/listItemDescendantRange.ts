@@ -4,7 +4,7 @@ import type { SyntaxNode } from '@lezer/common';
 
 import { resolveLineIndentContext } from '../indent/markdownIndentContext';
 import { ownedListEndLine } from '../blockOwnership/sourceLineBoundaries';
-import { listItemMarker } from './listMarkerDecoration';
+import { listItemMarker } from '../blockOwnership/listMarkerSource';
 
 /**
  * Shared structural boundary for list editing. CommonMark lazy continuation
