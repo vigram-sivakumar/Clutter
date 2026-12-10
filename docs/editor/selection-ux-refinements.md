@@ -3,7 +3,7 @@
 Branch: `testing/selection-ux-refinements`  
 Base: `defcbedf9562d81e34a313b97e4ef934fd464755` (`main`)
 
-## Current checkpoint — Stage 7A.3 (history inversion fix; native retest pending)
+## Current checkpoint — Stage 7A.4 (terminal selection simplification; native retest pending)
 
 This section supersedes historical pending lists below. Those sections retain the audit trail and implementation details. Source work is not runtime-validated in this connector-only session. Existing automatic GitHub CI provides gate evidence; do not interpret a pushed fix as a passing gate.
 
@@ -254,3 +254,15 @@ User native trace on 2026-12-10 confirms a history orientation defect, not a CSS
 - Corrected the common semantic history owner in commit `54156f3`: initial capture returns the inverse of the forward before/after record. Subsequent Undo/Redo inversion uses the same helper; swap selection, source proof and invalidation flags together. No renderer change, heuristic promotion, new history stack or change to the strict proof gate.
 - Commit `5401e06` adds a focused real CM6 delete/undo/redo test inspecting replay effects directly for the traced five-block reverse selection, repeated twice; prior tests remain. Diagnostic now includes storedInverse so native evidence can distinguish capture direction from stored orientation. Execution not verified in this session.
 - Retest on a fresh app process, with a newly performed selection and deletion after pulling the fix (old in-memory history contains the wrongly oriented effects). Undo must classify semantic, preserve original range/direction and restore semantic paint; Redo must classify native and collapse safely. Retain trace until the user confirms, then remove temporary diagnostic. No merge or manual full regression. Remaining integration and CI verification continue after acceptance.
+
+## Stage 7A.4 — terminal writing line selection simplification
+
+Owner confirmed the history inversion fix works in native manual testing on 2026-12-10. Temporary history trace removed in `35d3400`; retain the inversion correction and its direct replay assertions.
+
+Owner clarified the terminal line requirement: duplication inserts directly below selected content and manual paste fills the line containing the caret. Therefore solve unwanted duplicated whitespace at selection admission, not in duplication or paste writers.
+
+- The canonical source partition derives one terminal writing line: the final blank of a trailing blank run after a completed atomic block (image/embed/table/closed fence). The physical unit remains editable and source-backed; earlier intentional blanks are selectable. No reservation for ordinary text, absent blank or unfinished fence. Roles are recomputed from current Markdown; no persistent flag, second selection store or new block kind.
+- Raw/physical editable projections and existing content-preservation checks remain unchanged in meaning. The selection projection omits the last reserved line; all semantic entry/navigation/selection consumers derive from it. The existing move guard also prevents swapping the reserved writing line into the interior, including multiple trailing blanks. Existing native caret and source invariant planners remain.
+- Removed the redundant semantic-delete-only terminal selection check and paste-generated-terminal annotation: the selection resolver excludes the reserved unit for all producers, including native/rich paste. No new paste or duplicate command, source rewrite or trailing whitespace deletion policy. Keep the established physical validators, especially table structural separator handling.
+- Tests updated to reflect the approved role distinction and added focused partition, select-all/duplicate/undo/redo and caret-paste fixtures. The prior five-member history orientation test now uses an extra intentional blank, excluding the final reserved line without weakening its proof checks. Latest test commit `927596c`.
+- Native acceptance pending: Cmd+A, Shift/arrow and marquee exclude the writing line; direct click/Escape and manual paste still permit typing; duplicate selected prose + embed with one final line, repeat duplicate; test an additional intentional blank, table structural boundaries, Delete/Backspace and Undo/Redo. Check prior tests expecting the final blank to be selectable against this approved contract; do not weaken unrelated safety expectations. Source reviewed only; no manual full regression, local runtime or merge to main. Automatic CI may be triggered by pushes. Remaining integration and verification required.
