@@ -39,6 +39,7 @@ export type EmbedPdfResolution =
       readonly title: string;
       readonly path: string;
       readonly resourceId: string;
+      readonly resourceKey?: string;
     }
   | { readonly status: 'unresolved'; readonly title: string }
   | { readonly status: 'non-pdf' };

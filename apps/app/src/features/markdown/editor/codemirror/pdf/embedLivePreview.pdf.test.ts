@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import { refreshInlinePresentation } from '../highlight/refreshEditorPresentation';
 import { history } from '@codemirror/commands';
 import { autocompletion } from '@codemirror/autocomplete';
 
@@ -1325,3 +1326,32 @@ describe('embedLivePreview — PDF embeds, floating controls layout-aware visibi
 // These interaction fixtures exercise the already-loaded PDF runtime; the cold
 // module admission and cancellation path has its own dedicated tests.
 beforeAll(async () => { await (await import('@features/pdf/pdfWorker')).loadPdfRuntime(); });
+
+
+describe('PDF resource observation identity', () => {
+  it('retains an equal resource and reacquires a changed resource at the same URL', async () => {
+    let resourceKey = 'pdf:0';
+    const url = 'app://vault/observation.pdf';
+    pdfjsMock.state.shouldFail = false;
+    pdfjsMock.state.numPages = 1;
+    const view = mountView('![[observation.pdf]]',
+      imageResolverFor({ 'observation.pdf': { status: 'non-image' } }),
+      () => ({ status: 'pdf', url, title: 'observation', path: 'observation.pdf', resourceId: 'pdf', resourceKey }));
+    try {
+      await flush();
+      const original = getPdfEmbed(view)!;
+      const count = pdfjsMock.state.getDocumentUrls.filter(value => value === url).length;
+      expect(count).toBeGreaterThan(0);
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      await flush();
+      expect(getPdfEmbed(view)).toBe(original);
+      expect(pdfjsMock.state.getDocumentUrls.filter(value => value === url)).toHaveLength(count);
+      resourceKey = 'pdf:1';
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      await flush();
+      expect(getPdfEmbed(view)).not.toBe(original);
+      expect(pdfjsMock.state.getDocumentUrls.filter(value => value === url)).toHaveLength(count + 1);
+      expect(view.state.doc.toString()).toBe('![[observation.pdf]]');
+    } finally { view.destroy(); }
+  });
+});

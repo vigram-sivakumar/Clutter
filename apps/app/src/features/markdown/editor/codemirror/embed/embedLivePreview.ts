@@ -33,7 +33,7 @@ import {
 import type { ResolveEmbedImage } from './embedImageResolution';
 import { classifyEmbedTargetExtension } from './embedTargetKind';
 import { UnknownEmbedWidget } from '../mediaPresentation/UnknownEmbedWidget';
-import { PdfEmbedWidget, type OnOpenPdfMenu, type OnPdfEmbedClick } from '../pdf/PdfEmbedWidget';
+import { PdfEmbedWidget, type GetCurrentPdfSource, type OnOpenPdfMenu, type OnPdfEmbedClick } from '../pdf/PdfEmbedWidget';
 import type { ResolveEmbedPdf } from '../pdf/embedPdfResolution';
 import { createPdfDocumentCache, type PdfDocumentCache } from '../pdf/pdfDocumentCache';
 import { NoteEmbedWidget, type OnOpenNoteEmbedMenu, type FoldStatePersistence } from './NoteEmbedWidget';
@@ -287,6 +287,13 @@ function buildDecorations(
   const ranges: Range<Decoration>[] = [];
   const atomicRanges: Range<Decoration>[] = [];
   const getCurrentSource = currentEmbedImageSource(getResolveEmbedImage);
+  const getCurrentPdfSource: GetCurrentPdfSource = (state, pos) => {
+    const node = findEmbedAt(state, pos);
+    if (!node || node.from !== pos) return null;
+    const match = embedSourceMatch(state, node);
+    const resolution = match && resolveEmbedMediaTarget(options, match)?.pdfResolution;
+    return resolution?.status === 'pdf' ? { ...resolution, to: node.to } : null;
+  };
 
   for (const { from, to } of view.visibleRanges) {
     syntaxTree(view.state).iterate({
@@ -364,7 +371,9 @@ function buildDecorations(
               getOnPdfEmbedClick,
               getOnOpenPdfMenu,
               pdfDocumentCache,
-              resolvePdfPresentation(resolveEmbedAliasFields(match.alias).tokens)
+              resolvePdfPresentation(resolveEmbedAliasFields(match.alias).tokens),
+              pdfResolution.resourceKey,
+              getCurrentPdfSource
             );
 
             if (baseUi.revealed) {

@@ -1,5 +1,5 @@
 import { markBlockRange } from '../blockRangeSelection';
-import { EditorSelection } from '@codemirror/state';
+import { EditorSelection, type EditorState } from '@codemirror/state';
 import { WidgetType, type EditorView } from '@codemirror/view';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
@@ -21,7 +21,7 @@ import { getAvailableViewerWidth } from '@features/pdf/pdfFitWidth';
 import { computeFitScale } from '@features/pdf/pdfZoom';
 
 import { removeEmbedAtWidget } from '../mediaPresentation/embedRemovalRange';
-import { setImageUiState, type ImageUiState } from '../image/imageUiState';
+import { getImageUiState, setImageUiState, type ImageUiState } from '../image/imageUiState';
 import { EDIT_ICON, renderInvalidEmbedCard } from '../mediaPresentation/invalidEmbedCard';
 import { EXPAND_ICON, MORE_ICON } from '../mediaPresentation/embedControlIcons';
 import type { PdfDocumentCache } from './pdfDocumentCache';
@@ -167,6 +167,13 @@ export type OnOpenPdfMenu = (params: OpenPdfMenuParams) => void;
  * the pill itself. Hidden entirely for a single-page document, matching
  * `PdfViewer`'s own convention for its page-nav group.
  */
+export type GetCurrentPdfSource = (state: EditorState, pos: number) => {
+  readonly url: string;
+  readonly resourceId: string;
+  readonly resourceKey?: string;
+  readonly to: number;
+} | null;
+
 export class PdfEmbedWidget extends WidgetType {
   constructor(
     readonly title: string,
@@ -183,7 +190,9 @@ export class PdfEmbedWidget extends WidgetType {
     /** Shared across every `PdfEmbedWidget` reconstruction for this editor — see `pdfDocumentCache.ts`'s own doc comment for why this exists (the reveal-toggle flicker fix) and why individual widgets never destroy the document themselves. */
     readonly docCache: PdfDocumentCache,
     /** Persisted width/alignment (resize milestone) — a PDF embed has no mode concept, unlike `ImageWidget`'s `presentation`. Defaulted so every pre-existing construction site keeps compiling unchanged. */
-    readonly presentation: PdfPresentation = { width: 11, alignment: 'left' }
+    readonly presentation: PdfPresentation = { width: 11, alignment: 'left' },
+    readonly resourceKey?: string,
+    readonly getCurrentSource?: GetCurrentPdfSource
   ) {
     super();
   }
@@ -197,6 +206,7 @@ export class PdfEmbedWidget extends WidgetType {
       this.url === other.url &&
       this.path === other.path &&
       this.resourceId === other.resourceId &&
+      this.resourceKey === other.resourceKey &&
       this.pos === other.pos &&
       this.to === other.to &&
       this.ui.revealed === other.ui.revealed &&
@@ -229,6 +239,7 @@ export class PdfEmbedWidget extends WidgetType {
       this.url !== from.url ||
       this.path !== from.path ||
       this.resourceId !== from.resourceId ||
+      this.resourceKey !== from.resourceKey ||
       this.pos !== from.pos ||
       this.ui.revealed !== from.ui.revealed
     ) {
@@ -428,6 +439,17 @@ export class PdfEmbedWidget extends WidgetType {
     // replacing `pageHost`'s content after a newer call already has.
     let renderToken = 0;
 
+    const liveTarget = () => {
+      if (destroyed || !view.contentDOM.contains(container)) return null;
+      const to = getCurrentTo();
+      if (this.getCurrentSource) {
+        const current = this.getCurrentSource(view.state, this.pos);
+        if (!current || current.url !== this.url || current.resourceId !== this.resourceId ||
+            current.resourceKey !== this.resourceKey || current.to !== to) return null;
+      }
+      return { to, ui: getImageUiState(view.state, this.pos, to) };
+    };
+
     const updateChrome = () => {
       pagination.hidden = !doc || numPages <= 1;
       pageIndicator.textContent = `${currentPage} / ${numPages}`;
@@ -440,14 +462,14 @@ export class PdfEmbedWidget extends WidgetType {
     };
 
     const renderCurrentPage = () => {
-      if (!doc) {
+      if (!doc || !liveTarget()) {
         return;
       }
       const token = ++renderToken;
       const pageNumber = currentPage;
 
       void doc.getPage(pageNumber).then((page) => {
-        if (destroyed || token !== renderToken) {
+        if (!liveTarget() || token !== renderToken) {
           return;
         }
         renderHandle?.cancel();
@@ -586,9 +608,10 @@ export class PdfEmbedWidget extends WidgetType {
       this.getOnPdfEmbedClick()?.(this.path);
     });
 
-    this.docCache.get(this.url).then(
+    const lease = this.docCache.acquire(this.url, this.resourceKey);
+    void lease.promise.then(
       (loadedDoc) => {
-        if (destroyed) {
+        if (!liveTarget()) {
           return;
         }
         doc = loadedDoc;
@@ -596,27 +619,28 @@ export class PdfEmbedWidget extends WidgetType {
         renderCurrentPage();
       },
       () => {
-        if (destroyed) {
-          return;
-        }
+        const target = liveTarget();
+        if (!target || target.ui.broken) return;
         // Same mechanism ImageWidget uses for a genuine `<img>` load
         // failure — a real, observed failure to load/parse this exact
         // PDF, dispatched through the shared `imageUiState` field so the
         // next decoration rebuild constructs this widget in its broken
         // state. Never a guess from the raw Markdown text.
         view.dispatch({
-          effects: setImageUiState.of({ pos: this.pos, to: this.to, state: { ...this.ui, broken: true } }),
+          effects: setImageUiState.of({ pos: this.pos, to: target.to, state: { ...target.ui, broken: true } }),
         });
       }
     );
 
     (container as HTMLElement & { [PDF_EMBED_DESTROY]?: () => void })[PDF_EMBED_DESTROY] = () => {
+      if (destroyed) return;
       destroyed = true;
+      renderToken++;
       renderHandle?.cancel();
       resizeObserver.disconnect();
-      // Deliberately does NOT destroy `doc` — it's owned by `docCache`,
-      // shared across every reconstruction of this same URL for this
-      // editor's lifetime. See pdfDocumentCache.ts's own doc comment.
+      doc = null;
+      // Render teardown precedes release; the cache owns shared documents.
+      lease.release();
     };
 
     return container;

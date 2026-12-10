@@ -4,7 +4,7 @@ import { getResourceDisplayName } from '@core/presentation/getResourceDisplayNam
 import type { ResolveEmbedPdf } from '@features/markdown/editor/codemirror/pdf/embedPdfResolution';
 import { resolveEmbedAliasFields } from '@features/markdown/editor/codemirror/mediaPresentation/mediaPresentationUpdate';
 
-import { resolveResourceEmbed } from './resolveResourceEmbed';
+import { resolveResourceEmbed, resourceContentKey } from './resolveResourceEmbed';
 
 /**
  * Composes `resolveResourceEmbed()` + a resolved file URL into the editor's
@@ -55,6 +55,7 @@ export function createEmbedPdfResolver(
     return {
       status: 'pdf',
       url: resolveResourceUrl(resource.path),
+      resourceKey: resourceContentKey(vault, resource),
       title: displayAlias ?? getResourceDisplayName(resource),
       // The vault-relative path exactly as written between the embed's own
       // `![[...]]` brackets — what the "Open" action hands back to the app

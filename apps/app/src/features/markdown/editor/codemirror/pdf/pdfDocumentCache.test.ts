@@ -14,8 +14,8 @@ describe('PDF document cache ownership', () => {
     const promise = new Promise(() => {});
     mock.open.mockReturnValue({ promise, destroy: mock.destroy });
     const cache = createPdfDocumentCache();
-    expect(cache.get('a.pdf')).toBe(promise);
-    expect(cache.get('a.pdf')).toBe(promise);
+    expect(cache.acquire('a.pdf').promise).toBe(promise);
+    expect(cache.acquire('a.pdf').promise).toBe(promise);
     expect(mock.open).toHaveBeenCalledTimes(1);
     cache.destroyAll();
     cache.destroyAll();
@@ -26,10 +26,10 @@ describe('PDF document cache ownership', () => {
     const promise = new Promise(() => {});
     mock.open.mockReturnValue({ promise, destroy: mock.destroy });
     const cache = createPdfDocumentCache();
-    cache.get('a.pdf');
+    cache.acquire('a.pdf');
     cache.destroyAll();
-    await expect(cache.get('a.pdf')).rejects.toThrow('PDF document cache has been destroyed');
-    await expect(cache.get('b.pdf')).rejects.toThrow('PDF document cache has been destroyed');
+    await expect(cache.acquire('a.pdf').promise).rejects.toThrow('PDF document cache has been destroyed');
+    await expect(cache.acquire('b.pdf').promise).rejects.toThrow('PDF document cache has been destroyed');
     cache.destroyAll();
     expect(mock.open).toHaveBeenCalledTimes(1);
     expect(mock.destroy).toHaveBeenCalledTimes(1);
@@ -40,7 +40,7 @@ describe('PDF document cache ownership', () => {
     const promise = new Promise((_resolve, fail) => { reject = fail; });
     mock.open.mockReturnValue({ promise, destroy: mock.destroy });
     const cache = createPdfDocumentCache();
-    const pending = cache.get('a.pdf');
+    const pending = cache.acquire('a.pdf').promise;
     cache.destroyAll();
     reject(new Error('cancelled'));
     await expect(pending).rejects.toThrow('cancelled');
@@ -53,11 +53,65 @@ describe('PDF document cache ownership', () => {
     mock.open.mockReturnValueOnce({ promise: failure, destroy: mock.destroy })
       .mockReturnValueOnce({ promise: recovered, destroy: mock.destroy });
     const cache = createPdfDocumentCache();
-    await expect(cache.get('a.pdf')).rejects.toThrow('bad pdf');
-    await expect(cache.get('a.pdf')).resolves.toEqual({ numPages: 1 });
+    await expect(cache.acquire('a.pdf').promise).rejects.toThrow('bad pdf');
+    await expect(cache.acquire('a.pdf').promise).resolves.toEqual({ numPages: 1 });
     expect(mock.open).toHaveBeenCalledTimes(2);
     expect(mock.destroy).toHaveBeenCalledTimes(1);
     cache.destroyAll();
     expect(mock.destroy).toHaveBeenCalledTimes(2);
+  });
+});
+
+
+describe('PDF resource generations', () => {
+  it('shares current identity and retires a superseded generation only after its final lease', () => {
+    const oldDestroy = vi.fn().mockResolvedValue(undefined);
+    const newDestroy = vi.fn().mockResolvedValue(undefined);
+    const oldPromise = new Promise(() => {});
+    const newPromise = new Promise(() => {});
+    mock.open.mockReturnValueOnce({ promise: oldPromise, destroy: oldDestroy })
+      .mockReturnValueOnce({ promise: newPromise, destroy: newDestroy });
+    const cache = createPdfDocumentCache();
+    const a = cache.acquire('a.pdf', 'a:0');
+    const b = cache.acquire('a.pdf', 'a:0');
+    expect(a.promise).toBe(b.promise);
+    const next = cache.acquire('a.pdf', 'a:1');
+    expect(next.promise).toBe(newPromise);
+    expect(oldDestroy).not.toHaveBeenCalled();
+    a.release();
+    a.release();
+    expect(oldDestroy).not.toHaveBeenCalled();
+    b.release();
+    expect(oldDestroy).toHaveBeenCalledTimes(1);
+    next.release();
+    const remounted = cache.acquire('a.pdf', 'a:1');
+    expect(remounted.promise).toBe(newPromise);
+    expect(mock.open).toHaveBeenCalledTimes(2);
+    remounted.release();
+    cache.destroyAll();
+    expect(oldDestroy).toHaveBeenCalledTimes(1);
+    expect(newDestroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('destroys an idle previous generation immediately and all live generations at teardown', () => {
+    const firstDestroy = vi.fn().mockResolvedValue(undefined);
+    const secondDestroy = vi.fn().mockResolvedValue(undefined);
+    const thirdDestroy = vi.fn().mockResolvedValue(undefined);
+    const promise = new Promise(() => {});
+    mock.open.mockReturnValueOnce({ promise, destroy: firstDestroy })
+      .mockReturnValueOnce({ promise, destroy: secondDestroy })
+      .mockReturnValueOnce({ promise, destroy: thirdDestroy });
+    const cache = createPdfDocumentCache();
+    cache.acquire('a.pdf', 'a:0').release();
+    const second = cache.acquire('a.pdf', 'a:1');
+    expect(firstDestroy).toHaveBeenCalledTimes(1);
+    const third = cache.acquire('a.pdf', 'a:2');
+    expect(secondDestroy).not.toHaveBeenCalled();
+    cache.destroyAll();
+    second.release();
+    third.release();
+    expect(firstDestroy).toHaveBeenCalledTimes(1);
+    expect(secondDestroy).toHaveBeenCalledTimes(1);
+    expect(thirdDestroy).toHaveBeenCalledTimes(1);
   });
 });

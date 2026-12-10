@@ -51,6 +51,7 @@ describe('createEmbedPdfResolver — pdf resources', () => {
     expect(resolveResourceUrl).toHaveBeenCalledWith(`${ROOT}/document.pdf`);
     expect(result).toEqual({
       status: 'pdf',
+      resourceKey: JSON.stringify(['r1', 0]),
       url: 'app://vault/document.pdf',
       title: 'document',
       path: 'document.pdf',
@@ -67,6 +68,7 @@ describe('createEmbedPdfResolver — pdf resources', () => {
 
     expect(result).toEqual({
       status: 'pdf',
+      resourceKey: JSON.stringify(['r1', 0]),
       url: 'app://vault/Documents/Leadership%20workshop.pdf',
       title: 'Leadership workshop',
       path: 'Documents/Leadership workshop.pdf',
@@ -143,6 +145,18 @@ describe('createEmbedPdfResolver — unresolved', () => {
 });
 
 describe('createEmbedPdfResolver — lifecycle (rename/move/delete/restore)', () => {
+  it('publishes a new resource key for a same-path observation', () => {
+    const resource = makeResource('r1', ROOT + '/document.pdf');
+    const vault = makeVault([resource]);
+    const resolve = createEmbedPdfResolver(vault, () => 'app://vault/document.pdf');
+    const before = resolve('document.pdf', null);
+    vault.updateResourceMetadata('r1', undefined, true);
+    const after = resolve('document.pdf', null);
+    if (before.status !== 'pdf' || after.status !== 'pdf') throw new Error('expected PDF');
+    expect(after.url).toBe(before.url);
+    expect(after.resourceId).toBe(before.resourceId);
+    expect(after.resourceKey).not.toBe(before.resourceKey);
+  });
   it('rename: an embed pointing at the old path becomes unresolved once the resource is renamed in Vault', () => {
     const resource = makeResource('r1', `${ROOT}/document.pdf`);
     const vault = makeVault([resource]);
