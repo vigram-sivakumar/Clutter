@@ -42,6 +42,7 @@ import { semanticBlockSelection } from './semanticBlockSelection';
 import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticSelectionTransition } from './semanticBlockHistory';
+import { semanticHistoryProof, semanticReplayIntent } from './semanticHistoryIntent';
 import { obstructedRootTextCaret, planRootCaretRepair } from './rootCaretAdmission';
 import { registerOverlayFocusScope, overlayFocusScopeForTarget } from '@components/overlay/overlayFocusScope';
 import { attachTableOutsideClickHandling } from '../table/tableOutsideClick';
@@ -3968,5 +3969,67 @@ describe('native range endpoint admission and keyboard provenance', () => {
     view.dispatch({ selection: { anchor: 1, head: from + 3 }, userEvent: 'select', scrollIntoView: true });
     expect(inSemanticBlockMode(view.state)).toBe(false);
     expect(planRootCaretRepair(view.state)?.main.eq(EditorSelection.range(1, from))).toBe(true);
+  });
+});
+
+describe('semantic history replay intent admission', () => {
+  it('distinguishes exact semantic proof, native intent, missing proof and ambiguous records', () => {
+    const view = mount('First\nSecond\nThird');
+    const selection = EditorSelection.create([
+      EditorSelection.range(5, 0), EditorSelection.range(13, 18),
+    ], 1);
+    const proof = semanticHistoryProof(view.state, selection);
+    expect(proof).toHaveLength(2);
+    const replay = (effects: StateEffect<unknown>[]) => view.state.update({
+      selection, effects, userEvent: 'undo', filter: false,
+    });
+    const exact = semanticSelectionTransition.of({ before: null, after: selection, afterProof: proof });
+    const tr = replay([exact]);
+    expect(semanticReplayIntent(tr).kind).toBe('semantic');
+    expect(inSemanticBlockMode(tr.state)).toBe(true);
+    expect(tr.state.selection.eq(selection)).toBe(true);
+    const native = replay([semanticSelectionTransition.of({ before: selection, after: null })]);
+    expect(semanticReplayIntent(native).kind).toBe('native');
+    expect(inSemanticBlockMode(native.state)).toBe(false);
+    const missing = replay([semanticSelectionTransition.of({ before: null, after: selection })]);
+    expect(semanticReplayIntent(missing).kind).toBe('invalid');
+    expect(inSemanticBlockMode(missing.state)).toBe(false);
+    const ambiguous = replay([exact, exact]);
+    expect(semanticReplayIntent(ambiguous).kind).toBe('invalid');
+    expect(inSemanticBlockMode(ambiguous.state)).toBe(false);
+  });
+
+  it('preserves disjoint reverse semantic selection across repeated delete undo and redo', () => {
+    const doc = 'First\nSecond\nThird\nFourth';
+    const view = mount(doc);
+    const selection = EditorSelection.create([
+      EditorSelection.range(5, 0), EditorSelection.range(18, 13),
+    ], 1);
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    const deleted = view.state.doc.toString();
+    expect(deleted).toBe('Second\nFourth');
+    for (let i = 0; i < 3; i++) {
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+      expect(redo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(deleted);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(view.state.selection.main.empty).toBe(true);
+      expect(view.dom.dataset.semanticBlockPaint).toBe('native');
+    }
+    expect(undoDepth(view.state)).toBe(1);
+  });
+
+  it('does not convert an intentionally native replay range into a caret', () => {
+    const view = mount('First\nSecond');
+    const selection = EditorSelection.single(4, 1);
+    view.dispatch({ selection, effects: semanticSelectionTransition.of({ before: null, after: null }),
+      userEvent: 'undo', filter: false });
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
   });
 });
