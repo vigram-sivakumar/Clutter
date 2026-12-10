@@ -3,11 +3,10 @@ import { EditorView, layer, RectangleMarker } from '@codemirror/view';
 import type { EditorState, Extension } from '@codemirror/state';
 import { docRelativeBase } from '../fencedCode/fencedCodeBlockGeometry';
 import { semanticBlockBounds } from './semanticBlockGeometry';
+import { isReplacementBlockKind } from '../blockOwnership/sourceBlockPartition';
 import { inSemanticBlockMode, semanticBlockMode } from './semanticBlockMode';
 import { selectedSemanticBlocks } from './semanticBlockRanges';
 import './semanticBlockPaint.css';
-
-const WIDGET_KINDS = new Set(['Table', 'Embed', 'Image']);
 
 /** Semantic intent owns the paint for its entire lifetime. Encountering
  * an embedded widget must never switch the other selected units back
@@ -29,7 +28,7 @@ function markers(view: EditorView): RectangleMarker[] {
     if (!view.visibleRanges.some(range => block.from === block.to
       ? range.from <= block.from && range.to >= block.to
       : range.from < block.to && range.to > block.from)) continue;
-    if (WIDGET_KINDS.has(block.kind) && widgets.some(element =>
+    if (isReplacementBlockKind(block.kind) && widgets.some(element =>
       Number(element.dataset.blockRangeFrom) < block.to &&
       Number(element.dataset.blockRangeTo) > block.from)) continue;
     const { top, bottom } = semanticBlockBounds(view, block);

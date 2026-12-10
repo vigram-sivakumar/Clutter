@@ -14,6 +14,13 @@ export interface SemanticBlockRange {
   readonly kind: string;
 }
 
+/** Canonical kinds that may be projected as root replacement widgets.
+ * This is eligibility only: actual projection, hit and source proof stay
+ * with the existing view owners. Fences retain native text geometry. */
+export function isReplacementBlockKind(kind: string): kind is 'Table' | 'Embed' | 'Image' {
+  return kind === 'Table' || kind === 'Embed' || kind === 'Image';
+}
+
 const ROOT_KINDS = new Set([
   'Paragraph', 'ATXHeading1', 'ATXHeading2', 'ATXHeading3',
   'ATXHeading4', 'ATXHeading5', 'ATXHeading6', 'SetextHeading1',

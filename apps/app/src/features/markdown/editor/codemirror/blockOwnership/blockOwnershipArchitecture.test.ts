@@ -25,6 +25,15 @@ describe('document block ownership layering', () => {
     }
   });
 
+  it('uses one replacement-kind fact for geometry, paint and pointer admission', () => {
+    for (const name of ['semanticBlockGeometry', 'semanticBlockPaint', 'semanticBlockMouseSelection']) {
+      const source = code('../semanticBlockSelection/' + name + '.ts');
+      expect(source).toContain('blockOwnership/sourceBlockPartition');
+      expect(source).toContain('isReplacementBlockKind(');
+      expect(source).not.toMatch(/new Set\(\s*\[\s*['"]Table['"]\s*,\s*['"]Embed['"]\s*,\s*['"]Image['"]/);
+    }
+  });
+
   it('uses shared protected list endpoints and existing clipboard owner', () => {
     for (const path of ['../list/listItemDescendantRange.ts', '../enter/markdownEnterKeymap.ts', '../paste/pasteContext.ts', '../highlight/separatorScope.ts']) {
       expect(code(path)).toContain('ownedListEndLine');

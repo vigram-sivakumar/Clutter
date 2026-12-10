@@ -7,6 +7,7 @@ import { TABLE_CONTROL_SELECTOR } from '../table/tableControlTargets';
 import { findVerticalScrollAncestor } from '../selectionDragScroll';
 import { advanceVerticalDragScroll, visibleUsableScrollBounds, createDragFrameLoop, createDragScrollIntent, isPageMarqueeBackground, marqueePaintBounds } from '@shared/interaction';
 import { semanticBlockBounds } from './semanticBlockGeometry';
+import { isReplacementBlockKind } from '../blockOwnership/sourceBlockPartition';
 import { concealedMediaSource } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { focusEditorAtPoint } from '../editorBottomClick';
@@ -14,7 +15,6 @@ import { applySemanticSelection, inSemanticBlockMode, leaveSemanticBlockMode, to
 import { focusEditorIfNeeded } from '../editorFocus';
 import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, atomicBlockForSource, type SemanticBlockRange } from './semanticBlockRanges';
 
-const ATOMIC = new Set(['Table', 'Embed', 'Image']);
 // A media resize handle is a non-button gesture owner. Classify it
 // alongside buttons in both native and structural pointer admission.
 const INTERACTIVE_CONTROLS = 'button, a, input, textarea, select, [role="button"], .cm-media-control, .cm-pdf-control, .cm-fold-toggle, .cm-media-resize-handle';
@@ -161,7 +161,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     // media line owns an atomic click. Table frame/cell gestures remain
     // with the table controller; fenced code stays native.
     const block = mediaBlock ?? (ownedLine && alignedBlock &&
-      !ATOMIC.has(alignedBlock.kind) ? alignedBlock : null);
+      !isReplacementBlockKind(alignedBlock.kind) ? alignedBlock : null);
     // Blank source lines may start a structural sweep, but a stationary
     // click must enter text editing, even when that line is already selected.
     const clickSelect = !!mediaBlock;
@@ -172,7 +172,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const bottomPadding = target === page && !!body &&
       event.clientY >= body.getBoundingClientRect().bottom;
     const clickFocus = (inRoot || target === host || target === body || bottomPadding) &&
-      !(alignedBlock && ATOMIC.has(alignedBlock.kind) && !mediaBlock);
+      !(alignedBlock && isReplacementBlockKind(alignedBlock.kind) && !mediaBlock);
     // Newly admitted header/section wrappers may initiate a drag, but a
     // stationary press there must not move the editor caret or dismiss
     // its selection. Existing body and bare header click rules remain.

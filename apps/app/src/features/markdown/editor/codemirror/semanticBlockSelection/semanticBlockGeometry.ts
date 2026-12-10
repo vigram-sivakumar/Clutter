@@ -1,16 +1,14 @@
 import { BlockType, type BlockInfo, type EditorView } from '@codemirror/view';
 import { textBlock } from '../fencedCode/fencedCodeBlockGeometry';
-import type { SemanticBlockRange } from './semanticBlockRanges';
+import { isReplacementBlockKind, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 
 /** A canonical source unit's measured vertical extent, shared by paint
  * and sweep hit testing. A composite line may include zero-width
  * separator widgets; those never own source or expand the edge.
  * Rendered atom replacements can instead own an actual nonempty range.
  */
-const REPLACED_KINDS = new Set(['Table', 'Embed', 'Image']);
-
 function ownedPart(line: BlockInfo, unit: SemanticBlockRange): BlockInfo {
-  if (REPLACED_KINDS.has(unit.kind) && Array.isArray(line.type)) {
+  if (isReplacementBlockKind(unit.kind) && Array.isArray(line.type)) {
     const replacement = line.type.find(part => part.type !== BlockType.Text &&
       part.from < part.to && part.from < unit.to && part.to > unit.from);
     if (replacement) return replacement;
