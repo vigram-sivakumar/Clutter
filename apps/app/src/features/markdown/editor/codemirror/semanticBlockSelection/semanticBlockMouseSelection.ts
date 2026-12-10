@@ -5,7 +5,7 @@ import { hasOpenOverlay } from '../../../../../components/overlay/hooks/useEscap
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { TABLE_CONTROL_SELECTOR } from '../table/tableControlTargets';
 import { findVerticalScrollAncestor, visibleScrollBounds } from '../selectionDragScroll';
-import { autoScrollSpeed } from '@shared/interaction';
+import { autoScrollSpeed, scrollViewportBounds } from '@shared/interaction';
 import { semanticBlockBounds } from './semanticBlockGeometry';
 import { concealedMediaSource } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
@@ -286,8 +286,9 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       // the pointer remains in viewport coordinates. Clip only paint;
       // the existing document sweep is still the selection authority.
       const scope = page ?? scrollport;
-      const bounds = scope ? visibleScrollBounds(scope.getBoundingClientRect(),
-        scope.clientWidth, scope.clientHeight, win.innerWidth, win.innerHeight) : null;
+      const usable = scope ? scrollViewportBounds(scope) : null;
+      const bounds = usable ? visibleScrollBounds(usable, usable.right - usable.left,
+        usable.bottom - usable.top, win.innerWidth, win.innerHeight) : null;
       const clip = bounds ?? { left: 0, top: 0, right: win.innerWidth, bottom: win.innerHeight };
       const startY = origin + view.documentTop;
       const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -332,8 +333,9 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       // A promoted native drag uses CM6's existing autoscroll; never
       // start a second scroll/selection owner for the same gesture.
       if (!native && this.dragging && scrollport) {
-        const bounds = visibleScrollBounds(scrollport.getBoundingClientRect(),
-          scrollport.clientWidth, scrollport.clientHeight, win.innerWidth, win.innerHeight);
+        const usable = scrollViewportBounds(scrollport);
+        const bounds = visibleScrollBounds(usable, usable.right - usable.left,
+          usable.bottom - usable.top, win.innerWidth, win.innerHeight);
         if (bounds) {
           const dy = autoScrollSpeed({ x, y }, bounds);
           if (dy) {

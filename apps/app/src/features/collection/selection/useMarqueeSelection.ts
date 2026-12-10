@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 
 import {
   createDragAutoScroller,
+  scrollViewportBounds,
   DRAG_THRESHOLD_PX,
   findScrollContainer,
   isMultiSelectToggleClick,
@@ -128,7 +129,7 @@ export function useMarqueeSelection(selection: CollectionSelection): {
       };
 
       // Drawn only inside the scrolling area; hit-tested on its full extent.
-      const view = scroller?.getBoundingClientRect();
+      const view = scroller ? scrollViewportBounds(scroller) : null;
       const drawn: Box = view
         ? {
             left: Math.max(box.left, view.left),

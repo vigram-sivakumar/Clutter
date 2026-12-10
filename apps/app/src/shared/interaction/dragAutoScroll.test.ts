@@ -13,9 +13,9 @@ import {
 const RECT = { top: 100, bottom: 500, left: 0, right: 260 };
 
 describe('autoScrollSpeed', () => {
-  it('starts at 3px and ramps linearly to 16px in both directions', () => {
-    expect(AUTO_SCROLL_MIN_SPEED).toBe(3);
-    for (const [distance, speed] of [[96,0],[95,3],[72,6],[48,10],[24,13],[0,16],[-24,16]] as const) {
+  it('starts at 8px and ramps linearly to 24px in both directions', () => {
+    expect(AUTO_SCROLL_MIN_SPEED).toBe(8);
+    for (const [distance, speed] of [[96,0],[95,8],[72,12],[48,16],[24,20],[0,24],[-24,24]] as const) {
       expect(autoScrollSpeed({x:100,y:RECT.bottom-distance},RECT)).toBe(speed);
       expect(autoScrollSpeed({x:100,y:RECT.top+distance},RECT)).toBe(speed === 0 ? 0 : -speed);
     }
@@ -26,7 +26,7 @@ describe('autoScrollSpeed', () => {
     expect(autoScrollSpeed({ x: 100, y: 405 }, RECT)).toBeGreaterThan(0);
     expect(autoScrollSpeed({ x: 100, y: 420 }, RECT)).toBeGreaterThan(0);
     expect(autoScrollSpeed({ x: 100, y: 180 }, RECT)).toBeLessThan(0);
-    expect(autoScrollSpeed({ x: 100, y: 500 }, RECT)).toBe(16);
+    expect(autoScrollSpeed({ x: 100, y: 500 }, RECT)).toBe(24);
   });
 
   it('is zero in the middle of the container and outside the edge zones', () => {
@@ -230,5 +230,20 @@ describe('createDragAutoScroller', () => {
     frames(5);
     expect(scrollTop).toBe(before);
     scroller.stop();
+  });
+});
+
+// The shared loop must activate at the usable bottom, not the physical fade edge.
+describe('fade-aware shared drag scroll', () => {
+  it('activates earlier using the unobscured boundary', () => {
+    vi.useFakeTimers();
+    const scroller = document.createElement('div');
+    scroller.setAttribute('data-scroll-viewport', '');
+    scroller.style.setProperty('--scroll-viewport-bottom-inset', '48px');
+    scroller.getBoundingClientRect = () => ({ ...RECT, x: 0, y: 100, width: 260, height: 400, toJSON: () => ({}) });
+    const onScrolled = vi.fn();
+    const loop = createDragAutoScroller(scroller, () => ({x:100,y:380}), onScrolled);
+    try { loop.poke(); vi.advanceTimersByTime(17); expect(scroller.scrollTop).toBeGreaterThan(0); expect(onScrolled).toHaveBeenCalled(); }
+    finally { loop.stop(); vi.useRealTimers(); }
   });
 });

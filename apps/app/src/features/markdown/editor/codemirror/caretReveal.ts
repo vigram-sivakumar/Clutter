@@ -1,6 +1,7 @@
 import { StateEffect } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { findVerticalScrollAncestor } from './selectionDragScroll';
+import { scrollViewportBounds } from '@shared/interaction';
 
 export type RevealDirection = 'forward' | 'backward';
 export interface RevealBounds { readonly start: number; readonly end: number }
@@ -63,7 +64,7 @@ export function revealSelectedCell(root: EditorView, host: HTMLElement, isCurren
       const rect = (host.closest('td, th') ?? host).getBoundingClientRect();
       const targetY = vertical(rect);
       const targetX = { start: rect.left, end: rect.right };
-      const y = page ? clientBounds(page, 'y') : null;
+      const y = page ? vertical(scrollViewportBounds(page)) : null;
       const x = port ? clientBounds(port, 'x') : null;
       return {
         page, port,

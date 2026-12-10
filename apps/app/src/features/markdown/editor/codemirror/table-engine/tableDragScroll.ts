@@ -1,6 +1,6 @@
 export { edgeScroll, visibleScrollBounds, dragScrollTarget } from '../selectionDragScroll';
 
-import { autoScrollSpeed } from '@shared/interaction';
+import { autoScrollSpeed, scrollViewportBounds } from '@shared/interaction';
 import { findVerticalScrollAncestor, visibleScrollBounds } from '../selectionDragScroll';
 
 /** The root page owns vertical scrolling; the table owns horizontal overflow. */
@@ -12,9 +12,8 @@ export function tableSelectionPage(widget: HTMLElement): HTMLElement | null {
 export function tablePageBounds(page: HTMLElement) {
   const win = page.ownerDocument.defaultView;
   if (!win) return null;
-  const rect = page.getBoundingClientRect();
-  return visibleScrollBounds({ left: rect.left + page.clientLeft, top: rect.top + page.clientTop },
-    page.clientWidth, page.clientHeight, win.innerWidth, win.innerHeight);
+  const bounds = scrollViewportBounds(page);
+  return visibleScrollBounds(bounds, bounds.right - bounds.left, bounds.bottom - bounds.top, win.innerWidth, win.innerHeight);
 }
 
 /** Share the app-wide vertical speed policy. Stop at the last row instead

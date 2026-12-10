@@ -1,4 +1,5 @@
 .view {
+  --sidebar-bottom-fade-height: 36px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -14,12 +15,13 @@
   padding-inline: var(--sidebar-padding-inline);
 }
 .view--content {
+  --scroll-viewport-bottom-inset: var(--sidebar-bottom-fade-height);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
   gap: var(--space-8);
   padding-inline: var(--sidebar-padding-inline);
-  padding-bottom: 36px;
+  padding-bottom: var(--sidebar-bottom-fade-height);
 }
 
 .view--navigation .section--expanded {
@@ -33,7 +35,7 @@
   left: var(--sidebar-padding-inline);
   right: var(--sidebar-padding-inline);
   bottom: 0;
-  height: 36px;
+  height: var(--sidebar-bottom-fade-height);
   pointer-events: none;
   background: var(--surface-secondary);
   -webkit-mask-image: var(--scroll-fade-mask);

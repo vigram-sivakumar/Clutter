@@ -1,3 +1,5 @@
+import { scrollViewportBounds } from './scrollViewportBounds';
+
 /**
  * Edge auto-scrolling for a drag: while the pointer rests near the top or bottom of a scrollable area,
  * the area scrolls toward it, faster the closer the pointer is to (or beyond) the edge.
@@ -20,9 +22,9 @@ export function findScrollContainer(from: HTMLElement): HTMLElement | null {
 /** How close to an edge (px, at most a quarter of the visible height) the pointer starts scrolling. */
 export const AUTO_SCROLL_EDGE_ZONE_PX = 96;
 /** Scroll speed at the edge, in px per 60 Hz frame. */
-export const AUTO_SCROLL_MAX_SPEED = 16;
-/** Responsive start inside the active zone, without increasing the edge cap. */
-export const AUTO_SCROLL_MIN_SPEED = 3;
+export const AUTO_SCROLL_MAX_SPEED = 24;
+/** Responsive start inside the active zone. */
+export const AUTO_SCROLL_MIN_SPEED = 8;
 
 /**
  * Signed px per 60 Hz frame for a pointer at `pointer` over `rect` (the container's visible bounds): negative
@@ -87,7 +89,7 @@ export function createDragAutoScroller(
     const under = document.elementFromPoint?.(pointer.x, pointer.y) ?? null;
     const ordered = under ? [...candidates.filter((c) => c.contains(under)), ...candidates.filter((c) => !c.contains(under))] : candidates;
     for (const container of ordered) {
-      const speed = autoScrollSpeed(pointer, container.getBoundingClientRect());
+      const speed = autoScrollSpeed(pointer, scrollViewportBounds(container));
       if (speed !== 0) {
         return { container, speed };
       }

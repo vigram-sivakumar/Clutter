@@ -489,7 +489,7 @@ export function Page({
           onNavigateBack={onNavigateBack}
           onNavigateForward={onNavigateForward}
         />
-        <div className="page__content" ref={contentRef}>
+        <div className="page__content" ref={contentRef} data-scroll-viewport="">
           {banner && <PageBanner {...banner} layout={hasAboveCover ? 'inset' : 'full-width'} />}
           {coverLayout === 'above' && cover}
           <header className="page__header">
