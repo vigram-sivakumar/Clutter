@@ -47,9 +47,12 @@ function ownsRootInput(view: EditorView): boolean {
 
 const escape: Command = view => {
   if (!ownsRootInput(view)) return false;
-  return inSemanticBlockMode(view.state)
-    ? leaveSemanticBlockMode(view)
-    : enterSemanticBlockMode(view);
+  if (!inSemanticBlockMode(view.state)) return enterSemanticBlockMode(view);
+  // Escape dismisses selection, not resumes editing. CM6 retains a
+  // safe internal position, but no visible caret or active text focus.
+  const dismissed = leaveSemanticBlockMode(view);
+  if (dismissed && !inSemanticBlockMode(view.state) && view.hasFocus) view.contentDOM.blur();
+  return dismissed;
 };
 
 function whenActive(command: Command): Command {
