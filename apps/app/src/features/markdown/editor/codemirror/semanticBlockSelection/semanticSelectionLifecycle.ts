@@ -1,6 +1,7 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { StateEffect, Transaction, type Transaction as EditorTransaction } from '@codemirror/state';
 import { selectedSemanticBlocks } from './semanticBlockRanges';
+import { admitsNativeSemanticReplay } from './semanticHistoryIntent';
 
 /** Intent only; native EditorSelection is the sole range store.
  * Keep the established effect identity/shape for existing producers and
@@ -16,10 +17,13 @@ export type SelectionLifecycleDecision = 'inactive' | 'enter' | 'preserve' | 're
  * than guess identity from a coincidentally canonical mapped range.
  */
 export function selectionLifecycleDecision(active: boolean, tr: EditorTransaction): SelectionLifecycleDecision {
-  // Native history can carry legacy boolean effects and bypass filters.
-  // A replayed source edit never enters semantic mode from that flag;
-  // the exact, source-proven paired history owner re-admits it afterward.
-  if (tr.docChanged && (tr.isUserEvent('undo') || tr.isUserEvent('redo'))) return 'exit';
+  // Native history bypasses filters. Only the exact paired source proof
+  // can admit semantic intent during replay; legacy boolean effects and
+  // whole-looking native ranges are not authority. A mismatched native
+  // range may be restored later by the existing history reconciliation.
+  if (tr.isUserEvent('undo') || tr.isUserEvent('redo')) {
+    return admitsNativeSemanticReplay(tr) ? (active ? 'remap' : 'enter') : 'exit';
+  }
   let explicit: boolean | undefined;
   for (const effect of tr.effects) {
     if (effect.is(setSemanticBlockMode)) explicit = effect.value;

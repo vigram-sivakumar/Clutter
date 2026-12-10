@@ -9,6 +9,7 @@ import {
 } from './semanticBlockMode';
 import { semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, toggleSemanticBlock } from './semanticBlockRanges';
 import { planSemanticBlockOperation } from './semanticBlockOperations';
+import { planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 
 function parsed(doc: string) {
   const state = EditorState.create({
@@ -98,7 +99,7 @@ describe('semantic block mode and operation contracts (portable candidate)', () 
   it('adds only a necessary Markdown separator to duplicate a table', () => {
     const table = '| A | B |\n| --- | --- |\n| x | y |';
     const duplicate = planSemanticBlockOperation(select(parsed(table), 0), 'duplicate');
-    expect(duplicate?.newDoc.toString()).toBe(table + '\n\n' + table);
+    expect(duplicate?.newDoc.toString()).toBe(table + '\n\n' + table + '\n');
     expect(duplicate && selectedSemanticBlocks(duplicate.state)?.map(unit => unit.kind)).toEqual(['Table']);
   });
 
@@ -203,5 +204,54 @@ describe('central semantic selection lifecycle', () => {
       const tr = active.update({ changes: { from: 0, to: 3, insert: 'X' }, userEvent });
       expect(unclaimedMutationPolicy(tr)).toBe('refuse');
     }
+  });
+});
+
+describe('terminal editable line ownership', () => {
+  const atoms = [
+    '![[Missing]]', '![[file.pdf]]', '![alt](https://example.test/a.png)',
+    '```js\ncode\n```', '| A | B |\n| --- | --- |\n| x | y |',
+  ];
+  it.each(atoms)('adds exactly one source line after %s and is idempotent', atom => {
+    const state = parsed(atom);
+    const terminal = planTerminalEditableLine(state, state.changes([]));
+    expect(terminal?.addedTrailingLine).toBe(true);
+    expect(terminal?.preview.doc.toString()).toBe(atom + '\n');
+    const next = terminal!.preview;
+    const repeat = planTerminalEditableLine(next, next.changes([]));
+    expect(repeat?.addedTrailingLine).toBe(false);
+    expect(repeat?.changes.empty).toBe(true);
+    expect(requiredTerminalEditableLine(next)?.from).toBe(next.doc.length);
+  });
+
+  it.each(atoms)('duplicates a terminal atom without selecting the generated blank: %s', atom => {
+    const state = select(parsed(atom), 0);
+    const tr = planSemanticBlockOperation(state, 'duplicate');
+    expect(tr).not.toBeNull();
+    expect(tr!.newDoc.toString().endsWith(atom + '\n')).toBe(true);
+    expect(selectedSemanticBlocks(tr!.state)?.map(unit => tr!.state.sliceDoc(unit.from, unit.to))).toEqual([atom]);
+    expect(requiredTerminalEditableLine(tr!.state)?.from).toBe(tr!.newDoc.length);
+    expect(planSemanticBlockOperation(tr!.state, 'moveDown')).toBeNull();
+  });
+
+  it.each(atoms)('moves an atom to EOF but cannot swap across the sole trailing blank: %s', atom => {
+    const gap = atom.startsWith('|') ? '\n\n' : '\n';
+    const state = select(parsed(atom + gap + 'After'), 0);
+    const tr = planSemanticBlockOperation(state, 'moveDown');
+    expect(tr?.newDoc.toString()).toBe('After' + gap + atom + '\n');
+    expect(planSemanticBlockOperation(tr!.state, 'moveDown')).toBeNull();
+    expect(semanticBlockSpan(tr!.state, tr!.newDoc.length, tr!.newDoc.length)).toBeNull();
+    expect(allSemanticSelection(tr!.state)?.main.to).toBe(tr!.newDoc.length - 1);
+  });
+
+  it('keeps intentional additional blanks and unfinished fences unchanged', () => {
+    for (const doc of ['Text', '', '![[Missing]]\n\n', '![[Missing]]\n  ', '```js\ncode']) {
+      const state = parsed(doc);
+      const plan = planTerminalEditableLine(state, state.changes([]));
+      expect(plan?.preview.doc.toString()).toBe(doc);
+      expect(plan?.addedTrailingLine).toBe(false);
+    }
+    expect(requiredTerminalEditableLine(parsed('![[Missing]]\n\n'))?.from).toBe('![[Missing]]\n\n'.length);
+    expect(requiredTerminalEditableLine(parsed('![[Missing]]\n  '))).not.toBeNull();
   });
 });

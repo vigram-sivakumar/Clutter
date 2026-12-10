@@ -5,7 +5,7 @@ import { syntaxTree } from '@codemirror/language';
 import { isStandaloneEmbed } from './embedBlockBoundaries';
 import { exactMediaDeletionRanges, exactMediaSelectionMembers, isExactMediaSourceRange } from '../mediaPresentation/embedRemovalRange';
 import { atomicBlockForSource, intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
-import { embedCompletionPresentation } from '../image/imageUiState';
+import { embedCompletionPresentation, validEmbedCompletionPresentation } from '../image/imageUiState';
 import { findEmbedAt } from './embedEngagement';
 import { EditorSelection, Prec, StateEffect, StateField, type Extension } from '@codemirror/state';
 
@@ -30,7 +30,7 @@ export const embedObjectSelectionField = StateField.define<EmbedObjectSelection 
       if (effect.is(embedCompletionPresentation) &&
           (transaction.isUserEvent('undo') || transaction.isUserEvent('redo'))) {
         next = null;
-        if (effect.value.mode === 'selected') {
+        if (effect.value.mode === 'selected' && validEmbedCompletionPresentation(transaction.state, effect.value)) {
           const { from, to } = effect.value;
           const node = findEmbedAt(transaction.state, from);
           if (node?.from === from && node.to === to && isStandaloneEmbed(transaction.state, node) &&

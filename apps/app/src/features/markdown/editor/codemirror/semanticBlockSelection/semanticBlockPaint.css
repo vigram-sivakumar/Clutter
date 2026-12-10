@@ -22,6 +22,20 @@
   pointer-events: none;
 }
 
+/* One resolved visual surface per root media box. Keep all values
+ * local to the widget: an embedded editor must not inherit its parent's
+ * width compensation. Both permanent paint and the selection halo use
+ * the same edge distances; layout, hit testing and controls stay owned
+ * by the existing widget. */
+.cm-editor[data-semantic-block-paint]
+  > .cm-scroller > .cm-content > .cm-line > .cm-media-block {
+  --md-local-card-overhang: 0px;
+  --md-local-card-start-reserve: 0px;
+  --md-local-card-end-reserve: 0px;
+  --md-local-card-surface-start: calc(var(--md-local-card-overhang) + var(--md-local-card-start-reserve));
+  --md-local-card-surface-end: calc(var(--md-local-card-overhang) + var(--md-local-card-end-reserve));
+}
+
 /* Card backgrounds already have their own non-interactive ::before.
  * Extend the surface only in the root semantic-capable editor, in both
  * selected and unselected states. Do not widen CM6's measured widget or
@@ -60,8 +74,8 @@
 .cm-editor[data-semantic-block-paint]
   > .cm-scroller > .cm-content > .cm-line > .cm-image-container[data-media-width-default] {
   --md-local-card-overhang: var(--md-block-card-overhang);
-  --md-image-visual-start: calc(var(--md-local-card-overhang) + var(--md-local-card-start-reserve, 0px));
-  --md-image-visual-end: calc(var(--md-local-card-overhang) + var(--md-local-card-end-reserve, 0px));
+  --md-image-visual-start: var(--md-local-card-surface-start);
+  --md-image-visual-end: var(--md-local-card-surface-end);
 }
 
 /* Expand the actual visible image, not its CM6-owned source box.
@@ -81,24 +95,31 @@
   > .cm-image-container[data-media-width-default] > .cm-media-controls {
   inset-inline-end: calc(var(--space-6) - var(--md-image-visual-end));
 }
+/* The shared handle is anchored to the painted surface, not the
+ * narrower CM6 layout box. Use the same resolved edges as the selection
+ * halo for both media types, including during live width changes.
+ * A custom image has zero overhang; PDF cards retain their card overhang. */
 .cm-editor[data-semantic-block-paint]
   > .cm-scroller > .cm-content > .cm-line
-  > .cm-image-container[data-media-width-default] > .cm-media-resize-handle--corner-left {
-  inset-inline-start: calc(var(--space-2) - var(--md-image-visual-start));
+  > :is(.cm-image-container, .cm-pdf-embed-container) > .cm-media-resize-handle--corner-left {
+  inset-inline-start: calc(var(--space-2) - var(--md-local-card-surface-start));
 }
 .cm-editor[data-semantic-block-paint]
   > .cm-scroller > .cm-content > .cm-line
-  > .cm-image-container[data-media-width-default] > .cm-media-resize-handle--corner-right {
-  inset-inline-end: calc(var(--space-2) - var(--md-image-visual-end));
+  > :is(.cm-image-container, .cm-pdf-embed-container) > .cm-media-resize-handle--corner-right {
+  inset-inline-end: calc(var(--space-2) - var(--md-local-card-surface-end));
 }
 
 .cm-editor[data-semantic-block-paint]
   > .cm-scroller > .cm-content > .cm-line
-  > .cm-media-block:is(.cm-note-embed, .cm-invalid-embed, .cm-pdf-embed-container)::before,
+  > .cm-media-block:is(.cm-note-embed, .cm-invalid-embed, .cm-pdf-embed-container)::before {
+  inset-inline-start: calc(-1 * var(--md-local-card-surface-start));
+  inset-inline-end: calc(-1 * var(--md-local-card-surface-end));
+}
+
 .cm-editor[data-semantic-block-paint]
   > .cm-scroller > .cm-fenced-code-bg-layer .cm-fenced-code-bg::before {
-  inset-inline-start: calc(-1 * (var(--md-block-card-overhang) + var(--md-local-card-start-reserve, 0px)));
-  inset-inline-end: calc(-1 * (var(--md-block-card-overhang) + var(--md-local-card-end-reserve, 0px)));
+  inset-inline: calc(-1 * var(--md-block-card-overhang));
 }
 
 .cm-editor[data-semantic-block-paint]
@@ -113,8 +134,8 @@
   content: '';
   position: absolute;
   inset-block: 0;
-  background: var(--surface-secondary);
-  box-shadow: var(--border-inset-subtle);
+  background: var(--surface-raised);
+  box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);
   border-radius: inherit;
   pointer-events: none;
   z-index: -1;

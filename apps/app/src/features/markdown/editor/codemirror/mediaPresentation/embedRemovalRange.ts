@@ -1,9 +1,11 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { planDirectRootRemoval } from '../semanticBlockSelection/semanticDeletionLanding';
 import { commitTargetedBlockRemoval } from '../semanticBlockSelection/targetedBlockRemoval';
 import { findMediaNodeEndingAt } from './mediaPresentationUpdate';
+import { dispatchEditorTransaction } from '../editorTransactionAdmission';
 
 export interface MediaSourceRange {
   readonly from: number;
@@ -148,6 +150,11 @@ export function removeEmbed(view: EditorView, source: MediaSourceRange): void {
   }
   const range = computeEmbedRemovalRange(state, source);
   if (!range) return;
+  if (state.field(semanticBlockMode, false) !== undefined) {
+    const tr = planDirectRootRemoval(state, state.changes({ ...range, insert: '' }));
+    if (tr) dispatchEditorTransaction(view, tr);
+    return;
+  }
   view.dispatch({ changes: { ...range, insert: '' } });
 }
 

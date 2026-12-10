@@ -344,17 +344,38 @@ export function validImageUiRelocations(tr: Transaction): readonly ImageUiReloca
  * Only explicit progressive completion (and its final acceptance) records this
  * effect. It is not a new state owner and is never interpreted as navigation.
  */
-export const embedCompletionPresentation = StateEffect.define<{
-  from: number;
-  to: number;
-  mode: 'raw' | 'revealed' | 'selected' | 'rest' | 'none';
-}>({
+export interface EmbedCompletionPresentation {
+  readonly from: number;
+  readonly to: number;
+  readonly mode: 'raw' | 'revealed' | 'selected' | 'rest' | 'none';
+  /** Exact destination source, absent only for an empty destination. */
+  readonly source?: string;
+}
+export const embedCompletionPresentation = StateEffect.define<EmbedCompletionPresentation>({
   map(value, changes) {
+    if (changes.empty) return value;
+    // An empty destination cannot prove identity after a rebase.
+    if (value.mode === 'none') return undefined;
+    let touched = false;
+    changes.iterChangedRanges((from, to) => {
+      if (from === to ? value.from < from && from < value.to :
+          from < value.to && to > value.from) touched = true;
+    });
+    if (touched) return undefined;
     const from = changes.mapPos(value.from, 1);
-    const to = value.from === value.to ? from : changes.mapPos(value.to, -1);
+    const to = changes.mapPos(value.to, -1);
     return to < from ? undefined : { ...value, from, to };
   },
 });
+
+/** Both history consumers must validate the same exact parsed bytes.
+ * Equal addresses alone do not establish occurrence identity. */
+export function validEmbedCompletionPresentation(state: EditorState, value: EmbedCompletionPresentation): boolean {
+  if (value.mode === 'none') return value.from === value.to &&
+    value.from >= 0 && value.from <= state.doc.length;
+  return value.source !== undefined &&
+    exactMediaOccurrence(state, value, 'Embed', value.source);
+}
 
 /**
  * Marks a transaction as a *presentation-only* edit — its `changes`
@@ -405,6 +426,16 @@ export function findEnclosingImageNode(state: EditorState, pos: number): { from:
   return node ? { from: node.from, to: node.to } : null;
 }
 
+/** Same-occurrence fallback when a closing delimiter is restored just
+ * outside the mapped editing span. Applies equally to wiki embeds and
+ * images. An enclosing but differently anchored node is not proof. */
+function mediaNodeStartingAt(state: EditorState, from: number): SyntaxNode | null {
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(from, 1); node; node = node.parent) {
+    if ((node.name === 'Image' || node.name === 'Embed') && node.from === from) return node;
+  }
+  return null;
+}
+
 export const imageUiStateField = StateField.define<RangeSet<ImageUiValue>>({
   create: () => RangeSet.empty,
   update(value, tr) {
@@ -434,11 +465,7 @@ export const imageUiStateField = StateField.define<RangeSet<ImageUiValue>>({
       for (const effect of tr.effects) {
         if (!effect.is(embedCompletionPresentation) || effect.value.mode === 'none') continue;
         const { from, to, mode } = effect.value;
-        let valid = false;
-        syntaxTree(tr.state).iterate({ from, to, enter(node) {
-          if (node.name === 'Embed' && node.from === from && node.to === to) valid = true;
-        } });
-        if (!valid) continue;
+        if (!validEmbedCompletionPresentation(tr.state, effect.value)) continue;
         let previous = DEFAULT_IMAGE_UI_STATE;
         next.between(from, from, (f, _t, value) => {
           if (f === from) { previous = value.state; return false; }
@@ -533,12 +560,8 @@ export const imageUiStateField = StateField.define<RangeSet<ImageUiValue>>({
     // clears through this exact same loop, on the exact same `stillInside`
     // signal `revealed` already uses — "the caret has left" is one fact,
     // not two separately-computed ones, even though it now closes out two
-    // different fields. `findEnclosingImageNode` only ever matches a node
-    // literally named `Image` (pre-existing, narrower than this field's
-    // own now-kind-agnostic storage), so `insideReparsedNode`'s fallback
-    // doesn't apply to an `Embed` entry — harmless: the primary
-    // `insidePositionalSpan` check is already purely positional, with no
-    // node-name assumption, and is what every Embed entry relies on here.
+    // different fields. The supplementary reparse is shared by Image
+    // and Embed and must start at the same mapped occurrence anchor.
     const toClear: Array<{ from: number; state: ImageUiState }> = [];
     next.between(0, tr.state.doc.length, (from, to, value) => {
       if (!value.state.revealed && !value.state.pendingFirstLeave) {
@@ -546,8 +569,9 @@ export const imageUiStateField = StateField.define<RangeSet<ImageUiValue>>({
       }
       const caretHead = tr.state.selection.main.head;
       const insidePositionalSpan = caretHead >= from && caretHead <= to;
-      const imageNode = findEnclosingImageNode(tr.state, from);
-      const insideReparsedNode = imageNode !== null && caretHead >= imageNode.from && caretHead <= imageNode.to;
+      const mediaNode = mediaNodeStartingAt(tr.state, from);
+      const insideReparsedNode = mediaNode !== null && caretHead >= mediaNode.from && caretHead <= mediaNode.to;
+      const imageNode = mediaNode?.name === 'Image' ? mediaNode : null;
       const stillInside = insidePositionalSpan || insideReparsedNode;
       if (!stillInside) {
         // A still-pending Image whose destination is empty (`![alt]()`,
@@ -670,7 +694,10 @@ export const imageUiStateField = StateField.define<RangeSet<ImageUiValue>>({
               new ImageUiValue({
                 ...DEFAULT_IMAGE_UI_STATE,
                 displayMode: getImagePresentation(tr.state, to).mode,
-                pendingFirstLeave: true,
+                // Replay restores source, not a newly begun typing
+                // session. Explicit completion presentation or a live
+                // mapped editing entry has already been applied above.
+                pendingFirstLeave: !restoringHistory,
               }).range(from, to),
             ],
           });

@@ -1,26 +1,21 @@
 import { invertedEffects, isolateHistory } from '@codemirror/commands';
-import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { applySemanticSelection, inSemanticBlockMode, nearestSemanticTextEdge, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
-import { selectedSemanticBlocks } from './semanticBlockRanges';
+import { repairRootTextCaret } from './rootCaretAdmission';
+import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { lastSelectionOwnerTransaction } from '../selectionTransactionOrdering';
-import { semanticSelectionTransition, type SemanticHistoryMember } from './semanticHistoryIntent';
+import { semanticSelectionTransition, semanticHistoryProof, semanticReplayIntent, type SemanticHistoryTransition } from './semanticHistoryIntent';
 export { semanticSelectionTransition } from './semanticHistoryIntent';
 
-function proof(state: EditorState, selection: EditorSelection | null): readonly SemanticHistoryMember[] | undefined {
-  if (!selection || !ensureSyntaxTree(state, state.doc.length, 100)) return undefined;
-  return selectedSemanticBlocks(state, selection)?.map(unit => ({
-    ...unit, source: state.sliceDoc(unit.from, unit.to),
-  }));
-}
-
-function replaySelection(state: EditorState, selection: EditorSelection, expected: readonly SemanticHistoryMember[] | undefined): boolean {
-  if (!expected?.length || selection.ranges.some(range => range.from < 0 || range.to > state.doc.length)) return false;
-  const actual = proof(state, selection);
-  return !!actual && actual.length === expected.length &&
-    actual.every((unit, i) => unit.from === expected[i]!.from && unit.to === expected[i]!.to &&
-      unit.kind === expected[i]!.kind && unit.source === expected[i]!.source);
+/** CM6 stores the effects returned by invertedEffects for the opposite
+ * transaction. Every record is oriented to the transaction that will
+ * consume it, not the one currently being inverted. Swap both source
+ * revisions, proofs and invalidation flags together. */
+function invertTransition(value: SemanticHistoryTransition): SemanticHistoryTransition {
+  return { before: value.after, after: value.before,
+    beforeProof: value.afterProof, afterProof: value.beforeProof,
+    beforeInvalidated: value.afterInvalidated, afterInvalidated: value.beforeInvalidated };
 }
 
 function clearInvalidReplay(view: EditorView): void {
@@ -49,51 +44,57 @@ export const semanticBlockHistory = [
   }),
   invertedEffects.of(tr => {
     if (tr.isUserEvent('undo') || tr.isUserEvent('redo')) {
-      const recorded = tr.effects.find(effect => effect.is(semanticSelectionTransition));
-      if (!recorded?.is(semanticSelectionTransition)) return [];
-      const { before, after, beforeProof, afterProof, beforeInvalidated, afterInvalidated } = recorded.value;
-      return [semanticSelectionTransition.of({ before: after, after: before,
-        beforeProof: afterProof, afterProof: beforeProof,
-        beforeInvalidated: afterInvalidated, afterInvalidated: beforeInvalidated })];
+      const records = tr.effects.filter(effect => effect.is(semanticSelectionTransition));
+      if (!records.length) return [];
+      const recorded = records[0]!;
+      if (records.length !== 1 || !recorded.is(semanticSelectionTransition)) {
+        // Retain root ownership in the inverse, but do not pick one of
+        // several conflicting proof records as the next replay authority.
+        return [semanticSelectionTransition.of({ before: null, after: null,
+          beforeInvalidated: true, afterInvalidated: true })];
+      }
+      return [semanticSelectionTransition.of(invertTransition(recorded.value))];
     }
     if (!tr.docChanged || tr.annotation(Transaction.addToHistory) === false) return [];
     const before = inSemanticBlockMode(tr.startState) ? tr.startState.selection : null;
     const after = inSemanticBlockMode(tr.state) ? tr.newSelection : null;
     if (!before && !after) return [];
-    const beforeProof = proof(tr.startState, before), afterProof = proof(tr.state, after);
-    return [semanticSelectionTransition.of({
+    const beforeProof = semanticHistoryProof(tr.startState, before), afterProof = semanticHistoryProof(tr.state, after);
+    const forward: SemanticHistoryTransition = {
       before: beforeProof ? before : null, after: afterProof ? after : null, beforeProof, afterProof,
-    })];
+      ...(before && !beforeProof ? { beforeInvalidated: true } : {}),
+      ...(after && !afterProof ? { afterInvalidated: true } : {}),
+    };
+    // Initial capture also runs in invertedEffects: return the record
+    // oriented from the edited document back to its original state.
+    // Returning forward here made Undo read the post-delete native side.
+    return [semanticSelectionTransition.of(invertTransition(forward))];
   }),
   EditorView.updateListener.of(update => {
     const tr = lastSelectionOwnerTransaction(update.transactions);
     if (!tr || update.view.state !== update.state || update.state.readOnly || update.view.composing ||
         (!tr.isUserEvent('undo') && !tr.isUserEvent('redo'))) return;
-    const recorded = tr.effects.find(effect => effect.is(semanticSelectionTransition));
-    if (!recorded?.is(semanticSelectionTransition)) {
-      // Older or unrelated history may have no semantic record. Do not
-      // manufacture new intent from a native history range. If replay
-      // began in semantic mode, neutralize a concealed/invalid caret.
-      if (tr.docChanged && inSemanticBlockMode(tr.startState) &&
-          (!update.state.selection.main.empty ||
-            !safeTextPosition(update.state, update.state.selection.main.head))) clearInvalidReplay(update.view);
-      return;
-    }
-    const { after, afterProof, afterInvalidated } = recorded.value;
-    if (afterInvalidated) {
+    const intent = semanticReplayIntent(tr);
+    if (intent.kind === 'invalid') {
       clearInvalidReplay(update.view);
       return;
     }
-    // Undo/redo bypasses filters. Re-admit the exact recorded selection
-    // without scrolling, focusing a widget, or appending a history step.
-    if (after && replaySelection(update.state, after, afterProof)) {
-      if (applySemanticSelection(update.view, after, 'preserve', false)) return;
+    if (intent.kind === 'semantic') {
+      if (inSemanticBlockMode(update.state) && update.state.selection.eq(intent.selection)) return;
+      if (applySemanticSelection(update.view, intent.selection, 'preserve', false)) return;
       clearInvalidReplay(update.view);
-    } else if (after) clearInvalidReplay(update.view);
-    // A null side means ordinary native selection, not necessarily a
-    // collapsed caret. Keep valid text ranges restored by CM history.
-    else if (inSemanticBlockMode(update.state) ||
-        (update.state.selection.main.empty &&
-          !safeTextPosition(update.state, update.state.selection.main.head))) clearInvalidReplay(update.view);
+      return;
+    }
+    // An intentionally native side is not an invalid semantic proof.
+    // Reuse range admission and preserve valid native selections. A
+    // table-only history event continues to own its parked root caret.
+    if (intent.kind === 'unrecorded' && tr.effects.some(effect => effect.is(tableSelectionTransition))) return;
+    if (inSemanticBlockMode(update.state) ||
+        (intent.kind === 'unrecorded' && tr.docChanged && inSemanticBlockMode(tr.startState) &&
+          !update.state.selection.main.empty)) {
+      clearInvalidReplay(update.view);
+      return;
+    }
+    repairRootTextCaret(update.view, false, false);
   }),
 ];

@@ -2,11 +2,12 @@ import { isolateHistory } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { Transaction, type ChangeSpec, type EditorState, type StateEffect } from '@codemirror/state';
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { planTerminalOwnerEdit } from '../blockOwnership/terminalEditableLine';
 import { inSemanticBlockMode } from './semanticBlockMode';
-import { semanticSelectionTransition } from './semanticBlockHistory';
+import { semanticSelectionTransition } from './semanticHistoryIntent';
 import { intersectsSemanticFold, selectedSemanticBlocks } from './semanticBlockRanges';
 import {
-  blockOwnsMutationSource, ownedBlockMutation, selectionAfterOwnedBlockMutation,
+  blockOwnsMutationSource, ownedBlockMutation, ownedMutationTerminalBase, selectionAfterOwnedBlockMutation,
   type OwnedBlockSource, type OwnedBlockScope, type OwnedBlockTargetPolicy,
 } from './ownedBlockMutation';
 
@@ -78,13 +79,18 @@ export function createOwnedBlockBatchTransaction(state: EditorState, request: Ow
     });
   }
   const intent = ownedBlockMutation.of(intents);
+  const terminal = planTerminalOwnerEdit(state, changes);
+  if (terminal === null) return null;
+  const finalChanges = terminal?.changes ?? changes;
+  const finalExpected = terminal?.preview.doc ?? expected;
   const tr = state.update({
-    changes, effects: request.effects, userEvent: request.userEvent,
-    annotations: [intent, isolateHistory.of('full')], scrollIntoView: false,
+    changes: finalChanges, effects: request.effects, userEvent: request.userEvent,
+    annotations: [intent, isolateHistory.of('full'),
+      ...(terminal?.addedTrailingLine ? [ownedMutationTerminalBase.of(changes)] : [])], scrollIntoView: false,
   });
   // Inspect the final transaction after every existing normalizer and
   // selection sanitizer; a valid intermediate result is not sufficient.
-  if (!tr.newDoc.eq(expected) || tr.annotation(ownedBlockMutation) !== intent.value ||
+  if (!tr.newDoc.eq(finalExpected) || tr.annotation(ownedBlockMutation) !== intent.value ||
       tr.annotation(Transaction.userEvent) !== request.userEvent ||
       tr.annotation(Transaction.addToHistory) === false ||
       tr.annotation(isolateHistory) !== 'full' || tr.scrollIntoView ||

@@ -1,7 +1,8 @@
 import { Transaction } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { dispatchEditorTransaction } from '../editorTransactionAdmission';
-import { inSemanticBlockMode } from './semanticBlockMode';
+import { inSemanticBlockMode, semanticBlockMode } from './semanticBlockMode';
+import { planTerminalOwnerEdit } from '../blockOwnership/terminalEditableLine';
 import { createOwnedBlockMutationTransaction, type OwnedBlockEditRequest } from './ownedBlockTransaction';
 
 /** Shared commit adapter for existing domain-owned in-place commands.
@@ -38,7 +39,9 @@ export function commitInPlaceBlockEdit(view: EditorView, request: OwnedBlockEdit
   }
   // Preserve the established nonsemantic producer's untagged mutation
   // behaviour. Even here, reject normalization that changes the proposal.
-  const tr = state.update({ changes, effects: request.effects });
-  if (!tr.newDoc.eq(expected) || request.effects?.some(effect => !tr.effects.includes(effect))) return false;
+  const terminal = state.field(semanticBlockMode, false) !== undefined ? planTerminalOwnerEdit(state, changes) : undefined;
+  if (terminal === null) return false;
+  const tr = state.update({ changes: terminal?.changes ?? changes, effects: request.effects });
+  if (!tr.newDoc.eq(terminal?.preview.doc ?? expected) || request.effects?.some(effect => !tr.effects.includes(effect))) return false;
   return dispatchEditorTransaction(view, tr);
 }

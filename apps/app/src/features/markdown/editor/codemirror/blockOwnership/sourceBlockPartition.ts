@@ -150,9 +150,25 @@ export function blockIndexAt(blocks: readonly SemanticBlockRange[], pos: number)
 /** A derived role of an existing source unit, not a new block kind or
  * persisted record. Raw units stay intact for source coverage, validation
  * and migration; logical consumers use the very same unit objects. */
+const terminalAtomicKinds = new Set(['Embed', 'Image', 'Table', 'FencedCode']);
+export function isTerminalAtomicKind(kind: string): boolean {
+  return terminalAtomicKinds.has(kind);
+}
+
+/** An unfinished fence owns its final line; never reserve a line inside it. */
+export function openTerminalFenceFrom(state: EditorState): number | null {
+  const last = syntaxTree(state).topNode.lastChild;
+  return last?.name === 'FencedCode' && last.getChildren('CodeMark').length < 2
+    ? last.from : null;
+}
+
 export interface SourceBoundaryRoles {
   readonly raw: readonly SemanticBlockRange[];
+  /** Source units available for caret landing and physical mutation validation. */
   readonly editable: readonly SemanticBlockRange[];
+  /** Semantic content operations exclude both reserved roles. */
+  readonly selectable: readonly SemanticBlockRange[];
+  readonly terminal: SemanticBlockRange | null;
   readonly structural: ReadonlySet<SemanticBlockRange>;
 }
 
@@ -173,9 +189,8 @@ export function structuralSeparatorSide(beforeKind: string | undefined,
  * are editable. No structural role at the document's edges or inside a
  * protected unit. No source changes, caret dependency or forced parse.
  *
- * This is a classification API only until the coordinated projection
- * and interaction migration consumes it. The existing raw partition
- * must not silently change underneath its current consumers.
+ * Raw and editable views retain the physical units; selectable content
+ * excludes the final writing line as well as structural separators.
  */
 export function sourceBoundaryRoles(state: EditorState): SourceBoundaryRoles | null {
   const raw = semanticBlocks(state);
@@ -196,10 +211,20 @@ export function sourceBoundaryRoles(state: EditorState): SourceBoundaryRoles | n
     if (side === 'after') structural.add(raw[start]!);
     else if (side === 'before') structural.add(raw[i - 1]!);
   }
+  // Reserve exactly the final blank of a trailing blank run after a
+  // completed atomic block. Earlier blanks remain ordinary content.
+  // Derive from source every time the canonical partition changes:
+  // typing/pasting text into the final line naturally releases the role.
+  const last = raw[raw.length - 1];
+  let previous = raw.length - 1;
+  while (previous >= 0 && raw[previous]!.kind === 'BlankLine') previous--;
+  const owner = raw[previous];
+  const terminal = last?.kind === 'BlankLine' && owner &&
+    isTerminalAtomicKind(owner.kind) && openTerminalFenceFrom(state) === null ? last : null;
+  const editable = structural.size ? raw.filter(unit => !structural.has(unit)) : raw;
   const roles: SourceBoundaryRoles = {
-    raw,
-    editable: structural.size ? raw.filter(unit => !structural.has(unit)) : raw,
-    structural,
+    raw, editable, structural, terminal,
+    selectable: terminal ? editable.slice(0, -1) : editable,
   };
   boundaryRolesCache.set(raw, roles);
   return roles;

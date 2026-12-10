@@ -1,6 +1,7 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
-import { Annotation, EditorSelection, type EditorState, type Transaction } from '@codemirror/state';
+import { Annotation, EditorSelection, type ChangeSet, type EditorState, type Transaction } from '@codemirror/state';
 import { sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
+import { planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 import { atomicBlockOwnsSource, intersectsSemanticFold, selectedSemanticBlocks } from './semanticBlockRanges';
 
 export interface OwnedBlockSource {
@@ -21,6 +22,8 @@ export interface OwnedBlockMutationIntent {
 /** Provenance from an existing validated model command. Not an exemption
  * from admission: validate the final composed source and selection. */
 export const ownedBlockMutation = Annotation.define<readonly OwnedBlockMutationIntent[]>();
+/** Original domain edit, before the independently proven EOF append. */
+export const ownedMutationTerminalBase = Annotation.define<ChangeSet>();
 
 export function blockOwnsMutationSource(state: EditorState, block: SemanticBlockRange,
   source: OwnedBlockSource, scope: OwnedBlockScope): boolean {
@@ -41,7 +44,19 @@ export function selectionAfterOwnedBlockMutation(tr: Transaction): EditorSelecti
       !ensureSyntaxTree(tr.state, tr.newDoc.length, 100)) return null;
   const previous = sourceBoundaryRoles(old), next = sourceBoundaryRoles(tr.state);
   const selected = selectedSemanticBlocks(old);
-  if (!previous || !next || !selected || previous.raw.length !== next.raw.length) return null;
+  if (!previous || !next || !selected) return null;
+  const base = tr.annotation(ownedMutationTerminalBase);
+  const changes = base ?? tr.changes;
+  if (base) {
+    if (base.length !== old.doc.length) return null;
+    const terminal = planTerminalEditableLine(old, base);
+    const blank = next.raw[next.raw.length - 1];
+    if (!terminal?.addedTrailingLine || !terminal.preview.doc.eq(tr.newDoc) ||
+        JSON.stringify(terminal.changes.toJSON()) !== JSON.stringify(tr.changes.toJSON()) ||
+        blank?.kind !== 'BlankLine' || blank.from !== tr.newDoc.length || blank.to !== blank.from ||
+        next.structural.has(blank)) return null;
+  }
+  if (previous.raw.length + Number(!!base) !== next.raw.length) return null;
   const targets = new Map<SemanticBlockRange, { intent: OwnedBlockMutationIntent; resultKind: string }>();
   for (const intent of intents) {
     const target = previous.editable.find(unit => unit.kind === intent.kind &&
@@ -49,8 +64,8 @@ export function selectionAfterOwnedBlockMutation(tr: Transaction): EditorSelecti
     if (!target || targets.has(target) ||
         (intent.targetPolicy !== 'preserve-other-selection' && !selected.includes(target)) ||
         intersectsSemanticFold(old, target.from, target.to) ||
-        intent.after.from !== tr.changes.mapPos(intent.before.from, -1) ||
-        intent.after.to !== tr.changes.mapPos(intent.before.to, 1) ||
+        intent.after.from !== changes.mapPos(intent.before.from, -1) ||
+        intent.after.to !== changes.mapPos(intent.before.to, 1) ||
         tr.state.sliceDoc(intent.after.from, intent.after.to) !== intent.after.source) return null;
     // A kind transition is never a blanket permission to replace a
     // selected block. The sole admitted conversion removes exactly the
@@ -72,7 +87,7 @@ export function selectionAfterOwnedBlockMutation(tr: Transaction): EditorSelecti
     targets.set(target, { intent, resultKind });
   }
   let outside = false;
-  tr.changes.iterChangedRanges((from, to) => {
+  changes.iterChangedRanges((from, to) => {
     if (!intents.some(intent => from >= intent.before.from && to <= intent.before.to)) outside = true;
   });
   if (outside) return null;
@@ -85,10 +100,10 @@ export function selectionAfterOwnedBlockMutation(tr: Transaction): EditorSelecti
     if (mutation) {
       const { intent } = mutation;
       if (!blockOwnsMutationSource(tr.state, after, intent.after, intent.scope) ||
-          after.from !== tr.changes.mapPos(before.from, -1) ||
-          after.to !== tr.changes.mapPos(before.to, 1)) return null;
-    } else if (after.from !== tr.changes.mapPos(before.from, 1) ||
-        after.to !== tr.changes.mapPos(before.to, before.from === before.to ? 1 : -1) ||
+          after.from !== changes.mapPos(before.from, -1) ||
+          after.to !== changes.mapPos(before.to, 1)) return null;
+    } else if (after.from !== changes.mapPos(before.from, 1) ||
+        after.to !== changes.mapPos(before.to, before.from === before.to ? 1 : -1) ||
         old.sliceDoc(before.from, before.to) !== tr.state.sliceDoc(after.from, after.to)) return null;
     mapped.set(before, after);
   }

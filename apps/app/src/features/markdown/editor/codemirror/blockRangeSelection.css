@@ -90,8 +90,8 @@
   opacity: 1;
   z-index: 5;
   inset-block: calc(-1 * var(--md-block-selection-block));
-  inset-inline-start: calc(-1 * (var(--md-block-object-selection-inline) + var(--md-local-card-overhang, 0px) + var(--md-local-card-start-reserve, 0px)));
-  inset-inline-end: calc(-1 * (var(--md-block-object-selection-inline) + var(--md-local-card-overhang, 0px) + var(--md-local-card-end-reserve, 0px)));
+  inset-inline-start: calc(-1 * (var(--md-block-object-selection-inline) + var(--md-local-card-surface-start, 0px)));
+  inset-inline-end: calc(-1 * (var(--md-block-object-selection-inline) + var(--md-local-card-surface-end, 0px)));
   /* The painted card already includes its horizontal overhang; the halo
    * extends another selection inset beyond that painted boundary. */
   border-radius: calc(var(--md-block-radius) + var(--md-block-object-selection-inline)) / calc(var(--md-block-radius) + var(--md-block-selection-block));

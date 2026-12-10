@@ -38,14 +38,18 @@ import { captureEditorHistory, createEditorView, syncMarkdownIntoView } from '..
 import { ambiguousSyncRange, externalSync } from '../externalMarkdownSync';
 import { tableExitLineAdmission } from '../blockOwnership/tableExitLineAdmission';
 import { pasteTableBoundaryAdmission } from '../paste/pasteTableBoundaries';
+import { nativeTerminalLineAdmission } from '../blockOwnership/nativeTerminalLineAdmission';
+import { pasteTerminalLineAdmission } from '../paste/pasteTerminalLineAdmission';
 import { semanticBlockSelection } from './semanticBlockSelection';
 import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticSelectionTransition } from './semanticBlockHistory';
+import { semanticHistoryProof, semanticReplayIntent } from './semanticHistoryIntent';
+import { obstructedRootTextCaret, planRootCaretRepair } from './rootCaretAdmission';
 import { registerOverlayFocusScope, overlayFocusScopeForTarget } from '@components/overlay/overlayFocusScope';
 import { attachTableOutsideClickHandling } from '../table/tableOutsideClick';
 import { insertRichMarkdown } from '../paste/rootPasteTransaction';
-import { DEFAULT_IMAGE_UI_STATE, getImageUiState, setImageUiState } from '../image/imageUiState';
+import { DEFAULT_IMAGE_UI_STATE, getImageUiState, setImageUiState, embedCompletionPresentation, validEmbedCompletionPresentation } from '../image/imageUiState';
 
 const required: Omit<BuildEditorExtensionsOptions, 'readOnly' | 'hostPageId'> = {
   resolveWikiLink: () => undefined, resolveEmbedImage: () => () => ({ status: 'unresolved', alt: '' }),
@@ -116,6 +120,69 @@ describe('semantic block selection production wiring', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(redo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe('One\n\n\nThree');
+  });
+  it('admits an exact proven disjoint selection before the replay reaches view listeners', () => {
+    const doc = 'First\nSecond\nThird\nFourth';
+    const view = mount(doc);
+    expect(applySemanticSelection(view, EditorSelection.create([
+      EditorSelection.range(5, 0),
+      EditorSelection.range(13, 18),
+    ], 0))).toBe(true);
+    const selected = view.state.selection;
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe('Second\nFourth');
+    expect(undo({ state: view.state, dispatch: replay => {
+      expect(replay.newSelection.eq(selected)).toBe(true);
+      expect(inSemanticBlockMode(replay.state)).toBe(true);
+      view.update([replay]);
+    } })).toBe(true);
+    expect(view.state.selection.eq(selected)).toBe(true);
+    expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+    expect(redo(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undo(view)).toBe(true);
+    expect(view.state.selection.eq(selected)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+
+  it.each([false, true])('repairs a concealed embed history caret while retaining intentional source editing (revealed=%s)', revealed => {
+    const embed = '![[Missing]]';
+    const doc = 'Before\n' + embed + '\nAfter';
+    const view = mount(doc);
+    const from = doc.indexOf(embed);
+    const caret = from + 3;
+    view.dispatch({ selection: { anchor: caret }, effects: setImageUiState.of({
+      pos: from, to: from + embed.length, state: { ...DEFAULT_IMAGE_UI_STATE, revealed: true },
+    }) });
+    view.dispatch({ changes: { from: caret, to: caret + 1, insert: 'X' },
+      selection: { anchor: caret + 1 }, userEvent: 'input.type' });
+    if (!revealed) view.dispatch({ selection: { anchor: view.state.doc.length } });
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(safeTextPosition(view.state, view.state.selection.main.head)).toBe(true);
+    if (revealed) {
+      expect(getImageUiState(view.state, from, from + embed.length).revealed).toBe(true);
+      expect(view.state.selection.main.head).toBe(caret);
+    } else {
+      expect(getImageUiState(view.state, from, from + embed.length).revealed).toBe(false);
+      expect(view.state.selection.main.head < from || view.state.selection.main.head > from + embed.length).toBe(true);
+    }
+    expect(undoDepth(view.state)).toBe(0);
+    expect(redoDepth(view.state)).toBe(1);
+  });
+
+  it('does not promote native whole-paragraph history selection without semantic proof', () => {
+    const view = mount('First\nSecond');
+    const selection = EditorSelection.single(0, 5);
+    view.dispatch({ selection });
+    view.dispatch({ changes: { from: 0, to: 5, insert: 'Other' },
+      selection: { anchor: 5 }, userEvent: 'input.type' });
+    expect(undo(view)).toBe(true);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.dom.dataset.semanticBlockPaint).toBe('native');
   });
   it('restores semantic history when a passive bookkeeping transaction follows replay in a batch', () => {
     const view = mount('One\n\nTwo\n\nThree');
@@ -488,15 +555,16 @@ describe('atomic entrypoint interaction parity', () => {
     expect(view.state.doc.toString()).toBe(a + '\n' + b);
   });
 
-  it('retains the single-transaction empty line removal and embed selection', () => {
+  it('selects a terminal embed without removing its sole editable line', () => {
     const embed = '![[missing-note]]';
     const view = mount(embed + '\n');
     view.dispatch({ selection: { anchor: embed.length + 1 } });
     expect(press(view, 'Backspace')).toBe(true);
-    expect(view.state.doc.toString()).toBe(embed);
+    expect(view.state.doc.toString()).toBe(embed + '\n');
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
-    expect(press(view, 'Enter')).toBe(true);
+    expect(undoDepth(view.state)).toBe(0);
+    expect(press(view, 'Escape')).toBe(true);
     expect(view.state.doc.toString()).toBe(embed + '\n');
     expect(view.state.selection.main.head).toBe(embed.length + 1);
     expect(inSemanticBlockMode(view.state)).toBe(false);
@@ -527,13 +595,13 @@ describe('atomic entrypoint interaction parity', () => {
   it('creates a table through the grid paste owner and publishes its root selection in one edit', () => {
     const view = mount('');
     expect(view.plugin(tableCellEditor)?.pasteNewTable([['Name', 'Role'], ['Sam', 'Designer']])).toBe(true);
-    expect(view.state.doc.toString()).toContain('| Sam | Designer |');
+    expect(view.state.doc.toString()).toContain('| Sam | Designer |\n');
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(undoDepth(view.state)).toBe(1);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe('');
     expect(redo(view)).toBe(true);
-    expect(view.state.doc.toString()).toContain('| Sam | Designer |');
+    expect(view.state.doc.toString()).toContain('| Sam | Designer |\n');
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
     expect(view.plugin(tableCellEditor)?.nested).toBeNull();
@@ -572,7 +640,7 @@ describe('atomic entrypoint interaction parity', () => {
       expect(view.state.doc.toString()).toBe('');
       expect(inSemanticBlockMode(view.state)).toBe(false);
       expect(redo(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe(table);
+      expect(view.state.doc.toString()).toBe(table + '\n');
       expect(inSemanticBlockMode(view.state)).toBe(true);
       expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(table);
       expect(undoDepth(view.state)).toBe(1);
@@ -591,7 +659,7 @@ describe('atomic entrypoint interaction parity', () => {
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe('');
     expect(redo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe(table);
+    expect(view.state.doc.toString()).toBe(table + '\n');
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
     expect(undoDepth(view.state)).toBe(1);
@@ -1304,7 +1372,7 @@ describe('shared two-step deletion for canonical blocks', () => {
     ['Table', '| A | B |\n| --- | --- |\n| x | y |', 'Table'],
     ['Fenced code', '```js\nlet x = 1;\n```', 'FencedCode'],
   ] as const;
-  it.each(blankBoundaryBlocks)('removes one adjacent blank and selects %s in both directions, including document start', (_label, block, kind) => {
+  it.each(blankBoundaryBlocks)('preserves the terminal editable line and selects %s from either boundary', (_label, block, kind) => {
     for (const [key, source, caret] of [
       ['Backspace', block + '\n', block.length + 1],
       ['Delete', '\n' + block, 0],
@@ -1316,28 +1384,32 @@ describe('shared two-step deletion for canonical blocks', () => {
       }
       view.dispatch({ selection: { anchor: caret } });
       expect(press(view, key)).toBe(true);
-      expect(view.state.doc.toString()).toBe(block);
+      const retained = block + '\n';
+      const movedBlank = source !== retained;
+      expect(view.state.doc.toString()).toBe(retained);
       expect(inSemanticBlockMode(view.state)).toBe(true);
       expect(view.state.selection.main.empty).toBe(false);
       expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(block);
       expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual([kind]);
       expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
       expect(view.state.field(tableDeletionSelectionField, false)).toBeNull();
-      expect(undoDepth(view.state)).toBe(1);
+      expect(undoDepth(view.state)).toBe(movedBlank ? 1 : 0);
       expect(press(view, key === 'Backspace' ? 'Delete' : 'Backspace')).toBe(true);
       expect(view.state.doc.toString()).toBe('');
-      expect(undoDepth(view.state)).toBe(2);
+      expect(undoDepth(view.state)).toBe(movedBlank ? 2 : 1);
       expect(undo(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe(block);
+      expect(view.state.doc.toString()).toBe(retained);
       expect(inSemanticBlockMode(view.state)).toBe(true);
-      expect(undo(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe(source);
-      expect(view.state.selection.main.head).toBe(caret);
-      expect(view.state.selection.main.empty).toBe(true);
-      expect(inSemanticBlockMode(view.state)).toBe(false);
-      expect(redo(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe(block);
-      expect(inSemanticBlockMode(view.state)).toBe(true);
+      if (movedBlank) {
+        expect(undo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(source);
+        expect(view.state.selection.main.head).toBe(caret);
+        expect(view.state.selection.main.empty).toBe(true);
+        expect(inSemanticBlockMode(view.state)).toBe(false);
+        expect(redo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(retained);
+        expect(inSemanticBlockMode(view.state)).toBe(true);
+      }
       expect(redo(view)).toBe(true);
       expect(view.state.doc.toString()).toBe('');
     }
@@ -1372,12 +1444,12 @@ describe('shared two-step deletion for canonical blocks', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
   it('preserves the source and caret if the host refuses the blank removal', () => {
-    const source = '```js\nabc\n```\n';
+    const source = '```js\nabc\n```\n\n';
     const view = mount(source, false, false);
-    view.dispatch({ selection: { anchor: source.length } });
+    view.dispatch({ selection: { anchor: source.length - 1 } });
     expect(press(view, 'Backspace')).toBe(true);
     expect(view.state.doc.toString()).toBe(source);
-    expect(view.state.selection.main.head).toBe(source.length);
+    expect(view.state.selection.main.head).toBe(source.length - 1);
     expect(inSemanticBlockMode(view.state)).toBe(false);
     expect(undoDepth(view.state)).toBe(0);
   });
@@ -2017,7 +2089,7 @@ describe('semantic occurrence relocation', () => {
     const current = view.state.doc.line(2);
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, current.from, current.to))).toBe(true);
     expect(runSemanticBlockOperation(view, 'moveUp')).toBe(true);
-    expect(view.state.doc.toString()).toBe('Current\n' + embed + '\n' + embed);
+    expect(view.state.doc.toString()).toBe('Current\n' + embed + '\n' + embed + '\n');
     const collapsed = (n: number) => getImageUiState(view.state, view.state.doc.line(n).from).collapsed;
     expect([collapsed(2), collapsed(3)]).toEqual([true, false]);
     expect(undo(view)).toBe(true);
@@ -2186,7 +2258,8 @@ describe('media resize handles retain pointer ownership against root frame selec
       expect(inSemanticBlockMode(view.state)).toBe(true);
       expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
       expect(view.state.selection.main.from).toBe(0);
-      expect(view.state.selection.main.to).toBe(view.state.doc.length);
+      expect(view.state.selection.main.to).toBe(view.state.doc.length - 1);
+      expect(view.state.doc.toString().endsWith('\n')).toBe(true);
       expect(undoDepth(view.state)).toBe(1);
       expect(undo(view)).toBe(true);
       expect(view.state.doc.toString()).toBe(source);
@@ -2399,8 +2472,8 @@ describe('table structural boundary command admission', () => {
   }
   it.each([
     ['Before\n\n' + first + '\n\nAfter', first, 'Before\nAfter'],
-    [first + '\n\n' + second, first, second],
-    [first + '\n\n' + second, second, first],
+    [first + '\n\n' + second, first, second + '\n'],
+    [first + '\n\n' + second, second, first + '\n'],
     ['Before\n\n' + first + '\n\n' + second + '\n\nAfter', first, 'Before\n\n' + second + '\n\nAfter'],
     ['Before\n\n\n' + first + '\n\nAfter', first, 'Before\n\nAfter'],
   ])('deletes only the selected table and obsolete separators in %s', (doc, target, expected) => {
@@ -2424,11 +2497,11 @@ describe('table structural boundary command admission', () => {
     selectTable(view, first);
     expect(runSemanticBlockOperation(view, operation)).toBe(true);
     const expected = operation === 'moveUp' ? first + '\n\nBefore\nAfter'
-      : operation === 'moveDown' ? 'Before\nAfter\n\n' + first
+      : operation === 'moveDown' ? 'Before\nAfter\n\n' + first + '\n'
       : 'Before\n\n' + first + '\n\n' + first + '\n\nAfter';
     expect(view.state.doc.toString()).toBe(expected);
-    expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind))
-      .not.toContain('BlankLine');
+    expect(sourceBoundaryRoles(view.state)?.editable.filter(unit => unit.kind === 'BlankLine').length)
+      .toBe(operation === 'moveDown' ? 1 : 0);
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
     expect(undoDepth(view.state)).toBe(1);
     expect(undo(view)).toBe(true);
@@ -2443,7 +2516,8 @@ describe('table structural boundary command admission', () => {
     const tr = createTableTransaction(view.state, 0, { kind: 'deleteTable' }, sharedMarkdownParser.parse);
     expect(tr).not.toBeNull();
     view.dispatch(tr!);
-    expect(view.state.doc.toString()).toBe(second);
+    expect(view.state.doc.toString()).toBe(second + '\n');
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
     expect(undoDepth(view.state)).toBe(1);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(doc);
@@ -2505,7 +2579,7 @@ describe('ordinary Alt+Arrow across table boundaries', () => {
     runScopeHandlers(view, new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true }), 'editor');
   it.each([
     ['Before\n\n' + grid + '\n\nAfter', 'Before', 'ArrowDown', grid + '\n\nBefore\nAfter'],
-    ['Before\n\n' + grid + '\n\nAfter', 'After', 'ArrowUp', 'Before\nAfter\n\n' + grid],
+    ['Before\n\n' + grid + '\n\nAfter', 'After', 'ArrowUp', 'Before\nAfter\n\n' + grid + '\n'],
   ] as const)('moves text across the complete table and retains the caret offset: %s', (doc, line, key, expected) => {
     const view = mountMovement(doc);
     const pos = doc.indexOf(line) + 2;
@@ -2527,7 +2601,7 @@ describe('ordinary Alt+Arrow across table boundaries', () => {
     const start = doc.indexOf('After');
     view.dispatch({ selection: { anchor: start + 4, head: start + 1 } });
     expect(move(view, 'ArrowUp')).toBe(true);
-    expect(view.state.doc.toString()).toBe('After\n\n' + grid);
+    expect(view.state.doc.toString()).toBe('After\n\n' + grid + '\n');
     expect(view.state.selection.main.anchor).toBe(4);
     expect(view.state.selection.main.head).toBe(1);
     expect(inSemanticBlockMode(view.state)).toBe(false);
@@ -2879,7 +2953,8 @@ describe('shared presentation and fenced code commands', () => {
     const changes = computeImagePresentationUpdate(view.state, target.to, { ...getImagePresentation(view.state, target.to), alignment: 'center' });
     expect(commitMediaPresentation(view, target, changes)).toBe(true);
     expect(inSemanticBlockMode(view.state)).toBe(true);
-    expect(view.state.selection.main.to).toBe(view.state.doc.length);
+    expect(view.state.selection.main.to).toBe(view.state.doc.length - 1);
+    expect(view.state.doc.toString().endsWith('\n')).toBe(true);
     expect(view.state.doc.toString()).toContain('|center');
     expect(commitMediaPresentation(view, target, changes)).toBe(false);
     expect(liveMediaActionSource(view, widget.cloneNode(true) as HTMLElement)).toBeNull();
@@ -3358,5 +3433,853 @@ describe('final lifecycle ownership audit', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Title']);
     expect(undoDepth(view.state)).toBe(0);
+  });
+});
+
+describe('editable root landing after semantic deletion', () => {
+  const sources = [
+    '![[Missing]]',
+    '![[image.png]]',
+    '![[file.pdf]]',
+    '![[Other Note]]',
+    '![alt](https://example.test/a.png)',
+    '```js\nlet x = 1;\n```',
+    '| A | B |\n| --- | --- |\n| x | y |',
+  ];
+  it.each(sources)('preserves %s with a real editable trailing line and one history event', block => {
+    const table = block.startsWith('|');
+    const doc = 'Before' + (table ? '\n\n' : '\n') + block + (table ? '\n\n' : '\n') + 'After';
+    const view = mount(doc);
+    const from = doc.indexOf(block);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, doc.length))).toBe(true);
+    expect(toggleSemanticSelection(view, from)).toBe(true);
+    const selection = view.state.selection;
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe(block + '\n');
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(view.state.selection.main.head).toBe(block.length + 1);
+    expect(safeTextPosition(view.state, block.length + 1)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(block + '\n');
+    expect(view.state.selection.main.head).toBe(block.length + 1);
+  });
+
+  it.each(['Backspace', 'Delete', 'cut'])('uses the same safe landing for %s', action => {
+    const block = '![[Missing]]';
+    const doc = 'Before\n' + block + '\nAfter';
+    const view = mount(doc);
+    view.focus();
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, doc.length))).toBe(true);
+    expect(toggleSemanticSelection(view, doc.indexOf(block))).toBe(true);
+    if (action === 'cut') {
+      const event = new Event('cut', { bubbles: true, cancelable: true });
+      const setData = vi.fn();
+      Object.defineProperty(event, 'clipboardData', { value: { setData, clearData: vi.fn() } });
+      view.contentDOM.dispatchEvent(event);
+      expect(setData).toHaveBeenCalledWith('text/plain', 'Before\n\nAfter');
+    } else {
+      expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key: action, bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    }
+    expect(view.state.doc.toString()).toBe(block + '\n');
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(1);
+  });
+
+  it('preserves multiple unselected atomic blocks and lands below the last one', () => {
+    const blocks = '![[Missing]]\n![alt](https://example.test/a.png)';
+    const doc = 'Before\n' + blocks + '\nAfter';
+    const view = mount(doc);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, doc.length))).toBe(true);
+    expect(toggleSemanticSelection(view, doc.indexOf('![['))).toBe(true);
+    expect(toggleSemanticSelection(view, doc.indexOf('![alt]'))).toBe(true);
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe(blocks + '\n');
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+  });
+
+  it('reuses an existing EOF blank without accumulating another', () => {
+    const view = mount('Before\n![[Missing]]\n');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe('![[Missing]]\n');
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+  });
+
+  it('lands in ordinary root text without inserting a trailing blank', () => {
+    const doc = 'Before\n![[Missing]]\nAfter';
+    const view = mount(doc);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe('![[Missing]]\nAfter');
+    expect(view.state.selection.main.head).toBe('![[Missing]]\n'.length);
+  });
+
+  it('does not append inside an unclosed unselected fence or silently close it', () => {
+    const doc = 'Before\n```js\nlet x = 1;';
+    const view = mount(doc);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const selection = view.state.selection;
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+});
+
+describe('ordinary root caret admission across final editor transitions', () => {
+  const block = '![[Missing]]';
+  const doc = 'Before\n' + block + '\nAfter';
+
+  it('repairs an obstructed native root caret without changing source or history', async () => {
+    const view = mount(doc);
+    const inside = doc.indexOf(block) + 3;
+    expect(obstructedRootTextCaret(view.state, inside)).toBe(true);
+    view.focus();
+    view.dispatch({ selection: { anchor: inside }, userEvent: 'select' });
+    await vi.waitFor(() => expect(safeTextPosition(view.state, view.state.selection.main.head)).toBe(true));
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('preserves explicit source editing and repairs an effects-only concealment', async () => {
+    const view = mount(doc);
+    const from = doc.indexOf(block), to = from + block.length, inside = from + 3;
+    view.focus();
+    view.dispatch({
+      selection: { anchor: inside },
+      effects: setImageUiState.of({ pos: from, to, state: { ...DEFAULT_IMAGE_UI_STATE, revealed: true } }),
+    });
+    await Promise.resolve();
+    expect(view.state.selection.main.head).toBe(inside);
+    expect(obstructedRootTextCaret(view.state, inside)).toBe(false);
+    view.dispatch({ effects: setImageUiState.of({ pos: from, to, state: DEFAULT_IMAGE_UI_STATE }) });
+    await vi.waitFor(() => expect(safeTextPosition(view.state, view.state.selection.main.head)).toBe(true));
+    expect(view.state.selection.main.head).not.toBe(inside);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('repairs a native caret mapped into an existing concealed embed by authoritative sync', async () => {
+    const view = mount(doc);
+    view.focus();
+    view.dispatch({ selection: { anchor: 'Before'.length } });
+    const next = block + '\nAfter';
+    syncMarkdownIntoView(view, next);
+    await vi.waitFor(() => expect(view.state.selection.main.head).toBe(block.length + 1));
+    expect(view.state.doc.toString()).toBe(next);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('admits a restored EOF caret only on root focus without rewriting the note', async () => {
+    const source = 'Before\n' + block;
+    const previous = mount(source);
+    previous.dispatch({ selection: { anchor: source.length } });
+    const snapshot = captureEditorHistory(previous);
+    const restored = createEditorView({
+      doc: source, parent: document.body, restoreHistory: snapshot,
+      extensions: buildEditorExtensions({ ...required, readOnly: false, hostPageId: 'semantic-test' }),
+    });
+    views.push(restored);
+    expect(restored.state.selection.main.head).toBe(source.length);
+    restored.focus();
+    await vi.waitFor(() => expect(restored.state.selection.main.head).toBe('Before'.length));
+    expect(restored.state.doc.toString()).toBe(source);
+    expect(undoDepth(restored.state)).toBe(0);
+  });
+
+  it('parks an atom-only legacy note without fabricating a line or selection intent', async () => {
+    const view = mount(block);
+    view.focus();
+    await vi.waitFor(() => expect(view.root.activeElement).not.toBe(view.contentDOM));
+    expect(view.state.doc.toString()).toBe(block);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('does not let a queued native repair overwrite a newer semantic selection', async () => {
+    const view = mount(doc);
+    const inside = doc.indexOf(block) + 3;
+    view.focus();
+    view.dispatch({ selection: { anchor: inside }, userEvent: 'select' });
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, inside, inside))).toBe(true);
+    const expected = view.state.selection;
+    await Promise.resolve();
+    expect(view.state.selection.eq(expected)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('distinguishes folded interiors from native fold-boundary positions', () => {
+    const view = mount('# Heading\n\nHidden\n\n# Next\n\nVisible');
+    const from = view.state.doc.line(1).to, to = view.state.doc.toString().indexOf('Hidden') + 6;
+    view.dispatch({ effects: foldEffect.of({ from, to }) });
+    expect(obstructedRootTextCaret(view.state, from)).toBe(false);
+    expect(obstructedRootTextCaret(view.state, to)).toBe(false);
+    expect(obstructedRootTextCaret(view.state, from + 2)).toBe(true);
+  });
+});
+
+describe('terminal line in root paste and table creation', () => {
+  const atoms = [
+    '![[Missing]]', '![[file.pdf]]', '![alt](https://example.test/a.png)',
+    '```js\ncode\n```', '| A | B |\n| --- | --- |\n| x | y |',
+  ];
+  it.each(atoms)('native paste adds an unselected editable line after %s', atom => {
+    const view = mount('');
+    view.dispatch({ changes: { from: 0, insert: atom },
+      selection: { anchor: atom.length }, userEvent: 'input.paste' });
+    expect(view.state.doc.toString()).toBe(atom + '\n');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([atom]);
+    expect(safeTextPosition(view.state, view.state.doc.length)).toBe(true);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('');
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(atom + '\n');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([atom]);
+  });
+
+  it.each([false, true])('semantic replacement excludes generated trailing line (rich=%s)', rich => {
+    const atom = '![[Missing]]';
+    const view = mount('Replace');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    if (rich) expect(insertRichMarkdown(view, [{ kind: 'markdown', text: atom }])).toBe(true);
+    else view.dispatch({ changes: { from: 0, to: 7, insert: atom },
+      selection: { anchor: atom.length }, userEvent: 'input.paste' });
+    expect(view.state.doc.toString()).toBe(atom + '\n');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([atom]);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('Replace');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+
+  it('reuses an existing pasted trailing line and does not close an unfinished fence', () => {
+    for (const source of ['![[Missing]]\n', '![[Missing]]\n\n', '```js\ncode']) {
+      const view = mount('');
+      view.dispatch({ changes: { from: 0, insert: source },
+        selection: { anchor: source.length }, userEvent: 'input.paste' });
+      expect(view.state.doc.toString()).toBe(source);
+      expect(undoDepth(view.state)).toBe(1);
+    }
+  });
+
+  it('creates an EOF shortcut table with a real unselected editable line in the same history event', () => {
+    const view = mount('|-|');
+    view.dispatch({ selection: { anchor: 3 } });
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    expect(view.state.doc.toString()).toBe('|   |   |   |\n|---|---|---|\n|   |   |   |\n');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+    expect(safeTextPosition(view.state, view.state.doc.length)).toBe(true);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('|-|');
+  });
+});
+
+describe('native and direct removal terminal line admission', () => {
+  it.each(['delete.cut', 'delete.selection'])('repairs a native suffix deletion in the same transaction (%s)', userEvent => {
+    const atom = '![[Missing]]', source = atom + '\nAfter';
+    const view = mount(source);
+    const from = atom.length;
+    view.dispatch({ selection: { anchor: from, head: source.length }, filter: false });
+    view.dispatch({ changes: { from, to: source.length }, selection: { anchor: from }, userEvent });
+    expect(view.state.doc.toString()).toBe(atom + '\n');
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+  });
+
+  it.each([
+    ['![[Missing]', ']'],
+    ['![alt](https://example.test/a.png', ')'],
+    ['```js\ncode\n``', '`'],
+  ])('completes a terminal source without moving its intentional caret: %s', (before, typed) => {
+    const view = mount(before);
+    view.dispatch({ selection: { anchor: before.length } });
+    const end = before.length + typed.length;
+    view.dispatch({ changes: { from: before.length, insert: typed },
+      selection: { anchor: end }, userEvent: 'input.type' });
+    expect(view.state.doc.toString()).toBe(before + typed + '\n');
+    expect(view.state.selection.main.head).toBe(end);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(before);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(before + typed + '\n');
+  });
+
+  it('refuses a native deletion of just the required terminal newline', () => {
+    const atom = '![[Missing]]';
+    const view = mount(atom + '\n');
+    view.dispatch({ changes: { from: atom.length, to: atom.length + 1 },
+      selection: { anchor: atom.length }, userEvent: 'delete.backward' });
+    expect(view.state.doc.toString()).toBe(atom + '\n');
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('does not append a source line during external sync or a live composition', () => {
+    const source = '![[Missing]]';
+    for (const event of ['input.type.compose', 'input.type'] as const) {
+      const view = mount('');
+      view.dispatch({ changes: { from: 0, insert: source },
+        selection: { anchor: source.length }, userEvent: event,
+        ...(event === 'input.type' ? { annotations: [externalSync.of(true), Transaction.addToHistory.of(false)] } : {}) });
+      expect(view.state.doc.toString()).toBe(source);
+    }
+  });
+
+  it.each([false, true])('removes terminal media and lands after a surviving embed (semantic=%s)', semantic => {
+    const keep = '![[Keep]]', remove = '![[Remove]]';
+    const doc = keep + '\n' + remove;
+    const view = mount(doc);
+    const from = keep.length + 1;
+    if (semantic) expect(selectAtomicBlock(view, from, doc.length)).toBe(true);
+    removeEmbed(view, { from, to: doc.length });
+    expect(view.state.doc.toString()).toBe(keep + '\n');
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(inSemanticBlockMode(view.state)).toBe(semantic);
+  });
+
+  it('keeps a surviving semantic member selected without selecting its generated blank', () => {
+    const keep = '![[Keep]]', remove = '![[Remove]]';
+    const doc = keep + '\n' + remove;
+    const view = mount(doc);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, doc.length))).toBe(true);
+    removeEmbed(view, { from: keep.length + 1, to: doc.length });
+    expect(view.state.doc.toString()).toBe(keep + '\n');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([keep]);
+    expect(undoDepth(view.state)).toBe(1);
+  });
+});
+
+describe('terminal ownership during native movement and in-place editing', () => {
+  it('adds a trailing line when a native move leaves a terminal atom, preserving the text offset', () => {
+    const atom = '![[Missing]]';
+    const doc = atom + '\nAfter';
+    const view = mount(doc);
+    const from = atom.length + 1;
+    view.dispatch({ selection: { anchor: from + 2 } });
+    view.dispatch({ changes: [{ from: 0, to: from }, { from: doc.length, insert: '\n' + atom }],
+      selection: { anchor: 2 }, userEvent: 'move.line' });
+    expect(view.state.doc.toString()).toBe('After\n' + atom + '\n');
+    expect(view.state.selection.main.head).toBe(2);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('refuses native movement of the only required blank above its terminal embed', () => {
+    const atom = '![[Missing]]', doc = atom + '\n';
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: doc.length } });
+    view.dispatch({ changes: [{ from: 0, to: doc.length, insert: '\n' + atom }],
+      selection: { anchor: 0 }, userEvent: 'move.line' });
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each([false, true])('adds the EOF affordance on an actual terminal fence edit (semantic=%s)', semantic => {
+    const source = '```js\ncode\n```';
+    const view = mount(source);
+    if (semantic) expect(selectAtomicBlock(view, 0, source.length)).toBe(true);
+    const info = resolveFencedCodeInfoRange(view.state, 0)!;
+    expect(commitFencedCodeEdit(view, { from: 0, to: source.length, source },
+      { from: info.from, to: info.to, insert: 'typescript' })).toBe(true);
+    const updated = '```typescript\ncode\n```';
+    expect(view.state.doc.toString()).toBe(updated + '\n');
+    expect(inSemanticBlockMode(view.state)).toBe(semantic);
+    if (semantic) expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([updated]);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(updated + '\n');
+  });
+
+  it.each([false, true])('preserves a terminal table model during row insertion (semantic=%s)', semantic => {
+    const grid = '| A | B |\n| --- | --- |\n| x | y |';
+    const view = mount(grid);
+    if (semantic) expect(selectAtomicBlock(view, 0, grid.length)).toBe(true);
+    const tr = createTableTransaction(view.state, 0, { kind: 'insertRow', index: 2 }, sharedMarkdownParser.parse);
+    expect(tr).not.toBeNull();
+    view.dispatch(tr!);
+    expect(view.state.doc.toString().endsWith('\n')).toBe(true);
+    expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind)).toEqual(['Table', 'BlankLine']);
+    expect(inSemanticBlockMode(view.state)).toBe(semantic);
+    if (semantic) expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(grid);
+  });
+
+  it('does not normalize an untouched legacy terminal embed during unrelated formatting', () => {
+    const source = 'Text\n![[Missing]]';
+    const view = mount(source);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const tr = createOwnedBlockMutationTransaction(view.state, {
+      kind: 'Paragraph', scope: 'canonical', targetPolicy: 'selected-only',
+      before: { from: 0, to: 4, source: 'Text' },
+      changes: { from: 0, to: 4, insert: 'Changed' }, userEvent: 'input.owned.test',
+    });
+    expect(tr).not.toBeNull();
+    view.dispatch(tr!);
+    expect(view.state.doc.toString()).toBe('Changed\n![[Missing]]');
+  });
+});
+
+describe('root multi-range admission and focus ownership', () => {
+  const atom = '![[Missing]]';
+  const doc = 'First\nMiddle\n' + atom + '\nAfter';
+  const from = doc.indexOf(atom);
+  it('repairs a secondary hidden caret while retaining the reverse main text range', async () => {
+    const view = mount(doc);
+    view.focus();
+    const original = EditorSelection.create([
+      EditorSelection.range(4, 1), EditorSelection.cursor(from + 2),
+    ], 0);
+    view.dispatch({ selection: original, filter: false });
+    const planned = planRootCaretRepair(view.state);
+    expect(planned).toBeTruthy();
+    await vi.waitFor(() => expect(planRootCaretRepair(view.state)).toBeUndefined());
+    expect(view.state.selection.ranges).toHaveLength(2);
+    expect(view.state.selection.mainIndex).toBe(0);
+    expect(view.state.selection.main.eq(original.main)).toBe(true);
+    expect(view.state.selection.ranges[1]!.empty).toBe(true);
+    expect(safeTextPosition(view.state, view.state.selection.ranges[1]!.head)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('refuses repair when it would merge two native cursors', () => {
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: from + 2 }, filter: false });
+    const single = planRootCaretRepair(view.state);
+    expect(single).toBeTruthy();
+    const existing = single!.main.head;
+    view.dispatch({ selection: EditorSelection.create([
+      EditorSelection.cursor(existing), EditorSelection.cursor(from + 2),
+    ]), filter: false });
+    expect(planRootCaretRepair(view.state)).toBeNull();
+    expect(view.state.selection.ranges).toHaveLength(2);
+  });
+
+  it('promotes disjoint pointer ranges only when all members have canonical intent', () => {
+    const view = mount(doc);
+    const raw = EditorSelection.create([
+      EditorSelection.range(5, 0), EditorSelection.range(doc.length - 1, from + 3),
+    ], 1);
+    view.dispatch({ selection: raw, userEvent: 'select.pointer' });
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['First', atom, 'After']);
+    expect(view.state.selection.mainIndex).toBe(1);
+    expect(view.state.selection.main.anchor).toBe(doc.length);
+    expect(view.state.selection.main.head).toBe(from);
+    expect(view.state.selection.ranges[0]!.anchor).toBe(5);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('refuses mixed pointer intent rather than widening unrelated text', () => {
+    const view = mount(doc);
+    const initial = EditorSelection.single(1, 3);
+    view.dispatch({ selection: initial });
+    view.dispatch({ selection: EditorSelection.create([
+      EditorSelection.range(1, 3), EditorSelection.range(from + 3, doc.length - 1),
+    ], 1), userEvent: 'select.pointer' });
+    expect(view.state.selection.eq(initial)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('leaves disjoint native text selections native', () => {
+    const view = mount(doc);
+    const selection = EditorSelection.create([
+      EditorSelection.range(4, 1), EditorSelection.range(7, 10),
+    ], 1);
+    view.dispatch({ selection, userEvent: 'select.pointer' });
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+});
+
+describe('native range endpoint admission and keyboard provenance', () => {
+  const atom = '![[Missing]]', doc = 'Before\n' + atom + '\nAfter';
+  const from = doc.indexOf(atom), to = from + atom.length;
+
+  it('trims only the concealed part of a reverse native range', async () => {
+    const view = mount(doc);
+    view.focus();
+    view.dispatch({ selection: { anchor: from + 3, head: 1 }, filter: false });
+    expect(planRootCaretRepair(view.state)?.main.eq(EditorSelection.range(from, 1))).toBe(true);
+    await vi.waitFor(() => expect(view.state.selection.main.eq(EditorSelection.range(from, 1))).toBe(true));
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('keeps an exact native occurrence selection native', () => {
+    const view = mount(doc);
+    const selection = EditorSelection.single(from, to);
+    view.dispatch({ selection, filter: false });
+    expect(planRootCaretRepair(view.state)).toBeUndefined();
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+
+  it('refuses a wholly concealed partial selection instead of inventing a caret or block intent', () => {
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: from + 1, head: from + 3 }, filter: false });
+    expect(planRootCaretRepair(view.state)).toBeNull();
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+
+  it('uses the actual Shift-arrow command scope to promote a range touching a concealed block', () => {
+    const view = mount(doc);
+    view.focus();
+    view.dispatch({ selection: { anchor: 4 } });
+    // Supply the native movement result, not a semantic selection;
+    // jsdom has no reliable visual layout for a replaced block.
+    vi.spyOn(view, 'moveByChar').mockReturnValue(EditorSelection.cursor(from + 2));
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', {
+      key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true,
+    }), 'editor')).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Embed']);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('does not infer keyboard intent from an ordinary programmatic select transaction', () => {
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: 1, head: from + 3 }, userEvent: 'select', scrollIntoView: true });
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(planRootCaretRepair(view.state)?.main.eq(EditorSelection.range(1, from))).toBe(true);
+  });
+});
+
+describe('semantic history replay intent admission', () => {
+  it('distinguishes exact semantic proof, native intent, missing proof and ambiguous records', () => {
+    const view = mount('First\nSecond\nThird');
+    const selection = EditorSelection.create([
+      EditorSelection.range(5, 0), EditorSelection.range(13, 18),
+    ], 1);
+    const proof = semanticHistoryProof(view.state, selection);
+    expect(proof).toHaveLength(2);
+    const replay = (effects: StateEffect<unknown>[]) => view.state.update({
+      selection, effects, userEvent: 'undo', filter: false,
+    });
+    const exact = semanticSelectionTransition.of({ before: null, after: selection, afterProof: proof });
+    const tr = replay([exact]);
+    expect(semanticReplayIntent(tr).kind).toBe('semantic');
+    expect(inSemanticBlockMode(tr.state)).toBe(true);
+    expect(tr.state.selection.eq(selection)).toBe(true);
+    const native = replay([semanticSelectionTransition.of({ before: selection, after: null })]);
+    expect(semanticReplayIntent(native).kind).toBe('native');
+    expect(inSemanticBlockMode(native.state)).toBe(false);
+    const missing = replay([semanticSelectionTransition.of({ before: null, after: selection })]);
+    expect(semanticReplayIntent(missing).kind).toBe('invalid');
+    expect(inSemanticBlockMode(missing.state)).toBe(false);
+    const ambiguous = replay([exact, exact]);
+    expect(semanticReplayIntent(ambiguous).kind).toBe('invalid');
+    expect(inSemanticBlockMode(ambiguous.state)).toBe(false);
+  });
+
+  it('preserves disjoint reverse semantic selection across repeated delete undo and redo', () => {
+    const doc = 'First\nSecond\nThird\nFourth';
+    const view = mount(doc);
+    const selection = EditorSelection.create([
+      EditorSelection.range(5, 0), EditorSelection.range(18, 13),
+    ], 1);
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    const deleted = view.state.doc.toString();
+    expect(deleted).toBe('Second\nFourth');
+    for (let i = 0; i < 3; i++) {
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+      expect(redo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(deleted);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(view.state.selection.main.empty).toBe(true);
+      expect(view.dom.dataset.semanticBlockPaint).toBe('native');
+    }
+    expect(undoDepth(view.state)).toBe(1);
+  });
+
+  it('does not convert an intentionally native replay range into a caret', () => {
+    const view = mount('First\nSecond');
+    const selection = EditorSelection.single(4, 1);
+    view.dispatch({ selection, effects: semanticSelectionTransition.of({ before: null, after: null }),
+      userEvent: 'undo', filter: false });
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+});
+
+describe('media presentation provenance during history replay', () => {
+  it.each(['![[Missing]]', '![alt](https://example.test/image.png)'])(
+    'does not manufacture a new typing session on restoration of %s', atom => {
+      const view = mount('Before\n' + atom + '\nAfter');
+      const from = 'Before\n'.length, to = from + atom.length;
+      view.dispatch({ selection: { anchor: from + 2 }, filter: false });
+      view.dispatch({ changes: { from, to }, selection: { anchor: from },
+        filter: false, userEvent: 'delete.selection' });
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe('Before\n' + atom + '\nAfter');
+      expect(getImageUiState(view.state, from, to).pendingFirstLeave).toBe(false);
+      expect(getImageUiState(view.state, from, to).revealed).toBe(false);
+      expect(safeTextPosition(view.state, view.state.selection.main.head)).toBe(true);
+    });
+
+  it('retains explicit wiki embed source editing when its closing delimiter is restored', () => {
+    const atom = '![[Missing]]', doc = 'Before\n' + atom + '\nAfter';
+    const view = mount(doc), from = 'Before\n'.length, to = from + atom.length;
+    view.dispatch({ selection: { anchor: to }, effects: setImageUiState.of({
+      pos: from, to, state: { ...DEFAULT_IMAGE_UI_STATE, revealed: true },
+    }) });
+    view.dispatch({ changes: { from: to - 1, to }, selection: { anchor: to - 1 },
+      filter: false, userEvent: 'delete.backward' });
+    expect(getImageUiState(view.state, from).revealed).toBe(true);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(getImageUiState(view.state, from, to).revealed).toBe(true);
+    expect(view.state.selection.main.head).toBe(to);
+  });
+
+  it('rejects completion presentation with matching coordinates but different source', () => {
+    const view = mount('![[Other]]');
+    const value = { from: 0, to: view.state.doc.length, mode: 'raw' as const, source: '![[Wrong]]' };
+    expect(validEmbedCompletionPresentation(view.state, value)).toBe(false);
+    view.dispatch({ selection: { anchor: 4 }, effects: embedCompletionPresentation.of(value),
+      userEvent: 'undo', filter: false });
+    expect(getImageUiState(view.state, 0).pendingFirstLeave).toBe(false);
+    expect(validEmbedCompletionPresentation(view.state, { ...value, source: '![[Other]]' })).toBe(true);
+  });
+});
+
+describe('table history focus and visible root ownership', () => {
+  const grid = '| A | B |\n| --- | --- |\n| x | y |';
+  const source = '# Heading\n\n' + grid + '\n\nAfter';
+  const from = source.indexOf(grid), to = from + grid.length;
+  const effect = () => tableSelectionTransition.of({
+    before: null, after: { tableFrom: from, interaction: { kind: 'cell', cell: { row: 1, col: 1 } } },
+  });
+
+  it('restores a valid root grid bookmark without mounting a nested editor', () => {
+    const view = mount(source);
+    view.focus();
+    view.dispatch({ selection: { anchor: 0 }, effects: effect(), userEvent: 'undo', filter: false });
+    const controller = view.plugin(tableCellEditor)!;
+    controller.restoreHistory();
+    expect(controller.currentActiveCell(from)).toEqual({ row: 1, col: 1 });
+    expect(controller.nested).toBeNull();
+    expect(view.root.activeElement?.closest('.cm-editor')).toBe(view.dom);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+
+  it('does not acquire an unrelated control’s focus during table replay', () => {
+    const view = mount(source);
+    const button = document.createElement('button');
+    document.body.append(button);
+    fixtures.push(button);
+    button.focus();
+    view.dispatch({ selection: { anchor: 0 }, effects: effect(), userEvent: 'undo', filter: false });
+    const controller = view.plugin(tableCellEditor)!;
+    controller.restoreHistory();
+    expect(document.activeElement).toBe(button);
+    expect(controller.currentActiveCell(from)).toBeNull();
+    expect(controller.nested).toBeNull();
+  });
+
+  it('does not activate a folded table from a restored bookmark', () => {
+    const view = mount(source);
+    view.focus();
+    view.dispatch({ effects: foldEffect.of({ from: view.state.doc.line(1).to, to }) });
+    expect(intersectsSemanticFold(view.state, from, to)).toBe(true);
+    view.dispatch({ selection: { anchor: 0 }, effects: effect(), userEvent: 'undo', filter: false });
+    const controller = view.plugin(tableCellEditor)!;
+    controller.restoreHistory();
+    expect(controller.currentActiveCell(from)).toBeNull();
+    expect(controller.nested).toBeNull();
+    expect(intersectsSemanticFold(view.state, from, to)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+  });
+});
+
+describe('terminal mutation scope and legacy source fidelity', () => {
+  it.each(['input.type', 'input.paste', 'input'])('does not rewrite an untouched legacy terminal embed (%s)', userEvent => {
+    const atom = '![[Missing]]', doc = 'Before\n' + atom;
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: 3 } });
+    view.dispatch({ changes: { from: 3, insert: 'x' }, selection: { anchor: 4 }, userEvent });
+    expect(view.state.doc.toString()).toBe('Befxore\n' + atom);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('admits effect-free generic deletion that exposes a terminal atom', () => {
+    const atom = '![[Missing]]', doc = atom + '\nAfter';
+    const view = mount(doc);
+    view.dispatch({ changes: { from: atom.length, to: doc.length },
+      selection: { anchor: atom.length }, userEvent: 'delete' });
+    expect(view.state.doc.toString()).toBe(atom + '\n');
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('checks a terminal table header edit even though the final row is unchanged', () => {
+    const doc = '| A | B |\n| --- | --- |\n| x | y |';
+    // Exercise the source filter independently of the table UI owner.
+    const state = EditorState.create({ doc, extensions: [
+      markdownLanguageExtension(), nativeTerminalLineAdmission,
+    ] });
+    const tr = state.update({ changes: { from: 2, to: 3, insert: 'Name' },
+      userEvent: 'input.type' });
+    expect(tr.newDoc.toString()).toBe('| Name | B |\n| --- | --- |\n| x | y |\n');
+  });
+
+  it('does not add a terminal line to an untouched table shifted by an earlier paste', () => {
+    const grid = '| A | B |\n| --- | --- |\n| x | y |';
+    const doc = 'Before\n\n' + grid;
+    const state = EditorState.create({ doc, selection: { anchor: 3 }, extensions: [
+      markdownLanguageExtension(), pasteTerminalLineAdmission,
+    ] });
+    const tr = state.update({ changes: { from: 3, insert: 'x' }, userEvent: 'input.paste' });
+    expect(tr.newDoc.toString()).toBe('Befxore\n\n' + grid);
+  });
+});
+
+
+describe('native history inverse orientation', () => {
+  it('stores the original five block proof on the undo destination and the native side on redo', () => {
+    const prefix = '![[Surviving]]\n';
+    const doc = prefix + 'T\n![[im]]\nT\n![[im]]\n\n';
+    const view = mount(doc);
+    const selection = EditorSelection.single(doc.length - 1, prefix.length);
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    const proof = semanticHistoryProof(view.state, selection);
+    expect(proof?.map(member => member.kind)).toEqual(['Paragraph', 'Embed', 'Paragraph', 'Embed', 'BlankLine']);
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe(prefix);
+    for (let cycle = 0; cycle < 2; cycle++) {
+      expect(undo({ state: view.state, dispatch: tr => {
+        const record = tr.effects.find(effect => effect.is(semanticSelectionTransition));
+        expect(record?.is(semanticSelectionTransition)).toBe(true);
+        expect(record?.value.before).toBeNull();
+        expect(record?.value.after?.eq(selection)).toBe(true);
+        expect(record?.value.afterProof).toEqual(proof);
+        expect(semanticReplayIntent(tr).kind).toBe('semantic');
+        view.dispatch(tr);
+      } })).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+      expect(redo({ state: view.state, dispatch: tr => {
+        const record = tr.effects.find(effect => effect.is(semanticSelectionTransition));
+        expect(record?.value.before?.eq(selection)).toBe(true);
+        expect(record?.value.after).toBeNull();
+        expect(record?.value.beforeProof).toEqual(proof);
+        expect(semanticReplayIntent(tr).kind).toBe('native');
+        view.dispatch(tr);
+      } })).toBe(true);
+      expect(view.state.doc.toString()).toBe(prefix);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(view.state.selection.main.empty).toBe(true);
+    }
+  });
+});
+
+describe('reported mixed paragraph and invalid embed undo paint', () => {
+  it.each(['Backspace', 'Delete'])('retains semantic intent through %s, undo and the next focus turn', async key => {
+    const doc = 'Before\n\nT\n![[im]]\n';
+    const view = createEditorView({
+      doc, parent: document.body, readOnly: false, enableFolding: true,
+      extensions: buildSwitchableEditorExtensions({ ...required, hostPageId: 'semantic-undo-mixed' }, false),
+    });
+    views.push(view);
+    view.focus();
+    const selection = semanticBlockSpan(view.state, doc.indexOf('T'), doc.indexOf('![[im]]'))!;
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Embed']);
+    expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    expect(view.state.doc.toString()).not.toContain('![[im]]');
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undo(view)).toBe(true);
+    const assertRestored = () => {
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(view.dom.dataset.semanticBlockSelection).toBe('active');
+      expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+    };
+    assertRestored();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assertRestored();
+    expect(redo(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+});
+
+
+describe('terminal writing line is editable but not selectable', () => {
+  it('selects all content and duplicates it before the existing writing line', () => {
+    const body = 'Paragraph\n![[Missing]]';
+    const view = mount(body + '\n');
+    view.focus();
+    const mac = /Mac|iPhone|iPad/i.test(navigator.platform);
+    const selectAll = () => runScopeHandlers(view, new KeyboardEvent('keydown', {
+      key: 'a', code: 'KeyA', keyCode: 65, metaKey: mac, ctrlKey: !mac,
+      bubbles: true, cancelable: true,
+    }), 'editor');
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    expect(selectAll()).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.main.to).toBe(body.length);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Embed']);
+    expect(runSemanticBlockOperation(view, 'duplicate')).toBe(true);
+    expect(view.state.doc.toString()).toBe(body + '\n' + body + '\n');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Embed']);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(body + '\n');
+    expect(view.state.selection.main.to).toBe(body.length);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(body + '\n' + body + '\n');
+  });
+  it('preserves user-created blank lines and uses the final line for manual paste', () => {
+    const atom = '![[Missing]]';
+    const view = mount(atom + '\n\n');
+    const extra = atom.length + 1;
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, extra, extra))).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['BlankLine']);
+    expect(semanticBlockSpan(view.state, view.state.doc.length, view.state.doc.length)).toBeNull();
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    view.dispatch({ changes: { from: view.state.doc.length, insert: 'Text' },
+      selection: { anchor: view.state.doc.length + 4 }, userEvent: 'input.paste' });
+    expect(view.state.doc.toString()).toBe(atom + '\n\nText');
+    expect(sourceBoundaryRoles(view.state)?.terminal).toBeNull();
+    expect(sourceBoundaryRoles(view.state)?.selectable.map(unit => unit.kind)).toEqual(['Embed', 'BlankLine', 'Paragraph']);
   });
 });

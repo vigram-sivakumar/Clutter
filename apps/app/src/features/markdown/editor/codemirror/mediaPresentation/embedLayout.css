@@ -117,9 +117,9 @@
    .cm-media-resize-handle`), never a second handle class. */
 .cm-editor .cm-media-resize-handle {
   position: absolute;
-  /* Dedicated controls stay above positioned media content (e.g. PDF
-     canvas text layers). Image's own selection-aware layer is local. */
-  z-index: 1;
+  /* Both media handles sit above rendered content and the root
+     selection tint (z=5), within the widget's own stacking context. */
+  z-index: 6;
   opacity: 0;
   transition: opacity 150ms ease;
   touch-action: none;

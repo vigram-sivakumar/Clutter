@@ -10,6 +10,7 @@ import type { GetHeadingSuggestions } from '../completionPopup/headingCompletion
 import type { GetTagSuggestions } from '../tag/tagSuggestion';
 import { inSemanticBlockMode, selectAtomicBlock, semanticBlockMode, leaveSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { isSemanticHistoryReplay } from '../semanticBlockSelection/semanticHistoryIntent';
+import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
 import { isPassiveSelectionTransaction } from '../selectionTransactionOrdering';
 import { tableDeletionSelectionChanged, tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { snapStructuralSeparatorPosition, tableAtCaret } from '../table/tableRootSelectionSnap';
@@ -80,6 +81,7 @@ export class TableCellEditor {
   private interaction: TableInteraction = noInteraction;
   private interactionTable: number | null = null;
   private pendingHistory: SelectionBookmark | null | undefined;
+  private pendingHistoryFocusRevision = 0;
   private historyFocus: SelectionBookmark | null = null;
   private focusRevision = 0;
   private readonly keyboardSelectionRevealKey = {};
@@ -141,7 +143,11 @@ export class TableCellEditor {
       if (revision !== this.focusRevision || !this.root.dom.isConnected || this.root.state.readOnly ||
           this.root.root.activeElement !== this.root.contentDOM) return;
       const range = this.root.state.selection.main;
-      if (inSemanticBlockMode(this.root.state) || !range.empty) return;
+      // The table-specific parking contract is for a single root caret.
+      // Multi-range repair is owned by the root selection admission;
+      // dispatching a single anchor here would discard the other ranges.
+      if (inSemanticBlockMode(this.root.state) || !range.empty ||
+          this.root.state.selection.ranges.length !== 1) return;
       const safe = snapStructuralSeparatorPosition(this.root.state, range.head);
       if (safe !== range.head) this.root.dispatch({ selection: { anchor: safe }, scrollIntoView: false });
       const table = tableAtCaret(this.root.state, this.root.state.selection.main.head);
@@ -158,7 +164,7 @@ export class TableCellEditor {
     // this editor's single root history, not native browser history.
     if (target instanceof HTMLElement && target === doc.activeElement &&
         target.matches('.cm-table-widget[data-table-engine-cells="true"]') &&
-        this.root.dom.contains(target)) return true;
+        target.closest('.cm-editor') === this.root.dom) return true;
     if (this.interactionTable === null || this.interaction.kind === 'none') return false;
     const cell = focusCell(this.interaction);
     const host = cell && this.hostAt(this.interactionTable, cell);
@@ -195,7 +201,7 @@ export class TableCellEditor {
     // Do not schedule a new repair for a background source update while
     // another control owns focus. A selected cell may be remapped shortly.
     if (active !== doc.body && active !== this.root.contentDOM &&
-        !(active instanceof Element && this.root.dom.contains(active) &&
+        !(active instanceof Element && active.closest('.cm-editor') === this.root.dom &&
           active.closest('[data-cell]'))) return;
     const revision = this.focusRevision;
     queueMicrotask(() => {
@@ -282,8 +288,10 @@ export class TableCellEditor {
   }
 
   private hostAt(tableFrom: number, cell: CellAddress): HTMLElement | null {
-    return this.root.dom.querySelector<HTMLElement>(
+    const hosts = this.root.dom.querySelectorAll<HTMLElement>(
       `[data-table-engine-cells="true"][data-table-from="${tableFrom}"] [data-cell="${cell.row},${cell.col}"]`);
+    // Addresses are local to one editor document, not globally unique.
+    return Array.from(hosts).find(host => host.closest('.cm-editor') === this.root.dom) ?? null;
   }
 
   private snapshot(tableFrom: number) {
@@ -1032,8 +1040,16 @@ export class TableCellEditor {
     // the focus destination, including an ordinary root text position.
     this.close();
     (backwards ? undo : redo)(this.root);
-    if (this.interaction.kind === 'none') focusEditorIfNeeded(this.root);
+    if (this.interaction.kind === 'none' && this.mayRestoreHistoryFocus()) focusEditorIfNeeded(this.root);
     return true;
+  }
+
+  /** A newer external focus acquisition must win over a replay bookmark.
+   * Body/root are valid transient targets during widget reconciliation. */
+  private mayRestoreHistoryFocus(): boolean {
+    const active = this.root.root.activeElement;
+    return active === this.root.contentDOM || active === this.root.dom.ownerDocument.body ||
+      this.ownsHistoryTarget(active);
   }
 
   /** Run after CM6 reconciles its block widgets, not during plugin update.
@@ -1042,11 +1058,17 @@ export class TableCellEditor {
     const mark = this.pendingHistory;
     if (mark === undefined) return;
     this.pendingHistory = undefined;
-    if (inSemanticBlockMode(this.root.state)) return;
+    if (inSemanticBlockMode(this.root.state) || this.root.state.readOnly || this.root.composing ||
+        this.pendingHistoryFocusRevision !== this.focusRevision || !this.mayRestoreHistoryFocus()) return;
     this.close();
     if (!mark) { focusEditorIfNeeded(this.root); return; }
     try {
-      if (this.select(mark.tableFrom, mark.interaction, true)) {
+      const snapshot = this.snapshot(mark.tableFrom);
+      const shape = { rows: snapshot.model.rows.length + 1, cols: snapshot.model.header.length };
+      if (!intersectsSemanticFold(this.root.state, snapshot.from, snapshot.to) &&
+          mark.interaction.kind !== 'editing' &&
+          clampInteraction(mark.interaction, shape).kind !== 'none' &&
+          this.select(mark.tableFrom, mark.interaction, true)) {
         // select() establishes the same focus repair used by explicit cell selection.
         return;
       }
@@ -1351,8 +1373,10 @@ export class TableCellEditor {
         // before root restoration, and never attempts a fallback.
         this.pendingHistory = undefined;
         if (this.interactionTable !== null) this.close();
-      } else if (mark !== undefined) this.pendingHistory = mark;
-      else if (!isPassiveSelectionTransaction(tr)) this.pendingHistory = undefined;
+      } else if (mark !== undefined) {
+        this.pendingHistory = mark;
+        this.pendingHistoryFocusRevision = this.focusRevision;
+      } else if (!isPassiveSelectionTransaction(tr)) this.pendingHistory = undefined;
       if (!tr.docChanged) continue;
       if (!this.forwarding) {
         const dragging = this.drag.inProgress;

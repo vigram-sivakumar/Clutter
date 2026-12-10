@@ -18,9 +18,12 @@ import { selectionAfterOwnedBlockMutation } from './ownedBlockMutation';
 import { unclaimedMutationPolicy } from './semanticSelectionLifecycle';
 import { pastedBlockSelection } from './semanticPasteSelection';
 import { pasteTableBoundaryAdmission } from '../paste/pasteTableBoundaries';
-import { isolateHistory } from '@codemirror/commands';
+import { pasteTerminalLineAdmission } from '../paste/pasteTerminalLineAdmission';
+import { nativeTerminalLineAdmission } from '../blockOwnership/nativeTerminalLineAdmission';
+import { isolateHistory, selectCharLeft, selectCharRight, selectLineUp, selectLineDown } from '@codemirror/commands';
 import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
 import { semanticFocusOwnership } from './semanticFocusOwnership';
+import { rootCaretAdmission } from './rootCaretAdmission';
 import { reconcileSemanticSelection, semanticReconciliationFocus } from './semanticSelectionReconciliation';
 import { externalSync } from '../externalMarkdownSync';
 import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, atomicBlockOwnsSource, type SemanticBlockRange } from './semanticBlockRanges';
@@ -203,22 +206,50 @@ function renderedAtomic(state: EditorState, block: SemanticBlockRange): boolean 
     .some(source => atomicBlockOwnsSource(state, block, source));
 }
 
-function pointerBlockPromotion(state: EditorState, selection: EditorSelection): EditorSelection | null | undefined {
-  const { main, ranges } = selection;
-  if (ranges.length !== 1 || main.empty) return undefined;
+function explicitRangePromotion(state: EditorState, selection: EditorSelection): EditorSelection | null | undefined {
   const blocks = logicalSemanticBlocks(state);
   if (!blocks) return undefined;
-  const touched = blocks.filter(block => block.from <= main.to && block.to >= main.from);
-  // Fences are text while both endpoints stay inside the same fence.
-  // Touching a fence from outside (or leaving it in either direction)
-  // promotes the entire canonical span, just like a rendered atom.
-  const crossesFence = touched.some(block => block.kind === 'FencedCode' &&
-    (main.from < block.from || main.to > block.to));
-  if (!crossesFence && !touched.some(block => renderedAtomic(state, block))) return undefined;
-  const first = touched[0]!, last = touched[touched.length - 1]!;
-  return main.anchor <= main.head
-    ? semanticBlockSpan(state, first.from, last.from)
-    : semanticBlockSpan(state, last.from, first.from);
+  let promotes = false;
+  const ranges = selection.ranges.map(range => {
+    if (range.empty) return range;
+    const touched = blocks.filter(block => block.from <= range.to && block.to >= range.from);
+    // Fences remain native text while both endpoints stay inside the
+    // same fence. Crossing its edge or a concealed atom promotes a range.
+    const crossesFence = touched.some(block => block.kind === 'FencedCode' &&
+      (range.from < block.from || range.to > block.to));
+    if (!crossesFence && !touched.some(block => renderedAtomic(state, block))) return range;
+    promotes = true;
+    const first = touched[0]!, last = touched[touched.length - 1]!;
+    const span = range.anchor <= range.head
+      ? semanticBlockSpan(state, first.from, last.from)
+      : semanticBlockSpan(state, last.from, first.from);
+    return span?.main ?? null;
+  });
+  if (!promotes) return undefined;
+  if (ranges.some(range => range === null || range.empty)) return null;
+  const promoted = EditorSelection.create(ranges.map(range => range!), selection.mainIndex);
+  // Native EditorSelection has one global semantic intent. Don't turn an
+  // unrelated partial text range into whole blocks, select a parked
+  // caret, or merge disjoint ranges as an accidental side effect.
+  if (promoted.ranges.length !== ranges.length || promoted.mainIndex !== selection.mainIndex ||
+      promoted.ranges.some((range, index) => !range.eq(ranges[index]!)) ||
+      !selectedSemanticBlocks(state, promoted)) return null;
+  return promoted;
+}
+
+// CM6's stock Shift-arrow commands emit the generic "select" event.
+// Scope proof of the actual synchronous key command to its start state;
+// never infer keyboard intent from a generic programmatic select event.
+// The command remains CM6-owned (bidi, wrapping, goal columns, scroll).
+const nativeKeyboardRange = new WeakSet<EditorState>();
+function nativeExtend(command: Command): Command {
+  return view => {
+    if (!ownsRootInput(view) || inSemanticBlockMode(view.state)) return false;
+    const state = view.state;
+    nativeKeyboardRange.add(state);
+    try { return command(view); }
+    finally { nativeKeyboardRange.delete(state); }
+  };
 }
 
 const selectionBindings: readonly KeyBinding[] = [
@@ -229,6 +260,10 @@ const selectionBindings: readonly KeyBinding[] = [
   { key: 'ArrowDown', run: move(1, false) },
   { key: 'Shift-ArrowUp', run: move(-1, true) },
   { key: 'Shift-ArrowDown', run: move(1, true) },
+  { key: 'Shift-ArrowLeft', run: nativeExtend(selectCharLeft) },
+  { key: 'Shift-ArrowRight', run: nativeExtend(selectCharRight) },
+  { key: 'Shift-ArrowUp', run: nativeExtend(selectLineUp) },
+  { key: 'Shift-ArrowDown', run: nativeExtend(selectLineDown) },
   { key: 'Mod-a', run: progressiveSelectAll },
 ];
 
@@ -261,14 +296,17 @@ export function semanticBlockSelection(editable = true): Extension {
     semanticFocusOwnership,
     semanticReconciliationFocus,
     ...(editable ? [semanticBlockHistory] : []),
+    ...(editable ? [rootCaretAdmission] : []),
     EditorState.transactionFilter.of(tr => {
       // CM6 retains the original text drag anchor and recomputes the raw
       // range on each move. Publish snapped ranges and intent atomically.
       // Reversing past the last atom returns to native selection naturally.
-      if (!tr.docChanged && tr.selection && tr.isUserEvent('select.pointer') &&
-          !tr.effects.some(effect => effect.is(setSemanticBlockMode))) {
-        const promoted = pointerBlockPromotion(tr.startState, tr.selection);
-        if (promoted === null) return []; // protected fold: refuse unsafe widening
+      const deliberateRange = tr.isUserEvent('select.pointer') ||
+        (tr.isUserEvent('select') && nativeKeyboardRange.has(tr.startState));
+      if (!tr.docChanged && tr.selection && deliberateRange &&
+          !tr.effects.some(effect => effect.is(setSemanticBlockMode) || effect.is(tableSelectionTransition))) {
+        const promoted = explicitRangePromotion(tr.startState, tr.selection);
+        if (promoted === null) return []; // protected fold or mixed intent: refuse unsafe widening
         if (promoted) return [tr, { selection: promoted, effects: setSemanticBlockMode.of(true), sequential: true }];
       }
       // Trusted host sync and visibility-only fold reconciliation also
@@ -369,7 +407,7 @@ export function semanticBlockSelection(editable = true): Extension {
       return tr.newSelection.ranges.length > 1 && !tr.isUserEvent('undo') && !tr.isUserEvent('redo')
         ? [tr, { selection: EditorSelection.create([tr.newSelection.main]), sequential: true }] : tr;
     }),
-    ...(editable ? [pasteTableBoundaryAdmission] : []),
+    ...(editable ? [nativeTerminalLineAdmission, pasteTerminalLineAdmission, pasteTableBoundaryAdmission] : []),
     Prec.highest(keymap.of(editable ? [...selectionBindings, ...mutationBindings] : selectionBindings)),
     EditorView.domEventHandlers({
       cut(event, view) {

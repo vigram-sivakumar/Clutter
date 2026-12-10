@@ -49,7 +49,7 @@ describe('embed completion through the production root editor', () => {
     const standardQuote = prefix.startsWith('> ');
     const nativeQuote = prefix.startsWith('" ');
     const grouped = prefix.endsWith(' ') && !standardQuote && !nativeQuote;
-    const expected = grouped ? prefix + wiki + ' This is here\n' + embed
+    const expected = grouped ? prefix + wiki + ' This is here\n' + embed + '\n'
       : standardQuote ? prefix + wiki + '\n\n' + embed + '\n\n> This is here'
       : nativeQuote ? prefix + wiki + '\n' + embed + '\n" This is here'
       : prefix + wiki + '\n' + embed + '\nThis is here';
