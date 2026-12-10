@@ -463,6 +463,20 @@ describe('atomic entrypoint interaction parity', () => {
     expect(mapped).not.toBe(effect);
     expect(mapped?.value.after?.tableFrom).toBe(0);
   });
+  it.each(['Before', '![Photo|fit](https://example.com/a.jpg)', '![[photo.jpg|fit]]'])('creates and selects a shortcut table adjacent to %s', before => {
+    const doc = before + '\n|-|\nAfter';
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: before.length + 4 } });
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    expect(view.state.doc.toString()).toBe(before + '\n\n|   |   |   |\n|---|---|---|\n|   |   |   |\n\nAfter');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+    expect(view.dom.querySelector('.cm-table-widget')).not.toBeNull();
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(redo(view)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+  });
   it('creates a table through the grid paste owner and publishes its root selection in one edit', () => {
     const view = mount('');
     expect(view.plugin(tableCellEditor)?.pasteNewTable([['Name', 'Role'], ['Sam', 'Designer']])).toBe(true);

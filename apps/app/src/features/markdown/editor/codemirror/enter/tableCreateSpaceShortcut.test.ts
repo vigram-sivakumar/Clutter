@@ -197,3 +197,14 @@ describe('|-\\| / | - | + Space table shortcut', () => {
   });
 });
 
+
+describe('table shortcut source placement', () => {
+  it.each(['Text', 'Text with | a pipe', '![Photo|fit](https://example.com/a.jpg)', '![[photo.jpg|fit]]', '![[file.pdf|6]]', '![[Note]]'])('creates a distinct table after %s', before => {
+    const doc = before + '\n|-|\nAfter';
+    const state = EditorState.create({ doc, selection: EditorSelection.cursor(before.length + 4),
+      extensions: [markdownLanguageExtension()] });
+    const next = pressSpace(state);
+    expect(next.doc.toString()).toBe(before + '\n\n' + buildTableShortcutMarkdown() + '\n\nAfter');
+    expect(findAllTables(next)).toHaveLength(1);
+  });
+});

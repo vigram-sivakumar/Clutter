@@ -1,4 +1,8 @@
-import { isolateHistory } from '@codemirror/commands';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
+import { semanticBlocks } from '../blockOwnership/sourceBlockPartition';
+import { planTableCreation } from '../table-engine/tableCreateSource';
+import { readTable, TableEngineError } from '../table-engine/tableModel';
+import { validatedRootEdit } from '../table-engine/tableTransaction';
 import { bookmark, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { EditorSelection, type EditorState, type StateCommand } from '@codemirror/state';
@@ -47,13 +51,17 @@ function insideLiteralBlock(state: EditorState, pos: number): boolean {
   return false;
 }
 
-/** A non-blank line above that already looks like a table row — do not treat `| - |` as the one-shot shortcut. */
+/** Protect a manually drafted explicit pipe row. Unlike the old
+ * includes('|') check, media metadata and ordinary inline pipes cannot
+ * masquerade as a table header. A real parsed table is independently
+ * excluded by the canonical source owner below. */
 function hasPlausibleTableHeaderAbove(state: EditorState, lineNumber: number): boolean {
-  if (lineNumber <= 1) {
-    return false;
-  }
-  const prev = state.doc.line(lineNumber - 1).text;
-  return prev.trim().length > 0 && prev.includes('|') && !isShortcutTriggerLine(prev);
+  if (lineNumber <= 1) return false;
+  const prev = state.doc.line(lineNumber - 1);
+  const owner = semanticBlocks(state)?.find(unit => unit.from <= prev.from && unit.to >= prev.to);
+  const text = prev.text.trim();
+  return owner?.kind === 'Paragraph' && text.startsWith('|') && text.endsWith('|') &&
+    !isShortcutTriggerLine(text);
 }
 
 /** Root selection at the first body cell's content start after `buildTableShortcutMarkdown()` at `tableFrom`. */
@@ -80,7 +88,7 @@ export function tableShortcutFirstBodyCellCursor(state: EditorState, tableFrom: 
  */
 export const insertTableOnShortcutSpace: StateCommand = ({ state, dispatch }) => {
   const { selection } = state;
-  if (selection.ranges.length !== 1 || !selection.main.empty) {
+  if (state.readOnly || selection.ranges.length !== 1 || !selection.main.empty) {
     return false;
   }
 
@@ -93,35 +101,34 @@ export const insertTableOnShortcutSpace: StateCommand = ({ state, dispatch }) =>
   if (pos < line.from || state.sliceDoc(pos, line.to).trim() !== '') {
     return false;
   }
-  if (insideLiteralBlock(state, pos)) {
-    return false;
-  }
-  if (hasPlausibleTableHeaderAbove(state, line.number)) {
-    return false;
-  }
+  if (!ensureSyntaxTree(state, state.doc.length, 100) || insideLiteralBlock(state, pos)) return false;
+  // Only an independent editable source line may become a root table.
+  // Refuse real table rows, protected joins, nested lists, quotes, etc.
+  const owner = semanticBlocks(state)?.find(unit => unit.from === line.from && unit.to === line.to);
+  if (owner?.kind !== 'Paragraph' || hasPlausibleTableHeaderAbove(state, line.number)) return false;
 
   const tableMarkdown = buildTableShortcutMarkdown();
-  const tableFrom = line.from;
-  const provisional = state.update({
-    changes: { from: line.from, to: line.to, insert: tableMarkdown },
-    selection: EditorSelection.cursor(tableFrom),
-  }).state;
-  ensureSyntaxTree(provisional, provisional.doc.length, 5000);
-  const cursorPos = tableShortcutFirstBodyCellCursor(provisional, tableFrom) ?? tableFrom;
-
-  dispatch(
-    state.update({
-      changes: { from: line.from, to: line.to, insert: tableMarkdown },
-      selection: EditorSelection.cursor(cursorPos),
-      scrollIntoView: true,
-      userEvent: 'input.table.create',
-      annotations: isolateHistory.of('full'),
-      effects: tableSelectionTransition.of({
-        creation: 'table',
-        before: null,
-        after: bookmark(tableFrom, { kind: 'table', cell: { row: 0, col: 0 } }),
-      }),
-    })
-  );
+  const parse = sharedMarkdownParser.parse;
+  try {
+    const model = readTable(tableMarkdown, 0, parse).model;
+    const plan = planTableCreation(state.doc.toString(), line.from, line.to, tableMarkdown, model, parse);
+    const change = { from: plan.from, to: plan.to, insert: plan.insert };
+    // This provisional state is only used to resolve the existing isolated
+    // body-cell placement. The actual transaction still runs every filter.
+    const provisional = state.update({ changes: change, filter: false }).state;
+    ensureSyntaxTree(provisional, provisional.doc.length, 100);
+    const cursorPos = tableShortcutFirstBodyCellCursor(provisional, plan.at);
+    if (cursorPos === null) return false;
+    const effect = tableSelectionTransition.of({
+      creation: 'table', before: null,
+      after: bookmark(plan.at, { kind: 'table', cell: { row: 0, col: 0 } }),
+    });
+    const tr = validatedRootEdit(state, change, plan.expected, 'input.table.create', true, effect,
+      { selection: EditorSelection.cursor(cursorPos), scrollIntoView: true });
+    dispatch(tr);
+  } catch (error) {
+    if (error instanceof TableEngineError) return false;
+    throw error;
+  }
   return true;
 };

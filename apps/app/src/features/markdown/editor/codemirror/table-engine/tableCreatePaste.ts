@@ -1,4 +1,5 @@
 import { validatedRootEdit } from './tableTransaction';
+import { planTableCreation } from './tableCreateSource';
 import { EditorState, type Transaction } from '@codemirror/state';
 import { modelsEqual, readTable, serializeTable, TableEngineError, type ParseMarkdown, type TableModel } from './tableModel';
 import type { Grid } from './tableClipboard';
@@ -50,19 +51,11 @@ export function createPastedTable(state: EditorState, grid: Grid, parse: ParseMa
     }
   }
   if (!semantic && from !== to && state.doc.lineAt(from).number !== state.doc.lineAt(to).number) return null;
-  const before = source.slice(0, from), after = source.slice(to);
   const selected = semantic ? selectedSemanticBlocks(state) : null;
   const replacesTable = selected?.length === 1 && selected[0]?.kind === 'Table';
-  // A complete table replacement already has admitted source boundaries.
-  // Do not introduce blank blocks just because its neighbours are compact.
-  const left = replacesTable || !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
-  const right = replacesTable || !after || after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
   const table = markdown ?? serializeTable(model);
-  const at = from + left.length;
-  const insert = left + table + right;
-  const expected = before + insert + after;
-  const snapshot = readTable(expected, at, parse);
-  if (!modelsEqual(model, snapshot.model) || snapshot.to !== at + table.length) throw new TableEngineError('Pasted table failed full-document validation');
+  const plan = planTableCreation(source, from, to, table, model, parse, replacesTable);
+  const { at, insert, expected } = plan;
   // Only an isolated table-engine consumer without the root semantic
   // selection extension needs its own creation bookmark.
   const effect = state.field(semanticBlockMode, false) === undefined
@@ -71,7 +64,7 @@ export function createPastedTable(state: EditorState, grid: Grid, parse: ParseMa
   // If the existing suffix already supplies the blank separator, park the
   // root caret on its first visible line, not at the hidden table boundary.
   // This also avoids a selection-snap filter having to remap the bookmark.
-  const anchor = from + insert.length + (right === '' && after.startsWith('\n') ? 1 : 0);
+  const anchor = from + insert.length + (plan.trailingBoundary === '' && plan.suffixStartsWithNewline ? 1 : 0);
   return validatedRootEdit(state, { from, to, insert }, expected, 'input.paste.table', true, effect,
     { selection: { anchor } });
 }
