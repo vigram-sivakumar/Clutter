@@ -81,6 +81,16 @@ describe('document block ownership layering', () => {
     expect(operations.split('matchesBlockSequence(')).toHaveLength(6);
   });
 
+  it('shares contiguous membership traversal and adjacent move ordering', () => {
+    const operations = code('../semanticBlockSelection/semanticBlockOperations.ts');
+    expect(operations).toContain('contiguousMemberRuns(records,');
+    expect(operations).toContain('contiguousMemberRuns(desired,');
+    expect(operations).toContain('swapAdjacentRun(expected,');
+    expect(operations).toContain('swapAdjacentRun(desired,');
+    expect(code('../semanticBlockSelection/semanticBlockRanges.ts')).toContain('contiguousMemberRuns(blocks,');
+    expect(code('../semanticBlockSelection/targetedBlockRemoval.ts')).toContain('contiguousMemberRuns(desired,');
+  });
+
   it('uses shared protected list endpoints and existing clipboard owner', () => {
     for (const path of ['../list/listItemDescendantRange.ts', '../enter/markdownEnterKeymap.ts', '../paste/pasteContext.ts', '../highlight/separatorScope.ts']) {
       expect(code(path)).toContain('ownedListEndLine');

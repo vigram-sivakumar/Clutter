@@ -53,6 +53,20 @@ export function selectedSemanticBlocks(state: EditorState, selection = state.sel
   return result.length ? result : null;
 }
 
+/** Ordered, maximal half-open runs over the caller's canonical projection.
+ * Membership is occurrence-specific; equal source bytes do not merge units. */
+export function contiguousMemberRuns<T>(units: readonly T[], includes: (unit: T) => boolean):
+  { start: number; end: number }[] {
+  const runs: { start: number; end: number }[] = [];
+  for (let i = 0; i < units.length;) {
+    if (!includes(units[i]!)) { i++; continue; }
+    const start = i;
+    while (i < units.length && includes(units[i]!)) i++;
+    runs.push({ start, end: i });
+  }
+  return runs;
+}
+
 /** Canonical contiguous runs preserve intervening source separators.
  * Disjoint runs never select a skipped block or a parked caret.
  */
@@ -66,11 +80,8 @@ export function selectionForBlocks(
   const selected = new Set(members.map(block => block.from));
   const ranges: ReturnType<typeof EditorSelection.range>[] = [];
   let main = 0;
-  for (let index = 0; index < blocks.length; index++) {
-    const first = blocks[index]!;
-    if (!selected.has(first.from)) continue;
-    let last = first;
-    while (index + 1 < blocks.length && selected.has(blocks[index + 1]!.from)) last = blocks[++index]!;
+  for (const { start, end } of contiguousMemberRuns(blocks, block => selected.has(block.from))) {
+    const first = blocks[start]!, last = blocks[end - 1]!;
     if (intersectsSemanticFold(state, first.from, last.to)) return null;
     if (head.from >= first.from && head.to <= last.to) main = ranges.length;
     ranges.push(head.from === first.from && first !== last

@@ -11,7 +11,7 @@ import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations } from '../image/imageUiState';
 import { inSemanticBlockMode, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
 import { semanticSelectionTransition } from './semanticHistoryIntent';
-import { intersectsSemanticFold, selectedSemanticBlocks } from './semanticBlockRanges';
+import { contiguousMemberRuns, intersectsSemanticFold, selectedSemanticBlocks } from './semanticBlockRanges';
 import { blockOwnsMutationSource, type OwnedBlockSource } from './ownedBlockMutation';
 
 /** Targeted widget/menu deletion is NOT Delete/Cut of the whole
@@ -37,16 +37,13 @@ export function planTargetedBlockRemoval(state: EditorState, source: OwnedBlockS
     Math.min(Math.abs(b.from - oldMain.head), Math.abs(b.to - oldMain.head)) || a.from - b.from)[0];
   const ranges: ReturnType<typeof EditorSelection.range>[] = [];
   let mainIndex = 0;
-  for (let i = 0; i < desired.length;) {
-    if (!survivors.has(desired[i]!)) { i++; continue; }
-    const first = i;
-    while (i < desired.length && survivors.has(desired[i]!)) i++;
-    const run = desired.slice(first, i);
+  for (const { start, end } of contiguousMemberRuns(desired, unit => survivors.has(unit))) {
+    const run = desired.slice(start, end);
     const isMain = mainMember !== undefined && run.includes(mainMember);
     const owner = isMain && run.some(unit => unit.from >= oldMain.from && unit.to <= oldMain.to) ? oldMain :
       state.selection.ranges.find(range => run.some(unit => unit.from >= range.from && unit.to <= range.to));
     if (isMain) mainIndex = ranges.length;
-    const from = plan.placements[first]!.from, to = plan.placements[i - 1]!.to;
+    const from = plan.placements[start]!.from, to = plan.placements[end - 1]!.to;
     ranges.push(owner && owner.anchor > owner.head ? EditorSelection.range(to, from) : EditorSelection.range(from, to));
   }
   const changes = state.changes(plan.change);

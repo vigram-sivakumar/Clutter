@@ -6,7 +6,7 @@ import { inSemanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
 import { semanticSelectionTransition } from './semanticHistoryIntent';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
-import { intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
+import { contiguousMemberRuns, intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
 import { blockIndexAt, isAtomicSourceBlockKind, requiresStructuralSeparator, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
@@ -125,6 +125,15 @@ export function planBoundaryBlankRemoval(
   return actual?.length === 1 && actual[0] === next[expected.indexOf(block)] ? tr : null;
 }
 
+/** Swap one proven contiguous run with its adjacent member. The physical
+ * planner supplies original units; the logical planner supplies its current
+ * destination occurrences. Neither policy is inferred from equal text. */
+function swapAdjacentRun<T>(sequence: T[], start: number, run: readonly T[], neighbor: T,
+  direction: -1 | 1): void {
+  sequence.splice(direction < 0 ? start - 1 : start, run.length + 1,
+    ...(direction < 0 ? [...run, neighbor] : [neighbor, ...run]));
+}
+
 function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
   const blocks = semanticBlocks(state);
   if (!blocks) return null;
@@ -153,8 +162,7 @@ function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
     relocations.push(...captureImageUiRelocations(state, range, from + offset),
       ...captureImageUiRelocations(state, neighbor, direction < 0 ? from + body.length + gap.length : from));
     const units = blocks.slice(first, last + 1);
-    expected.splice(direction < 0 ? first - 1 : first, units.length + 1,
-      ...(direction < 0 ? [...units, neighbor] : [neighbor, ...units]));
+    swapAdjacentRun(expected, first, units, neighbor, direction);
     mapped.push({ anchor: range.anchor, head: range.head, editFrom: from, offset, length: body.length });
   }
   if (displacesRequiredTerminalLine(state, expected)) return null;
@@ -200,13 +208,7 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   const members = new Set(selected);
   if (!members.size) return null;
   const records = roles.editable.map(unit => ({ unit, selected: members.has(unit), copy: false }));
-  const runs: { start: number; end: number }[] = [];
-  for (let i = 0; i < records.length;) {
-    if (!records[i]!.selected) { i++; continue; }
-    const start = i;
-    while (i < records.length && records[i]!.selected) i++;
-    runs.push({ start, end: i });
-  }
+  const runs = contiguousMemberRuns(records, record => record.selected);
   const desired = [...records];
   if (operation === 'delete') {
     desired.splice(0, desired.length, ...records.filter(record => !record.selected));
@@ -219,13 +221,8 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
     const up = operation === 'moveUp';
     if (runs.some(run => up ? run.start === 0 : run.end === records.length)) return null;
     for (const { start, end } of up ? runs : [...runs].reverse()) {
-      if (up) {
-        const neighbor = desired[start - 1]!;
-        desired.splice(start - 1, end - start + 1, ...desired.slice(start, end), neighbor);
-      } else {
-        const neighbor = desired[end]!;
-        desired.splice(start, end - start + 1, neighbor, ...desired.slice(start, end));
-      }
+      const neighbor = desired[up ? start - 1 : end]!;
+      swapAdjacentRun(desired, start, desired.slice(start, end), neighbor, up ? -1 : 1);
     }
   }
 
@@ -288,15 +285,13 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   const oldMain = state.selection.main;
   const isIntended = (record: typeof records[number]) => selecting && record.selected &&
     (operation !== 'duplicate' || record.copy);
-  for (let i = 0; i < desired.length;) {
-    if (!isIntended(desired[i]!)) { i++; continue; }
-    const start = i;
-    while (i < desired.length && isIntended(desired[i]!)) intendedIndices.push(i++);
+  for (const { start, end } of contiguousMemberRuns(desired, isIntended)) {
+    for (let i = start; i < end; i++) intendedIndices.push(i);
     const from = plan.placements[start]!.from;
-    const to = plan.placements[i - 1]!.to;
+    const to = plan.placements[end - 1]!.to;
     const original = desired[start]!.unit;
     const oldRange = state.selection.ranges.find(range => original.from >= range.from && original.to <= range.to);
-    if (desired.slice(start, i).some(record => record.unit.from >= oldMain.from && record.unit.to <= oldMain.to)) mainIndex = ranges.length;
+    if (desired.slice(start, end).some(record => record.unit.from >= oldMain.from && record.unit.to <= oldMain.to)) mainIndex = ranges.length;
     ranges.push(oldRange && oldRange.head < oldRange.anchor ? EditorSelection.range(to, from) : EditorSelection.range(from, to));
   }
   if (selecting && !ranges.length) return null;

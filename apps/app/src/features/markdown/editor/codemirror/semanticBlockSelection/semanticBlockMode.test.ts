@@ -7,7 +7,7 @@ import {
   allSemanticSelection, inSemanticBlockMode, nextSemanticSelection,
   semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
-import { semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, toggleSemanticBlock } from './semanticBlockRanges';
+import { contiguousMemberRuns, semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, toggleSemanticBlock } from './semanticBlockRanges';
 import { planBoundaryBlankRemoval, planSemanticBlockOperation } from './semanticBlockOperations';
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { affectsTerminalOwner, planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
@@ -125,7 +125,44 @@ describe('first-class empty source lines', () => {
   });
 });
 
+describe('canonical member runs', () => {
+  it('finds maximal half-open runs for empty, complete and disjoint membership', () => {
+    expect(contiguousMemberRuns([], () => true)).toEqual([]);
+    expect(contiguousMemberRuns([1, 2, 3], () => false)).toEqual([]);
+    expect(contiguousMemberRuns([1, 2, 3], () => true)).toEqual([{ start: 0, end: 3 }]);
+    expect(contiguousMemberRuns([true, true, false, true, false, true, true], value => value))
+      .toEqual([{ start: 0, end: 2 }, { start: 3, end: 4 }, { start: 5, end: 7 }]);
+  });
+
+  it('distinguishes equal-looking occurrences using caller membership', () => {
+    const first = { text: 'Same' }, second = { text: 'Same' };
+    expect(contiguousMemberRuns([first, second, first], value => value === first))
+      .toEqual([{ start: 0, end: 1 }, { start: 2, end: 3 }]);
+  });
+});
+
 describe('disjoint and structural commands', () => {
+  it.each([
+    ['moveUp', 'B\nA\nC\nE\nD\nF'],
+    ['moveDown', 'A\nC\nB\nD\nF\nE'],
+  ] as const)('preserves ordinary disjoint movement order for %s', (operation, expected) => {
+    let state = select(parsed('A\nB\nC\nD\nE\nF'), 2);
+    state = state.update({ selection: toggleSemanticBlock(state, 8)!, effects: setSemanticBlockMode.of(true) }).state;
+    const tr = planSemanticBlockOperation(state, operation);
+    expect(tr?.newDoc.toString()).toBe(expected);
+    expect(tr && selectedSemanticBlocks(tr.state)?.map(unit => tr.state.sliceDoc(unit.from, unit.to))).toEqual(['B', 'E']);
+  });
+
+  it('preserves disjoint movement across a structural table boundary', () => {
+    const grid = '| A | B |\n| --- | --- |\n| x | y |';
+    const source = 'A\n\n' + grid + '\n\nB\nC\nD';
+    let state = select(parsed(source), source.lastIndexOf('\nB') + 1);
+    state = state.update({ selection: toggleSemanticBlock(state, source.length - 1)!, effects: setSemanticBlockMode.of(true) }).state;
+    const tr = planSemanticBlockOperation(state, 'moveUp');
+    expect(tr?.newDoc.toString()).toBe('A\nB\n\n' + grid + '\n\nD\nC');
+    expect(tr && selectedSemanticBlocks(tr.state)?.map(unit => tr.state.sliceDoc(unit.from, unit.to))).toEqual(['B', 'D']);
+  });
+
   it('toggles disjoint members and merges adjacent selected units into one canonical run', () => {
     let state = select(parsed('A\n\nB\n\nC'), 0);
     const toggle = (pos: number) => {
