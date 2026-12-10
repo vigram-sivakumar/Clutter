@@ -11,6 +11,8 @@ import './ImageOverlay.css';
 export interface ImageOverlayImage {
   readonly url: string;
   readonly alt: string;
+  /** Accepted local resource observation identity; not a transport URL. */
+  readonly resourceKey?: string;
   /**
    * Present only when this image resolved to a local `VaultResource` (see
    * `MarkdownEditor.tsx`'s own `onImageClickRef`/`resolveImageResource`) —
@@ -164,6 +166,7 @@ export function ImageOverlay({
       {image && (
         <div className="image-overlay__frame">
           <img
+            key={JSON.stringify([image.url, image.resourceKey])}
             src={image.url}
             alt={image.alt}
             className="image-overlay__img"

@@ -38,7 +38,7 @@ import { loadCoverImageBytes } from '../coverImageBytes';
 import { downloadResource } from '@shared/helpers/downloadResource';
 import { openExternalUrl } from '@shared/helpers/openExternalUrl';
 import { createResourceLocationActions } from '@app/layouts/resourceLocationActions';
-import { resolveOpenPdf, type ResourceOverlayState } from '@app/layouts/resourceOverlay';
+import { resolveOpenImage, resolveOpenPdf, type ResourceOverlayState } from '@app/layouts/resourceOverlay';
 import { ImageOverlay, type ImageOverlayImage } from '@features/markdown/editor/codemirror/image/ImageOverlay';
 import { useToast } from '@components/toast/ToastProvider';
 import { archiveResourceWithUndo } from '@features/notes/helpers/archiveWithUndo';
@@ -176,13 +176,15 @@ export function AppLayout({
   // one. See resourceOverlay.ts for the full shape/reasoning.
   const [resourceOverlay, setResourceOverlay] = useState<ResourceOverlayState>(null);
   const openPdf = resolveOpenPdf(resourceOverlay, application.vault);
+  const openImage = resolveOpenImage(resourceOverlay, application.vault, path => application.resolveResourceImageUrl(path));
   // Retire the opening intent when its resource disappears; re-adding a
   // file must not reopen an overlay which was already closed by removal.
   useEffect(() => {
-    if (resourceOverlay?.kind === 'pdf' && !openPdf) {
+    if ((resourceOverlay?.kind === 'pdf' && !openPdf) ||
+        (resourceOverlay?.kind === 'image' && !openImage)) {
       setResourceOverlay(current => current === resourceOverlay ? null : current);
     }
-  }, [resourceOverlay, openPdf]);
+  }, [resourceOverlay, openPdf, openImage]);
 
   // Task collection display state and the selected tab live in TasksViewConfigStore.
   const subscribeTasksViewConfig = useCallback(
@@ -248,9 +250,9 @@ export function AppLayout({
   // while ImageOverlay's own `image.resourceId` gate already covers image.
   function openVaultResourceOverlay(
     resource: VaultResource,
-    options?: { readonly archived?: boolean }
+    options?: { readonly archived?: boolean; readonly viewOnly?: boolean }
   ): void {
-    const actionsEnabled = !options?.archived;
+    const actionsEnabled = !options?.archived && !options?.viewOnly;
     switch (resource.kind) {
       case 'image':
         setResourceOverlay({
@@ -260,17 +262,14 @@ export function AppLayout({
             alt: getResourceDisplayName(resource),
             // An archived file keeps its id: its menu is the archived one (Download, Restore, Delete).
             resourceId: resource.id,
-            archived: !actionsEnabled || undefined,
+            archived: options?.archived || undefined,
           },
-          onSetCoverImage: actionsEnabled
-            ? () =>
-                askForCoverNote(resource.path.slice(`${application.vault.root}/`.length))
-            : undefined,
+          onSetCoverImage: actionsEnabled ? askForCoverNote : undefined,
           actionsEnabled,
         });
         return;
       case 'pdf':
-        setResourceOverlay({ kind: 'pdf', resourceId: resource.id, actionsEnabled, archived: !actionsEnabled || undefined });
+        setResourceOverlay({ kind: 'pdf', resourceId: resource.id, actionsEnabled, archived: options?.archived, viewOnly: options?.viewOnly });
         return;
     }
   }
@@ -283,7 +282,7 @@ export function AppLayout({
   // Markdown image URL, which has no VaultResource to synthesize.
   function openImageOverlay(
     image: ImageOverlayImage,
-    options?: { readonly onSetCoverImage?: () => void; readonly actionsEnabled?: boolean }
+    options?: { readonly onSetCoverImage?: (reference: string) => void; readonly actionsEnabled?: boolean }
   ): void {
     setResourceOverlay({
       kind: 'image',
@@ -640,7 +639,7 @@ export function AppLayout({
         onToggleSidebarVisible={toggleSidebar}
       />
       <ImageOverlay
-        image={resourceOverlay?.kind === 'image' ? resourceOverlay.image : null}
+        image={openImage?.image ?? null}
         onClose={closeResourceOverlay}
         onArchiveResource={(id) => {
           closeResourceOverlay();
@@ -650,10 +649,9 @@ export function AppLayout({
         onCopyResourcePath={copyResourcePath}
         onDownloadResource={downloadResourceById}
         onRestoreResource={
-          resourceOverlay?.kind === 'image' &&
-          resourceOverlay.image.archived &&
-          resourceOverlay.image.resourceId &&
-          canRestoreResource(resourceOverlay.image.resourceId)
+          openImage?.image.archived &&
+          openImage.image.resourceId &&
+          canRestoreResource(openImage.image.resourceId)
             ? restoreArchivedResource
             : undefined
         }
@@ -666,12 +664,12 @@ export function AppLayout({
         }
         onCreateFolder={createAssetFolder}
         remoteImageActions={
-          resourceOverlay?.kind === 'image' && resourceOverlay.actionsEnabled === false
-            ? undefined
-            : remoteImageActions
+          openImage?.actionsEnabled ? remoteImageActions : undefined
         }
         onSetCoverImage={
-          resourceOverlay?.kind === 'image' ? resourceOverlay.onSetCoverImage : undefined
+          resourceOverlay?.kind === 'image' && openImage?.actionsEnabled && resourceOverlay.onSetCoverImage
+            ? () => resourceOverlay.onSetCoverImage?.(openImage.coverReference)
+            : undefined
         }
       />
       <RestoreDestinationPicker

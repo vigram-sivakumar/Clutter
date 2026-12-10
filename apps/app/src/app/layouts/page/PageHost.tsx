@@ -299,7 +299,7 @@ interface PageHostProps {
    */
   readonly onOpenResource: (
     resource: VaultResource,
-    options?: { readonly archived?: boolean }
+    options?: { readonly archived?: boolean; readonly viewOnly?: boolean }
   ) => void;
   /**
    * Opens the shared resource overlay for an image that doesn't necessarily
@@ -320,7 +320,7 @@ interface PageHostProps {
   readonly onOpenImageOverlay: (
     image: ImageOverlayImage,
     options?: {
-      readonly onSetCoverImage?: () => void;
+      readonly onSetCoverImage?: (reference: string) => void;
       readonly actionsEnabled?: boolean;
     }
   ) => void;
@@ -3520,11 +3520,11 @@ export function PageHost({
       })
     : resolveDate;
   // The editor's image click opens the overlay; for an archived note it opens the image to view only:
-  // no resource id (which enables the vault file's own menu), no "set as cover", and no URL menu either.
+  // preserve viewing identity, but grant no file actions, cover action or URL menu.
   const editorOpenImageOverlay: typeof onOpenImageOverlay = isPageReadOnly
     ? (image) =>
         onOpenImageOverlay(
-          { ...image, resourceId: undefined },
+          image,
           { actionsEnabled: false }
         )
     : (image, options) => {
@@ -3537,7 +3537,7 @@ export function PageHost({
 
         if (target && vault.isResourceEffectivelyArchived(target)) {
           onOpenImageOverlay(
-            { ...image, resourceId: undefined },
+            image,
             { actionsEnabled: false }
           );
           return;
@@ -3550,7 +3550,7 @@ export function PageHost({
     ? (path: string): void => {
         const resource = resolveResourceEmbed(vault, path);
         if (resource) {
-          onOpenResource(resource, { archived: true });
+          onOpenResource(resource, { viewOnly: true });
         }
       }
     : onPdfEmbedClick;

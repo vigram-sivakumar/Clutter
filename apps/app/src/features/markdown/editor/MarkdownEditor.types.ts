@@ -244,7 +244,7 @@ export interface MarkdownEditorProps {
    */
   readonly onOpenImageOverlay?: (
     image: ImageOverlayImage,
-    options?: { readonly onSetCoverImage?: () => void }
+    options?: { readonly onSetCoverImage?: (reference: string) => void }
   ) => void;
   /**
    * Resolves a standard Markdown `![alt](url)` image's own destination

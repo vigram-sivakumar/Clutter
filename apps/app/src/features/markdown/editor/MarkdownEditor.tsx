@@ -425,7 +425,7 @@ export const MarkdownEditor = forwardRef<
     const resource = resolveImageResourceRef.current?.(copyUrl ?? url);
     onOpenImageOverlayRef.current?.(
       { url, alt, resourceId: resource?.resourceId, copyUrl },
-      onSetCoverImageRef.current ? { onSetCoverImage: () => onSetCoverImageRef.current?.(copyUrl ?? url) } : undefined
+      onSetCoverImageRef.current ? { onSetCoverImage: (reference) => onSetCoverImageRef.current?.(reference) } : undefined
     );
   });
 

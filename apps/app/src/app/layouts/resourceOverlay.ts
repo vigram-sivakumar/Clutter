@@ -1,6 +1,5 @@
 import type { Vault } from '@core/vault/models/Vault';
 import { resourceContentKey } from './page/resolveResourceEmbed';
-import type { VaultResource } from '@core/vault/models/VaultResource';
 import type { ImageOverlayImage } from '@features/markdown/editor/codemirror/image/ImageOverlay';
 
 /**
@@ -34,7 +33,7 @@ export type ResourceOverlayState =
   | {
       readonly kind: 'image';
       readonly image: ImageOverlayImage;
-      readonly onSetCoverImage?: () => void;
+      readonly onSetCoverImage?: (reference: string) => void;
       /**
        * `false` for an image shown without any action on it (opened from an archived note, or from the
        * Archive): the overlay then offers neither the vault-file menu nor the URL menu a resource-less
@@ -48,6 +47,8 @@ export type ResourceOverlayState =
       readonly actionsEnabled: boolean;
       /** The file is archived (opened from the Archive): its viewer offers Restore and Delete only. */
       readonly archived?: boolean;
+      /** A read-only source grants no file actions, including archive actions. */
+      readonly viewOnly?: boolean;
     }
   | null;
 
@@ -57,7 +58,30 @@ export function resolveOpenPdf(overlay: ResourceOverlayState, vault: Vault) {
   if (overlay?.kind !== 'pdf') return null;
   const resource = vault.getResource(overlay.resourceId);
   if (!resource || resource.kind !== 'pdf') return null;
-  const archived = overlay.archived || vault.isResourceEffectivelyArchived(resource);
+  const isArchived = vault.isResourceEffectivelyArchived(resource);
+  const archived = !overlay.viewOnly && isArchived;
   return { resource, resourceKey: resourceContentKey(vault, resource), archived,
-    actionsEnabled: overlay.actionsEnabled && !archived };
+    actionsEnabled: overlay.actionsEnabled && !isArchived && !overlay.viewOnly };
+}
+
+/** Keep viewing identity separate from action authority. A read-only image
+ * may retain its local identity without exposing a file or remote menu. */
+export function resolveOpenImage(overlay: ResourceOverlayState, vault: Vault, resolveUrl: (path: string) => string) {
+  if (overlay?.kind !== 'image') return null;
+  const { image } = overlay;
+  const permitted = overlay.actionsEnabled !== false;
+  if (!image.resourceId) return { image, actionsEnabled: permitted, coverReference: image.copyUrl ?? image.url };
+  const resource = vault.getResource(image.resourceId);
+  if (!resource || resource.kind !== 'image') return null;
+  const isArchived = vault.isResourceEffectivelyArchived(resource);
+  const archiveMenu = Boolean(image.archived && isArchived);
+  const actionsEnabled = permitted && !isArchived;
+  const reference = resource.path.slice(vault.root.length + 1);
+  return {
+    image: { ...image, url: resolveUrl(resource.path), resourceKey: resourceContentKey(vault, resource),
+      resourceId: actionsEnabled || archiveMenu ? resource.id : undefined,
+      archived: archiveMenu, copyUrl: reference },
+    actionsEnabled,
+    coverReference: reference,
+  };
 }
