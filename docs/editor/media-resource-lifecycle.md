@@ -39,3 +39,11 @@ The PDF cache exposed get() after destroyAll(): clearing its map made a retired 
 5. Add targeted tests for confirmed fixes; defer execution as requested. Record native WKWebView and performance measurements as acceptance gates, not accomplished results.
 
 See [media widgets](media-widgets.md), [semantic selection lifecycle](semantic-selection-lifecycle.md), and [structural block boundaries](structural-block-boundaries.md).
+
+## Phase 1 checkpoint — accepted resource observation identity
+
+Traced the host resolver through PageHost, EffectivePageState, Vault, and the existing asset URL adapter. Vault already emits resource-changed when stat facts differ, and resource-observed when Sync reports possible byte changes with equal stat facts (ADR-038). EffectivePageState already forwards those notifications to presentation refresh. The actual editor resolvers return a stable path-derived URL, however, and ImageWidget equality has no content evidence; re-resolution can therefore retain a stale widget when a local file changes in place. PDF cache identity has the analogous URL-only limitation. No native reproduction or browser network/cache measurement has been performed.
+
+Implemented the narrow prerequisite in the existing Vault observation owner: a session-local per-resource content revision, advanced on added, changed and observed events before listeners run, removed on deletion, never changed by ordinary editor/preferences refresh. Equal metadata without explicit content evidence remains a no-op; resource object identity and persisted metadata remain untouched. Initial resources use zero; pair it with resource identity. No new watcher, filesystem reads, persisted data or global media cache. Tests cover unchanged and equal-stat observations, isolation, publication order and remove/re-add. This is an evidence token, not a digest.
+
+Next wire resource identity/revision through the existing image resolution, live callback validation, reuse and recovery handoff; then apply the same evidence to PDF cache ownership. Do not append URL query parameters to Tauri asset URLs or promise fresh decoded bytes without verifying the native protocol/cache contract. Remote HTTP caching remains browser-owned. Phase 1 remains in progress. No tests, builds or type checks executed.

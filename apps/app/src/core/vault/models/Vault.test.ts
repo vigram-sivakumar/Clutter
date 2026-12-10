@@ -586,6 +586,32 @@ describe('updateResourceMetadata', () => {
     expect(vault.getResource('resource-1')).toBe(resource);
   });
 
+  it('publishes per-resource observation revisions before notifying consumers', () => {
+    const a = makeResource({ id: 'resource-a', path: '/vault/a.png', metadata });
+    const b = makeResource({ id: 'resource-b', path: '/vault/b.png', metadata });
+    const vault = makeVault([], [], [a, b]);
+    const original = vault.getResourceContentRevision(a.id);
+    const other = vault.getResourceContentRevision(b.id);
+    const observed: Array<number | undefined> = [];
+    vault.subscribe(() => observed.push(vault.getResourceContentRevision(a.id)));
+    vault.updateResourceMetadata(a.id, { ...metadata });
+    expect(vault.getResourceContentRevision(a.id)).toBe(original);
+    vault.updateResourceMetadata(a.id, { ...metadata }, true);
+    const revised = vault.getResourceContentRevision(a.id);
+    expect(revised).not.toBe(original);
+    expect(observed).toEqual([revised]);
+    expect(vault.getResource(a.id)).toBe(a);
+    expect(vault.getResourceContentRevision(b.id)).toBe(other);
+    vault.updateResourceMetadata(a.id, { ...metadata, size: 20 }, true);
+    expect(vault.getResourceContentRevision(a.id)).not.toBe(revised);
+    const beforeRemove = vault.getResourceContentRevision(a.id);
+    vault.removeResource(a.id);
+    expect(vault.getResourceContentRevision(a.id)).toBeUndefined();
+    vault.addResource(a);
+    expect(vault.getResourceContentRevision(a.id)).not.toBe(beforeRemove);
+    expect(vault.getResourceContentRevision(b.id)).toBe(other);
+  });
+
   it('keeps the metadata when the resource moves', () => {
     const resource = makeResource({ id: 'resource-1', path: '/vault/hero.png', metadata });
     const vault = makeVault([], [], [resource]);

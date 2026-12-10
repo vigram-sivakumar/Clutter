@@ -153,6 +153,9 @@ export class Vault {
   // once, at construction, from VaultBuilder's initial scan.
   private readonly resourcesById = new Map<string, VaultResource>();
   private readonly resourcesByPath = new Map<string, VaultResource>();
+  // In-memory evidence of accepted resource observations, not persisted metadata or a byte digest.
+  private readonly resourceContentRevisions = new Map<string, number>();
+  private resourceContentClock = 0;
   // Vault-wide projections derived from page analysis.
   //
   // Page.analysis is the canonical owner of extracted semantics. These are
@@ -381,6 +384,13 @@ export class Vault {
 
   getResource(id: string): VaultResource | undefined {
     return this.resourcesById.get(id);
+  }
+
+  /** Stable until accepted resource evidence invalidates it. Unchanged stat facts
+   * do not prove byte equality. Initial resources share revision zero; callers
+   * must pair the revision with resource identity, never use it alone. */
+  getResourceContentRevision(id: string): number | undefined {
+    return this.resourcesById.has(id) ? (this.resourceContentRevisions.get(id) ?? 0) : undefined;
   }
 
   getResourceByPath(path: string): VaultResource | undefined {
@@ -758,6 +768,17 @@ export class Vault {
   }
 
   private notify(event: VaultChangeEvent): void {
+    // Publish resource evidence before observers re-resolve a projection.
+    // Path changes already invalidate the resolved URL; ordinary page or
+    // preference changes must not invalidate resource contents.
+    switch (event.type) {
+      case 'resource-added': case 'resource-changed': case 'resource-observed':
+        this.resourceContentRevisions.set(event.resourceId, ++this.resourceContentClock);
+        break;
+      case 'resource-removed':
+        this.resourceContentRevisions.delete(event.resourceId);
+        break;
+    }
     // Invalidate derived membership before any observer can read it.
     // Metadata replacement resolves the current object through the canonical id map.
     switch (event.type) {
