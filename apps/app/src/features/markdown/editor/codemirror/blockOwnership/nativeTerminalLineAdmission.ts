@@ -4,7 +4,7 @@ import { externalSync } from '../externalMarkdownSync';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { sourceBoundaryRoles } from './sourceBlockPartition';
-import { isTerminalAtomicKind, planTerminalEditableLine, requiredTerminalEditableLine } from './terminalEditableLine';
+import { affectsTerminalAtomicOwner, isTerminalAtomicKind, planTerminalEditableLine, requiredTerminalEditableLine } from './terminalEditableLine';
 
 /** Native text edits and ordinary line movement. Explicit paste, semantic, widget and table
  * producers own their validated source plans. Never change authoritative
@@ -14,11 +14,15 @@ export const nativeTerminalLineAdmission = EditorState.transactionFilter.of(tr =
   const old = tr.startState;
   const event = tr.annotation(Transaction.userEvent);
   const moving = event === 'move.line';
+  // The custom Markdown Enter/Delete and quote handlers use the exact
+  // generic labels. Admit only their effect-free text transactions, not
+  // arbitrary descendants of input/delete or explicit widget intents.
+  const genericText = (event === 'input' || event === 'delete') && !tr.effects.length;
   if (!tr.docChanged || old.readOnly || inSemanticBlockMode(old) ||
       tr.annotation(externalSync) === true ||
       tr.isUserEvent('input.type.compose') ||
       tr.effects.some(effect => effect.is(tableSelectionTransition)) ||
-      !['input.type', 'input.type.lineBreak', 'delete.backward', 'delete.forward', 'delete.cut', 'delete.selection', 'move.line'].includes(event ?? '')) return tr;
+      (!genericText && !['input.type', 'input.type.lineBreak', 'delete.backward', 'delete.forward', 'delete.cut', 'delete.selection', 'move.line'].includes(event ?? ''))) return tr;
   const lastLine = tr.newDoc.line(tr.newDoc.lines);
   if (!lastLine.text.trim()) return tr;
   // Ordinary typing away from EOF must not synchronously parse an entire
@@ -27,17 +31,21 @@ export const nativeTerminalLineAdmission = EditorState.transactionFilter.of(tr =
   tr.changes.iterChangedRanges((_a, _b, _c, to) => {
     if (to >= lastLine.from) touchesEnd = true;
   });
-  if (!touchesEnd) return tr;
-  // Inexpensive candidate gate. The actual source partition, not this
-  // string check, authorizes any change. A parsed table may have a
-  // final row without a pipe, so also inspect the existing syntax tree.
+  const oldTail = syntaxTree(old).topNode.lastChild;
+  const nextTail = syntaxTree(tr.state).topNode.lastChild;
+  const multiLineTail = (node: typeof nextTail) => node?.name === 'Table' || node?.name === 'FencedCode';
+  // A header, delimiter or fence opener edit may change terminal
+  // ownership without touching the last physical line. Use the parser's
+  // terminal extent as a candidate, then prove canonical ownership.
+  if (!touchesEnd && !multiLineTail(oldTail) && !multiLineTail(nextTail)) return tr;
   if (!lastLine.text.includes('![') && !lastLine.text.includes('|') &&
       !/^ {0,3}(?:`{3,}|~{3,})/.test(lastLine.text) &&
-      syntaxTree(tr.state).topNode.lastChild?.name !== 'Table') return tr;
+      !multiLineTail(oldTail) && !multiLineTail(nextTail)) return tr;
   if (!ensureSyntaxTree(tr.state, tr.newDoc.length, 100)) return tr;
   const roles = sourceBoundaryRoles(tr.state);
   const last = roles?.raw[roles.raw.length - 1];
-  if (!last || !isTerminalAtomicKind(last.kind)) return tr;
+  if (!last || !isTerminalAtomicKind(last.kind) ||
+      !affectsTerminalAtomicOwner(tr.startState, tr.state, tr.changes, last)) return tr;
   // A move that displaces the sole required blank cannot be repaired
   // by generating another: that would accumulate interior whitespace.
   if (moving && ensureSyntaxTree(old, old.doc.length, 100) && requiredTerminalEditableLine(old)) return [];
