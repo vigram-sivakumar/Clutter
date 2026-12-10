@@ -99,7 +99,7 @@ describe('document block ownership layering', () => {
       expect(continuation).toContain('export const ' + command);
       expect(keymap).not.toContain('const ' + command + ':');
     }
-    const enter = keymap.slice(keymap.indexOf('export const markdownEnterCommand:'), keymap.indexOf('function listMarkAt('));
+    const enter = keymap.slice(keymap.indexOf('export const markdownEnterCommand:'), keymap.indexOf('export function markdownEnterKeymap('));
     const chain = ['continueHardBreak', 'insertEditableStructuralBoundaryLine', 'exitEmptyBlockquoteContinuation',
       'continueClutterQuote', 'continueEmojiListItem', 'preserveListMarkerOnContentStartSplit',
       'preserveTaskContentOnContentStartSplit', 'continueFirstSameLineListLevel',
@@ -114,8 +114,29 @@ describe('document block ownership layering', () => {
     expect(continuation).not.toMatch(/keymap\.of|Prec\./);
   });
 
+  it('keeps list continuation and deletion behind the single root keyboard controller', () => {
+    const keymap = code('../enter/markdownEnterKeymap.ts');
+    const continuation = code('../enter/markdownListContinuationCommands.ts');
+    const deletion = code('../enter/markdownListDeletionCommands.ts');
+    expect(keymap).toContain("from './markdownListContinuationCommands'");
+    expect(keymap).toContain("from './markdownListDeletionCommands'");
+    expect(deletion).toContain("from './markdownListContinuationCommands'");
+    expect(continuation).not.toContain('markdownListDeletionCommands');
+    for (const command of ['continueHardBreak', 'continueEmojiListItem', 'preserveListMarkerOnContentStartSplit',
+      'preserveTaskContentOnContentStartSplit', 'continueFirstSameLineListLevel', 'continueMarkupPreservingStructure']) {
+      expect(continuation).toContain('export const ' + command);
+      expect(keymap).not.toContain('const ' + command + ':');
+    }
+    for (const command of ['deleteCharInSameLineChain', 'deleteBulletMarkerSeparator',
+      'deleteCompleteListItemSelection', 'deleteMarkupBackwardOnMarkerLines']) {
+      expect(deletion).toContain('export const ' + command);
+      expect(keymap).not.toContain('const ' + command + ':');
+    }
+    expect(continuation + deletion).not.toMatch(/keymap\.of|Prec\./);
+  });
+
   it('uses shared protected list endpoints and existing clipboard owner', () => {
-    for (const path of ['../list/listItemDescendantRange.ts', '../enter/markdownEnterKeymap.ts', '../paste/pasteContext.ts', '../highlight/separatorScope.ts']) {
+    for (const path of ['../list/listItemDescendantRange.ts', '../enter/markdownListDeletionCommands.ts', '../paste/pasteContext.ts', '../highlight/separatorScope.ts']) {
       expect(code(path)).toContain('ownedListEndLine');
     }
     expect(code('../paste/externalPaste.ts')).toContain('selectedTextCut(');

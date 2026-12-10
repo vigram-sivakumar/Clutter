@@ -398,3 +398,7 @@ Reviewed all current command definitions and executable dependency references in
 | Ownership | one-way source dependency | No new parser, store, writer, event binding, facade, public subsystem, persistence, sync, session/platform/workspace/composition change. |
 
 Post-migration UI/Features internal extraction; frozen specification §12, workflow §§2,7, ADR-034. No behavioural amendment. Exact moved-body review and architecture guards; local typecheck and affected/full/native checks deferred to final verification batch.
+
+### Phase 6B implementation candidate
+
+Extracted list/task Enter and hard-break continuation into markdownListContinuationCommands.ts and list-marker/full-item deletion into markdownListDeletionCommands.ts. The three shared source helpers remain single implementations and are imported by deletion. All command bodies, existing public exports, root registration and ordering retained. Architecture assertions follow the relocated ownership and retain the original command-order checks. Main keymap 1554 to 99 lines; list continuation 997, list deletion 423. This is responsibility separation, not a claim of equivalent runtime verification or major net reduction. Existing behavioural tests unchanged. Phase 6C next: review remaining list/hard-break coupling, source-vs-rendering dependencies and root navigation/indentation contracts before closing keyboard phase. No local typecheck/tests or manual regression. Final batch gates remain pending.
