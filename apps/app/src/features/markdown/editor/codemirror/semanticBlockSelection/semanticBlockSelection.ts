@@ -31,7 +31,7 @@ import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { newMarkdownTableSource, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
-import { adjacentNonStructuralLineEdge, isAtomicSourceBlockKind, isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
+import { adjacentNonStructuralLineEdge, isAtomicSourceBlockKind, isStructuralSeparatorAt, requiresStructuralSeparator } from '../blockOwnership/sourceBlockPartition';
 import { planEditableLineAtStructuralBoundary } from '../blockOwnership/blockInsertionBoundaries';
 
 /** Only a selectable root's content may enter/operate this mode. A
@@ -174,18 +174,28 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
     if (adjacentEdge === null) return reserved;
     const adjacent = current.doc.lineAt(adjacentEdge).number;
     const block = blocks?.find(unit =>
-      isAtomicSourceBlockKind(unit.kind) &&
-      current.doc.lineAt(direction < 0 ? unit.to - 1 : unit.from).number === adjacent);
-    // An old/programmatic caret on a reserved source line must never
-    // fall through to native merging of the required separator.
-    if (!block) return reserved;
+      current.doc.lineAt(direction < 0 ? Math.max(unit.from, unit.to - 1) : unit.from).number === adjacent);
+    const blank = blocks?.find(unit => unit.kind === 'BlankLine' &&
+      unit.from === line.from && unit.to === line.to);
+    // Source separation and atomic selection are independent policies.
+    // Quotes remain ordinary text: at an outgoing protected boundary
+    // do not merge or arm the quote, even for compact imported source.
+    if (!block || !isAtomicSourceBlockKind(block.kind)) {
+      const incoming = block && requiresStructuralSeparator(block.kind, direction < 0 ? 'after' : 'before');
+      const outgoing = blocks?.some(unit => !isAtomicSourceBlockKind(unit.kind) &&
+        requiresStructuralSeparator(unit.kind, direction < 0 ? 'before' : 'after') &&
+        main.head === (direction < 0 ? unit.from : unit.to));
+      if (incoming && blank && !reserved) {
+        const tr = planBoundaryBlankRemoval(current, blank, block, direction);
+        if (tr) view.dispatch(tr);
+      }
+      return reserved || !!incoming || !!outgoing;
+    }
     // Media and tables must be rendered/projectable; fences retain native
     // text editing inside the block and need only the canonical source range.
     if (block.kind !== 'FencedCode' && !renderedAtomic(current, block)) return false;
     const selection = semanticBlockSpan(current, block.from, block.from);
     if (!selection) return true; // protected fold: no native merge fallback
-    const blank = blocks?.find(unit => unit.kind === 'BlankLine' &&
-      unit.from === line.from && unit.to === line.to);
     if (blank && !reserved) {
       const tr = planBoundaryBlankRemoval(current, blank, block, direction);
       if (tr) {

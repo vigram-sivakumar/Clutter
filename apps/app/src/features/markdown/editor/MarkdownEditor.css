@@ -193,7 +193,7 @@
 
 /* Bridge the separator between consecutive quote lines. */
 .cm-editor .cm-quote-line,
-.cm-editor .cm-quote-line + .cm-block-separator:has(+ .cm-quote-line) {
+.cm-editor .cm-quote-line + .cm-block-separator:not([data-structural-separator]):has(+ .cm-quote-line) {
   --quote-bar-width: var(--space-4);
   /* Clamp the cap to half the bar width. */
   --quote-bar-cap: min(var(--radius-sm), calc(var(--quote-bar-width) / 2));
@@ -227,7 +227,7 @@
 }
 
 .cm-editor .cm-quote-line:dir(rtl),
-.cm-editor .cm-quote-line + .cm-block-separator:has(+ .cm-quote-line):dir(rtl) {
+.cm-editor .cm-quote-line + .cm-block-separator:not([data-structural-separator]):has(+ .cm-quote-line):dir(rtl) {
   --quote-bar-side: right;
 }
 
@@ -261,7 +261,7 @@
 }
 
 /* A bridge has no caps: paint a single straight full-height segment. */
-.cm-editor .cm-quote-line + .cm-block-separator:has(+ .cm-quote-line) {
+.cm-editor .cm-quote-line + .cm-block-separator:not([data-structural-separator]):has(+ .cm-quote-line) {
   --quote-bar-top-cap: 0px;
   --quote-bar-bottom-cap: 0px;
 }

@@ -67,19 +67,20 @@ export function preservesUnselectedBlocks(tr: Transaction): boolean {
   });
 }
 
-/** Remove exactly one adjacent editable blank unit and select the original
- * neighbour in the same root transaction. Validate the final filtered
- * source partition, just as move/delete/duplicate do. A separator needed
- * by the grammar is not disposable; the caller can select without editing.
+/** Remove exactly one adjacent editable blank unit in the same root
+ * transaction. Atomic neighbours retain selection-on-delete; editable
+ * boundary owners retain an ordinary caret. Validate the final filtered
+ * source partition, just as move/delete/duplicate do.
  */
 export function planBoundaryBlankRemoval(
   state: EditorState, blank: SemanticBlockRange, block: SemanticBlockRange, direction: -1 | 1,
 ): Transaction | null {
   const roles = sourceBoundaryRoles(state);
   const original = roles?.raw;
+  const atomic = isAtomicSourceBlockKind(block.kind);
   if (state.readOnly || !roles || !original || blank.kind !== 'BlankLine' ||
       roles.structural.has(blank) || requiredTerminalEditableLine(state) === blank ||
-      !isAtomicSourceBlockKind(block.kind)) return null;
+      (!atomic && !requiresStructuralSeparator(block.kind, direction < 0 ? 'after' : 'before'))) return null;
 
   const structural = requiresStructuralSeparator(block.kind);
   const units = structural ? roles.editable : original;
@@ -87,6 +88,9 @@ export function planBoundaryBlankRemoval(
   if (index < 0 || units[index + direction] !== block ||
       intersectsSemanticFold(state, block.from, block.to)) return null;
 
+  // A sole writing destination after an editable quote is not an extra
+  // blank. Keep it visible and keep the user's caret there.
+  if (!atomic && blank === units[units.length - 1]) return null;
   const expected = units.filter(unit => unit !== blank);
   let changes: ReturnType<EditorState['changes']>;
   let selection: EditorSelection;
@@ -96,7 +100,8 @@ export function planBoundaryBlankRemoval(
     const target = plan.placements[expected.indexOf(block)];
     if (!target) return null;
     changes = state.changes(plan.change);
-    selection = EditorSelection.single(target.from, target.to);
+    selection = atomic ? EditorSelection.single(target.from, target.to)
+      : EditorSelection.single(direction < 0 ? target.to : target.from);
   } else {
     const from = direction < 0 ? block.to : blank.from;
     const to = direction < 0 ? blank.to : block.from;
@@ -110,17 +115,18 @@ export function planBoundaryBlankRemoval(
   if (!terminal) return null;
   const tr = state.update({
     changes: terminal.changes, selection,
-    effects: [setSemanticBlockMode.of(true), semanticSelectionTransition.of({ before: null, after: selection })],
-    annotations: isolateHistory.of('full'), userEvent: 'delete.semanticBlock.boundary', scrollIntoView: true,
+    effects: atomic ? [setSemanticBlockMode.of(true), semanticSelectionTransition.of({ before: null, after: selection })] : [],
+    annotations: isolateHistory.of('full'), userEvent: atomic ? 'delete.semanticBlock.boundary' : 'delete', scrollIntoView: true,
   });
   // No normalizer may introduce additional changes in this particular edit.
   // Retain the ordinary path's explicit changed-document requirement.
   if ((!structural && !tr.docChanged) || !tr.newDoc.eq(terminal.preview.doc) ||
       !ensureSyntaxTree(tr.state, tr.newDoc.length, 100) ||
-      !inSemanticBlockMode(tr.state) || !tr.newSelection.eq(selection)) return null;
+      inSemanticBlockMode(tr.state) !== atomic || !tr.newSelection.eq(selection)) return null;
   const next = structural ? sourceBoundaryRoles(tr.state)?.editable : semanticBlocks(tr.state);
   if (terminal.addedTrailingLine) expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
   if (!next || !matchesBlockSequence(state, expected, tr.state, next)) return null;
+  if (!atomic) return isSafeDeletionCaret(tr.state, tr.newSelection.main.head) ? tr : null;
   const actual = selectedSemanticBlocks(tr.state);
   return actual?.length === 1 && actual[0] === next[expected.indexOf(block)] ? tr : null;
 }
@@ -379,6 +385,10 @@ export function planNativeTableBoundaryMove(state: EditorState, direction: -1 | 
     ? state.doc.line(adjacentNumber) : null;
   const from = Math.min(span.from, adjacent?.from ?? span.from);
   const to = Math.max(span.to, adjacent?.to ?? span.to);
+  // A physical-line reorder wholly inside one editable boundary owner
+  // cannot move its root boundary. Preserve native quote line editing.
+  if (roles.raw.some(unit => requiresStructuralSeparator(unit.kind) &&
+      !isAtomicSourceBlockKind(unit.kind) && unit.from <= from && unit.to >= to)) return undefined;
   if (!roles.raw.some(unit => (requiresStructuralSeparator(unit.kind) || roles.structural.has(unit)) &&
       unit.from <= to && unit.to >= from)) return undefined;
 

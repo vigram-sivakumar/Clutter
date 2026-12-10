@@ -115,7 +115,7 @@ describe('blockSeparatorDecoration — lists', () => {
     // line, lazily continues that item's own paragraph per CommonMark
     // (confirmed against the real parser), not a list-exit.
     const view = mountView('Above\n- Item 1\n- Item 2\n- Item 3\n\nBelow');
-    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.normal, SEPARATOR.normal]);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.normal]);
     destroyView(view);
   });
 
@@ -692,7 +692,7 @@ describe('blockSeparatorDecoration — horizontal rules', () => {
     destroyView(heading);
 
     const quote = mountView('> a\n> b\n\n---');
-    expect(separatorHeights(quote)).toEqual([SEPARATOR.tight, SEPARATOR.normal, rule]); // Quote grouping stays 6px; the rule edge stays 24px.
+    expect(separatorHeights(quote)).toEqual([SEPARATOR.tight, rule]); // Quote grouping stays 6px; the rule edge stays 24px.
     destroyView(quote);
   });
 

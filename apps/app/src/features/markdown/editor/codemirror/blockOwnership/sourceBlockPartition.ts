@@ -214,8 +214,14 @@ export function blankRunEnd(units: readonly SemanticBlockRange[], index: number)
 }
 
 type StructuralSeparatorSide = 'before' | 'after';
-const STRUCTURAL_SEPARATOR_REQUIREMENTS: Partial<Record<CanonicalBlockKind, Readonly<Record<StructuralSeparatorSide, boolean>>>> = {
+type StructuralSeparatorRequirement = Readonly<Record<StructuralSeparatorSide, boolean> & {
+  /** Retain separation before a visible trailing writing line. */
+  beforeWritingLine?: boolean;
+}>;
+const STRUCTURAL_SEPARATOR_REQUIREMENTS: Partial<Record<CanonicalBlockKind, StructuralSeparatorRequirement>> = {
   Table: { before: true, after: true },
+  Blockquote: { before: false, after: true, beforeWritingLine: true },
+  ClutterQuote: { before: false, after: true, beforeWritingLine: true },
 };
 
 /** Source grammar separation, independent of visual spacing and EOF writing
@@ -226,20 +232,23 @@ export function requiresStructuralSeparator(kind: CanonicalBlockKind | undefined
 }
 
 /** Reserve one separator in an interior gap. The preceding block's after
- * requirement wins when both neighbours require a separator. Edges have
- * no reservation, and ordinary blocks impose no requirement. */
+ * requirement wins when both neighbours require a separator. A trailing
+ * writing gap can reserve one only if another editable line remains;
+ * the caller supplies that fact, never reserve the sole EOF line. */
 export function structuralSeparatorSide(beforeKind: CanonicalBlockKind | undefined,
-  afterKind: CanonicalBlockKind | undefined): StructuralSeparatorSide | null {
-  if (beforeKind === undefined || afterKind === undefined) return null;
+  afterKind: CanonicalBlockKind | undefined, trailingWritingLine = false): StructuralSeparatorSide | null {
+  if (beforeKind === undefined) return null;
+  if (afterKind === undefined) return trailingWritingLine &&
+    STRUCTURAL_SEPARATOR_REQUIREMENTS[beforeKind]?.beforeWritingLine ? 'after' : null;
   return requiresStructuralSeparator(beforeKind, 'after') ? 'after'
     : requiresStructuralSeparator(afterKind, 'before') ? 'before' : null;
 }
 
-/** One deterministic separator per interior blank run adjoining a root
- * table. Use the blank nearest the table; when both neighbours are
- * tables, use the first blank after the preceding table. Extra blanks
- * are editable. No structural role at the document's edges or inside a
- * protected unit. No source changes, caret dependency or forced parse.
+/** One deterministic separator per qualifying blank run. Use the blank
+ * nearest its owner; an after requirement takes precedence. Extra blanks
+ * remain editable, as does the last line of a trailing writing gap.
+ * No structural role inside a protected unit. No source changes,
+ * caret dependency or forced parse.
  *
  * Raw and editable views retain the physical units; selectable content
  * excludes the final writing line as well as structural separators.
@@ -259,7 +268,7 @@ export function sourceBoundaryRoles(state: EditorState): SourceBoundaryRoles | n
     i = blankRunEnd(raw, i);
     const before = raw[start - 1];
     const after = raw[i];
-    const side = structuralSeparatorSide(before?.kind, after?.kind);
+    const side = structuralSeparatorSide(before?.kind, after?.kind, i - start > 1);
     if (side === 'after') structural.add(raw[start]!);
     else if (side === 'before') structural.add(raw[i - 1]!);
   }

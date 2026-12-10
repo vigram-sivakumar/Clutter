@@ -58,12 +58,25 @@ export function planEditableLineAtStructuralBoundary(state: EditorState, positio
   if (roles.structural.has(unit)) {
     const first = blankRunStart(roles.raw, index);
     const end = blankRunEnd(roles.raw, index);
-    const side = structuralSeparatorSide(roles.raw[first - 1]?.kind, roles.raw[end]?.kind);
+    const side = structuralSeparatorSide(roles.raw[first - 1]?.kind, roles.raw[end]?.kind, end - first > 1);
     // Insert before a separator owned by the following table, or after
     // one owned by the preceding table. Preserve its exact whitespace.
     if (side === 'before') return { from: unit.from, insert: '\n', anchor: unit.from };
     if (side === 'after') return { from: unit.to, insert: '\n', anchor: unit.to + 1 };
     return null;
+  }
+  // An existing compact EOF writing line must not disappear visually
+  // when Enter creates the first reservable gap.
+  if (unit.kind === 'BlankLine' && index === roles.raw.length - 1 &&
+      structuralSeparatorSide(roles.raw[index - 1]?.kind, undefined, true) === 'after' &&
+      position === unit.to) {
+    return { from: position, insert: '\n\n', anchor: position + 2 };
+  }
+  // Explicit Enter at the start of independent prose after a compact
+  // trailing boundary creates an editable blank as well as separation.
+  if (unit.kind === 'Paragraph' && position === unit.from &&
+      structuralSeparatorSide(roles.raw[index - 1]?.kind, undefined, true) === 'after') {
+    return { from: position, insert: '\n\n', anchor: position + 2 };
   }
   // Explicit Enter at the end of root prose or selected media, followed
   // by a compact table without an intervening blank. Two newlines
@@ -119,7 +132,8 @@ export function planStructuralExitLineEdit(state: EditorState, changes: ChangeSe
     const at = changes.mapPos(blanks[0]?.from ?? line.from, -1);
     return { owner, change: { from: at, to: at, insert: '\n' } };
   }
-  if (clears && reserved && /^[ \t\n]*$/.test(next.sliceString(nextLine.to))) {
+  if (clears && reserved && structuralSeparatorSide(owner.kind, undefined, true) === null &&
+      /^[ \t\n]*$/.test(next.sliceString(nextLine.to))) {
     // The final content has disappeared. No interior structural boundary
     // remains; remove only the formerly reserved line, leaving the
     // target and every earlier intentional blank editable.

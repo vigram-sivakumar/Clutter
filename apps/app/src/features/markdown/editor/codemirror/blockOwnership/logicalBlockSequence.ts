@@ -26,7 +26,7 @@ export interface LogicalBlockSequencePlan {
 
 /** Recompose existing logical source units, preserving the precise
  * whitespace of unchanged gaps and reserving one separator in new
- * table-adjacent interior gaps. No editor state mutation or second
+ * boundary-sensitive gaps. No editor state mutation or second
  * document model. Intentionally supports only existing canonical units;
  * an insertion command still uses the separate source insertion planner.
  *
@@ -45,7 +45,7 @@ export function planLogicalBlockSequence(state: EditorState,
   // Record original interior gaps by the actual left and right unit
   // identities. Reuse a structural part only once even when duplicating.
   interface Gap {
-    readonly after: SemanticBlockRange;
+    readonly after: SemanticBlockRange | undefined;
     readonly blanks: readonly SemanticBlockRange[];
     readonly separator: SemanticBlockRange | null;
   }
@@ -64,6 +64,10 @@ export function planLogicalBlockSequence(state: EditorState,
     blanks = [];
     separator = null;
   }
+  // Retain the identity of a trailing gap too. An unchanged legacy EOF
+  // with a single editable line stays compact; a new writing gap follows
+  // the same directional policy as classification.
+  if (previous) gaps.set(previous, { after: undefined, blanks, separator });
 
   const parts: SourcePart[] = [];
   const used = new Set<SemanticBlockRange>();
@@ -94,7 +98,7 @@ export function planLogicalBlockSequence(state: EditorState,
     const start = i;
     i = blankRunEnd(desired, i);
     const right = desired[i];
-    const side = structuralSeparatorSide(left?.kind, right?.kind);
+    const side = structuralSeparatorSide(left?.kind, right?.kind, i > start);
     const old = left ? gaps.get(left) : undefined;
     const samePair = old !== undefined && old.after === right;
     const unchanged = samePair && old!.blanks.length === i - start &&

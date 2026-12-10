@@ -132,7 +132,7 @@ describe('one-press blockquote exit — the complete interaction', () => {
     const typed = snapshot(view);
     expect(typed.source).toBe('> This is a quote\n\nThis is a normal paragraph');
     expect(typed.caret).toBe(typed.source.length);
-    expect(typed.quoteLines).toBe('Q--');
+    expect(typed.quoteLines).toBe('Q-');
     expect(blocks(typed.source)).toBe('Blockquote+Paragraph');
     expect(rendered(typed.source)).toBe('<div><blockquote><p>This is a quote</p></blockquote><p>This is a normal paragraph</p></div>');
   });
@@ -148,7 +148,7 @@ describe('one-press blockquote exit — the complete interaction', () => {
     const state = snapshot(view);
     expect(state.source).toBe('> This is a quote\n\nFirst\nSecond');
     expect(blocks(state.source)).toBe('Blockquote+Paragraph');
-    expect(state.quoteLines).toBe('Q---');
+    expect(state.quoteLines).toBe('Q--');
   });
 
   it('reopening the note (a fresh editor on the saved text) gives the same structure', () => {
@@ -160,7 +160,7 @@ describe('one-press blockquote exit — the complete interaction', () => {
 
     const reopened = mountFull(saved);
     expect(snapshot(reopened).source).toBe(saved);
-    expect(snapshot(reopened).quoteLines).toBe('Q--');
+    expect(snapshot(reopened).quoteLines).toBe('Q-');
     expect(blocks(saved)).toBe('Blockquote+Paragraph');
   });
 
@@ -215,7 +215,7 @@ describe('one-press blockquote exit — the complete interaction', () => {
 
     expect(view.state.doc.toString()).toBe(finalSource);
     expect(blocks(finalSource)).toBe('Blockquote+Paragraph');
-    expect(snapshot(view).quoteLines).toMatch(/^Q+--$/);
+    expect(snapshot(view).quoteLines).toMatch(/^Q+-$/);
   });
 
   it('an empty blockquote just loses its marker', () => {
@@ -234,19 +234,20 @@ describe('one-press blockquote exit — the complete interaction', () => {
     enter(view);
     enter(view);
     expect(view.state.doc.toString()).toBe('> a\n\n\n\n');
-    expect(snapshot(view).quoteLines).toBe('Q---' + '-');
+    expect(snapshot(view).quoteLines).toBe('Q---');
   });
 
-  it('Enter then Backspace removes the blank line again (a deliberate undo of the separator)', () => {
+  it('Backspace on the sole writing destination retains the protected separator', () => {
     const view = mountFull('> a');
     enter(view);
     enter(view);
     expect(view.state.doc.toString()).toBe('> a\n\n');
 
+    view.focus();
     backspace(view);
 
-    expect(view.state.doc.toString()).toBe('> a\n');
-    expect(view.state.selection.main.head).toBe('> a\n'.length);
+    expect(view.state.doc.toString()).toBe('> a\n\n');
+    expect(view.state.selection.main.head).toBe('> a\n\n'.length);
   });
 });
 

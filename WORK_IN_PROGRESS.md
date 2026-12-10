@@ -24,8 +24,8 @@ See [prior quote audit](https://github.com/vigram-sivakumar/Clutter/blob/8af9ea1
 ## Checkpoints
 
 - [x] Pin main and recover approval/source discovery; create isolated task branch.
-- [ ] Record the approved behavioural amendment, implement shared policy, command/admission and rendering changes with coverage; review actual diff.
+- [x] Record approved behavioural amendment and implement shared directional/EOF policy, shared boundary deletion, logical gap planning, root exit and measured presentation with coverage. Source reviewed; no tests executed.
 - [ ] Audit ordinary typing/paste/selection/operations and affected consumers for remaining gaps, preserve unchanged behaviours.
 - [ ] Final source review; record exact candidate and outstanding execution. Combined full regression deferred per owner, not passed. Remove temporary ledger only once durable decisions/evidence and next actions are retained; do not merge without owner instruction.
 
-Verification: source review only. No runtime tests executed. No local macOS/WebKit execution available in this GitHub connector session. No code change yet.
+Verification: source review only. No runtime tests executed. No local macOS/WebKit execution available in this GitHub connector session. Implementation candidate prepared; read the exact commit diff. Audit remaining consumers, especially native quote marker creation/removal in existing text, paste into compact boundaries, source-only source selection, quote-to-quote transitions, all existing fixture expectations and native move. Do not infer complete behaviour or test success from this checkpoint.

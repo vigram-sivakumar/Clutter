@@ -134,3 +134,8 @@ Phase 7: final admitted semantic history pair with source proof, sticky grid exc
 Phase 8A source audit hardening: common safe folded-caret exit/reconciliation/history, disjoint main reveal, validated independent table edit, host-sync renumber exclusion, nested overlay ownership and table host admission. Remaining native/runtime and regression verification documented; no tests executed.
 
 Phase 8B: shared media pointer lifetime; only matching pointerup commits; cancel/lost capture/Escape/blur/revision/reuse/destruction rollback, PDF cleanup and width-observer coordination. Tests updated, not executed.
+
+
+## Quote extension (2026-12-10 — implementation candidate)
+
+The directional gap policy now covers both editable root quote kinds (after only). A trailing writing gap reserves one line only when another editable line remains; the table's edge policy and atomic terminal role remain unchanged. Logical sequence reconstruction records original trailing gaps and reuses the same side policy, preserving unchanged compact input and intentional whitespace. Shared boundary deletion distinguishes atomic selection from ordinary caret protection. Root exits and existing local blank-transition admission reuse the canonical policy, not a new keymap/filter. The existing measured separator renderer hides the reserved line; the quote bar excludes structural widgets from its internal bridge. Inner quote/list prefixes retain their grammar-specific handling. See the approved editor decision amendment and branch handover for scope/limits. Source-reviewed candidate; no executed regression evidence.

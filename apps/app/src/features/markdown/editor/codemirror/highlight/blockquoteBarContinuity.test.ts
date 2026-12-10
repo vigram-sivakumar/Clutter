@@ -73,18 +73,19 @@ describe('quote bar: the DOM sequence the rules read', () => {
     expect(sequence('> a\n> - x\n> ')).toBe('QSQSQ');
   });
 
-  it('separate quotes always have a plain line between them, so quote-separator-quote never joins two quotes', () => {
-    expect(sequence('> a\n\n> b')).toBe('QSLSQ');
+  it('separate quotes have a single structural separator, not a visible blank line', () => {
+    expect(sequence('> a\n\n> b')).toBe('QSQ');
+    expect(sequence('" a\n\n" b')).toBe('QSQ');
   });
 
   it('after exiting a quote the blank line carries no quote class', () => {
-    expect(sequence('> a\n\n')).toBe('QSLSL');
+    expect(sequence('> a\n\n')).toBe('QSL');
   });
 });
 
 describe('quote bar: the CSS (MarkdownEditor.css)', () => {
   const css = readFileSync(resolve(__dirname, '../../MarkdownEditor.css'), 'utf8');
-  const SPACER = '.cm-editor .cm-quote-line + .cm-block-separator:has(+ .cm-quote-line)';
+  const SPACER = '.cm-editor .cm-quote-line + .cm-block-separator:not([data-structural-separator]):has(+ .cm-quote-line)';
 
   it('paints quote lines and only quote-owned separators without a generated child box', () => {
     const start = css.indexOf(`.cm-editor .cm-quote-line,\n${SPACER} {`);

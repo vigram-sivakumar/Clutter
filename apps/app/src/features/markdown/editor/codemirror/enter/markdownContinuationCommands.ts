@@ -1,8 +1,18 @@
 import { markdownLanguage } from '@codemirror/lang-markdown';
-import { getIndentUnit, indentString, syntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, getIndentUnit, indentString, syntaxTree } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
 import { countColumn, EditorSelection, type EditorState, type StateCommand } from '@codemirror/state';
 import { quotePrefixOf, type QuoteToken } from '../../../../../core/vault/ingest/grammar/quoteNodes';
+import { semanticBlocks, structuralSeparatorSide } from '../blockOwnership/sourceBlockPartition';
+
+/** An outer quote exit with preceding root content needs a source gap
+ * and a separate writing line. Nested container exits keep their own
+ * prefix rules; never insert a raw root blank inside a list or quote. */
+function rootQuoteExitNeedsSeparator(state: EditorState, lineFrom: number): boolean {
+  if (!ensureSyntaxTree(state, state.doc.length, 100)) return false;
+  return semanticBlocks(state)?.some(unit => unit.from < lineFrom && lineFrom <= unit.to &&
+    structuralSeparatorSide(unit.kind, undefined, true) === 'after') ?? false;
+}
 
 /** A line whose text before the cursor is nothing but blockquote markup. */
 const QUOTE_MARKUP_ONLY = /^[ \t]*>[ \t>]*$/;
@@ -93,7 +103,8 @@ export const exitEmptyBlockquoteContinuation: StateCommand = ({ state, dispatch 
   const previous = context.lineFrom > 0 ? state.doc.lineAt(context.lineFrom - 1) : null;
   const previousClosesParagraph = !previous || !/\S/.test(previous.text.replace(/^[ \t>]*/, ''));
 
-  if (previousClosesParagraph) {
+  const outer = context.before.slice(0, lastMark);
+  if (previousClosesParagraph && (outer.includes('>') || !rootQuoteExitNeedsSeparator(state, context.lineFrom))) {
     const from = context.lineFrom + lastMark;
     dispatch(
       state.update({
@@ -106,7 +117,6 @@ export const exitEmptyBlockquoteContinuation: StateCommand = ({ state, dispatch 
     return true;
   }
 
-  const outer = context.before.slice(0, lastMark);
   const insert = outer.trimEnd() + state.lineBreak + outer;
   dispatch(
     state.update({
@@ -124,9 +134,9 @@ export const exitEmptyBlockquoteContinuation: StateCommand = ({ state, dispatch 
  * `>`-only pattern, so it never sees these; this is the native counterpart of what it (and
  * `exitEmptyBlockquoteContinuation`) do for `>`:
  *
- * - On an empty quote line (`" |`, `" " |`, `> " |`) it drops the innermost marker and nothing else. Every native
- *   quote line carries its own marker and an unmarked line is never a lazy continuation, so leaving a quote needs
- *   no blank line: `" a⏎" |` becomes `" a⏎|`, and what is typed next is a plain paragraph.
+ * - On an empty quote line it drops the innermost marker. A populated
+ *   root native quote has the same source-only separator and writing
+ *   line as a standard quote; an inner level retains its outer prefix.
  * - Anywhere else on a quote line it starts a new line with the same markers (`" a|bc` becomes `" a⏎" |bc`),
  *   which at the very start of the text leaves an empty quote line above it, as `>` does. A cursor inside the
  *   markers (including at the very start of the line) just pushes the line down.
@@ -165,10 +175,13 @@ export const continueClutterQuote: StateCommand = ({ state, dispatch }) => {
   if (atEnd && !/\S/.test(rest)) {
     const last = prefix.tokens[prefix.tokens.length - 1] as QuoteToken;
     const keep = line.from + last.at;
+    const rootExit = prefix.tokens.length === 1 && rootQuoteExitNeedsSeparator(state, line.from);
+    const outer = line.text.slice(0, last.at);
+    const insert = rootExit ? state.lineBreak + outer : '';
     dispatch(
       state.update({
-        changes: { from: keep, to: line.to },
-        selection: EditorSelection.cursor(keep),
+        changes: { from: keep, to: line.to, insert },
+        selection: EditorSelection.cursor(keep + insert.length),
         scrollIntoView: true,
         userEvent: 'delete',
       })
