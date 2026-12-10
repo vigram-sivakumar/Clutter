@@ -38,7 +38,7 @@ export function inspectSnapshotMedia(parent: HTMLElement): SnapshotMediaState {
     } else {
       if (media.dataset.pdfPageFailed === 'true') return { status: 'failed', reason: 'pdf-failed' };
       const canvas = media.querySelector('canvas');
-      if (!canvas) pending ??= 'pdf-document';
+      if (media.dataset.pdfPagePending === 'true' || !canvas) pending ??= 'pdf-document';
       else if (canvas.dataset.pdfPainted !== 'true') pending ??= 'pdf-paint';
     }
   }
