@@ -1,7 +1,8 @@
 import type { EditorView } from '@codemirror/view';
 import { resolveFencedCodeNode } from './fencedCodeInfoRange';
 import { commitInPlaceBlockEdit } from '../semanticBlockSelection/commitInPlaceBlockEdit';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { planDirectRootRemoval } from '../semanticBlockSelection/semanticDeletionLanding';
 import { commitTargetedBlockRemoval } from '../semanticBlockSelection/targetedBlockRemoval';
 import { dispatchEditorTransaction } from '../editorTransactionAdmission';
 import { computeFencedCodeRemovalRange } from './fencedCodeRemovalRange';
@@ -37,6 +38,10 @@ export function commitFencedCodeRemoval(view: EditorView, before: { from: number
   if (inSemanticBlockMode(state)) return commitTargetedBlockRemoval(view, before, 'FencedCode');
   const range = computeFencedCodeRemovalRange(state, before.from, before.to);
   const changes = state.changes({ ...range, insert: '' });
+  if (state.field(semanticBlockMode, false) !== undefined) {
+    const tr = planDirectRootRemoval(state, changes);
+    return !!tr && dispatchEditorTransaction(view, tr);
+  }
   const tr = state.update({ changes });
   return tr.newDoc.eq(changes.apply(state.doc)) && dispatchEditorTransaction(view, tr);
 }
