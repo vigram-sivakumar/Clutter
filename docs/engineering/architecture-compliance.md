@@ -80,6 +80,10 @@ If a PR touches multiple subsystems, run every relevant section separately for e
 
 ## Mandatory implementation gate (all agents and contributors)
 
+- [ ] For ongoing authorised multi-step work, was the [temporary handover ledger](implementation-workflow.md#temporary-handover-ledger) maintained and reconciled, respecting read-only scope; before final acceptance, were lasting decisions/evidence retained in their permanent owners and the temporary ledger removed from the candidate? **(must be YES at the applicable stage)**
+
+- [ ] Does the [source-discovery and reuse gate](implementation-workflow.md#source-discovery-and-reuse-gate) have concrete source and live-path evidence, viable alternatives (including no change/removal where relevant), an attempted disproof of the chosen design, affected consumers, justified gaps, and explicit unknowns, reconciled against the actual diff? A self-reported checkbox is not evidence. **(must be YES for applicable work)**
+
 - [ ] Was the root cause identified and the current baseline recorded? **(must be YES)**
 - [ ] Were architecture and interaction contracts checked, with the smallest correct change and regression coverage? **(must be YES)**
 - [ ] Was the [behavioural preservation gate](implementation-workflow.md#behavioural-preservation-gate-owner-approved-2026-12-01) completed, including the pre-edit impact matrix and final production/test diff review, for every affected contract? **(must be YES before publishing a runtime candidate)**
@@ -108,9 +112,9 @@ For batching and editor/table work use the verification cadence and full regress
 ## Migration Rules
 
 - [ ] Does this PR add a new capability using the pattern the migration is actively removing (a new standalone `*Service.ts` file bypassing the Gate) rather than the target pattern (a facade method backed by the Gate)?
-- [ ] Does this PR touch a subsystem the migration plan marks "leave alone" (e.g., `core/engine`/`DocumentEditing` internals, the knowledge-graph builders' internal logic) for a reason other than the specific phase that calls for it?
+- [ ] Does this PR violate a binding non-change constraint or a restriction of an applicable active migration, or touch unrelated subsystems without authorisation?
 - [ ] Does this PR reintroduce anything already deleted as dead (orphaned `packages/` code, the confirmed-dead files, the unused `overlay` barrel) under a new name?
-- [ ] Does this PR mark something "temporary" or "TODO: fix later" without an issue/ADR reference and a phase it belongs to?
+- [ ] Does this PR mark something "temporary" or "TODO: fix later" without a durable issue/ADR reference and a defined resolution scope (and phase if part of an active migration)?
 - [ ] Does this PR complete a migration-plan phase only partially, in a way that leaves the codebase with *both* the old and new pattern live for the same capability with no tracking issue for finishing the migration?
 - [ ] Does this PR change `docs/architecture/frozen-specification.md` to match what the code does, instead of changing the code to match the spec — without an accompanying ADR explaining why the spec itself was wrong?
 

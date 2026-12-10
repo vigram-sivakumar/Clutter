@@ -2,33 +2,42 @@
 
 Applies to every coding agent and contributor, across tools and sessions. A working feature is insufficient if it makes the system harder to extend. The repository's accepted contracts and actual source, not an agent's memory or assumptions, govern every change.
 
-## 1. Discover before editing
+Reusable copy-and-paste prompts for starting or resuming AI sessions are in [AI chat prompts](docs/engineering/agent-prompts.md). They are convenience entrypoints, not a second instruction owner.
 
-- Pin the branch, HEAD and accepted baseline. Inspect actual source, tests, public APIs, call sites and dependency directions. Never invent APIs, paths, behaviour or verification evidence. Separate observations, hypotheses and unknowns.
-- Read the [implementation rulebook](docs/engineering/implementation-workflow.md) in full, especially §7; read the applicable [specification](docs/architecture/frozen-specification.md), [architecture rules](ARCHITECTURE_RULES.md), [compliance checklist](docs/engineering/architecture-compliance.md), [decision register](docs/decisions/README.md) and [ADRs](docs/adr/README.md). The [architecture wiki](docs/architecture/README.md) is a review draft; the historical [target](docs/archive/legacy/architecture-target.md) and [assessment](docs/archive/legacy/architecture-assessment.md) provide rationale.
-- Identify the authoritative owner, source of truth, transaction/state boundaries, all affected consumers and approved behaviour. Record a proportional impact matrix under [rulebook §7](docs/engineering/implementation-workflow.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents). State the intended delta, forbidden states, coverage and non-changes.
-- Resolve conflicting source, tests or documentation against binding decisions and approved amendments. Drafts, historical research, current source and green tests do not silently supersede contracts. Escalate genuine conflicts before editing.
+## 1. Discover before recommending or editing
+
+Read the [implementation rulebook](docs/engineering/implementation-workflow.md) in full, especially §7, the applicable [specification](docs/architecture/frozen-specification.md), [architecture rules](ARCHITECTURE_RULES.md), [compliance checklist](docs/engineering/architecture-compliance.md), [decision register](docs/decisions/README.md) and [ADRs](docs/adr/README.md). The [architecture wiki](docs/architecture/README.md) is a review draft; the historical [target](docs/archive/legacy/architecture-target.md) and [assessment](docs/archive/legacy/architecture-assessment.md) provide rationale.
+
+### Engineering judgement
+
+Apply the mandatory [source-discovery and reuse gate](docs/engineering/implementation-workflow.md#source-discovery-and-reuse-gate) before repository-specific advice, design, diagnosis, planning or implementation, including read-only discussions and resumed work.
+
+- **Understand:** question assumptions and distinguish the desired outcome from a suggested implementation. A change may not be necessary.
+- **Discover:** pin the revision and trace actual behaviour from its entrypoints to owners, dependencies, consumers and tests. Search by capability, not feature name. Prior plans and ledgers are leads to verify, not conclusions to inherit.
+- **Evaluate:** establish what exists, what genuinely needs to change and which existing constraints affect reuse. Prefer no change → reuse → extend → consolidate/remove → replace → create; this is a preference, not a mandate to extend an unsuitable design.
+- **Challenge:** compare plausible alternatives, look for contradictory evidence and test the limits of the preferred approach before recommending it. Do not assume a function's name or a prior investigation proves its actual behaviour.
+- **Simplify:** minimise duplicated decisions, competing owners, unnecessary state, coupling, synchronisation and special cases, not merely files or changed lines. Share invariants without erasing legitimate semantic differences.
+- **Verify:** support material conclusions with actual source and evidence. Distinguish source review, executed results, proposals and unknowns. Keep investigation and reporting proportional; never fabricate facts or verification.
 
 ## 2. Protect and evolve the architecture
 
-The accepted specification is binding, not a prohibition on improvement. Preserve architectural principles; change contracts only through explicit owner-approved amendments (ADR/ODR), coordinated migration, coverage and documentation. No ad hoc exceptions.
+Accepted contracts and invariants are binding, not a prohibition on improving implementation. Challenge unnecessary complexity; recommend justified changes to architecture, but change accepted contracts only through explicit owner-approved ADR/ODR amendments, coordinated migration, coverage and documentation. Resolve conflicts against binding decisions; source, drafts and green tests do not silently supersede them.
 
-Prefer **reuse → extend → consolidate → replace → create**.
-
-- Search by capability and behaviour, not just names. One decision has one authoritative owner. Reuse its mechanisms; do not introduce parallel parsers, selection/state stores, histories, write paths, event handlers or renderers to avoid the owner.
-- Fix shared root causes, inventory affected consumers and migrate them together. Retire superseded implementations. Do not spot-fix symptoms, leave half-migrations or invent compatibility paths without live consumers. Distinct semantics may legitimately need distinct implementations; do not force abstractions.
-- Justify any new owner, service, registry, dependency, persistent state or public contract against existing alternatives. No speculative machinery, unconditional forwarding layers or unrelated refactoring.
+- One authoritative owner per responsibility; an owner may contain multiple cohesive modules. No parallel parsers, selection/state stores, histories, write paths, handlers or renderers that bypass the owner.
+- Fix shared root causes and migrate all affected consumers together. Retire superseded paths. No spot fixes, half-migrations, speculative machinery, unconditional forwarding layers or unrelated refactors. Justify new owners, dependencies, persistent state and public contracts against real alternatives.
 - Preserve dependency direction, the sole Vault model, Persistence Gate, platform boundary and composition root. Reuse existing design tokens, components and interaction patterns.
-- Extend existing mechanical enforcement when a recurring architectural risk is identified. Review ownership, duplication, dependency cycles, unused paths, complexity and documentation drift. Metrics are signals, not arbitrary targets. Static checks cannot prove semantic equivalence.
+- Extend existing mechanical enforcement for recurring, objectively detectable risks. Review ownership, duplication, dependencies, unused paths and complexity; static checks and metrics do not prove semantic equivalence.
 
 ## 3. Development checkpoints
 
-Use a dedicated `testing/<task>` branch from an accepted checkpoint. Keep a coherent scope and durable task/PR ledger with baseline, decisions, affected owners, tests and outstanding evidence. Do not mix unrelated work.
+Use a dedicated `testing/<task>` branch from an accepted checkpoint. Do not mix unrelated work.
+
+For ongoing multi-step work, maintain branch-local `WORK_IN_PROGRESS.md` under the [handover lifecycle](docs/engineering/implementation-workflow.md#temporary-handover-ledger). Update it at material decisions and checkpoints, verify it against Git/source on resumption, and preserve permanent decisions/evidence before removing the temporary file in a normal pre-acceptance commit. **Respect read-only scope:** ledger maintenance is not permission to edit files, commit or publish. If writing is prohibited, provide the handover in chat instead. Never delete permanent records or rewrite history.
 
 1. For each step, review the actual diff and impact matrix; add or migrate regression coverage with the change. Preserve positive/negative assertions, real entrypoints, interactions and reversals.
-2. Commit logically coherent, source-reviewed checkpoints; report SHA, message, changes, decisions and outstanding checks. Unverified checkpoints are candidates, not accepted milestones. Focused type/build/architecture checks and targeted tests are permitted when useful; no requirement to execute the full suite or all affected regressions after each commit.
+2. Commit logically coherent, source-reviewed checkpoints with an updated handover ledger where required; report SHA, message, changes, decisions and outstanding checks. Unverified checkpoints are candidates, not accepted milestones. Focused type/build/architecture checks and targeted tests are permitted when useful; no requirement to execute the full suite or all affected regressions after each commit.
 3. Continue related implementation. Do not routinely start full regression during development, manually or through automatic push/PR CI. Fix known failures before promotion; do not build dependent work on known broken contracts, weaken tests or hide blockers.
-4. Before acceptance, review the complete diff separately from implementation reasoning (independent reviewer/session where available; otherwise disclose self-review). Look for second owners, duplicated algorithms, dead paths, dependency violations, unnecessary abstractions, unapproved behaviour, test integrity and doc drift.
+4. Before acceptance, review the complete diff separately from implementation reasoning (independent reviewer/session where available; otherwise disclose self-review). Verify the source-discovery/reuse assessment against the actual diff and live consumers; challenge claims of necessity, look for second owners, duplicated algorithms, dead paths, dependency violations, unnecessary abstractions, unapproved behaviour, test integrity and doc drift.
 
 ## 4. Final verification — manual, before merge
 

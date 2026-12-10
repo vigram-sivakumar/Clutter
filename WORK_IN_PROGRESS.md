@@ -4,7 +4,7 @@ Updated: 2026-12-10 (IST). Resume: 2026-12-11 or later.
 Task: follow-up design/audit after the Markdown block architecture programme.
 Reviewed branch: `testing/markdown-block-architecture`.
 Reviewed baseline: `e4b23a4ffa045c630836a8b1aafd9e1763454da4`. The actual Git HEAD is authoritative; this handover is a documentation-only checkpoint.
-Status: preliminary source audit and quote UX approval. No runtime implementation, new tests or regression execution for this follow-up.
+Status: architecture implementation candidate complete; owner stated final acceptance approved, but required execution evidence remains unverified. Governance integrated; no new regression execution or quote implementation.
 
 ## Objective
 
@@ -14,9 +14,9 @@ The user should not have to understand parser ambiguities to insert, move, dupli
 
 ## Current branch and dependencies
 
-- Main at the review: `e7f663ed50a7fb07f55b7671425293a4a978f92c`.
+- Main at original review: `e7f663ed50a7fb07f55b7671425293a4a978f92c`; current accepted governance main: `8784fe45bdec6e23f94685caf95cdc5342f9643c`.
 - Architecture candidate: the reviewed baseline above. Phases 1–9 and the integration guide are source-implemented; final acceptance remains to be confirmed. Read [architecture programme](docs/editor/markdown-block-architecture.md) and [new block integration guide](docs/editor/adding-markdown-block.md). Do not implement deferred features on an unaccepted foundation or infer that earlier CI covers a changed runtime.
-- New agent reuse/discovery rules, temporary handover lifecycle and reusable chat prompts were published separately on `testing/agent-handover-governance` at `51ef6edb44c386303816eef2ecd02522b909ef07`. They have not reached main or the architecture branch as of this review. See [new chat and resume prompts](https://github.com/vigram-sivakumar/Clutter/blob/51ef6edb44c386303816eef2ecd02522b909ef07/docs/engineering/agent-prompts.md). Recheck branch heads and reconcile governance before implementation; do not merge without owner approval.
+- Agent governance accepted and merged to main at `8784fe45bdec6e23f94685caf95cdc5342f9643c`. Integrated unchanged governance documents from that revision into this branch (main is a second parent of the integration commit; no runtime changes or history rewrite). See [AI chat prompts](docs/engineering/agent-prompts.md). Archived governance evaluation and related engineering leads: [final handover](https://github.com/vigram-sivakumar/Clutter/blob/6293066f5eb511ff5f08fefa659284f251e9c42f/WORK_IN_PROGRESS.md).
 - Read AGENTS.md, the implementation rulebook, accepted decision log, relevant editor contracts and source. Manual final verification before promotion; no intermediate full regression. Keep this temporary ledger current, then transfer lasting decisions/evidence to permanent owners and remove this file before final acceptance. Do not delete the permanent architecture programme record.
 
 ## Approved direction — both quote types
@@ -126,7 +126,7 @@ Relevant contracts: [structural boundaries](docs/editor/structural-block-boundar
 
 ## Next steps in order
 
-- [ ] Recover exact current branches/HEAD and verification status; reconcile the pending agent governance and determine whether the current architecture batch has passed its final acceptance gate. Do not silently promote or start unrelated dependent implementation.
+- [x] Recover current branches and reconcile accepted governance; final verification still outstanding (see checkpoint below). Do not promote or start deferred implementation before required evidence.
 - [ ] Complete a focused source and fixture audit of the quote boundary deletion path (especially deleteAtBlockBoundary and planBoundaryBlankRemoval). Trace keymap registration, guards, raw/structural/editable source roles, source validation, history and all actual consumers. Record what is reused unchanged vs extended, and the exact missing capability. Review table selection vs editable quote no-op independently.
 - [ ] Record the approved quote UX amendment in the permanent editor decision log, including nested/EOF/intentional-blank and opposite-direction cases once resolved. Confirm any genuinely unsettled UX rather than inventing approval.
 - [ ] Audit divider, indented code and Setext adjacency using the existing parser/test infrastructure and source ownership before proposing conditional policy. Then audit lists and nested contexts, then lower priority HTML/reference definitions. Classify each as already protected, real gap, intentional existing behaviour, or unknown. Keep follow-up proposals separate from approved quote scope.
@@ -138,4 +138,8 @@ Relevant contracts: [structural boundaries](docs/editor/structural-block-boundar
 
 This is a source-level planning audit, not a reproduction or exhaustive runtime audit. No runtime source changed, no new tests executed, and no full regression initiated for this follow-up. Exact native behaviour, complete caller closure and pending architecture acceptance require rechecking. Existing documented architecture/test evidence must not be reported as a new pass. No feature implementation or merge has been authorised by this handover request.
 
-**Resume here:** establish current branch and acceptance status, then trace the existing table separator deletion protection and quote-specific constraints. Start with reuse evidence and a focused fixture matrix; do not restart the architecture programme or implement all candidate rules at once.
+## Architecture acceptance / governance integration checkpoint — 2026-12-10
+
+Owner stated "Final acceptance approved" after discussion of the pending architecture milestone; no new regression execution requested. This records approval, not proof that checks ran or passed. Prior `dfe7777` is 48 commits ahead of the former shared baseline, and its last full portable result remains unverified. The permanent architecture programme identifies cancelled portable verification and previous native/build evidence on earlier revisions; workflow input changed since those earlier runtime checkpoints. No workflow_dispatch run was found on `dfe7777` in the reviewed history. Integrate the seven non-overlapping governance documents only, preserving existing runtime/config/verification tree. Main must not advance to this runtime candidate until required final evidence is established. No force-push, regression dispatch, release or quote implementation.
+
+**Resume here:** verify exact integrated HEAD, prepare the clean acceptance candidate (preserve follow-up decisions/evidence before temporary ledger removal), obtain actual complete portable/native/advisory/required real-app evidence, then fast-forward main if all gates pass. If the owner has already run the final verification locally, recover its exact revision, commands, platforms and results; check equivalence for documentation-only changes. After architecture acceptance, resume the quote audit from this ledger's preserved revision. Do not restart the architecture programme.
