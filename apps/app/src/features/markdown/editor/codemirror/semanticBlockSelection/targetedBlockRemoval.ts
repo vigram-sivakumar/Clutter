@@ -4,6 +4,8 @@ import { EditorSelection, Transaction, type EditorState, type StateEffect } from
 import type { EditorView } from '@codemirror/view';
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
+import { planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
+import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
 import { dispatchEditorTransaction } from '../editorTransactionAdmission';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations } from '../image/imageUiState';
@@ -47,32 +49,33 @@ export function planTargetedBlockRemoval(state: EditorState, source: OwnedBlockS
     const from = plan.placements[first]!.from, to = plan.placements[i - 1]!.to;
     ranges.push(owner && owner.anchor > owner.head ? EditorSelection.range(to, from) : EditorSelection.range(from, to));
   }
-  // No surviving selected units: use the nearest surviving safe text
-  // edge, or the existing neutral caret convention for atom-only notes.
-  const edges = desired.flatMap((unit, i) => {
-    const place = plan.placements[i]!;
-    return [{ old: unit.from, pos: place.from }, { old: unit.to, pos: place.to }];
-  }).filter(edge => safeTextPosition(state, edge.old) && !intersectsSemanticFold(state, edge.old, edge.old));
-  edges.sort((a, b) => Math.abs(a.old - target.from) - Math.abs(b.old - target.from));
+  const changes = state.changes(plan.change);
+  const preferred = Math.min(plan.change.from, plan.expected.length);
+  const terminal = ranges.length ? planTerminalEditableLine(state, changes) : null;
+  const landing = ranges.length ? null : planSemanticDeletionLanding(state, changes, preferred);
+  if (ranges.length ? !terminal : !landing) return null;
+  const finalChanges = terminal?.changes ?? landing!.changes;
+  const addedTrailingLine = terminal?.addedTrailingLine ?? landing!.addedTrailingLine;
   const selection = ranges.length ? EditorSelection.create(ranges, mainIndex) :
-    EditorSelection.single(edges[0]?.pos ?? Math.min(plan.change.from, plan.expected.length));
+    EditorSelection.single(landing!.caret);
   const relocations = plan.placements.flatMap(place =>
     place.original.from < plan.change!.to && place.original.to > plan.change!.from
       ? captureImageUiRelocations(state, place.original, place.from) : []);
   const tr = state.update({
-    changes: plan.change, selection, userEvent: 'delete.semanticBlock.target',
+    changes: finalChanges, selection, userEvent: 'delete.semanticBlock.target',
     annotations: isolateHistory.of('full'), scrollIntoView: false,
     effects: [...effects, setSemanticBlockMode.of(ranges.length > 0),
       ...(relocations.length ? [relocateImageUiState.of(relocations)] : [])],
   });
-  if (!tr.docChanged || tr.newDoc.toString() !== plan.expected ||
+  if (!tr.docChanged || !tr.newDoc.eq(finalChanges.apply(state.doc)) ||
       !ensureSyntaxTree(tr.state, tr.newDoc.length, 100) ||
       tr.annotation(Transaction.addToHistory) === false ||
       tr.annotation(isolateHistory) !== 'full' || tr.scrollIntoView ||
       effects.some(effect => !tr.effects.includes(effect)) ||
       (relocations.length && validImageUiRelocations(tr).length !== relocations.length)) return null;
   const next = sourceBoundaryRoles(tr.state)?.editable;
-  if (!next || next.length !== desired.length || next.some((unit, i) => {
+  if (!next || next.length !== desired.length + Number(addedTrailingLine) || next.some((unit, i) => {
+    if (i === desired.length) return unit.kind !== 'BlankLine' || unit.from !== tr.newDoc.length || unit.to !== unit.from;
     const old = desired[i]!, place = plan.placements[i]!;
     return unit.kind !== old.kind || unit.from !== place.from || unit.to !== place.to ||
       tr.state.sliceDoc(unit.from, unit.to) !== state.sliceDoc(old.from, old.to);
@@ -87,7 +90,7 @@ export function planTargetedBlockRemoval(state: EditorState, source: OwnedBlockS
         actual.some((unit, i) => unit !== expected[i])) return null;
   } else if (inSemanticBlockMode(tr.state) || transition.value.after !== null ||
       tr.newSelection.ranges.length !== 1 || !tr.newSelection.main.empty ||
-      (edges.length > 0 && !safeTextPosition(tr.state, tr.newSelection.main.head))) return null;
+      !isSafeDeletionCaret(tr.state, tr.newSelection.main.head)) return null;
   return tr;
 }
 
