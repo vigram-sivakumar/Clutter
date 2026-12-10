@@ -59,3 +59,14 @@ User-reported on the Stage 1 candidate:
 6. Verify repeated undo/redo, single and disjoint selections, plain text selection, Cut/Delete/Backspace, paste, external sync, reopen, focus transitions, IME, read-only and nested editors. Keep full regression deferred to main after approval.
 
 No Stage 2 runtime reproduction or implementation is claimed yet. Repository source has been reviewed; screenshots are user-reported observations. Local execution is unavailable in the current connector-only session, so actual geometry and history traces require an executable checkout.
+
+## Stage 3A/4A — history admission candidate (implemented; execution pending)
+
+- Extracted canonical replay proof into `semanticHistoryIntent.ts`: both native history inversion and selection admission use the same exact source-membership comparison.
+- The existing semantic lifecycle reducer now admits a replay's semantic intent directly if the native selection exactly matches the recorded selection and its source proof still validates. This avoids the unconditional semantic-mode exit before view listeners observe an otherwise valid replay. Legacy boolean effects and native whole-looking selections are not proof. If CM6 restores different native ranges, the existing history listener still performs source-proven fallback admission.
+- Ordinary source-edit undo/redo with no semantic record now checks the final renderer concealment policy for a collapsed media caret, instead of requiring semantic mode to have been active before replay. Existing nearest-safe-text/neutral focus repair is used; no document or extra history mutation. Deliberately revealed/pending source remains editable.
+- Added production-wiring test candidates for disjoint reverse selection admitted before view listeners, repeated replay, concealed versus intentionally revealed media source after editing, and native text selection not being promoted to semantic mode.
+- These are architectural source changes, not confirmation of the reported runtime bug's exact cause. The connector-only session cannot execute CM6 or native application tests. In particular, verify native history selection equality, proof availability on real replay, state-field ordering and table/grid focus interactions before treating this stage as validated. If native history does not reproduce the recorded range, the existing fallback remains necessary.
+- Pending: general root admission on non-history transactions, external sync, fold/projection transitions and session restore; global EOF-line migration; selection geometry. For S2-02, first inspect whether the root's semantic-paint attribute is actually active when the overlay mismatch occurs; the native overlay has different insets. Do not change CSS solely on the screenshot without distinguishing selection-intent loss from a visual geometry defect.
+
+No full regression run or merge to main.
