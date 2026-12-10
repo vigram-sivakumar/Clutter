@@ -9,6 +9,7 @@ import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation }
 import { intersectsSemanticFold, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
 import { blockIndexAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
+import { isSafeDeletionCaret, planSemanticDeletionLanding } from './semanticDeletionLanding';
 
 export type SemanticBlockOperation = 'delete' | 'duplicate' | 'moveUp' | 'moveDown';
 
@@ -293,9 +294,13 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
     ranges.push(oldRange && oldRange.head < oldRange.anchor ? EditorSelection.range(to, from) : EditorSelection.range(from, to));
   }
   if (selecting && !ranges.length) return null;
+  const deletionLanding = !nativeMove && operation === 'delete'
+    ? planSemanticDeletionLanding(state, state.changes(change), Math.min(change.from, plan.expected.length))
+    : undefined;
+  if (deletionLanding === null) return null;
   let selection = selecting
     ? EditorSelection.create(ranges, mainIndex)
-    : EditorSelection.single(Math.min(change.from, plan.expected.length));
+    : EditorSelection.single(deletionLanding?.caret ?? Math.min(change.from, plan.expected.length));
   if (nativeMove) {
     // Preserve the native selection's direction and offset within the
     // moved source occurrence, not its old absolute position.
@@ -309,7 +314,7 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
     selection = EditorSelection.single(anchor, head);
   }
   const tr = state.update({
-    changes: change, selection,
+    changes: deletionLanding?.changes ?? change, selection,
     effects: [setSemanticBlockMode.of(selecting),
       ...relocatedFolds.map(range => foldEffect.of(range)),
       ...(relocations.length ? [relocateImageUiState.of(relocations)] : [])],
@@ -323,6 +328,11 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   const next = sourceBoundaryRoles(tr.state);
   if (!next) return null;
   const expected = desired.map(record => record.unit);
+  if (deletionLanding?.addedTrailingLine) {
+    expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
+  }
+  if (deletionLanding && (!tr.newSelection.main.empty || inSemanticBlockMode(tr.state) ||
+      !isSafeDeletionCaret(tr.state, tr.newSelection.main.head))) return null;
   // An entirely empty document has no source-backed unit.
   if (!tr.newDoc.length && expected.length === 1 && expected[0]!.kind === 'BlankLine') expected.pop();
   if (next.editable.length !== expected.length ||
@@ -425,15 +435,19 @@ function planDeleteOrDuplicate(state: EditorState, operation: 'delete' | 'duplic
     ? range.to < state.doc.length ? { from: range.from, to: range.to + 1 }
       : { from: Math.max(0, range.from - 1), to: range.to }
     : { from: range.to, insert: separator(range) + state.sliceDoc(range.from, range.to) }));
+  const deletionLanding = operation === 'delete'
+    ? planSemanticDeletionLanding(state, changes, changes.mapPos(from, -1))
+    : undefined;
+  if (deletionLanding === null) return null;
   const selection = operation === 'delete'
-    ? EditorSelection.single(changes.mapPos(from, -1))
+    ? EditorSelection.single(deletionLanding!.caret)
     : EditorSelection.create(ranges.map(range => {
         const start = changes.mapPos(range.to, -1) + separator(range).length;
         const end = changes.mapPos(range.to, 1);
         return range.anchor <= range.head ? EditorSelection.range(start, end) : EditorSelection.range(end, start);
       }), state.selection.mainIndex);
   const tr = state.update({
-    changes, selection,
+    changes: deletionLanding?.changes ?? changes, selection,
     // Keep the newly created copies selected, including disjoint runs.
     effects: setSemanticBlockMode.of(operation === 'duplicate'),
     annotations: isolateHistory.of('full'),
@@ -466,6 +480,11 @@ function planDeleteOrDuplicate(state: EditorState, operation: 'delete' | 'duplic
       }
     }
   }
+  if (deletionLanding?.addedTrailingLine) {
+    expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
+  }
+  if (deletionLanding && (!tr.newSelection.main.empty || inSemanticBlockMode(tr.state) ||
+      !isSafeDeletionCaret(tr.state, tr.newSelection.main.head))) return null;
   // An empty document's implicit caret line has no source unit.
   if (!tr.newDoc.length && operation === 'delete' && expected.length === 1 &&
       expected[0]!.kind === 'BlankLine' && expected[0]!.from === expected[0]!.to) expected.pop();
