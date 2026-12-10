@@ -8,6 +8,7 @@ import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence
 import { inSemanticBlockMode, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { createOwnedBlockMutationTransaction } from '../semanticBlockSelection/ownedBlockTransaction';
 import { planTargetedBlockRemoval } from '../semanticBlockSelection/targetedBlockRemoval';
+import { isSafeDeletionCaret, planSemanticDeletionLanding } from '../semanticBlockSelection/semanticDeletionLanding';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
 import type { TableInfo } from '../table/tableGeometry';
 import { planTableEdit, type TableCommand } from './tableCommands';
@@ -60,14 +61,20 @@ function createTableRemoval(state: EditorState, from: number, to: number, effect
     if (!plan?.change || intersectsSemanticFold(state, plan.change.from, plan.change.to)) {
       throw new TableEngineError('Table removal would cross a protected boundary');
     }
-    const tr = validatedRootEdit(state, plan.change, plan.expected, 'delete.table', true, effect,
-      { selection: { anchor: Math.min(plan.change.from, plan.expected.length) }, scrollIntoView: true });
+    const landing = planSemanticDeletionLanding(state, state.changes(plan.change),
+      Math.min(plan.change.from, plan.expected.length));
+    if (!landing) throw new TableEngineError('Table removal has no safe root landing');
+    const tr = validatedRootEdit(state, landing.changes, landing.changes.apply(state.doc).toString(),
+      'delete.table', true, effect, { selection: { anchor: landing.caret }, scrollIntoView: true });
     if (!ensureSyntaxTree(tr.state, tr.newDoc.length, 100)) throw new TableEngineError('Table removal parse unavailable');
     const next = sourceBoundaryRoles(tr.state);
     const expected = !tr.newDoc.length && remaining.length === 1 && remaining[0]!.kind === 'BlankLine' ? [] : remaining;
-    if (!next || next.editable.length !== expected.length ||
-        next.editable.some((unit, index) => unit.kind !== expected[index]!.kind ||
-          tr.state.sliceDoc(unit.from, unit.to) !== state.sliceDoc(expected[index]!.from, expected[index]!.to))) {
+    if (!tr.newSelection.main.empty || !isSafeDeletionCaret(tr.state, tr.newSelection.main.head) ||
+        !next || next.editable.length !== expected.length + Number(landing.addedTrailingLine) ||
+        next.editable.some((unit, index) => index === expected.length
+          ? unit.kind !== 'BlankLine' || unit.from !== tr.newDoc.length || unit.to !== unit.from
+          : unit.kind !== expected[index]!.kind ||
+            tr.state.sliceDoc(unit.from, unit.to) !== state.sliceDoc(expected[index]!.from, expected[index]!.to))) {
       throw new TableEngineError('Table removal changed a neighbouring block');
     }
     return tr;
