@@ -57,8 +57,8 @@ describe('tableBoundaryNavigation — ArrowDown enters the table from the line d
     expect(controller.nested!.state.selection.main.head).toBe(0);
   });
 
-  it('does not intercept when a blank line separates the cursor from the table (not genuinely adjacent)', () => {
-    const doc = 'Above.\n\n' + TABLE;
+  it('does not intercept when an intentional blank line separates the cursor from the table', () => {
+    const doc = 'Above.\n\n\n' + TABLE;
     const { view, controller } = mountRootView(doc, 'Above.'.length);
 
     dispatchKey(view, 'ArrowDown');
@@ -247,8 +247,8 @@ describe('tableBoundaryNavigation — ArrowRight enters the table from the end o
     expect(view.state.selection.main.head).toBe(3);
   });
 
-  it('does not intercept when a blank line separates the cursor from the table', () => {
-    const doc = 'Above the table.\n\n' + TABLE;
+  it('does not intercept when an intentional blank line separates the cursor from the table', () => {
+    const doc = 'Above the table.\n\n\n' + TABLE;
     const { view, controller } = mountRootView(doc, 'Above the table.'.length);
 
     dispatchKey(view, 'ArrowRight');
@@ -305,8 +305,8 @@ describe('tableBoundaryNavigation — ArrowLeft enters the table from the start 
     expect(view.state.selection.main.head).toBe(belowStart + 3);
   });
 
-  it('does not intercept when a blank line separates the cursor from the table', () => {
-    const doc = TABLE + '\n\nBelow the table.';
+  it('does not intercept when an intentional blank line separates the cursor from the table', () => {
+    const doc = TABLE + '\n\n\nBelow the table.';
     const belowStart = doc.lastIndexOf('Below the table.');
     const { view, controller } = mountRootView(doc, belowStart);
 
@@ -386,5 +386,74 @@ describe('tableBoundaryNavigation — all four entry directions land where docum
     dispatchKey(controller.nested!, 'ArrowLeft');
 
     expect(controller.nested!.state.doc.toString()).toBe('Vik');
+  });
+});
+
+
+describe('structural separator caret handoff', () => {
+  it.each(['ArrowDown', 'ArrowRight'])('enters through the structural separator from above via %s', key => {
+    const doc = 'Above.\n\n' + TABLE + '\n\nBelow.';
+    const { view, controller } = mountRootView(doc, 'Above.'.length);
+    dispatchKey(view, key);
+    expect(controller.nested?.state.doc.toString()).toBe('Name');
+    expect(view.state.selection.main.head).toBe('Above.'.length);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it.each(['ArrowUp', 'ArrowLeft'])('enters through the structural separator from below via %s', key => {
+    const doc = 'Above.\n\n' + TABLE + '\n\nBelow.';
+    const below = doc.indexOf('Below.');
+    const { view, controller } = mountRootView(doc, below);
+    dispatchKey(view, key);
+    expect(controller.nested?.state.doc.toString()).toBe(key === 'ArrowUp' ? 'Vik' : 'Designer');
+    expect(view.state.selection.main.head).toBe(below);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('returns from a table to the preceding and following text without landing in its separators', () => {
+    const doc = 'Above.\n\n' + TABLE + '\n\nBelow.';
+    const { view, controller } = mountRootView(doc, 'Above.'.length);
+    dispatchKey(view, 'ArrowRight');
+    expect(controller.nested).not.toBeNull();
+    dispatchKey(controller.nested!, 'ArrowLeft');
+    expect(controller.nested).toBeNull();
+    expect(view.state.selection.main.head).toBe('Above.'.length);
+
+    const below = doc.indexOf('Below.');
+    view.dispatch({ selection: { anchor: below } });
+    dispatchKey(view, 'ArrowLeft');
+    expect(controller.nested?.state.doc.toString()).toBe('Designer');
+    dispatchKey(controller.nested!, 'ArrowRight');
+    expect(controller.nested).toBeNull();
+    expect(view.state.selection.main.head).toBe(below);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('hands off directly between adjacent tables in both directions', () => {
+    const next = '| City | Country |\n| --- | --- |\n| Paris | France |';
+    const doc = TABLE + '\n\n' + next + '\n';
+    const { view, controller } = mountRootView(doc, doc.length);
+    dispatchKey(view, 'ArrowUp');
+    expect(controller.nested?.state.doc.toString()).toBe('Paris');
+    dispatchKey(controller.nested!, 'ArrowUp');
+    expect(controller.nested?.state.doc.toString()).toBe('City');
+    dispatchKey(controller.nested!, 'ArrowUp');
+    expect(controller.nested?.state.doc.toString()).toBe('Vik');
+    dispatchKey(controller.nested!, 'ArrowDown');
+    expect(controller.nested?.state.doc.toString()).toBe('City');
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('preserves the leading line created by the title Enter source edit', () => {
+    const { view, controller } = mountRootView(TABLE, 0);
+    // Same single-newline transaction as focusAtNewLineAtStart.
+    view.dispatch({ changes: { from: 0, insert: '\n' }, selection: { anchor: 0 } });
+    expect(view.state.doc.toString()).toBe('\n' + TABLE);
+    expect(view.state.selection.main.head).toBe(0);
+    dispatchKey(view, 'ArrowRight');
+    expect(controller.nested?.state.doc.toString()).toBe('Name');
+    dispatchKey(controller.nested!, 'ArrowLeft');
+    expect(controller.nested).toBeNull();
+    expect(view.state.selection.main.head).toBe(0);
   });
 });

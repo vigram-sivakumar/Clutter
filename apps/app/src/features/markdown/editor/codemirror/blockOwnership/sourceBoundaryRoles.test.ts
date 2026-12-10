@@ -2,7 +2,7 @@ import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { isStructuralSeparatorAt, semanticBlocks, sourceBoundaryRoles } from './sourceBlockPartition';
+import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt, semanticBlocks, sourceBoundaryRoles } from './sourceBlockPartition';
 
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
 
@@ -75,5 +75,20 @@ describe('structural table boundary roles', () => {
     expect(ensureSyntaxTree(next, next.doc.length, 1000)).not.toBeNull();
     expect(next.doc.toString()).toBe('\n' + table);
     expect(structuralLines(next)).toEqual([]);
+  });
+});
+
+describe('adjacent nonstructural line edges', () => {
+  it('skips only the reserved blank and never an intentional blank', () => {
+    const state = parsed('Before\n\n\n' + table + '\n\nAfter');
+    const firstTableLine = state.doc.line(4);
+    expect(adjacentNonStructuralLineEdge(state, firstTableLine.from, -1)).toBe(state.doc.line(2).to);
+    expect(adjacentNonStructuralLineEdge(state, state.doc.line(6).to, 1)).toBe(state.doc.line(8).from);
+    expect(adjacentNonStructuralLineEdge(state, 0, 1)).toBe(state.doc.line(2).from);
+  });
+  it('keeps document-edge blank lines as valid destinations', () => {
+    const state = parsed('\n' + table + '\n');
+    expect(adjacentNonStructuralLineEdge(state, 1, -1)).toBe(0);
+    expect(adjacentNonStructuralLineEdge(state, state.doc.line(4).to, 1)).toBe(state.doc.length);
   });
 });

@@ -11,6 +11,7 @@ import type { GetTagSuggestions } from '../tag/tagSuggestion';
 import { inSemanticBlockMode, selectAtomicBlock, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { tableDeletionSelectionChanged, tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
+import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
 import type { PasteAssets } from '../paste/assetPaste';
 import { drawSelection, EditorView, keymap, tooltips, ViewPlugin } from '@codemirror/view';
 import { completionPopupDOM } from '../completionPopup/completionTooltipSpace';
@@ -375,11 +376,12 @@ export class TableCellEditor {
     if (this.root.state.readOnly) return false;
     try {
       const table = this.snapshot(tableFrom);
-      const before = table.from > 0 ? table.from - 1 : null;
-      const after = table.to < this.root.state.doc.length ? table.to + 1 : null;
+      const before = adjacentNonStructuralLineEdge(this.root.state, table.from, -1);
+      const after = adjacentNonStructuralLineEdge(this.root.state, table.to, 1);
       const candidates = preferAfter ? [after, before] : [before, after];
       const range = this.root.state.selection.main;
-      const idleTextCaret = this.interactionTable === null && range.empty && !tableAtCaret(this.root.state, range.head);
+      const idleTextCaret = this.interactionTable === null && range.empty &&
+        !isStructuralSeparatorAt(this.root.state, range.head) && !tableAtCaret(this.root.state, range.head);
       const anchor = idleTextCaret
         ? range.head
         : candidates.find(pos => pos !== null && !tableAtCaret(this.root.state, pos));

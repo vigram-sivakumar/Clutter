@@ -3,7 +3,7 @@ import { foldedRanges } from '@codemirror/language';
 import { EditorSelection, Facet, Prec, type Line, type SelectionRange } from '@codemirror/state';
 import { keymap, type Command, type EditorView } from '@codemirror/view';
 import { concealedMediaSources } from './blockRangeSelection';
-import { blockIndexAt, semanticBlocks } from './blockOwnership/sourceBlockPartition';
+import { blockIndexAt, semanticBlocks, isStructuralSeparatorAt } from './blockOwnership/sourceBlockPartition';
 import { isStandaloneEmbed } from './embed/embedBlockBoundaries';
 import { embedObjectSelectionField } from './embed/embedObjectSelection';
 import { inSemanticBlockMode } from './semanticBlockSelection/semanticBlockMode';
@@ -42,6 +42,10 @@ export const fencedCodeCaretNavigation = caretBlockNavigation.of((view, line, _d
 });
 
 function policyAt(view: EditorView, line: Line, direction: CaretDirection, origin: number): BlockNavigationPolicy | null {
+  // Source-only separators have no caret destination. This applies
+  // to the same directional walk for both the root and nested cells.
+  // Leading/trailing or extra intentional blanks retain native entry.
+  if (isStructuralSeparatorAt(view.state, line.from)) return { kind: 'skip' };
   for (const query of view.state.facet(caretBlockNavigation)) {
     const policy = query(view, line, direction, origin);
     if (policy) return policy;

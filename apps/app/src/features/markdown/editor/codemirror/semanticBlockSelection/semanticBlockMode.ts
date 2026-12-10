@@ -6,6 +6,7 @@ import { findVerticalScrollOwner, scrollViewportBounds, selectedCellRevealDelta 
 import { semanticBlockBounds } from './semanticBlockGeometry';
 import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
+import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { atomicBlockForSource, semanticBlockSpan, logicalSemanticBlocks, semanticBlocks, selectedSemanticBlocks, toggleSemanticBlock } from './semanticBlockRanges';
 
@@ -124,7 +125,8 @@ export function allSemanticSelection(state: EditorState): EditorSelection | null
  * revealed media, but not on a replaced media/table occurrence.
  * Query the actual target rather than any widget elsewhere in the note. */
 export function safeTextPosition(state: EditorState, position: number): boolean {
-  return !tableAtCaret(state, position) && !concealedMediaSources(state, position, position).length;
+  return !isStructuralSeparatorAt(state, position) && !tableAtCaret(state, position) &&
+    !concealedMediaSources(state, position, position).length;
 }
 
 /** Common exit policy for Enter, Escape, blur and background dismissal.
@@ -133,13 +135,10 @@ export function safeTextPosition(state: EditorState, position: number): boolean 
 export function semanticExitPosition(state: EditorState): number | null {
   const main = state.selection.main;
   if (safeTextPosition(state, main.head)) return main.head;
-  const before = state.doc.lineAt(main.from).number - 1;
-  const after = state.doc.lineAt(main.to).number + 1;
-  for (const number of main.anchor <= main.head ? [after, before] : [before, after]) {
-    if (number < 1 || number > state.doc.lines) continue;
-    const line = state.doc.line(number);
-    const position = number === before ? line.to : line.from;
-    if (safeTextPosition(state, position)) return position;
+  const before = adjacentNonStructuralLineEdge(state, main.from, -1);
+  const after = adjacentNonStructuralLineEdge(state, main.to, 1);
+  for (const position of main.anchor <= main.head ? [after, before] : [before, after]) {
+    if (position !== null && safeTextPosition(state, position)) return position;
   }
   return null;
 }

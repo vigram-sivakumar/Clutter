@@ -213,3 +213,18 @@ export function isStructuralSeparatorAt(state: EditorState, position: number): b
   const unit = roles.raw[blockIndexAt(roles.raw, position)];
   return unit !== undefined && roles.structural.has(unit);
 }
+
+/** Nearest physical line edge in the requested direction, ignoring
+ * structural-only gaps. Other blocks are not skipped: the caller
+ * decides whether the next unit permits a caret, nested entry or
+ * neutral focus. Never create a source line as part of this read. */
+export function adjacentNonStructuralLineEdge(state: EditorState, position: number,
+  direction: -1 | 1): number | null {
+  const start = state.doc.lineAt(position).number;
+  for (let n = start + direction; n >= 1 && n <= state.doc.lines; n += direction) {
+    const line = state.doc.line(n);
+    if (isStructuralSeparatorAt(state, line.from)) continue;
+    return direction < 0 ? line.to : line.from;
+  }
+  return null;
+}
