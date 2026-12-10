@@ -3,7 +3,7 @@
 Branch: `testing/selection-ux-refinements`  
 Base: `defcbedf9562d81e34a313b97e4ef934fd464755` (`main`)
 
-## Current checkpoint — Stage 3C.2 (following Stage 6B.1)
+## Current checkpoint — Stage 4B.1 (following Stage 3C.2)
 
 This section supersedes historical pending lists below. Those sections retain the audit trail and implementation details. No stage is runtime-validated in this connector-only session.
 
@@ -12,7 +12,7 @@ This section supersedes historical pending lists below. Those sections retain th
 | 1 | Safe semantic deletion landing | Focused execution and undo/redo verification |
 | 2 | Initial source audit; reported issues S2-01 to S2-04 tracked | Runtime reproduction and cross-owner audit |
 | 3A–3C.2 | Replay proof admission, collapsed and nonempty native endpoint repair, disjoint pointer/basic Shift-arrow promotion, single-caret table focus guard | Runtime focus/visibility/replay/session validation, modified keyboard commands, explicit source editing provenance |
-| 4A | Exact semantic replay admission and ordinary history caret repair | Actual replay/restore verification, state ordering and invalidated proof policy |
+| 4A–4B.1 | Exact semantic replay admission, shared proof classification, native range repair, invalid/ambiguous record refusal | Actual replay/restore verification, state ordering, source-edit reveal provenance and rebased history policy |
 | 5A–5C.3 | Shared terminal-line planner for principal semantic, native, paste, creation, movement, widget/table edit and removal paths | Remaining generic native/custom/IME events, partial parse, legacy source policy and focused execution |
 | 6A/6B.1 | Shared media surface edges, PDF elevation, asynchronous marker measurement, shared image/PDF corner offsets and handle stacking | Computed-style/native visual validation, resize continuity, other geometry consumers |
 | 7 | Focused tests authored throughout | Typecheck and focused execution; full regression on main after approval |
@@ -20,7 +20,7 @@ This section supersedes historical pending lists below. Those sections retain th
 ### Next work in order
 
 1. Stage 3C verification: validate the implemented native endpoint and basic Shift-arrow admission under actual focus, sync, fold, replay and session restoration. Audit modified keyboard commands and explicit source-editing provenance; retain the table/overlay/nested focus owners. No additional independent selection store.
-2. Stage 4B: verify history restoration of exact semantic membership, direction and main range after deletion, Cut, mutation and repeated replay; validate ordinary history caret after concealment and validity changes. Distinguish a failed proof, native replay selection, later owner, and renderer paint.
+2. Stage 4B.2: audit actual native history effect mapping and presentation restore ownership (media reveal/pending state, table bookmarks, fold effects), then verify exact semantic membership, direction and main range after deletion, Cut, mutation and repeated replay. Retain the conservative nonempty-rebase invalidation policy unless both source revisions can be proved. Distinguish a failed proof, native replay selection, later owner, and renderer paint.
 3. Close remaining Stage 5 source admission gaps with explicit producer contracts. Review generic native/custom edits, IME completion and parse availability; never rewrite existing source merely on open or during history replay. Check existing test expectations.
 4. Stage 6B.2: inspect actual rendered surfaces, overlays and both resize handles in WebKit/Tauri; default, proportional and pixel width, left/center/right alignment, selected/unselected, loading/loaded/error, live resize/cancel, viewport changes, nested/read-only and both themes. Confirm handle offsets from visible edges and stacking over the tint. Review common frame/interaction ownership and whether a shared container abstraction is justified, without combining media-specific renderers.
 5. Stage 7: run focused suites/typecheck in executable checkout, resolve failures, user manual verification, then merge only on approval. Full regression remains deferred to main.
@@ -180,3 +180,11 @@ No full regression or merge to main.
 - Deliberate basic Shift-arrow extension now shares the existing canonical pointer promotion resolver. CodeMirror's stock commands use the generic select event; the wrapper records only synchronous command provenance scoped to the starting EditorState, then delegates the movement to CM6. Ordinary programmatic selection, sync and history never gain semantic intent from that generic label. The current semantic Shift-Up/Down owner retains precedence, and completion, overlay, object and table-arm focus contracts remain in force.
 - Added five focused candidates: reverse partial native repair, exact native occurrence preservation, wholly concealed partial refusal, actual Shift-arrow command with a stubbed native movement result, and generic select not treated as keyboard intent.
 - Remaining validation: native/modified keyboard commands, asynchronous projection/fold changes, selection repair on authoritative sync and session restore, table bookmark interactions and replay precedence, explicit source-edit reveal provenance, read-only behavior and actual focus timing. This is not a verified general destructive-input admission invariant; a refused/parked native range still needs inspection of any producer that can mutate without root text focus. Stage 4B history audit is the next source task. Full regression and merge remain deferred.
+
+## Stage 4B.1 — shared history replay classification (implemented candidate; execution pending)
+
+- The semantic reducer and history listener now share a four-way classification: no root history record, deliberately native destination, exact proven semantic destination, invalid/ambiguous semantic destination. Missing semantic proof and duplicate records are not native intent. Exact replay still enters semantic mode in the original transaction if native selection matches; otherwise the existing source-proven selection-only fallback applies without a new history event.
+- Capture records failed semantic proof as invalidation rather than silently representing it as a native side. Inversion of ambiguous duplicate records retains root ownership and invalidation rather than selecting one arbitrarily. Existing conservative rebase behavior (invalidate both semantic sides on any nonempty mapping) is unchanged; do not guess both revisions from one ChangeDesc.
+- Deliberately native history sides use the shared range/caret repair planner instead of unconditionally collapsing ranges. A table-only history event retains its existing owner; root-owned ordinary replay does not allow a parked table coordinate to become an editable root caret. Unfocused nonempty/multi-range positions are not remapped while another interaction owns focus. No source writes or extra undo event.
+- Added three focused live-wiring candidates for proof classification, repeated disjoint reverse delete/undo/redo with exact selection and paint, and a deliberately native replay range. Execution and typecheck pending.
+- Next Stage 4B.2: inspect actual CM6 inversion/mapping behavior on executable checkout and media reveal/pending presentation history, table bookmark focus, folds, session restoration and selection-only undo. The existing history mapping deliberately invalidates semantic intent after nonempty rebases; do not promise selection restoration across such rebases. Earlier focused tests and exact-source expectations still need verification against the terminal-line changes. The reported undo-to-native and embed caret bugs are not yet runtime-verified. No full regression or merge to main.
