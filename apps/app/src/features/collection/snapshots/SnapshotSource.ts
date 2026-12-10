@@ -59,8 +59,17 @@ export async function fingerprintSnapshot(
   dependencyIdentity: readonly string[],
 ): Promise<string> {
   if (!rendererIdentity) throw new Error('Missing snapshot renderer identity');
+  // Live resource observation keys guard admission, not visual identity.
+  // Frozen bytes already contribute their verified digest separately.
+  // Preserve semantic observations/currentness in the actual job.
+  const visualJob = {
+    ...job,
+    images: job.images.map(([args, value]) => [args, value.status === 'resolved' ? { ...value, resourceKey: undefined } : value]),
+    embedImages: job.embedImages.map(([args, value]) => [args, value.status === 'image' ? { ...value, resourceKey: undefined } : value]),
+    embedPdfs: job.embedPdfs.map(([args, value]) => [args, value.status === 'pdf' ? { ...value, resourceKey: undefined } : value]),
+  };
   const bytes = new TextEncoder().encode(JSON.stringify(canonical({
-    job, rendererIdentity, geometry: SNAPSHOT_GEOMETRY, dependencies: dependencyIdentity,
+    job: visualJob, rendererIdentity, geometry: SNAPSHOT_GEOMETRY, dependencies: dependencyIdentity,
   })));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');

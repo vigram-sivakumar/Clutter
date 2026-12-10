@@ -1,3 +1,4 @@
+import { resourceContentKey } from './resolveResourceEmbed';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Vault } from '@core/vault/models/Vault';
@@ -51,7 +52,7 @@ describe('createImageSrcResolver — local Vault image resources', () => {
     expect(resolveResourceImageUrl).toHaveBeenCalledWith(`${ROOT}/hero.png`);
     expect(result).toEqual({
       status: 'resolved',
-      resourceKey: JSON.stringify(['r1', 0]),
+      resourceKey: resourceContentKey(vault, resource),
       url: 'app://vault/hero.png',
       copyUrl: 'hero.png',
     });
@@ -66,7 +67,7 @@ describe('createImageSrcResolver — local Vault image resources', () => {
 
     expect(result).toEqual({
       status: 'resolved',
-      resourceKey: JSON.stringify(['r1', 0]),
+      resourceKey: resourceContentKey(vault, resource),
       url: 'app://vault/Assets/image.jpg',
       copyUrl: 'Assets/image.jpg',
     });

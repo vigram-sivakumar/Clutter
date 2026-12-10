@@ -1950,3 +1950,27 @@ describe('ADR-080 bulk collision preflight', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 });
+
+
+describe('resource observation identity across path transitions', () => {
+  it('retires earlier request identity on direct and aggregate path changes', () => {
+    const folder = makeFolder({ id: 'f', path: '/vault/Folder' });
+    const resource = makeResource({ id: 'r', path: '/vault/Folder/a.png', parentId: 'f' });
+    const other = makeResource({ id: 'other', path: '/vault/b.png' });
+    const vault = makeVault([], [folder], [resource, other]);
+    const initial = vault.getResourceContentRevision('r');
+    const unrelated = vault.getResourceContentRevision('other');
+    vault.moveFolder('f', '/vault/Moved', null);
+    const moved = vault.getResourceContentRevision('r');
+    expect(moved).not.toBe(initial);
+    vault.moveFolder('f', '/vault/Folder', null);
+    expect(vault.getResourceContentRevision('r')).not.toBe(initial);
+    const beforeRename = vault.getResourceContentRevision('r');
+    vault.updateResourcePath('r', '/vault/Folder/renamed.png', 'f');
+    expect(vault.getResourceContentRevision('r')).not.toBe(beforeRename);
+    expect(vault.getResourceContentRevision('other')).toBe(unrelated);
+    vault.removeFolder('f');
+    expect(vault.getResourceContentRevision('r')).toBeUndefined();
+    expect(vault.getResourceContentRevision('other')).toBe(unrelated);
+  });
+});

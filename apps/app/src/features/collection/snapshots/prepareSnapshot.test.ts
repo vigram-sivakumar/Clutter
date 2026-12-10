@@ -10,6 +10,7 @@ function fixture() {
   let liveTag = 'work';
   let resourceVersion = 0;
   let mediaByte = 1;
+  let resourceKey = 'session-a:0';
   let durablePage = true;
   let buildId = 'build-a';
   let persistent = true;
@@ -24,7 +25,7 @@ function fixture() {
       resolveEmbedPdf: () => () => ({ status: 'non-pdf' }),
       resolvePageEmbed: () => path => ({ status: 'resolved', pageId: path, title: path, markdown: 'Nested body', icon: 'note', emoji: null }),
       resolveImageSrc: () => path => path === 'photo.png'
-        ? { status: 'resolved', url: 'asset://localhost/photo.png', copyUrl: path }
+        ? { status: 'resolved', url: 'asset://localhost/photo.png', copyUrl: path, resourceKey }
         : { status: 'unresolved' },
       resolveDate: () => () => ({ activate: () => {} }),
     };
@@ -51,6 +52,7 @@ function fixture() {
     recase: () => { liveTag = 'Work'; },
     editDependency: () => { durablePage = false; },
     changeResource: () => { resourceVersion++; },
+    changeObservation: () => { resourceKey = 'session-b:1'; },
     changeMedia: () => { mediaByte++; resourceVersion++; },
   };
 }
@@ -116,4 +118,17 @@ describe('prepareSnapshot — actual semantic identity and disk admission', () =
     f.setDev();
     expect((await f.prepare()).validate()).toEqual({ current: true, durable: false });
   });
+});
+
+
+it('keeps visual fingerprint stable across observation identity while rejecting stale admission', async () => {
+  const f = fixture();
+  const a = await f.prepare('![Photo](photo.png)');
+  f.changeObservation();
+  expect(a.validate().current).toBe(false);
+  const b = await f.prepare('![Photo](photo.png)');
+  expect(b.validate().current).toBe(true);
+  expect(b.fingerprint).toBe(a.fingerprint);
+  f.changeMedia();
+  expect((await f.prepare('![Photo](photo.png)')).fingerprint).not.toBe(b.fingerprint);
 });

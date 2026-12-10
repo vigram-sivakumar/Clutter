@@ -1,3 +1,4 @@
+import { resourceContentKey } from './resolveResourceEmbed';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Vault } from '@core/vault/models/Vault';
@@ -51,7 +52,7 @@ describe('createEmbedPdfResolver — pdf resources', () => {
     expect(resolveResourceUrl).toHaveBeenCalledWith(`${ROOT}/document.pdf`);
     expect(result).toEqual({
       status: 'pdf',
-      resourceKey: JSON.stringify(['r1', 0]),
+      resourceKey: resourceContentKey(vault, resource),
       url: 'app://vault/document.pdf',
       title: 'document',
       path: 'document.pdf',
@@ -68,7 +69,7 @@ describe('createEmbedPdfResolver — pdf resources', () => {
 
     expect(result).toEqual({
       status: 'pdf',
-      resourceKey: JSON.stringify(['r1', 0]),
+      resourceKey: resourceContentKey(vault, resource),
       url: 'app://vault/Documents/Leadership%20workshop.pdf',
       title: 'Leadership workshop',
       path: 'Documents/Leadership workshop.pdf',

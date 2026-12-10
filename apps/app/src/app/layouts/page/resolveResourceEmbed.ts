@@ -52,8 +52,17 @@ export function resolveResourceEmbed(vault: Vault, path: string): VaultResource 
   return archived.status === 'unique' ? archived.item : undefined;
 }
 
+// Weak lifetime follows the actual Vault instance. Reopening the same Space
+// must not recreate an earlier native request URL at initial revision zero.
+const resourceObservationSessions = new WeakMap<Vault, string>();
+
 /** Opaque session-local identity for a resolved resource observation. The URL
  * remains the transport address, not the identity of the bytes at that address. */
 export function resourceContentKey(vault: Vault, resource: VaultResource): string {
-  return JSON.stringify([resource.id, vault.getResourceContentRevision(resource.id)]);
+  let session = resourceObservationSessions.get(vault);
+  if (!session) {
+    session = crypto.randomUUID();
+    resourceObservationSessions.set(vault, session);
+  }
+  return JSON.stringify([session, resource.id, vault.getResourceContentRevision(resource.id)]);
 }

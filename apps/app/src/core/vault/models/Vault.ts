@@ -769,10 +769,10 @@ export class Vault {
 
   private notify(event: VaultChangeEvent): void {
     // Publish resource evidence before observers re-resolve a projection.
-    // Path changes already invalidate the resolved URL; ordinary page or
-    // preference changes must not invalidate resource contents.
+    // A moved resource can return to an earlier URL, so retire that
+    // request identity too. Ordinary page or preference changes do not.
     switch (event.type) {
-      case 'resource-added': case 'resource-changed': case 'resource-observed':
+      case 'resource-added': case 'resource-changed': case 'resource-observed': case 'resource-moved':
         this.resourceContentRevisions.set(event.resourceId, ++this.resourceContentClock);
         break;
       case 'resource-removed':
@@ -1565,6 +1565,11 @@ export class Vault {
 
       this.resourcesById.set(resource.id, updatedResource);
       this.resourcesByPath.set(nextPath, updatedResource);
+      // Folder relocation publishes one aggregate event, not per-file
+      // events. Advance affected identities before that notification.
+      if (nextPath !== resource.path) {
+        this.resourceContentRevisions.set(resource.id, ++this.resourceContentClock);
+      }
     }
 
     return { descendantFolders, pagesInSubtree, resourcesInSubtree };
@@ -1605,6 +1610,7 @@ export class Vault {
     for (const resource of resourcesInSubtree) {
       this.resourcesById.delete(resource.id);
       this.resourcesByPath.delete(resource.path);
+      this.resourceContentRevisions.delete(resource.id);
     }
 
     for (const descendant of descendantFolders) {

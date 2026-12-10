@@ -1,3 +1,4 @@
+import { resourceContentKey } from './resolveResourceEmbed';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Vault } from '@core/vault/models/Vault';
@@ -51,7 +52,7 @@ describe('createEmbedImageResolver — image resources', () => {
     expect(resolveResourceImageUrl).toHaveBeenCalledWith(`${ROOT}/hero.png`);
     expect(result).toEqual({
       status: 'image',
-      resourceKey: JSON.stringify(['r1', 0]),
+      resourceKey: resourceContentKey(vault, resource),
       url: 'app://vault/hero.png',
       copyUrl: 'hero.png',
       alt: 'hero',
@@ -67,7 +68,7 @@ describe('createEmbedImageResolver — image resources', () => {
 
     expect(result).toEqual({
       status: 'image',
-      resourceKey: JSON.stringify(['r1', 0]),
+      resourceKey: resourceContentKey(vault, resource),
       url: 'app://vault/Projects/A/hero.png',
       copyUrl: 'Projects/A/hero.png',
       alt: 'hero',
@@ -205,4 +206,14 @@ describe('createEmbedImageResolver — lifecycle (rename/move/delete/restore)', 
 
     expect(resolve('hero.png', null).status).toBe('image');
   });
+});
+
+
+it('uses a distinct initial request identity after reopening a Space', () => {
+  const resource = makeResource('r1', ROOT + '/hero.png');
+  const first = makeVault([resource]);
+  const second = makeVault([resource]);
+  const firstKey = resourceContentKey(first, resource);
+  expect(resourceContentKey(first, resource)).toBe(firstKey);
+  expect(resourceContentKey(second, resource)).not.toBe(firstKey);
 });
