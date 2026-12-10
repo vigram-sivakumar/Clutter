@@ -14,6 +14,10 @@ import { headingCompletionResult, type GetHeadingSuggestions } from '../completi
 import { isTabCompletion } from '../completionPopup/completionAcceptance';
 import { getImageUiState, setImageUiState, embedCompletionPresentation } from '../image/imageUiState';
 import { insertedEmbedEffects } from './insertedEmbedEffects';
+import { semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
+import { ensureSyntaxTree } from '@codemirror/language';
+import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { syncEmbedObjectSelection } from './embedObjectSelection';
 import type { EmbedTargetSuggestion, GetEmbedSuggestions } from './embedSuggestion';
 
@@ -39,7 +43,7 @@ export const EMBED_TRIGGER_PATTERN = /!\[\[[^\]|\n]*$/;
  * resource's own `path`, or `${pagePart}#${heading}` for a heading
  * suggestion — see `toCompletion`/`toHeadingCompletion`).
  * Final acceptance renders/selects every standalone embed. Tab instead keeps source editable.
- * A new editable line is created only by the existing navigation/Enter commands.
+ * A terminal standalone embed reserves a real editable line in the same source edit.
  */
 function applyEmbedInsert(insert: string, view: EditorView, from: number, to: number): boolean {
   const state = view.state;
@@ -48,9 +52,21 @@ function applyEmbedInsert(insert: string, view: EditorView, from: number, to: nu
   const originalStart = existing?.from ?? from;
   const provisionalEnd = existing ? existing.to + insert.length - (to - from) : from + insert.length;
   const normalized = normalizeEmbedInsertion(state, original);
-  const changes = normalized.changes;
+  let changes = normalized.changes;
   const embedStart = normalized.boundaries.mapPos(original.mapPos(originalStart, -1), 1);
   const embedEnd = normalized.boundaries.mapPos(provisionalEnd, -1);
+  if (state.field(semanticBlockMode, false) !== undefined) {
+    const preview = state.update({ changes, filter: false }).state;
+    if (ensureSyntaxTree(preview, preview.doc.length, 100)) {
+      const roles = sourceBoundaryRoles(preview);
+      const last = roles?.raw[roles.raw.length - 1];
+      if (last?.kind === 'Embed' && last.from <= embedStart && last.to >= embedEnd) {
+        const terminal = planTerminalEditableLine(state, changes);
+        if (!terminal) return false;
+        changes = terminal.changes;
+      }
+    }
+  }
 
   if (isTabCompletion(view)) {
     // The same standalone boundary planner applies to progressive
