@@ -279,6 +279,21 @@ export class PdfEmbedWidget extends WidgetType {
     return this.renderWorking(container, view);
   }
 
+  /** Both working and broken DOM use the same live occurrence admission.
+   * A resource change can precede the next projection refresh. */
+  private liveTarget(container: HTMLElement, view: EditorView) {
+    if (!view.contentDOM.contains(container) ||
+        container.dataset.blockRangeFrom !== String(this.pos)) return null;
+    const to = Number(container.dataset.blockRangeTo);
+    if (!Number.isInteger(to)) return null;
+    if (this.getCurrentSource) {
+      const current = this.getCurrentSource(view.state, this.pos);
+      if (!current || current.url !== this.url || current.resourceId !== this.resourceId ||
+          current.resourceKey !== this.resourceKey || current.to !== to) return null;
+    }
+    return { to, ui: getImageUiState(view.state, this.pos, to) };
+  }
+
   private renderBroken(container: HTMLElement, view: EditorView): HTMLElement {
     // Reuses ImageWidget's own broken-card shape via the shared
     // `renderInvalidEmbedCard` component (`invalidEmbedCard.ts`) — no PDF
@@ -295,13 +310,7 @@ export class PdfEmbedWidget extends WidgetType {
       },
       editLabel: this.ui.revealed ? 'Hide source' : 'Edit source',
       onEdit: () => {
-        const revealing = !this.ui.revealed;
-        const to = this.to;
-        view.dispatch({
-          effects: setImageUiState.of({ pos: this.pos, to, state: { ...this.ui, revealed: revealing } }),
-          selection: revealing ? EditorSelection.cursor(to) : undefined,
-          scrollIntoView: revealing,
-        });
+        this.toggleRevealed(view, () => this.to);
       },
     });
 
@@ -316,6 +325,30 @@ export class PdfEmbedWidget extends WidgetType {
       event.stopPropagation();
       selectEmbedObject(view, this.pos, this.to, event);
     });
+
+    // Missing resources have no transport address. For a resolved broken
+    // occurrence, attempt recovery once per DOM lifetime, not on every
+    // unrelated presentation refresh. A successful lease is retained by
+    // the cache for the replacement working widget.
+    if (this.url) {
+      let retired = false;
+      const lease = this.docCache.acquire(this.url, this.resourceKey);
+      (container as HTMLElement & { [PDF_EMBED_DESTROY]?: () => void })[PDF_EMBED_DESTROY] = () => {
+        if (retired) return;
+        retired = true;
+        lease.release();
+      };
+      void lease.promise.then(() => {
+        if (retired) return;
+        const target = this.liveTarget(container, view);
+        if (!target?.ui.broken) return;
+        view.dispatch({
+          effects: setImageUiState.of({
+            pos: this.pos, to: target.to, state: { ...target.ui, broken: false },
+          }),
+        });
+      }, () => { /* Keep the existing broken card; no retry loop. */ });
+    }
 
     return container;
   }
@@ -438,17 +471,9 @@ export class PdfEmbedWidget extends WidgetType {
     // `renderCurrentPage()` call (a fast page-nav click or resize) from
     // replacing `pageHost`'s content after a newer call already has.
     let renderToken = 0;
+    let suppressFitResize = false;
 
-    const liveTarget = () => {
-      if (destroyed || !view.contentDOM.contains(container)) return null;
-      const to = getCurrentTo();
-      if (this.getCurrentSource) {
-        const current = this.getCurrentSource(view.state, this.pos);
-        if (!current || current.url !== this.url || current.resourceId !== this.resourceId ||
-            current.resourceKey !== this.resourceKey || current.to !== to) return null;
-      }
-      return { to, ui: getImageUiState(view.state, this.pos, to) };
-    };
+    const liveTarget = () => destroyed ? null : this.liveTarget(container, view);
 
     const updateChrome = () => {
       pagination.hidden = !doc || numPages <= 1;
@@ -462,14 +487,14 @@ export class PdfEmbedWidget extends WidgetType {
     };
 
     const renderCurrentPage = () => {
-      if (!doc || !liveTarget()) {
+      if (!doc || suppressFitResize || !liveTarget()) {
         return;
       }
       const token = ++renderToken;
       const pageNumber = currentPage;
 
       void doc.getPage(pageNumber).then((page) => {
-        if (!liveTarget() || token !== renderToken) {
+        if (!liveTarget() || suppressFitResize || token !== renderToken) {
           return;
         }
         renderHandle?.cancel();
@@ -489,6 +514,18 @@ export class PdfEmbedWidget extends WidgetType {
         pageHost.replaceChildren(pageWrap);
 
         renderHandle = renderPdfPage({ page, canvas, textLayerContainer: textLayerMount, containerEl: pageWrap, scale });
+        updateChrome();
+      }).catch(() => {
+        // A page failure is not proof that the whole document is broken.
+        // Preserve pagination and allow a later navigation or fit request
+        // to retry. Stale/cancelled requests never replace current content.
+        if (!liveTarget() || suppressFitResize || token !== renderToken) return;
+        renderHandle?.cancel();
+        renderHandle = null;
+        const error = document.createElement('div');
+        error.classList.add('pdf-viewer__status');
+        error.textContent = 'Unable to load PDF page';
+        pageHost.replaceChildren(error);
         updateChrome();
       });
     };
@@ -512,8 +549,6 @@ export class PdfEmbedWidget extends WidgetType {
     // problem an earlier interactive resize implementation was removed
     // for. See `pdfResizeHandle.ts`'s own doc comment for the full
     // account.
-    let suppressFitResize = false;
-
     // Keeps `availableWidth` live so resizing the editor column
     // recalculates and re-renders the *current* page at the new fit scale
     // (product requirement: resize) — the same `ResizeObserver` role
@@ -552,6 +587,9 @@ export class PdfEmbedWidget extends WidgetType {
     const pdfResizeHooks = {
       onResizeStart: () => {
         suppressFitResize = true;
+        // Keep the existing visual preview stable throughout the gesture.
+        // Retire any pending page publication; settle once at resize end.
+        renderToken++;
       },
       onResizeEnd: () => {
         suppressFitResize = false;
@@ -654,13 +692,14 @@ export class PdfEmbedWidget extends WidgetType {
 
   /** Shared dispatch behind the working-state Edit/Hide source control — same reveal-toggle contract `ImageWidget.ts`'s own Edit source establishes (the broken card builds this itself, inline, via `invalidEmbedCard.ts`'s plain `onEdit` callback — see `renderBroken`'s own call site). */
   private toggleRevealed(view: EditorView, getTo: () => number): void {
-    const revealing = !this.ui.revealed;
     const to = getTo();
+    const ui = getImageUiState(view.state, this.pos, to);
+    const revealing = !ui.revealed;
     view.dispatch({
       effects: setImageUiState.of({
         pos: this.pos,
         to,
-        state: { ...this.ui, revealed: revealing },
+        state: { ...ui, revealed: revealing },
       }),
       selection: revealing ? EditorSelection.cursor(to) : undefined,
       scrollIntoView: revealing,

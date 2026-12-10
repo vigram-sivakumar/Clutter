@@ -28,6 +28,7 @@ const pdfjsMock = vi.hoisted(() => ({
     getPageCalls: [] as number[],
     shouldFail: false,
     numPages: 1,
+    pageGate: null as ((pageNumber: number) => Promise<void>) | null,
   },
 }));
 
@@ -43,10 +44,13 @@ vi.mock('pdfjs-dist', () => ({
           numPages: pdfjsMock.state.numPages,
           getPage: vi.fn((pageNumber: number) => {
             pdfjsMock.state.getPageCalls.push(pageNumber);
-            return Promise.resolve({
+            const page = {
               getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale, scale }),
               render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }),
-            });
+            };
+            return pdfjsMock.state.pageGate
+              ? pdfjsMock.state.pageGate(pageNumber).then(() => page)
+              : Promise.resolve(page);
           }),
           destroy: vi.fn(),
         });
@@ -1353,5 +1357,66 @@ describe('PDF resource observation identity', () => {
       expect(pdfjsMock.state.getDocumentUrls.filter(value => value === url)).toHaveLength(count + 1);
       expect(view.state.doc.toString()).toBe('![[observation.pdf]]');
     } finally { view.destroy(); }
+  });
+});
+
+
+describe('PDF recovery and page publication', () => {
+  it('retries a resolved broken PDF on a resource observation, without reloading after recovery', async () => {
+    let resourceKey = 'pdf:0';
+    const url = 'app://vault/recovery.pdf';
+    pdfjsMock.state.shouldFail = true;
+    pdfjsMock.state.numPages = 1;
+    const view = mountView('![[recovery.pdf]]',
+      imageResolverFor({ 'recovery.pdf': { status: 'non-image' } }),
+      () => ({ status: 'pdf', url, title: 'recovery', path: 'recovery.pdf', resourceId: 'recovery', resourceKey }));
+    try {
+      await flush();
+      await flush();
+      expect(view.dom.querySelector('.cm-invalid-embed')).not.toBeNull();
+      const count = pdfjsMock.state.getDocumentUrls.filter(value => value === url).length;
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      await flush();
+      expect(pdfjsMock.state.getDocumentUrls.filter(value => value === url)).toHaveLength(count);
+      pdfjsMock.state.shouldFail = false;
+      resourceKey = 'pdf:1';
+      view.dispatch({ effects: refreshInlinePresentation.of(null) });
+      await flush();
+      await flush();
+      expect(getPdfEmbed(view)?.querySelector('canvas')).not.toBeNull();
+      expect(pdfjsMock.state.getDocumentUrls.filter(value => value === url)).toHaveLength(count + 1);
+      expect(view.state.doc.toString()).toBe('![[recovery.pdf]]');
+    } finally { pdfjsMock.state.shouldFail = false; view.destroy(); }
+  });
+
+  it('ignores a superseded page rejection and keeps a current page failure local', async () => {
+    pdfjsMock.state.shouldFail = false;
+    pdfjsMock.state.numPages = 3;
+    const view = mountView('![[pages.pdf]]',
+      imageResolverFor({ 'pages.pdf': { status: 'non-image' } }),
+      pdfResolverFor({ 'pages.pdf': pdfResolution('app://vault/pages.pdf', 'pages', 'pages.pdf') }));
+    try {
+      await flush();
+      const embed = getPdfEmbed(view)!;
+      const gates = new Map<number, { resolve: () => void; reject: (reason: Error) => void }>();
+      pdfjsMock.state.pageGate = page => new Promise<void>((resolve, reject) => { gates.set(page, { resolve, reject }); });
+      getNextButton(embed)!.click();
+      getNextButton(embed)!.click();
+      gates.get(2)!.reject(new Error('stale page'));
+      gates.get(3)!.resolve();
+      await flush();
+      expect(getPageIndicator(embed)?.textContent).toBe('3 / 3');
+      expect(embed.querySelector('canvas')).not.toBeNull();
+      getPrevButton(embed)!.click();
+      gates.get(2)!.reject(new Error('current page'));
+      await flush();
+      expect(embed.querySelector('.cm-pdf-embed-page')?.textContent).toContain('Unable to load PDF page');
+      expect(view.dom.querySelector('.cm-invalid-embed')).toBeNull();
+      expect(getPageIndicator(embed)?.textContent).toBe('2 / 3');
+      getNextButton(embed)!.click();
+      gates.get(3)!.resolve();
+      await flush();
+      expect(embed.querySelector('canvas')).not.toBeNull();
+    } finally { pdfjsMock.state.pageGate = null; pdfjsMock.state.numPages = 1; view.destroy(); }
   });
 });
