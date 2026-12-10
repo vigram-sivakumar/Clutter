@@ -26,3 +26,36 @@ Production-wiring test cases cover disjoint selection leaving standalone media, 
 4. Run focused typecheck and relevant tests when execution is available. Inspect actual image/PDF/note/invalid widget projections, key/cut input, folds, host admission refusal, occurrence relocation, ordinary text entry, and table structural separators. Full regression only after merging to main.
 
 Do not mark the editor-wide invariant complete until those owners and contracts have been migrated and validated.
+
+## Stage 2 — root selection and caret lifecycle audit (started, not validated)
+
+User-reported on the Stage 1 candidate:
+
+- S2-01: Insert an embed, edit its target to become invalid, then Undo. A caret can remain inside the rendered embed. Confirm target resolution failure versus temporarily invalid Markdown syntax separately; both must obey the visibility/intent contract.
+- S2-02: In the supplied loading-PDF screenshot, the selection tint and visible outer card frame do not coincide. Selection must follow the complete visible block surface, including radius and overhang, throughout loading, successful rendering, failure, resize, alignment, collapse and remount. Screenshot establishes the mismatch, not which CSS rule or measurement caused it.
+- S2-03: Select several semantic blocks, delete them and Undo. The restored range sometimes has ordinary native text paint rather than individual block paint. Restore exact prior block membership, direction, main range and semantic intent; native text selections must remain native. The screenshot shows a continuous text range; collect actual mode/selection/proof at replay before attributing the cause.
+
+### Source findings
+
+| Area | Existing owner and observed gap | Status |
+| --- | --- | --- |
+| Normal caret admission | `semanticBlockMode.safeTextPosition` checks folds, table, structural whitespace and renderer concealment, but only its callers use it. Stage 1 landing adds stricter root-atom exclusion for deletion; it is not a universal rule. | Confirmed source gap |
+| Replay | CM6 history bypasses transaction filters. `semanticBlockHistory` reconciles a missing semantic record only when replay began in semantic mode. Ordinary source-edit history can therefore restore a concealed caret without repair. | Confirmed source gap; reproduce S2-01 |
+| Semantic history | `semanticSelectionLifecycle` exits on replay; `semanticBlockHistory` re-admits exact proof in a view listener, using the latest selection-owning transaction. `semanticHistoryIntent` discards both proof coordinates on nonempty rebase. A missing/invalid proof, failed re-admission, later selection owner, or absent installed extension must be distinguished rather than inferred from a rectangle. | Investigate S2-03; do not promote text just because it spans whole blocks |
+| Session restoration | `createEditorView` creates a fresh state with an EOF caret or cached native selection, before ordinary filters. Audit admission of cached semantic intent and concealed EOF positions without rewriting stored Markdown merely on open. | Confirmed bypass path |
+| Media projection | `blockRangeSelection.concealedMediaSources` delegates to renderer policies; `embedLivePreview` and `imageLivePreview` consult reveal/pending state. `imageUiState` has separate completion-history effects and source editing lifetime. Do not infer visibility from parse kind or resolution alone. | Audit final projection and actual editing provenance |
+| External sync/fold | `semanticSelectionReconciliation` primarily reconciles active semantic membership; its focus repair is conditional. Ordinary native caret visibility can also change without explicit movement. | Confirmed coverage gap |
+| Selection paint | `semanticBlockPaint` suppresses native layer only when semantic intent is valid. Text/fences use CM6 measured markers; media/tables generally paint their own overlays using source range attributes and CSS. `semanticBlockGeometry` is shared with sweep; its layout bounds are not necessarily the visible card surface. | Audit both intent and geometry independently |
+| PDF/card geometry | `semanticBlockPaint.css` extends resting PDF surface using a pseudo-element, while `blockRangeSelection.css` independently computes selected overlay insets/radii and has direct-child selector conditions. `MarkdownEditor.css` separately applies elevation to the PDF container. PDF loading changes intrinsic page height. Check computed selector match, clipping, actual painted bounds, shadow rings, default/custom width and asynchronous resize before deciding repair. | Candidate causes, not confirmed root cause |
+| Focus / nested editing | Existing root, table cell, embed exact-object fallback and overlay focus owners must remain distinct. Do not make caret correction steal a nested focus or interfere with composition. | Pending cross-owner audit |
+
+### Migration order and acceptance
+
+1. Add focused reproductions and inspect the actual admitted transaction, native selection, semantic intent, history proof, presentation effects and root focus for S2-01/S2-03; test real createEditorView wiring in addition to state-only tests. Inspect PDF and other widget computed bounds and selectors in native app/browser for S2-02.
+2. Define one root selection admission policy using the existing source partition and renderer projection APIs. Distinguish native text, explicit revealed source, intentional fence text editing, semantic block ranges, nested table cell ownership and neutral parking when no safe root destination exists. Reuse existing caret/navigation/reconciliation owners instead of introducing another selection store.
+3. Apply admission to normal transactions, filter-bypassing replay, initial/session restoration, sync, fold and visibility transitions. Preserve native history, validate semantic proof against actual restored source; avoid extra document writes and extra undo steps. Do not change restored legacy Markdown merely to repair history; when no safe caret exists choose an explicit neutral/selection policy rather than hidden typing.
+4. Migrate terminal editable-line planning across source mutation owners as listed above; distinguish structural whitespace and required trailing line from intentional user blanks. Preserve unclosed fence bytes.
+5. Consolidate visible card geometry/selection halo ownership so the same live bounds and radius govern resting frame and selection tint, without changing CM6 measured layout or stacking a second tint. Cover PDF loading/loaded/error, images, note/invalid cards, tables, fenced code, custom alignment/width, resize, nested and folded projections, viewport and theme changes. Add browser/native visual checks in addition to jsdom contracts.
+6. Verify repeated undo/redo, single and disjoint selections, plain text selection, Cut/Delete/Backspace, paste, external sync, reopen, focus transitions, IME, read-only and nested editors. Keep full regression deferred to main after approval.
+
+No Stage 2 runtime reproduction or implementation is claimed yet. Repository source has been reviewed; screenshots are user-reported observations. Local execution is unavailable in the current connector-only session, so actual geometry and history traces require an executable checkout.
