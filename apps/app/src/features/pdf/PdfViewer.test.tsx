@@ -12,14 +12,15 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 let pendingDocResolve: ((doc: unknown) => void) | null = null;
 let pendingDocReject: ((err: unknown) => void) | null = null;
 let lastDestroy: ReturnType<typeof vi.fn> | null = null;
+const renderedWidths: number[] = [];
 
 function makeFakePage() {
   return {
     getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
-    render: () => ({
-      promise: Promise.resolve(),
-      cancel: vi.fn(),
-    }),
+    render: ({ viewport }: { viewport: { width: number } }) => {
+      renderedWidths.push(viewport.width);
+      return { promise: Promise.resolve(), cancel: vi.fn() };
+    },
     getTextContent: () =>
       Promise.resolve({ items: [{ str: 'fake text' }], styles: {} }),
   };
@@ -126,6 +127,7 @@ beforeEach(() => {
   pendingDocReject = null;
   lastDestroy = null;
   ResizeObserverMock.instances = [];
+  renderedWidths.length = 0;
 });
 
 afterEach(() => {
@@ -531,3 +533,45 @@ describe('PdfViewer — Fit-Width', () => {
 // These interaction fixtures exercise the already-loaded PDF runtime; the cold
 // module admission and cancellation path has its own dedicated tests.
 beforeAll(async () => { await (await import('@features/pdf/pdfWorker')).loadPdfRuntime(); });
+
+
+describe('PDF reader request lifetime', () => {
+  it('renders initially at the measured fit width, not a provisional 100 percent', async () => {
+    const { container } = render(<PdfViewer url="app:///vault/fit.pdf" title="fit.pdf" />);
+    act(() => stubAvailableWidth(container, 822));
+    await act(async () => { pendingDocResolve!(makeFakeDoc(2)); });
+    await waitFor(() => expect(renderedWidths).toHaveLength(2));
+    expect(renderedWidths).toEqual([822, 822]);
+    expect(screen.getByText('137%')).toBeInTheDocument();
+  });
+
+  it.each(['resolve', 'reject'] as const)('ignores a closed document load that later %ss', async outcome => {
+    const first = render(<PdfViewer url="app:///vault/first.pdf" title="first.pdf" />);
+    const resolveFirst = pendingDocResolve!;
+    const rejectFirst = pendingDocReject!;
+    const destroyFirst = lastDestroy!;
+    const stale = makeFakeDoc(3);
+    first.unmount();
+    await waitFor(() => expect(destroyFirst).toHaveBeenCalledTimes(1));
+    const second = render(<PdfViewer url="app:///vault/second.pdf" title="second.pdf" />);
+    await act(async () => { pendingDocResolve!(makeFakeDoc(1)); });
+    await waitFor(() => expect(second.container.querySelector('canvas')?.dataset.pdfPainted).toBe('true'));
+    await act(async () => {
+      if (outcome === 'resolve') resolveFirst(stale);
+      else rejectFirst(new Error('retired load'));
+    });
+    expect(stale.getPage).not.toHaveBeenCalled();
+    expect(second.container.querySelectorAll('canvas')).toHaveLength(1);
+    expect(screen.queryByText(/couldn.?t open this pdf/i)).not.toBeInTheDocument();
+    expect(destroyFirst).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a synchronous geometry acquisition failure without starting page renders', async () => {
+    render(<PdfViewer url="app:///vault/broken-geometry.pdf" title="broken-geometry.pdf" />);
+    await act(async () => {
+      pendingDocResolve!({ numPages: 1, getPage: () => { throw new Error('geometry unavailable'); } });
+    });
+    await waitFor(() => expect(screen.getByText(/couldn.?t open this pdf/i)).toBeInTheDocument());
+    expect(renderedWidths).toHaveLength(0);
+  });
+});
