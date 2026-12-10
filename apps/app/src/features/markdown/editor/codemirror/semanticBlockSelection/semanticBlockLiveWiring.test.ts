@@ -2553,3 +2553,25 @@ describe('clipboard structural table boundaries', () => {
     expect(view.state.doc.toString()).toBe(doc);
   });
 });
+
+describe('measured structural gaps in the production root', () => {
+  const grid = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+  it('keeps a single measured gap on either side of the table replacement', () => {
+    const doc = 'Before\n\n' + grid + '\n\nAfter';
+    const view = mount(doc);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(2);
+    expect(view.contentDOM.querySelectorAll('.cm-table-widget')).toHaveLength(1);
+    expect(Array.from(view.contentDOM.children).filter(el => el.classList.contains('cm-line'))).toHaveLength(2);
+    for (const unit of sourceBoundaryRoles(view.state)!.structural) {
+      const measured = view.lineBlockAt(unit.from);
+      const parts = Array.isArray(measured.type) ? measured.type : [measured];
+      const gap = parts.find(part => part.type === BlockType.WidgetRange);
+      expect(gap?.from).toBe(unit.from);
+      expect(gap?.to).toBe(unit.to);
+      expect(gap?.height).toBe(12);
+      expect(parts.some(part => part.type === BlockType.Text)).toBe(false);
+    }
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+});

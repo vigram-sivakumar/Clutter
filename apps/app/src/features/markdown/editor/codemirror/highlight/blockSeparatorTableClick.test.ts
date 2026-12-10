@@ -71,6 +71,23 @@ describe('block separator — uniform spacing and inert clicks', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
 
+  it.each([false, true])('projects the same inert structural gap in both modes (readOnly=%s)', readOnly => {
+    const doc = 'Above.\n\n' + BASIC_TABLE + '\n\nBelow.';
+    const view = mountView(doc, readOnly);
+    const gaps = separators(view).filter(el => el.hasAttribute('data-structural-separator'));
+    expect(gaps).toHaveLength(2);
+    expect(separators(view)).toHaveLength(2);
+    view.dispatch({ selection: { anchor: 2, head: 4 } });
+    const initial = view.state.selection;
+    for (const gap of gaps) {
+      expect(parseInt(gap.style.height, 10)).toBe(SEPARATOR.normal);
+      click(gap);
+    }
+    expect(view.state.selection.eq(initial)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
   it('keeps ordinary paragraph separators inert', () => {
     const doc = 'Paragraph A\n\nParagraph B';
     const view = mountView(doc);

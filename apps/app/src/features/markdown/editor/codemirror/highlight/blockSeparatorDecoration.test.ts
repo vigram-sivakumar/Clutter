@@ -2,12 +2,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { syntaxTreeAvailable } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { BlockType, EditorView } from '@codemirror/view';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { blockSeparatorDecoration } from './blockSeparatorDecoration';
 import { SEPARATOR } from './separatorScope';
 import { semanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
+import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 
 const mountedViews = new Map<EditorView, HTMLElement>();
 
@@ -384,7 +385,7 @@ describe('blockSeparatorDecoration — tables', () => {
     // GFM table rows lazily continue too (confirmed against the real
     // parser) — a blank line is needed before "Below" to actually exit.
     const view = mountView('Above\n| a | b |\n| - | - |\n| 1 | 2 |\n\nBelow');
-    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.normal, SEPARATOR.normal]);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.normal]);
     destroyView(view);
   });
 });
@@ -529,7 +530,7 @@ describe('blockSeparatorDecoration — heading hierarchy', () => {
 
   it('does not apply heading hierarchy to a "#"-led row inside a table', () => {
     const view = mountView('Above\n| a | b |\n| - | - |\n| # | 2 |\n\nBelow');
-    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.normal, SEPARATOR.normal]);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.normal]);
     destroyView(view);
   });
 });
@@ -733,5 +734,68 @@ describe('Craft-inspired separator policy', () => {
     expect(separatorHeights(view)).toEqual([8, 12]);
     view.dispatch({ changes: { from: view.state.doc.line(2).from, insert: 'More' } });
     expect(separatorHeights(view)).toEqual([8, 12]);
+  });
+});
+
+describe('structural separators — measured projection', () => {
+  const grid = '| a | b |\n| - | - |\n| 1 | 2 |';
+  const projected = (view: EditorView) =>
+    Array.from(view.contentDOM.querySelectorAll<HTMLElement>('[data-structural-separator]'));
+
+  it.each(['', '  \t'])('replaces the reserved line itself (%j)', blank => {
+    const doc = 'Above\n' + blank + '\n' + grid + '\n' + blank + '\nBelow';
+    const view = mountView(doc);
+    expect(projected(view)).toHaveLength(2);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.normal]);
+    expect(view.contentDOM.querySelectorAll('.cm-line')).toHaveLength(5);
+    for (const unit of sourceBoundaryRoles(view.state)!.structural) {
+      const line = view.lineBlockAt(unit.from);
+      const parts = Array.isArray(line.type) ? line.type : [line];
+      const widget = parts.find(part => part.type === BlockType.WidgetRange);
+      expect(widget?.from).toBe(unit.from);
+      expect(widget?.to).toBe(unit.to);
+      expect(widget?.height).toBe(SEPARATOR.normal);
+      expect(parts.some(part => part.type === BlockType.Text)).toBe(false);
+    }
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('keeps extra and edge blank lines as text lines', () => {
+    const doc = '\nAbove\n\n\n' + grid + '\n\n\nBelow\n';
+    const view = mountView(doc);
+    expect(projected(view)).toHaveLength(2);
+    expect(view.contentDOM.querySelectorAll('.cm-line')).toHaveLength(view.state.doc.lines - 2);
+    for (const n of [1, 3, 9, 11]) {
+      const line = view.lineBlockAt(view.state.doc.line(n).from);
+      const parts = Array.isArray(line.type) ? line.type : [line];
+      expect(parts.some(part => part.type === BlockType.Text)).toBe(true);
+    }
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('uses just one gap between adjacent tables', () => {
+    const doc = grid + '\n\n' + grid;
+    const view = mountView(doc);
+    expect(projected(view)).toHaveLength(1);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.normal]);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('retains heading and rule spacing across a reserved line', () => {
+    expect(separatorHeights(mountView(grid + '\n\n# Heading'))).toEqual([SEPARATOR.heading.h1]);
+    expect(separatorHeights(mountView('#### Small\n\n' + grid))).toEqual([SEPARATOR.compact]);
+    expect(separatorHeights(mountView(grid + '\n\n---'))).toEqual([SEPARATOR.horizontalRule]);
+  });
+
+  it('reprojects when a source edit changes the role', () => {
+    const view = mountView('Above\n\nReplacement\n\nBelow');
+    expect(projected(view)).toHaveLength(0);
+    const from = view.state.doc.line(3).from, to = view.state.doc.line(3).to;
+    view.dispatch({ changes: { from, to, insert: grid } });
+    expect(projected(view)).toHaveLength(2);
+    view.dispatch({ changes: { from, to: from + grid.length, insert: 'Replacement' } });
+    expect(projected(view)).toHaveLength(0);
+    expect(view.contentDOM.querySelectorAll('.cm-line')).toHaveLength(5);
+    expect(view.state.doc.toString()).toBe('Above\n\nReplacement\n\nBelow');
   });
 });

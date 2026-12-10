@@ -7,6 +7,7 @@ import { isBlockSpacingParticipant } from './blockSpacingParticipants';
 import { pendingBreakLineNumber } from './hardBreakMarkerDecoration';
 import { publishedSyntaxTreeChanged } from '../sourceMarkerPresentation';
 import { lineProbePos, resolveBoundaryHeight, SEPARATOR, type SeparatorHeight } from './separatorScope';
+import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 
 /**
  * One shared, empty, fixed-height block widget for every separator this
@@ -25,17 +26,18 @@ import { lineProbePos, resolveBoundaryHeight, SEPARATOR, type SeparatorHeight } 
  * `separatorScope.ts`'s atomic set with no special-casing at all.
  */
 class SeparatorWidget extends WidgetType {
-  constructor(readonly height: Exclude<SeparatorHeight, typeof SEPARATOR.none>) {
+  constructor(readonly height: SeparatorHeight, readonly structural = false) {
     super();
   }
 
   override eq(other: SeparatorWidget): boolean {
-    return other.height === this.height;
+    return other.height === this.height && other.structural === this.structural;
   }
 
   override toDOM(): HTMLElement {
     const dom = document.createElement('div');
     dom.className = 'cm-block-separator';
+    if (this.structural) dom.dataset.structuralSeparator = '';
     dom.style.height = `${this.height}px`;
     // All separators are non-editable spacing. The editable root's
     // document-capture gesture may claim a drag; otherwise suppress
@@ -105,9 +107,32 @@ function nearestParticipant(state: EditorState, probePos: number): SyntaxNode | 
 function buildLineBoundarySeparators(state: EditorState): Range<Decoration>[] {
   const ranges: Range<Decoration>[] = [];
 
-  // A separator exists only between actual source lines. A first block,
-  // regardless of kind, has no synthetic leading spacing.
+  // Consume the canonical role set. When the partition is unavailable,
+  // retain physical-line presentation until the published tree catches up.
+  const roles = sourceBoundaryRoles(state);
+  const reserved = new Map<number, { from: number; to: number }>();
+  for (const unit of roles?.structural ?? []) {
+    reserved.set(state.doc.lineAt(unit.from).number, unit);
+  }
+
+  // No synthetic leading spacing.
   for (let n = 2; n <= state.doc.lines; n++) {
+    const structural = reserved.get(n);
+    if (structural) {
+      // Inclusive block replacement covers even a zero-length line in
+      // CM6's height map. Replace just the blank, not either newline or
+      // adjacent block. The existing resolver supplies the logical gap.
+      const height = resolveBoundaryHeight(state, lineProbePos(state, n - 1),
+        lineProbePos(state, n + 1));
+      ranges.push(Decoration.replace({
+        widget: new SeparatorWidget(height, true),
+        block: true,
+        inclusive: true,
+      }).range(structural.from, structural.to));
+      continue;
+    }
+    // The replacement already accounts for both sides of this gap.
+    if (reserved.has(n - 1)) continue;
     const prevProbe = lineProbePos(state, n - 1);
     const probe = lineProbePos(state, n);
     const height = resolveBoundaryHeight(state, prevProbe, probe);
@@ -196,15 +221,20 @@ const blockSeparatorField = StateField.define<DecorationSet>({
     }
     return value;
   },
-  provide: (field) => EditorView.decorations.from(field),
+  provide: field => [
+    EditorView.decorations.from(field),
+    // Strict interior positions of nonempty replacements are atomic.
+    // Zero-width gaps and exact endpoints use root selection admission.
+    EditorView.atomicRanges.of(view => view.state.field(field)),
+  ],
 });
 
 /**
  * The single, unified spacing system for the editor: resolves every
  * boundary — between physical lines, and between a same-line `Image`/
  * `Embed` and its flanking text — to a configured height (see
- * `separatorScope.ts`), and emits exactly one `Decoration.widget` when
- * that height is non-zero. Replaces the previous global
+ * `separatorScope.ts`), and emits a `Decoration.widget` when
+ * that height is non-zero, or a measured replacement for a reserved blank. Replaces the previous global
  * `.cm-line { padding-block: 3px }` rule entirely (see
  * `MarkdownEditor.css`'s `.cm-line` rule, now `padding-block: 0`) — there
  * is no second, padding-based spacing mechanism anywhere in the editor.
