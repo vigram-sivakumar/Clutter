@@ -95,15 +95,19 @@
   > .cm-image-container[data-media-width-default] > .cm-media-controls {
   inset-inline-end: calc(var(--space-6) - var(--md-image-visual-end));
 }
+/* The shared handle is anchored to the painted surface, not the
+ * narrower CM6 layout box. Use the same resolved edges as the selection
+ * halo for both media types, including during live width changes.
+ * A custom image has zero overhang; PDF cards retain their card overhang. */
 .cm-editor[data-semantic-block-paint]
   > .cm-scroller > .cm-content > .cm-line
-  > .cm-image-container[data-media-width-default] > .cm-media-resize-handle--corner-left {
-  inset-inline-start: calc(var(--space-2) - var(--md-image-visual-start));
+  > :is(.cm-image-container, .cm-pdf-embed-container) > .cm-media-resize-handle--corner-left {
+  inset-inline-start: calc(var(--space-2) - var(--md-local-card-surface-start));
 }
 .cm-editor[data-semantic-block-paint]
   > .cm-scroller > .cm-content > .cm-line
-  > .cm-image-container[data-media-width-default] > .cm-media-resize-handle--corner-right {
-  inset-inline-end: calc(var(--space-2) - var(--md-image-visual-end));
+  > :is(.cm-image-container, .cm-pdf-embed-container) > .cm-media-resize-handle--corner-right {
+  inset-inline-end: calc(var(--space-2) - var(--md-local-card-surface-end));
 }
 
 .cm-editor[data-semantic-block-paint]
