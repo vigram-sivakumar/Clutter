@@ -37,6 +37,15 @@ function matches(state: EditorState, original: SemanticBlockRange, next: EditorS
   return original.kind === candidate.kind && blockIdentity(state, original) === blockIdentity(next, candidate);
 }
 
+/** Validate the same ordered canonical source identities after a filtered
+ * operation. The caller chooses the raw or editable projection and still
+ * owns all operation-specific selection, history and relocation proof. */
+function matchesBlockSequence(state: EditorState, expected: readonly SemanticBlockRange[],
+  next: EditorState, actual: readonly SemanticBlockRange[]): boolean {
+  return actual.length === expected.length &&
+    actual.every((unit, index) => matches(state, expected[index]!, next, unit));
+}
+
 /** Native clipboard paste must preserve every unselected unit, including
  * its boundaries. Do not allow a newly pasted unclosed fence or lazy
  * continuation to consume a neighbor. */
@@ -72,44 +81,31 @@ export function planBoundaryBlankRemoval(
       roles.structural.has(blank) || requiredTerminalEditableLine(state) === blank ||
       !isAtomicSourceBlockKind(block.kind)) return null;
 
-  if (block.kind === 'Table') {
-    const logical = roles.editable;
-    const index = logical.indexOf(blank);
-    if (index < 0 || logical[index + direction] !== block ||
-        intersectsSemanticFold(state, block.from, block.to)) return null;
-    const expected = logical.filter(unit => unit !== blank);
+  const structural = requiresStructuralSeparator(block.kind);
+  const units = structural ? roles.editable : original;
+  const index = units.indexOf(blank);
+  if (index < 0 || units[index + direction] !== block ||
+      intersectsSemanticFold(state, block.from, block.to)) return null;
+
+  const expected = units.filter(unit => unit !== blank);
+  let changes: ReturnType<EditorState['changes']>;
+  let selection: EditorSelection;
+  if (structural) {
     const plan = planLogicalBlockSequence(state, expected);
     if (!plan?.change || intersectsSemanticFold(state, plan.change.from, plan.change.to)) return null;
     const target = plan.placements[expected.indexOf(block)];
     if (!target) return null;
-    const selection = EditorSelection.single(target.from, target.to);
-    const terminal = planTerminalEditableLine(state, state.changes(plan.change));
-    if (!terminal) return null;
-    const tr = state.update({
-      changes: terminal.changes, selection,
-      effects: [setSemanticBlockMode.of(true), semanticSelectionTransition.of({ before: null, after: selection })],
-      annotations: isolateHistory.of('full'), userEvent: 'delete.semanticBlock.boundary', scrollIntoView: true,
-    });
-    if (!tr.newDoc.eq(terminal.preview.doc) ||
-        !ensureSyntaxTree(tr.state, tr.newDoc.length, 100) ||
-        !inSemanticBlockMode(tr.state) || !tr.newSelection.eq(selection)) return null;
-    const next = sourceBoundaryRoles(tr.state)?.editable;
-    if (terminal.addedTrailingLine) expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
-    if (!next || next.length !== expected.length ||
-        next.some((unit, i) => !matches(state, expected[i]!, tr.state, unit))) return null;
-    const actual = selectedSemanticBlocks(tr.state);
-    return actual?.length === 1 && actual[0] === next[expected.indexOf(block)] ? tr : null;
+    changes = state.changes(plan.change);
+    selection = EditorSelection.single(target.from, target.to);
+  } else {
+    const from = direction < 0 ? block.to : blank.from;
+    const to = direction < 0 ? blank.to : block.from;
+    if (from >= to || !/^[ \t\n]+$/.test(state.sliceDoc(from, to)) ||
+        intersectsSemanticFold(state, from, to)) return null;
+    changes = state.changes({ from, to });
+    selection = EditorSelection.single(changes.mapPos(block.from, 1), changes.mapPos(block.to, -1));
   }
 
-  const index = original.indexOf(blank);
-  if (index < 0 || original[index + direction] !== block ||
-      intersectsSemanticFold(state, block.from, block.to)) return null;
-  const from = direction < 0 ? block.to : blank.from;
-  const to = direction < 0 ? blank.to : block.from;
-  if (from >= to || !/^[ \t\n]+$/.test(state.sliceDoc(from, to)) ||
-      intersectsSemanticFold(state, from, to)) return null;
-  const changes = state.changes({ from, to });
-  const selection = EditorSelection.single(changes.mapPos(block.from, 1), changes.mapPos(block.to, -1));
   const terminal = planTerminalEditableLine(state, changes);
   if (!terminal) return null;
   const tr = state.update({
@@ -118,18 +114,15 @@ export function planBoundaryBlankRemoval(
     annotations: isolateHistory.of('full'), userEvent: 'delete.semanticBlock.boundary', scrollIntoView: true,
   });
   // No normalizer may introduce additional changes in this particular edit.
-  // A changed kind, merged table, absorbed line or stale range is refused.
-  if (!tr.docChanged || !tr.newDoc.eq(terminal.preview.doc) ||
+  // Retain the ordinary path's explicit changed-document requirement.
+  if ((!structural && !tr.docChanged) || !tr.newDoc.eq(terminal.preview.doc) ||
       !ensureSyntaxTree(tr.state, tr.newDoc.length, 100) ||
       !inSemanticBlockMode(tr.state) || !tr.newSelection.eq(selection)) return null;
-  const next = semanticBlocks(tr.state);
-  const expected = original.filter(unit => unit !== blank);
+  const next = structural ? sourceBoundaryRoles(tr.state)?.editable : semanticBlocks(tr.state);
   if (terminal.addedTrailingLine) expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
-  if (!next || next.length !== expected.length ||
-      next.some((unit, i) => !matches(state, expected[i]!, tr.state, unit))) return null;
+  if (!next || !matchesBlockSequence(state, expected, tr.state, next)) return null;
   const actual = selectedSemanticBlocks(tr.state);
-  if (!actual || actual.length !== 1 || actual[0] !== next[expected.indexOf(block)]) return null;
-  return tr;
+  return actual?.length === 1 && actual[0] === next[expected.indexOf(block)] ? tr : null;
 }
 
 function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
@@ -182,8 +175,7 @@ function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
   if (relocations.length && validImageUiRelocations(tr).length !== relocations.length) return null;
   if (terminal.addedTrailingLine) expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
   const next = semanticBlocks(tr.state);
-  if (!next || next.length !== expected.length ||
-      next.some((unit, index) => !matches(state, expected[index]!, tr.state, unit)) ||
+  if (!next || !matchesBlockSequence(state, expected, tr.state, next) ||
       !inSemanticBlockMode(tr.state)) return null;
   const actual = selectedSemanticBlocks(tr.state);
   const intended = next.filter((_unit, index) => members.has(expected[index]!));
@@ -351,8 +343,7 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
       !isSafeDeletionCaret(tr.state, tr.newSelection.main.head))) return null;
   // An entirely empty document has no source-backed unit.
   if (!tr.newDoc.length && expected.length === 1 && expected[0]!.kind === 'BlankLine') expected.pop();
-  if (next.editable.length !== expected.length ||
-      next.editable.some((unit, index) => !matches(state, expected[index]!, tr.state, unit))) return null;
+  if (!matchesBlockSequence(state, expected, tr.state, next.editable)) return null;
   if (nativeMove) {
     if (!tr.newSelection.eq(selection) || inSemanticBlockMode(tr.state)) return null;
     // Existing fold state must be present at every relocated address.
@@ -506,8 +497,7 @@ function planDeleteOrDuplicate(state: EditorState, operation: 'delete' | 'duplic
   // An empty document's implicit caret line has no source unit.
   if (!tr.newDoc.length && operation === 'delete' && expected.length === 1 &&
       expected[0]!.kind === 'BlankLine' && expected[0]!.from === expected[0]!.to) expected.pop();
-  if (next.length !== expected.length ||
-      next.some((block, index) => !matches(state, expected[index]!, tr.state, block))) return null;
+  if (!matchesBlockSequence(state, expected, tr.state, next)) return null;
   if (operation === 'duplicate') {
     const copies = selectedSemanticBlocks(tr.state);
     if (!inSemanticBlockMode(tr.state) || !copies ||

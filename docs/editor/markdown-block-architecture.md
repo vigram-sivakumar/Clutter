@@ -336,3 +336,7 @@ Post-migration editor-internal UI/Features work, frozen spec §12, workflow §§
 | ownership / architecture | same operation module | No new state/dispatch owner; add guard enforcing shared boundary admission rather than duplicated transaction construction. |
 
 No runtime verification or manual regression initiated. TypeScript, affected source/selection/clipboard/list/table and full final gates remain due. Phase 5B will examine the shared operation-order and selection-run logic, with source-locality and proof constraints explicitly preserved.
+
+### Phase 5A implementation candidate
+
+Consolidated the two boundary-blank removal branches into one transaction construction, terminal repair and final membership admission. Retained the raw versus logical source plans, existing fold/source checks and ordinary-only docChanged requirement. Shared matchesBlockSequence validates length/order/kind/source across ordinary move/delete/duplicate, logical operations and boundary removal, with existing ListMark normalization intact. Targeted removal and clipboard-specific stronger/mapped proofs unchanged. Added portable both-direction atom cases, reserved line refusal and architecture guard. Source diff reviewed only; no typecheck or tests locally. Phase 5B next: shared ordering and selection-run planning, retaining disjoint native edits and validated duplication fallback. Final gates still pending.

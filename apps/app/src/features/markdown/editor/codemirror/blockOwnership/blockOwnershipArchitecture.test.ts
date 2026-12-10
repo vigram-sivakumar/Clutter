@@ -75,6 +75,12 @@ describe('document block ownership layering', () => {
     expect(deletion).not.toContain('requiresTerminalEditableLine');
   });
 
+  it('keeps one boundary blank removal transaction and shared sequence validation', () => {
+    const operations = code('../semanticBlockSelection/semanticBlockOperations.ts');
+    expect(operations.split("userEvent: 'delete.semanticBlock.boundary'")).toHaveLength(2);
+    expect(operations.split('matchesBlockSequence(')).toHaveLength(6);
+  });
+
   it('uses shared protected list endpoints and existing clipboard owner', () => {
     for (const path of ['../list/listItemDescendantRange.ts', '../enter/markdownEnterKeymap.ts', '../paste/pasteContext.ts', '../highlight/separatorScope.ts']) {
       expect(code(path)).toContain('ownedListEndLine');

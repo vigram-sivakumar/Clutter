@@ -8,7 +8,8 @@ import {
   semanticBlockMode, setSemanticBlockMode,
 } from './semanticBlockMode';
 import { semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, toggleSemanticBlock } from './semanticBlockRanges';
-import { planSemanticBlockOperation } from './semanticBlockOperations';
+import { planBoundaryBlankRemoval, planSemanticBlockOperation } from './semanticBlockOperations';
+import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { affectsTerminalOwner, planTerminalEditableLine, requiredTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 
 function parsed(doc: string) {
@@ -204,6 +205,36 @@ describe('central semantic selection lifecycle', () => {
       const tr = active.update({ changes: { from: 0, to: 3, insert: 'X' }, userEvent });
       expect(unclaimedMutationPolicy(tr)).toBe('refuse');
     }
+  });
+});
+
+describe('shared boundary blank removal admission', () => {
+  const grid = '| A | B |\n| --- | --- |\n| x | y |';
+  const atoms = ['![[Missing]]', '![alt](https://example.test/a.png)', '~~~\nCode\n~~~', grid];
+
+  it.each(atoms)('removes exactly one intentional blank before or after %s', atom => {
+    const gap = atom === grid ? '\n\n' : '\n';
+    const source = 'Before' + gap + '\n' + atom + gap + '\nAfter';
+    for (const direction of [-1, 1] as const) {
+      const state = parsed(source);
+      const units = sourceBoundaryRoles(state)!.editable;
+      const block = units.find(unit => state.sliceDoc(unit.from, unit.to) === atom)!;
+      const blank = units[units.indexOf(block) - direction]!;
+      expect(blank.kind).toBe('BlankLine');
+      const tr = planBoundaryBlankRemoval(state, blank, block, direction);
+      expect(tr).not.toBeNull();
+      expect(tr?.newDoc.toString()).toBe('Before' + gap + (direction === -1 ? '\n' : '') +
+        atom + gap + (direction === 1 ? '\n' : '') + 'After');
+      expect(selectedSemanticBlocks(tr!.state)?.map(unit => tr!.state.sliceDoc(unit.from, unit.to))).toEqual([atom]);
+    }
+  });
+
+  it('refuses a reserved table separator or terminal writing line', () => {
+    const state = parsed('Before\n\n' + grid + '\n');
+    const roles = sourceBoundaryRoles(state)!;
+    const block = roles.raw.find(unit => unit.kind === 'Table')!;
+    expect(planBoundaryBlankRemoval(state, [...roles.structural][0]!, block, 1)).toBeNull();
+    expect(planBoundaryBlankRemoval(state, roles.terminal!, block, -1)).toBeNull();
   });
 });
 
