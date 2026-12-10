@@ -2255,7 +2255,8 @@ describe('media resize handles retain pointer ownership against root frame selec
       expect(inSemanticBlockMode(view.state)).toBe(true);
       expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
       expect(view.state.selection.main.from).toBe(0);
-      expect(view.state.selection.main.to).toBe(view.state.doc.length);
+      expect(view.state.selection.main.to).toBe(view.state.doc.length - 1);
+      expect(view.state.doc.toString().endsWith('\n')).toBe(true);
       expect(undoDepth(view.state)).toBe(1);
       expect(undo(view)).toBe(true);
       expect(view.state.doc.toString()).toBe(source);
@@ -2575,7 +2576,7 @@ describe('ordinary Alt+Arrow across table boundaries', () => {
     runScopeHandlers(view, new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true }), 'editor');
   it.each([
     ['Before\n\n' + grid + '\n\nAfter', 'Before', 'ArrowDown', grid + '\n\nBefore\nAfter'],
-    ['Before\n\n' + grid + '\n\nAfter', 'After', 'ArrowUp', 'Before\nAfter\n\n' + grid],
+    ['Before\n\n' + grid + '\n\nAfter', 'After', 'ArrowUp', 'Before\nAfter\n\n' + grid + '\n'],
   ] as const)('moves text across the complete table and retains the caret offset: %s', (doc, line, key, expected) => {
     const view = mountMovement(doc);
     const pos = doc.indexOf(line) + 2;
@@ -2597,7 +2598,7 @@ describe('ordinary Alt+Arrow across table boundaries', () => {
     const start = doc.indexOf('After');
     view.dispatch({ selection: { anchor: start + 4, head: start + 1 } });
     expect(move(view, 'ArrowUp')).toBe(true);
-    expect(view.state.doc.toString()).toBe('After\n\n' + grid);
+    expect(view.state.doc.toString()).toBe('After\n\n' + grid + '\n');
     expect(view.state.selection.main.anchor).toBe(4);
     expect(view.state.selection.main.head).toBe(1);
     expect(inSemanticBlockMode(view.state)).toBe(false);
@@ -2949,7 +2950,8 @@ describe('shared presentation and fenced code commands', () => {
     const changes = computeImagePresentationUpdate(view.state, target.to, { ...getImagePresentation(view.state, target.to), alignment: 'center' });
     expect(commitMediaPresentation(view, target, changes)).toBe(true);
     expect(inSemanticBlockMode(view.state)).toBe(true);
-    expect(view.state.selection.main.to).toBe(view.state.doc.length);
+    expect(view.state.selection.main.to).toBe(view.state.doc.length - 1);
+    expect(view.state.doc.toString().endsWith('\n')).toBe(true);
     expect(view.state.doc.toString()).toContain('|center');
     expect(commitMediaPresentation(view, target, changes)).toBe(false);
     expect(liveMediaActionSource(view, widget.cloneNode(true) as HTMLElement)).toBeNull();
@@ -3748,5 +3750,81 @@ describe('native and direct removal terminal line admission', () => {
     expect(view.state.doc.toString()).toBe(keep + '\n');
     expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([keep]);
     expect(undoDepth(view.state)).toBe(1);
+  });
+});
+
+describe('terminal ownership during native movement and in-place editing', () => {
+  it('adds a trailing line when a native move leaves a terminal atom, preserving the text offset', () => {
+    const atom = '![[Missing]]';
+    const doc = atom + '\nAfter';
+    const view = mount(doc);
+    const from = atom.length + 1;
+    view.dispatch({ selection: { anchor: from + 2 } });
+    view.dispatch({ changes: [{ from: 0, to: from }, { from: doc.length, insert: '\n' + atom }],
+      selection: { anchor: 2 }, userEvent: 'move.line' });
+    expect(view.state.doc.toString()).toBe('After\n' + atom + '\n');
+    expect(view.state.selection.main.head).toBe(2);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('refuses native movement of the only required blank above its terminal embed', () => {
+    const atom = '![[Missing]]', doc = atom + '\n';
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: doc.length } });
+    view.dispatch({ changes: [{ from: 0, to: doc.length, insert: '\n' + atom }],
+      selection: { anchor: 0 }, userEvent: 'move.line' });
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it.each([false, true])('adds the EOF affordance on an actual terminal fence edit (semantic=%s)', semantic => {
+    const source = '```js\ncode\n```';
+    const view = mount(source);
+    if (semantic) expect(selectAtomicBlock(view, 0, source.length)).toBe(true);
+    const info = resolveFencedCodeInfoRange(view.state, 0)!;
+    expect(commitFencedCodeEdit(view, { from: 0, to: source.length, source },
+      { from: info.from, to: info.to, insert: 'typescript' })).toBe(true);
+    const updated = '```typescript\ncode\n```';
+    expect(view.state.doc.toString()).toBe(updated + '\n');
+    expect(inSemanticBlockMode(view.state)).toBe(semantic);
+    if (semantic) expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([updated]);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(updated + '\n');
+  });
+
+  it.each([false, true])('preserves a terminal table model during row insertion (semantic=%s)', semantic => {
+    const grid = '| A | B |\n| --- | --- |\n| x | y |';
+    const view = mount(grid);
+    if (semantic) expect(selectAtomicBlock(view, 0, grid.length)).toBe(true);
+    const tr = createTableTransaction(view.state, 0, { kind: 'insertRow', index: 2 }, sharedMarkdownParser.parse);
+    expect(tr).not.toBeNull();
+    view.dispatch(tr!);
+    expect(view.state.doc.toString().endsWith('\n')).toBe(true);
+    expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind)).toEqual(['Table', 'BlankLine']);
+    expect(inSemanticBlockMode(view.state)).toBe(semantic);
+    if (semantic) expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(grid);
+  });
+
+  it('does not normalize an untouched legacy terminal embed during unrelated formatting', () => {
+    const source = 'Text\n![[Missing]]';
+    const view = mount(source);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const tr = createOwnedBlockMutationTransaction(view.state, {
+      kind: 'Paragraph', scope: 'canonical', targetPolicy: 'selected-only',
+      before: { from: 0, to: 4, source: 'Text' },
+      changes: { from: 0, to: 4, insert: 'Changed' }, userEvent: 'input.owned.test',
+    });
+    expect(tr).not.toBeNull();
+    view.dispatch(tr!);
+    expect(view.state.doc.toString()).toBe('Changed\n![[Missing]]');
   });
 });
