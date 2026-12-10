@@ -382,3 +382,19 @@ Post-migration UI/Features internal refactor; frozen spec §12, workflow §§2,7
 ### Phase 6A implementation candidate
 
 Extracted the standard/native quote and empty-indent continuation commands into markdownContinuationCommands.ts, preserving executable bodies and existing exported command compatibility. The root Markdown keymap now imports these commands and retains the same Enter/Backspace priority, Shift-Enter fallback, IME handling, native table/semantic ownership and transaction filters. Updated the misleading historical overview comment and the local structural boundary command name. Added an architecture order/ownership guard; existing behavioral fixtures unchanged. Keymap 1878 to 1554 lines; extracted module 291 lines, primarily a relocation, not a claim of equivalent runtime verification or major net code reduction. No local typecheck or tests. Next Phase 6B: inspect list/task continuation and deletion dependencies and separate coherent owners without changing behavior or reinstating retired list policies. Full final gates remain pending.
+
+
+### Phase 6B — list/task keyboard ownership (pre-edit)
+
+Pinned candidate e41ad85e032e1374bdcc27335d07db909a38f2bc. Automatic run 48578591077 has security and Apple Silicon native success; portable and Intel native pending at inspection. No manually initiated regression. Owner-approved isolated verification batch remains in force.
+
+Reviewed all current command definitions and executable dependency references in markdownEnterKeymap.ts, current keyboard-and-folding contract, list-item-contract §§6,8,19,20 and amendment routing (historical rules superseded by current keyboard decision clauses). Extract list/task Enter and parser-aware hard-break continuation together into markdownListContinuationCommands.ts, preserving exact bodies and shared ordered numbering/marker guards. Extract marker/full-item deletion commands into markdownListDeletionCommands.ts, consuming the existing shared task content boundary, list marker lookup and continuation-line predicates from the continuation module. No reverse dependency. Keep generic structural-boundary Enter in the controller, retain public command re-exports and exact command priority. The hard-break continuation currently has direct list-specific dependencies; reassess separation in Phase 6C rather than inventing a generic dispatcher. Existing native list/task/quote/indent and table ownership unchanged.
+
+| Binding contract | Owners | Preservation |
+|---|---|---|
+| List Item ODR §§6,8,15,19,20; subsequent task/emoji amendments | continuation and deletion modules | Verbatim command bodies, exact parser bias and same-line chain handling, safe growth/shrink and selective renumber refusal, task unchecked continuation, empty/full-item deletion rules; existing deep bullet, task, emoji, renumber guard, bullet Backspace, continuation and indent tests retained. |
+| Hard-break source/keyboard contract; native fallback | continuation module and root registration | Exact existing hard-break guard, marker ownership, quote/code exclusions and same user events; existing hard-break and Shift-Enter tests. |
+| Existing selection, transaction ordering and history | root keymap, structural boundary, semantic and nested table commands | Same command chain, precedence, native fallback, IME behaviour and command re-exports; update architecture guard to inspect new owner of ownedListEndLine and chain delimiter, retaining its original assertions. |
+| Ownership | one-way source dependency | No new parser, store, writer, event binding, facade, public subsystem, persistence, sync, session/platform/workspace/composition change. |
+
+Post-migration UI/Features internal extraction; frozen specification §12, workflow §§2,7, ADR-034. No behavioural amendment. Exact moved-body review and architecture guards; local typecheck and affected/full/native checks deferred to final verification batch.
