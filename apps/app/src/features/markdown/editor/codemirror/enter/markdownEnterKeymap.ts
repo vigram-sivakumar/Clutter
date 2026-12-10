@@ -2,14 +2,14 @@ import { insertNewlineAndIndent } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorSelection, Prec, type Extension, type StateCommand } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
-import { deleteAroundHardBreakBackward, deleteAroundHardBreakForward } from '../highlight/hardBreakMarkerDecoration';
+import { continueHardBreak, deleteAroundHardBreakBackward, deleteAroundHardBreakForward } from './hardBreakEditingCommands';
 import { planEditableLineAtStructuralBoundary } from '../blockOwnership/blockInsertionBoundaries';
 import { isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
 import { insertOrderedListMarkerSeparator } from '../list/orderedListMarkerCreation';
 import { insertTaskMarkerOnSpace, taskMarkerCreationExtensions } from '../task/taskMarkerCreation';
 import { insertTableOnShortcutSpace } from './tableCreateSpaceShortcut';
 import { continueClutterQuote, deleteClutterQuoteMarker, exitEmptyBlockquoteContinuation, exitEmptyIndentContinuation } from './markdownContinuationCommands';
-import { continueHardBreak, continueEmojiListItem, preserveListMarkerOnContentStartSplit, preserveTaskContentOnContentStartSplit, continueFirstSameLineListLevel, continueMarkupPreservingStructure } from './markdownListContinuationCommands';
+import { continueEmojiListItem, preserveListMarkerOnContentStartSplit, preserveTaskContentOnContentStartSplit, continueFirstSameLineListLevel, continueMarkupPreservingStructure } from './markdownListContinuationCommands';
 import { deleteCharInSameLineChain, deleteBulletMarkerSeparator, deleteCompleteListItemSelection, deleteMarkupBackwardOnMarkerLines } from './markdownListDeletionCommands';
 
 export { deleteClutterQuoteMarker } from './markdownContinuationCommands';

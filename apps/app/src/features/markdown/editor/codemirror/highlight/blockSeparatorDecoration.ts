@@ -4,7 +4,7 @@ import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemir
 import type { SyntaxNode } from '@lezer/common';
 
 import { isBlockSpacingParticipant } from './blockSpacingParticipants';
-import { pendingBreakLineNumber } from './hardBreakMarkerDecoration';
+import { pendingBreakLineNumber } from '../enter/hardBreakEditingContext';
 import { publishedSyntaxTreeChanged } from '../sourceMarkerPresentation';
 import { lineProbePos, resolveBoundaryHeight, SEPARATOR, type SeparatorHeight } from './separatorScope';
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';

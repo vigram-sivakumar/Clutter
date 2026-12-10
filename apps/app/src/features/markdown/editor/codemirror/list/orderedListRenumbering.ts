@@ -290,3 +290,39 @@ export function renumberSequentialTail(
 
   return edits;
 }
+
+/**
+ * The marker text for the item that follows an ordered item (`4.` -> `5.`) and the edits that shift the later
+ * siblings, shared by every Enter command that continues an ordered list itself. Falls back to the unchanged marker,
+ * with no sibling edits, when the marker is not `<digits><. or )>` or when growing the number (`9.` -> `10.`) could
+ * break nested content.
+ */
+export function nextOrderedMarker(
+  state: EditorState,
+  listItem: SyntaxNode,
+  markerText: string,
+  markerFrom: number,
+  contentStart: number
+): { insertMarkerText: string; tailShiftEdits: RenumberEdit[] } {
+  const digitMatch = /^(\d+)([.)])$/.exec(markerText);
+  if (!digitMatch) {
+    return { insertMarkerText: markerText, tailShiftEdits: [] };
+  }
+  const digits = digitMatch[1]!;
+  const newDigits = String(Number(digits) + 1);
+  const widthDelta = newDigits.length - digits.length;
+  const oldContentColumn = countColumn(
+    state.sliceDoc(state.doc.lineAt(markerFrom).from, contentStart),
+    state.tabSize
+  );
+  const growthSafe =
+    nestedContentSurvivesGrowth(state, listItem, oldContentColumn, widthDelta) ||
+    !isRiskyRenumberRewrite(state, markerFrom, markerFrom + digits.length, newDigits.length);
+  if (!growthSafe) {
+    return { insertMarkerText: markerText, tailShiftEdits: [] };
+  }
+  return {
+    insertMarkerText: newDigits + digitMatch[2]!,
+    tailShiftEdits: renumberSequentialTail(state, listItem, 1),
+  };
+}

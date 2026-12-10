@@ -12,7 +12,7 @@ import {
 import type { SyntaxNode } from '@lezer/common';
 
 import { getLeadingWhitespaceWidthPx } from '../../../../../design-system/markdownIndent';
-import { isPendingBreak, pendingBreakLineNumber } from '../highlight/hardBreakMarkerDecoration';
+import { isPendingBreak, pendingBreakLineNumber } from '../enter/hardBreakEditingContext';
 import { taskMarkerOfListItem } from '../task/taskEngagement';
 import { firstNonWhitespaceOffset, lineOwnsListIndent } from './listLineOwnership';
 import {

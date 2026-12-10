@@ -8,7 +8,7 @@ import {
   isIndentedPastColumn,
   resolveLineIndentContext,
 } from '../indent/markdownIndentContext';
-import { isPendingBreak } from './hardBreakMarkerDecoration';
+import { isPendingBreak } from '../enter/hardBreakEditingContext';
 import { parsedHardBreakEndingLine } from '../blockOwnership/parsedHardBreak';
 import { ownedListEndLine } from '../blockOwnership/sourceLineBoundaries';
 import { blockIndexAt, semanticBlocks } from '../blockOwnership/sourceBlockPartition';

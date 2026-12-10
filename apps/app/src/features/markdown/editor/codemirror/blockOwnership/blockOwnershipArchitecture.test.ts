@@ -123,7 +123,7 @@ describe('document block ownership layering', () => {
     expect(deletion).toContain('blockOwnership/listMarkerSource');
     expect(deletion).not.toContain('markdownListContinuationCommands');
     expect(continuation).not.toContain('markdownListDeletionCommands');
-    for (const command of ['continueHardBreak', 'continueEmojiListItem', 'preserveListMarkerOnContentStartSplit',
+    for (const command of ['continueEmojiListItem', 'preserveListMarkerOnContentStartSplit',
       'preserveTaskContentOnContentStartSplit', 'continueFirstSameLineListLevel', 'continueMarkupPreservingStructure']) {
       expect(continuation).toContain('export const ' + command);
       expect(keymap).not.toContain('const ' + command + ':');
@@ -149,6 +149,28 @@ describe('document block ownership layering', () => {
       expect(code(path)).not.toContain('listMarkerDecoration');
     }
     expect(code('../list/listMarkerDecoration.ts')).toContain('getListMarkRange(');
+  });
+
+  it('separates hard-break context and editing from decoration without changing filter ownership', () => {
+    const context = code('../enter/hardBreakEditingContext.ts');
+    const commands = code('../enter/hardBreakEditingCommands.ts');
+    const decoration = code('../highlight/hardBreakMarkerDecoration.ts');
+    expect(context).toContain('parsedHardBreakEndingLine');
+    expect(context).not.toMatch(/@codemirror\/view|\.dispatch\(|transactionFilter/);
+    expect(code('./sourceBlockPartition.ts') + code('./parsedHardBreak.ts')).not.toMatch(/hardBreakEditingContext|isPendingBreak/);
+    expect(commands).toContain("from './hardBreakEditingContext'");
+    expect(commands).toContain('export const continueHardBreak');
+    expect(commands).toContain('export const keepBackslashLast');
+    expect(decoration).toContain('return [plugin, keepBackslashLast]');
+    expect(decoration).toContain('EditorView.atomicRanges');
+    expect(decoration).not.toContain('transactionFilter.of');
+    for (const path of ['../enter/markdownEnterKeymap.ts', '../enter/markdownListContinuationCommands.ts', '../enter/hardBreakEditingCommands.ts',
+      '../highlight/separatorScope.ts', '../highlight/blockSeparatorDecoration.ts', '../list/listLineDecoration.ts']) {
+      expect(code(path)).not.toContain('hardBreakMarkerDecoration');
+    }
+    expect(code('../enter/markdownEnterKeymap.ts')).toContain("from './hardBreakEditingCommands'");
+    expect(code('../list/orderedListRenumbering.ts')).toContain('export function nextOrderedMarker(');
+    expect(code('../enter/markdownListContinuationCommands.ts')).not.toContain('function nextOrderedMarker(');
   });
 
   it('uses shared protected list endpoints and existing clipboard owner', () => {
