@@ -3395,6 +3395,40 @@ describe('editable root landing after semantic deletion', () => {
     expect(view.state.selection.main.head).toBe(block.length + 1);
   });
 
+  it.each(['Backspace', 'Delete', 'cut'])('uses the same safe landing for %s', action => {
+    const block = '![[Missing]]';
+    const doc = 'Before\n' + block + '\nAfter';
+    const view = mount(doc);
+    view.focus();
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, doc.length))).toBe(true);
+    expect(toggleSemanticSelection(view, doc.indexOf(block))).toBe(true);
+    if (action === 'cut') {
+      const event = new Event('cut', { bubbles: true, cancelable: true });
+      const setData = vi.fn();
+      Object.defineProperty(event, 'clipboardData', { value: { setData, clearData: vi.fn() } });
+      view.contentDOM.dispatchEvent(event);
+      expect(setData).toHaveBeenCalledWith('text/plain', 'Before\n\nAfter');
+    } else {
+      expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key: action, bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    }
+    expect(view.state.doc.toString()).toBe(block + '\n');
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(1);
+  });
+
+  it('preserves multiple unselected atomic blocks and lands below the last one', () => {
+    const blocks = '![[Missing]]\n![alt](https://example.test/a.png)';
+    const doc = 'Before\n' + blocks + '\nAfter';
+    const view = mount(doc);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, doc.length))).toBe(true);
+    expect(toggleSemanticSelection(view, doc.indexOf('![['))).toBe(true);
+    expect(toggleSemanticSelection(view, doc.indexOf('![alt]'))).toBe(true);
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe(blocks + '\n');
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+  });
+
   it('reuses an existing EOF blank without accumulating another', () => {
     const view = mount('Before\n![[Missing]]\n');
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
