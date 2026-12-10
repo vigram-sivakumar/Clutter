@@ -54,6 +54,9 @@
    siblings, which this container structurally cannot do anymore. */
 .cm-editor .cm-image-container {
   position: relative;
+  /* Keep image pixels, selection tint and floating controls in a local
+     stacking context, including the positioned full-width image button. */
+  isolation: isolate;
   width: fit-content;
   max-width: 100%;
   border-radius: var(--md-block-radius);
@@ -161,8 +164,19 @@ put it there. */
    container` declares none), so `body.cm-pdf-resizing-*` needs no matching
    rule here — only Image's own class pair does. */
 body.cm-image-resizing-nwse .cm-image-container,
-body.cm-image-resizing-nesw .cm-image-container {
+body.cm-image-resizing-nesw .cm-image-container,
+body.cm-image-resizing-nwse .cm-image-container .tok-image,
+body.cm-image-resizing-nesw .cm-image-container .tok-image {
   transition: none;
+}
+
+/* The semantic full-width presentation positions the image button.
+   Its later DOM order must never cover the controls. Keep both controls
+   and resize handles above the image and the root semantic tint (z=5),
+   without raising the entire widget above neighbouring editor content. */
+.cm-editor .cm-image-container > .cm-media-controls,
+.cm-editor .cm-image-container > .cm-media-resize-handle {
+  z-index: 6;
 }
 
 /* The intermediate `<button class="cm-image-button">` wrapping the `<img>`

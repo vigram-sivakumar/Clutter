@@ -15,7 +15,10 @@ import { focusEditorIfNeeded } from '../editorFocus';
 import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, atomicBlockForSource, type SemanticBlockRange } from './semanticBlockRanges';
 
 const ATOMIC = new Set(['Table', 'Embed', 'Image']);
-const CONTROLS = 'button, a, input, textarea, select, [role="button"], [data-cell], td, th, .cm-media-control, .cm-pdf-control, .cm-fold-toggle, .cm-table-widget, .cm-media-block';
+// A media resize handle is a non-button gesture owner. Classify it
+// alongside buttons in both native and structural pointer admission.
+const INTERACTIVE_CONTROLS = 'button, a, input, textarea, select, [role="button"], .cm-media-control, .cm-pdf-control, .cm-fold-toggle, .cm-media-resize-handle';
+const CONTROLS = `${INTERACTIVE_CONTROLS}, [data-cell], td, th, .cm-table-widget, .cm-media-block`;
 const DRAG_THRESHOLD = 5;
 
 interface SurfaceHit {
@@ -202,7 +205,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const target = event.target;
     const view = this.view;
     if (!(target instanceof Element)) return;
-    const control = target.closest('button, a, input, textarea, select, [role="button"], .cm-media-control, .cm-pdf-control, .cm-fold-toggle');
+    const control = target.closest(INTERACTIVE_CONTROLS);
     const media = target.closest<HTMLElement>('.cm-media-block[data-block-range-from][data-block-range-to]');
     let block: SemanticBlockRange | null = null;
     if (media && media.closest('.cm-editor') === view.dom) {

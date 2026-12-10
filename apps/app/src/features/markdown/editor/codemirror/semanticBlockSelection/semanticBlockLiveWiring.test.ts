@@ -2116,6 +2116,43 @@ describe('unified root paste selection', () => {
   });
 });
 
+describe('media resize handles retain pointer ownership against root frame selection', () => {
+  it.each(['markdown', 'wiki'] as const)('resizes a %s image without entering a semantic marquee', kind => {
+    const source = kind === 'markdown' ? '![Photo](https://example.com/photo.jpg)' : '![[photo.jpg]]';
+    const view = mount(source, false, true, document.body, {
+      resolveEmbedImage: () => () => ({ status: 'image', url: 'https://example.com/photo.jpg', copyUrl: 'photo.jpg', alt: 'Photo' }),
+    });
+    const container = view.dom.querySelector<HTMLElement>('.cm-image-container')!;
+    expect(container).not.toBeNull();
+    const handle = container.querySelector<HTMLElement>('.cm-media-resize-handle--corner-right')!;
+    expect(handle).not.toBeNull();
+    vi.spyOn(container, 'getBoundingClientRect').mockImplementation(() => new DOMRect(
+      40, 100, parseFloat(container.style.width) || 300, parseFloat(container.style.height) || 400));
+    const pointer = (type: string, x: number, y: number, buttons: number) =>
+      handle.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0,
+        buttons, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: x, clientY: y }));
+    try {
+      pointer('pointerdown', 340, 500, 1);
+      handle.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0,
+        buttons: 1, clientX: 340, clientY: 500, detail: 1 }));
+      pointer('pointermove', 380, 525, 1);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(document.querySelector('.cm-semantic-block-marquee')).toBeNull();
+      expect(container.style.width).toBe('340px');
+      expect(container.style.height).toBe('425px');
+      expect(view.state.doc.toString()).toBe(source);
+      expect(undoDepth(view.state)).toBe(0);
+      pointer('pointerup', 380, 525, 0);
+      expect(view.state.doc.toString()).toContain('340,425');
+      expect(undoDepth(view.state)).toBe(1);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+    } finally {
+      // Release any still-owned gesture even when an assertion fails.
+      pointer('pointercancel', 380, 525, 0);
+    }
+  });
+});
+
 describe('table controls retain gesture ownership against root frame selection', () => {
   const source = '| A | B | C | D |\n| --- | --- | --- | --- |\n| a | b | c | d |\n| e | f | g | h |\n| i | j | k | l |';
   const pointer = (target: EventTarget, type: string, x: number, y: number, buttons: number) =>
