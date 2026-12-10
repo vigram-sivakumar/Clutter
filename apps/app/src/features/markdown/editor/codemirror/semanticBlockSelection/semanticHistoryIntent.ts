@@ -57,13 +57,32 @@ export function matchesSemanticHistoryProof(state: EditorState, selection: Edito
       unit.kind === expected[i]!.kind && unit.source === expected[i]!.source);
 }
 
+/** One replay classification for state admission and post-update
+ * restoration. A missing proof for a semantic side is not native
+ * intent. Duplicate records are ambiguous, never replay authority. */
+export type SemanticReplayIntent =
+  | { readonly kind: 'unrecorded' }
+  | { readonly kind: 'native' }
+  | { readonly kind: 'invalid' }
+  | { readonly kind: 'semantic'; readonly selection: EditorSelection };
+
+export function semanticReplayIntent(tr: Transaction): SemanticReplayIntent {
+  const records = tr.effects.filter(effect => effect.is(semanticSelectionTransition));
+  if (!records.length) return { kind: 'unrecorded' };
+  if (records.length !== 1) return { kind: 'invalid' };
+  const record = records[0]!;
+  if (!record.is(semanticSelectionTransition)) return { kind: 'invalid' };
+  const { after, afterProof, afterInvalidated } = record.value;
+  if (afterInvalidated) return { kind: 'invalid' };
+  if (!after) return afterProof === undefined ? { kind: 'native' } : { kind: 'invalid' };
+  return matchesSemanticHistoryProof(tr.state, after, afterProof)
+    ? { kind: 'semantic', selection: after } : { kind: 'invalid' };
+}
+
 /** Native replay already carries a selection. If it is exactly the proven
  * semantic destination, admit it in the same state transition. Otherwise
  * the existing view reconciliation owner may restore the exact ranges. */
 export function admitsNativeSemanticReplay(tr: Transaction): boolean {
-  const record = tr.effects.find(effect => effect.is(semanticSelectionTransition));
-  if (!record?.is(semanticSelectionTransition)) return false;
-  const { after, afterProof, afterInvalidated } = record.value;
-  return !afterInvalidated && !!after && tr.newSelection.eq(after) &&
-    matchesSemanticHistoryProof(tr.state, after, afterProof);
+  const intent = semanticReplayIntent(tr);
+  return intent.kind === 'semantic' && tr.newSelection.eq(intent.selection);
 }
