@@ -34,7 +34,7 @@ import { readTable, TableEngineError } from './tableModel';
 import { createTableTransaction, validatedRootEdit } from './tableTransaction';
 import type { TableCommand } from './tableCommands';
 import { bookmark, restoredSelectionTransition, semanticCreationSource, tableSelectionTransition, type SelectionBookmark } from './tableSelectionHistory';
-import { axisBounds, axisInteraction, axisSelectionSpan, arrowInteraction, clampInteraction, extendInteraction, focusCell, isValidCell, noInteraction, selectionBounds, tabInteraction,
+import { axisBounds, axisInteraction, axisSelectionSpan, arrowInteraction, clampInteraction, extendInteraction, focusCell, isValidCell, noInteraction, resizeRangeInteraction, selectionBounds, tabInteraction,
   type Direction, type TableInteraction } from './tableInteraction';
 import { clearSelectedCommand, pasteSelectedCommand, pastedGridInteraction, selectedGrid, writeGrid, type Grid } from './tableClipboard';
 import { captureClipboard } from '@shared/helpers/clipboardSnapshot';
@@ -620,6 +620,29 @@ export class TableCellEditor {
       if (!span || anchor < span.start || anchor > span.end) return false;
       const next = axisInteraction(axis, anchor, head, shape);
       return this.select(tableFrom, next, true);
+    } catch (error) {
+      if (!(error instanceof TableEngineError)) throw error;
+      return false;
+    }
+  }
+
+  /** Return only ordinary rectangular selection bounds, not the outline
+   * used for editing, full-axis or root block selection. */
+  currentCellRange(tableFrom: number): ReturnType<typeof selectionBounds> {
+    if (this.interactionTable !== tableFrom || this.interaction.kind !== 'range') return null;
+    try {
+      return selectionBounds(this.interaction, this.shape(tableFrom));
+    } catch (error) {
+      if (!(error instanceof TableEngineError)) throw error;
+      return null;
+    }
+  }
+
+  resizeCellRange(tableFrom: number, anchor: CellAddress, head: CellAddress): boolean {
+    if (this.root.state.readOnly || this.interactionTable !== tableFrom || this.handleMenu) return false;
+    try {
+      const next = resizeRangeInteraction(this.interaction, this.shape(tableFrom), anchor, head);
+      return next.kind !== 'none' && this.select(tableFrom, next, true);
     } catch (error) {
       if (!(error instanceof TableEngineError)) throw error;
       return false;

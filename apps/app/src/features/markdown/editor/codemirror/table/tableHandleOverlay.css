@@ -267,3 +267,14 @@
 [data-active-axis='column'] th.cm-table-column-selected :is(.cm-table-column-handle, .cm-table-column-handle-hit),
 .cm-table-dragging-active .cm-table-selection-overlay > :is(.cm-table-axis-active-handle, .cm-table-axis-dot) { display: none; }
 .cm-table-drag-ghost > .cm-table-axis-active-handle { display: block; visibility: visible; pointer-events: none; }
+
+/* The existing end dot becomes the sole bottom-right grip for ordinary
+ * rectangular ranges. A single cell and a whole-table block expose none. */
+.cm-table-selection-overlay-visible[data-cell-range] > .cm-table-axis-dot-end {
+  display: block;
+  pointer-events: auto;
+  visibility: visible;
+  top: calc(100% + 1px);
+  left: calc(100% + 1px);
+  cursor: nwse-resize;
+}

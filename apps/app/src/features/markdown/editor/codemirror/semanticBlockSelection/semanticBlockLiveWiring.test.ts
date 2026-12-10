@@ -2127,3 +2127,65 @@ describe('table controls retain gesture ownership against root frame selection',
     expect(undoDepth(view.state)).toBe(1);
   });
 });
+
+describe('bottom-right cell-range grip', () => {
+  const source = '| A | B | C | D |\n| --- | --- | --- | --- |\n| a | b | c | d |\n| e | f | g | h |\n| i | j | k | l |';
+  const pointer = (target: EventTarget, type: string, x: number, y: number, buttons: number) =>
+    target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons, clientX: x, clientY: y, detail: 1 }));
+  it('extends a reverse range horizontally, vertically and diagonally, with no root sweep or history entry', () => {
+    const view = mount(source);
+    const controller = view.plugin(tableCellEditor)!;
+    const table = view.dom.querySelector('table')!;
+    Array.from(table.rows).forEach((row, r) => {
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(40, 100 + r * 40, 400, 40));
+      Array.from(row.cells).forEach((cell, c) => vi.spyOn(cell, 'getBoundingClientRect')
+        .mockReturnValue(new DOMRect(40 + c * 100, 100 + r * 40, 100, 40)));
+    });
+    const outline = view.dom.querySelector('.cm-table-selection-overlay')!;
+    expect(controller.selectAxis(0, {row:2,col:2}, 'row')).toBe(true);
+    expect(outline.hasAttribute('data-cell-range')).toBe(false);
+    // Real controller shift-click creates a reverse ordinary rectangle.
+    const host = view.dom.querySelector('[data-cell="1,1"]')!;
+    host.dispatchEvent(new MouseEvent('mousedown', {bubbles:true,cancelable:true,button:0,shiftKey:true}));
+    expect(controller.currentCellRange(0)).toEqual({top:1,bottom:2,left:1,right:2});
+    expect(outline.hasAttribute('data-axis')).toBe(false);
+    expect(outline.hasAttribute('data-cell-range')).toBe(true);
+    const dot = outline.querySelector('.cm-table-axis-dot-end')!;
+    pointer(dot,'pointerdown',340,220,1);
+    pointer(dot,'mousedown',340,220,1);
+    pointer(document,'pointermove',400,220,1);
+    expect(controller.currentCellRange(0)).toEqual({top:1,bottom:2,left:1,right:3});
+    pointer(document,'pointermove',340,250,1);
+    expect(controller.currentCellRange(0)).toEqual({top:1,bottom:3,left:1,right:2});
+    pointer(document,'pointermove',400,250,1);
+    expect(controller.currentCellRange(0)).toEqual({top:1,bottom:3,left:1,right:3});
+    pointer(document,'pointermove',170,150,1);
+    expect(controller.currentCellRange(0)).toEqual({top:1,bottom:1,left:1,right:1});
+    expect(outline.hasAttribute('data-cell-range')).toBe(false);
+    pointer(document,'pointermove',340,220,1);
+    expect(controller.currentCellRange(0)).toEqual({top:1,bottom:2,left:1,right:2});
+    expect(outline.hasAttribute('data-cell-range')).toBe(true);
+    pointer(document,'pointerup',340,220,0);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(document.querySelector('.cm-semantic-block-marquee')).toBeNull();
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
+    expect(controller.currentAxisSelection()).toBeNull();
+    controller.close();
+    expect(outline.hasAttribute('data-cell-range')).toBe(false);
+  });
+
+  it('does not expose a corner grip on a single cell, whole-table block or read-only projection', () => {
+    const view = mount(source);
+    const controller = view.plugin(tableCellEditor)!;
+    const host = view.dom.querySelector('[data-cell="1,1"]')!;
+    host.dispatchEvent(new MouseEvent('mousedown', {bubbles:true,cancelable:true,button:0}));
+    const outline = view.dom.querySelector('.cm-table-selection-overlay')!;
+    expect(outline.hasAttribute('data-cell-range')).toBe(false);
+    controller.close();
+    expect(controller.selectBlock(0)).toBe(true);
+    expect(view.dom.querySelector('.cm-table-selection-overlay[data-cell-range]')).toBeNull();
+    const readOnly = mountReadOnlyRoot(source);
+    expect(readOnly.dom.querySelector('.cm-table-axis-dot')).toBeNull();
+  });
+});

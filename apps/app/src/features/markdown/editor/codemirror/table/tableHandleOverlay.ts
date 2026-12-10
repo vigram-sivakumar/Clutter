@@ -171,6 +171,8 @@ export interface EngineHandleAdapter {
   move(axis: 'row' | 'column', from: number, to: number, count?: number): boolean;
   span?(axis: 'row' | 'column'): { start: number; end: number } | null;
   resize?(axis: 'row' | 'column', anchor: number, head: number): boolean;
+  cellRange?(): { top: number; bottom: number; left: number; right: number } | null;
+  resizeCellRange?(anchor: CellAddress, head: CellAddress): boolean;
   selected(axis: 'row' | 'column'): number | null;
   activeCell(): CellAddress | null;
 }
@@ -218,6 +220,8 @@ export function attachTableHandleOverlay(
     const axis = activeSpan('row') ? 'row' : activeSpan('column') ? 'column' : null;
     if (axis) { outline.dataset.axis = axis; wrapper.dataset.activeAxis = axis; }
     else { delete outline.dataset.axis; delete wrapper.dataset.activeAxis; }
+    const range = engine.cellRange?.();
+    outline.toggleAttribute('data-cell-range', !axis && !!range && (range.top !== range.bottom || range.left !== range.right));
   }
   if (tableEl) {
     const headerRow = tableEl.rows[0];
@@ -300,7 +304,16 @@ export function attachTableHandleOverlay(
    * runs, cleared the instant `cleanupDragVisuals` does — both below.
    */
   let dragHoverSuppressed = false;
-  let resizeSession: { axis: 'row' | 'column'; anchor: number; head: number; pointer: number; x: number; y: number; frame: number; abort: AbortController } | null = null;
+  // Both axis and corner grips share one pointer lifecycle and scroll loop.
+  // Gesture-local callbacks deliver coordinates to the existing controller.
+  interface ResizeSession {
+    readonly horizontal: boolean;
+    readonly valid: () => boolean;
+    readonly update: (table: HTMLTableElement, x: number, y: number) => boolean;
+    readonly pointer: number;
+    x: number; y: number; frame: number; abort: AbortController;
+  }
+  let resizeSession: ResizeSession | null = null;
 
   wrapper.addEventListener('pointermove', (event) => {
     if (dragHoverSuppressed) {
@@ -333,7 +346,7 @@ export function attachTableHandleOverlay(
   }, options);
   wrapper.addEventListener('table-engine-selection', () => {
     paintActiveHandle();
-    if (resizeSession && !activeSpan(resizeSession.axis)) finishResize();
+    if (resizeSession && !resizeSession.valid()) finishResize();
     if (dragHoverSuppressed) return;
     setVisibleColumn(selectedColumnFallback());
     setVisibleRow(selectedRowFallback());
@@ -747,32 +760,70 @@ export function attachTableHandleOverlay(
     session.abort.abort();
     wrapper.ownerDocument.defaultView?.cancelAnimationFrame(session.frame);
   }
+  function axisIndex(table: HTMLTableElement, axis: 'row' | 'column', coord: number): number {
+    const elements = axis === 'row' ? Array.from(table.rows) : Array.from(table.rows[0]?.cells ?? []);
+    for (let index = 0; index < elements.length; index++) {
+      const rect = elements[index]!.getBoundingClientRect();
+      if (coord < (axis === 'row' ? rect.bottom : rect.right)) return index;
+    }
+    return elements.length - 1;
+  }
   function updateResize(): void {
     const session = resizeSession;
     const table = resolveTableElement();
-    if (!session || !table || !wrapper.isConnected || !activeSpan(session.axis)) { finishResize(); return; }
-    const elements = session.axis === 'row' ? Array.from(table.rows) : Array.from(table.rows[0]?.cells ?? []);
-    const coord = session.axis === 'row' ? session.y : session.x;
-    let head = elements.length - 1;
-    for (let index = 0; index < elements.length; index++) {
-      const rect = elements[index]!.getBoundingClientRect();
-      if (coord < (session.axis === 'row' ? rect.bottom : rect.right)) { head = index; break; }
-    }
-    if (head >= 0 && head !== session.head) {
-      if (!engine.resize?.(session.axis, session.anchor, head)) { finishResize(); return; }
-      session.head = head;
-    }
+    if (!session || !table || !wrapper.isConnected || !session.valid() ||
+        !session.update(table, session.x, session.y)) finishResize();
   }
   function beginResize(event: PointerEvent, axis: 'row' | 'column', edge: string): void {
     const span = activeSpan(axis);
+    if (!span || !engine.resize) return;
+    const anchor = edge === 'start' ? span.end : span.start;
+    let head = edge === 'start' ? span.start : span.end;
+    trackResize(event, axis === 'column', () => !!activeSpan(axis), (table, x, y) => {
+      const next = axisIndex(table, axis, axis === 'row' ? y : x);
+      if (next < 0) return false;
+      if (next === head) return true;
+      if (!engine.resize?.(axis, anchor, next)) return false;
+      head = next;
+      return true;
+    });
+  }
+  function beginCellResize(event: PointerEvent): void {
+    const range = engine.cellRange?.();
+    const table = resolveTableElement();
+    if (!range || !table || !engine.resizeCellRange || (range.top === range.bottom && range.left === range.right)) return;
+    const corner = table.rows[range.bottom]?.cells[range.right]?.getBoundingClientRect();
+    if (!corner) return;
+    const anchor = { row: range.top, col: range.left };
+    let head = { row: range.bottom, col: range.right };
+    // Preserve the original grab offset relative to the last cell's inside
+    // edge. A purely horizontal drag must not add a row just because the
+    // visible dot is centred on the border (and vice versa).
+    const offsetX = event.clientX - (corner.right - 0.5);
+    const offsetY = event.clientY - (corner.bottom - 0.5);
+    const valid = () => {
+      const current = engine.cellRange?.();
+      return !!current && current.top === anchor.row && current.left === anchor.col;
+    };
+    trackResize(event, true, valid, (table, x, y) => {
+      const row = axisIndex(table, 'row', y - offsetY);
+      const col = axisIndex(table, 'column', x - offsetX);
+      if (row < 0 || col < 0) return false;
+      const next = { row: Math.max(anchor.row, row), col: Math.max(anchor.col, col) };
+      if (next.row === head.row && next.col === head.col) return true;
+      if (!engine.resizeCellRange?.(anchor, next)) return false;
+      head = next;
+      return true;
+    });
+  }
+  function trackResize(event: PointerEvent, horizontal: boolean, valid: ResizeSession['valid'], update: ResizeSession['update']): void {
     const doc = wrapper.ownerDocument, win = doc.defaultView;
     const scroll = wrapper.querySelector<HTMLElement>(':scope > .cm-table-scroll');
-    if (!span || !win || !scroll || !engine.resize) return;
+    if (!win || !scroll) return;
     finishResize();
     const abort = new AbortController();
-    const session = {
-      axis, anchor: edge === 'start' ? span.end : span.start,
-      head: edge === 'start' ? span.start : span.end,
+    const session: ResizeSession = {
+      horizontal, valid, update,
       pointer: event.pointerId, x: event.clientX, y: event.clientY, frame: 0, abort,
     };
     resizeSession = session;
@@ -792,7 +843,7 @@ export function attachTableHandleOverlay(
     win.addEventListener('blur', finishResize, { signal: abort.signal });
     const tick = () => {
       if (resizeSession !== session || !wrapper.isConnected) { finishResize(); return; }
-      if (axis === 'column') {
+      if (session.horizontal) {
         const visible = visibleScrollBounds(scroll.getBoundingClientRect(), scroll.clientWidth, scroll.clientHeight, win.innerWidth, win.innerHeight);
         if (visible) {
           const dx = edgeScroll(session.x, visible.left, visible.right, 48, 28);
@@ -862,6 +913,11 @@ export function attachTableHandleOverlay(
     const dot = closestHit(event.target, 'cm-table-axis-dot');
     const shared = closestHit(event.target, 'cm-table-axis-active-handle');
     if (dot || shared) {
+      if (dot === endDot && outline?.hasAttribute('data-cell-range')) {
+        pe.preventDefault(); pe.stopPropagation();
+        beginCellResize(pe);
+        return;
+      }
       const axis = outline?.dataset.axis;
       if (axis !== 'row' && axis !== 'column') return;
       const span = activeSpan(axis);
@@ -904,7 +960,7 @@ export function attachTableHandleOverlay(
   return () => {
     finishResize();
     active.remove(); startDot.remove(); endDot.remove();
-    if (outline) delete outline.dataset.axis;
+    if (outline) { delete outline.dataset.axis; outline.removeAttribute('data-cell-range'); }
     delete wrapper.dataset.activeAxis;
     handlePointerCancel();
     listeners.abort();

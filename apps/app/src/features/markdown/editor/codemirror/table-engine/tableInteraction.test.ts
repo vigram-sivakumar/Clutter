@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axisBounds, axisInteraction, arrowInteraction, clampInteraction, extendInteraction, isSelected, selectionBounds, tabInteraction, type TableInteraction } from './tableInteraction';
+import { resizeRangeInteraction, axisBounds, axisInteraction, arrowInteraction, clampInteraction, extendInteraction, isSelected, selectionBounds, tabInteraction, type TableInteraction } from './tableInteraction';
 
 const shape = { rows: 3, cols: 3 };
 const cell = (row: number, col: number): TableInteraction => ({ kind: 'cell', cell: { row, col } });
@@ -65,5 +65,23 @@ describe('contiguous axis ranges', () => {
     const range = axisInteraction('row', 2, 0, shape);
     expect(clampInteraction(range, { rows: 2, cols: 3 })).toEqual({ kind: 'none' });
     expect(selectionBounds(range, { rows: 2, cols: 3 })).toBeNull();
+  });
+});
+
+describe('bottom-right range grip', () => {
+  it('normalizes a reverse range to its geometric top-left anchor', () => {
+    const reverse = extendInteraction(cell(1, 1), shape, { row: 0, col: 0 });
+    const resized = resizeRangeInteraction(reverse, shape, { row: 0, col: 0 }, { row: 2, col: 2 });
+    expect(resized).toEqual({ kind: 'range', anchor: { row: 0, col: 0 }, head: { row: 2, col: 2 } });
+  });
+  it('clamps at the opposite corner and allows re-expansion in the same gesture', () => {
+    const range = extendInteraction(cell(1, 1), shape, { row: 2, col: 2 });
+    const anchor = { row: 1, col: 1 };
+    const shrunk = resizeRangeInteraction(range, shape, anchor, { row: 0, col: 0 });
+    expect(selectionBounds(shrunk, shape)).toEqual({ top: 1, bottom: 1, left: 1, right: 1 });
+    expect(selectionBounds(resizeRangeInteraction(shrunk, shape, anchor, { row: 2, col: 1 }), shape))
+      .toEqual({ top: 1, bottom: 2, left: 1, right: 1 });
+    expect(resizeRangeInteraction(cell(1, 1), shape, anchor, { row: 2, col: 2 })).toEqual({ kind: 'none' });
+    expect(resizeRangeInteraction(range, shape, { row: 0, col: 0 }, { row: 2, col: 2 })).toEqual({ kind: 'none' });
   });
 });

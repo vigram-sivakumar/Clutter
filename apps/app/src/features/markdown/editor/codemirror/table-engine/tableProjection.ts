@@ -183,6 +183,8 @@ export class TableProjection extends WidgetType {
           return current?.tableFrom === from() && current.kind === axis ? axisSelectionSpan(current) : null;
         },
         resize: (axis, anchor, head) => controller()?.resizeAxis(from(), axis, anchor, head) ?? false,
+        cellRange: () => controller()?.currentCellRange(from()) ?? null,
+        resizeCellRange: (anchor, head) => controller()?.resizeCellRange(from(), anchor, head) ?? false,
         activeCell: () => controller()?.currentActiveCell(from()) ?? null,
         selected: axis => {
           const current = controller()?.currentAxisSelection();

@@ -106,3 +106,14 @@ export function axisSelectionSpan(selection: TableHandleMenuSelection) {
   const end = selection.rangeEnd ?? start;
   return { start, end, count: end - start + 1 };
 }
+
+/** A bottom-right grip always keeps the geometric top-left fixed, even
+ * when the original text/cell sweep ran in reverse or diagonally. The
+ * moving endpoint cannot cross that corner. Keep the range intent alive
+ * at one cell so the same pointer gesture can expand again. */
+export function resizeRangeInteraction(state: TableInteraction, shape: TableShape, anchor: CellAddress, head: CellAddress): TableInteraction {
+  if (state.kind !== 'range' || !isValidCell(anchor, shape) || !isValidCell(head, shape)) return noInteraction;
+  const bounds = selectionBounds(state, shape);
+  if (!bounds || bounds.top !== anchor.row || bounds.left !== anchor.col) return noInteraction;
+  return { kind: 'range', anchor, head: { row: Math.max(anchor.row, head.row), col: Math.max(anchor.col, head.col) } };
+}
