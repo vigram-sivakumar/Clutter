@@ -1656,6 +1656,37 @@ describe('read-only top-level semantic selection', () => {
     expect(view.state.doc.toString()).toBe('One\n\nTwo');
   });
 
+  it('preserves stable media presentation state and installs the table controller only in editable root mode', () => {
+    const embed = '![[Missing]]';
+    const doc = 'Before\n\n' + embed + '\n\nAfter';
+    const view = mountReadOnlyRoot(doc);
+    const options = { ...required, hostPageId: 'readonly-root' };
+    const from = doc.indexOf(embed), to = from + embed.length;
+    view.dispatch({ effects: setImageUiState.of({
+      pos: from, to, state: { ...DEFAULT_IMAGE_UI_STATE, collapsed: true },
+    }) });
+    expect(getImageUiState(view.state, from, to).collapsed).toBe(true);
+    expect(view.plugin(tableCellEditor)).toBeNull();
+    const selection = view.state.selection;
+    const passive = mount(doc, true);
+    expect(passive.dom.dataset.semanticBlockSelection).toBeUndefined();
+    expect(passive.plugin(tableCellEditor)).toBeNull();
+
+    switchEditorMode(view, options, false);
+    expect(view.state.readOnly).toBe(false);
+    expect(view.plugin(tableCellEditor)).not.toBeNull();
+    expect(getImageUiState(view.state, from, to).collapsed).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
+
+    switchEditorMode(view, options, true);
+    expect(view.state.readOnly).toBe(true);
+    expect(view.plugin(tableCellEditor)).toBeNull();
+    expect(getImageUiState(view.state, from, to).collapsed).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
+  });
+
   it('retains the selection capability during live mode changes', () => {
     const view = mountReadOnlyRoot('One\n\nTwo');
     const options = { ...required, hostPageId: 'readonly-root' };

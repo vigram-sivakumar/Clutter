@@ -1,200 +1,34 @@
 import { Compartment, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-
 import { readOnlyModeEffect } from './createEditorView';
-
 import { semanticCompletionExtensions } from './completion';
-import type { ResolveDate } from './date/dateResolution';
 import { emptyLeadingLineDeletion } from './emptyLeadingLineDeletion';
 import { markdownEnterKeymap } from './enter/markdownEnterKeymap';
 import { markdownIndentKeymap } from './indent/markdownIndentKeymap';
 import { orderedListStructuralNormalization } from './list/orderedListStructuralNormalization';
 import { formatShortcutsKeymap } from './format/formatShortcutsKeymap';
-import { blockquoteLineDecoration } from './highlight/blockquoteLineDecoration';
-import { blockquoteMarkerDecoration } from './highlight/blockquoteMarkerDecoration';
-import { blockSeparatorDecoration } from './highlight/blockSeparatorDecoration';
-import { fencedCodeBackgroundLayer } from './highlight/fencedCodeBackgroundLayer';
-import { fencedCodeBlockLineDecoration } from './highlight/fencedCodeBlockLineDecoration';
-import { indentedCodeLineDecoration } from './highlight/indentedCodeLineDecoration';
 import { fencedCodeActionsButtonDecoration } from './highlight/fencedCodeActionsButtonDecoration';
-import { fencedCodeCopyButtonDecoration } from './highlight/fencedCodeCopyButtonDecoration';
-import type { OnOpenFencedCodeMenu } from './fencedCode/FencedCodeActionsButtonWidget';
-import { fencedCodeLanguageLabelDecoration } from './highlight/fencedCodeLanguageLabelDecoration';
-import { fencedCodeMarkerDecoration } from './highlight/fencedCodeMarkerDecoration';
-import { headingMarkerDecoration } from './highlight/headingMarkerDecoration';
-import { inlinePreviewExtensions, inlineTokenMouseExtensions } from './highlight/inlineLivePreviewRegion';
-import { leadingIndentDecoration } from './highlight/leadingIndentDecoration';
 import { editorRevealHighlight } from './highlight/editorRevealHighlight';
 import { urlPasteChoiceField } from './link/urlPaste/urlPasteChoiceState';
 import { urlPasteAnchorDecoration } from './link/urlPaste/urlPasteAnchorDecoration';
-import type { OnOpenUrlPasteMenu } from './link/urlPaste/UrlPasteAnchorWidget';
-import { listMarkerCaretAssoc, listMarkerDecoration } from './list/listMarkerDecoration';
-import { listLineDecoration } from './list/listLineDecoration';
-import { taskCheckboxDecoration } from './task/taskCheckboxDecoration';
 import { taskCheckboxMouseHandlers } from './task/taskCheckboxMouseHandlers';
-import { taskCompletedContentDecoration } from './task/taskCompletedContentDecoration';
-import { taskCompletionMetadataDecoration } from './task/taskCompletionMetadataDecoration';
-import { hardBreakMarkerDecoration } from './highlight/hardBreakMarkerDecoration';
-import { horizontalRuleDecoration } from './hr/horizontalRuleDecoration';
-import type { OnImageClick, OnOpenImageMenu } from './image/ImageWidget';
-import { imageLivePreview } from './image/imageLivePreview';
-import { embedLivePreview } from './embed/embedLivePreview';
 import { embedBlockBoundaryNormalization } from './embed/embedBlockBoundaries';
-import { embedAsWikiLinkPresentation } from './wikilink/wikiLinkDecorations';
 import { fencedCodeFenceAutoClose } from './fencedCode/fencedCodeFenceAutoClose';
-import { fencedCodeHighlighting } from './fencedCode/fencedCodeHighlighting';
-import type { OnOpenPdfMenu, OnPdfEmbedClick } from './pdf/PdfEmbedWidget';
-import type { ResolveImageSrc } from './image/imageSrcResolution';
-import { markdownLanguageExtension } from './markdownLanguage';
-import type { ResolveTag } from './tag/tagResolution';
-import type { GetTagSuggestions } from './tag/tagSuggestion';
-import type { ResolveWikiLink } from './wikilink/wikiLinkResolution';
-import type { GetWikiLinkSuggestions } from './wikilink/wikiLinkSuggestion';
-import type { ResolveEmbedImage } from './embed/embedImageResolution';
-import type { ResolveEmbedPdf } from './pdf/embedPdfResolution';
-import type { ResolvePageEmbed } from '../../render/blocks/pageEmbedResolution';
-import type { GetEmbedSuggestions } from './embed/embedSuggestion';
-import type { GetHeadingSuggestions } from './completionPopup/headingCompletion';
-import type { NoteEmbedAncestry } from './embed/noteEmbedAncestry';
-import type { OnOpenNoteEmbedMenu, FoldStatePersistence } from './embed/NoteEmbedWidget';
 import { tableBoundaryNavigation } from './table/tableBoundaryNavigation';
 import { caretNavigation, fencedCodeCaretNavigation, mediaCaretNavigation } from './caretNavigation';
 import { tableDeletionSelectionField, tableWholeDeletionKeymap } from './table/tableDeletionSelection';
-import type { OnTableHandleMenuChange } from './table/tableHandleMenuSync';
 import { externalPasteNormalization } from './paste/externalPaste';
-import type { PasteAssets } from './paste/assetPaste';
 import { pasteRouting } from './paste/pasteRouting';
 import { tableRootSelectionSnap } from './table/tableRootSelectionSnap';
 import { structuralExitLineAdmission } from './blockOwnership/tableExitLineAdmission';
 import { tableCellEditor, tableEngineIntegration } from './table-engine/tableCellEditor';
 import { selectNewMarkdownTable, tableSelectionHistory } from './table-engine/tableSelectionHistory';
 import { tableWidgetDecoration } from './table/tableWidgetField';
-import { blockRangeSelection } from './blockRangeSelection';
 import { semanticBlockSelection } from './semanticBlockSelection/semanticBlockSelection';
+import { buildRenderingExtensions } from './buildDocumentRenderingExtensions';
+import type { BuildEditorExtensionsOptions } from './editorExtensionOptions';
 
-/**
- * Every getter here follows the same "read fresh per rebuild/per click"
- * freshness pattern the previous inline `MarkdownEditor.tsx` extension
- * list already established (`() => someRef.current`) — this factory
- * doesn't change that contract, it only moves the *construction* of the
- * extension array somewhere both `MarkdownEditor.tsx` (the normal,
- * editable top-level editor) and `NoteEmbedWidget.ts` (a note embed's
- * nested, permanently read-only `EditorView`) can call it identically,
- * so both render through the exact same headings/emphasis/image/PDF/
- * checkbox/embed decorations — the actual product requirement behind
- * this extraction (docs/engineering/implementation-workflow.md's "reuse, don't
- * duplicate" rule). Only `readOnly: true` differs anything below, and
- * only where a mutating capability (editing keymaps, autocomplete,
- * ordered-list renumbering, the task-checkbox toggle handler) has no
- * meaning in a view that can never be edited — every purely-rendering or
- * purely-navigational (click-to-open, non-mutating) extension is
- * included unconditionally, for both callers.
- */
-export interface BuildEditorExtensionsOptions {
-  /** References-only immutable presentation policy. */
-  readonly embedAsWikiLink?: boolean;
-  readonly resolveWikiLink: () => ResolveWikiLink | undefined;
-  readonly getWikiLinkSuggestions?: () => GetWikiLinkSuggestions | undefined;
-  readonly getEmbedSuggestions?: () => GetEmbedSuggestions | undefined;
-  readonly getHeadingSuggestions?: () => GetHeadingSuggestions | undefined;
-  readonly resolveEmbedImage: () => ResolveEmbedImage | undefined;
-  readonly resolveEmbedPdf: () => ResolveEmbedPdf | undefined;
-  /**
-   * Resolves an `Embed`'s target into a note (vs. image/PDF) — consulted
-   * by `embedLivePreview()` only after both resolvers above decline (see
-   * that file's own doc comment for exactly where). Omitted entirely (as
-   * every pre-note-embed call site already did) simply means `![[Page]]`
-   * never resolves to a note embed, falling through to the same
-   * already-existing "missing resource" rendering `![[missing.png]]` gets
-   * today — never a crash, never a second error path to maintain.
-   */
-  readonly resolvePageEmbed?: () => ResolvePageEmbed | undefined;
-  readonly onImageClick: () => OnImageClick | undefined;
-  readonly onOpenImageMenu: () => OnOpenImageMenu | undefined;
-  readonly onPdfEmbedClick: () => OnPdfEmbedClick | undefined;
-  readonly onOpenPdfMenu: () => OnOpenPdfMenu | undefined;
-  /**
-   * A note embed's own Expand action (`NoteEmbedWidget.ts`'s header
-   * button) — opens the real source note via the existing page-navigation
-   * mechanism, the only supported way to edit an embedded note's content,
-   * per this milestone's own permanent product rule. Unused when
-   * `resolvePageEmbed` is omitted.
-   */
-  readonly onOpenPage?: () => ((pageId: string, heading?: string) => void) | undefined;
-  /** A note embed's own "More actions" trigger (Turn into WikiLink/Remove) — see `NoteEmbedMoreActions.tsx`'s doc comment. Unused when `resolvePageEmbed` is omitted. */
-  readonly onOpenNoteEmbedMenu?: () => OnOpenNoteEmbedMenu | undefined;
-  /** A fenced code block's own "More actions" trigger (Format code, Change Language, Download, Remove) — see `FencedCodeActionsMenu.tsx`'s doc comment. Omitted (never wired) for a read-only nested view — every one of those actions mutates the document, none has meaning once editing is blocked. */
-  readonly onOpenFencedCodeMenu?: () => OnOpenFencedCodeMenu | undefined;
-  /** Opens the "Paste as" menu for a just-pasted plain HTTPS URL (Markdown link / URL) — see `UrlPasteMenu.tsx`'s doc comment. Omitted for a read-only nested view — pasting has no meaning once editing is blocked. */
-  readonly onOpenUrlPasteMenu?: () => OnOpenUrlPasteMenu | undefined;
-  /**
-   * A row/column handle's own floating menu (Clear contents / Insert /
-   * Delete) — see `TableHandleMenu.tsx`'s doc comment. Unlike every other
-   * `onOpenXMenu` above, the same callback also *closes* the menu (called
-   * with `null`) — see `OnTableHandleMenuChange`'s own doc comment
-   * (`tableHandleMenuSync.ts`). Omitted for a read-only nested view — a note
-   * embed's table never gets a handle overlay to open one from in the
-   * first place (`tableWidget.ts`'s own `if (this.controller)` gate).
-   */
-  readonly onOpenTableHandleMenu?: () => OnTableHandleMenuChange | undefined;
-  readonly resolveImageSrc: () => ResolveImageSrc | undefined;
-  /** Stores pasted images/PDFs as assets. Omitted for a read-only nested view — nothing is pasted there. */
-  readonly pasteAssets?: () => PasteAssets | undefined;
-  readonly resolveTag: () => ResolveTag | undefined;
-  readonly getTagSuggestions?: () => GetTagSuggestions | undefined;
-  readonly resolveDate: () => ResolveDate | undefined;
-  /**
-   * Fires after a task checkbox toggle actually dispatches — unused (and
-   * never wired to a mouse handler at all) when `readOnly` is `true`,
-   * since a note embed's checkbox can never be toggled in the first
-   * place. The top-level editor passes its own `onFlush` here, matching
-   * the pre-extraction inline call.
-   */
-  readonly onTaskCheckboxToggled?: () => void;
-  /**
-   * `false` for the normal, top-level `MarkdownEditor` (the only caller
-   * that ever passes `false` — its own `createEditorView({ readOnly })`
-   * call must agree; this factory has no way to enforce that itself).
-   * `true` for a note embed's nested view — excludes every editing-only
-   * extension (keymaps, autocomplete, ordered-list renumbering, the
-   * task-checkbox toggle handler) that has no meaning once
-   * `blockReadOnlyEdits`/`EditorView.editable.of(false)`
-   * (`createEditorView.ts`) already make document mutation impossible;
-   * everything else — every rendering decoration and every non-mutating
-   * click handler (WikiLink/Tag/Date/Link/image/PDF-Expand navigation) —
-   * is included either way, which is exactly the visual-parity property
-   * a note embed needs.
-   */
-  readonly readOnly: boolean;
-  /**
-   * Cycle/depth-protection state for recursive note embeds
-   * (`noteEmbedAncestry.ts`) — the renderer seeds the host page id by
-   * default for the top-level editor. A note embed's own nested extensions (built inside
-   * `NoteEmbedWidget.ts`) pass the already-extended ancestry
-   * `checkNoteEmbedAncestry` returned when this embed itself was
-   * constructed, so a cycle or depth-limit anywhere in the chain is
-   * caught the same way, one level at a time, regardless of how deep the
-   * recursion already is.
-   */
-  readonly ancestry?: NoteEmbedAncestry;
-  readonly maxEmbedDepth?: number;
-  /**
-   * ADR-033's amendment — forwarded to `embedLivePreview()` so a resolved
-   * note embed's own nested view can restore/persist CM6 fold state keyed
-   * by the *embedded* page's own `pageId`. See `EmbedLivePreviewOptions`'s
-   * own doc comment for the full threading chain (`MarkdownEditor.tsx` →
-   * here → `embedLivePreview.ts` → `NoteEmbedWidget`, one level deeper at
-   * each further-nested embed).
-   */
-  readonly getFoldStateStore?: () => FoldStatePersistence | undefined;
-  /**
-   * ADR-033's second amendment — required, forwarded straight to
-   * `embedLivePreview()`; see that file's own `EmbedLivePreviewOptions.
-   * hostPageId` doc comment for why there is no safe default.
-   */
-  readonly hostPageId: string;
-
-}
+export type { BuildEditorExtensionsOptions } from './editorExtensionOptions';
 
 /**
  * The extension list in the four groups whose position matters, so a top-level editor can swap the
@@ -202,91 +36,28 @@ export interface BuildEditorExtensionsOptions {
  * read-only forever — keeps the flat list `buildEditorExtensions` composes from the same groups:
  *
  *  - `before`    editing-only extensions that come ahead of the rendering ones (editable only);
- *  - `rendering` the stable rendering extensions — identical in both modes;
+ *  - `rendering` the stable document rendering extensions — identical in all three interaction modes;
  *  - `table`     the table widget and its controller-dependent extensions (static when read-only);
  *  - `after`     what follows: the editing-only completions and handlers, or — read-only — just the
  *                root-selection snap, which sits after the rendering there and before it when editable.
  *
  * `before + rendering + table + after` is exactly the list this file has always returned.
  */
+type DocumentInteractionMode = 'editable-root' | 'readonly-root' | 'passive-document';
+
+function rootInteractionMode(readOnly: boolean): DocumentInteractionMode {
+  return readOnly ? 'readonly-root' : 'editable-root';
+}
+
 interface EditorModeParts {
   readonly before: Extension[];
   readonly table: Extension[];
   readonly after: Extension[];
 }
 
-/** Construct stable rendering only when building a new view. */
-function buildRenderingExtensions(options: Omit<BuildEditorExtensionsOptions, 'readOnly'>): Extension[] {
-  const {
-    resolveWikiLink,
-    resolveEmbedImage,
-    resolveEmbedPdf,
-    resolvePageEmbed,
-    onImageClick,
-    onOpenImageMenu,
-    onPdfEmbedClick,
-    onOpenPdfMenu,
-    onOpenPage,
-    onOpenNoteEmbedMenu,
-    resolveImageSrc,
-    resolveTag,
-    resolveDate,
-    ancestry,
-    maxEmbedDepth,
-    getFoldStateStore,
-    hostPageId,
-  } = options;
-
-  return [
-    markdownLanguageExtension(),
-    blockRangeSelection(),
-    ...fencedCodeHighlighting(),
-    inlinePreviewExtensions({ resolveWikiLink, resolveTag, resolveDate }),
-    imageLivePreview(onImageClick, onOpenImageMenu, resolveImageSrc),
-    options.embedAsWikiLink ? embedAsWikiLinkPresentation.of(true) : embedLivePreview({
-      resolveEmbedImage,
-      onImageClick,
-      onOpenImageMenu,
-      resolveEmbedPdf,
-      onPdfEmbedClick,
-      onOpenPdfMenu,
-      resolvePageEmbed,
-      onOpenPage,
-      onOpenNoteEmbedMenu,
-      resolveWikiLink,
-      resolveTag,
-      resolveDate,
-      resolveImageSrc,
-      ancestry,
-      maxEmbedDepth,
-      getFoldStateStore,
-      hostPageId,
-    }),
-    listMarkerDecoration(),
-    listMarkerCaretAssoc(),
-    listLineDecoration(),
-    taskCheckboxDecoration(),
-    taskCompletedContentDecoration(),
-    taskCompletionMetadataDecoration(),
-    blockquoteMarkerDecoration(),
-    hardBreakMarkerDecoration(),
-    blockquoteLineDecoration(),
-    headingMarkerDecoration(),
-    fencedCodeBackgroundLayer(),
-    fencedCodeBlockLineDecoration(),
-    indentedCodeLineDecoration(),
-    fencedCodeMarkerDecoration(),
-    fencedCodeLanguageLabelDecoration(),
-    fencedCodeCopyButtonDecoration(),
-    horizontalRuleDecoration(),
-    blockSeparatorDecoration(),
-    leadingIndentDecoration(),
-    inlineTokenMouseExtensions({ resolveWikiLink, resolveTag, resolveDate }),
-  ];
-}
-
 /** Only these groups are reconfigured when a live editor changes mode. */
-function buildModeExtensions(options: BuildEditorExtensionsOptions, selectableRoot = !options.readOnly): EditorModeParts {
+function buildModeExtensions(options: Omit<BuildEditorExtensionsOptions, 'readOnly'>, mode: DocumentInteractionMode): EditorModeParts {
+  const readOnly = mode !== 'editable-root';
   const {
     resolveWikiLink,
     getWikiLinkSuggestions,
@@ -300,7 +71,6 @@ function buildModeExtensions(options: BuildEditorExtensionsOptions, selectableRo
     getTagSuggestions,
     resolveDate,
     onTaskCheckboxToggled,
-    readOnly,
   } = options;
 
   const table: Extension[] = [
@@ -325,7 +95,7 @@ function buildModeExtensions(options: BuildEditorExtensionsOptions, selectableRo
   ];
 
   const rootPaste = pasteRouting(getPasteAssets ?? (() => undefined));
-  if (readOnly) return selectableRoot
+  if (readOnly) return mode === 'readonly-root'
     ? { before: [tableRootSelectionSnap(), semanticBlockSelection(false), rootPaste, EditorView.contentAttributes.of({ tabindex: '0' })], table, after: [] }
     : { before: [], table, after: [tableRootSelectionSnap()] };
 
@@ -392,7 +162,7 @@ function buildModeExtensions(options: BuildEditorExtensionsOptions, selectableRo
 /** The flat list — a note embed's nested view (read-only, never switched) and any caller that does not switch modes. */
 export function buildEditorExtensions(options: BuildEditorExtensionsOptions): Extension[] {
   const rendering = buildRenderingExtensions(options);
-  const { before, table, after } = buildModeExtensions(options);
+  const { before, table, after } = buildModeExtensions(options, options.readOnly ? 'passive-document' : 'editable-root');
 
   return [...before, ...rendering, ...table, ...after];
 }
@@ -417,7 +187,7 @@ export function buildSwitchableEditorExtensions(
   trailingWhenEditable: readonly Extension[] = []
 ): Extension[] {
   const rendering = buildRenderingExtensions(options);
-  const parts = buildModeExtensions({ ...options, readOnly }, true);
+  const parts = buildModeExtensions(options, rootInteractionMode(readOnly));
 
   return [
     editingBeforeCompartment.of(parts.before),
@@ -440,7 +210,7 @@ export function switchEditorMode(
   readOnly: boolean,
   trailingWhenEditable: readonly Extension[] = []
 ): void {
-  const parts = buildModeExtensions({ ...options, readOnly }, true);
+  const parts = buildModeExtensions(options, rootInteractionMode(readOnly));
 
   view.dispatch({
     effects: [

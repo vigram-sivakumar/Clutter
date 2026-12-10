@@ -25,6 +25,26 @@ describe('document block ownership layering', () => {
     }
   });
 
+  it('keeps one stable document rendering list across explicit interaction modes', () => {
+    const build = code('../buildEditorExtensions.ts');
+    const render = code('../buildDocumentRenderingExtensions.ts');
+    const options = code('../editorExtensionOptions.ts');
+    expect(build).toContain("type DocumentInteractionMode = 'editable-root' | 'readonly-root' | 'passive-document'");
+    expect(build).toContain("options.readOnly ? 'passive-document' : 'editable-root'");
+    expect(build).toContain("return readOnly ? 'readonly-root' : 'editable-root'");
+    expect(build).toContain('return [...before, ...rendering, ...table, ...after]');
+    expect(build).toContain('editingBeforeCompartment.of(parts.before)');
+    expect(build).toContain('...rendering,');
+    expect(build).toContain('tableModeCompartment.of(parts.table)');
+    expect(build).toContain('after.push(structuralExitLineAdmission)');
+    expect(build).not.toContain('imageLivePreview(');
+    expect(render).toContain('imageLivePreview(');
+    expect(render).toContain('embedLivePreview(');
+    expect(render).toContain('embedAsWikiLinkPresentation.of(true)');
+    expect(render).not.toMatch(/Compartment|semanticBlockSelection|tableCellEditor|markdownEnterKeymap/);
+    expect(options.split('\n').filter(line => line.startsWith('import ')).every(line => line.startsWith('import type '))).toBe(true);
+  });
+
   it('keeps neutral editor geometry independent of individual renderers', () => {
     const geometry = code('../editorGeometry.ts');
     expect(geometry).toContain('export function textBlock(');
