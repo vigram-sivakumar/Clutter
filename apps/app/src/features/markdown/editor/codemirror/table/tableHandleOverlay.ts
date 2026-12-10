@@ -2,6 +2,7 @@
 import './tableHandleOverlay.css';
 import { createColumnDragGhost, createRowDragGhost, hideColumnSourceContent, hideRowSourceContent, type DragGhost } from './tableDragGhost';
 import type { CellAddress } from '../table-engine/tableCellTransaction';
+import { edgeScroll, visibleScrollBounds } from '../table-engine/tableDragScroll';
 import type { OnTableHandleMenuChange } from './tableHandleMenuSync';
 import { OVERLAY_CLASS as SELECTION_OVERLAY_CLASS, VISIBLE_CLASS as SELECTION_OVERLAY_VISIBLE_CLASS } from './tableSelectionOverlay';
 
@@ -166,7 +167,9 @@ function showPair(pair: HandlePair): void {
  */
 export interface EngineHandleAdapter {
   select(axis: 'row' | 'column', index: number): boolean;
-  move(axis: 'row' | 'column', from: number, to: number): boolean;
+  move(axis: 'row' | 'column', from: number, to: number, count?: number): boolean;
+  span?(axis: 'row' | 'column'): { start: number; end: number } | null;
+  resize?(axis: 'row' | 'column', anchor: number, head: number): boolean;
   selected(axis: 'row' | 'column'): number | null;
   activeCell(): CellAddress | null;
 }
@@ -191,6 +194,30 @@ export function attachTableHandleOverlay(
   }
 
   const tableEl = resolveTableElement();
+  const outline = resolveStructuralSelectionOverlay();
+  const active = document.createElement('div');
+  active.className = 'cm-table-axis-active-handle';
+  active.setAttribute('aria-label', 'Selected rows or columns');
+  const glyph = document.createElement('span');
+  glyph.className = 'cm-table-axis-active-glyph';
+  glyph.innerHTML = COLUMN_HANDLE_ICON_SVG;
+  active.append(glyph);
+  const makeDot = (edge: 'start' | 'end') => {
+    const dot = document.createElement('div');
+    dot.className = `cm-table-axis-dot cm-table-axis-dot-${edge}`;
+    dot.dataset.edge = edge;
+    dot.setAttribute('aria-label', `Extend selection from ${edge}`);
+    return dot;
+  };
+  const startDot = makeDot('start'), endDot = makeDot('end');
+  outline?.append(active, startDot, endDot);
+  const activeSpan = (axis: 'row' | 'column') => engine.span?.(axis) ?? null;
+  function paintActiveHandle() {
+    if (!outline) return;
+    const axis = activeSpan('row') ? 'row' : activeSpan('column') ? 'column' : null;
+    if (axis) { outline.dataset.axis = axis; wrapper.dataset.activeAxis = axis; }
+    else { delete outline.dataset.axis; delete wrapper.dataset.activeAxis; }
+  }
   if (tableEl) {
     const headerRow = tableEl.rows[0];
     if (headerRow) {
@@ -250,11 +277,13 @@ export function attachTableHandleOverlay(
   }
 
   function selectedColumnFallback(): HandlePair | null {
+    if (outline && activeSpan('column')) return null;
     const index = engine.activeCell()?.col ?? engine.selected('column');
     return index !== null ? columnHandlePair(index) : null;
   }
 
   function selectedRowFallback(): HandlePair | null {
+    if (outline && activeSpan('row')) return null;
     const index = engine.activeCell()?.row ?? engine.selected('row');
     return index !== null ? rowHandlePair(index) : null;
   }
@@ -270,6 +299,7 @@ export function attachTableHandleOverlay(
    * runs, cleared the instant `cleanupDragVisuals` does — both below.
    */
   let dragHoverSuppressed = false;
+  let resizeSession: { axis: 'row' | 'column'; anchor: number; head: number; pointer: number; x: number; y: number; frame: number; abort: AbortController } | null = null;
 
   wrapper.addEventListener('pointermove', (event) => {
     if (dragHoverSuppressed) {
@@ -288,8 +318,9 @@ export function attachTableHandleOverlay(
       setVisibleRow(selectedRowFallback());
       return;
     }
-    setVisibleColumn(columnHandlePair(hovered.columnIndex));
-    setVisibleRow(rowHandlePair(hovered.row.rowIndex));
+    const cols = activeSpan('column'), rows = activeSpan('row');
+    setVisibleColumn(outline && cols && hovered.columnIndex >= cols.start && hovered.columnIndex <= cols.end ? null : columnHandlePair(hovered.columnIndex));
+    setVisibleRow(outline && rows && hovered.row.rowIndex >= rows.start && hovered.row.rowIndex <= rows.end ? null : rowHandlePair(hovered.row.rowIndex));
   }, options);
 
   wrapper.addEventListener('pointerleave', () => {
@@ -300,6 +331,8 @@ export function attachTableHandleOverlay(
     setVisibleRow(selectedRowFallback());
   }, options);
   wrapper.addEventListener('table-engine-selection', () => {
+    paintActiveHandle();
+    if (resizeSession && !activeSpan(resizeSession.axis)) finishResize();
     if (dragHoverSuppressed) return;
     setVisibleColumn(selectedColumnFallback());
     setVisibleRow(selectedRowFallback());
@@ -312,6 +345,7 @@ export function attachTableHandleOverlay(
   interface DragSession {
     readonly axis: 'row' | 'column';
     readonly startIndex: number;
+    readonly count: number;
     targetIndex: number;
     readonly startClientX: number;
     readonly startClientY: number;
@@ -380,16 +414,16 @@ export function attachTableHandleOverlay(
    * to match `DragTargetResolution`'s own shape and because
    * `updateColumnDropIndicator` reads it under the `hoveredIndex` name.
    */
-  function resolveColumnTargetIndex(event: PointerEvent, startIndex: number): DragTargetResolution {
+  function resolveColumnTargetIndex(event: PointerEvent, startIndex: number, count: number): DragTargetResolution {
     const target = event.target;
     const hovered = resolveHoveredCell(wrapper, target);
     if (!hovered) {
       return { kind: 'none' };
     }
-    if (hovered.columnIndex === startIndex) {
+    if (hovered.columnIndex >= startIndex && hovered.columnIndex < startIndex + count) {
       return { kind: 'self' };
     }
-    return { kind: 'target', targetIndex: hovered.columnIndex, hoveredIndex: hovered.columnIndex };
+    return { kind: 'target', targetIndex: hovered.columnIndex < startIndex ? hovered.columnIndex : hovered.columnIndex - count + 1, hoveredIndex: hovered.columnIndex };
   }
 
   /**
@@ -403,16 +437,16 @@ export function attachTableHandleOverlay(
    * real DOM behind it would be exactly the "arbitrary pixel offset" this
    * whole approach is meant to avoid.
    */
-  function resolveRowTargetIndex(event: PointerEvent, startIndex: number): DragTargetResolution {
+  function resolveRowTargetIndex(event: PointerEvent, startIndex: number, count: number): DragTargetResolution {
     const hovered = resolveHoveredCell(wrapper, event.target);
     if (!hovered) {
       return { kind: 'none' };
     }
     const hoveredRowIndex = hovered.row.rowIndex;
-    if (hoveredRowIndex === startIndex) {
+    if (hoveredRowIndex >= startIndex && hoveredRowIndex < startIndex + count) {
       return { kind: 'self' };
     }
-    return { kind: 'target', targetIndex: hoveredRowIndex, hoveredIndex: hoveredRowIndex };
+    return { kind: 'target', targetIndex: hoveredRowIndex < startIndex ? hoveredRowIndex : hoveredRowIndex - count + 1, hoveredIndex: hoveredRowIndex };
   }
 
   function hideDropIndicators(): void {
@@ -511,15 +545,17 @@ export function attachTableHandleOverlay(
       return;
     }
     if (session.axis === 'column') {
-      session.restoreSource = hideColumnSourceContent(tableEl, session.startIndex);
-      session.ghost = createColumnDragGhost(wrapper, tableEl, session.startIndex, session.startClientX, event.clientX);
+      const restores = Array.from({ length: session.count }, (_, offset) => hideColumnSourceContent(tableEl, session.startIndex + offset));
+      session.restoreSource = () => restores.forEach(restore => restore());
+      session.ghost = createColumnDragGhost(wrapper, tableEl, session.startIndex, session.startClientX, event.clientX, session.count);
     } else {
       const row = tableEl.rows[session.startIndex];
       if (!row) {
         return;
       }
-      session.restoreSource = hideRowSourceContent(row);
-      session.ghost = createRowDragGhost(wrapper, tableEl, session.startIndex, session.startClientY, event.clientY);
+      const restores = Array.from({ length: session.count }, (_, offset) => tableEl.rows[session.startIndex + offset]).filter((r): r is HTMLTableRowElement => !!r).map(hideRowSourceContent);
+      session.restoreSource = () => restores.forEach(restore => restore());
+      session.ghost = createRowDragGhost(wrapper, tableEl, session.startIndex, session.startClientY, event.clientY, session.count);
     }
     // Suppress ordinary hover for the rest of this drag, and hide whichever
     // real handle happens to be showing right now — including the dragged
@@ -579,11 +615,11 @@ export function attachTableHandleOverlay(
    * before — the one transaction that both restructures the document and
    * carries the moved row/column's selection to its new index.
    */
-  function commitDrag(axis: 'row' | 'column', startIndex: number, targetIndex: number): void {
+  function commitDrag(axis: 'row' | 'column', startIndex: number, targetIndex: number, count: number): void {
     if (targetIndex === startIndex) {
       return;
     }
-    engine.move(axis, startIndex, targetIndex);
+    engine.move(axis, startIndex, targetIndex, count);
   }
 
   function handlePointerMove(event: PointerEvent): void {
@@ -606,7 +642,7 @@ export function attachTableHandleOverlay(
     // resets the pending target back to `startIndex`; `'target'` updates
     // the pending target and shows the indicator at the *hovered* item's
     // own edge (never the same as `targetIndex` when they diverge).
-    const resolved = session.axis === 'row' ? resolveRowTargetIndex(event, session.startIndex) : resolveColumnTargetIndex(event, session.startIndex);
+    const resolved = session.axis === 'row' ? resolveRowTargetIndex(event, session.startIndex, session.count) : resolveColumnTargetIndex(event, session.startIndex, session.count);
     if (resolved.kind === 'none') {
       if (session.axis === 'row') {
         rowDropIndicator.classList.remove(VISIBLE_CLASS);
@@ -649,10 +685,11 @@ export function attachTableHandleOverlay(
       // native click event. The pointerdown selection may synchronously
       // rebuild this widget, so this callback can belong to the old
       // instance; resolve the anchor from the live EditorView DOM instead.
+      const range = session.count > 1 ? { rangeEnd: session.startIndex + session.count - 1 } : {};
       const selection =
         session.axis === 'column'
-          ? ({ kind: 'column' as const, tableFrom, columnIndex: session.startIndex })
-          : ({ kind: 'row' as const, tableFrom, rowIndex: session.startIndex });
+          ? ({ kind: 'column' as const, tableFrom, columnIndex: session.startIndex, ...range })
+          : ({ kind: 'row' as const, tableFrom, rowIndex: session.startIndex, ...range });
       // Publish logical identity only. React resolves the live handle from
       // the current EditorView when Overlay measures its anchor.
       getOnTableHandleMenuChange()?.({ selection });
@@ -665,7 +702,7 @@ export function attachTableHandleOverlay(
     // Stable engine cells survive a move: restore hidden source before painting
     // the new revision, rather than restoring old visual state onto new data.
     cleanupDragVisuals(session);
-    commitDrag(session.axis, session.startIndex, session.targetIndex);
+    commitDrag(session.axis, session.startIndex, session.targetIndex, session.count);
   }
 
   function handlePointerCancel(): void {
@@ -692,13 +729,80 @@ export function attachTableHandleOverlay(
     if (event.key === 'Escape' && dragSession) { event.preventDefault(); event.stopPropagation(); handlePointerCancel(); }
   }
 
-  function startDragSession(axis: 'row' | 'column', startIndex: number, startClientX: number, startClientY: number): void {
-    dragSession = { axis, startIndex, targetIndex: startIndex, startClientX, startClientY, dragging: false, ghost: null, restoreSource: null };
+  function startDragSession(axis: 'row' | 'column', startIndex: number, startClientX: number, startClientY: number, count = 1): void {
+    dragSession = { axis, startIndex, count, targetIndex: startIndex, startClientX, startClientY, dragging: false, ghost: null, restoreSource: null };
     document.addEventListener('pointermove', handlePointerMove);
     document.addEventListener('pointerup', handlePointerUp);
     document.addEventListener('pointercancel', handlePointerCancel);
     document.addEventListener('keydown', cancelOnEscape);
     wrapper.ownerDocument.defaultView?.addEventListener('blur', handlePointerCancel);
+  }
+
+  // Transient dot gesture, not a second logical selection owner.
+  function finishResize(): void {
+    const session = resizeSession;
+    resizeSession = null;
+    if (!session) return;
+    session.abort.abort();
+    wrapper.ownerDocument.defaultView?.cancelAnimationFrame(session.frame);
+  }
+  function updateResize(): void {
+    const session = resizeSession;
+    const table = resolveTableElement();
+    if (!session || !table || !wrapper.isConnected || !activeSpan(session.axis)) { finishResize(); return; }
+    const elements = session.axis === 'row' ? Array.from(table.rows) : Array.from(table.rows[0]?.cells ?? []);
+    const coord = session.axis === 'row' ? session.y : session.x;
+    let head = elements.length - 1;
+    for (let index = 0; index < elements.length; index++) {
+      const rect = elements[index]!.getBoundingClientRect();
+      if (coord < (session.axis === 'row' ? rect.bottom : rect.right)) { head = index; break; }
+    }
+    if (head >= 0 && head !== session.head) {
+      if (!engine.resize?.(session.axis, session.anchor, head)) { finishResize(); return; }
+      session.head = head;
+    }
+  }
+  function beginResize(event: PointerEvent, axis: 'row' | 'column', edge: string): void {
+    const span = activeSpan(axis);
+    const doc = wrapper.ownerDocument, win = doc.defaultView;
+    const scroll = wrapper.querySelector<HTMLElement>(':scope > .cm-table-scroll');
+    if (!span || !win || !scroll || !engine.resize) return;
+    finishResize();
+    const abort = new AbortController();
+    const session = {
+      axis, anchor: edge === 'start' ? span.end : span.start,
+      head: edge === 'start' ? span.start : span.end,
+      pointer: event.pointerId, x: event.clientX, y: event.clientY, frame: 0, abort,
+    };
+    resizeSession = session;
+    const opts = { signal: abort.signal, capture: true };
+    const matches = (next: PointerEvent) => next.pointerId === session.pointer;
+    doc.addEventListener('pointermove', next => {
+      if (!matches(next)) return;
+      next.preventDefault(); next.stopPropagation();
+      session.x = next.clientX; session.y = next.clientY;
+      updateResize();
+    }, opts);
+    doc.addEventListener('pointerup', next => { if (matches(next)) { next.preventDefault(); next.stopPropagation(); finishResize(); } }, opts);
+    doc.addEventListener('pointercancel', next => { if (matches(next)) finishResize(); }, opts);
+    doc.addEventListener('keydown', next => {
+      if (next.key === 'Escape') { next.preventDefault(); next.stopPropagation(); finishResize(); }
+    }, opts);
+    win.addEventListener('blur', finishResize, { signal: abort.signal });
+    const tick = () => {
+      if (resizeSession !== session || !wrapper.isConnected) { finishResize(); return; }
+      if (axis === 'column') {
+        const visible = visibleScrollBounds(scroll.getBoundingClientRect(), scroll.clientWidth, scroll.clientHeight, win.innerWidth, win.innerHeight);
+        if (visible) {
+          const dx = edgeScroll(session.x, visible.left, visible.right, 48, 28);
+          const before = scroll.scrollLeft;
+          if (dx) scroll.scrollLeft += dx;
+          if (scroll.scrollLeft !== before) updateResize();
+        }
+      }
+      if (resizeSession === session) session.frame = win.requestAnimationFrame(tick);
+    };
+    session.frame = win.requestAnimationFrame(tick);
   }
 
   // ---------------------------------------------------------------------
@@ -736,7 +840,8 @@ export function attachTableHandleOverlay(
   wrapper.addEventListener(
     'mousedown',
     (event) => {
-      if (closestHit(event.target, 'cm-table-column-handle-hit') || closestHit(event.target, 'cm-table-row-handle-hit')) {
+      if (closestHit(event.target, 'cm-table-column-handle-hit') || closestHit(event.target, 'cm-table-row-handle-hit') ||
+          closestHit(event.target, 'cm-table-axis-active-handle') || closestHit(event.target, 'cm-table-axis-dot')) {
         event.preventDefault();
         event.stopPropagation();
       }
@@ -752,6 +857,18 @@ export function attachTableHandleOverlay(
   wrapper.addEventListener('pointerdown', (event) => {
     const pe = event as PointerEvent;
     if (pe.button > 0) {
+      return;
+    }
+    const dot = closestHit(event.target, 'cm-table-axis-dot');
+    const shared = closestHit(event.target, 'cm-table-axis-active-handle');
+    if (dot || shared) {
+      const axis = outline?.dataset.axis;
+      if (axis !== 'row' && axis !== 'column') return;
+      const span = activeSpan(axis);
+      if (!span) return;
+      pe.preventDefault(); pe.stopPropagation();
+      if (dot) beginResize(pe, axis, dot.dataset.edge ?? 'end');
+      else startDragSession(axis, span.start, pe.clientX, pe.clientY, span.end - span.start + 1);
       return;
     }
     const columnHit = closestHit(event.target, 'cm-table-column-handle-hit');
@@ -780,10 +897,15 @@ export function attachTableHandleOverlay(
   // ever `getBoundingClientRect()`-measured (pure CSS relative to the
   // owning cell), so — unlike the previous shared-overlay design — there is
   // no detached-subtree measurement concern left to defer for.
+  paintActiveHandle();
   setVisibleColumn(selectedColumnFallback());
   setVisibleRow(selectedRowFallback());
 
   return () => {
+    finishResize();
+    active.remove(); startDot.remove(); endDot.remove();
+    if (outline) delete outline.dataset.axis;
+    delete wrapper.dataset.activeAxis;
     handlePointerCancel();
     listeners.abort();
     columnDropIndicator.remove(); rowDropIndicator.remove();

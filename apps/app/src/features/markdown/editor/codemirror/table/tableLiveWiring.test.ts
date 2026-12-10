@@ -1745,7 +1745,7 @@ describe('engine original table handles (M9b candidate)', () => {
     pointer('pointerup', document);
     const selection = { kind: 'column' as const, tableFrom: 0, columnIndex: 0 };
     expect(notify).toHaveBeenCalledWith({ selection });
-    expect(resolveTableHandleMenuAnchor(view, selection)).toBe(view.dom.querySelector('th .cm-table-column-handle'));
+    expect(resolveTableHandleMenuAnchor(view, selection)).toBe(view.dom.querySelector('.cm-table-axis-active-handle'));
     expect(view.dom.querySelectorAll('.cm-table-engine-selected')).toHaveLength(2);
     const c = view.plugin(tableCellEditor)!;
     expect(c.axisCommand(selection, { kind: 'setAlignment', col: 0, alignment: 'center' })).toBe(true);
@@ -3466,5 +3466,67 @@ describe('axis-range controller and history', () => {
     expect(c.currentAxisSelection()).toBeNull();
     expect(undo(view)).toBe(true);
     expect(c.currentAxisSelection()).toEqual(full);
+  });
+});
+
+describe('shared axis controls', () => {
+  const source = '| A | B | C | D |\n| --- | --- | --- | --- |\n| a | b | c | d |\n| e | f | g | h |\n| i | j | k | l |';
+  const pointer = (target: EventTarget, type: string, x: number, y: number) =>
+    target.dispatchEvent(new MouseEvent(type, {bubbles:true,cancelable:true,button:0,clientX:x,clientY:y}));
+  it('extends and shrinks from the dots using variable row geometry; opens the menu for the full range', () => {
+    const notify = vi.fn<OnTableHandleMenuChange>();
+    const view = mount(source, false, notify);
+    const c = view.plugin(tableCellEditor)!;
+    const table = view.dom.querySelector('table')!;
+    const heights = [24, 40, 60, 30];
+    let y = 20;
+    Array.from(table.rows).forEach((row, i) => {
+      const rect = new DOMRect(30, y, 400, heights[i]!);
+      vi.spyOn(row,'getBoundingClientRect').mockReturnValue(rect);
+      y += heights[i]!;
+    });
+    expect(c.selectAxis(0,{row:1,col:0},'row')).toBe(true);
+    const handle = view.dom.querySelector('.cm-table-axis-active-handle')!;
+    const dot = view.dom.querySelector('.cm-table-axis-dot-end')!;
+    expect(view.dom.querySelector('.cm-table-selection-overlay')?.getAttribute('data-axis')).toBe('row');
+    pointer(dot,'pointerdown',230,84);
+    pointer(document,'pointermove',230,130);
+    expect(c.currentAxisSelection()).toEqual({kind:'row',tableFrom:0,rowIndex:1,rangeEnd:2});
+    pointer(document,'pointermove',230,60);
+    expect(c.currentAxisSelection()).toEqual({kind:'row',tableFrom:0,rowIndex:1});
+    pointer(document,'pointermove',230,160);
+    pointer(document,'pointerup',230,160);
+    const selection = c.currentAxisSelection()!;
+    expect(selection).toEqual({kind:'row',tableFrom:0,rowIndex:1,rangeEnd:3});
+    expect(view.dom.querySelector('.cm-table-axis-active-handle')).toBe(handle);
+    expect(view.state.doc.toString()).toBe(source);
+    pointer(handle,'pointerdown',30,100);
+    pointer(document,'pointerup',30,100);
+    expect(notify).toHaveBeenCalledWith({selection});
+    expect(resolveTableHandleMenuAnchor(view,selection)).toBe(handle);
+    c.dismissHandleMenu();
+    c.close();
+    expect(view.dom.querySelector('.cm-table-selection-overlay')?.hasAttribute('data-axis')).toBe(false);
+  });
+  it('moves a contiguous group as a single range using the shared handle', () => {
+    const view = mount(source,false);
+    const c = view.plugin(tableCellEditor)!;
+    expect(c.selectAxis(0,{row:0,col:1},'column')).toBe(true);
+    expect(c.resizeAxis(0,'column',1,2)).toBe(true);
+    pointer(view.dom.querySelector('.cm-table-axis-active-handle')!,'pointerdown',150,10);
+    pointer(view.dom.querySelectorAll('thead th')[3]!,'pointermove',350,10);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(view.dom.querySelectorAll('.cm-table-drag-ghost-cell')).toHaveLength(8);
+    pointer(document,'pointerup',350,10);
+    expect(view.state.doc.toString()).toBe('| A | D | B | C |\n| --- | --- | --- | --- |\n| a | d | b | c |\n| e | h | f | g |\n| i | l | j | k |');
+    expect(c.currentAxisSelection()).toEqual({kind:'column',tableFrom:0,columnIndex:2,rangeEnd:3});
+    expect(view.dom.querySelector('.cm-table-drag-ghost')).toBeNull();
+  });
+  it('does not expose range controls in read-only or ordinary cell selection', () => {
+    const view = mount(source,true);
+    expect(view.dom.querySelector('.cm-table-axis-active-handle')).toBeNull();
+    const edit = mount(source,false);
+    clickCell(findCell(edit,'a'));
+    expect(edit.dom.querySelector('.cm-table-selection-overlay')?.hasAttribute('data-axis')).toBe(false);
   });
 });

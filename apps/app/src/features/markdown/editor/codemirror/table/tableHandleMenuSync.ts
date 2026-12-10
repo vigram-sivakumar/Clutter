@@ -26,37 +26,9 @@ export function resolveTableHandleMenuAnchor(
     return null;
   }
 
-  let tableFrom: number;
-  if (requestedSelection.kind === 'row') {
-    if (currentSelection.kind !== 'row' || currentSelection.rowIndex !== requestedSelection.rowIndex) {
-      return null;
-    }
-    tableFrom = currentSelection.tableFrom;
-  } else {
-    if (currentSelection.kind !== 'column' || currentSelection.columnIndex !== requestedSelection.columnIndex) {
-      return null;
-    }
-    tableFrom = currentSelection.tableFrom;
-  }
-
-  // tableFrom is read from current state, not the pointer event's snapshot,
-  // because CodeMirror maps it when edits occur above the table.
-  const widget = view.dom.querySelector<HTMLElement>(
-    `.cm-table-widget[data-table-from="${tableFrom}"]`
+  const anchor = engineWidget.querySelector<HTMLElement>(
+    `.cm-table-scroll > .cm-table-selection-overlay[data-axis="${requestedSelection.kind}"] > .cm-table-axis-active-handle`
   );
-  const table = widget?.querySelector<HTMLTableElement>(
-    '.cm-table-wrapper > .cm-table-scroll table'
-  );
-  const cell =
-    requestedSelection.kind === 'column'
-      ? table?.rows[0]?.cells[requestedSelection.columnIndex]
-      : table?.rows[requestedSelection.rowIndex]?.cells[0];
-  const handleClass =
-    requestedSelection.kind === 'column'
-      ? '.cm-table-column-handle'
-      : '.cm-table-row-handle';
-  const anchor = cell?.querySelector<HTMLElement>(`:scope > ${handleClass}`) ?? null;
-
   return anchor?.isConnected && view.dom.contains(anchor) ? anchor : null;
 }
 

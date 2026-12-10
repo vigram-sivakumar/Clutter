@@ -10,7 +10,7 @@ import type { TableSnapshot } from './tableModel';
 import { attachTableColumnSizing } from './tableColumnSizing';
 import { attachTableHandleOverlay } from '../table/tableHandleOverlay';
 import { createTableSelectionOverlay, positionRangeSelectionOverlay, VISIBLE_CLASS } from '../table/tableSelectionOverlay';
-import type { selectionBounds } from './tableInteraction';
+import { axisSelectionSpan, type selectionBounds } from './tableInteraction';
 import type { OnTableHandleMenuChange } from '../table/tableHandleMenuSync';
 import type { RevealState } from '../highlight/editorRevealHighlight';
 
@@ -175,8 +175,14 @@ export class TableProjection extends WidgetType {
         if (params && notify) controller()?.openHandleMenu(params.selection, notify);
       }, {
         select: (axis, index) => controller()?.selectAxis(from(), axis === 'row' ? { row: index, col: 0 } : { row: 0, col: index }, axis) ?? false,
-        move: (axis, index, to) => controller()?.axisCommand(selection(axis, index),
-          axis === 'row' ? { kind: 'moveRow', from: index, to } : { kind: 'moveColumn', from: index, to }) ?? false,
+        move: (axis, index, to, count = 1) => controller()?.axisCommand(
+          { ...selection(axis, index), ...(count > 1 ? { rangeEnd: index + count - 1 } : {}) },
+          axis === 'row' ? { kind: 'moveRow', from: index, to, count } : { kind: 'moveColumn', from: index, to, count }) ?? false,
+        span: axis => {
+          const current = controller()?.currentAxisSelection();
+          return current?.tableFrom === from() && current.kind === axis ? axisSelectionSpan(current) : null;
+        },
+        resize: (axis, anchor, head) => controller()?.resizeAxis(from(), axis, anchor, head) ?? false,
         activeCell: () => controller()?.currentActiveCell(from()) ?? null,
         selected: axis => {
           const current = controller()?.currentAxisSelection();

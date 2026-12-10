@@ -158,7 +158,7 @@ function createGhostContent(): HTMLElement {
  * so it appears already tracking correctly with no visible jump, as if it
  * had existed since the press.
  */
-export function createColumnDragGhost(wrapper: HTMLElement, table: HTMLTableElement, columnIndex: number, grabClientX: number, currentClientX: number): DragGhost {
+export function createColumnDragGhost(wrapper: HTMLElement, table: HTMLTableElement, columnIndex: number, grabClientX: number, currentClientX: number, count = 1): DragGhost {
   const headerCell = table.rows[0]?.children[columnIndex] as HTMLElement | undefined;
   const cellRect = (headerCell ?? table).getBoundingClientRect();
   const tableRect = table.getBoundingClientRect();
@@ -173,14 +173,16 @@ export function createColumnDragGhost(wrapper: HTMLElement, table: HTMLTableElem
   // this element is always positioned before it's ever visible, so no such
   // gap exists here.
   element.className = 'cm-table-drag-ghost cm-table-drag-ghost--column cm-table-selection-overlay cm-table-selection-overlay-visible';
-  element.style.width = `${cellRect.width}px`;
+  const lastCell = table.rows[0]?.cells[columnIndex + count - 1];
+  element.style.width = `${count === 1 ? cellRect.width : (lastCell?.getBoundingClientRect().right ?? cellRect.right) - cellRect.left}px`;
   element.style.height = `${tableRect.height}px`;
   // Top is set exactly once, here, and never touched again — "NEVER moves
   // vertically" for a column ghost.
   element.style.top = `${tableRect.top - wrapperRectAtCreation.top}px`;
 
   const content = createGhostContent();
-  for (let r = 0; r < table.rows.length; r++) {
+  if (count > 1) fillRangeGhost(content, table, 0, table.rows.length, columnIndex, count);
+  else for (let r = 0; r < table.rows.length; r++) {
     const row = table.rows[r]!;
     const cell = row.children[columnIndex] as HTMLElement | undefined;
     const rowRect = row.getBoundingClientRect();
@@ -211,7 +213,7 @@ export function createColumnDragGhost(wrapper: HTMLElement, table: HTMLTableElem
   const realHandle = headerCell?.querySelector<HTMLElement>(':scope > .cm-table-column-handle');
   const handle = realHandle ? (realHandle.cloneNode(true) as HTMLElement) : document.createElement('div');
   handle.className = 'cm-table-column-handle cm-table-handle-visible';
-  element.appendChild(handle);
+  appendGhostHandle(wrapper, element, handle, 'column');
 
   wrapper.appendChild(element);
 
@@ -225,7 +227,7 @@ export function createColumnDragGhost(wrapper: HTMLElement, table: HTMLTableElem
 }
 
 /** Symmetric to `createColumnDragGhost`, for the row axis — width/left fixed at creation ("NEVER moves horizontally"), height/top track the pointer's own Y. */
-export function createRowDragGhost(wrapper: HTMLElement, table: HTMLTableElement, rowIndex: number, grabClientY: number, currentClientY: number): DragGhost {
+export function createRowDragGhost(wrapper: HTMLElement, table: HTMLTableElement, rowIndex: number, grabClientY: number, currentClientY: number, count = 1): DragGhost {
   const row = table.rows[rowIndex];
   const rowRect = (row ?? table).getBoundingClientRect();
   const tableRect = table.getBoundingClientRect();
@@ -233,13 +235,15 @@ export function createRowDragGhost(wrapper: HTMLElement, table: HTMLTableElement
 
   const element = document.createElement('div');
   element.className = 'cm-table-drag-ghost cm-table-drag-ghost--row cm-table-selection-overlay cm-table-selection-overlay-visible';
-  element.style.height = `${rowRect.height}px`;
+  const lastRow = table.rows[rowIndex + count - 1];
+  element.style.height = `${count === 1 ? rowRect.height : (lastRow?.getBoundingClientRect().bottom ?? rowRect.bottom) - rowRect.top}px`;
   element.style.width = `${tableRect.width}px`;
   element.style.left = `${tableRect.left - wrapperRectAtCreation.left}px`;
 
   const content = createGhostContent();
   const cellCount = row?.children.length ?? 0;
-  for (let c = 0; c < cellCount; c++) {
+  if (count > 1) fillRangeGhost(content, table, rowIndex, count, 0, cellCount);
+  else for (let c = 0; c < cellCount; c++) {
     const cell = row!.children[c] as HTMLElement;
     const cellRect = cell.getBoundingClientRect();
     const ghostCell = buildGhostCell(cell, rowIndex === 0, c === 0);
@@ -257,7 +261,7 @@ export function createRowDragGhost(wrapper: HTMLElement, table: HTMLTableElement
   const realRowHandle = (row?.children[0] as HTMLElement | undefined)?.querySelector<HTMLElement>(':scope > .cm-table-row-handle');
   const handle = realRowHandle ? (realRowHandle.cloneNode(true) as HTMLElement) : document.createElement('div');
   handle.className = 'cm-table-row-handle cm-table-handle-visible';
-  element.appendChild(handle);
+  appendGhostHandle(wrapper, element, handle, 'row');
 
   wrapper.appendChild(element);
 
@@ -268,4 +272,27 @@ export function createRowDragGhost(wrapper: HTMLElement, table: HTMLTableElement
   update(currentClientY, wrapperRectAtCreation);
 
   return { element, update, destroy: () => element.remove() };
+}
+
+/** Project the group in the existing ghost, using actual rendered tracks. */
+function fillRangeGhost(content: HTMLElement, table: HTMLTableElement, firstRow: number, rowCount: number, firstCol: number, colCount: number): void {
+  content.style.display = 'grid';
+  content.style.gridTemplateColumns = Array.from({length: colCount}, (_, c) =>
+    (table.rows[0]?.cells[firstCol + c]?.getBoundingClientRect().width ?? 0) + 'px').join(' ');
+  content.style.gridTemplateRows = Array.from({length: rowCount}, (_, r) =>
+    (table.rows[firstRow + r]?.getBoundingClientRect().height ?? 0) + 'px').join(' ');
+  content.classList.add('cm-table-drag-ghost-range');
+  for (let r = firstRow; r < firstRow + rowCount; r++) {
+    for (let c = firstCol; c < firstCol + colCount; c++) {
+      content.appendChild(buildGhostCell(table.rows[r]?.cells[c], r === 0, c === 0));
+    }
+  }
+}
+function appendGhostHandle(wrapper: HTMLElement, ghost: HTMLElement, fallback: HTMLElement, axis: 'row' | 'column'): void {
+  const shared = wrapper.querySelector<HTMLElement>('.cm-table-scroll > .cm-table-selection-overlay[data-axis] > .cm-table-axis-active-handle');
+  if (!shared) { ghost.appendChild(fallback); return; }
+  ghost.dataset.axis = axis;
+  const clone = shared.cloneNode(true) as HTMLElement;
+  clone.removeAttribute('aria-label');
+  ghost.appendChild(clone);
 }

@@ -228,3 +228,42 @@
   width: 2px;
   transform: translateX(-50%);
 }
+
+/* Only dedicated controls are interactive; the outline stays passive. */
+.cm-table-axis-active-handle, .cm-table-axis-dot {
+  display: none; position: absolute; box-sizing: border-box; z-index: 4; touch-action: none;
+}
+.cm-table-selection-overlay-visible[data-axis] > :is(.cm-table-axis-active-handle, .cm-table-axis-dot) {
+  display: block; pointer-events: auto; visibility: visible;
+}
+.cm-table-axis-active-handle {
+  color: var(--foreground-on-brand); background: var(--border-accent);
+  border-radius: var(--space-4); box-shadow: 0 0 0 3px var(--surface-primary);
+  transform: translate(-50%, -50%); cursor: pointer;
+}
+[data-axis='row'] > .cm-table-axis-active-handle {
+  top: 50%; left: -1px; width: 12px; height: clamp(24px, 50%, 96px);
+}
+[data-axis='column'] > .cm-table-axis-active-handle {
+  top: -1px; left: 50%; width: clamp(30px, 50%, 96px); height: 12px;
+}
+.cm-table-axis-active-glyph {
+  position: absolute; width: 16px; height: 12px; left: 50%; top: 50%;
+  transform: translate(-50%, -50%); pointer-events: none;
+}
+[data-axis='row'] > .cm-table-axis-active-handle .cm-table-axis-active-glyph { transform: translate(-50%, -50%) rotate(90deg); }
+.cm-table-axis-dot { width: 24px; height: 24px; transform: translate(-50%, -50%); }
+.cm-table-axis-dot::after {
+  content: ''; position: absolute; inset: 8px; background: var(--border-accent);
+  border-radius: 50%; box-shadow: 0 0 0 2px var(--surface-primary); pointer-events: none;
+}
+[data-axis='row'] > .cm-table-axis-dot { left: 50%; cursor: ns-resize; }
+[data-axis='row'] > .cm-table-axis-dot-start { top: -1px; }
+[data-axis='row'] > .cm-table-axis-dot-end { top: calc(100% + 1px); }
+[data-axis='column'] > .cm-table-axis-dot { top: 50%; cursor: ew-resize; }
+[data-axis='column'] > .cm-table-axis-dot-start { left: -1px; }
+[data-axis='column'] > .cm-table-axis-dot-end { left: calc(100% + 1px); }
+[data-active-axis='row'] tr.cm-table-row-selected :is(.cm-table-row-handle, .cm-table-row-handle-hit),
+[data-active-axis='column'] th.cm-table-column-selected :is(.cm-table-column-handle, .cm-table-column-handle-hit),
+.cm-table-dragging-active .cm-table-selection-overlay > :is(.cm-table-axis-active-handle, .cm-table-axis-dot) { display: none; }
+.cm-table-drag-ghost > .cm-table-axis-active-handle { display: block; visibility: visible; pointer-events: none; }

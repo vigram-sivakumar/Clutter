@@ -49,7 +49,7 @@ import { TableDragSelection } from './tableDragSelection';
 import type { TableHandleMenuSelection, OnTableHandleMenuChange } from '../table/tableHandleMenuSync';
 
 const parse = (source: string) => sharedMarkdownParser.parse(source);
-const tableControls = 'button, .cm-table-row-handle, .cm-table-column-handle, .cm-table-row-handle-hit, .cm-table-column-handle-hit';
+const tableControls = 'button, .cm-table-row-handle, .cm-table-column-handle, .cm-table-row-handle-hit, .cm-table-column-handle-hit, .cm-table-axis-active-handle, .cm-table-axis-dot';
 
 /** Dependencies of the table editor. */
 export const tableEngineIntegration = Facet.define<{

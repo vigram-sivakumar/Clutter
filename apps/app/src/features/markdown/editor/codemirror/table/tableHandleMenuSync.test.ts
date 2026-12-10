@@ -19,9 +19,9 @@ describe('engine handle menu identity', () => {
   it('resolves row and column handles from the current axis', () => {
     const { view, engine } = mount();
     expect(engine.selectAxis(0, { row: 1, col: 0 }, 'row')).toBe(true);
-    expect(resolveTableHandleMenuAnchor(view, engine.currentAxisSelection())).toBe(view.dom.querySelector('tbody .cm-table-row-handle'));
+    expect(resolveTableHandleMenuAnchor(view, engine.currentAxisSelection())).toBe(view.dom.querySelector('.cm-table-selection-overlay[data-axis="row"] > .cm-table-axis-active-handle'));
     expect(engine.selectAxis(0, { row: 0, col: 1 }, 'column')).toBe(true);
-    expect(resolveTableHandleMenuAnchor(view, engine.currentAxisSelection())).toBe(view.dom.querySelector('thead th:nth-child(2) .cm-table-column-handle'));
+    expect(resolveTableHandleMenuAnchor(view, engine.currentAxisSelection())).toBe(view.dom.querySelector('.cm-table-selection-overlay[data-axis="column"] > .cm-table-axis-active-handle'));
   });
   it('does not resolve a stale axis', () => {
     const { view, engine } = mount();
@@ -33,7 +33,7 @@ describe('engine handle menu identity', () => {
   it('does not resolve a missing live handle', () => {
     const { view, engine } = mount();
     expect(engine.selectAxis(0, { row: 1, col: 0 }, 'row')).toBe(true);
-    view.dom.querySelector('tbody .cm-table-row-handle')!.remove();
+    view.dom.querySelector('.cm-table-axis-active-handle')!.remove();
     expect(resolveTableHandleMenuAnchor(view, engine.currentAxisSelection())).toBeNull();
   });
   it('notifies open and close exactly once and does not close repeatedly', () => {

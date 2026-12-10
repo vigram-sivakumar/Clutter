@@ -90,3 +90,10 @@
   background: var(--surface-layer);
   color: var(--foreground-primary);
 }
+
+.cm-table-drag-ghost .cm-table-drag-ghost-range .cm-table-drag-ghost-cell {
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+}
