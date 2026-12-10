@@ -1,3 +1,4 @@
+import { mediaResourceRequestUrl } from '@shared/helpers/mediaResourceRequestUrl';
 import { Overlay } from '@components/overlay/Overlay';
 import type { VaultResource } from '@core/vault/models/VaultResource';
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
@@ -94,7 +95,7 @@ export function PdfOverlay({
       {resource && url && (
         <PdfViewer
           key={JSON.stringify([resource.id, url, resourceKey])}
-          url={url}
+          url={mediaResourceRequestUrl(url, resourceKey)}
           title={resource.name}
           resourceId={resource.id}
           onArchiveResource={onArchiveResource}

@@ -1,3 +1,4 @@
+import { mediaResourceRequestUrl } from '@shared/helpers/mediaResourceRequestUrl';
 import { markBlockRange } from '../blockRangeSelection';
 import { EditorSelection, type EditorState } from '@codemirror/state';
 import { WidgetType, type EditorView } from '@codemirror/view';
@@ -264,7 +265,7 @@ export class ImageWidget extends WidgetType {
     readonly isEmbed: boolean = false,
     /** Snapshot-only neutral reference: no image request, probe or recovery. */
     readonly referenceOnly: boolean = false,
-    /** Opaque local resource observation identity; never written into Markdown or URLs. */
+    /** Opaque local resource observation identity; never written into Markdown or copied references. */
     readonly resourceKey?: string
   ) {
     super();
@@ -777,7 +778,7 @@ export class ImageWidget extends WidgetType {
     };
     probe.addEventListener('load', loaded, { once: true, signal });
     probe.addEventListener('error', failed, { once: true, signal });
-    probe.src = this.url;
+    probe.src = mediaResourceRequestUrl(this.url, this.resourceKey);
   }
 
   private renderBroken(container: HTMLElement, view: EditorView, signal: AbortSignal): HTMLElement {
@@ -880,7 +881,7 @@ export class ImageWidget extends WidgetType {
     };
     probe.addEventListener('load', loaded, { once: true, signal });
     probe.addEventListener('error', failed, { once: true, signal });
-    probe.src = this.url;
+    probe.src = mediaResourceRequestUrl(this.url, this.resourceKey);
   }
 
   /**

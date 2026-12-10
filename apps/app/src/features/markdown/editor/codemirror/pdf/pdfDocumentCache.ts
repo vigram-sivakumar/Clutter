@@ -1,3 +1,4 @@
+import { mediaResourceRequestUrl } from '@shared/helpers/mediaResourceRequestUrl';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { openPdfDocument, type PdfLoadingHandle } from '@features/pdf/pdfWorker';
 
@@ -82,7 +83,7 @@ export function createPdfDocumentCache(idleLimit = DEFAULT_IDLE_PDF_DOCUMENT_LIM
         entry = undefined;
       }
       if (!entry) {
-        const handle = openPdfDocument(url);
+        const handle = openPdfDocument(mediaResourceRequestUrl(url, resourceKey));
         const created: Entry = { url, resourceKey, handle, users: 0, retired: false, destroyed: false };
         current.set(url, created);
         entries.add(created);

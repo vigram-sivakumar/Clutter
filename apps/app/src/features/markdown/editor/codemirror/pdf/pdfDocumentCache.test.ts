@@ -196,3 +196,26 @@ describe('bounded idle PDF residency', () => {
     }
   });
 });
+
+
+describe('PDF native asset transport', () => {
+  it('changes only the request query across resource observations and shares equal generations', () => {
+    const promise = new Promise(() => {});
+    mock.open.mockReturnValue({ promise, destroy: mock.destroy });
+    const cache = createPdfDocumentCache();
+    const url = 'asset://localhost/%2Fvault%2Fa%23b%3F.pdf';
+    const first = cache.acquire(url, 'r:0');
+    const duplicate = cache.acquire(url, 'r:0');
+    expect(first.promise).toBe(duplicate.promise);
+    const second = cache.acquire(url, 'r:1');
+    expect(mock.open.mock.calls.map(([request]) => request)).toEqual([
+      url + '?clutter_media_revision=r%3A0',
+      url + '?clutter_media_revision=r%3A1',
+    ]);
+    first.release();
+    duplicate.release();
+    second.release();
+    cache.destroyAll();
+    expect(mock.destroy).toHaveBeenCalledTimes(2);
+  });
+});

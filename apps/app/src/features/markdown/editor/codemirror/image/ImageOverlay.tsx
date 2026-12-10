@@ -1,3 +1,4 @@
+import { mediaResourceRequestUrl } from '@shared/helpers/mediaResourceRequestUrl';
 import { createPortal } from 'react-dom';
 
 import type { PickerListItem } from '@components/picker-list/PickerList.types';
@@ -167,7 +168,7 @@ export function ImageOverlay({
         <div className="image-overlay__frame">
           <img
             key={JSON.stringify([image.url, image.resourceKey])}
-            src={image.url}
+            src={mediaResourceRequestUrl(image.url, image.resourceKey)}
             alt={image.alt}
             className="image-overlay__img"
           />
