@@ -70,3 +70,28 @@ export function matchStraightLabeledDivider(text: string): string | null {
   const label = trimmed.slice(prefix.length, trimmed.length - suffix.length).trim();
   return label.length > 0 ? label : null;
 }
+
+/** Exact parsed divider identities. The native rule is always bare. */
+export const DIVIDER_NODE_NAMES = [
+  'HorizontalRule', 'LabeledHorizontalRule', 'WavyHorizontalRule', 'DoubleHorizontalRule', 'DottedHorizontalRule',
+] as const;
+type DividerNodeName = typeof DIVIDER_NODE_NAMES[number];
+const dividerNames: ReadonlySet<string> = new Set(DIVIDER_NODE_NAMES);
+export function isDividerNode(name: string): name is DividerNodeName {
+  return dividerNames.has(name);
+}
+
+export function canCarryDividerLabel(name: string): boolean {
+  return isDividerNode(name) && name !== 'HorizontalRule';
+}
+
+/** Read label text from the exact parsed occurrence using the grammar matchers. */
+export function dividerLabelForNode(name: string, raw: string): string | null {
+  switch (name) {
+    case 'LabeledHorizontalRule': return matchStraightLabeledDivider(raw);
+    case 'WavyHorizontalRule': return matchWrappedDivider(raw, '~')?.label ?? null;
+    case 'DoubleHorizontalRule': return matchWrappedDivider(raw, '=')?.label ?? null;
+    case 'DottedHorizontalRule': return matchWrappedDivider(raw, '.')?.label ?? null;
+    default: return null;
+  }
+}

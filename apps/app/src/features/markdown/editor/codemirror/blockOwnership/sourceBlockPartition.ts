@@ -1,3 +1,5 @@
+import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
+import { DIVIDER_NODE_NAMES } from '@core/vault/ingest/grammar/dividerLabelMatch';
 import { HEADING_NODE_NAMES } from '@core/vault/ingest/grammar/headingNodes';
 import { syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
@@ -6,8 +8,7 @@ import { ownedListEndLine, sourceLineBoundaries, type SourceLineBoundaries } fro
 
 const ROOT_KIND_NAMES = [
   'Paragraph', ...HEADING_NODE_NAMES, 'Blockquote', 'ClutterQuote', 'FencedCode',
-  'CodeBlock', 'HorizontalRule', 'LabeledHorizontalRule',
-  'WavyHorizontalRule', 'DoubleHorizontalRule', 'DottedHorizontalRule',
+  'CodeBlock', ...DIVIDER_NODE_NAMES,
   'Table', 'EmojiList', 'HTMLBlock', 'LinkReference', 'ListItem',
 ] as const;
 type ParsedRootBlockKind = typeof ROOT_KIND_NAMES[number];
@@ -124,7 +125,7 @@ function buildSemanticBlocks(state: EditorState, root: SyntaxNode): readonly Sem
     return appendText(owned + 1, last, facts);
   }
   for (let node = root.firstChild; node; node = node.nextSibling) {
-    if (node.name === 'BulletList' || node.name === 'OrderedList' || node.name === 'EmojiList') {
+    if (isListContainerNode(node.name)) {
       // Each top-level item owns its continuation and descendants.
       // Never independently include a nested item inside that range.
       let count = 0;

@@ -24,7 +24,7 @@ import { resolveImagePresentation, resolvePdfPresentation } from '../mediaPresen
 import { getEmbedMarkerRanges, scanEmbed } from '../../../../../core/vault/ingest/grammar/embedScanner';
 import { findEmbedAt } from './embedEngagement';
 import { concealedMediaProjection, pendingMediaSource } from '../blockRangeSelection';
-import { isStandaloneEmbed } from './embedBlockBoundaries';
+import { allowsEmbedBlockPresentation } from '../mediaPresentation/embedBlockPresentation';
 import { embedCompletionHistory } from './insertedEmbedEffects';
 import {
   embedObjectSelectionField,
@@ -322,7 +322,7 @@ function buildDecorations(
         // Legacy mixed lines remain real editable source, not a block
         // widget pretending to own only part of a CM6 line. Reading never
         // rewrites the note. Read-only projections retain their display.
-        if (!view.state.readOnly && !isStandaloneEmbed(view.state, node)) {
+        if (!allowsEmbedBlockPresentation(view.state, node)) {
           ranges.push(...markerRanges);
           return;
         }
@@ -731,7 +731,7 @@ export function embedLivePreview(options: EmbedLivePreviewOptions): Extension {
   return Prec.high([imageUiStateField, mediaResizeLifetime, embedObjectSelectionField, embedCompletionHistory, embedObjectSelectionKeymap(), plugin, atomic,
     concealedMediaProjection.of((state, node) => {
       const match = embedSourceMatch(state, node);
-      if (!match || (!state.readOnly && !isStandaloneEmbed(state, node))) return false;
+      if (!match || !allowsEmbedBlockPresentation(state, node)) return false;
       const ui = getImageUiState(state, node.from, node.to);
       if (ui.revealed || pendingMediaSource(state, node, ui)) return false;
       const target = resolveEmbedMediaTarget(options, match);

@@ -1,3 +1,5 @@
+import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
+import { LIST_CONTAINER_NODE_NAMES, isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { headingNodeLevel, isAtxHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
@@ -48,8 +50,7 @@ export type SeparatorHeight =
  * Node names that group their own content tightly (6px) rather than at
  * normal document-level spacing (12px).
  */
-const LIST_NODE_NAMES = new Set(['BulletList', 'OrderedList', 'EmojiList']);
-const GROUPING_NODE_NAMES = new Set([...LIST_NODE_NAMES, ...QUOTE_NODE_NAMES]);
+const GROUPING_NODE_NAMES = new Set([...LIST_CONTAINER_NODE_NAMES, ...QUOTE_NODE_NAMES]);
 
 /**
  * Node names whose own interior gets zero spacing from this system —
@@ -185,7 +186,7 @@ function isGenuinelyGrouped(
       isOwnMarkerLine(state, prevPos, ancestorNode)
     );
   }
-  if (LIST_NODE_NAMES.has(ancestorNode.name)) {
+  if (isListContainerNode(ancestorNode.name)) {
     // Find the item belonging to this exact list, not simply the
     // innermost item (which may be nested). The shared protected
     // endpoint excludes a lazy suffix even when partly indented.
@@ -261,7 +262,7 @@ function listFamilyMembership(state: EditorState, pos: number): SyntaxNode | nul
   const node = syntaxTree(state).resolveInner(pos, 1);
   const blank = state.doc.lineAt(pos).text.trim() === '';
   for (let ancestor: SyntaxNode | null = node; ancestor; ancestor = ancestor.parent) {
-    if (LIST_NODE_NAMES.has(ancestor.name)) {
+    if (isListContainerNode(ancestor.name)) {
       return (blank || isOwnMarkerLine(state, pos, ancestor)) &&
         isGenuinelyGrouped(state, pos, pos, ancestor) ? ancestor : null;
     }
@@ -269,8 +270,8 @@ function listFamilyMembership(state: EditorState, pos: number): SyntaxNode | nul
   if (!blank) return null;
   const before = node.childBefore(pos);
   const after = node.childAfter(pos);
-  return before && after && LIST_NODE_NAMES.has(before.name) &&
-    LIST_NODE_NAMES.has(after.name) ? before : null;
+  return before && after && isListContainerNode(before.name) &&
+    isListContainerNode(after.name) ? before : null;
 }
 
 /** A real marker-to-marker exit from a deeper list nesting level. Use
@@ -284,8 +285,8 @@ function listDedent(
   prevChain: readonly SyntaxNode[],
   chain: readonly SyntaxNode[]
 ): boolean {
-  const previousLists = prevChain.filter(node => LIST_NODE_NAMES.has(node.name));
-  const nextLists = chain.filter(node => LIST_NODE_NAMES.has(node.name));
+  const previousLists = prevChain.filter(node => isListContainerNode(node.name));
+  const nextLists = chain.filter(node => isListContainerNode(node.name));
   const previous = previousLists[0];
   const next = nextLists[0];
   return previous !== undefined && next !== undefined &&
@@ -332,17 +333,7 @@ function headingEntryHeight(
   return null;
 }
 
-/**
- * Every horizontal-rule node: native `---`/`***`/`___` plus Clutter's wavy, double, dotted and labeled
- * variants (see `hr/horizontalRuleDecoration.ts`).
- */
-const HORIZONTAL_RULE_NODE_NAMES: ReadonlySet<string> = new Set([
-  'HorizontalRule',
-  'WavyHorizontalRule',
-  'DoubleHorizontalRule',
-  'DottedHorizontalRule',
-  'LabeledHorizontalRule',
-]);
+
 
 /**
  * Whether `pos` is on a document-level horizontal rule (a direct child of the document, so a rule inside a
@@ -351,7 +342,7 @@ const HORIZONTAL_RULE_NODE_NAMES: ReadonlySet<string> = new Set([
 function isOnHorizontalRule(state: EditorState, pos: number): boolean {
   const node = syntaxTree(state).resolveInner(pos, 1);
   return (
-    HORIZONTAL_RULE_NODE_NAMES.has(node.name) &&
+    isDividerNode(node.name) &&
     node.parent?.name === 'Document' &&
     state.doc.lineAt(node.from).from === state.doc.lineAt(pos).from
   );

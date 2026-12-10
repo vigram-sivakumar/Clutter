@@ -1,3 +1,4 @@
+import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { headingNodeLevel } from '@core/vault/ingest/grammar/headingNodes';
 import { createElement, type ReactNode } from 'react';
 import type { SyntaxNode } from '@lezer/common';
@@ -53,7 +54,6 @@ const DIVIDER_VARIANTS: Readonly<Record<string, string>> = {
   LabeledHorizontalRule: 'labeled',
 };
 
-const LIST_NODE_NAMES: ReadonlySet<string> = new Set(['BulletList', 'OrderedList', 'EmojiList']);
 
 type CellAlignment = 'left' | 'center' | 'right' | undefined;
 
@@ -255,7 +255,7 @@ function renderBlock(node: SyntaxNode, ctx: BlockContext, key: number): ReactNod
     return createElement(`h${level}`, { key, className: 'markdown-blocks__heading' }, renderInline(node, ctx));
   }
 
-  if (LIST_NODE_NAMES.has(node.name)) {
+  if (isListContainerNode(node.name)) {
     return renderList(node, ctx, key);
   }
 

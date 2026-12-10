@@ -1,3 +1,4 @@
+import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { ensureSyntaxTree, language } from '@codemirror/language';
 import { EditorState, type ChangeSet, type Extension, type Line } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
@@ -25,7 +26,6 @@ interface BoundaryEdit {
   insert: string;
 }
 
-const LIST_CONTAINERS = new Set(['BulletList', 'OrderedList', 'EmojiList']);
 
 /** Resolve the one physical-line policy from actual block/container ancestry.
  * List ancestry alone does not imply visual ownership. Inline formatting,
@@ -63,7 +63,7 @@ function linePolicy(state: EditorState, node: SyntaxNode, line: Line): LinePolic
     if (isListItemNode(ancestor.name)) {
       const marker = listItemMarker(ancestor);
       const container = ancestor.parent;
-      if (!marker || !container || !LIST_CONTAINERS.has(container.name)) return null;
+      if (!marker || !container || !isListContainerNode(container.name)) return null;
       const markerLine = state.doc.lineAt(marker.from);
       enclosingListEnd = Math.max(enclosingListEnd, ancestor.to);
       if (lineOwnsListIndent(state, ancestor, line)) {

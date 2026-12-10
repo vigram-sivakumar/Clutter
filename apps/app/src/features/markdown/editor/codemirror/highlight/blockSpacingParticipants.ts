@@ -1,5 +1,5 @@
 import type { EditorState } from '@codemirror/state';
-import { isStandaloneEmbed } from '../embed/embedBlockBoundaries';
+import { allowsEmbedBlockPresentation } from '../mediaPresentation/embedBlockPresentation';
 import { embedAsWikiLinkPresentation } from '../wikilink/wikiLinkDecorations';
 
 /**
@@ -27,5 +27,5 @@ const BLOCK_SPACING_PARTICIPANTS: ReadonlySet<string> = new Set(['Image', 'Embed
 export function isBlockSpacingParticipant(state: EditorState, node: { readonly name: string; readonly from: number; readonly to: number }): boolean {
   return BLOCK_SPACING_PARTICIPANTS.has(node.name) &&
     !(node.name === 'Embed' && (state.facet(embedAsWikiLinkPresentation) ||
-      (!state.readOnly && !isStandaloneEmbed(state, node))));
+      !allowsEmbedBlockPresentation(state, node)));
 }

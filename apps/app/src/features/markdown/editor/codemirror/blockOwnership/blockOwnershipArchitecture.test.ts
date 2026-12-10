@@ -25,6 +25,21 @@ describe('document block ownership layering', () => {
     }
   });
 
+  it('shares list and divider node facts and embed presentation eligibility', () => {
+    for (const path of ['./sourceBlockPartition.ts', './sourceLineBoundaries.ts',
+      '../highlight/separatorScope.ts', '../embed/embedBlockBoundaries.ts']) {
+      expect(code(path)).toContain('isListContainerNode(');
+    }
+    expect(code('./sourceBlockPartition.ts')).toContain('...DIVIDER_NODE_NAMES');
+    expect(code('../highlight/separatorScope.ts')).toContain('isDividerNode(node.name)');
+    expect(code('../hr/horizontalRuleDecoration.ts')).toContain('dividerLabelForNode(');
+    expect(code('../highlight/blockSpacingParticipants.ts')).toContain('allowsEmbedBlockPresentation(state, node)');
+    expect(code('../embed/embedLivePreview.ts')).toContain('allowsEmbedBlockPresentation(view.state, node)');
+    expect(code('../embed/embedLivePreview.ts')).toContain('allowsEmbedBlockPresentation(state, node)');
+    expect(code('../mediaPresentation/embedBlockPresentation.ts')).toContain('blockOwnership/standaloneMediaSource');
+    expect(code('../highlight/blockSpacingParticipants.ts')).toContain('state.facet(embedAsWikiLinkPresentation)');
+  });
+
   it('shares exact heading identity and levels without sharing surface-specific policies', () => {
     for (const path of ['./sourceBlockPartition.ts', '../highlight/headingMarkerDecoration.ts',
       '../highlight/inlineLivePreviewRegion.ts', '../highlight/separatorScope.ts',

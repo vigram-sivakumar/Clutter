@@ -3,7 +3,7 @@ import type { EditorState, Extension } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type PluginValue, type ViewUpdate } from '@codemirror/view';
 
 import { DividerLabelWidget, type DividerKind } from './DividerLabelWidget';
-import { matchStraightLabeledDivider, matchWrappedDivider } from '../../../../../core/vault/ingest/grammar/dividerLabelMatch';
+import { dividerLabelForNode } from '../../../../../core/vault/ingest/grammar/dividerLabelMatch';
 import { isPhysicalLineEngaged } from '../highlight/liveMarkEngagement';
 
 /**
@@ -59,11 +59,7 @@ const DIVIDER_KIND_BY_NODE: Readonly<Record<string, DividerKind>> = {
   DottedHorizontalRule: 'dotted',
 };
 
-const WRAPPED_CHAR_BY_NODE: Readonly<Partial<Record<string, string>>> = {
-  WavyHorizontalRule: '~',
-  DoubleHorizontalRule: '=',
-  DottedHorizontalRule: '.',
-};
+
 
 const labeledLineDeco = Decoration.line({ class: 'cm-hr-labeled-line' });
 
@@ -76,14 +72,7 @@ const labeledLineDeco = Decoration.line({ class: 'cm-hr-labeled-line' });
  * node only exists where the same matcher already succeeded at parse time.
  */
 function extractLabel(state: EditorState, nodeName: string, from: number, to: number): string | null {
-  if (nodeName === 'LabeledHorizontalRule') {
-    return matchStraightLabeledDivider(state.sliceDoc(from, to));
-  }
-  const char = WRAPPED_CHAR_BY_NODE[nodeName];
-  if (!char) {
-    return null;
-  }
-  return matchWrappedDivider(state.sliceDoc(from, to), char)?.label ?? null;
+  return dividerLabelForNode(nodeName, state.sliceDoc(from, to));
 }
 
 /**

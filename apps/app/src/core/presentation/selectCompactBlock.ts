@@ -1,7 +1,8 @@
+import { isListContainerNode } from '../vault/ingest/grammar/listNodes';
 import { HEADING_NODE_NAMES } from '../vault/ingest/grammar/headingNodes';
 import type { SyntaxNode } from '@lezer/common';
 
-import { matchStraightLabeledDivider, matchWrappedDivider } from '../vault/ingest/grammar/dividerLabelMatch';
+import { canCarryDividerLabel, dividerLabelForNode } from '../vault/ingest/grammar/dividerLabelMatch';
 import { sharedMarkdownParser } from './sharedMarkdownParser';
 
 /**
@@ -53,14 +54,8 @@ import { sharedMarkdownParser } from './sharedMarkdownParser';
 
 const LEAF_BLOCK_NODE_NAMES: ReadonlySet<string> = new Set(['Paragraph', 'Blockquote', 'ClutterQuote', ...HEADING_NODE_NAMES]);
 
-const LIST_LIKE_NODE_NAMES: ReadonlySet<string> = new Set(['BulletList', 'OrderedList', 'EmojiList']);
 
-/** The wrap character each Clutter divider variant that can carry a label uses — see `dividerLabelMatch.ts`. */
-const WRAPPED_DIVIDER_CHAR: Readonly<Record<string, string>> = {
-  WavyHorizontalRule: '~',
-  DoubleHorizontalRule: '=',
-  DottedHorizontalRule: '.',
-};
+
 
 /**
  * Pure structural markers — a heading's `#` run, a blockquote's `>`, a
@@ -120,15 +115,7 @@ function isMeaningfulLeafBlock(node: SyntaxNode, text: string): boolean {
  * `findMeaningfulTopLevelBlock`'s default "skip" branch instead.
  */
 export function dividerLabelText(node: SyntaxNode, text: string): string | null {
-  const raw = text.slice(node.from, node.to);
-  const wrapChar = WRAPPED_DIVIDER_CHAR[node.name];
-  if (wrapChar) {
-    return matchWrappedDivider(raw, wrapChar)?.label ?? null;
-  }
-  if (node.name === 'LabeledHorizontalRule') {
-    return matchStraightLabeledDivider(raw);
-  }
-  return null;
+  return dividerLabelForNode(node.name, text.slice(node.from, node.to));
 }
 
 /** A selected block, ready for either span- or plain-text extraction. */
@@ -168,7 +155,7 @@ function findMeaningfulTopLevelBlock(topNode: SyntaxNode, text: string): Compact
       continue;
     }
 
-    if (LIST_LIKE_NODE_NAMES.has(node.name)) {
+    if (isListContainerNode(node.name)) {
       const item = firstMeaningfulListItem(node, text);
       if (item) {
         return { node: item, dividerLabel: null, contentFrom: item.from };
@@ -176,7 +163,7 @@ function findMeaningfulTopLevelBlock(topNode: SyntaxNode, text: string): Compact
       continue;
     }
 
-    if (node.name in WRAPPED_DIVIDER_CHAR || node.name === 'LabeledHorizontalRule') {
+    if (canCarryDividerLabel(node.name)) {
       const label = dividerLabelText(node, text);
       if (label !== null) {
         return { node, dividerLabel: label, contentFrom: node.from };

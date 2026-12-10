@@ -1,3 +1,4 @@
+import { isListContainerNode } from '@core/vault/ingest/grammar/listNodes';
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
@@ -32,7 +33,7 @@ export function sourceLineBoundaries(state: EditorState, owner: SyntaxNode): Sou
     // prose. Descend to actual protected syntax instead of marking the
     // entire nested list's parser extent as an indivisible join.
     if (node.name === 'Paragraph' || node.name === 'Task' || node.name === 'ListItem' ||
-        node.name === 'BulletList' || node.name === 'OrderedList' || node.name === 'EmojiList') {
+        isListContainerNode(node.name)) {
       for (let child = node.firstChild; child; child = child.nextSibling) visit(child);
       return;
     }
