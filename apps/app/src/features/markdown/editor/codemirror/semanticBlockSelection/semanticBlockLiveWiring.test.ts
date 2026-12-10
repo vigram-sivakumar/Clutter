@@ -548,6 +548,7 @@ describe('atomic entrypoint interaction parity', () => {
     }), 'editor')).toBe(true);
     expect(requests).toEqual([key === 'Enter']);
     expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.hasFocus).toBe(key === 'Enter');
     expect(view.state.selection.main.head).toBe(expected);
     expect(view.state.doc.toString()).toBe(doc);
     expect(undoDepth(view.state)).toBe(0);
@@ -563,6 +564,7 @@ describe('atomic entrypoint interaction parity', () => {
     expect(press(view, 'Escape')).toBe(true);
     expect(view.state.selection.main.head).toBe(to + 1);
     expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.hasFocus).toBe(false);
     expect(view.state.doc.toString()).toBe(doc);
     expect(undoDepth(view.state)).toBe(0);
   });
@@ -591,6 +593,7 @@ describe('atomic entrypoint interaction parity', () => {
     expect(view.state.doc.toString()).toBe(embed + '\n');
     expect(view.state.selection.main.head).toBe(embed.length + 1);
     expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.hasFocus).toBe(false);
   });
   it('preserves table creation bookmark identity when composing a selection-only correction', () => {
     const state = EditorState.create({ doc: 'Text' });
