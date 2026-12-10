@@ -3,15 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { pageContentNeedsScroll, updatePageScrollClearance } from './usePageScrollClearance';
 
 describe('shared page scroll stop', () => {
-  it('activates only when content crosses the bottom 48px', () => {
-    expect(pageContentNeedsScroll(400, 600, 48)).toBe(false);
-    expect(pageContentNeedsScroll(552, 600, 48)).toBe(false);
-    expect(pageContentNeedsScroll(553, 600, 48)).toBe(true);
-    expect(pageContentNeedsScroll(700, 600, 48)).toBe(true);
+  it('activates only when content crosses the bottom 96px', () => {
+    expect(pageContentNeedsScroll(400, 600, 96)).toBe(false);
+    expect(pageContentNeedsScroll(504, 600, 96)).toBe(false);
+    expect(pageContentNeedsScroll(505, 600, 96)).toBe(true);
+    expect(pageContentNeedsScroll(700, 600, 96)).toBe(true);
   });
 
   it('ignores subpixel rounding at the fitted boundary', () => {
-    expect(pageContentNeedsScroll(552.2, 600, 48)).toBe(false);
+    expect(pageContentNeedsScroll(504.2, 600, 96)).toBe(false);
   });
 
   it('measures content independently of scrolling and tail, and clears on shrink', () => {
@@ -19,12 +19,12 @@ describe('shared page scroll stop', () => {
     const body = document.createElement('main');
     body.className = 'page__body';
     scroller.append(body);
-    scroller.style.setProperty('--page-scroll-threshold', '48px');
+    scroller.style.setProperty('--page-scroll-threshold', '96px');
     document.body.append(scroller);
     try {
       Object.defineProperty(scroller, 'clientHeight', { value: 600 });
       Object.defineProperty(scroller, 'scrollHeight', { value: 1200 });
-      let end = 560;
+      let end = 550;
       scroller.getBoundingClientRect = () => new DOMRect(0, 100, 400, 600);
       body.getBoundingClientRect = () => new DOMRect(0, 100 - scroller.scrollTop, 400, end);
 

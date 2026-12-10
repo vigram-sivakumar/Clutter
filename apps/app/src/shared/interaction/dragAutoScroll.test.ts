@@ -19,17 +19,17 @@ describe('autoScrollSpeed', () => {
   it('starts at 480px/s and reaches 1440px/s before either usable edge', () => {
     expect(AUTO_SCROLL_MIN_SPEED).toBe(480);
     expect(AUTO_SCROLL_MAX_ZONE_PX).toBe(24);
-    for (const [distance, speed] of [[96,0],[95,493.3333333333333],[72,800],[48,1120],[24,1440],[0,1440],[-24,1440]] as const) {
+    for (const [distance, speed] of [[48,0],[47,520],[36,960],[24,1440],[0,1440],[-24,1440]] as const) {
       expect(autoScrollSpeed({x:100,y:RECT.bottom-distance},RECT)).toBeCloseTo(speed);
       expect(autoScrollSpeed({x:100,y:RECT.top+distance},RECT)).toBeCloseTo(speed === 0 ? 0 : -speed);
     }
   });
-  it('activates within 96px of either edge, retaining the existing speed cap', () => {
-    expect(AUTO_SCROLL_EDGE_ZONE_PX).toBe(96);
-    expect(autoScrollSpeed({ x: 100, y: 404 }, RECT)).toBe(0);
-    expect(autoScrollSpeed({ x: 100, y: 405 }, RECT)).toBeGreaterThan(0);
-    expect(autoScrollSpeed({ x: 100, y: 420 }, RECT)).toBeGreaterThan(0);
-    expect(autoScrollSpeed({ x: 100, y: 180 }, RECT)).toBeLessThan(0);
+  it('activates within 48px of either edge, retaining the existing speed cap', () => {
+    expect(AUTO_SCROLL_EDGE_ZONE_PX).toBe(48);
+    expect(autoScrollSpeed({ x: 100, y: 452 }, RECT)).toBe(0);
+    expect(autoScrollSpeed({ x: 100, y: 453 }, RECT)).toBeGreaterThan(0);
+    expect(autoScrollSpeed({ x: 100, y: 470 }, RECT)).toBeGreaterThan(0);
+    expect(autoScrollSpeed({ x: 100, y: 130 }, RECT)).toBeLessThan(0);
     expect(autoScrollSpeed({ x: 100, y: 500 }, RECT)).toBe(1440);
   });
 
@@ -47,7 +47,7 @@ describe('autoScrollSpeed', () => {
   it('speeds up the closer the pointer is to the edge, up to a maximum that holds beyond it', () => {
     const at = (y: number) => autoScrollSpeed({ x: 100, y }, RECT);
     expect(at(490)).toBe(at(476));
-    expect(at(476)).toBeGreaterThan(at(450));
+    expect(at(476)).toBeGreaterThan(at(460));
     expect(at(500)).toBe(AUTO_SCROLL_MAX_SPEED);
     expect(at(900)).toBe(AUTO_SCROLL_MAX_SPEED);
     expect(autoScrollSpeed({ x: 100, y: -300 }, RECT)).toBe(-AUTO_SCROLL_MAX_SPEED);
@@ -246,7 +246,7 @@ describe('fade-aware shared drag scroll', () => {
     scroller.style.setProperty('--scroll-viewport-bottom-inset', '48px');
     scroller.getBoundingClientRect = () => ({ ...RECT, x: 0, y: 100, width: 260, height: 400, toJSON: () => ({}) });
     const onScrolled = vi.fn();
-    const loop = createDragAutoScroller(scroller, () => ({x:100,y:380}), onScrolled);
+    const loop = createDragAutoScroller(scroller, () => ({x:100,y:420}), onScrolled);
     try { loop.poke(); vi.advanceTimersByTime(17); expect(scroller.scrollTop).toBeGreaterThan(0); expect(onScrolled).toHaveBeenCalled(); }
     finally { loop.stop(); vi.useRealTimers(); }
   });

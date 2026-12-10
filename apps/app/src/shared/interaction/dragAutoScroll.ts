@@ -3,7 +3,7 @@ import {findVerticalScrollOwner,visibleUsableScrollBounds} from './scrollViewpor
 import type {ScrollViewportBounds} from './scrollViewportBounds';
 import {createDragFrameLoop,NOMINAL_FRAME_MS} from './dragFrameLoop';
 export const findScrollContainer = (from:HTMLElement):HTMLElement|null => findVerticalScrollOwner(from);
-export const AUTO_SCROLL_EDGE_ZONE_PX=96;
+export const AUTO_SCROLL_EDGE_ZONE_PX=48;
 export const AUTO_SCROLL_MAX_ZONE_PX=24;
 /** CSS pixels per second, independent of refresh rate. */
 export const AUTO_SCROLL_MIN_SPEED=480;

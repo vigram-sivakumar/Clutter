@@ -76,7 +76,7 @@
      above) — it must never also become a horizontal one. */
   overflow-x: hidden;
   /* Reserve 96px before enabling extra trailing scroll clearance. */
-  --page-scroll-threshold: var(--space-48);
+  --page-scroll-threshold: var(--space-96);
   --page-scroll-clearance: var(--page-scroll-threshold);
   --page-content-gap: var(--space-32);
   gap: var(--page-content-gap);
