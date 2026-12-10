@@ -134,3 +134,27 @@ describe('table creation preserves neighbouring editable blank runs', () => {
     expect(plan.expected).toBe('\n' + table + '\n');
   });
 });
+
+
+describe('terminal writing line role', () => {
+  it.each(['![[Note]]', '![[file.pdf]]', '![Photo](https://example.com/a.jpg)', table, '~~~\nCode\n~~~'])(
+    'reserves only the final blank after %s without changing the source', atom => {
+      const source = atom + '\n\n\n';
+      const state = parsed(source);
+      const roles = sourceBoundaryRoles(state)!;
+      expect(roles.terminal).toBe(roles.raw[roles.raw.length - 1]);
+      expect(roles.editable).toContain(roles.terminal);
+      expect(roles.selectable).toEqual(roles.editable.slice(0, -1));
+      expect(roles.selectable.filter(unit => unit.kind === 'BlankLine')).toHaveLength(2);
+      expect(state.doc.toString()).toBe(source);
+      const typed = parsed(source + 'Text');
+      expect(sourceBoundaryRoles(typed)?.terminal).toBeNull();
+      expect(sourceBoundaryRoles(typed)?.selectable).toBe(sourceBoundaryRoles(typed)?.editable);
+    });
+  it.each(['', 'Text\n\n', '~~~\nUnfinished\n', '![[Note]]'])(
+    'does not reserve an absent or ordinary trailing line in %s', source => {
+      const roles = sourceBoundaryRoles(parsed(source))!;
+      expect(roles.terminal).toBeNull();
+      expect(roles.selectable).toBe(roles.editable);
+    });
+});
