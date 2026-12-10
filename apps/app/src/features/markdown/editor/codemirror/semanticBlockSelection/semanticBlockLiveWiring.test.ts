@@ -117,6 +117,69 @@ describe('semantic block selection production wiring', () => {
     expect(redo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe('One\n\n\nThree');
   });
+  it('admits an exact proven disjoint selection before the replay reaches view listeners', () => {
+    const doc = 'First\nSecond\nThird\nFourth';
+    const view = mount(doc);
+    expect(applySemanticSelection(view, EditorSelection.create([
+      EditorSelection.range(5, 0),
+      EditorSelection.range(13, 18),
+    ], 0))).toBe(true);
+    const selected = view.state.selection;
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe('Second\nFourth');
+    expect(undo({ state: view.state, dispatch: replay => {
+      expect(replay.newSelection.eq(selected)).toBe(true);
+      expect(inSemanticBlockMode(replay.state)).toBe(true);
+      view.update([replay]);
+    } })).toBe(true);
+    expect(view.state.selection.eq(selected)).toBe(true);
+    expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+    expect(redo(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undo(view)).toBe(true);
+    expect(view.state.selection.eq(selected)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+
+  it.each([false, true])('repairs a concealed embed history caret while retaining intentional source editing (revealed=%s)', revealed => {
+    const embed = '![[Missing]]';
+    const doc = 'Before\n' + embed + '\nAfter';
+    const view = mount(doc);
+    const from = doc.indexOf(embed);
+    const caret = from + 3;
+    view.dispatch({ selection: { anchor: caret }, effects: setImageUiState.of({
+      pos: from, to: from + embed.length, state: { ...DEFAULT_IMAGE_UI_STATE, revealed: true },
+    }) });
+    view.dispatch({ changes: { from: caret, to: caret + 1, insert: 'X' },
+      selection: { anchor: caret + 1 }, userEvent: 'input.type' });
+    if (!revealed) view.dispatch({ selection: { anchor: view.state.doc.length } });
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(safeTextPosition(view.state, view.state.selection.main.head)).toBe(true);
+    if (revealed) {
+      expect(getImageUiState(view.state, from, from + embed.length).revealed).toBe(true);
+      expect(view.state.selection.main.head).toBe(caret);
+    } else {
+      expect(getImageUiState(view.state, from, from + embed.length).revealed).toBe(false);
+      expect(view.state.selection.main.head < from || view.state.selection.main.head > from + embed.length).toBe(true);
+    }
+    expect(undoDepth(view.state)).toBe(0);
+    expect(redoDepth(view.state)).toBe(1);
+  });
+
+  it('does not promote native whole-paragraph history selection without semantic proof', () => {
+    const view = mount('First\nSecond');
+    const selection = EditorSelection.single(0, 5);
+    view.dispatch({ selection });
+    view.dispatch({ changes: { from: 0, to: 5, insert: 'Other' },
+      selection: { anchor: 5 }, userEvent: 'input.type' });
+    expect(undo(view)).toBe(true);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.dom.dataset.semanticBlockPaint).toBe('native');
+  });
   it('restores semantic history when a passive bookkeeping transaction follows replay in a batch', () => {
     const view = mount('One\n\nTwo\n\nThree');
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, 5, 5))).toBe(true);
