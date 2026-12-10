@@ -18,7 +18,7 @@ export const nativeTerminalLineAdmission = EditorState.transactionFilter.of(tr =
       tr.annotation(externalSync) === true ||
       tr.isUserEvent('input.type.compose') ||
       tr.effects.some(effect => effect.is(tableSelectionTransition)) ||
-      !['input.type', 'input.type.lineBreak', 'delete.backward', 'delete.forward', 'move.line'].includes(event ?? '')) return tr;
+      !['input.type', 'input.type.lineBreak', 'delete.backward', 'delete.forward', 'delete.cut', 'delete.selection', 'move.line'].includes(event ?? '')) return tr;
   const lastLine = tr.newDoc.line(tr.newDoc.lines);
   if (!lastLine.text.trim()) return tr;
   // Ordinary typing away from EOF must not synchronously parse an entire
