@@ -5,13 +5,14 @@ import { sourceBoundaryRoles } from './sourceBlockPartition';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
+import { externalSync } from '../externalMarkdownSync';
 
 /** Root-only text admission, ordered before the normalizers that read
  * the new parse. Cell transport, table commands, semantic operations
  * and external sync keep their existing source owners. */
 export const tableExitLineAdmission = EditorState.transactionFilter.of(tr => {
   const old = tr.startState;
-  if (!tr.docChanged || old.readOnly || inSemanticBlockMode(old) ||
+  if (!tr.docChanged || old.readOnly || tr.annotation(externalSync) === true || inSemanticBlockMode(old) ||
       (!tr.isUserEvent('input') && !tr.isUserEvent('delete')) ||
       tr.isUserEvent('input.table') || tr.isUserEvent('input.paste.table') ||
       tr.isUserEvent('delete.table') ||

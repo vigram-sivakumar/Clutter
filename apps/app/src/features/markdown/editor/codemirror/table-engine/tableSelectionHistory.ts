@@ -4,6 +4,7 @@ import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { projectableTableSnapshot } from './tableModel';
 import { semanticBlockMode, inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { type TableInteraction } from './tableInteraction';
+import { externalSync } from '../externalMarkdownSync';
 
 export interface SelectionBookmark {
   readonly tableFrom: number;
@@ -49,7 +50,7 @@ export const tableSelectionHistory = invertedEffects.of(tr => tr.effects.flatMap
  * bookmark. Never select an existing table, external refresh, or ambiguous
  * multi-table insertion. Explicit engine transactions already own intent. */
 export function newMarkdownTableSource(tr: Transaction): { from: number; to: number } | null {
-  if (!tr.docChanged || tr.startState.readOnly || !tr.isUserEvent('input') || tr.isUserEvent('input.semanticBlock') ||
+  if (!tr.docChanged || tr.startState.readOnly || tr.annotation(externalSync) === true || !tr.isUserEvent('input') || tr.isUserEvent('input.semanticBlock') ||
       (tr.isUserEvent('input.paste') && tr.startState.field(semanticBlockMode, false) !== undefined) ||
       tr.annotation(Transaction.addToHistory) === false ||
       tr.effects.some(effect => effect.is(tableSelectionTransition))) return null;

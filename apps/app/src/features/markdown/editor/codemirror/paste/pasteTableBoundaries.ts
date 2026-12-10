@@ -5,6 +5,7 @@ import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode
 import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { pasteContextAt } from './pasteContext';
+import { externalSync } from '../externalMarkdownSync';
 
 /** Existing clipboard producers converge here after source normalizers,
  * before the semantic paste admission. Only reconcile source whitespace
@@ -16,7 +17,7 @@ import { pasteContextAt } from './pasteContext';
  * protected-context edits are not document boundary mutations.
  */
 export function planPasteTableBoundaryRepair(tr: Transaction): ChangeSet | null | undefined {
-  if (!tr.docChanged || !tr.isUserEvent('input.paste') || tr.startState.readOnly ||
+  if (!tr.docChanged || tr.annotation(externalSync) === true || !tr.isUserEvent('input.paste') || tr.startState.readOnly ||
       tr.isUserEvent('input.paste.table') ||
       tr.effects.some(effect => effect.is(tableSelectionTransition) && effect.value.creation === undefined)) return undefined;
   const old = tr.startState;

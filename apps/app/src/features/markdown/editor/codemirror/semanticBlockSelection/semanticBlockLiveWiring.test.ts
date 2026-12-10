@@ -35,7 +35,9 @@ import { blockEntryReveal } from '../caretReveal';
 import { selectNewMarkdownTable, tableSelectionHistory, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { captureEditorHistory, createEditorView, syncMarkdownIntoView } from '../createEditorView';
-import { ambiguousSyncRange } from '../externalMarkdownSync';
+import { ambiguousSyncRange, externalSync } from '../externalMarkdownSync';
+import { tableExitLineAdmission } from '../blockOwnership/tableExitLineAdmission';
+import { pasteTableBoundaryAdmission } from '../paste/pasteTableBoundaries';
 import { semanticBlockSelection } from './semanticBlockSelection';
 import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
@@ -3298,6 +3300,38 @@ describe('single semantic history owner', () => {
 });
 
 describe('final lifecycle ownership audit', () => {
+  it('registers the table-exit source repair before the later paste-boundary pass in reverse filter execution', () => {
+    const view = mount('One');
+    const filter = EditorState.transactionFilter;
+    const exit = EditorState.create({ extensions: [tableExitLineAdmission] }).facet(filter)[0]!;
+    const paste = EditorState.create({ extensions: [pasteTableBoundaryAdmission] }).facet(filter)[0]!;
+    const registered = view.state.facet(filter);
+    expect(registered.indexOf(paste)).toBeGreaterThanOrEqual(0);
+    expect(registered.indexOf(exit)).toBeGreaterThan(registered.indexOf(paste));
+  });
+  it('treats authoritative source sync as higher priority than an incidental input or delete event', () => {
+    const grid = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+    const initial = grid + '\n\n|';
+    const view = mount(initial);
+    view.dispatch({
+      changes: { from: initial.length - 1, to: initial.length },
+      userEvent: 'delete.backward',
+      annotations: [externalSync.of(true), Transaction.addToHistory.of(false)],
+    });
+    expect(view.state.doc.toString()).toBe(grid + '\n\n');
+    expect(undoDepth(view.state)).toBe(0);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    const other = mount('');
+    other.dispatch({
+      changes: { from: 0, insert: grid },
+      userEvent: 'input.paste',
+      annotations: [externalSync.of(true), Transaction.addToHistory.of(false)],
+    });
+    expect(other.state.doc.toString()).toBe(grid);
+    expect(inSemanticBlockMode(other.state)).toBe(false);
+    expect(other.plugin(tableCellEditor)?.nested).toBeNull();
+    expect(undoDepth(other.state)).toBe(0);
+  });
   it('never treats a concealed fold position as a safe text exit', () => {
     const view = mount('# Heading\n\nHidden\n\n# Next\n\nVisible');
     const hidden = view.state.doc.toString().indexOf('Hidden');

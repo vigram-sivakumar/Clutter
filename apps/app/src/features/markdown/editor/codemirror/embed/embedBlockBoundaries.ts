@@ -10,6 +10,7 @@ import { listItemMarker, isListItemNode } from '../list/listMarkerDecoration';
 import { isQuoteNodeName, quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
 import { scanTaskLine } from '@core/vault/ingest/grammar/taskLineScanner';
 
+import { externalSync } from '../externalMarkdownSync';
 import { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
 export { isStandaloneEmbed } from '../blockOwnership/standaloneMediaSource';
 
@@ -335,7 +336,7 @@ export function normalizeEmbedInsertion(state: EditorState, changes: ChangeSet) 
  * their boundaries before creating post-change effects. */
 export function embedBlockBoundaryNormalization(): Extension {
   return EditorState.transactionFilter.of(tr => {
-    if (!tr.docChanged || tr.startState.readOnly ||
+    if (!tr.docChanged || tr.startState.readOnly || tr.annotation(externalSync) === true ||
         tr.isUserEvent('input.type.compose') ||
         !(tr.isUserEvent('input') || tr.isUserEvent('delete'))) return tr;
     let spaceExit: number | undefined;

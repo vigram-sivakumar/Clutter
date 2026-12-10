@@ -41,7 +41,7 @@ The central reducer in `semanticSelectionLifecycle.ts` distinguishes inactive, e
 7. History — unified final-state inversion and source-proven replay implemented; conservative rebase policy; tests not executed.
 8. Final source audit — first hardening checkpoint implemented; full regression/native checks deferred by owner instruction.
 
-No tests/build/typecheck run during these checkpoints. The remaining phases are not implemented. Do not claim release readiness on source inspection alone.
+No tests/build/typecheck run during these checkpoints. Phase 8 source hardening is documented below; runtime acceptance remains pending. Do not claim release readiness on source inspection alone.
 
 ## Phase 2 checkpoint
 
@@ -88,3 +88,8 @@ Source review of the semantic lifecycle, history inversion, mode extension order
 ## Phase 8C — batched selection ownership checkpoint
 
 Introduced a shared transaction ordering predicate: only transactions with no document edit, explicit selection, effect or user event are passive bookkeeping. Root history restoration considers the latest nonpassive transaction in a batch, not simply its last array entry. A later explicit caret or unknown effect supersedes deferred replay. Table controller invalidates pending history on the same ownership boundary, refuses to restore a grid over live semantic intent, and the root update listener skips stale updates after synchronous restoration. Added mounted batched replay tests. Source registration review confirms table exit boundary repair is registered after the semantic group, paste boundary repair after the semantic filter within its group, and root table endpoint snap before the semantic group (reverse filter execution). No filter reordering performed without installed-package verification. Full filter precedence and native runtime acceptance remain unverified; no tests/build/typecheck run.
+
+
+## Phase 8C — final filter precedence source checkpoint
+
+Reviewed production extension registration, source normalisers, semantic admission, final endpoint sanitisation, history extenders and legacy table/embed ownership. Keep existing reverse-registration ordering: table-exit repair precedes other source normalisers, paste boundary repair precedes semantic admission, and table root endpoint sanitisation follows admission. Authoritative host sync now explicitly bypasses table-exit, paste-boundary and embed-boundary source normalisers and new-table creation recognition even when a transaction carries an incidental input/delete event. Ordered-list normalisation already used this annotation. No filter reordering or additional source/selection owner. Added production-wiring tests for relative repair-filter registration and authoritative sync priority. Source-level Phase 8 audit checkpoint closed; installed CM6 runtime precedence, history behaviour, full regression, build/typecheck and native WebKit interaction remain acceptance gates. No tests/build/typecheck executed. Do not mark runtime validation or release readiness complete before those gates.
