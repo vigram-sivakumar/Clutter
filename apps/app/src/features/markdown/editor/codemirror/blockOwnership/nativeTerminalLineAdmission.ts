@@ -6,7 +6,7 @@ import { tableSelectionTransition } from '../table-engine/tableSelectionHistory'
 import { sourceBoundaryRoles } from './sourceBlockPartition';
 import { affectsTerminalAtomicOwner, isTerminalAtomicKind, planTerminalEditableLine, requiredTerminalEditableLine } from './terminalEditableLine';
 
-/** Native text edits and ordinary line movement. Explicit paste, semantic, widget and table
+/** Native text edits, external text drop and ordinary line movement. Explicit paste, semantic, widget and table
  * producers own their validated source plans. Never change authoritative
  * sync, history replay, nested transport or a live IME composition.
  * Run after ordinary source normalizers, before semantic admission. */
@@ -17,7 +17,7 @@ export const nativeTerminalLineAdmission = EditorState.transactionFilter.of(tr =
   // The custom Markdown Enter/Delete and quote handlers use the exact
   // generic labels. Admit only their effect-free text transactions, not
   // arbitrary descendants of input/delete or explicit widget intents.
-  const genericText = (event === 'input' || event === 'delete') && !tr.effects.length;
+  const genericText = (event === 'input' || event === 'delete' || event === 'input.drop') && !tr.effects.length;
   if (!tr.docChanged || old.readOnly || inSemanticBlockMode(old) ||
       tr.annotation(externalSync) === true ||
       tr.isUserEvent('input.type.compose') ||
