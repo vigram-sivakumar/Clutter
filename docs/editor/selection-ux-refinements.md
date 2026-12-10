@@ -3,7 +3,7 @@
 Branch: `testing/selection-ux-refinements`  
 Base: `defcbedf9562d81e34a313b97e4ef934fd464755` (`main`)
 
-## Current checkpoint — Stage 7A.4 (terminal selection simplification; native retest pending)
+## Current checkpoint — Stage 7A.4 (native acceptance passed; integration approved)
 
 This section supersedes historical pending lists below. Those sections retain the audit trail and implementation details. Source work is not runtime-validated in this connector-only session. Existing automatic GitHub CI provides gate evidence; do not interpret a pushed fix as a passing gate.
 
@@ -266,3 +266,7 @@ Owner clarified the terminal line requirement: duplication inserts directly belo
 - Removed the redundant semantic-delete-only terminal selection check and paste-generated-terminal annotation: the selection resolver excludes the reserved unit for all producers, including native/rich paste. No new paste or duplicate command, source rewrite or trailing whitespace deletion policy. Keep the established physical validators, especially table structural separator handling.
 - Tests updated to reflect the approved role distinction and added focused partition, select-all/duplicate/undo/redo and caret-paste fixtures. The prior five-member history orientation test now uses an extra intentional blank, excluding the final reserved line without weakening its proof checks. Latest test commit `927596c`.
 - Native acceptance pending: Cmd+A, Shift/arrow and marquee exclude the writing line; direct click/Escape and manual paste still permit typing; duplicate selected prose + embed with one final line, repeat duplicate; test an additional intentional blank, table structural boundaries, Delete/Backspace and Undo/Redo. Check prior tests expecting the final blank to be selectable against this approved contract; do not weaken unrelated safety expectations. Source reviewed only; no manual full regression, local runtime or merge to main. Automatic CI may be triggered by pushes. Remaining integration and verification required.
+
+## Acceptance and main integration — 2026-12-10
+
+Owner explicitly confirmed manual verification of the terminal writing line passed and approved integration into main. Full regression is deferred to the owner's local main checkout. At pre-integration comparison, main was `c9a660d` (15 commits beyond common ancestor `defcbed`), candidate was `b10e835` (120 commits beyond ancestor). Candidate changed 37 paths and main changed 50 paths; no shared changed path, deletion, or rename. Preserve both histories with a linear rebase integration, not a merge commit or force update. This comparison establishes file-level independence, not runtime compatibility. Combined regression remains pending.
