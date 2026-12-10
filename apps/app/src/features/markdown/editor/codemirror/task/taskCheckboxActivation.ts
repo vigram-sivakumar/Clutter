@@ -1,6 +1,10 @@
 import type { EditorView } from '@codemirror/view';
 
-import type { TaskMarkerNodeRange } from './taskEngagement';
+import { findTaskMarkerAt, type TaskMarkerNodeRange } from './taskEngagement';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { logicalSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
+import { commitInPlaceBlockEdit } from '../semanticBlockSelection/commitInPlaceBlockEdit';
+import { dispatchEditorTransaction } from '../editorTransactionAdmission';
 
 /**
  * Toggles the single state character inside a `TaskMarker` (`[ ]` ↔
@@ -46,13 +50,34 @@ export function getTaskCheckboxActivation(
     return null;
   }
 
-  const currentChar = view.state.sliceDoc(stateCharFrom, stateCharTo);
-  const nextChar = currentChar.toLowerCase() === 'x' ? ' ' : 'x';
+  const revision = view.state.doc;
+  const marker = view.state.sliceDoc(node.from, node.to);
+  if (!/^\[[ xX]\]$/.test(marker)) return null;
+  const nextChar = marker[1]!.toLowerCase() === 'x' ? ' ' : 'x';
 
   return () => {
-    view.dispatch({
-      changes: { from: stateCharFrom, to: stateCharTo, insert: nextChar },
-    });
-    requestImmediateSave?.();
+    const state = view.state;
+    if (state.readOnly || state.doc !== revision) return;
+    const live = findTaskMarkerAt(state, stateCharFrom);
+    if (!live || live.from !== node.from || live.to !== node.to ||
+        state.sliceDoc(live.from, live.to) !== marker) return;
+    const changes = { from: stateCharFrom, to: stateCharTo, insert: nextChar };
+    let accepted: boolean;
+    if (inSemanticBlockMode(state)) {
+      // A nested task belongs to its canonical root ListItem. The task
+      // command changes exactly one marker, never the whole owner.
+      const owner = logicalSemanticBlocks(state)?.find(unit => unit.kind === 'ListItem' &&
+        live.from >= unit.from && live.to <= unit.to);
+      if (!owner) return;
+      accepted = commitInPlaceBlockEdit(view, {
+        kind: owner.kind, scope: 'canonical', targetPolicy: 'preserve-other-selection',
+        before: { from: owner.from, to: owner.to, source: state.sliceDoc(owner.from, owner.to) },
+        changes, userEvent: 'input.task.toggle',
+      });
+    } else {
+      const tr = state.update({ changes });
+      accepted = tr.newDoc.eq(state.changes(changes).apply(state.doc)) && dispatchEditorTransaction(view, tr);
+    }
+    if (accepted) requestImmediateSave?.();
   };
 }

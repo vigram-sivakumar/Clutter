@@ -13,6 +13,9 @@ import type { SyntaxNode } from '@lezer/common';
 import { planOrderedListNormalization } from '../list/orderedListTabNormalization';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { INDENT_STEP_SPACES, resolveLineIndentContext } from './markdownIndentContext';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
+import { createSelectedTextBlockTransaction } from '../semanticBlockSelection/ownedBlockTransaction';
 
 /**
  * Markdown-aware Tab/Shift-Tab.
@@ -185,8 +188,12 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
   return ({ state, dispatch }) => {
     const seenLines = new Set<number>();
     const changes: ChangeSpec[] = [];
+    const semantic = inSemanticBlockMode(state);
+    const allowedKinds = ['Paragraph', 'ListItem'];
+    const ranges = semantic ? (selectedSemanticBlocks(state) ?? []).filter(unit => allowedKinds.includes(unit.kind)) :
+      state.selection.ranges;
 
-    for (const range of state.selection.ranges) {
+    for (const range of ranges) {
       let pos = range.from;
       while (pos <= range.to) {
         const line = state.doc.lineAt(pos);
@@ -217,6 +224,14 @@ function markdownIndentDirection(direction: 1 | -1): StateCommand {
       // every other list-editing fix in this codebase.
       const normalizeEdits = planOrderedListNormalization(state, edits);
       const allChanges = normalizeEdits.length ? [...edits, ...normalizeEdits] : edits;
+      if (semantic) {
+        // Only same-kind canonical edits are admitted; list reparenting
+        // or unrelated renumbering cannot silently consume selection.
+        const tr = createSelectedTextBlockTransaction(state, allChanges,
+          direction === 1 ? 'input.indent.block' : 'delete.dedent.block', allowedKinds);
+        if (tr) dispatch(tr);
+        return true;
+      }
       const changeSet = state.changes(allChanges);
       dispatch(
         state.update({

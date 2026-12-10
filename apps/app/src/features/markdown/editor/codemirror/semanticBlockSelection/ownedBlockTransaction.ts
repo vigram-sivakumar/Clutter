@@ -10,13 +10,15 @@ import {
   type OwnedBlockSource, type OwnedBlockScope, type OwnedBlockTargetPolicy,
 } from './ownedBlockMutation';
 
-export interface OwnedBlockEditRequest {
+export interface OwnedBlockEditTarget {
   /** Exact snapshot captured or re-resolved by the command owner. */
   readonly before: OwnedBlockSource;
   readonly scope: OwnedBlockScope;
   readonly targetPolicy: OwnedBlockTargetPolicy;
   readonly kind?: string;
   readonly transition?: 'embed-to-wikilink';
+}
+export interface OwnedBlockEditRequest extends OwnedBlockEditTarget {
   readonly changes: ChangeSpec;
   readonly effects?: readonly StateEffect<unknown>[];
   readonly userEvent: string;
@@ -30,32 +32,52 @@ export interface OwnedBlockEditRequest {
  * A null result means refuse/no-op. The caller must still use host admission.
  */
 export function createOwnedBlockMutationTransaction(state: EditorState, request: OwnedBlockEditRequest): Transaction | null {
-  if (state.readOnly || !inSemanticBlockMode(state) ||
+  return createOwnedBlockBatchTransaction(state, { ...request, targets: [request] });
+}
+
+export interface OwnedBlockBatchRequest {
+  readonly targets: readonly OwnedBlockEditTarget[];
+  readonly changes: ChangeSpec;
+  readonly effects?: readonly StateEffect<unknown>[];
+  readonly userEvent: string;
+  readonly expectedDocument?: string;
+}
+
+/** One atomic history step for independent canonical owners. */
+export function createOwnedBlockBatchTransaction(state: EditorState, request: OwnedBlockBatchRequest): Transaction | null {
+  if (!request.targets.length || state.readOnly || !inSemanticBlockMode(state) ||
       !ensureSyntaxTree(state, state.doc.length, 100)) return null;
   const roles = sourceBoundaryRoles(state);
   const selected = selectedSemanticBlocks(state);
-  const target = roles?.editable.find(unit => (request.kind === undefined || unit.kind === request.kind) &&
-    blockOwnsMutationSource(state, unit, request.before, request.scope));
-  if (!selected || !target ||
-      (request.targetPolicy !== 'preserve-other-selection' && !selected.includes(target)) ||
-      intersectsSemanticFold(state, target.from, target.to)) return null;
+  if (!roles || !selected) return null;
   const changes = state.changes(request.changes);
   if (changes.empty) return null;
   let outside = false;
   changes.iterChangedRanges((from, to) => {
-    if (from < request.before.from || to > request.before.to) outside = true;
+    if (!request.targets.some(target => from >= target.before.from && to <= target.before.to)) outside = true;
   });
   if (outside) return null;
   const expected = changes.apply(state.doc);
   if (expected.eq(state.doc) ||
       (request.expectedDocument !== undefined && expected.toString() !== request.expectedDocument)) return null;
-  const from = changes.mapPos(request.before.from, -1);
-  const to = changes.mapPos(request.before.to, 1);
-  const intent = ownedBlockMutation.of({
-    kind: target.kind, scope: request.scope, targetPolicy: request.targetPolicy,
-    ...(request.transition ? { transition: request.transition } : {}),
-    before: request.before, after: { from, to, source: expected.sliceString(from, to) },
-  });
+  const intents: import('./ownedBlockMutation').OwnedBlockMutationIntent[] = [];
+  const seen = new Set<number>();
+  for (const candidate of request.targets) {
+    const target = roles.editable.find(unit => (candidate.kind === undefined || unit.kind === candidate.kind) &&
+      blockOwnsMutationSource(state, unit, candidate.before, candidate.scope));
+    if (!target || seen.has(target.from) ||
+        (candidate.targetPolicy !== 'preserve-other-selection' && !selected.includes(target)) ||
+        intersectsSemanticFold(state, target.from, target.to)) return null;
+    seen.add(target.from);
+    const from = changes.mapPos(candidate.before.from, -1);
+    const to = changes.mapPos(candidate.before.to, 1);
+    intents.push({
+      kind: target.kind, scope: candidate.scope, targetPolicy: candidate.targetPolicy,
+      ...(candidate.transition ? { transition: candidate.transition } : {}),
+      before: candidate.before, after: { from, to, source: expected.sliceString(from, to) },
+    });
+  }
+  const intent = ownedBlockMutation.of(intents);
   const tr = state.update({
     changes, effects: request.effects, userEvent: request.userEvent,
     annotations: [intent, isolateHistory.of('full')], scrollIntoView: false,
@@ -73,4 +95,28 @@ export function createOwnedBlockMutationTransaction(state: EditorState, request:
   if (!selection || !tr.newSelection.eq(selection) || !transition?.is(semanticSelectionTransition) ||
       !transition.value.before?.eq(state.selection) || !transition.value.after?.eq(selection)) return null;
   return tr;
+}
+
+/** Resolve actual selected owners touched by a command's own change set.
+ * No new edit outside selection, no atomic or structural/blank ownership. */
+export function createSelectedTextBlockTransaction(state: EditorState, changes: ChangeSpec,
+  userEvent: string, allowedKinds: readonly string[]): Transaction | null {
+  const selected = selectedSemanticBlocks(state);
+  if (!selected) return null;
+  const changeSet = state.changes(changes);
+  const targets = new Set<(typeof selected)[number]>();
+  let invalid = false;
+  changeSet.iterChangedRanges((from, to) => {
+    const target = selected.find(unit => from >= unit.from && to <= unit.to && allowedKinds.includes(unit.kind));
+    if (!target) invalid = true;
+    else targets.add(target);
+  });
+  if (invalid || !targets.size) return null;
+  return createOwnedBlockBatchTransaction(state, {
+    changes: changeSet, userEvent,
+    targets: [...targets].map(unit => ({
+      kind: unit.kind, scope: 'canonical', targetPolicy: 'selected-only',
+      before: { from: unit.from, to: unit.to, source: state.sliceDoc(unit.from, unit.to) },
+    })),
+  });
 }

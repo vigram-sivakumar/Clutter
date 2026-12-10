@@ -20,7 +20,7 @@ export interface OwnedBlockMutationIntent {
 }
 /** Provenance from an existing validated model command. Not an exemption
  * from admission: validate the final composed source and selection. */
-export const ownedBlockMutation = Annotation.define<OwnedBlockMutationIntent>();
+export const ownedBlockMutation = Annotation.define<readonly OwnedBlockMutationIntent[]>();
 
 export function blockOwnsMutationSource(state: EditorState, block: SemanticBlockRange,
   source: OwnedBlockSource, scope: OwnedBlockScope): boolean {
@@ -33,48 +33,57 @@ export function blockOwnsMutationSource(state: EditorState, block: SemanticBlock
 
 /** Undefined: unrelated transaction. Null: refuse unsafe proposal. */
 export function selectionAfterOwnedBlockMutation(tr: Transaction): EditorSelection | null | undefined {
-  const intent = tr.annotation(ownedBlockMutation);
-  if (!intent) return undefined;
+  const intents = tr.annotation(ownedBlockMutation);
+  if (!intents) return undefined;
+  if (!intents.length) return null;
   const old = tr.startState;
   if (!tr.docChanged || !ensureSyntaxTree(old, old.doc.length, 100) ||
       !ensureSyntaxTree(tr.state, tr.newDoc.length, 100)) return null;
   const previous = sourceBoundaryRoles(old), next = sourceBoundaryRoles(tr.state);
   const selected = selectedSemanticBlocks(old);
   if (!previous || !next || !selected || previous.raw.length !== next.raw.length) return null;
-  const target = previous.editable.find(unit => unit.kind === intent.kind &&
-    blockOwnsMutationSource(old, unit, intent.before, intent.scope));
-  if (!target || (intent.targetPolicy !== 'preserve-other-selection' && !selected.includes(target)) ||
-      intersectsSemanticFold(old, target.from, target.to)) return null;
+  const targets = new Map<SemanticBlockRange, { intent: OwnedBlockMutationIntent; resultKind: string }>();
+  for (const intent of intents) {
+    const target = previous.editable.find(unit => unit.kind === intent.kind &&
+      blockOwnsMutationSource(old, unit, intent.before, intent.scope));
+    if (!target || targets.has(target) ||
+        (intent.targetPolicy !== 'preserve-other-selection' && !selected.includes(target)) ||
+        intersectsSemanticFold(old, target.from, target.to) ||
+        intent.after.from !== tr.changes.mapPos(intent.before.from, -1) ||
+        intent.after.to !== tr.changes.mapPos(intent.before.to, 1) ||
+        tr.state.sliceDoc(intent.after.from, intent.after.to) !== intent.after.source) return null;
+    // A kind transition is never a blanket permission to replace a
+    // selected block. The sole admitted conversion removes exactly the
+    // Embed's leading ! and must parse as one complete WikiLink.
+    let resultKind = intent.kind;
+    if (intent.transition !== undefined) {
+      if (intent.transition !== 'embed-to-wikilink' || intent.kind !== 'Embed' ||
+          intent.scope !== 'canonical' || !/^[ \t]*!\[\[/.test(intent.before.source) ||
+          intent.after.source !== intent.before.source.replace(/^([ \t]*)!/, '$1')) return null;
+      const from = intent.after.from + (intent.after.source.match(/^[ \t]*/)?.[0].length ?? 0);
+      const to = intent.after.to - (intent.after.source.match(/[ \t]*$/)?.[0].length ?? 0);
+      let exactWikiLink = false;
+      syntaxTree(tr.state).iterate({ from, to, enter(node) {
+        if (node.name === 'WikiLink' && node.from === from && node.to === to) exactWikiLink = true;
+      } });
+      if (!exactWikiLink) return null;
+      resultKind = 'Paragraph';
+    }
+    targets.set(target, { intent, resultKind });
+  }
   let outside = false;
   tr.changes.iterChangedRanges((from, to) => {
-    if (from < intent.before.from || to > intent.before.to) outside = true;
+    if (!intents.some(intent => from >= intent.before.from && to <= intent.before.to)) outside = true;
   });
-  if (outside || intent.after.from !== tr.changes.mapPos(intent.before.from, -1) ||
-      intent.after.to !== tr.changes.mapPos(intent.before.to, 1) ||
-      tr.state.sliceDoc(intent.after.from, intent.after.to) !== intent.after.source) return null;
-  // A kind transition is never a blanket permission to replace a
-  // selected block. The sole admitted conversion removes exactly the
-  // Embed's leading ! and must parse as one complete WikiLink.
-  let resultKind = intent.kind;
-  if (intent.transition !== undefined) {
-    if (intent.transition !== 'embed-to-wikilink' || intent.kind !== 'Embed' ||
-        intent.scope !== 'canonical' || !/^[ \t]*!\[\[/.test(intent.before.source) ||
-        intent.after.source !== intent.before.source.replace(/^([ \t]*)!/, '$1')) return null;
-    const from = intent.after.from + (intent.after.source.match(/^[ \t]*/)?.[0].length ?? 0);
-    const to = intent.after.to - (intent.after.source.match(/[ \t]*$/)?.[0].length ?? 0);
-    let exactWikiLink = false;
-    syntaxTree(tr.state).iterate({ from, to, enter(node) {
-      if (node.name === 'WikiLink' && node.from === from && node.to === to) exactWikiLink = true;
-    } });
-    if (!exactWikiLink) return null;
-    resultKind = 'Paragraph';
-  }
+  if (outside) return null;
   const mapped = new Map<SemanticBlockRange, SemanticBlockRange>();
   for (let i = 0; i < previous.raw.length; i++) {
     const before = previous.raw[i]!, after = next.raw[i]!;
-    if ((before === target ? resultKind : before.kind) !== after.kind ||
+    const mutation = targets.get(before);
+    if ((mutation?.resultKind ?? before.kind) !== after.kind ||
         previous.structural.has(before) !== next.structural.has(after)) return null;
-    if (before === target) {
+    if (mutation) {
+      const { intent } = mutation;
       if (!blockOwnsMutationSource(tr.state, after, intent.after, intent.scope) ||
           after.from !== tr.changes.mapPos(before.from, -1) ||
           after.to !== tr.changes.mapPos(before.to, 1)) return null;

@@ -1,6 +1,8 @@
 import { EditorSelection } from '@codemirror/state';
 import type { Extension, StateCommand } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { planSelectedParagraphFormatting } from './semanticParagraphFormatting';
 
 /**
  * Cmd/Ctrl-B/-I/-E — wraps the selection in the corresponding Markdown
@@ -17,6 +19,11 @@ import { keymap } from '@codemirror/view';
  */
 export function toggleWrap(marker: string): StateCommand {
   return ({ state, dispatch }) => {
+    if (inSemanticBlockMode(state)) {
+      const tr = planSelectedParagraphFormatting(state, marker);
+      if (tr) dispatch(tr);
+      return true; // never fall back to wrapping a structural selection
+    }
     const changes = state.changeByRange((range) => {
       const { from, to } = range;
 

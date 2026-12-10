@@ -14,6 +14,10 @@ import { semanticBlockSpan, selectedSemanticBlocks, intersectsSemanticFold } fro
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { createTableTransaction } from '../table-engine/tableTransaction';
 import { createOwnedBlockMutationTransaction } from './ownedBlockTransaction';
+import { getTaskCheckboxActivation } from '../task/taskCheckboxActivation';
+import { findTaskMarkerAt } from '../task/taskEngagement';
+import { toggleWrap } from '../format/formatShortcutsKeymap';
+import { markdownIndentLess, markdownIndentMore } from '../indent/markdownIndentKeymap';
 import { planTargetedBlockRemoval, commitTargetedBlockRemoval } from './targetedBlockRemoval';
 import { removeEmbed } from '../mediaPresentation/embedRemovalRange';
 import { commitFencedCodeRemoval } from '../fencedCode/fencedCodeActionCommit';
@@ -2955,5 +2959,61 @@ describe('targeted block removal and conversion', () => {
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Embed']);
     expect(redo(view)).toBe(true);
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph']);
+  });
+});
+
+describe('semantic inline command ownership', () => {
+  it('toggles a selected or independent task while retaining selection and history', () => {
+    const initial = '- [ ] First\n\n- [ ] Second';
+    const view = mount(initial);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const selection = view.state.selection;
+    const save = vi.fn();
+    getTaskCheckboxActivation(view, findTaskMarkerAt(view.state, 3)!, save)?.();
+    getTaskCheckboxActivation(view, findTaskMarkerAt(view.state, initial.lastIndexOf('[ ]') + 1)!, save)?.();
+    expect(view.state.doc.toString()).toBe('- [x] First\n\n- [x] Second');
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(undoDepth(view.state)).toBe(2);
+    expect(undo(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+  it('does not flush a refused task mutation', () => {
+    const view = mount('- [ ] First', false, false);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const save = vi.fn();
+    getTaskCheckboxActivation(view, findTaskMarkerAt(view.state, 3)!, save)?.();
+    expect(save).not.toHaveBeenCalled();
+    expect(view.state.doc.toString()).toBe('- [ ] First');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+  it.each(['**', '*', '`'])('formats independent selected paragraphs in one history event (%s)', marker => {
+    const initial = 'Before\n\n![[Photo]]\n\nAfter';
+    const view = mount(initial);
+    const selection = EditorSelection.create([EditorSelection.range(6, 0), EditorSelection.range(8, 18),
+      EditorSelection.range(initial.length - 5, initial.length)], 0);
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    expect(toggleWrap(marker)(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(marker + 'Before' + marker + '\n\n![[Photo]]\n\n' + marker + 'After' + marker);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Embed', 'Paragraph']);
+    expect(view.state.selection.main.anchor).toBeGreaterThan(view.state.selection.main.head);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(toggleWrap(marker)(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(initial);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(undo(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+  it('admits same-kind dedent and refuses indentation that changes the root block kind', () => {
+    const view = mount('  First\n\nSecond');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    expect(markdownIndentLess(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('First\n\nSecond');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(markdownIndentMore(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('First\n\nSecond');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
   });
 });
