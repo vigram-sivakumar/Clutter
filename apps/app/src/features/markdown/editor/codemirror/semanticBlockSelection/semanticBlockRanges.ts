@@ -1,9 +1,12 @@
 import { ensureSyntaxTree, foldedRanges } from '@codemirror/language';
 import { EditorSelection, type EditorState } from '@codemirror/state';
-import { blockIndexAt, semanticBlocks, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
+import { blockIndexAt, sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 
-// Existing callers retain the same canonical API. Source facts live
-// below selection admission; spacing never needs a selection module.
+// Raw source consumers retain the canonical partition. Selection works
+// on the derived logical members of that same partition.
+export function logicalSemanticBlocks(state: EditorState): readonly SemanticBlockRange[] | null {
+  return sourceBoundaryRoles(state)?.editable ?? null;
+}
 export { blockIndexAt, semanticBlocks, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 
 export function intersectsSemanticFold(state: EditorState, from: number, to: number): boolean {
@@ -22,7 +25,7 @@ export function intersectsSemanticFold(state: EditorState, from: number, to: num
 export function semanticBlockSpan(
   state: EditorState, anchor: number, head: number,
 ): EditorSelection | null {
-  const blocks = semanticBlocks(state);
+  const blocks = logicalSemanticBlocks(state);
   if (!blocks) return null;
   const first = blockIndexAt(blocks, anchor);
   const last = blockIndexAt(blocks, head);
@@ -35,7 +38,7 @@ export function semanticBlockSpan(
 
 /** Validate every native range, including non-contiguous selection. */
 export function selectedSemanticBlocks(state: EditorState, selection = state.selection): readonly SemanticBlockRange[] | null {
-  const blocks = semanticBlocks(state);
+  const blocks = logicalSemanticBlocks(state);
   if (!blocks) return null;
   const result: SemanticBlockRange[] = [];
   for (const range of selection.ranges) {
@@ -56,8 +59,10 @@ export function selectedSemanticBlocks(state: EditorState, selection = state.sel
 export function selectionForBlocks(
   state: EditorState, members: readonly SemanticBlockRange[], head: SemanticBlockRange,
 ): EditorSelection | null {
-  const blocks = semanticBlocks(state);
+  const blocks = logicalSemanticBlocks(state);
   if (!blocks || !members.length) return null;
+  // A structural separator must never become a requested selection member.
+  if (members.some(member => !blocks.includes(member)) || !members.includes(head)) return null;
   const selected = new Set(members.map(block => block.from));
   const ranges: ReturnType<typeof EditorSelection.range>[] = [];
   let main = 0;
@@ -76,7 +81,7 @@ export function selectionForBlocks(
 }
 
 export function toggleSemanticBlock(state: EditorState, position: number): EditorSelection | null {
-  const blocks = semanticBlocks(state);
+  const blocks = logicalSemanticBlocks(state);
   const selected = selectedSemanticBlocks(state);
   if (!blocks || !selected) return null;
   const target = blocks[blockIndexAt(blocks, position)];
@@ -101,7 +106,7 @@ export function atomicBlockOwnsSource(state: EditorState, block: SemanticBlockRa
 }
 
 export function atomicBlockForSource(state: EditorState, source: { from: number; to: number }): SemanticBlockRange | null {
-  return semanticBlocks(state)?.find(block => atomicBlockOwnsSource(state, block, source)) ?? null;
+  return logicalSemanticBlocks(state)?.find(block => atomicBlockOwnsSource(state, block, source)) ?? null;
 }
 
 /** Translate a widget or insertion producer's exact source ranges to
@@ -110,7 +115,7 @@ export function atomicBlockForSource(state: EditorState, source: { from: number;
 export function selectionForAtomicSources(state: EditorState,
   sources: readonly { from: number; to: number }[]): EditorSelection | null {
   if (!sources.length || !ensureSyntaxTree(state, state.doc.length, 100)) return null;
-  const blocks = semanticBlocks(state);
+  const blocks = logicalSemanticBlocks(state);
   if (!blocks) return null;
   const units: SemanticBlockRange[] = [];
   for (const source of sources) {

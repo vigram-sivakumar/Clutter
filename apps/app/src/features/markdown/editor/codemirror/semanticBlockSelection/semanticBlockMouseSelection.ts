@@ -12,7 +12,7 @@ import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { focusEditorAtPoint } from '../editorBottomClick';
 import { applySemanticSelection, inSemanticBlockMode, leaveSemanticBlockMode, toggleSemanticSelection } from './semanticBlockMode';
 import { focusEditorIfNeeded } from '../editorFocus';
-import { semanticBlockSpan, semanticBlocks, atomicBlockForSource, type SemanticBlockRange } from './semanticBlockRanges';
+import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, atomicBlockForSource, type SemanticBlockRange } from './semanticBlockRanges';
 
 const ATOMIC = new Set(['Table', 'Embed', 'Image']);
 const CONTROLS = 'button, a, input, textarea, select, [role="button"], [data-cell], td, th, .cm-media-control, .cm-pdf-control, .cm-fold-toggle, .cm-table-widget, .cm-media-block';
@@ -29,7 +29,7 @@ interface SurfaceHit {
  * properties, whitespace below the last block or a second editor. The
  * anchor is measured in document coordinates so scrolling cannot move it. */
 export function blockSelectionForSweep(view: EditorView, origin: number, current: number) {
-  const blocks = semanticBlocks(view.state);
+  const blocks = logicalSemanticBlocks(view.state);
   if (!blocks?.length) return null;
   const low = Math.min(origin, current), high = Math.max(origin, current);
   const firstLine = view.lineBlockAtHeight(low);
@@ -145,7 +145,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     // not for ordinary text, controls, or another editor's pointer events.
     if (!semanticBlocks(view.state)) forceParsing(view, view.state.doc.length, 100);
     const y = event.clientY - view.documentTop;
-    const blocks = semanticBlocks(view.state);
+    const blocks = logicalSemanticBlocks(view.state);
     if (!blocks?.length) return null;
     const line = view.lineBlockAtHeight(y);
     const alignedBlock = blocks.find(unit => {

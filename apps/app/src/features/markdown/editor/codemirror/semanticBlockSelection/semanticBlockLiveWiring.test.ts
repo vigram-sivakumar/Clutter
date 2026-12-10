@@ -257,7 +257,7 @@ describe('atomic widget migration on the editable root', () => {
     frame.dispatchEvent(event);
     expect(requests).toEqual([false]);
     expect(event.defaultPrevented).toBe(true);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', 'Table']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Table']);
     expect(view.state.selection.main.from).toBe(0);
     expect(view.state.selection.main.to).toBe(source.indexOf(table) + table.length);
     expect(view.plugin(tableCellEditor)?.nested).toBeNull();
@@ -584,9 +584,9 @@ describe('native pointer range promotion at rendered root atoms', () => {
     expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
     expect(view.state.selection.main.anchor).toBe(0);
     expect(view.state.selection.main.head).toBe(end);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', kind]);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(kind === 'Table' ? ['Paragraph', kind] : ['Paragraph', 'BlankLine', kind]);
     pointer(view, forwardAnchor, afterStart + 2);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', kind, 'BlankLine', 'Paragraph']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(kind === 'Table' ? ['Paragraph', kind, 'Paragraph'] : ['Paragraph', 'BlankLine', kind, 'BlankLine', 'Paragraph']);
     pointer(view, forwardAnchor, before.length - 1);
     expect(inSemanticBlockMode(view.state)).toBe(false);
     expect(view.dom.dataset.semanticBlockPaint).toBe('native');
@@ -625,14 +625,14 @@ describe('native pointer range promotion at rendered root atoms', () => {
       expect(first.isUserEvent('select.pointer')).toBe(true);
       view.dispatch(first);
       expect(inSemanticBlockMode(view.state)).toBe(true);
-      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table', 'BlankLine', 'FencedCode']);
+      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table', 'FencedCode']);
       expect(view.state.selection.main.anchor).toBe(doc.length);
       expect(view.state.selection.main.head).toBe(tableFrom);
       // The next raw pointer update still carries the original anchor,
       // even though semantic paint conceals the fence markers.
       pointer(view, fenceFrom + 1, 5);
       expect(inSemanticBlockMode(view.state)).toBe(true);
-      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['ListItem', 'BlankLine', 'Table', 'BlankLine', 'FencedCode']);
+      expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['ListItem', 'Table', 'FencedCode']);
       expect(view.state.selection.main.anchor).toBe(doc.length);
       expect(view.state.selection.main.head).toBe(0);
       expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
@@ -653,7 +653,7 @@ describe('native pointer range promotion at rendered root atoms', () => {
     const from = doc.indexOf(fence);
     pointer(view, 2, from + 1);
     expect(inSemanticBlockMode(view.state)).toBe(true);
-    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', 'Table', 'BlankLine', 'FencedCode']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Table', 'FencedCode']);
     expect(view.state.selection.main.from).toBe(0);
     expect(view.state.selection.main.to).toBe(doc.length);
     expect(undoDepth(view.state)).toBe(0);
@@ -2064,7 +2064,7 @@ describe('unified root paste selection', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(mixed);
     expect(selectedSemanticBlocks(view.state)?.map(block => block.kind)).toEqual([
-      'ATXHeading1', 'BlankLine', 'Paragraph', 'BlankLine', 'Table', 'BlankLine', 'Embed', 'BlankLine', 'FencedCode',
+      'ATXHeading1', 'BlankLine', 'Paragraph', 'Table', 'Embed', 'BlankLine', 'FencedCode',
     ]);
     expect(view.plugin(tableCellEditor)?.nested).toBeNull();
     expect(undoDepth(view.state)).toBe(1);
@@ -2331,5 +2331,45 @@ describe('table structural boundary command admission', () => {
     expect(undoDepth(view.state)).toBe(1);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(doc);
+  });
+});
+
+
+describe('logical table separator selection wiring', () => {
+  const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+  it('skips structural separators in semantic keyboard navigation and keeps source in Shift selections', () => {
+    const doc = 'Before\n\n' + table + '\n\nAfter';
+    const view = mount(doc);
+    view.focus();
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const press = (key: string, shiftKey = false) =>
+      runScopeHandlers(view, new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }), 'editor');
+    expect(press('ArrowDown')).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+    expect(press('ArrowDown', true)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table', 'Paragraph']);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(table + '\n\nAfter');
+    expect(press('ArrowUp', true)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+    expect(press('ArrowUp')).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph']);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('does not select a structural separator during a marquee sweep confined to its measured area', () => {
+    const doc = 'Before\n\n' + table + '\n\nAfter';
+    const view = mount(doc);
+    const raw = sourceBoundaryRoles(view.state)!.raw;
+    const geometry = raw.map((unit, i) => ({
+      from: unit.from, to: unit.to, top: i * 20, bottom: (i + 1) * 20,
+      height: 20, length: unit.to - unit.from, type: BlockType.Text,
+    } as ReturnType<EditorView['lineBlockAt']>));
+    vi.spyOn(view, 'lineBlockAt').mockImplementation(pos => geometry[raw.findIndex(unit => pos >= unit.from && pos <= unit.to)]!);
+    vi.spyOn(view, 'lineBlockAtHeight').mockImplementation(y => geometry[Math.max(0, Math.min(geometry.length - 1, Math.floor(y / 20)))]!);
+    expect(blockSelectionForSweep(view, 22, 38)).toBeNull();
+    const selection = blockSelectionForSweep(view, 5, 95)!;
+    expect(selectedSemanticBlocks(view.state, selection)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Table', 'Paragraph']);
+    expect(view.state.sliceDoc(selection.main.from, selection.main.to)).toBe(doc);
   });
 });

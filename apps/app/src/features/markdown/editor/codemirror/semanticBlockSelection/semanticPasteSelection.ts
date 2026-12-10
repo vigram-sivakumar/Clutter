@@ -1,7 +1,7 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import type { EditorSelection, Transaction } from '@codemirror/state';
 import { inSemanticBlockMode } from './semanticBlockMode';
-import { semanticBlocks, selectedSemanticBlocks, selectionForBlocks, type SemanticBlockRange } from './semanticBlockRanges';
+import { logicalSemanticBlocks, selectedSemanticBlocks, selectionForBlocks, type SemanticBlockRange } from './semanticBlockRanges';
 
 /** Resolve only complete canonical units introduced by the admitted
  * root paste. No clipboard decoding, DOM paint, new selection state or
@@ -19,10 +19,10 @@ export function pastedBlockSelection(tr: Transaction): EditorSelection | null {
     if (from < to) ranges.push({ from, to });
   });
   if (outside || !ranges.length || !ensureSyntaxTree(state, state.doc.length, 100)) return null;
-  const blocks = semanticBlocks(state);
+  const blocks = logicalSemanticBlocks(state);
   if (!blocks) return null;
   const replacing = inSemanticBlockMode(old);
-  const previous = semanticBlocks(old);
+  const previous = logicalSemanticBlocks(old);
   const replaced = new Set(replacing ? selectedSemanticBlocks(old)?.map(block => block.from) : []);
   const retainedBlanks = new Set<number>();
   // A zero-width address has no bytes to intersect. Map surviving

@@ -6,7 +6,7 @@ import { inSemanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
 import { semanticSelectionTransition } from './semanticBlockHistory';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
-import { intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
+import { intersectsSemanticFold, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 
@@ -39,10 +39,10 @@ function matches(state: EditorState, original: SemanticBlockRange, next: EditorS
  * its boundaries. Do not allow a newly pasted unclosed fence or lazy
  * continuation to consume a neighbor. */
 export function preservesUnselectedBlocks(tr: Transaction): boolean {
-  const previous = semanticBlocks(tr.startState);
+  const previous = logicalSemanticBlocks(tr.startState);
   const selected = selectedSemanticBlocks(tr.startState);
   if (!previous || !selected || !ensureSyntaxTree(tr.state, tr.newDoc.length, 50)) return false;
-  const next = semanticBlocks(tr.state);
+  const next = logicalSemanticBlocks(tr.state);
   if (!next) return false;
   const removed = new Set(selected.map(block => block.from));
   const byStart = new Map(next.map(unit => [unit.from, unit]));
@@ -151,10 +151,10 @@ function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
 }
 
 /** Table-boundary mutations use the shared logical sequence planner.
- * During the staged migration the existing raw selection API still
- * includes intervening blank units. Drop only the derived structural
- * members, never intentional blanks. Return undefined when the command
- * does not touch a table boundary, retaining existing non-table policy.
+ * Selection members now exclude derived structural separators but
+ * their native source ranges retain any interior separator bytes.
+ * Return undefined when the command does not touch a table boundary,
+ * retaining existing non-table policy.
  * Null means the logical command was refused; never fall through to an
  * unsafe physical-line operation in that case. */
 function planTableBoundaryOperation(state: EditorState, operation: SemanticBlockOperation): Transaction | null | undefined {
@@ -162,7 +162,7 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   if (!roles || !roles.raw.some(unit => unit.kind === 'Table')) return undefined;
   const selected = selectedSemanticBlocks(state);
   if (!selected?.length) return null;
-  const members = new Set(selected.filter(unit => !roles.structural.has(unit)));
+  const members = new Set(selected);
   if (!members.size) return null;
   const records = roles.editable.map(unit => ({ unit, selected: members.has(unit), copy: false }));
   const runs: { start: number; end: number }[] = [];
@@ -254,7 +254,7 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
   if (next.editable.length !== expected.length ||
       next.editable.some((unit, index) => !matches(state, expected[index]!, tr.state, unit))) return null;
   if (selecting) {
-    const actual = selectedSemanticBlocks(tr.state)?.filter(unit => !next.structural.has(unit));
+    const actual = selectedSemanticBlocks(tr.state);
     if (!inSemanticBlockMode(tr.state) || !actual || actual.length !== intendedIndices.length ||
         actual.some((unit, index) => unit !== next.editable[intendedIndices[index]!])) return null;
   }

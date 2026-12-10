@@ -1,8 +1,8 @@
 import { codeFolding, ensureSyntaxTree, foldEffect } from '@codemirror/language';
-import { EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { semanticBlocks, semanticBlockSpan, selectedSemanticBlocks, atomicBlockForSource } from './semanticBlockRanges';
+import { semanticBlocks, logicalSemanticBlocks, semanticBlockSpan, selectedSemanticBlocks, atomicBlockForSource, selectionForBlocks, toggleSemanticBlock } from './semanticBlockRanges';
 
 function parsed(doc: string): EditorState {
   const state = EditorState.create({
@@ -148,5 +148,51 @@ describe('semantic block source ranges (portable candidate)', () => {
       effects: foldEffect.of({ from: state.doc.line(1).to, to: state.doc.line(4).to }),
     }).state;
     expect(semanticBlockSpan(folded, 1, folded.doc.line(5).from)).toBeNull();
+  });
+});
+
+
+describe('logical selection across structural separators', () => {
+  const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+  it('keeps structural source ranges for validation but excludes them from independent selection', () => {
+    const doc = 'Before\n\n' + table + '\n\nAfter';
+    const state = parsed(doc);
+    const raw = semanticBlocks(state)!;
+    const logical = logicalSemanticBlocks(state)!;
+    expect(raw.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', 'Table', 'BlankLine', 'Paragraph']);
+    expect(logical.map(unit => unit.kind)).toEqual(['Paragraph', 'Table', 'Paragraph']);
+    const separator = raw[1]!;
+    expect(semanticBlockSpan(state, separator.from, separator.to)).toBeNull();
+    expect(selectedSemanticBlocks(state, EditorSelection.single(separator.from))).toBeNull();
+    expect(selectionForBlocks(state, [separator], separator)).toBeNull();
+    expect(toggleSemanticBlock(state, separator.from)).toBeNull();
+    const all = semanticBlockSpan(state, 0, doc.length)!;
+    expect(state.sliceDoc(all.main.from, all.main.to)).toBe(doc);
+    expect(selectedSemanticBlocks(state, all)).toEqual(logical);
+  });
+
+  it('keeps interior source separators in contiguous selected ranges in either direction', () => {
+    const state = parsed('Before\n\n' + table + '\n\nAfter');
+    const logical = logicalSemanticBlocks(state)!;
+    const [before, grid, after] = logical;
+    const forward = selectionForBlocks(state, [before!, grid!], grid!)!;
+    expect(forward.ranges).toHaveLength(1);
+    expect(state.sliceDoc(forward.main.from, forward.main.to)).toBe('Before\n\n' + table);
+    const reverse = semanticBlockSpan(state, after!.from, grid!.from)!;
+    expect(reverse.main.anchor).toBe(after!.to);
+    expect(reverse.main.head).toBe(grid!.from);
+    const disjoint = selectionForBlocks(state, [before!, after!], after!)!;
+    expect(disjoint.ranges).toHaveLength(2);
+    expect(selectedSemanticBlocks(state, disjoint)).toEqual([before, after]);
+  });
+
+  it('retains intentional leading, trailing and additional blank blocks', () => {
+    const state = parsed('\nBefore\n\n\n' + table + '\n\nAfter\n');
+    const logical = logicalSemanticBlocks(state)!;
+    expect(logical.map(unit => unit.kind)).toEqual(['BlankLine', 'Paragraph', 'BlankLine', 'Table', 'Paragraph', 'BlankLine']);
+    for (const blank of logical.filter(unit => unit.kind === 'BlankLine')) {
+      const selection = semanticBlockSpan(state, blank.from, blank.to)!;
+      expect(selectedSemanticBlocks(state, selection)).toEqual([blank]);
+    }
   });
 });

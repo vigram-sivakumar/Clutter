@@ -7,7 +7,7 @@ import { semanticBlockBounds } from './semanticBlockGeometry';
 import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { ensureSyntaxTree } from '@codemirror/language';
-import { atomicBlockForSource, semanticBlockSpan, semanticBlocks, selectedSemanticBlocks, toggleSemanticBlock } from './semanticBlockRanges';
+import { atomicBlockForSource, semanticBlockSpan, logicalSemanticBlocks, semanticBlocks, selectedSemanticBlocks, toggleSemanticBlock } from './semanticBlockRanges';
 
 /** Intent only. The selected ranges and their direction live exclusively
  * in EditorState.selection, never in this field. A zero-width range
@@ -98,7 +98,7 @@ export function nextSemanticSelection(
   state: EditorState, direction: -1 | 1, extend: boolean,
 ): EditorSelection | null {
   if (!inSemanticBlockMode(state)) return null;
-  const blocks = semanticBlocks(state);
+  const blocks = logicalSemanticBlocks(state);
   const selected = selectedSemanticBlocks(state);
   if (!blocks || !selected?.length) return null;
   const main = state.selection.main;
@@ -115,7 +115,7 @@ export function nextSemanticSelection(
 }
 
 export function allSemanticSelection(state: EditorState): EditorSelection | null {
-  const blocks = semanticBlocks(state);
+  const blocks = logicalSemanticBlocks(state);
   if (!blocks?.length) return null;
   return semanticBlockSpan(state, blocks[0]!.from, blocks[blocks.length - 1]!.from);
 }

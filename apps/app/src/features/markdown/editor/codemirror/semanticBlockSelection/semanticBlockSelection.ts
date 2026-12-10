@@ -17,7 +17,7 @@ import { semanticBlockHistory, semanticSelectionTransition } from './semanticBlo
 import { pastedBlockSelection } from './semanticPasteSelection';
 import { isolateHistory } from '@codemirror/commands';
 import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
-import { semanticBlockSpan, semanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, atomicBlockOwnsSource, type SemanticBlockRange } from './semanticBlockRanges';
+import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, atomicBlockOwnsSource, type SemanticBlockRange } from './semanticBlockRanges';
 import { embedCompletionPresentation } from '../image/imageUiState';
 import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
@@ -193,7 +193,7 @@ function renderedAtomic(state: EditorState, block: SemanticBlockRange): boolean 
 function pointerBlockPromotion(state: EditorState, selection: EditorSelection): EditorSelection | null | undefined {
   const { main, ranges } = selection;
   if (ranges.length !== 1 || main.empty) return undefined;
-  const blocks = semanticBlocks(state);
+  const blocks = logicalSemanticBlocks(state);
   if (!blocks) return undefined;
   const touched = blocks.filter(block => block.from <= main.to && block.to >= main.from);
   // Fences are text while both endpoints stay inside the same fence.
