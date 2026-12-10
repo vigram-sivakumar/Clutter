@@ -11,7 +11,6 @@ import {
 } from '@codemirror/commands';
 import { codeFolding, foldEffect, foldState, forceParsing, indentUnit } from '@codemirror/language';
 import {
-  Annotation,
   Compartment,
   EditorState,
   Transaction,
@@ -56,7 +55,7 @@ import {
  * — mirrors the previous contentEditable implementation, where a direct
  * `textContent` assignment never fired a native `input` event either.
  */
-const externalSync = Annotation.define<boolean>();
+import { ambiguousSyncRange, externalSync, externalSyncAmbiguousRange } from './externalMarkdownSync';
 
 /** Shared read-only facet compartment: live archive/restore can switch in place;
  * nested note embeds are created read-only and never switch. */
@@ -700,8 +699,11 @@ export function syncMarkdownIntoView(view: EditorView, markdown: string): void {
     return;
   }
 
+  const changes = minimalReplaceChange(currentDoc, markdown);
+  const ambiguous = ambiguousSyncRange(currentDoc, markdown, changes);
   view.dispatch({
-    changes: minimalReplaceChange(currentDoc, markdown),
-    annotations: [externalSync.of(true), Transaction.addToHistory.of(false)],
+    changes,
+    annotations: [externalSync.of(true), Transaction.addToHistory.of(false),
+      ...(ambiguous ? [externalSyncAmbiguousRange.of(ambiguous)] : [])],
   });
 }

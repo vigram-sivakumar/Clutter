@@ -21,6 +21,8 @@ import { pasteTableBoundaryAdmission } from '../paste/pasteTableBoundaries';
 import { isolateHistory } from '@codemirror/commands';
 import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
 import { semanticFocusOwnership } from './semanticFocusOwnership';
+import { reconcileSemanticSelection, semanticReconciliationFocus } from './semanticSelectionReconciliation';
+import { externalSync } from '../externalMarkdownSync';
 import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, atomicBlockOwnsSource, type SemanticBlockRange } from './semanticBlockRanges';
 import { embedCompletionPresentation } from '../image/imageUiState';
 import { concealedMediaSources } from '../blockRangeSelection';
@@ -258,6 +260,7 @@ export function semanticBlockSelection(editable = true): Extension {
     semanticBlockPaint(),
     semanticBlockMouseSelection,
     semanticFocusOwnership,
+    semanticReconciliationFocus,
     ...(editable ? [semanticBlockHistory] : []),
     EditorState.transactionFilter.of(tr => {
       // CM6 retains the original text drag anchor and recomputes the raw
@@ -269,6 +272,12 @@ export function semanticBlockSelection(editable = true): Extension {
         if (promoted === null) return []; // protected fold: refuse unsafe widening
         if (promoted) return [tr, { selection: promoted, effects: setSemanticBlockMode.of(true), sequential: true }];
       }
+      // Trusted host sync and visibility-only fold reconciliation also
+      // operate on selectable read-only roots. They never write source
+      // or fall through to table creation/paste recognition.
+      const reconciled = reconcileSemanticSelection(tr);
+      if (reconciled) return [tr, reconciled];
+      if (tr.annotation(externalSync) === true) return tr;
       // Read-only roots share selection promotion, never mutation normalization.
       if (!editable || tr.startState.readOnly) return tr;
       // Explicit block-owned commands must either pass their own

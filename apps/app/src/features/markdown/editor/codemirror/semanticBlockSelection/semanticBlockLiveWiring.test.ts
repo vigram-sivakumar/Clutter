@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { history, undo, redo, undoDepth, redoDepth } from '@codemirror/commands';
 import { EditorSelection, EditorState, StateEffect, Transaction } from '@codemirror/state';
-import { codeFolding, foldEffect } from '@codemirror/language';
+import { codeFolding, foldEffect, unfoldEffect, foldedRanges } from '@codemirror/language';
 import { BlockType, EditorView, runScopeHandlers } from '@codemirror/view';
 import { buildEditorExtensions, buildSwitchableEditorExtensions, switchEditorMode, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { inSemanticBlockMode, applySemanticSelection, selectAtomicBlock, semanticExitPosition, toggleSemanticSelection } from './semanticBlockMode';
@@ -34,7 +34,8 @@ import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { blockEntryReveal } from '../caretReveal';
 import { selectNewMarkdownTable, tableSelectionHistory, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { createEditorView } from '../createEditorView';
+import { createEditorView, syncMarkdownIntoView } from '../createEditorView';
+import { ambiguousSyncRange } from '../externalMarkdownSync';
 import { semanticBlockSelection } from './semanticBlockSelection';
 import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
@@ -3101,5 +3102,83 @@ describe('semantic focus and portalled control ownership', () => {
     other.focus(); await tick();
     expect(inSemanticBlockMode(view.state)).toBe(false);
     expect(other.root.activeElement).toBe(other.contentDOM);
+  });
+});
+
+describe('semantic selection reconciliation across folds and host sync', () => {
+  it('maps exact surviving disjoint ranges through an unrelated external insertion without history', () => {
+    const initial = 'Before\n\nMiddle\n\nAfter';
+    const view = mount(initial);
+    const selection = EditorSelection.create([EditorSelection.range(6, 0), EditorSelection.range(16, 21)], 1);
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    syncMarkdownIntoView(view, 'Before\n\nNew\nMiddle\n\nAfter');
+    expect(view.state.doc.toString()).toBe('Before\n\nNew\nMiddle\n\nAfter');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Before', 'After']);
+    expect(view.state.selection.mainIndex).toBe(1);
+    expect(view.state.selection.ranges[0]!.anchor).toBe(6);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+  it('drops changed members without selecting replacement or inserted content', () => {
+    const view = mount('First\n\nSecond\n\nThird');
+    const selection = EditorSelection.create([EditorSelection.range(0, 5), EditorSelection.range(7, 13), EditorSelection.range(15, 20)], 1);
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    syncMarkdownIntoView(view, 'First\n\nReplacement\n\nThird');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['First', 'Third']);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+  it('does not guess identity when repeated source admits multiple minimal deletions', () => {
+    const view = mount('Same\nSame');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    expect(ambiguousSyncRange('Same\nSame', 'Same', { from: 4, to: 9 })).toEqual({ from: 0, to: 9 });
+    syncMarkdownIntoView(view, 'Same');
+    expect(view.state.doc.toString()).toBe('Same');
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.main.empty).toBe(true);
+  });
+  it('preserves visible members when folding and does not reselect hidden members on unfold', () => {
+    const source = '# Heading\n\nHidden\n\n# Next\n\nVisible';
+    const view = mount(source);
+    const hidden = source.indexOf('Hidden'), visible = source.indexOf('Visible');
+    const selection = EditorSelection.create([EditorSelection.range(hidden, hidden + 6), EditorSelection.range(visible + 7, visible)], 1);
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    const range = { from: view.state.doc.line(1).to, to: hidden + 6 };
+    view.dispatch({ effects: foldEffect.of(range) });
+    let present = false;
+    foldedRanges(view.state).between(range.from, range.to, (from, to) => { if (from === range.from && to === range.to) present = true; });
+    expect(present).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Visible']);
+    expect(view.state.selection.main.anchor).toBe(visible + 7);
+    view.dispatch({ effects: unfoldEffect.of(range) });
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Visible']);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+  it('clears the mode if folding hides the last selected member', () => {
+    const view = mount('# Heading\n\nHidden\n\n# Next');
+    const hidden = view.state.doc.toString().indexOf('Hidden');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, hidden, hidden))).toBe(true);
+    view.dispatch({ effects: foldEffect.of({ from: view.state.doc.line(1).to, to: hidden + 6 }) });
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(intersectsSemanticFold(view.state, view.state.selection.main.head, view.state.selection.main.head)).toBe(false);
+  });
+  it('retains selection during authoritative sync and read/edit reconfiguration of a selectable root', () => {
+    const view = mountReadOnlyRoot('First\n\nSecond');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 7, 7))).toBe(true);
+    syncMarkdownIntoView(view, 'New first\n\nSecond');
+    expect(view.state.doc.toString()).toBe('New first\n\nSecond');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Second']);
+    const selection = view.state.selection;
+    const options = { ...required, hostPageId: 'readonly-root' };
+    switchEditorMode(view, options, false);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    switchEditorMode(view, options, true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.eq(selection)).toBe(true);
   });
 });
