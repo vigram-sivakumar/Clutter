@@ -3915,3 +3915,58 @@ describe('root multi-range admission and focus ownership', () => {
     expect(inSemanticBlockMode(view.state)).toBe(false);
   });
 });
+
+describe('native range endpoint admission and keyboard provenance', () => {
+  const atom = '![[Missing]]', doc = 'Before\n' + atom + '\nAfter';
+  const from = doc.indexOf(atom), to = from + atom.length;
+
+  it('trims only the concealed part of a reverse native range', async () => {
+    const view = mount(doc);
+    view.focus();
+    view.dispatch({ selection: { anchor: from + 3, head: 1 }, filter: false });
+    expect(planRootCaretRepair(view.state)?.main.eq(EditorSelection.range(from, 1))).toBe(true);
+    await vi.waitFor(() => expect(view.state.selection.main.eq(EditorSelection.range(from, 1))).toBe(true));
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('keeps an exact native occurrence selection native', () => {
+    const view = mount(doc);
+    const selection = EditorSelection.single(from, to);
+    view.dispatch({ selection, filter: false });
+    expect(planRootCaretRepair(view.state)).toBeUndefined();
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+
+  it('refuses a wholly concealed partial selection instead of inventing a caret or block intent', () => {
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: from + 1, head: from + 3 }, filter: false });
+    expect(planRootCaretRepair(view.state)).toBeNull();
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+
+  it('uses the actual Shift-arrow command scope to promote a range touching a concealed block', () => {
+    const view = mount(doc);
+    view.focus();
+    view.dispatch({ selection: { anchor: 4 } });
+    // Supply the native movement result, not a semantic selection;
+    // jsdom has no reliable visual layout for a replaced block.
+    vi.spyOn(view, 'moveByChar').mockReturnValue(EditorSelection.cursor(from + 2));
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', {
+      key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true,
+    }), 'editor')).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'Embed']);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('does not infer keyboard intent from an ordinary programmatic select transaction', () => {
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: 1, head: from + 3 }, userEvent: 'select', scrollIntoView: true });
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(planRootCaretRepair(view.state)?.main.eq(EditorSelection.range(1, from))).toBe(true);
+  });
+});
