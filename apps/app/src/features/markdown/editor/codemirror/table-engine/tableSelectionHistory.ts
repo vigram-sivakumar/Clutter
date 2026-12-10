@@ -127,7 +127,15 @@ export function restoredSelectionTransition(tr: Transaction): SelectionTransitio
   let last: SelectionTransition | undefined;
   let admitted: SelectionTransition | undefined;
   let semanticCreation = false;
-  const source = tr.newDoc.toString();
+  let source: string | undefined;
+  const provenSources = new Map<number, string | undefined>();
+  const currentSource = (mark: SelectionBookmark) => {
+    if (!provenSources.has(mark.tableFrom)) {
+      source ??= tr.newDoc.toString();
+      provenSources.set(mark.tableFrom, bookmarkSource(source, mark));
+    }
+    return provenSources.get(mark.tableFrom);
+  };
   for (const effect of tr.effects) {
     if (!effect.is(tableSelectionTransition)) continue;
     const value = effect.value;
@@ -137,7 +145,7 @@ export function restoredSelectionTransition(tr: Transaction): SelectionTransitio
     // Keep the existing last-record ordering among proven destinations;
     // intermediate table revisions are not the restored source.
     if (!value.after || (value.afterSource !== undefined &&
-        bookmarkSource(source, value.after) === value.afterSource)) admitted = value;
+        currentSource(value.after) === value.afterSource)) admitted = value;
   }
   const result = admitted ?? (last ? { ...last, after: null, afterSource: undefined } : undefined);
   return result && semanticCreation ? { ...result, creation: 'semantic' } : result;
