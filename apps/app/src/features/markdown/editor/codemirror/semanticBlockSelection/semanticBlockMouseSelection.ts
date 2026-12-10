@@ -8,7 +8,7 @@ import { findVerticalScrollAncestor } from '../selectionDragScroll';
 import { advanceVerticalDragScroll, visibleUsableScrollBounds, createDragFrameLoop, createDragScrollIntent, isPageMarqueeBackground, marqueePaintBounds } from '@shared/interaction';
 import { semanticBlockBounds } from './semanticBlockGeometry';
 import { isReplacementBlockKind } from '../blockOwnership/sourceBlockPartition';
-import { concealedMediaSource } from '../blockRangeSelection';
+import { concealedMediaSource, MEDIA_BLOCK_RANGE_SELECTOR, ownsBlockRangeElement } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { focusEditorAtPoint } from '../editorBottomClick';
 import { applySemanticSelection, inSemanticBlockMode, leaveSemanticBlockMode, toggleSemanticSelection } from './semanticBlockMode';
@@ -68,7 +68,7 @@ function isBlankSourceLine(view: EditorView, line: HTMLElement): boolean {
  * or paragraph. Explicit source editing remains native. */
 function mediaBlockInLine(view: EditorView, line: HTMLElement): SemanticBlockRange | null {
   const media = line.querySelector<HTMLElement>(
-    ':scope > .cm-media-block[data-block-range-from][data-block-range-to]');
+    ':scope > ' + MEDIA_BLOCK_RANGE_SELECTOR);
   const source = media && concealedMediaSource(view, media);
   if (!source) return null;
   if (!semanticBlocks(view.state)) forceParsing(view, view.state.doc.length, 100);
@@ -206,9 +206,9 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const view = this.view;
     if (!(target instanceof Element)) return;
     const control = target.closest(INTERACTIVE_CONTROLS);
-    const media = target.closest<HTMLElement>('.cm-media-block[data-block-range-from][data-block-range-to]');
+    const media = target.closest<HTMLElement>(MEDIA_BLOCK_RANGE_SELECTOR);
     let block: SemanticBlockRange | null = null;
-    if (media && media.closest('.cm-editor') === view.dom) {
+    if (media && ownsBlockRangeElement(view, media)) {
       // The image itself is a button; its single/double click already
       // selects/opens the atom. All other controls keep their own gesture.
       if (control && !control.matches('.cm-image-button')) return;
@@ -218,7 +218,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       block = atomicBlockForSource(view.state, source);
     } else {
       const table = target.closest<HTMLElement>('.cm-table-widget');
-      if (!table || table.closest('.cm-editor') !== view.dom || control ||
+      if (!table || !ownsBlockRangeElement(view, table) || control ||
           target.closest(`[data-cell], td, th, .cm-table-handle, .cm-table-controls, ${TABLE_CONTROL_SELECTOR}`)) return;
       // Frame gestures only: the existing table controller owns cells,
       // handles and grid selection in edit mode.

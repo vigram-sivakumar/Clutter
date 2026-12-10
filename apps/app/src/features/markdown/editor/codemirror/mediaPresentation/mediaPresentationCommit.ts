@@ -5,14 +5,16 @@ import { commitInPlaceBlockEdit } from '../semanticBlockSelection/commitInPlaceB
 import { findMediaNodeEndingAt, type MediaPresentationChange } from './mediaPresentationUpdate';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { atomicBlockForSource } from '../semanticBlockSelection/semanticBlockRanges';
+import { attachedBlockRangeElement, boundedBlockRange } from '../blockRangeSelection';
 
 /** Live root widget provenance. An old menu anchor cannot authorize a
  * write to a different occurrence at the same stored document offset. */
 export function liveMediaActionSource(view: EditorView, anchor: HTMLElement | null) {
-  const widget = anchor?.closest<HTMLElement>('[data-block-range-from][data-block-range-to]');
-  if (!widget || !view.contentDOM.contains(widget) || widget.closest('.cm-editor') !== view.dom) return null;
-  const from = Number(widget.dataset.blockRangeFrom), to = Number(widget.dataset.blockRangeTo);
-  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from || to > view.state.doc.length) return null;
+  const widget = attachedBlockRangeElement(view, anchor);
+  if (!widget) return null;
+  const range = boundedBlockRange(view.state, widget);
+  if (!range) return null;
+  const { from, to } = range;
   const node = findMediaNodeEndingAt(view.state, to);
   return node?.from === from ? { ...node, source: view.state.sliceDoc(from, to), widget } : null;
 }

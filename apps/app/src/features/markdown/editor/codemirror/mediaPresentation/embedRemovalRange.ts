@@ -6,6 +6,7 @@ import { planDirectRootRemoval } from '../semanticBlockSelection/semanticDeletio
 import { commitTargetedBlockRemoval } from '../semanticBlockSelection/targetedBlockRemoval';
 import { findMediaNodeEndingAt } from './mediaPresentationUpdate';
 import { dispatchEditorTransaction } from '../editorTransactionAdmission';
+import { attachedBlockRangeElement, readBlockRange } from '../blockRangeSelection';
 
 export interface MediaSourceRange {
   readonly from: number;
@@ -163,7 +164,7 @@ export function removeEmbed(view: EditorView, source: MediaSourceRange): void {
  * Never act on a detached anchor or a nested editor's widget; do not fall
  * back to a captured offset that may now refer to another line. */
 export function removeEmbedAtWidget(view: EditorView, anchor: HTMLElement | null): void {
-  const widget = anchor?.closest<HTMLElement>('[data-block-range-from][data-block-range-to]');
-  if (!widget || !view.contentDOM.contains(widget) || widget.closest('.cm-editor') !== view.dom) return;
-  removeEmbed(view, { from: Number(widget.dataset.blockRangeFrom), to: Number(widget.dataset.blockRangeTo) });
+  const widget = attachedBlockRangeElement(view, anchor);
+  if (!widget) return;
+  removeEmbed(view, readBlockRange(widget));
 }

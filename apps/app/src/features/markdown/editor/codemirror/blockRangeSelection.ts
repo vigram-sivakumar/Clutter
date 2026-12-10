@@ -7,6 +7,37 @@ import type { ImageUiState } from './image/imageUiState';
 import './blockRangeSelection.css';
 
 const SELECTED_CLASS = 'cm-block-range-selected';
+export const BLOCK_RANGE_SELECTOR = '[data-block-range-from][data-block-range-to]';
+export const MEDIA_BLOCK_RANGE_SELECTOR = '.cm-media-block' + BLOCK_RANGE_SELECTOR;
+
+/** Nearest editor ownership, independent of source validation. */
+export function ownsBlockRangeElement(view: EditorView, element: Element): boolean {
+  return element.closest('.cm-editor') === view.dom;
+}
+
+/** Marked widgets owned by this editor, never nested editors. */
+export function rootBlockRangeElements(view: EditorView): HTMLElement[] {
+  return Array.from(view.contentDOM.querySelectorAll<HTMLElement>(BLOCK_RANGE_SELECTOR))
+    .filter(element => ownsBlockRangeElement(view, element));
+}
+
+/** Lightweight numeric read for presentation. It is not source admission. */
+export function readBlockRange(element: HTMLElement): { from: number; to: number } {
+  return { from: Number(element.dataset.blockRangeFrom), to: Number(element.dataset.blockRangeTo) };
+}
+
+/** Bounded nonempty source span; callers still prove parser identity. */
+export function boundedBlockRange(state: EditorState, element: HTMLElement): { from: number; to: number } | null {
+  const { from, to } = readBlockRange(element);
+  return Number.isInteger(from) && Number.isInteger(to) && from >= 0 &&
+    to > from && to <= state.doc.length ? { from, to } : null;
+}
+
+/** Resolve an action's nearest marked ancestor, attached to this editor. */
+export function attachedBlockRangeElement(view: EditorView, anchor: HTMLElement | null): HTMLElement | null {
+  const widget = anchor?.closest<HTMLElement>(BLOCK_RANGE_SELECTOR);
+  return widget && view.contentDOM.contains(widget) && ownsBlockRangeElement(view, widget) ? widget : null;
+}
 
 /** Renderers contribute source admission, not a second range store.
  * Query the same projection policy even outside the current viewport. */
@@ -42,14 +73,12 @@ export function concealedMediaSources(state: EditorState, from: number, to: numb
  * pointer and keyboard entry. A revealed source, nested widget or stale
  * marker cannot masquerade as an atomic root object. */
 export function concealedMediaSource(view: EditorView, element: HTMLElement): { from: number; to: number } | null {
-  if (element.closest('.cm-editor') !== view.dom ||
-      !element.matches('.cm-media-block[data-block-range-from][data-block-range-to]') ||
+  if (!ownsBlockRangeElement(view, element) ||
+      !element.matches(MEDIA_BLOCK_RANGE_SELECTOR) ||
       (element.dataset.embedFrom === undefined && element.dataset.imageSourceRevealed !== 'false') ||
       element.dataset.sourceRevealed === 'true' ||
       element.dataset.imageSourceRevealed === 'true') return null;
-  const from = Number(element.dataset.blockRangeFrom), to = Number(element.dataset.blockRangeTo);
-  return Number.isInteger(from) && Number.isInteger(to) && from >= 0 &&
-    to > from && to <= view.state.doc.length ? { from, to } : null;
+  return boundedBlockRange(view.state, element);
 }
 
 export function intersectsBlockRange(state: EditorState, from: number, to: number): boolean {
@@ -69,11 +98,9 @@ export function markBlockRange(element: HTMLElement, view: EditorView, from: num
 /** Selection-only updates need not recreate images, PDFs or nested editors.
  * Limit the paint to widgets owned by this editor, not nested note views. */
 export function syncBlockRangeSelection(view: EditorView): void {
-  for (const element of view.contentDOM.querySelectorAll<HTMLElement>('[data-block-range-from][data-block-range-to]')) {
-    if (element.closest('.cm-editor') !== view.dom) continue;
-    element.classList.toggle(SELECTED_CLASS, intersectsBlockRange(
-      view.state, Number(element.dataset.blockRangeFrom), Number(element.dataset.blockRangeTo)
-    ));
+  for (const element of rootBlockRangeElements(view)) {
+    const { from, to } = readBlockRange(element);
+    element.classList.toggle(SELECTED_CLASS, intersectsBlockRange(view.state, from, to));
   }
 }
 

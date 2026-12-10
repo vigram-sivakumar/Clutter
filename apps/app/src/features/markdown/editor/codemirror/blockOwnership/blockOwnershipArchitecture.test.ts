@@ -41,6 +41,32 @@ describe('document block ownership layering', () => {
     }
   });
 
+  it('shares widget DOM range reads and root ownership without bypassing source proof', () => {
+    const owner = code('../blockRangeSelection.ts');
+    const paint = code('../semanticBlockSelection/semanticBlockPaint.ts');
+    const pointer = code('../semanticBlockSelection/semanticBlockMouseSelection.ts');
+    const presentation = code('../mediaPresentation/mediaPresentationCommit.ts');
+    const removal = code('../mediaPresentation/embedRemovalRange.ts');
+    expect(owner).toContain('function rootBlockRangeElements(');
+    expect(owner).toContain('function attachedBlockRangeElement(');
+    expect(owner).toContain('function boundedBlockRange(');
+    expect(owner).toContain('for (const element of rootBlockRangeElements(view))');
+    expect(paint).toContain('rootBlockRangeElements(view)');
+    expect(paint).toContain('readBlockRange(element)');
+    expect(pointer).toContain('MEDIA_BLOCK_RANGE_SELECTOR');
+    expect(pointer).toContain('concealedMediaSource(view, media)');
+    expect(presentation).toContain('attachedBlockRangeElement(view, anchor)');
+    expect(presentation).toContain('boundedBlockRange(view.state, widget)');
+    expect(presentation).toContain('findMediaNodeEndingAt(view.state, to)');
+    expect(removal).toContain('attachedBlockRangeElement(view, anchor)');
+    expect(removal).toContain('removeEmbed(view, readBlockRange(widget))');
+    expect(removal).toContain('isExactMediaSourceRange(state, source)');
+    for (const consumer of [paint, pointer, presentation, removal]) {
+      expect(consumer).not.toContain('[data-block-range-from][data-block-range-to]');
+      expect(consumer).not.toContain('dataset.blockRangeFrom');
+    }
+  });
+
   it('uses one replacement-kind fact for geometry, paint and pointer admission', () => {
     for (const name of ['semanticBlockGeometry', 'semanticBlockPaint', 'semanticBlockMouseSelection']) {
       const source = code('../semanticBlockSelection/' + name + '.ts');
