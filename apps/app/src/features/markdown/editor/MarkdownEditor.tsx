@@ -62,7 +62,9 @@ import {
 } from './codemirror/fencedCode/fencedCodeInfoRange';
 import { resolveFileExtension } from './codemirror/fencedCode/fencedCodeFileExtension';
 import { formatCode, resolveFormatterParser } from './codemirror/fencedCode/codeFormatting';
-import { getImageUiState, presentationOnlyEdit, setImageUiState, type ImageDisplayMode } from './codemirror/image/imageUiState';
+import { getImageUiState, setImageUiState, type ImageDisplayMode } from './codemirror/image/imageUiState';
+import { commitMediaPresentation, liveMediaActionSource } from './codemirror/mediaPresentation/mediaPresentationCommit';
+import { commitFencedCodeEdit, liveFencedCodeActionSource } from './codemirror/fencedCode/fencedCodeActionCommit';
 import {
   getImagePresentation,
   computeImagePresentationUpdate,
@@ -876,13 +878,11 @@ export const MarkdownEditor = forwardRef<
     if (!fencedCodeMenu || !view) {
       return;
     }
-    const info = resolveFencedCodeInfoRange(view.state, fencedCodeMenu.nodeFrom);
-    if (!info) {
-      return;
-    }
-    view.dispatch({
-      changes: { from: info.from, to: info.to, insert: languageName.toLowerCase() },
-    });
+    const source = liveFencedCodeActionSource(view, fencedCodeMenu.anchor.current, fencedCodeMenu.nodeFrom, fencedCodeMenu.nodeTo);
+    if (!source) return;
+    const info = resolveFencedCodeInfoRange(view.state, source.from);
+    if (!info) return;
+    commitFencedCodeEdit(view, source, { from: info.from, to: info.to, insert: languageName.toLowerCase() });
   };
 
   // "Download code" — exports only the block's own `CodeText` (never the
@@ -934,7 +934,10 @@ export const MarkdownEditor = forwardRef<
     if (!fencedCodeMenu || !view) {
       return;
     }
-    const nodeFrom = fencedCodeMenu.nodeFrom;
+    const source = liveFencedCodeActionSource(view, fencedCodeMenu.anchor.current, fencedCodeMenu.nodeFrom, fencedCodeMenu.nodeTo);
+    if (!source) return;
+    const revision = view.state.doc;
+    const nodeFrom = source.from;
     const info = resolveFencedCodeInfoRange(view.state, nodeFrom);
     const parserName = resolveFormatterParser(info?.rawInfo ?? '');
     const range = resolveFencedCodeTextRange(view.state, nodeFrom);
@@ -945,7 +948,7 @@ export const MarkdownEditor = forwardRef<
     formatCode(parserName, code).then(
       (formatted) => {
         const currentView = viewRef.current;
-        if (!currentView || formatted === code) {
+        if (currentView !== view || currentView.state.doc !== revision || formatted === code) {
           return;
         }
         // Re-resolved fresh, not the `range` captured above, in case the
@@ -956,9 +959,7 @@ export const MarkdownEditor = forwardRef<
         if (!currentRange || currentView.state.sliceDoc(currentRange.from, currentRange.to) !== code) {
           return;
         }
-        currentView.dispatch({
-          changes: { from: currentRange.from, to: currentRange.to, insert: formatted },
-        });
+        commitFencedCodeEdit(currentView, source, { from: currentRange.from, to: currentRange.to, insert: formatted });
       },
       () => {
         // Parse/syntax error — document left untouched, matching the
@@ -978,7 +979,9 @@ export const MarkdownEditor = forwardRef<
     if (!imageMenu || !view) {
       return;
     }
-    const ui = getImageUiState(view.state, imageMenu.pos, imageMenu.to);
+    const source = liveMediaActionSource(view, imageMenu.anchor.current);
+    if (!source || !source.widget.matches('.cm-image-container')) return;
+    const ui = getImageUiState(view.state, source.from, source.to);
     // Persists mode into the Markdown source alongside the ephemeral CM6
     // state, one transaction — closing the gap `imageUiState.ts`'s own
     // `displayMode` doc comment used to describe as "an explicit, separate,
@@ -1000,7 +1003,7 @@ export const MarkdownEditor = forwardRef<
     // what actually caused the reported "image disappears and then
     // renders again" flicker. See that effect's own doc comment for the
     // full mechanism.
-    const current = getImagePresentation(view.state, imageMenu.to);
+    const current = getImagePresentation(view.state, source.to);
     let next: ImagePresentation = { ...current, ...patch };
     if (patch.mode === 'fit' && ui.displayMode === 'fill') {
       // Fill -> Fit: the box keeps its height and the width follows from the image's proportions,
@@ -1031,7 +1034,7 @@ export const MarkdownEditor = forwardRef<
         height: renderedHeight > 0 ? renderedHeight : null,
       };
     }
-    const changes = computeImagePresentationUpdate(view.state, imageMenu.to, next);
+    const changes = computeImagePresentationUpdate(view.state, source.to, next);
     // `setImageUiState`'s own `pos`/`to` must be given in *this
     // transaction's post-change* coordinate space — `imageUiStateField.
     // update()` inserts an effect's `pos`/`to` directly into `next`
@@ -1056,17 +1059,13 @@ export const MarkdownEditor = forwardRef<
     // CM6 itself will apply) keeps every position in the one coordinate
     // space the field actually expects.
     const mappedChanges = view.state.changes(changes);
-    view.dispatch({
-      effects: [
-        setImageUiState.of({
-          pos: mappedChanges.mapPos(imageMenu.pos),
-          to: mappedChanges.mapPos(imageMenu.to, 1),
-          state: { ...ui, displayMode: patch.mode ?? ui.displayMode },
-        }),
-        presentationOnlyEdit.of(null),
-      ],
-      changes,
-    });
+    commitMediaPresentation(view, source, changes, [
+      setImageUiState.of({
+        pos: mappedChanges.mapPos(source.from),
+        to: mappedChanges.mapPos(source.to, 1),
+        state: { ...ui, displayMode: patch.mode ?? ui.displayMode },
+      }),
+    ]);
   };
 
   const handleSelectImageDisplayMode = (mode: ImageDisplayMode) => applyImageMenuPresentation({ mode });
@@ -1079,9 +1078,11 @@ export const MarkdownEditor = forwardRef<
     if (!pdfMenu || !view) {
       return;
     }
-    const current = getPdfPresentation(view.state, pdfMenu.to);
-    const changes = computePdfPresentationUpdate(view.state, pdfMenu.to, { ...current, alignment });
-    view.dispatch({ effects: [presentationOnlyEdit.of(null)], changes });
+    const source = liveMediaActionSource(view, pdfMenu.anchor.current);
+    if (!source || source.kind !== 'Embed' || !source.widget.matches('.cm-pdf-embed-container')) return;
+    const current = getPdfPresentation(view.state, source.to);
+    const changes = computePdfPresentationUpdate(view.state, source.to, { ...current, alignment });
+    commitMediaPresentation(view, source, changes);
   };
 
   const handleCopyImageLink = () => {

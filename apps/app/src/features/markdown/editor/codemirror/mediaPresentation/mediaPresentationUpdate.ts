@@ -86,7 +86,7 @@ interface MediaNodeRange {
 }
 
 /** Walks up from whatever node ends exactly at `to` to find the enclosing `Image`/`Embed` — the kind-detection step `getImagePresentation`/`getPdfPresentation`/`computeImagePresentationUpdate`/`computePdfPresentationUpdate` all need before they know which raw-text scanner (`scanImage` vs `scanEmbed`) applies. */
-function findMediaNodeEndingAt(state: EditorState, to: number): MediaNodeRange | null {
+export function findMediaNodeEndingAt(state: EditorState, to: number): MediaNodeRange | null {
   let node: SyntaxNode | null = syntaxTree(state).resolve(to, -1);
   while (node) {
     if ((node.name === 'Image' || node.name === 'Embed') && node.to === to) {

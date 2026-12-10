@@ -14,6 +14,10 @@ import { semanticBlockSpan, selectedSemanticBlocks, intersectsSemanticFold } fro
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { createTableTransaction } from '../table-engine/tableTransaction';
 import { createOwnedBlockMutationTransaction } from './ownedBlockTransaction';
+import { commitMediaPresentation, liveMediaActionSource } from '../mediaPresentation/mediaPresentationCommit';
+import { computeImagePresentationUpdate, getImagePresentation } from '../mediaPresentation/mediaPresentationUpdate';
+import { commitFencedCodeEdit } from '../fencedCode/fencedCodeActionCommit';
+import { resolveFencedCodeInfoRange, resolveFencedCodeTextRange } from '../fencedCode/fencedCodeInfoRange';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { embedObjectSelectionChanged, embedObjectSelectionField, selectEmbedObject } from '../embed/embedObjectSelection';
@@ -2818,5 +2822,47 @@ describe('shared block-owned transaction admission', () => {
     expect(view.state.doc.toString()).toBe(initial);
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(undoDepth(view.state)).toBe(0);
+  });
+});
+
+describe('shared presentation and fenced code commands', () => {
+  it('preserves a selected image during alignment and rejects detached anchors', () => {
+    const source = '![Photo](https://example.com/photo.jpg)';
+    const view = mount(source);
+    expect(selectAtomicBlock(view, 0, source.length)).toBe(true);
+    const widget = view.contentDOM.querySelector<HTMLElement>('.cm-image-container')!;
+    const target = liveMediaActionSource(view, widget)!;
+    expect(target).not.toBeNull();
+    const changes = computeImagePresentationUpdate(view.state, target.to, { ...getImagePresentation(view.state, target.to), alignment: 'center' });
+    expect(commitMediaPresentation(view, target, changes)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.main.to).toBe(view.state.doc.length);
+    expect(view.state.doc.toString()).toContain('|center');
+    expect(commitMediaPresentation(view, target, changes)).toBe(false);
+    expect(liveMediaActionSource(view, widget.cloneNode(true) as HTMLElement)).toBeNull();
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+  it('preserves the complete fence after language and body changes', () => {
+    const source = '```js\nlet x=1\n```';
+    const view = mount(source + '\n\nAfter');
+    expect(selectAtomicBlock(view, 0, source.length)).toBe(true);
+    const info = resolveFencedCodeInfoRange(view.state, 0)!;
+    expect(commitFencedCodeEdit(view, { from: 0, to: source.length, source },
+      { from: info.from, to: info.to, insert: 'javascript' })).toBe(true);
+    const fence = selectedSemanticBlocks(view.state)![0]!;
+    const before = { from: fence.from, to: fence.to, source: view.state.sliceDoc(fence.from, fence.to) };
+    const body = resolveFencedCodeTextRange(view.state, 0)!;
+    expect(commitFencedCodeEdit(view, before, { ...body, insert: 'let x = 1;' })).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['FencedCode']);
+    expect(view.state.doc.toString()).toBe('```javascript\nlet x = 1;\n```\n\nAfter');
+    expect(undoDepth(view.state)).toBe(2);
+    expect(undo(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source + '\n\nAfter');
   });
 });

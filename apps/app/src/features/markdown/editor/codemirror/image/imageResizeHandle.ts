@@ -6,10 +6,7 @@ import {
   clampMediaWidth,
   measureBox,
 } from '../mediaPresentation/mediaLayoutStyle';
-import { presentationOnlyEdit } from './imageUiState';
-import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { createOwnedBlockMutationTransaction } from '../semanticBlockSelection/ownedBlockTransaction';
-import { dispatchEditorTransaction } from '../editorTransactionAdmission';
+import { commitMediaPresentation, liveMediaActionSource } from '../mediaPresentation/mediaPresentationCommit';
 
 /**
  * Custom pointer-driven resize, replacing the browser's native CSS
@@ -174,6 +171,8 @@ export function attachImageResizeHandle(
       const finalHeight = Math.max(1, Math.round(finalBox.height));
 
       const to = getTo();
+      const source = liveMediaActionSource(view, container);
+      if (!source || source.to !== to) { restorePreview(); return; }
       const current = getImagePresentation(view.state, to);
       // Both dimensions are saved in either mode, so the Markdown always holds the size the image
       // actually has — what switching modes then keeps. In Fit the height is the one the image's own
@@ -189,25 +188,7 @@ export function attachImageResizeHandle(
         return;
       }
 
-      const state = view.state;
-      const effects = [presentationOnlyEdit.of(null)];
-      if (inSemanticBlockMode(state)) {
-        const from = Number(container.dataset.blockRangeFrom);
-        if (!Number.isInteger(from) || from < 0 || from >= to || to > state.doc.length) {
-          restorePreview();
-          return;
-        }
-        const tr = createOwnedBlockMutationTransaction(state, {
-          kind: container.dataset.embedFrom !== undefined ? 'Embed' : 'Image',
-          scope: 'atomic', targetPolicy: 'preserve-other-selection',
-          before: { from, to, source: state.sliceDoc(from, to) },
-          changes, effects, userEvent: 'input.media.resize',
-        });
-        if (!tr || !dispatchEditorTransaction(view, tr)) restorePreview();
-      } else {
-        const tr = state.update({ changes, effects });
-        if (!dispatchEditorTransaction(view, tr)) restorePreview();
-      }
+      if (!commitMediaPresentation(view, source, changes)) restorePreview();
     };
 
     handle.addEventListener('pointermove', onMove);

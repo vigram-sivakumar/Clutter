@@ -29,7 +29,8 @@ export interface FencedCodeInfoRange {
  * walk-up shape first). Shared by every resolver in this file so the walk
  * itself is written once, not once per resolver.
  */
-function resolveFencedCodeNode(state: EditorState, fencedCodeFrom: number): SyntaxNode | null {
+export function resolveFencedCodeNode(state: EditorState, fencedCodeFrom: number): SyntaxNode | null {
+  if (!Number.isInteger(fencedCodeFrom) || fencedCodeFrom < 0 || fencedCodeFrom >= state.doc.length) return null;
   let node = syntaxTree(state).resolveInner(fencedCodeFrom + 1, 1);
   for (; node; node = node.parent!) {
     if (node.name === 'FencedCode' && node.from === fencedCodeFrom) {

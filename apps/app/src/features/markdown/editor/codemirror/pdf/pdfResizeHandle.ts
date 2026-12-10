@@ -2,7 +2,7 @@ import type { EditorView } from '@codemirror/view';
 
 import { computePdfPresentationUpdate, getPdfPresentation } from '../mediaPresentation/mediaPresentationUpdate';
 import { clampMediaWidth, measureBox } from '../mediaPresentation/mediaLayoutStyle';
-import { presentationOnlyEdit } from '../image/imageUiState';
+import { commitMediaPresentation, liveMediaActionSource } from '../mediaPresentation/mediaPresentationCommit';
 
 /**
  * Custom pointer-driven resize for the inline PDF embed
@@ -141,9 +141,18 @@ export function attachPdfResizeHandle(
     event.preventDefault();
     event.stopPropagation();
 
+    const startDoc = view.state.doc;
+    const startWidthStyle = container.style.width;
+    const startDefaultWidth = container.hasAttribute('data-media-width-default');
+    const restorePreview = () => {
+      if (!container.isConnected || view.state.doc !== startDoc) return;
+      container.style.width = startWidthStyle;
+      container.toggleAttribute('data-media-width-default', startDefaultWidth);
+    };
     const startWidth = container.getBoundingClientRect().width;
     const startX = event.clientX;
     let active = true;
+    let moved = false;
 
     // Captured once, before any mutation — `pageWrap`'s own current
     // rendered width (== `computeFitScale`'s `availableWidth` at the last
@@ -164,6 +173,7 @@ export function attachPdfResizeHandle(
     hooks.onResizeStart();
 
     const onMove = (moveEvent: PointerEvent) => {
+      moved = true;
       const rawDeltaX = moveEvent.clientX - startX;
       // Left corner: dragging further left (negative delta) grows the
       // width, mirroring the right corner's further-right convention.
@@ -214,24 +224,19 @@ export function attachPdfResizeHandle(
       handle.removeEventListener('lostpointercapture', finish);
       document.body.classList.remove('cm-pdf-resizing-nwse', 'cm-pdf-resizing-nesw');
 
-      hooks.onResizeEnd();
-
-      const to = getTo();
-      const current = getPdfPresentation(view.state, to);
-      const finalWidth = Math.max(1, Math.round(measureBox(container).width));
-      const next = { ...current, width: finalWidth };
-
-      const changes = computePdfPresentationUpdate(view.state, to, next);
-      if (changes.from === changes.to && changes.insert === '') {
-        // The Embed node this handle was attached to no longer resolves
-        // at `to` (e.g. deleted mid-drag) — nothing to persist.
-        return;
+      try {
+        if (!moved) return;
+        if (view.state.doc !== startDoc) return;
+        const source = liveMediaActionSource(view, container);
+        if (!source || source.kind !== 'Embed' || source.to !== getTo()) { restorePreview(); return; }
+        const current = getPdfPresentation(view.state, source.to);
+        const finalWidth = Math.max(1, Math.round(measureBox(container).width));
+        const changes = computePdfPresentationUpdate(view.state, source.to, { ...current, width: finalWidth });
+        if (!commitMediaPresentation(view, source, changes)) restorePreview();
+      } finally {
+        // Resume fitting at the accepted (or restored) width exactly once.
+        hooks.onResizeEnd();
       }
-
-      view.dispatch({
-        effects: [presentationOnlyEdit.of(null)],
-        changes,
-      });
     };
 
     handle.addEventListener('pointermove', onMove);
