@@ -1,5 +1,6 @@
 import { ensureSyntaxTree } from '@codemirror/language';
-import { type ChangeSet, type EditorState } from '@codemirror/state';
+import { EditorSelection, Transaction, type ChangeSet, type EditorState } from '@codemirror/state';
+import { isolateHistory } from '@codemirror/commands';
 import { blockIndexAt, sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { safeTextPosition } from './semanticBlockMode';
 import { isTerminalAtomicKind, openTerminalFenceFrom, planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
@@ -36,4 +37,27 @@ export function planSemanticDeletionLanding(state: EditorState, changes: ChangeS
   const caret = candidates.sort((a, b) => Math.abs(a - preferred) - Math.abs(b - preferred) || b - a)
     .find(position => isSafeDeletionCaret(next, position));
   return caret === undefined ? null : { changes, caret, addedTrailingLine };
+}
+
+/** Direct removal owners already prove their exact source and cleanup
+ * span. Keep that contract, adding only the shared EOF affordance.
+ * Retain an unrelated native text range; collapsed root entry must land
+ * on an actual editable line. No second document or history write. */
+export function planDirectRootRemoval(state: EditorState, changes: ChangeSet): Transaction | null {
+  if (state.readOnly || changes.empty) return null;
+  const mapped = state.selection.map(changes);
+  const collapsed = mapped.ranges.length === 1 && mapped.main.empty;
+  const landing = collapsed ? planSemanticDeletionLanding(state, changes, mapped.main.head) : null;
+  const terminal = collapsed ? null : planTerminalEditableLine(state, changes);
+  if (collapsed ? !landing : !terminal) return null;
+  const final = landing?.changes ?? terminal!.changes;
+  const selection = landing ? EditorSelection.cursor(landing.caret) : mapped;
+  const tr = state.update({ changes: final, selection,
+    annotations: isolateHistory.of('full'), scrollIntoView: false });
+  if (!tr.docChanged || !tr.newDoc.eq(final.apply(state.doc)) ||
+      tr.annotation(Transaction.addToHistory) === false ||
+      tr.annotation(isolateHistory) !== 'full' ||
+      (collapsed && (!tr.newSelection.main.empty ||
+        !isSafeDeletionCaret(tr.state, tr.newSelection.main.head)))) return null;
+  return tr;
 }
