@@ -3,7 +3,7 @@
 Branch: `testing/selection-ux-refinements`  
 Base: `defcbedf9562d81e34a313b97e4ef934fd464755` (`main`)
 
-## Current checkpoint — Stage 3C.1 (following Stage 6B.1)
+## Current checkpoint — Stage 3C.2 (following Stage 6B.1)
 
 This section supersedes historical pending lists below. Those sections retain the audit trail and implementation details. No stage is runtime-validated in this connector-only session.
 
@@ -11,7 +11,7 @@ This section supersedes historical pending lists below. Those sections retain th
 | --- | --- | --- |
 | 1 | Safe semantic deletion landing | Focused execution and undo/redo verification |
 | 2 | Initial source audit; reported issues S2-01 to S2-04 tracked | Runtime reproduction and cross-owner audit |
-| 3A–3C.1 | Replay proof admission, collapsed native root caret repair across all ranges, disjoint pointer promotion and single-caret table focus guard | Nonempty native endpoint admission outside explicit pointer gestures, table/overlay/nested focus verification, explicit source editing provenance |
+| 3A–3C.2 | Replay proof admission, collapsed and nonempty native endpoint repair, disjoint pointer/basic Shift-arrow promotion, single-caret table focus guard | Runtime focus/visibility/replay/session validation, modified keyboard commands, explicit source editing provenance |
 | 4A | Exact semantic replay admission and ordinary history caret repair | Actual replay/restore verification, state ordering and invalidated proof policy |
 | 5A–5C.3 | Shared terminal-line planner for principal semantic, native, paste, creation, movement, widget/table edit and removal paths | Remaining generic native/custom/IME events, partial parse, legacy source policy and focused execution |
 | 6A/6B.1 | Shared media surface edges, PDF elevation, asynchronous marker measurement, shared image/PDF corner offsets and handle stacking | Computed-style/native visual validation, resize continuity, other geometry consumers |
@@ -19,7 +19,7 @@ This section supersedes historical pending lists below. Those sections retain th
 
 ### Next work in order
 
-1. Stage 3C.2: finish nonempty native endpoint admission (keyboard extension, sync, fold and filter-bypassing history/session restoration). Validate table/overlay/nested focus and explicit source-editing provenance. Preserve legitimate text ranges, do not invent semantic intent from a restored native range, and do not widen unrelated text. No additional independent selection store. Stage 3C.1 implementation is recorded below.
+1. Stage 3C verification: validate the implemented native endpoint and basic Shift-arrow admission under actual focus, sync, fold, replay and session restoration. Audit modified keyboard commands and explicit source-editing provenance; retain the table/overlay/nested focus owners. No additional independent selection store.
 2. Stage 4B: verify history restoration of exact semantic membership, direction and main range after deletion, Cut, mutation and repeated replay; validate ordinary history caret after concealment and validity changes. Distinguish a failed proof, native replay selection, later owner, and renderer paint.
 3. Close remaining Stage 5 source admission gaps with explicit producer contracts. Review generic native/custom edits, IME completion and parse availability; never rewrite existing source merely on open or during history replay. Check existing test expectations.
 4. Stage 6B.2: inspect actual rendered surfaces, overlays and both resize handles in WebKit/Tauri; default, proportional and pixel width, left/center/right alignment, selected/unselected, loading/loaded/error, live resize/cancel, viewport changes, nested/read-only and both themes. Confirm handle offsets from visible edges and stacking over the tint. Review common frame/interaction ownership and whether a shared container abstraction is justified, without combining media-specific renderers.
@@ -173,3 +173,10 @@ Remaining source audit: generic native input/delete/cut variants, end-of-composi
 - Next Stage 3C.2: nonempty native endpoint policy outside explicit pointer promotion, keyboard range extension, authoritative sync/fold/replay/session restore, and focus ownership. Then Stage 4B exact history restoration verification. Do not blanket-promote arbitrary native ranges during history or sync; do not strip native text selection or allow partial hidden-source destructive editing. The PDF/handle geometry candidates remain committed and awaiting visual verification.
 
 No full regression or merge to main. 
+
+## Stage 3C.2 — nonempty native endpoint admission and keyboard extension (implemented candidate; execution pending)
+
+- The existing root repair planner now admits nonempty native ranges as well as collapsed carets. A complete concealed occurrence remains a valid native selection; partial hidden endpoints are trimmed inward, preserving range direction and unaffected ranges. The same query covers concealed media, replaced table interiors, folded interiors and structural separators. No passive promotion to semantic mode, no Markdown rewrite, no history event. If trimming would consume the complete range, or cause a collision or reordering, the planner refuses and parks actual root focus rather than widening or inventing a different selection.
+- Deliberate basic Shift-arrow extension now shares the existing canonical pointer promotion resolver. CodeMirror's stock commands use the generic select event; the wrapper records only synchronous command provenance scoped to the starting EditorState, then delegates the movement to CM6. Ordinary programmatic selection, sync and history never gain semantic intent from that generic label. The current semantic Shift-Up/Down owner retains precedence, and completion, overlay, object and table-arm focus contracts remain in force.
+- Added five focused candidates: reverse partial native repair, exact native occurrence preservation, wholly concealed partial refusal, actual Shift-arrow command with a stubbed native movement result, and generic select not treated as keyboard intent.
+- Remaining validation: native/modified keyboard commands, asynchronous projection/fold changes, selection repair on authoritative sync and session restore, table bookmark interactions and replay precedence, explicit source-edit reveal provenance, read-only behavior and actual focus timing. This is not a verified general destructive-input admission invariant; a refused/parked native range still needs inspection of any producer that can mutate without root text focus. Stage 4B history audit is the next source task. Full regression and merge remain deferred.
