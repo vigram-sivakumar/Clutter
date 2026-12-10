@@ -11,6 +11,9 @@ import { canPaintSemanticBlocks } from './semanticBlockPaint';
 import { blockSelectionForSweep } from './semanticBlockMouseSelection';
 import { focusEditorAtPoint } from '../editorBottomClick';
 import { semanticBlockSpan, selectedSemanticBlocks, intersectsSemanticFold } from './semanticBlockRanges';
+import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { createTableTransaction } from '../table-engine/tableTransaction';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { embedObjectSelectionChanged, embedObjectSelectionField, selectEmbedObject } from '../embed/embedObjectSelection';
 import { embedInsertionSelection, selectInsertedEmbeds } from '../embed/embedSelectionIntent';
@@ -2267,5 +2270,66 @@ describe('bottom-right cell-range grip', () => {
     expect(view.dom.querySelector('.cm-table-selection-overlay[data-cell-range]')).toBeNull();
     const readOnly = mountReadOnlyRoot(source);
     expect(readOnly.dom.querySelector('.cm-table-axis-dot')).toBeNull();
+  });
+});
+
+
+describe('table structural boundary command admission', () => {
+  const first = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+  const second = '| C | D |\n| --- | --- |\n| 3 | 4 |';
+  function selectTable(view: EditorView, source: string) {
+    const from = view.state.doc.toString().indexOf(source);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, from, from))).toBe(true);
+  }
+  it.each([
+    ['Before\n\n' + first + '\n\nAfter', first, 'Before\nAfter'],
+    [first + '\n\n' + second, first, second],
+    [first + '\n\n' + second, second, first],
+    ['Before\n\n' + first + '\n\n' + second + '\n\nAfter', first, 'Before\n\n' + second + '\n\nAfter'],
+    ['Before\n\n\n' + first + '\n\nAfter', first, 'Before\n\nAfter'],
+  ])('deletes only the selected table and obsolete separators in %s', (doc, target, expected) => {
+    const view = mount(doc);
+    selectTable(view, target);
+    const selection = view.state.selection;
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+  });
+
+  it.each(['moveUp', 'moveDown', 'duplicate'] as const)('recalculates separators for %s in one history event', operation => {
+    const doc = 'Before\n\n' + first + '\n\nAfter';
+    const view = mount(doc);
+    selectTable(view, first);
+    expect(runSemanticBlockOperation(view, operation)).toBe(true);
+    const expected = operation === 'moveUp' ? first + '\n\nBefore\nAfter'
+      : operation === 'moveDown' ? 'Before\nAfter\n\n' + first
+      : 'Before\n\n' + first + '\n\n' + first + '\n\nAfter';
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind))
+      .not.toContain('BlankLine');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+  });
+
+  it('uses the same separator policy for a table engine deletion', () => {
+    const doc = first + '\n\n' + second;
+    const view = mount(doc);
+    const tr = createTableTransaction(view.state, 0, { kind: 'deleteTable' }, sharedMarkdownParser.parse);
+    expect(tr).not.toBeNull();
+    view.dispatch(tr!);
+    expect(view.state.doc.toString()).toBe(second);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
   });
 });

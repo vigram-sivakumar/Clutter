@@ -2,6 +2,11 @@ import { isolateHistory } from '@codemirror/commands';
 import { EditorState, Transaction, type StateEffect, type ChangeSpec, type TransactionSpec } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { dispatchEditorTransaction } from '../editorTransactionAdmission';
+import { ensureSyntaxTree } from '@codemirror/language';
+import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
+import { semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
 import type { TableInfo } from '../table/tableGeometry';
 import { planTableEdit, type TableCommand } from './tableCommands';
 import { projectableTableSnapshot, readTable, TableEngineError, type ParseMarkdown } from './tableModel';
@@ -33,6 +38,31 @@ export function validatedRootEdit(
 }
 
 function createTableRemoval(state: EditorState, from: number, to: number, effect?: StateEffect<unknown>): Transaction {
+  // The selectable root and table controls share the same source
+  // boundary policy. Isolated engine consumers keep their original
+  // source-span removal contract.
+  if (state.field(semanticBlockMode, false) !== undefined) {
+    if (!ensureSyntaxTree(state, state.doc.length, 100)) throw new TableEngineError('Table boundary parse unavailable');
+    const roles = sourceBoundaryRoles(state);
+    const table = roles?.editable.find(unit => unit.kind === 'Table' && unit.from === from && unit.to === to);
+    if (!roles || !table) throw new TableEngineError('Table boundary owner unavailable');
+    const remaining = roles.editable.filter(unit => unit !== table);
+    const plan = planLogicalBlockSequence(state, remaining);
+    if (!plan?.change || intersectsSemanticFold(state, plan.change.from, plan.change.to)) {
+      throw new TableEngineError('Table removal would cross a protected boundary');
+    }
+    const tr = validatedRootEdit(state, plan.change, plan.expected, 'delete.table', true, effect,
+      { selection: { anchor: Math.min(plan.change.from, plan.expected.length) }, scrollIntoView: true });
+    if (!ensureSyntaxTree(tr.state, tr.newDoc.length, 100)) throw new TableEngineError('Table removal parse unavailable');
+    const next = sourceBoundaryRoles(tr.state);
+    const expected = !tr.newDoc.length && remaining.length === 1 && remaining[0]!.kind === 'BlankLine' ? [] : remaining;
+    if (!next || next.editable.length !== expected.length ||
+        next.editable.some((unit, index) => unit.kind !== expected[index]!.kind ||
+          tr.state.sliceDoc(unit.from, unit.to) !== state.sliceDoc(expected[index]!.from, expected[index]!.to))) {
+      throw new TableEngineError('Table removal changed a neighbouring block');
+    }
+    return tr;
+  }
   const expected = state.doc.sliceString(0, from) + state.doc.sliceString(to);
   return validatedRootEdit(state, { from, to }, expected, 'delete.table', true, effect,
     { selection: { anchor: from }, scrollIntoView: true });

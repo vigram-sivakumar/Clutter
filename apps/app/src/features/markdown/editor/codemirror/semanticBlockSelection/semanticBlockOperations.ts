@@ -7,6 +7,8 @@ import { semanticSelectionTransition } from './semanticBlockHistory';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
 import { intersectsSemanticFold, semanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
+import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 
 export type SemanticBlockOperation = 'delete' | 'duplicate' | 'moveUp' | 'moveDown';
 
@@ -148,6 +150,117 @@ function planMove(state: EditorState, direction: -1 | 1): Transaction | null {
   return tr;
 }
 
+/** Table-boundary mutations use the shared logical sequence planner.
+ * During the staged migration the existing raw selection API still
+ * includes intervening blank units. Drop only the derived structural
+ * members, never intentional blanks. Return undefined when the command
+ * does not touch a table boundary, retaining existing non-table policy.
+ * Null means the logical command was refused; never fall through to an
+ * unsafe physical-line operation in that case. */
+function planTableBoundaryOperation(state: EditorState, operation: SemanticBlockOperation): Transaction | null | undefined {
+  const roles = sourceBoundaryRoles(state);
+  if (!roles || !roles.raw.some(unit => unit.kind === 'Table')) return undefined;
+  const selected = selectedSemanticBlocks(state);
+  if (!selected?.length) return null;
+  const members = new Set(selected.filter(unit => !roles.structural.has(unit)));
+  if (!members.size) return null;
+  const records = roles.editable.map(unit => ({ unit, selected: members.has(unit), copy: false }));
+  const runs: { start: number; end: number }[] = [];
+  for (let i = 0; i < records.length;) {
+    if (!records[i]!.selected) { i++; continue; }
+    const start = i;
+    while (i < records.length && records[i]!.selected) i++;
+    runs.push({ start, end: i });
+  }
+  const desired = [...records];
+  if (operation === 'delete') {
+    desired.splice(0, desired.length, ...records.filter(record => !record.selected));
+  } else if (operation === 'duplicate') {
+    for (const { start, end } of [...runs].reverse()) {
+      const copies = records.slice(start, end).map(record => ({ ...record, copy: true }));
+      desired.splice(end, 0, ...copies);
+    }
+  } else {
+    const up = operation === 'moveUp';
+    if (runs.some(run => up ? run.start === 0 : run.end === records.length)) return null;
+    for (const { start, end } of up ? runs : [...runs].reverse()) {
+      if (up) {
+        const neighbor = desired[start - 1]!;
+        desired.splice(start - 1, end - start + 1, ...desired.slice(start, end), neighbor);
+      } else {
+        const neighbor = desired[end]!;
+        desired.splice(start, end - start + 1, neighbor, ...desired.slice(start, end));
+      }
+    }
+  }
+
+  const plan = planLogicalBlockSequence(state, desired.map(record => record.unit));
+  if (!plan?.change) return null;
+  const change = plan.change;
+  const touchesBoundary = roles.raw.some(unit =>
+    (unit.kind === 'Table' || roles.structural.has(unit)) && unit.from <= change.to && unit.to >= change.from);
+  if (!touchesBoundary) return undefined;
+  if (intersectsSemanticFold(state, change.from, change.to)) return null;
+
+  // Rewritten source spans may contain unchanged occurrences as well as
+  // moved ones. Relocate each surviving original exactly once; a copy
+  // starts with default transient UI, as with existing duplication.
+  const relocations: ImageUiRelocation[] = [];
+  desired.forEach((record, index) => {
+    const unit = record.unit;
+    if (!record.copy && unit.from < change.to && unit.to > change.from) {
+      relocations.push(...captureImageUiRelocations(state, unit, plan.placements[index]!.from));
+    }
+  });
+
+  const selecting = operation !== 'delete';
+  const intendedIndices: number[] = [];
+  const ranges: ReturnType<typeof EditorSelection.range>[] = [];
+  let mainIndex = 0;
+  const oldMain = state.selection.main;
+  const isIntended = (record: typeof records[number]) => selecting && record.selected &&
+    (operation !== 'duplicate' || record.copy);
+  for (let i = 0; i < desired.length;) {
+    if (!isIntended(desired[i]!)) { i++; continue; }
+    const start = i;
+    while (i < desired.length && isIntended(desired[i]!)) intendedIndices.push(i++);
+    const from = plan.placements[start]!.from;
+    const to = plan.placements[i - 1]!.to;
+    const original = desired[start]!.unit;
+    const oldRange = state.selection.ranges.find(range => original.from >= range.from && original.to <= range.to);
+    if (desired.slice(start, i).some(record => record.unit.from >= oldMain.from && record.unit.to <= oldMain.to)) mainIndex = ranges.length;
+    ranges.push(oldRange && oldRange.head < oldRange.anchor ? EditorSelection.range(to, from) : EditorSelection.range(from, to));
+  }
+  if (selecting && !ranges.length) return null;
+  const selection = selecting
+    ? EditorSelection.create(ranges, mainIndex)
+    : EditorSelection.single(Math.min(change.from, plan.expected.length));
+  const tr = state.update({
+    changes: change, selection,
+    effects: [setSemanticBlockMode.of(selecting),
+      ...(relocations.length ? [relocateImageUiState.of(relocations)] : [])],
+    annotations: isolateHistory.of('full'),
+    userEvent: operation === 'delete' ? 'delete.semanticBlock' :
+      operation === 'duplicate' ? 'input.semanticBlock.duplicate' : 'input.semanticBlock.move',
+    scrollIntoView: true,
+  });
+  if (!tr.docChanged || !ensureSyntaxTree(tr.state, tr.newDoc.length, 100)) return null;
+  if (relocations.length && validImageUiRelocations(tr).length !== relocations.length) return null;
+  const next = sourceBoundaryRoles(tr.state);
+  if (!next) return null;
+  const expected = desired.map(record => record.unit);
+  // An entirely empty document has no source-backed unit.
+  if (!tr.newDoc.length && expected.length === 1 && expected[0]!.kind === 'BlankLine') expected.pop();
+  if (next.editable.length !== expected.length ||
+      next.editable.some((unit, index) => !matches(state, expected[index]!, tr.state, unit))) return null;
+  if (selecting) {
+    const actual = selectedSemanticBlocks(tr.state)?.filter(unit => !next.structural.has(unit));
+    if (!inSemanticBlockMode(tr.state) || !actual || actual.length !== intendedIndices.length ||
+        actual.some((unit, index) => unit !== next.editable[intendedIndices[index]!])) return null;
+  }
+  return tr;
+}
+
 /**
  * Build one ordinary, filtered root transaction. No replacement document,
  * separate undo stack, clipboard writer, or bypass of the host's admission
@@ -164,6 +277,8 @@ export function planSemanticBlockOperation(
   if (state.readOnly || !inSemanticBlockMode(state)) return null;
   const selected = selectedSemanticBlocks(state);
   if (!selected?.length) return null;
+  const logical = planTableBoundaryOperation(state, operation);
+  if (logical !== undefined) return logical;
   if (operation === 'moveUp' || operation === 'moveDown') return planMove(state, operation === 'moveUp' ? -1 : 1);
   return planDeleteOrDuplicate(state, operation, false) ??
     (operation === 'duplicate' ? planDeleteOrDuplicate(state, operation, true) : null);
