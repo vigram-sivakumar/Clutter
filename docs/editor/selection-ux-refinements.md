@@ -3,7 +3,7 @@
 Branch: `testing/selection-ux-refinements`  
 Base: `defcbedf9562d81e34a313b97e4ef934fd464755` (`main`)
 
-## Current checkpoint — Stage 7A.1 (CI gate repairs)
+## Current checkpoint — Stage 7A.2 (mixed-block undo acceptance failure)
 
 This section supersedes historical pending lists below. Those sections retain the audit trail and implementation details. Source work is not runtime-validated in this connector-only session. Existing automatic GitHub CI provides gate evidence; do not interpret a pushed fix as a passing gate.
 
@@ -224,3 +224,10 @@ No full regression or merge to main.
 - Follow-up automatic CI: [run 48540570362](https://github.com/vigram-sivakumar/Clutter/actions/runs/48540570362), head `a8068977850229fd3ddbeaa7e52863ba8d75813e`. Jobs queued/running at checkpoint. This run precedes the documentation-only update. No pass is claimed.
 - Integration blocker: main advanced 15 commits beyond original base `defcbed`, to `c9a660dcc6531dee8ef96466008f2e2ad82ef4d6` when checked. Candidate was 99 commits ahead / 15 behind at the code-fix checkpoint. The initial 34 candidate-changed files had no path overlap with the 50 files reported changed by main in the comparison; main nonetheless changes media rendering/resource lifecycle and tests, so cross-feature compatibility must be verified. Recompare before integration; no merge/rebase/force push performed. Fast-forward-only policy requires integrating candidate changes onto current main in an executable checkout or an equivalent clean integration branch before final fast-forward, with user approval for merging.
 - Next: inspect CI outcomes and address confirmed gate failures. Prioritize manual reproduction of deleting disjoint semantic blocks then Cmd+Z (exact restored semantic mode, membership, direction, main range, overlay) and Cmd+Shift+Z (safe native caret). Then verify media and PDF resize corners, trailing lines and table focus. No full regression requested before main; automatic repository CI is independently triggered by pushes.
+
+## Stage 7A.2 — user manual verification: mixed-block Undo still shows native-like paint (OPEN)
+
+- User screenshot on 2026-12-10 shows a PDF above a restored text line "T" and unresolved note embed "im", with a continuous rectangular blue selection visible around the latter two items after Delete and Undo. Expected distinct rounded semantic block highlights. This is a failed manual acceptance case, not a completed fix. Exact local commit and whether selection was semantic before deletion remain to be confirmed.
+- Source review: semanticBlockHistory records exact source proof through native invertedEffects, semanticSelectionLifecycle admits proof on replay, and semanticBlockPaint hides the native layer only when data-semantic-block-paint is semantic. The screenshot alone cannot distinguish missing history intent, subsequent native selection/focus transaction, or incorrect paint suppression.
+- Added two focused full-root test candidates (Backspace/Delete with paragraph + unresolved embed, undo and next event-loop turn, exact membership/direction and paint attributes, redo) in semanticBlockLiveWiring.test.ts; commit fc0eb52. Not executed here. No behavior change or speculative CSS workaround.
+- Reproduce on the current testing branch and inspect the actual root editor attributes both before deletion and after undo: data-semantic-block-selection, data-semantic-block-paint; inspect whether root native selection layer is visible and semantic marker layer exists. If mode is inactive/native, trace the deletion transaction, inverted history record, replay proof/admission and any subsequent selection owner; if active/semantic, inspect actual native-layer suppression and marker layout. Fix the proven owner, not the appearance alone. Do not merge while this acceptance failure is open.
