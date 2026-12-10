@@ -189,3 +189,16 @@ describe('PdfPageCanvas page failure lifecycle', () => {
     expect(container.textContent).not.toContain('Unable to load PDF page');
   });
 });
+
+
+it('releases a standalone canvas backing store on unmount', async () => {
+  const doc = makeDoc();
+  const { container, unmount } = render(<PdfPageCanvas doc={doc as never} pageNumber={1} scale={1} onVisible={vi.fn()} />);
+  await waitFor(() => expect(container.querySelector('canvas')?.dataset.pdfPainted).toBe('true'));
+  const canvas = container.querySelector('canvas')!;
+  expect(canvas.width).toBeGreaterThan(0);
+  unmount();
+  expect(canvas.width).toBe(0);
+  expect(canvas.height).toBe(0);
+  expect(canvas.dataset.pdfPainted).toBeUndefined();
+});

@@ -16,7 +16,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 // preview + simple pagination, not a miniature reader; see this file's own
 // class doc comment.
 import '@features/pdf/PdfViewer.css';
-import { renderPdfPage, type RenderPdfPageHandle } from '@features/pdf/pdfPageRenderer';
+import { releasePdfCanvas, renderPdfPage, type RenderPdfPageHandle } from '@features/pdf/pdfPageRenderer';
 import { getAvailableViewerWidth } from '@features/pdf/pdfFitWidth';
 import { computeFitScale } from '@features/pdf/pdfZoom';
 
@@ -475,6 +475,14 @@ export class PdfEmbedWidget extends WidgetType {
 
     const liveTarget = () => destroyed ? null : this.liveTarget(container, view);
 
+    const retirePageSurface = () => {
+      try { renderHandle?.cancel(); }
+      finally {
+        renderHandle = null;
+        for (const canvas of pageHost.querySelectorAll('canvas')) releasePdfCanvas(canvas);
+      }
+    };
+
     const updateChrome = () => {
       pagination.hidden = !doc || numPages <= 1;
       pageIndicator.textContent = `${currentPage} / ${numPages}`;
@@ -495,8 +503,7 @@ export class PdfEmbedWidget extends WidgetType {
       delete container.dataset.pdfPageFailed;
       const failPage = () => {
         if (!liveTarget() || suppressFitResize || token !== renderToken) return;
-        renderHandle?.cancel();
-        renderHandle = null;
+        retirePageSurface();
         const error = document.createElement('div');
         error.classList.add('pdf-viewer__status');
         error.textContent = 'Unable to load PDF page';
@@ -509,8 +516,6 @@ export class PdfEmbedWidget extends WidgetType {
         if (!liveTarget() || suppressFitResize || token !== renderToken) {
           return;
         }
-        renderHandle?.cancel();
-
         // Computed fresh from *this* page's own natural width — a PDF's
         // pages can legitimately differ in size, so this is never cached
         // across pages (see the class doc comment).
@@ -523,6 +528,7 @@ export class PdfEmbedWidget extends WidgetType {
         canvas.classList.add('pdf-viewer__page-canvas');
         const textLayerMount = document.createElement('div');
         pageWrap.append(canvas, textLayerMount);
+        retirePageSurface();
         pageHost.replaceChildren(pageWrap);
 
         renderHandle = renderPdfPage({
@@ -684,9 +690,8 @@ export class PdfEmbedWidget extends WidgetType {
       // Cancel the render before releasing its document. Even if a native
       // cancellation throws, the observer and lease must not be stranded.
       try {
-        renderHandle?.cancel();
+        retirePageSurface();
       } finally {
-        renderHandle = null;
         try { resizeObserver.disconnect(); }
         finally {
           doc = null;

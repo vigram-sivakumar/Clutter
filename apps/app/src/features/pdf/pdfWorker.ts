@@ -33,6 +33,20 @@ export function openPdfDocument(url: string): PdfLoadingHandle {
   let cancelled = false;
   let task: PdfTask | undefined;
   const controller = new AbortController();
+  let teardown: Promise<void> | undefined;
+  // Range failure, cache eviction and viewer teardown converge here.
+  // All callers observe the same completion, including native rejection.
+  function destroy(): Promise<void> {
+    if (teardown) return teardown;
+    cancelled = true;
+    // Publish the single-flight promise before invoking native teardown.
+    teardown = Promise.resolve().then(async () => {
+      controller.abort();
+      await task?.destroy();
+      task = undefined;
+    });
+    return teardown;
+  }
   const start = (runtime: PdfRuntime) => {
     if (cancelled) throw new Error('PDF load cancelled');
     // The isolated raster renderer uses bounded immutable local PDF bytes.
@@ -46,8 +60,7 @@ export function openPdfDocument(url: string): PdfLoadingHandle {
           void readSnapshotPdfRange(url, begin, end, controller.signal).then(bytes => {
             if (!controller.signal.aborted) this.onDataRange(begin, bytes);
           }).catch(() => {
-            controller.abort();
-            void task?.destroy().catch(() => {});
+            void destroy().catch(() => {});
           });
         }
         override abort() { controller.abort(); }
@@ -71,11 +84,6 @@ export function openPdfDocument(url: string): PdfLoadingHandle {
   }
   return {
     promise,
-    async destroy() {
-      if (cancelled) return;
-      cancelled = true;
-      controller.abort();
-      await task?.destroy();
-    },
+    destroy,
   };
 }

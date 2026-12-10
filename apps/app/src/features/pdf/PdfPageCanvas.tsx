@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
-import { renderPdfPage, type RenderPdfPageHandle } from './pdfPageRenderer';
+import { releasePdfCanvas, renderPdfPage, type RenderPdfPageHandle } from './pdfPageRenderer';
 
 export interface PdfPageCanvasProps {
   readonly doc: PDFDocumentProxy;
@@ -45,6 +45,8 @@ export function PdfPageCanvas({ doc, pageNumber, scale, onVisible }: PdfPageCanv
     const failPage = () => {
       if (cancelled) return;
       handle?.cancel();
+      const canvas = canvasRef.current;
+      if (canvas) releasePdfCanvas(canvas);
       setFailed(true);
     };
 
@@ -75,6 +77,14 @@ export function PdfPageCanvas({ doc, pageNumber, scale, onVisible }: PdfPageCanv
       handle?.cancel();
     };
   }, [doc, pageNumber, scale]);
+
+  // Separate the canvas lifetime from the page/zoom request lifetime.
+  // The preceding effect cancels the render before this final cleanup;
+  // zoom alone retains the old pixels until the next paint starts.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    return () => { if (canvas) releasePdfCanvas(canvas); };
+  }, []);
 
   useEffect(() => {
     const container = containerRef.current;

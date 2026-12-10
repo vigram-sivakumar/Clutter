@@ -55,3 +55,12 @@ export function reportPdfPageFailure(
     console.error('PDF render failure observer failed', callbackError);
   }
 }
+
+/** The surface owner calls this only after cancelling its render and
+ * retiring the canvas. Do not clear a still-visible preview during a drag
+ * or while its replacement page is being acquired. CSS size is untouched. */
+export function releasePdfCanvas(canvas: HTMLCanvasElement): void {
+  delete canvas.dataset.pdfPainted;
+  canvas.width = 0;
+  canvas.height = 0;
+}

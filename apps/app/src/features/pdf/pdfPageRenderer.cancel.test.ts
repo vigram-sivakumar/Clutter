@@ -182,3 +182,37 @@ describe('renderPdfPage failure admission', () => {
     handle.cancel();
   });
 });
+
+
+describe('PDF surface retirement', () => {
+  it('cancels owned text without clearing retained pixels, then releases a retired canvas', async () => {
+    const { loadPdfRuntime } = await import('./pdfWorker');
+    await loadPdfRuntime();
+    const { renderPdfPage, releasePdfCanvas } = await import('./pdfPageRenderer');
+    const canvas = document.createElement('canvas');
+    canvas.getContext = (() => ({})) as unknown as HTMLCanvasElement['getContext'];
+    const textLayerContainer = document.createElement('div');
+    const cancel = vi.fn();
+    const handle = renderPdfPage({
+      page: {
+        getViewport: () => ({ width: 600, height: 800, scale: 1 }),
+        render: () => ({ promise: Promise.resolve(), cancel }),
+      } as never,
+      canvas, textLayerContainer, containerEl: document.createElement('div'), scale: 1,
+    });
+    await flushMicrotasks();
+    expect(canvas.dataset.pdfPainted).toBe('true');
+    expect(textLayerContainer.children).toHaveLength(1);
+    handle.cancel();
+    handle.cancel();
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(textLayerContainer.children).toHaveLength(0);
+    expect(canvas.width).toBe(600);
+    expect(canvas.height).toBe(800);
+    releasePdfCanvas(canvas);
+    expect(canvas.width).toBe(0);
+    expect(canvas.height).toBe(0);
+    expect(canvas.style.width).toBe('600px');
+    expect(canvas.dataset.pdfPainted).toBeUndefined();
+  });
+});

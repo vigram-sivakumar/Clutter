@@ -66,6 +66,17 @@ export function renderPdfPage({
   let textLayerBuilder: TextLayerBuilder | null = null;
   let cancelled = false;
   let canvasFailed = false;
+  const retireTextLayer = () => {
+    const builder = textLayerBuilder;
+    textLayerBuilder = null;
+    if (!builder) return;
+    try { builder.cancel(); }
+    catch (error) { console.error('Could not cancel PDF text layer', error); }
+    finally {
+      // Never remove a newer render's text layer from a reused mount.
+      if (builder.div.parentElement === textLayerContainer) builder.div.remove();
+    }
+  };
   const failCanvas = (error: unknown) => {
     if (cancelled || canvasFailed) return;
     canvasFailed = true;
@@ -137,8 +148,7 @@ export function renderPdfPage({
       if (!cancelled && !canvasFailed) {
         // A text-layer failure does not invalidate a successfully painted
         // page. Do not retain a partially built, misleading text overlay.
-        textLayerBuilder?.cancel();
-        textLayerContainer.replaceChildren();
+        retireTextLayer();
         reportPdfPageFailure({ onFailure }, 'text', error);
       }
     }
@@ -149,8 +159,11 @@ export function renderPdfPage({
       if (cancelled) return;
       cancelled = true;
       delete canvas.dataset.pdfPainted;
-      try { renderTask?.cancel(); }
-      finally { textLayerBuilder?.cancel(); }
+      const task = renderTask;
+      renderTask = null;
+      try { task?.cancel(); }
+      catch (error) { console.error('Could not cancel PDF canvas render', error); }
+      finally { retireTextLayer(); }
     },
   };
 }

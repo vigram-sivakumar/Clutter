@@ -74,3 +74,39 @@ describe('on-demand PDF runtime', () => {
     expect(mock.cancel).toHaveBeenCalledTimes(1);
   });
 });
+
+
+describe('PDF worker teardown ownership', () => {
+  it('shares one pending destroy completion with every caller', async () => {
+    const { openPdfDocument, loadPdfRuntime } = await import('./pdfWorker');
+    await loadPdfRuntime();
+    let complete!: () => void;
+    mock.destroy.mockReturnValueOnce(new Promise<void>(resolve => { complete = resolve; }));
+    const handle = openPdfDocument('shared.pdf');
+    await handle.promise;
+    const first = handle.destroy();
+    const second = handle.destroy();
+    expect(second).toBe(first);
+    await Promise.resolve();
+    expect(mock.destroy).toHaveBeenCalledTimes(1);
+    complete();
+    await first;
+    await second;
+    expect(handle.destroy()).toBe(first);
+    expect(mock.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('shares native destruction rejection without retrying the retired task', async () => {
+    const { openPdfDocument, loadPdfRuntime } = await import('./pdfWorker');
+    await loadPdfRuntime();
+    mock.destroy.mockRejectedValueOnce(new Error('native destroy failure'));
+    const handle = openPdfDocument('failed-destroy.pdf');
+    await handle.promise;
+    const first = handle.destroy();
+    const second = handle.destroy();
+    expect(second).toBe(first);
+    await expect(first).rejects.toThrow('native destroy failure');
+    await expect(second).rejects.toThrow('native destroy failure');
+    expect(mock.destroy).toHaveBeenCalledTimes(1);
+  });
+});
