@@ -20,6 +20,7 @@ import { pastedBlockSelection } from './semanticPasteSelection';
 import { pasteTableBoundaryAdmission } from '../paste/pasteTableBoundaries';
 import { isolateHistory } from '@codemirror/commands';
 import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
+import { semanticFocusOwnership } from './semanticFocusOwnership';
 import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, atomicBlockOwnsSource, type SemanticBlockRange } from './semanticBlockRanges';
 import { embedCompletionPresentation } from '../image/imageUiState';
 import { concealedMediaSources } from '../blockRangeSelection';
@@ -256,6 +257,7 @@ export function semanticBlockSelection(editable = true): Extension {
     semanticBlockMode,
     semanticBlockPaint(),
     semanticBlockMouseSelection,
+    semanticFocusOwnership,
     ...(editable ? [semanticBlockHistory] : []),
     EditorState.transactionFilter.of(tr => {
       // CM6 retains the original text drag anchor and recomputes the raw
@@ -375,11 +377,6 @@ export function semanticBlockSelection(editable = true): Extension {
         if (!inSemanticBlockMode(view.state)) return false;
         event.preventDefault();
         return true;
-      },
-      blur(_event, view) {
-        // Clear semantic intent through the shared safe-caret exit; no source edit.
-        leaveSemanticBlockMode(view);
-        return false;
       },
     }),
   ];

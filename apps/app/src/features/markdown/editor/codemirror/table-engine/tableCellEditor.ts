@@ -8,7 +8,7 @@ import { semanticCompletionExtensions } from '../completion';
 import type { GetWikiLinkSuggestions } from '../wikilink/wikiLinkSuggestion';
 import type { GetHeadingSuggestions } from '../completionPopup/headingCompletion';
 import type { GetTagSuggestions } from '../tag/tagSuggestion';
-import { inSemanticBlockMode, selectAtomicBlock, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode, selectAtomicBlock, semanticBlockMode, leaveSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { semanticSelectionTransition } from '../semanticBlockSelection/semanticBlockHistory';
 import { tableDeletionSelectionChanged, tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { snapStructuralSeparatorPosition, tableAtCaret } from '../table/tableRootSelectionSnap';
@@ -140,7 +140,7 @@ export class TableCellEditor {
       if (revision !== this.focusRevision || !this.root.dom.isConnected || this.root.state.readOnly ||
           this.root.root.activeElement !== this.root.contentDOM) return;
       const range = this.root.state.selection.main;
-      if (!range.empty) return;
+      if (inSemanticBlockMode(this.root.state) || !range.empty) return;
       const safe = snapStructuralSeparatorPosition(this.root.state, range.head);
       if (safe !== range.head) this.root.dispatch({ selection: { anchor: safe }, scrollIntoView: false });
       const table = tableAtCaret(this.root.state, this.root.state.selection.main.head);
@@ -263,6 +263,9 @@ export class TableCellEditor {
   };
 
   private clearRootTableInteraction(tableFrom?: number): void {
+    // A selected blank has a zero-width native range, but is still a
+    // semantic selection. Cell ownership always explicitly exits it.
+    if (inSemanticBlockMode(this.root.state)) leaveSemanticBlockMode(this.root);
     const armed = this.root.state.field(tableDeletionSelectionField, false) ?? null;
     // Collapse any previous root text range when ownership transfers to a
     // cell. A parked boundary is never a typing target while the host owns focus.

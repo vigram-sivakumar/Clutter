@@ -39,6 +39,8 @@ import { semanticBlockSelection } from './semanticBlockSelection';
 import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticSelectionTransition } from './semanticBlockHistory';
+import { registerOverlayFocusScope } from '@components/overlay/overlayFocusScope';
+import { attachTableOutsideClickHandling } from '../table/tableOutsideClick';
 import { insertRichMarkdown } from '../paste/rootPasteTransaction';
 import { DEFAULT_IMAGE_UI_STATE, getImageUiState, setImageUiState } from '../image/imageUiState';
 
@@ -3015,5 +3017,89 @@ describe('semantic inline command ownership', () => {
     expect(markdownIndentMore(view)).toBe(true);
     expect(view.state.doc.toString()).toBe('First\n\nSecond');
     expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+});
+
+describe('semantic focus and portalled control ownership', () => {
+  const tick = () => Promise.resolve();
+  function menu(view: EditorView) {
+    const anchor = document.createElement('button');
+    view.contentDOM.append(anchor);
+    const portal = document.createElement('div');
+    portal.className = 'overlay';
+    const backdrop = document.createElement('div');
+    backdrop.className = 'overlay__backdrop';
+    const surface = document.createElement('div');
+    surface.className = 'overlay__surface';
+    const control = document.createElement('button');
+    surface.append(control); portal.append(backdrop, surface); document.body.append(portal);
+    fixtures.push(portal);
+    const release = registerOverlayFocusScope(portal, anchor);
+    return { anchor, portal, backdrop, control, release };
+  }
+  it('keeps the selection while focus moves to an owned menu, and restores root focus on close', async () => {
+    const view = mount('First\n\nSecond');
+    view.focus();
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const original = view.state.selection;
+    const m = menu(view);
+    const detach = attachTableOutsideClickHandling(view);
+    try {
+      vi.spyOn(view, 'posAtCoords').mockReturnValue(1);
+      m.control.focus();
+      await tick();
+      m.control.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+      m.backdrop.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(view.state.selection.eq(original)).toBe(true);
+      m.portal.remove(); m.release();
+      await tick();
+      expect(view.root.activeElement).toBe(view.contentDOM);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      expect(view.state.selection.eq(original)).toBe(true);
+    } finally { detach(); m.release(); }
+  });
+  it('inherits scope for a nested portal and never restores while its parent remains open', async () => {
+    const view = mount('First\n\nSecond');
+    view.focus();
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const parent = menu(view);
+    const child = document.createElement('div'); child.className = 'overlay';
+    const input = document.createElement('input'); child.append(input); document.body.append(child);
+    fixtures.push(child);
+    const release = registerOverlayFocusScope(child, parent.control);
+    try {
+      parent.control.focus(); input.focus(); await tick();
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      child.remove(); release(); await tick();
+      expect(view.root.activeElement).not.toBe(view.contentDOM);
+      expect(inSemanticBlockMode(view.state)).toBe(true);
+      parent.control.focus();
+      parent.portal.remove(); parent.release(); await tick();
+      expect(view.root.activeElement).toBe(view.contentDOM);
+    } finally { release(); parent.release(); }
+  });
+  it('does not preserve selection for unrelated overlays or steal a newer focus owner', async () => {
+    const view = mount('First\n\nSecond');
+    view.focus();
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const m = menu(view);
+    const other = document.createElement('button'); document.body.append(other); fixtures.push(other);
+    try {
+      m.control.focus(); await tick();
+      other.focus(); m.portal.remove(); m.release(); await tick();
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(view.root.activeElement).toBe(other);
+    } finally { m.release(); }
+  });
+  it('exits a selected blank when ownership transfers to another editor', async () => {
+    const view = mount('First\n\nSecond');
+    const other = mount('Other');
+    view.focus();
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 6, 6))).toBe(true);
+    expect(view.state.selection.main.empty).toBe(true);
+    other.focus(); await tick();
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(other.root.activeElement).toBe(other.contentDOM);
   });
 });

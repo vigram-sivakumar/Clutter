@@ -18,6 +18,7 @@ export const semanticBlockMode = StateField.define<boolean>({
   update: resolveSelectionLifecycle,
   provide: field => EditorView.editorAttributes.from(field, active => ({
     'data-semantic-block-selection': active ? 'active' : 'inactive',
+    'data-overlay-focus-scope': 'editor',
   })),
 });
 

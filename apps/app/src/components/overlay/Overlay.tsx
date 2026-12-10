@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -8,6 +8,7 @@ import { useEscape } from './hooks/useEscape';
 import { useOverlayPosition } from './hooks/useOverlayPosition';
 import { useOverlayCenteredPosition } from './hooks/useOverlayCenteredPosition';
 import { useOverlayFocus } from './hooks/useOverlayFocus';
+import { registerOverlayFocusScope } from './overlayFocusScope';
 
 import './Overlay.css';
 
@@ -40,6 +41,7 @@ export function Overlay(props: OverlayProps) {
 
   const isCentered = props.position === 'centered';
   const surfaceRef = useRef<HTMLDivElement>(null);
+  const portalRef = useRef<HTMLDivElement>(null);
   const pressRef = useRef<{ screenX: number; screenY: number } | null>(null);
   const dragRegionDismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onCloseRef = useRef(onClose);
@@ -86,6 +88,16 @@ export function Overlay(props: OverlayProps) {
     return () => document.removeEventListener('contextmenu', dismiss, true);
   }, [open, dismissible, dismissOnContextMenu, onClose]);
 
+  // Register before Menu's passive autofocus and any child pointer
+  // event. Keep the initial owner through widget rebuilds until close.
+  useLayoutEffect(() => {
+    if (!open || !portalRef.current) return;
+    return registerOverlayFocusScope(portalRef.current,
+      isCentered ? null : props.anchorRef.current, returnFocusRef?.current);
+    // The opening instance, not later anchor identity, owns this scope.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   useOverlayFocus({
     open,
     returnFocusRef: focusRestoreRef,
@@ -114,7 +126,7 @@ export function Overlay(props: OverlayProps) {
   }
 
   return createPortal(
-    <div className="overlay">
+    <div className="overlay" ref={portalRef}>
       {backdrop !== false && (
         <div
           className={[

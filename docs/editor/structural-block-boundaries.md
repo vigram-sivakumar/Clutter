@@ -124,3 +124,5 @@ Phase 3A: migrate in-place image/PDF presentation and fenced-code language/forma
 Phase 3B: exact targeted canonical block removal reuses logical sequence planning and surviving-member selection/history; selected note-embed conversion admits only the proven Embed-to-WikiLink Paragraph transition. Nonsemantic legacy blank cleanup unchanged. Phase 3 source implementation complete; focus and regression gates pending. No tests executed.
 
 Phase 4: batch owned mutation admission; task toggle, paragraph formatting, conservative semantic indentation; no new list nesting contract. Existing native editing unchanged. No tests executed.
+
+Phase 5: scope-bound overlay registration and root semantic focus ownership, preserving temporary control focus without global blur suppression. Root table outside-click and cell-transfer owners coordinated. Tests added; no tests executed.
