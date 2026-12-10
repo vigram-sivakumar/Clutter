@@ -26,6 +26,7 @@ import { selectNewMarkdownTable, tableSelectionHistory } from './table-engine/ta
 import { tableWidgetDecoration } from './table/tableWidgetField';
 import { semanticBlockSelection } from './semanticBlockSelection/semanticBlockSelection';
 import { buildRenderingExtensions } from './buildDocumentRenderingExtensions';
+import { embedLivePreview } from './embed/embedLivePreview';
 import type { BuildEditorExtensionsOptions } from './editorExtensionOptions';
 
 export type { BuildEditorExtensionsOptions } from './editorExtensionOptions';
@@ -161,7 +162,7 @@ function buildModeExtensions(options: Omit<BuildEditorExtensionsOptions, 'readOn
 
 /** The flat list — a note embed's nested view (read-only, never switched) and any caller that does not switch modes. */
 export function buildEditorExtensions(options: BuildEditorExtensionsOptions): Extension[] {
-  const rendering = buildRenderingExtensions(options);
+  const rendering = buildRenderingExtensions(options, embedLivePreview);
   const { before, table, after } = buildModeExtensions(options, options.readOnly ? 'passive-document' : 'editable-root');
 
   return [...before, ...rendering, ...table, ...after];
@@ -186,7 +187,7 @@ export function buildSwitchableEditorExtensions(
   readOnly: boolean,
   trailingWhenEditable: readonly Extension[] = []
 ): Extension[] {
-  const rendering = buildRenderingExtensions(options);
+  const rendering = buildRenderingExtensions(options, embedLivePreview);
   const parts = buildModeExtensions(options, rootInteractionMode(readOnly));
 
   return [

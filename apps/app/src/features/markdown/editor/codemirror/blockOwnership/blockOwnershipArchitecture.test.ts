@@ -67,6 +67,10 @@ describe('document block ownership layering', () => {
     expect(build).not.toContain('imageLivePreview(');
     expect(render).toContain('imageLivePreview(');
     expect(render).toContain('embedLivePreview(');
+    expect(render).toContain("import type { EmbedLivePreviewOptions } from './embed/embedLivePreview'");
+    expect(render).not.toContain("import { embedLivePreview } from './embed/embedLivePreview'");
+    expect(build).toContain("import { embedLivePreview } from './embed/embedLivePreview'");
+    expect(build.split('buildRenderingExtensions(options, embedLivePreview)').length).toBe(3);
     expect(render).toContain('embedAsWikiLinkPresentation.of(true)');
     expect(render).not.toMatch(/Compartment|semanticBlockSelection|tableCellEditor|markdownEnterKeymap/);
     expect(options.split('\n').filter(line => line.startsWith('import ')).every(line => line.startsWith('import type '))).toBe(true);

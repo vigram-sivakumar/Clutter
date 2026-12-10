@@ -20,14 +20,19 @@ import { taskCompletionMetadataDecoration } from './task/taskCompletionMetadataD
 import { hardBreakMarkerDecoration } from './highlight/hardBreakMarkerDecoration';
 import { horizontalRuleDecoration } from './hr/horizontalRuleDecoration';
 import { imageLivePreview } from './image/imageLivePreview';
-import { embedLivePreview } from './embed/embedLivePreview';
+import type { EmbedLivePreviewOptions } from './embed/embedLivePreview';
 import { embedAsWikiLinkPresentation } from './wikilink/wikiLinkDecorations';
 import { fencedCodeHighlighting } from './fencedCode/fencedCodeHighlighting';
 import { markdownLanguageExtension } from './markdownLanguage';
 import { blockRangeSelection } from './blockRangeSelection';
 
-/** Construct stable rendering only when building a new view. */
-export function buildRenderingExtensions(options: Omit<BuildEditorExtensionsOptions, 'readOnly'>): Extension[] {
+/** Construct stable rendering only when building a new view. The recursive
+ * embed constructor is supplied by document composition, keeping its existing
+ * two-module cycle out of this otherwise independent rendering factory. */
+export function buildRenderingExtensions(
+  options: Omit<BuildEditorExtensionsOptions, 'readOnly'>,
+  embedLivePreview: (options: EmbedLivePreviewOptions) => Extension,
+): Extension[] {
   const {
     resolveWikiLink,
     resolveEmbedImage,
