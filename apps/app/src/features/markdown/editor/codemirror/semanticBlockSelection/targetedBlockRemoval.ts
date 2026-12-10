@@ -10,7 +10,7 @@ import { dispatchEditorTransaction } from '../editorTransactionAdmission';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations } from '../image/imageUiState';
 import { inSemanticBlockMode, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
-import { semanticSelectionTransition } from './semanticBlockHistory';
+import { semanticSelectionTransition } from './semanticHistoryIntent';
 import { intersectsSemanticFold, selectedSemanticBlocks } from './semanticBlockRanges';
 import { blockOwnsMutationSource, type OwnedBlockSource } from './ownedBlockMutation';
 
