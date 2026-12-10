@@ -79,10 +79,10 @@ function needsRootSelectionRepair(state: EditorState): boolean {
     : hasPartialNativeEndpoint(state, range.from, range.to));
 }
 
-export function planRootCaretRepair(state: EditorState): EditorSelection | null | undefined {
+export function planRootCaretRepair(state: EditorState, allowTableParking = true): EditorSelection | null | undefined {
   if (!ordinaryRootSelection(state)) return undefined;
   const previous = state.selection;
-  const multiple = previous.ranges.length > 1;
+  const multiple = previous.ranges.length > 1 || !allowTableParking;
   let changed = false;
   const ranges = previous.ranges.map(range => {
     if (!range.empty) {
@@ -119,13 +119,14 @@ export function planRootCaretRepair(state: EditorState): EditorSelection | null 
  * source or selection change. Never append Markdown or manufacture block
  * intent. If no collision-free destination exists, neutralize actual
  * root text focus instead of dropping native ranges. */
-export function repairRootTextCaret(view: EditorView, requireFocus = true): boolean {
+export function repairRootTextCaret(view: EditorView, requireFocus = true, allowTableParking = true): boolean {
   const state = view.state;
   if (view.composing || (requireFocus && view.root.activeElement !== view.contentDOM)) return false;
   // A background replay may repair its single native caret, but must not
   // remap a multi-range position while another interaction owns focus.
-  if (state.selection.ranges.length > 1 && view.root.activeElement !== view.contentDOM) return false;
-  const selection = planRootCaretRepair(state);
+  if ((state.selection.ranges.length > 1 || !state.selection.main.empty) &&
+      view.root.activeElement !== view.contentDOM) return false;
+  const selection = planRootCaretRepair(state, allowTableParking);
   if (selection === undefined) return false;
   if (selection) {
     const tr = state.update({
@@ -133,10 +134,10 @@ export function repairRootTextCaret(view: EditorView, requireFocus = true): bool
       userEvent: 'select.rootCaretRepair', scrollIntoView: false,
     });
     if (ordinaryRootSelection(tr.state) && tr.newSelection.eq(selection) &&
-        planRootCaretRepair(tr.state) === undefined) view.dispatch(tr);
+        planRootCaretRepair(tr.state, allowTableParking) === undefined) view.dispatch(tr);
   }
   if (view.root.activeElement === view.contentDOM &&
-      planRootCaretRepair(view.state) !== undefined) view.contentDOM.blur();
+      planRootCaretRepair(view.state, allowTableParking) !== undefined) view.contentDOM.blur();
   return true;
 }
 
