@@ -6,7 +6,7 @@ import { ensureSyntaxTree } from '@codemirror/language';
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { inSemanticBlockMode, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { ownedBlockMutation } from '../semanticBlockSelection/ownedBlockMutation';
+import { createOwnedBlockMutationTransaction } from '../semanticBlockSelection/ownedBlockTransaction';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
 import type { TableInfo } from '../table/tableGeometry';
 import { planTableEdit, type TableCommand } from './tableCommands';
@@ -100,11 +100,12 @@ export function createTableTransaction(state: EditorState, tableFrom: number, co
   if (!edit) return null;
   const blockOwned = inSemanticBlockMode(state) &&
     command.kind !== 'setCell' && command.kind !== 'paste' && command.kind !== 'materialize';
-  const provenance = blockOwned ? ownedBlockMutation.of({
-    kind: 'Table', before: edit.before, after: edit.after,
-  }) : undefined;
-  return validatedRootEdit(state, edit.change, edit.expectedDocument, 'input.table', true, effect,
-    undefined, provenance);
+  if (blockOwned) return createOwnedBlockMutationTransaction(state, {
+    kind: 'Table', scope: 'atomic', targetPolicy: 'selected-only',
+    before: edit.before, changes: edit.change, expectedDocument: edit.expectedDocument,
+    userEvent: 'input.table', effects: effect ? [effect] : [],
+  });
+  return validatedRootEdit(state, edit.change, edit.expectedDocument, 'input.table', true, effect);
 }
 
 export function executeTableCommand(view: EditorView, tableFrom: number, command: RootTableCommand, parse: ParseMarkdown, effect?: StateEffect<unknown>): boolean {

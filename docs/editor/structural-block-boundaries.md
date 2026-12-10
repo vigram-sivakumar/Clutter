@@ -116,3 +116,5 @@ A selected image's presentation-only resize commit previously cleared semantic s
 ## Editor-wide semantic selection lifecycle programme
 
 Owner approved an editor-wide audit and staged migration following the table and image resize failures. See `docs/editor/semantic-selection-lifecycle.md` for the action inventory, ownership model, and phase gates. Phase 1 centralises the selection state reducer and unclaimed-mutation fallback; preserves passive reassertions of identical nonempty ranges without inferring intent from a caret. Existing explicit effect identity, canonical validation, filter order and history remain. Unmigrated document mutations still invalidate semantic mode conservatively. No regression/build/typecheck executed.
+
+Phase 2: consolidated table and image resize command admission in the shared `ownedBlockTransaction.ts` producer, retaining the existing validator and lifecycle owner. Explicit scope and target policy, canonical selection/history validation after all filters, no raw fallback for refused owned edits. Image preview rollback on rejected unchanged-document commits. See lifecycle programme ledger. No tests executed.

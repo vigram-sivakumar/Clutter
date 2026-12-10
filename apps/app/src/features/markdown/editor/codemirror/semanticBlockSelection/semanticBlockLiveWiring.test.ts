@@ -13,6 +13,7 @@ import { focusEditorAtPoint } from '../editorBottomClick';
 import { semanticBlockSpan, selectedSemanticBlocks, intersectsSemanticFold } from './semanticBlockRanges';
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { createTableTransaction } from '../table-engine/tableTransaction';
+import { createOwnedBlockMutationTransaction } from './ownedBlockTransaction';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { insertedEmbedEffects } from '../embed/insertedEmbedEffects';
 import { embedObjectSelectionChanged, embedObjectSelectionField, selectEmbedObject } from '../embed/embedObjectSelection';
@@ -2777,5 +2778,45 @@ describe('validated table commands with semantic block selection', () => {
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
     expect(view.plugin(tableCellEditor)!.structural(from, { kind: 'insertRow', index: 2 }, true)).toBe(false);
     expect(view.state.doc.toString()).toBe(initial);
+  });
+});
+
+describe('shared block-owned transaction admission', () => {
+  const initial = 'Before\n\nMiddle\n\nAfter';
+  it('keeps a reverse disjoint selection when a canonical unselected block changes', () => {
+    const view = mount(initial);
+    const selection = EditorSelection.create([EditorSelection.range(6, 0), EditorSelection.range(16, 21)], 0);
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    const tr = createOwnedBlockMutationTransaction(view.state, {
+      kind: 'Paragraph', scope: 'canonical', targetPolicy: 'preserve-other-selection',
+      before: { from: 8, to: 14, source: 'Middle' },
+      changes: { from: 8, to: 14, insert: 'Updated middle' }, userEvent: 'input.owned.test',
+    });
+    expect(tr).not.toBeNull();
+    view.dispatch(tr!);
+    expect(view.state.doc.toString()).toBe('Before\n\nUpdated middle\n\nAfter');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Before', 'After']);
+    expect(view.state.selection.main.anchor).toBe(6);
+    expect(view.state.selection.main.head).toBe(0);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+  it('refuses stale snapshots, out-of-owner edits, and changes to canonical partition', () => {
+    const view = mount(initial);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 8, 8))).toBe(true);
+    const before = { from: 8, to: 14, source: 'Middle' };
+    const request = { kind: 'Paragraph', scope: 'canonical' as const, targetPolicy: 'selected-only' as const,
+      before, changes: { from: 8, to: 14, insert: 'Updated' }, userEvent: 'input.owned.test' };
+    expect(createOwnedBlockMutationTransaction(view.state, { ...request, before: { ...before, source: 'Stale' } })).toBeNull();
+    expect(createOwnedBlockMutationTransaction(view.state, { ...request, changes: { from: 0, to: 6, insert: 'Other' } })).toBeNull();
+    expect(createOwnedBlockMutationTransaction(view.state, { ...request, changes: { from: 8, to: 14, insert: '# Heading' } })).toBeNull();
+    expect(createOwnedBlockMutationTransaction(view.state, { ...request, changes: { from: 8, to: 14, insert: 'One\n\nTwo' } })).toBeNull();
+    expect(view.state.doc.toString()).toBe(initial);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(undoDepth(view.state)).toBe(0);
   });
 });

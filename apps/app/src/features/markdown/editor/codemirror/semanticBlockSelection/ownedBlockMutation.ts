@@ -1,15 +1,34 @@
 import { ensureSyntaxTree } from '@codemirror/language';
-import { Annotation, EditorSelection, type Transaction } from '@codemirror/state';
+import { Annotation, EditorSelection, type EditorState, type Transaction } from '@codemirror/state';
 import { sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 import { atomicBlockOwnsSource, intersectsSemanticFold, selectedSemanticBlocks } from './semanticBlockRanges';
 
+export interface OwnedBlockSource {
+  readonly from: number;
+  readonly to: number;
+  readonly source: string;
+}
+export type OwnedBlockScope = 'atomic' | 'canonical';
+export type OwnedBlockTargetPolicy = 'selected-only' | 'preserve-other-selection';
+export interface OwnedBlockMutationIntent {
+  readonly kind: string;
+  readonly scope: OwnedBlockScope;
+  readonly targetPolicy: OwnedBlockTargetPolicy;
+  readonly before: OwnedBlockSource;
+  readonly after: OwnedBlockSource;
+}
 /** Provenance from an existing validated model command. Not an exemption
  * from admission: validate the final composed source and selection. */
-export const ownedBlockMutation = Annotation.define<{
-  readonly kind: 'Table' | 'Image' | 'Embed';
-  readonly before: { readonly from: number; readonly to: number; readonly source: string };
-  readonly after: { readonly from: number; readonly to: number; readonly source: string };
-}>();
+export const ownedBlockMutation = Annotation.define<OwnedBlockMutationIntent>();
+
+export function blockOwnsMutationSource(state: EditorState, block: SemanticBlockRange,
+  source: OwnedBlockSource, scope: OwnedBlockScope): boolean {
+  if (!Number.isInteger(source.from) || !Number.isInteger(source.to) ||
+      source.from < 0 || source.to <= source.from || source.to > state.doc.length ||
+      state.sliceDoc(source.from, source.to) !== source.source) return false;
+  return scope === 'atomic' ? atomicBlockOwnsSource(state, block, source) :
+    scope === 'canonical' && block.kind !== 'BlankLine' && block.from === source.from && block.to === source.to;
+}
 
 /** Undefined: unrelated transaction. Null: refuse unsafe proposal. */
 export function selectionAfterOwnedBlockMutation(tr: Transaction): EditorSelection | null | undefined {
@@ -21,8 +40,9 @@ export function selectionAfterOwnedBlockMutation(tr: Transaction): EditorSelecti
   const previous = sourceBoundaryRoles(old), next = sourceBoundaryRoles(tr.state);
   const selected = selectedSemanticBlocks(old);
   if (!previous || !next || !selected || previous.raw.length !== next.raw.length) return null;
-  const target = selected.find(unit => unit.kind === intent.kind && atomicBlockOwnsSource(old, unit, intent.before));
-  if (!target || old.sliceDoc(intent.before.from, intent.before.to) !== intent.before.source ||
+  const target = previous.editable.find(unit => unit.kind === intent.kind &&
+    blockOwnsMutationSource(old, unit, intent.before, intent.scope));
+  if (!target || (intent.targetPolicy !== 'preserve-other-selection' && !selected.includes(target)) ||
       intersectsSemanticFold(old, target.from, target.to)) return null;
   let outside = false;
   tr.changes.iterChangedRanges((from, to) => {
@@ -36,7 +56,7 @@ export function selectionAfterOwnedBlockMutation(tr: Transaction): EditorSelecti
     const before = previous.raw[i]!, after = next.raw[i]!;
     if (before.kind !== after.kind || previous.structural.has(before) !== next.structural.has(after)) return null;
     if (before === target) {
-      if (!atomicBlockOwnsSource(tr.state, after, intent.after) ||
+      if (!blockOwnsMutationSource(tr.state, after, intent.after, intent.scope) ||
           after.from !== tr.changes.mapPos(before.from, -1) ||
           after.to !== tr.changes.mapPos(before.to, 1)) return null;
     } else if (after.from !== tr.changes.mapPos(before.from, 1) ||

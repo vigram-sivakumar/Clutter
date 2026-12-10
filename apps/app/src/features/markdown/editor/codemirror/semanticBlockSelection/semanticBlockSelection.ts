@@ -269,6 +269,16 @@ export function semanticBlockSelection(editable = true): Extension {
       }
       // Read-only roots share selection promotion, never mutation normalization.
       if (!editable || tr.startState.readOnly) return tr;
+      // Explicit block-owned commands must either pass their own
+      // admission or be refused. Never fall through to paste/creation
+      // recognition or legacy mutation policy on invalid provenance.
+      const ownedSelection = selectionAfterOwnedBlockMutation(tr);
+      if (ownedSelection !== undefined) {
+        if (!inSemanticBlockMode(tr.startState) || !ownedSelection) return [];
+        return [tr, { selection: ownedSelection, effects: [setSemanticBlockMode.of(true),
+          semanticSelectionTransition.of({ before: tr.startState.selection, after: ownedSelection })],
+          annotations: isolateHistory.of('full'), sequential: true }];
+      }
       // All document paste representations converge here, including native
       // CM6 text, rich HTML, generated tables and admitted async assets.
       // Table cell edits carry a non-creation table bookmark and retain
@@ -346,13 +356,6 @@ export function semanticBlockSelection(editable = true): Extension {
       }
       if (!tr.docChanged || !inSemanticBlockMode(tr.startState)) return tr;
       if (tr.isUserEvent('delete.cut')) return planSemanticBlockOperation(tr.startState, 'delete') ?? [];
-      const ownedSelection = selectionAfterOwnedBlockMutation(tr);
-      if (ownedSelection !== undefined) {
-        if (!ownedSelection) return [];
-        return [tr, { selection: ownedSelection, effects: [setSemanticBlockMode.of(true),
-          semanticSelectionTransition.of({ before: tr.startState.selection, after: ownedSelection })],
-          annotations: isolateHistory.of('full'), sequential: true }];
-      }
       // Unclaimed mutations retain the conservative compatibility policy
       // until their producer has migrated to explicit lifecycle admission.
       if (unclaimedMutationPolicy(tr) === 'refuse') return [];

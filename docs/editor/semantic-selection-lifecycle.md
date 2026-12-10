@@ -33,7 +33,7 @@ The central reducer in `semanticSelectionLifecycle.ts` distinguishes inactive, e
 ## Phases
 
 1. Central reducer and conservative admission policy — implemented in source; tests added, not executed.
-2. Consolidate owned mutation admission: explicit producer provenance, exact current and prospective canonical source, unchanged unrelated blocks and separators, disjoint selection remap, safe rejection, single history event. Generalise existing table/image path rather than add duplicate paths.
+2. Consolidate owned mutation admission — implemented in source; tests added, not executed. See Phase 2 checkpoint below.
 3. Migrate image/PDF/note/fenced-code actions, including async revision checks and remove/convert.
 4. Migrate task and other inline/formatting/indent operations, explicitly define selected/unselected target policy.
 5. Focus/overlay ownership: distinguish temporary control focus from real editor exit; menus must not destroy selection, nested cell/source editing must transfer ownership deliberately.
@@ -42,3 +42,7 @@ The central reducer in `semanticSelectionLifecycle.ts` distinguishes inactive, e
 8. Final source audit, mounted and native WebKit checks, full regression after main integration by owner instruction.
 
 No tests/build/typecheck run during these checkpoints. The remaining phases are not implemented. Do not claim release readiness on source inspection alone.
+
+## Phase 2 checkpoint
+
+`ownedBlockTransaction.ts` is the shared producer entry for a validated in-place edit while semantic selection is active. Exact source snapshot, atomic or whole canonical scope, explicit selected-only or preserve-other-selection policy, optional model-specific round-trip expectation, isolated history and final filtered document/selection verification. A rejected command never falls back to a raw write. The existing validator checks every raw unit, separator role and canonical mapped selection. Owned intent is processed before clipboard/creation fallback. Table commands retain selected-only policy and model round-trip validation; image resize uses preserve-other-selection for an independently targeted canonical image, and restores preview dimensions on refusal if its document revision remains unchanged. Mixed/nested image occurrences while semantic selection is active are conservatively refused. Fenced code and text producers can now supply exact canonical snapshots; they are not migrated in this phase. Removal, block conversion, fold and external reconciliation require separate contracts; do not force them into same-kind in-place admission. No tests/build/typecheck run.

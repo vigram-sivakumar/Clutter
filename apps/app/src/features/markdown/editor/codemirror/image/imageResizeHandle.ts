@@ -8,9 +8,8 @@ import {
 } from '../mediaPresentation/mediaLayoutStyle';
 import { presentationOnlyEdit } from './imageUiState';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
-import { atomicBlockForSource, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
-import { ownedBlockMutation } from '../semanticBlockSelection/ownedBlockMutation';
-import { isolateHistory } from '@codemirror/commands';
+import { createOwnedBlockMutationTransaction } from '../semanticBlockSelection/ownedBlockTransaction';
+import { dispatchEditorTransaction } from '../editorTransactionAdmission';
 
 /**
  * Custom pointer-driven resize, replacing the browser's native CSS
@@ -109,6 +108,18 @@ export function attachImageResizeHandle(
     // regardless of which fields the drag actually persists.
     const cursorClass = side === 'right' ? 'cm-image-resizing-nwse' : 'cm-image-resizing-nesw';
 
+    // If validation or host admission refuses the release transaction,
+    // discard the live preview rather than leave unsaved dimensions.
+    const startDoc = view.state.doc;
+    const startWidthStyle = container.style.width;
+    const startHeightStyle = container.style.height;
+    const startDefaultWidth = container.hasAttribute('data-media-width-default');
+    const restorePreview = () => {
+      if (!container.isConnected || view.state.doc !== startDoc) return;
+      container.style.width = startWidthStyle;
+      container.style.height = startHeightStyle;
+      container.toggleAttribute('data-media-width-default', startDefaultWidth);
+    };
     const startBox = container.getBoundingClientRect();
     // Default full-width media has a paint-only overhang. Start the
     // resize from the visible pixels, not the smaller caret-safe box.
@@ -155,6 +166,9 @@ export function attachImageResizeHandle(
       document.body.classList.remove('cm-image-resizing-nwse', 'cm-image-resizing-nesw');
 
       if (!moved) return;
+      // Never persist a stale gesture into a different occurrence.
+      if (view.state.doc !== startDoc || !view.contentDOM.contains(container) ||
+          container.closest('.cm-editor') !== view.dom) { restorePreview(); return; }
       const finalBox = measureBox(container);
       const finalWidth = Math.max(1, Math.round(finalBox.width));
       const finalHeight = Math.max(1, Math.round(finalBox.height));
@@ -171,34 +185,29 @@ export function attachImageResizeHandle(
       if (changes.from === changes.to && changes.insert === '') {
         // The Image/Embed node this handle was attached to no longer
         // resolves at `to` (e.g. deleted mid-drag) — nothing to persist.
+        restorePreview();
         return;
       }
 
-      // A presentation commit on a selected canonical image must keep
-      // semantic paint ownership. Otherwise the mapped native range
-      // survives while semantic mode clears, exposing square CM6 paint.
       const state = view.state;
-      const from = Number(container.dataset.blockRangeFrom);
-      const source = { from, to };
-      const block = inSemanticBlockMode(state) && Number.isInteger(from) &&
-        from >= 0 && from < to && to <= state.doc.length
-        ? atomicBlockForSource(state, source) : null;
-      const selected = block && (block.kind === 'Image' || block.kind === 'Embed') &&
-        selectedSemanticBlocks(state)?.includes(block) &&
-        changes.from >= from && changes.to <= to;
-      const changeSet = state.changes(changes);
-      const end = changeSet.mapPos(to, 1);
-      const provenance = selected && block && (block.kind === 'Image' || block.kind === 'Embed')
-        ? ownedBlockMutation.of({
-          kind: block.kind,
-          before: { ...source, source: state.sliceDoc(from, to) },
-          after: { from, to: end, source: changeSet.apply(state.doc).sliceString(from, end) },
-        }) : undefined;
-      view.dispatch({
-        effects: [presentationOnlyEdit.of(null)],
-        changes,
-        ...(provenance ? { annotations: [provenance, isolateHistory.of('full')] } : {}),
-      });
+      const effects = [presentationOnlyEdit.of(null)];
+      if (inSemanticBlockMode(state)) {
+        const from = Number(container.dataset.blockRangeFrom);
+        if (!Number.isInteger(from) || from < 0 || from >= to || to > state.doc.length) {
+          restorePreview();
+          return;
+        }
+        const tr = createOwnedBlockMutationTransaction(state, {
+          kind: container.dataset.embedFrom !== undefined ? 'Embed' : 'Image',
+          scope: 'atomic', targetPolicy: 'preserve-other-selection',
+          before: { from, to, source: state.sliceDoc(from, to) },
+          changes, effects, userEvent: 'input.media.resize',
+        });
+        if (!tr || !dispatchEditorTransaction(view, tr)) restorePreview();
+      } else {
+        const tr = state.update({ changes, effects });
+        if (!dispatchEditorTransaction(view, tr)) restorePreview();
+      }
     };
 
     handle.addEventListener('pointermove', onMove);
