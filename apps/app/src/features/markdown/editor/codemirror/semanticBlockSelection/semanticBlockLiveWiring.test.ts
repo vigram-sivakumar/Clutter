@@ -4083,6 +4083,7 @@ describe('table history focus and visible root ownership', () => {
   const from = source.indexOf(grid), to = from + grid.length;
   const effect = () => tableSelectionTransition.of({
     before: null, after: { tableFrom: from, interaction: { kind: 'cell', cell: { row: 1, col: 1 } } },
+    afterSource: grid,
   });
 
   it('restores a valid root grid bookmark without mounting a nested editor', () => {
@@ -4128,7 +4129,7 @@ describe('table history focus and visible root ownership', () => {
 });
 
 describe('terminal mutation scope and legacy source fidelity', () => {
-  it.each(['input.type', 'input.paste', 'input'])('does not rewrite an untouched legacy terminal embed (%s)', userEvent => {
+  it.each(['input.type', 'input.paste', 'input', 'input.drop'])('does not rewrite an untouched legacy terminal embed (%s)', userEvent => {
     const atom = '![[Missing]]', doc = 'Before\n' + atom;
     const view = mount(doc);
     view.dispatch({ selection: { anchor: 3 } });
@@ -4281,5 +4282,34 @@ describe('terminal writing line is editable but not selectable', () => {
     expect(view.state.doc.toString()).toBe(atom + '\n\nText');
     expect(sourceBoundaryRoles(view.state)?.terminal).toBeNull();
     expect(sourceBoundaryRoles(view.state)?.selectable.map(unit => unit.kind)).toEqual(['Embed', 'BlankLine', 'Paragraph']);
+  });
+});
+
+
+describe('terminal source admission for native text drop', () => {
+  it.each([
+    ['![[Missing]]'],
+    ['![alt](https://example.test/a.png)'],
+    ['~~~\nCode\n~~~'],
+  ])('preserves one undo event for a dropped terminal atom: %s', atom => {
+    const view = mount('Before\n\n');
+    const from = view.state.doc.length;
+    view.dispatch({ changes: { from, insert: atom },
+      selection: { anchor: from, head: from + atom.length }, userEvent: 'input.drop' });
+    expect(view.state.doc.toString()).toBe('Before\n\n' + atom + '\n');
+    expect(sourceBoundaryRoles(view.state)?.terminal?.from).toBe(view.state.doc.length);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('Before\n\n');
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('Before\n\n' + atom + '\n');
+  });
+
+  it('leaves an unfinished fence editable without generating a line', () => {
+    const view = mount('');
+    const input = '~~~\nCode';
+    view.dispatch({ changes: { from: 0, insert: input },
+      selection: { anchor: input.length }, userEvent: 'input.drop' });
+    expect(view.state.doc.toString()).toBe(input);
   });
 });
