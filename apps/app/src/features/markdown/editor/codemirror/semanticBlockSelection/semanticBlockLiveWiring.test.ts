@@ -42,7 +42,7 @@ import { semanticBlockSelection } from './semanticBlockSelection';
 import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticSelectionTransition } from './semanticBlockHistory';
-import { obstructedRootTextCaret } from './rootCaretAdmission';
+import { obstructedRootTextCaret, planRootCaretRepair } from './rootCaretAdmission';
 import { registerOverlayFocusScope, overlayFocusScopeForTarget } from '@components/overlay/overlayFocusScope';
 import { attachTableOutsideClickHandling } from '../table/tableOutsideClick';
 import { insertRichMarkdown } from '../paste/rootPasteTransaction';
@@ -3838,5 +3838,80 @@ describe('terminal ownership during native movement and in-place editing', () =>
     expect(tr).not.toBeNull();
     view.dispatch(tr!);
     expect(view.state.doc.toString()).toBe('Changed\n![[Missing]]');
+  });
+});
+
+describe('root multi-range admission and focus ownership', () => {
+  const atom = '![[Missing]]';
+  const doc = 'First\nMiddle\n' + atom + '\nAfter';
+  const from = doc.indexOf(atom);
+  it('repairs a secondary hidden caret while retaining the reverse main text range', async () => {
+    const view = mount(doc);
+    view.focus();
+    const original = EditorSelection.create([
+      EditorSelection.range(4, 1), EditorSelection.cursor(from + 2),
+    ], 0);
+    view.dispatch({ selection: original, filter: false });
+    const planned = planRootCaretRepair(view.state);
+    expect(planned).toBeTruthy();
+    await vi.waitFor(() => expect(planRootCaretRepair(view.state)).toBeUndefined());
+    expect(view.state.selection.ranges).toHaveLength(2);
+    expect(view.state.selection.mainIndex).toBe(0);
+    expect(view.state.selection.main.eq(original.main)).toBe(true);
+    expect(view.state.selection.ranges[1]!.empty).toBe(true);
+    expect(safeTextPosition(view.state, view.state.selection.ranges[1]!.head)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('refuses repair when it would merge two native cursors', () => {
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: from + 2 }, filter: false });
+    const single = planRootCaretRepair(view.state);
+    expect(single).toBeTruthy();
+    const existing = single!.main.head;
+    view.dispatch({ selection: EditorSelection.create([
+      EditorSelection.cursor(existing), EditorSelection.cursor(from + 2),
+    ]), filter: false });
+    expect(planRootCaretRepair(view.state)).toBeNull();
+    expect(view.state.selection.ranges).toHaveLength(2);
+  });
+
+  it('promotes disjoint pointer ranges only when all members have canonical intent', () => {
+    const view = mount(doc);
+    const raw = EditorSelection.create([
+      EditorSelection.range(5, 0), EditorSelection.range(doc.length - 1, from + 3),
+    ], 1);
+    view.dispatch({ selection: raw, userEvent: 'select.pointer' });
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['First', atom, 'After']);
+    expect(view.state.selection.mainIndex).toBe(1);
+    expect(view.state.selection.main.anchor).toBe(doc.length);
+    expect(view.state.selection.main.head).toBe(from);
+    expect(view.state.selection.ranges[0]!.anchor).toBe(5);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('refuses mixed pointer intent rather than widening unrelated text', () => {
+    const view = mount(doc);
+    const initial = EditorSelection.single(1, 3);
+    view.dispatch({ selection: initial });
+    view.dispatch({ selection: EditorSelection.create([
+      EditorSelection.range(1, 3), EditorSelection.range(from + 3, doc.length - 1),
+    ], 1), userEvent: 'select.pointer' });
+    expect(view.state.selection.eq(initial)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('leaves disjoint native text selections native', () => {
+    const view = mount(doc);
+    const selection = EditorSelection.create([
+      EditorSelection.range(4, 1), EditorSelection.range(7, 10),
+    ], 1);
+    view.dispatch({ selection, userEvent: 'select.pointer' });
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
   });
 });
