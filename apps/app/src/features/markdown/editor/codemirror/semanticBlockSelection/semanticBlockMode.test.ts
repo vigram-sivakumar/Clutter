@@ -240,9 +240,8 @@ describe('terminal editable line ownership', () => {
     const tr = planSemanticBlockOperation(state, 'moveDown');
     expect(tr?.newDoc.toString()).toBe('After' + gap + atom + '\n');
     expect(planSemanticBlockOperation(tr!.state, 'moveDown')).toBeNull();
-    const blank = select(tr!.state, tr!.newDoc.length);
-    expect(planSemanticBlockOperation(blank, 'moveUp')).toBeNull();
-    expect(planSemanticBlockOperation(blank, 'delete')).toBeNull();
+    expect(semanticBlockSpan(tr!.state, tr!.newDoc.length, tr!.newDoc.length)).toBeNull();
+    expect(allSemanticSelection(tr!.state)?.main.to).toBe(tr!.newDoc.length - 1);
   });
 
   it('keeps intentional additional blanks and unfinished fences unchanged', () => {
@@ -252,7 +251,7 @@ describe('terminal editable line ownership', () => {
       expect(plan?.preview.doc.toString()).toBe(doc);
       expect(plan?.addedTrailingLine).toBe(false);
     }
-    expect(requiredTerminalEditableLine(parsed('![[Missing]]\n\n'))).toBeNull();
+    expect(requiredTerminalEditableLine(parsed('![[Missing]]\n\n'))?.from).toBe('![[Missing]]\n\n'.length);
     expect(requiredTerminalEditableLine(parsed('![[Missing]]\n  '))).not.toBeNull();
   });
 });
