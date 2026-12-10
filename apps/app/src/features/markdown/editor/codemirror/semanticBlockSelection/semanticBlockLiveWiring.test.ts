@@ -552,15 +552,16 @@ describe('atomic entrypoint interaction parity', () => {
     expect(view.state.doc.toString()).toBe(a + '\n' + b);
   });
 
-  it('retains the single-transaction empty line removal and embed selection', () => {
+  it('selects a terminal embed without removing its sole editable line', () => {
     const embed = '![[missing-note]]';
     const view = mount(embed + '\n');
     view.dispatch({ selection: { anchor: embed.length + 1 } });
     expect(press(view, 'Backspace')).toBe(true);
-    expect(view.state.doc.toString()).toBe(embed);
+    expect(view.state.doc.toString()).toBe(embed + '\n');
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
-    expect(press(view, 'Enter')).toBe(true);
+    expect(undoDepth(view.state)).toBe(0);
+    expect(press(view, 'Escape')).toBe(true);
     expect(view.state.doc.toString()).toBe(embed + '\n');
     expect(view.state.selection.main.head).toBe(embed.length + 1);
     expect(inSemanticBlockMode(view.state)).toBe(false);
@@ -1368,7 +1369,7 @@ describe('shared two-step deletion for canonical blocks', () => {
     ['Table', '| A | B |\n| --- | --- |\n| x | y |', 'Table'],
     ['Fenced code', '```js\nlet x = 1;\n```', 'FencedCode'],
   ] as const;
-  it.each(blankBoundaryBlocks)('removes one adjacent blank and selects %s in both directions, including document start', (_label, block, kind) => {
+  it.each(blankBoundaryBlocks)('preserves the terminal editable line and selects %s from either boundary', (_label, block, kind) => {
     for (const [key, source, caret] of [
       ['Backspace', block + '\n', block.length + 1],
       ['Delete', '\n' + block, 0],
@@ -1380,28 +1381,32 @@ describe('shared two-step deletion for canonical blocks', () => {
       }
       view.dispatch({ selection: { anchor: caret } });
       expect(press(view, key)).toBe(true);
-      expect(view.state.doc.toString()).toBe(block);
+      const retained = block + '\n';
+      const movedBlank = source !== retained;
+      expect(view.state.doc.toString()).toBe(retained);
       expect(inSemanticBlockMode(view.state)).toBe(true);
       expect(view.state.selection.main.empty).toBe(false);
       expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(block);
       expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual([kind]);
       expect(view.state.field(embedObjectSelectionField, false)).toBeNull();
       expect(view.state.field(tableDeletionSelectionField, false)).toBeNull();
-      expect(undoDepth(view.state)).toBe(1);
+      expect(undoDepth(view.state)).toBe(movedBlank ? 1 : 0);
       expect(press(view, key === 'Backspace' ? 'Delete' : 'Backspace')).toBe(true);
       expect(view.state.doc.toString()).toBe('');
-      expect(undoDepth(view.state)).toBe(2);
+      expect(undoDepth(view.state)).toBe(movedBlank ? 2 : 1);
       expect(undo(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe(block);
+      expect(view.state.doc.toString()).toBe(retained);
       expect(inSemanticBlockMode(view.state)).toBe(true);
-      expect(undo(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe(source);
-      expect(view.state.selection.main.head).toBe(caret);
-      expect(view.state.selection.main.empty).toBe(true);
-      expect(inSemanticBlockMode(view.state)).toBe(false);
-      expect(redo(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe(block);
-      expect(inSemanticBlockMode(view.state)).toBe(true);
+      if (movedBlank) {
+        expect(undo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(source);
+        expect(view.state.selection.main.head).toBe(caret);
+        expect(view.state.selection.main.empty).toBe(true);
+        expect(inSemanticBlockMode(view.state)).toBe(false);
+        expect(redo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(retained);
+        expect(inSemanticBlockMode(view.state)).toBe(true);
+      }
       expect(redo(view)).toBe(true);
       expect(view.state.doc.toString()).toBe('');
     }
@@ -1436,12 +1441,12 @@ describe('shared two-step deletion for canonical blocks', () => {
     expect(undoDepth(view.state)).toBe(0);
   });
   it('preserves the source and caret if the host refuses the blank removal', () => {
-    const source = '```js\nabc\n```\n';
+    const source = '```js\nabc\n```\n\n';
     const view = mount(source, false, false);
-    view.dispatch({ selection: { anchor: source.length } });
+    view.dispatch({ selection: { anchor: source.length - 1 } });
     expect(press(view, 'Backspace')).toBe(true);
     expect(view.state.doc.toString()).toBe(source);
-    expect(view.state.selection.main.head).toBe(source.length);
+    expect(view.state.selection.main.head).toBe(source.length - 1);
     expect(inSemanticBlockMode(view.state)).toBe(false);
     expect(undoDepth(view.state)).toBe(0);
   });
@@ -2081,7 +2086,7 @@ describe('semantic occurrence relocation', () => {
     const current = view.state.doc.line(2);
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, current.from, current.to))).toBe(true);
     expect(runSemanticBlockOperation(view, 'moveUp')).toBe(true);
-    expect(view.state.doc.toString()).toBe('Current\n' + embed + '\n' + embed);
+    expect(view.state.doc.toString()).toBe('Current\n' + embed + '\n' + embed + '\n');
     const collapsed = (n: number) => getImageUiState(view.state, view.state.doc.line(n).from).collapsed;
     expect([collapsed(2), collapsed(3)]).toEqual([true, false]);
     expect(undo(view)).toBe(true);
@@ -2488,11 +2493,11 @@ describe('table structural boundary command admission', () => {
     selectTable(view, first);
     expect(runSemanticBlockOperation(view, operation)).toBe(true);
     const expected = operation === 'moveUp' ? first + '\n\nBefore\nAfter'
-      : operation === 'moveDown' ? 'Before\nAfter\n\n' + first
+      : operation === 'moveDown' ? 'Before\nAfter\n\n' + first + '\n'
       : 'Before\n\n' + first + '\n\n' + first + '\n\nAfter';
     expect(view.state.doc.toString()).toBe(expected);
-    expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind))
-      .not.toContain('BlankLine');
+    expect(sourceBoundaryRoles(view.state)?.editable.filter(unit => unit.kind === 'BlankLine').length)
+      .toBe(operation === 'moveDown' ? 1 : 0);
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
     expect(undoDepth(view.state)).toBe(1);
     expect(undo(view)).toBe(true);
