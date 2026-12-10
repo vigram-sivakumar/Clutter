@@ -1,7 +1,7 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { Annotation, EditorState } from '@codemirror/state';
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
-import { isTerminalAtomicKind, planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
+import { affectsTerminalAtomicOwner, isTerminalAtomicKind, planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 import { externalSync } from '../externalMarkdownSync';
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { pasteContextAt } from './pasteContext';
@@ -21,7 +21,8 @@ export const pasteTerminalLineAdmission = EditorState.transactionFilter.of(tr =>
   if (!ensureSyntaxTree(tr.state, tr.newDoc.length, 100)) return tr;
   const roles = sourceBoundaryRoles(tr.state);
   const last = roles?.raw[roles.raw.length - 1];
-  if (!last || !isTerminalAtomicKind(last.kind)) return tr;
+  if (!last || !isTerminalAtomicKind(last.kind) ||
+      !affectsTerminalAtomicOwner(tr.startState, tr.state, tr.changes, last)) return tr;
   const terminal = planTerminalEditableLine(tr.startState, tr.changes);
   if (!terminal) return [];
   if (!terminal.addedTrailingLine) return tr;
