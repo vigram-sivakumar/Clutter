@@ -79,10 +79,11 @@ export const semanticBlockHistory = [
     // table-only history event continues to own its parked root caret.
     if (intent.kind === 'unrecorded' && tr.effects.some(effect => effect.is(tableSelectionTransition))) return;
     if (inSemanticBlockMode(update.state) ||
-        (intent.kind === 'unrecorded' && tr.docChanged && inSemanticBlockMode(tr.startState))) {
+        (intent.kind === 'unrecorded' && tr.docChanged && inSemanticBlockMode(tr.startState) &&
+          !update.state.selection.main.empty)) {
       clearInvalidReplay(update.view);
       return;
     }
-    repairRootTextCaret(update.view, false);
+    repairRootTextCaret(update.view, false, false);
   }),
 ];
