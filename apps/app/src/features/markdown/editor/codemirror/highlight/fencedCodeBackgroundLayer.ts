@@ -3,7 +3,8 @@ import { foldState, syntaxTree } from '@codemirror/language';
 import type { Extension } from '@codemirror/state';
 import { EditorView, layer, RectangleMarker } from '@codemirror/view';
 
-import { docRelativeBase, fencedCodeVisualBounds } from '../fencedCode/fencedCodeBlockGeometry';
+import { docRelativeBase } from '../editorGeometry';
+import { fencedCodeVisualBounds } from '../fencedCode/fencedCodeBlockGeometry';
 import { findFold } from '../fold/foldSemantics';
 
 /**

@@ -25,6 +25,22 @@ describe('document block ownership layering', () => {
     }
   });
 
+  it('keeps neutral editor geometry independent of individual renderers', () => {
+    const geometry = code('../editorGeometry.ts');
+    expect(geometry).toContain('export function textBlock(');
+    expect(geometry).toContain('export function docRelativeBase(');
+    expect(geometry).not.toMatch(/fencedCode|semanticBlockSelection|Decoration|\.dispatch\(/);
+    for (const path of ['../semanticBlockSelection/semanticBlockGeometry.ts',
+      '../semanticBlockSelection/semanticBlockPaint.ts', '../highlight/revealSurfaceGeometry.ts']) {
+      expect(code(path)).toContain('../editorGeometry');
+      expect(code(path)).not.toContain('fencedCodeBlockGeometry');
+    }
+    for (const path of ['../fencedCode/fencedCodeBlockGeometry.ts',
+      '../fencedCode/fencedCodeHoverMouseHandlers.ts', '../highlight/fencedCodeBackgroundLayer.ts']) {
+      expect(code(path)).toContain('../editorGeometry');
+    }
+  });
+
   it('uses one replacement-kind fact for geometry, paint and pointer admission', () => {
     for (const name of ['semanticBlockGeometry', 'semanticBlockPaint', 'semanticBlockMouseSelection']) {
       const source = code('../semanticBlockSelection/' + name + '.ts');

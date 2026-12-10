@@ -1,5 +1,5 @@
 import { BlockType, type BlockInfo, type EditorView } from '@codemirror/view';
-import { textBlock } from '../fencedCode/fencedCodeBlockGeometry';
+import { textBlock } from '../editorGeometry';
 import { isReplacementBlockKind, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 
 /** A canonical source unit's measured vertical extent, shared by paint

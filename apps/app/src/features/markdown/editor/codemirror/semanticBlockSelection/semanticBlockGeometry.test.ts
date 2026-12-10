@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BlockType, type BlockInfo, type EditorView } from '@codemirror/view';
 import { semanticBlockBounds } from './semanticBlockGeometry';
+import { docRelativeBase, textBlock } from '../editorGeometry';
 import { isReplacementBlockKind } from '../blockOwnership/sourceBlockPartition';
 
 function part(from: number, to: number, top: number, bottom: number, type: BlockInfo['type']): BlockInfo {
@@ -10,6 +11,26 @@ function part(from: number, to: number, top: number, bottom: number, type: Block
 function fakeView(line: BlockInfo): EditorView {
   return { lineBlockAt: () => line } as unknown as EditorView;
 }
+
+describe('neutral editor geometry', () => {
+  it('returns the text part of a composite or preserves the original block when no text part exists', () => {
+    const spacer = part(5, 5, 0, 12, BlockType.WidgetBefore);
+    const text = part(5, 10, 12, 32, BlockType.Text);
+    const composite = part(5, 10, 0, 32, [spacer, text]);
+    const widgetOnly = part(5, 5, 0, 12, [spacer]);
+    expect(textBlock(composite)).toBe(text);
+    expect(textBlock(text)).toBe(text);
+    expect(textBlock(widgetOnly)).toBe(widgetOnly);
+  });
+
+  it('uses the scroller rectangle and both scroll offsets for rectangle-marker coordinates', () => {
+    const view = { scrollDOM: {
+      getBoundingClientRect: () => ({ left: 40, top: 120 }),
+      scrollLeft: 12, scrollTop: 85,
+    } } as unknown as EditorView;
+    expect(docRelativeBase(view)).toEqual({ left: 28, top: 35 });
+  });
+});
 
 describe('shared semantic paint and sweep geometry', () => {
   it('excludes leading and trailing separator widgets from prose', () => {

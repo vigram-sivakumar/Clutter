@@ -463,3 +463,7 @@ Current semanticBlockBounds is already the shared measured geometry for paint an
 | Layering | editorGeometry | View-only neutral utilities, no dependency on feature-specific renderer, selection state or dispatch. Existing behavioral assertions retained, add ownership guard. |
 
 Post-migration UI/Features internal refactor; frozen specification §12, workflow §§2,7, ADR-034. No source/persistence/parser/session/sync/platform/public subsystem or composition change. No behavioral amendment. Native WKWebView geometry (wrapped/folded/virtual content, scrolling, light/dark) and full batch checks remain mandatory. Local execution unavailable.
+
+### Phase 7A implementation candidate
+
+Extracted textBlock and docRelativeBase unchanged into neutral editorGeometry.ts; semantic selection geometry/paint, reveal paint and fence hover/background now use it directly. Fence-specific endpoint/bounds computation remains in its owner; compatibility exports preserved. Added pure geometry fixtures for composite text/fallback and both scroll offsets plus architecture guard. Existing paint/sweep and pointer tests retained. No change to geometry formulas, CSS, coordinate origins, source or input ownership. Source reviewed only, no local typecheck/test execution. Next Phase 7B: trace root widget source/DOM admission and paint bands, consolidate truly shared evidence without broadening legacy or nested ownership. All final gates pending.

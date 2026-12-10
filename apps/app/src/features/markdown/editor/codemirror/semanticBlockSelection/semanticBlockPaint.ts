@@ -1,7 +1,7 @@
 import { syntaxTree } from '@codemirror/language';
 import { EditorView, layer, RectangleMarker } from '@codemirror/view';
 import type { EditorState, Extension } from '@codemirror/state';
-import { docRelativeBase } from '../fencedCode/fencedCodeBlockGeometry';
+import { docRelativeBase } from '../editorGeometry';
 import { semanticBlockBounds } from './semanticBlockGeometry';
 import { isReplacementBlockKind } from '../blockOwnership/sourceBlockPartition';
 import { inSemanticBlockMode, semanticBlockMode } from './semanticBlockMode';

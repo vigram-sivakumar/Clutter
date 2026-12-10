@@ -1,5 +1,5 @@
 import { RectangleMarker, type EditorView } from '@codemirror/view';
-import { docRelativeBase } from '../fencedCode/fencedCodeBlockGeometry';
+import { docRelativeBase } from '../editorGeometry';
 
 export interface SurfaceBounds {
   readonly left: number;

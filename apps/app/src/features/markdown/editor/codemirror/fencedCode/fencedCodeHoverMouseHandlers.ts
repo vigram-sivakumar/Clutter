@@ -4,7 +4,8 @@ import { EditorView } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 
 import { nearestFencedCode } from '../highlight/fencedCodeBlockLineDecoration';
-import { docRelativeBase, fencedCodeVisualBounds } from './fencedCodeBlockGeometry';
+import { docRelativeBase } from '../editorGeometry';
+import { fencedCodeVisualBounds } from './fencedCodeBlockGeometry';
 import { resolveFencedCodeOpeningLine } from './fencedCodeInfoRange';
 
 /**
