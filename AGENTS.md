@@ -2,6 +2,8 @@
 
 Applies to every coding agent and contributor, across tools and sessions. A working feature is insufficient if it makes the system harder to extend. The repository's accepted contracts and actual source, not an agent's memory or assumptions, govern every change.
 
+Reusable copy-and-paste prompts for starting or resuming AI sessions are in [AI chat prompts](docs/engineering/agent-prompts.md). They are convenience entrypoints, not a second instruction owner.
+
 ## 1. Discover before recommending or editing
 
 - Pin the branch, HEAD and accepted baseline. Inspect actual source, tests, public APIs, call sites and dependency directions. Never invent APIs, paths, behaviour or verification evidence. Separate observations, hypotheses and unknowns.

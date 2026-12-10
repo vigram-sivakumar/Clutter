@@ -6,6 +6,10 @@ Clutter is a Markdown-native, local-first notes application for macOS. This is t
 
 Start with [AGENTS.md](../AGENTS.md), [the implementation workflow](engineering/implementation-workflow.md), [architecture rules](../ARCHITECTURE_RULES.md), [architecture compliance](engineering/architecture-compliance.md) and the relevant [frozen architecture specification](architecture/frozen-specification.md). [CLAUDE.md](../CLAUDE.md) and [Copilot instructions](../.github/copilot-instructions.md) delegate to AGENTS. All mandatory regression and promotion gates remain unchanged.
 
+## AI chat prompts
+
+[Start a new AI chat or continue an existing task](engineering/agent-prompts.md) — reusable prompts for Clutter, with repository-based handover and recovery.
+
 ## Documentation wiki
 
 | Area | Contents |

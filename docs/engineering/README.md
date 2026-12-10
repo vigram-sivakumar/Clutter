@@ -2,6 +2,10 @@
 
 > **Governance is active; architecture contract migration remains in review.** The implementation workflow, compliance checklist, naming and writing rules have their canonical locations. No new rule, decision, verification result or release is inferred.
 
+## AI chat prompts
+
+[Copy-and-paste prompts for starting and resuming work](agent-prompts.md). The [temporary handover ledger](implementation-workflow.md#temporary-handover-ledger) preserves continuity across sessions.
+
 ## Binding workflow
 
 The [implementation rulebook](implementation-workflow.md), [architecture rules](../../ARCHITECTURE_RULES.md), [compliance checklist](architecture-compliance.md) and root [AGENTS.md](../../AGENTS.md) remain the mandatory reading path. Permanent constraints are in [AGENTS.md](../../AGENTS.md); [CLAUDE.md](../../CLAUDE.md) is a discovery wrapper. [Naming conventions](naming.md) remains binding while obsolete examples and owner names are reconciled.

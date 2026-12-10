@@ -4,6 +4,8 @@ The relocated governance is active in this documentation layout. [AGENTS.md](../
 
 The relocated [frozen specification](../architecture/frozen-specification.md), [durability contract](../architecture/durability-contract.md), [editor decision log](../decisions/editor-decision-log.md) and accepted amendments retain their original binding status. The [closed table rewrite ledger](https://github.com/vigram-sivakumar/Clutter/blob/3768345ac2af63ced653088d256f192f3f714501/docs/table-rewrite-progress.md) remains historical verification evidence, not a new implementation instruction. AGENTS continues to require these records and the relevant topical wiki; the draft summaries cannot override the binding contracts until their reconciliation and acceptance are verified.
 
+For starting or resuming a session, use the [AI chat prompts](agent-prompts.md). The current agent instructions and implementation workflow define the binding source-discovery and handover requirements; the prompts simply route sessions to them.
+
 ## Preservation and discovery
 
 The original mandatory AGENTS workflow and every permanent Claude section are preserved verbatim except the exact relocated governance paths. This includes the CM6 margin rule, collection scrolling/spacer, strikethrough ownership, personal project attribution and commit workflow. The root entry preserves the frozen-architecture reading order, proportional review with no gate exemption, durability exclusions, editor architecture Q&A requirement, actual table rewrite ledger and separate main/release approval. All three discovery filenames remain stable. There is no tracked agent SKILL.md and no new agent/tool configuration.
