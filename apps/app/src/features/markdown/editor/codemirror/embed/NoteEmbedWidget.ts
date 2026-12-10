@@ -8,6 +8,7 @@ import type { Extension } from '@codemirror/state';
 import './NoteEmbedWidget.css';
 import { splitTargetFragment } from '../../../../../core/vault/ingest/grammar/targetFragment';
 import { createEditorView } from '../createEditorView';
+import { resumeNestedPresentation } from '../highlight/refreshEditorPresentation';
 import { CARET_DOWN_ICON, CARET_RIGHT_ICON } from '../fold/FoldToggleWidget';
 import { setImageUiState, type ImageUiState } from '../image/imageUiState';
 import { selectEmbedObject } from './embedObjectSelection';
@@ -666,7 +667,11 @@ export class NoteEmbedWidget extends WidgetType {
       setCollapseButtonLabel(collapsing);
       if (!collapsing) {
         ensureNestedView();
-        nestedViews.get(container)?.requestMeasure();
+        const nestedView = nestedViews.get(container);
+        if (nestedView) {
+          resumeNestedPresentation(nestedView);
+          nestedView.requestMeasure();
+        }
       }
       view.dispatch({
         effects: setImageUiState.of({
@@ -872,8 +877,8 @@ export class NoteEmbedWidget extends WidgetType {
     if (!view) {
       return;
     }
-    view.destroy();
     nestedViews.delete(dom);
+    view.destroy();
   }
 
   override ignoreEvent(): boolean {

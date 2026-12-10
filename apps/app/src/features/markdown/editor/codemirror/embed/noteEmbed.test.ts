@@ -2011,3 +2011,63 @@ it('renders a creatable missing note as a normal card, creates only on click, an
   expect(readonlyView.dom.querySelector('.cm-note-embed--missing')).not.toBeNull();
   expect(readonlyView.dom.querySelector('button[aria-label="Create note"]')).toBeNull();
 });
+
+
+describe('collapsed note presentation admission', () => {
+  it('defers repeated external refreshes until expansion, preserving the retained view and root document', () => {
+    let title = 'Original child';
+    let markdown = 'original content';
+    const resolve: ResolvePageEmbed = path => path === 'Parent'
+      ? { status: 'resolved', pageId: 'parent', title: 'Parent', markdown: '![[Child]]', icon: 'note', emoji: null }
+      : path === 'Child'
+        ? { status: 'resolved', pageId: 'child', title, markdown, icon: 'note', emoji: null }
+        : { status: 'unresolved', displayLabel: path };
+    const doc = 'before\n\n![[Parent]]';
+    const view = mountView(doc, resolve);
+    const card = view.dom.querySelector<HTMLElement>('.cm-note-embed')!;
+    const content = card.querySelector<HTMLElement>(':scope > .cm-note-embed__content')!;
+    const nestedDom = content.querySelector<HTMLElement>(':scope > .cm-editor')!;
+    const child = EditorView.findFromDOM(nestedDom)!;
+    const dispatch = vi.spyOn(child, 'dispatch');
+    card.querySelector<HTMLButtonElement>('[aria-label="Collapse note"]')!.click();
+    expect(content.hidden).toBe(true);
+    const afterCollapse = dispatch.mock.calls.length;
+    const selection = view.state.selection;
+    title = 'Intermediate child';
+    markdown = 'intermediate content';
+    refreshEditorPresentation(view);
+    title = 'Latest child';
+    markdown = 'latest content';
+    refreshEditorPresentation(view);
+    expect(dispatch).toHaveBeenCalledTimes(afterCollapse);
+    expect(content.textContent).toContain('Original child');
+    expect(view.state.selection.eq(selection)).toBe(true);
+    card.querySelector<HTMLButtonElement>('[aria-label="Expand note"]')!.click();
+    expect(content.hidden).toBe(false);
+    expect(view.dom.querySelector('.cm-note-embed')).toBe(card);
+    expect(content.querySelector(':scope > .cm-editor')).toBe(nestedDom);
+    expect(dispatch).toHaveBeenCalledTimes(afterCollapse + 1);
+    expect(content.textContent).toContain('Latest child');
+    expect(content.textContent).toContain('latest content');
+    expect(content.textContent).not.toContain('intermediate content');
+    expect(view.state.doc.toString()).toBe(doc);
+    dispatch.mockRestore();
+  });
+
+  it('does not mount an initially collapsed note just to refresh it', () => {
+    const store = createInMemoryFoldStatePersistence();
+    store.setEmbedCollapse('test-host-page', 'parent', true);
+    const resolve = resolverFor({
+      Parent: { status: 'resolved', pageId: 'parent', title: 'Parent', markdown: 'Body.', icon: 'note', emoji: null },
+    });
+    const view = mountView('![[Parent]]', resolve, { getFoldStateStore: () => store });
+    const card = view.dom.querySelector<HTMLElement>('.cm-note-embed')!;
+    expect(card.querySelector('.cm-editor')).toBeNull();
+    refreshEditorPresentation(view);
+    expect(view.dom.querySelector('.cm-note-embed')).toBe(card);
+    expect(card.querySelector('.cm-editor')).toBeNull();
+    card.querySelector<HTMLButtonElement>('[aria-label="Expand note"]')!.click();
+    expect(card.querySelector('.cm-editor')).not.toBeNull();
+    expect(card.textContent).toContain('Body.');
+  });
+});
