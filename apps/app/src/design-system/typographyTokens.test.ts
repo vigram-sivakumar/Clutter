@@ -656,8 +656,8 @@ describe('semantic block surface geometry', () => {
       selectors.includes('.cm-media-block:is(.cm-note-embed, .cm-invalid-embed, .cm-pdf-embed-container).cm-block-range-selected::before'));
     expect(rule?.selectors).toContain("[data-semantic-block-paint='semantic']");
     expect(rule?.declarations).toContain('background: transparent;');
-    expect(read(object)).toContain('var(--md-local-card-overhang, 0px)');
-    expect(read(object)).toContain('var(--md-local-card-end-reserve, 0px)');
+    expect(read(object)).toContain('var(--md-local-card-surface-start, 0px)');
+    expect(read(object)).toContain('var(--md-local-card-surface-end, 0px)');
   });
 
   it('shares root fallback and semantic media halo and compensates only default media caret reserve', () => {
@@ -665,8 +665,8 @@ describe('semantic block surface geometry', () => {
     expect(halo?.selectors).toContain('.cm-media-block.cm-block-range-selected::after');
     expect(halo?.declarations).toContain('background: var(--surface-selected-accent);');
     expect(halo?.declarations).toContain('opacity: 1;');
-    expect(halo?.declarations).toContain('var(--md-local-card-start-reserve, 0px)');
-    expect(halo?.declarations).toContain('var(--md-local-card-end-reserve, 0px)');
+    expect(halo?.declarations).toContain('var(--md-local-card-surface-start, 0px)');
+    expect(halo?.declarations).toContain('var(--md-local-card-surface-end, 0px)');
     const rules = [...cssRules(paint)];
     const centered = rules.find(rule => rule.selectors.includes("[data-media-width-default][data-align='center']"));
     expect(centered?.declarations).toContain('--md-local-card-start-reserve: 0.5px;');
@@ -696,10 +696,21 @@ describe('semantic block surface geometry', () => {
 
   it('extends permanent root card paint without changing measured layout or nested surfaces', () => {
     const rules = [...cssRules(paint)];
-    const card = rules.find(({ selectors }) => selectors.includes('.cm-fenced-code-bg::before'));
+    const card = rules.find(({ selectors }) => selectors.includes('.cm-media-block:is(.cm-note-embed, .cm-invalid-embed, .cm-pdf-embed-container)::before'));
     expect(card?.selectors).toContain('.cm-editor[data-semantic-block-paint]');
-    expect(card?.selectors).toContain('.cm-media-block:is(.cm-note-embed, .cm-invalid-embed, .cm-pdf-embed-container)::before');
-    expect(card?.declarations).toContain('inset-inline-start: calc(-1 * (var(--md-block-card-overhang) + var(--md-local-card-start-reserve, 0px)));');
+    expect(card?.declarations).toContain('inset-inline-start: calc(-1 * var(--md-local-card-surface-start));');
+    expect(card?.declarations).toContain('inset-inline-end: calc(-1 * var(--md-local-card-surface-end));');
+    const local = rules.find(({ selectors }) => selectors.trim().endsWith('> .cm-media-block'));
+    expect(local?.declarations).toContain('--md-local-card-overhang: 0px;');
+    expect(local?.declarations).toContain('--md-local-card-start-reserve: 0px;');
+    expect(local?.declarations).toContain('--md-local-card-end-reserve: 0px;');
+    expect(local?.declarations).toContain('--md-local-card-surface-start: calc(var(--md-local-card-overhang) + var(--md-local-card-start-reserve));');
+    expect(local?.declarations).toContain('--md-local-card-surface-end: calc(var(--md-local-card-overhang) + var(--md-local-card-end-reserve));');
+    const fence = rules.find(({ selectors }) => selectors.includes('.cm-fenced-code-bg::before'));
+    expect(fence?.declarations).toContain('inset-inline: calc(-1 * var(--md-block-card-overhang));');
+    const pdf = rules.find(({ selectors }) => selectors.trim().endsWith('> .cm-pdf-embed-container::before'));
+    expect(pdf?.declarations).toContain('background: var(--surface-raised);');
+    expect(pdf?.declarations).toContain('box-shadow: var(--ring-inner), var(--ring-outer), var(--shadow-sm);');
     for (const rule of rules) {
       if (rule.selectors.includes('[data-media-width-default] > .cm-image-button')) {
         expect(rule.declarations).toContain('width: calc(100% + var(--md-image-visual-start) + var(--md-image-visual-end));');
@@ -709,8 +720,8 @@ describe('semantic block surface geometry', () => {
       }
       expect(rule.declarations).not.toMatch(/(?:^|;)\s*(?:margin(?:-[\w-]+)?|padding(?:-[\w-]+)?|width|height|max-width)\s*:/);
     }
-    expect(read(object)).toContain('var(--md-local-card-overhang, 0px)');
-    expect(read(object)).toContain('var(--md-local-card-end-reserve, 0px)');
+    expect(read(object)).toContain('var(--md-local-card-surface-start, 0px)');
+    expect(read(object)).toContain('var(--md-local-card-surface-end, 0px)');
     expect(read(object)).toContain('inset-inline: calc(-1 * var(--md-block-object-selection-inline));');
     expect(read(object)).toContain("data-semantic-block-paint='semantic'");
   });
