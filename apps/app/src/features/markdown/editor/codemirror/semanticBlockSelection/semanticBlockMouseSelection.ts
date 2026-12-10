@@ -5,7 +5,7 @@ import { hasOpenOverlay } from '../../../../../components/overlay/hooks/useEscap
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { TABLE_CONTROL_SELECTOR } from '../table/tableControlTargets';
 import { findVerticalScrollAncestor } from '../selectionDragScroll';
-import { advanceVerticalDragScroll, visibleUsableScrollBounds, createDragFrameLoop } from '@shared/interaction';
+import { advanceVerticalDragScroll, visibleUsableScrollBounds, createDragFrameLoop, isPageMarqueeBackground, marqueePaintBounds } from '@shared/interaction';
 import { semanticBlockBounds } from './semanticBlockGeometry';
 import { concealedMediaSource } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
@@ -102,15 +102,10 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     if (!(target instanceof Element) || target.closest(CONTROLS)) return null;
     const root = target.closest('.cm-editor');
     if (root && root !== view.dom) return null;
-    const page = view.dom.closest('.page__content');
+    const page = view.dom.closest<HTMLElement>('.page__content');
     const host = view.dom.parentElement;
     const body = view.dom.closest('.page__body');
-    if (target === page && page instanceof HTMLElement) {
-      const rect = page.getBoundingClientRect();
-      // A native scrollbar is not blank document space.
-      if (event.clientX >= rect.left + page.clientLeft + page.clientWidth ||
-          event.clientY >= rect.top + page.clientTop + page.clientHeight) return null;
-    }
+    if (target === page && !isPageMarqueeBackground(page, target, event.clientX, event.clientY)) return null;
     const inRoot = root === view.dom;
     // Spacing is not a source line or an atomic block. It can start the
     // shared sweep, but a click must preserve the existing selection and
@@ -124,13 +119,13 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     let ownedLine: HTMLElement | null = null;
     let mediaBlock: SemanticBlockRange | null = null;
     if (!inRoot) {
-      // The full page background can be used only when this editor is
-      // its unique editable document root. Never capture another daily
-      // note, a collection, reference card, title input or property.
-      if (target !== host && (!page || !page.contains(target) ||
-          !(target === page || target === body || target.matches('.page__header, .page__properties')))) return null;
-      if (page && Array.from(page.querySelectorAll('.cm-editor[data-semantic-block-selection]'))
-          .some(editor => editor !== view.dom)) return null;
+      // Shared page background admission is based on actual interaction
+      // ownership, not exact wrapper class names. Multiple editor roots
+      // or a collection on the same page cannot claim ambiguous space.
+      if (target !== host && (!page || !isPageMarqueeBackground(page, target, event.clientX, event.clientY))) return null;
+      if (page && (page.querySelector('[data-collection-marquee-root]') ||
+          Array.from(page.querySelectorAll('.cm-editor[data-semantic-block-selection]'))
+            .some(editor => editor !== view.dom))) return null;
     } else {
       ownedLine = target.closest<HTMLElement>('.cm-line');
       if (ownedLine) {
@@ -175,7 +170,12 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       event.clientY >= body.getBoundingClientRect().bottom;
     const clickFocus = (inRoot || target === host || target === body || bottomPadding) &&
       !(alignedBlock && ATOMIC.has(alignedBlock.kind) && !mediaBlock);
-    return { block, clickSelect, clickFocus };
+    // Newly admitted header/section wrappers may initiate a drag, but a
+    // stationary press there must not move the editor caret or dismiss
+    // its selection. Existing body and bare header click rules remain.
+    const inertClick = !inRoot && target !== host && target !== body && target !== page &&
+      !target.matches('.page__header, .page__properties');
+    return { block, clickSelect, clickFocus, ...(inertClick ? {inertClick: true as const} : {}) };
   }
 
   /** A native text press is only observed, never intercepted. Match the
@@ -285,8 +285,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       // The origin follows the document as the page scrolls, while
       // the pointer remains in viewport coordinates. Clip only paint;
       // the existing document sweep is still the selection authority.
-      const scope = page ?? scrollport;
-      const bounds = scope ? visibleUsableScrollBounds(scope) : null;
+      const bounds = marqueePaintBounds(view.dom, page ?? scrollport);
       const clip = bounds ?? { left: 0, top: 0, right: win.innerWidth, bottom: win.innerHeight };
       const startY = origin + view.documentTop;
       const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));

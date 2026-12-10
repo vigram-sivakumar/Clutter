@@ -1023,6 +1023,27 @@ describe('empty page drag ownership', () => {
     expect(view.state.selection.main.head).toBe(5);
   });
 
+  it('starts in title control gaps but leaves the actual control and stationary click alone', () => {
+    const { view, body } = pageFixture();
+    const header=document.createElement('header');
+    header.className='page__header';
+    header.innerHTML='<div class="page-title-section"><div class="page-header-controls"><button><span>Control</span></button><div class="gap"></div></div><div contenteditable="true">Title</div></div>';
+    body.before(header);
+    const gap=header.querySelector('.gap')!;
+    const initial=view.state.selection;
+    mouse(gap,'mousedown',900,60,1);
+    mouse(document,'mouseup',900,60,0);
+    expect(view.state.selection.eq(initial)).toBe(true);
+    expect(mouse(header.querySelector('button span')!,'mousedown',900,60,1)).toBe(true);
+    expect(mouse(header.querySelector('[contenteditable]')!,'mousedown',900,60,1)).toBe(true);
+    mouse(gap,'mousedown',900,60,1);
+    mouse(document,'mousemove',700,150,1);
+    expect(document.querySelector('.cm-semantic-block-marquee')).not.toBeNull();
+    mouse(document,'mouseup',700,150,0);
+    expect(selectedSemanticBlocks(view.state)?.map(unit=>view.state.sliceDoc(unit.from,unit.to))).toEqual(['One','','Two']);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
   it('does not capture unrelated controls on the page', () => {
     const { view, body } = pageFixture();
     const button = document.createElement('button');

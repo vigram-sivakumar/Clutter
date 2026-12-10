@@ -224,6 +224,29 @@ describe.each(Object.keys(LAYOUTS))('marquee selection in %s', (layout) => {
     up();
   });
 
+  it('starts in a real page header control wrapper and paints beyond scroll clearance', () => {
+    const {scroller,root}=draw();
+    scroller.classList.add('page__content');
+    scroller.setAttribute('data-scroll-viewport','');
+    scroller.style.setProperty('--scroll-viewport-top-inset','48px');
+    scroller.style.setProperty('--scroll-viewport-bottom-inset','48px');
+    const header=document.createElement('header');
+    header.innerHTML='<div class="page-header-controls"><button>Control</button><div class="gap"></div></div><div contenteditable="true">Title</div>';
+    scroller.prepend(header);
+    // Use the real scrollport as paint fallback in this fixture.
+    root.getBoundingClientRect=()=>new DOMRect(100,50,200,200);
+    for(const selector of ['button','[contenteditable]']){
+      down(header.querySelector(selector)!,{clientX:320,clientY:10});
+      move(120,130);expect(marquee()).toBeNull();up();
+    }
+    down(header.querySelector('.gap')!,{clientX:320,clientY:10});
+    move(120,295);
+    expect(marquee()?.style.top).toBe('10px');
+    expect(marquee()?.style.height).toBe('285px');
+    expect(checked()).toEqual(['a','b','c','d']);
+    up();
+  });
+
   it('does not start from the surface above or below the content, or on the scrollbar', () => {
     const { scroller } = draw();
     Object.defineProperty(scroller, 'clientWidth', { value: 380, configurable: true });

@@ -2,19 +2,20 @@ import { useCallback, useEffect, useRef } from 'react';
 
 import {
   createDragAutoScroller,
-  scrollViewportBounds,
+  isPageMarqueeBackground,
+  marqueePaintBounds,
+  MARQUEE_INTERACTIVE_SELECTOR,
   DRAG_THRESHOLD_PX,
   findScrollContainer,
   isMultiSelectToggleClick,
   lockDragSelection,
-  NESTED_INTERACTIVE_SELECTOR,
   swallowNextClick,
 } from '@shared/interaction';
 import type { CollectionSelection } from './useCollectionSelection';
 import './marquee.css';
 
 /** A press on any of these is never the start of a marquee: an item (which has its own click and drag), a control, a field, a handle. */
-const NOT_A_MARQUEE_START = `[data-selection-id], [data-no-marquee], [contenteditable]:not([contenteditable="false"]), ${NESTED_INTERACTIVE_SELECTOR}`;
+const NOT_A_MARQUEE_START = MARQUEE_INTERACTIVE_SELECTOR;
 
 interface Box {
   readonly left: number;
@@ -35,7 +36,7 @@ const intersects = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a
  * Attach `ref` to the body's root element. The press itself is listened for on the root's SCROLL CONTAINER — the full
  * surface the collection sits on — so the empty gutters to the left and right of the content start a marquee too,
  * not just the content-width box; bare shared page padding below the collection also counts. The
- * page header above it, unrelated elements and the scrollbar never start one. The rectangle is a plain element in `document.body` (below menus and
+ * empty page header can initiate a drag, but unrelated interactive elements and the scrollbar never start one. The rectangle is a plain element in `document.body` (below menus and
  * dialogs, `pointer-events: none`), moved directly rather than through React, so dragging never re-renders the body.
  * The rectangle is anchored in the scroll container's CONTENT, so scrolling — by wheel or by the edge auto-scroll
  * while the pointer rests near the edge or beyond it — grows it correctly. Tracking is document-wide, so the
@@ -45,7 +46,7 @@ const intersects = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a
  * The same press is also how a click on empty space leaves selection mode: released without having become a drag (the
  * movement threshold above is the one line between the two), a plain press — no modifier held — clears the selection while
  * the mode is on, the way Escape does. What counts as empty space is what counts as a marquee start: not an item, a control, a
- * field or a handle, and nothing outside the collection (the page header, an open menu or dialog, the editor), so a click
+ * field or a handle. Newly admitted page-header space is drag-only, so a click
  * on any of those leaves the selection alone. Cancelling a press (pointer cancel, blur, Escape mid-drag) never clears.
  */
 export function useMarqueeSelection(selection: CollectionSelection): {
@@ -72,24 +73,25 @@ export function useMarqueeSelection(selection: CollectionSelection): {
     if (target.closest(NOT_A_MARQUEE_START)) {
       return;
     }
+    // On actual pages, empty header controls, title gutters and gaps
+    // are drag origins as well. Standalone collections keep their
+    // existing bounded surface. Outside-root space requires one owner.
+    const page = root.closest<HTMLElement>('.page__content');
+    const bounds = root.getBoundingClientRect();
+    const body = root.closest('.page__body');
+    const pagePadding = target === surface && surface === page &&
+      !!body && body.parentElement === surface && event.clientY >= body.getBoundingClientRect().bottom;
+    const insideOldScope = root.contains(target) ||
+      (event.clientY >= bounds.top && event.clientY <= bounds.bottom) || pagePadding;
+    if (page && !isPageMarqueeBackground(page, target, event.clientX, event.clientY)) return;
     if (!root.contains(target)) {
-      // Gutters beside the collection and the bare shared scroller
-      // padding below its body. Do not expand the selectable item
-      // scope or claim any other page section.
-      const bounds = root.getBoundingClientRect();
-      const body = root.closest('.page__body');
-      const pagePadding = target === surface && surface.matches('.page__content') &&
-        !!body && body.parentElement === surface &&
-        event.clientY >= body.getBoundingClientRect().bottom;
-      if (event.clientY < bounds.top || (event.clientY > bounds.bottom && !pagePadding)) {
-        return;
-      }
-      // A press on the scroll container's own scrollbar scrolls it.
+      if (page) {
+        if (page.querySelectorAll('[data-collection-marquee-root]').length !== 1 ||
+            target.closest('.cm-editor') || page.querySelector('.cm-editor[data-semantic-block-selection]')) return;
+      } else if (!insideOldScope) return;
       if (target === surface && surface.clientWidth > 0) {
         const view = surface.getBoundingClientRect();
-        if (event.clientX - view.left >= surface.clientWidth || event.clientY - view.top >= surface.clientHeight) {
-          return;
-        }
+        if (event.clientX - view.left >= surface.clientWidth || event.clientY - view.top >= surface.clientHeight) return;
       }
     }
 
@@ -128,8 +130,8 @@ export function useMarqueeSelection(selection: CollectionSelection): {
         bottom: Math.max(anchorY, pointer.y),
       };
 
-      // Drawn only inside the scrolling area; hit-tested on its full extent.
-      const view = scroller ? scrollViewportBounds(scroller) : null;
+      // Paint may extend over the full document shell; auto-scroll still uses usable bounds.
+      const view = marqueePaintBounds(root, scroller);
       const drawn: Box = view
         ? {
             left: Math.max(box.left, view.left),
@@ -219,7 +221,7 @@ export function useMarqueeSelection(selection: CollectionSelection): {
       if (didDrag) {
         // The click the release fires must not open anything.
         swallowNextClick();
-      } else if (plain && selectionRef.current.active) {
+      } else if (plain && insideOldScope && selectionRef.current.active) {
         // A press on empty space that never became a drag is a click on empty space: it leaves selection mode, exactly as
         // Escape does (`useCollectionSelection`). Only a release does it, never the press — so a drag that has begun, even one
         // that ends where it started, is a marquee and keeps what it selected.
@@ -265,8 +267,12 @@ export function useMarqueeSelection(selection: CollectionSelection): {
         return;
       }
       const surface = findScrollContainer(element) ?? element;
+      element.setAttribute('data-collection-marquee-root', '');
       surface.addEventListener('pointerdown', onPointerDown);
-      detachRef.current = () => surface.removeEventListener('pointerdown', onPointerDown);
+      detachRef.current = () => {
+        surface.removeEventListener('pointerdown', onPointerDown);
+        element.removeAttribute('data-collection-marquee-root');
+      };
     },
     [onPointerDown]
   );

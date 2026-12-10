@@ -6,3 +6,4 @@ export * from './multiSelectClick';
 export * from './scrollViewportBounds';
 export * from './scrollReveal';
 export * from './dragFrameLoop';
+export * from './marqueeSurface';
