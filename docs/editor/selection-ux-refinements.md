@@ -3,6 +3,28 @@
 Branch: `testing/selection-ux-refinements`  
 Base: `defcbedf9562d81e34a313b97e4ef934fd464755` (`main`)
 
+## Current checkpoint — Stage 6B.1
+
+This section supersedes historical pending lists below. Those sections retain the audit trail and implementation details. No stage is runtime-validated in this connector-only session.
+
+| Stage | Implemented source work | Remaining work |
+| --- | --- | --- |
+| 1 | Safe semantic deletion landing | Focused execution and undo/redo verification |
+| 2 | Initial source audit; reported issues S2-01 to S2-04 tracked | Runtime reproduction and cross-owner audit |
+| 3A/3B | Replay proof admission and collapsed native root caret repair | Nonempty/multi-range admission, table/overlay/nested focus, explicit source editing provenance |
+| 4A | Exact semantic replay admission and ordinary history caret repair | Actual replay/restore verification, state ordering and invalidated proof policy |
+| 5A–5C.3 | Shared terminal-line planner for principal semantic, native, paste, creation, movement, widget/table edit and removal paths | Remaining generic native/custom/IME events, partial parse, legacy source policy and focused execution |
+| 6A/6B.1 | Shared media surface edges, PDF elevation, asynchronous marker measurement, shared image/PDF corner offsets and handle stacking | Computed-style/native visual validation, resize continuity, other geometry consumers |
+| 7 | Focused tests authored throughout | Typecheck and focused execution; full regression on main after approval |
+
+### Next work in order
+
+1. Stage 3C: inventory all native nonempty/multi-range selection admissions and focus owners. Reuse canonical ownership/projection APIs; preserve text ranges, explicit source editing, table/grid and object owners. No additional independent selection store.
+2. Stage 4B: verify history restoration of exact semantic membership, direction and main range after deletion, Cut, mutation and repeated replay; validate ordinary history caret after concealment and validity changes. Distinguish a failed proof, native replay selection, later owner, and renderer paint.
+3. Close remaining Stage 5 source admission gaps with explicit producer contracts. Review generic native/custom edits, IME completion and parse availability; never rewrite existing source merely on open or during history replay. Check existing test expectations.
+4. Stage 6B.2: inspect actual rendered surfaces, overlays and both resize handles in WebKit/Tauri; default, proportional and pixel width, left/center/right alignment, selected/unselected, loading/loaded/error, live resize/cancel, viewport changes, nested/read-only and both themes. Confirm handle offsets from visible edges and stacking over the tint. Review common frame/interaction ownership and whether a shared container abstraction is justified, without combining media-specific renderers.
+5. Stage 7: run focused suites/typecheck in executable checkout, resolve failures, user manual verification, then merge only on approval. Full regression remains deferred to main.
+
 ## Approved UX
 
 - After deleting selected root blocks, never leave the root caret inside a surviving atomic block.
@@ -34,6 +56,7 @@ User-reported on the Stage 1 candidate:
 - S2-01: Insert an embed, edit its target to become invalid, then Undo. A caret can remain inside the rendered embed. Confirm target resolution failure versus temporarily invalid Markdown syntax separately; both must obey the visibility/intent contract.
 - S2-02: In the supplied loading-PDF screenshot, the selection tint and visible outer card frame do not coincide. Selection must follow the complete visible block surface, including radius and overhang, throughout loading, successful rendering, failure, resize, alignment, collapse and remount. Screenshot establishes the mismatch, not which CSS rule or measurement caused it.
 - S2-03: Select several semantic blocks, delete them and Undo. The restored range sometimes has ordinary native text paint rather than individual block paint. Restore exact prior block membership, direction, main range and semantic intent; native text selections must remain native. The screenshot shows a continuous text range; collect actual mode/selection/proof at replay before attributing the cause.
+- S2-04: PDF resize handles sit at incorrect positions relative to the visible card. Confirmed source gap: prior compensation was image-only and PDF handles used z=1 versus semantic halo z=5. User approved shared geometry and stacking (Stage 6B.1). Runtime verification pending.
 
 ### Source findings
 
@@ -133,3 +156,10 @@ Remaining source audit: generic native input/delete/cut variants, end-of-composi
 - The semantic rectangle layer now also responds to CM6 geometry changes, so non-widget markers can be remeasured when asynchronous content changes layout without a source or selection edit. The actual widget halo remains CSS-driven and follows its live box.
 - Updated static design-system geometry assertions to enforce the shared edges and PDF surface elevation, including explicit local defaults. Source changes and tests have not been executed; no computed-style, native PDF loading/resize or screenshot comparison has been performed. Verify semantic-vs-native paint attributes and actual rendered geometry across all media states, tables, fenced code, nested editors, custom alignment/width and both themes. A history-intent regression can still present as incorrect geometry and must be tested independently.
 - Remaining: stage 3/4 root selection admission for nonempty/multi-range selections, table and focus ownership, history replay and restoration verification; legacy EOF behavior and remaining native/custom/IME producer contracts; stage 6B actual browser/native visual validation and any remaining geometry differences; stage 7 focused then full regression. No merge to main or test execution.
+
+## Stage 6B.1 — shared resize handle geometry and stacking (implemented candidate; execution pending)
+
+- Both root image and PDF widgets now use the same resolved surface-start/end variables for their two corner handles. The base 2px inset is measured from the visible edge, not the layout box. Default alignment/caret reserve is already encoded by the shared variables; custom image overhang is zero while PDF card overhang persists for custom/live width. No hard-coded PDF-specific offsets.
+- The generic media handle primitive owns z-index 6, above the root semantic/exact-object halo at z-index 5. Removed the redundant image-specific handle stacking selector; image floating controls retain their separate rule. PDF-specific header/pagination and image-specific content/controls remain separate. No resize gesture or persisted-dimension algorithm changes in this stage.
+- Added static architecture assertions that the two media kinds share corner selectors, do not restrict handle compensation to default width, use shared resolved edges and have a shared handle stacking rule.
+- S2-04 source fix committed. Not validated visually or by execution. Check actual computed positioning and stacking in WebKit/Tauri, especially on the default-to-custom width transition and live cancellation, and isolated/nested/read-only renderers. The original selection overlay screenshot and history bug remain open until validated. No full regression or merge.
