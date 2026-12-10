@@ -38,6 +38,8 @@ import { captureEditorHistory, createEditorView, syncMarkdownIntoView } from '..
 import { ambiguousSyncRange, externalSync } from '../externalMarkdownSync';
 import { tableExitLineAdmission } from '../blockOwnership/tableExitLineAdmission';
 import { pasteTableBoundaryAdmission } from '../paste/pasteTableBoundaries';
+import { nativeTerminalLineAdmission } from '../blockOwnership/nativeTerminalLineAdmission';
+import { pasteTerminalLineAdmission } from '../paste/pasteTerminalLineAdmission';
 import { semanticBlockSelection } from './semanticBlockSelection';
 import { tableRootSelectionSnap } from '../table/tableRootSelectionSnap';
 import { runSemanticBlockOperation } from './semanticBlockOperations';
@@ -4122,5 +4124,49 @@ describe('table history focus and visible root ownership', () => {
     expect(controller.nested).toBeNull();
     expect(intersectsSemanticFold(view.state, from, to)).toBe(true);
     expect(view.state.doc.toString()).toBe(source);
+  });
+});
+
+describe('terminal mutation scope and legacy source fidelity', () => {
+  it.each(['input.type', 'input.paste', 'input'])('does not rewrite an untouched legacy terminal embed (%s)', userEvent => {
+    const atom = '![[Missing]]', doc = 'Before\n' + atom;
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: 3 } });
+    view.dispatch({ changes: { from: 3, insert: 'x' }, selection: { anchor: 4 }, userEvent });
+    expect(view.state.doc.toString()).toBe('Befxore\n' + atom);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('admits effect-free generic deletion that exposes a terminal atom', () => {
+    const atom = '![[Missing]]', doc = atom + '\nAfter';
+    const view = mount(doc);
+    view.dispatch({ changes: { from: atom.length, to: doc.length },
+      selection: { anchor: atom.length }, userEvent: 'delete' });
+    expect(view.state.doc.toString()).toBe(atom + '\n');
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+
+  it('checks a terminal table header edit even though the final row is unchanged', () => {
+    const doc = '| A | B |\n| --- | --- |\n| x | y |';
+    // Exercise the source filter independently of the table UI owner.
+    const state = EditorState.create({ doc, extensions: [
+      markdownLanguageExtension(), nativeTerminalLineAdmission,
+    ] });
+    const tr = state.update({ changes: { from: 2, to: 3, insert: 'Name' },
+      userEvent: 'input.type' });
+    expect(tr.newDoc.toString()).toBe('| Name | B |\n| --- | --- |\n| x | y |\n');
+  });
+
+  it('does not add a terminal line to an untouched table shifted by an earlier paste', () => {
+    const grid = '| A | B |\n| --- | --- |\n| x | y |';
+    const doc = 'Before\n\n' + grid;
+    const state = EditorState.create({ doc, selection: { anchor: 3 }, extensions: [
+      markdownLanguageExtension(), pasteTerminalLineAdmission,
+    ] });
+    const tr = state.update({ changes: { from: 3, insert: 'x' }, userEvent: 'input.paste' });
+    expect(tr.newDoc.toString()).toBe('Befxore\n\n' + grid);
   });
 });
