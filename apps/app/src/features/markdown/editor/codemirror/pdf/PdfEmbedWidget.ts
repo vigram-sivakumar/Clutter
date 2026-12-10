@@ -501,19 +501,26 @@ export class PdfEmbedWidget extends WidgetType {
       const token = ++renderToken;
       const pageNumber = currentPage;
       delete container.dataset.pdfPageFailed;
+      // A retained preview is not proof that the newly requested page/scale is ready.
+      container.dataset.pdfPagePending = 'true';
       const failPage = () => {
         if (!liveTarget() || suppressFitResize || token !== renderToken) return;
         retirePageSurface();
         const error = document.createElement('div');
         error.classList.add('pdf-viewer__status');
         error.textContent = 'Unable to load PDF page';
+        delete container.dataset.pdfPagePending;
         container.dataset.pdfPageFailed = 'true';
         pageHost.replaceChildren(error);
         updateChrome();
       };
 
-      void doc.getPage(pageNumber).then((page) => {
-        if (!liveTarget() || suppressFitResize || token !== renderToken) {
+      const requestedDoc = doc;
+      void Promise.resolve().then(() => {
+        if (!liveTarget() || suppressFitResize || token !== renderToken) return null;
+        return requestedDoc.getPage(pageNumber);
+      }).then((page) => {
+        if (!page || !liveTarget() || suppressFitResize || token !== renderToken) {
           return;
         }
         // Computed fresh from *this* page's own natural width — a PDF's
@@ -530,6 +537,8 @@ export class PdfEmbedWidget extends WidgetType {
         pageWrap.append(canvas, textLayerMount);
         retirePageSurface();
         pageHost.replaceChildren(pageWrap);
+        // From here the new canvas's own paint marker is the readiness authority.
+        delete container.dataset.pdfPagePending;
 
         renderHandle = renderPdfPage({
           page, canvas, textLayerContainer: textLayerMount, containerEl: pageWrap, scale,
