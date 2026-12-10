@@ -23,3 +23,26 @@ describe('shared usable scroll viewport', () => {
     expect(scrollViewportBounds(port).bottom).toBe(20);
   });
 });
+
+describe('symmetric page clearance', () => {
+  it('uses both insets and ignores inherited values on unmarked nested ports', () => {
+    const page=document.createElement('div'), child=document.createElement('div');
+    page.append(child);page.setAttribute('data-scroll-viewport','');
+    page.style.setProperty('--scroll-viewport-top-inset','48px');
+    page.style.setProperty('--scroll-viewport-bottom-inset','48px');
+    child.style.setProperty('--scroll-viewport-bottom-inset','48px');
+    page.getBoundingClientRect=()=>new DOMRect(0,100,300,400);
+    child.getBoundingClientRect=()=>new DOMRect(0,100,300,400);
+    expect(scrollViewportBounds(page)).toEqual({left:0,right:300,top:148,bottom:452});
+    expect(scrollViewportBounds(child)).toEqual({left:0,right:300,top:100,bottom:500});
+  });
+  it('caps two insets when a pane is smaller than their combined size', () => {
+    const page=document.createElement('div');
+    page.setAttribute('data-scroll-viewport','');
+    page.style.setProperty('--scroll-viewport-top-inset','48px');
+    page.style.setProperty('--scroll-viewport-bottom-inset','48px');
+    page.getBoundingClientRect=()=>new DOMRect(0,100,300,60);
+    expect(scrollViewportBounds(page).top).toBe(130);
+    expect(scrollViewportBounds(page).bottom).toBe(130);
+  });
+});

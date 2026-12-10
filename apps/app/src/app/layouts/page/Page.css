@@ -2,7 +2,7 @@
   --border-radius: var(--radius-md);
   /* Height of the fade over the bottom of .page__content (.page__document::before). The note editor reads
      it (caretBottomClearance.ts) so the caret scrolls clear of the fade. */
-  --page-bottom-fade-height: 48px;
+  --page-bottom-fade-height: var(--scroll-viewport-clearance);
 }
 
 .page {
@@ -47,7 +47,8 @@
 
 .page__content {
   /* The same layout-owned fade is excluded from selection reveal and drag geometry. */
-  --scroll-viewport-bottom-inset: var(--page-bottom-fade-height);
+  --scroll-viewport-top-inset: var(--scroll-viewport-clearance);
+  --scroll-viewport-bottom-inset: var(--scroll-viewport-clearance);
   /* Tables may extend from the centred prose column into the right-hand
      page space. Query this pane, not the window (which includes sidebars). */
   container: clutter-page / inline-size;

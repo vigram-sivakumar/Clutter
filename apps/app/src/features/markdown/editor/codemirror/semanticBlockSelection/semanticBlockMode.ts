@@ -2,6 +2,8 @@ import { StateEffect, StateField, Transaction, type EditorState } from '@codemir
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { focusEditorIfNeeded } from '../editorFocus';
+import { findVerticalScrollOwner, scrollViewportBounds, selectedCellRevealDelta } from '@shared/interaction';
+import { semanticBlockBounds } from './semanticBlockGeometry';
 import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { ensureSyntaxTree } from '@codemirror/language';
@@ -46,11 +48,40 @@ export function applySemanticSelection(view: EditorView, selection: EditorSelect
     effects: setSemanticBlockMode.of(true),
     userEvent: 'select.semanticBlock',
     annotations: recordSelectionHistory && !view.state.readOnly ? undefined : Transaction.addToHistory.of(false),
-    scrollIntoView: scroll === 'reveal',
+    // Standalone CM6 surfaces retain their native scroll owner.
+    scrollIntoView: scroll === 'reveal' && !findVerticalScrollOwner(view.dom),
   });
   if (!tr.state.selection.eq(selection) || !inSemanticBlockMode(tr.state)) return false;
   view.dispatch(tr);
-  return inSemanticBlockMode(view.state) && view.state.selection.eq(selection);
+  const admitted = inSemanticBlockMode(view.state) && view.state.selection.eq(selection);
+  if (admitted && scroll === 'reveal') revealSemanticHead(view);
+  return admitted;
+}
+
+/** Reveal the actual moving block, not the concealed source caret. */
+const semanticRevealKey = {};
+function revealSemanticHead(view: EditorView): void {
+  const owner = findVerticalScrollOwner(view.dom);
+  if (!owner) return;
+  const state = view.state;
+  const blocks = selectedSemanticBlocks(state);
+  const head = state.selection.main.head >= state.selection.main.anchor ? blocks?.[blocks.length-1] : blocks?.[0];
+  if (!head) return;
+  const current = () => view.dom.isConnected && view.root.activeElement === view.contentDOM && view.state.doc === state.doc &&
+    view.state.selection.eq(state.selection) && inSemanticBlockMode(view.state) &&
+    findVerticalScrollOwner(view.dom) === owner;
+  view.requestMeasure({
+    key:semanticRevealKey,
+    read(){
+      if(!current())return null;
+      const bounds=scrollViewportBounds(owner),block=semanticBlockBounds(view,head);
+      if(bounds.bottom<=bounds.top)return null;
+      const target={start:view.documentTop+block.top,end:view.documentTop+block.bottom};
+      return Math.max(0,Math.min(owner.scrollHeight-owner.clientHeight,
+        owner.scrollTop+selectedCellRevealDelta({start:bounds.top,end:bounds.bottom},target)));
+    },
+    write(top){if(top!==null&&current()&&Math.abs(owner.scrollTop-top)>0.5)owner.scrollTop=top;}
+  });
 }
 
 /** Explicit Escape entry starts from one caret. Pointer promotion has

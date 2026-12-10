@@ -1,5 +1,5 @@
 .view {
-  --sidebar-bottom-fade-height: 36px;
+  --sidebar-bottom-fade-height: var(--scroll-viewport-clearance);
   position: relative;
   display: flex;
   flex-direction: column;

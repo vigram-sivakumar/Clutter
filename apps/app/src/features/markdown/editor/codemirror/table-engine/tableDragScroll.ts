@@ -1,7 +1,7 @@
 export { edgeScroll, visibleScrollBounds, dragScrollTarget } from '../selectionDragScroll';
 
-import { autoScrollSpeed, scrollViewportBounds } from '@shared/interaction';
-import { findVerticalScrollAncestor, visibleScrollBounds } from '../selectionDragScroll';
+import { advanceVerticalDragScroll, visibleUsableScrollBounds, NOMINAL_FRAME_MS } from '@shared/interaction';
+import { findVerticalScrollAncestor } from '../selectionDragScroll';
 
 /** The root page owns vertical scrolling; the table owns horizontal overflow. */
 export function tableSelectionPage(widget: HTMLElement): HTMLElement | null {
@@ -10,24 +10,13 @@ export function tableSelectionPage(widget: HTMLElement): HTMLElement | null {
 }
 
 export function tablePageBounds(page: HTMLElement) {
-  const win = page.ownerDocument.defaultView;
-  if (!win) return null;
-  const bounds = scrollViewportBounds(page);
-  return visibleScrollBounds(bounds, bounds.right - bounds.left, bounds.bottom - bounds.top, win.innerWidth, win.innerHeight);
+  return visibleUsableScrollBounds(page);
 }
 
 /** Share the app-wide vertical speed policy. Stop at the last row instead
  * of continuing into unrelated document blocks. The caller owns the gesture. */
-export function scrollTableSelectionPage(page: HTMLElement | null, table: HTMLElement, x: number, y: number): boolean {
+export function scrollTableSelectionPage(page: HTMLElement | null, table: HTMLElement, x: number, y: number, elapsedMs = NOMINAL_FRAME_MS): boolean {
   if (!page?.isConnected || !page.contains(table)) return false;
   const bounds = tablePageBounds(page);
-  if (!bounds) return false;
-  const delta = autoScrollSpeed({ x, y }, bounds);
-  const rect = table.getBoundingClientRect();
-  const amount = delta < 0 ? -Math.min(-delta, Math.max(0, bounds.top - rect.top)) :
-    Math.min(delta, Math.max(0, rect.bottom - bounds.bottom));
-  if (!amount) return false;
-  const before = page.scrollTop;
-  page.scrollTop = Math.max(0, Math.min(page.scrollHeight - page.clientHeight, before + amount));
-  return page.scrollTop !== before;
+  return !!bounds && advanceVerticalDragScroll(page, {x,y}, bounds, elapsedMs, table.getBoundingClientRect());
 }

@@ -1,3 +1,4 @@
+import { createDragFrameLoop, NOMINAL_FRAME_MS } from '@shared/interaction';
 import { dragScrollTarget, edgeScroll, visibleScrollBounds, tableSelectionPage, tablePageBounds, scrollTableSelectionPage } from './tableDragScroll';
 import type { CellAddress } from './tableCellTransaction';
 import { suppressTableQuickAdd } from '../table/tableControlTargets';
@@ -50,7 +51,6 @@ export class TableDragSelection {
     let x = originX, y = originY;
     let head = anchor;
     let moved = false;
-    let frame = 0;
     const listenerOptions = { capture: true, signal: abort.signal };
 
     const hit = (cx: number, cy: number) => {
@@ -87,13 +87,13 @@ export class TableDragSelection {
     const bounds = () => visibleScrollBounds(scrollport.getBoundingClientRect(),
       scrollport.clientWidth, scrollport.clientHeight, win.innerWidth, win.innerHeight);
 
-    const tick = () => {
-      if (abort.signal.aborted) return;
-      if (!widget.isConnected) { this.cancel(widget); return; }
+    const loop = createDragFrameLoop(win, elapsed => {
+      if (abort.signal.aborted) return false;
+      if (!widget.isConnected) { this.cancel(widget); return false; }
       const dragged = Math.hypot(x - originX, y - originY) >= 5;
       const pageBounds = page && tablePageBounds(page);
       const vertical = !!(table && pageBounds && (moved || (dragged && (y <= pageBounds.top || y >= pageBounds.bottom))) &&
-        scrollTableSelectionPage(page, table, x, y));
+        scrollTableSelectionPage(page, table, x, y, elapsed));
       const visible = bounds();
       if (visible) {
         const dx = edgeScroll(x, visible.left, visible.right, 48, 28);
@@ -101,7 +101,7 @@ export class TableDragSelection {
         // but never scroll merely because of a stationary click at an edge.
         const outside = x <= visible.left || x >= visible.right;
         const before = scrollport.scrollLeft;
-        if (dx && (moved || (dragged && outside))) scrollport.scrollLeft += dx;
+        if (dx && (moved || (dragged && outside))) scrollport.scrollLeft += dx * elapsed / NOMINAL_FRAME_MS;
         if (vertical || scrollport.scrollLeft !== before) {
           const updated = bounds();
           const pageVisible = page && tablePageBounds(page);
@@ -115,11 +115,11 @@ export class TableDragSelection {
           }
         }
       }
-      if (!abort.signal.aborted) frame = win.requestAnimationFrame(tick);
-    };
-    frame = win.requestAnimationFrame(tick);
+      return !abort.signal.aborted;
+    });
+    loop.start();
     abort.signal.addEventListener('abort', () => {
-      win.cancelAnimationFrame(frame);
+      loop.stop();
       try {
         if (widget.hasPointerCapture?.(pointer)) widget.releasePointerCapture(pointer);
       } catch { /* pointer has already ended */ }

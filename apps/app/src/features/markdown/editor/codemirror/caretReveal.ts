@@ -1,55 +1,14 @@
 import { StateEffect } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { findVerticalScrollAncestor } from './selectionDragScroll';
-import { scrollViewportBounds } from '@shared/interaction';
-
-export type RevealDirection = 'forward' | 'backward';
-export interface RevealBounds { readonly start: number; readonly end: number }
+import { scrollViewportBounds, physicalScrollBounds, scrollViewportInsets,
+  nearestRevealDelta, usableRevealBounds, directionalRevealDelta, selectedCellRevealDelta,
+  type RevealBounds, type RevealDirection } from '@shared/interaction';
+export { nearestRevealDelta, usableRevealBounds, directionalRevealDelta, selectedCellRevealDelta,
+  type RevealBounds, type RevealDirection } from '@shared/interaction';
 
 /** Directional block entry is transient reveal intent, not selection state. */
 export const blockEntryReveal = StateEffect.define<RevealDirection>();
-
-export function nearestRevealDelta(viewport: RevealBounds, target: RevealBounds): number {
-  if (target.start < viewport.start) return target.start - viewport.start;
-  if (target.end > viewport.end) return target.end - viewport.end;
-  return 0;
-}
-
-/** Reserve the root caret clearance in the actual scrollport, not the
- * nested editor's height. Reduce it only to accommodate the caret. */
-export function usableRevealBounds(viewport: RevealBounds, margin: number, caretSize: number): RevealBounds {
-  const height = viewport.end - viewport.start;
-  const clearance = Math.max(0, Math.min(margin, (height - Math.min(height, Math.max(1, caretSize))) / 2));
-  return { start: viewport.start + clearance, end: viewport.end - clearance };
-}
-
-/** Fitting block: reveal the far edge. Oversized block: reveal the entering
- * edge. Never center. In an unusually tall row, keep the actual caret visible
- * with the smallest correction to the directional result. */
-export function directionalRevealDelta(viewport: RevealBounds, block: RevealBounds,
-  caret: RevealBounds, direction: RevealDirection): number {
-  const fits = block.end - block.start <= viewport.end - viewport.start;
-  let delta = 0;
-  if (fits) {
-    if (block.start < viewport.start || block.end > viewport.end) {
-      delta = direction === 'forward' ? block.end - viewport.end : block.start - viewport.start;
-    }
-  } else {
-    delta = direction === 'forward' ? block.start - viewport.start : block.end - viewport.end;
-  }
-  return delta + nearestRevealDelta(viewport, { start: caret.start - delta, end: caret.end - delta });
-}
-
-/** Fitting selections reveal the nearest edge. For a cell larger than
- * its viewport, any intersection is already a useful visible endpoint. */
-export function selectedCellRevealDelta(viewport: RevealBounds, target: RevealBounds): number {
-  if (target.end - target.start > viewport.end - viewport.start) {
-    if (target.start >= viewport.end) return target.start - viewport.start;
-    if (target.end <= viewport.start) return target.end - viewport.end;
-    return 0;
-  }
-  return nearestRevealDelta(viewport, target);
-}
 
 /** Explicit keyboard selection reveal. The selected DOM cell, not a
  * hidden root caret or native focus scroll, supplies geometry. */
@@ -91,9 +50,8 @@ function valid(bounds: RevealBounds): boolean {
   return Number.isFinite(bounds.start) && Number.isFinite(bounds.end) && bounds.end > bounds.start;
 }
 function clientBounds(el: HTMLElement, axis: 'x' | 'y'): RevealBounds {
-  const rect = el.getBoundingClientRect();
-  const start = axis === 'y' ? rect.top + el.clientTop : rect.left + el.clientLeft;
-  return { start, end: start + (axis === 'y' ? el.clientHeight : el.clientWidth) };
+  const rect = physicalScrollBounds(el);
+  return axis === 'y' ? vertical(rect) : {start:rect.left,end:rect.right};
 }
 
 /**
@@ -137,7 +95,7 @@ export function nestedCaretReveal(root: EditorView, blockElement: () => HTMLElem
         key: measureKey,
         read() {
           if (!current() || findVerticalScrollAncestor(root.dom) !== page) return null;
-          const viewport = clientBounds(page, 'y');
+          const viewport = vertical(scrollViewportBounds(page));
           if (!valid(viewport)) return null;
           // Read layout only in the measurement phase, not the scroll callback.
           const coords = view.coordsAtPos(range.head, range.assoc < 0 ? -1 : 1);
@@ -150,7 +108,11 @@ export function nestedCaretReveal(root: EditorView, blockElement: () => HTMLElem
           }
           if (!valid(caret)) return null;
           const margin = root.state.facet(EditorView.cursorScrollMargin);
-          const safe = usableRevealBounds(viewport, margin.y, caret.end - caret.start);
+          const inset = scrollViewportInsets(page);
+          // Native CM6's scalar margin includes layout clearance. The
+          // shared viewport already reserves it: apply only the remainder.
+          const breathing = Math.max(0, margin.y - Math.max(inset.top,inset.bottom));
+          const safe = usableRevealBounds(viewport, breathing, caret.end - caret.start);
           const element = request.direction ? blockElement() : null;
           const block = element?.isConnected && root.dom.contains(element)
             ? vertical(element.getBoundingClientRect()) : null;

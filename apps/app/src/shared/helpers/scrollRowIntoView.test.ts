@@ -121,3 +121,17 @@ describe('scrollRowIntoView', () => {
     expect(row.scrollIntoView).toHaveBeenCalled();
   });
 });
+
+it('reveals a row obscured by the shared sidebar bottom fade', () => {
+  const container=makeScrollableContainer();
+  container.style.overflowY='auto';
+  container.setAttribute('data-scroll-viewport','');
+  container.style.setProperty('--scroll-viewport-bottom-inset','48px');
+  container.scrollTop=100;
+  container.scrollTo=vi.fn();
+  mockReducedMotion(true);
+  const row=appendRow(container,{top:260,bottom:290});
+  scrollRowIntoView(row);
+  expect(container.scrollTo).toHaveBeenCalledWith({top:249,behavior:'auto'});
+  expect(row.scrollIntoView).not.toHaveBeenCalled();
+});

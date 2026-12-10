@@ -4,8 +4,8 @@ import { ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view';
 import { hasOpenOverlay } from '../../../../../components/overlay/hooks/useEscape';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
 import { TABLE_CONTROL_SELECTOR } from '../table/tableControlTargets';
-import { findVerticalScrollAncestor, visibleScrollBounds } from '../selectionDragScroll';
-import { autoScrollSpeed, scrollViewportBounds } from '@shared/interaction';
+import { findVerticalScrollAncestor } from '../selectionDragScroll';
+import { advanceVerticalDragScroll, visibleUsableScrollBounds, createDragFrameLoop } from '@shared/interaction';
 import { semanticBlockBounds } from './semanticBlockGeometry';
 import { concealedMediaSource } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
@@ -275,7 +275,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
     const origin = originY - view.documentTop;
     const initialDoc = view.state.doc;
     const initialReadOnly = view.state.readOnly;
-    let x = originX, y = originY, frame = 0;
+    let x = originX, y = originY;
     let marquee: HTMLElement | null = null;
     const scrollport = findVerticalScrollAncestor(view.scrollDOM);
     const options = { capture: true, signal: abort.signal };
@@ -286,9 +286,7 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       // the pointer remains in viewport coordinates. Clip only paint;
       // the existing document sweep is still the selection authority.
       const scope = page ?? scrollport;
-      const usable = scope ? scrollViewportBounds(scope) : null;
-      const bounds = usable ? visibleScrollBounds(usable, usable.right - usable.left,
-        usable.bottom - usable.top, win.innerWidth, win.innerHeight) : null;
+      const bounds = scope ? visibleUsableScrollBounds(scope) : null;
       const clip = bounds ?? { left: 0, top: 0, right: win.innerWidth, bottom: win.innerHeight };
       const startY = origin + view.documentTop;
       const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -310,11 +308,10 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
       // No unpositioned flash when first created from a CM6 update.
       marquee.style.visibility = 'hidden';
       doc.body.appendChild(marquee);
-      frame = win.requestAnimationFrame(tick);
+      loop.start();
     };
     const hideMarquee = () => {
-      win.cancelAnimationFrame(frame);
-      frame = 0;
+      loop.stop();
       marquee?.remove();
       marquee = null;
     };
@@ -325,29 +322,19 @@ export const semanticBlockMouseSelection = ViewPlugin.fromClass(class {
         applySemanticSelection(view, selection, 'preserve');
       }
     };
-    const tick = () => {
-      frame = 0;
-      if (abort.signal.aborted || !marquee) return;
+    const loop = createDragFrameLoop(win, elapsed => {
+      if (abort.signal.aborted || !marquee) return false;
       if (!view.dom.isConnected || view.state.readOnly !== initialReadOnly || view.composing ||
-          view.state.doc !== initialDoc || hasOpenOverlay()) { this.cancel(); return; }
+          view.state.doc !== initialDoc || hasOpenOverlay()) { this.cancel(); return false; }
       // A promoted native drag uses CM6's existing autoscroll; never
       // start a second scroll/selection owner for the same gesture.
       if (!native && this.dragging && scrollport) {
-        const usable = scrollViewportBounds(scrollport);
-        const bounds = visibleScrollBounds(usable, usable.right - usable.left,
-          usable.bottom - usable.top, win.innerWidth, win.innerHeight);
-        if (bounds) {
-          const dy = autoScrollSpeed({ x, y }, bounds);
-          if (dy) {
-            const before = scrollport.scrollTop;
-            scrollport.scrollTop += dy;
-            if (scrollport.scrollTop !== before) selectAt();
-          }
-        }
+        const bounds = visibleUsableScrollBounds(scrollport);
+        if (bounds && advanceVerticalDragScroll(scrollport, {x,y}, bounds, elapsed)) selectAt();
       }
       drawMarquee();
-      if (marquee && !abort.signal.aborted) frame = win.requestAnimationFrame(tick);
-    };
+      return !!marquee && !abort.signal.aborted;
+    });
     if (native) {
       let moved = false;
       this.nativePointerPaint = () => {

@@ -153,3 +153,18 @@ describe('keyboard selected cell reveal', () => {
     expect(port.scrollLeft).toBe(0);
   });
 });
+
+describe('shared page clearance in caret reveal', () => {
+  it('does not add the layout inset twice on directional entry', () => {
+    const {page,child,handler,options}=mount();
+    page.setAttribute('data-scroll-viewport','');
+    page.style.setProperty('--scroll-viewport-top-inset','48px');
+    page.style.setProperty('--scroll-viewport-bottom-inset','48px');
+    child.dispatch({selection:{anchor:0},effects:blockEntryReveal.of('backward'),scrollIntoView:true,userEvent:'select.keyboard'});
+    const measure=vi.spyOn(child,'requestMeasure').mockImplementation(()=>{});
+    expect(handler(child,child.state.selection.main,options)).toBe(true);
+    const request=measure.mock.calls[0]![0]!;
+    request.write!(request.read(child),child);
+    expect(page.scrollTop).toBe(320);
+  });
+});

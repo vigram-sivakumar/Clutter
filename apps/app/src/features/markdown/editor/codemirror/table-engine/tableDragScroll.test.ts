@@ -24,3 +24,22 @@ describe('table drag uses the shared usable viewport', () => {
     } finally { page.remove(); }
   });
 });
+
+it('stops upward selection at the shared top clearance', () => {
+  const page=document.createElement('div'),table=document.createElement('table');
+  page.setAttribute('data-scroll-viewport','');
+  page.style.setProperty('--scroll-viewport-top-inset','48px');
+  page.style.setProperty('--scroll-viewport-bottom-inset','48px');
+  page.append(table);document.body.append(page);
+  Object.defineProperties(page,{clientWidth:{value:300},clientHeight:{value:400},scrollHeight:{value:1000}});
+  page.getBoundingClientRect=()=>new DOMRect(0,0,300,400);
+  page.scrollTop=200;
+  table.getBoundingClientRect=()=>new DOMRect(0,200-page.scrollTop,300,400);
+  try {
+    expect(tablePageBounds(page)?.top).toBe(48);
+    expect(scrollTableSelectionPage(page,table,100,10)).toBe(true);
+    expect(scrollTableSelectionPage(page,table,100,10)).toBe(true);
+    expect(scrollTableSelectionPage(page,table,100,10)).toBe(false);
+    expect(table.getBoundingClientRect().top).toBe(48);
+  } finally {page.remove();}
+});

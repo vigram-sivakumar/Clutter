@@ -32,13 +32,13 @@ afterEach(() => {
 });
 
 describe('caretBottomClearance', () => {
-  it('is the fade height plus 2.5 editor lines', () => {
-    const root = rootWith({ '--page-bottom-fade-height': '48px', '--lh-md-body': '24px' });
+  it('is the shared symmetric inset plus 2.5 editor lines', () => {
+    const root = rootWith({ '--scroll-viewport-clearance': '48px', '--lh-md-body': '24px' });
     expect(caretBottomClearance(root)).toBe(48 + 2.5 * 24);
   });
 
   it('follows the editor line-height token independently of font size', () => {
-    const root = rootWith({ '--page-bottom-fade-height': '48px', '--text-md-body': '20px', '--lh-md-body': '28px' });
+    const root = rootWith({ '--scroll-viewport-clearance': '48px', '--text-md-body': '20px', '--lh-md-body': '28px' });
     expect(caretBottomClearance(root)).toBe(48 + 2.5 * 28);
   });
 
@@ -49,7 +49,7 @@ describe('caretBottomClearance', () => {
 
 describe('caretBottomClearanceExtension', () => {
   it('raises the cursor scroll margin vertically and keeps CM6 default horizontally', () => {
-    const root = rootWith({ '--page-bottom-fade-height': '48px', '--lh-md-body': '24px' });
+    const root = rootWith({ '--scroll-viewport-clearance': '48px', '--lh-md-body': '24px' });
     const view = makeView({ doc: 'a', extensions: [caretBottomClearanceExtension(root)] });
     expect(view.state.facet(EditorView.cursorScrollMargin)).toEqual({ x: 5, y: 108 });
   });

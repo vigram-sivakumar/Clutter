@@ -5,6 +5,8 @@ import {
   AUTO_SCROLL_EDGE_ZONE_PX,
   AUTO_SCROLL_MAX_SPEED,
   AUTO_SCROLL_MIN_SPEED,
+  AUTO_SCROLL_MAX_ZONE_PX,
+  advanceVerticalDragScroll,
   autoScrollSpeed,
   createDragAutoScroller,
   findScrollContainer,
@@ -13,11 +15,12 @@ import {
 const RECT = { top: 100, bottom: 500, left: 0, right: 260 };
 
 describe('autoScrollSpeed', () => {
-  it('starts at 8px and ramps linearly to 24px in both directions', () => {
-    expect(AUTO_SCROLL_MIN_SPEED).toBe(8);
-    for (const [distance, speed] of [[96,0],[95,8],[72,12],[48,16],[24,20],[0,24],[-24,24]] as const) {
-      expect(autoScrollSpeed({x:100,y:RECT.bottom-distance},RECT)).toBe(speed);
-      expect(autoScrollSpeed({x:100,y:RECT.top+distance},RECT)).toBe(speed === 0 ? 0 : -speed);
+  it('starts at 480px/s and reaches 1440px/s before either usable edge', () => {
+    expect(AUTO_SCROLL_MIN_SPEED).toBe(480);
+    expect(AUTO_SCROLL_MAX_ZONE_PX).toBe(24);
+    for (const [distance, speed] of [[96,0],[95,493.3333333333333],[72,800],[48,1120],[24,1440],[0,1440],[-24,1440]] as const) {
+      expect(autoScrollSpeed({x:100,y:RECT.bottom-distance},RECT)).toBeCloseTo(speed);
+      expect(autoScrollSpeed({x:100,y:RECT.top+distance},RECT)).toBeCloseTo(speed === 0 ? 0 : -speed);
     }
   });
   it('activates within 96px of either edge, retaining the existing speed cap', () => {
@@ -26,7 +29,7 @@ describe('autoScrollSpeed', () => {
     expect(autoScrollSpeed({ x: 100, y: 405 }, RECT)).toBeGreaterThan(0);
     expect(autoScrollSpeed({ x: 100, y: 420 }, RECT)).toBeGreaterThan(0);
     expect(autoScrollSpeed({ x: 100, y: 180 }, RECT)).toBeLessThan(0);
-    expect(autoScrollSpeed({ x: 100, y: 500 }, RECT)).toBe(24);
+    expect(autoScrollSpeed({ x: 100, y: 500 }, RECT)).toBe(1440);
   });
 
   it('is zero in the middle of the container and outside the edge zones', () => {
@@ -42,8 +45,8 @@ describe('autoScrollSpeed', () => {
 
   it('speeds up the closer the pointer is to the edge, up to a maximum that holds beyond it', () => {
     const at = (y: number) => autoScrollSpeed({ x: 100, y }, RECT);
-    expect(at(490)).toBeGreaterThan(at(470));
-    expect(at(470)).toBeGreaterThan(at(450));
+    expect(at(490)).toBe(at(476));
+    expect(at(476)).toBeGreaterThan(at(450));
     expect(at(500)).toBe(AUTO_SCROLL_MAX_SPEED);
     expect(at(900)).toBe(AUTO_SCROLL_MAX_SPEED);
     expect(autoScrollSpeed({ x: 100, y: -300 }, RECT)).toBe(-AUTO_SCROLL_MAX_SPEED);
@@ -245,5 +248,25 @@ describe('fade-aware shared drag scroll', () => {
     const loop = createDragAutoScroller(scroller, () => ({x:100,y:380}), onScrolled);
     try { loop.poke(); vi.advanceTimersByTime(17); expect(scroller.scrollTop).toBeGreaterThan(0); expect(onScrolled).toHaveBeenCalled(); }
     finally { loop.stop(); vi.useRealTimers(); }
+  });
+});
+
+describe('elapsed-time vertical drag movement', () => {
+  it('moves the same distance over equal elapsed time at 60 and 120Hz', () => {
+    const a=document.createElement('div'), b=document.createElement('div');
+    for(let i=0;i<60;i++)advanceVerticalDragScroll(a,{x:100,y:500},RECT,1000/60);
+    for(let i=0;i<120;i++)advanceVerticalDragScroll(b,{x:100,y:500},RECT,1000/120);
+    expect(a.scrollTop).toBeCloseTo(1440);
+    expect(b.scrollTop).toBeCloseTo(a.scrollTop);
+  });
+  it('does not resurrect a stopped loop when onScrolled cancels it', () => {
+    vi.useFakeTimers();
+    const el=document.createElement('div');
+    el.getBoundingClientRect=()=>new DOMRect(0,100,260,400);
+    let loop:ReturnType<typeof createDragAutoScroller>;
+    const moved=vi.fn(()=>loop.stop());
+    loop=createDragAutoScroller(el,()=>({x:100,y:500}),moved);
+    try {loop.poke();vi.advanceTimersByTime(100);expect(moved).toHaveBeenCalledTimes(1);}
+    finally {loop.stop();vi.useRealTimers();}
   });
 });

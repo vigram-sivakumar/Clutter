@@ -1,3 +1,4 @@
+import { scrollViewportBounds, physicalScrollBounds, centeredRevealDelta, selectedCellRevealDelta } from '@shared/interaction';
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { closeCompletion } from '@codemirror/autocomplete';
@@ -1219,16 +1220,16 @@ export const MarkdownEditor = forwardRef<
         const scroll = cell.closest<HTMLElement>('.cm-table-scroll');
         const ancestor = scrollAncestorRef.current;
         const rect = cell.getBoundingClientRect();
-        const viewport = ancestor?.getBoundingClientRect();
-        const horizontal = scroll?.getBoundingClientRect();
+        const viewport = ancestor ? scrollViewportBounds(ancestor) : undefined;
+        const horizontal = scroll ? physicalScrollBounds(scroll) : undefined;
         const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
         if (scroll && horizontal && (rect.left < horizontal.left || rect.right > horizontal.right)) {
-          const left = Math.max(0, scroll.scrollLeft + rect.left - horizontal.left);
+          const left = Math.max(0, scroll.scrollLeft + selectedCellRevealDelta({start:horizontal.left,end:horizontal.right},{start:rect.left,end:rect.right}));
           if (typeof scroll.scrollTo === 'function') scroll.scrollTo({ left, behavior });
           else scroll.scrollLeft = left;
         }
         if (ancestor && viewport && (rect.top < viewport.top || rect.bottom > viewport.bottom)) {
-          const top = Math.max(0, ancestor.scrollTop + (rect.top + rect.bottom - viewport.top - viewport.bottom) / 2);
+          const top = Math.max(0, ancestor.scrollTop + centeredRevealDelta({start:viewport.top,end:viewport.bottom},{start:rect.top,end:rect.bottom}));
           if (typeof ancestor.scrollTo === 'function') ancestor.scrollTo({ top, behavior });
           else ancestor.scrollTop = top;
         }
@@ -1240,7 +1241,7 @@ export const MarkdownEditor = forwardRef<
         const ancestor = scrollAncestorRef.current;
         if (ancestor) {
           const block = view.lineBlockAt(firstCell.tableFrom);
-          const viewport = ancestor.getBoundingClientRect();
+          const viewport = scrollViewportBounds(ancestor);
           ancestor.scrollTop = Math.max(0, ancestor.scrollTop + view.documentTop + block.top - viewport.top);
         }
       }
@@ -1253,7 +1254,7 @@ export const MarkdownEditor = forwardRef<
 
     const scrollAncestor = scrollAncestorRef.current;
     if (scrollAncestor) {
-      const ancestorRect = scrollAncestor.getBoundingClientRect();
+      const ancestorRect = scrollViewportBounds(scrollAncestor);
       // `coordsAtPos` has no answer for a line CM6 has not rendered — a target far from where an already-open
       // note is scrolled — and skipping the scroll then left the reveal highlighting a line nobody could see.
       // CM6's height map knows every line's position, rendered or not (an estimate until it is measured).
@@ -1263,9 +1264,8 @@ export const MarkdownEditor = forwardRef<
       const alreadyVisible =
         !!lineCoords && lineCoords.top >= ancestorRect.top && lineCoords.bottom <= ancestorRect.bottom;
       if (lineCoords && !alreadyVisible) {
-        const lineCenter = (lineCoords.top + lineCoords.bottom) / 2;
-        const ancestorCenter = (ancestorRect.top + ancestorRect.bottom) / 2;
-        const targetScrollTop = Math.max(0, scrollAncestor.scrollTop + (lineCenter - ancestorCenter));
+        const targetScrollTop = Math.max(0, scrollAncestor.scrollTop + centeredRevealDelta(
+          {start:ancestorRect.top,end:ancestorRect.bottom},{start:lineCoords.top,end:lineCoords.bottom}));
         // The browser's own smooth-scroll animation, not a custom rAF
         // loop — `Element.scrollTo({ behavior: 'smooth' })` is natively
         // supported by every target runtime here and needs no manual

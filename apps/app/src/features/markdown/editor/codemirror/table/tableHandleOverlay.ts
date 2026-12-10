@@ -1,3 +1,4 @@
+import { createDragFrameLoop, NOMINAL_FRAME_MS, type DragFrameLoop } from '@shared/interaction';
 
 import './tableHandleOverlay.css';
 import { TABLE_HANDLE_CONTROL_SELECTOR, suppressTableQuickAdd } from './tableControlTargets';
@@ -314,7 +315,7 @@ export function attachTableHandleOverlay(
     readonly update: (table: HTMLTableElement, x: number, y: number) => boolean;
     readonly complete?: () => void;
     readonly pointer: number;
-    x: number; y: number; moved: boolean; frame: number; abort: AbortController;
+    x: number; y: number; moved: boolean; loop: DragFrameLoop | null; abort: AbortController;
   }
   let resizeSession: ResizeSession | null = null;
 
@@ -762,7 +763,7 @@ export function attachTableHandleOverlay(
     resizeSession = null;
     if (!session) return;
     session.abort.abort();
-    wrapper.ownerDocument.defaultView?.cancelAnimationFrame(session.frame);
+    session.loop?.stop();
     // Invalidated/disposed projections only cancel listeners. A live
     // gesture ending may normalise its own current logical selection.
     if (complete && wrapper.isConnected && session.valid()) session.complete?.();
@@ -832,7 +833,7 @@ export function attachTableHandleOverlay(
     const abort = new AbortController();
     const session: ResizeSession = {
       horizontal, vertical, valid, update, complete,
-      pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false, frame: 0, abort,
+      pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false, loop: null, abort,
     };
     resizeSession = session;
     abort.signal.addEventListener('abort', suppressTableQuickAdd(wrapper), { once: true });
@@ -851,25 +852,25 @@ export function attachTableHandleOverlay(
       if (next.key === 'Escape') { next.preventDefault(); next.stopPropagation(); finishResize(true); }
     }, opts);
     win.addEventListener('blur', () => finishResize(true), { signal: abort.signal });
-    const tick = () => {
-      if (resizeSession !== session) return;
-      if (!wrapper.isConnected || !session.valid()) { finishResize(); return; }
+    session.loop = createDragFrameLoop(win, elapsed => {
+      if (resizeSession !== session) return false;
+      if (!wrapper.isConnected || !session.valid()) { finishResize(); return false; }
       const table = resolveTableElement();
       let scrolled = !!(session.vertical && session.moved && table &&
-        scrollTableSelectionPage(page, table, session.x, session.y));
+        scrollTableSelectionPage(page, table, session.x, session.y, elapsed));
       if (session.horizontal) {
         const visible = visibleScrollBounds(scroll.getBoundingClientRect(), scroll.clientWidth, scroll.clientHeight, win.innerWidth, win.innerHeight);
         if (visible) {
           const dx = edgeScroll(session.x, visible.left, visible.right, 48, 28);
           const before = scroll.scrollLeft;
-          if (dx) scroll.scrollLeft += dx;
+          if (dx && session.moved) scroll.scrollLeft += dx * elapsed / NOMINAL_FRAME_MS;
           scrolled ||= scroll.scrollLeft !== before;
         }
       }
       if (scrolled) updateResize();
-      if (resizeSession === session) session.frame = win.requestAnimationFrame(tick);
-    };
-    session.frame = win.requestAnimationFrame(tick);
+      return resizeSession === session;
+    });
+    session.loop.start();
   }
 
   // ---------------------------------------------------------------------

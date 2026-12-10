@@ -1,33 +1,4 @@
-// Walks up from a row to find the nearest actually-scrolling ancestor
-// (e.g. Sidebar.View.css's `.view--content`) without hardcoding that
-// class name — a caller doesn't own that container, so it shouldn't
-// assume its selector.
-function getScrollParent(element: HTMLElement): HTMLElement | null {
-  let node = element.parentElement;
-
-  while (node) {
-    const overflowY = getComputedStyle(node).overflowY;
-
-    if (
-      (overflowY === 'auto' || overflowY === 'scroll') &&
-      node.scrollHeight > node.clientHeight
-    ) {
-      return node;
-    }
-
-    node = node.parentElement;
-  }
-
-  return null;
-}
-
-function isFullyVisibleWithin(element: HTMLElement, container: HTMLElement): boolean {
-  const elementRect = element.getBoundingClientRect();
-  const containerRect = container.getBoundingClientRect();
-
-  return elementRect.top >= containerRect.top && elementRect.bottom <= containerRect.bottom;
-}
-
+import { findVerticalScrollOwner, scrollViewportBounds, centeredRevealDelta } from '../interaction';
 /**
  * Scrolls `node` into view within its nearest scrolling ancestor — only
  * moving the scroll position when it isn't already fully visible
@@ -41,16 +12,16 @@ function isFullyVisibleWithin(element: HTMLElement, container: HTMLElement): boo
  * reimplementing the same reduced-motion/already-visible checks.
  */
 export function scrollRowIntoView(node: HTMLElement): void {
-  const scrollParent = getScrollParent(node);
-
-  if (scrollParent && isFullyVisibleWithin(node, scrollParent)) {
-    return;
+  const scrollParent = findVerticalScrollOwner(node,true);
+  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  if (scrollParent) {
+    const rect=node.getBoundingClientRect(), viewport=scrollViewportBounds(scrollParent);
+    const delta=centeredRevealDelta({start:viewport.top,end:viewport.bottom},{start:rect.top,end:rect.bottom});
+    if (!delta) return;
+    if (typeof scrollParent.scrollTo === 'function') {
+      scrollParent.scrollTo({top:Math.max(0,Math.min(scrollParent.scrollHeight-scrollParent.clientHeight,scrollParent.scrollTop+delta)),behavior});
+      return;
+    }
   }
-
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  node.scrollIntoView({
-    block: 'center',
-    behavior: prefersReducedMotion ? 'auto' : 'smooth',
-  });
+  node.scrollIntoView({block:'center',behavior});
 }

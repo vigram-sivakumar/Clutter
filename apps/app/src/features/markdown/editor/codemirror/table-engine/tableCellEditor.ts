@@ -1072,7 +1072,7 @@ export class TableCellEditor {
       if (direction) {
         consume();
         const next = arrowInteraction(this.interaction, this.shape(tableFrom), direction, event.shiftKey);
-        if (event.shiftKey && (this.interaction.kind === 'cell' || this.interaction.kind === 'range')) {
+        if (this.interaction.kind === 'cell' || this.interaction.kind === 'range') {
           if (this.select(tableFrom, next, true)) {
             const mark = this.historyFocus;
             const endpoint = focusCell(next);
