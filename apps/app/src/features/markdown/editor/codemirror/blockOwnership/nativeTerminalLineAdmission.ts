@@ -26,18 +26,21 @@ export const nativeTerminalLineAdmission = EditorState.transactionFilter.of(tr =
   const lastLine = tr.newDoc.line(tr.newDoc.lines);
   if (!lastLine.text.trim()) return tr;
   // Ordinary typing away from EOF must not synchronously parse an entire
-  // note or normalize a legacy terminal atom merely because it exists.
-  let touchesEnd = false;
-  tr.changes.iterChangedRanges((_a, _b, _c, to) => {
-    if (to >= lastLine.from) touchesEnd = true;
-  });
+  // note merely because a legacy terminal atom exists. Include the
+  // preceding line, whose hard break may change standalone ownership.
+  const nearEnd = tr.newDoc.line(Math.max(1, lastLine.number - 1)).from;
   const oldTail = syntaxTree(old).topNode.lastChild;
   const nextTail = syntaxTree(tr.state).topNode.lastChild;
   const multiLineTail = (node: typeof nextTail) => node?.name === 'Table' || node?.name === 'FencedCode';
+  let touchesEnd = false;
+  tr.changes.iterChangedRanges((_a, oldTo, _c, to) => {
+    if (to >= nearEnd || (oldTail && multiLineTail(oldTail) && oldTo >= oldTail.from) ||
+        (nextTail && multiLineTail(nextTail) && to >= nextTail.from)) touchesEnd = true;
+  });
   // A header, delimiter or fence opener edit may change terminal
   // ownership without touching the last physical line. Use the parser's
   // terminal extent as a candidate, then prove canonical ownership.
-  if (!touchesEnd && !multiLineTail(oldTail) && !multiLineTail(nextTail)) return tr;
+  if (!touchesEnd) return tr;
   if (!lastLine.text.includes('![') && !lastLine.text.includes('|') &&
       !/^ {0,3}(?:`{3,}|~{3,})/.test(lastLine.text) &&
       !multiLineTail(oldTail) && !multiLineTail(nextTail)) return tr;
