@@ -80,7 +80,7 @@ function applyEmbedInsert(insert: string, view: EditorView, from: number, to: nu
       ? [setImageUiState.of({
           pos: node.from, to: node.to,
           state: { ...getImageUiState(scratch, node.from, node.to), revealed: false, pendingFirstLeave: true },
-        }), embedCompletionPresentation.of({ from: node.from, to: node.to, mode: 'raw' })]
+        }), embedCompletionPresentation.of({ from: node.from, to: node.to, mode: 'raw', source: scratch.sliceDoc(node.from, node.to) })]
       : [];
     const expected = changes.apply(state.doc);
     view.dispatch({ changes, selection: { anchor: caret }, effects, scrollIntoView: true });
@@ -103,7 +103,7 @@ function applyEmbedInsert(insert: string, view: EditorView, from: number, to: nu
   // Finishing an explicitly editable occurrence must be reversible back
   // to its real source caret, rather than restoring that caret in a card.
   if (existing && getImageUiState(state, existing.from, existing.to).pendingFirstLeave) {
-    effects.push(embedCompletionPresentation.of({ from: node.from, to: node.to, mode: 'selected' }));
+    effects.push(embedCompletionPresentation.of({ from: node.from, to: node.to, mode: 'selected', source: scratch.state.sliceDoc(node.from, node.to) }));
   }
   view.dispatch({ changes, selection: { anchor: embedEnd }, effects, scrollIntoView: true, userEvent: 'input.complete' });
   const accepted = view.state !== state && view.state.doc.eq(changes.apply(state.doc));
