@@ -2,12 +2,22 @@
 
 Applies to every coding agent and contributor, across tools and sessions. A working feature is insufficient if it makes the system harder to extend. The repository's accepted contracts and actual source, not an agent's memory or assumptions, govern every change.
 
-## 1. Discover before editing
+## 1. Discover before recommending or editing
 
 - Pin the branch, HEAD and accepted baseline. Inspect actual source, tests, public APIs, call sites and dependency directions. Never invent APIs, paths, behaviour or verification evidence. Separate observations, hypotheses and unknowns.
 - Read the [implementation rulebook](docs/engineering/implementation-workflow.md) in full, especially §7; read the applicable [specification](docs/architecture/frozen-specification.md), [architecture rules](ARCHITECTURE_RULES.md), [compliance checklist](docs/engineering/architecture-compliance.md), [decision register](docs/decisions/README.md) and [ADRs](docs/adr/README.md). The [architecture wiki](docs/architecture/README.md) is a review draft; the historical [target](docs/archive/legacy/architecture-target.md) and [assessment](docs/archive/legacy/architecture-assessment.md) provide rationale.
 - Identify the authoritative owner, source of truth, transaction/state boundaries, all affected consumers and approved behaviour. Record a proportional impact matrix under [rulebook §7](docs/engineering/implementation-workflow.md#7-mandatory-architecture-and-regression-gate-all-contributors-and-ai-agents). State the intended delta, forbidden states, coverage and non-changes.
 - Resolve conflicting source, tests or documentation against binding decisions and approved amendments. Drafts, historical research, current source and green tests do not silently supersede contracts. Escalate genuine conflicts before editing.
+
+### Mandatory source-discovery and reuse gate
+
+Apply the [source-discovery and reuse gate](docs/engineering/implementation-workflow.md#source-discovery-and-reuse-gate) **before any repository-specific architecture recommendation, feature design, bug diagnosis, implementation plan or code change**, including Q&A and resumed work. This is not a runtime regression gate.
+
+- Translate the request into underlying capabilities independent of feature names. Search for existing equivalent behaviour, shared mechanisms, and adjacent consumers across the relevant system. Follow imports/references, actual function bodies, callers, registration, event/transaction priority, guards, and tests; filenames, documentation, and search hits alone are not evidence of implementation or live wiring.
+- For each material capability, establish the existing owner and source path/symbol, actual behaviour, constraints and reachable consumers; distinguish reuse unchanged, extend, consolidate, replace, genuinely new, and unknown. Identify the exact missing capability or incompatible precondition before recommending new code. Inspect plausible existing alternatives, including analogous features and underlying platform/library capabilities where relevant.
+- Keep mechanism, product policy and presentation separate. Share the invariant where possible without forcing identical UX or widening unrelated capabilities. A block requiring a structural separator is not necessarily atomic; extending boundary protection must not implicitly grant atomic selection/deletion behaviour.
+- Challenge the initial plan against the evidence before presenting it: could the existing owner already do this, is the proposed code merely a renamed duplicate, are there specialised guards that prevent direct reuse, and what existing paths would be retired? Prefer the smallest complete change, not a new manager, wrapper, or broad abstraction.
+- Report a concise reuse assessment with actual source links/symbols, decisions, limitations and the smallest genuine delta. For trivial changes one or two sentences suffice; for cross-cutting changes use a capability matrix in the existing task ledger. If source is inaccessible or coverage incomplete, state what is unknown; do not declare functionality missing, promise reuse, or invent an implementation. Recheck affected evidence when branch, scope or design changes; do not repeat unchanged discovery gratuitously.
 
 ## 2. Protect and evolve the architecture
 
@@ -28,7 +38,7 @@ Use a dedicated `testing/<task>` branch from an accepted checkpoint. Keep a cohe
 1. For each step, review the actual diff and impact matrix; add or migrate regression coverage with the change. Preserve positive/negative assertions, real entrypoints, interactions and reversals.
 2. Commit logically coherent, source-reviewed checkpoints; report SHA, message, changes, decisions and outstanding checks. Unverified checkpoints are candidates, not accepted milestones. Focused type/build/architecture checks and targeted tests are permitted when useful; no requirement to execute the full suite or all affected regressions after each commit.
 3. Continue related implementation. Do not routinely start full regression during development, manually or through automatic push/PR CI. Fix known failures before promotion; do not build dependent work on known broken contracts, weaken tests or hide blockers.
-4. Before acceptance, review the complete diff separately from implementation reasoning (independent reviewer/session where available; otherwise disclose self-review). Look for second owners, duplicated algorithms, dead paths, dependency violations, unnecessary abstractions, unapproved behaviour, test integrity and doc drift.
+4. Before acceptance, review the complete diff separately from implementation reasoning (independent reviewer/session where available; otherwise disclose self-review). Verify the source-discovery/reuse assessment against the actual diff and live consumers; challenge claims of necessity, look for second owners, duplicated algorithms, dead paths, dependency violations, unnecessary abstractions, unapproved behaviour, test integrity and doc drift.
 
 ## 4. Final verification — manual, before merge
 

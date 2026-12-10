@@ -80,6 +80,8 @@ If a PR touches multiple subsystems, run every relevant section separately for e
 
 ## Mandatory implementation gate (all agents and contributors)
 
+- [ ] Was the [source-discovery and reuse gate](implementation-workflow.md#source-discovery-and-reuse-gate) completed before design and checked again against the actual diff, with concrete source/symbol references, live entrypoints, plausible alternatives, reuse decisions, justified gaps and explicit unknowns? **(must be YES for applicable work)**
+
 - [ ] Was the root cause identified and the current baseline recorded? **(must be YES)**
 - [ ] Were architecture and interaction contracts checked, with the smallest correct change and regression coverage? **(must be YES)**
 - [ ] Was the [behavioural preservation gate](implementation-workflow.md#behavioural-preservation-gate-owner-approved-2026-12-01) completed, including the pre-edit impact matrix and final production/test diff review, for every affected contract? **(must be YES before publishing a runtime candidate)**
