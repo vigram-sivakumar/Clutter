@@ -71,7 +71,7 @@ export function semanticBlockPaint(): Extension {
       class: 'cm-semantic-block-layer',
       markers,
       update(update) {
-        return update.selectionSet || update.docChanged || update.viewportChanged ||
+        return update.selectionSet || update.docChanged || update.viewportChanged || update.geometryChanged ||
           (inSemanticBlockMode(update.state) && update.transactions.length > 0) ||
           update.startState.field(semanticBlockMode, false) !== update.state.field(semanticBlockMode, false) ||
           syntaxTree(update.startState) !== syntaxTree(update.state);
