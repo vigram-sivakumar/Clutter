@@ -422,6 +422,10 @@ export function planSemanticBlockOperation(
   if (state.readOnly || !inSemanticBlockMode(state)) return null;
   const selected = selectedSemanticBlocks(state);
   if (!selected?.length) return null;
+  // Deleting/cutting only the mandatory trailing line must not create
+  // a same-source history event or remove the only editable affordance.
+  if (operation === 'delete' && selected.length === 1 &&
+      requiredTerminalEditableLine(state) === selected[0]) return null;
   const logical = planTableBoundaryOperation(state, operation);
   if (logical !== undefined) return logical;
   if (operation === 'moveUp' || operation === 'moveDown') return planMove(state, operation === 'moveUp' ? -1 : 1);
