@@ -50,9 +50,10 @@ export const semanticBlockHistory = [
     if (tr.isUserEvent('undo') || tr.isUserEvent('redo')) {
       const recorded = tr.effects.find(effect => effect.is(semanticSelectionTransition));
       if (!recorded?.is(semanticSelectionTransition)) return [];
-      const { before, after, beforeProof, afterProof } = recorded.value;
+      const { before, after, beforeProof, afterProof, beforeInvalidated, afterInvalidated } = recorded.value;
       return [semanticSelectionTransition.of({ before: after, after: before,
-        beforeProof: afterProof, afterProof: beforeProof })];
+        beforeProof: afterProof, afterProof: beforeProof,
+        beforeInvalidated: afterInvalidated, afterInvalidated: beforeInvalidated })];
     }
     if (!tr.docChanged || tr.annotation(Transaction.addToHistory) === false) return [];
     const before = inSemanticBlockMode(tr.startState) ? tr.startState.selection : null;
@@ -69,7 +70,7 @@ export const semanticBlockHistory = [
         (!tr.isUserEvent('undo') && !tr.isUserEvent('redo'))) return;
     const recorded = tr.effects.find(effect => effect.is(semanticSelectionTransition));
     if (!recorded?.is(semanticSelectionTransition)) {
-      // An external rebase can discard the semantic record. Do not
+      // Older or unrelated history may have no semantic record. Do not
       // manufacture new intent from a native history range. If replay
       // began in semantic mode, neutralize a concealed/invalid caret.
       if (tr.docChanged && inSemanticBlockMode(tr.startState) &&
@@ -77,7 +78,11 @@ export const semanticBlockHistory = [
             !safeTextPosition(update.state, update.state.selection.main.head))) clearInvalidReplay(update.view);
       return;
     }
-    const { after, afterProof } = recorded.value;
+    const { after, afterProof, afterInvalidated } = recorded.value;
+    if (afterInvalidated) {
+      clearInvalidReplay(update.view);
+      return;
+    }
     // Undo/redo bypasses filters. Re-admit the exact recorded selection
     // without scrolling, focusing a widget, or appending a history step.
     if (after && replaySelection(update.state, after, afterProof)) {

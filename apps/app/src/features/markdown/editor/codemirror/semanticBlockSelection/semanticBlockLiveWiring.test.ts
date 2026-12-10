@@ -3221,6 +3221,19 @@ describe('single semantic history owner', () => {
     expect(inSemanticBlockMode(view.state)).toBe(false);
     expect(view.plugin(tableCellEditor)?.nested).toBeNull();
   });
+  it('retains only root ownership and invalidation flags when semantic history is rebased', () => {
+    const state = EditorState.create({ doc: 'One\n\nTwo' });
+    const selection = EditorSelection.single(0, 3);
+    const effect = semanticSelectionTransition.of({ before: selection, after: null,
+      beforeProof: [{ from: 0, to: 3, kind: 'Paragraph', source: 'One' }] });
+    const changes = state.changes({ from: 0, insert: 'Updated ' });
+    const mapped = StateEffect.mapEffects([effect], changes)[0];
+    expect(mapped?.is(semanticSelectionTransition)).toBe(true);
+    expect(mapped?.value).toEqual({ before: null, after: null,
+      beforeInvalidated: true, afterInvalidated: false });
+    const remapped = StateEffect.mapEffects([mapped!], changes)[0];
+    expect(remapped?.value).toEqual(mapped?.value);
+  });
   it('keeps document undo available but discards semantic replay after a history rebase', () => {
     const view = mount('One\n\nTwo\n\nThree');
     expect(applySemanticSelection(view, semanticBlockSpan(view.state, 5, 5))).toBe(true);
@@ -3234,6 +3247,8 @@ describe('single semantic history owner', () => {
     expect(redo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(duplicated.replace('Three', 'Updated'));
     expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(view.plugin(tableCellEditor)?.nested).toBeNull();
   });
   it('retains history effects across exact-document session restore without restoring active block paint', () => {
     const view = mount('One\n\nTwo');
