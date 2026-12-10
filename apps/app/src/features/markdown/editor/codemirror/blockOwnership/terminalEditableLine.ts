@@ -70,3 +70,19 @@ export function planTerminalEditableLine(state: EditorState, changes: ChangeSet)
       })) return null;
   return { changes: composed, preview: repaired, addedTrailingLine: true };
 }
+
+/** Legacy files acquire the missing line when an explicit in-place
+ * mutation touches their terminal atomic owner, not on open, passive
+ * presentation, unrelated text formatting or a no-op. Undefined is
+ * outside this migration; null is a refused source repair. */
+export function planTerminalOwnerEdit(state: EditorState, changes: ChangeSet) {
+  if (state.readOnly || changes.empty || !ensureSyntaxTree(state, state.doc.length, 100)) return undefined;
+  const roles = sourceBoundaryRoles(state);
+  const last = roles?.raw[roles.raw.length - 1];
+  if (!last || !isTerminalAtomicKind(last.kind)) return undefined;
+  let touches = false;
+  changes.iterChangedRanges((from, to) => {
+    if (from >= last.from && to <= last.to) touches = true;
+  });
+  return touches ? planTerminalEditableLine(state, changes) : undefined;
+}
