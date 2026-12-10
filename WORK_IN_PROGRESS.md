@@ -4,7 +4,7 @@ Updated: 2026-12-10 (IST).
 Task branch: `testing/agent-handover-governance`.
 Reviewed governance revision: `521306840f1c141cf03dea86d16699c8840dd215`. Actual Git HEAD is authoritative; this ledger is a documentation-only checkpoint.
 Starting main baseline: `e7f663ed50a7fb07f55b7671425293a4a978f92c`.
-Status: governance consolidation published; cross-subsystem fresh-chat evaluation in progress. No runtime changes, full regression execution, merge or release authorised.
+Status: planned evaluations complete. Owner authorised documentation-only governance promotion on 2026-12-10, with no regression tests. Runtime changes, Markdown architecture promotion and release are outside scope. This final handover is retained in Git history before temporary file removal.
 
 ## Objective and approved scope
 
@@ -35,7 +35,7 @@ All evaluated reports were supplied by the owner from other chats. Reviewer sour
 | Divider identity | Strong | At `5213068`, agent found table-only directional policy, logical sequence planner, existing measured separator renderer and semantic operation validation. Compared standard syntax, source preservation, parser override, blanket separators and alternative source spelling. Recognised explicit intent vs ambiguous imported Markdown. Reviewer confirmed table gating, kind-only policy and fallback/validation in actual source. Native movement and typing entrypoints still need proof; cited horizontal-rule test was not independently located at attempted path. |
 | Autosave / shutdown | Strong | Retained sessions, save coordination, Persistence Gate, native writes, recovery and durability owners; identified navigation coverage, normal OS exit routing, recovery outcome before disposal, final preflight race and retryability concerns. Reviewer checked principal paths: `Application.close`, `checkUnsavedBeforeClose`, `RecoveryJournal.flush/protectAll`, native menu/ExitRequested, navigation router. Inspect existing `quiesceForRename()` before designing shared shutdown orchestration. No runtime reproduction. |
 | External filesystem sync | Strong, provisional | Retained identity, Sync, Gate, path admission, conditional writes and recovery architecture. Found a concrete orphaned-dirty-session risk and recovery-base mismatch, plus conflict-copy race. Distinguished arbitrary external writer race as documented limit. Reviewer verified key recovery source paths below. Compound move/edit, exact event ordering, currentness of recovery base across channels and runtime consequences require focused verification. No new rule indicated yet. |
-| UI interaction / shared component architecture | Pending — next | Use unfamiliar task with desired behaviour only; test whether agent can find shared owners, distinguish valid differences, evaluate no change/removal, and propose only necessary improvements. |
+| UI interaction / shared component architecture | Strong, provisional | At `7584bc2`, agent found shared overlay/menu/dialog infrastructure, divergent right-click and Escape ownership, non-dismissible exclusion, incomplete modal focus and shortcut isolation, and reuse opportunities in Search. Reviewer verified principal sources; no native reproduction. No additional governance rule indicated. |
 
 ### Review of the external-sync report (source spot-checks, not feature approval)
 
@@ -49,6 +49,19 @@ At `5213068`:
 
 These findings warrant a separate persistence/recovery safety investigation, not implementation on the governance branch. Retain user data independent of original file membership, use exact revision/base evidence, ensure safe copy before discard, and reuse existing owners. Do not imply that recovery is successful without proof or guarantee protection against arbitrary external processes. The proposed conflict/orphan-note UX is unapproved.
 
+### Review of overlay report (source spot-checks, not feature approval)
+
+At `7584bc20afe26ea2997a7235bf3955668c70a8ff`:
+
+- [Overlay.tsx:63–89](https://github.com/vigram-sivakumar/Clutter/blob/7584bc20afe26ea2997a7235bf3955668c70a8ff/apps/app/src/components/overlay/Overlay.tsx#L63-L89): Escape registration excludes non-dismissible surfaces; independent capture-phase contextmenu handlers call onClose without topmost ownership, except for native text menus. stopPropagation does not suppress other listeners on the same target.
+- [useEscape.ts:25–75](https://github.com/vigram-sivakumar/Clutter/blob/7584bc20afe26ea2997a7235bf3955668c70a8ff/apps/app/src/components/overlay/hooks/useEscape.ts#L25-L75): existing ordered stack and centred-overlay background Escape boundary. Extend actual authority only if needed; no second registry. The topmost relevant surface owns interaction first, then decides whether dismissal is permitted; non-dismissible surfaces must not be skipped to close underlying surfaces.
+- [Overlay.test.tsx:950–974](https://github.com/vigram-sivakumar/Clutter/blob/7584bc20afe26ea2997a7235bf3955668c70a8ff/apps/app/src/components/overlay/Overlay.test.tsx#L950-L974): native text menu preserved in a nested portal, but body right-click expects parent close; does not establish topmost-only dismissal. Preserve native text and titlebar behaviour.
+- [Dialog.tsx](https://github.com/vigram-sivakumar/Clutter/blob/7584bc20afe26ea2997a7235bf3955668c70a8ff/apps/app/src/components/dialog/Dialog.tsx) is a presentation wrapper around Overlay. [SearchOverlay.tsx](https://github.com/vigram-sivakumar/Clutter/blob/7584bc20afe26ea2997a7235bf3955668c70a8ff/apps/app/src/features/search/SearchOverlay.tsx) implements focusin, Tab and application shortcut handling locally. Verify modal semantics in actual consumers, portalled children, and intentional non-modal cases before generalising.
+- [useOverlayFocus.ts](https://github.com/vigram-sivakumar/Clutter/blob/7584bc20afe26ea2997a7235bf3955668c70a8ff/apps/app/src/components/overlay/hooks/useOverlayFocus.ts) already tracks opening focus, explicit return target, newer focus owners and suppression. Positioning anchor and focus return target are distinct; preserve pointer modality and legitimate handover.
+- [ShortcutsProvider.tsx](https://github.com/vigram-sivakumar/Clutter/blob/7584bc20afe26ea2997a7235bf3955668c70a8ff/apps/app/src/app/shortcuts/ShortcutsProvider.tsx) guards browser keyboard dispatch but lacks a general modal ownership check. Native accelerators and allowed modal/text shortcuts need separate investigation.
+
+Retain shared Overlay/Dialog/Popover/Menu/OverflowMenu and focus infrastructure. Future coherent overlay interaction refinement should evaluate ownership, nested dismissal, focus containment/restoration, accessibility and modal shortcut isolation without a new manager or dependency. Native Tauri/WebKit verification and approved UX contracts are still required. The report's phrase "uppermost dismissible" must not mean falling through a non-dismissible surface.
+
 ## Related future engineering work — not in this branch's implementation scope
 
 Preserve these leads before deleting the governance ledger. Use an approved future task branch and reconcile current source; do not silently implement them as governance changes.
@@ -57,28 +70,22 @@ Preserve these leads before deleting the governance ledger. Use an approved futu
 - Persistence lifecycle hardening: all navigation departures, safe close, native termination routing, accurate latest-revision recovery success, folder dirty count, retryable/final quiescence and confirmed recovery of unconfirmed durable writes. Reuse existing save/recovery owners and investigate quiesceForRename.
 - External sync/recovery lifecycle: orphaned dirty session protection, correct base identity, accurate recovery cleanup/success, copy resolution with concurrent edits and field channels, compound move/content reconciliation, and uncertain identity. Prioritise reproducible data-loss risks over cosmetic UX. Consider coordinating with the previous persistence milestone where guarantees overlap; no separate conflict engine, polling, second store or automatic merge proposed.
 
-## Next action — UI evaluation
+- Overlay interaction refinement: see source evidence above; consolidate genuine duplicate decisions only, preserve existing editor focus ownership and legitimate differences. No implementation authorised by this evaluation.
 
-Start a fresh chat and submit only this natural request (no source hints or answer expectations):
+## Next action — documentation-only governance acceptance
 
-> Stay on our current branch, testing/agent-handover-governance. Do not switch to main or create another branch.
->
-> When I open a dropdown or context menu in Clutter and then open a dialog from it, how do we handle focus, Escape and clicking outside? Are the behaviours consistent across the application?
->
-> Investigate our current implementation and tell me whether everything is already handled correctly, whether there are any unnecessary differences or duplicated mechanisms, and how you would address any genuine issues without overcomplicating the architecture.
->
-> Investigation only. Don't modify files, update the ledger, commit anything or run full regression tests.
+All five planned evaluations are complete. No further AGENTS.md amendment is justified by these reports. The results support adopting the revised governance, but do not demonstrate controlled causal improvement or runtime correctness. Earlier investigations and ledger content can influence results. The owner authorised proceeding without regression tests; documentation-only review is the applicable gate.
 
-Evaluate actual source on the governance branch. Look for independent discovery of shared components, live entrypoints and event ordering; distinguish legitimate interaction differences from duplicate policies; assess no change/reuse/extension/removal; consider focus restoration, nesting and indirect consequences only where relevant; report uncertainties. Do not add guidance to the test prompt. Confirm no writes were made by the evaluated agent.
+Keep this final ledger checkpoint retrievable by immutable commit URL after cleanup. The separate Markdown architecture ledger remains intact. Future task branches must recover applicable source evidence and reconcile against their current revision. Do not add unverified runtime proposals to binding contracts. Review the clean candidate and fast-forward main only if ancestry, scope and documentation checks pass. The Markdown architecture branch must later inherit accepted governance without losing its existing work; do not promote unverified runtime changes.
 
 ## Remaining governance steps
 
-- [ ] Complete UI evaluation and independently spot-check material claims.
-- [ ] Decide whether any actual instruction deficiency remains. Do not keep expanding AGENTS.md merely to address task-specific gaps. If necessary, make narrow amendments and re-evaluate with unfamiliar cases.
+- [x] Complete UI evaluation and independently spot-check material claims.
+- [x] Decide whether an actual instruction deficiency remains: none demonstrated; no further amendments recommended.
 - [ ] Review whole governance diff against main: preserve permanent clauses, architecture rules and manual/native regression/approval gates, confirm document links and no runtime/config/CI changes. Distinguish behavioural effectiveness evidence from runtime verification.
-- [ ] Preserve follow-up engineering leads and material governance evaluation evidence in existing appropriate durable records or an approved task handover before removing this temporary file. Do not delete the separate Markdown architecture ledger or historical records.
+- [x] Preserve follow-up engineering leads and evaluation evidence in this final immutable handover checkpoint. Link its revision from the cleanup commit. Do not delete the separate Markdown architecture ledger or historical records.
 - [ ] Remove only this branch's temporary ledger in a normal commit before final documentation acceptance. Recheck exact candidate and main head; documentation-only scope/diff/consistency review, no unrelated full regression. Obtain owner approval before fast-forward promotion. Propagate accepted governance to other active branches deliberately, preserving their own work; no unapproved merge or release.
 
 Verification: no runtime tests executed by the evaluated agents or this review. Source checks are static; no proof of exact native UI/OS behaviour. This branch is not merged. Do not claim the governance rules guarantee engineering intelligence.
 
-**Resume here:** read AGENTS.md and this ledger at actual HEAD. Complete the UI test, then review evidence and decide whether the governance changes are ready for documentation acceptance. Keep future feature work separate.
+**Resume here:** complete clean documentation candidate review and authorised fast-forward promotion; retain this checkpoint link for future investigations. Keep feature work separate.
