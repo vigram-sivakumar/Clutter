@@ -100,7 +100,7 @@ export function PdfViewer({
   // changes" effect is needed. `zoomIn`/`zoomOut` (`stepZoomState`) always
   // transition it to `'manual'` and it never transitions back — see
   // `pdfZoom.ts`'s own `PdfZoomState` doc comment.
-  const [zoomState, setZoomState] = useState<PdfZoomState>(fitZoomState(1));
+  const [manualZoom, setManualZoom] = useState<PdfZoomState | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
 
   // The page's own natural width at scale 1 (`page.getViewport({ scale: 1
@@ -116,8 +116,8 @@ export function PdfViewer({
     setPageBaseWidth(null);
     if (state.status !== 'ready') return;
     let cancelled = false;
-    void state.doc.getPage(1).then((page) => {
-      if (cancelled) {
+    void Promise.resolve().then(() => cancelled ? null : state.doc.getPage(1)).then((page) => {
+      if (cancelled || !page) {
         return;
       }
       const width = page.getViewport({ scale: 1 }).width;
@@ -149,25 +149,19 @@ export function PdfViewer({
     return () => observer.disconnect();
   }, []);
 
-  // Recomputes the fit scale whenever either half of the calculation
-  // changes — but only while still in `'fit'` state; once the user has
-  // manually zoomed (`'manual'`), resize must never override their choice.
-  useEffect(() => {
-    setZoomState((current) => {
-      if (current.kind !== 'fit') {
-        return current;
-      }
-      return fitZoomState(computeFitScale(availableWidth, pageBaseWidth ?? 0));
-    });
-  }, [availableWidth, pageBaseWidth]);
+  // Fit is a projection of the two current measurements, not another
+  // state update. The first ready page uses the same scale as its toolbar.
+  // Only an explicit zoom choice is stored; resize cannot override it.
+  const fitScale = computeFitScale(availableWidth, pageBaseWidth ?? 0);
+  const zoomState = manualZoom ?? fitZoomState(fitScale);
 
   const zoomIn = useCallback(() => {
-    setZoomState((current) => stepZoomState(current, 'in'));
-  }, []);
+    setManualZoom((current) => stepZoomState(current ?? fitZoomState(fitScale), 'in'));
+  }, [fitScale]);
 
   const zoomOut = useCallback(() => {
-    setZoomState((current) => stepZoomState(current, 'out'));
-  }, []);
+    setManualZoom((current) => stepZoomState(current ?? fitZoomState(fitScale), 'out'));
+  }, [fitScale]);
 
   const goToPage = useCallback((pageNumber: number) => {
     const container = scrollRef.current;
