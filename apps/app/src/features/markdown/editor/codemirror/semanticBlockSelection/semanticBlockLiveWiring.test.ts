@@ -4172,6 +4172,45 @@ describe('terminal mutation scope and legacy source fidelity', () => {
 });
 
 
+describe('native history inverse orientation', () => {
+  it('stores the original five block proof on the undo destination and the native side on redo', () => {
+    const prefix = '![[Surviving]]\n';
+    const doc = prefix + 'T\n![[im]]\nT\n![[im]]\n';
+    const view = mount(doc);
+    const selection = EditorSelection.single(doc.length, prefix.length);
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    const proof = semanticHistoryProof(view.state, selection);
+    expect(proof?.map(member => member.kind)).toEqual(['Paragraph', 'Embed', 'Paragraph', 'Embed', 'BlankLine']);
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe(prefix);
+    for (let cycle = 0; cycle < 2; cycle++) {
+      expect(undo({ state: view.state, dispatch: tr => {
+        const record = tr.effects.find(effect => effect.is(semanticSelectionTransition));
+        expect(record?.is(semanticSelectionTransition)).toBe(true);
+        expect(record?.value.before).toBeNull();
+        expect(record?.value.after?.eq(selection)).toBe(true);
+        expect(record?.value.afterProof).toEqual(proof);
+        expect(semanticReplayIntent(tr).kind).toBe('semantic');
+        view.dispatch(tr);
+      } })).toBe(true);
+      expect(view.state.doc.toString()).toBe(doc);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(view.dom.dataset.semanticBlockPaint).toBe('semantic');
+      expect(redo({ state: view.state, dispatch: tr => {
+        const record = tr.effects.find(effect => effect.is(semanticSelectionTransition));
+        expect(record?.value.before?.eq(selection)).toBe(true);
+        expect(record?.value.after).toBeNull();
+        expect(record?.value.beforeProof).toEqual(proof);
+        expect(semanticReplayIntent(tr).kind).toBe('native');
+        view.dispatch(tr);
+      } })).toBe(true);
+      expect(view.state.doc.toString()).toBe(prefix);
+      expect(inSemanticBlockMode(view.state)).toBe(false);
+      expect(view.state.selection.main.empty).toBe(true);
+    }
+  });
+});
+
 describe('reported mixed paragraph and invalid embed undo paint', () => {
   it.each(['Backspace', 'Delete'])('retains semantic intent through %s, undo and the next focus turn', async key => {
     const doc = 'Before\n\nT\n![[im]]\n';
