@@ -1,4 +1,6 @@
-import { StateEffect, type EditorSelection, type Transaction } from '@codemirror/state';
+import { ensureSyntaxTree } from '@codemirror/language';
+import { StateEffect, type EditorSelection, type EditorState, type Transaction } from '@codemirror/state';
+import { selectedSemanticBlocks } from './semanticBlockRanges';
 
 export interface SemanticHistoryMember {
   readonly from: number;
@@ -34,4 +36,34 @@ export const semanticSelectionTransition = StateEffect.define<SemanticHistoryTra
 export function isSemanticHistoryReplay(tr: Transaction): boolean {
   return (tr.isUserEvent('undo') || tr.isUserEvent('redo')) &&
     tr.effects.some(effect => effect.is(semanticSelectionTransition));
+}
+
+/** The one proof contract for history capture, state admission and fallback
+ * re-admission. Compare canonical members against the restored source,
+ * not a coincidentally whole-looking native selection. */
+export function semanticHistoryProof(state: EditorState, selection: EditorSelection | null): readonly SemanticHistoryMember[] | undefined {
+  if (!selection || !ensureSyntaxTree(state, state.doc.length, 100)) return undefined;
+  return selectedSemanticBlocks(state, selection)?.map(unit => ({
+    ...unit, source: state.sliceDoc(unit.from, unit.to),
+  }));
+}
+
+export function matchesSemanticHistoryProof(state: EditorState, selection: EditorSelection,
+  expected: readonly SemanticHistoryMember[] | undefined): boolean {
+  if (!expected?.length || selection.ranges.some(range => range.from < 0 || range.to > state.doc.length)) return false;
+  const actual = semanticHistoryProof(state, selection);
+  return !!actual && actual.length === expected.length &&
+    actual.every((unit, i) => unit.from === expected[i]!.from && unit.to === expected[i]!.to &&
+      unit.kind === expected[i]!.kind && unit.source === expected[i]!.source);
+}
+
+/** Native replay already carries a selection. If it is exactly the proven
+ * semantic destination, admit it in the same state transition. Otherwise
+ * the existing view reconciliation owner may restore the exact ranges. */
+export function admitsNativeSemanticReplay(tr: Transaction): boolean {
+  const record = tr.effects.find(effect => effect.is(semanticSelectionTransition));
+  if (!record?.is(semanticSelectionTransition)) return false;
+  const { after, afterProof, afterInvalidated } = record.value;
+  return !afterInvalidated && !!after && tr.newSelection.eq(after) &&
+    matchesSemanticHistoryProof(tr.state, after, afterProof);
 }
