@@ -26,7 +26,7 @@ export function focusEditorBottom(view: EditorView, clientY: number): boolean {
       userEvent: 'input.editor.bottom',
       annotations: isolateHistory.of('full'),
       // Pointer placement must not invoke typing/keyboard clearance.
-      scrollIntoView: false;
+      scrollIntoView: false,
     });
     // Keep the normal editor filters and edit permission checks intact.
     // Never focus an unsafe hidden boundary if the insertion was refused.
