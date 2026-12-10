@@ -515,12 +515,11 @@ export class PdfEmbedWidget extends WidgetType {
         updateChrome();
       };
 
-      const requestedDoc = doc;
-      void Promise.resolve().then(() => {
-        if (!liveTarget() || suppressFitResize || token !== renderToken) return null;
-        return requestedDoc.getPage(pageNumber);
-      }).then((page) => {
-        if (!page || !liveTarget() || suppressFitResize || token !== renderToken) {
+      let pageRequest: ReturnType<PDFDocumentProxy['getPage']>;
+      try { pageRequest = doc.getPage(pageNumber); }
+      catch { failPage(); return; }
+      void pageRequest.then((page) => {
+        if (!liveTarget() || suppressFitResize || token !== renderToken) {
           return;
         }
         // Computed fresh from *this* page's own natural width — a PDF's
