@@ -5,6 +5,7 @@ import { dispatchEditorTransaction } from '../editorTransactionAdmission';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
+import { planTerminalOwnerEdit } from '../blockOwnership/terminalEditableLine';
 import { inSemanticBlockMode, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { createOwnedBlockMutationTransaction } from '../semanticBlockSelection/ownedBlockTransaction';
 import { planTargetedBlockRemoval } from '../semanticBlockSelection/targetedBlockRemoval';
@@ -28,12 +29,22 @@ export function validatedRootEdit(
   provenance?: Annotation<unknown>
 ): Transaction {
   if (state.readOnly) throw new TableEngineError('Read-only document');
+  const original = state.changes(changes);
+  if (original.apply(state.doc).toString() !== expectedDocument) throw new TableEngineError('Table source plan disagrees with expected document');
+  // A legacy terminal table acquires its line on an actual table edit.
+  // Creation, deletion and exit already own their exact boundary plans.
+  // Child IME composition must never add unrelated source during typing.
+  const terminal = state.field(semanticBlockMode, false) !== undefined &&
+      !userEvent.startsWith('input.type.compose') &&
+      (userEvent === 'input.table' || userEvent === 'input.type' || userEvent === 'input.type.lineBreak')
+    ? planTerminalOwnerEdit(state, original) : undefined;
+  if (terminal === null) throw new TableEngineError('Table terminal line repair refused');
   const tr = state.update({
-    changes, userEvent, ...placement,
+    changes: terminal?.changes ?? original, userEvent, ...placement,
     annotations: [...(isolated ? [isolateHistory.of('full')] : []), ...(provenance ? [provenance] : [])],
     effects: effect,
   });
-  if (tr.newDoc.toString() !== expectedDocument || tr.annotation(Transaction.userEvent) !== userEvent ||
+  if (tr.newDoc.toString() !== (terminal?.preview.doc.toString() ?? expectedDocument) || tr.annotation(Transaction.userEvent) !== userEvent ||
     tr.annotation(Transaction.addToHistory) === false || (isolated && tr.annotation(isolateHistory) !== 'full') ||
     (effect !== undefined && !tr.effects.includes(effect)) ||
     (provenance !== undefined && tr.annotation(provenance.type) !== provenance.value)) {
