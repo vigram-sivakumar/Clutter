@@ -1,41 +1,18 @@
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree } from '@codemirror/language';
 import type { ChangeSet, EditorState } from '@codemirror/state';
-import { sourceBoundaryRoles, type SemanticBlockRange } from './sourceBlockPartition';
+import { sourceBoundaryRoles, isTerminalAtomicKind, openTerminalFenceFrom, type SemanticBlockRange } from './sourceBlockPartition';
+export { isTerminalAtomicKind, openTerminalFenceFrom } from './sourceBlockPartition';
 
-const atomicKinds = new Set(['Embed', 'Image', 'Table', 'FencedCode']);
-
-export function isTerminalAtomicKind(kind: string): boolean {
-  return atomicKinds.has(kind);
-}
-
-/** A newline inside an unfinished fence is code, not a root text line.
- * Never close a user's fence just to make an editable destination. */
-export function openTerminalFenceFrom(state: EditorState): number | null {
-  const last = syntaxTree(state).topNode.lastChild;
-  return last?.name === 'FencedCode' && last.getChildren('CodeMark').length < 2
-    ? last.from : null;
-}
-
-/** The sole blank after a terminal atom is an editing affordance, not a
- * table separator. Additional user blanks remain independent members.
- * Whitespace-only lines also count; do not strip their original bytes. */
+/** The partition is the sole authority for the reserved writing line. */
 export function requiredTerminalEditableLine(state: EditorState): SemanticBlockRange | null {
-  const roles = sourceBoundaryRoles(state);
-  if (!roles || roles.raw.length < 2) return null;
-  const last = roles.raw[roles.raw.length - 1]!;
-  const previous = roles.raw[roles.raw.length - 2]!;
-  return last.kind === 'BlankLine' && !roles.structural.has(last) &&
-    isTerminalAtomicKind(previous.kind) && openTerminalFenceFrom(state) === null ? last : null;
+  return sourceBoundaryRoles(state)?.terminal ?? null;
 }
 
-/** Moving the sole EOF affordance into the interior and immediately
- * recreating it would manufacture a new blank on every repeated move.
- * Refuse that swap; never silently drop or relocate an intentional blank. */
+/** The writing affordance is not an ordinary movable neighbour. Keep
+ * it at the end of a content reorder, even when extra blanks exist. */
 export function displacesRequiredTerminalLine(state: EditorState, desired: readonly SemanticBlockRange[]): boolean {
   const required = requiredTerminalEditableLine(state);
-  const last = desired[desired.length - 1];
-  return !!required && !!last && isTerminalAtomicKind(last.kind) &&
-    desired.includes(required);
+  return !!required && desired.includes(required) && desired[desired.length - 1] !== required;
 }
 
 /** Source-only planner for explicit user mutations. The caller supplies
