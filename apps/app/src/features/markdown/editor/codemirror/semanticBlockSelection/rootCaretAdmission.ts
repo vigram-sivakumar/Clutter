@@ -4,16 +4,16 @@ import { EditorView } from '@codemirror/view';
 import { concealedMediaSources } from '../blockRangeSelection';
 import { embedObjectSelectionField } from '../embed/embedObjectSelection';
 import { tableDeletionSelectionField } from '../table/tableDeletionSelection';
-import { tableAtCaret } from '../table/tableRootSelectionSnap';
+import { snapStructuralSeparatorPosition, tableAtCaret } from '../table/tableRootSelectionSnap';
 import { isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
 import { inSemanticBlockMode, nearestSemanticTextEdge, semanticBlockMode } from './semanticBlockMode';
 
 /** A native text caret is different from the root position parked while
  * a table/grid, exact-object selection or semantic block selection owns
  * interaction. Only the editable, selectable root uses this admission. */
-function ordinaryRootCaret(state: EditorState): boolean {
+function ordinaryRootSelection(state: EditorState): boolean {
   return !state.readOnly && state.field(semanticBlockMode, false) !== undefined &&
-    !inSemanticBlockMode(state) && state.selection.ranges.some(range => range.empty) &&
+    !inSemanticBlockMode(state) &&
     state.field(embedObjectSelectionField, false) == null &&
     state.field(tableDeletionSelectionField, false) == null;
 }
@@ -33,8 +33,8 @@ export function obstructedRootTextCaret(state: EditorState, position: number): b
     !isStructuralSeparatorAt(state, position);
 }
 
-/** Plan every obstructed collapsed range. Keep all ordinary text ranges
- * byte-for-byte, including direction and the original main range.
+/** Plan every obstructed collapsed or partial native range. Preserve
+ * unaffected ranges, direction and original main range.
  * Table focus owns single-caret parking; multi-caret root editing cannot
  * use a parked table/structural position as one of its text targets. */
 function obstructedRange(state: EditorState, position: number, multiple: boolean): boolean {
@@ -42,13 +42,63 @@ function obstructedRange(state: EditorState, position: number, multiple: boolean
     (multiple && (!!tableAtCaret(state, position) || isStructuralSeparatorAt(state, position)));
 }
 
+/** Nonempty native selections may cover a whole concealed occurrence,
+ * but not end inside its hidden bytes. For passive visibility/source
+ * changes trim only the partially covered portion, never widen a native
+ * range into a new block selection. Exact object and fold boundaries
+ * remain legal native range endpoints. */
+function nativeEndpoint(state: EditorState, position: number, inward: -1 | 1): number {
+  let result = position;
+  for (let n = 0; n < 50; n++) {
+    const before = result;
+    const hidden = concealedMediaSources(state, result, result);
+    for (const source of hidden) {
+      if (source.from < result && result < source.to) result = inward > 0 ? source.to : source.from;
+    }
+    const table = tableAtCaret(state, result);
+    if (table && table.from < result && result < table.to) result = inward > 0 ? table.to : table.from;
+    foldedRanges(state).between(result, result, (from, to) => {
+      if (from < result && result < to) result = inward > 0 ? to : from;
+    });
+    if (isStructuralSeparatorAt(state, result)) {
+      result = snapStructuralSeparatorPosition(state, result, inward);
+    }
+    if (result === before) break;
+  }
+  return result;
+}
+
+function hasPartialNativeEndpoint(state: EditorState, from: number, to: number): boolean {
+  return nativeEndpoint(state, from, 1) !== from || nativeEndpoint(state, to, -1) !== to;
+}
+
+function needsRootSelectionRepair(state: EditorState): boolean {
+  if (!ordinaryRootSelection(state)) return false;
+  return state.selection.ranges.some(range => range.empty
+    ? obstructedRange(state, range.head, state.selection.ranges.length > 1)
+    : hasPartialNativeEndpoint(state, range.from, range.to));
+}
+
 export function planRootCaretRepair(state: EditorState): EditorSelection | null | undefined {
-  if (!ordinaryRootCaret(state)) return undefined;
+  if (!ordinaryRootSelection(state)) return undefined;
   const previous = state.selection;
   const multiple = previous.ranges.length > 1;
   let changed = false;
   const ranges = previous.ranges.map(range => {
-    if (!range.empty || !obstructedRange(state, range.head, multiple)) return range;
+    if (!range.empty) {
+      const from = nativeEndpoint(state, range.from, 1);
+      const to = nativeEndpoint(state, range.to, -1);
+      if (from === range.from && to === range.to) return range;
+      changed = true;
+      // A wholly concealed partial range has no remaining native text
+      // selection. Refuse rather than silently turning it into a caret
+      // or broadening it to the entire occurrence.
+      if (from >= to) return null;
+      return range.anchor < range.head
+        ? EditorSelection.range(from, to, range.goalColumn, range.bidiLevel ?? undefined)
+        : EditorSelection.range(to, from, range.goalColumn, range.bidiLevel ?? undefined);
+    }
+    if (!obstructedRange(state, range.head, multiple)) return range;
     changed = true;
     const position = nearestSemanticTextEdge(state, range.head);
     return position === null ? null : EditorSelection.cursor(position, range.assoc,
@@ -82,7 +132,7 @@ export function repairRootTextCaret(view: EditorView, requireFocus = true): bool
       selection, annotations: Transaction.addToHistory.of(false),
       userEvent: 'select.rootCaretRepair', scrollIntoView: false,
     });
-    if (ordinaryRootCaret(tr.state) && tr.newSelection.eq(selection) &&
+    if (ordinaryRootSelection(tr.state) && tr.newSelection.eq(selection) &&
         planRootCaretRepair(tr.state) === undefined) view.dispatch(tr);
   }
   if (view.root.activeElement === view.contentDOM &&
@@ -97,9 +147,7 @@ export function repairRootTextCaret(view: EditorView, requireFocus = true): bool
  * steal nested/overlay focus. This is not another document/history owner. */
 function scheduleRootCaretRepair(view: EditorView): void {
   const state = view.state;
-  if (view.root.activeElement !== view.contentDOM || !ordinaryRootCaret(state) ||
-      !state.selection.ranges.some(range => range.empty &&
-        obstructedRange(state, range.head, state.selection.ranges.length > 1))) return;
+  if (view.root.activeElement !== view.contentDOM || !needsRootSelectionRepair(state)) return;
   queueMicrotask(() => {
     if (view.dom.isConnected && view.state === state) repairRootTextCaret(view);
   });
