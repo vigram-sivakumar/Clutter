@@ -2,7 +2,7 @@ import { ensureSyntaxTree } from '@codemirror/language';
 import { invertedEffects } from '@codemirror/commands';
 import { findEmbedAt } from './embedEngagement';
 import type { EditorState, StateEffect } from '@codemirror/state';
-import { DEFAULT_IMAGE_UI_STATE, setImageUiState, getImageUiState, embedCompletionPresentation } from '../image/imageUiState';
+import { DEFAULT_IMAGE_UI_STATE, setImageUiState, getImageUiState, embedCompletionPresentation, validEmbedCompletionPresentation } from '../image/imageUiState';
 import { embedObjectSelectionField } from './embedObjectSelection';
 import { selectInsertedEmbeds, type EmbedObjectRange } from './embedSelectionIntent';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
@@ -44,7 +44,8 @@ export function insertedEmbedEffects(
  */
 export const embedCompletionHistory = invertedEffects.of(tr => {
   const effect = tr.effects.find(e => e.is(embedCompletionPresentation));
-  if (!effect || !effect.is(embedCompletionPresentation)) return [];
+  if (!effect || !effect.is(embedCompletionPresentation) ||
+      !validEmbedCompletionPresentation(tr.state, effect.value)) return [];
   const from = tr.changes.invertedDesc.mapPos(effect.value.from, -1);
   const node = findEmbedAt(tr.startState, from);
   if (!node || node.from !== from || !isStandaloneEmbed(tr.startState, node)) {
@@ -56,5 +57,5 @@ export const embedCompletionHistory = invertedEffects.of(tr => {
     unit.kind === 'Embed' && unit.from <= node.from && unit.to >= node.to);
   const mode = nativeSelected || (selected?.from === node.from && selected.to === node.to)
     ? 'selected' : ui.revealed ? 'revealed' : ui.pendingFirstLeave ? 'raw' : 'rest';
-  return [embedCompletionPresentation.of({ from: node.from, to: node.to, mode })];
+  return [embedCompletionPresentation.of({ from: node.from, to: node.to, mode, source: tr.startState.sliceDoc(node.from, node.to) })];
 });
