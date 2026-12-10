@@ -2493,7 +2493,8 @@ describe('table boundary Enter and deletion', () => {
     const doc = 'Before\n\n' + grid;
     const view = mount(doc);
     const at = 'Before\n'.length;
-    view.dispatch({ selection: { anchor: at } });
+    // Explicitly bypass admission to simulate a legacy parked caret.
+    view.dispatch({ selection: { anchor: at }, filter: false });
     expect(press(view, 'Enter')).toBe(true);
     expect(view.state.doc.toString()).toBe('Before\n\n\n' + grid);
     expect(view.state.selection.main.head).toBe(at);

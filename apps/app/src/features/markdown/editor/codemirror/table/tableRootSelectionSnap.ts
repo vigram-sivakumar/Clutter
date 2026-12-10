@@ -1,5 +1,7 @@
 import { EditorSelection, EditorState, type Extension } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
+import { ensureSyntaxTree } from '@codemirror/language';
+import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
 
 import { findEnclosingTable } from './tableGeometry';
 import { projectableTableSnapshot } from '../table-engine/tableModel';
@@ -119,9 +121,9 @@ import { projectableTableSnapshot } from '../table-engine/tableModel';
  * behavior; there is no "intended" cell to activate for an unintentional
  * selection landing.
  *
- * Only `tr.selection.main` — same simplification `tokenSelectionSnap`
- * already makes; nothing in this table feature supports multiple
- * selection ranges.
+ * Admit every root range, including mapped selections on newly reserved
+ * blank lines. Nonempty ranges can span separator bytes, but their
+ * endpoints cannot stop on a structural separator.
  *
  * **A non-collapsed range's endpoint is exempt from snapping when it sits
  * exactly at a table boundary (`pos === table.from` or `pos === table.to`),
@@ -154,64 +156,56 @@ import { projectableTableSnapshot } from '../table-engine/tableModel';
  * widget is not something this change has verified is safe to rely on.
  */
 export function tableRootSelectionSnap(): Extension {
-  return EditorState.transactionFilter.of((tr) => {
-    if (!tr.selection) {
-      return tr;
-    }
-
-    // Semantic multi-range selection must not bypass the table invariant
-    // on secondary ranges. Keep ordinary single/main-range behavior
-    // unchanged; the semantic caller rejects any altered proposal.
-    if ((tr.isUserEvent('select.semanticBlock') || tr.isUserEvent('input.semanticBlock') ||
-        tr.isUserEvent('undo') || tr.isUserEvent('redo')) && tr.selection.ranges.length > 1) {
-      const ranges = tr.selection.ranges.map(range => {
-        const anchor = snapPosition(tr.state, range.anchor, range.empty);
-        const head = snapPosition(tr.state, range.head, range.empty);
-        return anchor === range.anchor && head === range.head ? range : EditorSelection.range(anchor, head);
-      });
-      const selection = EditorSelection.create(ranges, tr.selection.mainIndex);
-      return selection.eq(tr.selection) ? tr : [tr, { selection, sequential: true }];
-    }
-
-    const range = tr.selection.main;
-    const collapsed = range.anchor === range.head;
-    // Pointer selection is block-atomic. If a drag ends within a widget,
-    // include its full source span, preserving the drag direction.
-    if (!tr.docChanged && !tr.startState.readOnly && tr.isUserEvent('select.pointer')) {
-      if (collapsed) {
-        // A point alone cannot distinguish a click on surrounding whitespace
-        // from a table hit. Never convert a collapsed pointer to a selection.
-        const table = tableAtCaret(tr.state, range.head);
-        if (table) {
-          const before = table.from > 0 ? table.from - 1 : null;
-          const after = table.to < tr.newDoc.length ? table.to + 1 : null;
-          const anchor = [range.head >= table.to ? after : before, range.head >= table.to ? before : after]
-            .find(pos => pos !== null && !tableAtCaret(tr.state, pos));
-          if (anchor !== undefined && anchor !== null) {
-            return [tr, { selection: EditorSelection.cursor(anchor), sequential: true }];
-          }
+  return EditorState.transactionFilter.of(tr => {
+    const selection = tr.newSelection;
+    const explicit = tr.selection !== undefined;
+    // A mapped caret may acquire a structural role after a source edit
+    // even if its producer did not specify a new selection.
+    if (!explicit && !selection.ranges.some(range =>
+      /^[ \t]*$/.test(tr.newDoc.lineAt(range.anchor).text) ||
+      /^[ \t]*$/.test(tr.newDoc.lineAt(range.head).text))) return tr;
+    const state = tr.state;
+    const pointer = explicit && !tr.docChanged && !tr.startState.readOnly &&
+      tr.isUserEvent('select.pointer');
+    const ranges = selection.ranges.map(range => {
+      let anchor = range.anchor, head = range.head;
+      if (range.empty) {
+        if (explicit) {
+          const table = pointer ? tableAtCaret(state, head) : null;
+          if (table) {
+            const before = adjacentNonStructuralLineEdge(state, table.from, -1);
+            const after = adjacentNonStructuralLineEdge(state, table.to, 1);
+            const preferred = head >= table.to ? [after, before] : [before, after];
+            const target = preferred.find(pos => pos !== null && !tableAtCaret(state, pos));
+            head = target ?? snapPosition(state, head, true);
+          } else head = snapPosition(state, head, true);
         }
-      } else {
-        const lower = tableAtCaret(tr.state, range.from);
-        const upper = tableAtCaret(tr.state, range.to);
+        head = snapStructuralSeparatorPosition(state, head);
+        return head === range.head ? range :
+          EditorSelection.cursor(head, range.assoc, range.bidiLevel ?? undefined, range.goalColumn);
+      }
+      if (pointer) {
+        const lower = tableAtCaret(state, range.from);
+        const upper = tableAtCaret(state, range.to);
         const from = lower && range.from > lower.from && range.from < lower.to ? lower.from : range.from;
         const to = upper && range.to > upper.from && range.to < upper.to ? upper.to : range.to;
-        if (from !== range.from || to !== range.to) {
-          return [tr, { selection: range.anchor > range.head ? EditorSelection.single(to, from) :
-            EditorSelection.single(from, to), sequential: true }];
-        }
+        [anchor, head] = range.anchor > range.head ? [to, from] : [from, to];
       }
-    }
-    const anchor = snapPosition(tr.state, range.anchor, collapsed);
-    const head = snapPosition(tr.state, range.head, collapsed);
-
-    if (anchor === range.anchor && head === range.head) {
-      return tr;
-    }
-
-    // Compose with the original transaction to retain history isolation,
-    // user-event identity, external-sync annotations and forwarded effects.
-    return [tr, { selection: EditorSelection.single(anchor, head), sequential: true }];
+      if (explicit) {
+        anchor = snapPosition(state, anchor, false);
+        head = snapPosition(state, head, false);
+      }
+      // Keep direction and selected bytes. Nonempty ranges may use
+      // exact table boundaries without drawing a caret there.
+      const forward = range.anchor < range.head;
+      anchor = snapStructuralSeparatorPosition(state, anchor, forward ? -1 : 1);
+      head = snapStructuralSeparatorPosition(state, head, forward ? 1 : -1);
+      if (anchor === range.anchor && head === range.head) return range;
+      return EditorSelection.range(anchor, head, range.goalColumn, range.bidiLevel ?? undefined);
+    });
+    if (ranges.every((range, index) => range === selection.ranges[index])) return tr;
+    // Compose with the original history, effects and scroll intent.
+    return [tr, { selection: EditorSelection.create(ranges, selection.mainIndex), sequential: true }];
   });
 }
 
@@ -247,6 +241,35 @@ export function tableAtCaret(state: EditorState, pos: number) {
     (pos > 0 ? findEnclosingTable(state, pos - 1) : null);
   const table = node ? projectableTableSnapshot(state.doc.toString(), node) : null;
   return table && pos >= table.from && pos <= table.to ? table : null;
+}
+
+/** Canonical separator admission. Zero-width blanks cannot be handled
+ * by atomic ranges. Only request bounded parse completion for whitespace
+ * candidates; an unavailable partition is never guessed. Nonempty ranges
+ * can use adjacent exact table boundaries. Carets instead walk across
+ * consecutive widgets to real text, or park at EOF for neutral focus.
+ */
+export function snapStructuralSeparatorPosition(state: EditorState, pos: number,
+  rangeDirection?: -1 | 1): number {
+  if (!/^[ \t]*$/.test(state.doc.lineAt(pos).text) ||
+      !ensureSyntaxTree(state, state.doc.length, 50) ||
+      !isStructuralSeparatorAt(state, pos)) return pos;
+  if (rangeDirection !== undefined) {
+    return adjacentNonStructuralLineEdge(state, pos, rangeDirection) ?? pos;
+  }
+  const candidate = (direction: -1 | 1): number | null => {
+    let edge = adjacentNonStructuralLineEdge(state, pos, direction);
+    while (edge !== null) {
+      const table = tableAtCaret(state, edge);
+      if (!table) return edge;
+      edge = adjacentNonStructuralLineEdge(state, direction < 0 ? table.from : table.to, direction);
+    }
+    return null;
+  };
+  const before = candidate(-1), after = candidate(1);
+  if (before === null) return after ?? state.doc.length;
+  if (after === null) return before;
+  return pos - before <= after - pos ? before : after;
 }
 
 function snapPosition(state: EditorState, pos: number, collapsed: boolean): number {

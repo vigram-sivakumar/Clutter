@@ -10,7 +10,7 @@ import type { GetHeadingSuggestions } from '../completionPopup/headingCompletion
 import type { GetTagSuggestions } from '../tag/tagSuggestion';
 import { inSemanticBlockMode, selectAtomicBlock, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { tableDeletionSelectionChanged, tableDeletionSelectionField } from '../table/tableDeletionSelection';
-import { tableAtCaret } from '../table/tableRootSelectionSnap';
+import { snapStructuralSeparatorPosition, tableAtCaret } from '../table/tableRootSelectionSnap';
 import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
 import type { PasteAssets } from '../paste/assetPaste';
 import { drawSelection, EditorView, keymap, tooltips, ViewPlugin } from '@codemirror/view';
@@ -140,8 +140,10 @@ export class TableCellEditor {
           this.root.root.activeElement !== this.root.contentDOM) return;
       const range = this.root.state.selection.main;
       if (!range.empty) return;
-      const table = tableAtCaret(this.root.state, range.head);
-      if (table) this.dismissTableSpace(table.from, range.head >= table.to);
+      const safe = snapStructuralSeparatorPosition(this.root.state, range.head);
+      if (safe !== range.head) this.root.dispatch({ selection: { anchor: safe }, scrollIntoView: false });
+      const table = tableAtCaret(this.root.state, this.root.state.selection.main.head);
+      if (table) this.dismissTableSpace(table.from, this.root.state.selection.main.head >= table.to);
     });
   };
 
