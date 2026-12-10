@@ -80,6 +80,8 @@ If a PR touches multiple subsystems, run every relevant section separately for e
 
 ## Mandatory implementation gate (all agents and contributors)
 
+- [ ] For ongoing multi-step work, was the [temporary handover ledger](implementation-workflow.md#temporary-handover-ledger) maintained at each material checkpoint and reconciled on resumption; before final acceptance, were lasting decisions/evidence retained in their permanent owners and the temporary ledger removed from the candidate? **(must be YES at the applicable stage)**
+
 - [ ] Was the [source-discovery and reuse gate](implementation-workflow.md#source-discovery-and-reuse-gate) completed before design and checked again against the actual diff, with concrete source/symbol references, live entrypoints, plausible alternatives, reuse decisions, justified gaps and explicit unknowns? **(must be YES for applicable work)**
 
 - [ ] Was the root cause identified and the current baseline recorded? **(must be YES)**

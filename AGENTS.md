@@ -33,10 +33,14 @@ Prefer **reuse → extend → consolidate → replace → create**.
 
 ## 3. Development checkpoints
 
-Use a dedicated `testing/<task>` branch from an accepted checkpoint. Keep a coherent scope and durable task/PR ledger with baseline, decisions, affected owners, tests and outstanding evidence. Do not mix unrelated work.
+Use a dedicated `testing/<task>` branch from an accepted checkpoint. Do not mix unrelated work.
+
+**Maintain a temporary handover ledger at the branch root: `WORK_IN_PROGRESS.md`.** Follow the [handover ledger lifecycle](docs/engineering/implementation-workflow.md#temporary-handover-ledger). Create it when a multi-step investigation, design discussion, implementation or milestone begins; update it with every material decision, checkpoint, blocker and scope change, without waiting for the owner to request a handover or the chat to reach its limit. Commit it with the related work (or as a docs-only checkpoint for discussion). Keep one current ledger per task/branch. On resuming, read it first after the repository instructions, verify the branch/HEAD and source evidence, and continue from the recorded next step. The ledger is not an authority over accepted contracts or actual code.
+
+Before the final merge, transfer lasting decisions, applicable contracts and required acceptance evidence to their existing permanent owners; remove the temporary ledger in a normal commit before the final gate. Keep the ledger during incomplete work; if a final gate fails, resume it and remove it again before acceptance. Do not delete permanent architectural documentation, decision logs, required historical records or tests. Do not rewrite Git history.
 
 1. For each step, review the actual diff and impact matrix; add or migrate regression coverage with the change. Preserve positive/negative assertions, real entrypoints, interactions and reversals.
-2. Commit logically coherent, source-reviewed checkpoints; report SHA, message, changes, decisions and outstanding checks. Unverified checkpoints are candidates, not accepted milestones. Focused type/build/architecture checks and targeted tests are permitted when useful; no requirement to execute the full suite or all affected regressions after each commit.
+2. Commit logically coherent, source-reviewed checkpoints with an updated handover ledger where required; report SHA, message, changes, decisions and outstanding checks. Unverified checkpoints are candidates, not accepted milestones. Focused type/build/architecture checks and targeted tests are permitted when useful; no requirement to execute the full suite or all affected regressions after each commit.
 3. Continue related implementation. Do not routinely start full regression during development, manually or through automatic push/PR CI. Fix known failures before promotion; do not build dependent work on known broken contracts, weaken tests or hide blockers.
 4. Before acceptance, review the complete diff separately from implementation reasoning (independent reviewer/session where available; otherwise disclose self-review). Verify the source-discovery/reuse assessment against the actual diff and live consumers; challenge claims of necessity, look for second owners, duplicated algorithms, dead paths, dependency violations, unnecessary abstractions, unapproved behaviour, test integrity and doc drift.
 
