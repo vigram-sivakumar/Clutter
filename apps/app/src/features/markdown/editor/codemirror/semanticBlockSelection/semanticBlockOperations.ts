@@ -236,7 +236,7 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
     }
   }
 
-  if (!nativeMove && (operation === 'moveUp' || operation === 'moveDown') &&
+  if ((operation === 'moveUp' || operation === 'moveDown') &&
       displacesRequiredTerminalLine(state, desired.map(record => record.unit))) return null;
   const plan = planLogicalBlockSequence(state, desired.map(record => record.unit));
   if (!plan?.change) return null;
@@ -311,7 +311,7 @@ function planTableBoundaryOperation(state: EditorState, operation: SemanticBlock
     ? planSemanticDeletionLanding(state, state.changes(change), Math.min(change.from, plan.expected.length))
     : undefined;
   if (deletionLanding === null) return null;
-  const terminal = selecting ? planTerminalEditableLine(state, state.changes(change)) : undefined;
+  const terminal = selecting || nativeMove ? planTerminalEditableLine(state, state.changes(change)) : undefined;
   if (terminal === null) return null;
   let selection = selecting
     ? EditorSelection.create(ranges, mainIndex)
