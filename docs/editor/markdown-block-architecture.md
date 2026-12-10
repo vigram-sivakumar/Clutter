@@ -402,3 +402,19 @@ Post-migration UI/Features internal extraction; frozen specification §12, workf
 ### Phase 6B implementation candidate
 
 Extracted list/task Enter and hard-break continuation into markdownListContinuationCommands.ts and list-marker/full-item deletion into markdownListDeletionCommands.ts. The three shared source helpers remain single implementations and are imported by deletion. All command bodies, existing public exports, root registration and ordering retained. Architecture assertions follow the relocated ownership and retain the original command-order checks. Main keymap 1554 to 99 lines; list continuation 997, list deletion 423. This is responsibility separation, not a claim of equivalent runtime verification or major net reduction. Existing behavioural tests unchanged. Phase 6C next: review remaining list/hard-break coupling, source-vs-rendering dependencies and root navigation/indentation contracts before closing keyboard phase. No local typecheck/tests or manual regression. Final batch gates remain pending.
+
+
+### Phase 6C — neutral list editing facts (pre-edit)
+
+Pinned candidate d541a8b510ce654ed499344e789eb1c26345d82a, main e87ed639a11fe9b897df3e6311dfd8db14cc6286. Automatic run 48580690021 in progress, no failed job reported at inspection. Previous run cancelled after both native and security jobs succeeded; portable completion not verified. No intermediate manual regression.
+
+The existing blockOwnership/listMarkerSource.ts already owns parsed marker facts, but getListMarkRange and firstSameLineListMark still live in listMarkerDecoration.ts, and shared listMarkAt, taskContentBoundaryAfter and isListContinuationLine live in the continuation command module. Move those exact pure functions (including the marker range type) into the existing source owner. Preserve getListMarkRange's includeTasks default and the explicit true used by firstSameLineListMark, bare marker refusal, same-line filtering, parser bias, task whitespace semantics, continuation indentation rules and quote/fence/code distinctions. Decoration imports the shared range resolver and retains firstSameLineListMark compatibility export. Migrate actual Enter, Backspace, indentation, list descendant, ordered marker creation and embed boundary source consumers to the neutral source owner. Existing listLineDecoration imports may also migrate if they are exclusively source facts. No change to rendering, DOM, history, selection or parser. The selection-dependent pending hard-break rules must NOT enter this stable source module; separate them in the next checkpoint.
+
+| Binding contract | Consumers | Preservation |
+|---|---|---|
+| list-item-contract §§6,8,15,19,20 and task/emoji amendments | marker, continuation and deletion commands | Identical functions and existing command chain; actual node/whitespace checks, same-line collapse, safe numbering, task checkbox boundary. Existing deep bullet, task, renumber, marker, emoji and continuation tests retained. |
+| Four-space indentation, descendant and embed ownership | markdownIndentContext, listItemDescendantRange, embedBlockBoundaries | Only import path changes; no Tab arithmetic, parser membership, protected source extent or embedding change. |
+| Marker presentation and caret association | listMarkerDecoration and listLineDecoration | Same range predicate and task exclusion, DOM paint and caret filters unchanged; preserve prior re-export contract. |
+| Architecture layering | blockOwnership/listMarkerSource | No view, mutation or selection state; update prior command-module dependency guard to neutral source, keep all existing behavioral assertions. |
+
+Post-migration internal UI/Features refactor, frozen specification §12, workflow §§2,7, ADR-034. No new source model, state, writer, public subsystem/facade, persistence/sync/session/platform/workspace/composition change. Source extraction and exact bodies reviewed; typecheck, affected and final full/native checks pending.
