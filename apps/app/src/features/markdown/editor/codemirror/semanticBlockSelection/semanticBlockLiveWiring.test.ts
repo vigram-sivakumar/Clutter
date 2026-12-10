@@ -4074,3 +4074,53 @@ describe('media presentation provenance during history replay', () => {
     expect(validEmbedCompletionPresentation(view.state, { ...value, source: '![[Other]]' })).toBe(true);
   });
 });
+
+describe('table history focus and visible root ownership', () => {
+  const grid = '| A | B |\n| --- | --- |\n| x | y |';
+  const source = '# Heading\n\n' + grid + '\n\nAfter';
+  const from = source.indexOf(grid), to = from + grid.length;
+  const effect = () => tableSelectionTransition.of({
+    before: null, after: { tableFrom: from, interaction: { kind: 'cell', cell: { row: 1, col: 1 } } },
+  });
+
+  it('restores a valid root grid bookmark without mounting a nested editor', () => {
+    const view = mount(source);
+    view.focus();
+    view.dispatch({ selection: { anchor: 0 }, effects: effect(), userEvent: 'undo', filter: false });
+    const controller = view.plugin(tableCellEditor)!;
+    controller.restoreHistory();
+    expect(controller.currentActiveCell(from)).toEqual({ row: 1, col: 1 });
+    expect(controller.nested).toBeNull();
+    expect(view.root.activeElement?.closest('.cm-editor')).toBe(view.dom);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+
+  it('does not acquire an unrelated control’s focus during table replay', () => {
+    const view = mount(source);
+    const button = document.createElement('button');
+    document.body.append(button);
+    fixtures.push(button);
+    button.focus();
+    view.dispatch({ selection: { anchor: 0 }, effects: effect(), userEvent: 'undo', filter: false });
+    const controller = view.plugin(tableCellEditor)!;
+    controller.restoreHistory();
+    expect(document.activeElement).toBe(button);
+    expect(controller.currentActiveCell(from)).toBeNull();
+    expect(controller.nested).toBeNull();
+  });
+
+  it('does not activate a folded table from a restored bookmark', () => {
+    const view = mount(source);
+    view.focus();
+    view.dispatch({ effects: foldEffect.of({ from: view.state.doc.line(1).to, to }) });
+    expect(intersectsSemanticFold(view.state, from, to)).toBe(true);
+    view.dispatch({ selection: { anchor: 0 }, effects: effect(), userEvent: 'undo', filter: false });
+    const controller = view.plugin(tableCellEditor)!;
+    controller.restoreHistory();
+    expect(controller.currentActiveCell(from)).toBeNull();
+    expect(controller.nested).toBeNull();
+    expect(intersectsSemanticFold(view.state, from, to)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+  });
+});
