@@ -244,3 +244,22 @@ describe('Snapshot capture admission', () => {
     }
   });
 });
+
+
+describe('snapshot PDF page failure admission', () => {
+  it('classifies an explicit page failure as failed, not a never-ending loading state', () => {
+    const host = document.createElement('div');
+    host.innerHTML = '<div class="cm-pdf-embed" data-pdf-page-failed="true"><div class="pdf-viewer__status">Unable to load PDF page</div></div>';
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'failed', reason: 'pdf-failed' });
+    const media = host.querySelector<HTMLElement>('.cm-pdf-embed')!;
+    media.hidden = true;
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'ready' });
+    media.hidden = false;
+    delete media.dataset.pdfPageFailed;
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'pending', reason: 'pdf-document' });
+    const canvas = document.createElement('canvas');
+    media.replaceChildren(canvas);
+    canvas.dataset.pdfPainted = 'true';
+    expect(inspectSnapshotMedia(host)).toEqual({ status: 'ready' });
+  });
+});

@@ -346,7 +346,9 @@ export class NoteEmbedWidget extends WidgetType {
      */
     readonly isNested: boolean = false,
     readonly failureReason: NoteEmbedFailureReason = 'unresolved',
-    readonly missingNote?: { readonly title: string; readonly getCreate?: () => (() => Promise<void>) | undefined }
+    readonly missingNote?: { readonly title: string; readonly getCreate?: () => (() => Promise<void>) | undefined },
+    /** Host mode affects the card's collapse affordance and visibility, not nested styling. */
+    readonly hostEditable?: boolean
   ) {
     super();
   }
@@ -385,6 +387,7 @@ export class NoteEmbedWidget extends WidgetType {
       this.pos !== other.pos ||
       this.to !== other.to ||
       this.isNested !== other.isNested ||
+      this.hostEditable !== other.hostEditable ||
       this.failureReason !== other.failureReason ||
       this.missingNote?.title !== other.missingNote?.title ||
       !!this.missingNote?.getCreate !== !!other.missingNote?.getCreate ||
@@ -546,7 +549,7 @@ export class NoteEmbedWidget extends WidgetType {
     // read-only page such as an archived note) has no collapse caret and is always expanded; its saved collapse
     // state is left untouched in the store, just not applied here. The flat nested look is a separate signal,
     // `this.isNested` (the `.cm-note-embed--nested` class), so a read-only page's embeds still get the card styling.
-    const nested = !view.state.facet(EditorView.editable);
+    const nested = !(this.hostEditable ?? (!view.state.readOnly && view.state.facet(EditorView.editable)));
     const collapsed = !nested && this.ui.collapsed;
     content.hidden = collapsed;
     container.classList.toggle('cm-note-embed--collapsed', collapsed);
@@ -660,6 +663,7 @@ export class NoteEmbedWidget extends WidgetType {
     collapseButton.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
+      if (view.state.readOnly || !view.state.facet(EditorView.editable)) return;
       const collapsing = !content.hidden;
       content.hidden = collapsing;
       container.classList.toggle('cm-note-embed--collapsed', collapsing);

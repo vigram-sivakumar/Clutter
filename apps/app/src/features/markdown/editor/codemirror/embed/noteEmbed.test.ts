@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EditorState, type Extension } from '@codemirror/state';
+import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { history, undo, redo, isolateHistory } from '@codemirror/commands';
 import { CompletionContext, completionStatus, currentCompletions, startCompletion, type CompletionResult } from '@codemirror/autocomplete';
@@ -2069,5 +2069,36 @@ describe('collapsed note presentation admission', () => {
     card.querySelector<HTMLButtonElement>('[aria-label="Expand note"]')!.click();
     expect(card.querySelector('.cm-editor')).not.toBeNull();
     expect(card.textContent).toContain('Body.');
+  });
+});
+
+
+describe('note embed host mode transitions', () => {
+  it('forces expansion in read-only mode and restores the saved collapse on return to edit mode', () => {
+    const mode = new Compartment();
+    const store = createInMemoryFoldStatePersistence();
+    const doc = '![[Parent]]';
+    const view = mountView(doc, resolverFor({
+      Parent: { status: 'resolved', pageId: 'parent', title: 'Parent', markdown: 'Body.', icon: 'note', emoji: null },
+    }), { extensions: [mode.of([EditorState.readOnly.of(false), EditorView.editable.of(true)])],
+      getFoldStateStore: () => store });
+    let card = view.dom.querySelector<HTMLElement>('.cm-note-embed')!;
+    const oldButton = card.querySelector<HTMLButtonElement>('[aria-label="Collapse note"]')!;
+    oldButton.click();
+    expect(card.querySelector<HTMLElement>('.cm-note-embed__content')!.hidden).toBe(true);
+    expect(store.getEmbedCollapse('test-host-page', 'parent')).toBe(true);
+    view.dispatch({ effects: mode.reconfigure([EditorState.readOnly.of(true), EditorView.editable.of(false)]) });
+    card = view.dom.querySelector<HTMLElement>('.cm-note-embed')!;
+    expect(card.querySelector('.cm-fold-toggle')).toBeNull();
+    expect(card.querySelector<HTMLElement>('.cm-note-embed__content')!.hidden).toBe(false);
+    expect(card.textContent).toContain('Body.');
+    oldButton.click();
+    expect(store.getEmbedCollapse('test-host-page', 'parent')).toBe(true);
+    view.dispatch({ effects: mode.reconfigure([EditorState.readOnly.of(false), EditorView.editable.of(true)]) });
+    card = view.dom.querySelector<HTMLElement>('.cm-note-embed')!;
+    expect(card.querySelector('[aria-label="Expand note"]')).not.toBeNull();
+    expect(card.querySelector<HTMLElement>('.cm-note-embed__content')!.hidden).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(store.getEmbedCollapse('test-host-page', 'parent')).toBe(true);
   });
 });

@@ -537,7 +537,10 @@ function buildDecorations(
                   getOnOpenNoteEmbedMenu ?? (() => undefined),
                   getFoldStateStore ?? (() => undefined),
                   hostPageId,
-                  ancestry.depth > 0
+                  ancestry.depth > 0,
+                  'unresolved',
+                  undefined,
+                  !view.state.readOnly && view.state.facet(EditorView.editable)
                 );
                 // Same reveal contract Image/PDF already establish: revealed
                 // keeps the raw `![[Note]]` text in place and inserts the
@@ -586,7 +589,8 @@ function buildDecorations(
                 hostPageId,
                 !!missingNote && ancestry.depth > 0,
                 ancestryCheck && !ancestryCheck.ok ? ancestryCheck.reason : 'unresolved',
-                missingNote
+                missingNote,
+                !view.state.readOnly && view.state.facet(EditorView.editable)
               );
               if (baseUi.revealed) {
                 ranges.push(...markerRanges);

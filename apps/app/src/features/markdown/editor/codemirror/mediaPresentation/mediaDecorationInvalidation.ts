@@ -1,5 +1,5 @@
 import { syntaxTree } from '@codemirror/language';
-import type { ViewUpdate } from '@codemirror/view';
+import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { pendingMediaSource } from '../blockRangeSelection';
 import { refreshInlinePresentation } from '../highlight/refreshEditorPresentation';
 import { getImageUiState, imageUiStateField } from '../image/imageUiState';
@@ -14,7 +14,8 @@ import { getImageUiState, imageUiStateField } from '../image/imageUiState';
 export function mediaDecorationInvalidation(update: ViewUpdate): string | null {
   if (update.docChanged) return 'document';
   if (update.viewportChanged) return 'viewport';
-  if (update.startState.readOnly !== update.state.readOnly) return 'mode';
+  if (update.startState.readOnly !== update.state.readOnly ||
+      update.startState.facet(EditorView.editable) !== update.state.facet(EditorView.editable)) return 'mode';
   if (update.transactions.some(tr => tr.effects.some(effect => effect.is(refreshInlinePresentation)))) return 'refresh';
   const ui = update.state.field(imageUiStateField);
   if (update.startState.field(imageUiStateField) !== ui) return 'media-ui';

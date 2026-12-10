@@ -492,6 +492,7 @@ export class PdfEmbedWidget extends WidgetType {
       }
       const token = ++renderToken;
       const pageNumber = currentPage;
+      delete container.dataset.pdfPageFailed;
       const failPage = () => {
         if (!liveTarget() || suppressFitResize || token !== renderToken) return;
         renderHandle?.cancel();
@@ -499,6 +500,7 @@ export class PdfEmbedWidget extends WidgetType {
         const error = document.createElement('div');
         error.classList.add('pdf-viewer__status');
         error.textContent = 'Unable to load PDF page';
+        container.dataset.pdfPageFailed = 'true';
         pageHost.replaceChildren(error);
         updateChrome();
       };
