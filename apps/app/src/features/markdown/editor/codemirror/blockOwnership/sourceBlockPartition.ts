@@ -146,3 +146,61 @@ export function blockIndexAt(blocks: readonly SemanticBlockRange[], pos: number)
   return -1;
 }
 
+
+/** A derived role of an existing source unit, not a new block kind or
+ * persisted record. Raw units stay intact for source coverage, validation
+ * and migration; logical consumers use the very same unit objects. */
+export interface SourceBoundaryRoles {
+  readonly raw: readonly SemanticBlockRange[];
+  readonly editable: readonly SemanticBlockRange[];
+  readonly structural: ReadonlySet<SemanticBlockRange>;
+}
+
+const boundaryRolesCache = new WeakMap<readonly SemanticBlockRange[], SourceBoundaryRoles>();
+
+/** One deterministic separator per interior blank run adjoining a root
+ * table. Use the blank nearest the table; when both neighbours are
+ * tables, use the first blank after the preceding table. Extra blanks
+ * are editable. No structural role at the document's edges or inside a
+ * protected unit. No source changes, caret dependency or forced parse.
+ *
+ * This is a classification API only until the coordinated projection
+ * and interaction migration consumes it. The existing raw partition
+ * must not silently change underneath its current consumers.
+ */
+export function sourceBoundaryRoles(state: EditorState): SourceBoundaryRoles | null {
+  const raw = semanticBlocks(state);
+  if (!raw) return null;
+  const cached = boundaryRolesCache.get(raw);
+  if (cached) return cached;
+  const structural = new Set<SemanticBlockRange>();
+  for (let i = 0; i < raw.length;) {
+    if (raw[i]!.kind !== 'BlankLine') {
+      i++;
+      continue;
+    }
+    const start = i;
+    while (i < raw.length && raw[i]!.kind === 'BlankLine') i++;
+    const before = raw[start - 1];
+    const after = raw[i];
+    if (!before || !after) continue;
+    if (before.kind === 'Table') structural.add(raw[start]!);
+    else if (after.kind === 'Table') structural.add(raw[i - 1]!);
+  }
+  const roles: SourceBoundaryRoles = {
+    raw,
+    editable: structural.size ? raw.filter(unit => !structural.has(unit)) : raw,
+    structural,
+  };
+  boundaryRolesCache.set(raw, roles);
+  return roles;
+}
+
+/** Resolve through the canonical raw source index. A zero-width blank
+ * has a valid source position too, distinct from both adjacent blocks. */
+export function isStructuralSeparatorAt(state: EditorState, position: number): boolean {
+  const roles = sourceBoundaryRoles(state);
+  if (!roles) return false;
+  const unit = roles.raw[blockIndexAt(roles.raw, position)];
+  return unit !== undefined && roles.structural.has(unit);
+}
