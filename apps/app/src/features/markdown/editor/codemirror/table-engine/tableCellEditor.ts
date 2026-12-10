@@ -141,7 +141,11 @@ export class TableCellEditor {
       if (revision !== this.focusRevision || !this.root.dom.isConnected || this.root.state.readOnly ||
           this.root.root.activeElement !== this.root.contentDOM) return;
       const range = this.root.state.selection.main;
-      if (inSemanticBlockMode(this.root.state) || !range.empty) return;
+      // The table-specific parking contract is for a single root caret.
+      // Multi-range repair is owned by the root selection admission;
+      // dispatching a single anchor here would discard the other ranges.
+      if (inSemanticBlockMode(this.root.state) || !range.empty ||
+          this.root.state.selection.ranges.length !== 1) return;
       const safe = snapStructuralSeparatorPosition(this.root.state, range.head);
       if (safe !== range.head) this.root.dispatch({ selection: { anchor: safe }, scrollIntoView: false });
       const table = tableAtCaret(this.root.state, this.root.state.selection.main.head);
