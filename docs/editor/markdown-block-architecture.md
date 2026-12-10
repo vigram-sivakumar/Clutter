@@ -3,7 +3,7 @@
 **Date:** 2026-12-10  
 **Branch:** testing/markdown-block-architecture  
 **Pinned main baseline:** e87ed639a11fe9b897df3e6311dfd8db14cc6286  
-**Status:** Phase 1 source inventory recorded; detailed consumer/contract crosswalk remains open. No runtime changes or acceptance claims.
+**Status:** Phases 1–10A implementation and source review complete. Owner explicitly directed promotion before final regression; runtime verification remains outstanding. See the final checkpoint below.
 
 ## Purpose and governance
 
@@ -620,3 +620,12 @@ Comparison with main e87ed639a11fe9b897df3e6311dfd8db14cc6286 through c8bd63f704
 ## Phase 10B — final acceptance checkpoint (not executed)
 
 The next step is the owner-requested merge-preparation verification batch on the exact final testing branch head, not more architecture features. From a clean committed checkout and supported Node/npm, install locked dependencies using the documented `npm ci` setup; from repository root use `npm run verify:portable` (full unfiltered Vitest, architecture gates, portable tooling/build), and on macOS `npm run verify:native` (locked native suite; not duplicate Vitest). Check actual command outcomes, exact SHA, all dependency/advisory evidence and existing ignored-test inventory. Confirm applicable native WKWebView interactions: source/selection/history and read-only transitions, table cells and structural blank edges, root/nested embed reveal/resize/focus, marquee/geometry/scroll and folding, keyboard delivery/IME and clipboard. Use existing automation/manual acceptance runbooks and isolated disposable fixtures; no new release or packaging request. Fix known failures before promotion, rerun applicable verification on changed runtime. No acceptance by source review, old candidate result or cancellation. Confirm main has not diverged; fast-forward only with owner approval after required exact-candidate gates. No merge or release authorised by this checkpoint.
+
+
+## Phase 10B — owner-directed promotion with deferred verification
+
+On 2026-12-10 the owner explicitly directed: "I will perform the regression after quote implementation now merge". This supersedes the earlier hold on promotion for this specific batch, not the general repository verification policy. Owner approval is recorded; it is not evidence of passing tests. This is an explicit scheduling deviation from the normal pre-promotion gate. No regression execution, check weakening, workflow modification, release or claim of verified acceptance.
+
+The source-reviewed architecture candidate before documentation cleanup is `8af9ea1d61966a473e051b60324a71624b0be7d9`, incorporating the accepted agent governance from main `8784fe45bdec6e23f94685caf95cdc5342f9643c`. Main is its ancestor. Preserve the complete runtime and verification-input tree and advance main by fast-forward only. This checkpoint and removal of the temporary handover are documentation-only. Previous native/build/advisory evidence remains revision-specific; portable verification and the exact final candidate remain unverified. Required full portable, applicable native, dependency and real-app verification are deferred to the owner-requested combined batch after the quote work. Do not use this exception as precedent or represent the promoted tree as verified or release-ready.
+
+Quote and other structural integrity investigation handover: [archived temporary ledger at 8af9ea1](https://github.com/vigram-sivakumar/Clutter/blob/8af9ea1d61966a473e051b60324a71624b0be7d9/WORK_IN_PROGRESS.md). Preserve its approved direction, exact source leads and unresolved UX/coverage questions; recover it in the next task's branch-local ledger. No quote runtime change is included in this promotion. The next task should begin from the promoted main, trace the existing structural boundary mechanism, record approved decision amendments and implement only the agreed quote scope. The combined runtime must receive the full required verification, with any failures corrected, before being described as verified. Other proposed structural rules remain investigations, not approved implementation.
