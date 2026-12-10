@@ -3,6 +3,25 @@ import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { ownedListEndLine, sourceLineBoundaries, type SourceLineBoundaries } from './sourceLineBoundaries';
 
+const ROOT_KIND_NAMES = [
+  'Paragraph', 'ATXHeading1', 'ATXHeading2', 'ATXHeading3',
+  'ATXHeading4', 'ATXHeading5', 'ATXHeading6', 'SetextHeading1',
+  'SetextHeading2', 'Blockquote', 'ClutterQuote', 'FencedCode',
+  'CodeBlock', 'HorizontalRule', 'LabeledHorizontalRule',
+  'WavyHorizontalRule', 'DoubleHorizontalRule', 'DottedHorizontalRule',
+  'Table', 'EmojiList', 'HTMLBlock', 'LinkReference', 'ListItem',
+] as const;
+type ParsedRootBlockKind = typeof ROOT_KIND_NAMES[number];
+export type CanonicalBlockKind = ParsedRootBlockKind | 'Embed' | 'Image' | 'BlankLine';
+
+const ROOT_KINDS: ReadonlySet<string> = new Set(ROOT_KIND_NAMES);
+
+/** Only recognised parser roots may enter the canonical partition.
+ * Derived source kinds are emitted by physical-line ownership, not admitted here. */
+export function isParsedRootBlockKind(kind: string): kind is ParsedRootBlockKind {
+  return ROOT_KINDS.has(kind);
+}
+
 /**
  * Canonical source-range resolver. Root Markdown remains the sole
  * authority; these ranges are disposable reads of the current parse.
@@ -11,7 +30,7 @@ import { ownedListEndLine, sourceLineBoundaries, type SourceLineBoundaries } fro
 export interface SemanticBlockRange {
   readonly from: number;
   readonly to: number;
-  readonly kind: string;
+  readonly kind: CanonicalBlockKind;
 }
 
 /** Canonical kinds that may be projected as root replacement widgets.
@@ -21,28 +40,19 @@ export function isReplacementBlockKind(kind: string): kind is 'Table' | 'Embed' 
   return kind === 'Table' || kind === 'Embed' || kind === 'Image';
 }
 
-const ROOT_KINDS = new Set([
-  'Paragraph', 'ATXHeading1', 'ATXHeading2', 'ATXHeading3',
-  'ATXHeading4', 'ATXHeading5', 'ATXHeading6', 'SetextHeading1',
-  'SetextHeading2', 'Blockquote', 'ClutterQuote', 'FencedCode',
-  'CodeBlock', 'HorizontalRule', 'LabeledHorizontalRule',
-  'WavyHorizontalRule', 'DoubleHorizontalRule', 'DottedHorizontalRule',
-  'Table', 'EmojiList', 'HTMLBlock', 'LinkReference', 'ListItem',
-]);
-
 /**
  * A source unit owns indentation/trailing spaces on its own physical
  * lines, but not the separator newline after its last line. Do not
  * expand across a sibling or guess ownership of mixed-line syntax.
  */
-function wholeLines(state: EditorState, node: SyntaxNode): SemanticBlockRange | null {
+function wholeLines(state: EditorState, node: SyntaxNode, kind: ParsedRootBlockKind): SemanticBlockRange | null {
   if (node.from >= node.to || node.to > state.doc.length) return null;
   const first = state.doc.lineAt(node.from);
   const last = state.doc.lineAt(node.to - 1);
   if (!/^[ \t]*$/.test(state.doc.sliceString(first.from, node.from))) return null;
   if (node.to < last.to && !/^[ \t]*$/.test(state.doc.sliceString(node.to, last.to))) return null;
   if (first.from >= last.to) return null;
-  return { from: first.from, to: last.to, kind: node.name };
+  return { from: first.from, to: last.to, kind };
 }
 
 /** Null is an unavailable/ambiguous parse, not an empty document. */
@@ -88,8 +98,9 @@ function buildSemanticBlocks(state: EditorState, root: SyntaxNode): readonly Sem
     return true;
   }
   function append(node: SyntaxNode): boolean {
-    if (!ROOT_KINDS.has(node.name)) return false;
-    const unit = wholeLines(state, node);
+    const kind = node.name;
+    if (!isParsedRootBlockKind(kind)) return false;
+    const unit = wholeLines(state, node, kind);
     if (!unit) return false;
     if (node.name !== 'ListItem' && node.name !== 'Paragraph') return push(unit);
     const first = state.doc.lineAt(unit.from).number;

@@ -21,7 +21,7 @@ describe('shared semantic paint and sweep geometry', () => {
     expect(semanticBlockBounds(fakeView(line), { from: 5, to: 10, kind: 'Paragraph' })).toEqual({ top: 12, bottom: 32 });
   });
 
-  it.each(['Table', 'Embed', 'Image'])('measures the actual nonempty %s replacement, not the adjacent spacer', (kind) => {
+  it.each(['Table', 'Embed', 'Image'] as const)('measures the actual nonempty %s replacement, not the adjacent spacer', (kind) => {
     const line = part(5, 15, 0, 142, [
       part(5, 5, 0, 12, BlockType.WidgetBefore),
       part(5, 15, 12, 142, BlockType.WidgetRange),
@@ -29,7 +29,7 @@ describe('shared semantic paint and sweep geometry', () => {
     expect(semanticBlockBounds(fakeView(line), { from: 5, to: 15, kind })).toEqual({ top: 12, bottom: 142 });
   });
 
-  it.each(['Paragraph', 'FencedCode', 'ListItem', 'Blockquote', 'CodeBlock'])('keeps native %s line geometry even when a nonempty widget is present', (kind) => {
+  it.each(['Paragraph', 'FencedCode', 'ListItem', 'Blockquote', 'CodeBlock'] as const)('keeps native %s line geometry even when a nonempty widget is present', (kind) => {
     const line = part(5, 15, 0, 142, [
       part(5, 15, 0, 100, BlockType.WidgetRange),
       part(5, 15, 100, 142, BlockType.Text),

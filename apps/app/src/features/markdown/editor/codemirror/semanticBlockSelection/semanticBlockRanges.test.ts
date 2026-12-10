@@ -2,6 +2,7 @@ import { codeFolding, ensureSyntaxTree, foldEffect } from '@codemirror/language'
 import { EditorSelection, EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
+import { isParsedRootBlockKind } from '../blockOwnership/sourceBlockPartition';
 import { semanticBlocks, logicalSemanticBlocks, semanticBlockSpan, selectedSemanticBlocks, atomicBlockForSource, selectionForBlocks, toggleSemanticBlock } from './semanticBlockRanges';
 
 function parsed(doc: string): EditorState {
@@ -19,7 +20,34 @@ function sourceUnits(state: EditorState): string[] {
   return blocks!.map(({ from, to }) => state.doc.sliceString(from, to));
 }
 
+describe('canonical parsed root kind admission', () => {
+  it.each([
+  'Paragraph', 'ATXHeading1', 'ATXHeading2', 'ATXHeading3',
+  'ATXHeading4', 'ATXHeading5', 'ATXHeading6', 'SetextHeading1',
+  'SetextHeading2', 'Blockquote', 'ClutterQuote', 'FencedCode',
+  'CodeBlock', 'HorizontalRule', 'LabeledHorizontalRule',
+  'WavyHorizontalRule', 'DoubleHorizontalRule', 'DottedHorizontalRule',
+  'Table', 'EmojiList', 'HTMLBlock', 'LinkReference', 'ListItem',
+  ])('admits existing parser root %s', (kind) => {
+    expect(isParsedRootBlockKind(kind)).toBe(true);
+  });
+
+  it.each(['Embed', 'Image', 'BlankLine', 'BulletList', 'OrderedList', 'Task', 'Document', 'Unknown', ''])(
+    'does not admit derived kinds, other nodes or unknown names as parser roots (%s)', (kind) => {
+      expect(isParsedRootBlockKind(kind)).toBe(false);
+    },
+  );
+});
+
 describe('semantic block source ranges (portable candidate)', () => {
+  it('derives physical prose, blanks and standalone media without admitting them all as parser roots', () => {
+    const image = '![alt](https://example.test/image.png)';
+    const embed = '![[Note]]';
+    const state = parsed(['Text', image, embed].join('\n\n'));
+    expect(sourceUnits(state)).toEqual(['Text', '', image, '', embed]);
+    expect(semanticBlocks(state)?.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', 'Image', 'BlankLine', 'Embed']);
+  });
+
   it('uses physical prose lines, not parser paragraph grouping or blank gaps', () => {
     const state = parsed('First paragraph\ncontinued here\n\nSecond paragraph');
     expect(sourceUnits(state)).toEqual(['First paragraph', 'continued here', '', 'Second paragraph']);
