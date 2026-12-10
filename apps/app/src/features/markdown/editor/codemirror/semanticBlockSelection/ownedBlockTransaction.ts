@@ -4,7 +4,7 @@ import { Transaction, type ChangeSpec, type EditorState, type StateEffect } from
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { planTerminalOwnerEdit } from '../blockOwnership/terminalEditableLine';
 import { inSemanticBlockMode } from './semanticBlockMode';
-import { semanticSelectionTransition } from './semanticBlockHistory';
+import { semanticSelectionTransition } from './semanticHistoryIntent';
 import { intersectsSemanticFold, selectedSemanticBlocks } from './semanticBlockRanges';
 import {
   blockOwnsMutationSource, ownedBlockMutation, ownedMutationTerminalBase, selectionAfterOwnedBlockMutation,
