@@ -530,6 +530,29 @@ describe('atomic entrypoint interaction parity', () => {
     expect(press(view, 'Delete')).toBe(true);
     expect(view.state.doc.toString()).toBe('After');
   });
+  it.each(['Escape', 'Enter'])('%s exits semantic selection with its own scroll intent', key => {
+    const doc = ['First block', ...Array.from({ length: 60 }, (_, i) => 'Paragraph ' + i)].join('\n\n');
+    const view = mount(doc);
+    view.focus();
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0), 'preserve')).toBe(true);
+    const expected = semanticExitPosition(view.state);
+    const requests: boolean[] = [];
+    view.dispatch({ effects: StateEffect.appendConfig.of(EditorView.updateListener.of(update => {
+      for (const tr of update.transactions) {
+        if (tr.annotation(Transaction.userEvent) === 'select.semanticBlock.exit') requests.push(tr.scrollIntoView);
+      }
+    })) });
+    view.scrollDOM.scrollTop = 600;
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', {
+      key, bubbles: true, cancelable: true,
+    }), 'editor')).toBe(true);
+    expect(requests).toEqual([key === 'Enter']);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(view.state.selection.main.head).toBe(expected);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
   it('uses the same safe text exit for Escape even with unrelated rendered widgets', () => {
     const embed = '![[Missing]]', doc = 'Before\n' + embed + '\nAfter\n\n![[Other]]';
     const view = mount(doc);
