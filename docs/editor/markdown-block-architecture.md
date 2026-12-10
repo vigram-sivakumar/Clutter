@@ -418,3 +418,7 @@ The existing blockOwnership/listMarkerSource.ts already owns parsed marker facts
 | Architecture layering | blockOwnership/listMarkerSource | No view, mutation or selection state; update prior command-module dependency guard to neutral source, keep all existing behavioral assertions. |
 
 Post-migration internal UI/Features refactor, frozen specification §12, workflow §§2,7, ADR-034. No new source model, state, writer, public subsystem/facade, persistence/sync/session/platform/workspace/composition change. Source extraction and exact bodies reviewed; typecheck, affected and final full/native checks pending.
+
+### Phase 6B corrective checkpoint — automatic CI failure
+
+Automatic verification run 48580690021 on d541a8b510ce654ed499344e789eb1c26345d82a failed Intel native job 149273560924 at Prepare frontend assets, before regression execution. Decoded job log reports TS6133 at markdownListDeletionCommands.ts(9,33): listItemMarker is declared but its value is never read. Removed only that unused import; no command body, test, workflow or configuration change. Phase 6C preflight recorded above, but no Phase 6C production change published. Pause new runtime architecture work pending confirmation of corrected build and applicable gate; no manual full regression initiated. Exact candidate final verification remains required. Main unchanged.
