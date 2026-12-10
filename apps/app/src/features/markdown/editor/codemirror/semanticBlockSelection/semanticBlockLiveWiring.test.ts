@@ -592,13 +592,13 @@ describe('atomic entrypoint interaction parity', () => {
   it('creates a table through the grid paste owner and publishes its root selection in one edit', () => {
     const view = mount('');
     expect(view.plugin(tableCellEditor)?.pasteNewTable([['Name', 'Role'], ['Sam', 'Designer']])).toBe(true);
-    expect(view.state.doc.toString()).toContain('| Sam | Designer |');
+    expect(view.state.doc.toString()).toContain('| Sam | Designer |\n');
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(undoDepth(view.state)).toBe(1);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe('');
     expect(redo(view)).toBe(true);
-    expect(view.state.doc.toString()).toContain('| Sam | Designer |');
+    expect(view.state.doc.toString()).toContain('| Sam | Designer |\n');
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
     expect(view.plugin(tableCellEditor)?.nested).toBeNull();
@@ -637,7 +637,7 @@ describe('atomic entrypoint interaction parity', () => {
       expect(view.state.doc.toString()).toBe('');
       expect(inSemanticBlockMode(view.state)).toBe(false);
       expect(redo(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe(table);
+      expect(view.state.doc.toString()).toBe(table + '\n');
       expect(inSemanticBlockMode(view.state)).toBe(true);
       expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(table);
       expect(undoDepth(view.state)).toBe(1);
@@ -656,7 +656,7 @@ describe('atomic entrypoint interaction parity', () => {
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe('');
     expect(redo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe(table);
+    expect(view.state.doc.toString()).toBe(table + '\n');
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
     expect(undoDepth(view.state)).toBe(1);
@@ -3620,5 +3620,64 @@ describe('ordinary root caret admission across final editor transitions', () => 
     expect(obstructedRootTextCaret(view.state, from)).toBe(false);
     expect(obstructedRootTextCaret(view.state, to)).toBe(false);
     expect(obstructedRootTextCaret(view.state, from + 2)).toBe(true);
+  });
+});
+
+describe('terminal line in root paste and table creation', () => {
+  const atoms = [
+    '![[Missing]]', '![[file.pdf]]', '![alt](https://example.test/a.png)',
+    '```js\ncode\n```', '| A | B |\n| --- | --- |\n| x | y |',
+  ];
+  it.each(atoms)('native paste adds an unselected editable line after %s', atom => {
+    const view = mount('');
+    view.dispatch({ changes: { from: 0, insert: atom },
+      selection: { anchor: atom.length }, userEvent: 'input.paste' });
+    expect(view.state.doc.toString()).toBe(atom + '\n');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([atom]);
+    expect(safeTextPosition(view.state, view.state.doc.length)).toBe(true);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('');
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(atom + '\n');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([atom]);
+  });
+
+  it.each([false, true])('semantic replacement excludes generated trailing line (rich=%s)', rich => {
+    const atom = '![[Missing]]';
+    const view = mount('Replace');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    if (rich) expect(insertRichMarkdown(view, [{ kind: 'markdown', text: atom }])).toBe(true);
+    else view.dispatch({ changes: { from: 0, to: 7, insert: atom },
+      selection: { anchor: atom.length }, userEvent: 'input.paste' });
+    expect(view.state.doc.toString()).toBe(atom + '\n');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual([atom]);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('Replace');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+
+  it('reuses an existing pasted trailing line and does not close an unfinished fence', () => {
+    for (const source of ['![[Missing]]\n', '![[Missing]]\n\n', '```js\ncode']) {
+      const view = mount('');
+      view.dispatch({ changes: { from: 0, insert: source },
+        selection: { anchor: source.length }, userEvent: 'input.paste' });
+      expect(view.state.doc.toString()).toBe(source);
+      expect(undoDepth(view.state)).toBe(1);
+    }
+  });
+
+  it('creates an EOF shortcut table with a real unselected editable line in the same history event', () => {
+    const view = mount('|-|');
+    view.dispatch({ selection: { anchor: 3 } });
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }), 'editor')).toBe(true);
+    expect(view.state.doc.toString()).toBe('|   |   |   |\n|---|---|---|\n|   |   |   |\n');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+    expect(safeTextPosition(view.state, view.state.doc.length)).toBe(true);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe('|-|');
   });
 });
