@@ -3,7 +3,7 @@ import { ensureSyntaxTree, foldedRanges, foldEffect, syntaxTree } from '@codemir
 import { EditorSelection, type EditorState, type SelectionRange, type Transaction } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { inSemanticBlockMode, setSemanticBlockMode } from './semanticBlockMode';
-import { semanticSelectionTransition } from './semanticBlockHistory';
+import { semanticSelectionTransition } from './semanticHistoryIntent';
 import { captureImageUiRelocations } from '../image/occurrenceRelocation';
 import { relocateImageUiState, validImageUiRelocations, type ImageUiRelocation } from '../image/imageUiState';
 import { intersectsSemanticFold, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
@@ -44,7 +44,10 @@ export function preservesUnselectedBlocks(tr: Transaction): boolean {
   const previous = logicalSemanticBlocks(tr.startState);
   const selected = selectedSemanticBlocks(tr.startState);
   if (!previous || !selected || !ensureSyntaxTree(tr.state, tr.newDoc.length, 50)) return false;
-  const next = logicalSemanticBlocks(tr.state);
+  // A surviving content blank can become the writing affordance after
+  // paste changes the last nonblank block. Validate its physical source,
+  // not its newly derived selection role.
+  const next = sourceBoundaryRoles(tr.state)?.editable;
   if (!next) return false;
   const removed = new Set(selected.map(block => block.from));
   const byStart = new Map(next.map(unit => [unit.from, unit]));
@@ -395,7 +398,7 @@ export function planNativeTableBoundaryMove(state: EditorState, direction: -1 | 
   if (!roles.raw.some(unit => (unit.kind === 'Table' || roles.structural.has(unit)) &&
       unit.from <= to && unit.to >= from)) return undefined;
 
-  const blocks = roles.editable;
+  const blocks = roles.selectable;
   const first = blockIndexAt(blocks, span.from);
   const last = blockIndexAt(blocks, span.to);
   if (state.selection.ranges.length !== 1 || first < 0 || last < first ||
@@ -422,10 +425,6 @@ export function planSemanticBlockOperation(
   if (state.readOnly || !inSemanticBlockMode(state)) return null;
   const selected = selectedSemanticBlocks(state);
   if (!selected?.length) return null;
-  // Deleting/cutting only the mandatory trailing line must not create
-  // a same-source history event or remove the only editable affordance.
-  if (operation === 'delete' && selected.length === 1 &&
-      requiredTerminalEditableLine(state) === selected[0]) return null;
   const logical = planTableBoundaryOperation(state, operation);
   if (logical !== undefined) return logical;
   if (operation === 'moveUp' || operation === 'moveDown') return planMove(state, operation === 'moveUp' ? -1 : 1);
