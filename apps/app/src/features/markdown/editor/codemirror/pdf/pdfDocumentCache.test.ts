@@ -219,3 +219,35 @@ describe('PDF native asset transport', () => {
     expect(mock.destroy).toHaveBeenCalledTimes(2);
   });
 });
+
+
+describe('PDF generation retirement isolation', () => {
+  it('a late rejection of the retired generation cannot evict the current generation', async () => {
+    let rejectOld!: (error: Error) => void;
+    const oldPromise = new Promise<never>((_resolve, reject) => { rejectOld = reject; });
+    const oldDestroy = vi.fn().mockResolvedValue(undefined);
+    const currentDestroy = vi.fn().mockResolvedValue(undefined);
+    const currentPromise = Promise.resolve({ numPages: 2 });
+    mock.open.mockReturnValueOnce({ promise: oldPromise, destroy: oldDestroy })
+      .mockReturnValueOnce({ promise: currentPromise, destroy: currentDestroy });
+    const cache = createPdfDocumentCache();
+    const old = cache.acquire('race.pdf', 'r:0');
+    const current = cache.acquire('race.pdf', 'r:1');
+    expect(oldDestroy).not.toHaveBeenCalled();
+    old.release();
+    expect(oldDestroy).toHaveBeenCalledTimes(1);
+    rejectOld(new Error('retired generation failed'));
+    await expect(old.promise).rejects.toThrow('retired generation failed');
+    await expect(current.promise).resolves.toEqual({ numPages: 2 });
+    current.release();
+    const again = cache.acquire('race.pdf', 'r:1');
+    expect(again.promise).toBe(current.promise);
+    expect(mock.open).toHaveBeenCalledTimes(2);
+    expect(currentDestroy).not.toHaveBeenCalled();
+    expect(oldDestroy).toHaveBeenCalledTimes(1);
+    again.release();
+    cache.destroyAll();
+    expect(currentDestroy).toHaveBeenCalledTimes(1);
+    expect(oldDestroy).toHaveBeenCalledTimes(1);
+  });
+});
