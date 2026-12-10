@@ -1,6 +1,6 @@
 import { OutputScale } from 'pdfjs-dist';
 import type { RenderTask } from 'pdfjs-dist';
-import { reportPdfPageFailure, type RenderPdfPageOptions, type RenderPdfPageHandle } from './pdfPageRenderer';
+import { reportPdfPageFailure, type RenderPdfPageOptions, type RenderPdfPageHandle } from './pdfPageRenderContract';
 // The reference-viewer wrapper around the bare `TextLayer` primitive —
 // deliberately NOT `TextLayer` from the `pdfjs-dist` root import. See this
 // module's own investigation notes, carried over from `PdfPageCanvas.tsx`,
