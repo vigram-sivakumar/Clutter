@@ -2399,8 +2399,8 @@ describe('table structural boundary command admission', () => {
   }
   it.each([
     ['Before\n\n' + first + '\n\nAfter', first, 'Before\nAfter'],
-    [first + '\n\n' + second, first, second],
-    [first + '\n\n' + second, second, first],
+    [first + '\n\n' + second, first, second + '\n'],
+    [first + '\n\n' + second, second, first + '\n'],
     ['Before\n\n' + first + '\n\n' + second + '\n\nAfter', first, 'Before\n\n' + second + '\n\nAfter'],
     ['Before\n\n\n' + first + '\n\nAfter', first, 'Before\n\nAfter'],
   ])('deletes only the selected table and obsolete separators in %s', (doc, target, expected) => {
@@ -3357,6 +3357,69 @@ describe('final lifecycle ownership audit', () => {
     expect(view.state.doc.toString()).toBe(next);
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Title']);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+});
+
+describe('editable root landing after semantic deletion', () => {
+  const sources = [
+    '![[Missing]]',
+    '![[image.png]]',
+    '![[file.pdf]]',
+    '![[Other Note]]',
+    '![alt](https://example.test/a.png)',
+    '```js\nlet x = 1;\n```',
+    '| A | B |\n| --- | --- |\n| x | y |',
+  ];
+  it.each(sources)('preserves %s with a real editable trailing line and one history event', block => {
+    const table = block.startsWith('|');
+    const doc = 'Before' + (table ? '\n\n' : '\n') + block + (table ? '\n\n' : '\n') + 'After';
+    const view = mount(doc);
+    const from = doc.indexOf(block);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, doc.length))).toBe(true);
+    expect(toggleSemanticSelection(view, from)).toBe(true);
+    const selection = view.state.selection;
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe(block + '\n');
+    expect(view.state.selection.main.empty).toBe(true);
+    expect(view.state.selection.main.head).toBe(block.length + 1);
+    expect(safeTextPosition(view.state, block.length + 1)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(block + '\n');
+    expect(view.state.selection.main.head).toBe(block.length + 1);
+  });
+
+  it('reuses an existing EOF blank without accumulating another', () => {
+    const view = mount('Before\n![[Missing]]\n');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe('![[Missing]]\n');
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+  });
+
+  it('lands in ordinary root text without inserting a trailing blank', () => {
+    const doc = 'Before\n![[Missing]]\nAfter';
+    const view = mount(doc);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe('![[Missing]]\nAfter');
+    expect(view.state.selection.main.head).toBe('![[Missing]]\n'.length);
+  });
+
+  it('does not append inside an unclosed unselected fence or silently close it', () => {
+    const doc = 'Before\n```js\nlet x = 1;';
+    const view = mount(doc);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const selection = view.state.selection;
+    expect(runSemanticBlockOperation(view, 'delete')).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
     expect(undoDepth(view.state)).toBe(0);
   });
 });
