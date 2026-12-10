@@ -12,6 +12,15 @@ import {
 const RECT = { top: 100, bottom: 500, left: 0, right: 260 };
 
 describe('autoScrollSpeed', () => {
+  it('activates within 96px of either edge, retaining the existing speed cap', () => {
+    expect(AUTO_SCROLL_EDGE_ZONE_PX).toBe(96);
+    expect(autoScrollSpeed({ x: 100, y: 404 }, RECT)).toBe(0);
+    expect(autoScrollSpeed({ x: 100, y: 405 }, RECT)).toBeGreaterThan(0);
+    expect(autoScrollSpeed({ x: 100, y: 420 }, RECT)).toBeGreaterThan(0);
+    expect(autoScrollSpeed({ x: 100, y: 180 }, RECT)).toBeLessThan(0);
+    expect(autoScrollSpeed({ x: 100, y: 500 }, RECT)).toBe(16);
+  });
+
   it('is zero in the middle of the container and outside the edge zones', () => {
     expect(autoScrollSpeed({ x: 100, y: 300 }, RECT)).toBe(0);
     expect(autoScrollSpeed({ x: 100, y: 100 + AUTO_SCROLL_EDGE_ZONE_PX }, RECT)).toBe(0);

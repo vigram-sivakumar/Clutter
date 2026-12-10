@@ -18,7 +18,7 @@ export function findScrollContainer(from: HTMLElement): HTMLElement | null {
 }
 
 /** How close to an edge (px, at most a quarter of the visible height) the pointer starts scrolling. */
-export const AUTO_SCROLL_EDGE_ZONE_PX = 48;
+export const AUTO_SCROLL_EDGE_ZONE_PX = 96;
 /** Scroll speed at the edge, in px per 60 Hz frame. */
 export const AUTO_SCROLL_MAX_SPEED = 16;
 
