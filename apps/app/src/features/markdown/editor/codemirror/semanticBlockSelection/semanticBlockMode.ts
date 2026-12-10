@@ -1,4 +1,4 @@
-import { StateEffect, StateField, Transaction, type EditorState } from '@codemirror/state';
+import { StateField, Transaction, type EditorState } from '@codemirror/state';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { focusEditorIfNeeded } from '../editorFocus';
@@ -10,21 +10,12 @@ import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt } from '../block
 import { ensureSyntaxTree } from '@codemirror/language';
 import { atomicBlockForSource, semanticBlockSpan, logicalSemanticBlocks, semanticBlocks, selectedSemanticBlocks, toggleSemanticBlock } from './semanticBlockRanges';
 
-/** Intent only. The selected ranges and their direction live exclusively
- * in EditorState.selection, never in this field. A zero-width range
- * is a selected BlankLine only with this explicit intent. */
-export const setSemanticBlockMode = StateEffect.define<boolean>();
+import { resolveSelectionLifecycle, setSemanticBlockMode } from './semanticSelectionLifecycle';
+export { setSemanticBlockMode } from './semanticSelectionLifecycle';
 
 export const semanticBlockMode = StateField.define<boolean>({
   create: () => false,
-  update(active, tr) {
-    if (tr.docChanged || tr.selection !== undefined) active = false;
-    for (const effect of tr.effects) {
-      if (effect.is(setSemanticBlockMode)) active = effect.value;
-    }
-    return active && !!ensureSyntaxTree(tr.state, tr.newDoc.length, 100) &&
-      selectedSemanticBlocks(tr.state) !== null;
-  },
+  update: resolveSelectionLifecycle,
   provide: field => EditorView.editorAttributes.from(field, active => ({
     'data-semantic-block-selection': active ? 'active' : 'inactive',
   })),

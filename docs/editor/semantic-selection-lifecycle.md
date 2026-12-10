@@ -1,0 +1,44 @@
+# Semantic selection lifecycle — editor-wide programme
+
+## Objective and invariant
+
+A block selection is an interaction intent attached to CodeMirror's native selection, not a parallel range store. Whole-block selections must survive non-editing controls and validated in-place mutations. Canonical logical source ownership, structural separators and fold safety remain the authority. Do not retain intent by guessing from a mapped range, suppress all blur indiscriminately, bypass filters, or create a second undo system.
+
+## Lifecycle contract (Phase 1)
+
+The central reducer in `semanticSelectionLifecycle.ts` distinguishes inactive, explicit entry, preservation, remapping, conservative reconciliation and exit. The existing setSemanticBlockMode effect remains the transport so history and existing producers keep their identity. Canonical validation is required for every active result. Effect-only updates and passive, identical nonempty range reassertions preserve intent. Explicit pointer/caret selection still exits; a blank block cannot be inferred from a zero-width native range. Unclaimed input/deletion is refused by the existing guard; legacy non-input mutations retain conservative invalidation until migrated. The reducer never grants permission to mutate source.
+
+## Action inventory (source review, not runtime acceptance)
+
+| Producer | Desired lifecycle | Current gap |
+| --- | --- | --- |
+| Table structural/model commands | Remap exact selected members, history | Existing owned mutation path; verify command variants |
+| Image resize | Remap selected image, history | Existing owned mutation path; verify native paint and rejection |
+| Image options (Fit/Fill/alignment) | Remap | Direct presentation dispatch in MarkdownEditor.tsx |
+| PDF resize/alignment | Remap | Direct presentation dispatch |
+| Fence language and asynchronous formatting | Remap | Direct dispatch, require exact live source/revision |
+| Task completion | Remap selected owner or preserve disjoint selection | Untagged task marker mutation |
+| Formatting/indentation | Explicit policy, reject unsafe replacement | Ordinary input guard; distinguish text from block operation |
+| Note/embed conversion | Reconcile changed block identity | Direct source mutation |
+| Remove media/fence | Reconcile surviving selected blocks | Legacy deletion policy; unify structural separators |
+| Copy/download/open menus | Preserve while control owns interaction | Root blur currently exits unconditionally |
+| Explicit edit source/cell/caret/Escape | Exit | Preserve existing ownership handoff |
+| Outside click/page switch | Exit | Preserve safe exit; avoid accidental hidden caret |
+| Folding/unfolding | Reconcile visible canonical members | Fold intersection can invalidate entire range |
+| External Markdown sync/async assets | Reconcile using proven source identity | Legacy mutation or clipboard admission; avoid stale effects |
+| Clipboard | Preserve existing paste/cut policy | Audit multi-range and async ownership |
+| Undo/redo/session restore | Restore exact intent or exit safely | Multiple legacy restoration paths; history replay bypasses filters |
+| Scroll, hover, selection paint, reference reveal | Preserve | Effect-only operations; audit selection/focus side effects |
+
+## Phases
+
+1. Central reducer and conservative admission policy — implemented in source; tests added, not executed.
+2. Consolidate owned mutation admission: explicit producer provenance, exact current and prospective canonical source, unchanged unrelated blocks and separators, disjoint selection remap, safe rejection, single history event. Generalise existing table/image path rather than add duplicate paths.
+3. Migrate image/PDF/note/fenced-code actions, including async revision checks and remove/convert.
+4. Migrate task and other inline/formatting/indent operations, explicitly define selected/unselected target policy.
+5. Focus/overlay ownership: distinguish temporary control focus from real editor exit; menus must not destroy selection, nested cell/source editing must transfer ownership deliberately.
+6. Fold and external-sync reconciliation: preserve only proven surviving canonical members; never select an unrelated neighbour; handle read/edit and asynchronous source updates.
+7. History: exact before/after intent, native undo/redo, mapping/rebase and session restore safety; no extra history entries.
+8. Final source audit, mounted and native WebKit checks, full regression after main integration by owner instruction.
+
+No tests/build/typecheck run during these checkpoints. The remaining phases are not implemented. Do not claim release readiness on source inspection alone.

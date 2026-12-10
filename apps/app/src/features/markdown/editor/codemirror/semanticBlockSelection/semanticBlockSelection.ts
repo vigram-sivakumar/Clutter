@@ -15,6 +15,7 @@ import { planBoundaryBlankRemoval, planSemanticBlockOperation, preservesUnselect
 import { semanticBlockPaint } from './semanticBlockPaint';
 import { semanticBlockHistory, semanticSelectionTransition } from './semanticBlockHistory';
 import { selectionAfterOwnedBlockMutation } from './ownedBlockMutation';
+import { unclaimedMutationPolicy } from './semanticSelectionLifecycle';
 import { pastedBlockSelection } from './semanticPasteSelection';
 import { pasteTableBoundaryAdmission } from '../paste/pasteTableBoundaries';
 import { isolateHistory } from '@codemirror/commands';
@@ -352,11 +353,9 @@ export function semanticBlockSelection(editable = true): Extension {
           semanticSelectionTransition.of({ before: tr.startState.selection, after: ownedSelection })],
           annotations: isolateHistory.of('full'), sequential: true }];
       }
-      // Ordinary typing/IME, formatting and native deletion must not
-      // silently overwrite a structural selection. Undo/redo, external
-      // sync and existing non-input programmatic transactions stay owned
-      // by their existing paths and clear intent on document change.
-      if (tr.isUserEvent('input') || tr.isUserEvent('delete')) return [];
+      // Unclaimed mutations retain the conservative compatibility policy
+      // until their producer has migrated to explicit lifecycle admission.
+      if (unclaimedMutationPolicy(tr) === 'refuse') return [];
       return tr.newSelection.ranges.length > 1 && !tr.isUserEvent('undo') && !tr.isUserEvent('redo')
         ? [tr, { selection: EditorSelection.create([tr.newSelection.main]), sequential: true }] : tr;
     }),

@@ -1,5 +1,6 @@
 import { ensureSyntaxTree } from '@codemirror/language';
-import { EditorState } from '@codemirror/state';
+import { EditorState, StateEffect } from '@codemirror/state';
+import { selectionLifecycleDecision, unclaimedMutationPolicy } from './semanticSelectionLifecycle';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import {
@@ -158,5 +159,49 @@ describe('disjoint and structural commands', () => {
     expect(moved && inSemanticBlockMode(moved.state)).toBe(true);
     expect(moved && selectedSemanticBlocks(moved.state)?.map(unit => moved.state.sliceDoc(unit.from, unit.to))).toEqual(['B', '', 'C']);
     expect(planSemanticBlockOperation(state, 'moveDown')).toBeNull();
+  });
+});
+
+describe('central semantic selection lifecycle', () => {
+  it('preserves effect-only updates and passive reassertion of the same nonempty range', () => {
+    const active = select(parsed('One\n\nTwo'), 1);
+    const effect = StateEffect.define<null>();
+    const passive = active.update({ effects: effect.of(null) });
+    expect(selectionLifecycleDecision(true, passive)).toBe('preserve');
+    expect(inSemanticBlockMode(passive.state)).toBe(true);
+    const unchanged = active.update({ selection: active.selection });
+    expect(selectionLifecycleDecision(true, unchanged)).toBe('preserve');
+    expect(inSemanticBlockMode(unchanged.state)).toBe(true);
+  });
+  it('does not infer intent from identical pointer selections or ambiguous blank carets', () => {
+    const active = select(parsed('One\n\nTwo'), 1);
+    const pointer = active.update({ selection: active.selection, userEvent: 'select.pointer' });
+    expect(selectionLifecycleDecision(true, pointer)).toBe('exit');
+    expect(inSemanticBlockMode(pointer.state)).toBe(false);
+    const blank = select(parsed('One\n\nTwo'), 4);
+    expect(blank.selection.main.empty).toBe(true);
+    expect(inSemanticBlockMode(blank.update({ selection: blank.selection }).state)).toBe(false);
+  });
+  it('honours explicit entry, remapping and exit, with canonical validation', () => {
+    const base = parsed('One\n\nTwo');
+    const active = select(base, 1);
+    const remap = active.update({ changes: { from: 0, to: 3, insert: 'First' },
+      selection: { anchor: 0, head: 5 }, effects: setSemanticBlockMode.of(true) });
+    expect(selectionLifecycleDecision(true, remap)).toBe('remap');
+    expect(inSemanticBlockMode(remap.state)).toBe(true);
+    expect(inSemanticBlockMode(remap.state.update({ effects: setSemanticBlockMode.of(false) }).state)).toBe(false);
+    expect(inSemanticBlockMode(active.update({ selection: { anchor: 0, head: 2 },
+      effects: setSemanticBlockMode.of(true) }).state)).toBe(false);
+  });
+  it('keeps unclaimed mutations conservative until their owner is migrated', () => {
+    const active = select(parsed('One\n\nTwo'), 1);
+    const external = active.update({ changes: { from: 5, to: 8, insert: 'Elsewhere' } });
+    expect(selectionLifecycleDecision(true, external)).toBe('reconcile');
+    expect(unclaimedMutationPolicy(external)).toBe('legacy-reconcile');
+    expect(inSemanticBlockMode(external.state)).toBe(false);
+    for (const userEvent of ['input.type', 'input.format', 'delete.backward']) {
+      const tr = active.update({ changes: { from: 0, to: 3, insert: 'X' }, userEvent });
+      expect(unclaimedMutationPolicy(tr)).toBe('refuse');
+    }
   });
 });

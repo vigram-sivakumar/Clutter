@@ -112,3 +112,7 @@ Integrated image embed refinements from commit 264bbb8b8a58eb02bb878e6b7e6a0ef64
 ## Stage 3I follow-up — image resize selection paint
 
 A selected image's presentation-only resize commit previously cleared semantic selection intent while leaving a mapped native range. Reuse validated block-owned mutation admission for the selected canonical Image/Embed and preserve the exact updated selection and history. During live drag the existing CSS-driven rounded halo follows the container; native range fallback masks underlying rectangular selection behind visible image pixels and corner cutouts without clipping controls. No change to image dimensions, resize mechanics, or PDF presentation. Added mounted coverage for selected Markdown/wiki image resize and semantic history. Native WebKit corner paint still requires visual verification; no tests/build/typecheck executed.
+
+## Editor-wide semantic selection lifecycle programme
+
+Owner approved an editor-wide audit and staged migration following the table and image resize failures. See `docs/editor/semantic-selection-lifecycle.md` for the action inventory, ownership model, and phase gates. Phase 1 centralises the selection state reducer and unclaimed-mutation fallback; preserves passive reassertions of identical nonempty ranges without inferring intent from a caret. Existing explicit effect identity, canonical validation, filter order and history remain. Unmigrated document mutations still invalidate semantic mode conservatively. No regression/build/typecheck executed.
