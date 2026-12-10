@@ -85,3 +85,74 @@ Callout example: a quote beginning with `> [!NOTE]`. Determine whether this is a
 ## Verification and resumption
 
 No production code, tests, runtime behaviour or main changed in this checkpoint. Source inventory and selected file inspection only, no execution/typecheck/regression/native claims. Repository connector supports pinned reads and documentation commits; no local checkout or execution was established. Remaining Phase 1 work: complete clause-level crosswalk of editor decision log and recent amendments, per-family source/edit/render/clipboard/ingest/test traces (including actual snapshot/reference consumers), and establish exact behaviour table before Phase 2. Do not treat this initial inventory as exhaustive validation or start changing production code solely from this document. Follow-up must read AGENTS.md and the full relevant governance and binding records before implementation.
+
+
+## Phase 1B — policy and consumer crosswalk (2026-12-10)
+
+Source baseline remains e87ed639a11fe9b897df3e6311dfd8db14cc6286. Initial inventory commit aa0e0f162d79228db079879319650fe156382330. This checkpoint is documentation only. Selected source and existing test assertions read, not executed. The table below describes current source policies rather than a proposed redesign; distinctions are deliberate until an approved contract says otherwise.
+
+### Current root-kind capability truth table
+
+| Canonical unit / syntax family | Root ownership | Structural interior separator | Terminal writing line eligibility | Outer caret / text | Boundary selection protection | Replacement geometry / painter | Fold |
+|---|---|---|---|---|---|---|---|
+| Paragraph | Physical lines; protected cross-line joins | No | No | Native | Ordinary | Native lines | No |
+| BlankLine | Actual unowned physical whitespace; role derived | Only reserved table-adjacent gap | Can itself be required writing line | Editable unless structural | Selectable unless reserved or terminal | Native line, no fake source | No |
+| ATX/Setext heading | Whole parsed heading, including underline | No | No | Native | Ordinary | Native decorated lines | Yes, eligible heading extent only |
+| ListItem (bullet/ordered/task/emoji) | Top-level owned item incl. genuine descendants; detached suffix separate | No | No | Native contextual commands | Ordinary root item | Native lines; nested widget tint excluded | No |
+| Blockquote / ClutterQuote | Whole parsed quote | No | No | Native contextual commands | Ordinary root unit | Native decorated lines | No |
+| Five horizontal-rule forms | Whole parsed rule | No | No | Existing marker/native handling; no shared caret-skip contribution established | Ordinary root unit | Decoration; not replacement-kind set | No |
+| FencedCode | Whole parsed fence, incl. unfinished fence | No | Yes for completed terminal fence | Skip externally, native internally | Yes; crossing edge promotes; inside native | Native line geometry | Yes, eligible fence extent |
+| CodeBlock (indented) | Whole parsed block | No | No | Native | Not in atomic-boundary set | Native decorated lines | No |
+| Table | Whole parsed table | Yes, interior only | Yes | Cell entry via feature facet | Yes when projected | Replacement widget | No |
+| Embed (note/image/PDF/invalid etc.) | Standalone physical line only; mixed/nested remains in owner | No | Yes when canonical root Embed | Skip if concealed standalone; revealed source native | Yes when rendered and canonical | Replacement candidate, actual widget proof | Note collapse separate, not root fold |
+| Image (standard Markdown) | Standalone physical line only; mixed/nested remains in owner | No | Yes when canonical root Image | Same media policy | Same media policy | Replacement candidate, actual widget proof | No |
+| HTMLBlock / LinkReference | Whole parsed recognised unit | No | No | No special shared caret policy established | Ordinary canonical unit | No special replacement-kind policy established | No |
+
+The table describes source-level capabilities; current renderability, read-only mode, source reveal, folds, completeness and actual occurrence proof remain stateful checks. Do not derive source ownership from DOM. Do not infer full HTML/reference-link support from grammar recognition. No assumption that divider caret UX should change.
+
+### Static classification consumers (Phase 2 input)
+
+| Fact | Current definition and consumers | Consolidation decision |
+|---|---|---|
+| Root ownership kind | sourceBlockPartition.ts:11–24,83–112; string kind also flows through ownership/mutation and history checks | Type admitted canonical kinds, retain explicit parser-to-root mapping and fail-closed admission; no unsafe cast or fallback for unknown root nodes |
+| Syntax families | core/vault/ingest/grammar/quoteNodes.ts already shared; list names in sourceBlockPartition.ts:102, sourceLineBoundaries.ts:34–35, separatorScope.ts:50, embedBlockBoundaries.ts:28, core/presentation/selectCompactBlock.ts:64 and render/renderMarkdownBlocks.tsx:64; heading/divider families repeated in fold/marker/spacing/compact renderers | Reuse existing pure grammar facts where semantics truly match; preserve subset distinctions such as ATX-only presentation. Core must not import feature modules |
+| Replacement widget geometry/tint | semanticBlockGeometry.ts:10–19; semanticBlockPaint.ts:10,25–45; semanticBlockMouseSelection.ts:17,164–175 | Identical three-kind sets (Table, Embed, Image) are a concrete consolidation candidate. Keep runtime replacement/DOM proof and nested-widget tint exclusion in presentation owner |
+| Exact atomic source admission | semanticBlockRanges.ts:99–109; semanticBlockSelection.ts:177–184; semanticBlockOperations.ts:73; ownedBlockMutation.ts:28–34; targetedBlockRemoval.ts:21–26 | Same four kinds currently, but proof of exact source ownership and ability to arm deletion are different capabilities from renderability. Keep exact whitespace/occurrence checks |
+| Required EOF line | sourceBlockPartition.ts:153–163,218–227; terminalEditableLine.ts; nativeTerminalLineAdmission.ts; paste/pasteTerminalLineAdmission.ts | Preserve mutation-only qualification and open-fence exclusion. Do not tie to replacement geometry |
+| Safe post-deletion root landing | semanticDeletionLanding.ts:10–18 currently reuses isTerminalAtomicKind, explicitly disallowing even revealed media and fence interior | Current equality with EOF set is not evidence of a permanent equivalence; name the landing policy independently if later requirement diverges. Preserve native vs deliberate nested entry |
+| Structural gap policy | sourceBlockPartition.ts:180–183,195–213; logicalBlockSequence.ts:83–105; blockInsertionBoundaries.ts:50–132; paste/pasteTableBoundaries.ts:19–105; semanticBlockOperations.ts:195–433 | Retain one boundary-role authority; generalise table-specific planners only after exact operation equivalence. Existing paste repair and native exit admission need coordinated review |
+| Caret and range admission | caretNavigation.ts:13–53; tableBoundaryNavigation.ts:18–65; rootCaretAdmission.ts:14–68; blockRangeSelection.ts:15–44 | Facet plus actual concealment/fold/structural source proof already works as an internal extension point. Keep distinct from static block capability, no replacement walker |
+| Paste context | pasteContext.ts:13–39; rootPasteTransaction.ts:22–83; embedBlockBoundaries.ts:34–114,197–337 | Innermost code/list/quote context; semantic selection is root replacement; list endpoint shared. Preserve content type and refusal. Audit isBlockMarkdown separately; no automatic quote/table policy transfer |
+| Visual spacing | separatorScope.ts:50–65,199–235,347–494; blockSpacingParticipants.ts:24–30; blockSeparatorDecoration.ts:107–199 | Spacing has deliberate visual scopes (including indented code), not equivalent to destructive selection. Keep token values and measured widgets; do not use blank-line policy as visual spacing |
+| Visible structural scan | visibleStructuralNodes.ts:26–49 caches FencedCode, ListItem, TaskCompletionMetadata for specific viewport consumers | A narrow performance optimisation, not a root block registry; do not mechanically add all blocks |
+| Fold | foldSemantics.ts:17–89; foldSemanticsKeymap tests | Positive heading/fence allowlist and exact eligible range; note widget collapse separate. Do not reintroduce retired list/paragraph folds |
+| Surface projection | core/presentation/selectCompactBlock.ts:51–67,170–218; render/renderMarkdownBlocks.tsx:260–322; collection/snapshots/SnapshotRenderSurface.ts:139–147 | Actual native snapshot mounts read-only createEditorView with buildEditorExtensions. Browser rich painter and compact policy have intentional distinct output. Audit references and ingestion before claiming full parity |
+
+### Binding contract crosswalk — priority clauses
+
+- Editor decision log: 50–104 (foundations/precedence); 193–221 and 967–997 (native geometry/no margin, wrapper removal); 545–553 (DOM agreement); 553–604 (native history); 683–730 (image/nested embed); 1085–1153 (external sync, refused edits and history); 1154–1288 (hard breaks, task/quote/list/indent decisions); 1289–1328 (fold retirement, quote spacing, start alignment). Later accepted amendments supersede old wiring. These are routed clause ranges, not a certification of all 1328 lines.
+- structural-block-boundaries.md:7,25–90,96–137 — one interior table separator, intentional blanks retained, no read-time normalisation, shared caret/selection/operation admission and measured presentation.
+- selection-ux-refinements.md:28–47,210–273 — terminal editable source line, safe deletion, exact semantic replay, final-line selection simplification and neutral Escape refinement at baseline. Do not add history-only cleanup.
+- semantic-selection-lifecycle.md:5–9,46–52 and subsequent milestones — native selection + intent; exact owned transaction admission, no guessed remap or parallel source/history.
+- keyboard-and-folding.md:17–29 — Shift+Enter follows ordinary Enter in editable text; no edit/fallthrough during IME; protected embed no-op and independent cells; existing hard-break source still meaningful; fold allowlist.
+- fenced-code.md:16–18 — all four arrows skip standalone fence from outside; native editing inside.
+- media-widgets.md:9–24 — permanent atomicity and passive nested chrome, canonical selection paint. Do not conflate source reveal with normal caret entry.
+- tables.md:21–49 and ADR-034 — exact root transaction validation, single live inline-only cell, static read-only cells, table grid intent separate from root selection.
+- clipboard-architecture.md:43–68,116–118 and subsequent checkpoints — choose faithful representation, literal code and safe context, no unsafe HTML or competing paste writer.
+- list-item-contract.md (5688 lines), later approved amendments and editor-log-crosswalk.md remain binding as applicable. Full clause-by-clause list keyboard/indent/marker review remains open; do not start rewriting command chain from this routing summary.
+
+### Existing test assertions read (not executed)
+
+- semanticBlockRanges.test.ts:22–199 — physical text, lazy suffix vs owned list descendants, protected joins, quote/heading/code ranges, atomic provenance, folds, unknown grammar and structural/intentional whitespace.
+- sourceBoundaryRoles.test.ts:22–161 — exact table gap, adjacent tables, document edges, intentional blanks, caret skip, insertion and EOF writing role (including note/PDF/standard image/table/fence, absent blank and unfinished fence).
+- logicalBlockSequence.test.ts:31–70 — unchanged imported bytes, table movement, table-to-table gap, deletion, duplicate, placement and rejection of structural members.
+- blockSeparatorDecoration.test.ts:51–186 — 12px ordinary, 6px list interior, nested/detached continuation and empty line stability; further cases in same suite require phase-specific review.
+- foldSemanticsKeymap.test.ts:64–167 — no list/task folds, native headings, foldAll exclusion and unfold.
+- semanticBlockLiveWiring.test.ts:98–414 — actual root wiring, replay, passive vs native selection, host refusal, rich paste and atomic selection provenance; file contains 4342 lines and must be reviewed for each touched capability, not just these cases.
+- blockOwnershipArchitecture.test.ts:9–34 — source facts independent of view/selection/mutation, shared partition and geometry, list endpoints.
+
+### Phase 2 proposed first migration (not implemented)
+
+Start with the small identical replacement-kind classifications and typed canonical kind admission, not a general registry of optional callbacks. Inventory imports and all consumers of each changed predicate, preserve distinct syntax names, root kinds and runtime predicates, add exhaustive positive/negative fixtures for current sets and unknown names, keep TypeScript type checking strict. The existing partition is the canonical owner; a pure static capability helper may be extracted beside it only if it replaces real duplicate logic. Do not include new syntax, change fold/spacing/terminal eligibility, change selection/caret behaviour, or touch transaction order. Do not make the static helper import editor view, renderer or feature-specific state. A full block capability map is a possible later result, not a prerequisite.
+
+**Checkpoint decision:** Phase 1B completes the initial static policy crosswalk and confirms a narrow candidate for Phase 2. Remaining Phase 1 closure: repository-wide consumer search for the exact repeated predicates, detailed list/quote and clipboard clause reconciliation, references/ingestion trace and affected test mapping. Review governance and complete that closure before production edits. No full regression, typecheck or native checks run; no verified runtime milestone claimed.
