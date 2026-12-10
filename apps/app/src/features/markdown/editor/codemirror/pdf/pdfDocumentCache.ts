@@ -46,9 +46,13 @@ export interface PdfDocumentCache {
 
 export function createPdfDocumentCache(): PdfDocumentCache {
   const entries = new Map<string, PdfLoadingHandle>();
+  let destroyed = false;
 
   return {
     get(url) {
+      // The cache belongs to a single editor lifetime. A stale caller
+      // cannot reopen a worker/document after that owner has retired.
+      if (destroyed) return Promise.reject(new Error('PDF document cache has been destroyed'));
       const existing = entries.get(url);
       if (existing) {
         return existing.promise;
@@ -71,6 +75,8 @@ export function createPdfDocumentCache(): PdfDocumentCache {
     },
 
     destroyAll() {
+      if (destroyed) return;
+      destroyed = true;
       for (const entry of entries.values()) {
         void entry.destroy().catch(() => {});
       }

@@ -22,6 +22,31 @@ describe('PDF document cache ownership', () => {
     expect(mock.destroy).toHaveBeenCalledTimes(1);
   });
 
+  it('does not start new work after the editor cache is retired', async () => {
+    const promise = new Promise(() => {});
+    mock.open.mockReturnValue({ promise, destroy: mock.destroy });
+    const cache = createPdfDocumentCache();
+    cache.get('a.pdf');
+    cache.destroyAll();
+    await expect(cache.get('a.pdf')).rejects.toThrow('PDF document cache has been destroyed');
+    await expect(cache.get('b.pdf')).rejects.toThrow('PDF document cache has been destroyed');
+    cache.destroyAll();
+    expect(mock.open).toHaveBeenCalledTimes(1);
+    expect(mock.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not destroy a retired entry again when its pending load rejects', async () => {
+    let reject!: (error: Error) => void;
+    const promise = new Promise((_resolve, fail) => { reject = fail; });
+    mock.open.mockReturnValue({ promise, destroy: mock.destroy });
+    const cache = createPdfDocumentCache();
+    const pending = cache.get('a.pdf');
+    cache.destroyAll();
+    reject(new Error('cancelled'));
+    await expect(pending).rejects.toThrow('cancelled');
+    expect(mock.destroy).toHaveBeenCalledTimes(1);
+  });
+
   it('evicts and destroys a failed load, then retries without poisoning the cache', async () => {
     const failure = Promise.reject(new Error('bad pdf'));
     const recovered = Promise.resolve({ numPages: 1 });
