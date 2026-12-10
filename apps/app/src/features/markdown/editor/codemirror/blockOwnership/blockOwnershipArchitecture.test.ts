@@ -91,6 +91,29 @@ describe('document block ownership layering', () => {
     expect(code('../semanticBlockSelection/targetedBlockRemoval.ts')).toContain('contiguousMemberRuns(desired,');
   });
 
+  it('keeps continuation commands separate from keyboard registration and preserves command order', () => {
+    const keymap = code('../enter/markdownEnterKeymap.ts');
+    const continuation = code('../enter/markdownContinuationCommands.ts');
+    expect(keymap).toContain("from './markdownContinuationCommands'");
+    for (const command of ['exitEmptyBlockquoteContinuation', 'continueClutterQuote', 'deleteClutterQuoteMarker', 'exitEmptyIndentContinuation']) {
+      expect(continuation).toContain('export const ' + command);
+      expect(keymap).not.toContain('const ' + command + ':');
+    }
+    const enter = keymap.slice(keymap.indexOf('export const markdownEnterCommand:'), keymap.indexOf('function listMarkAt('));
+    const chain = ['continueHardBreak', 'insertEditableStructuralBoundaryLine', 'exitEmptyBlockquoteContinuation',
+      'continueClutterQuote', 'continueEmojiListItem', 'preserveListMarkerOnContentStartSplit',
+      'preserveTaskContentOnContentStartSplit', 'continueFirstSameLineListLevel',
+      'continueMarkupPreservingStructure', 'exitEmptyIndentContinuation'];
+    expect(chain.map(name => enter.indexOf(name + '(target)'))).toEqual(
+      chain.map(name => enter.indexOf(name + '(target)')).filter(index => index >= 0).sort((a, b) => a - b));
+    const backspace = keymap.slice(keymap.indexOf("key: 'Backspace'"), keymap.indexOf("key: 'Delete'"));
+    const deletion = ['deleteAroundHardBreakBackward', 'deleteCharInSameLineChain', 'deleteBulletMarkerSeparator',
+      'deleteCompleteListItemSelection', 'deleteClutterQuoteMarker', 'deleteMarkupBackwardOnMarkerLines'];
+    expect(deletion.map(name => backspace.indexOf(name + '(target)'))).toEqual(
+      deletion.map(name => backspace.indexOf(name + '(target)')).filter(index => index >= 0).sort((a, b) => a - b));
+    expect(continuation).not.toMatch(/keymap\.of|Prec\./);
+  });
+
   it('uses shared protected list endpoints and existing clipboard owner', () => {
     for (const path of ['../list/listItemDescendantRange.ts', '../enter/markdownEnterKeymap.ts', '../paste/pasteContext.ts', '../highlight/separatorScope.ts']) {
       expect(code(path)).toContain('ownedListEndLine');
