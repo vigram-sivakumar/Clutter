@@ -1,11 +1,12 @@
 import { isolateHistory } from '@codemirror/commands';
-import { EditorState, Transaction, type StateEffect, type ChangeSpec, type TransactionSpec } from '@codemirror/state';
+import { EditorState, Transaction, type StateEffect, type ChangeSpec, type TransactionSpec, type Annotation } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { dispatchEditorTransaction } from '../editorTransactionAdmission';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
-import { semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { inSemanticBlockMode, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { ownedBlockMutation } from '../semanticBlockSelection/ownedBlockMutation';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
 import type { TableInfo } from '../table/tableGeometry';
 import { planTableEdit, type TableCommand } from './tableCommands';
@@ -21,17 +22,19 @@ export function validatedRootEdit(
   userEvent: string,
   isolated: boolean,
   effect?: StateEffect<unknown>,
-  placement?: Pick<TransactionSpec, 'selection' | 'scrollIntoView'>
+  placement?: Pick<TransactionSpec, 'selection' | 'scrollIntoView'>,
+  provenance?: Annotation<unknown>
 ): Transaction {
   if (state.readOnly) throw new TableEngineError('Read-only document');
   const tr = state.update({
     changes, userEvent, ...placement,
-    annotations: isolated ? isolateHistory.of('full') : undefined,
+    annotations: [...(isolated ? [isolateHistory.of('full')] : []), ...(provenance ? [provenance] : [])],
     effects: effect,
   });
   if (tr.newDoc.toString() !== expectedDocument || tr.annotation(Transaction.userEvent) !== userEvent ||
     tr.annotation(Transaction.addToHistory) === false || (isolated && tr.annotation(isolateHistory) !== 'full') ||
-    (effect !== undefined && !tr.effects.includes(effect))) {
+    (effect !== undefined && !tr.effects.includes(effect)) ||
+    (provenance !== undefined && tr.annotation(provenance.type) !== provenance.value)) {
     throw new TableEngineError('Table transaction did not survive editor filters unchanged');
   }
   return tr;
@@ -95,7 +98,13 @@ export function createTableTransaction(state: EditorState, tableFrom: number, co
   }
   const edit = planTableEdit(source, tableFrom, command, parse);
   if (!edit) return null;
-  return validatedRootEdit(state, edit.change, edit.expectedDocument, 'input.table', true, effect);
+  const blockOwned = inSemanticBlockMode(state) &&
+    command.kind !== 'setCell' && command.kind !== 'paste' && command.kind !== 'materialize';
+  const provenance = blockOwned ? ownedBlockMutation.of({
+    kind: 'Table', before: edit.before, after: edit.after,
+  }) : undefined;
+  return validatedRootEdit(state, edit.change, edit.expectedDocument, 'input.table', true, effect,
+    undefined, provenance);
 }
 
 export function executeTableCommand(view: EditorView, tableFrom: number, command: RootTableCommand, parse: ParseMarkdown, effect?: StateEffect<unknown>): boolean {

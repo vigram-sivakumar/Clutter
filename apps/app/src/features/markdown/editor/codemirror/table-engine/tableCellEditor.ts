@@ -9,6 +9,7 @@ import type { GetWikiLinkSuggestions } from '../wikilink/wikiLinkSuggestion';
 import type { GetHeadingSuggestions } from '../completionPopup/headingCompletion';
 import type { GetTagSuggestions } from '../tag/tagSuggestion';
 import { inSemanticBlockMode, selectAtomicBlock, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { semanticSelectionTransition } from '../semanticBlockSelection/semanticBlockHistory';
 import { tableDeletionSelectionChanged, tableDeletionSelectionField } from '../table/tableDeletionSelection';
 import { snapStructuralSeparatorPosition, tableAtCaret } from '../table/tableRootSelectionSnap';
 import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt } from '../blockOwnership/sourceBlockPartition';
@@ -643,7 +644,8 @@ export class TableCellEditor {
       // that caret as the active editing destination. Reacquire only if
       // the projection was rebuilt. The mapped root caret remains intact.
       const priorFocus = this.root.root.activeElement;
-      const quickFocus = quick && !whole && (!retain || priorFocus === this.root.contentDOM);
+      const preserveBlock = inSemanticBlockMode(tr.state);
+      const quickFocus = !preserveBlock && quick && !whole && (!retain || priorFocus === this.root.contentDOM);
       if (quickFocus) this.focusTableWidget(tableFrom);
       const widgetFocus = this.root.root.activeElement;
       this.quickAppendRebase = rebase;
@@ -658,6 +660,9 @@ export class TableCellEditor {
         return false;
       }
       this.cancelDrag();
+      // Root block ownership has already been restored in the transaction.
+      // Do not transfer focus or activate an internal cell selection.
+      if (preserveBlock) return true;
       if (retain && this.interactionTable === tableFrom) {
         // Stable cell hosts survive projection reconciliation. Preserve
         // the live child (including its selection), rather than recreating
@@ -1334,7 +1339,9 @@ export class TableCellEditor {
         : undefined;
       const replay = restoredSelectionTransition(tr);
       const mark = created?.is(tableSelectionTransition) ? created.value.after : replay?.after;
-      if (semanticCreationSource(replay) !== undefined || inSemanticBlockMode(tr.state)) {
+      const semanticReplay = (tr.isUserEvent('undo') || tr.isUserEvent('redo')) &&
+        tr.effects.some(effect => effect.is(semanticSelectionTransition) && effect.value.after !== null);
+      if (semanticReplay || semanticCreationSource(replay) !== undefined || inSemanticBlockMode(tr.state)) {
         // Root history restores whole blocks, including when CM has
         // replayed only the native caret. The grid relinquishes ownership
         // before root restoration, and never attempts a fallback.

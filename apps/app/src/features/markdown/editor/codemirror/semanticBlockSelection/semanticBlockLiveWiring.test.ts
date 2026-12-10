@@ -2649,3 +2649,61 @@ describe('editable text after a table', () => {
     expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind)).toEqual(['Table', 'Paragraph']);
   });
 });
+
+describe('validated table commands with semantic block selection', () => {
+  const grid = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+  const initial = 'Before\n\n' + grid + '\n\nAfter';
+  it.each(['row', 'column'] as const)('quick-adds a %s and keeps the updated table selected', axis => {
+    const view = mount(initial);
+    view.focus();
+    const from = initial.indexOf(grid);
+    expect(selectAtomicBlock(view, from, from + grid.length)).toBe(true);
+    const original = view.state.selection;
+    const command = axis === 'row' ? { kind: 'insertRow' as const, index: 2 } : { kind: 'insertColumn' as const, index: 2 };
+    expect(view.plugin(tableCellEditor)!.structural(from, command, true)).toBe(true);
+    const selected = selectedSemanticBlocks(view.state)!;
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selected.map(unit => unit.kind)).toEqual(['Table']);
+    expect(view.state.selection.main.from).toBe(selected[0]!.from);
+    expect(view.state.selection.main.to).toBe(selected[0]!.to);
+    expect(view.state.selection.main.to).toBeGreaterThan(original.main.to);
+    expect(view.state.doc.toString().startsWith('Before\n\n')).toBe(true);
+    expect(view.state.doc.toString().endsWith('\n\nAfter')).toBe(true);
+    expect(view.root.activeElement).toBe(view.contentDOM);
+    expect(undoDepth(view.state)).toBe(1);
+    const updated = view.state.doc.toString(), selection = view.state.selection;
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(initial);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.eq(original)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(updated);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.eq(selection)).toBe(true);
+  });
+  it('preserves reverse and disjoint selection membership', () => {
+    const view = mount(initial);
+    const from = initial.indexOf(grid), end = initial.length;
+    const selection = EditorSelection.create([EditorSelection.range(from + grid.length, from),
+      EditorSelection.range(end - 5, end)], 0);
+    expect(applySemanticSelection(view, selection)).toBe(true);
+    expect(view.plugin(tableCellEditor)!.structural(from, { kind: 'insertRow', index: 2 }, true)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table', 'Paragraph']);
+    expect(view.state.selection.mainIndex).toBe(0);
+    expect(view.state.selection.main.anchor).toBeGreaterThan(view.state.selection.main.head);
+    expect(view.state.selection.ranges[1]!.to).toBe(view.state.doc.length);
+  });
+  it('does not admit unproven input or commands on an unselected table', () => {
+    const view = mount(initial);
+    const from = initial.indexOf(grid);
+    expect(selectAtomicBlock(view, from, from + grid.length)).toBe(true);
+    view.dispatch({ changes: { from, to: from + grid.length, insert: 'Changed' }, userEvent: 'input.table' });
+    expect(view.state.doc.toString()).toBe(initial);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    view.dispatch({ ...view.state.replaceSelection('x'), userEvent: 'input.type' });
+    expect(view.state.doc.toString()).toBe(initial);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    expect(view.plugin(tableCellEditor)!.structural(from, { kind: 'insertRow', index: 2 }, true)).toBe(false);
+    expect(view.state.doc.toString()).toBe(initial);
+  });
+});

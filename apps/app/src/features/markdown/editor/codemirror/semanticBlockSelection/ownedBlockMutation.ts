@@ -1,0 +1,62 @@
+import { ensureSyntaxTree } from '@codemirror/language';
+import { Annotation, EditorSelection, type Transaction } from '@codemirror/state';
+import { sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
+import { atomicBlockOwnsSource, intersectsSemanticFold, selectedSemanticBlocks } from './semanticBlockRanges';
+
+/** Provenance from an existing validated model command. Not an exemption
+ * from admission: validate the final composed source and selection. */
+export const ownedBlockMutation = Annotation.define<{
+  readonly kind: 'Table';
+  readonly before: { readonly from: number; readonly to: number; readonly source: string };
+  readonly after: { readonly from: number; readonly to: number; readonly source: string };
+}>();
+
+/** Undefined: unrelated transaction. Null: refuse unsafe proposal. */
+export function selectionAfterOwnedBlockMutation(tr: Transaction): EditorSelection | null | undefined {
+  const intent = tr.annotation(ownedBlockMutation);
+  if (!intent) return undefined;
+  const old = tr.startState;
+  if (!tr.docChanged || !ensureSyntaxTree(old, old.doc.length, 100) ||
+      !ensureSyntaxTree(tr.state, tr.newDoc.length, 100)) return null;
+  const previous = sourceBoundaryRoles(old), next = sourceBoundaryRoles(tr.state);
+  const selected = selectedSemanticBlocks(old);
+  if (!previous || !next || !selected || previous.raw.length !== next.raw.length) return null;
+  const target = selected.find(unit => unit.kind === intent.kind && atomicBlockOwnsSource(old, unit, intent.before));
+  if (!target || old.sliceDoc(intent.before.from, intent.before.to) !== intent.before.source ||
+      intersectsSemanticFold(old, target.from, target.to)) return null;
+  let outside = false;
+  tr.changes.iterChangedRanges((from, to) => {
+    if (from < intent.before.from || to > intent.before.to) outside = true;
+  });
+  if (outside || intent.after.from !== tr.changes.mapPos(intent.before.from, -1) ||
+      intent.after.to !== tr.changes.mapPos(intent.before.to, 1) ||
+      tr.state.sliceDoc(intent.after.from, intent.after.to) !== intent.after.source) return null;
+  const mapped = new Map<SemanticBlockRange, SemanticBlockRange>();
+  for (let i = 0; i < previous.raw.length; i++) {
+    const before = previous.raw[i]!, after = next.raw[i]!;
+    if (before.kind !== after.kind || previous.structural.has(before) !== next.structural.has(after)) return null;
+    if (before === target) {
+      if (!atomicBlockOwnsSource(tr.state, after, intent.after) ||
+          after.from !== tr.changes.mapPos(before.from, -1) ||
+          after.to !== tr.changes.mapPos(before.to, 1)) return null;
+    } else if (after.from !== tr.changes.mapPos(before.from, 1) ||
+        after.to !== tr.changes.mapPos(before.to, before.from === before.to ? 1 : -1) ||
+        old.sliceDoc(before.from, before.to) !== tr.state.sliceDoc(after.from, after.to)) return null;
+    mapped.set(before, after);
+  }
+  // Canonical endpoints survive replacement of the entire selected
+  // source. Keep direction, disjoint members and the original main range.
+  const ranges = old.selection.ranges.map(range => {
+    const first = selected.find(unit => unit.from === range.from);
+    const last = selected.find(unit => unit.to === range.to);
+    const from = first && mapped.get(first)?.from;
+    const to = last && mapped.get(last)?.to;
+    return from === undefined || to === undefined ? null :
+      range.anchor <= range.head ? EditorSelection.range(from, to) : EditorSelection.range(to, from);
+  });
+  if (ranges.some(range => range === null)) return null;
+  const selection = EditorSelection.create(ranges.map(range => range!), old.selection.mainIndex);
+  const actual = selectedSemanticBlocks(tr.state, selection);
+  return actual?.length === selected.length &&
+    actual.every((unit, i) => unit === mapped.get(selected[i]!)) ? selection : null;
+}

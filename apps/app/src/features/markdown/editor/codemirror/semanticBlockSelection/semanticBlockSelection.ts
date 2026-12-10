@@ -14,6 +14,7 @@ import {
 import { planBoundaryBlankRemoval, planSemanticBlockOperation, preservesUnselectedBlocks, runSemanticBlockOperation } from './semanticBlockOperations';
 import { semanticBlockPaint } from './semanticBlockPaint';
 import { semanticBlockHistory, semanticSelectionTransition } from './semanticBlockHistory';
+import { selectionAfterOwnedBlockMutation } from './ownedBlockMutation';
 import { pastedBlockSelection } from './semanticPasteSelection';
 import { pasteTableBoundaryAdmission } from '../paste/pasteTableBoundaries';
 import { isolateHistory } from '@codemirror/commands';
@@ -344,6 +345,13 @@ export function semanticBlockSelection(editable = true): Extension {
       }
       if (!tr.docChanged || !inSemanticBlockMode(tr.startState)) return tr;
       if (tr.isUserEvent('delete.cut')) return planSemanticBlockOperation(tr.startState, 'delete') ?? [];
+      const ownedSelection = selectionAfterOwnedBlockMutation(tr);
+      if (ownedSelection !== undefined) {
+        if (!ownedSelection) return [];
+        return [tr, { selection: ownedSelection, effects: [setSemanticBlockMode.of(true),
+          semanticSelectionTransition.of({ before: tr.startState.selection, after: ownedSelection })],
+          annotations: isolateHistory.of('full'), sequential: true }];
+      }
       // Ordinary typing/IME, formatting and native deletion must not
       // silently overwrite a structural selection. Undo/redo, external
       // sync and existing non-input programmatic transactions stay owned
