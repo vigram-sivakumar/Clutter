@@ -1,12 +1,11 @@
+import { HEADING_NODE_NAMES } from '@core/vault/ingest/grammar/headingNodes';
 import { syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { ownedListEndLine, sourceLineBoundaries, type SourceLineBoundaries } from './sourceLineBoundaries';
 
 const ROOT_KIND_NAMES = [
-  'Paragraph', 'ATXHeading1', 'ATXHeading2', 'ATXHeading3',
-  'ATXHeading4', 'ATXHeading5', 'ATXHeading6', 'SetextHeading1',
-  'SetextHeading2', 'Blockquote', 'ClutterQuote', 'FencedCode',
+  'Paragraph', ...HEADING_NODE_NAMES, 'Blockquote', 'ClutterQuote', 'FencedCode',
   'CodeBlock', 'HorizontalRule', 'LabeledHorizontalRule',
   'WavyHorizontalRule', 'DoubleHorizontalRule', 'DottedHorizontalRule',
   'Table', 'EmojiList', 'HTMLBlock', 'LinkReference', 'ListItem',

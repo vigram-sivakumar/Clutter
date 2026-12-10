@@ -1,3 +1,4 @@
+import { headingNodeLevel, isAtxHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
@@ -63,35 +64,6 @@ const GROUPING_NODE_NAMES = new Set([...LIST_NODE_NAMES, ...QUOTE_NODE_NAMES]);
  * `FencedCode`'s entry boundary; no such special-casing is needed here.
  */
 const ATOMIC_NODE_NAMES = new Set(['Table', 'FencedCode', 'CodeBlock']);
-
-/**
- * The separator height owed *above* a heading's own first physical line,
- * keyed by the exact Lezer node name — verified directly against
- * `@lezer/markdown` (not guessed) via this codebase's own existing
- * consumers of these same node names: `headingMarkerDecoration.ts` (ATX's
- * `HeaderMark` marker-hiding) and `markdownIndentContext.ts` (Tab/Shift-Tab's
- * `heading` line kind) both already enumerate exactly these eight names —
- * `ATXHeading1`–`ATXHeading6` for `#`–`######`, and `SetextHeading1`/
- * `SetextHeading2` for the `===`/`---`-underlined form. Setext headings
- * are genuine heading participants here for the same reason
- * `headingMarkerDecoration.ts` already treats them as first-class
- * headings (see that file's own doc comment): the editor already renders
- * and engages them identically to ATX, so excluding them from this rule
- * would be an inconsistency, not a simplification. Levels 4–6 share one
- * height (20) per the product requirement — there is no level 7+ in
- * CommonMark, so this map is exhaustive.
- */
-const HEADING_ENTRY_HEIGHT_BY_NODE_NAME: ReadonlyMap<string, SeparatorHeight> =
-  new Map([
-    ['ATXHeading1', SEPARATOR.heading.h1],
-    ['SetextHeading1', SEPARATOR.heading.h1],
-    ['ATXHeading2', SEPARATOR.heading.h2],
-    ['SetextHeading2', SEPARATOR.heading.h2],
-    ['ATXHeading3', SEPARATOR.heading.h3],
-    ['ATXHeading4', SEPARATOR.heading.h4],
-    ['ATXHeading5', SEPARATOR.heading.h5],
-    ['ATXHeading6', SEPARATOR.heading.h6],
-  ]);
 
 /** The document position used to resolve a physical line's own owning syntax nodes — its first non-whitespace character, so leading indentation never resolves into the wrong nesting level. */
 export function lineProbePos(state: EditorState, lineNumber: number): number {
@@ -351,7 +323,8 @@ function headingEntryHeight(
   const posLineFrom = state.doc.lineAt(pos).from;
   let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1);
   for (; node; node = node.parent) {
-    const height = HEADING_ENTRY_HEIGHT_BY_NODE_NAME.get(node.name);
+    const level = headingNodeLevel(node.name);
+    const height = level === undefined ? undefined : SEPARATOR.heading[`h${level}`];
     if (height !== undefined) {
       return state.doc.lineAt(node.from).from === posLineFrom ? height : null;
     }
@@ -409,7 +382,7 @@ function headingExitHeight(state: EditorState, prevPos: number, pos: number): Se
   const previousLine = state.doc.lineAt(prevPos);
   if (previousLine.number === state.doc.lineAt(pos).number) return SEPARATOR.normal;
   for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(prevPos, 1); node; node = node.parent) {
-    if (node.name === 'ATXHeading4' || node.name === 'ATXHeading5' || node.name === 'ATXHeading6') {
+    if (isAtxHeadingNode(node.name) && (headingNodeLevel(node.name) ?? 0) >= 4) {
       if (node.parent?.name === 'Document' && previousLine.number === state.doc.lineAt(node.to).number) {
         return SEPARATOR.compact;
       }

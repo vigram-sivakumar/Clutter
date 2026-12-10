@@ -1,3 +1,4 @@
+import { isHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState, Line } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
@@ -80,16 +81,7 @@ export type LineIndentContext =
   | { readonly kind: 'code' }
   | { readonly kind: 'unhandled' };
 
-const HEADING_NODE_NAMES = new Set([
-  'ATXHeading1',
-  'ATXHeading2',
-  'ATXHeading3',
-  'ATXHeading4',
-  'ATXHeading5',
-  'ATXHeading6',
-  'SetextHeading1',
-  'SetextHeading2',
-]);
+
 
 /**
  * Exported for `codemirror/fold/indentedParagraphFoldService.ts` (Phase 3,
@@ -198,7 +190,7 @@ export function resolveLineIndentContext(state: EditorState, line: Line): LineIn
   }
 
   for (let node: SyntaxNode | null = leaf; node; node = node.parent) {
-    if (HEADING_NODE_NAMES.has(node.name)) {
+    if (isHeadingNode(node.name)) {
       return { kind: 'heading' };
     }
     if (node.name === 'Paragraph') {

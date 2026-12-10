@@ -1,3 +1,4 @@
+import { isHeadingNode, headingNodeLevel } from '@core/vault/ingest/grammar/headingNodes';
 import { foldable, foldedRanges, syntaxTree } from '@codemirror/language';
 import type { EditorState, Line } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
@@ -14,28 +15,9 @@ export interface FoldRange {
   readonly to: number;
 }
 
-const HEADING_NODE_NAMES: ReadonlySet<string> = new Set([
-  'ATXHeading1',
-  'ATXHeading2',
-  'ATXHeading3',
-  'ATXHeading4',
-  'ATXHeading5',
-  'ATXHeading6',
-  'SetextHeading1',
-  'SetextHeading2',
-]);
 
-/** Heading level → the fold toggle's own heading-typography CSS class — see `resolveHeadingFoldClass` below. Moved here verbatim from `foldToggleDecoration.ts`. */
-const HEADING_FOLD_CLASS_BY_NODE_NAME: ReadonlyMap<string, string> = new Map([
-  ['ATXHeading1', 'cm-fold-heading-1'],
-  ['ATXHeading2', 'cm-fold-heading-2'],
-  ['ATXHeading3', 'cm-fold-heading-3'],
-  ['ATXHeading4', 'cm-fold-heading-4'],
-  ['ATXHeading5', 'cm-fold-heading-5'],
-  ['ATXHeading6', 'cm-fold-heading-6'],
-  ['SetextHeading1', 'cm-fold-heading-1'],
-  ['SetextHeading2', 'cm-fold-heading-2'],
-]);
+
+
 
 /** Only an actual opening line can own a fold; a list or quote marker
  * cannot borrow an enclosing heading or a descendant's eligibility. */
@@ -43,7 +25,7 @@ function foldOwner(state: EditorState, line: Line): SyntaxNode | null {
   if (line.text.trim() === '') return null;
   const probe = line.from + firstNonWhitespaceOffset(line.text);
   for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(probe, 1); node; node = node.parent) {
-    if (HEADING_NODE_NAMES.has(node.name) || node.name === 'FencedCode') {
+    if (isHeadingNode(node.name) || node.name === 'FencedCode') {
       return state.doc.lineAt(node.from).from === line.from ? node : null;
     }
     if (node.name === 'ListItem') return null;
@@ -53,7 +35,8 @@ function foldOwner(state: EditorState, line: Line): SyntaxNode | null {
 
 export function resolveHeadingFoldClass(state: EditorState, linePos: number): string | null {
   const owner = foldOwner(state, state.doc.lineAt(linePos));
-  return owner ? HEADING_FOLD_CLASS_BY_NODE_NAME.get(owner.name) ?? null : null;
+  const level = owner ? headingNodeLevel(owner.name) : undefined;
+  return level === undefined ? null : `cm-fold-heading-${level}`;
 }
 
 /** The UI, shortcuts and restoration use the same positive allowlist. */

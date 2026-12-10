@@ -547,3 +547,7 @@ Reviewed separatorScope, blockSpacingParticipants, blockSeparatorDecoration, hea
 | architecture and ingest | pure grammar helper, downward dependencies | Frozen spec §12 internal UI/Features and existing pure grammar owner; no parser extension, durable extraction, cache/persistence, sync, session/platform/workspace/composition or public subsystem changes. No new state or writer. |
 
 Source review and exact name/level comparison before push. Existing tests retained, additional grammar fixture and guard. Local typecheck unavailable; final applicable core/feature, full regression/build/native gates mandatory. Next Phase 8C: divider/list/media spacing participation and presentation policy dependencies.
+
+### Phase 8B implementation candidate
+
+Centralised the exact eight ATX/Setext names and level lookup in pure core grammar headingNodes.ts. Canonical partition, heading marker, inline typography, fold, indentation, separator entry/exit, compact selection and browser harness use the same facts. Surface-specific eligibility and class strings retained; smaller-heading compact exit remains ATX-only. Durable ADR-032 heading extraction unchanged. Added exhaustive grammar identity/level fixtures and architecture guard. No change to grammar parsing, source, spacing values, CSS or extension registration. Source review only, no local typecheck or manual regression. Next Phase 8C: divider/list/media spacing participation and presentation policy dependencies. Final exact-candidate gates pending.

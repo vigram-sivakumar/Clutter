@@ -1,3 +1,4 @@
+import { headingNodeLevel } from '@core/vault/ingest/grammar/headingNodes';
 import { syntaxTree } from '@codemirror/language';
 import type { Extension, Range } from '@codemirror/state';
 import {
@@ -57,16 +58,7 @@ import type { TokenMouseOptions } from '../semanticToken/tokenMouseHandlers';
  * exactly-coincident range with that participant's own decoration, and
  * without the inclusive flags CM6 splits instead of nesting them.
  */
-const HEADING_CLASS_BY_NODE_NAME: ReadonlyMap<string, string> = new Map([
-  ['ATXHeading1', 'tok-heading1'],
-  ['ATXHeading2', 'tok-heading2'],
-  ['ATXHeading3', 'tok-heading3'],
-  ['ATXHeading4', 'tok-heading4'],
-  ['ATXHeading5', 'tok-heading5'],
-  ['ATXHeading6', 'tok-heading6'],
-  ['SetextHeading1', 'tok-heading1'],
-  ['SetextHeading2', 'tok-heading2'],
-]);
+
 
 /**
  * The single authoritative mechanism for resolving inline Live Preview
@@ -182,7 +174,8 @@ function buildDecorations(
       from,
       to,
       enter: (node) => {
-        const headingClass = includeHeadings ? HEADING_CLASS_BY_NODE_NAME.get(node.name) : undefined;
+        const level = includeHeadings ? headingNodeLevel(node.name) : undefined;
+        const headingClass = level === undefined ? undefined : `tok-heading${level}`;
         if (headingClass) {
           if (node.from < node.to) {
             ranges.push(

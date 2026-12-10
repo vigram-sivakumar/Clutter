@@ -1,3 +1,4 @@
+import { HEADING_NODE_NAMES } from '../vault/ingest/grammar/headingNodes';
 import type { SyntaxNode } from '@lezer/common';
 
 import { matchStraightLabeledDivider, matchWrappedDivider } from '../vault/ingest/grammar/dividerLabelMatch';
@@ -48,16 +49,7 @@ import { sharedMarkdownParser } from './sharedMarkdownParser';
  * 🍊), unlike a plain `-`/`*` bullet, which carries no information at all.
  */
 
-const HEADING_NODE_NAMES: ReadonlySet<string> = new Set([
-  'ATXHeading1',
-  'ATXHeading2',
-  'ATXHeading3',
-  'ATXHeading4',
-  'ATXHeading5',
-  'ATXHeading6',
-  'SetextHeading1',
-  'SetextHeading2',
-]);
+
 
 const LEAF_BLOCK_NODE_NAMES: ReadonlySet<string> = new Set(['Paragraph', 'Blockquote', 'ClutterQuote', ...HEADING_NODE_NAMES]);
 

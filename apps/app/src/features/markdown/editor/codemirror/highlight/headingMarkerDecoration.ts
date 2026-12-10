@@ -1,3 +1,4 @@
+import { isHeadingNode, isSetextHeadingNode } from '@core/vault/ingest/grammar/headingNodes';
 import type { Extension } from '@codemirror/state';
 
 import { liveMarkDecoration } from './liveMarkDecoration';
@@ -48,25 +49,8 @@ import type { MarkRangeSelector } from './liveMarkEngagement';
  * alone. Setext's `HeaderMark` needs no equivalent separator handling: it
  * already spans the entire underline line, trailing spaces included.
  */
-const ATX_HEADING_NODE_NAMES: ReadonlySet<string> = new Set([
-  'ATXHeading1',
-  'ATXHeading2',
-  'ATXHeading3',
-  'ATXHeading4',
-  'ATXHeading5',
-  'ATXHeading6',
-]);
-
-const SETEXT_HEADING_NODE_NAMES: ReadonlySet<string> = new Set([
-  'SetextHeading1',
-  'SetextHeading2',
-]);
-
-const isHeadingNode = (nodeName: string): boolean =>
-  ATX_HEADING_NODE_NAMES.has(nodeName) || SETEXT_HEADING_NODE_NAMES.has(nodeName);
-
 const getHeadingMarkRanges: MarkRangeSelector = (node, state) => {
-  if (SETEXT_HEADING_NODE_NAMES.has(node.name)) {
+  if (isSetextHeadingNode(node.name)) {
     const underlineMark = node.node.lastChild;
     if (!underlineMark || underlineMark.name !== 'HeaderMark') {
       return [];

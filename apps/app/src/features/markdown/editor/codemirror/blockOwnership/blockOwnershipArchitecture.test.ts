@@ -25,6 +25,18 @@ describe('document block ownership layering', () => {
     }
   });
 
+  it('shares exact heading identity and levels without sharing surface-specific policies', () => {
+    for (const path of ['./sourceBlockPartition.ts', '../highlight/headingMarkerDecoration.ts',
+      '../highlight/inlineLivePreviewRegion.ts', '../highlight/separatorScope.ts',
+      '../fold/foldSemantics.ts', '../indent/markdownIndentContext.ts']) {
+      expect(code(path)).toContain('grammar/headingNodes');
+      expect(code(path)).not.toContain("'ATXHeading1'");
+      expect(code(path)).not.toContain("'SetextHeading1'");
+    }
+    expect(code('../highlight/headingMarkerDecoration.ts')).toContain('isSetextHeadingNode(node.name)');
+    expect(code('../highlight/separatorScope.ts')).toContain('isAtxHeadingNode(node.name)');
+  });
+
   it('keeps one stable document rendering list across explicit interaction modes', () => {
     const build = code('../buildEditorExtensions.ts');
     const render = code('../buildDocumentRenderingExtensions.ts');

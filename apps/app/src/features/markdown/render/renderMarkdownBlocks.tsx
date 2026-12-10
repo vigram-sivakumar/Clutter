@@ -1,3 +1,4 @@
+import { headingNodeLevel } from '@core/vault/ingest/grammar/headingNodes';
 import { createElement, type ReactNode } from 'react';
 import type { SyntaxNode } from '@lezer/common';
 
@@ -42,16 +43,7 @@ interface BlockContext {
   readonly resolvers: RichMarkdownResolvers;
 }
 
-const HEADING_NODE_LEVELS: Readonly<Record<string, number>> = {
-  ATXHeading1: 1,
-  ATXHeading2: 2,
-  ATXHeading3: 3,
-  ATXHeading4: 4,
-  ATXHeading5: 5,
-  ATXHeading6: 6,
-  SetextHeading1: 1,
-  SetextHeading2: 2,
-};
+
 
 const DIVIDER_VARIANTS: Readonly<Record<string, string>> = {
   HorizontalRule: 'plain',
@@ -258,7 +250,7 @@ function renderList(node: SyntaxNode, ctx: BlockContext, key: number): ReactNode
 }
 
 function renderBlock(node: SyntaxNode, ctx: BlockContext, key: number): ReactNode {
-  const level = HEADING_NODE_LEVELS[node.name];
+  const level = headingNodeLevel(node.name);
   if (level !== undefined) {
     return createElement(`h${level}`, { key, className: 'markdown-blocks__heading' }, renderInline(node, ctx));
   }
