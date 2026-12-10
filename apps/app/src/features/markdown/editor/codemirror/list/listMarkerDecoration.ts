@@ -17,7 +17,6 @@ import {
 import type { SyntaxNode } from '@lezer/common';
 import { sourceMarkerCaretAnchor, structuralMarkerPresentationChanged } from '../sourceMarkerPresentation';
 import { isListItemNode, getListMarkRange, type ListMarkRange } from '../blockOwnership/listMarkerSource';
-export { firstSameLineListMark, isListItemNode, listItemMarker, classifyMarkerNode, classifyMarkerText, hasTaskChild, separatorRangeAfter, type ListMarkerKind, type ListItemMarkerKind } from '../blockOwnership/listMarkerSource';
 
 /**
  * Live Preview rendering for **bullet** (`-`, `*`, `+`) **and ordered**

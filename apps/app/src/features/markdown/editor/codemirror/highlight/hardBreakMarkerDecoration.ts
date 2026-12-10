@@ -4,8 +4,6 @@ import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate
 import { hardBreakBackslashEndingLine } from '../enter/hardBreakEditingContext';
 import { keepBackslashLast } from '../enter/hardBreakEditingCommands';
 
-export { hardBreakBackslashEndingLine, isPendingBreak, pendingBreakLineNumber } from '../enter/hardBreakEditingContext';
-export { deleteAroundHardBreakBackward, deleteAroundHardBreakForward } from '../enter/hardBreakEditingCommands';
 
 /**
  * The backslash of a Markdown hard break (`text\` + newline) is syntax, not

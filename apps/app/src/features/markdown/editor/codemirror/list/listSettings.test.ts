@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { writeEnableEmojiLists } from '@shared/helpers/enableEmojiListsPreference';
 import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
-import { deleteBulletMarkerSeparator, markdownEnterCommand } from '../enter/markdownEnterKeymap';
+import { markdownEnterCommand } from '../enter/markdownEnterKeymap';
+import { deleteBulletMarkerSeparator } from '../enter/markdownListDeletionCommands';
 import { markdownIndentMore } from '../indent/markdownIndentKeymap';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { listLineDecoration } from './listLineDecoration';

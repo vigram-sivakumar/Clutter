@@ -7,11 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { markdownEnterCommand } from '../enter/markdownEnterKeymap';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import {
-  deleteAroundHardBreakBackward,
-  deleteAroundHardBreakForward,
-  hardBreakMarkerDecoration,
-} from './hardBreakMarkerDecoration';
+import { hardBreakMarkerDecoration } from './hardBreakMarkerDecoration';
+import { deleteAroundHardBreakBackward, deleteAroundHardBreakForward } from '../enter/hardBreakEditingCommands';
 
 function mount(source: string): EditorView {
   const parent = document.createElement('div');

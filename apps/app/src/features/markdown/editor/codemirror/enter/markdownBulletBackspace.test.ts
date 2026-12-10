@@ -7,11 +7,8 @@ import { describe, expect, it } from 'vitest';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { markdownIndentMore } from '../indent/markdownIndentKeymap';
-import {
-  deleteBulletMarkerSeparator,
-  deleteCompleteListItemSelection,
-  markdownEnterCommand,
-} from './markdownEnterKeymap';
+import { markdownEnterCommand } from './markdownEnterKeymap';
+import { deleteBulletMarkerSeparator, deleteCompleteListItemSelection } from './markdownListDeletionCommands';
 
 /**
  * Same `|`-marker fixture convention as `markdownEnterKeymap.test.ts`:

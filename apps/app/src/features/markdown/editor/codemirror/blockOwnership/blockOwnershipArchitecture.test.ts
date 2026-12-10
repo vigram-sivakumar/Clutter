@@ -76,6 +76,18 @@ describe('document block ownership layering', () => {
     expect(options.split('\n').filter(line => line.startsWith('import ')).every(line => line.startsWith('import type '))).toBe(true);
   });
 
+  it('keeps extracted keyboard and source responsibilities at their actual owners', () => {
+    const keymap = code('../enter/markdownEnterKeymap.ts');
+    const hardBreak = code('../highlight/hardBreakMarkerDecoration.ts');
+    const listMarker = code('../list/listMarkerDecoration.ts');
+    expect(keymap).not.toMatch(/^export \{[^\n]+\} from /m);
+    expect(hardBreak).not.toMatch(/^export \{[^\n]+\} from /m);
+    expect(listMarker).not.toMatch(/^export \{[^\n]+\} from /m);
+    expect(keymap).toContain("from './markdownListDeletionCommands'");
+    expect(hardBreak).toContain('hardBreakEditingCommands');
+    expect(listMarker).toContain('blockOwnership/listMarkerSource');
+  });
+
   it('does not route standalone source or neutral geometry through retired compatibility exports', () => {
     for (const path of ['../caretNavigation.ts', '../embed/insertedEmbedEffects.ts',
       '../embed/embedObjectSelection.ts', '../embed/embedCompletionSource.ts']) {

@@ -13,11 +13,8 @@ import { EditorSelection, EditorState, type StateCommand, type Transaction } fro
 import type { EditorView } from '@codemirror/view';
 import { describe, expect, it } from 'vitest';
 
-import {
-  deleteBulletMarkerSeparator,
-  deleteCompleteListItemSelection,
-  markdownEnterCommand,
-} from '../enter/markdownEnterKeymap';
+import { markdownEnterCommand } from '../enter/markdownEnterKeymap';
+import { deleteBulletMarkerSeparator, deleteCompleteListItemSelection } from '../enter/markdownListDeletionCommands';
 import { markdownIndentLess, markdownIndentMore } from '../indent/markdownIndentKeymap';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { insertOrderedListMarkerSeparator } from './orderedListMarkerCreation';

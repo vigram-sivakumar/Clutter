@@ -5,12 +5,8 @@ import type { EditorView } from '@codemirror/view';
 import { describe, expect, it } from 'vitest';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
-import {
-  deleteBulletMarkerSeparator,
-  deleteCompleteListItemSelection,
-  deleteMarkupBackwardOnMarkerLines,
-  markdownEnterCommand,
-} from './markdownEnterKeymap';
+import { markdownEnterCommand } from './markdownEnterKeymap';
+import { deleteBulletMarkerSeparator, deleteCompleteListItemSelection, deleteMarkupBackwardOnMarkerLines } from './markdownListDeletionCommands';
 
 /**
  * Regression suite for the follow-up fix (2026-08-31): task Backspace at

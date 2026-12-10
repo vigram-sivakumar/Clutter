@@ -12,8 +12,6 @@ import { continueClutterQuote, deleteClutterQuoteMarker, exitEmptyBlockquoteCont
 import { continueEmojiListItem, preserveListMarkerOnContentStartSplit, preserveTaskContentOnContentStartSplit, continueFirstSameLineListLevel, continueMarkupPreservingStructure } from './markdownListContinuationCommands';
 import { deleteCharInSameLineChain, deleteBulletMarkerSeparator, deleteCompleteListItemSelection, deleteMarkupBackwardOnMarkerLines } from './markdownListDeletionCommands';
 
-export { deleteClutterQuoteMarker } from './markdownContinuationCommands';
-export { deleteBulletMarkerSeparator, deleteCompleteListItemSelection, deleteMarkupBackwardOnMarkerLines } from './markdownListDeletionCommands';
 
 /** Only claim a root newline that would otherwise be consumed as a
  * structural separator. Existing list/quote/code Enter and ordinary

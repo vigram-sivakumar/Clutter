@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveLineIndentContext } from '../indent/markdownIndentContext';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { markdownEnterCommand } from './markdownEnterKeymap';
-import { deleteBulletMarkerSeparator } from './markdownEnterKeymap';
+import { deleteBulletMarkerSeparator } from './markdownListDeletionCommands';
 import { deleteMarkupBackward } from '@codemirror/lang-markdown';
 
 /**

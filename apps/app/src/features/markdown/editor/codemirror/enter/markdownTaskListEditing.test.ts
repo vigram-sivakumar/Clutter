@@ -6,12 +6,8 @@ import type { SyntaxNode } from '@lezer/common';
 import { describe, expect, it } from 'vitest';
 
 import { markdownLanguageExtension } from '../markdownLanguage';
-import {
-  deleteBulletMarkerSeparator,
-  deleteCompleteListItemSelection,
-  deleteMarkupBackwardOnMarkerLines,
-  markdownEnterCommand,
-} from './markdownEnterKeymap';
+import { markdownEnterCommand } from './markdownEnterKeymap';
+import { deleteBulletMarkerSeparator, deleteCompleteListItemSelection, deleteMarkupBackwardOnMarkerLines } from './markdownListDeletionCommands';
 
 /**
  * Same `|`-marker fixture convention as `markdownEnterKeymap.test.ts` /

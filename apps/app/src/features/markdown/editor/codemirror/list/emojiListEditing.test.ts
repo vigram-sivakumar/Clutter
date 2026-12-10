@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { deleteBulletMarkerSeparator, markdownEnterCommand } from '../enter/markdownEnterKeymap';
+import { markdownEnterCommand } from '../enter/markdownEnterKeymap';
+import { deleteBulletMarkerSeparator } from '../enter/markdownListDeletionCommands';
 import { markdownIndentLess, markdownIndentMore } from '../indent/markdownIndentKeymap';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { listLineDecoration } from './listLineDecoration';
