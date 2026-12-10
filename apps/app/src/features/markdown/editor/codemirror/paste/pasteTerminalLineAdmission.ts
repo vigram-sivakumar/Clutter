@@ -1,14 +1,10 @@
 import { ensureSyntaxTree } from '@codemirror/language';
-import { Annotation, EditorState } from '@codemirror/state';
+import { EditorState } from '@codemirror/state';
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { affectsTerminalAtomicOwner, isTerminalAtomicKind, planTerminalEditableLine } from '../blockOwnership/terminalEditableLine';
 import { externalSync } from '../externalMarkdownSync';
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { pasteContextAt } from './pasteContext';
-
-/** Generated EOF whitespace is an editable affordance, not a pasted
- * selection member. The annotation belongs to this source transaction. */
-export const generatedPasteTerminalLine = Annotation.define<boolean>();
 
 /** Native Markdown, rich text and resolved asset paste converge here,
  * after table-gap normalization and before semantic paste admission.
@@ -29,5 +25,5 @@ export const pasteTerminalLineAdmission = EditorState.transactionFilter.of(tr =>
   // Existing post-insertion addresses are unchanged by an EOF append.
   // Preserve the original selection until its normal paste owner admits it.
   return [tr, { changes: { from: tr.newDoc.length, insert: '\n' },
-    selection: tr.newSelection, annotations: generatedPasteTerminalLine.of(true), sequential: true }];
+    selection: tr.newSelection, sequential: true }];
 });
