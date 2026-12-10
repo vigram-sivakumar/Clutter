@@ -15,6 +15,7 @@ import { planBoundaryBlankRemoval, planSemanticBlockOperation, preservesUnselect
 import { semanticBlockPaint } from './semanticBlockPaint';
 import { semanticBlockHistory, semanticSelectionTransition } from './semanticBlockHistory';
 import { pastedBlockSelection } from './semanticPasteSelection';
+import { pasteTableBoundaryAdmission } from '../paste/pasteTableBoundaries';
 import { isolateHistory } from '@codemirror/commands';
 import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
 import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, atomicBlockOwnsSource, type SemanticBlockRange } from './semanticBlockRanges';
@@ -351,6 +352,7 @@ export function semanticBlockSelection(editable = true): Extension {
       return tr.newSelection.ranges.length > 1 && !tr.isUserEvent('undo') && !tr.isUserEvent('redo')
         ? [tr, { selection: EditorSelection.create([tr.newSelection.main]), sequential: true }] : tr;
     }),
+    ...(editable ? [pasteTableBoundaryAdmission] : []),
     Prec.highest(keymap.of(editable ? [...selectionBindings, ...mutationBindings] : selectionBindings)),
     EditorView.domEventHandlers({
       cut(event, view) {

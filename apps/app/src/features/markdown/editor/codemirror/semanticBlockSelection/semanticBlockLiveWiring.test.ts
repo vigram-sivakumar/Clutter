@@ -2500,3 +2500,55 @@ describe('table boundary Enter and deletion', () => {
     expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind)).toEqual(['Paragraph', 'BlankLine', 'Table']);
   });
 });
+
+
+describe('clipboard structural table boundaries', () => {
+  const grid = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+  it.each([false, true])('replaces a selected table with prose without leaving its separators (rich=%s)', rich => {
+    const doc = 'Before\n\n' + grid + '\n\nAfter';
+    const view = mount(doc);
+    const from = doc.indexOf(grid);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, from, from))).toBe(true);
+    if (rich) expect(insertRichMarkdown(view, [{ kind: 'markdown', text: 'Replacement' }])).toBe(true);
+    else view.dispatch({ changes: { from, to: from + grid.length, insert: 'Replacement' },
+      selection: { anchor: from + 'Replacement'.length }, userEvent: 'input.paste' });
+    expect(view.state.doc.toString()).toBe('Before\nReplacement\nAfter');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph']);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('Replacement');
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+  });
+  it('preserves an intentional blank when replacing a table with prose', () => {
+    const doc = 'Before\n\n\n' + grid + '\n\nAfter';
+    const view = mount(doc);
+    const from = doc.indexOf(grid);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, from, from))).toBe(true);
+    expect(insertRichMarkdown(view, [{ kind: 'markdown', text: 'Replacement' }])).toBe(true);
+    expect(view.state.doc.toString()).toBe('Before\n\nReplacement\nAfter');
+    expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind))
+      .toEqual(['Paragraph', 'BlankLine', 'Paragraph', 'Paragraph']);
+  });
+  it('retains the shared separator required by an unselected neighbouring table', () => {
+    const doc = grid + '\n\n' + grid + '\n\nAfter';
+    const view = mount(doc);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    expect(insertRichMarkdown(view, [{ kind: 'markdown', text: 'Replacement' }])).toBe(true);
+    expect(view.state.doc.toString()).toBe('Replacement\n\n' + grid + '\n\nAfter');
+    expect(view.dom.querySelectorAll('.cm-table-widget')).toHaveLength(1);
+  });
+  it('reserves a new separator rather than consuming an unselected intentional blank during grid paste', () => {
+    const doc = 'Before\n\nReplace\n\nAfter';
+    const view = mount(doc);
+    const at = doc.indexOf('Replace');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, at, at))).toBe(true);
+    expect(view.plugin(tableCellEditor)?.pasteNewTable([['A', 'B'], ['1', '2']], grid)).toBe(true);
+    expect(view.state.doc.toString()).toBe('Before\n\n\n' + grid + '\n\n\nAfter');
+    expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind))
+      .toEqual(['Paragraph', 'BlankLine', 'Table', 'BlankLine', 'Paragraph']);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
+});

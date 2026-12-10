@@ -54,7 +54,9 @@ export function createPastedTable(state: EditorState, grid: Grid, parse: ParseMa
   const selected = semantic ? selectedSemanticBlocks(state) : null;
   const replacesTable = selected?.length === 1 && selected[0]?.kind === 'Table';
   const table = markdown ?? serializeTable(model);
-  const plan = planTableCreation(source, from, to, table, model, parse, replacesTable);
+  if (state.field(semanticBlockMode, false) !== undefined && !ensureSyntaxTree(state, state.doc.length, 100)) return null;
+  const plan = planTableCreation(source, from, to, table, model, parse, replacesTable,
+    state.field(semanticBlockMode, false) !== undefined ? state : undefined);
   const { at, insert, expected } = plan;
   // Only an isolated table-engine consumer without the root semantic
   // selection extension needs its own creation bookmark.

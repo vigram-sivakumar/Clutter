@@ -1,4 +1,5 @@
 import { recoverMultilineMarkdownTable } from './tableMarkdownImport';
+import { sharedMarkdownParser } from '@core/presentation/sharedMarkdownParser';
 import { recognizeTsvAt } from './clipboardTextTables';
 import { clipboardLimits, ClipboardResourceError } from '@shared/helpers/clipboardLimits';
 
@@ -218,6 +219,21 @@ export function normalizeExternalPaste(input: string, options: NormalizeExternal
   const restoreEscapedTasks = options.restoreEscapedTasks ?? !html;
   const indentedFences = options.indentedFences ?? html;
   const lines = normalizeNewlines(input).split('\n');
+  // Recognize actual source table edges before text compaction. For
+  // already-valid Markdown, preserve every extra blank in a table gap.
+  // Recovered/converted grids still follow the established import policy.
+  const tableEdges = new Set<number>();
+  const source = lines.join('\n');
+  const parsed = sharedMarkdownParser.parse(source);
+  for (let node = parsed.topNode.firstChild; node; node = node.nextSibling) {
+    if (node.name === 'Table') { tableEdges.add(node.from); tableEdges.add(node.to); }
+  }
+  // Offsets remain valid only while recovery has not rewritten the
+  // line array. Use the original offsets by index in the unchanged case.
+  const offsets: number[] = [];
+  let offset = 0;
+  for (const line of lines) { offsets.push(offset); offset += line.length + 1; }
+  let originalLines = true;
   const out: string[] = [];
   let fence: Fence | null = null;
   let blanks = 0;
@@ -226,12 +242,16 @@ export function normalizeExternalPaste(input: string, options: NormalizeExternal
   for (let index = 0; index < lines.length; index++) {
     if (!fence && !html) {
       const recovery = recoverMultilineMarkdownTable(lines, index);
-      if (recovery) lines.splice(index, recovery.consumed, ...recovery.lines);
+      if (recovery) {
+        const unchanged = recovery.consumed === recovery.lines.length && recovery.lines.every((line, i) => lines[index + i] === line);
+        if (!unchanged) originalLines = false;
+        lines.splice(index, recovery.consumed, ...recovery.lines);
+      }
       else if (options.recognizeTextGrids !== false &&
           (index === 0 || lines[index - 1]!.trim() === '')) {
         try {
           const segment = recognizeTsvAt(lines, index);
-          if (segment) lines.splice(index, segment.consumed, ...segment.markdown.split('\n'));
+          if (segment) { originalLines = false; lines.splice(index, segment.consumed, ...segment.markdown.split('\n')); }
         } catch (error) {
           if (!(error instanceof ClipboardResourceError)) throw error;
           return input;
@@ -264,7 +284,12 @@ export function normalizeExternalPaste(input: string, options: NormalizeExternal
       blanks > 0 &&
       (previous === null || blanks > 1 || blankSeparates(previous, compact, html))
     ) {
-      out.push('');
+      const beforeTable = originalLines && tableEdges.has(offsets[index]!);
+      const previousIndex = index - blanks - 1;
+      const afterTable = originalLines && previousIndex >= 0 &&
+        tableEdges.has(offsets[previousIndex]! + lines[previousIndex]!.length);
+      const count = previous !== null && (beforeTable || afterTable) ? blanks : 1;
+      for (let i = 0; i < count; i++) out.push('');
     }
 
     blanks = 0;

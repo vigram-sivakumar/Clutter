@@ -3,7 +3,7 @@ import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt, semanticBlocks, sourceBoundaryRoles } from './sourceBlockPartition';
-import { planEditableLineAtTableBoundary } from './blockInsertionBoundaries';
+import { planEditableLineAtTableBoundary, planSeparatedBlockInsertion } from './blockInsertionBoundaries';
 
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
 
@@ -114,5 +114,23 @@ describe('editable newline source planning', () => {
     expect(planEditableLineAtTableBoundary(parsed('\n' + table), 0)).toBeNull();
     expect(planEditableLineAtTableBoundary(parsed(table + '\n'), table.length + 1)).toBeNull();
     expect(planEditableLineAtTableBoundary(parsed('Before\n\n' + table), 'Before'.length)).toBeNull();
+  });
+});
+
+
+describe('table creation preserves neighbouring editable blank runs', () => {
+  it('reserves a separator without consuming existing interior blanks', () => {
+    const source = 'Before\n\nReplace\n\nAfter';
+    const state = parsed(source);
+    const at = source.indexOf('Replace');
+    const plan = planSeparatedBlockInsertion(source, at, at + 'Replace'.length, table, false, state);
+    expect(plan.expected).toBe('Before\n\n\n' + table + '\n\n\nAfter');
+    expect(sourceBoundaryRoles(parsed(plan.expected))?.editable.map(unit => unit.kind))
+      .toEqual(['Paragraph', 'BlankLine', 'Table', 'BlankLine', 'Paragraph']);
+  });
+  it('does not manufacture separators at either edge', () => {
+    const source = '\nReplace\n';
+    const plan = planSeparatedBlockInsertion(source, 1, 8, table, false, parsed(source));
+    expect(plan.expected).toBe('\n' + table + '\n');
   });
 });

@@ -7,13 +7,33 @@ import { blockIndexAt, sourceBoundaryRoles, structuralSeparatorSide } from './so
  * retain its existing admitted boundaries; the caller still validates
  * the resulting parse. No rendering, selection or transaction policy. */
 export function planSeparatedBlockInsertion(source: string, from: number, to: number,
-  body: string, preserveBoundaries = false) {
+  body: string, preserveBoundaries = false, state?: EditorState) {
   const before = source.slice(0, from);
   const after = source.slice(to);
-  const left = preserveBoundaries || !before || /\n[ \t]*\n$/.test(before) ||
+  let left = preserveBoundaries || !before || /\n[ \t]*\n$/.test(before) ||
     (!before.trim() && before.endsWith('\n')) ? '' : before.endsWith('\n') ? '\n' : '\n\n';
-  const right = preserveBoundaries || !after || /^\n[ \t]*\n/.test(after) ||
+  let right = preserveBoundaries || !after || /^\n[ \t]*\n/.test(after) ||
     (!after.trim() && after.startsWith('\n')) ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+  // When a new table is placed beside an existing intentional blank
+  // run, do not silently appropriate one of its editable members as
+  // the table's structural separator. Source consumers without a
+  // canonical state retain their previous insertion contract.
+  const roles = state && state.doc.toString() === source ? sourceBoundaryRoles(state) : null;
+  if (roles && !preserveBoundaries) {
+    const beforeUnits = roles.raw.filter(unit => unit.to < from);
+    const afterUnits = roles.raw.filter(unit => unit.from > to);
+    const needsExtra = (units: readonly (typeof roles.raw)[number][], reverse: boolean) => {
+      let blankCount = 0, reserved = false;
+      for (const unit of reverse ? [...units].reverse() : units) {
+        if (unit.kind !== 'BlankLine') return blankCount > 0 && !reserved;
+        blankCount++;
+        reserved ||= roles.structural.has(unit);
+      }
+      return false; // leading/trailing intentional whitespace stays editable
+    };
+    if (!left && state!.doc.lineAt(from).from === from && needsExtra(beforeUnits, true)) left = '\n';
+    if (!right && state!.doc.lineAt(to).to === to && needsExtra(afterUnits, false)) right = '\n';
+  }
   const at = from + left.length;
   const insert = left + body + right;
   return { from, to, at, insert, expected: before + insert + after,

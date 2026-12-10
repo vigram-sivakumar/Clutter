@@ -111,7 +111,7 @@ export const insertTableOnShortcutSpace: StateCommand = ({ state, dispatch }) =>
   const parse = sharedMarkdownParser.parse;
   try {
     const model = readTable(tableMarkdown, 0, parse).model;
-    const plan = planTableCreation(state.doc.toString(), line.from, line.to, tableMarkdown, model, parse);
+    const plan = planTableCreation(state.doc.toString(), line.from, line.to, tableMarkdown, model, parse, false, state);
     const change = { from: plan.from, to: plan.to, insert: plan.insert };
     // This provisional state is only used to resolve the existing isolated
     // body-cell placement. The actual transaction still runs every filter.
