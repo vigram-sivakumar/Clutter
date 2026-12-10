@@ -158,6 +158,15 @@ export interface SourceBoundaryRoles {
 
 const boundaryRolesCache = new WeakMap<readonly SemanticBlockRange[], SourceBoundaryRoles>();
 
+/** A root table owns one structural separator in an interior gap.
+ * Shared by classification and source mutation planning. Document
+ * edges and gaps between ordinary blocks have no reservation. */
+export function structuralSeparatorSide(beforeKind: string | undefined,
+  afterKind: string | undefined): 'after' | 'before' | null {
+  if (beforeKind === undefined || afterKind === undefined) return null;
+  return beforeKind === 'Table' ? 'after' : afterKind === 'Table' ? 'before' : null;
+}
+
 /** One deterministic separator per interior blank run adjoining a root
  * table. Use the blank nearest the table; when both neighbours are
  * tables, use the first blank after the preceding table. Extra blanks
@@ -183,9 +192,9 @@ export function sourceBoundaryRoles(state: EditorState): SourceBoundaryRoles | n
     while (i < raw.length && raw[i]!.kind === 'BlankLine') i++;
     const before = raw[start - 1];
     const after = raw[i];
-    if (!before || !after) continue;
-    if (before.kind === 'Table') structural.add(raw[start]!);
-    else if (after.kind === 'Table') structural.add(raw[i - 1]!);
+    const side = structuralSeparatorSide(before?.kind, after?.kind);
+    if (side === 'after') structural.add(raw[start]!);
+    else if (side === 'before') structural.add(raw[i - 1]!);
   }
   const roles: SourceBoundaryRoles = {
     raw,

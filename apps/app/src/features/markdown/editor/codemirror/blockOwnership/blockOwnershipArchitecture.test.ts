@@ -8,7 +8,7 @@ function code(path: string): string {
 
 describe('document block ownership layering', () => {
   it('keeps source partition and boundary facts independent of selection, rendering and mutation', () => {
-    for (const name of ['sourceBlockPartition', 'sourceLineBoundaries', 'parsedHardBreak', 'listMarkerSource', 'standaloneMediaSource']) {
+    for (const name of ['sourceBlockPartition', 'sourceLineBoundaries', 'parsedHardBreak', 'listMarkerSource', 'standaloneMediaSource', 'logicalBlockSequence', 'blockInsertionBoundaries']) {
       expect(code('./' + name + '.ts')).not.toMatch(/@codemirror\/view|EditorSelection|StateField|StateEffect|semanticBlockSelection|listMarkerDecoration|embedBlockBoundaries|\.dispatch\(/);
     }
     expect(code('../list/listLineOwnership.ts')).toContain('blockOwnership/listMarkerSource');
