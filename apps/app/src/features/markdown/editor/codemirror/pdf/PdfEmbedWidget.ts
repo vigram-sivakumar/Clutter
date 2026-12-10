@@ -492,6 +492,16 @@ export class PdfEmbedWidget extends WidgetType {
       }
       const token = ++renderToken;
       const pageNumber = currentPage;
+      const failPage = () => {
+        if (!liveTarget() || suppressFitResize || token !== renderToken) return;
+        renderHandle?.cancel();
+        renderHandle = null;
+        const error = document.createElement('div');
+        error.classList.add('pdf-viewer__status');
+        error.textContent = 'Unable to load PDF page';
+        pageHost.replaceChildren(error);
+        updateChrome();
+      };
 
       void doc.getPage(pageNumber).then((page) => {
         if (!liveTarget() || suppressFitResize || token !== renderToken) {
@@ -513,21 +523,16 @@ export class PdfEmbedWidget extends WidgetType {
         pageWrap.append(canvas, textLayerMount);
         pageHost.replaceChildren(pageWrap);
 
-        renderHandle = renderPdfPage({ page, canvas, textLayerContainer: textLayerMount, containerEl: pageWrap, scale });
+        renderHandle = renderPdfPage({
+          page, canvas, textLayerContainer: textLayerMount, containerEl: pageWrap, scale,
+          onFailure(stage, error) {
+            if (!liveTarget() || token !== renderToken || suppressFitResize) return;
+            if (stage === 'canvas') failPage();
+            else console.error('Could not render PDF text layer', error);
+          },
+        });
         updateChrome();
-      }).catch(() => {
-        // A page failure is not proof that the whole document is broken.
-        // Preserve pagination and allow a later navigation or fit request
-        // to retry. Stale/cancelled requests never replace current content.
-        if (!liveTarget() || suppressFitResize || token !== renderToken) return;
-        renderHandle?.cancel();
-        renderHandle = null;
-        const error = document.createElement('div');
-        error.classList.add('pdf-viewer__status');
-        error.textContent = 'Unable to load PDF page';
-        pageHost.replaceChildren(error);
-        updateChrome();
-      });
+      }).catch(failPage);
     };
 
     const goToPage = (delta: number) => {

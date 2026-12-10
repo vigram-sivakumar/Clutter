@@ -109,18 +109,22 @@ export function PdfViewer({
   // for the whole document — every page in the stack shares one `scale`
   // already, see the `scale` prop passed to every `PdfPageCanvas` below).
   const [pageBaseWidth, setPageBaseWidth] = useState<number | null>(null);
+  const [pageGeometryFailed, setPageGeometryFailed] = useState(false);
 
   useEffect(() => {
-    if (state.status !== 'ready') {
-      setPageBaseWidth(null);
-      return;
-    }
+    setPageGeometryFailed(false);
+    setPageBaseWidth(null);
+    if (state.status !== 'ready') return;
     let cancelled = false;
     void state.doc.getPage(1).then((page) => {
       if (cancelled) {
         return;
       }
-      setPageBaseWidth(page.getViewport({ scale: 1 }).width);
+      const width = page.getViewport({ scale: 1 }).width;
+      if (!Number.isFinite(width) || width <= 0) throw new Error('Invalid PDF page width');
+      setPageBaseWidth(width);
+    }).catch(() => {
+      if (!cancelled) setPageGeometryFailed(true);
     });
     return () => {
       cancelled = true;
@@ -279,14 +283,14 @@ export function PdfViewer({
       </div>
 
       <div className="pdf-viewer__scroll" ref={scrollRef}>
-        {(state.status === 'loading' || (state.status === 'ready' && !ready)) && (
+        {(state.status === 'loading' || (state.status === 'ready' && !ready && !pageGeometryFailed)) && (
           <div className="pdf-viewer__status">
             <span className="pdf-viewer__spinner" aria-hidden="true" />
             <span>Loading PDF…</span>
           </div>
         )}
 
-        {state.status === 'error' && (
+        {(state.status === 'error' || (state.status === 'ready' && pageGeometryFailed)) && (
           <div className="pdf-viewer__status pdf-viewer__status--error">
             <AppIcon icon="exclamation" />
             <span>Couldn&rsquo;t open this PDF</span>

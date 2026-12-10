@@ -175,3 +175,17 @@ describe('PdfPageCanvas — text layer', () => {
     expect(cancelSpy).toHaveBeenCalled();
   });
 });
+
+
+describe('PdfPageCanvas page failure lifecycle', () => {
+  it('shows a page-local failure and recovers on a new request', async () => {
+    const doc = { getPage: vi.fn().mockRejectedValueOnce(new Error('page')).mockResolvedValue(makePage()) };
+    const { container, rerender } = render(
+      <PdfPageCanvas doc={doc as never} pageNumber={1} scale={1} onVisible={vi.fn()} />
+    );
+    await waitFor(() => expect(container.textContent).toContain('Unable to load PDF page'));
+    rerender(<PdfPageCanvas doc={doc as never} pageNumber={2} scale={1} onVisible={vi.fn()} />);
+    await waitFor(() => expect(container.querySelector('.textLayer')?.textContent).toBe('Selectable page text'));
+    expect(container.textContent).not.toContain('Unable to load PDF page');
+  });
+});

@@ -1,6 +1,6 @@
 import { OutputScale } from 'pdfjs-dist';
 import type { RenderTask } from 'pdfjs-dist';
-import type { RenderPdfPageOptions, RenderPdfPageHandle } from './pdfPageRenderer';
+import { reportPdfPageFailure, type RenderPdfPageOptions, type RenderPdfPageHandle } from './pdfPageRenderer';
 // The reference-viewer wrapper around the bare `TextLayer` primitive —
 // deliberately NOT `TextLayer` from the `pdfjs-dist` root import. See this
 // module's own investigation notes, carried over from `PdfPageCanvas.tsx`,
@@ -60,19 +60,25 @@ export function renderPdfPage({
   textLayerContainer,
   containerEl,
   scale,
+  onFailure,
 }: RenderPdfPageOptions): RenderPdfPageHandle {
   let renderTask: RenderTask | null = null;
   let textLayerBuilder: TextLayerBuilder | null = null;
   let cancelled = false;
+  let canvasFailed = false;
+  const failCanvas = (error: unknown) => {
+    if (cancelled || canvasFailed) return;
+    canvasFailed = true;
+    delete canvas.dataset.pdfPainted;
+    reportPdfPageFailure({ onFailure }, 'canvas', error);
+  };
   // Raster consumers must not mistake a sized, still-unpainted canvas for a ready page.
   delete canvas.dataset.pdfPainted;
 
   void (async () => {
     const viewport = page.getViewport({ scale });
     const context = canvas.getContext('2d');
-    if (!context) {
-      return;
-    }
+    if (!context) throw new Error('PDF canvas context unavailable');
 
     // `--scale-factor` is a REQUIRED piece of PDF.js's own text-layer
     // contract, not something TextLayer/TextLayerBuilder/
@@ -117,45 +123,34 @@ export function renderPdfPage({
       transform: outputScale.scaled ? [outputScale.sx, 0, 0, outputScale.sy, 0, 0] : undefined,
     });
 
-    renderTask.promise.then(() => {
-      if (!cancelled) canvas.dataset.pdfPainted = 'true';
-    }).catch(() => {
-      // A cancelled in-flight render (superseded by a newer scale/page
-      // request) rejects by design — nothing to surface as an error here;
-      // callers own their own document-level error state.
-    });
+    void renderTask.promise.then(() => {
+      if (!cancelled && !canvasFailed) canvas.dataset.pdfPainted = 'true';
+    }, failCanvas);
 
-    if (cancelled) {
-      return;
-    }
-
-    textLayerBuilder = new TextLayerBuilder({ pdfPage: page });
-    textLayerContainer.replaceChildren(textLayerBuilder.div);
+    if (cancelled) return;
 
     try {
+      textLayerBuilder = new TextLayerBuilder({ pdfPage: page });
+      textLayerContainer.replaceChildren(textLayerBuilder.div);
       await textLayerBuilder.render(viewport);
-    } catch {
-      // Same "a cancelled in-flight render rejects by design" contract as
-      // `renderTask.promise.catch(() => {})` above, now applied to the
-      // text-layer half too — confirmed as a real, pre-existing bug (not
-      // hypothetical): `textLayerBuilder.cancel()` (this handle's own
-      // `cancel()`, below) rejects this exact `await` with pdf.js's own
-      // `AbortException: TextLayer task cancelled`, and because this whole
-      // function body is an async IIFE invoked via `void (async () =>
-      // {...})()`, an unguarded rejection here had nowhere to go but an
-      // unhandled promise rejection — reproducible on every legitimate
-      // cancellation (a resize commit's own `renderHandle?.cancel()` +
-      // fresh `renderCurrentPage()`, a fast page-nav, a widget teardown),
-      // not just a resize-specific one.
+    } catch (error) {
+      if (!cancelled && !canvasFailed) {
+        // A text-layer failure does not invalidate a successfully painted
+        // page. Do not retain a partially built, misleading text overlay.
+        textLayerBuilder?.cancel();
+        textLayerContainer.replaceChildren();
+        reportPdfPageFailure({ onFailure }, 'text', error);
+      }
     }
-  })();
+  })().catch(failCanvas);
 
   return {
     cancel() {
+      if (cancelled) return;
       cancelled = true;
       delete canvas.dataset.pdfPainted;
-      renderTask?.cancel();
-      textLayerBuilder?.cancel();
+      try { renderTask?.cancel(); }
+      finally { textLayerBuilder?.cancel(); }
     },
   };
 }

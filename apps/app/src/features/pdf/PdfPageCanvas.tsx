@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 import { renderPdfPage, type RenderPdfPageHandle } from './pdfPageRenderer';
@@ -36,13 +36,20 @@ export function PdfPageCanvas({ doc, pageNumber, scale, onVisible }: PdfPageCanv
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textLayerContainerRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const renderHandleRef = useRef<RenderPdfPageHandle | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+    let handle: RenderPdfPageHandle | undefined;
+    setFailed(false);
+    const failPage = () => {
+      if (cancelled) return;
+      handle?.cancel();
+      setFailed(true);
+    };
 
-    void doc.getPage(pageNumber).then((page) => {
-      if (cancelled) {
+    void Promise.resolve().then(() => cancelled ? undefined : doc.getPage(pageNumber)).then((page) => {
+      if (cancelled || !page) {
         return;
       }
 
@@ -53,13 +60,19 @@ export function PdfPageCanvas({ doc, pageNumber, scale, onVisible }: PdfPageCanv
         return;
       }
 
-      renderHandleRef.current?.cancel();
-      renderHandleRef.current = renderPdfPage({ page, canvas, textLayerContainer, containerEl, scale });
-    });
+      handle = renderPdfPage({
+        page, canvas, textLayerContainer, containerEl, scale,
+        onFailure(stage, error) {
+          if (cancelled) return;
+          if (stage === 'canvas') failPage();
+          else console.error('Could not render PDF text layer', error);
+        },
+      });
+    }).catch(failPage);
 
     return () => {
       cancelled = true;
-      renderHandleRef.current?.cancel();
+      handle?.cancel();
     };
   }, [doc, pageNumber, scale]);
 
@@ -89,7 +102,8 @@ export function PdfPageCanvas({ doc, pageNumber, scale, onVisible }: PdfPageCanv
 
   return (
     <div ref={containerRef} className="pdf-viewer__page" data-page-number={pageNumber}>
-      <canvas ref={canvasRef} className="pdf-viewer__page-canvas" />
+      <canvas ref={canvasRef} className="pdf-viewer__page-canvas" style={failed ? { display: 'none' } : undefined} />
+      {failed && <div className="pdf-viewer__status pdf-viewer__status--error">Unable to load PDF page</div>}
       {/* Pure mount point — TextLayerBuilder creates and owns its own
           `.textLayer` div (appended here via replaceChildren), it does not
           accept an externally-supplied container the way the bare
@@ -98,7 +112,7 @@ export function PdfPageCanvas({ doc, pageNumber, scale, onVisible }: PdfPageCanv
           (pdf.js's own CSS, see PdfViewer.css), which resolves against
           `.pdf-viewer__page`'s own `position: relative` regardless of this
           intermediate static wrapper. */}
-      <div ref={textLayerContainerRef} />
+      <div ref={textLayerContainerRef} style={failed ? { display: 'none' } : undefined} />
     </div>
   );
 }

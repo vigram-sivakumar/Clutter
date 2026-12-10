@@ -118,3 +118,67 @@ describe('renderPdfPage — cancelling mid-text-layer-render never produces an u
     expect(unhandled).not.toHaveBeenCalled();
   });
 });
+
+
+describe('renderPdfPage failure admission', () => {
+  it('reports setup and canvas failures without mistaking them for a painted page', async () => {
+    const { loadPdfRuntime } = await import('./pdfWorker');
+    await loadPdfRuntime();
+    const { renderPdfPage } = await import('./pdfPageRenderer');
+    const canvas = document.createElement('canvas');
+    canvas.getContext = (() => ({})) as unknown as HTMLCanvasElement['getContext'];
+    const textLayerContainer = document.createElement('div');
+    const containerEl = document.createElement('div');
+    const onFailure = vi.fn();
+    const error = new Error('setup');
+    const handle = renderPdfPage({
+      page: { getViewport: () => { throw error; } } as never,
+      canvas, textLayerContainer, containerEl, scale: 1, onFailure,
+    });
+    await flushMicrotasks();
+    expect(onFailure).toHaveBeenCalledWith('canvas', error);
+    expect(canvas.dataset.pdfPainted).toBeUndefined();
+    handle.cancel();
+    onFailure.mockClear();
+    const renderError = new Error('paint');
+    const task = renderPdfPage({
+      page: {
+        getViewport: () => ({ width: 600, height: 800, scale: 1 }),
+        render: () => ({ promise: Promise.reject(renderError), cancel: vi.fn() }),
+      } as never,
+      canvas, textLayerContainer, containerEl, scale: 1, onFailure,
+    });
+    await flushMicrotasks();
+    expect(onFailure).toHaveBeenCalledWith('canvas', renderError);
+    expect(canvas.dataset.pdfPainted).toBeUndefined();
+    task.cancel();
+    task.cancel();
+    await flushMicrotasks();
+    expect(onFailure).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps painted pixels when the text layer fails independently', async () => {
+    const { loadPdfRuntime } = await import('./pdfWorker');
+    await loadPdfRuntime();
+    const { renderPdfPage } = await import('./pdfPageRenderer');
+    const canvas = document.createElement('canvas');
+    canvas.getContext = (() => ({})) as unknown as HTMLCanvasElement['getContext'];
+    const textLayerContainer = document.createElement('div');
+    const onFailure = vi.fn();
+    const handle = renderPdfPage({
+      page: {
+        getViewport: () => ({ width: 600, height: 800, scale: 1 }),
+        render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }),
+      } as never,
+      canvas, textLayerContainer, containerEl: document.createElement('div'), scale: 1, onFailure,
+    });
+    await flushMicrotasks();
+    const error = new Error('text');
+    pdfjsMock.rejectRender(error);
+    await flushMicrotasks();
+    expect(onFailure).toHaveBeenCalledWith('text', error);
+    expect(canvas.dataset.pdfPainted).toBe('true');
+    expect(textLayerContainer.children).toHaveLength(0);
+    handle.cancel();
+  });
+});
