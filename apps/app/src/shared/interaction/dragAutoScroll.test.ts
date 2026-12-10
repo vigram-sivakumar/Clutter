@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AUTO_SCROLL_EDGE_ZONE_PX,
   AUTO_SCROLL_MAX_SPEED,
+  AUTO_SCROLL_MIN_SPEED,
   autoScrollSpeed,
   createDragAutoScroller,
   findScrollContainer,
@@ -12,6 +13,13 @@ import {
 const RECT = { top: 100, bottom: 500, left: 0, right: 260 };
 
 describe('autoScrollSpeed', () => {
+  it('starts at 3px and ramps linearly to 16px in both directions', () => {
+    expect(AUTO_SCROLL_MIN_SPEED).toBe(3);
+    for (const [distance, speed] of [[96,0],[95,3],[72,6],[48,10],[24,13],[0,16],[-24,16]] as const) {
+      expect(autoScrollSpeed({x:100,y:RECT.bottom-distance},RECT)).toBe(speed);
+      expect(autoScrollSpeed({x:100,y:RECT.top+distance},RECT)).toBe(speed === 0 ? 0 : -speed);
+    }
+  });
   it('activates within 96px of either edge, retaining the existing speed cap', () => {
     expect(AUTO_SCROLL_EDGE_ZONE_PX).toBe(96);
     expect(autoScrollSpeed({ x: 100, y: 404 }, RECT)).toBe(0);

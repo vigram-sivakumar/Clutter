@@ -39,6 +39,50 @@ export function directionalRevealDelta(viewport: RevealBounds, block: RevealBoun
   return delta + nearestRevealDelta(viewport, { start: caret.start - delta, end: caret.end - delta });
 }
 
+/** Fitting selections reveal the nearest edge. For a cell larger than
+ * its viewport, any intersection is already a useful visible endpoint. */
+export function selectedCellRevealDelta(viewport: RevealBounds, target: RevealBounds): number {
+  if (target.end - target.start > viewport.end - viewport.start) {
+    if (target.start >= viewport.end) return target.start - viewport.start;
+    if (target.end <= viewport.start) return target.end - viewport.end;
+    return 0;
+  }
+  return nearestRevealDelta(viewport, target);
+}
+
+/** Explicit keyboard selection reveal. The selected DOM cell, not a
+ * hidden root caret or native focus scroll, supplies geometry. */
+export function revealSelectedCell(root: EditorView, host: HTMLElement, isCurrent: () => boolean, key: object): void {
+  const current = () => isCurrent() && host.isConnected && root.dom.contains(host) && root.root.activeElement === host;
+  root.requestMeasure({
+    key,
+    read() {
+      if (!current()) return null;
+      const page = findVerticalScrollAncestor(root.dom);
+      const port = host.closest<HTMLElement>('.cm-table-scroll');
+      const rect = (host.closest('td, th') ?? host).getBoundingClientRect();
+      const targetY = vertical(rect);
+      const targetX = { start: rect.left, end: rect.right };
+      const y = page ? clientBounds(page, 'y') : null;
+      const x = port ? clientBounds(port, 'x') : null;
+      return {
+        page, port,
+        top: page && y && valid(y) && valid(targetY)
+          ? Math.max(0, Math.min(page.scrollHeight - page.clientHeight, page.scrollTop + selectedCellRevealDelta(y, targetY))) : null,
+        left: port && x && valid(x) && valid(targetX)
+          ? Math.max(0, Math.min(port.scrollWidth - port.clientWidth, port.scrollLeft + selectedCellRevealDelta(x, targetX))) : null,
+      };
+    },
+    write(plan) {
+      if (!plan || !current()) return;
+      if (plan.page && plan.top !== null && plan.page === findVerticalScrollAncestor(root.dom) &&
+          Math.abs(plan.page.scrollTop - plan.top) > 0.5) plan.page.scrollTop = plan.top;
+      if (plan.port && plan.left !== null && plan.port.contains(host) &&
+          Math.abs(plan.port.scrollLeft - plan.left) > 0.5) plan.port.scrollLeft = plan.left;
+    },
+  });
+}
+
 function vertical(rect: { top: number; bottom: number }): RevealBounds {
   return { start: rect.top, end: rect.bottom };
 }

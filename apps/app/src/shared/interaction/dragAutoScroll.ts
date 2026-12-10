@@ -21,6 +21,8 @@ export function findScrollContainer(from: HTMLElement): HTMLElement | null {
 export const AUTO_SCROLL_EDGE_ZONE_PX = 96;
 /** Scroll speed at the edge, in px per 60 Hz frame. */
 export const AUTO_SCROLL_MAX_SPEED = 16;
+/** Responsive start inside the active zone, without increasing the edge cap. */
+export const AUTO_SCROLL_MIN_SPEED = 3;
 
 /**
  * Signed px per 60 Hz frame for a pointer at `pointer` over `rect` (the container's visible bounds): negative
@@ -50,7 +52,8 @@ export function autoScrollSpeed(
   return 0;
 }
 
-const scaled = (depth: number) => Math.max(1, Math.round(AUTO_SCROLL_MAX_SPEED * Math.min(1, depth) ** 2));
+const scaled = (depth: number) => Math.round(AUTO_SCROLL_MIN_SPEED +
+  (AUTO_SCROLL_MAX_SPEED - AUTO_SCROLL_MIN_SPEED) * Math.max(0, Math.min(1, depth)));
 
 export interface DragAutoScroller {
   /** Call whenever the pointer moves or the content changes: (re)starts the loop if the pointer is in an edge zone. */

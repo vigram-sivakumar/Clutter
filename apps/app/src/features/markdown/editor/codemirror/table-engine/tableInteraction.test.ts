@@ -26,6 +26,15 @@ describe('table interaction state', () => {
     expect(selectionBounds(state, shape)).toEqual({ top: 1, bottom: 2, left: 1, right: 1 });
     expect(arrowInteraction(state, shape, 'up', false)).toEqual(cell(1, 1));
   });
+  it('collapses a keyboard range at its anchor, reverses and respects grid boundaries', () => {
+    let state = arrowInteraction(cell(1,1), shape, 'right', true);
+    state = arrowInteraction(state, shape, 'left', true);
+    expect(state).toEqual(cell(1,1));
+    state = arrowInteraction(state, shape, 'left', true);
+    expect(state).toEqual({kind:'range',anchor:{row:1,col:1},head:{row:1,col:0}});
+    expect(arrowInteraction(state, shape, 'left', true)).toEqual(state);
+    expect(arrowInteraction(cell(0,0),shape,'up',true)).toEqual(cell(0,0));
+  });
   it('normalises reverse ranges and distinguishes editing from selection', () => {
     const state = extendInteraction(cell(2, 2), shape, { row: 0, col: 1 });
     expect(selectionBounds(state, shape)).toEqual({ top: 0, bottom: 2, left: 1, right: 2 });

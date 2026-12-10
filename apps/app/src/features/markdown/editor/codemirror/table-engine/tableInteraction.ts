@@ -92,7 +92,13 @@ export function arrowInteraction(state: TableInteraction, shape: TableShape, dir
   const delta = direction === 'left' ? [0, -1] : direction === 'right' ? [0, 1] : direction === 'up' ? [-1, 0] : [1, 0];
   const next = { row: cell.row + delta[0]!, col: cell.col + delta[1]! };
   const head = isValidCell(next, shape) ? next : cell;
-  return extend ? { kind: 'range', anchor: state.kind === 'range' ? state.anchor : cell, head } : { kind: 'cell', cell: head };
+  if (!extend) return { kind: 'cell', cell: head };
+  const anchor = state.kind === 'range' ? state.anchor : cell;
+  // Unlike a live pointer gesture, each keypress is a completed selection
+  // operation. Returning to the anchor restores ordinary cell semantics.
+  return anchor.row === head.row && anchor.col === head.col
+    ? { kind: 'cell', cell: head }
+    : { kind: 'range', anchor, head };
 }
 export function extendInteraction(state: TableInteraction, shape: TableShape, head: CellAddress): TableInteraction {
   if (!isValidCell(head, shape)) return noInteraction;

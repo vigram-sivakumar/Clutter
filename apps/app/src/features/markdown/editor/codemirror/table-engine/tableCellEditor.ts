@@ -1,7 +1,7 @@
 import { focusEditorIfNeeded } from '../editorFocus';
 import { navigateCaretFromBlock } from '../caretNavigation';
 import { atVisualLineEdge, captureCaretHandoff, landCaretHandoff, type CaretHandoff } from '../caretHandoff';
-import { blockEntryReveal, nestedCaretReveal, type RevealDirection } from '../caretReveal';
+import { blockEntryReveal, nestedCaretReveal, revealSelectedCell, type RevealDirection } from '../caretReveal';
 import { EditorSelection, EditorState, Facet, Prec, Transaction } from '@codemirror/state';
 import { closeBrackets, closeBracketsKeymap, closeCompletion, completionStatus, insertBracket } from '@codemirror/autocomplete';
 import { semanticCompletionExtensions } from '../completion';
@@ -79,6 +79,7 @@ export class TableCellEditor {
   private pendingHistory: SelectionBookmark | null | undefined;
   private historyFocus: SelectionBookmark | null = null;
   private focusRevision = 0;
+  private readonly keyboardSelectionRevealKey = {};
 
   // Body/root focus can be transient during WebKit reconciliation. Any
   // other actual focus acquisition invalidates earlier deferred repairs,
@@ -1069,7 +1070,21 @@ export class TableCellEditor {
       const directions: Record<string, Direction> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
       const direction = directions[event.key];
       if (direction) {
-        consume(); this.select(tableFrom, arrowInteraction(this.interaction, this.shape(tableFrom), direction, event.shiftKey)); return;
+        consume();
+        const next = arrowInteraction(this.interaction, this.shape(tableFrom), direction, event.shiftKey);
+        if (event.shiftKey && (this.interaction.kind === 'cell' || this.interaction.kind === 'range')) {
+          if (this.select(tableFrom, next, true)) {
+            const mark = this.historyFocus;
+            const endpoint = focusCell(next);
+            const target = endpoint && this.hostAt(tableFrom, endpoint);
+            const revision = this.focusRevision;
+            const source = this.root.state.doc;
+            if (target && mark) revealSelectedCell(this.root, target, () => this.historyFocus === mark &&
+              this.focusRevision === revision && this.root.state.doc === source && !this.root.state.readOnly,
+              this.keyboardSelectionRevealKey);
+          }
+        } else this.select(tableFrom, next);
+        return;
       }
       if (event.key === 'Backspace' || event.key === 'Delete') {
         consume();

@@ -3747,3 +3747,48 @@ describe('quick-add track eligibility', () => {
     }
   });
 });
+
+describe('keyboard rectangle extension', () => {
+  it('extends, shrinks, reverses and normalises without a document or history change', () => {
+    const view = mount(TABLE,false);
+    view.dispatch({effects:StateEffect.appendConfig.of(history())});
+    const controller = view.plugin(tableCellEditor)!;
+    clickCell(findCell(view,'Designer'));
+    const press = (key:string,shiftKey=false) => document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown',{key,shiftKey,bubbles:true,cancelable:true}));
+    press('Escape');
+    const depth = undoDepth(view.state);
+    const parked = view.state.selection;
+    press('ArrowLeft',true);
+    expect(selected(view)).toEqual(['1,0','1,1']);
+    press('ArrowUp',true);
+    expect(selected(view)).toEqual(['0,0','0,1','1,0','1,1']);
+    press('ArrowDown',true);
+    press('ArrowRight',true);
+    expect(controller.currentCellRange(0)).toBeNull();
+    expect(controller.currentActiveCell(0)).toEqual({row:1,col:1});
+    press('ArrowRight',true);
+    expect(controller.currentActiveCell(0)).toEqual({row:1,col:1});
+    press('ArrowUp',true);
+    expect(selected(view)).toEqual(['0,1','1,1']);
+    press('ArrowDown',true);
+    expect(controller.currentActiveCell(0)).toEqual({row:1,col:1});
+    expect(view.state.doc.toString()).toBe(TABLE);
+    expect(view.state.selection.eq(parked)).toBe(true);
+    expect(undoDepth(view.state)).toBe(depth);
+    press('X');
+    expect(controller.nested?.state.doc.toString()).toBe('X');
+    expect(view.state.doc.toString()).toContain('| Vik | X |');
+  });
+  it('leaves Shift+Arrow inside the live cell on the native text selection path', () => {
+    const view = mount(TABLE,false);
+    const controller = view.plugin(tableCellEditor)!;
+    expect(controller.enterCell(0,{row:1,col:1},'end')).toBe(true);
+    const nested = controller.nested!;
+    nested.contentDOM.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',shiftKey:true,bubbles:true,cancelable:true}));
+    expect(controller.nested).toBe(nested);
+    expect(controller.currentCellRange(0)).toBeNull();
+    expect(selected(view)).toEqual([]);
+    expect(view.state.doc.toString()).toBe(TABLE);
+  });
+});

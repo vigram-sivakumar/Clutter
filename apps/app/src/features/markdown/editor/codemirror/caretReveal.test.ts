@@ -2,7 +2,7 @@
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { blockEntryReveal, directionalRevealDelta, nearestRevealDelta, nestedCaretReveal, usableRevealBounds } from './caretReveal';
+import { blockEntryReveal, directionalRevealDelta, nearestRevealDelta, nestedCaretReveal, usableRevealBounds, revealSelectedCell, selectedCellRevealDelta } from './caretReveal';
 
 const safe = { start: 100, end: 700 };
 describe('directional block reveal contract', () => {
@@ -119,5 +119,37 @@ describe('nested reveal integration', () => {
     const request = measure.mock.calls[0]![0]!;
     request.write!(request.read(child), child);
     expect(page.scrollTop).toBe(400);
+  });
+});
+
+describe('keyboard selected cell reveal', () => {
+  it('reveals the nearest edge and does not jump within an oversized visible cell', () => {
+    expect(selectedCellRevealDelta(safe,{start:680,end:740})).toBe(40);
+    expect(selectedCellRevealDelta(safe,{start:20,end:80})).toBe(-80);
+    expect(selectedCellRevealDelta(safe,{start:0,end:900})).toBe(0);
+    expect(selectedCellRevealDelta(safe,{start:800,end:1500})).toBe(700);
+  });
+  it('measures only the endpoint, and drops a stale request without moving either scrollport', () => {
+    const { page, root, port, child } = mount();
+    const target = child.dom.parentElement!;
+    target.tabIndex = 0;
+    target.focus({preventScroll:true});
+    vi.spyOn(target,'getBoundingClientRect').mockReturnValue(new DOMRect(450,840,50,40));
+    const measure = vi.spyOn(root,'requestMeasure').mockImplementation(()=>{});
+    let live = true;
+    const parked = root.state.selection;
+    revealSelectedCell(root,target,()=>live,{});
+    const request = measure.mock.calls[0]![0]!;
+    const plan = request.read(root);
+    request.write!(plan,root);
+    expect(page.scrollTop).toBe(480);
+    expect(port.scrollLeft).toBe(200);
+    expect(root.state.selection.eq(parked)).toBe(true);
+    live = false;
+    page.scrollTop = 400;
+    port.scrollLeft = 0;
+    request.write!(plan,root);
+    expect(page.scrollTop).toBe(400);
+    expect(port.scrollLeft).toBe(0);
   });
 });
