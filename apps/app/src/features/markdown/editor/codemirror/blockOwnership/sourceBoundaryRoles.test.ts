@@ -2,8 +2,8 @@ import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownLanguageExtension } from '../markdownLanguage';
-import { adjacentNonStructuralLineEdge, isStructuralSeparatorAt, requiresStructuralSeparator, semanticBlocks, sourceBoundaryRoles, structuralSeparatorSide, type CanonicalBlockKind } from './sourceBlockPartition';
-import { planEditableLineAtStructuralBoundary, planSeparatedBlockInsertion } from './blockInsertionBoundaries';
+import { adjacentNonStructuralLineEdge, blankRunStart, blankRunEnd, isStructuralSeparatorAt, requiresStructuralSeparator, semanticBlocks, sourceBoundaryRoles, structuralSeparatorSide, type CanonicalBlockKind } from './sourceBlockPartition';
+import { planEditableLineAtStructuralBoundary, planSeparatedBlockInsertion, planStructuralExitLineEdit } from './blockInsertionBoundaries';
 
 const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
 
@@ -18,6 +18,69 @@ function structuralLines(state: EditorState): number[] {
   expect(roles).not.toBeNull();
   return Array.from(roles!.structural, unit => state.doc.lineAt(unit.from).number);
 }
+
+describe('canonical blank-run traversal', () => {
+  it('finds the same run from any member and leaves leading/trailing blanks distinct', () => {
+    const raw = semanticBlocks(parsed('\nBefore\n\n\n' + table + '\n\n'))!;
+    expect(raw.map(unit => unit.kind)).toEqual(['BlankLine', 'Paragraph', 'BlankLine', 'BlankLine', 'Table', 'BlankLine', 'BlankLine']);
+    expect(blankRunStart(raw, 3)).toBe(2);
+    expect(blankRunStart(raw, 4)).toBe(2);
+    expect(blankRunEnd(raw, 2)).toBe(4);
+    expect(blankRunEnd(raw, 3)).toBe(4);
+    expect(blankRunStart(raw, 1)).toBe(0);
+    expect(blankRunEnd(raw, 0)).toBe(1);
+    expect(blankRunStart(raw, raw.length)).toBe(5);
+    expect(blankRunEnd(raw, 5)).toBe(raw.length);
+    expect(blankRunStart(raw, 2)).toBe(2);
+    expect(blankRunEnd(raw, 4)).toBe(4);
+    expect(blankRunStart([], 0)).toBe(0);
+    expect(blankRunEnd([], 0)).toBe(0);
+  });
+});
+
+describe('source-only structural exit-line planning', () => {
+  it('preserves the original boundary owner and all intentional EOF blanks on input', () => {
+    const source = table + '\n\n\n';
+    const state = parsed(source);
+    const changes = state.changes({ from: source.length, insert: 'Text' });
+    const next = changes.apply(state.doc);
+    const plan = planStructuralExitLineEdit(state, changes, next)!;
+    expect(plan.owner.kind).toBe('Table');
+    expect(state.sliceDoc(plan.owner.from, plan.owner.to)).toBe(table);
+    const repaired = state.update({ changes, filter: false }).state.changes(plan.change).apply(next);
+    expect(repaired.toString()).toBe(source + '\nText');
+  });
+
+  it('removes only the obsolete structural blank when the last paragraph is cleared', () => {
+    const source = table + '\n\nText';
+    const state = parsed(source);
+    const changes = state.changes({ from: source.length - 4, to: source.length });
+    const next = changes.apply(state.doc);
+    const plan = planStructuralExitLineEdit(state, changes, next)!;
+    expect(plan.owner.kind).toBe('Table');
+    expect(state.update({ changes, filter: false }).state.changes(plan.change).apply(next).toString()).toBe(table + '\n');
+  });
+
+  it('does not claim ordinary prose or a fenced code interior', () => {
+    for (const source of ['Before\n', '~~~\n\n~~~']) {
+      const state = parsed(source);
+      const at = state.doc.line(2).from;
+      const changes = state.changes({ from: at, insert: 'Text' });
+      expect(planStructuralExitLineEdit(state, changes, changes.apply(state.doc))).toBeNull();
+    }
+  });
+
+  it('does not claim unchanged blankness or multiple edits', () => {
+    const source = 'Before\n\n' + table + '\n';
+    const state = parsed(source);
+    for (const changes of [
+      state.changes({ from: source.length, insert: ' ' }),
+      state.changes([{ from: 0, insert: 'A' }, { from: source.length, insert: 'Text' }]),
+    ]) {
+      expect(planStructuralExitLineEdit(state, changes, changes.apply(state.doc))).toBeNull();
+    }
+  });
+});
 
 describe('directional structural separator requirements', () => {
   const kinds = [

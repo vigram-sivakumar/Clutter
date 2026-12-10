@@ -1,5 +1,6 @@
+import { ensureSyntaxTree } from '@codemirror/language';
 import type { ChangeSet, EditorState, Text } from '@codemirror/state';
-import { blockIndexAt, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide } from './sourceBlockPartition';
+import { blankRunEnd, blankRunStart, blockIndexAt, requiresStructuralSeparator, sourceBoundaryRoles, structuralSeparatorSide } from './sourceBlockPartition';
 
 /** Source-only planning for a block that needs an independent Markdown
  * paragraph boundary. Never rewrite existing whitespace or insert an
@@ -55,10 +56,9 @@ export function planEditableLineAtStructuralBoundary(state: EditorState, positio
   const unit = roles.raw[index];
   if (!unit) return null;
   if (roles.structural.has(unit)) {
-    let first = index, last = index;
-    while (first > 0 && roles.raw[first - 1]!.kind === 'BlankLine') first--;
-    while (last + 1 < roles.raw.length && roles.raw[last + 1]!.kind === 'BlankLine') last++;
-    const side = structuralSeparatorSide(roles.raw[first - 1]?.kind, roles.raw[last + 1]?.kind);
+    const first = blankRunStart(roles.raw, index);
+    const end = blankRunEnd(roles.raw, index);
+    const side = structuralSeparatorSide(roles.raw[first - 1]?.kind, roles.raw[end]?.kind);
     // Insert before a separator owned by the following table, or after
     // one owned by the preceding table. Preserve its exact whitespace.
     if (side === 'before') return { from: unit.from, insert: '\n', anchor: unit.from };
@@ -75,13 +75,12 @@ export function planEditableLineAtStructuralBoundary(state: EditorState, positio
   return null;
 }
 
-/** A local text edit on an already editable root line must not let
- * the preceding table claim that line via GFM's lazy row continuation.
- * Derive the repair from the OLD source ownership, never the potentially
- * absorbed new parse. Returned coordinates address the proposed source.
- * Null means this is not a local table-adjacent line edit.
+/** Preserve an already editable root line after a boundary owner (currently
+ * a table with GFM lazy row continuation). Derive the repair from the OLD
+ * source ownership, never the potentially absorbed new parse. Returned
+ * coordinates address the proposed source. Null delegates to normal admission.
  */
-export function planTableExitLineEdit(state: EditorState, changes: ChangeSet, next: Text) {
+export function planStructuralExitLineEdit(state: EditorState, changes: ChangeSet, next: Text) {
   let edit: { from: number; to: number; fromB: number; toB: number } | undefined;
   let count = 0;
   changes.iterChanges((from, to, fromB, toB) => {
@@ -98,6 +97,8 @@ export function planTableExitLineEdit(state: EditorState, changes: ChangeSet, ne
   const fills = wasBlank && !nowBlank;
   const clears = !wasBlank && nowBlank && edit.toB <= nextLine.to;
   if (!fills && !clears) return null;
+  // Only a proven local blank transition needs a complete old parse.
+  if (!ensureSyntaxTree(state, state.doc.length, 100)) return null;
 
   const roles = sourceBoundaryRoles(state);
   if (!roles) return null;
@@ -105,25 +106,24 @@ export function planTableExitLineEdit(state: EditorState, changes: ChangeSet, ne
   const unit = roles.raw[index];
   if (!unit || unit.from !== line.from || unit.to !== line.to ||
       roles.structural.has(unit) || (fills ? unit.kind !== 'BlankLine' : unit.kind !== 'Paragraph')) return null;
-  let first = index;
-  while (first > 0 && roles.raw[first - 1]!.kind === 'BlankLine') first--;
-  const table = roles.raw[first - 1];
-  if (table?.kind !== 'Table') return null;
+  const first = blankRunStart(roles.raw, index);
+  const owner = roles.raw[first - 1];
+  if (!owner || !requiresStructuralSeparator(owner.kind, 'after')) return null;
   const blanks = roles.raw.slice(first, index);
   const reserved = blanks.find(blank => roles.structural.has(blank));
 
   if (fills && !reserved) {
     // Preserve ALL earlier editable blanks, even when an EOF run
     // becomes interior. Insert before its first member, or before the
-    // target if it immediately follows the table.
+    // target if it immediately follows the boundary owner.
     const at = changes.mapPos(blanks[0]?.from ?? line.from, -1);
-    return { table, change: { from: at, to: at, insert: '\n' } };
+    return { owner, change: { from: at, to: at, insert: '\n' } };
   }
   if (clears && reserved && /^[ \t\n]*$/.test(next.sliceString(nextLine.to))) {
-    // The final content has disappeared. No interior table boundary
+    // The final content has disappeared. No interior structural boundary
     // remains; remove only the formerly reserved line, leaving the
     // target and every earlier intentional blank editable.
-    return { table, change: {
+    return { owner, change: {
       from: changes.mapPos(reserved.from, -1),
       to: changes.mapPos(reserved.to + 1, -1),
       insert: '',

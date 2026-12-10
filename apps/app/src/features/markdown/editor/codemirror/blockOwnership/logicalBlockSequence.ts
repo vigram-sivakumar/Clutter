@@ -1,5 +1,5 @@
 import type { EditorState } from '@codemirror/state';
-import { sourceBoundaryRoles, structuralSeparatorSide, type SemanticBlockRange } from './sourceBlockPartition';
+import { blankRunEnd, sourceBoundaryRoles, structuralSeparatorSide, type SemanticBlockRange } from './sourceBlockPartition';
 
 interface SourcePart {
   readonly text: string;
@@ -92,7 +92,7 @@ export function planLogicalBlockSequence(state: EditorState,
       continue;
     }
     const start = i;
-    while (i < desired.length && desired[i]!.kind === 'BlankLine') i++;
+    i = blankRunEnd(desired, i);
     const right = desired[i];
     const side = structuralSeparatorSide(left?.kind, right?.kind);
     const old = left ? gaps.get(left) : undefined;

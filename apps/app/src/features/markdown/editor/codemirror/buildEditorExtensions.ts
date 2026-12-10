@@ -65,7 +65,7 @@ import { externalPasteNormalization } from './paste/externalPaste';
 import type { PasteAssets } from './paste/assetPaste';
 import { pasteRouting } from './paste/pasteRouting';
 import { tableRootSelectionSnap } from './table/tableRootSelectionSnap';
-import { tableExitLineAdmission } from './blockOwnership/tableExitLineAdmission';
+import { structuralExitLineAdmission } from './blockOwnership/tableExitLineAdmission';
 import { tableCellEditor, tableEngineIntegration } from './table-engine/tableCellEditor';
 import { selectNewMarkdownTable, tableSelectionHistory } from './table-engine/tableSelectionHistory';
 import { tableWidgetDecoration } from './table/tableWidgetField';
@@ -385,7 +385,7 @@ function buildModeExtensions(options: BuildEditorExtensionsOptions, selectableRo
 
   // CM6 transaction filters execute in reverse registration order.
   // Reserve the source boundary before any consumer reads a new table parse.
-  after.push(tableExitLineAdmission);
+  after.push(structuralExitLineAdmission);
   return { before, table, after };
 }
 

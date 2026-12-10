@@ -1,6 +1,6 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState, type ChangeSet, type Transaction } from '@codemirror/state';
-import { requiresStructuralSeparator, sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
+import { blankRunStart, requiresStructuralSeparator, sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { tableSelectionTransition } from '../table-engine/tableSelectionHistory';
@@ -62,8 +62,7 @@ export function planPasteTableBoundaryRepair(tr: Transaction): ChangeSet | null 
       // separator on the reserved side, preserving the old line's
       // source identity and right-affinity mapping.
       const index = proposed.raw.indexOf(candidate);
-      let first = index;
-      while (first > 0 && proposed.raw[first - 1]!.kind === 'BlankLine') first--;
+      const first = blankRunStart(proposed.raw, index);
       const afterOwner = requiresStructuralSeparator(proposed.raw[first - 1]?.kind, 'after');
       const at = afterOwner ? candidate.from : candidate.to + 1;
       changes.push({ from: at, to: at, insert: '\n' });

@@ -36,7 +36,7 @@ import { selectNewMarkdownTable, tableSelectionHistory, tableSelectionTransition
 import { markdownLanguageExtension } from '../markdownLanguage';
 import { captureEditorHistory, createEditorView, syncMarkdownIntoView } from '../createEditorView';
 import { ambiguousSyncRange, externalSync } from '../externalMarkdownSync';
-import { tableExitLineAdmission } from '../blockOwnership/tableExitLineAdmission';
+import { structuralExitLineAdmission } from '../blockOwnership/tableExitLineAdmission';
 import { pasteTableBoundaryAdmission } from '../paste/pasteTableBoundaries';
 import { nativeTerminalLineAdmission } from '../blockOwnership/nativeTerminalLineAdmission';
 import { pasteTerminalLineAdmission } from '../paste/pasteTerminalLineAdmission';
@@ -3404,7 +3404,7 @@ describe('final lifecycle ownership audit', () => {
   it('registers the table-exit source repair before the later paste-boundary pass in reverse filter execution', () => {
     const view = mount('One');
     const filter = EditorState.transactionFilter;
-    const exit = EditorState.create({ extensions: [tableExitLineAdmission] }).facet(filter)[0]!;
+    const exit = EditorState.create({ extensions: [structuralExitLineAdmission] }).facet(filter)[0]!;
     const paste = EditorState.create({ extensions: [pasteTableBoundaryAdmission] }).facet(filter)[0]!;
     const registered = view.state.facet(filter);
     expect(registered.indexOf(paste)).toBeGreaterThanOrEqual(0);

@@ -51,6 +51,17 @@ describe('document block ownership layering', () => {
     expect(code('./sourceBlockPartition.ts')).toContain('STRUCTURAL_SEPARATOR_REQUIREMENTS');
   });
 
+  it('shares canonical blank-run traversal and a single local exit-line planner', () => {
+    expect(code('./sourceBlockPartition.ts')).toContain('i = blankRunEnd(raw, i)');
+    expect(code('./logicalBlockSequence.ts')).toContain('blankRunEnd(desired, i)');
+    expect(code('./blockInsertionBoundaries.ts')).toContain('blankRunStart(roles.raw, index)');
+    expect(code('./blockInsertionBoundaries.ts')).toContain('blankRunEnd(roles.raw, index)');
+    expect(code('../paste/pasteTableBoundaries.ts')).toContain('blankRunStart(proposed.raw, index)');
+    const admission = code('./tableExitLineAdmission.ts');
+    expect(admission).toContain('planStructuralExitLineEdit(old, tr.changes, tr.newDoc)');
+    expect(admission).not.toContain('iterChanges(');
+  });
+
   it('uses shared protected list endpoints and existing clipboard owner', () => {
     for (const path of ['../list/listItemDescendantRange.ts', '../enter/markdownEnterKeymap.ts', '../paste/pasteContext.ts', '../highlight/separatorScope.ts']) {
       expect(code(path)).toContain('ownedListEndLine');

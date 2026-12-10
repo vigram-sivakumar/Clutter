@@ -200,6 +200,19 @@ export interface SourceBoundaryRoles {
 
 const boundaryRolesCache = new WeakMap<readonly SemanticBlockRange[], SourceBoundaryRoles>();
 
+/** Beginning of the consecutive blank units immediately before index.
+ * The index may address a nonblank unit or the end of the sequence. */
+export function blankRunStart(units: readonly SemanticBlockRange[], index: number): number {
+  while (index > 0 && units[index - 1]!.kind === 'BlankLine') index--;
+  return index;
+}
+
+/** Exclusive end of the consecutive blank units beginning at index. */
+export function blankRunEnd(units: readonly SemanticBlockRange[], index: number): number {
+  while (index < units.length && units[index]!.kind === 'BlankLine') index++;
+  return index;
+}
+
 type StructuralSeparatorSide = 'before' | 'after';
 const STRUCTURAL_SEPARATOR_REQUIREMENTS: Partial<Record<CanonicalBlockKind, Readonly<Record<StructuralSeparatorSide, boolean>>>> = {
   Table: { before: true, after: true },
@@ -243,7 +256,7 @@ export function sourceBoundaryRoles(state: EditorState): SourceBoundaryRoles | n
       continue;
     }
     const start = i;
-    while (i < raw.length && raw[i]!.kind === 'BlankLine') i++;
+    i = blankRunEnd(raw, i);
     const before = raw[start - 1];
     const after = raw[i];
     const side = structuralSeparatorSide(before?.kind, after?.kind);
