@@ -120,3 +120,5 @@ Owner approved an editor-wide audit and staged migration following the table and
 Phase 2: consolidated table and image resize command admission in the shared `ownedBlockTransaction.ts` producer, retaining the existing validator and lifecycle owner. Explicit scope and target policy, canonical selection/history validation after all filters, no raw fallback for refused owned edits. Image preview rollback on rejected unchanged-document commits. See lifecycle programme ledger. No tests executed.
 
 Phase 3A: migrate in-place image/PDF presentation and fenced-code language/format commands to shared validated commit adapters. Exact live source and async revision admission. Phase 3B removal/conversion remains; no tests executed.
+
+Phase 3B: exact targeted canonical block removal reuses logical sequence planning and surviving-member selection/history; selected note-embed conversion admits only the proven Embed-to-WikiLink Paragraph transition. Nonsemantic legacy blank cleanup unchanged. Phase 3 source implementation complete; focus and regression gates pending. No tests executed.

@@ -14,6 +14,9 @@ import { semanticBlockSpan, selectedSemanticBlocks, intersectsSemanticFold } fro
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { createTableTransaction } from '../table-engine/tableTransaction';
 import { createOwnedBlockMutationTransaction } from './ownedBlockTransaction';
+import { planTargetedBlockRemoval, commitTargetedBlockRemoval } from './targetedBlockRemoval';
+import { removeEmbed } from '../mediaPresentation/embedRemovalRange';
+import { commitFencedCodeRemoval } from '../fencedCode/fencedCodeActionCommit';
 import { commitMediaPresentation, liveMediaActionSource } from '../mediaPresentation/mediaPresentationCommit';
 import { computeImagePresentationUpdate, getImagePresentation } from '../mediaPresentation/mediaPresentationUpdate';
 import { commitFencedCodeEdit } from '../fencedCode/fencedCodeActionCommit';
@@ -2864,5 +2867,93 @@ describe('shared presentation and fenced code commands', () => {
     expect(inSemanticBlockMode(view.state)).toBe(true);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(source + '\n\nAfter');
+  });
+});
+
+describe('targeted block removal and conversion', () => {
+  it('removes only the chosen image from a disjoint selection and restores intent through history', () => {
+    const image = '![[photo.jpg]]';
+    const initial = 'Before\n\n' + image + '\n\nAfter';
+    const view = mount(initial);
+    const from = initial.indexOf(image);
+    const original = EditorSelection.create([EditorSelection.range(6, 0), EditorSelection.range(from, from + image.length),
+      EditorSelection.range(initial.length - 5, initial.length)], 1);
+    expect(applySemanticSelection(view, original)).toBe(true);
+    removeEmbed(view, { from, to: from + image.length });
+    expect(view.state.doc.toString()).toBe('Before\n\n\nAfter');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Before', 'After']);
+    expect(view.state.selection.ranges[0]!.anchor).toBe(6);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(initial);
+    expect(view.state.selection.eq(original)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+  it('preserves a selected blank when deleting a different block', () => {
+    const image = '![[photo.jpg]]';
+    const initial = image + '\n\nAfter';
+    const view = mount(initial);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, image.length + 1, image.length + 1))).toBe(true);
+    expect(commitTargetedBlockRemoval(view, { from: 0, to: image.length, source: image }, 'Embed')).toBe(true);
+    expect(view.state.doc.toString()).toBe('\nAfter');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['BlankLine']);
+  });
+  it('exits only when no selected source remains, with undo restoring the removed fence', () => {
+    const source = '```js\nlet x=1\n```';
+    const view = mount(source);
+    expect(selectAtomicBlock(view, 0, source.length)).toBe(true);
+    expect(commitFencedCodeRemoval(view, { from: 0, to: source.length, source })).toBe(true);
+    expect(view.state.doc.length).toBe(0);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(inSemanticBlockMode(view.state)).toBe(false);
+  });
+  it('replans structural table separators while keeping all surviving selected members', () => {
+    const grid = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+    const initial = 'Before\n\n' + grid + '\n\nAfter';
+    const view = mount(initial);
+    const from = initial.indexOf(grid);
+    const original = EditorSelection.create([EditorSelection.range(0, 6), EditorSelection.range(from, from + grid.length)], 1);
+    expect(applySemanticSelection(view, original)).toBe(true);
+    const tr = createTableTransaction(view.state, from, { kind: 'deleteTable' }, source => sharedMarkdownParser.parse(source));
+    expect(tr).not.toBeNull();
+    view.dispatch(tr!);
+    expect(view.state.doc.toString()).toBe('Before\nAfter');
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Before']);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+  it('rejects stale or noncanonical removal requests without mutating selection', () => {
+    const source = '![[photo.jpg]]';
+    const view = mount(source + '\n\nAfter');
+    expect(selectAtomicBlock(view, 0, source.length)).toBe(true);
+    expect(planTargetedBlockRemoval(view.state, { from: 0, to: source.length, source: '![[other.jpg]]' }, 'Embed')).toBeNull();
+    expect(planTargetedBlockRemoval(view.state, { from: 1, to: source.length, source: source.slice(1) }, 'Embed')).toBeNull();
+    expect(view.state.doc.toString()).toBe(source + '\n\nAfter');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+  });
+  it('remaps the selected embed to its exact WikiLink paragraph; refuses arbitrary kind replacement', () => {
+    const source = '![[Note]]';
+    const view = mount(source + '\n\nAfter');
+    expect(selectAtomicBlock(view, 0, source.length)).toBe(true);
+    const request = { kind: 'Embed', scope: 'canonical' as const, transition: 'embed-to-wikilink' as const,
+      targetPolicy: 'preserve-other-selection' as const, before: { from: 0, to: source.length, source },
+      changes: { from: 0, to: 1, insert: '' }, userEvent: 'input.embed.convert' };
+    expect(createOwnedBlockMutationTransaction(view.state, { ...request, changes: { from: 0, to: source.length, insert: 'Other' } })).toBeNull();
+    const tr = createOwnedBlockMutationTransaction(view.state, request);
+    expect(tr).not.toBeNull();
+    view.dispatch(tr!);
+    expect(view.state.doc.toString()).toBe('[[Note]]\n\nAfter');
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph']);
+    expect(undo(view)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Embed']);
+    expect(redo(view)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Paragraph']);
   });
 });

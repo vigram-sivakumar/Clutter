@@ -16,6 +16,7 @@ export interface OwnedBlockEditRequest {
   readonly scope: OwnedBlockScope;
   readonly targetPolicy: OwnedBlockTargetPolicy;
   readonly kind?: string;
+  readonly transition?: 'embed-to-wikilink';
   readonly changes: ChangeSpec;
   readonly effects?: readonly StateEffect<unknown>[];
   readonly userEvent: string;
@@ -52,6 +53,7 @@ export function createOwnedBlockMutationTransaction(state: EditorState, request:
   const to = changes.mapPos(request.before.to, 1);
   const intent = ownedBlockMutation.of({
     kind: target.kind, scope: request.scope, targetPolicy: request.targetPolicy,
+    ...(request.transition ? { transition: request.transition } : {}),
     before: request.before, after: { from, to, source: expected.sliceString(from, to) },
   });
   const tr = state.update({

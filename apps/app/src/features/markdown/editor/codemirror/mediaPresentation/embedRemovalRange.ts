@@ -1,6 +1,9 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { commitTargetedBlockRemoval } from '../semanticBlockSelection/targetedBlockRemoval';
+import { findMediaNodeEndingAt } from './mediaPresentationUpdate';
 
 export interface MediaSourceRange {
   readonly from: number;
@@ -135,7 +138,15 @@ function lineEndInclusive(state: EditorState, line: { number: number; to: number
 
 /** The common Remove action: one document edit, never a source-file operation. */
 export function removeEmbed(view: EditorView, source: MediaSourceRange): void {
-  const range = computeEmbedRemovalRange(view.state, source);
+  const state = view.state;
+  if (state.readOnly || !isExactMediaSourceRange(state, source)) return;
+  if (inSemanticBlockMode(state)) {
+    const node = findMediaNodeEndingAt(state, source.to);
+    if (node?.from !== source.from) return;
+    commitTargetedBlockRemoval(view, { ...source, source: state.sliceDoc(source.from, source.to) }, node.kind);
+    return; // a refused canonical removal never falls back to legacy cleanup
+  }
+  const range = computeEmbedRemovalRange(state, source);
   if (!range) return;
   view.dispatch({ changes: { ...range, insert: '' } });
 }

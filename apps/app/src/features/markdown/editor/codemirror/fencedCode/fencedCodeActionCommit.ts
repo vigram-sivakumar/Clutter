@@ -1,6 +1,10 @@
 import type { EditorView } from '@codemirror/view';
 import { resolveFencedCodeNode } from './fencedCodeInfoRange';
 import { commitInPlaceBlockEdit } from '../semanticBlockSelection/commitInPlaceBlockEdit';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { commitTargetedBlockRemoval } from '../semanticBlockSelection/targetedBlockRemoval';
+import { dispatchEditorTransaction } from '../editorTransactionAdmission';
+import { computeFencedCodeRemovalRange } from './fencedCodeRemovalRange';
 
 /** Validate the actual menu trigger against its current root node. */
 export function liveFencedCodeActionSource(view: EditorView, anchor: HTMLElement | null, from: number, to: number) {
@@ -23,4 +27,16 @@ export function commitFencedCodeEdit(view: EditorView, before: { from: number; t
     before, kind: 'FencedCode', scope: 'atomic', targetPolicy: 'preserve-other-selection',
     changes, userEvent: 'input.fencedCode.action',
   });
+}
+
+export function commitFencedCodeRemoval(view: EditorView, before: { from: number; to: number; source: string }): boolean {
+  const state = view.state;
+  const node = resolveFencedCodeNode(state, before.from);
+  if (state.readOnly || !node || node.to !== before.to ||
+      state.sliceDoc(before.from, before.to) !== before.source) return false;
+  if (inSemanticBlockMode(state)) return commitTargetedBlockRemoval(view, before, 'FencedCode');
+  const range = computeFencedCodeRemovalRange(state, before.from, before.to);
+  const changes = state.changes({ ...range, insert: '' });
+  const tr = state.update({ changes });
+  return tr.newDoc.eq(changes.apply(state.doc)) && dispatchEditorTransaction(view, tr);
 }

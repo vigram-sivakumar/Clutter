@@ -3,6 +3,8 @@ import type { EditorView } from '@codemirror/view';
 import { presentationOnlyEdit } from '../image/imageUiState';
 import { commitInPlaceBlockEdit } from '../semanticBlockSelection/commitInPlaceBlockEdit';
 import { findMediaNodeEndingAt, type MediaPresentationChange } from './mediaPresentationUpdate';
+import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { atomicBlockForSource } from '../semanticBlockSelection/semanticBlockRanges';
 
 /** Live root widget provenance. An old menu anchor cannot authorize a
  * write to a different occurrence at the same stored document offset. */
@@ -23,5 +25,25 @@ export function commitMediaPresentation(view: EditorView, source: NonNullable<Re
   return commitInPlaceBlockEdit(view, {
     before: source, kind: source.kind, scope: 'atomic', targetPolicy: 'preserve-other-selection',
     changes, effects: [...effects, presentationOnlyEdit.of(null)], userEvent: 'input.media.presentation',
+  });
+}
+
+/** Convert only the live note embed occurrence, never the source note. */
+export function commitNoteEmbedToWikiLink(view: EditorView, anchor: HTMLElement | null): boolean {
+  const source = liveMediaActionSource(view, anchor);
+  if (!source || source.kind !== 'Embed' || !source.widget.matches('.cm-note-embed') ||
+      !source.source.startsWith('![[')) return false;
+  const state = view.state;
+  const changes = { from: source.from, to: source.from + 1, insert: '' };
+  if (!inSemanticBlockMode(state)) return commitInPlaceBlockEdit(view, {
+    before: source, kind: 'Embed', scope: 'atomic', targetPolicy: 'preserve-other-selection',
+    changes, userEvent: 'input.embed.convert',
+  });
+  const block = atomicBlockForSource(state, source);
+  if (!block || block.kind !== 'Embed') return false;
+  return commitInPlaceBlockEdit(view, {
+    before: { from: block.from, to: block.to, source: state.sliceDoc(block.from, block.to) },
+    kind: 'Embed', scope: 'canonical', transition: 'embed-to-wikilink',
+    targetPolicy: 'preserve-other-selection', changes, userEvent: 'input.embed.convert',
   });
 }

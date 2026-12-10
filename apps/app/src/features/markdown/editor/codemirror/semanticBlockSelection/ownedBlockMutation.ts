@@ -1,4 +1,4 @@
-import { ensureSyntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { Annotation, EditorSelection, type EditorState, type Transaction } from '@codemirror/state';
 import { sourceBoundaryRoles, type SemanticBlockRange } from '../blockOwnership/sourceBlockPartition';
 import { atomicBlockOwnsSource, intersectsSemanticFold, selectedSemanticBlocks } from './semanticBlockRanges';
@@ -16,6 +16,7 @@ export interface OwnedBlockMutationIntent {
   readonly targetPolicy: OwnedBlockTargetPolicy;
   readonly before: OwnedBlockSource;
   readonly after: OwnedBlockSource;
+  readonly transition?: 'embed-to-wikilink';
 }
 /** Provenance from an existing validated model command. Not an exemption
  * from admission: validate the final composed source and selection. */
@@ -51,10 +52,28 @@ export function selectionAfterOwnedBlockMutation(tr: Transaction): EditorSelecti
   if (outside || intent.after.from !== tr.changes.mapPos(intent.before.from, -1) ||
       intent.after.to !== tr.changes.mapPos(intent.before.to, 1) ||
       tr.state.sliceDoc(intent.after.from, intent.after.to) !== intent.after.source) return null;
+  // A kind transition is never a blanket permission to replace a
+  // selected block. The sole admitted conversion removes exactly the
+  // Embed's leading ! and must parse as one complete WikiLink.
+  let resultKind = intent.kind;
+  if (intent.transition !== undefined) {
+    if (intent.transition !== 'embed-to-wikilink' || intent.kind !== 'Embed' ||
+        intent.scope !== 'canonical' || !/^[ \t]*!\[\[/.test(intent.before.source) ||
+        intent.after.source !== intent.before.source.replace(/^([ \t]*)!/, '$1')) return null;
+    const from = intent.after.from + (intent.after.source.match(/^[ \t]*/)?.[0].length ?? 0);
+    const to = intent.after.to - (intent.after.source.match(/[ \t]*$/)?.[0].length ?? 0);
+    let exactWikiLink = false;
+    syntaxTree(tr.state).iterate({ from, to, enter(node) {
+      if (node.name === 'WikiLink' && node.from === from && node.to === to) exactWikiLink = true;
+    } });
+    if (!exactWikiLink) return null;
+    resultKind = 'Paragraph';
+  }
   const mapped = new Map<SemanticBlockRange, SemanticBlockRange>();
   for (let i = 0; i < previous.raw.length; i++) {
     const before = previous.raw[i]!, after = next.raw[i]!;
-    if (before.kind !== after.kind || previous.structural.has(before) !== next.structural.has(after)) return null;
+    if ((before === target ? resultKind : before.kind) !== after.kind ||
+        previous.structural.has(before) !== next.structural.has(after)) return null;
     if (before === target) {
       if (!blockOwnsMutationSource(tr.state, after, intent.after, intent.scope) ||
           after.from !== tr.changes.mapPos(before.from, -1) ||

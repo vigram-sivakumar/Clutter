@@ -7,6 +7,7 @@ import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
 import { planLogicalBlockSequence } from '../blockOwnership/logicalBlockSequence';
 import { inSemanticBlockMode, semanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { createOwnedBlockMutationTransaction } from '../semanticBlockSelection/ownedBlockTransaction';
+import { planTargetedBlockRemoval } from '../semanticBlockSelection/targetedBlockRemoval';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
 import type { TableInfo } from '../table/tableGeometry';
 import { planTableEdit, type TableCommand } from './tableCommands';
@@ -41,6 +42,11 @@ export function validatedRootEdit(
 }
 
 function createTableRemoval(state: EditorState, from: number, to: number, effect?: StateEffect<unknown>): Transaction {
+  if (inSemanticBlockMode(state)) {
+    const tr = planTargetedBlockRemoval(state, { from, to, source: state.sliceDoc(from, to) }, 'Table', effect ? [effect] : []);
+    if (!tr) throw new TableEngineError('Selected table removal refused');
+    return tr;
+  }
   // The selectable root and table controls share the same source
   // boundary policy. Isolated engine consumers keep their original
   // source-span removal contract.

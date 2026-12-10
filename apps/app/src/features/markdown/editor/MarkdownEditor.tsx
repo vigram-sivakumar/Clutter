@@ -53,7 +53,6 @@ import type { OnOpenUrlPasteMenu } from './codemirror/link/urlPaste/UrlPasteAnch
 import { clearUrlPasteEntry, findUrlPasteEntryById } from './codemirror/link/urlPaste/urlPasteChoiceState';
 import { planUrlPasteImage } from './codemirror/link/urlPaste/urlPasteImage';
 import type { OnOpenFencedCodeMenu } from './codemirror/fencedCode/FencedCodeActionsButtonWidget';
-import { computeFencedCodeRemovalRange } from './codemirror/fencedCode/fencedCodeRemovalRange';
 import {
   resolveFencedCodeInfoRange,
   resolveFencedCodeText,
@@ -63,8 +62,8 @@ import {
 import { resolveFileExtension } from './codemirror/fencedCode/fencedCodeFileExtension';
 import { formatCode, resolveFormatterParser } from './codemirror/fencedCode/codeFormatting';
 import { getImageUiState, setImageUiState, type ImageDisplayMode } from './codemirror/image/imageUiState';
-import { commitMediaPresentation, liveMediaActionSource } from './codemirror/mediaPresentation/mediaPresentationCommit';
-import { commitFencedCodeEdit, liveFencedCodeActionSource } from './codemirror/fencedCode/fencedCodeActionCommit';
+import { commitMediaPresentation, liveMediaActionSource, commitNoteEmbedToWikiLink } from './codemirror/mediaPresentation/mediaPresentationCommit';
+import { commitFencedCodeEdit, liveFencedCodeActionSource, commitFencedCodeRemoval } from './codemirror/fencedCode/fencedCodeActionCommit';
 import {
   getImagePresentation,
   computeImagePresentationUpdate,
@@ -580,7 +579,7 @@ export const MarkdownEditor = forwardRef<
     if (!noteEmbedMenu || !view) {
       return;
     }
-    view.dispatch({ changes: { from: noteEmbedMenu.pos, to: noteEmbedMenu.pos + 1, insert: '' } });
+    commitNoteEmbedToWikiLink(view, noteEmbedMenu.anchor.current);
   };
 
   // "Remove" — only ever edits this note's own Markdown text (never the
@@ -852,12 +851,8 @@ export const MarkdownEditor = forwardRef<
     if (!fencedCodeMenu || !view) {
       return;
     }
-    const { from, to } = computeFencedCodeRemovalRange(
-      view.state,
-      fencedCodeMenu.nodeFrom,
-      fencedCodeMenu.nodeTo
-    );
-    view.dispatch({ changes: { from, to, insert: '' } });
+    const source = liveFencedCodeActionSource(view, fencedCodeMenu.anchor.current, fencedCodeMenu.nodeFrom, fencedCodeMenu.nodeTo);
+    if (source) commitFencedCodeRemoval(view, source);
   };
 
   // "Change Language" — rewrites only the info string (`CodeInfo`, e.g.
