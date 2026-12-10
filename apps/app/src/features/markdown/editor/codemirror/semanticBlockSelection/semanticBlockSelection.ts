@@ -20,7 +20,7 @@ import { pastedBlockSelection } from './semanticPasteSelection';
 import { pasteTableBoundaryAdmission } from '../paste/pasteTableBoundaries';
 import { pasteTerminalLineAdmission } from '../paste/pasteTerminalLineAdmission';
 import { nativeTerminalLineAdmission } from '../blockOwnership/nativeTerminalLineAdmission';
-import { isolateHistory } from '@codemirror/commands';
+import { isolateHistory, selectCharLeft, selectCharRight, selectLineUp, selectLineDown } from '@codemirror/commands';
 import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
 import { semanticFocusOwnership } from './semanticFocusOwnership';
 import { rootCaretAdmission } from './rootCaretAdmission';
@@ -206,7 +206,7 @@ function renderedAtomic(state: EditorState, block: SemanticBlockRange): boolean 
     .some(source => atomicBlockOwnsSource(state, block, source));
 }
 
-function pointerBlockPromotion(state: EditorState, selection: EditorSelection): EditorSelection | null | undefined {
+function explicitRangePromotion(state: EditorState, selection: EditorSelection): EditorSelection | null | undefined {
   const blocks = logicalSemanticBlocks(state);
   if (!blocks) return undefined;
   let promotes = false;
@@ -237,6 +237,21 @@ function pointerBlockPromotion(state: EditorState, selection: EditorSelection): 
   return promoted;
 }
 
+// CM6's stock Shift-arrow commands emit the generic "select" event.
+// Scope proof of the actual synchronous key command to its start state;
+// never infer keyboard intent from a generic programmatic select event.
+// The command remains CM6-owned (bidi, wrapping, goal columns, scroll).
+const nativeKeyboardRange = new WeakSet<EditorState>();
+function nativeExtend(command: Command): Command {
+  return view => {
+    if (!ownsRootInput(view) || inSemanticBlockMode(view.state)) return false;
+    const state = view.state;
+    nativeKeyboardRange.add(state);
+    try { return command(view); }
+    finally { nativeKeyboardRange.delete(state); }
+  };
+}
+
 const selectionBindings: readonly KeyBinding[] = [
   { key: 'Escape', run: escape },
   { key: 'ArrowLeft', run: move(-1, false) },
@@ -245,6 +260,10 @@ const selectionBindings: readonly KeyBinding[] = [
   { key: 'ArrowDown', run: move(1, false) },
   { key: 'Shift-ArrowUp', run: move(-1, true) },
   { key: 'Shift-ArrowDown', run: move(1, true) },
+  { key: 'Shift-ArrowLeft', run: nativeExtend(selectCharLeft) },
+  { key: 'Shift-ArrowRight', run: nativeExtend(selectCharRight) },
+  { key: 'Shift-ArrowUp', run: nativeExtend(selectLineUp) },
+  { key: 'Shift-ArrowDown', run: nativeExtend(selectLineDown) },
   { key: 'Mod-a', run: progressiveSelectAll },
 ];
 
@@ -282,9 +301,11 @@ export function semanticBlockSelection(editable = true): Extension {
       // CM6 retains the original text drag anchor and recomputes the raw
       // range on each move. Publish snapped ranges and intent atomically.
       // Reversing past the last atom returns to native selection naturally.
-      if (!tr.docChanged && tr.selection && tr.isUserEvent('select.pointer') &&
-          !tr.effects.some(effect => effect.is(setSemanticBlockMode))) {
-        const promoted = pointerBlockPromotion(tr.startState, tr.selection);
+      const deliberateRange = tr.isUserEvent('select.pointer') ||
+        (tr.isUserEvent('select') && nativeKeyboardRange.has(tr.startState));
+      if (!tr.docChanged && tr.selection && deliberateRange &&
+          !tr.effects.some(effect => effect.is(setSemanticBlockMode) || effect.is(tableSelectionTransition))) {
+        const promoted = explicitRangePromotion(tr.startState, tr.selection);
         if (promoted === null) return []; // protected fold or mixed intent: refuse unsafe widening
         if (promoted) return [tr, { selection: promoted, effects: setSemanticBlockMode.of(true), sequential: true }];
       }
