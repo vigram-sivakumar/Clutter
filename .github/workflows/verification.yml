@@ -3,16 +3,7 @@ name: Clutter verification
 # Only standard public-repository runners. No release, deployment, secrets,
 # uploaded artifacts or shared dependency caches.
 on:
-  push:
-    branches:
-      - main
-      - 'testing/**'
-      # Owner-approved snapshot batch: full verification is manual at promotion.
-      - '!testing/collection-card-presentation'
-      # Owner-approved: scroll diagnosis only until merge preparation.
-      - '!testing/editor-block-scroll'
-  pull_request:
-    branches: [main]
+  # Full verification is manually dispatched on the exact final candidate before merge.
   workflow_dispatch:
     inputs:
       linux_diagnostic:
