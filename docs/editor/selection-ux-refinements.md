@@ -3,7 +3,7 @@
 Branch: `testing/selection-ux-refinements`  
 Base: `defcbedf9562d81e34a313b97e4ef934fd464755` (`main`)
 
-## Current checkpoint — Stage 7A.2 (mixed-block undo acceptance failure)
+## Current checkpoint — Stage 7A.3 (history inversion fix; native retest pending)
 
 This section supersedes historical pending lists below. Those sections retain the audit trail and implementation details. Source work is not runtime-validated in this connector-only session. Existing automatic GitHub CI provides gate evidence; do not interpret a pushed fix as a passing gate.
 
@@ -244,3 +244,13 @@ Manual reproduction on `testing/selection-ux-refinements`:
 5. Compare capture, inverse replay, view update, replay admission, next frame and later selection transactions; distinguish intent loss from paint-layer mismatch. Remove diagnostic once the actual owner is fixed and verified.
 
 No runtime trace collected yet. No manual regression or main merge. The earlier automatic workflow `48541652738` passed Apple Silicon native checks and dependency advisory checks; portable mixed-block tests were still in progress at last observation. A new push may supersede automatic CI. No new pass claimed.
+
+## Stage 7A.3 — confirmed Undo root cause and correction (pushed; retest pending)
+
+User native trace on 2026-12-10 confirms a history orientation defect, not a CSS or focus issue:
+- At 45243ms, semantic mode active, reverse selection anchor=67/head=47. At capture, five exact members: Paragraph 47–48, Embed 49–56, Paragraph 57–58, Embed 59–66, BlankLine 67–67.
+- At 46753ms, delete.semanticBlock commits document 67→47 and native caret 47. Capture correctly proves the original members, but returns a forward-oriented record from CM6 invertedEffects.
+- At 48676ms, Undo restores document 47→67 and exact reverse selection 67→47, yet the replay effect still has the semantic proof in before and after=null. At 48687ms replay admission classifies it as native. At 48716ms the three native highlights are visible and semantic marker count is zero. Later effects-only updates/focus observations do not change the range or mode. The failure already exists in the replay transaction.
+- Corrected the common semantic history owner in commit `54156f3`: initial capture returns the inverse of the forward before/after record. Subsequent Undo/Redo inversion uses the same helper; swap selection, source proof and invalidation flags together. No renderer change, heuristic promotion, new history stack or change to the strict proof gate.
+- Commit `5401e06` adds a focused real CM6 delete/undo/redo test inspecting replay effects directly for the traced five-block reverse selection, repeated twice; prior tests remain. Diagnostic now includes storedInverse so native evidence can distinguish capture direction from stored orientation. Execution not verified in this session.
+- Retest on a fresh app process, with a newly performed selection and deletion after pulling the fix (old in-memory history contains the wrongly oriented effects). Undo must classify semantic, preserve original range/direction and restore semantic paint; Redo must classify native and collapse safely. Retain trace until the user confirms, then remove temporary diagnostic. No merge or manual full regression. Remaining integration and CI verification continue after acceptance.
