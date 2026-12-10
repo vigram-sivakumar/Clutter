@@ -82,15 +82,18 @@ export function planBoundaryBlankRemoval(
     const target = plan.placements[expected.indexOf(block)];
     if (!target) return null;
     const selection = EditorSelection.single(target.from, target.to);
+    const terminal = planTerminalEditableLine(state, state.changes(plan.change));
+    if (!terminal) return null;
     const tr = state.update({
-      changes: plan.change, selection,
+      changes: terminal.changes, selection,
       effects: [setSemanticBlockMode.of(true), semanticSelectionTransition.of({ before: null, after: selection })],
       annotations: isolateHistory.of('full'), userEvent: 'delete.semanticBlock.boundary', scrollIntoView: true,
     });
-    if (tr.newDoc.toString() !== plan.expected ||
+    if (!tr.newDoc.eq(terminal.preview.doc) ||
         !ensureSyntaxTree(tr.state, tr.newDoc.length, 100) ||
         !inSemanticBlockMode(tr.state) || !tr.newSelection.eq(selection)) return null;
     const next = sourceBoundaryRoles(tr.state)?.editable;
+    if (terminal.addedTrailingLine) expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
     if (!next || next.length !== expected.length ||
         next.some((unit, i) => !matches(state, expected[i]!, tr.state, unit))) return null;
     const actual = selectedSemanticBlocks(tr.state);
@@ -106,18 +109,21 @@ export function planBoundaryBlankRemoval(
       intersectsSemanticFold(state, from, to)) return null;
   const changes = state.changes({ from, to });
   const selection = EditorSelection.single(changes.mapPos(block.from, 1), changes.mapPos(block.to, -1));
+  const terminal = planTerminalEditableLine(state, changes);
+  if (!terminal) return null;
   const tr = state.update({
-    changes, selection,
+    changes: terminal.changes, selection,
     effects: [setSemanticBlockMode.of(true), semanticSelectionTransition.of({ before: null, after: selection })],
     annotations: isolateHistory.of('full'), userEvent: 'delete.semanticBlock.boundary', scrollIntoView: true,
   });
   // No normalizer may introduce additional changes in this particular edit.
   // A changed kind, merged table, absorbed line or stale range is refused.
-  if (!tr.docChanged || !tr.newDoc.eq(changes.apply(state.doc)) ||
+  if (!tr.docChanged || !tr.newDoc.eq(terminal.preview.doc) ||
       !ensureSyntaxTree(tr.state, tr.newDoc.length, 100) ||
       !inSemanticBlockMode(tr.state) || !tr.newSelection.eq(selection)) return null;
   const next = semanticBlocks(tr.state);
   const expected = original.filter(unit => unit !== blank);
+  if (terminal.addedTrailingLine) expected.push({ from: state.doc.length, to: state.doc.length, kind: 'BlankLine' });
   if (!next || next.length !== expected.length ||
       next.some((unit, i) => !matches(state, expected[i]!, tr.state, unit))) return null;
   const actual = selectedSemanticBlocks(tr.state);
