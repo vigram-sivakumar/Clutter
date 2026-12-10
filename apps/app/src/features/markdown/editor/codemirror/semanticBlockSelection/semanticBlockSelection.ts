@@ -48,7 +48,7 @@ function ownsRootInput(view: EditorView): boolean {
 const escape: Command = view => {
   if (!ownsRootInput(view)) return false;
   return inSemanticBlockMode(view.state)
-    ? enterText(view, false)
+    ? leaveSemanticBlockMode(view)
     : enterSemanticBlockMode(view);
 };
 
@@ -71,10 +71,10 @@ function move(direction: -1 | 1, extend: boolean): Command {
  * With only atomic media and no editable position, retain a native
  * range rather than exposing hidden Markdown implicitly.
  */
-function enterText(view: Parameters<Command>[0], enterTable = true): boolean {
+function enterText(view: Parameters<Command>[0]): boolean {
   const main = view.state.selection.main;
   const selected = selectedSemanticBlocks(view.state);
-  if (!view.state.readOnly && enterTable && selected?.length && selected.every(unit => unit.kind === 'Embed' || unit.kind === 'Image')) {
+  if (!view.state.readOnly && selected?.length && selected.every(unit => unit.kind === 'Embed' || unit.kind === 'Image')) {
     // Preserve the accepted embed Enter contract: always insert a fresh
     // editable line below the final selected object, even at EOF.
     const end = selected[selected.length - 1]!.to;
@@ -85,7 +85,7 @@ function enterText(view: Parameters<Command>[0], enterTable = true): boolean {
     return true;
   }
   const table = tableAtCaret(view.state, main.head);
-  if (!view.state.readOnly && enterTable && view.state.selection.ranges.length === 1 && table && main.from === table.from && main.to === table.to) {
+  if (!view.state.readOnly && view.state.selection.ranges.length === 1 && table && main.from === table.from && main.to === table.to) {
     leaveSemanticBlockMode(view);
     view.plugin(tableCellEditor)?.enterCell(table.from, { row: 0, col: 0 }, 'start');
     return true;
