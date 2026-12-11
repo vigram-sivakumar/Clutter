@@ -465,3 +465,27 @@ describe('Settings dialog: sidebar-only sequential keyboard navigation', () => {
     expect(within(reopenedSidebar).getByText('Preferences').closest('.entry')).toHaveFocus();
   });
 });
+
+
+describe('Settings dialog: scoped choice menu', () => {
+  it('places the actual Theme choice inside the surviving modal and Escape returns to its trigger', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    const view = renderHarness();
+    fireEvent.click(view.container.querySelector('.space-selector') as HTMLElement);
+    fireEvent.click(screen.getByText('Settings'));
+    const owner = screen.getByRole('dialog', { name: 'Settings' });
+    const trigger = screen.getByRole('button', { name: /^Theme:/ });
+    const originalLabel = trigger.getAttribute('aria-label');
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu');
+    expect(menu.closest('.overlay')?.parentElement).toBe(owner);
+    expect(document.activeElement).toBe(menu);
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(owner.isConnected).toBe(true);
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.getAttribute('aria-label')).toBe(originalLabel);
+  });
+});

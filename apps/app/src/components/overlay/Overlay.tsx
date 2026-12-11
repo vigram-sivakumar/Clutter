@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
 import { TauriDragStrip } from '../tauri-drag-strip/TauriDragStrip';
 import type { OverlayProps } from './Overlay.types';
-import { useEscape, mayRestoreOverlayFocus, ownsOverlayBackdrop, repairRemainingModalFocus } from './hooks/useEscape';
+import { useEscape, captureOverlayOrigin, mayRestoreOverlayFocus, ownsOverlayBackdrop, repairRemainingModalFocus } from './hooks/useEscape';
 import { useOverlayPosition } from './hooks/useOverlayPosition';
 import { useOverlayCenteredPosition } from './hooks/useOverlayCenteredPosition';
 import { useOverlayFocus } from './hooks/useOverlayFocus';
@@ -13,6 +13,16 @@ import { registerOverlayFocusScope } from './overlayFocusScope';
 import './Overlay.css';
 
 const CENTERED_ANCHOR_PLACEHOLDER: RefObject<HTMLElement> = { current: null };
+
+// Context expresses the outlet's React lifetime, not interaction ancestry.
+// The actual opening origin must also be inside that outlet. An independent
+// overlay or a successor anchored outside it keeps its own body lifetime.
+const ModalOutletContext = createContext<RefObject<HTMLDivElement> | null>(null);
+
+interface PortalOpening {
+  target: HTMLElement;
+  parentPortal?: HTMLElement | null;
+}
 
 // Pointer travel (screen px) between press and click above which the gesture was a window drag, not a click.
 const DRAG_MOVE_THRESHOLD_PX = 4;
@@ -45,6 +55,42 @@ export function Overlay(props: OverlayProps) {
   const isCentered = props.position === 'centered';
   const surfaceRef = useRef<HTMLDivElement>(null);
   const portalRef = useRef<HTMLDivElement>(null);
+  const inheritedOutlet = useContext(ModalOutletContext);
+  const [opening, setOpening] = useState<PortalOpening | 'retry' | null>(null);
+  const anchorRef = isCentered ? undefined : props.anchorRef;
+  // Explicit modal eligibility (even false) uses an independent root,
+  // including when the caller changes eligibility without closing.
+  const canUseOutlet = !isCentered && props.modal === undefined && inheritedOutlet !== null;
+  const settled = opening !== null && opening !== 'retry' ? opening : null;
+  const portalTarget = open ? settled?.target ?? (canUseOutlet ? null : document.body) : null;
+  const mountedOpen = portalTarget !== null;
+
+  useLayoutEffect(() => {
+    if (!open) {
+      if (opening !== null) setOpening(null);
+      return;
+    }
+    if (settled) return;
+    if (!canUseOutlet) {
+      setOpening({ target: document.body });
+      return;
+    }
+    const outlet = inheritedOutlet?.current;
+    const origin = captureOverlayOrigin(anchorRef, returnFocusRef);
+    // An initially open child may run before an ancestor or later
+    // sibling's ref attaches. Retry once after that commit, before paint.
+    if (opening !== 'retry' && (!outlet?.isConnected || origin === undefined)) {
+      setOpening('retry');
+      return;
+    }
+    setOpening({
+      target: outlet?.isConnected && origin && outlet.contains(origin) ? outlet : document.body,
+      parentPortal: origin?.closest<HTMLElement>('.overlay') ?? null,
+    });
+    // A mounted opening keeps the same portal container. React would
+    // otherwise remount its contents if the geometry anchor changed.
+  }, [open, opening, settled, canUseOutlet, inheritedOutlet, anchorRef, returnFocusRef]);
+
   const pressRef = useRef<{ screenX: number; screenY: number } | null>(null);
   const dragRegionDismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onCloseRef = useRef(onClose);
@@ -66,7 +112,7 @@ export function Overlay(props: OverlayProps) {
   // Capture the opening focus before modal registration makes the
   // background inert and the browser blurs its active control.
   useOverlayFocus({
-    open,
+    open: mountedOpen,
     modal,
     portalRef,
     mayRestoreFocus: mayRestoreOverlayFocus,
@@ -76,13 +122,14 @@ export function Overlay(props: OverlayProps) {
   });
 
   useEscape({
-    open,
+    open: mountedOpen,
     onClose,
     dismissible,
     dismissOnContextMenu,
     hasBackdrop: backdrop !== false,
-    anchorRef: isCentered ? undefined : props.anchorRef,
+    anchorRef,
     returnFocusRef: focusRestoreRef,
+    openingParentPortal: settled?.parentPortal,
     modal,
     portalRef,
     surfaceRef,
@@ -92,15 +139,15 @@ export function Overlay(props: OverlayProps) {
   // Register before Menu's passive autofocus and any child pointer
   // event. Keep the initial owner through widget rebuilds until close.
   useLayoutEffect(() => {
-    if (!open || !portalRef.current) return;
+    if (!mountedOpen || !portalRef.current) return;
     return registerOverlayFocusScope(portalRef.current,
       isCentered ? null : props.anchorRef.current, returnFocusRef?.current);
     // The opening instance, not later anchor identity, owns this scope.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [mountedOpen]);
 
   const anchoredPosition = useOverlayPosition({
-    open: open && !isCentered,
+    open: mountedOpen && !isCentered,
     anchorRef: isCentered ? CENTERED_ANCHOR_PLACEHOLDER : props.anchorRef,
     surfaceRef,
     side: isCentered ? 'bottom' : (props.side ?? 'bottom'),
@@ -109,14 +156,14 @@ export function Overlay(props: OverlayProps) {
   });
 
   const centeredPosition = useOverlayCenteredPosition({
-    open: open && isCentered,
+    open: mountedOpen && isCentered,
     surfaceRef,
     top: isCentered ? props.top : undefined,
   });
 
   const overlayLayout = isCentered ? centeredPosition : anchoredPosition;
 
-  if (!open) {
+  if (!mountedOpen || !portalTarget) {
     return null;
   }
 
@@ -186,24 +233,27 @@ export function Overlay(props: OverlayProps) {
           left: overlayLayout.left,
         }}
       >
-        <div
-          className={[
-            'overlay__content',
-            className,
-            animate && 'overlay__content--animated',
-            animate && `overlay__content--${overlayLayout.placement}`,
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          style={{
-            transformOrigin: overlayLayout.transformOrigin,
-          }}
-        >
-          {children}
-        </div>
-        {viewportControls}
+        <ModalOutletContext.Provider value={modal ? surfaceRef :
+          portalTarget === document.body ? null : inheritedOutlet}>
+          <div
+            className={[
+              'overlay__content',
+              className,
+              animate && 'overlay__content--animated',
+              animate && `overlay__content--${overlayLayout.placement}`,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            style={{
+              transformOrigin: overlayLayout.transformOrigin,
+            }}
+          >
+            {children}
+          </div>
+          {viewportControls}
+        </ModalOutletContext.Provider>
       </div>
     </div>,
-    document.body
+    portalTarget
   );
 }

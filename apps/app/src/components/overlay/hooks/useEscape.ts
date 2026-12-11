@@ -9,6 +9,8 @@ interface UseEscapeOptions {
   hasBackdrop?: boolean;
   anchorRef?: RefObject<HTMLElement>;
   returnFocusRef?: RefObject<HTMLElement>;
+  /** Scoped placement and dispatch share the same opening relationship. */
+  openingParentPortal?: HTMLElement | null;
   blocksBackgroundEscape: boolean;
   modal: boolean;
   portalRef: RefObject<HTMLDivElement>;
@@ -27,66 +29,143 @@ interface OpenOverlay {
 // One stack, one document dispatcher. Editor portal ownership remains a
 // distinct relationship (overlayFocusScope), not another interaction stack.
 const openOverlays: OpenOverlay[] = [];
-const topOverlay = () => openOverlays[openOverlays.length - 1];
 const portal = (entry: OpenOverlay) => entry.options().portalRef.current;
 const surface = (entry: OpenOverlay) => entry.options().surfaceRef.current;
 const origin = (options: UseEscapeOptions) => options.anchorRef?.current ??
   options.returnFocusRef?.current ?? null;
 
-function captureParentPortal(options: UseEscapeOptions): HTMLElement | null | undefined {
-  const anchor = origin(options);
-  if (!anchor?.isConnected) return options.anchorRef || options.returnFocusRef ? undefined : null;
-  return anchor.closest<HTMLElement>('.overlay');
+function nearestPortal(target: EventTarget | null): HTMLElement | null {
+  const element = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+  return element?.closest<HTMLElement>('.overlay') ?? null;
 }
 
-function parentPortal(entry: OpenOverlay): HTMLElement | null {
-  // An opening ref can be attached later in the same commit. Bind it once
-  // when available; neither a rebuilt trigger nor a new geometry anchor
-  // may subsequently turn an existing layer into another layer's child.
-  if (entry.parentPortal === undefined) entry.parentPortal = captureParentPortal(entry.options());
-  return entry.parentPortal ?? null;
+/** A coordinate-only anchor may declare the actual interaction origin
+ * separately. Missing opening refs get one commit to attach, not the
+ * whole overlay lifetime to acquire a different owner. */
+export function captureOverlayOrigin(anchorRef?: RefObject<HTMLElement>,
+  returnFocusRef?: RefObject<HTMLElement>): HTMLElement | null | undefined {
+  const anchor = anchorRef?.current;
+  const fallback = returnFocusRef?.current;
+  if (anchor?.isConnected && (anchor.getAttribute('aria-hidden') !== 'true' ||
+      nearestPortal(anchor) || !fallback?.isConnected)) return anchor;
+  if (fallback?.isConnected) return fallback;
+  return anchorRef || returnFocusRef ? undefined : null;
 }
-const contains = (entry: OpenOverlay, target: EventTarget | null) =>
-  target instanceof Node && !!surface(entry)?.contains(target);
+
+function captureParentPortal(options: UseEscapeOptions): HTMLElement | null | undefined {
+  const origin = captureOverlayOrigin(options.anchorRef, options.returnFocusRef);
+  return origin === undefined ? undefined : nearestPortal(origin);
+}
+
+const parentPortal = (entry: OpenOverlay) => entry.parentPortal ?? null;
+const sameLayer = (root: HTMLElement, target: EventTarget | null) =>
+  nearestPortal(root) === nearestPortal(target);
+const contains = (entry: OpenOverlay, target: EventTarget | null) => {
+  const root = surface(entry);
+  return !!root && target instanceof Node && root.contains(target) && sameLayer(root, target);
+};
 const close = (entry: OpenOverlay) => entry.options().onClose();
 
-function modalIndex(): number {
-  for (let i = openOverlays.length - 1; i >= 0; i--) {
-    if (openOverlays[i]!.options().modal) return i;
-  }
-  return -1;
+// Equal-z-index portals paint in DOM order, including the entire subtree
+// of a scoped outlet before a later body sibling. Registration order alone
+// is no longer stacking order. The stack remains the only registry.
+function orderedOverlays(): OpenOverlay[] {
+  return [...openOverlays].sort((left, right) => {
+    const a = portal(left), b = portal(right);
+    if (!a?.isConnected || !b?.isConnected) return 0;
+    const order = a.compareDocumentPosition(b);
+    if (order & Node.DOCUMENT_POSITION_DISCONNECTED) return 0;
+    return order & Node.DOCUMENT_POSITION_FOLLOWING ? -1
+      : order & Node.DOCUMENT_POSITION_PRECEDING ? 1 : 0;
+  });
 }
+
+function activeModal(layers = orderedOverlays()): OpenOverlay | undefined {
+  for (let i = layers.length - 1; i >= 0; i--) {
+    if (layers[i]!.options().modal) return layers[i];
+  }
+  return undefined;
+}
+
+function ownedBy(entry: OpenOverlay, owner: HTMLElement): boolean {
+  let parent = parentPortal(entry);
+  for (let i = 0; parent && i < openOverlays.length; i++) {
+    if (parent === owner) return true;
+    const layer = openOverlays.find(candidate => portal(candidate) === parent);
+    parent = layer ? parentPortal(layer) : null;
+  }
+  return false;
+}
+
+function interactionLayers(layers = orderedOverlays()): OpenOverlay[] {
+  const modal = activeModal(layers);
+  if (!modal) return layers;
+  const root = portal(modal);
+  return layers.slice(layers.indexOf(modal)).filter(entry => {
+    const node = portal(entry);
+    // Registration owns command eligibility even before a DOM ref is
+    // available. DOM order only refines the stacking of mounted layers.
+    if (!node) return true;
+    // Retain the existing later independent body-layer contract.
+    // A scoped layer under a suspended older modal cannot become active
+    // merely because it registered later. A same-opening ownership
+    // relationship also covers a modal eligibility change in place.
+    return !nearestPortal(node.parentElement) ||
+      !!root && (root.contains(node) || ownedBy(entry, root));
+  });
+}
+
+const topOverlay = () => {
+  const layers = interactionLayers();
+  return layers[layers.length - 1];
+};
 
 export function hasOpenOverlay(): boolean {
   return openOverlays.length > 0;
 }
 
 export function hasModalOverlay(): boolean {
-  return modalIndex() !== -1;
+  return activeModal() !== undefined;
 }
 
 function inModalFamily(target: EventTarget | null): boolean {
-  const index = modalIndex();
-  return index >= 0 && target instanceof Node &&
-    openOverlays.slice(index).some(entry => portal(entry)?.contains(target));
+  return hasModalOverlay() && target instanceof Node && interactionLayers().some(entry => {
+    const node = portal(entry);
+    return !!node && node.contains(target) && sameLayer(node, target);
+  });
 }
 
-// Native inert is the modal's actual interaction boundary. Track only
-// attributes introduced here, never remove a caller's pre-existing inert.
-// Portals are body siblings: the active modal and newer child layers stay
-// interactive. Pending portals may mount autofocus before registration.
+// Native inert remains the actual interaction boundary. Never inert an
+// ancestor of an active scoped portal. Suspend only branches outside the
+// active roots and preserve caller-owned inert attributes.
 const inertBackground = new Set<HTMLElement>();
 function reconcileModalBackground(): void {
-  const index = modalIndex();
+  const layers = orderedOverlays();
   const blocked = new Set<HTMLElement>();
-  if (index >= 0) {
-    const active = new Set(openOverlays.slice(index).map(portal));
-    const older = new Set(openOverlays.slice(0, index).map(portal));
+  if (activeModal(layers)) {
+    const active = new Set<HTMLElement>(interactionLayers(layers).map(portal)
+      .filter((node): node is HTMLDivElement => node !== null));
+    const registered = new Set<HTMLElement>(layers.map(portal)
+      .filter((node): node is HTMLDivElement => node !== null));
+    const activeRoots = [...active];
+    const blockOutside = (node: HTMLElement): void => {
+      if (active.has(node) || node.matches('script, style, link, template')) return;
+      // React may mount an explicitly autofocused portal before layout
+      // registration. Reconcile it on registration, not on its first focus.
+      if (node.matches('.overlay') && !registered.has(node)) return;
+      if (activeRoots.some(root => node.contains(root))) {
+        for (const child of Array.from(node.children)) {
+          if (child instanceof HTMLElement) blockOutside(child);
+        }
+      } else blocked.add(node);
+    };
     for (const node of Array.from(document.body.children)) {
-      if (!(node instanceof HTMLElement) || node.matches('script, style, link, template') ||
-          active.has(node as HTMLDivElement)) continue;
-      if (node.matches('.overlay') && !older.has(node as HTMLDivElement)) continue;
-      blocked.add(node);
+      if (node instanceof HTMLElement) blockOutside(node);
+    }
+    // An active root's own content remains interactive, but an older
+    // nested portal is not admitted solely by DOM containment.
+    for (const node of registered) {
+      if (!active.has(node) && activeRoots.some(root => root.contains(node))) blockOutside(node);
     }
   }
   for (const node of inertBackground) {
@@ -111,15 +190,14 @@ function repairFocus(entry: OpenOverlay): void {
   const root = surface(entry);
   if (!root) return;
   const last = entry.lastFocus;
-  const target = last && root.contains(last) && isAvailable(last) ? last : root;
+  const target = last && contains(entry, last) && isAvailable(last) ? last : root;
   target.focus({ preventScroll: true });
 }
 
 export function repairRemainingModalFocus(): void {
-  const index = modalIndex();
-  if (index < 0 || inModalFamily(document.activeElement)) return;
+  const modal = activeModal();
+  if (!modal || inModalFamily(document.activeElement)) return;
   const top = topOverlay();
-  const modal = openOverlays[index]!;
   // A newly mounted modal must choose its own initial focus; the closing
   // menu's return lifecycle must not park focus there first.
   if (!modal.ready) return;
@@ -132,14 +210,15 @@ export function repairRemainingModalFocus(): void {
  * layers cannot dismiss a newer modal or non-dismissible child. */
 export function ownsOverlayBackdrop(node: HTMLElement | null): boolean {
   if (!node) return false;
-  const index = openOverlays.findIndex(entry => portal(entry) === node);
-  if (index < 0 || !openOverlays[index]!.options().dismissible) return false;
-  for (let i = index + 1; i < openOverlays.length; i++) {
-    const child = openOverlays[i]!;
+  const layers = interactionLayers();
+  const index = layers.findIndex(entry => portal(entry) === node);
+  if (index < 0 || !layers[index]!.options().dismissible) return false;
+  for (let i = index + 1; i < layers.length; i++) {
+    const child = layers[i]!;
     const options = child.options();
     const owner = parentPortal(child);
     if (options.modal || !options.dismissible || options.hasBackdrop !== false || !owner ||
-        !openOverlays.slice(index, i).some(parent => portal(parent) === owner)) return false;
+        !layers.slice(index, i).some(parent => portal(parent) === owner)) return false;
   }
   return true;
 }
@@ -155,9 +234,13 @@ function isAvailable(element: HTMLElement): boolean {
   return true;
 }
 
+function ownedElements<T extends Element>(root: HTMLElement, selector: string): T[] {
+  return Array.from(root.querySelectorAll<T>(selector)).filter(element => sameLayer(root, element));
+}
+
 function tabStops(root: HTMLElement): HTMLElement[] {
-  const scope = root.querySelector<HTMLElement>('[data-overlay-tab-scope]') ?? root;
-  return Array.from(scope.querySelectorAll<HTMLElement>(TABBABLE))
+  const scope = ownedElements<HTMLElement>(root, '[data-overlay-tab-scope]')[0] ?? root;
+  return ownedElements<HTMLElement>(scope, TABBABLE)
     .filter(el => el.tabIndex >= 0 && isAvailable(el))
     .sort((a, b) => (a.tabIndex || Infinity) - (b.tabIndex || Infinity));
 }
@@ -173,7 +256,7 @@ function nextTabStop(root: HTMLElement, stops: HTMLElement[], reverse: boolean, 
 }
 
 function defaultAction(root: HTMLElement): HTMLButtonElement | null {
-  return root.querySelector<HTMLButtonElement>('button[data-overlay-default-action]');
+  return ownedElements<HTMLButtonElement>(root, 'button[data-overlay-default-action]')[0] ?? null;
 }
 
 function consume(event: Event): void {
@@ -190,8 +273,9 @@ function onFocusIn(event: FocusEvent): void {
   if (!hasModalOverlay() || inModalFamily(target)) return;
   // React's autofocus can run during the commit of a new portal before
   // its layout registration. Do not steal that pending child's focus.
-  const pendingPortal = target instanceof Element ? target.closest('.overlay') : null;
-  if (pendingPortal && !openOverlays.some(entry => portal(entry) === pendingPortal)) return;
+  const pendingPortal = nearestPortal(target);
+  if (pendingPortal && !pendingPortal.closest('[inert]') &&
+      !openOverlays.some(entry => portal(entry) === pendingPortal)) return;
   repairRemainingModalFocus();
 }
 
@@ -240,7 +324,7 @@ function onKeyCapture(event: KeyboardEvent): void {
     consume(event);
     repairRemainingModalFocus();
     if (event.key === 'Tab' && !composing) {
-      const owner = openOverlays[modalIndex()];
+      const owner = activeModal();
       const root = owner ? surface(owner) : null;
       if (root) {
         const stops = tabStops(root);
@@ -260,20 +344,22 @@ function onKeyCapture(event: KeyboardEvent): void {
 function exitMenuChain(entry: OpenOverlay, event: KeyboardEvent): void {
   const chain = [entry];
   let root = entry;
-  for (let i = openOverlays.indexOf(entry) - 1; i >= 0; i--) {
-    const parent = openOverlays[i]!;
+  const layers = interactionLayers();
+  for (let i = layers.indexOf(entry) - 1; i >= 0; i--) {
+    const parent = layers[i]!;
     const owner = parentPortal(root);
+    const parentSurface = surface(parent);
     if (parent.options().modal || !parent.options().dismissible || !owner ||
-        portal(parent) !== owner || !surface(parent)?.querySelector('[role="menu"]')) break;
+        portal(parent) !== owner || !parentSurface ||
+        !ownedElements(parentSurface, '[role="menu"]').length) break;
     chain.push(parent);
     root = parent;
   }
   // Coordinate-only context anchors may have an explicit return target.
   const anchor = root.options().returnFocusRef?.current ?? origin(root.options());
-  const modal = openOverlays[modalIndex()];
+  const modal = activeModal();
   const modalRoot = modal ? surface(modal) : null;
-  const stops = tabStops(modalRoot ?? document.body)
-    .filter(stop => !stop.closest('.overlay') || !!modalRoot?.contains(stop));
+  const stops = tabStops(modalRoot ?? document.body);
   const index = anchor ? stops.indexOf(anchor) : -1;
   const next = index >= 0
     ? stops[index + (event.shiftKey ? -1 : 1)] ??
@@ -303,7 +389,7 @@ function onKeyDown(event: KeyboardEvent): void {
     exitMenuChain(top, event);
     return;
   }
-  const modal = openOverlays[modalIndex()];
+  const modal = activeModal();
   if (!modal) return;
   // An input-driven child may keep focus in the parent, or own an input
   // in its own portal. Preserve claimed keys; contain unclaimed Tab in
@@ -369,12 +455,16 @@ export function useEscape(options: UseEscapeOptions) {
       options: () => latest.current,
       lastFocus: null,
       ready: false,
-      parentPortal: captureParentPortal(latest.current),
+      parentPortal: latest.current.openingParentPortal !== undefined
+        ? latest.current.openingParentPortal : captureParentPortal(latest.current),
     };
     entryRef.current = entry;
     if (!openOverlays.length) listen();
     openOverlays.push(entry);
     reconcileModalBackground();
+    // A pending autofocus under a suspended owner must not survive
+    // registration as the current interactive focus.
+    if (hasModalOverlay() && !inModalFamily(document.activeElement)) repairRemainingModalFocus();
     return () => {
       const index = openOverlays.indexOf(entry);
       if (index !== -1) openOverlays.splice(index, 1);
@@ -392,11 +482,12 @@ export function useEscape(options: UseEscapeOptions) {
   useEffect(() => {
     const entry = entryRef.current;
     if (!open || !entry) return;
+    if (entry.parentPortal === undefined) entry.parentPortal = captureParentPortal(latest.current) ?? null;
     entry.ready = true;
     const root = surfaceRef.current;
     if (!root) return;
     const active = document.activeElement;
-    if (active instanceof HTMLElement && root.contains(active)) {
+    if (active instanceof HTMLElement && contains(entry, active)) {
       entry.lastFocus = active;
       return;
     }

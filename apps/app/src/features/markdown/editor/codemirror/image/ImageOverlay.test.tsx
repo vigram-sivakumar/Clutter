@@ -236,6 +236,8 @@ describe('ImageOverlay', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
       const parentMenu = screen.getByRole('menu');
+      const owner = screen.getByRole('dialog', { name: 'Hero image' });
+      expect(parentMenu.closest('.overlay')?.parentElement).toBe(owner);
 
       fireEvent.keyDown(parentMenu, { key: 'ArrowDown' }); // Move to…
       fireEvent.keyDown(parentMenu, { key: 'ArrowDown' }); // Reveal in Finder
@@ -246,6 +248,8 @@ describe('ImageOverlay', () => {
         .getAllByRole('menu')
         .find((menu) => menu !== parentMenu)!;
       expect(document.activeElement).toBe(submenu);
+      expect(submenu.closest('.overlay')?.parentElement).toBe(owner);
+      expect(parentMenu.contains(submenu)).toBe(false);
 
       fireEvent.keyDown(submenu, { key: 'ArrowDown' });
       fireEvent.keyDown(submenu, { key: 'Enter' });
@@ -267,11 +271,15 @@ describe('ImageOverlay', () => {
       );
 
       fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      const oldPortal = screen.getByRole('menu').closest('.overlay')!;
       fireEvent.click(screen.getByText('Move to…'));
 
       await waitFor(() => {
         expect(screen.getByText('Projects')).toBeInTheDocument();
       });
+      expect(oldPortal.isConnected).toBe(false);
+      expect(screen.getByText('Projects').closest('.overlay')?.parentElement)
+        .toBe(screen.getByRole('dialog', { name: 'Hero image' }));
       fireEvent.click(screen.getByText('Projects'));
 
       expect(onMoveResource).toHaveBeenCalledWith('resource-1', 'folder-1');

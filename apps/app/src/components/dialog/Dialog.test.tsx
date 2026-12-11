@@ -20,8 +20,10 @@ import {
 } from 'vitest';
 
 import { Dialog } from './Dialog';
+import { Overlay } from '../overlay/Overlay';
+import { Menu } from '../menu/Menu';
 import { Confirmation } from '../confirmation/Confirmation';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import type { OverlayBackdrop } from '../overlay/Overlay.types';
 
 type RectInput = {
@@ -507,6 +509,293 @@ describe('Dialog', () => {
     expect(existing.hasAttribute('inert')).toBe(true);
     existing.remove();
   });
+
+  it('places initially open transients in the untransformed modal outlet even when the anchor ref attaches later', () => {
+    function InitialChild() {
+      const anchor = useRef<HTMLButtonElement>(null);
+      return <Dialog open onClose={vi.fn()} aria-label="Owner">
+        <Overlay open anchorRef={anchor} onClose={vi.fn()}>
+          <input autoFocus aria-label="Initial child field" />
+        </Overlay>
+        <button ref={anchor}>Late anchor</button>
+      </Dialog>;
+    }
+    render(<InitialChild />);
+    const owner = screen.getByRole('dialog', { name: 'Owner' });
+    const input = screen.getByLabelText('Initial child field');
+    expect(input.closest('.overlay')?.parentElement).toBe(owner);
+    expect(input.closest('.overlay')?.parentElement?.closest('.overlay__content')).toBeNull();
+    expect(input.closest('[inert]')).toBeNull();
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('keeps a menu successor in the surviving modal outlet and returns Tab to the modal controls', () => {
+    const parentDefault = vi.fn();
+    const childDefault = vi.fn();
+    function Handoff() {
+      const anchor = useRef<HTMLButtonElement>(null);
+      const [menu, setMenu] = useState(false);
+      const [picker, setPicker] = useState(false);
+      return <Dialog open onClose={vi.fn()} aria-label="Owner">
+        <button ref={anchor} onClick={() => setMenu(true)}>Open menu</button>
+        <button onClick={parentDefault} data-overlay-default-action="">Parent action</button>
+        <Overlay open={menu} anchorRef={anchor} onClose={() => setMenu(false)}>
+          <Menu><button onClick={() => { setMenu(false); setPicker(true); }}>Open picker</button></Menu>
+        </Overlay>
+        <Overlay open={picker} anchorRef={anchor} onClose={() => setPicker(false)}>
+          <input autoFocus aria-label="Picker field" />
+          <button data-overlay-default-action="" onClick={childDefault}>Picker action</button>
+        </Overlay>
+      </Dialog>;
+    }
+    render(<Handoff />);
+    const owner = screen.getByRole('dialog', { name: 'Owner' });
+    const trigger = screen.getByText('Open menu');
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu');
+    expect(menu.closest('.overlay')?.parentElement).toBe(owner);
+    fireEvent.keyDown(menu, { key: 'Tab' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByText('Parent action'));
+    fireEvent.click(trigger);
+    const oldPortal = screen.getByRole('menu').closest('.overlay')!;
+    fireEvent.click(screen.getByText('Open picker'));
+    const input = screen.getByLabelText('Picker field');
+    expect(oldPortal.isConnected).toBe(false);
+    expect(input.closest('.overlay')?.parentElement).toBe(owner);
+    expect(document.activeElement).toBe(input);
+    expect(parentDefault).not.toHaveBeenCalled();
+    expect(childDefault).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.queryByLabelText('Picker field')).toBeNull();
+    expect(owner.isConnected).toBe(true);
+    owner.focus();
+    fireEvent.keyDown(owner, { key: 'Enter' });
+    expect(parentDefault).toHaveBeenCalledTimes(1);
+    expect(childDefault).not.toHaveBeenCalled();
+  });
+
+  it('suspends a modal and its scoped transients behind an independent nested dialog, then restores them', () => {
+    const parentKey = vi.fn();
+    function Nested() {
+      const anchor = useRef<HTMLButtonElement>(null);
+      const [menu, setMenu] = useState(false);
+      const [child, setChild] = useState(false);
+      return <Dialog open onClose={vi.fn()} aria-label="Owner">
+        <button ref={anchor} onClick={() => setMenu(true)}>Open menu</button>
+        <Overlay open={menu} anchorRef={anchor} onClose={() => setMenu(false)}>
+          <Menu>
+            <button onKeyDown={parentKey} onClick={() => setChild(true)}>Open independent dialog</button>
+          </Menu>
+        </Overlay>
+        <Dialog open={child} onClose={() => setChild(false)} aria-label="Independent">
+          <input autoFocus aria-label="Independent field" />
+        </Dialog>
+      </Dialog>;
+    }
+    render(<Nested />);
+    const owner = screen.getByRole('dialog', { name: 'Owner' });
+    fireEvent.click(screen.getByText('Open menu'));
+    const menu = screen.getByRole('menu');
+    const trigger = screen.getByText('Open independent dialog');
+    trigger.focus();
+    fireEvent.click(trigger);
+    const child = screen.getByRole('dialog', { name: 'Independent' });
+    const input = screen.getByLabelText('Independent field');
+    expect(child.closest('.overlay')?.parentElement).toBe(document.body);
+    expect(owner.closest('.overlay')?.hasAttribute('inert')).toBe(true);
+    expect(menu.closest('[inert]')).not.toBeNull();
+    expect(input.closest('[inert]')).toBeNull();
+    expect(document.activeElement).toBe(input);
+    expect(fireEvent.keyDown(trigger, { key: 'x' })).toBe(false);
+    expect(parentKey).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.queryByLabelText('Independent field')).toBeNull();
+    expect(owner.closest('.overlay')?.hasAttribute('inert')).toBe(false);
+    expect(menu.closest('[inert]')).toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(owner.isConnected).toBe(true);
+  });
+
+  it('does not use a modal outlet solely because an overlay is rendered by its React descendants', () => {
+    function Independent() {
+      const outside = useRef<HTMLButtonElement>(null);
+      return <>
+        <button ref={outside}>Outside geometry anchor</button>
+        <Dialog open onClose={vi.fn()} aria-label="Owner">
+          <Overlay open anchorRef={outside} onClose={vi.fn()}>
+            <button>Independent anchored action</button>
+          </Overlay>
+        </Dialog>
+      </>;
+    }
+    render(<Independent />);
+    const action = screen.getByText('Independent anchored action');
+    expect(action.closest('.overlay')?.parentElement).toBe(document.body);
+  });
+
+  it('retains an explicit anchored modal eligibility transition without remounting its contents', () => {
+    function Dynamic() {
+      const anchor = useRef<HTMLButtonElement>(null);
+      const [open, setOpen] = useState(false);
+      const [modal, setModal] = useState(false);
+      return <Dialog open onClose={vi.fn()} aria-label="Owner">
+        <button ref={anchor} onClick={() => setOpen(true)}>Anchor</button>
+        <Overlay open={open} anchorRef={anchor} modal={modal} aria-label="Dynamic" onClose={vi.fn()}>
+          <input aria-label="Retained field" defaultValue="initial" />
+          <button onClick={() => setModal(value => !value)}>Change eligibility</button>
+        </Overlay>
+      </Dialog>;
+    }
+    render(<Dynamic />);
+    const owner = screen.getByRole('dialog', { name: 'Owner' });
+    fireEvent.click(screen.getByText('Anchor'));
+    const field = screen.getByLabelText('Retained field') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: 'edited' } });
+    expect(field.closest('.overlay')?.parentElement).toBe(document.body);
+    fireEvent.click(screen.getByText('Change eligibility'));
+    expect(screen.getByLabelText('Retained field')).toBe(field);
+    expect(field.value).toBe('edited');
+    expect(owner.closest('.overlay')?.hasAttribute('inert')).toBe(true);
+    expect(field.closest('[inert]')).toBeNull();
+    fireEvent.click(screen.getByText('Change eligibility'));
+    expect(screen.getByLabelText('Retained field')).toBe(field);
+    expect(owner.closest('.overlay')?.hasAttribute('inert')).toBe(false);
+  });
+
+
+  it('uses the actual return target for a coordinate-only body anchor inside a modal', () => {
+    function Coordinates() {
+      const anchor = useRef<HTMLSpanElement>(null);
+      const trigger = useRef<HTMLButtonElement>(null);
+      const [open, setOpen] = useState(false);
+      return <Dialog open onClose={vi.fn()} aria-label="Owner">
+        <button ref={trigger} onClick={() => setOpen(true)}>Context trigger</button>
+        {open && createPortal(<span ref={anchor} aria-hidden="true" data-testid="coordinate" />, document.body)}
+        <Overlay open={open} anchorRef={anchor} returnFocusRef={trigger} onClose={() => setOpen(false)}>
+          <Menu><button>Context action</button></Menu>
+        </Overlay>
+      </Dialog>;
+    }
+    render(<Coordinates />);
+    const trigger = screen.getByText('Context trigger');
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu');
+    expect(screen.getByTestId('coordinate').parentElement).toBe(document.body);
+    expect(menu.closest('.overlay')?.parentElement).toBe(screen.getByRole('dialog', { name: 'Owner' }));
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('does not let a later registered scoped child outrank a newer body modal', () => {
+    const lateClose = vi.fn();
+    function Layers({ late }: { late: boolean }) {
+      const anchor = useRef<HTMLButtonElement>(null);
+      const [independent, setIndependent] = useState(false);
+      return <Dialog open onClose={vi.fn()} aria-label="Owner">
+        <button ref={anchor} onClick={() => setIndependent(true)}>Open independent</button>
+        <Overlay open={late} anchorRef={anchor} onClose={lateClose}>
+          <input autoFocus aria-label="Late child" />
+        </Overlay>
+        <Dialog open={independent} onClose={() => setIndependent(false)} aria-label="Independent">
+          <input autoFocus aria-label="Active child" />
+        </Dialog>
+      </Dialog>;
+    }
+    const view = render(<Layers late={false} />);
+    const owner = screen.getByRole('dialog', { name: 'Owner' });
+    fireEvent.click(screen.getByText('Open independent'));
+    const active = screen.getByLabelText('Active child');
+    view.rerender(<Layers late />);
+    const late = screen.getByLabelText('Late child');
+    expect(late.closest('.overlay')?.parentElement).toBe(owner);
+    expect(late.closest('[inert]')).not.toBeNull();
+    expect(document.activeElement).toBe(active);
+    expect(fireEvent.keyDown(late, { key: 'x' })).toBe(false);
+    fireEvent.keyDown(active, { key: 'Escape' });
+    expect(screen.queryByLabelText('Active child')).toBeNull();
+    expect(lateClose).not.toHaveBeenCalled();
+    expect(late.closest('[inert]')).toBeNull();
+    late.focus();
+    fireEvent.keyDown(late, { key: 'Escape' });
+    expect(lateClose).toHaveBeenCalledTimes(1);
+    view.rerender(<Layers late={false} />);
+    expect(screen.queryByLabelText('Late child')).toBeNull();
+  });
+
+  it('keeps a scoped portal and its mounted field stable when the geometry anchor changes', () => {
+    function Retarget() {
+      const outside = useRef<HTMLButtonElement>(null);
+      const inside = useRef<HTMLButtonElement>(null);
+      const [open, setOpen] = useState(false);
+      const [external, setExternal] = useState(false);
+      return <>
+        <button ref={outside}>Outside anchor</button>
+        <Dialog open onClose={vi.fn()} aria-label="Owner">
+          <button ref={inside} onClick={() => setOpen(true)}>Open scoped child</button>
+          <Overlay open={open} anchorRef={external ? outside : inside} onClose={() => setOpen(false)}>
+            <input aria-label="Scoped field" defaultValue="initial" />
+            <button onClick={() => setExternal(true)}>Retarget geometry</button>
+          </Overlay>
+        </Dialog>
+      </>;
+    }
+    render(<Retarget />);
+    fireEvent.click(screen.getByText('Open scoped child'));
+    const field = screen.getByLabelText('Scoped field') as HTMLInputElement;
+    const portal = field.closest('.overlay')!;
+    fireEvent.change(field, { target: { value: 'edited' } });
+    fireEvent.click(screen.getByText('Retarget geometry'));
+    expect(screen.getByLabelText('Scoped field')).toBe(field);
+    expect(field.value).toBe('edited');
+    expect(field.closest('.overlay')).toBe(portal);
+    expect(portal.parentElement).toBe(screen.getByRole('dialog', { name: 'Owner' }));
+  });
+
+  it('isolates an active nested modal by suspending its sibling branches rather than its ancestor', () => {
+    const parentKey = vi.fn();
+    function DynamicScoped() {
+      const anchor = useRef<HTMLButtonElement>(null);
+      const [open, setOpen] = useState(false);
+      const [modal, setModal] = useState(false);
+      return <Dialog open onClose={vi.fn()} aria-label="Owner">
+        <button ref={anchor} onKeyDown={parentKey} onClick={() => setOpen(true)}>Open scoped child</button>
+        <Overlay open={open} anchorRef={anchor} {...(modal ? { modal: true } : {})}
+          aria-label="Scoped dynamic" onClose={() => setOpen(false)}>
+          <input aria-label="Scoped dynamic field" defaultValue="initial" />
+          <button onClick={() => setModal(value => !value)}>Toggle scoped modality</button>
+        </Overlay>
+      </Dialog>;
+    }
+    render(<DynamicScoped />);
+    const parent = screen.getByText('Open scoped child');
+    fireEvent.click(parent);
+    const field = screen.getByLabelText('Scoped dynamic field') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: 'edited' } });
+    const portal = field.closest('.overlay')!;
+    field.focus();
+    fireEvent.click(screen.getByText('Toggle scoped modality'));
+    expect(screen.getByLabelText('Scoped dynamic field')).toBe(field);
+    expect(field.value).toBe('edited');
+    expect(field.closest('.overlay')).toBe(portal);
+    expect(parent.closest('[inert]')).not.toBeNull();
+    expect(field.closest('[inert]')).toBeNull();
+    expect(document.activeElement).toBe(field);
+    expect(fireEvent.keyDown(parent, { key: 'x' })).toBe(false);
+    expect(parentKey).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Toggle scoped modality'));
+    expect(parent.closest('[inert]')).toBeNull();
+    expect(screen.getByLabelText('Scoped dynamic field')).toBe(field);
+    expect(field.value).toBe('edited');
+  });
+
   it('starts neutral on keyboard opening and traverses from a declared current navigation row in both directions', () => {
     fireEvent.keyDown(document, { key: 'Enter' });
     render(<Dialog open onClose={vi.fn()}>

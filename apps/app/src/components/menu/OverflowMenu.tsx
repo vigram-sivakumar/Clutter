@@ -243,7 +243,8 @@ export interface OverflowMenuBodyProps {
   /**
    * Applied as the `className` on every submenu's own nested `Overlay`
    * (`OverflowSubmenuTrigger` below) — a submenu renders through its own,
-   * separate `document.body` portal, so a caller whose own outside-click
+   * separate portal (body for nonmodal roots, the surviving modal surface
+   * for scoped layers), so a caller whose own outside-click
    * detection walks DOM ancestry against a class marker on the *parent*
    * menu's Overlay (rather than relying on the default backdrop `<div>`,
    * see `TableHandleMenu.tsx`'s own doc comment for why it needs that)
@@ -395,8 +396,8 @@ export function OverflowMenuBody({
             // inside MenuItem) takes over.
             onMouseEnter={() => setOpenSubmenuId(undefined)}
             onClick={(event) => {
-              // Overlay renders this menu through a DOM portal (to
-              // document.body), but React still bubbles the click event
+              // Overlay renders this menu through a DOM portal, but React
+              // still bubbles the click event
               // through the *React* tree — up through this OverflowMenu
               // into whatever row rendered it (e.g. a sidebar Note/
               // Folder row's own Entry). That row's Entry.handleClick
