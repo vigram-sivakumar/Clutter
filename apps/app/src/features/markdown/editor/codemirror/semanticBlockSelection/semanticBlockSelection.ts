@@ -24,7 +24,7 @@ import { isolateHistory, selectCharLeft, selectCharRight, selectLineUp, selectLi
 import { semanticBlockMouseSelection } from './semanticBlockMouseSelection';
 import { semanticFocusOwnership } from './semanticFocusOwnership';
 import { rootCaretAdmission } from './rootCaretAdmission';
-import { reconcileSemanticSelection, semanticReconciliationFocus } from './semanticSelectionReconciliation';
+import { reconcileSemanticSelection, semanticReconciliationFocus, selectionAfterIncomingNormalization } from './semanticSelectionReconciliation';
 import { externalSync } from '../externalMarkdownSync';
 import { semanticBlockSpan, semanticBlocks, logicalSemanticBlocks, selectedSemanticBlocks, selectionForAtomicSources, atomicBlockOwnsSource, type SemanticBlockRange } from './semanticBlockRanges';
 import { concealedMediaSources } from '../blockRangeSelection';
@@ -337,6 +337,16 @@ export function semanticBlockSelection(editable = true): Extension {
       if (tr.annotation(externalSync) === true) return tr;
       // Read-only roots share selection promotion, never mutation normalization.
       if (!editable || tr.startState.readOnly) return tr;
+      // Incoming source repair may preserve selected members but must
+      // never use the external-sync exemption or bypass native history.
+      if (tr.isUserEvent('input.normalize.structure')) {
+        const selection = selectionAfterIncomingNormalization(tr);
+        if (selection === null) return [];
+        if (selection === undefined) return tr;
+        return [tr, { selection, effects: [setSemanticBlockMode.of(true),
+          semanticSelectionTransition.of({ before: tr.startState.selection, after: selection })],
+          annotations: isolateHistory.of('full'), sequential: true }];
+      }
       // Explicit block-owned commands must either pass their own
       // admission or be refused. Never fall through to paste/creation
       // recognition or legacy mutation policy on invalid provenance.

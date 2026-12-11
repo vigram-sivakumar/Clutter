@@ -2,6 +2,7 @@ import { ensureSyntaxTree, foldEffect, unfoldEffect } from '@codemirror/language
 import { EditorSelection, Transaction, type TransactionSpec } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { externalSync, externalSyncAmbiguousRange } from '../externalMarkdownSync';
+import { planStructuralNormalization } from '../blockOwnership/structuralNormalization';
 import { inSemanticBlockMode, nearestSemanticTextEdge, safeTextPosition, setSemanticBlockMode } from './semanticBlockMode';
 import { intersectsSemanticFold, logicalSemanticBlocks, selectedSemanticBlocks, type SemanticBlockRange } from './semanticBlockRanges';
 
@@ -95,6 +96,30 @@ function survivingSelection(tr: Transaction, old: readonly SemanticBlockRange[],
     actual.every((unit, index) => unit === expected[index]) ? selection : null;
 }
 
+
+/** Incoming normalization is an ordinary undoable edit, not trusted
+ * external sync. Admit only the exact approved source plan, outside
+ * folds, and only if EVERY selected occurrence survives unchanged.
+ * Unlike external sync, this optional edit may be refused altogether.
+ * Undefined means a validated native (non-semantic) transaction. */
+export function selectionAfterIncomingNormalization(tr: Transaction): EditorSelection | null | undefined {
+  const old = tr.startState;
+  if (old.readOnly || !tr.docChanged) return null;
+  const expected = planStructuralNormalization(old, null);
+  if (expected.empty || JSON.stringify(expected.toJSON()) !== JSON.stringify(tr.changes.toJSON())) return null;
+  let folded = false;
+  tr.changes.iterChangedRanges((from, to) => {
+    if (intersectsSemanticFold(old, from, to)) folded = true;
+  });
+  if (folded) return null;
+  if (!inSemanticBlockMode(old)) return undefined;
+  const selected = selectedSemanticBlocks(old);
+  const next = ensureSyntaxTree(tr.state, tr.newDoc.length, 100) ? logicalSemanticBlocks(tr.state) : null;
+  if (!selected || !next) return null;
+  const selection = survivingSelection(tr, selected, next);
+  if (!selection || selectedSemanticBlocks(tr.state, selection)?.length !== selected.length) return null;
+  return selection;
+}
 
 /** Host sync must not be refused merely because selection identity is
  * unprovable. Drop ambiguous/hidden members and use an ordinary safe

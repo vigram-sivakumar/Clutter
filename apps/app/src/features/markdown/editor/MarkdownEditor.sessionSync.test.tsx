@@ -21,6 +21,8 @@ import { DocumentTransaction } from '@core/engine/DocumentTransaction';
 
 import { MarkdownEditor } from './MarkdownEditor';
 import { __clearAllCachedEditorHistoryForTests } from './codemirror/editorHistoryCache';
+import { applySemanticSelection, inSemanticBlockMode } from './codemirror/semanticBlockSelection/semanticBlockMode';
+import { semanticBlockSpan, selectedSemanticBlocks } from './codemirror/semanticBlockSelection/semanticBlockRanges';
 
 /**
  * The editor as PageHost drives it, with the real DocumentSession: the host reads the session's text
@@ -339,6 +341,26 @@ describe('settled external source normalization', () => {
     expect(onEdit).toHaveBeenLastCalledWith(expected);
     expect(undoDepth(view.state)).toBe(1);
     expect(view.state.doc.toString()).not.toContain('Old');
+  });
+
+  it('normalizes a clean installed revision while preserving a surviving block selection and undo', async () => {
+    const { session, view, onEdit } = mount('Keep\n\nOriginal');
+    await act(async () => {});
+    act(() => { expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true); });
+    const source = 'Keep\n\n> Quote\nOutside';
+    const expected = 'Keep\n\n> Quote\n\nOutside';
+    await act(async () => { session.publishInstalled(new DocumentTransaction(source), 'disk-version-selected'); });
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(session.currentRevision.markdown).toBe(expected);
+    expect(session.savedRevision.markdown).toBe(source);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Keep']);
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(undoDepth(view.state)).toBe(1);
+    act(() => { expect(undo(view)).toBe(true); });
+    expect(session.currentRevision.markdown).toBe(source);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => view.state.sliceDoc(unit.from, unit.to))).toEqual(['Keep']);
   });
 
   it('does not normalize incoming text if the host revision is dirty', async () => {

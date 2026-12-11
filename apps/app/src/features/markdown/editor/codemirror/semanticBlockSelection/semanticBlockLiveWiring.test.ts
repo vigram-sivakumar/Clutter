@@ -12,6 +12,7 @@ import { blockSelectionForSweep } from './semanticBlockMouseSelection';
 import { focusEditorAtPoint } from '../editorBottomClick';
 import { semanticBlockSpan, selectedSemanticBlocks, intersectsSemanticFold } from './semanticBlockRanges';
 import { sourceBoundaryRoles } from '../blockOwnership/sourceBlockPartition';
+import { planStructuralNormalization } from '../blockOwnership/structuralNormalization';
 import { createTableTransaction } from '../table-engine/tableTransaction';
 import { createOwnedBlockMutationTransaction } from './ownedBlockTransaction';
 import { getTaskCheckboxActivation } from '../task/taskCheckboxActivation';
@@ -2798,6 +2799,73 @@ describe('clipboard structural table boundaries', () => {
     expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['Table']);
     expect(undo(view)).toBe(true);
     expect(view.state.doc.toString()).toBe(doc);
+  });
+});
+
+describe('incoming structural normalization with semantic selection', () => {
+  const source = 'Keep\n\n> Quote\nOutside\n\nTail';
+  const normalized = 'Keep\n\n> Quote\n\nOutside\n\nTail';
+  const applyRepair = (view: EditorView) => view.dispatch({
+    changes: planStructuralNormalization(view.state, null),
+    userEvent: 'input.normalize.structure',
+  });
+
+  it('keeps reverse disjoint members and restores their exact intent through native history', () => {
+    const view = mount(source);
+    const tail = source.indexOf('Tail');
+    const before = EditorSelection.create([EditorSelection.range(4, 0), EditorSelection.range(tail, tail + 4)], 0);
+    expect(applySemanticSelection(view, before)).toBe(true);
+    applyRepair(view);
+    expect(view.state.doc.toString()).toBe(normalized);
+    const after = EditorSelection.create([EditorSelection.range(4, 0), EditorSelection.range(tail + 1, tail + 5)], 0);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.eq(after)).toBe(true);
+    expect(undoDepth(view.state)).toBe(1);
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.eq(before)).toBe(true);
+    expect(redo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(normalized);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.eq(after)).toBe(true);
+  });
+
+  it('refuses optional repair if a selected occurrence would be split', () => {
+    const view = mount(source);
+    const at = source.indexOf('> Quote');
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, at, at))).toBe(true);
+    const before = view.state.selection;
+    expect(planStructuralNormalization(view.state, null).empty).toBe(false);
+    applyRepair(view);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.eq(before)).toBe(true);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('does not grant permission to unrelated edits carrying the normalization event', () => {
+    const view = mount(source);
+    expect(applySemanticSelection(view, semanticBlockSpan(view.state, 0, 0))).toBe(true);
+    const before = view.state.selection;
+    view.dispatch({ changes: { from: source.indexOf('Tail'), to: source.length, insert: 'Changed' },
+      userEvent: 'input.normalize.structure' });
+    expect(view.state.doc.toString()).toBe(source);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(view.state.selection.eq(before)).toBe(true);
+    expect(undoDepth(view.state)).toBe(0);
+  });
+
+  it('refuses an optional repair inside a fold without changing source or history', () => {
+    const view = mount(source);
+    const from = source.indexOf('> Quote') + '> Quote'.length;
+    const to = source.indexOf('Outside') + 'Outside'.length;
+    view.dispatch({ effects: foldEffect.of({ from, to }) });
+    expect(intersectsSemanticFold(view.state, from, to)).toBe(true);
+    expect(planStructuralNormalization(view.state, null).empty).toBe(false);
+    applyRepair(view);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(undoDepth(view.state)).toBe(0);
   });
 });
 
