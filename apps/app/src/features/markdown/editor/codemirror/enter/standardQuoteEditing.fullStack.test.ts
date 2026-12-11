@@ -515,6 +515,71 @@ describe('editable quote separation through the real root keymap', () => {
 });
 
 
+describe('Backspace unformats one root quote line without lazy absorption', () => {
+  it.each([
+    ['middle of the quote', '> First\n> |Second\n> Third\n\nAfter', '> First\n\n|Second\n> Third\n\nAfter', 2],
+    ['last line at EOF', '> First\n> |Second', '> First\n\n|Second', 1],
+    ['last line before prose', '> First\n> |Second\n\nAfter', '> First\n\n|Second\nAfter', 1],
+    ['last line before intentional blank', '> First\n> |Second\n\n\nAfter', '> First\n\n|Second\n\nAfter', 1],
+    ['empty final continuation', '> First\n> |', '> First\n\n|', 1],
+    ['empty middle continuation', '> First\n> |\n> Third', '> First\n\n|\n> Third', 1],
+    ['empty final continuation before prose', '> First\n> |\n\nAfter', '> First\n\n|\nAfter', 1],
+  ] as const)('keeps exact source, visible destination and single-step history: %s',
+    (_name, before, after, separatorCount) => {
+      const view = mount(before);
+      view.focus();
+      backspace(view);
+      expect(show(view)).toBe(after);
+      expect(view.state.selection.main.empty).toBe(true);
+      expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(separatorCount);
+      expect(quoteLineCount(view)).toBe(after.includes('> Third') ? 2 : 1);
+      for (let cycle = 0; cycle < 2; cycle++) {
+        expect(undoDepth(view.state)).toBe(1);
+        expect(undo(view)).toBe(true);
+        expect(show(view)).toBe(before);
+        expect(redo(view)).toBe(true);
+        expect(show(view)).toBe(after);
+        expect(view.state.selection.main.empty).toBe(true);
+      }
+    });
+
+  it('preserves the complete reported three-line quote context', () => {
+    const before = '> This is line three but a\n> |dded pressing enter at the end of line one\n> This is line two\n\nThis is a paragraph';
+    const view = mount(before);
+    view.focus();
+    backspace(view);
+    expect(show(view)).toBe('> This is line three but a\n\n|dded pressing enter at the end of line one\n> This is line two\n\nThis is a paragraph');
+    expect(blocks(view)).toEqual(['Blockquote', 'Paragraph', 'Blockquote', 'Paragraph']);
+    type(view, 'A');
+    expect(show(view)).toContain('\n\nA|dded');
+  });
+
+  it('keeps the first-line marker removal native in a multiline quote', () => {
+    const view = mount('> |First\n> Second');
+    view.focus();
+    backspace(view);
+    expect(show(view)).toBe('|First\n> Second');
+    expect(blocks(view)).toEqual(['Paragraph', 'Blockquote']);
+  });
+
+  it('does not reinterpret a selected raw marker deletion as collapsed Backspace', () => {
+    const view = mount('> First\n|> |Second\n> Third');
+    view.focus();
+    backspace(view);
+    expect(view.state.doc.toString()).toBe('> First\nSecond\n> Third');
+    expect(blocks(view)).toEqual(['Blockquote']);
+  });
+
+  it('refuses to split an explicitly spanning inline construct', () => {
+    const before = '> **First\n> |Second**';
+    const view = mount(before);
+    view.focus();
+    backspace(view);
+    expect(show(view)).toBe(before);
+    expect(blocks(view)).toEqual(['Blockquote']);
+  });
+});
+
 describe('structural type transition through the real editor', () => {
   it.each(['>'])('removes and restores the quote separator in the same indent/dedent transactions (%s)', marker => {
     const view = mount(marker + ' Quote|\n\nParagraph');

@@ -1,6 +1,7 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
-import { planStructuralExitLineEdit, planStructuralTypeTransition } from './blockInsertionBoundaries';
+import { isolateHistory } from '@codemirror/commands';
+import { planQuoteLineExit, planStructuralExitLineEdit, planStructuralTypeTransition } from './blockInsertionBoundaries';
 import { sourceBoundaryRoles } from './sourceBlockPartition';
 import { inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
 import { intersectsSemanticFold } from '../semanticBlockSelection/semanticBlockRanges';
@@ -20,7 +21,13 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
 
   const plan = planStructuralExitLineEdit(old, tr.changes, tr.newDoc);
   if (!plan) {
-    const repair = planStructuralTypeTransition(old, tr.changes, tr.state);
+    // Native marker Backspace reports a collapsed deletion. Prove the
+    // quote split from old source before the generic type transition.
+    const quoteRepair = tr.isUserEvent('delete') && old.selection.ranges.length === 1 &&
+      old.selection.main.empty && tr.newSelection.ranges.length === 1 && tr.newSelection.main.empty
+      ? planQuoteLineExit(old, tr.changes, tr.state, old.selection.main.head) : undefined;
+    const repair = quoteRepair === undefined
+      ? planStructuralTypeTransition(old, tr.changes, tr.state) : quoteRepair;
     if (repair === undefined) return tr;
     if (repair === null) return [];
     const inverse = tr.changes.invertedDesc;
@@ -28,7 +35,8 @@ export const structuralExitLineAdmission = EditorState.transactionFilter.of(tr =
     repair.iterChangedRanges((from, to) => {
       if (intersectsSemanticFold(old, inverse.mapPos(from, -1), inverse.mapPos(to, 1))) folded = true;
     });
-    return folded ? [] : [tr, { changes: repair, selection: tr.newSelection.map(repair, 1), sequential: true }];
+    return folded ? [] : [tr, { changes: repair, selection: tr.newSelection.map(repair, 1),
+      ...(quoteRepair === undefined ? {} : { annotations: isolateHistory.of('full') }), sequential: true }];
   }
   const repair = tr.state.changes(plan.change);
   const composed = tr.changes.compose(repair);

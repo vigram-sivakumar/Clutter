@@ -166,6 +166,102 @@ export function planStructuralExitLineEdit(state: EditorState, changes: ChangeSe
   return null;
 }
 
+/** Backspace can explicitly unformat one physical paragraph line inside a
+ * root quote. The old root proves the intended split before CommonMark's
+ * lazy continuation absorbs the unmarked line. Only an exact, collapsed
+ * prefix deletion is admitted by the caller; all other edits retain their
+ * normal owners. Undefined delegates, null refuses an unproven split.
+ * Coordinates address the proposed (marker-deleted) source. */
+export function planQuoteLineExit(old: EditorState, changes: ChangeSet, next: EditorState,
+  position: number): ChangeSet | null | undefined {
+  const line = old.doc.lineAt(position);
+  const prefix = quotePrefixOf(line.text);
+  if (line.number === 1 || line.text[0] !== '>' || prefix.count !== 1 ||
+      position !== line.from + prefix.end) return undefined;
+  let exactDeletion = false, count = 0;
+  changes.iterChanges((from, to, _fromB, _toB, inserted) => {
+    count++;
+    exactDeletion = from === line.from && to === position && inserted.length === 0;
+  });
+  if (count !== 1 || !exactDeletion) return undefined;
+  const tree = ensureSyntaxTree(old, old.doc.length, 100);
+  if (!tree) return undefined;
+  const previous = sourceBoundaryRoles(old);
+  if (!previous) return undefined;
+  const index = blockIndexAt(previous.raw, line.from);
+  const owner = previous.raw[index];
+  if (!owner || owner.kind !== 'Blockquote' || owner.from >= line.from) return undefined;
+  let quote = tree.resolveInner(line.from, 1);
+  while (quote.parent && quote.parent.name !== 'Document') quote = quote.parent;
+  if (quote.name !== 'Blockquote' || quote.parent?.name !== 'Document') return undefined;
+  const content = line.text.slice(prefix.end);
+  const blank = !content.trim();
+  // Lists, code and nested quote content keep their established editing
+  // contracts. Never cut a protected hard break or spanning inline node.
+  if (!blank && !quote.getChildren('Paragraph').some(node =>
+    node.from <= position && node.to >= line.from + line.text.trimEnd().length)) return undefined;
+  const facts = sourceLineBoundaries(old, quote);
+  if (facts.joinedAfter.has(line.number - 1) || facts.joinedAfter.has(line.number)) return null;
+  if (next.doc.lineAt(line.from).text !== content) return null;
+  const kind = blank ? 'BlankLine' : 'Paragraph';
+  const side = structuralSeparatorSide(owner.kind, blank ? undefined : kind, true);
+  if (side !== 'after') return null;
+  const firstGap = planStructuralGapEdit([], new Set<SemanticBlockRange>(), side, line.from, line.from);
+  const specs = [...firstGap.changes];
+  const affectedSeparators = new Set<SemanticBlockRange>();
+  const hasSuffix = line.to < owner.to;
+  if (!hasSuffix) {
+    // The old quote's trailing separator may no longer be necessary.
+    // Reconcile that same gap, retaining every intentional blank. If the
+    // detached line is empty, it belongs to the preceding quote's new
+    // writing gap; the old reserved member must not become an extra line.
+    const end = blankRunEnd(previous.raw, index + 1);
+    const blanks = previous.raw.slice(index + 1, end);
+    const following = previous.raw[end];
+    const mapped = blanks.map(original => ({ original,
+      from: changes.mapPos(original.from, 1), to: changes.mapPos(original.to, -1) }));
+    const candidates = new Set(mapped.filter(item => previous.structural.has(item.original)));
+    candidates.forEach(item => affectedSeparators.add(item.original));
+    const trailingSide = blank ? null : structuralSeparatorSide(kind, following?.kind,
+      blanks.some(item => !previous.structural.has(item)),
+      following && old.sliceDoc(following.from, following.to));
+    const after = next.doc.lineAt(line.from).to + 1;
+    const gap = planStructuralGapEdit(mapped, candidates, trailingSide, after,
+      following ? changes.mapPos(following.from, 1) : next.doc.length);
+    specs.push(...gap.changes);
+  }
+  const repair = next.changes(specs);
+  const checked = next.update({ changes: repair, filter: false }).state;
+  if (!ensureSyntaxTree(checked, checked.doc.length, 100)) return null;
+  const final = sourceBoundaryRoles(checked);
+  if (!final) return null;
+  const byStart = new Map(final.raw.map(unit => [unit.from, unit]));
+  const composed = changes.compose(repair);
+  const matches = (kind: SemanticBlockRange['kind'], from: number, to: number, source: string,
+    structural = false) => {
+    const actual = byStart.get(from);
+    return actual?.kind === kind && actual.to === to &&
+      final.structural.has(actual) === structural && checked.sliceDoc(from, to) === source;
+  };
+  const target = repair.mapPos(line.from, 1);
+  if (!matches('Blockquote', owner.from, line.from - 1, old.sliceDoc(owner.from, line.from - 1)) ||
+      !matches(kind, target, target + content.length, content)) return null;
+  if (hasSuffix && !matches('Blockquote', composed.mapPos(line.to + 1, 1),
+      composed.mapPos(owner.to, -1), old.sliceDoc(line.to + 1, owner.to))) return null;
+  for (const unit of previous.raw) {
+    if (unit === owner || affectedSeparators.has(unit)) continue;
+    const from = composed.mapPos(unit.from, 1);
+    const to = composed.mapPos(unit.to, unit.from === unit.to ? 1 : -1);
+    if (!matches(unit.kind, from, to, old.sliceDoc(unit.from, unit.to), previous.structural.has(unit))) return null;
+  }
+  for (const spec of specs) {
+    if (spec.insert !== '\n') continue;
+    const unit = byStart.get(repair.mapPos(spec.from, -1));
+    if (!unit || !final.structural.has(unit)) return null;
+  }
+  return repair;
+}
+
 /** Reconcile the directional gaps of a root type transition. The old
  * canonical partition proves independent neighbours; the active parser
  * proves the resulting kind. In particular, a paragraph may swallow a
