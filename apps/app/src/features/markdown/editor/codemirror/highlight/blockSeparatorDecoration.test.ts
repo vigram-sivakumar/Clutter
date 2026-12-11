@@ -115,7 +115,7 @@ describe('blockSeparatorDecoration — lists', () => {
     // line, lazily continues that item's own paragraph per CommonMark
     // (confirmed against the real parser), not a list-exit.
     const view = mountView('Above\n- Item 1\n- Item 2\n- Item 3\n\nBelow');
-    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.normal]);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.normal, SEPARATOR.normal]);
     destroyView(view);
   });
 
@@ -339,9 +339,24 @@ describe('blockSeparatorDecoration — emoji list ownership', () => {
 });
 
 describe('blockSeparatorDecoration — blockquotes', () => {
-  it('keeps 6px between physical lines of one quoted paragraph and 12px at block boundaries', () => {
-    const view = mountView('Above\n> Quote line 1\n> Quote line 2\n> Quote line 3\n\nBelow');
-    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.normal, SEPARATOR.normal]);
+  it.each(['>', '"'])('keeps 6px inside the quote and one measured 12px gap at its exit (%s)', marker => {
+    const source = 'Above\n' + marker + ' Quote line 1\n' + marker + ' Quote line 2\n' + marker + ' Quote line 3\n\nBelow';
+    const view = mountView(source);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.tight, SEPARATOR.tight, SEPARATOR.normal]);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(sourceBoundaryRoles(view.state)?.structural.size).toBe(1);
+    destroyView(view);
+  });
+
+  it.each(['>', '"'])('keeps an extra intentional blank editable after the structural quote gap (%s)', marker => {
+    const source = marker + ' Quote\n\n\nBelow';
+    const view = mountView(source);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(sourceBoundaryRoles(view.state)?.editable.map(unit => unit.kind))
+      .toEqual([marker === '>' ? 'Blockquote' : 'ClutterQuote', 'BlankLine', 'Paragraph']);
+    expect(separatorHeights(view)).toEqual([SEPARATOR.normal, SEPARATOR.normal]);
     destroyView(view);
   });
 
