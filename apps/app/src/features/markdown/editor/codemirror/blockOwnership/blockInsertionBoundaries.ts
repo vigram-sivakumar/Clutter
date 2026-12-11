@@ -163,11 +163,18 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
   if (!lineLocal || !edits.length) return undefined;
   // Ordinary inline edits do not need a complete source partition. Only
   // the active grammar can establish a candidate boundary-sensitive root.
-  const tree = ensureSyntaxTree(next, Math.max(...edits.map(edit => edit.toB)), 100);
+  const changedLines = edits.map(edit => next.doc.lineAt(edit.fromB));
+  let end = 0;
+  for (const line of changedLines) end = Math.max(end, line.to);
+  const tree = ensureSyntaxTree(next, end, 100);
   if (!tree) return undefined;
   let candidate = false;
-  for (const edit of edits) {
-    for (let node = tree.resolveInner(next.doc.lineAt(edit.fromB).from, 1); node.parent; node = node.parent) {
+  for (const line of changedLines) {
+    // A deletion at column zero still needs the resulting line parsed.
+    // Probe content rather than the leading whitespace outside its node.
+    const offset = line.text.search(/\S/);
+    if (offset < 0) continue;
+    for (let node = tree.resolveInner(line.from + offset, 1); node.parent; node = node.parent) {
       if (isParsedRootBlockKind(node.name) && requiresStructuralSeparator(node.name)) candidate = true;
     }
   }
@@ -215,7 +222,7 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
     if (repaired) transformed.push({ ...range, kind: owner.kind });
   }
   if (!insertions.size) return undefined;
-  const repair = next.changes([...insertions].sort((a, b) => a - b).map(from => ({ from, insert: '\\n' })));
+  const repair = next.changes([...insertions].sort((a, b) => a - b).map(from => ({ from, insert: '\n' })));
   const checked = next.update({ changes: repair, filter: false }).state;
   if (!ensureSyntaxTree(checked, checked.doc.length, 100)) return null;
   const final = sourceBoundaryRoles(checked);

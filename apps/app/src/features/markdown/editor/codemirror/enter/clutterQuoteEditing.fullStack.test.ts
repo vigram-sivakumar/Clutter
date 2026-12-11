@@ -680,3 +680,24 @@ describe('editable quote separation through the real root keymap', () => {
     expect(blocks(view)).toEqual([marker === '>' ? 'Blockquote' : 'ClutterQuote', 'Paragraph']);
   });
 });
+
+
+describe('structural type transition through the real indentation keymap', () => {
+  it.each(['>', '"'])('recreates a deleted separator when unindenting a quote (%s)', marker => {
+    const view = mount(marker + ' Quote|\n\nParagraph');
+    view.focus();
+    key(view, 'Tab', 9);
+    expect(view.state.doc.toString()).toBe('    ' + marker + ' Quote\n\nParagraph');
+    expect(blocks(view)).toEqual(['CodeBlock', 'Paragraph']);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(0);
+    view.dispatch({ selection: EditorSelection.cursor(view.state.doc.line(2).from) });
+    backspace(view);
+    expect(view.state.doc.toString()).toBe('    ' + marker + ' Quote\nParagraph');
+    view.dispatch({ selection: EditorSelection.cursor(view.state.doc.line(1).to) });
+    key(view, 'Tab', 9, true);
+    expect(view.state.doc.toString()).toBe(marker + ' Quote\n\nParagraph');
+    expect(blocks(view)).toEqual([marker === '>' ? 'Blockquote' : 'ClutterQuote', 'Paragraph']);
+    expect(view.contentDOM.querySelectorAll('[data-structural-separator]')).toHaveLength(1);
+    expect(view.state.selection.main.head).toBe(view.state.doc.line(1).to);
+  });
+});
