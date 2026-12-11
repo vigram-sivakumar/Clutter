@@ -6,7 +6,7 @@ vi.hoisted(() => {
 });
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cursorCharRight, cursorLineDown, cursorLineUp, redo, selectAll, undo } from '@codemirror/commands';
+import { cursorCharRight, cursorLineDown, cursorLineUp, redo, selectAll, undo, undoDepth } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -14,6 +14,7 @@ import { EditorView } from '@codemirror/view';
 import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../buildEditorExtensions';
 import { createEditorView } from '../createEditorView';
 import { markdownLanguageExtension } from '../markdownLanguage';
+import { semanticReplayIntent } from '../semanticBlockSelection/semanticHistoryIntent';
 
 /**
  * Standard Markdown quotes through the real editor stack: real keymap, real `closeBrackets()` setup,
@@ -216,11 +217,19 @@ describe('standard quote editing and history', () => {
       enter(view);
       expect(show(view)).toBe(prefix + 'a\n' + prefix + '|d');
       expect(blocks(view)).toEqual(['Blockquote']);
-      expect(undo(view)).toBe(true);
-      expect(view.state.doc.toString()).toBe(source);
-      expect(view.state.selection.eq(previous)).toBe(true);
-      expect(redo(view)).toBe(true);
-      expect(show(view)).toBe(prefix + 'a\n' + prefix + '|d');
+      const destination = view.state.selection.main.head;
+      for (let cycle = 0; cycle < 2; cycle++) {
+        expect(undoDepth(view.state)).toBe(1);
+        expect(undo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe(source);
+        expect(view.state.selection.eq(previous)).toBe(true);
+        expect(redo({ state: view.state, dispatch: tr => {
+          expect(semanticReplayIntent(tr)).toEqual({ kind: 'native', rootCaret: destination });
+          view.dispatch(tr);
+        } })).toBe(true);
+        expect(show(view)).toBe(prefix + 'a\n' + prefix + '|d');
+        expect(view.state.selection.main.empty).toBe(true);
+      }
     }
   });
 
@@ -229,6 +238,12 @@ describe('standard quote editing and history', () => {
     enter(view);
     expect(show(view)).toBe('" a\n|d');
     expect(blocks(view)).not.toContain('Blockquote');
+    expect(undo(view)).toBe(true);
+    expect(redo({ state: view.state, dispatch: tr => {
+      expect(semanticReplayIntent(tr)).toEqual({ kind: 'unrecorded' });
+      view.dispatch(tr);
+    } })).toBe(true);
+    expect(view.state.doc.toString()).toBe('" a\nd');
   });
 
   it('removes only the innermost marker of a nested quote', () => {

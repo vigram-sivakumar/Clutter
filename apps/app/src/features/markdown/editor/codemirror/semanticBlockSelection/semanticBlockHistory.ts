@@ -16,7 +16,7 @@ export { semanticSelectionTransition } from './semanticHistoryIntent';
 function invertTransition(value: SemanticHistoryTransition): SemanticHistoryTransition {
   return { before: value.after, after: value.before,
     beforeProof: value.afterProof, afterProof: value.beforeProof,
-    beforeDeletionCaret: value.afterDeletionCaret, afterDeletionCaret: value.beforeDeletionCaret,
+    beforeRootCaret: value.afterRootCaret, afterRootCaret: value.beforeRootCaret,
     beforeInvalidated: value.afterInvalidated, afterInvalidated: value.beforeInvalidated };
 }
 
@@ -60,17 +60,22 @@ export const semanticBlockHistory = [
     if (!tr.docChanged || tr.annotation(Transaction.addToHistory) === false) return [];
     const before = inSemanticBlockMode(tr.startState) ? tr.startState.selection : null;
     const after = inSemanticBlockMode(tr.state) ? tr.newSelection : null;
-    if (!before && !after) return [];
     const beforeProof = semanticHistoryProof(tr.startState, before), afterProof = semanticHistoryProof(tr.state, after);
-    // CM6 replay may map the native caret to the surviving atom's edge,
-    // rather than the editable landing that the deletion planner proved.
-    // Capture only this explicit, admitted root deletion destination.
-    const deletionCaret = beforeProof && !after && tr.isUserEvent('delete.semanticBlock') &&
+    // Explicit, isolated root commands that replace selected content may
+    // specify a different final caret than CM6's mapped original ranges.
+    // Do not change ordinary typing, paste, grid or selection history.
+    const selectedQuoteContinuation = !before && !after &&
+      tr.isUserEvent('input.quote.continuation') &&
+      tr.startState.selection.ranges.length === 1 && !tr.startState.selection.main.empty;
+    const semanticDeletion = !!beforeProof && !after && tr.isUserEvent('delete.semanticBlock');
+    const rootCaret = (semanticDeletion || selectedQuoteContinuation) &&
+      tr.annotation(isolateHistory) === 'full' &&
       tr.newSelection.ranges.length === 1 && tr.newSelection.main.empty &&
       isSafeDeletionCaret(tr.state, tr.newSelection.main.head) ? tr.newSelection.main.head : undefined;
+    if (!before && !after && rootCaret === undefined) return [];
     const forward: SemanticHistoryTransition = {
       before: beforeProof ? before : null, after: afterProof ? after : null, beforeProof, afterProof,
-      ...(deletionCaret === undefined ? {} : { afterDeletionCaret: deletionCaret }),
+      ...(rootCaret === undefined ? {} : { afterRootCaret: rootCaret }),
       ...(before && !beforeProof ? { beforeInvalidated: true } : {}),
       ...(after && !afterProof ? { afterInvalidated: true } : {}),
     };
@@ -104,10 +109,13 @@ export const semanticBlockHistory = [
       clearInvalidReplay(update.view);
       return;
     }
-    if (intent.kind === 'native' && intent.deletionCaret !== undefined &&
-        update.state.selection.ranges.length === 1 && update.state.selection.main.empty &&
-        isSafeDeletionCaret(update.state, intent.deletionCaret)) {
-      const selection = EditorSelection.single(intent.deletionCaret);
+    // A proven command landing supersedes the raw native replay range(s),
+    // even when mapping the original selection leaves a nonempty range
+    // or several carets. Only the recorded side can claim this exception;
+    // unrecorded native selections continue through ordinary admission.
+    if (intent.kind === 'native' && intent.rootCaret !== undefined &&
+        isSafeDeletionCaret(update.state, intent.rootCaret)) {
+      const selection = EditorSelection.single(intent.rootCaret);
       if (update.state.selection.eq(selection)) return;
       const repair = update.state.update({
         selection, annotations: Transaction.addToHistory.of(false),

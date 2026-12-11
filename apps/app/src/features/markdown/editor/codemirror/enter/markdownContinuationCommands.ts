@@ -1,4 +1,5 @@
 import { markdownLanguage } from '@codemirror/lang-markdown';
+import { isolateHistory } from '@codemirror/commands';
 import { ensureSyntaxTree, getIndentUnit, indentString, syntaxTree } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
 import { countColumn, EditorSelection, type EditorState, type StateCommand } from '@codemirror/state';
@@ -32,7 +33,8 @@ export const continueSelectedQuoteText: StateCommand = ({ state, dispatch }) => 
   dispatch(state.update({
     changes: { from: main.from, to: main.to, insert },
     selection: EditorSelection.cursor(main.from + insert.length),
-    userEvent: 'input', scrollIntoView: true,
+    annotations: isolateHistory.of('full'),
+    userEvent: 'input.quote.continuation', scrollIntoView: true,
   }));
   return true;
 };

@@ -3520,7 +3520,7 @@ describe('single semantic history owner', () => {
     const selection = EditorSelection.single(0, 3);
     const effect = semanticSelectionTransition.of({ before: selection, after: null,
       beforeProof: [{ from: 0, to: 3, kind: 'Paragraph', source: 'One' }],
-      afterDeletionCaret: 0 });
+      afterRootCaret: 0 });
     const changes = state.changes({ from: 0, insert: 'Updated ' });
     const mapped = StateEffect.mapEffects([effect], changes)[0];
     expect(mapped?.is(semanticSelectionTransition)).toBe(true);
@@ -3657,8 +3657,13 @@ describe('editable root landing after semantic deletion', () => {
     expect(view.state.selection.eq(selection)).toBe(true);
     expect(inSemanticBlockMode(view.state)).toBe(true);
     for (let cycle = 0; cycle < 2; cycle++) {
-      expect(redo(view)).toBe(true);
+      expect(redo({ state: view.state, dispatch: tr => {
+        expect(semanticReplayIntent(tr)).toEqual({ kind: 'native', rootCaret: block.length + 1 });
+        view.dispatch(tr);
+      } })).toBe(true);
       expect(view.state.doc.toString()).toBe(block + '\n');
+      expect(view.state.selection.ranges).toHaveLength(1);
+      expect(view.state.selection.main.empty).toBe(true);
       expect(view.state.selection.main.head).toBe(block.length + 1);
       expect(safeTextPosition(view.state, block.length + 1)).toBe(true);
       expect(inSemanticBlockMode(view.state)).toBe(false);

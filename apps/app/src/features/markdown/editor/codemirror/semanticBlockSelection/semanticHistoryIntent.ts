@@ -15,11 +15,12 @@ export interface SemanticHistoryTransition {
    * effects may assert ranges but cannot supply replay authority. */
   readonly beforeProof?: readonly SemanticHistoryMember[];
   readonly afterProof?: readonly SemanticHistoryMember[];
-  /** Validated native deletion landing, in the corresponding revision.
-   * Stored only in CM6's existing semantic history effect; a nonempty
-   * rebase discards it along with the semantic coordinates. */
-  readonly beforeDeletionCaret?: number;
-  readonly afterDeletionCaret?: number;
+  /** Validated final caret of an explicit root command, in the
+   * corresponding revision. CM6 derives the opposite history selection
+   * by mapping the original range(s), which need not collapse to this
+   * destination. A nonempty rebase discards the caret with the proofs. */
+  readonly beforeRootCaret?: number;
+  readonly afterRootCaret?: number;
   /** A rebase invalidated the coordinates, but not the root's ownership. */
   readonly beforeInvalidated?: boolean;
   readonly afterInvalidated?: boolean;
@@ -67,7 +68,7 @@ export function matchesSemanticHistoryProof(state: EditorState, selection: Edito
  * intent. Duplicate records are ambiguous, never replay authority. */
 export type SemanticReplayIntent =
   | { readonly kind: 'unrecorded' }
-  | { readonly kind: 'native'; readonly deletionCaret?: number }
+  | { readonly kind: 'native'; readonly rootCaret?: number }
   | { readonly kind: 'invalid' }
   | { readonly kind: 'semantic'; readonly selection: EditorSelection };
 
@@ -77,10 +78,10 @@ export function semanticReplayIntent(tr: Transaction): SemanticReplayIntent {
   if (records.length !== 1) return { kind: 'invalid' };
   const record = records[0]!;
   if (!record.is(semanticSelectionTransition)) return { kind: 'invalid' };
-  const { after, afterProof, afterInvalidated, afterDeletionCaret } = record.value;
+  const { after, afterProof, afterInvalidated, afterRootCaret } = record.value;
   if (afterInvalidated) return { kind: 'invalid' };
   if (!after) return afterProof === undefined
-    ? afterDeletionCaret === undefined ? { kind: 'native' } : { kind: 'native', deletionCaret: afterDeletionCaret }
+    ? afterRootCaret === undefined ? { kind: 'native' } : { kind: 'native', rootCaret: afterRootCaret }
     : { kind: 'invalid' };
   return matchesSemanticHistoryProof(tr.state, after, afterProof)
     ? { kind: 'semantic', selection: after } : { kind: 'invalid' };
