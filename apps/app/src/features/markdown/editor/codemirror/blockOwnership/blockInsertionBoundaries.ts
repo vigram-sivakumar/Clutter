@@ -1,5 +1,5 @@
 import { ensureSyntaxTree } from '@codemirror/language';
-import { quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
+import { isQuoteNodeName, quotePrefixOf } from '@core/vault/ingest/grammar/quoteNodes';
 import { isDividerNode } from '@core/vault/ingest/grammar/dividerLabelMatch';
 import { sourceLineBoundaries } from './sourceLineBoundaries';
 import { planStructuralGapEdit } from './structuralGapReconciliation';
@@ -132,6 +132,22 @@ export function planStructuralExitLineEdit(state: EditorState, changes: ChangeSe
   if (!owner || !requiresStructuralSeparator(owner.kind, 'after')) return null;
   const blanks = roles.raw.slice(first, index);
   const reserved = blanks.find(blank => roles.structural.has(blank));
+
+  // Filling a compact writing line with an explicit quote marker can
+  // continue the same parsed quote. Preserve that intent before treating
+  // the line as independent prose. An unmarked lazy continuation does
+  // not qualify: the old editable writing line still needs protection.
+  if (fills && !blanks.length && isQuoteNodeName(owner.kind) &&
+      quotePrefixOf(nextLine.text).tokens.length > 0) {
+    const proposed = state.update({ changes, filter: false }).state;
+    if (ensureSyntaxTree(proposed, proposed.doc.length, 100)) {
+      const from = changes.mapPos(owner.from, 1);
+      const previousEnd = changes.mapPos(owner.to, -1);
+      const continuation = sourceBoundaryRoles(proposed)?.raw.find(unit =>
+        unit.kind === owner.kind && unit.from === from && unit.to >= nextLine.to);
+      if (continuation && proposed.sliceDoc(from, previousEnd) === state.sliceDoc(owner.from, owner.to)) return null;
+    }
+  }
 
   const clearsLast = clears && reserved && structuralSeparatorSide(owner.kind, undefined, true) === null &&
     /^[ \t\n]*$/.test(next.sliceString(nextLine.to));

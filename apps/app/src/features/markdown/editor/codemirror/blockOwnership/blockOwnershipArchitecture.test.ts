@@ -212,7 +212,8 @@ describe('document block ownership layering', () => {
 
   it('keeps one boundary blank removal transaction and shared sequence validation', () => {
     const operations = code('../semanticBlockSelection/semanticBlockOperations.ts');
-    expect(operations.split("userEvent: 'delete.semanticBlock.boundary'")).toHaveLength(2);
+    expect(operations.split("'delete.semanticBlock.boundary'")).toHaveLength(2);
+    expect(operations).toContain("userEvent: atomic ? 'delete.semanticBlock.boundary' : 'delete'");
     expect(operations.split('matchesBlockSequence(')).toHaveLength(6);
   });
 

@@ -276,6 +276,19 @@ describe('editable quote structural boundaries', () => {
     const existing = parsed(quote + '\n\n');
     const fill = existing.changes({ from: existing.doc.length, insert: 'Text' });
     expect(planStructuralExitLineEdit(existing, fill, fill.apply(existing.doc))).toBeNull();
+    const continuation = parsed(quote + '\n');
+    const marked = continuation.changes({ from: continuation.doc.length, insert: marker + ' more' });
+    const continued = continuation.update({ changes: marked, filter: false }).state;
+    expect(ensureSyntaxTree(continued, continued.doc.length, 1000)).not.toBeNull();
+    expect(sourceBoundaryRoles(continued)?.raw.map(unit => unit.kind)).toEqual(
+      [marker === '>' ? 'Blockquote' : 'ClutterQuote']);
+    expect(planStructuralExitLineEdit(continuation, marked, continued.doc)).toBeNull();
+    if (marker === '>') {
+      // The first keystroke is already a standard quote marker even
+      // before the preferred-syntax space handler runs.
+      const initial = continuation.changes({ from: continuation.doc.length, insert: '>' });
+      expect(planStructuralExitLineEdit(continuation, initial, initial.apply(continuation.doc))).toBeNull();
+    }
     const legacy = parsed(quote + '\n');
     const typed = legacy.changes({ from: legacy.doc.length, insert: 'Text' });
     const next = typed.apply(legacy.doc);
