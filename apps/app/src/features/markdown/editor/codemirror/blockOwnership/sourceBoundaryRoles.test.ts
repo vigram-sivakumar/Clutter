@@ -335,7 +335,7 @@ describe('contextual leading separation for indented code', () => {
     'proves the code block rather than absorbing it into %s', prefix => {
       const source = prefix + '\n> Quote\n\nAfter';
       const after = transition(source, prefix.length + 1, prefix.length + 1, '    ');
-      expect(after.doc.toString()).toBe(prefix + '\n\n    > Quote\n\nAfter');
+      expect(after.doc.toString()).toBe(prefix + '\n\n    > Quote\nAfter');
       expect(structuralLines(after)).toEqual([2]);
       expect(sourceBoundaryRoles(after)!.editable.map(unit => unit.kind)).toContain('CodeBlock');
     });
@@ -366,5 +366,65 @@ describe('contextual leading separation for indented code', () => {
     const after = transition(prefix + 'Quote', prefix.length, prefix.length, '    ');
     expect(after.doc.toString()).toBe('Text\n\n\n    Quote');
     expect(structuralLines(after)).toEqual([3]);
+  });
+});
+
+
+describe('symmetric structural separator reconciliation', () => {
+  function transition(source: string, edit: { from: number; to?: number; insert?: string }) {
+    const old = parsed(source);
+    const changes = old.changes(edit);
+    const next = old.update({ changes, filter: false }).state;
+    const repair = planStructuralTypeTransition(old, changes, next);
+    expect(repair).toBeTruthy();
+    return next.update({ changes: repair!, filter: false }).state;
+  }
+
+  it.each(['>', '"'])('removes an obsolete quote gap on marker deletion (%s)', marker => {
+    const after = transition(marker + ' Quote\n\nParagraph', { from: 0, to: 2 });
+    expect(after.doc.toString()).toBe('Quote\nParagraph');
+    expect(structuralLines(after)).toEqual([]);
+  });
+
+  it('keeps the actual EOF writing line when the quote gap becomes obsolete', () => {
+    const after = transition('> Quote\n\n', { from: 0, to: 2 });
+    expect(after.doc.toString()).toBe('Quote\n');
+    expect(structuralLines(after)).toEqual([]);
+  });
+
+  it('keeps user-created blank source byte for byte', () => {
+    const after = transition('> Quote\n\n \t\nParagraph', { from: 0, to: 2 });
+    expect(after.doc.toString()).toBe('Quote\n \t\nParagraph');
+    expect(structuralLines(after)).toEqual([]);
+  });
+
+  it('retains separation required by the unchanged neighbouring table', () => {
+    const old = parsed('> Quote\n\n' + table + '\n\nAfter');
+    const changes = old.changes({ from: 0, to: 2 });
+    const next = old.update({ changes, filter: false }).state;
+    const repair = planStructuralTypeTransition(old, changes, next);
+    expect(repair).toBeUndefined();
+    expect(ensureSyntaxTree(next, next.doc.length, 1000)).not.toBeNull();
+    expect(structuralLines(next)).toEqual([2, 6]);
+  });
+
+  it('removes both obsolete separators on a contained multiline type replacement', () => {
+    const prefix = 'Before\n\n';
+    const after = transition(prefix + table + '\n\nAfter', {
+      from: prefix.length, to: prefix.length + table.length, insert: '# Heading',
+    });
+    expect(after.doc.toString()).toBe('Before\n# Heading\nAfter');
+    expect(structuralLines(after)).toEqual([]);
+  });
+
+  it('reconciles a shared gap using both resulting kinds when both units change', () => {
+    const old = parsed('> First\n\n" Second\n\nAfter');
+    const changes = old.changes([{ from: 0, to: 2 }, { from: old.doc.line(3).from, to: old.doc.line(3).from + 2 }]);
+    const next = old.update({ changes, filter: false }).state;
+    const repair = planStructuralTypeTransition(old, changes, next);
+    expect(repair).toBeTruthy();
+    const after = next.update({ changes: repair!, filter: false }).state;
+    expect(after.doc.toString()).toBe('First\nSecond\nAfter');
+    expect(structuralLines(after)).toEqual([]);
   });
 });
