@@ -89,7 +89,7 @@ export function planBoundaryBlankRemoval(
   const right = original[end];
   const side = structuralSeparatorSide(left?.kind, right?.kind, end - first > 1,
     right && state.sliceDoc(right.from, right.to));
-  if (!atomic && side !== (direction < 0 ? 'after' : 'before')) return null;
+  if (!atomic && side === null) return null;
   const structural = side !== null || requiresStructuralSeparator(block.kind);
   const units = structural ? roles.editable : original;
   const index = units.indexOf(blank);

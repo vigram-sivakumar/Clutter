@@ -441,6 +441,24 @@ describe('contextual divider separation', () => {
     expect(structuralLines(next)).toEqual([2]);
   });
 
+  it('reconciles a changed divider requirement even when its canonical kind is unchanged', () => {
+    function change(source: string, replacement: string) {
+      const old = parsed(source);
+      const changes = old.changes({ from: old.doc.line(old.doc.lines).from, to: old.doc.length, insert: replacement });
+      const next = old.update({ changes, filter: false }).state;
+      const repair = planStructuralTypeTransition(old, changes, next);
+      expect(repair).toBeTruthy();
+      return next.update({ changes: repair!, filter: false }).state;
+    }
+    expect(change('Text\n\n---', '***').doc.toString()).toBe('Text\n***');
+    expect(change('Text\n***', '---').doc.toString()).toBe('Text\n\n---');
+    expect(change('Text\n~---~', '---').doc.toString()).toBe('Text\n\n---');
+    const preserved = change('Text\n\n***', '---');
+    expect(preserved.doc.toString()).toBe('Text\n\n\n---');
+    expect(ensureSyntaxTree(preserved, preserved.doc.length, 1000)).not.toBeNull();
+    expect(structuralLines(preserved)).toEqual([3]);
+  });
+
   it('does not reclassify a Setext heading or reserve optional gaps around other rule spellings', () => {
     expect(sourceBoundaryRoles(parsed('Text\n---'))!.editable.map(unit => unit.kind)).toEqual(['SetextHeading2']);
     for (const raw of ['***', '___', '- - -', '~---~', '---Label---']) {

@@ -190,14 +190,13 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
       const side = structuralSeparatorSide(left?.kind, right?.kind,
         blankIndex >= 0 && blankRunEnd(units, blankIndex) - blankRunStart(units, blankIndex) > 1,
         right && current.sliceDoc(right.from, right.to));
-      const incoming = side === (direction < 0 ? 'after' : 'before') ||
+      const protectedGap = side !== null ||
         (direction < 0 && !!blank && !right && structuralSeparatorSide(left?.kind, undefined, true) === 'after');
-      const outgoing = side === (direction < 0 ? 'before' : 'after');
-      if (incoming && blank && !reserved && block) {
+      if (protectedGap && blank && !reserved && block) {
         const tr = planBoundaryBlankRemoval(current, blank, block, direction);
         if (tr) view.dispatch(tr);
       }
-      return reserved || !!incoming || !!outgoing;
+      return reserved || protectedGap;
     }
     // Media and tables must be rendered/projectable; fences retain native
     // text editing inside the block and need only the canonical source range.
