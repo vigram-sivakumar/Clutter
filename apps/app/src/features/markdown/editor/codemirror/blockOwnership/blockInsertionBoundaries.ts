@@ -173,10 +173,23 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
   // tree. Inspect both source windows, not the event name or only the
   // resulting kind. Most ordinary text edits never need a full partition.
   const touchesBoundaryKind = (state: EditorState, before: boolean): boolean => {
-    const windows = edits.map(edit => ({
-      from: state.doc.lineAt(before ? edit.from : edit.fromB).from,
-      to: state.doc.lineAt(before ? edit.to : edit.toB).to,
-    }));
+    // Contextual leading requirements also depend on the predecessor.
+    // Inspect the nearest physical nonblank neighbours across any blank
+    // run, not just the edited kind (e.g. heading -> prose before a rule).
+    // The complete canonical partition below still proves the real gap.
+    const windows = edits.map(edit => {
+      let first = state.doc.lineAt(before ? edit.from : edit.fromB).number;
+      let last = state.doc.lineAt(before ? edit.to : edit.toB).number;
+      if (first > 1) {
+        first--;
+        while (first > 1 && /^[ \t]*$/.test(state.doc.line(first).text)) first--;
+      }
+      if (last < state.doc.lines) {
+        last++;
+        while (last < state.doc.lines && /^[ \t]*$/.test(state.doc.line(last).text)) last++;
+      }
+      return { from: state.doc.line(first).from, to: state.doc.line(last).to };
+    });
     let end = 0;
     for (const window of windows) end = Math.max(end, window.to);
     const tree = ensureSyntaxTree(state, end, 100);

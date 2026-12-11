@@ -441,6 +441,23 @@ describe('contextual divider separation', () => {
     expect(structuralLines(next)).toEqual([2]);
   });
 
+  it.each(['---', '    code'])('reconciles a changed contextual requirement when only the predecessor changes (%s)', following => {
+    const source = '# Heading\n \t\n' + following;
+    const old = parsed(source);
+    const changes = old.changes({ from: 0, to: 2 });
+    const next = old.update({ changes, filter: false }).state;
+    const repair = planStructuralTypeTransition(old, changes, next);
+    expect(repair).toBeTruthy();
+    const after = next.update({ changes: repair!, filter: false }).state;
+    expect(after.doc.toString()).toBe('Heading\n \t\n\n' + following);
+    expect(structuralLines(after)).toEqual([3]);
+    const reverse = after.changes({ from: 0, insert: '# ' });
+    const restored = after.update({ changes: reverse, filter: false }).state;
+    const remove = planStructuralTypeTransition(after, reverse, restored);
+    expect(remove).toBeTruthy();
+    expect(restored.update({ changes: remove!, filter: false }).newDoc.toString()).toBe(source);
+  });
+
   it('reconciles a changed divider requirement even when its canonical kind is unchanged', () => {
     function change(source: string, replacement: string) {
       const old = parsed(source);

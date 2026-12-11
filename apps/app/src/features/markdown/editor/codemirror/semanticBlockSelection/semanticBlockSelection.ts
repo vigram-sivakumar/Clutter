@@ -31,7 +31,7 @@ import { concealedMediaSources } from '../blockRangeSelection';
 import { tableAtCaret } from '../table/tableRootSelectionSnap';
 import { newMarkdownTableSource, tableSelectionTransition } from '../table-engine/tableSelectionHistory';
 import { tableCellEditor } from '../table-engine/tableCellEditor';
-import { adjacentNonStructuralLineEdge, isAtomicSourceBlockKind, isStructuralSeparatorAt, structuralSeparatorSide, blankRunStart, blankRunEnd } from '../blockOwnership/sourceBlockPartition';
+import { adjacentNonStructuralLineEdge, isAtomicSourceBlockKind, isReplacementBlockKind, isStructuralSeparatorAt, structuralSeparatorSide, blankRunStart, blankRunEnd } from '../blockOwnership/sourceBlockPartition';
 import { planEditableLineAtStructuralBoundary } from '../blockOwnership/blockInsertionBoundaries';
 
 /** Only a selectable root's content may enter/operate this mode. A
@@ -198,9 +198,9 @@ function deleteAtBlockBoundary(requestedDirection: -1 | 1): Command {
       }
       return reserved || protectedGap;
     }
-    // Media and tables must be rendered/projectable; fences retain native
-    // text editing inside the block and need only the canonical source range.
-    if (block.kind !== 'FencedCode' && !renderedAtomic(current, block)) return false;
+    // Replacement atoms must be rendered/projectable. Native-text
+    // atoms need only the canonical source range, regardless of kind.
+    if (isReplacementBlockKind(block.kind) && !renderedAtomic(current, block)) return false;
     const selection = semanticBlockSpan(current, block.from, block.from);
     if (!selection) return true; // protected fold: no native merge fallback
     if (blank && !reserved) {

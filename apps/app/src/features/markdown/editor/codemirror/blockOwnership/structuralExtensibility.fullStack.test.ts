@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { undo, redo, undoDepth } from '@codemirror/commands';
 import { ensureSyntaxTree } from '@codemirror/language';
-import { EditorView } from '@codemirror/view';
+import { EditorView, runScopeHandlers } from '@codemirror/view';
 import type { BlockContext, Line, MarkdownConfig } from '@lezer/markdown';
 
 // Simulate precisely the static declarations a developer would add for
@@ -17,6 +17,7 @@ vi.mock('./structuralBlockPolicy', async importOriginal => {
       ...actual.BLOCK_DEFINITIONS,
       TestBoundaryBlock: { source: 'root', separator: { before: true, after: true } },
       TestTerminalBlock: { source: 'root', terminalWritingLine: true },
+      TestAtomicBlock: { source: 'root', atomic: true },
     },
   };
 });
@@ -30,6 +31,7 @@ vi.mock('@core/vault/ingest/grammar/markdownGrammarExtensions', async importOrig
   const parsers = [
     { name: 'TestBoundaryBlock', pattern: /^::fixture:: [^\s].*$/ },
     { name: 'TestTerminalBlock', pattern: /^::terminal:: [^\s].*$/ },
+    { name: 'TestAtomicBlock', pattern: /^::atomic:: [^\s].*$/ },
   ];
   const fixture: MarkdownConfig = {
     defineNodes: parsers.map(({ name }) => name),
@@ -57,8 +59,8 @@ import { buildEditorExtensions, type BuildEditorExtensionsOptions } from '../bui
 import { createEditorView } from '../createEditorView';
 import { planStructuralNormalization } from './structuralNormalization';
 import { isAtomicSourceBlockKind, isReplacementBlockKind, sourceBoundaryRoles, requiresTerminalEditableLine } from './sourceBlockPartition';
-import { applySemanticSelection } from '../semanticBlockSelection/semanticBlockMode';
-import { selectionForBlocks } from '../semanticBlockSelection/semanticBlockRanges';
+import { applySemanticSelection, inSemanticBlockMode } from '../semanticBlockSelection/semanticBlockMode';
+import { selectionForBlocks, selectedSemanticBlocks } from '../semanticBlockSelection/semanticBlockRanges';
 import { runSemanticBlockOperation } from '../semanticBlockSelection/semanticBlockOperations';
 
 const options: Omit<BuildEditorExtensionsOptions, 'readOnly' | 'hostPageId'> = {
@@ -173,6 +175,22 @@ describe('new static structural policy through production editor consumers', () 
     expect(requiresTerminalEditableLine('TestTerminalBlock')).toBe(true);
     expect(isAtomicSourceBlockKind('TestTerminalBlock')).toBe(false);
     expect(isReplacementBlockKind('TestTerminalBlock')).toBe(false);
+  });
+
+  it('arms a native-text atomic block from its boundary without requiring a replacement widget', () => {
+    const atom = '::atomic:: Sample';
+    const source = atom + '\nAfter';
+    const view = mount(source);
+    view.dispatch({ selection: { anchor: atom.length + 1 } });
+    view.focus();
+    expect(runScopeHandlers(view, new KeyboardEvent('keydown', {
+      key: 'Backspace', bubbles: true, cancelable: true,
+    }), 'editor')).toBe(true);
+    expect(view.state.doc.toString()).toBe(source);
+    expect(inSemanticBlockMode(view.state)).toBe(true);
+    expect(selectedSemanticBlocks(view.state)?.map(unit => unit.kind)).toEqual(['TestAtomicBlock']);
+    expect(isAtomicSourceBlockKind('TestAtomicBlock')).toBe(true);
+    expect(isReplacementBlockKind('TestAtomicBlock')).toBe(false);
   });
 
   it('preserves document edges and literal fenced content', () => {
