@@ -26,7 +26,8 @@
 // 8 = standalone embed boundary after a GFM table.
 // 9 = iconImage becomes an owned frontmatter key.
 // 10 = locked becomes an owned note frontmatter key.
-export const PARSER_VERSION = 10;
+// 11 = proprietary double-quote block grammar retired; shared ingest uses standard quotes only.
+export const PARSER_VERSION = 11;
 
 declare const __PARSE_DEPENDENCY_VERSIONS__: Record<string, string> | undefined;
 

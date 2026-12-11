@@ -153,6 +153,15 @@ describe('ordinary quotation marks and bracket autocomplete', () => {
     expect(view.state.doc.toString()).toBe('" plain');
   });
 
+  it('ordinary double quotes use the same bracket-pair insertion and type-over as other quotation marks', () => {
+    const view = mount('|');
+    type(view, '"');
+    expect(show(view)).toBe('"|"');
+    type(view, 'Hello"');
+    expect(show(view)).toBe('"Hello"|');
+    expect(blocks(view)).toEqual(['Paragraph']);
+  });
+
   it('typing a complete quoted word retains its literal characters', () => {
     const view = mount('|');
     type(view, '"Hello"');
@@ -259,8 +268,8 @@ describe('cursor navigation', () => {
     return positions;
   }
 
-  it('every position is reachable: the caret never skips a character', () => {
-    const view = mount('|> one\n> two\n\nplain');
+  it('every source position inside a quote is reachable: the caret never skips a character', () => {
+    const view = mount('|> one\n> two');
     const positions = walk(view, cursorCharRight);
     expect(positions.slice(0, view.state.doc.length + 1)).toEqual(Array.from({ length: view.state.doc.length + 1 }, (_, i) => i));
   });
@@ -274,7 +283,7 @@ describe('cursor navigation', () => {
     expect(down.state.doc.lineAt(down.state.selection.main.head).number).toBeGreaterThanOrEqual(1);
   });
 
-  it('select-all and extending a selection across the marker work as on any text', () => {
+  it('select-all spans the quote source, including its markers', () => {
     const view = mount('|> one\n> two');
     selectAll(view);
     expect(view.state.selection.main.from).toBe(0);

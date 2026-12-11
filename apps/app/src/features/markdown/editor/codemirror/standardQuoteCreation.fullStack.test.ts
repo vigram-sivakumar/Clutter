@@ -186,6 +186,13 @@ describe('standard Markdown quote creation', () => {
     expect(view.state.doc.toString()).toBe('- > ');
   });
 
+  it('creates a quote before existing text', () => {
+    const view = mount('|text');
+    type(view, '> ');
+    expect(show(view)).toBe('> |text');
+    expect(blocks(view)).toEqual(['Blockquote']);
+  });
+
   it('creates a nested standard quote', () => {
     const view = mount('> |');
     type(view, '> ');
