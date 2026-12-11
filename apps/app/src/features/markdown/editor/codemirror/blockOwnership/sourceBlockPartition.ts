@@ -215,11 +215,17 @@ export function blankRunEnd(units: readonly SemanticBlockRange[], index: number)
 
 type StructuralSeparatorSide = 'before' | 'after';
 type StructuralSeparatorRequirement = Readonly<Record<StructuralSeparatorSide, boolean> & {
+  /** Some leading separators are required only after a particular source kind. */
+  beforeFrom?: readonly CanonicalBlockKind[];
   /** Retain separation before a visible trailing writing line. */
   beforeWritingLine?: boolean;
 }>;
 const STRUCTURAL_SEPARATOR_REQUIREMENTS: Partial<Record<CanonicalBlockKind, StructuralSeparatorRequirement>> = {
   Table: { before: true, after: true },
+  // An indented code block cannot interrupt paragraph grammar. Standalone
+  // media are canonical units of that same grammar. Other independent
+  // block kinds do not acquire an unnecessary leading separator.
+  CodeBlock: { before: true, after: false, beforeFrom: ['Paragraph', 'Embed', 'Image'] },
   Blockquote: { before: false, after: true, beforeWritingLine: true },
   ClutterQuote: { before: false, after: true, beforeWritingLine: true },
 };
@@ -240,8 +246,10 @@ export function structuralSeparatorSide(beforeKind: CanonicalBlockKind | undefin
   if (beforeKind === undefined) return null;
   if (afterKind === undefined) return trailingWritingLine &&
     STRUCTURAL_SEPARATOR_REQUIREMENTS[beforeKind]?.beforeWritingLine ? 'after' : null;
-  return requiresStructuralSeparator(beforeKind, 'after') ? 'after'
-    : requiresStructuralSeparator(afterKind, 'before') ? 'before' : null;
+  if (requiresStructuralSeparator(beforeKind, 'after')) return 'after';
+  const requirement = STRUCTURAL_SEPARATOR_REQUIREMENTS[afterKind];
+  return requirement?.before && (!requirement.beforeFrom || requirement.beforeFrom.includes(beforeKind))
+    ? 'before' : null;
 }
 
 /** One deterministic separator per qualifying blank run. Use the blank

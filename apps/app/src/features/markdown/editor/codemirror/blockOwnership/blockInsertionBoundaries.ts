@@ -84,7 +84,7 @@ export function planEditableLineAtStructuralBoundary(state: EditorState, positio
   // by a compact table without an intervening blank. Two newlines
   // produce one editable blank plus the now-required separator.
   if (position === unit.to && ['Paragraph', 'Embed', 'Image'].includes(unit.kind) &&
-      requiresStructuralSeparator(roles.raw[index + 1]?.kind, 'before')) {
+      structuralSeparatorSide(unit.kind, roles.raw[index + 1]?.kind) === 'before') {
     return { from: position, insert: '\n\n', anchor: position + 1 };
   }
   return null;
@@ -148,13 +148,14 @@ export function planStructuralExitLineEdit(state: EditorState, changes: ChangeSe
   return null;
 }
 
-/** Repair a newly required gap when an in-place edit changes a canonical
- * unit's kind. The previous partition proves independent neighbours even
- * if the proposed parser has already absorbed them. Do not infer a new
- * boundary from an imported lazy continuation, or interfere with edits
- * spanning existing newlines (their insertion/sequence owners decide).
- * Undefined: not applicable. Null: a required repair could not be proven.
- * Coordinates of a successful repair address the proposed state. */
+/** Reconcile the directional gaps of a root type transition. The old
+ * canonical partition proves independent neighbours; the active parser
+ * proves the resulting kind. In particular, a paragraph may swallow a
+ * newly indented line until the grammar-required leading gap is present.
+ * Probe that candidate using the same pairwise policy, not a key binding
+ * or an alternative parser. Preserve editable blanks and never split a
+ * protected or explicitly joined unit. Undefined delegates; null refuses
+ * an unproven repair. Coordinates address the proposed source. */
 export function planStructuralTypeTransition(old: EditorState, changes: ChangeSet, next: EditorState): ChangeSet | null | undefined {
   const edits: { from: number; to: number; fromB: number; toB: number }[] = [];
   let lineLocal = true;
@@ -163,17 +164,15 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
     edits.push({ from, to, fromB, toB });
   });
   if (!lineLocal || !edits.length) return undefined;
-  // Ordinary inline edits do not need a complete source partition. Only
-  // the active grammar can establish a candidate boundary-sensitive root.
   const changedLines = edits.map(edit => next.doc.lineAt(edit.fromB));
+  const indentationChanged = edits.some((edit, index) =>
+    /^[ \t]*/.exec(old.doc.lineAt(edit.from).text)![0] !== /^[ \t]*/.exec(changedLines[index]!.text)![0]);
   let end = 0;
   for (const line of changedLines) end = Math.max(end, line.to);
   const tree = ensureSyntaxTree(next, end, 100);
   if (!tree) return undefined;
-  let candidate = false;
+  let candidate = indentationChanged;
   for (const line of changedLines) {
-    // A deletion at column zero still needs the resulting line parsed.
-    // Probe content rather than the leading whitespace outside its node.
     const offset = line.text.search(/\S/);
     if (offset < 0) continue;
     for (let node = tree.resolveInner(line.from + offset, 1); node.parent; node = node.parent) {
@@ -190,41 +189,90 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
     if (!unit || edit.to > unit.to) return undefined;
     touched.add(unit);
   }
+
   const insertions = new Set<number>();
+  const removals = new Map<number, number>();
   const protectedUnits = new Set<SemanticBlockRange>();
   const transformed: { from: number; to: number; kind: SemanticBlockRange['kind'] }[] = [];
   const mapped = (unit: SemanticBlockRange) => ({ from: changes.mapPos(unit.from, -1), to: changes.mapPos(unit.to, 1) });
+
   for (const unit of touched) {
     if (unit.kind === 'BlankLine') continue; // existing exit-line admission
     const range = mapped(unit);
     if (range.to <= range.from) continue;
-    const owner = proposed.raw[blockIndexAt(proposed.raw, range.from)];
-    // A new table formed by deliberately joining a header and delimiter,
-    // or a changed list parent, is not an in-place root type transition.
-    if (!owner || owner.kind === unit.kind || owner.from !== range.from || owner.to < range.to) continue;
     const index = previous.raw.indexOf(unit);
+    const first = blankRunStart(previous.raw, index);
+    const left = previous.raw[first - 1];
+    const owner = proposed.raw[blockIndexAt(proposed.raw, range.from)];
+    let kind = owner?.from === range.from && owner.to >= range.to ? owner.kind : undefined;
+
+    // A source-local indentation change can be masked by paragraph
+    // continuation. Only probe an independent single-line text/quote
+    // unit, with an untouched predecessor requiring this leading gap.
+    // A successful parse must identify exactly the proposed code unit.
+    if (indentationChanged && kind !== 'CodeBlock' && unit.kind !== 'CodeBlock' &&
+        ['Paragraph', 'Blockquote', 'ClutterQuote'].includes(unit.kind) &&
+        old.doc.lineAt(unit.from).to === unit.to && first === index &&
+        left && !touched.has(left) && structuralSeparatorSide(left.kind, 'CodeBlock') === 'before' &&
+        /^(?: {4}| {0,3}\t)[ \t]*\S/.test(next.sliceDoc(range.from, range.to))) {
+      const probe = next.changes({ from: range.from, insert: '\n' });
+      const scratch = next.update({ changes: probe, filter: false }).state;
+      if (ensureSyntaxTree(scratch, scratch.doc.length, 100)) {
+        const codeFrom = probe.mapPos(range.from, 1);
+        const codeTo = probe.mapPos(range.to, -1);
+        const code = sourceBoundaryRoles(scratch)?.raw.find(candidate =>
+          candidate.kind === 'CodeBlock' && candidate.from === codeFrom && candidate.to === codeTo);
+        if (code) kind = code.kind;
+      }
+    }
+    if (!kind || kind === unit.kind) continue;
+
     let repaired = false;
     for (const side of ['before', 'after'] as const) {
-      if (!requiresStructuralSeparator(owner.kind, side) || requiresStructuralSeparator(unit.kind, side)) continue;
-      const start = side === 'before' ? blankRunStart(previous.raw, index) : index + 1;
-      const end = side === 'before' ? index : blankRunEnd(previous.raw, start);
-      const neighbour = previous.raw[side === 'before' ? start - 1 : end];
-      const blanks = previous.raw.slice(start, end);
-      const trailing = side === 'after' && !neighbour && blanks.length > 0 &&
-        structuralSeparatorSide(owner.kind, undefined, true) === 'after';
-      if ((!neighbour && !trailing) || (neighbour && touched.has(neighbour)) ||
-          blanks.some(blank => touched.has(blank) || previous.structural.has(blank))) continue;
-      const at = side === 'before' ? range.from : range.to + 1;
-      if (at > next.doc.length || next.doc.lineAt(at).from !== at) continue;
-      insertions.add(at);
-      blanks.forEach(blank => protectedUnits.add(blank));
+      const start = side === 'before' ? first : index + 1;
+      const stop = side === 'before' ? index : blankRunEnd(previous.raw, start);
+      const neighbour = previous.raw[side === 'before' ? start - 1 : stop];
+      const blanks = previous.raw.slice(start, stop);
+      if ((neighbour && touched.has(neighbour)) || blanks.some(blank => touched.has(blank))) continue;
+      const oldSide = side === 'before'
+        ? structuralSeparatorSide(neighbour?.kind, unit.kind)
+        : structuralSeparatorSide(unit.kind, neighbour?.kind, blanks.length > 1);
+      const newSide = side === 'before'
+        ? structuralSeparatorSide(neighbour?.kind, kind)
+        : structuralSeparatorSide(kind, neighbour?.kind, blanks.length > 0);
+      if (!neighbour && !(side === 'after' && newSide)) continue;
+      const reserved = blanks.find(blank => previous.structural.has(blank));
+      // Keep the existing quote-exit behaviour: an obsolete trailing
+      // separator becomes an editable line. An obsolete leading gap
+      // owned by the transformed unit can instead be removed exactly.
+      const releaseLeading = !newSide && side === 'before' && oldSide === 'before' && !!reserved;
+      const relocate = !!newSide && !!reserved && oldSide !== newSide && blanks.length > 1;
+      const add = !!newSide && (!reserved || relocate);
+      if (!releaseLeading && !relocate && !add) continue;
+
+      if ((releaseLeading || relocate) && reserved) {
+        removals.set(changes.mapPos(reserved.from, -1), changes.mapPos(reserved.to + 1, -1));
+      }
+      if (add) {
+        const leftEnd = side === 'before' ? mapped(neighbour!).to : range.to;
+        const rightStart = side === 'before' ? range.from : neighbour ? mapped(neighbour).from : next.doc.length;
+        const at = newSide === 'after' ? leftEnd + 1 : rightStart;
+        if (at > next.doc.length || next.doc.lineAt(at).from !== at) return null;
+        insertions.add(at);
+      }
+      blanks.filter(blank => blank !== reserved).forEach(blank => protectedUnits.add(blank));
       if (neighbour) protectedUnits.add(neighbour);
       repaired = true;
     }
-    if (repaired) transformed.push({ ...range, kind: owner.kind });
+    if (repaired) transformed.push({ ...range, kind });
   }
-  if (!insertions.size) return undefined;
-  const repair = next.changes([...insertions].sort((a, b) => a - b).map(from => ({ from, insert: '\n' })));
+  if (!insertions.size && !removals.size) return undefined;
+  const specs = [
+    ...[...insertions].map(from => ({ from, to: from, insert: '\n' })),
+    ...[...removals].map(([from, to]) => ({ from, to, insert: '' })),
+  ].sort((a, b) => a.from - b.from || a.to - b.to);
+  if (specs.some((spec, i) => i > 0 && specs[i - 1]!.to > spec.from)) return null;
+  const repair = next.changes(specs);
   const checked = next.update({ changes: repair, filter: false }).state;
   if (!ensureSyntaxTree(checked, checked.doc.length, 100)) return null;
   const final = sourceBoundaryRoles(checked);
@@ -244,7 +292,6 @@ export function planStructuralTypeTransition(old: EditorState, changes: ChangeSe
   for (const unit of transformed) {
     if (!survives(unit.kind, unit.from, unit.to)) return null;
   }
-  // Every inserted blank must actually have the shared structural role.
   for (const at of insertions) {
     const unit = byStart.get(repair.mapPos(at, -1));
     if (!unit || !final.structural.has(unit)) return null;

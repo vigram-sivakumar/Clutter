@@ -95,8 +95,8 @@ describe('directional structural separator requirements', () => {
 
   it.each(neighbours)('preserves existing separator requirements for %s', kind => {
     const after = kind === 'Table' || kind === 'Blockquote' || kind === 'ClutterQuote';
-    expect(requiresStructuralSeparator(kind)).toBe(after);
-    expect(requiresStructuralSeparator(kind, 'before')).toBe(kind === 'Table');
+    expect(requiresStructuralSeparator(kind)).toBe(after || kind === 'CodeBlock');
+    expect(requiresStructuralSeparator(kind, 'before')).toBe(kind === 'Table' || kind === 'CodeBlock');
     expect(requiresStructuralSeparator(kind, 'after')).toBe(after);
     expect(structuralSeparatorSide(kind, undefined, true)).toBe(
       kind === 'Blockquote' || kind === 'ClutterQuote' ? 'after' : null);
@@ -106,7 +106,8 @@ describe('directional structural separator requirements', () => {
     for (const before of neighbours) {
       for (const after of neighbours) {
         const expected = before === undefined || after === undefined ? null
-          : before === 'Table' || before === 'Blockquote' || before === 'ClutterQuote' ? 'after' : after === 'Table' ? 'before' : null;
+          : before === 'Table' || before === 'Blockquote' || before === 'ClutterQuote' ? 'after'
+          : after === 'Table' || (after === 'CodeBlock' && ['Paragraph', 'Embed', 'Image'].includes(before)) ? 'before' : null;
         expect(structuralSeparatorSide(before, after)).toBe(expected);
       }
     }
@@ -316,5 +317,54 @@ describe('structural type transitions', () => {
       const next = old.update({ changes, filter: false }).state;
       expect(planStructuralTypeTransition(old, changes, next)).toBeUndefined();
     }
+  });
+});
+
+
+describe('contextual leading separation for indented code', () => {
+  const transition = (source: string, from: number, to: number, insert: string) => {
+    const old = parsed(source);
+    const changes = old.changes({ from, to, insert });
+    const next = old.update({ changes, filter: false }).state;
+    const repair = planStructuralTypeTransition(old, changes, next);
+    expect(repair).toBeTruthy();
+    return next.update({ changes: repair!, filter: false }).state;
+  };
+
+  it.each(['![[Note]]', '![alt](photo.png)', 'Paragraph'])(
+    'proves the code block rather than absorbing it into %s', prefix => {
+      const source = prefix + '\n> Quote\n\nAfter';
+      const after = transition(source, prefix.length + 1, prefix.length + 1, '    ');
+      expect(after.doc.toString()).toBe(prefix + '\n\n    > Quote\n\nAfter');
+      expect(structuralLines(after)).toEqual([2]);
+      expect(sourceBoundaryRoles(after)!.editable.map(unit => unit.kind)).toContain('CodeBlock');
+    });
+
+  it.each(['>', '"'])('removes the obsolete leading gap and restores the quote exit (%s)', marker => {
+    const prefix = '![[Note]]\n\n';
+    const source = prefix + '    ' + marker + ' Quote\nAfter';
+    const after = transition(source, prefix.length, prefix.length + 4, '');
+    expect(after.doc.toString()).toBe('![[Note]]\n' + marker + ' Quote\n\nAfter');
+    expect(structuralLines(after)).toEqual([3]);
+  });
+
+  it('preserves extra editable blanks on each side of the transition', () => {
+    const prefix = '![[Note]]\n\n\n';
+    const after = transition(prefix + '    > Quote\n\nAfter', prefix.length, prefix.length + 4, '');
+    expect(after.doc.toString()).toBe('![[Note]]\n\n> Quote\n\n\nAfter');
+    expect(structuralLines(after)).toEqual([4]);
+  });
+
+  it('does not reserve an unnecessary leading line after an independent heading', () => {
+    expect(structuralLines(parsed('# Heading\n\n    code'))).toEqual([]);
+    expect(structuralLines(parsed('Text\n\n    code'))).toEqual([2]);
+    expect(structuralLines(parsed('    code'))).toEqual([]);
+  });
+
+  it('preserves an existing intentional blank when creating indented code', () => {
+    const prefix = 'Text\n\n';
+    const after = transition(prefix + 'Quote', prefix.length, prefix.length, '    ');
+    expect(after.doc.toString()).toBe('Text\n\n\n    Quote');
+    expect(structuralLines(after)).toEqual([3]);
   });
 });
