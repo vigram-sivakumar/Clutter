@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Keyboard portal placement diagnostic — not production UI</title>
+<link rel="stylesheet" href="../../apps/app/src/components/overlay/Overlay.css">
+<style>
+  body { font: 16px system-ui; margin: 24px; }
+  button, input { font: inherit; }
+  .probe-content { width: 260px; height: 120px; overflow: hidden; background: white; border: 1px solid; padding: 12px; }
+  .probe-menu { background: white; border: 1px solid; padding: 12px; }
+  dialog.overlay { margin: 0; padding: 0; border: 0; width: 100%; height: 100%; max-width: none; max-height: none; background: transparent; }
+  dialog.overlay::backdrop { background: transparent; }
+</style>
+<h1>Portal placement diagnostic</h1>
+<p>Compare isolated DOM placements using the repository's Overlay.css. No application code, saved data or keyboard manager is loaded. Open this file from the repository checkout in Safari for a browser check; this is not Tauri acceptance.</p>
+<div id="app"><input id="background" value="unchanged" aria-label="Background editor surrogate"><button id="run">Run comparison</button></div>
+<pre id="results" aria-live="polite"></pre>
+<script>
+const app = document.querySelector('#app');
+const background = document.querySelector('#background');
+const report = document.querySelector('#results');
+const make = (tag, className, parent) => {
+  const el = document.createElement(tag); el.className = className; parent.append(el); return el;
+};
+const settle = () => new Promise(resolve => setTimeout(resolve, 320));
+const focusWorks = el => { el.focus(); return document.activeElement === el; };
+const round = n => Math.round(n * 100) / 100;
+async function probe(native, placement) {
+  const modal = make(native ? 'dialog' : 'div', 'overlay', document.body);
+  modal.dataset.probeOwner = 'modal';
+  const backdrop = make('div', 'overlay__backdrop overlay__backdrop--tinted', modal);
+  const surface = make('div', 'overlay__surface', modal);
+  surface.style.cssText = 'top: 80px; left: 80px';
+  surface.tabIndex = -1;
+  if (!native) { surface.setAttribute('role','dialog'); surface.setAttribute('aria-modal','true'); app.inert = true; }
+  (native ? modal : surface).setAttribute('aria-label','Probe dialog');
+  const content = make('div', 'overlay__content overlay__content--animated overlay__content--center probe-content', surface);
+  const trigger = make('button', '', content); trigger.textContent = 'More actions';
+  const outlet = make('div', '', surface);
+  let menu, nested;
+  try {
+    if (native) modal.showModal();
+    surface.focus();
+    await settle();
+    // The actual overlay positioning hook uses viewport rectangles; only
+    // this simple bottom placement is tested, not its collision algorithm.
+    const rect = trigger.getBoundingClientRect();
+    const parent = placement === 'body' ? document.body : placement === 'animated' ? content : outlet;
+    menu = make('div', 'overlay', parent); menu.dataset.probeOwner = 'menu';
+    const menuSurface = make('div', 'overlay__surface probe-menu', menu);
+    menuSurface.style.cssText = `top:${rect.bottom + 6}px; left:${rect.left}px`;
+    const choice = make('button', '', menuSurface); choice.textContent = 'Menu action';
+    const measured = menuSurface.getBoundingClientRect();
+    const delta = [round(measured.left - rect.left), round(measured.top - rect.bottom - 6)];
+    const focus = focusWorks(choice);
+    const choiceRect = choice.getBoundingClientRect();
+    const hit = document.elementFromPoint(choiceRect.left + choiceRect.width / 2, choiceRect.top + choiceRect.height / 2);
+    const pointer = choice.contains(hit);
+    const backgroundBlocked = !focusWorks(background);
+    const nearest = choice.closest('[data-probe-owner]').dataset.probeOwner;
+    const ancestorContains = surface.contains(choice);
+    // A successor must outlive its closing menu. A stable parent outlet
+    // (not the menu element itself) provides that lifetime.
+    const successor = make('div', 'overlay', outlet);
+    menu.remove();
+    const successorSurvives = successor.isConnected;
+    successor.remove();
+    let nestedIsolation = null;
+    if (native) {
+      nested = make('dialog', '', document.body);
+      nested.setAttribute('aria-label','Nested probe');
+      const inner = make('button', '', nested); inner.textContent = 'Nested action';
+      nested.showModal();
+      nestedIsolation = focusWorks(inner) && !focusWorks(trigger) && !focusWorks(background);
+      nested.close(); nested.remove(); nested = null;
+    }
+    return { native, placement, delta, focus, pointer, backgroundBlocked, nearest, ancestorContains, successorSurvives, nestedIsolation };
+  } finally {
+    nested?.remove(); menu?.remove(); modal.remove(); app.inert = false;
+  }
+}
+async function runComparison() {
+  const rows = [];
+  for (const [native, placement] of [[false,'body'],[false,'outlet'],[false,'animated'],[true,'body'],[true,'outlet']]) {
+    rows.push(await probe(native, placement));
+  }
+  report.textContent = JSON.stringify(rows, null, 2);
+  return rows;
+}
+window.runComparison = runComparison;
+document.querySelector('#run').addEventListener('click', () => runComparison().catch(error => { report.textContent = String(error); }));
+</script>
+</html>
